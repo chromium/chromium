@@ -669,7 +669,6 @@
     {
       name: "alert",
       nameFrom: ["author"],
-      superclasses: ["section"],
       "implicitValues": {
         "aria-live": "assertive",
         "aria-atomic": "true"
@@ -679,70 +678,59 @@
       name: "alertdialog",
       internalRoles: ["kAlertDialog"],
       nameFrom: ["author"],
-      superclasses: ["alert", "dialog"],
       nameRequired: true
     },
     {
       name: "application",
       nameFrom: ["author"],
-      superclasses: ["structure"],
       nameRequired: true
     },
     {
       name: "article",
       nameFrom: ["author"],
-      superclasses: ["document"],
     },
     {
       name: "banner",
       internalRoles: ["kBanner", "kHeader"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "blockquote",
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "button",
       internalRoles: ["kButton", "kToggleButton", "kPopUpButton"],
       nameFrom: ["contents", "author"],
-      superclasses: ["command"],
       nameRequired: true,
       childrenPresentational: true
     },
     {
       name: "caption",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "cell",
       nameFrom: ["contents", "author"],
       scope: "row",
-      superclasses: ["section"],
     },
     {
       name: "checkbox",
       internalRoles: ["kCheckBox"],
       nameFrom: ["contents", "author"],
       requiredAttributes: ["aria-checked"],
-      superclasses: ["input"],
       nameRequired: true,
       implicitValues: {"aria-checked": false}
     },
     {
       name: "code",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "columnheader",
       internalRoles: ["kColumnHeader"],
       nameFrom: ["contents", "author"],
       scope: ["row"],
-      superclasses: ["gridcell", "sectionhead", "widget"],
       nameRequired: true
     },
     {
@@ -753,7 +741,6 @@
       mustContain: ["textbox"],
       nameFrom: ["author"],
       requiredAttributes: ["aria-controls", "aria-expanded"],
-      superclasses: ["input"],
       nameRequired: true,
       implicitValues: {
         "aria-expanded": "false",
@@ -762,87 +749,73 @@
     },
     {
       name: "comment",
-      nameFrom: ["author"],
-      superclasses: ["structure"]
+      nameFrom: ["author"]
     },
     {
       name: "command",
       abstract: true,
-      nameFrom: ["author"],
-      superclasses: ["widget"]
+      nameFrom: ["author"]
     },
-    {name: "complementary", nameFrom: ["author"], superclasses: ["landmark"]},
+    {name: "complementary", nameFrom: ["author"]},
     {
       name: "composite",
       abstract: true,
       nameFrom: ["author"],
-      superclasses: ["widget"],
     },
     {
       name: "contentinfo",
       internalRoles: ["kContentInfo", "kFooter"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "definition",
-      nameFrom: ["prohibited"],
-      superclasses: ["section"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "deletion",
       internalRoles: ["kContentDeletion"],
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "dialog",
       nameFrom: ["author"],
-      superclasses: ["window"],
       nameRequired: true
     },
     {
       name: "directory",
       deprecated: true,
       internalRoles: ["kList"],
-      nameFrom: ["author"],
-      superclasses: ["list"]
+      nameFrom: ["author"]
     },
     {
       name: "document",
       nameFrom: ["author"],
-      superclasses: ["structure"],
       nameRequired: false
     },
     {
       name: "emphasis",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "feed",
       nameFrom: ["author"],
-      superclasses: ["list"],
       mustContain: ["article"],
       nameRequired: false
     },
     {
       name: "figure",
       nameFrom: ["author"],
-      superclasses: ["section"],
       nameRequired: false
     },
-    {name: "form", nameFrom: ["author"], superclasses: ["landmark"], nameRequired: true},
+    {name: "form", nameFrom: ["author"], nameRequired: true},
     {
       name: "generic",
       internalRoles: ["kGenericContainer", "kSectionWithoutName"],
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "grid",
       nameFrom: ["author"],
-      superclasses: ["composite", "table"],
       // TODO(aboxhall): Figure out how to express "rowgroup --> row" here.
       mustContain: ["row"],
       nameRequired: true
@@ -852,60 +825,51 @@
       internalRoles: ["kGridCell"],
       nameFrom: ["contents", "author"],
       scope: ["row"],
-      superclasses: ["cell", "widget"],
       nameRequired: true
     },
     {
       name: "group",
       internalRoles: ["kGroup", "kDetails"],
       nameFrom: ["author"],
-      superclasses: ["section"],
     },
     {
       name: "heading",
       nameFrom: ["contents", "author"],
-      superclasses: ["sectionhead"],
       nameRequired: true,
       implicitValues: {"aria-level": "2"}
     },
     {
       name: "image",
       internalRoles: ["kImage"],
-      nameFrom: ["author"],
-      superclasses: ["structure"]
+      nameFrom: ["author"]
     },
     {
       name: "img",
       deprecated: true,
       internalRoles: ["kImage"],
       nameFrom: ["author"],
-      superclasses: ["section"],
       nameRequired: true,
       childrenPresentational: true
     },
     {
       name: "insertion",
       internalRoles: ["kContentInsertion"],
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "input",
       abstract: true,
-      nameFrom: ["author"],
-      superclasses: ["widget"]
+      nameFrom: ["author"]
     },
     {
       name: "landmark",
       abstract: true,
       nameFrom: ["author"],
-      superclasses: ["section"],
       nameRequired: false
     },
     {
       name: "link",
       nameFrom: ["contents", "author"],
-      superclasses: ["command"],
       nameRequired: true
     },
     {
@@ -914,14 +878,12 @@
       // TODO(aboxhall): Figure out how to express "group --> listitem"
       mustContain: ["listitem"],
       nameFrom: ["author"],
-      superclasses: ["section"],
       implicitValues: {"aria-orientation": "vertical"}
     },
     {
       name: "listbox",
       internalRoles: ["kListBox"],
       nameFrom: ["author"],
-      superclasses: ["select"],
       mustContain: ["option"],
       nameRequired: true,
       implicitValues: {"aria-orientation": "vertical"}
@@ -930,36 +892,30 @@
       name: "listitem",
       internalRoles: ["kListItem"],
       nameFrom: ["author"],
-      superclasses: ["section"],
       scope: ["group", "list"],
     },
     {
       name: "log",
       nameFrom: ["author"],
-      superclasses: ["section"],
       nameRequired: true,
       implicitValues: {"aria-live": "polite"}
     },
     {
       name: "main",
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "mark",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "marquee",
       nameFrom: ["author"],
-      superclasses: ["section"],
       nameRequired: true
     },
     {
       name: "math",
       nameFrom: ["author"],
-      superclasses: ["section"],
       nameRequired: true,
       // TODO(aboxhall/aleventhal): this is what the spec says, but seems
       // wrong.
@@ -972,14 +928,12 @@
         "menuitemradio"
       ],
       nameFrom: ["author"],
-      superclasses: ["select"],
       implicitValues: {"aria-orientation": "vertical"}
     },
     {
       name: "menubar",
       internalRoles: ["kMenuBar"],
       nameFrom: ["author"],
-      superclasses: ["menu"],
       // TODO(aboxhall): figure out how to express "group --> {menuitem,
       // menuitemradio, menuitemcheckbox}"
       mustContain: ["menuitem", "menuitemradio", "menuitemcheckbox"],
@@ -990,7 +944,6 @@
       internalRoles: ["kMenuItem"],
       nameFrom: ["contents", "author"],
       scope: ["group", "menu", "menubar"],
-      superclasses: ["command"],
       nameRequired: true
     },
     {
@@ -998,7 +951,6 @@
       internalRoles: ["kMenuItemCheckBox"],
       nameFrom: ["contents", "author"],
       scope: ["menu", "menubar"],
-      superclasses: ["menuitem"],
       nameRequired: true,
       childrenPresentational: true,
       implicitValues: {"aria-checked": false}
@@ -1008,7 +960,6 @@
       internalRoles: ["kMenuItemRadio"],
       nameFrom: ["contents", "author"],
       scope: ["menu", "menubar", "group"],
-      superclasses: ["menuitem"],
       nameRequired: true,
       childrenPresentational: true,
       implicitValues: {"aria-checked": false}
@@ -1016,32 +967,27 @@
     {
       name: "meter",
       nameFrom: ["author"],
-      superclasses: ["structure"],
       nameRequired: true,
       implicitValues: {"aria-valuemin": "0", "aria-valuemax": "100"}
     },
     {
       name: "navigation",
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "none",
       internalRoles: ["kNone"],
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "note",
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "option",
       internalRoles: ["kListBoxOption", "kMenuListOption"],
       nameFrom: ["contents", "author"],
       scope: ["listbox"],
-      superclasses: ["input"],
       requiredAttributes: ["aria-selected"],
       nameRequired: true,
       childrenPresentational: true,
@@ -1049,20 +995,17 @@
     },
     {
       name: "paragraph",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "presentation",
       deprecated: true,
-      internalRoles: ["kNone"],
-      superclasses: ["structure"]
+      internalRoles: ["kNone"]
     },
     {
       name: "progressbar",
       internalRoles: ["kProgressIndicator"],
       nameFrom: ["author"],
-      superclasses: ["range"],
       nameRequired: true,
       childrenPresentational: true,
       implicitValues: {"aria-valuemin": "0", "aria-valuemax": "100"}
@@ -1071,7 +1014,6 @@
       name: "radio",
       internalRoles: ["kRadioButton"],
       nameFrom: ["contents", "author"],
-      superclasses: ["input"],
       requiredAttributes: ["aria-checked"],
       nameRequired: true,
       childrenPresentational: true,
@@ -1081,7 +1023,6 @@
       name: "radiogroup",
       internalRoles: ["kRadioGroup"],
       nameFrom: ["author"],
-      superclasses: ["select"],
       mustContain: ["radio"],
       nameRequired: true
     },
@@ -1089,12 +1030,10 @@
       name: "range",
       abstract: true,
       nameFrom: ["author"],
-      superclasses: ["structure"],
     },
     {
       name: "region",
       nameFrom: ["author"],
-      superclasses: ["landmark"],
       nameRequired: true
     },
     {
@@ -1104,7 +1043,6 @@
     {
       name: "row",
       nameFrom: ["contents", "author"],
-      superclasses: ["group", "widget"],
       mustContain: ["cell", "columnheader", "gridcell", "rowheader"],
       scope: ["grid", "rowgroup", "table", "treegrid"],
     },
@@ -1112,7 +1050,6 @@
       name: "rowgroup",
       internalRoles: ["kRowGroup"],
       nameFrom: ["author"],
-      superclasses: ["structure"],
       mustContain: ["row"],
       scope: ["grid", "table", "treegrid"],
     },
@@ -1121,7 +1058,6 @@
       internalRoles: ["kRowHeader"],
       nameFrom: ["contents", "author"],
       scope: ["row"],
-      superclasses: ["cell", "gridcell", "sectionhead"],
       nameRequired: true
     },
     {
@@ -1132,7 +1068,6 @@
         "aria-controls", "aria-orientation", "aria-valuemax",
         "aria-valuemin", "aria-valuenow"
       ],
-      superclasses: ["range"],
       nameRequired: false,
       childrenPresentational: true,
       implicitValues: {
@@ -1142,38 +1077,32 @@
     },
     {
       name: "search",
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "searchbox",
       internalRoles: ["kSearchBox"],
       nameFrom: ["author"],
-      superclasses: ["textbox"],
       nameRequired: true
     },
     {
       name: "section",
       abstract: true,
-      superclasses: ["structure"],
     },
     {
       name: "sectionhead",
       abstract: true,
       nameFrom: ["contents", "author"],
-      superclasses: ["structure"],
     },
     {
       name: "select",
       abstract: true,
-      nameFrom: ["author"],
-      superclasses: ["composite", "group"]
+      nameFrom: ["author"]
     },
     {
       name: "separator",
       internalRoles: ["kSplitter"],
       nameFrom: ["author"],
-      superclasses: ["structure"],
       implicitValues: {
         "aria-orientation": "horizontal",
         "aria-valuemin": "0",
@@ -1185,7 +1114,6 @@
       nameFrom: ["author"],
       requiredAttributes:
           ["aria-valuemax", "aria-valuemin", "aria-valuenow"],
-      superclasses: ["input", "range"],
       nameRequired: true,
       childrenPresentational: true,
       // TODO(aboxhall): aria-valuenow default is halfway between
@@ -1201,43 +1129,36 @@
       nameFrom: ["author"],
       requiredAttributes:
           ["aria-valuemax", "aria-valuemin", "aria-valuenow"],
-      superclasses: ["composite", "input", "range"],
       nameRequired: true
     },
     {
       name: "status",
       nameFrom: ["author"],
-      superclasses: ["section"],
       implicitValues: {"aria-live": "polite", "aria-atomic": "true" }
     },
     {
       name: "strong",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "structure",
-      abstract: true,
-      superclasses: ["roletype"]
+      abstract: true
     },
     {
       name: "subscript",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "suggestion",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "superscript",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "switch", nameFrom: ["contents", "author"],
-      superclasses: ["checkbox"], requiredAttributes: ["aria-checked"],
+      requiredAttributes: ["aria-checked"],
       nameRequired: true, childrenPresentational: true,
       implicitValues: {"aria-checked": "false"}
     },
@@ -1245,14 +1166,12 @@
       name: "tab",
       nameFrom: ["contents", "author"],
       scope: ["tablist"],
-      superclasses: ["sectionhead", "widget"],
       childrenPresentational: true,
       implicitValues: {"aria-selected": "false"}
     },
     {
       name: "table",
       nameFrom: ["author"],
-      superclasses: ["section"],
       // TODO(aboxhall): Figure out how to express "rowgroup --> row"
       mustContain: ["row"],
       nameRequired: true
@@ -1261,7 +1180,6 @@
       name: "tablist",
       internalRoles: ["kTabList"],
       nameFrom: ["author"],
-      superclasses: ["composite"],
       mustContain: ["tab"],
       implicitValues: {"aria-orientation": "horizontal"}
     },
@@ -1269,49 +1187,41 @@
       name: "tabpanel",
       internalRoles: ["kTabPanel"],
       nameFrom: ["author"],
-      superclasses: ["section"],
       nameRequired: true
     },
     {
       name: "term",
-      nameFrom: ["prohibited"],
-      superclasses: ["section"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "time",
-      nameFrom: ["prohibited"],
-      superclasses: ["structure"]
+      nameFrom: ["prohibited"]
     },
     {
       name: "textbox",
       internalRoles: ["kTextField"],
       nameFrom: ["author"],
-      superclasses: ["input"],
       nameRequired: true
     },
     {
       name: "timer",
-      nameFrom: ["author"],
-      superclasses: ["status"]
+      nameFrom: ["author"]
     },
     {
       name: "toolbar",
       nameFrom: ["author"],
-      superclasses: ["group"],
       implicitValues: {"aria-orientation": "horizontal"
       }
     },
     {
       name: "tooltip",
       nameFrom: ["contents", "author"],
-      superclasses: ["section"],
       nameRequired: true
     },
     {
       name: "tree",
       nameFrom: ["author"],
       mustContain: ["group", "treeitem"],
-      superclasses: ["select"],
       nameRequired: true,
       implicitValues: {"aria-orientation": "vertical"
       }
@@ -1322,7 +1232,6 @@
       // TODO(aboxhall): Figure out how to express "rowgroup --> row"
       mustContain: ["row"],
       nameFrom: ["author"],
-      superclasses: ["grid", "tree"],
       nameRequired: true
     },
     {
@@ -1330,300 +1239,251 @@
       internalRoles: ["kTreeItem"],
       nameFrom: ["contents", "author"],
       scope: ["group", "tree"],
-      superclasses: ["listitem", "option"],
       nameRequired: true
     },
     {
       name: "widget",
-      abstract: true,
-      superclasses: ["roletype"]
+      abstract: true
     },
     {
       name: "window",
       abstract: true,
       nameFrom: ["author"],
-      superclasses: ["roletype"],
     },
     // In the Core-AAM for HTML
     {
       name: "sectionfooter",
       internalRoles: ["kSectionFooter"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "sectionheader",
       internalRoles: ["kSectionHeader"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
 
     // DPub-ARIA Module roles
     {
       name: "doc-abstract",
       internalRoles: ["kDocAbstract"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-acknowledgments",
       internalRoles: ["kDocAcknowledgments"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-afterword",
       internalRoles: ["kDocAfterword"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-appendix",
       internalRoles: ["kDocAppendix"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-backlink",
       internalRoles: ["kDocBackLink"],
-      nameFrom: ["contents", "author"],
-      superclasses: ["link"]
+      nameFrom: ["contents", "author"]
     },
     {
       name: "doc-biblioentry",
       internalRoles: ["kDocBiblioEntry"],
-      nameFrom: ["author"],
-      superclasses: ["listitem"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-bibliography",
       internalRoles: ["kDocBibliography"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-biblioref",
       internalRoles: ["kDocBiblioRef"],
-      nameFrom: ["contents", "author"],
-      superclasses: ["link"]
+      nameFrom: ["contents", "author"]
     },
     {
       name: "doc-chapter",
       internalRoles: ["kDocChapter"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-colophon",
       internalRoles: ["kDocColophon"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-conclusion",
       internalRoles: ["kDocConclusion"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-cover",
       internalRoles: ["kDocCover"],
-      nameFrom: ["author"],
-      superclasses: ["img"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-credit",
       internalRoles: ["kDocCredit"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-credits",
       internalRoles: ["kDocCredits"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-dedication",
       internalRoles: ["kDocDedication"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-endnote",
       internalRoles: ["kDocEndnote"],
-      nameFrom: ["author"],
-      superclasses: ["listitem"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-endnotes",
       internalRoles: ["kDocEndnotes"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-epigraph",
       internalRoles: ["kDocEpigraph"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-epilogue",
       internalRoles: ["kDocEpilogue"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-errata",
       internalRoles: ["kDocErrata"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-example",
       internalRoles: ["kDocExample"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-footnote",
       internalRoles: ["kDocFootnote"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-foreword",
       internalRoles: ["kDocForeword"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-glossary",
       internalRoles: ["kDocGlossary"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-glossref",
       internalRoles: ["kDocGlossRef"],
-      nameFrom: ["contents", "author"],
-      superclasses: ["link"]
+      nameFrom: ["contents", "author"]
     },
     {
       name: "doc-index",
       internalRoles: ["kDocIndex"],
-      nameFrom: ["author"],
-      superclasses: ["navigation"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-introduction",
       internalRoles: ["kDocIntroduction"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-noteref",
       internalRoles: ["kDocNoteRef"],
-      nameFrom: ["contents", "author"],
-      superclasses: ["link"]
+      nameFrom: ["contents", "author"]
     },
     {
       name: "doc-notice",
       internalRoles: ["kDocNotice"],
-      nameFrom: ["author"],
-      superclasses: ["note"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-pagebreak",
       internalRoles: ["kDocPageBreak"],
-      nameFrom: ["author"],
-      superclasses: ["separator"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-pagefooter",
       internalRoles: ["kDocPageFooter"],
-      nameFrom: ["author"],
-      superclasses: ["contentinfo"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-pageheader",
       internalRoles: ["kDocPageHeader"],
-      nameFrom: ["author"],
-      superclasses: ["banner"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-pagelist",
       internalRoles: ["kDocPageList"],
-      nameFrom: ["author"],
-      superclasses: ["navigation"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-part",
       internalRoles: ["kDocPart"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-preface",
       internalRoles: ["kDocPreface"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-prologue",
       internalRoles: ["kDocPrologue"],
-      nameFrom: ["author"],
-      superclasses: ["landmark"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-pullquote",
       internalRoles: ["kDocPullquote"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-qna",
       internalRoles: ["kDocQna"],
-      nameFrom: ["author"],
-      superclasses: ["section"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-subtitle",
       internalRoles: ["kDocSubtitle"],
-      nameFrom: ["contents", "author"],
-      superclasses: ["sectionhead"]
+      nameFrom: ["contents", "author"]
     },
     {
       name: "doc-tip",
       internalRoles: ["kDocTip"],
-      nameFrom: ["author"],
-      superclasses: ["note"]
+      nameFrom: ["author"]
     },
     {
       name: "doc-toc",
       internalRoles: ["kDocToc"],
-      nameFrom: ["author"],
-      superclasses: ["navigation"]
+      nameFrom: ["author"]
     },
 
     // Graphics-ARIA Module roles
     {
       name: "graphics-document",
       internalRoles: ["kGraphicsDocument"],
-      nameFrom: ["author"],
-      superclasses: ["document"]
+      nameFrom: ["author"]
     },
     {
       name: "graphics-object",
       internalRoles: ["kGraphicsObject"],
-      nameFrom: ["contents", "author"],
-      superclasses: ["group"]
+      nameFrom: ["contents", "author"]
     },
     {
       name: "graphics-symbol",
       internalRoles: ["kGraphicsSymbol"],
-      nameFrom: ["author"],
-      superclasses: ["img"]
+      nameFrom: ["author"]
     }
   ]
 }
