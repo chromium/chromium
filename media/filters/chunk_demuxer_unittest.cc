@@ -5192,6 +5192,20 @@ TEST_F(ChunkDemuxerTest, HlsEndOfStreamFlushErrorWithMultipleSources) {
 }
 #endif
 
+// Verifies that DisableCanChangeType() causes CanChangeType() to return false
+// for an otherwise supported MIME type and codec.
+TEST_F(ChunkDemuxerTest, DisableCanChangeType) {
+  EXPECT_CALL(*this, DemuxerOpened());
+  demuxer_->Initialize(&host_,
+                       base::BindOnce(&ChunkDemuxerTest::DemuxerInitialized,
+                                      base::Unretained(this)));
+  ASSERT_EQ(AddId(kSourceId, "video/webm", "vp8"), ChunkDemuxer::kOk);
+  EXPECT_TRUE(demuxer_->CanChangeType(kSourceId, "video/webm", "vp9"));
+
+  demuxer_->DisableCanChangeType();
+  EXPECT_FALSE(demuxer_->CanChangeType(kSourceId, "video/webm", "vp9"));
+}
+
 // TODO(servolk): Add a unit test with multiple audio/video tracks using the
 // same codec type in a single SourceBufferState, when WebM parser supports
 // multiple tracks. crbug.com/646900

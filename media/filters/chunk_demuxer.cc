@@ -902,6 +902,7 @@ void ChunkDemuxer::OnTracksChanged(DemuxerStream::Type track_type,
 }
 
 void ChunkDemuxer::DisableCanChangeType() {
+  base::AutoLock auto_lock(lock_);
   supports_change_type_ = false;
 }
 

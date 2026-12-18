@@ -608,7 +608,10 @@ class MEDIA_EXPORT ChunkDemuxer : public Demuxer {
   std::map<MediaTrack::Id, raw_ptr<ChunkDemuxerStream>>
       track_id_to_demux_stream_map_;
 
-  bool supports_change_type_ = true;
+  // Guarded by `lock_` because DisableCanChangeType() is called on the main
+  // thread while CanChangeType() may be called concurrently on a worker thread
+  // (e.g. with MSE-in-Workers).
+  bool supports_change_type_ GUARDED_BY(lock_) = true;
 };
 
 }  // namespace media
