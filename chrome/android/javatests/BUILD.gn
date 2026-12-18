@@ -17,11 +17,6 @@ android_library("chrome_test_java_helper") {
     "//chrome/android/feed/core/javatests/src/org/chromium/chrome/browser/feed/v2/TestFeedServer.java",
     "src/org/chromium/chrome/browser/MockSafeBrowsingApiHandler.java",
     "src/org/chromium/chrome/browser/ViewportTestUtils.java",
-
-    # TODO: This is a test file that's used by another test file
-    # BookmarkEditTest.java which is in a different package.
-    # We should try to remove this dependency if possible.
-    "//chrome/browser/bookmarks/android/javatests/src/org/chromium/chrome/browser/bookmarks/BookmarkModelTest.java",
     "src/org/chromium/chrome/browser/browserservices/TrustedWebActivityTestUtil.java",
     "src/org/chromium/chrome/browser/compositor/layouts/MockLayoutHost.java",
     "src/org/chromium/chrome/browser/customtabs/IncognitoCustomTabActivityTestRule.java",
@@ -555,13 +550,6 @@ android_library("chrome_test_java_org.chromium.chrome.browser.app") {
     "src/org/chromium/chrome/browser/app/appmenu/OverviewAppMenuTest.java",
     "src/org/chromium/chrome/browser/app/appmenu/TabbedAppMenuPTTest.java",
     "src/org/chromium/chrome/browser/app/appmenu/TabbedAppMenuTest.java",
-    "src/org/chromium/chrome/browser/app/bookmarks/BookmarkEditDesktopTest.java",
-    "src/org/chromium/chrome/browser/app/bookmarks/BookmarkEditTest.java",
-    "src/org/chromium/chrome/browser/app/bookmarks/BookmarkFolderPickerActivityTest.java",
-    "src/org/chromium/chrome/browser/app/bookmarks/BookmarkTabletTest.java",
-    "src/org/chromium/chrome/browser/app/bookmarks/BookmarkTest.java",
-    "src/org/chromium/chrome/browser/app/bookmarks/PartnerBookmarkTest.java",
-    "src/org/chromium/chrome/browser/app/bookmarks/ReadingListTest.java",
     "src/org/chromium/chrome/browser/app/edge_to_edge/EdgeToEdgeInstrumentationTest.java",
     "src/org/chromium/chrome/browser/app/edge_to_edge/EdgeToEdgePTTest.java",
     "src/org/chromium/chrome/browser/app/flags/ChromeCachedFlagsTest.java",
@@ -581,7 +569,6 @@ android_library("chrome_test_java_org.chromium.chrome.browser.app") {
     ":chrome_test_java_helper",
     ":chrome_test_java_org.chromium.chrome.browser.tabmodel",
     "//chrome/browser/ntp_customization:java",
-    "//ui/accessibility:ui_accessibility_test_support_java",
   ]
 }
 
