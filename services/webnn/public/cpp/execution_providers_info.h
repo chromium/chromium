@@ -101,6 +101,13 @@ struct EpWorkarounds {
   // indices to their equivalent non-negative value.
   bool gather_scatter_indices_require_nonnegative = false;
 
+  // Some EPs mishandle a grouped ConvTranspose whose groups equals the input
+  // channel count (one input channel per group) when a group has more than one
+  // output channel, i.e. a depthwise ConvTranspose with a depth multiplier
+  // greater than 1. When set, the graph builder rejects such a ConvTranspose
+  // with a NotSupportedError.
+  bool conv_transpose2d_depthwise_multiplier_unsupported = false;
+
   // Whether the EP may report the NPU driver version in legacy concatenated
   // format (e.g., "1004404") instead of 4-part dot-separated format. This is
   // a per-EP reporting format statement queried directly by
@@ -112,6 +119,8 @@ struct EpWorkarounds {
     resample2d_limit_to_nchw |= other.resample2d_limit_to_nchw;
     gather_scatter_indices_require_nonnegative |=
         other.gather_scatter_indices_require_nonnegative;
+    conv_transpose2d_depthwise_multiplier_unsupported |=
+        other.conv_transpose2d_depthwise_multiplier_unsupported;
     return *this;
   }
 };
@@ -241,6 +250,7 @@ inline constexpr auto kKnownEPs = base::MakeFixedFlatMap<std::string_view,
                 {
                     .resample2d_limit_to_nchw = true,
                     .gather_scatter_indices_require_nonnegative = true,
+                    .conv_transpose2d_depthwise_multiplier_unsupported = true,
                     // The OpenVINO EP currently reports NPU driver versions in
                     // legacy concatenated format (e.g., "1004404").
                     .npu_concatenated_driver_version = true,

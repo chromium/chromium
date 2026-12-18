@@ -283,7 +283,8 @@ class GraphBuilderOrt {
   void AddCastOperation(const mojom::ElementWiseUnary& cast);
   void AddClampOperation(const mojom::Clamp& clamp);
   void AddConcatOperation(const mojom::Concat& concat);
-  void AddConv2dOperation(const mojom::Conv2d& conv2d);
+  base::expected<void, mojom::ErrorPtr> AddConv2dOperation(
+      const mojom::Conv2d& conv2d);
   void AddCumulativeSumOperation(const mojom::CumulativeSum& cumulative_sum);
   template <typename T>
     requires(std::is_same_v<T, mojom::DequantizeLinear> ||

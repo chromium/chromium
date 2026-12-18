@@ -1191,7 +1191,8 @@ void GraphBuilderOrt::AddCastOperation(const mojom::ElementWiseUnary& cast) {
   AddCastNode(node_name, input, output, WebnnToOnnxDataType(output_data_type));
 }
 
-void GraphBuilderOrt::AddConv2dOperation(const mojom::Conv2d& conv2d) {
+base::expected<void, mojom::ErrorPtr> GraphBuilderOrt::AddConv2dOperation(
+    const mojom::Conv2d& conv2d) {
   const std::string node_name = GenerateNodeName(conv2d.label);
   const std::string input = GetOperandNameById(conv2d.input_operand_id);
   const std::string filter = GetOperandNameById(conv2d.filter_operand_id);
@@ -1202,6 +1203,29 @@ void GraphBuilderOrt::AddConv2dOperation(const mojom::Conv2d& conv2d) {
       GetOperand(conv2d.input_operand_id).descriptor));
   CHECK(data_type_limits.conv2d_input.Supports(
       GetOperand(conv2d.filter_operand_id).descriptor));
+
+  if (conv2d.kind == mojom::Conv2d::Kind::kTransposed &&
+      ep_workarounds_.conv_transpose2d_depthwise_multiplier_unsupported) {
+    // The ORT context uses kNchw input layout and WebNN passes convTranspose2d
+    // filters as iohw, so the input channels are `input_shape[1]` and the
+    // output channels per group are `filter_shape[1]`.
+    const std::vector<uint32_t>& input_shape =
+        GetOperand(conv2d.input_operand_id).descriptor.shape();
+    const std::vector<uint32_t>& filter_shape =
+        GetOperand(conv2d.filter_operand_id).descriptor.shape();
+    // TODO(crbug.com/595280269): Remove once the OpenVINO NPU compiler fix
+    // ships.
+    if (conv2d.groups > 1 && input_shape[1] == conv2d.groups &&
+        filter_shape[1] > 1) {
+      return base::unexpected(mojom::Error::New(
+          mojom::Error::Code::kNotSupportedError,
+          ErrorWithLabel(conv2d.label,
+                         "Unsupported convTranspose2d with groups equal to "
+                         "the input channels and more than one output channel "
+                         "per group.")));
+    }
+  }
+
   std::vector<const char*> inputs = {input.c_str(), filter.c_str()};
   std::string bias;
   if (conv2d.bias_operand_id.has_value()) {
@@ -1284,6 +1308,7 @@ void GraphBuilderOrt::AddConv2dOperation(const mojom::Conv2d& conv2d) {
                             attributes);
       break;
   }
+  return base::ok();
 }
 
 void GraphBuilderOrt::AddCumulativeSumOperation(
@@ -3332,7 +3357,7 @@ GraphBuilderOrt::BuildModel() {
         break;
       }
       case mojom::Operation::Tag::kConv2d: {
-        AddConv2dOperation(*operation->get_conv2d());
+        RETURN_IF_ERROR(AddConv2dOperation(*operation->get_conv2d()));
         break;
       }
       case mojom::Operation::Tag::kCumulativeSum: {
