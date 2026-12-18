@@ -589,7 +589,8 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
                     InputMuteChangeMethod method,
                     CrasAudioHandler::AudioSettingsChangeSource source);
 
-  // Mutes or unmutes audio input device by security curtain
+  // Mutes audio input while the security curtain is active, restoring the
+  // previous mute state when unlocked.
   void SetInputMuteLockedBySecurityCurtain(bool mute);
 
   // Switches active audio device to |device|. |activate_by| indicates why
@@ -854,6 +855,9 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
 
   // Sets input mute state to |mute_on| internally.
   void SetInputMuteInternal(bool mute_on);
+
+  // Applies `mute_on` and notifies observers if `input_mute_on_` changed.
+  void ApplyInputMute(bool mute_on, InputMuteChangeMethod method);
 
   // Calls CRAS over D-Bus to get nodes data.
   void GetNodes();
@@ -1154,6 +1158,10 @@ class COMPONENT_EXPORT(CHROMEOS_ASH_COMPONENTS_AUDIO) CrasAudioHandler
   bool output_mute_forced_by_policy_ = false;
   bool output_mute_forced_by_security_curtain_ = false;
   bool input_mute_forced_by_security_curtain_ = false;
+  // Input mute state to restore when `input_mute_forced_by_security_curtain_`
+  // is cleared. Captures `input_mute_on_` on curtain entry and records mute
+  // requests received while the curtain is active.
+  bool input_mute_on_security_curtain_exit_ = false;
 
   // Audio output channel counts.
   int32_t output_channels_ = 2;

@@ -34,6 +34,7 @@ class ASH_EXPORT MicrophonePrivacySwitchController
       bool mute_on,
       CrasAudioHandler::InputMuteChangeMethod method) override;
   void OnInputMutedByMicrophoneMuteSwitchChanged(bool muted) override;
+  void OnInputMutedBySecurityCurtainChanged(bool muted) override;
   void OnNumberOfInputStreamsWithPermissionChanged() override;
 
   // SessionObserver:
@@ -62,6 +63,7 @@ class ASH_EXPORT MicrophonePrivacySwitchController
   size_t input_stream_count_ = 0;
   bool mic_mute_on_ = false;
   bool mic_muted_by_mute_switch_ = false;
+  bool mic_muted_by_security_curtain_ = false;
   std::unique_ptr<PrefChangeRegistrar> pref_change_registrar_;
 
   PrefService* prefs();

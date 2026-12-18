@@ -83,6 +83,30 @@ class FakeSensorDisabledNotificationDelegate
   std::vector<std::u16string> apps_accessing_microphone_;
 };
 
+class ScopedInputMuteObserver : public CrasAudioHandler::AudioObserver {
+ public:
+  ScopedInputMuteObserver() { CrasAudioHandler::Get()->AddAudioObserver(this); }
+  ScopedInputMuteObserver(const ScopedInputMuteObserver&) = delete;
+  ScopedInputMuteObserver& operator=(const ScopedInputMuteObserver&) = delete;
+  ~ScopedInputMuteObserver() override {
+    CrasAudioHandler::Get()->RemoveAudioObserver(this);
+  }
+
+  // CrasAudioHandler::AudioObserver:
+  void OnInputMuteChanged(
+      bool mute_on,
+      CrasAudioHandler::InputMuteChangeMethod method) override {
+    if (!mute_on) {
+      ++unmute_count_;
+    }
+  }
+
+  int unmute_count() const { return unmute_count_; }
+
+ private:
+  int unmute_count_ = 0;
+};
+
 class MockNewWindowDelegate : public testing::NiceMock<TestNewWindowDelegate> {
  public:
   // TestNewWindowDelegate:
@@ -340,6 +364,97 @@ TEST_P(PrivacyHubMicrophoneControllerTest, LaunchAppUsingMicrophone) {
   UnMuteMicrophone();
 
   EXPECT_FALSE(IsAnyMicNotificationVisible());
+}
+
+TEST_P(PrivacyHubMicrophoneControllerTest,
+       SecurityCurtainPreservesUserMicrophonePref) {
+  auto* const audio_handler = CrasAudioHandler::Get();
+  // When microphone access is disabled, ending the security curtain must keep
+  // `kUserMicrophoneAllowed` false and the input muted.
+  SetUserPref(/*allowed=*/false);
+  ASSERT_TRUE(audio_handler->IsInputMuted());
+
+  audio_handler->SetInputMuteLockedBySecurityCurtain(true);
+  EXPECT_FALSE(GetUserPref());
+  EXPECT_TRUE(audio_handler->IsInputMuted());
+
+  ScopedInputMuteObserver mute_observer;
+  audio_handler->SetInputMuteLockedBySecurityCurtain(false);
+  EXPECT_EQ(mute_observer.unmute_count(), 0);
+  EXPECT_FALSE(GetUserPref());
+  EXPECT_TRUE(audio_handler->IsInputMuted());
+
+  // When microphone access is enabled, the security curtain mutes input
+  // without flipping `kUserMicrophoneAllowed` and restores unmuted on exit.
+  SetUserPref(/*allowed=*/true);
+  ASSERT_FALSE(audio_handler->IsInputMuted());
+
+  audio_handler->SetInputMuteLockedBySecurityCurtain(true);
+  EXPECT_TRUE(GetUserPref());
+  EXPECT_TRUE(audio_handler->IsInputMuted());
+
+  audio_handler->SetInputMuteLockedBySecurityCurtain(false);
+  EXPECT_TRUE(GetUserPref());
+  EXPECT_FALSE(audio_handler->IsInputMuted());
+}
+
+TEST_P(PrivacyHubMicrophoneControllerTest,
+       SecurityCurtainExitEnforcesActiveUserPrefAfterUserSwitch) {
+  auto* const audio_handler = CrasAudioHandler::Get();
+  const AccountId user1_account_id =
+      Shell::Get()->session_controller()->GetActiveAccountId();
+  const AccountId user2_account_id = SimulateUserLogin(
+      {.account_id = AccountId::FromUserEmail("curtain-other@user.test")});
+  SetUserPref(/*allowed=*/false);
+  ASSERT_TRUE(audio_handler->IsInputMuted());
+
+  SwitchActiveUser(user1_account_id);
+  SetUserPref(/*allowed=*/true);
+  ASSERT_FALSE(audio_handler->IsInputMuted());
+
+  // Start the security curtain while user 1 has the microphone enabled, switch
+  // to user 2 (microphone disabled), and end the security curtain.
+  audio_handler->SetInputMuteLockedBySecurityCurtain(true);
+  SwitchActiveUser(user2_account_id);
+  EXPECT_FALSE(GetUserPref());
+
+  ScopedInputMuteObserver mute_observer;
+  audio_handler->SetInputMuteLockedBySecurityCurtain(false);
+  EXPECT_EQ(mute_observer.unmute_count(), 0);
+  EXPECT_FALSE(GetUserPref());
+  EXPECT_TRUE(audio_handler->IsInputMuted());
+
+  // Start the security curtain while user 2 has the microphone disabled, switch
+  // to user 1 (microphone enabled), and end the security curtain. The
+  // microphone stays muted during the curtain and unmutes on exit via
+  // `OnInputMutedBySecurityCurtainChanged()`.
+  audio_handler->SetInputMuteLockedBySecurityCurtain(true);
+  SwitchActiveUser(user1_account_id);
+  EXPECT_TRUE(GetUserPref());
+  EXPECT_TRUE(audio_handler->IsInputMuted());
+
+  audio_handler->SetInputMuteLockedBySecurityCurtain(false);
+  EXPECT_TRUE(GetUserPref());
+  EXPECT_FALSE(audio_handler->IsInputMuted());
+}
+
+TEST_P(PrivacyHubMicrophoneControllerTest,
+       SecurityCurtainExitUnmutesWhenPrefAllowedDuringCurtain) {
+  auto* const audio_handler = CrasAudioHandler::Get();
+  SetUserPref(/*allowed=*/false);
+  ASSERT_TRUE(audio_handler->IsInputMuted());
+
+  // Flip `kUserMicrophoneAllowed` to true while the security curtain is active.
+  // Input stays muted during the curtain and unmutes on exit via
+  // `OnInputMutedBySecurityCurtainChanged()`.
+  audio_handler->SetInputMuteLockedBySecurityCurtain(true);
+  SetUserPref(/*allowed=*/true);
+  EXPECT_TRUE(GetUserPref());
+  EXPECT_TRUE(audio_handler->IsInputMuted());
+
+  audio_handler->SetInputMuteLockedBySecurityCurtain(false);
+  EXPECT_TRUE(GetUserPref());
+  EXPECT_FALSE(audio_handler->IsInputMuted());
 }
 
 TEST_P(PrivacyHubMicrophoneControllerTest,

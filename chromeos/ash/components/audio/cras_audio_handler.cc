@@ -1265,14 +1265,13 @@ void CrasAudioHandler::SetOutputMuteLockedBySecurityCurtain(bool mute_on) {
 
 void CrasAudioHandler::SetInputMute(bool mute_on,
                                     InputMuteChangeMethod method) {
-  const bool old_mute_on = input_mute_on_;
-  SetInputMuteInternal(mute_on);
-
-  if (old_mute_on != input_mute_on_) {
-    for (auto& observer : observers_) {
-      observer.OnInputMuteChanged(input_mute_on_, method);
-    }
+  // Record mute requests made while the security curtain holds input mute so
+  // exiting the curtain stays muted instead of briefly unmuting.
+  if (mute_on && input_mute_forced_by_security_curtain_) {
+    input_mute_on_security_curtain_exit_ = true;
   }
+
+  ApplyInputMute(mute_on, method);
 }
 
 void CrasAudioHandler::SetInputMute(
@@ -1289,8 +1288,13 @@ void CrasAudioHandler::SetInputMuteLockedBySecurityCurtain(bool mute_on) {
     return;
   }
 
+  if (mute_on) {
+    input_mute_on_security_curtain_exit_ = input_mute_on_;
+  }
+
   input_mute_forced_by_security_curtain_ = mute_on;
-  SetInputMute(mute_on, InputMuteChangeMethod::kOther);
+  ApplyInputMute(mute_on ? true : input_mute_on_security_curtain_exit_,
+                 InputMuteChangeMethod::kOther);
 
   for (auto& observer : observers_) {
     observer.OnInputMutedBySecurityCurtainChanged(mute_on);
@@ -1989,6 +1993,18 @@ void CrasAudioHandler::SetInputMuteInternal(bool mute_on) {
 
   input_mute_on_ = mute_on;
   CrasAudioClient::Get()->SetInputMute(mute_on);
+}
+
+void CrasAudioHandler::ApplyInputMute(bool mute_on,
+                                      InputMuteChangeMethod method) {
+  const bool old_mute_on = input_mute_on_;
+  SetInputMuteInternal(mute_on);
+
+  if (old_mute_on != input_mute_on_) {
+    for (auto& observer : observers_) {
+      observer.OnInputMuteChanged(input_mute_on_, method);
+    }
+  }
 }
 
 void CrasAudioHandler::GetNodes() {

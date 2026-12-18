@@ -51,7 +51,9 @@ MicrophonePrivacySwitchController::MicrophonePrivacySwitchController()
     : input_stream_count_(CountActiveInputStreams()),
       mic_mute_on_(CrasAudioHandler::Get()->IsInputMuted()),
       mic_muted_by_mute_switch_(
-          CrasAudioHandler::Get()->input_muted_by_microphone_mute_switch()) {
+          CrasAudioHandler::Get()->input_muted_by_microphone_mute_switch()),
+      mic_muted_by_security_curtain_(
+          CrasAudioHandler::Get()->IsInputMutedBySecurityCurtain()) {
   Shell::Get()->session_controller()->AddObserver(this);
   CrasAudioHandler::Get()->AddAudioObserver(this);
 }
@@ -99,12 +101,24 @@ bool MicrophonePrivacySwitchController::IsMicrophoneUsageAllowed() const {
 void MicrophonePrivacySwitchController::OnInputMuteChanged(
     bool mute_on,
     CrasAudioHandler::InputMuteChangeMethod method) {
+  auto* const audio_handler = CrasAudioHandler::Get();
   mic_mute_on_ = mute_on;
   mic_muted_by_mute_switch_ =
-      CrasAudioHandler::Get()->input_muted_by_microphone_mute_switch();
+      audio_handler->input_muted_by_microphone_mute_switch();
 
   if (!mic_mute_on_) {
     SetMicrophoneNotificationVisible(false);
+  }
+
+  // Do not overwrite `prefs::kUserMicrophoneAllowed` with temporary mute
+  // transitions driven by the security curtain.
+  // `IsInputMutedBySecurityCurtain()` covers curtain entry (set before
+  // `OnInputMuteChanged()`), while `mic_muted_by_security_curtain_` covers
+  // curtain exit (cleared afterwards in
+  // `OnInputMutedBySecurityCurtainChanged()`).
+  if (mic_muted_by_security_curtain_ ||
+      audio_handler->IsInputMutedBySecurityCurtain()) {
+    return;
   }
 
   PrefService* const pref_service = prefs();
@@ -167,6 +181,14 @@ void MicrophonePrivacySwitchController::
   }
 }
 
+void MicrophonePrivacySwitchController::OnInputMutedBySecurityCurtainChanged(
+    bool muted) {
+  mic_muted_by_security_curtain_ = muted;
+  if (!muted && pref_change_registrar_) {
+    SetSystemMute();
+  }
+}
+
 void MicrophonePrivacySwitchController::
     OnNumberOfInputStreamsWithPermissionChanged() {
   if (features::IsVideoConferenceEnabled()) {
@@ -198,8 +220,12 @@ void MicrophonePrivacySwitchController::SetSystemMute() {
   const bool microphone_allowed = pref_change_registrar_->prefs()->GetBoolean(
       prefs::kUserMicrophoneAllowed);
   const bool microphone_muted = !microphone_allowed;
-  if (CrasAudioHandler::Get()->IsInputMuted() != microphone_muted) {
-    CrasAudioHandler::Get()->SetInputMute(
+  auto* const audio_handler = CrasAudioHandler::Get();
+  // Forward a muted preference while curtained so `CrasAudioHandler` keeps
+  // input muted when the security curtain ends without bouncing through unmute.
+  if (audio_handler->IsInputMuted() != microphone_muted ||
+      (microphone_muted && audio_handler->IsInputMutedBySecurityCurtain())) {
+    audio_handler->SetInputMute(
         microphone_muted, CrasAudioHandler::InputMuteChangeMethod::kOther);
   }
 }
