@@ -22,19 +22,10 @@
 namespace performance_manager::user_tuning::prefs {
 
 bool IsForceForegroundPriorityForAllTabsEnabled(PrefService* pref_service) {
-  if (base::FeatureList::IsEnabled(
-          features::kForceForegroundPriorityForAllTabs)) {
-    return true;
-  }
-#if !BUILDFLAG(IS_ANDROID)
-  // `ForceForegroundPriorityForAllTabs` is not supported and its pref is not
-  // registered on Android.
-  if (pref_service &&
-      pref_service->GetBoolean(kForceForegroundPriorityForAllTabs)) {
-    return true;
-  }
-#endif
-  return false;
+  return base::FeatureList::IsEnabled(
+             features::kForceForegroundPriorityForAllTabs) ||
+         (pref_service &&
+          pref_service->GetBoolean(kForceForegroundPriorityForAllTabs));
 }
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
@@ -59,8 +50,8 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   registry->RegisterTimePref(kPerformanceInterventionNotificationLastShown,
                              base::Time());
   registry->RegisterListPref(kPerformanceInterventionNotificationAcceptHistory);
-  registry->RegisterBooleanPref(kForceForegroundPriorityForAllTabs, false);
 #endif
+  registry->RegisterBooleanPref(kForceForegroundPriorityForAllTabs, false);
 }
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {

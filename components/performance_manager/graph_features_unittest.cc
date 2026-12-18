@@ -7,6 +7,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/performance_manager/embedder/performance_manager_lifetime.h"
+#include "components/performance_manager/priority/force_foreground_voter.h"
 #include "components/performance_manager/priority/force_foreground_voter_for_urls.h"
 #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
 #include "components/performance_manager/public/execution_context/execution_context_registry.h"
@@ -99,6 +100,9 @@ TEST_F(GraphFeaturesTest,
   {
     PerformanceManagerLifetime performance_manager_lifetime(
         GraphFeatures::WithDefault(), base::DoNothing(), &prefs);
+    EXPECT_EQ(priority::ForceForegroundVoter::GetFromGraph(
+                  PerformanceManager::GetGraph()),
+              nullptr);
     EXPECT_NE(priority::ForceForegroundVoterForUrls::GetFromGraph(
                   PerformanceManager::GetGraph()),
               nullptr);
@@ -107,10 +111,31 @@ TEST_F(GraphFeaturesTest,
     PerformanceManagerLifetime performance_manager_lifetime(
         GraphFeatures::WithDefault(), base::DoNothing(),
         /*pref_service=*/nullptr);
+    EXPECT_EQ(priority::ForceForegroundVoter::GetFromGraph(
+                  PerformanceManager::GetGraph()),
+              nullptr);
     EXPECT_NE(priority::ForceForegroundVoterForUrls::GetFromGraph(
                   PerformanceManager::GetGraph()),
               nullptr);
   }
+}
+
+TEST_F(
+    GraphFeaturesTest,
+    PerformanceManagerLifetimeRegistersForceForegroundVoterWhenAllTabsPrefEnabled) {
+  TestingPrefServiceSimple prefs;
+  user_tuning::prefs::RegisterLocalStatePrefs(prefs.registry());
+  prefs.SetBoolean(user_tuning::prefs::kForceForegroundPriorityForAllTabs,
+                   true);
+
+  PerformanceManagerLifetime performance_manager_lifetime(
+      GraphFeatures::WithDefault(), base::DoNothing(), &prefs);
+  EXPECT_NE(priority::ForceForegroundVoter::GetFromGraph(
+                PerformanceManager::GetGraph()),
+            nullptr);
+  EXPECT_EQ(priority::ForceForegroundVoterForUrls::GetFromGraph(
+                PerformanceManager::GetGraph()),
+            nullptr);
 }
 
 TEST(GraphFeaturesFeatureFlagTest,
@@ -122,6 +147,9 @@ TEST(GraphFeaturesFeatureFlagTest,
   user_tuning::prefs::RegisterLocalStatePrefs(prefs.registry());
   PerformanceManagerLifetime performance_manager_lifetime(
       GraphFeatures::WithDefault(), base::DoNothing(), &prefs);
+  EXPECT_NE(priority::ForceForegroundVoter::GetFromGraph(
+                PerformanceManager::GetGraph()),
+            nullptr);
   EXPECT_EQ(priority::ForceForegroundVoterForUrls::GetFromGraph(
                 PerformanceManager::GetGraph()),
             nullptr);

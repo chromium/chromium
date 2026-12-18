@@ -119,6 +119,8 @@ inline constexpr char kPerformanceInterventionNotificationAcceptHistory[] =
 // priority.
 bool IsForceForegroundPriorityForAllTabsEnabled(PrefService* pref_service);
 
+// Registers local-state preferences. Desktop-only preferences are omitted on
+// Android.
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);

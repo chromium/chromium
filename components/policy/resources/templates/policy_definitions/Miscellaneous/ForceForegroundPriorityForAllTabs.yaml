@@ -15,12 +15,13 @@ desc: |-
 
   If this policy is set to Disabled or not set, the browser determines priority
   based on standard heuristics (e.g., deprioritizing content that is not
-  visible, not playing audio, not participating in video calls...).
+  visible, not playing audio, not participating in video calls…).
 
 owners:
 - mdanowski@google.com
 - file://components/performance_manager/OWNERS
 supported_on:
+- android:162-
 - chrome.*:146-
 - chrome_os:146-
 features:

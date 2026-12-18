@@ -14,6 +14,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.os.Bundle;
 
@@ -161,6 +162,43 @@ public class CombinedPolicyProviderTest {
         Bundle b = new Bundle();
         CombinedPolicyProvider.get().onSettingsAvailable(0, b);
         CombinedPolicyProvider.get().onSettingsAvailable(1, b);
+        verify(mCombinedPolicyConverterJniMock, times(2)).flushPolicies(NATIVE_POINTER);
+    }
+
+    @Test
+    public void testCacheForceForegroundPriorityForAllTabs() {
+        when(mPolicyMap.getIntValue(anyString())).thenReturn(null);
+        when(mPolicyMap.getBooleanValue(anyString())).thenReturn(null);
+        when(mPolicyMap.getStringValue(anyString())).thenReturn(null);
+        when(mPolicyMap.getListValueAsString(anyString())).thenReturn(null);
+
+        PolicyCacheUpdater.cachePolicies(mPolicyMap);
+        PolicyCache.get().setReadableForTesting(true);
+        CombinedPolicyProvider.linkNative(NATIVE_POINTER, mPolicyConverter);
+        verify(mPolicyConverter, never()).setPolicy(anyString(), any());
+        verify(mCombinedPolicyConverterJniMock, never()).flushPolicies(NATIVE_POINTER);
+
+        when(mPolicyMap.getBooleanValue("ForceForegroundPriorityForAllTabs")).thenReturn(true);
+        PolicyCacheUpdater.cachePolicies(mPolicyMap);
+        CombinedPolicyProvider.setForTesting(new CombinedPolicyProvider());
+        PolicyCache.get().setReadableForTesting(true);
+        CombinedPolicyProvider.linkNative(NATIVE_POINTER, mPolicyConverter);
+        verify(mPolicyConverter).setPolicy("ForceForegroundPriorityForAllTabs", true);
+        verify(mCombinedPolicyConverterJniMock, times(1)).flushPolicies(NATIVE_POINTER);
+
+        when(mPolicyMap.getBooleanValue("ForceForegroundPriorityForAllTabs")).thenReturn(false);
+        PolicyCacheUpdater.cachePolicies(mPolicyMap);
+        CombinedPolicyProvider.setForTesting(new CombinedPolicyProvider());
+        PolicyCache.get().setReadableForTesting(true);
+        CombinedPolicyProvider.linkNative(NATIVE_POINTER, mPolicyConverter);
+        verify(mPolicyConverter).setPolicy("ForceForegroundPriorityForAllTabs", false);
+        verify(mCombinedPolicyConverterJniMock, times(2)).flushPolicies(NATIVE_POINTER);
+
+        when(mPolicyMap.getBooleanValue("ForceForegroundPriorityForAllTabs")).thenReturn(null);
+        PolicyCacheUpdater.cachePolicies(mPolicyMap);
+        CombinedPolicyProvider.setForTesting(new CombinedPolicyProvider());
+        PolicyCache.get().setReadableForTesting(true);
+        CombinedPolicyProvider.linkNative(NATIVE_POINTER, mPolicyConverter);
         verify(mCombinedPolicyConverterJniMock, times(2)).flushPolicies(NATIVE_POINTER);
     }
 

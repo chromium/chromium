@@ -123,47 +123,41 @@ TEST_F(MemorySaverModePrefMigrationTest, MigrateMultiStateModePref) {
 }
 
 TEST(ForceForegroundPriorityPrefTest, IsEnabledForAllTabs) {
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, `RegisterLocalStatePrefs()` registers Memory Saver prefs, while
-  // desktop-only local-state prefs remain unregistered.
+  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(nullptr));
+
   TestingPrefServiceSimple pref_service;
   RegisterLocalStatePrefs(pref_service.registry());
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, `RegisterLocalStatePrefs()` registers Memory Saver and
+  // `ForceForegroundPriorityForAllTabs` prefs, while desktop-only local-state
+  // prefs remain unregistered.
   EXPECT_NE(pref_service.FindPreference(kMemorySaverModeState), nullptr);
   EXPECT_NE(pref_service.FindPreference(kMemorySaverModeAggressiveness),
             nullptr);
-  EXPECT_EQ(pref_service.FindPreference(kTabFreezingEnabled), nullptr);
-  EXPECT_EQ(pref_service.FindPreference(kForceForegroundPriorityForAllTabs),
+  EXPECT_NE(pref_service.FindPreference(kForceForegroundPriorityForAllTabs),
             nullptr);
+  EXPECT_EQ(pref_service.FindPreference(kTabFreezingEnabled), nullptr);
   EXPECT_EQ(pref_service.FindPreference(kBatterySaverModeState), nullptr);
   EXPECT_EQ(pref_service.FindPreference(kDiscardRingTreatmentEnabled), nullptr);
   EXPECT_EQ(
       pref_service.FindPreference(kPerformanceInterventionNotificationEnabled),
       nullptr);
-
-  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
   EXPECT_EQ(GetCurrentBatterySaverModeState(&pref_service),
             BatterySaverModeState::kDisabled);
-
-  base::test::ScopedFeatureList feature_list(
-      features::kForceForegroundPriorityForAllTabs);
-  EXPECT_TRUE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
-#else
-  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(nullptr));
-
-  TestingPrefServiceSimple pref_service;
-  RegisterLocalStatePrefs(pref_service.registry());
-  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
-
-  pref_service.SetBoolean(kForceForegroundPriorityForAllTabs, true);
-  EXPECT_TRUE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
-
-  pref_service.SetBoolean(kForceForegroundPriorityForAllTabs, false);
-  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
-
-  base::test::ScopedFeatureList feature_list(
-      features::kForceForegroundPriorityForAllTabs);
-  EXPECT_TRUE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
 #endif
+  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+
+  pref_service.SetManagedPref(kForceForegroundPriorityForAllTabs,
+                              base::Value(true));
+  EXPECT_TRUE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+
+  pref_service.SetManagedPref(kForceForegroundPriorityForAllTabs,
+                              base::Value(false));
+  EXPECT_FALSE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
+
+  base::test::ScopedFeatureList feature_list(
+      features::kForceForegroundPriorityForAllTabs);
+  EXPECT_TRUE(IsForceForegroundPriorityForAllTabsEnabled(&pref_service));
 }
 
 }  // namespace performance_manager::user_tuning::prefs
