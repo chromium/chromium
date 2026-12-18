@@ -6,15 +6,23 @@
 
 #include <atomic>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/containers/span.h"
 #include "base/memory/platform_shared_memory_handle.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/shared_memory_mapper.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/tracing/test_trace_processor.h"
+#include "base/test/tracing/trace_test_utils.h"
+#include "base/trace_event/trace_event.h"
 #include "components/performance_manager/embedder/scoped_global_scenario_memory.h"
+#include "components/performance_manager/graph/process_node_impl.h"
+#include "components/performance_manager/graph/tracing_observer.h"
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/public/graph/process_node.h"
 #include "components/performance_manager/public/performance_manager.h"
@@ -28,6 +36,8 @@
 #include "content/public/test/navigation_simulator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/status/status.h"
+#include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "url/gurl.h"
 
 namespace performance_manager {
@@ -216,6 +226,252 @@ TEST_F(BrowserPerformanceScenariosTest, MappingFailure) {
 
   process_observer_list->RemoveObserver(&mock_observer);
   global_observer_list->RemoveObserver(&mock_observer);
+}
+
+class BrowserPerformanceScenariosTracingTest
+    : public BrowserPerformanceScenariosTest {
+ public:
+  void SetUp() override {
+    tracing_environment_.emplace();
+    GetGraphFeatures().EnableTracingObservers().EnablePerformanceScenarios();
+    BrowserPerformanceScenariosTest::SetUp();
+  }
+
+  void TearDown() override {
+    TearDownNow();
+    tracing_environment_.reset();
+    BrowserPerformanceScenariosTest::TearDown();
+  }
+
+  // Starts tracing `categories` and waits until TracingObserverList delivers
+  // OnTraceSessionStart() on the graph sequence.
+  void StartTraceAndWaitForSessionStart(
+      base::test::TestTraceProcessor& trace_processor,
+      std::string_view categories) {
+    class SessionStartWaiter final : public TracingObserver {
+     public:
+      explicit SessionStartWaiter(TracingObserverList& observer_list)
+          : observer_list_(observer_list) {
+        observer_list_->AddObserver(this);
+      }
+      ~SessionStartWaiter() override { observer_list_->RemoveObserver(this); }
+
+      void OnTraceSessionStart() override {
+        started_ = true;
+        run_loop_.Quit();
+      }
+
+      void Wait() {
+        if (!started_) {
+          run_loop_.Run();
+        }
+      }
+
+     private:
+      const raw_ref<TracingObserverList> observer_list_;
+      bool started_ = false;
+      base::RunLoop run_loop_;
+    };
+
+    auto* observer_list = TracingObserverList::GetFromGraph();
+    ASSERT_TRUE(observer_list);
+    SessionStartWaiter waiter(*observer_list);
+    trace_processor.StartTrace(categories);
+    waiter.Wait();
+  }
+
+ private:
+  std::optional<base::test::TracingEnvironment> tracing_environment_;
+};
+
+// Checks that starting a trace mid-scenario emits closed global and per-process
+// state rows instead of empty tracks, and closes active states on transitions.
+TEST_F(BrowserPerformanceScenariosTracingTest,
+       TracingSessionStartsMidScenario) {
+  ScopedGlobalScenarioMemory global_shared_memory;
+  ASSERT_TRUE(main_process_node());
+  EXPECT_TRUE(
+      GetSharedScenarioRegionForProcessNode(main_process_node()).IsValid());
+
+  // MockRenderProcessHost does not launch a real child process to emit its
+  // ProcessTrack descriptor, so register its parent track explicitly here.
+  const perfetto::Track process_track =
+      ProcessNodeImpl::FromNode(main_process_node())->tracing_track();
+  base::TrackEvent::SetTrackDescriptor(process_track,
+                                       process_track.Serialize());
+
+  // Enter non-default loading and input scenarios before tracing starts.
+  SetGlobalLoadingScenario(LoadingScenario::kFocusedPageLoading);
+  SetGlobalInputScenario(InputScenario::kScroll);
+  SetLoadingScenarioForProcessNode(LoadingScenario::kVisiblePageLoading,
+                                   main_process_node());
+  SetInputScenarioForProcessNode(InputScenario::kTap, main_process_node());
+
+  base::test::TestTraceProcessor trace_processor;
+  StartTraceAndWaitForSessionStart(trace_processor, "performance_scenarios");
+
+  // Transition global loading through another active state, then exit all
+  // scenarios so state rows close cleanly in the trace.
+  SetGlobalLoadingScenario(LoadingScenario::kBackgroundPageLoading);
+  SetGlobalLoadingScenario(LoadingScenario::kNoPageLoading);
+  SetGlobalInputScenario(InputScenario::kNoInput);
+  SetLoadingScenarioForProcessNode(LoadingScenario::kNoPageLoading,
+                                   main_process_node());
+  SetInputScenarioForProcessNode(InputScenario::kNoInput, main_process_node());
+
+  absl::Status status = trace_processor.StopAndParseTrace();
+  ASSERT_TRUE(status.ok()) << status.message();
+
+  auto result = trace_processor.RunQuery(R"(
+    SELECT
+      track.name,
+      state.value,
+      state.dur >= 0 AS is_closed
+    FROM state
+    JOIN track ON state.track_id = track.id
+    WHERE state.category = 'performance_scenarios'
+    ORDER BY track.name, state.value
+  )");
+  ASSERT_TRUE(result.has_value()) << result.error();
+  EXPECT_THAT(
+      result.value(),
+      testing::ElementsAre(
+          testing::ElementsAre("name", "value", "is_closed"),
+          testing::ElementsAre("InputPerformanceScenario", "Scroll", "1"),
+          testing::ElementsAre("InputPerformanceScenario", "Tap", "1"),
+          testing::ElementsAre("LoadingPerformanceScenario",
+                               "BackgroundPageLoading", "1"),
+          testing::ElementsAre("LoadingPerformanceScenario",
+                               "FocusedPageLoading", "1"),
+          testing::ElementsAre("LoadingPerformanceScenario",
+                               "VisiblePageLoading", "1")));
+}
+
+// Verifies that OnTraceSessionStart() stays silent and emits no state rows
+// when all scenarios are in their default inactive state.
+TEST_F(BrowserPerformanceScenariosTracingTest,
+       TracingSessionStartsWithNoActiveScenarios) {
+  ScopedGlobalScenarioMemory global_shared_memory;
+  ASSERT_TRUE(main_process_node());
+  EXPECT_TRUE(
+      GetSharedScenarioRegionForProcessNode(main_process_node()).IsValid());
+
+  // MockRenderProcessHost does not launch a real child process to emit its
+  // ProcessTrack descriptor, so register its parent track explicitly here.
+  const perfetto::Track process_track =
+      ProcessNodeImpl::FromNode(main_process_node())->tracing_track();
+  base::TrackEvent::SetTrackDescriptor(process_track,
+                                       process_track.Serialize());
+
+  base::test::TestTraceProcessor trace_processor;
+  StartTraceAndWaitForSessionStart(trace_processor, "performance_scenarios");
+
+  absl::Status status = trace_processor.StopAndParseTrace();
+  ASSERT_TRUE(status.ok()) << status.message();
+
+  auto result = trace_processor.RunQuery(R"(
+    SELECT state.value
+    FROM state
+    WHERE state.category = 'performance_scenarios'
+  )");
+  ASSERT_TRUE(result.has_value()) << result.error();
+  EXPECT_THAT(result.value(),
+              testing::ElementsAre(testing::ElementsAre("value")));
+}
+
+// Checks that starting overlapping sessions (both with and without
+// "performance_scenarios") does not split active states in an existing session,
+// while another "performance_scenarios" session still records the active state.
+TEST_F(BrowserPerformanceScenariosTracingTest,
+       ConcurrentTracingSessionKeepsStatesUnbroken) {
+  ScopedGlobalScenarioMemory global_shared_memory;
+
+  base::test::TestTraceProcessor first_trace;
+  StartTraceAndWaitForSessionStart(first_trace, "performance_scenarios");
+
+  SetGlobalLoadingScenario(LoadingScenario::kFocusedPageLoading);
+
+  // Start a second session with "performance_scenarios" and an unrelated
+  // session mid-scenario, each triggering OnTraceSessionStart().
+  base::test::TestTraceProcessor second_trace;
+  StartTraceAndWaitForSessionStart(second_trace, "performance_scenarios");
+
+  base::test::TestTraceProcessor unrelated_trace;
+  StartTraceAndWaitForSessionStart(unrelated_trace, "toplevel");
+
+  SetGlobalLoadingScenario(LoadingScenario::kNoPageLoading);
+
+  absl::Status first_status = first_trace.StopAndParseTrace();
+  ASSERT_TRUE(first_status.ok()) << first_status.message();
+  absl::Status second_status = second_trace.StopAndParseTrace();
+  ASSERT_TRUE(second_status.ok()) << second_status.message();
+  absl::Status unrelated_status = unrelated_trace.StopAndParseTrace();
+  ASSERT_TRUE(unrelated_status.ok()) << unrelated_status.message();
+
+  // Re-emitting TRACE_STATE on session start is idempotent, so the active
+  // state in `first_trace` must remain a single unbroken closed row.
+  auto first_states = first_trace.RunQuery(R"(
+    SELECT track.name, state.value, state.dur >= 0 AS is_closed
+    FROM state
+    JOIN track ON state.track_id = track.id
+    WHERE state.category = 'performance_scenarios'
+  )");
+  ASSERT_TRUE(first_states.has_value()) << first_states.error();
+  EXPECT_THAT(
+      first_states.value(),
+      testing::ElementsAre(testing::ElementsAre("name", "value", "is_closed"),
+                           testing::ElementsAre("LoadingPerformanceScenario",
+                                                "FocusedPageLoading", "1")));
+
+  auto second_states = second_trace.RunQuery(R"(
+    SELECT track.name, state.value, state.dur >= 0 AS is_closed
+    FROM state
+    JOIN track ON state.track_id = track.id
+    WHERE state.category = 'performance_scenarios'
+  )");
+  ASSERT_TRUE(second_states.has_value()) << second_states.error();
+  EXPECT_THAT(
+      second_states.value(),
+      testing::ElementsAre(testing::ElementsAre("name", "value", "is_closed"),
+                           testing::ElementsAre("LoadingPerformanceScenario",
+                                                "FocusedPageLoading", "1")));
+
+  auto unrelated_states = unrelated_trace.RunQuery(R"(
+    SELECT state.value
+    FROM state
+    WHERE state.category = 'performance_scenarios'
+  )");
+  ASSERT_TRUE(unrelated_states.has_value()) << unrelated_states.error();
+  EXPECT_THAT(unrelated_states.value(),
+              testing::ElementsAre(testing::ElementsAre("value")));
+}
+
+// Verifies that destroying scenario data while a scenario is active closes its
+// state row cleanly.
+TEST_F(BrowserPerformanceScenariosTracingTest,
+       DestroyingScenarioDataClosesActiveState) {
+  base::test::TestTraceProcessor trace_processor;
+  {
+    ScopedGlobalScenarioMemory global_shared_memory;
+    StartTraceAndWaitForSessionStart(trace_processor, "performance_scenarios");
+    SetGlobalLoadingScenario(LoadingScenario::kFocusedPageLoading);
+  }
+
+  absl::Status status = trace_processor.StopAndParseTrace();
+  ASSERT_TRUE(status.ok()) << status.message();
+
+  auto result = trace_processor.RunQuery(R"(
+    SELECT track.name, state.value, state.dur >= 0 AS is_closed
+    FROM state
+    JOIN track ON state.track_id = track.id
+    WHERE state.category = 'performance_scenarios'
+  )");
+  ASSERT_TRUE(result.has_value()) << result.error();
+  EXPECT_THAT(
+      result.value(),
+      testing::ElementsAre(testing::ElementsAre("name", "value", "is_closed"),
+                           testing::ElementsAre("LoadingPerformanceScenario",
+                                                "FocusedPageLoading", "1")));
 }
 
 }  // namespace

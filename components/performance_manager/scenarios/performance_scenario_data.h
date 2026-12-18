@@ -41,6 +41,11 @@ class PerformanceScenarioData final
       const ProcessNode* process_node,
       base::SharedMemoryMapper* mapper = nullptr);
 
+  // Returns `process_node`'s existing PerformanceScenarioData (shared memory
+  // and tracing tracks), or nullptr if never created. Returning nullptr is
+  // expected for idle or untracked processes during trace-start scans.
+  static PerformanceScenarioData* GetIfExists(const ProcessNode* process_node);
+
   // If `mapper` is non-null, it will be used to map the shared scenario memory
   // region. This is useful for testing.
   explicit PerformanceScenarioData(base::SharedMemoryMapper* mapper = nullptr);
@@ -69,21 +74,25 @@ class PerformanceScenarioData final
     return *process_observer_list_;
   }
 
-  // Returns tracing tracks to log trace events when updating scenarios in the
-  // shared memory region, or nullptr if EnsureTracingTracks() wasn't called.
-  const perfetto::NamedTrack* loading_tracing_track() const;
-  const perfetto::NamedTrack* input_tracing_track() const;
+  // Returns tracing tracks to log state trace events when updating scenarios in
+  // the shared memory region, or nullptr if EnsureTracingTracks() wasn't
+  // called.
+  const perfetto::StateTrack* loading_tracing_track() const;
+  const perfetto::StateTrack* input_tracing_track() const;
 
   // Creates tracing tracks under the ProcessTrack for `process_node`. The
-  // tracks will log trace events when updating scenarios in the shared memory
-  // region. If `process_node` is null, creates tracks for the global scenario
-  // state.
+  // tracks will log state trace events when updating scenarios in the shared
+  // memory region. If `process_node` is null, creates tracks for the global
+  // scenario state.
   void EnsureTracingTracks(const ProcessNode* process_node = nullptr);
 
  private:
   struct TracingTracks {
-    std::optional<perfetto::NamedTrack> loading_track;
-    std::optional<perfetto::NamedTrack> input_track;
+    TracingTracks();
+    ~TracingTracks();
+
+    std::optional<perfetto::StateTrack> loading_track;
+    std::optional<perfetto::StateTrack> input_track;
   };
 
   // Shared scenario memory region.
@@ -91,8 +100,8 @@ class PerformanceScenarioData final
 
   // Additional data associated with the region.
 
-  // Tracing tracks must be stored in a heap-allocated struct because NamedTrack
-  // is non-copyable and non-movable.
+  // Tracing tracks must be stored in a heap-allocated struct because StateTrack
+  // is not move-assignable (and its heap address is used as track ID).
   std::unique_ptr<TracingTracks> tracing_tracks_ =
       std::make_unique<TracingTracks>();
 

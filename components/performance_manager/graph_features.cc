@@ -27,6 +27,7 @@
 #include "components/performance_manager/resource_attribution/query_scheduler.h"
 #include "components/performance_manager/scenarios/input_scenario_observer.h"
 #include "components/performance_manager/scenarios/loading_scenario_observer.h"
+#include "components/performance_manager/scenarios/performance_scenario_tracing_observer.h"
 #include "components/performance_manager/v8_memory/v8_context_tracker.h"
 
 namespace performance_manager {
@@ -41,6 +42,10 @@ void Install(Graph* graph) {
 }  // namespace
 
 void GraphFeatures::ConfigureGraph(Graph* graph) const {
+  if (flags_.tracing_observers) {
+    // Install first so GraphOwned observers can register in OnPassedToGraph().
+    Install<TracingObserverList>(graph);
+  }
   if (flags_.frame_visibility_decorator) {
     Install<FrameVisibilityDecorator>(graph);
   }
@@ -77,6 +82,7 @@ void GraphFeatures::ConfigureGraph(Graph* graph) const {
     Install<LoadingScenarioObserver>(graph);
     Install<FrameInputStateDecorator>(graph);
     Install<InputScenarioObserver>(graph);
+    Install<PerformanceScenarioTracingObserver>(graph);
   }
   if (flags_.resource_attribution_scheduler) {
     Install<resource_attribution::internal::QueryScheduler>(graph);
@@ -92,10 +98,6 @@ void GraphFeatures::ConfigureGraph(Graph* graph) const {
 
   if (flags_.v8_context_tracker) {
     Install<v8_memory::V8ContextTracker>(graph);
-  }
-
-  if (flags_.tracing_observers) {
-    Install<TracingObserverList>(graph);
   }
 }
 

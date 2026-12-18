@@ -8,15 +8,18 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_op.h"
-#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/structured_shared_memory.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
-#include "base/trace_event/typed_macros.h"
+#include "base/notreached.h"
+#include "base/sequence_checker.h"
+#include "base/trace_event/trace_event.h"
 #include "base/types/pass_key.h"
+#include "components/performance_manager/graph/tracing_observer.h"
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/public/graph/process_node.h"
 #include "components/performance_manager/public/performance_manager.h"
@@ -24,6 +27,7 @@
 #include "components/performance_manager/scenario_api/performance_scenario_observer.h"
 #include "components/performance_manager/scenario_api/performance_scenarios.h"
 #include "components/performance_manager/scenarios/performance_scenario_data.h"
+#include "components/performance_manager/scenarios/performance_scenario_tracing_observer.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
 #include "third_party/perfetto/include/perfetto/tracing/string_helpers.h"
@@ -36,19 +40,32 @@ using performance_scenarios::ScenarioScope;
 
 namespace {
 
-void MaybeEmitNestingChangeEvent(
-    const perfetto::NamedTrack* track,
-    size_t old_nesting_level,
-    size_t new_nesting_level,
-    base::span<const perfetto::StaticString> event_names) {
-  // Close trace events for each removed nesting level.
-  for (size_t i = old_nesting_level; track && i > new_nesting_level; --i) {
-    TRACE_EVENT_END("performance_scenarios", *track);
+perfetto::StaticString LoadingScenarioToStateString(LoadingScenario scenario) {
+  switch (scenario) {
+    case LoadingScenario::kNoPageLoading:
+      return nullptr;
+    case LoadingScenario::kBackgroundPageLoading:
+      return "BackgroundPageLoading";
+    case LoadingScenario::kVisiblePageLoading:
+      return "VisiblePageLoading";
+    case LoadingScenario::kFocusedPageLoading:
+      return "FocusedPageLoading";
   }
-  // Open trace events for each added nesting level.
-  for (size_t i = old_nesting_level; track && i < new_nesting_level; ++i) {
-    TRACE_EVENT_BEGIN("performance_scenarios", event_names.at(i), *track);
+  NOTREACHED();
+}
+
+perfetto::StaticString InputScenarioToStateString(InputScenario scenario) {
+  switch (scenario) {
+    case InputScenario::kNoInput:
+      return nullptr;
+    case InputScenario::kTyping:
+      return "Typing";
+    case InputScenario::kTap:
+      return "Tap";
+    case InputScenario::kScroll:
+      return "Scroll";
   }
+  NOTREACHED();
 }
 
 // Generic methods that change according to the Scenario type.
@@ -59,10 +76,9 @@ struct ScenarioTraits {
   // Returns a reference to the Scenario slot in shared memory.
   std::atomic<Scenario>& ScenarioRef();
 
-  // Records trace events for a switch from `old_scenario` to `new_scenario` if
-  // a tracing track is registered.
-  void MaybeRecordTraceEvent(Scenario old_scenario,
-                             Scenario new_scenario) const;
+  // Records a trace state event for `scenario` if a tracing track is
+  // registered.
+  void MaybeRecordTraceState(Scenario scenario) const;
 
   // Notifies a ProcessNode's PerformanceScenarioObserver list of a switch from
   // `old_scenario` to `new_scenario`.
@@ -72,6 +88,9 @@ struct ScenarioTraits {
 
 template <>
 struct ScenarioTraits<LoadingScenario> {
+  static constexpr LoadingScenario kDefaultScenario =
+      LoadingScenario::kNoPageLoading;
+
   explicit ScenarioTraits(PerformanceScenarioData* state_ptr)
       : state_ptr(state_ptr) {}
 
@@ -79,12 +98,12 @@ struct ScenarioTraits<LoadingScenario> {
     return state_ptr->shared_state().WritableRef().loading;
   }
 
-  void MaybeRecordTraceEvent(LoadingScenario old_scenario,
-                             LoadingScenario new_scenario) const {
-    MaybeEmitNestingChangeEvent(
-        state_ptr->loading_tracing_track(), static_cast<size_t>(old_scenario),
-        static_cast<size_t>(new_scenario),
-        {"AnyPageLoading", "VisiblePageLoading", "FocusedPageLoading"});
+  void MaybeRecordTraceState(LoadingScenario scenario) const {
+    if (const perfetto::StateTrack* track =
+            state_ptr->loading_tracing_track()) {
+      TRACE_STATE("performance_scenarios",
+                  LoadingScenarioToStateString(scenario), *track);
+    }
   }
 
   void NotifyProcessObservers(LoadingScenario old_scenario,
@@ -101,6 +120,8 @@ struct ScenarioTraits<LoadingScenario> {
 
 template <>
 struct ScenarioTraits<InputScenario> {
+  static constexpr InputScenario kDefaultScenario = InputScenario::kNoInput;
+
   explicit ScenarioTraits(PerformanceScenarioData* state_ptr)
       : state_ptr(state_ptr) {}
 
@@ -108,12 +129,11 @@ struct ScenarioTraits<InputScenario> {
     return state_ptr->shared_state().WritableRef().input;
   }
 
-  void MaybeRecordTraceEvent(InputScenario old_scenario,
-                             InputScenario new_scenario) const {
-    MaybeEmitNestingChangeEvent(state_ptr->input_tracing_track(),
-                                static_cast<size_t>(old_scenario),
-                                static_cast<size_t>(new_scenario),
-                                {"TypingTapOrScroll", "TapOrScroll", "Scroll"});
+  void MaybeRecordTraceState(InputScenario scenario) const {
+    if (const perfetto::StateTrack* track = state_ptr->input_tracing_track()) {
+      TRACE_STATE("performance_scenarios", InputScenarioToStateString(scenario),
+                  *track);
+    }
   }
 
   void NotifyProcessObservers(InputScenario old_scenario,
@@ -167,7 +187,7 @@ void SetScenarioValue(ScenarioScope scope,
     Scenario old_scenario =
         traits.ScenarioRef().exchange(new_scenario, std::memory_order_relaxed);
     if (old_scenario != new_scenario) {
-      traits.MaybeRecordTraceEvent(old_scenario, new_scenario);
+      traits.MaybeRecordTraceState(new_scenario);
       switch (scope) {
         case ScenarioScope::kCurrentProcess:
           // Notify observers for the ProcessNode holding `state_ptr`.
@@ -194,6 +214,25 @@ void SetScenarioValueForRenderProcessHost(Scenario scenario,
   CHECK(process_node);
   SetScenarioValue(ScenarioScope::kCurrentProcess, scenario,
                    GetSharedStateForProcessNode(process_node.get()));
+}
+
+// Emits the current scenario state on a newly started trace session so
+// in-progress scenarios appear in Perfetto. Perfetto deduplicates identical
+// consecutive TRACE_STATE updates, so overlapping sessions stay unbroken.
+template <typename Scenario>
+void ReemitScenarioTraceState(PerformanceScenarioData* state_ptr) {
+  if (!state_ptr || !state_ptr->HasSharedState()) {
+    // Implies a shared memory mapping failure, nothing useful can happen.
+    return;
+  }
+  ScenarioTraits<Scenario> traits(state_ptr);
+  const Scenario current_scenario =
+      traits.ScenarioRef().load(std::memory_order_relaxed);
+  if (current_scenario == ScenarioTraits<Scenario>::kDefaultScenario) {
+    // Skip re-emission if nothing's loading or receiving input.
+    return;
+  }
+  traits.MaybeRecordTraceState(current_scenario);
 }
 
 }  // namespace
@@ -261,6 +300,50 @@ void SetInputScenarioForProcessNode(InputScenario scenario,
 void SetGlobalInputScenario(InputScenario scenario) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   SetScenarioValue(ScenarioScope::kGlobal, scenario, GetGlobalSharedState());
+}
+
+PerformanceScenarioTracingObserver::PerformanceScenarioTracingObserver() =
+    default;
+
+PerformanceScenarioTracingObserver::~PerformanceScenarioTracingObserver() =
+    default;
+
+// Registers for trace-start callbacks (TracingObserverList is installed first
+// by GraphFeatures).
+void PerformanceScenarioTracingObserver::OnPassedToGraph(Graph* graph) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (auto* observer_list = TracingObserverList::GetFromGraph(graph)) {
+    observer_list->AddObserver(this);
+  }
+}
+
+// Unregisters from TracingObserverList if it still exists. Re-queries the graph
+// instead of using ScopedObservation because GraphImpl destroys GraphOwned
+// objects in arbitrary order.
+void PerformanceScenarioTracingObserver::OnTakenFromGraph(Graph* graph) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (auto* observer_list = TracingObserverList::GetFromGraph(graph)) {
+    observer_list->RemoveObserver(this);
+  }
+}
+
+// Emits current loading and input state for global and per-process tracks when
+// "performance_scenarios" tracing is active.
+void PerformanceScenarioTracingObserver::OnTraceSessionStart() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!TRACE_EVENT_CATEGORY_ENABLED("performance_scenarios")) {
+    return;
+  }
+  auto reemit_for_data = [](PerformanceScenarioData* state_ptr) {
+    ReemitScenarioTraceState<LoadingScenario>(state_ptr);
+    ReemitScenarioTraceState<InputScenario>(state_ptr);
+  };
+  reemit_for_data(GetGlobalSharedState());
+  Graph* graph = GetOwningGraph();
+  CHECK(graph);
+  for (const ProcessNode* process_node : graph->GetAllProcessNodes()) {
+    reemit_for_data(PerformanceScenarioData::GetIfExists(process_node));
+  }
 }
 
 }  // namespace performance_manager
