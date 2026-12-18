@@ -460,7 +460,8 @@ public class VerticalTabListCoordinator {
                         mContainerView,
                         mCollapseController,
                         mWindowAndroid,
-                        this::isAnyContextMenuShowing);
+                        this::isAnyContextMenuShowing,
+                        mOriginalProfile);
 
         mTabItemHoverController =
                 new VerticalTabItemHoverController(
@@ -2271,7 +2272,7 @@ public class VerticalTabListCoordinator {
         if (mCollapseButtonContextMenuCoordinator == null) {
             mCollapseButtonContextMenuCoordinator =
                     new VerticalTabCollapseButtonContextMenuCoordinator(
-                            activity, this::onContextMenuDismissed);
+                            activity, mOriginalProfile, this::onContextMenuDismissed);
         }
 
         boolean isIncognito = mTabModelSelector.getCurrentModel().isIncognitoBranded();

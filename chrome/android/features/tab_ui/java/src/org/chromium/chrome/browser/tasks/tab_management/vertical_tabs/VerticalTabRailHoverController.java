@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.tasks.tab_management.vertical_tabs;
 
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.view.DragEvent;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -12,12 +11,14 @@ import android.view.View;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.PrefServiceUtil;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabListProperties.RailCollapseState;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
+import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
 
@@ -82,6 +83,7 @@ class VerticalTabRailHoverController
     private final VerticalTabRailCollapseController mCollapseController;
     private final WindowAndroid mWindowAndroid;
     private final BooleanSupplier mIsContextMenuShowingSupplier;
+    private final Profile mProfile;
 
     // Confirms the recorded pointer state once nothing contradicted it in time: INSIDE expands the
     // rail, and INSIDE_UNCONFIRMED means the pointer left it. Scheduled by
@@ -93,13 +95,8 @@ class VerticalTabRailHoverController
                                     ? PointerState.INSIDE
                                     : PointerState.OUTSIDE);
 
-    // Held as a field because SharedPreferences only keeps weak references to its listeners.
-    private final OnSharedPreferenceChangeListener mPrefsListener =
-            (sharedPreferences, key) -> {
-                if (ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER.equals(key)) {
-                    onExpandOnHoverSettingChanged();
-                }
-            };
+    // Notifies this controller when the user turns expand-on-hover on or off.
+    private final PrefChangeRegistrar mPrefChangeRegistrar;
 
     // Reused by containsRawPoint() to avoid allocating on every hover event.
     private final int[] mTempLocation = new int[2];
@@ -118,31 +115,32 @@ class VerticalTabRailHoverController
      * @param windowAndroid The window hosting the rail, used to observe whether its activity is the
      *     top resumed activity.
      * @param isContextMenuShowingSupplier Returns whether any rail context menu is showing.
+     * @param profile The regular profile whose expand-on-hover setting is used.
      */
-    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
     VerticalTabRailHoverController(
             VerticalTabRailLayout railView,
             VerticalTabRailCollapseController collapseController,
             WindowAndroid windowAndroid,
-            BooleanSupplier isContextMenuShowingSupplier) {
+            BooleanSupplier isContextMenuShowingSupplier,
+            Profile profile) {
         mRailView = railView;
         mCollapseController = collapseController;
         mWindowAndroid = windowAndroid;
         mIsContextMenuShowingSupplier = isContextMenuShowingSupplier;
+        mProfile = profile;
         mRailView.setRailEventListener(this);
         mWindowAndroid.addActivityStateObserver(this);
-        ContextUtils.getAppSharedPreferences()
-                .registerOnSharedPreferenceChangeListener(mPrefsListener);
+        mPrefChangeRegistrar = PrefServiceUtil.createFor(profile);
+        mPrefChangeRegistrar.addObserver(
+                Pref.VERTICAL_TABS_EXPAND_ON_HOVER_ENABLED, this::onExpandOnHoverSettingChanged);
     }
 
     /** Stops observing the rail. */
-    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
     void destroy() {
         cancelConfirmPointerState();
         mRailView.setRailEventListener(null);
         mWindowAndroid.removeActivityStateObserver(this);
-        ContextUtils.getAppSharedPreferences()
-                .unregisterOnSharedPreferenceChangeListener(mPrefsListener);
+        mPrefChangeRegistrar.destroy();
     }
 
     /** Called when the last showing context menu is dismissed. */
@@ -395,8 +393,8 @@ class VerticalTabRailHoverController
     }
 
     /** Returns whether pointer events should drive the rail's expand-on-hover state. */
-    private static boolean isTrackingPointer() {
-        return VerticalTabUtils.isExpandOnHoverEnabled();
+    private boolean isTrackingPointer() {
+        return VerticalTabUtils.isExpandOnHoverEnabled(mProfile);
     }
 
     /**

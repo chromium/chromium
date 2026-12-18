@@ -16,6 +16,7 @@
 #include "chrome/browser/notifications/notification_platform_bridge_android.h"
 #include "chrome/browser/readaloud/android/prefs.h"
 #include "chrome/browser/webauthn/android/cable_module_android.h"
+#include "chrome/common/pref_names.h"
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/commerce/core/pref_names.h"
@@ -143,6 +144,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterStringPref(prefs::kSharingLastSharedComponentName,
                                std::string());
   registry->RegisterInt64Pref(prefs::kSyncErrorMessageShownAtTime, 0);
+  // Registered for other platforms in tabs::RegisterProfilePrefs().
+  registry->RegisterBooleanPref(prefs::kVerticalTabsExpandOnHoverEnabled, true);
   registry->RegisterIntegerPref(
       prefs::kWebSigninAccountPickerActiveDismissalCount, 0);
 }
@@ -293,6 +296,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.Sharing.LastSharedComponentName",
        prefs::kSharingLastSharedComponentName, kString},
+      // Added 12/2026.
+      {"Chrome.VerticalTabs.ExpandOnHover",
+       prefs::kVerticalTabsExpandOnHoverEnabled, kBoolean},
       // Added 12/2026.
       {"content_suggestions_shown", ntp_prefs::kContentSuggestionsShown,
        kBoolean},

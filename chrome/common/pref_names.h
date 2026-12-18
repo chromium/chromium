@@ -1134,10 +1134,6 @@ inline constexpr char kTabScrollButtonsPinnedToTabstrip[] =
 // Boolean determining whether vertical tabs are enabled.
 inline constexpr char kVerticalTabsEnabled[] = "vertical_tabs.enabled";
 
-// Boolean determining whether expand on hover for vertical tabs is enabled.
-inline constexpr char kVerticalTabsExpandOnHoverEnabled[] =
-    "vertical_tabs.expand_on_hover";
-
 // Records whether the user has enabled vertical tabs for the first time.
 inline constexpr char kVerticalTabsEnabledFirstTime[] =
     "vertical_tabs.enabled_first_time";
@@ -1157,6 +1153,10 @@ inline constexpr char kVerticalTabsUncollapsedWidth[] =
 inline constexpr char kVerticalTabsEverythingMenuLastPressed[] =
     "vertical_tabs.everything_menu_last_pressed";
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+// Boolean determining whether expand on hover for vertical tabs is enabled.
+inline constexpr char kVerticalTabsExpandOnHoverEnabled[] =
+    "vertical_tabs.expand_on_hover";
 
 #if BUILDFLAG(ENABLE_COMPOSE)
 // Boolean indicating whether or not the Compose FRE has been completed.

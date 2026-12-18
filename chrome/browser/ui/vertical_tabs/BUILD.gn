@@ -23,6 +23,9 @@ android_library("java") {
     "//chrome/browser/ui/side_ui/public:java",
     "//components/browser_ui/styles/android:java",
     "//components/feature_engagement/public:public_java",
+    "//components/prefs/android:java",
+    "//components/user_prefs/android:java",
+    "//content/public/android:content_full_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//ui/android:ui_no_recycler_view_java",
   ]

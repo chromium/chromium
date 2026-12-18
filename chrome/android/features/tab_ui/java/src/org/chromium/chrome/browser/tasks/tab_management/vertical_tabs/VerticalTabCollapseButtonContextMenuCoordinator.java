@@ -13,6 +13,7 @@ import android.view.View;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.compositor.overlays.strip.TabStripContextMenuCoordinator;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.ExpandOnHoverToggleEntryPoint;
 import org.chromium.chrome.tab_ui.R;
@@ -31,16 +32,19 @@ import org.chromium.ui.widget.RectProvider;
 @NullMarked
 public class VerticalTabCollapseButtonContextMenuCoordinator {
     private final Activity mActivity;
+    private final Profile mProfile;
     private @Nullable Runnable mOnMenuDismissedCallback;
     private @Nullable AnchoredPopupWindow mMenuWindow;
 
     /**
      * @param activity The {@link Activity} used to build and show the menu.
+     * @param profile The regular profile whose expand-on-hover setting the menu shows and changes.
      * @param onMenuDismissedCallback Invoked when the menu is dismissed.
      */
     VerticalTabCollapseButtonContextMenuCoordinator(
-            Activity activity, Runnable onMenuDismissedCallback) {
+            Activity activity, Profile profile, Runnable onMenuDismissedCallback) {
         mActivity = activity;
+        mProfile = profile;
         mOnMenuDismissedCallback = onMenuDismissedCallback;
     }
 
@@ -88,8 +92,9 @@ public class VerticalTabCollapseButtonContextMenuCoordinator {
     Delegate getListMenuDelegate() {
         return (model, view) -> {
             if (model.get(MENU_ITEM_ID) == R.id.toggle_expand_tabs_on_hover_menu_id) {
-                VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                        !VerticalTabUtils.isExpandOnHoverEnabled(),
+                VerticalTabUtils.setExpandOnHoverEnabled(
+                        mProfile,
+                        !VerticalTabUtils.isExpandOnHoverEnabled(mProfile),
                         ExpandOnHoverToggleEntryPoint.COLLAPSE_BUTTON_CONTEXT_MENU);
             }
             dismiss();
@@ -101,11 +106,13 @@ public class VerticalTabCollapseButtonContextMenuCoordinator {
      * of the item while expand-on-hover is on. Selecting the item is expected to flip the setting.
      *
      * @param context The {@link Context} used to resolve resources.
+     * @param profile The profile whose expand-on-hover setting is shown.
      * @param isIncognito Whether the menu is shown in incognito mode.
      * @return The menu item.
      */
-    public static ListItem buildExpandOnHoverMenuItem(Context context, boolean isIncognito) {
-        boolean isChecked = VerticalTabUtils.isExpandOnHoverEnabled();
+    public static ListItem buildExpandOnHoverMenuItem(
+            Context context, Profile profile, boolean isIncognito) {
+        boolean isChecked = VerticalTabUtils.isExpandOnHoverEnabled(profile);
         ListItem item =
                 new ListItemBuilder()
                         .withTitleRes(R.string.expand_tabs_on_hover)
@@ -128,7 +135,7 @@ public class VerticalTabCollapseButtonContextMenuCoordinator {
 
     private View buildMenuView(boolean isIncognito) {
         ModelList modelList = new ModelList();
-        modelList.add(buildExpandOnHoverMenuItem(mActivity, isIncognito));
+        modelList.add(buildExpandOnHoverMenuItem(mActivity, mProfile, isIncognito));
         return TabStripContextMenuCoordinator.inflateMenuContentView(
                 mActivity, modelList, contentView -> getListMenuDelegate());
     }

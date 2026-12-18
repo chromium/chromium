@@ -25,6 +25,7 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
@@ -32,6 +33,7 @@ import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator;
 import org.chromium.components.browser_ui.styles.NewLabelUtils;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.DeviceInput;
 
@@ -416,8 +418,8 @@ public class VerticalTabUtils {
 
     /**
      * Returns whether the expand-on-hover feature is available for Vertical Tabs, i.e. whether the
-     * user can turn it on or off. Use {@link #isExpandOnHoverEnabled()} to check whether the rail
-     * should actually expand on hover.
+     * user can turn it on or off. Use {@link #isExpandOnHoverEnabled(Profile)} to check whether the
+     * rail should actually expand on hover.
      *
      * <p>Requires a desktop device with a connected precision pointer (e.g. mouse or touchpad).
      * Tablets are excluded even with a precision pointer, as some report built-in input devices as
@@ -436,26 +438,29 @@ public class VerticalTabUtils {
      * Returns whether the collapsed vertical tabs rail should expand when the pointer hovers over
      * it. This requires the expand-on-hover feature to be available and the user to not have turned
      * it off. It is on by default.
+     *
+     * @param profile The profile whose setting to read. Off-the-record profiles use the setting of
+     *     their original profile.
      */
-    public static boolean isExpandOnHoverEnabled() {
+    public static boolean isExpandOnHoverEnabled(Profile profile) {
         return isExpandOnHoverFeatureEnabled()
-                && ChromeSharedPreferences.getInstance()
-                        .readBoolean(
-                                ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER,
-                                /* defaultValue= */ true);
+                && UserPrefs.get(profile.getOriginalProfile())
+                        .getBoolean(Pref.VERTICAL_TABS_EXPAND_ON_HOVER_ENABLED);
     }
 
     /**
      * Sets whether the collapsed vertical tabs rail should expand when the pointer hovers over it,
      * and records the entry point the user changed it from.
      *
+     * @param profile The profile whose setting to change. Off-the-record profiles change the
+     *     setting of their original profile.
      * @param enabled Whether expand-on-hover should be enabled.
      * @param entryPoint The entry point from which the user changed the setting.
      */
-    public static void setExpandOnHoverEnabledInSharedPref(
-            boolean enabled, @ExpandOnHoverToggleEntryPoint int entryPoint) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER, enabled);
+    public static void setExpandOnHoverEnabled(
+            Profile profile, boolean enabled, @ExpandOnHoverToggleEntryPoint int entryPoint) {
+        UserPrefs.get(profile.getOriginalProfile())
+                .setBoolean(Pref.VERTICAL_TABS_EXPAND_ON_HOVER_ENABLED, enabled);
         RecordHistogram.recordEnumeratedHistogram(
                 "Android.VerticalTabs.ExpandOnHoverToggle." + (enabled ? "Enable" : "Disable"),
                 entryPoint,
@@ -606,8 +611,6 @@ public class VerticalTabUtils {
                 .removeKey(ChromePreferenceKeys.VERTICAL_TABS_COLLAPSED);
         ChromeSharedPreferences.getInstance()
                 .removeKey(ChromePreferenceKeys.VERTICAL_TABS_USER_RESIZED_WIDTH_DP);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER);
     }
 
     /** Sets whether Vertical Tabs is eligible for testing. */

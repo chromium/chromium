@@ -262,10 +262,11 @@ public class TabStripContextMenuCoordinator {
 
             // Add the checkable "Auto expand tabs on hover" option for the vertical tab strip.
             if (mTabStripLayout == TabStripLayoutType.VERTICAL
+                    && profile != null
                     && VerticalTabUtils.isExpandOnHoverFeatureEnabled()) {
                 itemList.add(
                         VerticalTabCollapseButtonContextMenuCoordinator.buildExpandOnHoverMenuItem(
-                                mContext, isIncognito));
+                                mContext, profile, isIncognito));
             }
         }
 
@@ -334,9 +335,12 @@ public class TabStripContextMenuCoordinator {
                             R.id.toggle_tab_layout_menu_id, /* fromMenu= */ false);
                 }
             } else if (model.get(MENU_ITEM_ID) == R.id.toggle_expand_tabs_on_hover_menu_id) {
-                VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                        !VerticalTabUtils.isExpandOnHoverEnabled(),
-                        ExpandOnHoverToggleEntryPoint.TAB_STRIP_CONTEXT_MENU);
+                if (profile != null) {
+                    VerticalTabUtils.setExpandOnHoverEnabled(
+                            profile,
+                            !VerticalTabUtils.isExpandOnHoverEnabled(profile),
+                            ExpandOnHoverToggleEntryPoint.TAB_STRIP_CONTEXT_MENU);
+                }
             } else if (model.get(MENU_ITEM_ID) == R.id.pin_glic) {
                 TabStripMenuMetricsUtils.recordStripMenuUserAction(
                         StripMenuAction.PIN_GLIC, mTabStripLayout);

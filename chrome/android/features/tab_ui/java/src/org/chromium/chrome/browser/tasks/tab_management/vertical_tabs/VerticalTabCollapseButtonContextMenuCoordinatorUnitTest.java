@@ -29,9 +29,14 @@ import org.chromium.base.FeatureOverrides;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.ExpandOnHoverToggleEntryPoint;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceInput;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -42,6 +47,7 @@ import org.chromium.ui.widget.RectProvider;
 @RunWith(BaseRobolectricTestRunner.class)
 public class VerticalTabCollapseButtonContextMenuCoordinatorUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    private final Profile mProfile = TestProfile.createRegular();
 
     @Mock private Runnable mOnMenuDismissed;
 
@@ -51,6 +57,10 @@ public class VerticalTabCollapseButtonContextMenuCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        PrefService prefService = PrefService.createForTesting();
+        // The registered default.
+        prefService.setBoolean(Pref.VERTICAL_TABS_EXPAND_ON_HOVER_ENABLED, true);
+        UserPrefs.setPrefServiceForTesting(mProfile, prefService);
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", true);
         DeviceInfo.setIsDesktopForTesting(true);
@@ -59,7 +69,8 @@ public class VerticalTabCollapseButtonContextMenuCoordinatorUnitTest {
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
         mRectProvider = new RectProvider(new Rect(10, 10, 50, 50));
         mCoordinator =
-                new VerticalTabCollapseButtonContextMenuCoordinator(mActivity, mOnMenuDismissed);
+                new VerticalTabCollapseButtonContextMenuCoordinator(
+                        mActivity, mProfile, mOnMenuDismissed);
     }
 
     @After
@@ -93,8 +104,8 @@ public class VerticalTabCollapseButtonContextMenuCoordinatorUnitTest {
 
     @Test
     public void testShowMenu_ExpandOnHoverOff_ShowsUncheckedItem() {
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                false, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        VerticalTabUtils.setExpandOnHoverEnabled(
+                mProfile, false, ExpandOnHoverToggleEntryPoint.SETTINGS);
 
         mCoordinator.showMenu(mRectProvider, /* isIncognito= */ false);
 
@@ -116,7 +127,7 @@ public class VerticalTabCollapseButtonContextMenuCoordinatorUnitTest {
 
         clickOnlyItem();
 
-        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled());
+        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
         histogramWatcher.assertExpected();
         assertFalse(mCoordinator.isMenuShowing());
         verify(mOnMenuDismissed).run();
@@ -124,7 +135,7 @@ public class VerticalTabCollapseButtonContextMenuCoordinatorUnitTest {
         // Selecting the item again turns the setting back on.
         mCoordinator.showMenu(mRectProvider, /* isIncognito= */ false);
         clickOnlyItem();
-        assertTrue(VerticalTabUtils.isExpandOnHoverEnabled());
+        assertTrue(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
     }
 
     @Test

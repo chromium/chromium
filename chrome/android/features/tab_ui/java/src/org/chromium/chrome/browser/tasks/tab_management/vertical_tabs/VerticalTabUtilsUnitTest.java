@@ -30,6 +30,7 @@ import org.chromium.base.shared_preferences.SharedPreferenceObserver;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
@@ -41,20 +42,32 @@ import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.ExpandOnHov
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.LayoutSwitchEntryPoint;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.LayoutToggleSourceAndDirection;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.WindowWidthBoundary;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceInput;
 
 /** Unit tests for {@link VerticalTabUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class VerticalTabUtilsUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    private final TestProfile mProfile = TestProfile.createRegular();
 
     @Mock private Context mMockContext;
 
+    private final PrefService mPrefService = createPrefService();
     private Context mContext;
 
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+    }
+
+    private static PrefService createPrefService() {
+        PrefService prefs = PrefService.createForTesting();
+        // The registered default.
+        prefs.setBoolean(Pref.VERTICAL_TABS_EXPAND_ON_HOVER_ENABLED, true);
+        return prefs;
     }
 
     @After
@@ -174,14 +187,36 @@ public class VerticalTabUtilsUnitTest {
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", true);
 
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                false, ExpandOnHoverToggleEntryPoint.SETTINGS);
-        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled());
+        VerticalTabUtils.setExpandOnHoverEnabled(
+                mProfile, false, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
         assertTrue(VerticalTabUtils.isExpandOnHoverFeatureEnabled());
 
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                true, ExpandOnHoverToggleEntryPoint.SETTINGS);
-        assertTrue(VerticalTabUtils.isExpandOnHoverEnabled());
+        VerticalTabUtils.setExpandOnHoverEnabled(
+                mProfile, true, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        assertTrue(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
+    }
+
+    @Test
+    public void testIsExpandOnHoverEnabled_PerProfile() {
+        setDeviceForExpandOnHover(/* isDesktop= */ true, /* hasPrecisionPointer= */ true);
+        FeatureOverrides.overrideParam(
+                ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", true);
+        TestProfile secondProfile = TestProfile.createRegular("Profile 1");
+        TestProfile incognitoProfile = TestProfile.createIncognito(mProfile);
+        UserPrefs.setPrefServiceForTesting(secondProfile, createPrefService());
+
+        VerticalTabUtils.setExpandOnHoverEnabled(
+                mProfile, false, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
+        assertTrue(VerticalTabUtils.isExpandOnHoverEnabled(secondProfile));
+
+        // Off-the-record profiles read and write the setting of their original profile.
+        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled(incognitoProfile));
+        VerticalTabUtils.setExpandOnHoverEnabled(
+                incognitoProfile, true, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        assertTrue(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
+        assertTrue(mPrefService.getBoolean(Pref.VERTICAL_TABS_EXPAND_ON_HOVER_ENABLED));
     }
 
     @Test
@@ -189,9 +224,9 @@ public class VerticalTabUtilsUnitTest {
         setDeviceForExpandOnHover(/* isDesktop= */ true, /* hasPrecisionPointer= */ true);
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", false);
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                true, ExpandOnHoverToggleEntryPoint.SETTINGS);
-        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled());
+        VerticalTabUtils.setExpandOnHoverEnabled(
+                mProfile, true, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
     }
 
     @Test
@@ -199,10 +234,10 @@ public class VerticalTabUtilsUnitTest {
         setDeviceForExpandOnHover(/* isDesktop= */ true, /* hasPrecisionPointer= */ false);
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", true);
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                true, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        VerticalTabUtils.setExpandOnHoverEnabled(
+                mProfile, true, ExpandOnHoverToggleEntryPoint.SETTINGS);
         assertFalse(VerticalTabUtils.isExpandOnHoverFeatureEnabled());
-        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled());
+        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
     }
 
     @Test
@@ -211,10 +246,10 @@ public class VerticalTabUtilsUnitTest {
         setDeviceForExpandOnHover(/* isDesktop= */ false, /* hasPrecisionPointer= */ true);
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", true);
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                true, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        VerticalTabUtils.setExpandOnHoverEnabled(
+                mProfile, true, ExpandOnHoverToggleEntryPoint.SETTINGS);
         assertFalse(VerticalTabUtils.isExpandOnHoverFeatureEnabled());
-        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled());
+        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
     }
 
     private static void setDeviceForExpandOnHover(boolean isDesktop, boolean hasPrecisionPointer) {
@@ -252,7 +287,7 @@ public class VerticalTabUtilsUnitTest {
                                         ? "Android.VerticalTabs.ExpandOnHoverToggle.Disable"
                                         : "Android.VerticalTabs.ExpandOnHoverToggle.Enable")
                         .build();
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(enabled, entryPoint);
+        VerticalTabUtils.setExpandOnHoverEnabled(mProfile, enabled, entryPoint);
         histogramWatcher.assertExpected();
     }
 

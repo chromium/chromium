@@ -39,8 +39,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -53,6 +52,8 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.components.browser_ui.settings.BlankUiTestActivitySettingsTestRule;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceInput;
 
 /** Tests for {@link TabPositionSettingsFragment}. */
@@ -76,6 +77,10 @@ public class TabPositionSettingsFragmentTest {
     public void setUp() {
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+        PrefService prefService = PrefService.createForTesting();
+        // The registered default.
+        prefService.setBoolean(Pref.VERTICAL_TABS_EXPAND_ON_HOVER_ENABLED, true);
+        UserPrefs.setPrefServiceForTesting(mProfile, prefService);
         DeviceInput.setSupportsPrecisionPointerForTesting(true);
         VerticalTabUtils.setIsVerticalTabsEligibleForTesting(true);
         VerticalTabUtils.setTabLayoutSwitchingInProgress(false);
@@ -102,8 +107,6 @@ public class TabPositionSettingsFragmentTest {
                     ProfileSharedPreferences.getForProfileToken(
                                     ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                             .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
-                    ChromeSharedPreferences.getInstance()
-                            .removeKey(ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER);
                 });
     }
 
@@ -437,14 +440,16 @@ public class TabPositionSettingsFragmentTest {
                         ExpandOnHoverToggleEntryPoint.SETTINGS);
         ThreadUtils.runOnUiThreadBlocking(expandOnHoverSwitch::performClick);
         assertFalse(expandOnHoverSwitch.isChecked());
-        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled());
+        assertFalse(VerticalTabUtils.isExpandOnHoverEnabled(mProfile));
         histogramWatcher.assertExpected();
 
         // Changing the user setting elsewhere (e.g. a context menu) updates the switch.
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                                true, ExpandOnHoverToggleEntryPoint.TAB_STRIP_CONTEXT_MENU));
+                        VerticalTabUtils.setExpandOnHoverEnabled(
+                                mProfile,
+                                true,
+                                ExpandOnHoverToggleEntryPoint.TAB_STRIP_CONTEXT_MENU));
         CriteriaHelper.pollUiThread(expandOnHoverSwitch::isChecked);
     }
 

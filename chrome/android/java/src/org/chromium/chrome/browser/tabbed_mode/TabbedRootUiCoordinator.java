@@ -2908,7 +2908,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                                             mDragHandlerManager,
                                             TabWindowManagerSingleton::getInstance,
                                             collapseController),
-                            mIsVerticalTabsActiveSupplier);
+                            mIsVerticalTabsActiveSupplier,
+                            originalProfile);
             if (mToolbarManager != null) {
                 mToolbarManager.setVerticalTabsAutoHiddenSupplier(
                         mVerticalTabsSideUiCoordinator.getIsAutoHiddenSupplier());

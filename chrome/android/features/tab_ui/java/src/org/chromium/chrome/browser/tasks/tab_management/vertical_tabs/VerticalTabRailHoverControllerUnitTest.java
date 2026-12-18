@@ -37,11 +37,16 @@ import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabListProperties.RailCollapseState;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabRailHoverController.PointerState;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.ExpandOnHoverToggleEntryPoint;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceInput;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
@@ -60,6 +65,7 @@ public class VerticalTabRailHoverControllerUnitTest {
     private static final float Y = 250f;
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    private final Profile mProfile = TestProfile.createRegular();
 
     @Mock private VerticalTabRailCollapseController mCollapseController;
     @Mock private WindowAndroid mWindowAndroid;
@@ -75,6 +81,9 @@ public class VerticalTabRailHoverControllerUnitTest {
         DeviceInfo.setIsDesktopForTesting(true);
         DeviceInput.setSupportsPrecisionPointerForTesting(true);
         when(mWindowAndroid.isTopResumedActivity()).thenReturn(true);
+        PrefService prefService = PrefService.createForTesting();
+        prefService.setBoolean(Pref.VERTICAL_TABS_EXPAND_ON_HOVER_ENABLED, true);
+        UserPrefs.setPrefServiceForTesting(mProfile, prefService);
 
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(R.style.Theme_BrowserUI_DayNight);
@@ -98,7 +107,8 @@ public class VerticalTabRailHoverControllerUnitTest {
                         mRailLayout,
                         mCollapseController,
                         mWindowAndroid,
-                        () -> mIsContextMenuShowing);
+                        () -> mIsContextMenuShowing,
+                        mProfile);
         verify(mWindowAndroid).addActivityStateObserver(mHoverController);
     }
 
@@ -870,8 +880,7 @@ public class VerticalTabRailHoverControllerUnitTest {
 
     @Test
     public void testExpandOnHoverTurnedOffByUser_IgnoresEvents() {
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                false, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        setExpandOnHoverEnabled(false, ExpandOnHoverToggleEntryPoint.SETTINGS);
         clearInvocations(mCollapseController);
 
         dispatchMouseHover(MotionEvent.ACTION_HOVER_ENTER, INSIDE_X, Y);
@@ -887,8 +896,7 @@ public class VerticalTabRailHoverControllerUnitTest {
         // Turned off from a context menu, which is still showing.
         mIsContextMenuShowing = true;
 
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                false, ExpandOnHoverToggleEntryPoint.TAB_STRIP_CONTEXT_MENU);
+        setExpandOnHoverEnabled(false, ExpandOnHoverToggleEntryPoint.TAB_STRIP_CONTEXT_MENU);
 
         // The rail collapses right away instead of waiting for the menu to be dismissed.
         verify(mCollapseController).onExpandOnHoverSettingChanged();
@@ -903,13 +911,11 @@ public class VerticalTabRailHoverControllerUnitTest {
 
     @Test
     public void testExpandOnHoverTurnedOnByUser_NextHoverExpands() {
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                false, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        setExpandOnHoverEnabled(false, ExpandOnHoverToggleEntryPoint.SETTINGS);
         clearInvocations(mCollapseController);
 
         // Turning it on syncs Side UI, as the setting changes whether the rail can be resized.
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                true, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        setExpandOnHoverEnabled(true, ExpandOnHoverToggleEntryPoint.SETTINGS);
         verify(mCollapseController).onExpandOnHoverSettingChanged();
         verify(mCollapseController, never()).setHovering(anyBoolean());
         assertEquals(PointerState.OUTSIDE, mHoverController.getPointerStateForTesting());
@@ -924,10 +930,14 @@ public class VerticalTabRailHoverControllerUnitTest {
         verify(mWindowAndroid).removeActivityStateObserver(mHoverController);
 
         dispatchMouseHover(MotionEvent.ACTION_HOVER_ENTER, INSIDE_X, Y);
-        VerticalTabUtils.setExpandOnHoverEnabledInSharedPref(
-                false, ExpandOnHoverToggleEntryPoint.SETTINGS);
+        setExpandOnHoverEnabled(false, ExpandOnHoverToggleEntryPoint.SETTINGS);
 
         verifyNoInteractions(mCollapseController);
+    }
+
+    private void setExpandOnHoverEnabled(
+            boolean enabled, @ExpandOnHoverToggleEntryPoint int entryPoint) {
+        VerticalTabUtils.setExpandOnHoverEnabled(mProfile, enabled, entryPoint);
     }
 
     /** Hovers the rail, then forgets the resulting interaction with the collapse controller. */

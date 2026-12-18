@@ -26,6 +26,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabListCoordinator.ExternalDragObserver;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabListProperties.RailCollapseState;
@@ -68,6 +69,7 @@ public class VerticalTabsSideUiCoordinator
 
     private final SideUiCoordinator mSideUiCoordinator;
     private final WindowAndroid mWindowAndroid;
+    private final Profile mProfile;
     private final FrameLayout mRootView;
     private final @AnchorSide int mAnchorSide;
     private final VerticalTabRailCollapseController mCollapseController;
@@ -109,13 +111,23 @@ public class VerticalTabsSideUiCoordinator
                 }
             };
 
+    /**
+     * @param activity The activity hosting the rail.
+     * @param windowAndroid The window hosting the rail.
+     * @param sideUiCoordinator The Side UI framework the rail is registered with.
+     * @param tabListCoordinatorFactory Creates the tab list shown in the rail.
+     * @param isVerticalTabsActiveSupplier Set to whether the rail is visible.
+     * @param profile The regular profile whose expand-on-hover setting is used.
+     */
     public VerticalTabsSideUiCoordinator(
             Activity activity,
             WindowAndroid windowAndroid,
             SideUiCoordinator sideUiCoordinator,
             Function<VerticalTabRailCollapseController, VerticalTabListCoordinator>
                     tabListCoordinatorFactory,
-            SettableNonNullObservableSupplier<Boolean> isVerticalTabsActiveSupplier) {
+            SettableNonNullObservableSupplier<Boolean> isVerticalTabsActiveSupplier,
+            Profile profile) {
+        mProfile = profile;
         mAnchorSide = AnchorSide.LEFT;
 
         mSideUiCoordinator = sideUiCoordinator;
@@ -413,7 +425,7 @@ public class VerticalTabsSideUiCoordinator
         // With expand-on-hover, only the expanded rail is resizable: the collapsed rail expands as
         // soon as the pointer reaches its edge, and the hover expansion is transient and only
         // overlays the web contents, so neither has a stable edge to drag.
-        return !VerticalTabUtils.isExpandOnHoverEnabled()
+        return !VerticalTabUtils.isExpandOnHoverEnabled(mProfile)
                 || mCollapseController.getEffectiveRailCollapseState()
                         == RailCollapseState.EXPANDED;
     }
