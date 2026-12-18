@@ -97,7 +97,7 @@ public class BookmarkBarPopupTest {
                 emptyView.getParent());
         assertEquals(
                 "The empty view should have the correct message.",
-                mActivity.getString(R.string.bookmarks_bar_empty_message),
+                mActivity.getString(R.string.menu_empty_submenu),
                 ((TextView) emptyView).getText());
 
         mPopup.setupEmptyView(contentParent);

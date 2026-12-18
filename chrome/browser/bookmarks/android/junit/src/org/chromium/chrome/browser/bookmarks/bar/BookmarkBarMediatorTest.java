@@ -332,7 +332,7 @@ public class BookmarkBarMediatorTest {
         verify(model, never()).getChildIds(f2);
         assertEquals(1, f2Items.size());
         assertEquals(
-                mActivity.getString(R.string.bookmarks_bar_empty_message),
+                mActivity.getString(R.string.menu_empty_submenu),
                 f2Items.get(0).model.get(ListMenuItemProperties.TITLE));
     }
 
@@ -1757,7 +1757,7 @@ public class BookmarkBarMediatorTest {
                 mMediator.buildMenuModelListForFolder(mBookmarkModel, emptyFolderId);
         assertEquals(1, menuModelList.size());
         assertEquals(
-                mActivity.getString(R.string.bookmarks_bar_empty_message),
+                mActivity.getString(R.string.menu_empty_submenu),
                 menuModelList.get(0).model.get(ListMenuItemProperties.TITLE));
         assertEquals(
                 R.style.TextAppearance_TextMedium_Disabled,

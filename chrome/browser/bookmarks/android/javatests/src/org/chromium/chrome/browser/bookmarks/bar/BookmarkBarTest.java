@@ -297,7 +297,7 @@ public class BookmarkBarTest {
         onView(withId(R.id.menu_list)).inRoot(isPlatformPopup()).check(matches(isDisplayed()));
 
         // The empty message should be displayed.
-        onView(allOf(withText(R.string.bookmarks_bar_empty_message), isDisplayed()))
+        onView(allOf(withText(R.string.menu_empty_submenu), isDisplayed()))
                 .inRoot(isPlatformPopup())
                 .check(matches(isDisplayed()));
     }

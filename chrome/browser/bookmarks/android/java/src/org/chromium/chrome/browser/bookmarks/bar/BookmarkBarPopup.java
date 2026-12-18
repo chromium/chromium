@@ -534,7 +534,7 @@ class BookmarkBarPopup implements FlyoutHandler<AnchoredPopupWindow> {
         if (emptyView == null) {
             emptyView = new TextView(mActivity);
             emptyView.setId(R.id.bookmarks_bar_empty_view);
-            emptyView.setText(R.string.bookmarks_bar_empty_message);
+            emptyView.setText(R.string.menu_empty_submenu);
             emptyView.setGravity(Gravity.CENTER);
             emptyView.setLayoutParams(
                     new LinearLayout.LayoutParams(

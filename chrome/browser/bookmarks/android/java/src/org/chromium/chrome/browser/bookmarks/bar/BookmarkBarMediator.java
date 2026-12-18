@@ -1186,7 +1186,7 @@ class BookmarkBarMediator
                 new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
                         .with(
                                 ListMenuItemProperties.TITLE,
-                                mActivity.getString(R.string.bookmarks_bar_empty_message))
+                                mActivity.getString(R.string.menu_empty_submenu))
                         .with(
                                 ListMenuItemProperties.TEXT_APPEARANCE_ID,
                                 R.style.TextAppearance_TextMedium_Disabled)
