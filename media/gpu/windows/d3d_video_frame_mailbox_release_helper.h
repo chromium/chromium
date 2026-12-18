@@ -8,14 +8,20 @@
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/threading/thread_checker.h"
-#include "media/gpu/command_buffer_helper.h"
+#include "gpu/command_buffer/service/sequence_id.h"
 #include "media/gpu/media_gpu_export.h"
+
+namespace base {
+class SingleThreadTaskRunner;
+}  // namespace base
 
 namespace gpu {
 class ClientSharedImage;
+class Scheduler;
 struct SyncToken;
 }  // namespace gpu
 
@@ -33,7 +39,8 @@ class MEDIA_GPU_EXPORT D3DVideoFrameMailboxReleaseHelper
   // May be constructed on any thread.
   D3DVideoFrameMailboxReleaseHelper(
       std::unique_ptr<MediaLog> media_log,
-      base::OnceCallback<scoped_refptr<CommandBufferHelper>()> get_helper_cb);
+      scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
+      gpu::Scheduler* gpu_scheduler);
 
   D3DVideoFrameMailboxReleaseHelper(const D3DVideoFrameMailboxReleaseHelper&) =
       delete;
@@ -63,8 +70,9 @@ class MEDIA_GPU_EXPORT D3DVideoFrameMailboxReleaseHelper
 
   std::unique_ptr<MediaLog> media_log_;
 
-  base::OnceCallback<scoped_refptr<CommandBufferHelper>()> get_helper_cb_;
-  scoped_refptr<CommandBufferHelper> helper_;
+  const scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner_;
+  const raw_ptr<gpu::Scheduler> gpu_scheduler_;
+  gpu::SequenceId wait_sequence_id_;
 
   // Has thread affinity -- must be run on the gpu main thread.
   THREAD_CHECKER(thread_checker_);

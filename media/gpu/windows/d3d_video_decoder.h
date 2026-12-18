@@ -34,6 +34,7 @@
 
 namespace gpu {
 class CommandBufferStub;
+class Scheduler;
 }  // namespace gpu
 
 namespace media {
@@ -58,6 +59,7 @@ class MEDIA_GPU_EXPORT D3DVideoDecoder : public VideoDecoder,
   // |helper| must be called from |gpu_task_runner|.
   static std::unique_ptr<VideoDecoder> Create(
       scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
+      gpu::Scheduler* gpu_scheduler,
       std::unique_ptr<MediaLog> media_log,
       const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
       base::RepeatingCallback<gpu::CommandBufferStub*()> get_stub_cb,
@@ -108,6 +110,7 @@ class MEDIA_GPU_EXPORT D3DVideoDecoder : public VideoDecoder,
   friend class D3DVideoDecoderTest;
 
   D3DVideoDecoder(scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
+                  gpu::Scheduler* gpu_scheduler,
                   std::unique_ptr<MediaLog> media_log,
                   const gpu::GpuDriverBugWorkarounds& gpu_workarounds,
                   base::RepeatingCallback<scoped_refptr<CommandBufferHelper>()>

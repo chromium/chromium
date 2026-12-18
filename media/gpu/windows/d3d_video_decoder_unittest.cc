@@ -16,6 +16,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ptr_exclusion.h"
@@ -24,6 +25,8 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/win/scoped_com_initializer.h"
+#include "gpu/command_buffer/service/scheduler.h"
+#include "gpu/command_buffer/service/sync_point_manager.h"
 #include "media/base/decoder_buffer.h"
 #include "media/base/media_log.h"
 #include "media/base/media_switches.h"
@@ -123,6 +126,7 @@ class D3DVideoDecoderTest : public ::testing::Test {
     // Set up some sane defaults.
     gpu_workarounds_.disable_dxgi_zero_copy_video = false;
     gpu_task_runner_ = task_environment_.GetMainThreadTaskRunner();
+    gpu_scheduler_ = gpu::Scheduler::Create(&sync_point_manager_);
     fake_command_buffer_helper_ =
         base::MakeRefCounted<FakeCommandBufferHelper>(gpu_task_runner_);
 
@@ -224,7 +228,16 @@ class D3DVideoDecoderTest : public ::testing::Test {
   std::optional<D3D11_VIDEO_DECODER_DESC> last_video_decoder_desc_;
   D3D11_VIDEO_DECODER_CONFIG video_decoder_config_;
 
-  void TearDown() override { decoder_.reset(); }
+  void TearDown() override {
+    decoder_.reset();
+    // `release_mailbox_cb_` is wrapped in BindPostTaskToCurrentDefault(), which
+    // posts callback destruction to `gpu_task_runner_`. Flush it so
+    // `D3DVideoFrameMailboxReleaseHelper` destroys its sequence before
+    // `gpu_scheduler_` is destroyed.
+    base::test::TestFuture<void> flushed;
+    gpu_task_runner_->PostTask(FROM_HERE, flushed.GetCallback());
+    EXPECT_TRUE(flushed.Wait());
+  }
 
   void EnableFeature(const base::Feature& feature) {
     scoped_feature_list_.emplace();
@@ -265,8 +278,8 @@ class D3DVideoDecoderTest : public ::testing::Test {
     // deleter works.  The dtor is protected.
     decoder_ = base::WrapUnique<VideoDecoder>(
         d3d_decoder_raw_ = new D3DVideoDecoder(
-            gpu_task_runner_, std::make_unique<NullMediaLog>(),
-            gpu_workarounds_,
+            gpu_task_runner_, gpu_scheduler_.get(),
+            std::make_unique<NullMediaLog>(), gpu_workarounds_,
             base::BindRepeating(&D3DVideoDecoderTest::GetCommandBufferHelper,
                                 base::Unretained(this)),
             get_device_cb, std::move(backend), *supported_configs));
@@ -324,6 +337,9 @@ class D3DVideoDecoderTest : public ::testing::Test {
   base::test::TaskEnvironment task_environment_;
 
   scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner_;
+
+  gpu::SyncPointManager sync_point_manager_;
+  std::unique_ptr<gpu::Scheduler> gpu_scheduler_;
 
   scoped_refptr<FakeCommandBufferHelper> fake_command_buffer_helper_;
 
