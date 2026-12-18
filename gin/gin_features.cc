@@ -145,7 +145,6 @@ BASE_FEATURE(kV8SlowHistograms, kFeatureDefaultStateControlledByV8);
 // separate feature flags to circumvent finch limitations.
 BASE_FEATURE(kV8SlowHistogramsCodeMemoryWriteProtection,
              base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE(kV8SlowHistogramsSparkplug, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kV8SlowHistogramsSparkplugAndroid,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
