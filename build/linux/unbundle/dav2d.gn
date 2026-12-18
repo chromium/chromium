@@ -1,0 +1,38 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/linux/pkg_config.gni")
+import("//build/shim_headers.gni")
+
+pkg_config("system_dav2d") {
+  packages = [ "dav2d" ]
+}
+
+shim_headers("dav2d_shim") {
+  root_path = "libdav2d/include"
+  headers = [
+    "dav2d/common.h",
+    "dav2d/data.h",
+    "dav2d/dav2d.h",
+    "dav2d/headers.h",
+    "dav2d/picture.h",
+    "dav2d/version.h",
+  ]
+}
+
+source_set("dav2d") {
+  deps = [ ":dav2d_shim" ]
+  public_configs = [ ":system_dav2d" ]
+}
+
+group("dav2d_headers") {
+  public_deps = [ ":dav2d_shim" ]
+}
+
+config("dav2d_config") {
+  configs = [
+    ":system_dav2d",
+    ":dav2d_shim_config",
+  ]
+}
