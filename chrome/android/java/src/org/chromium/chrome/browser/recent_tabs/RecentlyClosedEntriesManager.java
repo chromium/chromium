@@ -31,6 +31,7 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.ntp.TitleUtil;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
@@ -65,7 +66,7 @@ public class RecentlyClosedEntriesManager {
 
     private final MultiInstanceManager mMultiInstanceManager;
 
-    private RecentlyClosedTabManager mRecentlyClosedTabManager;
+    private @Nullable RecentlyClosedTabManager mRecentlyClosedTabManager;
 
     private List<RecentlyClosedEntry> mRecentlyClosedEntries = new ArrayList<>();
     private final Map<Integer, List<RecentlyClosedTab>> mCachedTabsForClosedWindows =
@@ -74,6 +75,8 @@ public class RecentlyClosedEntriesManager {
 
     /** Callback to native for updates to the entry list. */
     private @Nullable JniRepeatingCallback<Long> mNativeUpdatedCallback;
+
+    private ProfileManager.@Nullable Observer mProfileObserver;
 
     /**
      * Helper class for the getRecentlyClosedWindowInternal() method. Calls a callback when the tab
@@ -137,11 +140,27 @@ public class RecentlyClosedEntriesManager {
         mRegularTabModel = tabModelSelector.getModel(/* incognito= */ false);
         // TODO: Move this profile extraction logic inside RecentlyClosedTabManager.
         mProfile = assumeNonNull(mRegularTabModel.getProfile());
-        mRecentlyClosedTabManager =
-                sRecentlyClosedTabManagerForTests != null
-                        ? sRecentlyClosedTabManagerForTests
-                        : new RecentlyClosedBridge(mProfile, tabModelSelector);
-        mRecentlyClosedTabManager.setEntriesUpdatedRunnable(this::updateRecentlyClosedEntries);
+        if (!mProfile.shutdownStarted()) {
+            mRecentlyClosedTabManager =
+                    sRecentlyClosedTabManagerForTests != null
+                            ? sRecentlyClosedTabManagerForTests
+                            : new RecentlyClosedBridge(mProfile, tabModelSelector);
+            mRecentlyClosedTabManager.setEntriesUpdatedRunnable(this::updateRecentlyClosedEntries);
+            mProfileObserver =
+                    new ProfileManager.Observer() {
+                        @Override
+                        public void onProfileAdded(Profile profile) {}
+
+                        @Override
+                        public void onProfileDestroyed(Profile destroyedProfile) {
+                            if (destroyedProfile == mProfile) {
+                                RecentlyClosedEntriesManagerTrackerImpl.getInstance()
+                                        .destroy(RecentlyClosedEntriesManager.this);
+                            }
+                        }
+                    };
+            ProfileManager.addObserver(mProfileObserver);
+        }
     }
 
     /**
@@ -288,11 +307,13 @@ public class RecentlyClosedEntriesManager {
      * tabs/groups.
      */
     public void updateRecentlyClosedEntries() {
+        RecentlyClosedTabManager recentlyClosedTabManager = mRecentlyClosedTabManager;
+        if (recentlyClosedTabManager == null) return;
         List<RecentlyClosedEntry> sessionRecentlyClosedEntries =
                 assumeNonNull(
-                        mRecentlyClosedTabManager.getRecentlyClosedEntries(
+                        recentlyClosedTabManager.getRecentlyClosedEntries(
                                 getRecentlyClosedMaxEntry()));
-        getRecentlyClosedTabsAndWindows(sessionRecentlyClosedEntries);
+        getRecentlyClosedTabsAndWindows(recentlyClosedTabManager, sessionRecentlyClosedEntries);
 
         if (mEntriesUpdatedCallback != null) {
             mEntriesUpdatedCallback.onResult(mRecentlyClosedEntries);
@@ -306,6 +327,7 @@ public class RecentlyClosedEntriesManager {
      * @param windowDisposition Indicating how to open the tab (new window, current tab, etc).
      */
     public void openRecentlyClosedTab(RecentlyClosedTab tab, int windowDisposition) {
+        if (mRecentlyClosedTabManager == null) return;
         mRecentlyClosedTabManager.openRecentlyClosedTab(mRegularTabModel, tab, windowDisposition);
         recordReopen(mProfile);
     }
@@ -353,6 +375,7 @@ public class RecentlyClosedEntriesManager {
      * @param entry The entry (window, bulk event, or group) to be restored.
      */
     public void openRecentlyClosedEntry(RecentlyClosedEntry entry) {
+        if (mRecentlyClosedTabManager == null) return;
         if (entry instanceof SessionRecentlyClosedEntry) {
             mRecentlyClosedTabManager.openRecentlyClosedEntry(mRegularTabModel, entry);
             recordReopen(mProfile);
@@ -380,6 +403,7 @@ public class RecentlyClosedEntriesManager {
      *     restoration, used for metrics.
      */
     public void openMostRecentlyClosedEntry(@NewWindowAppSource int newWindowSource) {
+        if (mRecentlyClosedTabManager == null) return;
         RecentlyClosedEntriesManagerTrackerImpl tracker =
                 RecentlyClosedEntriesManagerTrackerImpl.getInstance();
         if (tracker.shouldOpenMostRecentTabEntryNext()) {
@@ -432,12 +456,14 @@ public class RecentlyClosedEntriesManager {
      * @param callback The {@link Callback} that will receive the updated list of {@link
      *     RecentlyClosedEntry} objects.
      */
-    public void setEntriesUpdatedCallback(Callback<List<RecentlyClosedEntry>> callback) {
+    public void setEntriesUpdatedCallback(@Nullable Callback<List<RecentlyClosedEntry>> callback) {
+        if (mRecentlyClosedTabManager == null) return;
         mEntriesUpdatedCallback = callback;
     }
 
     /** Clears the list of recently closed entries. */
     public void clearRecentlyClosedEntries() {
+        if (mRecentlyClosedTabManager == null) return;
         List<InstanceInfo> instanceInfoList = mMultiInstanceManager.getRecentlyClosedInstances();
         List<Integer> instanceIds = new ArrayList<>();
         for (InstanceInfo instanceInfo : instanceInfoList) {
@@ -465,6 +491,7 @@ public class RecentlyClosedEntriesManager {
      */
     @VisibleForTesting
     public void onWindowsClosed(List<RecentlyClosedWindow> windows, boolean isPermanentDeletion) {
+        if (mRecentlyClosedTabManager == null) return;
         // First, remove the entries from the current position in the list if they exist.
         List<Integer> instanceIds = new ArrayList<>(windows.size());
         for (RecentlyClosedWindow window : windows) {
@@ -522,6 +549,7 @@ public class RecentlyClosedEntriesManager {
      */
     @VisibleForTesting
     public void onWindowRestored(int instanceId) {
+        if (mRecentlyClosedTabManager == null) return;
         removeWindowEntries(Collections.singletonList(instanceId));
         mCachedTabsForClosedWindows.remove(instanceId);
         if (mEntriesUpdatedCallback != null) {
@@ -543,8 +571,12 @@ public class RecentlyClosedEntriesManager {
     /**
      * Should be called when this object is no longer needed. Performs necessary listener tear down.
      */
-    @SuppressWarnings("NullAway")
     /* package */ void destroy() {
+        if (mProfileObserver != null) {
+            ProfileManager.removeObserver(mProfileObserver);
+            mProfileObserver = null;
+        }
+
         if (mRecentlyClosedTabManager != null) {
             mRecentlyClosedTabManager.destroy();
             mRecentlyClosedTabManager = null;
@@ -559,10 +591,12 @@ public class RecentlyClosedEntriesManager {
     }
 
     private void getRecentlyClosedTabsAndWindows(
+            RecentlyClosedTabManager recentlyClosedTabManager,
             @Nullable List<RecentlyClosedEntry> recentlyClosedSessionEntries) {
         List<RecentlyClosedWindow> recentlyClosedWindows = getRecentlyClosedWindows();
         // Cleanup old session entries.
-        recentlyClosedSessionEntries = removeInvalidSessionEntries(recentlyClosedSessionEntries);
+        recentlyClosedSessionEntries =
+                removeInvalidSessionEntries(recentlyClosedTabManager, recentlyClosedSessionEntries);
 
         mRecentlyClosedEntries = new ArrayList<>();
 
@@ -649,13 +683,14 @@ public class RecentlyClosedEntriesManager {
                     instanceIdsToClose, CloseWindowAppSource.RECENT_TABS);
         }
         if (sessionEntryCount < sessionEntrySize) {
-            mRecentlyClosedTabManager.clearLeastRecentlyUsedClosedEntries(
+            recentlyClosedTabManager.clearLeastRecentlyUsedClosedEntries(
                     /* numToRemove= */ sessionEntrySize - sessionEntryCount);
         }
     }
 
     /* Removes session entries whose retention period has expired and clears them from storage. */
     private List<RecentlyClosedEntry> removeInvalidSessionEntries(
+            RecentlyClosedTabManager recentlyClosedTabManager,
             @Nullable List<RecentlyClosedEntry> sessionEntries) {
         if (sessionEntries == null) return new ArrayList<>();
         int currentIndex = 0;
@@ -670,7 +705,7 @@ public class RecentlyClosedEntriesManager {
 
         // Clear the current and all subsequent entries since their retention period has expired.
         if (currentIndex < size) {
-            mRecentlyClosedTabManager.clearLeastRecentlyUsedClosedEntries(size - currentIndex);
+            recentlyClosedTabManager.clearLeastRecentlyUsedClosedEntries(size - currentIndex);
         }
 
         return sessionEntries.subList(0, currentIndex);

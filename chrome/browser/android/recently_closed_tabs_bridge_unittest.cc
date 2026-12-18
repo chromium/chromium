@@ -4,14 +4,12 @@
 
 #include "chrome/browser/android/recently_closed_tabs_bridge.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "chrome/browser/android/recently_closed_tabs_bridge.h"
 #include "chrome/browser/sessions/chrome_tab_restore_service_client.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
-#include "chrome/test/base/testing_profile.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/sessions/content/content_live_tab.h"
@@ -333,53 +331,6 @@ TEST_F(RecentlyClosedTabsBridgeTest,
 
   // Verify the entries in the TabRestoreService are cleared.
   EXPECT_EQ(tab_restore_service_->entries().size(), 0U);
-}
-
-// Verify the bridge detaches on profile destruction (including during the
-// ProfileDestroyer window after MaybeSendDestroyedNotification()) and safely
-// no-ops even if constructed after ShutdownStarted() or called after the
-// Profile is deleted.
-TEST_F(RecentlyClosedTabsBridgeTest, ProfileDestroyedBeforeBridge) {
-  std::unique_ptr<TestingProfile> local_profile = CreateTestingProfile();
-  SetTabRestoreServiceFactory(local_profile.get());
-  auto local_bridge =
-      std::make_unique<RecentlyClosedTabsBridge>(nullptr, local_profile.get());
-
-  // Attach TabRestoreService before profile shutdown.
-  local_bridge->ClearRecentlyClosedEntries();
-  ASSERT_TRUE(
-      TabRestoreServiceFactory::GetForProfileIfExisting(local_profile.get()));
-
-  // Trigger OnProfileWillBeDestroyed while the Profile still exists.
-  local_profile->MaybeSendDestroyedNotification();
-  ASSERT_TRUE(local_profile->ShutdownStarted());
-
-  auto verify_no_op_calls = [](RecentlyClosedTabsBridge* bridge) {
-    EXPECT_FALSE(bridge->GetRecentlyClosedEntries(
-        nullptr, base::android::ScopedJavaLocalRef<jobject>(), 10));
-    EXPECT_FALSE(bridge->OpenMostRecentlyClosedEntry(nullptr, nullptr));
-    EXPECT_TRUE(
-        bridge->RestoreForUndo(nullptr, nullptr, 1, {}, {}, {}).empty());
-    bridge->ClearRecentlyClosedEntries();
-    bridge->ClearLeastRecentlyUsedClosedEntries(1);
-  };
-  verify_no_op_calls(local_bridge.get());
-
-  // Constructing a bridge during the shutdown window must also safely no-op.
-  auto late_bridge =
-      std::make_unique<RecentlyClosedTabsBridge>(nullptr, local_profile.get());
-  verify_no_op_calls(late_bridge.get());
-
-  // Constructing a bridge with a null Profile must also safely no-op.
-  auto null_bridge =
-      std::make_unique<RecentlyClosedTabsBridge>(nullptr, nullptr);
-  verify_no_op_calls(null_bridge.get());
-
-  // Delete the Profile before the bridges; calls must remain safe no-ops and
-  // bridge destruction must not hit dangling raw_ptr checks.
-  local_profile.reset();
-  verify_no_op_calls(local_bridge.get());
-  verify_no_op_calls(late_bridge.get());
 }
 
 // Verify the bridge detaches when TabRestoreService is reset while the Profile

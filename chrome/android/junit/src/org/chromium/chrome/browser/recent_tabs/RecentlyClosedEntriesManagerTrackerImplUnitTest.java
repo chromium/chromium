@@ -10,6 +10,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -26,6 +27,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 
+import java.util.ArrayList;
 import java.util.Collections;
 
 /** Unit tests for {@link RecentlyClosedEntriesManagerTrackerImpl}. */
@@ -49,6 +51,13 @@ public class RecentlyClosedEntriesManagerTrackerImplUnitTest {
         mTracker =
                 (RecentlyClosedEntriesManagerTrackerImpl)
                         RecentlyClosedEntriesManagerTrackerFactory.getInstance();
+    }
+
+    @After
+    public void tearDown() {
+        for (RecentlyClosedEntriesManager manager : new ArrayList<>(mTracker.getManagers())) {
+            mTracker.destroy(manager);
+        }
     }
 
     @Test

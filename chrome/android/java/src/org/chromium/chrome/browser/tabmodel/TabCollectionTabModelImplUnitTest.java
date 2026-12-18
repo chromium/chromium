@@ -60,6 +60,8 @@ import org.chromium.chrome.browser.media.MediaCaptureDevicesDispatcherAndroid;
 import org.chromium.chrome.browser.media.MediaCaptureDevicesDispatcherAndroidJni;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridge;
+import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridgeJni;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.ScopedStorageBatch;
 import org.chromium.chrome.browser.tab.Tab;
@@ -128,6 +130,7 @@ public class TabCollectionTabModelImplUnitTest {
     @Mock private TabCollectionTabModelImpl.Natives mTabCollectionTabModelImplJni;
     @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJni;
     @Mock private MediaCaptureDevicesDispatcherAndroid.Natives mMediaCaptureJni;
+    @Mock private RecentlyClosedBridge.Natives mRecentlyClosedBridgeJni;
     @Mock private Profile mProfile;
     @Mock private Profile mOtrProfile;
     @Mock private TabCreator mRegularTabCreator;
@@ -2538,6 +2541,16 @@ public class TabCollectionTabModelImplUnitTest {
         inOrder.verify(tabGroupObserver).didMergeTabToGroup(eq(restoredTab), anyBoolean());
         inOrder.verify(mTabModelObserver)
                 .didSelectTab(restoredTab, TabSelectionType.FROM_UNDO, /* lastId= */ 1);
+    }
+
+    @Test
+    public void testGetMostRecentlyClosedEntryType_profileShutdownStarted() {
+        RecentlyClosedBridgeJni.setInstanceForTesting(mRecentlyClosedBridgeJni);
+        when(mProfile.shutdownStarted()).thenReturn(true);
+
+        assertEquals(
+                TabModel.RecentlyClosedEntryType.NONE, mTabModel.getMostRecentlyClosedEntryType());
+        verify(mRecentlyClosedBridgeJni, never()).init(any(), any());
     }
 
     private void setUpHiddenGroupRestore(MockTab... reopenedTabs) {

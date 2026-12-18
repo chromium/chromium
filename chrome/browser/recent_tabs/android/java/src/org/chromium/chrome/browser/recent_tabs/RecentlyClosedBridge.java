@@ -126,6 +126,7 @@ public class RecentlyClosedBridge implements RecentlyClosedTabManager {
      * @param tabModelSelector The {@link TabModelSelector} to use to get {@link TabModel}s.
      */
     public RecentlyClosedBridge(Profile profile, TabModelSelector tabModelSelector) {
+        assert !profile.shutdownStarted();
         mNativeBridge = RecentlyClosedBridgeJni.get().init(this, profile);
         mTabModelSelector = tabModelSelector;
     }

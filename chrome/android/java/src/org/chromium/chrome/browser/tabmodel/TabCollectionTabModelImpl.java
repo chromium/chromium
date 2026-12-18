@@ -731,10 +731,13 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
     @Override
     public @RecentlyClosedEntryType int getMostRecentlyClosedEntryType() {
-        if (getProfile() == null || isIncognito()) return RecentlyClosedEntryType.NONE;
+        Profile profile = getProfile();
+        if (profile == null || isIncognito() || profile.shutdownStarted()) {
+            return RecentlyClosedEntryType.NONE;
+        }
 
         RecentlyClosedBridge bridge =
-                new RecentlyClosedBridge(getProfile(), (TabModelSelector) mModelDelegate);
+                new RecentlyClosedBridge(profile, (TabModelSelector) mModelDelegate);
         try {
             List<RecentlyClosedEntry> entries = bridge.getRecentlyClosedEntries(1);
             if (entries == null || entries.isEmpty()) {

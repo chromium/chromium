@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.recent_tabs;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -52,6 +53,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowApp
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
@@ -88,11 +90,15 @@ public class RecentlyClosedEntriesManagerUnitTest {
     private static final int RECENTLY_CLOSED_MAX_ENTRY_COUNT_WITH_WINDOW = 25;
     @Mock MultiInstanceManager mMultiInstanceManager;
     @Mock RecentlyClosedTabManager mRecentlyClosedTabManager;
+    @Mock RecentlyClosedTabManager mShuttingDownTabManager;
     @Mock TabModelSelector mTabModelSelector;
     @Mock TabWindowManager mTabWindowManager;
     @Mock TabModel mTabModel;
     @Mock Profile mProfile;
+    @Mock Profile mOtherProfile;
     @Mock PrefService mPrefService;
+    @Mock RecentlyClosedTab mRecentlyClosedTab;
+    @Mock SessionRecentlyClosedEntry mSessionRecentlyClosedEntry;
 
     private RecentlyClosedEntriesManager mRecentlyClosedEntriesManager;
     private final CallbackHelper mEntriesUpdatedCallbackHelper = new CallbackHelper();
@@ -1379,6 +1385,56 @@ public class RecentlyClosedEntriesManagerUnitTest {
         assertEquals(20, tabs.get(1).getSessionId());
         assertEquals("https://normal2.com/", tabs.get(1).getUrl().getSpec());
         assertEquals("Active Tab Title", tabs.get(1).getTitle());
+    }
+
+    @Test
+    public void testDestroyOnProfileDestroyed() {
+        ProfileManager.onProfileDestroyed(mOtherProfile);
+        verify(mRecentlyClosedTabManager, never()).destroy();
+
+        ProfileManager.onProfileDestroyed(mProfile);
+        verify(mRecentlyClosedTabManager).destroy();
+        RecentlyClosedEntriesManagerTrackerImpl tracker =
+                (RecentlyClosedEntriesManagerTrackerImpl)
+                        RecentlyClosedEntriesManagerTrackerFactory.getInstance();
+        assertFalse(tracker.getManagers().contains(mRecentlyClosedEntriesManager));
+
+        // Calling destroy() again is idempotent and post-destroy operations are safe no-ops.
+        mRecentlyClosedEntriesManager.destroy();
+        verify(mRecentlyClosedTabManager).destroy();
+
+        mRecentlyClosedEntriesManager.updateRecentlyClosedEntries();
+        mRecentlyClosedEntriesManager.openRecentlyClosedTab(
+                mRecentlyClosedTab, WindowOpenDisposition.CURRENT_TAB);
+        mRecentlyClosedEntriesManager.openRecentlyClosedEntry(mSessionRecentlyClosedEntry);
+        mRecentlyClosedEntriesManager.openMostRecentlyClosedEntry(NewWindowAppSource.RECENT_TABS);
+        mRecentlyClosedEntriesManager.clearRecentlyClosedEntries();
+        mRecentlyClosedEntriesManager.onWindowsClosed(
+                Collections.emptyList(), /* isPermanentDeletion= */ false);
+        mRecentlyClosedEntriesManager.onWindowRestored(/* instanceId= */ 1);
+        mRecentlyClosedEntriesManager.setEntriesUpdatedCallback(null);
+
+        verify(mRecentlyClosedTabManager, never()).getRecentlyClosedEntries(anyInt());
+        verify(mRecentlyClosedTabManager, never()).openRecentlyClosedTab(any(), any(), anyInt());
+        verify(mRecentlyClosedTabManager, never()).openRecentlyClosedEntry(any(), any());
+        verify(mRecentlyClosedTabManager, never()).clearRecentlyClosedEntries();
+        verify(mTabModel, never()).openMostRecentlyClosedEntry();
+        verify(mPrefService, never()).setLong(anyString(), anyLong());
+    }
+
+    @Test
+    public void testConstructWithShuttingDownProfile() {
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        RecentlyClosedEntriesManager.setRecentlyClosedTabManagerForTests(mShuttingDownTabManager);
+
+        RecentlyClosedEntriesManager manager =
+                new RecentlyClosedEntriesManager(mMultiInstanceManager, mTabModelSelector);
+
+        verify(mShuttingDownTabManager, never()).setEntriesUpdatedRunnable(any());
+        manager.updateRecentlyClosedEntries();
+        manager.destroy();
+        verify(mShuttingDownTabManager, never()).destroy();
+        assertTrue(manager.getRecentlyClosedEntries().isEmpty());
     }
 
     // Populates session entries in descending order at offsets +1, +3, +5, ... from 1 day ago to

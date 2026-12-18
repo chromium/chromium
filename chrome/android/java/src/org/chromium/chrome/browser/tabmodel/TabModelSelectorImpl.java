@@ -26,7 +26,6 @@ import org.chromium.chrome.browser.flags.CustomTabProfileType;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
-import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridge;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedEntry;
 import org.chromium.chrome.browser.tab.SadTab;
 import org.chromium.chrome.browser.tab.Tab;
@@ -184,8 +183,7 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
 
         TabCreator regularTabCreator = getTabCreatorManager().getTabCreator(false);
         TabCreator incognitoTabCreator = getTabCreatorManager().getTabCreator(true);
-        mRecentlyClosedBridge =
-                new RecentlyClosedBridge(profileProvider.getOriginalProfile(), this);
+        initRecentlyClosedBridge(profileProvider.getOriginalProfile());
         Supplier<@Nullable TabModel> regularTabModelSupplier =
                 () -> getModel(/* incognito= */ false);
         TabRemover regularTabRemover =
@@ -411,13 +409,13 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
     public void openMostRecentlyClosedEntry(TabModel tabModel) {
         assert tabModel == getModel(false)
                 : "Trying to restore a tab from an off-the-record tab model.";
-        assumeNonNull(mRecentlyClosedBridge);
+        if (mRecentlyClosedBridge == null) return;
         mRecentlyClosedBridge.openMostRecentlyClosedEntry(tabModel);
     }
 
     @Override
     public long getMostRecentClosureTime() {
-        assumeNonNull(mRecentlyClosedBridge);
+        if (mRecentlyClosedBridge == null) return TabModel.INVALID_TIMESTAMP;
         List<RecentlyClosedEntry> entries =
                 mRecentlyClosedBridge.getRecentlyClosedEntries(/* maxEntryCount= */ 1);
         if (entries == null || entries.isEmpty()) return TabModel.INVALID_TIMESTAMP;

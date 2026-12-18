@@ -986,6 +986,23 @@ public class TabSearchOverlayCoordinatorUnitTest {
     }
 
     @Test
+    public void testLoadUrl_recentlyClosedTab_shuttingDownProfile_skipsBridgeAndLoadsUrl() {
+        Profile shuttingDownProfile = mock(Profile.class);
+        when(shuttingDownProfile.shutdownStarted()).thenReturn(true);
+        mProfileSupplier.set(shuttingDownProfile);
+        showOverlay();
+        verifySearchUiCoordinatorInitialized();
+
+        var watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.TabSearch.DismissalReason", TabSearchDismissalReason.URL_LOADED);
+        assertTrue(loadRecentlyClosedTab());
+        watcher.assertExpected();
+        verify(mRecentlyClosedBridgeJni, never()).init(any(), any());
+        assertNotNull(Shadows.shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
     public void testBringTabGroupToFront_AlreadyLocal() {
         showOverlay();
         verifySearchUiCoordinatorInitialized();

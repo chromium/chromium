@@ -20,6 +20,8 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridge;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabDestroyStatus;
@@ -72,6 +74,7 @@ public abstract class TabModelSelectorBase
     protected @Nullable IncognitoReauthDialogDelegate mIncognitoReauthDialogDelegate;
     protected @Nullable RecentlyClosedBridge mRecentlyClosedBridge;
 
+    private ProfileManager.@Nullable Observer mProfileObserver;
     private boolean mTabStateInitialized;
     private boolean mStartIncognito;
     private boolean mReparentingInProgress;
@@ -386,27 +389,63 @@ public abstract class TabModelSelectorBase
             TabModel tabModel, @TabRestoreEntryId int entryId, List<ClosedTab> tabs) {
         assert tabModel == getModel(/* incognito= */ false)
                 : "Trying to restore a tab from an off-the-record tab model.";
-        assumeNonNull(mRecentlyClosedBridge);
-
         int tabCount = tabs.size();
-        int[] tabIds = new int[tabCount];
-        int[] indices = new int[tabCount];
-        boolean[] pinned = new boolean[tabCount];
-        for (int i = 0; i < tabCount; i++) {
-            ClosedTab tab = tabs.get(i);
-            tabIds[i] = tab.id;
-            indices[i] = tab.modelIndex;
-            pinned[i] = tab.pinned;
+        if (mRecentlyClosedBridge != null) {
+            int[] tabIds = new int[tabCount];
+            int[] indices = new int[tabCount];
+            boolean[] pinned = new boolean[tabCount];
+            for (int i = 0; i < tabCount; i++) {
+                ClosedTab tab = tabs.get(i);
+                tabIds[i] = tab.id;
+                indices[i] = tab.modelIndex;
+                pinned[i] = tab.pinned;
+            }
+            int[] restoredIds =
+                    mRecentlyClosedBridge.restoreForUndo(
+                            tabModel, entryId, tabIds, indices, pinned);
+            if (restoredIds.length == tabCount) {
+                return restoredIds;
+            }
         }
-        int[] restoredIds =
-                mRecentlyClosedBridge.restoreForUndo(tabModel, entryId, tabIds, indices, pinned);
-        // An empty result means the entry no longer exists or the service is unavailable.
-        if (restoredIds.length != tabCount) {
-            int[] invalidTabIds = new int[tabCount];
-            Arrays.fill(invalidTabIds, Tab.INVALID_TAB_ID);
-            return invalidTabIds;
+        // A missing bridge or empty result means the entry no longer exists or the service is
+        // unavailable.
+        int[] invalidTabIds = new int[tabCount];
+        Arrays.fill(invalidTabIds, Tab.INVALID_TAB_ID);
+        return invalidTabIds;
+    }
+
+    /**
+     * Initializes {@link #mRecentlyClosedBridge} for {@code profile} and destroys it if {@code
+     * profile} is destroyed before this selector.
+     */
+    protected void initRecentlyClosedBridge(Profile profile) {
+        if (profile.shutdownStarted()) return;
+        assert mRecentlyClosedBridge == null && mProfileObserver == null;
+        mRecentlyClosedBridge = new RecentlyClosedBridge(profile, this);
+        mProfileObserver =
+                new ProfileManager.Observer() {
+                    @Override
+                    public void onProfileAdded(Profile addedProfile) {}
+
+                    @Override
+                    public void onProfileDestroyed(Profile destroyedProfile) {
+                        if (destroyedProfile == profile) {
+                            destroyRecentlyClosedBridge();
+                        }
+                    }
+                };
+        ProfileManager.addObserver(mProfileObserver);
+    }
+
+    private void destroyRecentlyClosedBridge() {
+        if (mProfileObserver != null) {
+            ProfileManager.removeObserver(mProfileObserver);
+            mProfileObserver = null;
         }
-        return restoredIds;
+        if (mRecentlyClosedBridge != null) {
+            mRecentlyClosedBridge.destroy();
+            mRecentlyClosedBridge = null;
+        }
     }
 
     /**
@@ -427,10 +466,7 @@ public abstract class TabModelSelectorBase
 
         mPendingObservers.clear();
 
-        if (mRecentlyClosedBridge != null) {
-            mRecentlyClosedBridge.destroy();
-            mRecentlyClosedBridge = null;
-        }
+        destroyRecentlyClosedBridge();
         if (mIncognitoTabModel != null) {
             mIncognitoTabModel.removeIncognitoObserver(this);
         }

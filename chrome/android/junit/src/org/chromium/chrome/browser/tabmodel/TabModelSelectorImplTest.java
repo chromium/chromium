@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.tabmodel;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -32,6 +33,7 @@ import android.content.Context;
 
 import androidx.annotation.IntDef;
 
+import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -57,8 +59,10 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridge;
+import org.chromium.chrome.browser.recent_tabs.RecentlyClosedBridgeJni;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
@@ -122,9 +126,16 @@ public class TabModelSelectorImplTest {
     @Mock private ProfileProvider mProfileProvider;
     @Mock private Profile mProfile;
     @Mock private Profile mIncognitoProfile;
+    @Mock private Profile mOtherProfile;
     @Mock private Context mContext;
     @Mock private TabGroupSyncService mTabGroupSyncService;
     @Mock private RecentlyClosedBridge mRecentlyClosedBridge;
+    @Mock private RecentlyClosedBridge.Natives mRecentlyClosedBridgeJni;
+
+    @Mock
+    private JniUniquePtr<RecentlyClosedBridge.NativeRecentlyClosedTabsBridge>
+            mNativeRecentlyClosedBridge;
+
     @Mock private TabWindowManager mTabWindowManager;
     @Mock private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
     @Mock private TabModelSelector mDestSelector;
@@ -880,6 +891,57 @@ public class TabModelSelectorImplTest {
                 AssertionError.class,
                 () -> mTabModelSelector.restoreForUndo(mIncognitoTabModel, ENTRY_ID, tabs));
         verify(mRecentlyClosedBridge, never()).restoreForUndo(any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    public void testRecentlyClosedBridge_destroyedOnProfileDestroyed() {
+        RecentlyClosedBridgeJni.setInstanceForTesting(mRecentlyClosedBridgeJni);
+        when(mRecentlyClosedBridgeJni.init(any(), eq(mProfile)))
+                .thenReturn(mNativeRecentlyClosedBridge);
+
+        mTabModelSelector.initRecentlyClosedBridge(mProfile);
+        assertNotNull(mTabModelSelector.mRecentlyClosedBridge);
+
+        // Unrelated profile destruction must leave the bridge intact.
+        ProfileManager.onProfileDestroyed(mOtherProfile);
+        verify(mNativeRecentlyClosedBridge, never()).destroy();
+        assertNotNull(mTabModelSelector.mRecentlyClosedBridge);
+        assertEquals(TabModel.INVALID_TIMESTAMP, mTabModelSelector.getMostRecentClosureTime());
+        verify(mRecentlyClosedBridgeJni, times(1)).getRecentlyClosedEntries(any(), any(), eq(1));
+
+        // Destroying the bridge's profile tears down the bridge and guards subsequent calls.
+        ProfileManager.onProfileDestroyed(mProfile);
+        verify(mNativeRecentlyClosedBridge).destroy();
+        assertNull(mTabModelSelector.mRecentlyClosedBridge);
+
+        mTabModelSelector.openMostRecentlyClosedEntry(mRegularTabModel);
+        assertEquals(TabModel.INVALID_TIMESTAMP, mTabModelSelector.getMostRecentClosureTime());
+        assertArrayEquals(
+                new int[] {Tab.INVALID_TAB_ID, Tab.INVALID_TAB_ID},
+                mTabModelSelector.restoreForUndo(mRegularTabModel, ENTRY_ID, createClosedTabs()));
+        verify(mRecentlyClosedBridgeJni, never()).openMostRecentlyClosedEntry(any(), any());
+        verify(mRecentlyClosedBridgeJni, times(1)).getRecentlyClosedEntries(any(), any(), eq(1));
+        verify(mRecentlyClosedBridgeJni, never())
+                .restoreForUndo(any(), any(), anyInt(), any(), any(), any());
+
+        // Subsequent selector destroy() must remain safe and idempotent.
+        mTabModelSelector.destroy();
+    }
+
+    @Test
+    public void testRecentlyClosedBridge_skippedWhenProfileShutdownStarted() {
+        RecentlyClosedBridgeJni.setInstanceForTesting(mRecentlyClosedBridgeJni);
+        when(mProfile.shutdownStarted()).thenReturn(true);
+
+        mTabModelSelector.initRecentlyClosedBridge(mProfile);
+        assertNull(mTabModelSelector.mRecentlyClosedBridge);
+        verify(mRecentlyClosedBridgeJni, never()).init(any(), any());
+
+        mTabModelSelector.openMostRecentlyClosedEntry(mRegularTabModel);
+        assertEquals(TabModel.INVALID_TIMESTAMP, mTabModelSelector.getMostRecentClosureTime());
+        assertArrayEquals(
+                new int[] {Tab.INVALID_TAB_ID, Tab.INVALID_TAB_ID},
+                mTabModelSelector.restoreForUndo(mRegularTabModel, ENTRY_ID, createClosedTabs()));
     }
 
     @Test

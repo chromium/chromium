@@ -791,7 +791,7 @@ public class TabSearchOverlayCoordinator
     private boolean restoreRecentlyClosedTab(String url) {
         Profile profile = mProfileSupplier.get();
         TabModelSelector selector = mTabModelSelectorSupplier.get();
-        if (profile == null || selector == null) return false;
+        if (profile == null || selector == null || profile.shutdownStarted()) return false;
 
         RecentlyClosedBridge bridge = new RecentlyClosedBridge(profile, selector);
         try {

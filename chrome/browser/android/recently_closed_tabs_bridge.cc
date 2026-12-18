@@ -292,14 +292,7 @@ RecentlyClosedTabsBridge::RecentlyClosedTabsBridge(
     Profile* profile)
     : bridge_(std::move(jbridge)),
       profile_(profile),
-      tab_restore_service_(nullptr) {
-  if (profile_ && !profile_->ShutdownStarted()) {
-    profile_observation_.Observe(profile_);
-  } else {
-    profile_ = nullptr;
-    bridge_.Reset();
-  }
-}
+      tab_restore_service_(nullptr) {}
 
 RecentlyClosedTabsBridge::~RecentlyClosedTabsBridge() = default;
 
@@ -459,17 +452,8 @@ void RecentlyClosedTabsBridge::TabRestoreServiceDestroyed(
   // can destroy and recreate the service while the Profile remains alive.
 }
 
-void RecentlyClosedTabsBridge::OnProfileWillBeDestroyed(Profile* profile) {
-  CHECK_EQ(profile, profile_);
-  tab_restore_service_observation_.Reset();
-  tab_restore_service_ = nullptr;
-  profile_observation_.Reset();
-  profile_ = nullptr;
-  bridge_.Reset();
-}
-
 void RecentlyClosedTabsBridge::EnsureTabRestoreService() {
-  if (tab_restore_service_ || !profile_ || profile_->ShutdownStarted()) {
+  if (tab_restore_service_) {
     return;
   }
 

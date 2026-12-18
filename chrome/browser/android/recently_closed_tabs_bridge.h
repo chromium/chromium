@@ -14,7 +14,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
-#include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/android/tab_model/android_live_tab_context_wrapper.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
@@ -68,8 +67,7 @@ class TabIterator {
 };
 
 // Provides the list of recently closed tabs to Java.
-class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver,
-                                 public ProfileObserver {
+class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
  public:
   RecentlyClosedTabsBridge(base::android::ScopedJavaGlobalRef<jobject> jbridge,
                            Profile* profile);
@@ -108,13 +106,9 @@ class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver,
   void TabRestoreServiceDestroyed(
       sessions::TabRestoreService* service) override;
 
-  // ProfileObserver:
-  void OnProfileWillBeDestroyed(Profile* profile) override;
-
  private:
-  // Construct and initialize `tab_restore_service_` if it's null and `profile_`
-  // is alive and not shutting down. `tab_restore_service_` may still be null,
-  // however, in incognito mode or during/after profile shutdown.
+  // Constructs and initializes tab_restore_service_ if it is null.
+  // tab_restore_service_ may still be NULL, however, in incognito mode.
   void EnsureTabRestoreService();
 
   void RestoreAndroidTabGroups(
@@ -132,7 +126,6 @@ class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver,
   // TabRestoreService that we are observing.
   raw_ptr<sessions::TabRestoreService> tab_restore_service_;
 
-  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
   base::ScopedObservation<sessions::TabRestoreService,
                           sessions::TabRestoreServiceObserver>
       tab_restore_service_observation_{this};
