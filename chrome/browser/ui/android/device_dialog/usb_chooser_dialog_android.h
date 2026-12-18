@@ -9,9 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/android/chrome_jni_headers/UsbChooserDialog_shared_jni.h"
@@ -29,12 +27,12 @@ class UsbChooserDialogAndroid final
  public:
   // The callback type for creating the java dialog object.
   using CreateJavaDialogCallback =
-      base::OnceCallback<base::android::ScopedJavaLocalRef<jobject>(
+      base::OnceCallback<jni_zero::ScopedJavaLocalRef<jobject>(
           JNIEnv*,
-          base::android::JavaRef<jobject>,
+          jni_zero::JavaRef<jobject>,
           const std::u16string&,
           JniIntWrapper,
-          base::android::JavaRef<jobject>,
+          jni_zero::JavaRef<jobject>,
           jni_zero::JniRawPtr<UsbChooserDialogAndroid>)>;
 
   // Creates and shows the dialog. Will return nullptr if the dialog was not
@@ -93,7 +91,7 @@ class UsbChooserDialogAndroid final
   int next_item_id_ = 0;
   std::vector<std::string> item_id_map_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_dialog_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_dialog_;
 
   base::WeakPtrFactory<UsbChooserDialogAndroid> weak_ptr_factory_{this};
 };

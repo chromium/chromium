@@ -10,11 +10,11 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/login/login_handler.h"
 #include "components/password_manager/core/browser/http_auth_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace password_manager {
@@ -43,8 +43,8 @@ class ChromeHttpAuthHandler : public password_manager::HttpAuthObserver {
   void Init(LoginHandler* observer);
 
   // Show the dialog prompting for login credentials.
-  void ShowDialog(const jni_zero::JavaRef<jobject>& tab_android,
-                  const jni_zero::JavaRef<jobject>& window_android);
+  void ShowDialog(jni_zero::JavaRef<jobject> tab_android,
+                  jni_zero::JavaRef<jobject> window_android);
 
   // Close the dialog if showing.
   void CloseDialog();

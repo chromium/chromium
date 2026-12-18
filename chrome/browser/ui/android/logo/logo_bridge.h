@@ -11,11 +11,11 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -44,14 +44,13 @@ class LogoBridge {
   // a) A cached doodle is available.
   // b) A new doodle is available.
   // c) Not having a doodle was revalidated.
-  void GetCurrentLogo(JNIEnv* env,
-                      const jni_zero::JavaRef<jobject>& j_logo_observer);
+  void GetCurrentLogo(JNIEnv* env, jni_zero::JavaRef<jobject> j_logo_observer);
 
   // Pings `log_url` to record a doodle impression. Passes returned
   // click-tracking parameters to `j_callback`.
   void RecordImpression(JNIEnv* env,
                         std::string_view log_url,
-                        const jni_zero::JavaRef<jobject>& j_callback);
+                        jni_zero::JavaRef<jobject> j_callback);
 
  private:
   friend class LogoBridgeTest;

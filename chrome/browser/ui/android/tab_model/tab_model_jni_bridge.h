@@ -12,14 +12,13 @@
 #include <set>
 #include <vector>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/flags/android/chrome_session_state.h"
 #include "chrome/browser/tabmodel/jni_headers/TabModel_shared_jni.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "url/gurl.h"
 
@@ -39,7 +38,7 @@ class WebContents;
 class TabModelJniBridge : public TabModel {
  public:
   TabModelJniBridge(JNIEnv* env,
-                    const jni_zero::JavaRef<jobject>& jobj,
+                    jni_zero::JavaRef<jobject> jobj,
                     Profile* profile,
                     chrome::android::ActivityType activity_type,
                     std::optional<chrome::android::CustomTabProfileType>
@@ -102,7 +101,7 @@ class TabModelJniBridge : public TabModel {
       bool should_pin) override;
   tabs::TabInterface* CreateFrozenTab(
       int index,
-      const base::android::JavaRef<jobject>& web_contents_state_buffer,
+      jni_zero::JavaRef<jobject> web_contents_state_buffer,
       int web_contents_state_version,
       TabLaunchType type,
       bool should_pin) override;
@@ -202,10 +201,10 @@ class TabModelJniBridge : public TabModel {
                                         bool is_new_tab_incognito,
                                         bool is_current_model_incognito);
 
-  static TabModel* FromJavaObject(const jni_zero::JavaRef<jobject>& obj);
+  static TabModel* FromJavaObject(jni_zero::JavaRef<jobject> obj);
 
  private:
-  JavaObjectWeakGlobalRef java_object_;
+  jni_zero::ScopedJavaGlobalWeakRef java_object_;
 
   // The observer bridge. This exists as long as there are registered observers.
   // It corresponds to a Java observer that is registered with the corresponding

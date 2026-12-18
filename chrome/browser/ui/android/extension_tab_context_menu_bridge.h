@@ -7,8 +7,8 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "extensions/buildflags/buildflags.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -38,7 +38,7 @@ class ExtensionTabContextMenuBridge {
       const ExtensionTabContextMenuBridge&) = delete;
   ~ExtensionTabContextMenuBridge();
 
-  base::android::ScopedJavaLocalRef<jobject> GetMenuModelBridge(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetMenuModelBridge(JNIEnv* env);
 
   bool IsEmpty() const;
 

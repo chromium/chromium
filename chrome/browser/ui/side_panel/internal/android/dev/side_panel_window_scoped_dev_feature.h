@@ -17,10 +17,9 @@ class SidePanelEntryScope;
 // The native counterpart of the Java `SidePanelWindowScopedDevFeatureImpl`.
 class SidePanelWindowScopedDevFeature {
  public:
-  SidePanelWindowScopedDevFeature(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& java_dev_feature,
-      BrowserWindowInterface* browser_window);
+  SidePanelWindowScopedDevFeature(JNIEnv* env,
+                                  jni_zero::JavaRef<jobject> java_dev_feature,
+                                  BrowserWindowInterface* browser_window);
   ~SidePanelWindowScopedDevFeature();
 
   SidePanelWindowScopedDevFeature(const SidePanelWindowScopedDevFeature&) =

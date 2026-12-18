@@ -8,7 +8,6 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
@@ -19,6 +18,7 @@
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "url/gurl.h"
 
@@ -51,7 +51,7 @@ class TestTabModel : public TabModel {
   int GetActiveIndex() const override;
   tabs::TabInterface* GetActiveTab() override;
   content::WebContents* GetWebContentsAt(int index) const override;
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
   tabs::TabInterface* CreateTab(
       TabAndroid* parent,
       std::unique_ptr<content::WebContents> web_contents,
@@ -60,7 +60,7 @@ class TestTabModel : public TabModel {
       bool should_pin) override;
   tabs::TabInterface* CreateFrozenTab(
       int index,
-      const base::android::JavaRef<jobject>& web_contents_state_buffer,
+      jni_zero::JavaRef<jobject> web_contents_state_buffer,
       int web_contents_state_version,
       TabLaunchType type,
       bool should_pin) override;
@@ -218,7 +218,7 @@ class OwningTestTabModel : public TabModel {
       bool should_pin) override;
   tabs::TabInterface* CreateFrozenTab(
       int index,
-      const base::android::JavaRef<jobject>& web_contents_state_buffer,
+      jni_zero::JavaRef<jobject> web_contents_state_buffer,
       int web_contents_state_version,
       TabLaunchType type,
       bool should_pin) override;
@@ -227,7 +227,7 @@ class OwningTestTabModel : public TabModel {
   void RemoveObserver(TabModelObserver* observer) override;
 
   // Unimplemented methods.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
   void HandlePopupNavigation(TabAndroid* parent,
                              NavigateParams* params) override;
   content::WebContents* CreateNewTabForDevTools(const GURL& url,

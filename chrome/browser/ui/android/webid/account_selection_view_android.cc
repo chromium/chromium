@@ -7,7 +7,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/to_vector.h"
@@ -519,13 +518,13 @@ std::unique_ptr<AccountSelectionView> AccountSelectionView::Create(
 int AccountSelectionView::GetBrandIconMinimumSize(
     blink::mojom::RpMode rp_mode) {
   return Java_AccountSelectionBridge_getBrandIconMinimumSize(
-      base::android::AttachCurrentThread(), static_cast<int32_t>(rp_mode));
+      AttachCurrentThread(), static_cast<int32_t>(rp_mode));
 }
 
 // static
 int AccountSelectionView::GetBrandIconIdealSize(blink::mojom::RpMode rp_mode) {
   return Java_AccountSelectionBridge_getBrandIconIdealSize(
-      base::android::AttachCurrentThread(), static_cast<int32_t>(rp_mode));
+      AttachCurrentThread(), static_cast<int32_t>(rp_mode));
 }
 
 DEFINE_JNI(AccountSelectionBridge)

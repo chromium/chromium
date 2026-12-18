@@ -8,10 +8,10 @@
 #include <jni.h>
 #include <stddef.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_controller.h"
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;

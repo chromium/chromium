@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/autofill/payments/credit_card_scanner_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -51,7 +51,7 @@ class CreditCardScannerViewAndroid : public CreditCardScannerView {
   base::WeakPtr<CreditCardScannerViewDelegate> delegate_;
 
   // The corresponding Java object that uses Android APIs for scanning.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 }  // namespace autofill

@@ -8,7 +8,6 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -17,6 +16,7 @@
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/android/interaction/android_element_identifiers.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/element_tracker_android.h"

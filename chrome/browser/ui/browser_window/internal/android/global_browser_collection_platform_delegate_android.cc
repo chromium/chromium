@@ -11,14 +11,14 @@
 GlobalBrowserCollectionPlatformDelegate::
     GlobalBrowserCollectionPlatformDelegate(GlobalBrowserCollection& parent)
     : parent_(parent) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   j_delegate_.Reset(Java_GlobalBrowserCollectionPlatformDelegate_create(
       env, reinterpret_cast<int64_t>(this)));
 }
 
 GlobalBrowserCollectionPlatformDelegate::
     ~GlobalBrowserCollectionPlatformDelegate() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_GlobalBrowserCollectionPlatformDelegate_destroy(env, j_delegate_);
 }
 

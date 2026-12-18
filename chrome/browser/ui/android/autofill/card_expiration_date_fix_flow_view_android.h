@@ -8,9 +8,9 @@
 #include <jni.h>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "components/autofill/core/browser/ui/payments/card_expiration_date_fix_flow_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -46,7 +46,7 @@ class CardExpirationDateFixFlowViewAndroid
  private:
 
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 
   raw_ptr<CardExpirationDateFixFlowController> controller_;
 

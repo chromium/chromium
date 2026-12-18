@@ -10,12 +10,12 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/android/autofill/autofill_keyboard_accessory_view.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 

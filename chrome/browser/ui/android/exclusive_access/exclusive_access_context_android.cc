@@ -16,9 +16,9 @@
 
 ExclusiveAccessContextAndroid::ExclusiveAccessContextAndroid(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_window_android,
-    const jni_zero::JavaRef<jobject>& j_fullscreen_manager,
-    const jni_zero::JavaRef<jobject>& j_activity_tab_provider) {
+    jni_zero::JavaRef<jobject> j_window_android,
+    jni_zero::JavaRef<jobject> j_fullscreen_manager,
+    jni_zero::JavaRef<jobject> j_activity_tab_provider) {
   java_context_.Reset(Java_ExclusiveAccessContext_create(
       env, jni_zero::MakeRaw(this),
       j_window_android, j_fullscreen_manager, j_activity_tab_provider));
@@ -201,7 +201,7 @@ bool ExclusiveAccessContextAndroid::CanUserExitFullscreen() const {
 
 void ExclusiveAccessContextAndroid::ForceActiveTab(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_tab) {
+    jni_zero::JavaRef<jobject> j_tab) {
   Java_ExclusiveAccessContext_forceActiveTab(env, java_context_, j_tab);
 }
 

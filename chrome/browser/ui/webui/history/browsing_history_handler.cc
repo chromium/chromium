@@ -112,13 +112,13 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "chrome/browser/password_manager/android/password_manager_launcher_android.h"
 #include "chrome/browser/signin/android/signin_bridge.h"
 #include "chrome/browser/signin/android/signin_bridge_factory.h"
 #include "components/password_manager/content/common/web_ui_constants.h"  // nogncheck
 #include "components/password_manager/core/browser/manage_passwords_referrer.h"  // nogncheck
 #include "content/public/common/url_constants.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -716,7 +716,7 @@ void BrowsingHistoryHandler::OpenClearBrowsingDataDialog() {
       web_contents_ ? web_contents_->GetTopLevelNativeWindow() : nullptr;
   if (window) {
     Java_SettingsNavigationFactory_showClearBrowsingData(
-        base::android::AttachCurrentThread(), window->GetJavaObject());
+        jni_zero::AttachCurrentThread(), window->GetJavaObject());
   } else {
     DLOG(WARNING)
         << "Cannot open Clear Browsing Data: TopLevelNativeWindow is null";

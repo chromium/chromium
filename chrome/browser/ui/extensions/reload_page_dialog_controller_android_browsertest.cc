@@ -204,7 +204,7 @@ IN_PROC_BROWSER_TEST_F(ReloadPageDialogControllerAndroidBrowserTest,
                              messages::DismissReason::DISMISSED_BY_FEATURE))
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
-        JNIEnv* env = base::android::AttachCurrentThread();
+        JNIEnv* env = jni_zero::AttachCurrentThread();
         message->HandleDismissCallback(env, static_cast<int>(dismiss_reason));
       });
 

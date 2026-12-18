@@ -5,12 +5,12 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_EXTENSIONS_SIDE_PANEL_INTERNAL_EXTENSION_SIDE_PANEL_CONTENTS_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_EXTENSIONS_SIDE_PANEL_INTERNAL_EXTENSION_SIDE_PANEL_CONTENTS_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
 #include "chrome/browser/extensions/extension_view.h"
 #include "chrome/browser/ui/side_panel/android/side_panel_native_view_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class RenderFrameHost;
@@ -62,10 +62,10 @@ class ExtensionSidePanelContentsAndroid : public SidePanelNativeViewAndroid,
  private:
   ExtensionSidePanelContentsAndroid(
       ExtensionViewHost* host,
-      base::android::ScopedJavaLocalRef<jobject> java_object);
+      jni_zero::ScopedJavaLocalRef<jobject> java_object);
 
   raw_ptr<ExtensionViewHost> host_;
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
   base::ObserverList<Observer> observers_;
 };
 

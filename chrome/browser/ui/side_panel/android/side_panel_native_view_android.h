@@ -10,7 +10,7 @@
 
 class SidePanelNativeViewAndroid : public ui::PropertyHandler {
  public:
-  explicit SidePanelNativeViewAndroid(const jni_zero::JavaRef<jobject>& view);
+  explicit SidePanelNativeViewAndroid(jni_zero::JavaRef<jobject> view);
   ~SidePanelNativeViewAndroid() override;
 
   const jni_zero::JavaRef<jobject>& view() const { return view_; }

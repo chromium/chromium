@@ -10,8 +10,7 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -53,7 +52,7 @@ class GlobalBrowserCollectionPlatformDelegate final
   void OnBrowserActivated(BrowserWindowInterface* browser) override;
   void OnBrowserDeactivated(BrowserWindowInterface* browser) override;
 #else
-  base::android::ScopedJavaGlobalRef<jobject> j_delegate_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_delegate_;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   raw_ref<GlobalBrowserCollection> parent_;

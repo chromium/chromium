@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/ui/autofill/payments/credit_card_scanner_view_delegate.h"
@@ -20,14 +19,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/CreditCardScannerBridge_jni.h"
 
-using base::android::JavaRef;
-
 namespace autofill {
 
 // static
 bool CreditCardScannerView::CanShow() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaGlobalRef<jobject> java_object(
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object(
       Java_CreditCardScannerBridge_create(env, nullptr, nullptr));
   return Java_CreditCardScannerBridge_canScan(env, java_object);
 }
@@ -45,13 +42,13 @@ CreditCardScannerViewAndroid::CreditCardScannerViewAndroid(
     content::WebContents* web_contents)
     : delegate_(delegate),
       java_object_(Java_CreditCardScannerBridge_create(
-          base::android::AttachCurrentThread(),
+          jni_zero::AttachCurrentThread(),
           jni_zero::MakeRaw(this),
           web_contents->GetJavaWebContents())) {}
 
 CreditCardScannerViewAndroid::~CreditCardScannerViewAndroid() {
   if (java_object_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_CreditCardScannerBridge_destroy(env, java_object_);
   }
 }
@@ -75,7 +72,7 @@ void CreditCardScannerViewAndroid::ScanCompleted(
 }
 
 void CreditCardScannerViewAndroid::Show() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CreditCardScannerBridge_scan(env, java_object_);
 }
 

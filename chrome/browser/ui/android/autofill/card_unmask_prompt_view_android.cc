@@ -45,7 +45,7 @@ void CardUnmaskPromptViewAndroid::Show() {
   if (!java_object) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents_->GetNativeView();
   if (view_android == nullptr || view_android->GetWindowAndroid() == nullptr) {
     return;
@@ -59,7 +59,7 @@ void CardUnmaskPromptViewAndroid::Dismiss() {
   if (!java_object_internal_) {
     return;
   }
-  Java_CardUnmaskBridge_dismiss(base::android::AttachCurrentThread(),
+  Java_CardUnmaskBridge_dismiss(jni_zero::AttachCurrentThread(),
                                 java_object_internal_);
 }
 
@@ -83,8 +83,8 @@ void CardUnmaskPromptViewAndroid::OnNewCardLinkClicked() {
     return;
   }
   controller_->NewCardLinkClicked();
-  Java_CardUnmaskBridge_update(base::android::AttachCurrentThread(),
-                               java_object, controller_->GetWindowTitle(),
+  Java_CardUnmaskBridge_update(jni_zero::AttachCurrentThread(), java_object,
+                               controller_->GetWindowTitle(),
                                controller_->GetInstructionsMessage(),
                                controller_->ShouldRequestExpirationDate());
 }
@@ -103,7 +103,7 @@ void CardUnmaskPromptViewAndroid::DisableAndWaitForVerification() {
   if (!java_object) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CardUnmaskBridge_disableAndWaitForVerification(env, java_object);
 }
 
@@ -115,8 +115,7 @@ void CardUnmaskPromptViewAndroid::GotVerificationResult(
     return;
   }
   Java_CardUnmaskBridge_verificationFinished(
-      base::android::AttachCurrentThread(), java_object, error_message,
-      allow_retry);
+      jni_zero::AttachCurrentThread(), java_object, error_message, allow_retry);
 }
 
 jni_zero::ScopedJavaGlobalRef<jobject>
@@ -129,7 +128,7 @@ CardUnmaskPromptViewAndroid::GetOrCreateJavaObject() {
     return nullptr;  // No window attached (yet or anymore).
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents_->GetNativeView();
 
   return java_object_internal_ = Java_CardUnmaskBridge_create(

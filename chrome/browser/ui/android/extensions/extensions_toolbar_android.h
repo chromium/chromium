@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_EXTENSIONS_EXTENSIONS_TOOLBAR_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_EXTENSIONS_EXTENSIONS_TOOLBAR_ANDROID_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -26,7 +24,7 @@ class ExtensionsToolbarAndroid : public ExtensionsToolbarViewModel::Delegate,
                                  public ExtensionsToolbarViewModel::Observer {
  public:
   ExtensionsToolbarAndroid(BrowserWindowInterface* browser,
-                           const jni_zero::JavaRef<jobject>& java_object);
+                           jni_zero::JavaRef<jobject> java_object);
   ExtensionsToolbarAndroid(const ExtensionsToolbarAndroid&) = delete;
   ExtensionsToolbarAndroid& operator=(const ExtensionsToolbarAndroid&) = delete;
   ~ExtensionsToolbarAndroid() override;

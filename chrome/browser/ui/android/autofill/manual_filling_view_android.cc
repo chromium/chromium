@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -53,7 +52,7 @@ namespace {
 
 AccessorySheetField ConvertJavaUserInfoField(
     JNIEnv* env,
-    const JavaRef<jobject>& j_field_to_convert) {
+    JavaRef<jobject> j_field_to_convert) {
   autofill::AccessorySuggestionType suggestion_type =
       Java_UserInfoField_getSuggestionType(env, j_field_to_convert);
   std::u16string display_text =
@@ -89,7 +88,7 @@ ScopedJavaGlobalRef<jobject> ConvertAccessorySheetDataToJavaObject(
       "passwords",
       "ManualFillingViewAndroid::ConvertAccessorySheetDataToJavaObject");
   CHECK(java_object, base::NotFatalUntil::M162);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaGlobalRef<jobject> j_tab_data;
   j_tab_data.Reset(Java_ManualFillingComponentBridge_createAccessorySheetData(
       env, tab_data.get_sheet_type(), tab_data.user_info_title(),
@@ -171,8 +170,8 @@ ManualFillingViewAndroid::~ManualFillingViewAndroid() {
   if (!java_object_internal_) {
     return;  // No work to do.
   }
-  Java_ManualFillingComponentBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_internal_);
+  Java_ManualFillingComponentBridge_destroy(jni_zero::AttachCurrentThread(),
+                                            java_object_internal_);
   java_object_internal_.Reset();
 }
 
@@ -184,21 +183,21 @@ void ManualFillingViewAndroid::OnItemsAvailable(AccessorySheetData data) {
         base::BindOnce(&ConvertAccessorySheetDataToJavaObject, obj,
                        std::move(data)),
         base::BindOnce(&Java_ManualFillingComponentBridge_onItemsAvailable,
-                       base::android::AttachCurrentThread(), obj));
+                       jni_zero::AttachCurrentThread(), obj));
   }
 }
 
 void ManualFillingViewAndroid::CloseAccessorySheet() {
   if (auto obj = GetOrCreateJavaObject()) {
     Java_ManualFillingComponentBridge_closeAccessorySheet(
-        base::android::AttachCurrentThread(), obj);
+        jni_zero::AttachCurrentThread(), obj);
   }
 }
 
 void ManualFillingViewAndroid::SwapSheetWithKeyboard() {
   if (auto obj = GetOrCreateJavaObject()) {
     Java_ManualFillingComponentBridge_swapSheetWithKeyboard(
-        base::android::AttachCurrentThread(), obj);
+        jni_zero::AttachCurrentThread(), obj);
   }
 }
 
@@ -208,14 +207,14 @@ void ManualFillingViewAndroid::Show(
   TRACE_EVENT0("passwords", "ManualFillingViewAndroid::Show");
   if (auto obj = GetOrCreateJavaObject()) {
     Java_ManualFillingComponentBridge_show(
-        base::android::AttachCurrentThread(), obj, wait_for_keyboard.value(),
+        jni_zero::AttachCurrentThread(), obj, wait_for_keyboard.value(),
         should_show_on_large_form_factor.value());
   }
 }
 
 void ManualFillingViewAndroid::Hide() {
   if (auto obj = GetOrCreateJavaObject()) {
-    Java_ManualFillingComponentBridge_hide(base::android::AttachCurrentThread(),
+    Java_ManualFillingComponentBridge_hide(jni_zero::AttachCurrentThread(),
                                            obj);
   }
 }
@@ -224,7 +223,7 @@ void ManualFillingViewAndroid::ShowAccessorySheetTab(
     const autofill::AccessoryTabType& tab_type) {
   if (auto obj = GetOrCreateJavaObject()) {
     Java_ManualFillingComponentBridge_showAccessorySheetTab(
-        base::android::AttachCurrentThread(), obj, tab_type);
+        jni_zero::AttachCurrentThread(), obj, tab_type);
   }
 }
 
@@ -232,14 +231,14 @@ void ManualFillingViewAndroid::SetSelectedSuggestion(
     std::optional<int> suggestion_index) {
   if (auto obj = GetOrCreateJavaObject()) {
     Java_ManualFillingComponentBridge_setSelectedSuggestion(
-        base::android::AttachCurrentThread(), obj, suggestion_index);
+        jni_zero::AttachCurrentThread(), obj, suggestion_index);
   }
 }
 
 bool ManualFillingViewAndroid::Navigate(autofill::NavigationAction action) {
   if (auto obj = GetOrCreateJavaObject()) {
     return Java_ManualFillingComponentBridge_navigate(
-        base::android::AttachCurrentThread(), obj, action);
+        jni_zero::AttachCurrentThread(), obj, action);
   }
   return false;
 }
@@ -247,7 +246,7 @@ bool ManualFillingViewAndroid::Navigate(autofill::NavigationAction action) {
 bool ManualFillingViewAndroid::AcceptFallback() {
   if (auto obj = GetOrCreateJavaObject()) {
     return Java_ManualFillingComponentBridge_acceptFallback(
-        base::android::AttachCurrentThread(), obj);
+        jni_zero::AttachCurrentThread(), obj);
   }
   return false;
 }
@@ -260,15 +259,14 @@ void ManualFillingViewAndroid::OnAccessoryActionAvailabilityChanged(
   }
   if (auto obj = GetOrCreateJavaObject()) {
     Java_ManualFillingComponentBridge_onAccessoryActionAvailabilityChanged(
-        base::android::AttachCurrentThread(), obj, shouldShowAction.value(),
-        action);
+        jni_zero::AttachCurrentThread(), obj, shouldShowAction.value(), action);
   }
 }
 
 void ManualFillingViewAndroid::OnFillingTriggered(
     JNIEnv* env,
     autofill::AccessoryTabType tab_type,
-    const JavaRef<jobject>& j_user_info_field) {
+    JavaRef<jobject> j_user_info_field) {
   controller_->OnFillingTriggered(
       tab_type, ConvertJavaUserInfoField(env, j_user_info_field));
 }
@@ -312,7 +310,7 @@ ScopedJavaGlobalRef<jobject> ManualFillingViewAndroid::GetOrCreateJavaObject() {
     return nullptr;  // No window attached (yet or anymore).
   }
   java_object_internal_.Reset(Java_ManualFillingComponentBridge_create(
-      base::android::AttachCurrentThread(), jni_zero::MakeRaw(this),
+      jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
       controller_->container_view()->GetWindowAndroid(), web_contents_));
   return java_object_internal_;
 }

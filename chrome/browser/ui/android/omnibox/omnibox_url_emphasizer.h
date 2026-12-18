@@ -5,9 +5,6 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_OMNIBOX_OMNIBOX_URL_EMPHASIZER_H_
 #define CHROME_BROWSER_UI_ANDROID_OMNIBOX_OMNIBOX_URL_EMPHASIZER_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
-
 // Helper functions for the Omnibox URL emphasizer on Android.
 class OmniboxUrlEmphasizer {
  public:

@@ -13,8 +13,8 @@
 #include "content/public/browser/web_contents_user_data.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/mandatory_reauth/android/mandatory_reauth_opt_in_view_android.h"  // nogncheck
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace autofill {
@@ -95,9 +95,9 @@ class MandatoryReauthBubbleControllerImpl
   std::unique_ptr<MandatoryReauthOptInViewAndroid> view_android_;
 
   // This class's corresponding Java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_controller_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_controller_bridge_;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaControllerBridge() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaControllerBridge() override;
 #endif
 
   // Whether the bubble is shown after user interacted with omnibox icon.

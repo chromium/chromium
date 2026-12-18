@@ -7,11 +7,11 @@
 
 #include <jni.h>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "cc/slim/layer.h"
 #include "chrome/browser/ui/android/layouts/layouts_jni_headers/SceneLayer_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 
 namespace android {
@@ -21,16 +21,15 @@ namespace android {
 // its Java counterpart.
 class SceneLayer {
  public:
-  static SceneLayer* FromJavaObject(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jobj);
+  static SceneLayer* FromJavaObject(JNIEnv* env,
+                                    jni_zero::JavaRef<jobject> jobj);
 
   // Create SceneLayer and creates an empty cc::slim::Layer.
-  SceneLayer(JNIEnv* env, const base::android::JavaRef<jobject>& jobj);
+  SceneLayer(JNIEnv* env, jni_zero::JavaRef<jobject> jobj);
   // Create SceneLayer with the already-instantiated |layer|.
 
   SceneLayer(JNIEnv* env,
-             const base::android::JavaRef<jobject>& jobj,
+             jni_zero::JavaRef<jobject> jobj,
              scoped_refptr<cc::slim::Layer> layer);
 
   SceneLayer(const SceneLayer&) = delete;
@@ -58,7 +57,7 @@ class SceneLayer {
   virtual SkColor GetBackgroundColor();
 
  protected:
-  JavaObjectWeakGlobalRef weak_java_scene_layer_;
+  jni_zero::ScopedJavaGlobalWeakRef weak_java_scene_layer_;
   scoped_refptr<cc::slim::Layer> layer_;
 };
 

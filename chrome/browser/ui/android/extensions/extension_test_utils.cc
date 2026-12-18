@@ -5,7 +5,6 @@
 #include <string>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
@@ -29,6 +28,7 @@
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/mojom/manifest.mojom-shared.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -42,17 +42,16 @@ static void JNI_ExtensionTestUtils_LoadUnpackedExtensionAsync(
     JNIEnv* env,
     Profile* profile,
     const std::string& root_dir,
-    const base::android::JavaRef<jobject>& callback) {
+    jni_zero::JavaRef<jobject> callback) {
   ExtensionManagement::SetAllowUnpackedWithoutDeveloperModeForTesting(true);
   ChromeTestExtensionLoader loader(profile);
   loader.LoadUnpackedExtensionAsync(
       FilePath::FromUTF8Unsafe(root_dir),
       base::BindOnce(
-          [](const base::android::JavaRef<jobject>& callback,
-             const Extension* extension) {
+          [](jni_zero::JavaRef<jobject> callback, const Extension* extension) {
             base::android::RunStringCallbackAndroid(callback, extension->id());
           },
-          base::android::ScopedJavaGlobalRef<jobject>(callback)));
+          jni_zero::ScopedJavaGlobalRef<jobject>(callback)));
 }
 
 static void

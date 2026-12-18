@@ -20,9 +20,9 @@ class ExclusiveAccessContextAndroid : public ExclusiveAccessContext {
  public:
   ExclusiveAccessContextAndroid(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_window_android,
-      const jni_zero::JavaRef<jobject>& j_fullscreen_manager,
-      const jni_zero::JavaRef<jobject>& j_activity_tab_provider);
+      jni_zero::JavaRef<jobject> j_window_android,
+      jni_zero::JavaRef<jobject> j_fullscreen_manager,
+      jni_zero::JavaRef<jobject> j_activity_tab_provider);
   // Constructor for testing, bypasses JNI creation.
   ExclusiveAccessContextAndroid();
   ~ExclusiveAccessContextAndroid() override;
@@ -78,7 +78,7 @@ class ExclusiveAccessContextAndroid : public ExclusiveAccessContext {
   // their own, and this function allows us to check for that.
   bool CanUserExitFullscreen() const override;
 
-  void ForceActiveTab(JNIEnv* env, const jni_zero::JavaRef<jobject>& j_tab);
+  void ForceActiveTab(JNIEnv* env, jni_zero::JavaRef<jobject> j_tab);
 
   // Suppresses non-empty exclusive access bubble updates and bubble display
   // during EnterFullscreen() while the returned AutoReset is alive (e.g. while
@@ -97,7 +97,7 @@ class ExclusiveAccessContextAndroid : public ExclusiveAccessContext {
 
   void DestroyAnyExclusiveAccessBubble();
 
-  base::android::ScopedJavaGlobalRef<jobject> java_context_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_context_;
   std::unique_ptr<ExclusiveAccessBubbleAndroid> exclusive_access_bubble_;
   base::CancelableTaskTracker exclusive_access_bubble_cancelable_task_tracker_;
   std::optional<base::CancelableTaskTracker::TaskId>

@@ -9,9 +9,7 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/autofill/payments/payments_view_factory.h"
@@ -32,12 +30,12 @@ AutofillErrorDialogViewAndroid::AutofillErrorDialogViewAndroid(
 AutofillErrorDialogViewAndroid::~AutofillErrorDialogViewAndroid() {
   if (java_object_) {
     Java_AutofillErrorDialogBridge_clearNativePtr(
-        base::android::AttachCurrentThread(), java_object_);
+        jni_zero::AttachCurrentThread(), java_object_);
   }
 }
 
 void AutofillErrorDialogViewAndroid::Dismiss() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object_.is_null()) {
     Java_AutofillErrorDialogBridge_dismiss(env, java_object_);
   } else {
@@ -72,7 +70,7 @@ void AutofillErrorDialogViewAndroid::Show(content::WebContents* web_contents) {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(Java_AutofillErrorDialogBridge_create(
       env, jni_zero::MakeRaw(this), window_android));
 

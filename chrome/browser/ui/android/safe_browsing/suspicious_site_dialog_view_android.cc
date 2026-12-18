@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/strings/utf_string_conversions.h"
@@ -25,11 +24,11 @@ SuspiciousSiteDialogViewAndroid::SuspiciousSiteDialogViewAndroid(
 
 SuspiciousSiteDialogViewAndroid::~SuspiciousSiteDialogViewAndroid() {
   Java_SafeBrowsingSuspiciousSiteDialogBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
 void SuspiciousSiteDialogViewAndroid::Show(ui::WindowAndroid& window_android) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(Java_SafeBrowsingSuspiciousSiteDialogBridge_create(
       env, window_android.GetJavaObject(), jni_zero::MakeRaw(this)));
 

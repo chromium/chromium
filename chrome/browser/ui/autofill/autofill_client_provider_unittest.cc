@@ -44,18 +44,18 @@ constexpr const char* kResetPrefMetric = "Autofill.ResetAutofillPrefToChrome";
 
 void ResetAutofillAvailability() {
   test::Java_AutofillClientProviderTestUtils_resetAutofillAvailability(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 // This allows to set the Autofill Service Package Name.
 void SetAutofillServicePackageNameForTesting(std::string package_name) {
   test::Java_AutofillClientProviderTestUtils_setAutofillServicePackageName(
-      base::android::AttachCurrentThread(), std::move(package_name));
+      jni_zero::AttachCurrentThread(), std::move(package_name));
 }
 
 void ResetAutofillServicePackageName() {
   test::Java_AutofillClientProviderTestUtils_resetAutofillServicePackageName(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -123,7 +123,7 @@ class AutofillClientProviderTest : public AutofillClientProviderBaseTest {
               Profile::FromBrowserContext(context)->GetPrefs());
         }));
     test::Java_AutofillClientProviderTestUtils_setAutofillAvailability(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         jni_zero::ToJniType<JInteger>(static_cast<int>(availability)));
   }
 };

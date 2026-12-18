@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/android/lens/lens_overlay_controller_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -17,6 +16,7 @@
 #include "components/lens/lens_overlay_mime_type.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/geometry/rect.h"
@@ -37,7 +37,7 @@ constexpr base::TimeDelta kCaptureTimeout = base::Seconds(2);
 
 jni_zero::JniUniquePtr<lens::LensOverlayControllerAndroid>
 JNI_LensOverlayCoordinator_Init(JNIEnv* env,
-                                const JavaRef<jobject>& obj,
+                                JavaRef<jobject> obj,
                                 content::WebContents* web_contents) {
   return jni_zero::MakeUnique<lens::LensOverlayControllerAndroid>(env, obj,
                                                                   web_contents);
@@ -47,7 +47,7 @@ namespace lens {
 
 LensOverlayControllerAndroid::LensOverlayControllerAndroid(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     content::WebContents* web_contents)
     : content::WebContentsObserver(web_contents), java_obj_(env, obj) {}
 
@@ -119,7 +119,7 @@ void LensOverlayControllerAndroid::OnCopyFromSurfaceFinished(
     LOG(ERROR) << "Failed to capture screenshot from renderer surface.";
     if (java_obj_) {
       Java_LensOverlayCoordinator_onCaptureError(
-          base::android::AttachCurrentThread(), java_obj_);
+          jni_zero::AttachCurrentThread(), java_obj_);
     }
     return;
   }
@@ -171,7 +171,7 @@ void LensOverlayControllerAndroid::OnCopyFromSurfaceFinished(
 
   if (java_obj_) {
     Java_LensOverlayCoordinator_onScreenshotCaptured(
-        base::android::AttachCurrentThread(), java_obj_, result->bitmap);
+        jni_zero::AttachCurrentThread(), java_obj_, result->bitmap);
   }
 }
 
@@ -182,7 +182,7 @@ void LensOverlayControllerAndroid::OnFullImageResponse(
     bool is_error) {
   if (java_obj_ && !is_error) {
     Java_LensOverlayCoordinator_onObjectsReceived(
-        base::android::AttachCurrentThread(), java_obj_, objects.size());
+        jni_zero::AttachCurrentThread(), java_obj_, objects.size());
   }
 }
 

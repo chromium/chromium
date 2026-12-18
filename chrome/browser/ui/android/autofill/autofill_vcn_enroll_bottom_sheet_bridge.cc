@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/android/resource_mapper.h"
 #include "components/autofill/android/payments/legal_message_line_android.h"
@@ -26,11 +25,11 @@ namespace autofill {
 
 AutofillVCNEnrollBottomSheetBridge::AutofillVCNEnrollBottomSheetBridge()
     : java_bridge_(Java_AutofillVcnEnrollBottomSheetBridge_Constructor(
-          base::android::AttachCurrentThread())) {}
+          jni_zero::AttachCurrentThread())) {}
 
 AutofillVCNEnrollBottomSheetBridge::~AutofillVCNEnrollBottomSheetBridge() {
-  Java_AutofillVcnEnrollBottomSheetBridge_hide(
-      base::android::AttachCurrentThread(), java_bridge_);
+  Java_AutofillVcnEnrollBottomSheetBridge_hide(jni_zero::AttachCurrentThread(),
+                                               java_bridge_);
 }
 
 bool AutofillVCNEnrollBottomSheetBridge::RequestShowContent(
@@ -41,7 +40,7 @@ bool AutofillVCNEnrollBottomSheetBridge::RequestShowContent(
     return false;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
       web_contents->GetJavaWebContents();
   if (!java_web_contents) {
     return false;
@@ -49,7 +48,7 @@ bool AutofillVCNEnrollBottomSheetBridge::RequestShowContent(
 
   delegate_ = std::move(delegate);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   return Java_AutofillVcnEnrollBottomSheetBridge_requestShowContent(
       env, java_bridge_, jni_zero::MakeRaw(this), java_web_contents,
@@ -63,8 +62,8 @@ bool AutofillVCNEnrollBottomSheetBridge::RequestShowContent(
 }
 
 void AutofillVCNEnrollBottomSheetBridge::Hide() {
-  Java_AutofillVcnEnrollBottomSheetBridge_hide(
-      base::android::AttachCurrentThread(), java_bridge_);
+  Java_AutofillVcnEnrollBottomSheetBridge_hide(jni_zero::AttachCurrentThread(),
+                                               java_bridge_);
 }
 
 void AutofillVCNEnrollBottomSheetBridge::OnAccept(JNIEnv* env) {

@@ -106,7 +106,7 @@ class MockAutofillSaveCardBottomSheetBridge
  public:
   MockAutofillSaveCardBottomSheetBridge()
       : AutofillSaveCardBottomSheetBridge(
-            base::android::ScopedJavaGlobalRef<jobject>(nullptr)) {}
+            jni_zero::ScopedJavaGlobalRef<jobject>(nullptr)) {}
 
   MOCK_METHOD(void,
               RequestShowContent,
@@ -121,7 +121,7 @@ class MockAutofillSaveIbanBottomSheetBridge
  public:
   MockAutofillSaveIbanBottomSheetBridge()
       : AutofillSaveIbanBottomSheetBridge(
-            base::android::ScopedJavaGlobalRef<jobject>(nullptr)) {}
+            jni_zero::ScopedJavaGlobalRef<jobject>(nullptr)) {}
 
   MOCK_METHOD(void, Hide, (), (override));
 };

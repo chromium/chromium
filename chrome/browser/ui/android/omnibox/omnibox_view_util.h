@@ -5,9 +5,6 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_OMNIBOX_OMNIBOX_VIEW_UTIL_H_
 #define CHROME_BROWSER_UI_ANDROID_OMNIBOX_OMNIBOX_VIEW_UTIL_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
-
 // Helper functions for the Omnibox view on Android.
 class OmniboxViewUtil {
  public:

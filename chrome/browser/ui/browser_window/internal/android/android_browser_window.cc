@@ -8,8 +8,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_deref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
@@ -32,15 +30,15 @@
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 
 namespace {
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 }  // namespace
 
 // Implements Java |AndroidBrowserWindow.Natives#create|.
 static jni_zero::JniUniquePtr<BrowserWindowInterface>
 JNI_AndroidBrowserWindow_Create(JNIEnv* env,
-                                const JavaRef<jobject>& caller,
+                                JavaRef<jobject> caller,
                                 int32_t browser_window_type,
                                 Profile* profile) {
   std::unique_ptr<BrowserWindowInterface> browser_window =
@@ -67,7 +65,7 @@ static int32_t JNI_AndroidBrowserWindow_GetSessionIdForTesting(
 
 AndroidBrowserWindow::AndroidBrowserWindow(
     JNIEnv* env,
-    const JavaRef<jobject>& java_android_browser_window,
+    JavaRef<jobject> java_android_browser_window,
     const BrowserWindowInterface::Type type,
     Profile* profile)
     : type_(type),

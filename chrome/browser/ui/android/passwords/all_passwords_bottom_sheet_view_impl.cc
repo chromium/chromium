@@ -6,7 +6,6 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/password_manager/android/all_passwords_bottom_sheet_controller.h"
@@ -26,7 +25,7 @@
 #include "chrome/browser/keyboard_accessory/android/internal/jni/Credential_jni.h"
 
 using autofill::mojom::FocusedFieldType;
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 AllPasswordsBottomSheetViewImpl::AllPasswordsBottomSheetViewImpl(
     AllPasswordsBottomSheetController* controller)

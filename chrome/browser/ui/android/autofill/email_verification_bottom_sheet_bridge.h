@@ -9,10 +9,10 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -76,7 +76,7 @@ class EmailVerificationBottomSheetBridge {
 
  private:
   const raw_ref<content::WebContents> web_contents_;
-  base::android::ScopedJavaGlobalRef<jobject>
+  jni_zero::ScopedJavaGlobalRef<jobject>
       java_email_verification_bottom_sheet_bridge_;
 
   base::OnceClosure on_accepted_callback_;

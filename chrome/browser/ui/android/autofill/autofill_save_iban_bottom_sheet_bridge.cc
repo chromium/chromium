@@ -24,7 +24,7 @@ namespace autofill {
 
 namespace {
 
-static base::android::ScopedJavaLocalRef<jobject> ConvertUiInfoToJavaObject(
+static jni_zero::ScopedJavaLocalRef<jobject> ConvertUiInfoToJavaObject(
     JNIEnv* env,
     const AutofillSaveIbanUiInfo& ui_info) {
   return Java_AutofillSaveIbanUiInfo_Constructor(
@@ -43,14 +43,14 @@ AutofillSaveIbanBottomSheetBridge::AutofillSaveIbanBottomSheetBridge(
   CHECK(tab_model);
   java_autofill_save_iban_bottom_sheet_bridge_ =
       Java_AutofillSaveIbanBottomSheetBridge_Constructor(
-          base::android::AttachCurrentThread(), jni_zero::MakeRaw(this),
+          jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
           window_android->GetJavaObject(), tab_model->GetJavaObject());
 }
 
 AutofillSaveIbanBottomSheetBridge::~AutofillSaveIbanBottomSheetBridge() {
   if (java_autofill_save_iban_bottom_sheet_bridge_) {
     Java_AutofillSaveIbanBottomSheetBridge_destroy(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         java_autofill_save_iban_bottom_sheet_bridge_);
   }
 }
@@ -69,7 +69,7 @@ void AutofillSaveIbanBottomSheetBridge::RequestShowContent(
   if (save_iban_delegate_) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   save_iban_delegate_ = std::move(delegate);
   // The delegate is set before the call because Java may synchronously
   // report the UI as ignored when the bottom sheet controller refuses it.
@@ -83,7 +83,7 @@ void AutofillSaveIbanBottomSheetBridge::RequestShowContent(
 }
 
 void AutofillSaveIbanBottomSheetBridge::Hide() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AutofillSaveIbanBottomSheetBridge_hide(
       env, java_autofill_save_iban_bottom_sheet_bridge_);
   // Hiding dismisses whatever prompt is currently showing without a user
@@ -92,7 +92,7 @@ void AutofillSaveIbanBottomSheetBridge::Hide() {
 }
 
 AutofillSaveIbanBottomSheetBridge::AutofillSaveIbanBottomSheetBridge(
-    base::android::ScopedJavaGlobalRef<jobject>
+    jni_zero::ScopedJavaGlobalRef<jobject>
         java_autofill_save_iban_bottom_sheet_bridge)
     : java_autofill_save_iban_bottom_sheet_bridge_(
           java_autofill_save_iban_bottom_sheet_bridge) {}

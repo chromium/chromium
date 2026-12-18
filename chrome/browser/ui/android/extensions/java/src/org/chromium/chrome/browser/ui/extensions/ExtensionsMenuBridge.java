@@ -328,7 +328,7 @@ public class ExtensionsMenuBridge implements Destroyable {
                 @JniType("std::string") String extensionId);
 
         /** Returns the list of menu entries with their states from native. */
-        @JniType("std::vector<base::android::ScopedJavaLocalRef<jobject>>")
+        @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>")
         List<ExtensionsMenuTypes.MenuEntryState> getMenuEntries(
                 JniPtr<NativeExtensionsMenuDelegateAndroid> self);
 
@@ -356,7 +356,7 @@ public class ExtensionsMenuBridge implements Destroyable {
                 boolean isOn);
 
         /** Returns the list of host access requests. */
-        @JniType("std::vector<base::android::ScopedJavaLocalRef<jobject>>")
+        @JniType("std::vector<jni_zero::ScopedJavaLocalRef<jobject>>")
         List<ExtensionsMenuTypes.HostAccessRequest> getHostAccessRequests(
                 JniPtr<NativeExtensionsMenuDelegateAndroid> self);
 

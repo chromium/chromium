@@ -15,7 +15,6 @@
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize `FromJniType()` / `ToJniType()`.
@@ -43,7 +42,7 @@ MandatoryReauthBubbleControllerImpl::~MandatoryReauthBubbleControllerImpl() {
   // The view is closed by the AutofillBubbleControllerBase base class.
   if (java_controller_bridge_) {
     Java_MandatoryReauthOptInBottomSheetControllerBridge_destroy(
-        base::android::AttachCurrentThread(), java_controller_bridge_);
+        jni_zero::AttachCurrentThread(), java_controller_bridge_);
   }
 #endif
 }
@@ -314,14 +313,14 @@ MandatoryReauthBubbleControllerImpl::GetBubbleControllerBaseWeakPtr() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 MandatoryReauthBubbleControllerImpl::GetJavaControllerBridge() {
   if (!java_controller_bridge_) {
     java_controller_bridge_ =
         Java_MandatoryReauthOptInBottomSheetControllerBridge_create(
-            base::android::AttachCurrentThread(), jni_zero::MakeRaw(this));
+            jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_controller_bridge_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_controller_bridge_);
 }
 #endif
 

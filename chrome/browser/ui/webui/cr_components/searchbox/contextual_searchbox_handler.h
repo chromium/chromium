@@ -639,7 +639,7 @@ class ContextualSearchboxHandler
 #if BUILDFLAG(IS_ANDROID)
   // Callback invoked when the user finishes picking files in the Android Drive
   // picker.
-  void OnDriveFilesPicked(const jni_zero::JavaRef<jobject>& j_files);
+  void OnDriveFilesPicked(jni_zero::JavaRef<jobject> j_files);
   // Registers picked Drive files for upload and replies to the WebUI callback.
   void ProcessPickedDriveFiles(
       const std::vector<

@@ -52,7 +52,7 @@ std::optional<std::u16string> GetOriginString(const url::Origin& origin) {
 
 class BridgeImpl : public ExclusiveAccessBubbleAndroid::Bridge {
  public:
-  explicit BridgeImpl(const jni_zero::JavaRef<jobject>& context) {
+  explicit BridgeImpl(jni_zero::JavaRef<jobject> context) {
     if (context) {
       JNIEnv* env = jni_zero::AttachCurrentThread();
       j_bubble_.Reset(Java_ExclusiveAccessBubble_create(env, context));

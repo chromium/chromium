@@ -7,9 +7,7 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/numerics/safe_conversions.h"
@@ -32,7 +30,7 @@ EmailVerificationBottomSheetBridge::EmailVerificationBottomSheetBridge(
 EmailVerificationBottomSheetBridge::~EmailVerificationBottomSheetBridge() {
   if (java_email_verification_bottom_sheet_bridge_) {
     Java_EmailVerificationBottomSheetBridge_destroy(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         java_email_verification_bottom_sheet_bridge_);
   }
   on_accepted_callback_.Reset();
@@ -82,7 +80,7 @@ void EmailVerificationBottomSheetBridge::RequestShowContent(
   on_settings_link_clicked_callback_ =
       std::move(on_settings_link_clicked_callback);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_email_verification_bottom_sheet_bridge_ =
       Java_EmailVerificationBottomSheetBridge_Constructor(
           env, jni_zero::MakeRaw(this), window_android->GetJavaObject());
@@ -101,7 +99,7 @@ void EmailVerificationBottomSheetBridge::ShowJavaBottomSheet(
     const std::u16string& description,
     int link_start,
     int link_end) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_EmailVerificationBottomSheetBridge_requestShowContent(
       env, java_email_verification_bottom_sheet_bridge_, title, description,
       link_start, link_end);
@@ -114,7 +112,7 @@ void EmailVerificationBottomSheetBridge::Hide() {
 }
 
 void EmailVerificationBottomSheetBridge::HideJavaBottomSheet() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_EmailVerificationBottomSheetBridge_hide(
       env, java_email_verification_bottom_sheet_bridge_);
 }
@@ -131,7 +129,7 @@ void EmailVerificationBottomSheetBridge::OnUiDismissed(JNIEnv* env,
                                                        int reason) {
   if (java_email_verification_bottom_sheet_bridge_) {
     Java_EmailVerificationBottomSheetBridge_destroy(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         java_email_verification_bottom_sheet_bridge_);
     java_email_verification_bottom_sheet_bridge_.Reset();
   }

@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/autofill/android/autofill_ai_save_update_entity_prompt_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -40,7 +40,7 @@ class AutofillAiSaveUpdateEntityPromptViewAndroid
 
   // The corresponding Java AutofillAiSaveUpdateEntityPrompt owned by this
   // class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
   raw_ref<content::WebContents> web_contents_;
 };
 

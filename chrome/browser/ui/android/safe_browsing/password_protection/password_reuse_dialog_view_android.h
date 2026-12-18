@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class WindowAndroid;
@@ -48,7 +48,7 @@ class PasswordReuseDialogViewAndroid {
   raw_ptr<PasswordReuseControllerAndroid> controller_;
 
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 }  // namespace safe_browsing

@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class GURL;
 

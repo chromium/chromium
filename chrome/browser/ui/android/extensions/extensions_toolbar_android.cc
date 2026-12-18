@@ -54,8 +54,8 @@
 #include "chrome/browser/ui/android/extensions/jni_headers/ExtensionsToolbarBridge_jni.h"
 #include "chrome/browser/ui/android/extensions/jni_headers/RequestAccessButtonParams_jni.h"
 
-using base::android::AttachCurrentThread;
 using content::WebContents;
+using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -63,7 +63,7 @@ namespace extensions {
 
 ExtensionsToolbarAndroid::ExtensionsToolbarAndroid(
     BrowserWindowInterface* browser,
-    const JavaRef<jobject>& java_object)
+    JavaRef<jobject> java_object)
     : browser_(browser),
       toolbar_view_model_(std::make_unique<ExtensionsToolbarViewModel>(
           this,
@@ -532,7 +532,7 @@ void ExtensionsToolbarAndroid::MovePinnedActionBy(
 }
 
 static jni_zero::JniUniquePtr<ExtensionsToolbarAndroid>
-JNI_ExtensionsToolbarBridge_Init(const jni_zero::JavaRef<jobject>& java_object,
+JNI_ExtensionsToolbarBridge_Init(JavaRef<jobject> java_object,
                                  BrowserWindowInterface* browser) {
   return jni_zero::MakeUnique<ExtensionsToolbarAndroid>(browser, java_object);
 }

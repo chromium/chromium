@@ -8,35 +8,34 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/internal/android/jni_headers/WindowScopedSidePanelRegistryBridge_jni.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 // Implements Java `WindowScopedSidePanelRegistryBridge.Natives#create`.
 static int64_t JNI_WindowScopedSidePanelRegistryBridge_Create(
     JNIEnv* env,
-    const JavaRef<jobject>& caller,
+    JavaRef<jobject> caller,
     BrowserWindowInterface* browser_window) {
   return reinterpret_cast<intptr_t>(
       new WindowScopedSidePanelRegistryBridge(env, caller, browser_window));
 }
 
-WindowScopedSidePanelRegistryBridge ::WindowScopedSidePanelRegistryBridge(
+WindowScopedSidePanelRegistryBridge::WindowScopedSidePanelRegistryBridge(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_bridge,
+    JavaRef<jobject> java_bridge,
     BrowserWindowInterface* browser)
     : java_bridge_(env, java_bridge),
       side_panel_registry_(std::make_unique<SidePanelRegistry>(browser)) {}
 
 WindowScopedSidePanelRegistryBridge::~WindowScopedSidePanelRegistryBridge() {
   Java_WindowScopedSidePanelRegistryBridge_clearNativePtr(
-      base::android::AttachCurrentThread(), java_bridge());
+      jni_zero::AttachCurrentThread(), java_bridge());
 }
 
 void WindowScopedSidePanelRegistryBridge::Destroy(JNIEnv* env) {
@@ -50,7 +49,7 @@ WindowScopedSidePanelRegistryBridge::GetSidePanelRegistryForTesting() const {
 
 ScopedJavaLocalRef<jobject> WindowScopedSidePanelRegistryBridge::java_bridge()
     const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> local_ref = java_bridge_.get(env);
 
   CHECK(local_ref) << "Java WindowScopedSidePanelRegistryBridge is the sole "

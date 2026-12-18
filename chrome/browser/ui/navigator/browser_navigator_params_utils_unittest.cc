@@ -30,8 +30,6 @@
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/android/chrome_jni_headers/TabAndroidTestHelper_jni.h"
 #include "chrome/browser/android/tab_android.h"
@@ -41,6 +39,7 @@
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "content/public/browser/navigation_entry.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 using ::testing::_;
@@ -54,7 +53,7 @@ class BrowserNavigatorParamsUtilsTest : public ChromeRenderViewHostTestHarness {
 
 #if BUILDFLAG(IS_ANDROID)
     // On Android, initialize the Java and native Tab objects.
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_tab_ = Java_TabAndroidTestHelper_createAndInitializeTabImpl(
         env, 1, profile()->GetJavaObject(),
         static_cast<int32_t>(TabModel::TabLaunchType::FROM_LINK));
@@ -121,7 +120,7 @@ class BrowserNavigatorParamsUtilsTest : public ChromeRenderViewHostTestHarness {
     DeleteContents();
     tab_android_ = nullptr;
     if (!java_tab_.is_null()) {
-      JNIEnv* env = base::android::AttachCurrentThread();
+      JNIEnv* env = jni_zero::AttachCurrentThread();
       // Call the destroy() method on the Java TabImpl object.
       // This will trigger TabAndroid::Destroy() via JNI.
       auto tab_impl_class =
@@ -171,7 +170,7 @@ class BrowserNavigatorParamsUtilsTest : public ChromeRenderViewHostTestHarness {
   std::vector<std::unique_ptr<tabs::MockTabInterface>> mock_tabs_;
 
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaGlobalRef<jobject> java_tab_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_tab_;
   raw_ptr<TabAndroid> tab_android_ = nullptr;
 #endif
 };

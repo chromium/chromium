@@ -21,8 +21,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/autofill/android/jni_headers/AutofillAiSaveUpdateEntityPrompt_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace autofill {
 
@@ -35,7 +34,7 @@ AutofillAiSaveUpdateEntityPromptViewAndroid::
     ~AutofillAiSaveUpdateEntityPromptViewAndroid() {
   if (java_object_) {
     Java_AutofillAiSaveUpdateEntityPrompt_dismiss(
-        base::android::AttachCurrentThread(), java_object_);
+        jni_zero::AttachCurrentThread(), java_object_);
     java_object_.Reset();
   }
 }
@@ -47,13 +46,12 @@ bool AutofillAiSaveUpdateEntityPromptViewAndroid::Show(
     return false;  // No window attached (yet or anymore).
   }
 
-  base::android::ScopedJavaLocalRef<jobject> java_controller =
-      controller->GetJavaObject();
+  ScopedJavaLocalRef<jobject> java_controller = controller->GetJavaObject();
   if (!java_controller) {
     return false;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(Java_AutofillAiSaveUpdateEntityPrompt_create(
       env, web_contents_->GetTopLevelNativeWindow()->GetJavaObject(),
       java_controller, controller->MustShowEquallyWeightedButtons()));
@@ -71,7 +69,7 @@ void AutofillAiSaveUpdateEntityPromptViewAndroid::SetContent(
   CHECK(controller);
   CHECK(java_object_);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Java_AutofillAiSaveUpdateEntityPrompt_setDialogDetails(
       env, java_object_, controller->GetTitle(),

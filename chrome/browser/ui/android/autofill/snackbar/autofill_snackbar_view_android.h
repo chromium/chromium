@@ -8,10 +8,10 @@
 #include <jni.h>
 #include <stddef.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_controller.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 

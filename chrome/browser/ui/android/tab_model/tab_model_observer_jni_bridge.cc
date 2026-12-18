@@ -6,7 +6,6 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/tab_list/tab_removed_reason.h"
@@ -24,12 +23,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabModelObserverJniBridge_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 TabModelObserverJniBridge::TabModelObserverJniBridge(
     JNIEnv* env,
-    const JavaRef<jobject>& java_tab_model,
+    JavaRef<jobject> java_tab_model,
     TabModel& tab_model)
     : tab_model_(tab_model) {
   // Create the Java object. This immediately adds it as an observer on the

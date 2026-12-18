@@ -15,7 +15,6 @@
 #if BUILDFLAG(IS_ANDROID)
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/check_is_test.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -27,6 +26,7 @@
 #include "components/android_autofill/browser/android_autofill_client.h"
 #include "components/prefs/android/pref_service_android.h"
 #include "components/prefs/pref_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/autofill/android/jni_headers/AutofillClientProviderUtils_jni.h"
@@ -56,14 +56,14 @@ void RecordWhetherAndroidPrefResets(PrefService& prefs,
 // figure out whether Chrome is using platform autofill over the default.
 void SetSharedPrefForSettingsContentProvider(bool uses_platform_autofill) {
   Java_AutofillClientProviderUtils_setThirdPartyModePref(
-      base::android::AttachCurrentThread(), uses_platform_autofill);
+      jni_zero::AttachCurrentThread(), uses_platform_autofill);
 }
 
 AndroidAutofillAvailabilityStatus GetAndroidAutofillAvailabilityStatus(
     PrefService& prefs) {
   return static_cast<AndroidAutofillAvailabilityStatus>(
       Java_AutofillClientProviderUtils_getAndroidAutofillFrameworkAvailability(
-          base::android::AttachCurrentThread(), &prefs));
+          jni_zero::AttachCurrentThread(), &prefs));
 }
 
 // LINT.IfChange(AndroidAutofillFastPathPrefs)
@@ -95,7 +95,7 @@ bool UsesVirtualViewStructureForAutofill(PrefService& prefs,
         base::BindOnce([]() {
           RecordAvailabilityStatus(
               Java_AutofillClientProviderUtils_getSystemAutofillAvailabilityForUma(
-                  base::android::AttachCurrentThread()));
+                  jni_zero::AttachCurrentThread()));
         }));
     return false;
   }
@@ -132,7 +132,7 @@ AutofillClientProvider::AutofillClientProvider(PrefService* prefs,
     // autofill is used. This allows restoring platform autofill later if it's
     // temporarily unavailable. Calling this for AwG would reset the pref.
     Java_AutofillClientProviderUtils_updatePackageUsedForAutofill(
-        base::android::AttachCurrentThread(), prefs, uses_platform_autofill_);
+        jni_zero::AttachCurrentThread(), prefs, uses_platform_autofill_);
   }
   SetSharedPrefForSettingsContentProvider(uses_platform_autofill_);
 }

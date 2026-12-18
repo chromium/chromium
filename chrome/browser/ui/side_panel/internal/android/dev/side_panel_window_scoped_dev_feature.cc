@@ -30,7 +30,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 static int64_t JNI_SidePanelWindowScopedDevFeatureImpl_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& caller,
+    JavaRef<jobject> caller,
     BrowserWindowInterface* browser_window) {
   return reinterpret_cast<intptr_t>(
       new SidePanelWindowScopedDevFeature(env, caller, browser_window));
@@ -38,7 +38,7 @@ static int64_t JNI_SidePanelWindowScopedDevFeatureImpl_Init(
 
 SidePanelWindowScopedDevFeature::SidePanelWindowScopedDevFeature(
     JNIEnv* env,
-    const JavaRef<jobject>& java_dev_feature,
+    JavaRef<jobject> java_dev_feature,
     BrowserWindowInterface* browser_window)
     : java_dev_feature_(env, java_dev_feature),
       browser_window_(browser_window) {

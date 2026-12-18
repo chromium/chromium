@@ -7,8 +7,6 @@
 
 #include <cstdint>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -16,6 +14,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #if BUILDFLAG(ENABLE_LENS_OVERLAY_BACKEND)
 #include "chrome/browser/lens/core/mojom/lens.mojom.h"
@@ -35,7 +34,7 @@ namespace lens {
 class LensOverlayControllerAndroid : public content::WebContentsObserver {
  public:
   LensOverlayControllerAndroid(JNIEnv* env,
-                               const base::android::JavaRef<jobject>& obj,
+                               jni_zero::JavaRef<jobject> obj,
                                content::WebContents* web_contents);
   LensOverlayControllerAndroid(const LensOverlayControllerAndroid&) = delete;
   LensOverlayControllerAndroid& operator=(const LensOverlayControllerAndroid&) =
@@ -63,7 +62,7 @@ class LensOverlayControllerAndroid : public content::WebContentsObserver {
                           const SkBitmap& bitmap);
 #endif
 
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 #if BUILDFLAG(ENABLE_LENS_OVERLAY_BACKEND)
   std::unique_ptr<lens::LensOverlayGen204Controller> gen204_controller_;
   std::unique_ptr<lens::LensOverlayQueryController> query_controller_;

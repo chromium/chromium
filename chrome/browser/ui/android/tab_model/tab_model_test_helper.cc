@@ -14,7 +14,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
 #include "base/notimplemented.h"
@@ -35,6 +34,7 @@
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/range/range.h"
 #include "url/gurl.h"
 
@@ -89,7 +89,7 @@ content::WebContents* TestTabModel::GetWebContentsAt(int index) const {
   return nullptr;
 }
 
-base::android::ScopedJavaLocalRef<jobject> TestTabModel::GetJavaObject() const {
+jni_zero::ScopedJavaLocalRef<jobject> TestTabModel::GetJavaObject() const {
   return nullptr;
 }
 
@@ -104,7 +104,7 @@ tabs::TabInterface* TestTabModel::CreateTab(
 
 tabs::TabInterface* TestTabModel::CreateFrozenTab(
     int index,
-    const base::android::JavaRef<jobject>& web_contents_state_buffer,
+    jni_zero::JavaRef<jobject> web_contents_state_buffer,
     int web_contents_state_version,
     TabLaunchType type,
     bool should_pin) {
@@ -578,7 +578,7 @@ tabs::TabInterface* OwningTestTabModel::CreateTab(
 
 tabs::TabInterface* OwningTestTabModel::CreateFrozenTab(
     int index,
-    const base::android::JavaRef<jobject>& web_contents_state_buffer,
+    jni_zero::JavaRef<jobject> web_contents_state_buffer,
     int web_contents_state_version,
     TabLaunchType type,
     bool should_pin) {
@@ -601,7 +601,7 @@ void OwningTestTabModel::RemoveObserver(TabModelObserver* observer) {
   observer_list_.RemoveObserver(observer);
 }
 
-base::android::ScopedJavaLocalRef<jobject> OwningTestTabModel::GetJavaObject()
+jni_zero::ScopedJavaLocalRef<jobject> OwningTestTabModel::GetJavaObject()
     const {
   NOTIMPLEMENTED();
   return nullptr;

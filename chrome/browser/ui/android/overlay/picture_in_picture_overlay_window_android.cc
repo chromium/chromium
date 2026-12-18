@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/unguessable_token_android.h"
 #include "base/no_destructor.h"
@@ -12,6 +11,7 @@
 #include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "media/base/media_switches.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // PictureInPictureOverlayWindowAndroid provides an implementation of the
 // VideoOverlayWindow for Android, utilizing a Java-side Activity to display
@@ -82,7 +82,7 @@ class PictureInPictureOverlayWindowAndroid : public OverlayWindowAndroid {
       source_bounds.set_x(-1);
     }
 
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     auto j_token = base::android::UnguessableTokenAndroid::Create(env, token_);
     Java_PictureInPictureActivity_createActivity(
         env, j_token,

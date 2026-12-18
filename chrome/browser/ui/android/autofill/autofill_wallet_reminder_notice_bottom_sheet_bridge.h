@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/autofill/core/browser/payments/legal_message_line.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class WindowAndroid;
@@ -33,7 +33,7 @@ class AutofillWalletReminderNoticeBottomSheetBridge {
   virtual void RequestShowContent(LegalMessageLines legal_message_lines);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 }  // namespace autofill

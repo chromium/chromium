@@ -13,7 +13,6 @@
 #include <string_view>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -72,7 +71,7 @@ void InvokeJavaImpressionCallback(
     jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
     std::optional<std::string> target_url_params,
     std::optional<std::string> interaction_log_url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ImpressionCallback_onImpressionRecorded(
       env, j_callback, target_url_params, interaction_log_url);
 }
@@ -138,7 +137,7 @@ class LogoObserverAndroid : public search_provider_logos::LogoObserver {
  public:
   LogoObserverAndroid(base::WeakPtr<LogoBridge> logo_bridge,
                       JNIEnv* env,
-                      const jni_zero::JavaRef<jobject>& j_logo_observer)
+                      JavaRef<jobject> j_logo_observer)
       : logo_bridge_(logo_bridge) {
     j_logo_observer_.Reset(env, j_logo_observer);
   }
@@ -155,7 +154,7 @@ class LogoObserverAndroid : public search_provider_logos::LogoObserver {
       return;
     }
 
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     ScopedJavaLocalRef<jobject> j_logo =
         JNI_LogoBridge_ConvertLogoToJavaObject(env, logo);
     Java_LogoObserver_onLogoAvailable(env, j_logo_observer_, j_logo,
@@ -189,8 +188,7 @@ LogoBridge::LogoBridge(Profile* profile)
 
 LogoBridge::~LogoBridge() = default;
 
-void LogoBridge::GetCurrentLogo(JNIEnv* env,
-                                const JavaRef<jobject>& j_logo_observer) {
+void LogoBridge::GetCurrentLogo(JNIEnv* env, JavaRef<jobject> j_logo_observer) {
   // |observer| is deleted in LogoObserverAndroid::OnObserverRemoved().
   LogoObserverAndroid* observer = new LogoObserverAndroid(
       weak_ptr_factory_.GetWeakPtr(), env, j_logo_observer);
@@ -199,7 +197,7 @@ void LogoBridge::GetCurrentLogo(JNIEnv* env,
 
 void LogoBridge::RecordImpression(JNIEnv* env,
                                   std::string_view log_url,
-                                  const JavaRef<jobject>& j_callback) {
+                                  JavaRef<jobject> j_callback) {
   CHECK(j_callback);
   RecordImpressionInternal(
       log_url,

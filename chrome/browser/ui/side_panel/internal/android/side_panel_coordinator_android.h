@@ -37,10 +37,9 @@ class SidePanelCoordinatorAndroid : public SidePanelUIBase {
   // Note: Production callers should prefer `SidePanelUI::From(browser)`.
   static SidePanelCoordinatorAndroid* From(BrowserWindowInterface* browser);
 
-  SidePanelCoordinatorAndroid(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& java_coordinator,
-      BrowserWindowInterface* browser);
+  SidePanelCoordinatorAndroid(JNIEnv* env,
+                              jni_zero::JavaRef<jobject> java_coordinator,
+                              BrowserWindowInterface* browser);
 
   ~SidePanelCoordinatorAndroid() override;
 

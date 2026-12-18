@@ -8,8 +8,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
@@ -20,6 +18,7 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 
@@ -42,18 +41,18 @@ class MandatoryReauthBubbleControllerImplAndroidTest
   }
 
   void InvokeJavaControllerBridgeOnClosed(
-      const base::android::JavaRef<jobject>& java_bridge,
+      jni_zero::JavaRef<jobject> java_bridge,
       PaymentsUiClosedReason reason) {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jclass> bridge_class =
-        base::android::ScopedJavaLocalRef<jclass>::Adopt(
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jclass> bridge_class =
+        jni_zero::ScopedJavaLocalRef<jclass>::Adopt(
             env, env->GetObjectClass(java_bridge.obj()));
     jmethodID on_closed =
         env->GetMethodID(bridge_class.obj(), "onClosed", "(I)V");
     ASSERT_NE(on_closed, nullptr);
     env->CallVoidMethod(java_bridge.obj(), on_closed,
                         static_cast<jint>(reason));
-    ASSERT_FALSE(base::android::ClearException(env));
+    ASSERT_FALSE(jni_zero::ClearException(env));
   }
 
   MandatoryReauthBubbleControllerImpl* controller() {
@@ -77,7 +76,7 @@ TEST_F(MandatoryReauthBubbleControllerImplAndroidTest,
   // (which passes `GetJavaControllerBridge()` to Java and returns null in unit
   // tests without a `BottomSheetController`) to simulate a queued Java
   // `MandatoryReauthOptInBottomSheetCoordinator` still holding the bridge.
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge(
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge(
       static_cast<MandatoryReauthBubbleController*>(controller())
           ->GetJavaControllerBridge());
   ASSERT_TRUE(java_bridge);
@@ -86,7 +85,7 @@ TEST_F(MandatoryReauthBubbleControllerImplAndroidTest,
                                    base::DoNothing());
   ASSERT_EQ(controller()->GetBubbleView(), nullptr);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   EXPECT_TRUE(env->IsSameObject(
       java_bridge.obj(),
       static_cast<MandatoryReauthBubbleController*>(controller())
@@ -109,7 +108,7 @@ TEST_F(MandatoryReauthBubbleControllerImplAndroidTest,
   base::MockOnceClosure accept_callback;
   EXPECT_CALL(accept_callback, Run).Times(1);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge(
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge(
       static_cast<MandatoryReauthBubbleController*>(controller())
           ->GetJavaControllerBridge());
   ASSERT_TRUE(java_bridge);

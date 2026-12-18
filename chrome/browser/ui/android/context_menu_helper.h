@@ -7,15 +7,13 @@
 
 #include <cstdint>
 
-#include "base/android/jni_android.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/common/chrome_render_frame.mojom.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #if BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
 namespace extensions {
@@ -42,8 +40,7 @@ class ContextMenuHelper
 
   void OnContextMenuClosed();
 
-  void SetPopulatorFactory(
-      const base::android::JavaRef<jobject>& jpopulator_factory);
+  void SetPopulatorFactory(jni_zero::JavaRef<jobject> jpopulator_factory);
 
  private:
   explicit ContextMenuHelper(content::WebContents* web_contents);
@@ -52,7 +49,7 @@ class ContextMenuHelper
   mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>
   GetChromeRenderFrame() const;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
 
   void SetShowingContextMenu(bool showing);
 

@@ -8,7 +8,6 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/containers/flat_map.h"
@@ -136,7 +135,7 @@ SidePanelCoordinatorAndroid* SidePanelCoordinatorAndroid::From(
 
 SidePanelCoordinatorAndroid::SidePanelCoordinatorAndroid(
     JNIEnv* env,
-    const JavaRef<jobject>& java_coordinator,
+    JavaRef<jobject> java_coordinator,
     BrowserWindowInterface* browser)
     : SidePanelUIBase(browser),
       java_coordinator_(env, java_coordinator),
@@ -1119,7 +1118,7 @@ SidePanelCoordinatorAndroid::GetKeyToShow(TabAndroid* tab) const {
 // static
 static int64_t JNI_SidePanelCoordinatorAndroidBridge_Create(
     JNIEnv* env,
-    const JavaRef<jobject>& caller,
+    JavaRef<jobject> caller,
     BrowserWindowInterface* browser_window) {
   SPLOG(
       "JNI_SidePanelCoordinatorAndroidBridge_Create - ptr: " << browser_window);

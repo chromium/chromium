@@ -10,9 +10,7 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "base/strings/string_split.h"
 #include "chrome/browser/extensions/extension_install_prompt.h"
@@ -95,7 +93,7 @@ void ExtensionInstallDialogViewAndroid::Show(
       web_contents, std::move(prompt), std::move(done_callback));
   // Java only destroys the object when the dialog is dismissed.
   ExtensionInstallDialogViewAndroid* self = dialog.get();
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   self->java_object_.Reset(Java_ExtensionInstallDialogBridge_create(
       env, std::move(dialog), window_android));
 
@@ -163,7 +161,7 @@ void ExtensionInstallDialogViewAndroid::OnStoreLinkClicked(
 // `BuildPropertyModel()` across JNI (including verifying JNI argument
 // ordering).
 void ExtensionInstallDialogViewAndroid::BuildPropertyModel() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   bool has_site_access_options =
       prompt_->ShouldWithheldPermissionsOnDialogAccept();

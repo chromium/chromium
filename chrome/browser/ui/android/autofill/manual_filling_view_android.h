@@ -9,12 +9,12 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/autofill/manual_filling_view_interface.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_sheet_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -55,7 +55,7 @@ class ManualFillingViewAndroid : public ManualFillingViewInterface {
   // Called from Java via JNI:
   void OnFillingTriggered(JNIEnv* env,
                           autofill::AccessoryTabType tab_type,
-                          const jni_zero::JavaRef<jobject>& j_user_info_field);
+                          jni_zero::JavaRef<jobject> j_user_info_field);
   void OnPasskeySelected(autofill::AccessoryTabType tab_type,
                          const std::vector<uint8_t>& passkey);
   void OnOptionSelected(autofill::AccessoryAction selected_action);

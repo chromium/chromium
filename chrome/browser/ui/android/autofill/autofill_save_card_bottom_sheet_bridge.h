@@ -9,7 +9,7 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class TabModel;
 

@@ -6,10 +6,10 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/profiles/profile.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after headers that provide symbols used by @JniType.
@@ -24,7 +24,7 @@ SurveyClientAndroid::SurveyClientAndroid(
     Profile* profile,
     const std::optional<std::string>& supplied_trigger_id,
     ui::WindowAndroid* window) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   jobj_ = Java_SurveyClientBridge_create(
       env, trigger, ui_delegate->GetJavaObject(env), profile,
       supplied_trigger_id.value_or(std::string()), window);
@@ -36,7 +36,7 @@ void SurveyClientAndroid::LaunchSurvey(
     ui::WindowAndroid* window,
     const SurveyBitsData& product_specific_bits_data,
     const SurveyStringData& product_specific_string_data) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Ignore the call if the java object is null.
   if (!jobj_) {
     return;

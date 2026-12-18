@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/android/ai_overlay_dialog/ai_overlay_dialog_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "build/android_buildflags.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/tabs/public/tab_interface.h"
@@ -26,7 +25,7 @@ namespace ttc {
 // Implements Java |AiOverlayDialogBridge.Natives#create|.
 static int64_t JNI_AiOverlayDialogBridge_Create(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& caller,
+    jni_zero::JavaRef<jobject> caller,
     BrowserWindowInterface* browser) {
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
   // Mirrors the guards BrowserWindowFeatures uses on desktop.
@@ -43,7 +42,7 @@ static int64_t JNI_AiOverlayDialogBridge_Create(
 
 AiOverlayDialogBridge::AiOverlayDialogBridge(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_bridge,
+    jni_zero::JavaRef<jobject> java_bridge,
     BrowserWindowInterface* browser)
     : java_bridge_(env, java_bridge) {
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
@@ -53,8 +52,7 @@ AiOverlayDialogBridge::AiOverlayDialogBridge(
 
 AiOverlayDialogBridge::~AiOverlayDialogBridge() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_bridge =
-      java_bridge_.get(env);
+  jni_zero::ScopedJavaLocalRef<jobject> java_bridge = java_bridge_.get(env);
   if (java_bridge) {
     Java_AiOverlayDialogBridge_clearNativePtr(env, java_bridge);
   }
@@ -70,7 +68,7 @@ void AiOverlayDialogBridge::Destroy(JNIEnv* env) {
 // other Android builds the feature flag is off and this is a no-op.
 static void JNI_AiOverlayDialogBridge_ToggleOverlay(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_web_contents) {
+    jni_zero::JavaRef<jobject> j_web_contents) {
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);

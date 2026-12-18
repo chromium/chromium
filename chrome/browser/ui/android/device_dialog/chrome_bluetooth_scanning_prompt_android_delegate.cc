@@ -4,16 +4,16 @@
 
 #include "chrome/browser/ui/android/device_dialog/chrome_bluetooth_scanning_prompt_android_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ssl/chrome_security_state_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ChromeBluetoothScanningPromptAndroidDelegate_jni.h"
 
 ChromeBluetoothScanningPromptAndroidDelegate::
     ChromeBluetoothScanningPromptAndroidDelegate(Profile* profile) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_delegate_.Reset(
       Java_ChromeBluetoothScanningPromptAndroidDelegate_Constructor(
           env, profile->GetJavaObject()));
@@ -22,9 +22,9 @@ ChromeBluetoothScanningPromptAndroidDelegate::
 ChromeBluetoothScanningPromptAndroidDelegate::
     ~ChromeBluetoothScanningPromptAndroidDelegate() = default;
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 ChromeBluetoothScanningPromptAndroidDelegate::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(java_delegate_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_delegate_);
 }
 
 security_state::SecurityLevel

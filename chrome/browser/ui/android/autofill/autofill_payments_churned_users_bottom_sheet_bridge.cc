@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
@@ -19,7 +18,7 @@ AutofillPaymentsChurnedUsersBottomSheetBridge::
     AutofillPaymentsChurnedUsersBottomSheetBridge(
         ui::WindowAndroid* window_android) {
   if (window_android && window_android->GetJavaObject()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_object_ =
         Java_AutofillPaymentsChurnedUsersBottomSheetBridge_Constructor(
             env, jni_zero::MakeRaw(this), window_android->GetJavaObject());
@@ -29,7 +28,7 @@ AutofillPaymentsChurnedUsersBottomSheetBridge::
 AutofillPaymentsChurnedUsersBottomSheetBridge::
     ~AutofillPaymentsChurnedUsersBottomSheetBridge() {
   if (java_object_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_AutofillPaymentsChurnedUsersBottomSheetBridge_destroy(env,
                                                                java_object_);
   }
@@ -48,7 +47,7 @@ void AutofillPaymentsChurnedUsersBottomSheetBridge::RequestShowContent(
     OnUiNotShown(nullptr);
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AutofillPaymentsChurnedUsersBottomSheetBridge_requestShowContent(
       env, java_object_, static_cast<int>(treatment_arm));
 }

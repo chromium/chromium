@@ -9,9 +9,7 @@
 #include <variant>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/callback.h"
 #include "base/notreached.h"
@@ -128,12 +126,12 @@ AutofillKeyboardAccessoryViewImpl::AutofillKeyboardAccessoryViewImpl(
     base::WeakPtr<AutofillKeyboardAccessoryController> controller)
     : controller_(controller) {
   java_object_.Reset(Java_AutofillKeyboardAccessoryViewBridge_create(
-      base::android::AttachCurrentThread()));
+      jni_zero::AttachCurrentThread()));
 }
 
 AutofillKeyboardAccessoryViewImpl::~AutofillKeyboardAccessoryViewImpl() {
   Java_AutofillKeyboardAccessoryViewBridge_resetNativeViewPointer(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
 bool AutofillKeyboardAccessoryViewImpl::Initialize() {
@@ -149,15 +147,15 @@ bool AutofillKeyboardAccessoryViewImpl::Initialize() {
     return false;  // The window might not be attached (yet or anymore).
   }
   Java_AutofillKeyboardAccessoryViewBridge_init(
-      base::android::AttachCurrentThread(), java_object_,
-      jni_zero::MakeRaw(this), window_android);
+      jni_zero::AttachCurrentThread(), java_object_, jni_zero::MakeRaw(this),
+      window_android);
   return true;
 }
 
 void AutofillKeyboardAccessoryViewImpl::Hide() {
   TRACE_EVENT0("passwords", "AutofillKeyboardAccessoryView::Hide");
   Java_AutofillKeyboardAccessoryViewBridge_dismiss(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
 void AutofillKeyboardAccessoryViewImpl::Show() {
@@ -166,7 +164,7 @@ void AutofillKeyboardAccessoryViewImpl::Show() {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const int line_count = controller_->GetLineCount();
   std::vector<ScopedJavaLocalRef<jobject>> java_suggestions;
   java_suggestions.reserve(line_count);
@@ -256,7 +254,7 @@ void AutofillKeyboardAccessoryViewImpl::ConfirmDeletion(
     const std::u16string& confirmation_body_link,
     const std::u16string& confirm_button_text,
     base::OnceCallback<void(bool)> deletion_callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   deletion_callback_ = std::move(deletion_callback);
   Java_AutofillKeyboardAccessoryViewBridge_confirmDeletion(
       env, java_object_, confirmation_title, confirmation_body,
@@ -271,7 +269,7 @@ void AutofillKeyboardAccessoryViewImpl::ShowAutofillAiSuggestionDetails(
     std::vector<EntityInstance::PersonalContextRecordTypePayload::Source>
         sources,
     base::OnceCallback<void(bool)> suppression_callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   autofill_ai_suppression_callback_ = std::move(suppression_callback);
   Java_AutofillKeyboardAccessoryViewBridge_showAutofillAiSuggestionDetails(
       env, java_object_, title, body, confirm_button_text, primary_button_text,

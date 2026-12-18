@@ -6,7 +6,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/window_controller.h"
@@ -17,10 +16,10 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace {
-using base::android::AttachCurrentThread;
 using extensions::BrowserExtensionWindowController;
 using extensions::WindowController;
 using extensions::WindowControllerList;
+using jni_zero::AttachCurrentThread;
 }  // namespace
 
 // Implements Java |ExtensionWindowControllerBridgeImpl.Natives#create|

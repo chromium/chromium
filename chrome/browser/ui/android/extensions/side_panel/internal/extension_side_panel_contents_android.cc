@@ -4,12 +4,12 @@
 
 #include "chrome/browser/ui/android/extensions/side_panel/internal/extension_side_panel_contents_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "chrome/browser/extensions/extension_view_host.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_features.h"
 #include "ui/android/window_android.h"
 
@@ -20,20 +20,20 @@ namespace extensions {
 
 namespace {
 
-base::android::ScopedJavaLocalRef<jobject> CreateJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
     ExtensionViewHost* host,
     ui::WindowAndroid* window_android) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ExtensionSidePanelContents_create(
       env, host->host_contents(), window_android->GetJavaObject());
 }
 
-base::android::ScopedJavaLocalRef<jobject> GetViewFromJavaObject(
-    const base::android::JavaRef<jobject>& java_obj) {
+jni_zero::ScopedJavaLocalRef<jobject> GetViewFromJavaObject(
+    jni_zero::JavaRef<jobject> java_obj) {
   if (!java_obj) {
     return nullptr;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ExtensionSidePanelContents_getView(env, java_obj);
 }
 
@@ -48,7 +48,7 @@ ExtensionSidePanelContentsAndroid::ExtensionSidePanelContentsAndroid(
 
 ExtensionSidePanelContentsAndroid::ExtensionSidePanelContentsAndroid(
     ExtensionViewHost* host,
-    base::android::ScopedJavaLocalRef<jobject> java_object)
+    jni_zero::ScopedJavaLocalRef<jobject> java_object)
     : SidePanelNativeViewAndroid(GetViewFromJavaObject(java_object)),
       host_(host),
       java_object_(java_object) {
@@ -64,7 +64,7 @@ ExtensionSidePanelContentsAndroid::ExtensionSidePanelContentsAndroid(
 ExtensionSidePanelContentsAndroid::~ExtensionSidePanelContentsAndroid() {
   if (java_object_) {
     host_->set_view(nullptr);
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_ExtensionSidePanelContents_destroy(env, java_object_);
   }
   for (auto& observer : observers_) {
@@ -100,7 +100,7 @@ bool ExtensionSidePanelContentsAndroid::HandleKeyboardEvent(
       !java_object_ || event.os_event.is_null()) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ExtensionSidePanelContents_handleKeyboardEvent(env, java_object_,
                                                              event.os_event);
 }

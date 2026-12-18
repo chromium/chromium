@@ -9,9 +9,8 @@
 
 #include <memory>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "build/android_buildflags.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
 
@@ -32,7 +31,7 @@ class AiOverlayDialogControllerAndroid;
 class AiOverlayDialogBridge final {
  public:
   AiOverlayDialogBridge(JNIEnv* env,
-                        const base::android::JavaRef<jobject>& java_bridge,
+                        jni_zero::JavaRef<jobject> java_bridge,
                         BrowserWindowInterface* browser);
   AiOverlayDialogBridge(const AiOverlayDialogBridge&) = delete;
   AiOverlayDialogBridge& operator=(const AiOverlayDialogBridge&) = delete;
@@ -42,7 +41,7 @@ class AiOverlayDialogBridge final {
   void Destroy(JNIEnv* env);
 
  private:
-  JavaObjectWeakGlobalRef java_bridge_;
+  jni_zero::ScopedJavaGlobalWeakRef java_bridge_;
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
   std::unique_ptr<AiOverlayDialogControllerAndroid> controller_;
 #endif  // BUILDFLAG(IS_DESKTOP_ANDROID)

@@ -7,10 +7,10 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "components/autofill/core/browser/ui/payments/payments_churned_users_treatment_arm.h"
 #include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class WindowAndroid;
@@ -47,7 +47,7 @@ class AutofillPaymentsChurnedUsersBottomSheetBridge {
  private:
   friend class AutofillPaymentsChurnedUsersBottomSheetBridgeTestApi;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
   base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback_;
   base::OnceClosure show_confirmation_callback_;
 };

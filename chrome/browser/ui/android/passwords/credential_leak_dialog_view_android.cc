@@ -7,7 +7,6 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/password_manager/android/credential_leak_controller_android.h"
 #include "third_party/jni_zero/default_conversions.h"
@@ -23,8 +22,8 @@ CredentialLeakDialogViewAndroid::CredentialLeakDialogViewAndroid(
 
 CredentialLeakDialogViewAndroid::~CredentialLeakDialogViewAndroid() {
   if (java_object_) {
-    Java_CredentialLeakDialogBridge_destroy(
-        base::android::AttachCurrentThread(), java_object_);
+    Java_CredentialLeakDialogBridge_destroy(jni_zero::AttachCurrentThread(),
+                                            java_object_);
   }
 }
 
@@ -32,7 +31,7 @@ bool CredentialLeakDialogViewAndroid::Show(ui::WindowAndroid* window_android) {
   if (!window_android) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(Java_CredentialLeakDialogBridge_create(
       env, window_android, jni_zero::MakeRaw(this)));
   if (!java_object_) {

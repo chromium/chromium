@@ -9,7 +9,7 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -47,7 +47,7 @@ class AutofillVCNEnrollBottomSheetBridge {
   void RecordLinkClickMetric(JNIEnv* env, int link_type);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
   std::unique_ptr<AutofillVirtualCardEnrollmentBottomSheetDelegateMobile>
       delegate_;
 };

@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
@@ -62,7 +61,7 @@ void AutofillAiAttributionVerificationSheetBridge::RequestShowContent(
   }
 
   decision_cb_ = std::move(decision_cb);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jobject> bridge =
       Java_AutofillAiAttributionVerificationSheetBridge_Constructor(
           env, jni_zero::MakeRaw(this), window_android);
@@ -88,7 +87,7 @@ void AutofillAiAttributionVerificationSheetBridge::ResetJavaBridge() {
     return;
   }
   Java_AutofillAiAttributionVerificationSheetBridge_destroy(
-      base::android::AttachCurrentThread(), java_bridge_);
+      jni_zero::AttachCurrentThread(), java_bridge_);
   java_bridge_.Reset();
 }
 

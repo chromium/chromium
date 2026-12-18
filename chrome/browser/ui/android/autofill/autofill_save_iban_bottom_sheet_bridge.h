@@ -10,7 +10,7 @@
 #include <memory>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class TabModel;
 
@@ -57,13 +57,13 @@ class AutofillSaveIbanBottomSheetBridge {
  protected:
   // Used in tests to inject dependencies.
   explicit AutofillSaveIbanBottomSheetBridge(
-      base::android::ScopedJavaGlobalRef<jobject>
+      jni_zero::ScopedJavaGlobalRef<jobject>
           java_autofill_save_iban_bottom_sheet_bridge);
 
  private:
   void ResetSaveIbanDelegate();
 
-  base::android::ScopedJavaGlobalRef<jobject>
+  jni_zero::ScopedJavaGlobalRef<jobject>
       java_autofill_save_iban_bottom_sheet_bridge_;
   std::unique_ptr<AutofillSaveIbanDelegate> save_iban_delegate_;
 };

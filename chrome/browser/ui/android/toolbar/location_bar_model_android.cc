@@ -37,7 +37,7 @@ bool IsShowDomainOnlyEnabled() {
 
 }  // namespace
 
-LocationBarModelAndroid::LocationBarModelAndroid(const JavaRef<jobject>& obj)
+LocationBarModelAndroid::LocationBarModelAndroid(JavaRef<jobject> obj)
     : location_bar_model_(
           std::make_unique<LocationBarModelImpl>(this,
                                                  content::kMaxURLDisplayChars)),
@@ -103,7 +103,7 @@ bool LocationBarModelAndroid::IsToolbarUiRefactorEnabled() const {
 
 // static
 static jni_zero::JniUniquePtr<LocationBarModelAndroid>
-JNI_LocationBarModel_Init(const JavaRef<jobject>& obj) {
+JNI_LocationBarModel_Init(JavaRef<jobject> obj) {
   return jni_zero::MakeUnique<LocationBarModelAndroid>(obj);
 }
 

@@ -24,10 +24,10 @@ class ExclusiveAccessManagerAndroid {
  public:
   ExclusiveAccessManagerAndroid(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& jeam,
-      const jni_zero::JavaRef<jobject>& j_window_android,
-      const jni_zero::JavaRef<jobject>& j_fullscreen_manager,
-      const jni_zero::JavaRef<jobject>& j_activity_tab_provider);
+      jni_zero::JavaRef<jobject> jeam,
+      jni_zero::JavaRef<jobject> j_window_android,
+      jni_zero::JavaRef<jobject> j_fullscreen_manager,
+      jni_zero::JavaRef<jobject> j_activity_tab_provider);
   // Constructor for testing, bypasses JNI creation.
   explicit ExclusiveAccessManagerAndroid(
       std::unique_ptr<ExclusiveAccessContextAndroid> eac);
@@ -35,18 +35,17 @@ class ExclusiveAccessManagerAndroid {
 
   bool CanEnterFullscreenModeForTab(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& jrender_frame_host_android);
+      jni_zero::JavaRef<jobject> jrender_frame_host_android);
 
   void EnterFullscreenModeForTab(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& jrender_frame_host_android,
+      jni_zero::JavaRef<jobject> jrender_frame_host_android,
       bool prefersNavigationBar,
       bool prefersStatusBar,
       int64_t displayId);
 
-  void ExitFullscreenModeForTab(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& jweb_contents);
+  void ExitFullscreenModeForTab(JNIEnv* env,
+                                jni_zero::JavaRef<jobject> jweb_contents);
 
   void ToggleBrowserFullscreenMode(JNIEnv* env, bool user_initiated);
 
@@ -57,9 +56,8 @@ class ExclusiveAccessManagerAndroid {
   // Returns whether browser fullscreen (Android immersive mode) is active.
   bool IsFullscreenForBrowser(JNIEnv* env);
 
-  bool IsFullscreenForTabOrPending(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& jweb_contents);
+  bool IsFullscreenForTabOrPending(JNIEnv* env,
+                                   jni_zero::JavaRef<jobject> jweb_contents);
 
   bool PreHandleKeyboardEvent(JNIEnv* env, int64_t nativeKeyEvent);
 
@@ -70,17 +68,16 @@ class ExclusiveAccessManagerAndroid {
   bool PreHandleEscapeKeyEvent(JNIEnv* env, bool is_key_down, int meta_state);
 
   void RequestKeyboardLock(JNIEnv* env,
-                           const jni_zero::JavaRef<jobject>& jweb_contents,
+                           jni_zero::JavaRef<jobject> jweb_contents,
                            bool escKeyLocked);
 
-  void CancelKeyboardLockRequest(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& jweb_contents);
+  void CancelKeyboardLockRequest(JNIEnv* env,
+                                 jni_zero::JavaRef<jobject> jweb_contents);
 
   bool IsKeyboardLocked(JNIEnv* env);
 
   void RequestPointerLock(JNIEnv* env,
-                          const jni_zero::JavaRef<jobject>& jweb_contents,
+                          jni_zero::JavaRef<jobject> jweb_contents,
                           bool user_gesture,
                           bool last_unlocked_by_target);
 
@@ -96,16 +93,14 @@ class ExclusiveAccessManagerAndroid {
 
   bool HasExclusiveAccess(JNIEnv* env);
 
-  void OnTabDeactivated(JNIEnv* env,
-                        const jni_zero::JavaRef<jobject>& jweb_contents);
+  void OnTabDeactivated(JNIEnv* env, jni_zero::JavaRef<jobject> jweb_contents);
 
   void OnTabDetachedFromView(JNIEnv* env,
-                             const jni_zero::JavaRef<jobject>& jweb_contents);
+                             jni_zero::JavaRef<jobject> jweb_contents);
 
-  void OnTabClosing(JNIEnv* env,
-                    const jni_zero::JavaRef<jobject>& jweb_contents);
+  void OnTabClosing(JNIEnv* env, jni_zero::JavaRef<jobject> jweb_contents);
 
-  void ForceActiveTab(JNIEnv* env, const jni_zero::JavaRef<jobject>& j_tab);
+  void ForceActiveTab(JNIEnv* env, jni_zero::JavaRef<jobject> j_tab);
 
   ExclusiveAccessManager& exclusive_access_manager_for_testing() {
     return eam_;
@@ -113,7 +108,7 @@ class ExclusiveAccessManagerAndroid {
 
  private:
   // Our global reference to the Java ExclusiveAccessManagerAndroid.
-  base::android::ScopedJavaGlobalRef<jobject> j_eam_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_eam_;
   std::unique_ptr<ExclusiveAccessContextAndroid> eac_;
   ExclusiveAccessManager eam_;
 };

@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -15,6 +14,7 @@
 #include "chrome/browser/profiles/nuke_profile_directory_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // These must be last.
 #include "chrome/browser/ui/browser_window/internal/jni/AndroidBrowserWindowCreateParamsImpl_jni.h"
@@ -26,7 +26,7 @@ BrowserWindowInterface* CreateBrowserWindow(
       BrowserWindowInterface::CreationStatus::kOk) {
     return nullptr;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const gfx::Rect& bounds = create_params.initial_bounds;
 
   // Transfer ownership of WebContents to Java. Java assumes ownership of
@@ -34,7 +34,7 @@ BrowserWindowInterface* CreateBrowserWindow(
   // destroying it on window creation failure.
   content::WebContents* raw_web_contents = create_params.web_contents.release();
 
-  base::android::ScopedJavaLocalRef<jobject> j_create_params =
+  jni_zero::ScopedJavaLocalRef<jobject> j_create_params =
       Java_AndroidBrowserWindowCreateParamsImpl_create(
           env, static_cast<int>(create_params.type),
           create_params.profile->GetJavaObject(), bounds.x(), bounds.y(),
@@ -54,7 +54,7 @@ void CreateBrowserWindow(
         FROM_HERE, base::BindOnce(std::move(callback), nullptr));
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const gfx::Rect& bounds = create_params.initial_bounds;
 
   // Transfer ownership of WebContents to Java. Java assumes ownership of
@@ -62,7 +62,7 @@ void CreateBrowserWindow(
   // destroying it on window creation failure.
   content::WebContents* raw_web_contents = create_params.web_contents.release();
 
-  base::android::ScopedJavaLocalRef<jobject> j_create_params =
+  jni_zero::ScopedJavaLocalRef<jobject> j_create_params =
       Java_AndroidBrowserWindowCreateParamsImpl_create(
           env, static_cast<int>(create_params.type),
           create_params.profile->GetJavaObject(), bounds.x(), bounds.y(),

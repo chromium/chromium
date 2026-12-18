@@ -9,9 +9,8 @@
 
 #include <memory>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class BrowserWindowInterface;
 
@@ -19,10 +18,9 @@ class BrowserWindowInterface;
 // Java `WindowScopedSidePanelRegistryBridge`.
 class WindowScopedSidePanelRegistryBridge final {
  public:
-  WindowScopedSidePanelRegistryBridge(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& java_bridge,
-      BrowserWindowInterface* browser);
+  WindowScopedSidePanelRegistryBridge(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> java_bridge,
+                                      BrowserWindowInterface* browser);
   WindowScopedSidePanelRegistryBridge(
       const WindowScopedSidePanelRegistryBridge&) = delete;
   WindowScopedSidePanelRegistryBridge& operator=(
@@ -36,9 +34,9 @@ class WindowScopedSidePanelRegistryBridge final {
   SidePanelRegistry* GetSidePanelRegistryForTesting() const;
 
  private:
-  base::android::ScopedJavaLocalRef<jobject> java_bridge() const;
+  jni_zero::ScopedJavaLocalRef<jobject> java_bridge() const;
 
-  JavaObjectWeakGlobalRef java_bridge_;
+  jni_zero::ScopedJavaGlobalWeakRef java_bridge_;
   std::unique_ptr<SidePanelRegistry> side_panel_registry_;
 };
 

@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/base_switches.h"
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
@@ -26,6 +25,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -410,7 +410,7 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     CreateBrowserWindowAndroidBrowserTest,
     CreateBrowserWindowAsync_PopupWithWebContents_CreationFails_DoesNotDoubleFree) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PopupCreatorImpl_setTryStartActivityResultForTesting(env, false);
 
   auto type = BrowserWindowInterface::Type::TYPE_POPUP;
@@ -433,7 +433,7 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     CreateBrowserWindowAndroidBrowserTest,
     CreateBrowserWindowSync_PopupWithWebContents_CreationFails_DoesNotDoubleFree) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PopupCreatorImpl_setTryStartActivityResultForTesting(env, false);
 
   auto type = BrowserWindowInterface::Type::TYPE_POPUP;

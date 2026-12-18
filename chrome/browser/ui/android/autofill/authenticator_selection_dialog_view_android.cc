@@ -9,9 +9,7 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "chrome/browser/ui/autofill/payments/payments_view_factory.h"
 #include "components/autofill/core/browser/payments/card_unmask_challenge_option.h"
@@ -41,7 +39,7 @@ AuthenticatorSelectionDialogViewAndroid::
     ~AuthenticatorSelectionDialogViewAndroid() {
   if (java_object_) {
     Java_AuthenticatorSelectionDialogBridge_clearNativePtr(
-        base::android::AttachCurrentThread(), java_object_);
+        jni_zero::AttachCurrentThread(), java_object_);
   }
 }
 
@@ -51,7 +49,7 @@ void AuthenticatorSelectionDialogViewAndroid::Dismiss(bool user_closed_dialog,
     controller_->OnDialogClosed(user_closed_dialog, server_success);
     controller_ = nullptr;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (java_object_) {
     Java_AuthenticatorSelectionDialogBridge_dismiss(env, java_object_);
   } else {
@@ -82,7 +80,7 @@ void AuthenticatorSelectionDialogViewAndroid::OnDismissed() {
 
 bool AuthenticatorSelectionDialogViewAndroid::ShowDialog(
     ui::WindowAndroid* window_android) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(window_android, base::NotFatalUntil::M162);
 
   std::vector<CardUnmaskChallengeOption> options =

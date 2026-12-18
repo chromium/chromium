@@ -7,8 +7,6 @@
 #include <memory>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "chrome/browser/profiles/profile.h"
@@ -19,9 +17,11 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
-using base::android::ScopedJavaGlobalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace hats {
 
@@ -54,9 +54,9 @@ class TestSurveyUiDelegate : public SurveyUiDelegateAndroid {
 
   void ShowSurveyInvitation(
       JNIEnv* env,
-      const JavaRef<jobject>& on_accepted_callback,
-      const JavaRef<jobject>& on_declined_callback,
-      const JavaRef<jobject>& on_presentation_failed_callback) override {
+      JavaRef<jobject> on_accepted_callback,
+      JavaRef<jobject> on_declined_callback,
+      JavaRef<jobject> on_presentation_failed_callback) override {
     on_accepted_callback_ = on_accepted_callback;
     on_declined_callback_ = on_declined_callback;
     on_presentation_failed_callback_ = on_presentation_failed_callback;
@@ -100,7 +100,7 @@ class SurveyClientAndroidTest : public testing::Test {
 TEST_F(SurveyClientAndroidTest, CreateSurveyClientWithStaticTriggerId) {
   std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
       ui::WindowAndroid::CreateForTesting();
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::unique_ptr<TestSurveyUiDelegate> delegate =
       std::make_unique<TestSurveyUiDelegate>(env);
   survey_client_ = std::make_unique<SurveyClientAndroid>(
@@ -122,7 +122,7 @@ TEST_F(SurveyClientAndroidTest, CreateSurveyClientWithStaticTriggerId) {
 TEST_F(SurveyClientAndroidTest, CreateSurveyClientWithDynamicTriggerId) {
   std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
       ui::WindowAndroid::CreateForTesting();
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::unique_ptr<TestSurveyUiDelegate> delegate =
       std::make_unique<TestSurveyUiDelegate>(env);
 

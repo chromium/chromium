@@ -6,8 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_op.h"
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
@@ -25,6 +23,7 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace {
 std::optional<int> GetOldTabIdFromExtraData(
@@ -273,8 +272,8 @@ sessions::LiveTab* AndroidLiveTabContextUndoRestoreWrapper::AddRestoredTab(
 
   tabs::TabInterface* created_tab = nullptr;
   if (tab_model()->GetTabModelType() == TabModel::TabModelType::kArchived) {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jobject> state_buffer =
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jobject> state_buffer =
         WebContentsState::CreateContentsStateAsByteBuffer(
             env, tab_model()->IsOffTheRecord(), tab.navigations,
             tab.normalized_navigation_index());

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/android/overlay/overlay_window_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/unguessable_token_android.h"
 #include "base/containers/flat_map.h"
@@ -61,9 +60,9 @@ OverlayWindowAndroid::~OverlayWindowAndroid() {
 
 void OverlayWindowAndroid::Initialize(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& self,
-    const base::android::JavaRef<jobject>& jwindow_android) {
-  java_ref_ = JavaObjectWeakGlobalRef(env, self);
+    jni_zero::JavaRef<jobject> self,
+    jni_zero::JavaRef<jobject> jwindow_android) {
+  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, self);
   window_android_ = ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);
   window_android_->AddObserver(this);
 
@@ -106,7 +105,7 @@ void OverlayWindowAndroid::OnActivityStopped() {
 }
 
 void OverlayWindowAndroid::DestroyStartedByJava(JNIEnv* env) {
-  if (base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env)) {
+  if (jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env)) {
     Java_VideoOverlayActivity_clearNativePtr(env, obj);
   }
   java_ref_.reset();
@@ -187,7 +186,7 @@ void OverlayWindowAndroid::Hide(JNIEnv* env) {
 
 void OverlayWindowAndroid::CompositorViewCreated(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& compositor_view) {
+    jni_zero::JavaRef<jobject> compositor_view) {
   compositor_view_ =
       thin_webview::android::CompositorView::FromJavaObject(compositor_view);
   CHECK(compositor_view_, base::NotFatalUntil::M162);
@@ -244,11 +243,10 @@ void OverlayWindowAndroid::OnDismissal(JNIEnv* env) {
 }
 
 static jni_zero::JniRawPtr<OverlayWindowAndroid>
-JNI_VideoOverlayActivity_OnActivityStart(
-    JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_token,
-    const jni_zero::JavaRef<jobject>& self,
-    const jni_zero::JavaRef<jobject>& window) {
+JNI_VideoOverlayActivity_OnActivityStart(JNIEnv* env,
+                                         jni_zero::JavaRef<jobject> j_token,
+                                         jni_zero::JavaRef<jobject> self,
+                                         jni_zero::JavaRef<jobject> window) {
   auto token = base::android::UnguessableTokenAndroid::FromJavaUnguessableToken(
       env, j_token);
   OverlayWindowAndroid* thiz = OverlayWindowAndroid::FromToken(token);
@@ -260,8 +258,8 @@ JNI_VideoOverlayActivity_OnActivityStart(
 }
 
 void OverlayWindowAndroid::OnWindowDestroyedJava() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -269,8 +267,8 @@ void OverlayWindowAndroid::OnWindowDestroyedJava() {
 }
 
 void OverlayWindowAndroid::UpdateVideoSizeJava(int width, int height) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -278,8 +276,8 @@ void OverlayWindowAndroid::UpdateVideoSizeJava(int width, int height) {
 }
 
 void OverlayWindowAndroid::SetPlaybackStateJava(PlaybackState playback_state) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -288,8 +286,8 @@ void OverlayWindowAndroid::SetPlaybackStateJava(PlaybackState playback_state) {
 }
 
 void OverlayWindowAndroid::CloseJava() {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -298,8 +296,8 @@ void OverlayWindowAndroid::CloseJava() {
 
 void OverlayWindowAndroid::UpdateVisibleActionsJava(
     const std::vector<int>& actions) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -308,8 +306,8 @@ void OverlayWindowAndroid::UpdateVisibleActionsJava(
 }
 
 void OverlayWindowAndroid::SetMicrophoneMutedJava(bool muted) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -317,8 +315,8 @@ void OverlayWindowAndroid::SetMicrophoneMutedJava(bool muted) {
 }
 
 void OverlayWindowAndroid::SetCameraStateJava(bool turned_on) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -327,8 +325,8 @@ void OverlayWindowAndroid::SetCameraStateJava(bool turned_on) {
 
 void OverlayWindowAndroid::SetMediaPositionJava(
     const media_session::MediaPosition& position) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -339,8 +337,8 @@ void OverlayWindowAndroid::SetMediaPositionJava(
 
 void OverlayWindowAndroid::SetImmersiveVideoOptionsJava(
     const content::ImmersiveOptions& immersive_options) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }

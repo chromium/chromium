@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/safe_browsing/android/suspicious_site_controller_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class WindowAndroid;
@@ -49,7 +49,7 @@ class SuspiciousSiteDialogViewAndroid {
   const raw_ref<SuspiciousSiteControllerAndroid> controller_;
 
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 }  // namespace safe_browsing

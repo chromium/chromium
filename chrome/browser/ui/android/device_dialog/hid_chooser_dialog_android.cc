@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
@@ -68,13 +67,13 @@ base::OnceClosure HidChooserDialogAndroid::CreateInternal(
     return base::OnceClosure();
   }
 
-  base::android::ScopedJavaLocalRef<jobject> window_android =
+  jni_zero::ScopedJavaLocalRef<jobject> window_android =
       web_contents->GetNativeView()->GetWindowAndroid()->GetJavaObject();
   if (window_android.is_null()) {
     return base::OnceClosure();
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const auto origin = url::Origin::Create(
       permissions::PermissionUtil::GetLastCommittedOriginAsURL(
           render_frame_host->GetMainFrame()));
@@ -86,7 +85,7 @@ base::OnceClosure HidChooserDialogAndroid::CreateInternal(
       Profile::FromBrowserContext(render_frame_host->GetBrowserContext());
   CHECK(profile);
 
-  base::android::ScopedJavaLocalRef<jobject> j_profile_android =
+  jni_zero::ScopedJavaLocalRef<jobject> j_profile_android =
       profile->GetJavaObject();
   CHECK(!j_profile_android.is_null());
 
@@ -118,7 +117,7 @@ HidChooserDialogAndroid::HidChooserDialogAndroid(
 HidChooserDialogAndroid::~HidChooserDialogAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!java_dialog_.is_null()) {
-    Java_HidChooserDialog_closeDialog(base::android::AttachCurrentThread(),
+    Java_HidChooserDialog_closeDialog(jni_zero::AttachCurrentThread(),
                                       java_dialog_);
   }
   if (controller_) {
@@ -132,13 +131,13 @@ void HidChooserDialogAndroid::OnOptionsInitialized() {
     OnOptionAdded(i);
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_HidChooserDialog_setIdleState(env, java_dialog_);
 }
 
 void HidChooserDialogAndroid::OnOptionAdded(size_t index) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   CHECK_LE(index, item_id_map_.size());
   int item_id = next_item_id_++;
@@ -151,7 +150,7 @@ void HidChooserDialogAndroid::OnOptionAdded(size_t index) {
 
 void HidChooserDialogAndroid::OnOptionRemoved(size_t index) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   CHECK_LT(index, item_id_map_.size());
   std::string item_id = item_id_map_[index];
@@ -206,7 +205,7 @@ void HidChooserDialogAndroid::Cancel() {
   }
   item_selected_ = true;
   if (!java_dialog_.is_null()) {
-    Java_HidChooserDialog_closeDialog(base::android::AttachCurrentThread(),
+    Java_HidChooserDialog_closeDialog(jni_zero::AttachCurrentThread(),
                                       java_dialog_);
   }
   if (controller_) {

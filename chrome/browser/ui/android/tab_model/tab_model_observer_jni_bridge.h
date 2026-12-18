@@ -9,12 +9,12 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ref.h"
 #include "base/observer_list.h"
 #include "chrome/browser/tab_list/tab_list_interface_observer.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_observer.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class TabAndroid;
 class TabModel;
@@ -33,10 +33,9 @@ class TabInterface;
 // notifications to native TabModelObserver notifications.
 class TabModelObserverJniBridge {
  public:
-  TabModelObserverJniBridge(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& java_tab_model,
-      TabModel& tab_model);
+  TabModelObserverJniBridge(JNIEnv* env,
+                            jni_zero::JavaRef<jobject> java_tab_model,
+                            TabModel& tab_model);
 
   TabModelObserverJniBridge(const TabModelObserverJniBridge&) = delete;
   TabModelObserverJniBridge& operator=(const TabModelObserverJniBridge&) =
@@ -123,7 +122,7 @@ class TabModelObserverJniBridge {
 
  private:
   // This object's Java counterpart. This objects controls its lifetime.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 
   // TabModelObservers attached to this bridge.
   base::ObserverList<TabModelObserver>::Unchecked model_observers_;

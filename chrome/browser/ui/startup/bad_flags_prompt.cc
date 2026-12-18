@@ -67,9 +67,9 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/command_line_android.h"
-#include "base/android/jni_android.h"
 #include "chrome/browser/android/flags/bad_flags_snackbar_manager.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 #include "components/actor/core/actor_switches.h"
 #include "components/tabs/public/tab_interface.h"
@@ -324,7 +324,7 @@ void ShowBadFlagsPrompt(content::WebContents* web_contents) {
 #endif
 
 #if BUILDFLAG(IS_ANDROID) && defined(OFFICIAL_BUILD)
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::CommandLine* commandLine = base::CommandLine::ForCurrentProcess();
   bool isTestIntent = commandLine->HasSwitch("enable-test-intents");
   if (base::android::WasFlagsLoadedFromFile(env) &&

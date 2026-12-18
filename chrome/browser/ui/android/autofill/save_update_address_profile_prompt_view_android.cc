@@ -33,8 +33,8 @@ SaveUpdateAddressProfilePromptViewAndroid::
 SaveUpdateAddressProfilePromptViewAndroid::
     ~SaveUpdateAddressProfilePromptViewAndroid() {
   if (java_object_) {
-    Java_SaveUpdateAddressProfilePrompt_dismiss(
-        base::android::AttachCurrentThread(), java_object_);
+    Java_SaveUpdateAddressProfilePrompt_dismiss(jni_zero::AttachCurrentThread(),
+                                                java_object_);
   }
 }
 
@@ -56,7 +56,7 @@ bool SaveUpdateAddressProfilePromptViewAndroid::Show(
   Profile* browser_profile =
       Profile::FromBrowserContext(web_contents_->GetBrowserContext());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jobject> java_autofill_profile =
       autofill_profile.CreateJavaObject();
   java_object_.Reset(Java_SaveUpdateAddressProfilePrompt_create(
@@ -79,7 +79,7 @@ void SaveUpdateAddressProfilePromptViewAndroid::SetContent(
   CHECK(controller, base::NotFatalUntil::M162);
   CHECK(java_object_, base::NotFatalUntil::M162);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SaveUpdateAddressProfilePrompt_setDialogDetails(
       env, java_object_, controller->GetTitle(),
       controller->GetPositiveButtonText(), controller->GetNegativeButtonText());

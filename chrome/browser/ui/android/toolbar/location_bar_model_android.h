@@ -7,10 +7,9 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.h"
 #include "components/omnibox/browser/location_bar_model.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -21,7 +20,7 @@ class LocationBarModelAndroid : public ChromeLocationBarModelDelegate {
  public:
   LocationBarModelAndroid() = delete;
 
-  explicit LocationBarModelAndroid(const jni_zero::JavaRef<jobject>& obj);
+  explicit LocationBarModelAndroid(jni_zero::JavaRef<jobject> obj);
 
   LocationBarModelAndroid(const LocationBarModelAndroid&) = delete;
   LocationBarModelAndroid& operator=(const LocationBarModelAndroid&) = delete;

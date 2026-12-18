@@ -6,9 +6,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/android/resource_mapper.h"
 #include "chrome/browser/ui/android/autofill/autofill_save_card_delegate_android.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
@@ -56,14 +54,14 @@ AutofillSaveCardBottomSheetBridge::AutofillSaveCardBottomSheetBridge(
   CHECK(tab_model);
   java_autofill_save_card_bottom_sheet_bridge_ =
       Java_AutofillSaveCardBottomSheetBridge_Constructor(
-          base::android::AttachCurrentThread(), jni_zero::MakeRaw(this),
+          jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
           window_android, tab_model);
 }
 
 AutofillSaveCardBottomSheetBridge::~AutofillSaveCardBottomSheetBridge() {
   if (java_autofill_save_card_bottom_sheet_bridge_) {
     Java_AutofillSaveCardBottomSheetBridge_destroy(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         java_autofill_save_card_bottom_sheet_bridge_);
   }
 }
@@ -74,7 +72,7 @@ void AutofillSaveCardBottomSheetBridge::RequestShowContent(
   // Skip loading if additional fix flows are needed after save.
   bool skip_loading = delegate->requires_fix_flow();
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   save_card_delegate_ = std::move(delegate);
   Java_AutofillSaveCardBottomSheetBridge_requestShowContent(
       env, java_autofill_save_card_bottom_sheet_bridge_,
@@ -82,7 +80,7 @@ void AutofillSaveCardBottomSheetBridge::RequestShowContent(
 }
 
 void AutofillSaveCardBottomSheetBridge::Hide() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AutofillSaveCardBottomSheetBridge_hide(
       env, java_autofill_save_card_bottom_sheet_bridge_);
 }

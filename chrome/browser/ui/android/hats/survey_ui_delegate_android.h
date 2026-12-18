@@ -7,9 +7,7 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
-
-using base::android::JavaRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace messages {
 class MessageWrapper;
@@ -52,18 +50,18 @@ class SurveyUiDelegateAndroid {
   // present at all.
   virtual void ShowSurveyInvitation(
       JNIEnv* env,
-      const JavaRef<jobject>& on_accepted_callback,
-      const JavaRef<jobject>& on_declined_callback,
-      const JavaRef<jobject>& on_presentation_failed_callback);
+      jni_zero::JavaRef<jobject> on_accepted_callback,
+      jni_zero::JavaRef<jobject> on_declined_callback,
+      jni_zero::JavaRef<jobject> on_presentation_failed_callback);
 
   // Dismiss the survey invitation.
   virtual void Dismiss(JNIEnv* env);
 
  private:
   friend class SurveyClientAndroid;
-  const JavaRef<jobject>& GetJavaObject(JNIEnv* env) const;
+  const jni_zero::JavaRef<jobject>& GetJavaObject(JNIEnv* env) const;
 
-  base::android::ScopedJavaGlobalRef<jobject> jobj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jobj_;
 };
 
 }  // namespace hats

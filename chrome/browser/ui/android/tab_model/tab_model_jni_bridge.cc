@@ -11,9 +11,7 @@
 #include <set>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/check_op.h"
@@ -79,10 +77,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/TabModelJniBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using chrome::android::ActivityType;
 using chrome::android::CustomTabProfileType;
 using content::WebContents;
+using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 using tab_groups::TabGroupColorId;
@@ -128,7 +126,7 @@ ui::WindowAndroid* GetWindowAndroid(SessionID session_id,
 
 TabModelJniBridge::TabModelJniBridge(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& jobj,
+    JavaRef<jobject> jobj,
     Profile* profile,
     ActivityType activity_type,
     std::optional<CustomTabProfileType> custom_tab_profile_type,
@@ -386,7 +384,7 @@ tabs::TabInterface* TabModelJniBridge::CreateTab(
 
 tabs::TabInterface* TabModelJniBridge::CreateFrozenTab(
     int index,
-    const base::android::JavaRef<jobject>& web_contents_state_buffer,
+    JavaRef<jobject> web_contents_state_buffer,
     int web_contents_state_version,
     TabLaunchType type,
     bool should_pin) {
@@ -453,7 +451,7 @@ WebContents* TabModelJniBridge::GetWebContentsAt(int index) const {
 }
 
 TabAndroid* TabModelJniBridge::GetTabAt(int index) const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   return Java_TabModelJniBridge_getTabAt(env, java_object_.get(env), index);
 }
 
@@ -461,7 +459,7 @@ bool TabModelJniBridge::HasTab(TabAndroid* tab) const {
   if (!tab) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = AttachCurrentThread();
   return Java_TabModelJniBridge_hasTab(env, java_object_.get(env), tab);
 }
 
@@ -1058,7 +1056,7 @@ bool TabModelJniBridge::IsTabLaunchedInForeground(
 }
 
 // static
-TabModel* TabModelJniBridge::FromJavaObject(const JavaRef<jobject>& obj) {
+TabModel* TabModelJniBridge::FromJavaObject(JavaRef<jobject> obj) {
   if (!obj) {
     return nullptr;
   }
@@ -1084,7 +1082,7 @@ TabModelJniBridge::~TabModelJniBridge() {
 
 static jni_zero::JniUniquePtr<TabModelJniBridge> JNI_TabModelJniBridge_Init(
     JNIEnv* env,
-    const JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     Profile* profile,
     int32_t j_activity_type,
     std::optional<int32_t> j_custom_tab_profile_type,

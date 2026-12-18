@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/unguessable_token_android.h"
 #include "base/check.h"
@@ -16,6 +15,7 @@
 #include "content/public/browser/web_contents.h"
 #include "media/base/media_switches.h"
 #include "third_party/blink/public/mojom/picture_in_picture/picture_in_picture.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // ImmersiveOverlayWindowAndroid provides an implementation of the
 // VideoOverlayWindow for Android XR, utilizing a Java-side Activity to display
@@ -37,10 +37,9 @@ class ImmersiveOverlayWindowAndroid : public OverlayWindowAndroid {
     SetImmersiveVideoOptionsJava(immersive_options_.value());
   }
 
-  void Initialize(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& self,
-      const base::android::JavaRef<jobject>& jwindow_android) override {
+  void Initialize(JNIEnv* env,
+                  jni_zero::JavaRef<jobject> self,
+                  jni_zero::JavaRef<jobject> jwindow_android) override {
     OverlayWindowAndroid::Initialize(env, self, jwindow_android);
 
     if (immersive_options_) {
@@ -63,7 +62,7 @@ class ImmersiveOverlayWindowAndroid : public OverlayWindowAndroid {
  private:
   void CreateJavaActivity() override {
     auto* web_contents = controller_->GetWebContents();
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     auto j_token = base::android::UnguessableTokenAndroid::Create(env, token_);
     Java_XrModuleBridge_createImmersiveVideoPlaybackActivity(
         env, j_token,
@@ -76,7 +75,7 @@ class ImmersiveOverlayWindowAndroid : public OverlayWindowAndroid {
 std::unique_ptr<content::VideoOverlayWindow>
 CreateImmersiveOverlayWindowAndroid(
     content::VideoPictureInPictureWindowController* controller) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Immersive sessions are only initialized after the XR module is installed.
   CHECK(Java_XrModuleBridge_isModuleInstalled(env));
 

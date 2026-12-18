@@ -6,17 +6,17 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/system/sys_info.h"
 #include "components/embedder_support/user_agent_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/PlayServicesVersionInfo_jni.h"
 
 std::string AndroidAboutAppInfo::GetGmsInfo() {
   return Java_PlayServicesVersionInfo_getGmsInfo(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 std::string AndroidAboutAppInfo::GetOsInfo() {

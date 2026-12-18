@@ -7,9 +7,7 @@
 #include <jni.h>
 #include <stddef.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/autofill/payments/payments_view_factory.h"
@@ -30,8 +28,8 @@ AutofillProgressDialogViewAndroid::AutofillProgressDialogViewAndroid(
 
 AutofillProgressDialogViewAndroid::~AutofillProgressDialogViewAndroid() {
   if (!java_object_.is_null()) {
-    Java_AutofillProgressDialogBridge_destroy(
-        base::android::AttachCurrentThread(), java_object_);
+    Java_AutofillProgressDialogBridge_destroy(jni_zero::AttachCurrentThread(),
+                                              java_object_);
   }
 }
 
@@ -59,7 +57,7 @@ void AutofillProgressDialogViewAndroid::Dismiss(
   }
 
   // Don't "touch" `this` from here on.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object.is_null()) {
     Java_AutofillProgressDialogBridge_dismiss(env, java_object);
   }
@@ -83,7 +81,7 @@ void AutofillProgressDialogViewAndroid::OnDismissed() {
 
 bool AutofillProgressDialogViewAndroid::ShowDialog(
     content::WebContents* web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents->GetNativeView();
   CHECK(view_android, base::NotFatalUntil::M162);
   ui::WindowAndroid* window_android = view_android->GetWindowAndroid();
@@ -105,7 +103,7 @@ bool AutofillProgressDialogViewAndroid::ShowDialog(
 
 void AutofillProgressDialogViewAndroid::ShowConfirmation(
     std::u16string confirmation_message) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object_.is_null()) {
     Java_AutofillProgressDialogBridge_showConfirmation(env, java_object_,
                                                        confirmation_message);

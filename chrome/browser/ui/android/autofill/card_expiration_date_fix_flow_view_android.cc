@@ -19,9 +19,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/AutofillExpirationDateFixFlowBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
-
 namespace autofill {
 
 CardExpirationDateFixFlowViewAndroid::CardExpirationDateFixFlowViewAndroid(
@@ -46,7 +43,7 @@ void CardExpirationDateFixFlowViewAndroid::Show() {
     return;  // No window attached (yet or anymore).
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   java_object_.Reset(Java_AutofillExpirationDateFixFlowBridge_create(
       env, jni_zero::MakeUnique(base::WrapUnique(this)),
@@ -62,7 +59,7 @@ void CardExpirationDateFixFlowViewAndroid::Show() {
 void CardExpirationDateFixFlowViewAndroid::ControllerGone() {
   controller_ = nullptr;
   if (java_object_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_AutofillExpirationDateFixFlowBridge_dismiss(env, java_object_);
   }
 }

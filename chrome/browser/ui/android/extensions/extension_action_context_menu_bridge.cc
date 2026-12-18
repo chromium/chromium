@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/android/extensions/extension_action_context_menu_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/extensions/extension_context_menu_model.h"
 #include "chrome/browser/profiles/profile.h"
@@ -20,12 +19,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/extensions/jni_headers/ExtensionActionContextMenuBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using content::WebContents;
 using extensions::Extension;
 using extensions::ExtensionContextMenuModel;
 using extensions::ExtensionRegistry;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace extensions {
 

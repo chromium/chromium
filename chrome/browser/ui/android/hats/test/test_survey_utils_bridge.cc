@@ -6,8 +6,8 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/ui/android/hats/test/jni_headers/TestSurveyUtilsBridge_jni.h"
@@ -16,19 +16,19 @@ namespace hats {
 
 // static
 void TestSurveyUtilsBridge::SetUpJavaTestSurveyFactory() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TestSurveyUtilsBridge_setupTestSurveyFactory(env);
 }
 
 // static
 void TestSurveyUtilsBridge::ResetJavaTestSurveyFactory() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TestSurveyUtilsBridge_reset(env);
 }
 
 // static
 std::string TestSurveyUtilsBridge::GetLastShownSurveyTriggerId() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_TestSurveyUtilsBridge_getLastShownTriggerId(env);
 }
 

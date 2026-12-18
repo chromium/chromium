@@ -5,7 +5,6 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/android/tab_android.h"
@@ -19,6 +18,7 @@
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/ui/side_panel/test/android/integration_test_support_jni_headers/SidePanelContainerCoordinatorIntegrationTestSupport_jni.h"

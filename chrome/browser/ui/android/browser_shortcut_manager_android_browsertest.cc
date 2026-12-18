@@ -5,7 +5,6 @@
 #include <android/input.h>
 #include <android/keycodes.h>
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -18,6 +17,7 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/test/browser_test.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/accelerator_manager_android.h"
 #include "ui/android/ui_android_features.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -63,7 +63,7 @@ KeyboardEventProcessingResult PreHandleCtrlKey(
   ui::KeyEventAndroid key_event(AKEY_EVENT_ACTION_DOWN, android_key_code,
                                 AMETA_CTRL_ON);
   input::NativeWebKeyboardEvent web_event(
-      base::android::AttachCurrentThread(), key_event.GetJavaObject(),
+      jni_zero::AttachCurrentThread(), key_event.GetJavaObject(),
       blink::WebInputEvent::Type::kRawKeyDown,
       blink::WebInputEvent::kControlKey, base::TimeTicks::Now(),
       android_key_code, /*scancode=*/0, /*unicode_character=*/0,

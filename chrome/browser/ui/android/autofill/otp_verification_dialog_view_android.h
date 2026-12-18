@@ -8,9 +8,9 @@
 #include <jni.h>
 #include <stddef.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_otp_input_dialog_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 namespace autofill {

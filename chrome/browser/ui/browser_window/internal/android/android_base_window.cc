@@ -6,31 +6,30 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "chrome/browser/ui/browser_window/internal/jni/AndroidBaseWindow_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace {
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 }  // namespace
 
 // Implements Java |AndroidBaseWindow.Natives#create|.
 static int64_t JNI_AndroidBaseWindow_Create(JNIEnv* env,
-                                            const JavaRef<jobject>& caller) {
+                                            JavaRef<jobject> caller) {
   return reinterpret_cast<intptr_t>(new AndroidBaseWindow(env, caller));
 }
 
 AndroidBaseWindow::AndroidBaseWindow(
     JNIEnv* env,
-    const JavaRef<jobject>& java_android_base_window) {
+    JavaRef<jobject> java_android_base_window) {
   java_android_base_window_.Reset(env, java_android_base_window);
 }
 

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/android/autofill/snackbar/autofill_snackbar_view_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"

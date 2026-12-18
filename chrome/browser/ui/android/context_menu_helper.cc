@@ -32,12 +32,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ContextMenuHelper_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 ContextMenuHelper::ContextMenuHelper(content::WebContents* web_contents)
     : content::WebContentsUserData<ContextMenuHelper>(*web_contents) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_peer_id_ = Java_ContextMenuHelper_createAndGetPeerId(
       env, web_contents->GetJavaWebContents());
   CHECK_NE(java_peer_id_, 0);
@@ -47,14 +47,14 @@ ContextMenuHelper::~ContextMenuHelper() {
 #if BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
   extension_menu_model_.reset();
 #endif  // BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextMenuHelper_destroy(env, GetJavaObject(env));
 }
 
 void ContextMenuHelper::ShowContextMenu(
     content::RenderFrameHost& render_frame_host,
     const content::ContextMenuParams& params) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   context_menu_params_ = params;
   gfx::NativeView view = GetWebContents().GetNativeView();
 
@@ -83,7 +83,7 @@ void ContextMenuHelper::ShowContextMenu(
 
 void ContextMenuHelper::DismissContextMenu() {
   SetShowingContextMenu(false);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextMenuHelper_dismissContextMenu(env, GetJavaObject(env));
 }
 
@@ -104,9 +104,9 @@ static void JNI_ContextMenuHelper_OnContextMenuClosed(
 }
 
 void ContextMenuHelper::SetPopulatorFactory(
-    const JavaRef<jobject>& jpopulator_factory) {
+    JavaRef<jobject> jpopulator_factory) {
   SetShowingContextMenu(false);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContextMenuHelper_setPopulatorFactory(env, GetJavaObject(env),
                                              jpopulator_factory);
 }

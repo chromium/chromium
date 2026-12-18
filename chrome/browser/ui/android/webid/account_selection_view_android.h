@@ -90,8 +90,7 @@ class AccountSelectionViewAndroid : public AccountSelectionView {
           identity_providers_map);
 
  private:
-  base::android::ScopedJavaLocalRef<jobject>
-  ConvertToJavaNativeAppRequestOptions(
+  jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaNativeAppRequestOptions(
       JNIEnv* env,
       const content::NativeAppRequestOptions& request_options);
 

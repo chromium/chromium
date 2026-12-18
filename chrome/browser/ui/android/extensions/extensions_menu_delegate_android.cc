@@ -26,7 +26,7 @@
 
 namespace {
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 constexpr gfx::Size kActionIconSize = gfx::Size(20, 20);
 
@@ -74,7 +74,7 @@ using PermissionsManager = extensions::PermissionsManager;
 ExtensionsMenuDelegateAndroid::ExtensionsMenuDelegateAndroid(
     BrowserWindowInterface* browser,
     ExtensionsToolbarAndroid* toolbar_android,
-    const base::android::JavaRef<jobject>& java_object)
+    jni_zero::JavaRef<jobject> java_object)
     : browser_(browser),
       toolbar_android_(toolbar_android),
       menu_model_(std::make_unique<ExtensionsMenuViewModel>(browser,
@@ -203,47 +203,47 @@ ExtensionsMenuDelegateAndroid::CreateActionViewModel(
 }
 
 void ExtensionsMenuDelegateAndroid::OnPageNavigation() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onModelChanged(env, java_object_);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionAdded(
     ExtensionActionViewModel* action_model,
     int index) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onActionAdded(env, java_object_, index);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionRemoved(
     const ToolbarActionsModel::ActionId& action_id,
     int index) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onActionRemoved(env, java_object_, index);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionUpdated(
     const ToolbarActionsModel::ActionId& action_id,
     int index) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onActionUpdated(env, java_object_, index);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionIconUpdated(
     const ToolbarActionsModel::ActionId& action_id,
     int index) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onActionIconUpdated(env, java_object_, index);
 }
 
 void ExtensionsMenuDelegateAndroid::OnActionsInitialized() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onReady(env, java_object_);
 }
 
 void ExtensionsMenuDelegateAndroid::OnHostAccessRequestAdded(
     const extensions::ExtensionId& extension_id,
     int index) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onHostAccessRequestAdded(env, java_object_,
                                                      extension_id);
 }
@@ -251,20 +251,20 @@ void ExtensionsMenuDelegateAndroid::OnHostAccessRequestAdded(
 void ExtensionsMenuDelegateAndroid::OnHostAccessRequestUpdated(
     const extensions::ExtensionId& extension_id,
     int index) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onHostAccessRequestUpdated(env, java_object_,
                                                        extension_id);
 }
 
 void ExtensionsMenuDelegateAndroid::OnHostAccessRequestsCleared() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onHostAccessRequestsCleared(env, java_object_);
 }
 
 void ExtensionsMenuDelegateAndroid::OnHostAccessRequestRemoved(
     const extensions::ExtensionId& extension_id,
     int index) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onHostAccessRequestRemoved(env, java_object_,
                                                        extension_id);
 }
@@ -272,18 +272,18 @@ void ExtensionsMenuDelegateAndroid::OnHostAccessRequestRemoved(
 void ExtensionsMenuDelegateAndroid::OnShowHostAccessRequestsInToolbarChanged(
     const extensions::ExtensionId& extension_id,
     bool can_show_requests) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onShowHostAccessRequestsInToolbarChanged(
       env, java_object_, extension_id);
 }
 
 void ExtensionsMenuDelegateAndroid::OnToolbarPinnedActionsChanged() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onPinnedActionsChanged(env, java_object_);
 }
 
 void ExtensionsMenuDelegateAndroid::OnUserPermissionsSettingsChanged() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ExtensionsMenuBridge_onModelChanged(env, java_object_);
 }
 
@@ -384,11 +384,10 @@ void ExtensionsMenuDelegateAndroid::OnSiteSettingsToggleChanged(
 }
 
 static jni_zero::JniUniquePtr<ExtensionsMenuDelegateAndroid>
-JNI_ExtensionsMenuBridge_Init(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_object,
-    BrowserWindowInterface* browser,
-    ExtensionsToolbarAndroid* toolbar_android) {
+JNI_ExtensionsMenuBridge_Init(JNIEnv* env,
+                              jni_zero::JavaRef<jobject> java_object,
+                              BrowserWindowInterface* browser,
+                              ExtensionsToolbarAndroid* toolbar_android) {
   return jni_zero::MakeUnique<ExtensionsMenuDelegateAndroid>(
       browser, toolbar_android, java_object);
 }

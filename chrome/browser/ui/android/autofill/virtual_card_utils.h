@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_manager.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 

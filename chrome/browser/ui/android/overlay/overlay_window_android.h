@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_OVERLAY_OVERLAY_WINDOW_ANDROID_H_
 #define CHROME_BROWSER_UI_ANDROID_OVERLAY_OVERLAY_WINDOW_ANDROID_H_
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/timer/timer.h"
 #include "base/unguessable_token.h"
@@ -15,6 +13,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/mojom/mediasession/media_session.mojom.h"
 #include "third_party/blink/public/mojom/picture_in_picture/picture_in_picture.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/android/window_android_observer.h"
 #include "ui/gfx/geometry/size.h"
@@ -50,9 +49,8 @@ class OverlayWindowAndroid : public content::VideoOverlayWindow,
   void ToggleCamera(JNIEnv* env, bool toggleOn);
   void HangUp(JNIEnv* env);
   void Hide(JNIEnv* env);
-  void CompositorViewCreated(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& compositor_view);
+  void CompositorViewCreated(JNIEnv* env,
+                             jni_zero::JavaRef<jobject> compositor_view);
   virtual void OnViewSizeChanged(JNIEnv* env, int32_t width, int32_t height);
   void OnBackToTab(JNIEnv* env);
   void OnDismissal(JNIEnv* env);
@@ -97,10 +95,9 @@ class OverlayWindowAndroid : public content::VideoOverlayWindow,
   void SetImmersiveVideoOptions(
       const content::ImmersiveOptions& options) override {}
 
-  virtual void Initialize(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& self,
-      const base::android::JavaRef<jobject>& jwindow_android);
+  virtual void Initialize(JNIEnv* env,
+                          jni_zero::JavaRef<jobject> self,
+                          jni_zero::JavaRef<jobject> jwindow_android);
 
   void OnWindowDestroyedJava();
   void UpdateVideoSizeJava(int width, int height);
@@ -124,7 +121,7 @@ class OverlayWindowAndroid : public content::VideoOverlayWindow,
 
   base::UnguessableToken token_{base::UnguessableToken::Create()};
 
-  JavaObjectWeakGlobalRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
   raw_ptr<ui::WindowAndroid> window_android_;
   raw_ptr<thin_webview::android::CompositorView> compositor_view_;
   scoped_refptr<cc::slim::SurfaceLayer> surface_layer_;

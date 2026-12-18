@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/ui/android/extensions/test_support_jni_headers/ExtensionTestMessageListener_jni.h"
 #include "third_party/jni_zero/jni_zero.h"

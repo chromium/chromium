@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/android/autofill/autofill_cvc_save_message_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "base/test/mock_callback.h"
 #include "chrome/browser/android/android_theme_resources.h"
 #include "chrome/browser/android/resource_mapper.h"
@@ -12,6 +11,7 @@
 #include "components/autofill/core/browser/payments/autofill_save_card_ui_info.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "components/messages/android/mock_message_dispatcher_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -99,7 +99,7 @@ TEST_F(AutofillCvcSaveMessageDelegateTest, MessageAccepted) {
   EXPECT_CALL(*save_card_delegate, OnUiAccepted);
 
   // Simulate user acceptance on the prompt.
-  message_wrapper->HandleActionClick(base::android::AttachCurrentThread());
+  message_wrapper->HandleActionClick(jni_zero::AttachCurrentThread());
 }
 
 // Tests that clicking the cancel button to decline the message calls the
@@ -115,7 +115,7 @@ TEST_F(AutofillCvcSaveMessageDelegateTest, MessageDeclined) {
 
   // Simulate user rejection by clicking the "No thanks" button.
   message_wrapper->HandleDismissCallback(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(messages::DismissReason::SECONDARY_ACTION));
 }
 
@@ -132,7 +132,7 @@ TEST_F(AutofillCvcSaveMessageDelegateTest, MessageDismissedBySwiping) {
 
   // Simulate user dismissing the prompt by swiping on the UI.
   message_wrapper->HandleDismissCallback(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(messages::DismissReason::GESTURE));
 }
 
@@ -148,7 +148,7 @@ TEST_F(AutofillCvcSaveMessageDelegateTest, MessageIgnored) {
 
   // Simulate the message being ignored (auto-dismissed after a certain time).
   message_wrapper->HandleDismissCallback(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(messages::DismissReason::TIMER));
 }
 

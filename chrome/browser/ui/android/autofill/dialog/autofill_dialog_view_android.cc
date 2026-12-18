@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check_deref.h"
 #include "chrome/browser/ui/android/autofill/autofill_dialog_view.h"
@@ -35,7 +34,7 @@ void AutofillDialogViewAndroid::Show() {
   // window doesn't exist.
   if (!java_object_.is_null()) {
     Java_AutofillDialogController_show(
-        base::android::AttachCurrentThread(), java_object_,
+        jni_zero::AttachCurrentThread(), java_object_,
         controller_->GetTitleText(), controller_->GetDescriptionText(),
         controller_->GetPositiveButtonText(),
         controller_->GetNegativeButtonText());
@@ -48,7 +47,7 @@ void AutofillDialogViewAndroid::ShowLoadingDialog() {
   // window doesn't exist.
   if (!java_object_.is_null()) {
     Java_AutofillDialogController_showAutofillAiLoadingDialog(
-        base::android::AttachCurrentThread(), java_object_,
+        jni_zero::AttachCurrentThread(), java_object_,
         controller_->GetTitleText());
   }
 }
@@ -57,7 +56,7 @@ void AutofillDialogViewAndroid::InitJavaObject() {
   if (!java_object_.is_null()) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = controller_->GetWebContents().GetNativeView();
   if (!view_android) {
     return;
@@ -72,7 +71,7 @@ void AutofillDialogViewAndroid::InitJavaObject() {
 }
 
 void AutofillDialogViewAndroid::Dismiss() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_object_.is_null()) {
     Java_AutofillDialogController_dismiss(env, java_object_);
   }
@@ -93,7 +92,7 @@ void AutofillDialogViewAndroid::OnDismissed() {
 AutofillDialogViewAndroid::~AutofillDialogViewAndroid() {
   if (!java_object_.is_null()) {
     Java_AutofillDialogController_clearNativePtr(
-        base::android::AttachCurrentThread(), java_object_);
+        jni_zero::AttachCurrentThread(), java_object_);
   }
 }
 

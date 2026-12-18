@@ -5,8 +5,8 @@
 #ifndef CHROME_BROWSER_UI_ANDROID_DEVICE_DIALOG_CHROME_BLUETOOTH_CHOOSER_ANDROID_DELEGATE_H_
 #define CHROME_BROWSER_UI_ANDROID_DEVICE_DIALOG_CHROME_BLUETOOTH_CHOOSER_ANDROID_DELEGATE_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "components/permissions/android/bluetooth_chooser_android_delegate.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -24,12 +24,12 @@ class ChromeBluetoothChooserAndroidDelegate
   ~ChromeBluetoothChooserAndroidDelegate() override;
 
   // BluetoothChooserAndroidDelegate implementation:
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
   security_state::SecurityLevel GetSecurityLevel(
       content::WebContents* web_contents) override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_delegate_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_delegate_;
 };
 
 #endif  // CHROME_BROWSER_UI_ANDROID_DEVICE_DIALOG_CHROME_BLUETOOTH_CHOOSER_ANDROID_DELEGATE_H_

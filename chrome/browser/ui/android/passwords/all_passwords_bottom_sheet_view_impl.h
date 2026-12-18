@@ -7,10 +7,10 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/android/passwords/all_passwords_bottom_sheet_view.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-forward.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class AllPasswordsBottomSheetController;
 

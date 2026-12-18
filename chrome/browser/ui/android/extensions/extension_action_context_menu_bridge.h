@@ -7,11 +7,11 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/extensions/extension_context_menu_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/menus/android/menu_model_bridge.h"
 
 class BrowserWindowInterface;

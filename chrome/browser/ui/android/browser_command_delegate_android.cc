@@ -12,7 +12,7 @@
 #include "chrome/android/chrome_jni_headers/BrowserCommandDelegate_jni.h"
 
 BrowserCommandDelegateAndroid::BrowserCommandDelegateAndroid(
-    const jni_zero::JavaRef<jobject>& java_delegate)
+    jni_zero::JavaRef<jobject> java_delegate)
     : java_delegate_(java_delegate) {}
 
 BrowserCommandDelegateAndroid::~BrowserCommandDelegateAndroid() = default;

@@ -6,16 +6,15 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_util.h"
 #include "chrome/browser/extensions/api/omnibox/omnibox_api.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/buildflags/buildflags.h"
 #include "net/base/url_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/image/image.h"
@@ -31,7 +30,7 @@ std::optional<base::FilePath> GetFileUnderDownloads(
   if (file_name.empty()) {
     return std::nullopt;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string uri =
       Java_ExtensionUtilBridge_getFileUnderDownloads(env, file_name);
   if (uri.empty()) {
@@ -48,7 +47,7 @@ std::optional<std::vector<base::FilePath>> GetOrCreateEmptyFilesUnderDownloads(
     return std::nullopt;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<std::string> uris =
       Java_ExtensionUtilBridge_getOrCreateEmptyFilesUnderDownloads(
           env, content_uri->value(), dot_extensions);
@@ -66,7 +65,7 @@ std::optional<std::vector<base::FilePath>> GetOrCreateEmptyFilesUnderDownloads(
 }  // namespace extensions
 
 // static
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 JNI_ExtensionUtilBridge_GetExtensionOmniboxIcon(
     JNIEnv* env,
     Profile* profile,

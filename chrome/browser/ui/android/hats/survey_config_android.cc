@@ -6,9 +6,9 @@
 
 #include <cstdint>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/ui/android/hats/jni_headers/SurveyConfig_jni.h"
@@ -18,8 +18,7 @@ using jni_zero::JavaRef;
 namespace hats {
 
 // static
-static void JNI_SurveyConfig_InitHolder(JNIEnv* env,
-                                        const JavaRef<jobject>& caller) {
+static void JNI_SurveyConfig_InitHolder(JNIEnv* env, JavaRef<jobject> caller) {
   SurveyConfigs survey_configs_by_triggers;
   GetActiveSurveyConfigs(survey_configs_by_triggers);
 

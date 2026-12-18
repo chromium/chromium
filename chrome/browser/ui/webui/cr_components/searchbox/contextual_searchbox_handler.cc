@@ -3035,7 +3035,7 @@ void ContextualSearchboxHandler::ShowDrivePicker(
 }
 
 void ContextualSearchboxHandler::OnDriveFilesPicked(
-    const jni_zero::JavaRef<jobject>& j_files) {
+    jni_zero::JavaRef<jobject> j_files) {
   drive_picker_bridge_.Reset();
   if (drive_upload_click_callback_.is_null()) {
     CleanupDrivePicker();

@@ -9,9 +9,7 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
@@ -59,8 +57,8 @@ void ChromeHttpAuthHandler::Init(LoginHandler* observer) {
       Java_ChromeHttpAuthHandler_create(env, jni_zero::MakeRaw(this)));
 }
 
-void ChromeHttpAuthHandler::ShowDialog(const JavaRef<jobject>& tab_android,
-                                       const JavaRef<jobject>& window_android) {
+void ChromeHttpAuthHandler::ShowDialog(JavaRef<jobject> tab_android,
+                                       JavaRef<jobject> window_android) {
   JNIEnv* env = AttachCurrentThread();
   Java_ChromeHttpAuthHandler_showDialog(env, java_chrome_http_auth_handler_,
                                         tab_android, window_android,

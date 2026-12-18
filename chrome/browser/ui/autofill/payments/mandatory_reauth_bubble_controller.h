@@ -44,8 +44,7 @@ class MandatoryReauthBubbleController {
   virtual MandatoryReauthBubbleType GetMandatoryReauthBubbleType() const = 0;
 
 #if BUILDFLAG(IS_ANDROID)
-  virtual base::android::ScopedJavaLocalRef<jobject>
-  GetJavaControllerBridge() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaControllerBridge() = 0;
 #endif
 };
 
