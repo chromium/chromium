@@ -49,6 +49,15 @@ class TransportMessageObserver : public base::CheckedObserver {
       std::string_view session_id,
       const browser_actuator::ActuatorUpstreamMessage& message,
       int http_response_code) = 0;
+
+  // Called when a pending client-initiated session start graduates into a
+  // registered stream session via `ClientSessionStarter`.
+  virtual void OnClientSessionStartGraduated(std::string_view session_id);
+
+  // Called when a pending client-initiated session start aborts before
+  // registration (after any cleanup messages such as `CloseSession` have been
+  // dispatched).
+  virtual void OnClientSessionStartAborted(std::string_view session_id);
 };
 
 }  // namespace stream_transport

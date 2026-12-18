@@ -67,6 +67,8 @@ TEST_F(TransportServiceFactoryTest, RecordsSessionsWhenInternalsPageIsEnabled) {
   ASSERT_NE(service, nullptr);
   EXPECT_NE(service->GetStreamRecorderFactory(), nullptr)
       << "kBrowserActuatorInternals should turn session recording on.";
+  EXPECT_NE(service->GetClientSessionStartRecorder(), nullptr)
+      << "kBrowserActuatorInternals should turn client-start recording on.";
 }
 
 TEST_F(TransportServiceFactoryTest,
@@ -80,6 +82,8 @@ TEST_F(TransportServiceFactoryTest,
       TransportServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(service, nullptr);
   EXPECT_EQ(service->GetStreamRecorderFactory(), nullptr)
+      << "Recording costs memory and should be off without the internals page.";
+  EXPECT_EQ(service->GetClientSessionStartRecorder(), nullptr)
       << "Recording costs memory and should be off without the internals page.";
 }
 

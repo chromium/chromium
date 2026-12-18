@@ -19,6 +19,7 @@ class MessageLite;
 
 namespace stream_transport {
 
+class ClientSessionStartRecorder;
 class SessionStreamRecorderFactory;
 class TransportChannel;
 class TransportSession;
@@ -141,6 +142,11 @@ class TransportService : public KeyedService {
   // Returns the recorder of every session's messages, used by
   // chrome://browser-actuator-internals, or nullptr if recording is off.
   virtual SessionStreamRecorderFactory* GetStreamRecorderFactory() = 0;
+
+  // Returns the recorder of client-initiated session start attempts (`seq=1`
+  // before stream registration), used by chrome://browser-actuator-internals,
+  // or nullptr if recording is off.
+  virtual ClientSessionStartRecorder* GetClientSessionStartRecorder() = 0;
 
  protected:
   TransportService();

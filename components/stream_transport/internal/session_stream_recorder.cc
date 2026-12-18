@@ -239,10 +239,8 @@ bool HasInvalidJsonValue(const base::DictValue& root, int max_depth) {
 }
 
 std::optional<base::DictValue> DecodeInnerPayload(
-    PayloadType payload_type,
-    MessageDirection direction,
-    std::string_view type_url,
-    std::string_view serialized_payload,
+    PayloadType payload_type, MessageDirection direction,
+    std::string_view type_url, std::string_view serialized_payload,
     const TransportHandlerFactoryRegistry* handler_registry) {
   if (serialized_payload.size() > kMaxDecodablePayloadBytes) {
     return std::nullopt;
@@ -287,8 +285,7 @@ std::optional<base::DictValue> DecodeInnerPayload(
 
 template <typename EnvelopeProto, typename ToPayloadTypeFn>
 std::vector<std::optional<base::DictValue>> DecodeEnvelopePayloads(
-    const EnvelopeProto& envelope,
-    MessageDirection direction,
+    const EnvelopeProto& envelope, MessageDirection direction,
     ToPayloadTypeFn to_payload_type,
     const TransportHandlerFactoryRegistry* handler_registry) {
   std::vector<std::optional<base::DictValue>> decoded_payloads;
@@ -353,8 +350,7 @@ base::DictValue SerializeEnvelopeWithDecodedPayloads(
 }
 
 SessionEventSnapshot BuildEventSnapshot(
-    const SessionMetadata& metadata,
-    const SessionStreamRecorder::Entry& entry,
+    const SessionMetadata& metadata, const SessionStreamRecorder::Entry& entry,
     size_t max_message_bytes) {
   SessionEventSnapshot event;
   event.timestamp = ToWallTime(metadata, entry.timestamp);
@@ -425,8 +421,7 @@ SessionEventSnapshot BuildEventSnapshot(
 SessionSnapshot BuildSessionSnapshot(
     const SessionMetadata& metadata,
     const base::circular_deque<SessionStreamRecorder::Entry>& entries,
-    size_t max_events,
-    size_t max_message_bytes) {
+    size_t max_events, size_t max_message_bytes) {
   SessionSnapshot snapshot;
   snapshot.session_id = metadata.session_id;
   snapshot.start_wall_time = metadata.start_wall_time;
@@ -571,8 +566,7 @@ void SessionStreamRecorder::RecordDownstreamMessage(
 }
 
 bool SessionStreamRecorder::UpdateUpstreamResponseCode(
-    int64_t client_sequence_number,
-    int http_response_code,
+    int64_t client_sequence_number, int http_response_code,
     int32_t resend_attempt) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   for (Entry& entry : base::Reversed(entries_)) {
@@ -596,8 +590,7 @@ bool SessionStreamRecorder::UpdateUpstreamResponseCode(
 }
 
 void SessionStreamRecorder::RecordUpstreamMessage(
-    browser_actuator::ActuatorUpstreamMessage message,
-    int http_response_code,
+    browser_actuator::ActuatorUpstreamMessage message, int http_response_code,
     const TransportHandlerFactoryRegistry* handler_registry) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ScrubLargeProbePayloads(message);
@@ -655,6 +648,13 @@ void SessionStreamRecorder::MarkSessionClosed() {
     metadata_.is_active = false;
     metadata_.end_time = base::TimeTicks::Now();
   }
+}
+
+SessionSnapshot SessionStreamRecorder::BuildSnapshot(
+    size_t max_events, size_t max_message_bytes) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return BuildSessionSnapshot(metadata_, entries_, max_events,
+                              max_message_bytes);
 }
 
 SessionStreamRecorderFactory::SessionStreamRecorderFactory(
@@ -801,8 +801,7 @@ base::DictValue SessionStreamRecorderFactory::ExportSessionsAsValue(
 }
 
 std::vector<SessionSnapshot> SessionStreamRecorderFactory::GetAllSessions(
-    size_t max_events,
-    size_t max_message_bytes) const {
+    size_t max_events, size_t max_message_bytes) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::vector<SessionSnapshot> sessions;
   sessions.reserve(active_recorders_.size() + retained_recorders_.size());

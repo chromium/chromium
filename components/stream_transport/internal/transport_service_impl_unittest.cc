@@ -5,6 +5,7 @@
 #include "components/stream_transport/internal/transport_service_impl.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,7 +15,9 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -27,6 +30,7 @@
 #include "components/sharing_message/proto/actuator_downstream_message.pb.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/stream_transport/internal/client_session_start_recorder.h"
 #include "components/stream_transport/internal/client_session_starter.h"
 #include "components/stream_transport/internal/features.h"
 #include "components/stream_transport/internal/metrics_utils.h"
@@ -39,6 +43,8 @@
 #include "components/stream_transport/internal/upstream_message_client/upstream_message_client.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_channel.h"
+#include "components/stream_transport/public/transport_handler.h"
+#include "components/stream_transport/public/transport_handler_factory.h"
 #include "components/stream_transport/public/transport_handler_factory_registry.h"
 #include "components/stream_transport/public/transport_service_factory_helper.h"
 #include "components/stream_transport/public/transport_session.h"
@@ -118,6 +124,7 @@ TEST_F(TransportServiceImplTest,
   ASSERT_NE(service, nullptr);
   EXPECT_NE(service->GetChannel(), nullptr);
   EXPECT_NE(service->GetStreamRecorderFactory(), nullptr);
+  EXPECT_NE(service->GetClientSessionStartRecorder(), nullptr);
 }
 
 TEST_F(TransportServiceImplTest, GetChannelReturnsNullIfChannelDisabled) {
@@ -168,6 +175,7 @@ TEST_F(TransportServiceImplTest,
       CreateService(/*record_sessions=*/false);
 
   EXPECT_EQ(service->GetStreamRecorderFactory(), nullptr);
+  EXPECT_EQ(service->GetClientSessionStartRecorder(), nullptr);
 }
 
 TEST_F(TransportServiceImplTest,
@@ -180,6 +188,7 @@ TEST_F(TransportServiceImplTest,
 
   EXPECT_EQ(service->GetChannel(), nullptr);
   EXPECT_NE(service->GetStreamRecorderFactory(), nullptr);
+  EXPECT_NE(service->GetClientSessionStartRecorder(), nullptr);
 }
 
 TEST_F(
@@ -1030,9 +1039,9 @@ TEST_F(TransportServiceImplTest,
   base::test::TestFuture<
       base::expected<TransportSession*, StartClientSessionError>>
       future;
-  TransportSession* pending_session = service->StartClientSession(
-      "session_reset_flush", PayloadType::kControl, command,
-      future.GetCallback());
+  TransportSession* pending_session =
+      service->StartClientSession("session_reset_flush", PayloadType::kControl,
+                                  command, future.GetCallback());
   ASSERT_NE(pending_session, nullptr);
   EXPECT_TRUE(
       pending_session->SendUpstreamMessage(PayloadType::kControl, command)
@@ -1398,6 +1407,424 @@ TEST_F(TransportServiceImplDeathTest,
   EXPECT_CHECK_DEATH(service->WakeSession(
       "wake_client_ingress", InitIngressSource::kLocalChromeIngest));
 }
+
+class UpstreamResponseWaiter : public TransportMessageObserver {
+ public:
+  UpstreamResponseWaiter(std::string target_session_id, int64_t target_seq)
+      : target_session_id_(std::move(target_session_id)),
+        target_seq_(target_seq) {}
+
+  void OnDownstreamMessage(
+      std::string_view session_id,
+      const browser_actuator::ActuatorDownstreamMessage& message,
+      DownstreamDeliveryStatus status) override {}
+
+  void OnUpstreamMessage(
+      std::string_view session_id,
+      const browser_actuator::ActuatorUpstreamMessage& message,
+      int http_response_code) override {
+    if (http_response_code != 0 && session_id == target_session_id_ &&
+        message.client_sequence_number() == target_seq_ && !future_.IsReady()) {
+      future_.SetValue(http_response_code);
+    }
+  }
+
+  int Wait() { return future_.Take(); }
+
+ private:
+  std::string target_session_id_;
+  int64_t target_seq_;
+  base::test::TestFuture<int> future_;
+};
+
+class FakeActuationDecodingFactory : public TransportHandlerFactory {
+ public:
+  FactoryId GetFactoryId() const override { return FactoryId::kActuation; }
+  std::vector<PayloadType> GetSupportedPayloadTypes() const override {
+    return {PayloadType::kActuation};
+  }
+  std::unique_ptr<TransportHandler> OnNewSession(
+      TransportSession* session) override {
+    return nullptr;
+  }
+  std::optional<base::DictValue> DecodePayloadForDiagnostics(
+      PayloadType payload_type, MessageDirection direction,
+      std::string_view type_url,
+      std::string_view serialized_payload) const override {
+    ++decode_calls_;
+    base::DictValue dict;
+    dict.Set("decoded_len", static_cast<int>(serialized_payload.size()));
+    return dict;
+  }
+
+  int decode_calls() const { return decode_calls_; }
+
+ private:
+  mutable int decode_calls_ = 0;
+};
+
+TEST_F(TransportServiceImplTest,
+       StartClientSessionRecordsGraduatedStartIndependentlyFromStreamRecorder) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/true);
+  auto* channel = static_cast<TransportChannelImpl*>(service->GetChannel());
+  ASSERT_NE(channel, nullptr);
+  FakeActuationDecodingFactory decoding_factory;
+  channel->GetHandlerFactoryRegistry()->RegisterFactory(&decoding_factory);
+  SessionStreamRecorderFactory* stream_factory =
+      service->GetStreamRecorderFactory();
+  ClientSessionStartRecorder* start_recorder =
+      service->GetClientSessionStartRecorder();
+  ASSERT_NE(stream_factory, nullptr);
+  ASSERT_NE(start_recorder, nullptr);
+
+  browser_actuator::ControlCommand init_cmd;
+  init_cmd.mutable_start_session_ack();
+
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      future;
+  TransportSession* pending = service->StartClientSession(
+      "session_grad", PayloadType::kActuation, init_cmd, future.GetCallback());
+  ASSERT_NE(pending, nullptr);
+
+  // Buffer an outbound message on the pending handle while seq=1 is in flight;
+  // it flushes as seq=2 once the session graduates.
+  browser_actuator::ControlCommand buffered_cmd;
+  buffered_cmd.mutable_close_channel();
+  ASSERT_TRUE(pending->SendUpstreamMessage(PayloadType::kControl, buffered_cmd)
+                  .has_value());
+
+  // While seq=1 is in flight, ClientSessionStartRecorder records it as Pending
+  // while SessionStreamRecorderFactory has no sessions yet.
+  std::vector<ClientSessionStartSnapshot> pending_starts =
+      start_recorder->GetAllStarts(/*max_message_bytes=*/4096);
+  ASSERT_EQ(pending_starts.size(), 1u);
+  EXPECT_EQ(pending_starts[0].session_id, "session_grad");
+  EXPECT_EQ(pending_starts[0].status, ClientSessionStartStatus::kPending);
+  EXPECT_EQ(pending_starts[0].http_response_code, 0);
+  EXPECT_GE(decoding_factory.decode_calls(), 1);
+  EXPECT_THAT(pending_starts[0].events[0].message,
+              testing::HasSubstr("decoded_len"));
+  EXPECT_TRUE(
+      stream_factory
+          ->GetAllSessions(/*max_events=*/10, /*max_message_bytes=*/4096)
+          .empty());
+
+  UpstreamResponseWaiter seq2_waiter("session_grad", /*target_seq=*/2);
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&seq2_waiter);
+  observation.Observe(channel);
+
+  test_url_loader_factory_.AddResponse(
+      "https://transport.test/v1:sendSessionMessage", "OK", net::HTTP_OK);
+  base::expected<TransportSession*, StartClientSessionError> result =
+      future.Take();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(seq2_waiter.Wait(), net::HTTP_OK);
+  observation.Reset();
+
+  std::vector<ClientSessionStartSnapshot> graduated_starts =
+      start_recorder->GetAllStarts(/*max_message_bytes=*/4096);
+  ASSERT_EQ(graduated_starts.size(), 1u);
+  EXPECT_EQ(graduated_starts[0].session_id, "session_grad");
+  EXPECT_EQ(graduated_starts[0].status, ClientSessionStartStatus::kGraduated);
+  EXPECT_EQ(graduated_starts[0].http_response_code, net::HTTP_OK);
+  EXPECT_TRUE(graduated_starts[0].completed_wall_time.has_value());
+  ASSERT_EQ(graduated_starts[0].events.size(), 1u);
+  EXPECT_EQ(graduated_starts[0].events[0].http_response_code, net::HTTP_OK);
+
+  std::vector<SessionSnapshot> stream_sessions = stream_factory->GetAllSessions(
+      /*max_events=*/10, /*max_message_bytes=*/4096);
+  ASSERT_EQ(stream_sessions.size(), 1u);
+  EXPECT_EQ(stream_sessions[0].session_id, "session_grad");
+  ASSERT_EQ(stream_sessions[0].events.size(), 1u);
+  EXPECT_THAT(stream_sessions[0].events[0].message,
+              testing::HasSubstr("close_channel"));
+
+  // Shutdown clears both recorders.
+  service->Shutdown();
+  EXPECT_TRUE(start_recorder->GetAllStarts(/*max_message_bytes=*/4096).empty());
+}
+
+TEST_F(TransportServiceImplTest,
+       StartClientSessionRecordsAbortedStartsOnHttpAndNetworkErrors) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/true);
+  SessionStreamRecorderFactory* stream_factory =
+      service->GetStreamRecorderFactory();
+  ClientSessionStartRecorder* start_recorder =
+      service->GetClientSessionStartRecorder();
+  ASSERT_NE(stream_factory, nullptr);
+  ASSERT_NE(start_recorder, nullptr);
+
+  browser_actuator::ControlCommand command;
+  command.mutable_close_channel();
+
+  // 1. HTTP 409 conflict.
+  test_url_loader_factory_.AddResponse(
+      "https://transport.test/v1:sendSessionMessage", "Conflict",
+      net::HTTP_CONFLICT);
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      conflict_future;
+  ASSERT_NE(service->StartClientSession("session_409", PayloadType::kControl,
+                                        command, conflict_future.GetCallback()),
+            nullptr);
+  base::expected<TransportSession*, StartClientSessionError> conflict_result =
+      conflict_future.Take();
+  ASSERT_FALSE(conflict_result.has_value());
+  EXPECT_EQ(conflict_result.error(),
+            StartClientSessionError::kSessionIdConflict);
+
+  // 2. HTTP 503 service unavailable.
+  test_url_loader_factory_.ClearResponses();
+  test_url_loader_factory_.AddResponse(
+      "https://transport.test/v1:sendSessionMessage", "Unavailable",
+      net::HTTP_SERVICE_UNAVAILABLE);
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      unavail_future;
+  ASSERT_NE(service->StartClientSession("session_503", PayloadType::kControl,
+                                        command, unavail_future.GetCallback()),
+            nullptr);
+  base::expected<TransportSession*, StartClientSessionError> unavail_result =
+      unavail_future.Take();
+  ASSERT_FALSE(unavail_result.has_value());
+  EXPECT_EQ(unavail_result.error(), StartClientSessionError::kTransientError);
+
+  // 3. Network error (-1).
+  test_url_loader_factory_.ClearResponses();
+  test_url_loader_factory_.AddResponse(
+      GURL("https://transport.test/v1:sendSessionMessage"),
+      network::mojom::URLResponseHead::New(), "",
+      network::URLLoaderCompletionStatus(net::ERR_FAILED));
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      net_err_future;
+  ASSERT_NE(
+      service->StartClientSession("session_net_err", PayloadType::kControl,
+                                  command, net_err_future.GetCallback()),
+      nullptr);
+  base::expected<TransportSession*, StartClientSessionError> net_err_result =
+      net_err_future.Take();
+  ASSERT_FALSE(net_err_result.has_value());
+  EXPECT_EQ(net_err_result.error(), StartClientSessionError::kTransientError);
+
+  // Stream session recorder was untouched because no session registered.
+  EXPECT_TRUE(
+      stream_factory
+          ->GetAllSessions(/*max_events=*/10, /*max_message_bytes=*/4096)
+          .empty());
+
+  std::vector<ClientSessionStartSnapshot> starts =
+      start_recorder->GetAllStarts(/*max_message_bytes=*/4096);
+  ASSERT_EQ(starts.size(), 3u);
+  EXPECT_EQ(starts[0].session_id, "session_net_err");
+  EXPECT_EQ(starts[0].status, ClientSessionStartStatus::kAborted);
+  EXPECT_EQ(starts[0].http_response_code, -1);
+
+  EXPECT_EQ(starts[1].session_id, "session_503");
+  EXPECT_EQ(starts[1].status, ClientSessionStartStatus::kAborted);
+  EXPECT_EQ(starts[1].http_response_code, net::HTTP_SERVICE_UNAVAILABLE);
+
+  EXPECT_EQ(starts[2].session_id, "session_409");
+  EXPECT_EQ(starts[2].status, ClientSessionStartStatus::kAborted);
+  EXPECT_EQ(starts[2].http_response_code, net::HTTP_CONFLICT);
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Clearing the primary account clears recorded client starts.
+  identity_test_env_.ClearPrimaryAccount();
+  EXPECT_TRUE(start_recorder->GetAllStarts(/*max_message_bytes=*/4096).empty());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+}
+
+TEST_F(TransportServiceImplTest,
+       StartClientSessionRecordsPost2xxCancelledAbortAndRetry) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/true);
+  ClientSessionStartRecorder* start_recorder =
+      service->GetClientSessionStartRecorder();
+  ASSERT_NE(start_recorder, nullptr);
+
+  auto* channel = static_cast<TransportChannelImpl*>(service->GetChannel());
+  ASSERT_NE(channel, nullptr);
+  UpstreamResponseWaiter cleanup_waiter("session_cancel_retry",
+                                        /*target_seq=*/2);
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&cleanup_waiter);
+  observation.Observe(channel);
+
+  browser_actuator::ControlCommand command;
+  command.mutable_close_channel();
+
+  test_url_loader_factory_.AddResponse(
+      "https://transport.test/v1:sendSessionMessage", "OK", net::HTTP_OK);
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      cancelled_future;
+  TransportSession* pending =
+      service->StartClientSession("session_cancel_retry", PayloadType::kControl,
+                                  command, cancelled_future.GetCallback());
+  ASSERT_NE(pending, nullptr);
+  pending->Close();
+  EXPECT_EQ(cleanup_waiter.Wait(), net::HTTP_OK);
+
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      retry_future;
+  ASSERT_NE(
+      service->StartClientSession("session_cancel_retry", PayloadType::kControl,
+                                  command, retry_future.GetCallback()),
+      nullptr);
+  ASSERT_TRUE(retry_future.Take().has_value());
+
+  std::vector<ClientSessionStartSnapshot> starts =
+      start_recorder->GetAllStarts(/*max_message_bytes=*/4096);
+  ASSERT_EQ(starts.size(), 2u);
+  EXPECT_EQ(starts[0].session_id, "session_cancel_retry");
+  EXPECT_EQ(starts[0].status, ClientSessionStartStatus::kGraduated);
+  EXPECT_EQ(starts[0].http_response_code, net::HTTP_OK);
+  ASSERT_EQ(starts[0].events.size(), 1u);
+
+  EXPECT_EQ(starts[1].session_id, "session_cancel_retry");
+  EXPECT_EQ(starts[1].status, ClientSessionStartStatus::kAborted);
+  EXPECT_EQ(starts[1].http_response_code, net::HTTP_OK);
+  ASSERT_EQ(starts[1].events.size(), 2u);
+  EXPECT_EQ(starts[1].events[0].http_response_code, net::HTTP_OK);
+  EXPECT_EQ(starts[1].events[1].http_response_code, net::HTTP_OK);
+  EXPECT_THAT(starts[1].events[1].message, testing::HasSubstr("close_session"));
+}
+
+TEST_F(TransportServiceImplTest,
+       StartClientSessionRecordsPost2xxSessionLimitReachedAbort) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/true);
+  ClientSessionStartRecorder* start_recorder =
+      service->GetClientSessionStartRecorder();
+  ASSERT_NE(start_recorder, nullptr);
+
+  auto* channel = static_cast<TransportChannelImpl*>(service->GetChannel());
+  ASSERT_NE(channel, nullptr);
+  UpstreamResponseWaiter cleanup_waiter("session_limit_post2xx",
+                                        /*target_seq=*/2);
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver>
+      observation(&cleanup_waiter);
+  observation.Observe(channel);
+
+  browser_actuator::ControlCommand command;
+  command.mutable_close_channel();
+
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      limit_future;
+  ASSERT_NE(service->StartClientSession("session_limit_post2xx",
+                                        PayloadType::kControl, command,
+                                        limit_future.GetCallback()),
+            nullptr);
+
+  // Fill remaining session capacity while seq=1 is in flight.
+  const size_t max_sessions =
+      base::checked_cast<size_t>(kMaxTransportSessions.Get());
+  for (size_t i = 0; i < max_sessions; ++i) {
+    ASSERT_NE(service->CreateSession("existing_" + base::NumberToString(i),
+                                     InitIngressSource::kUnspecified),
+              nullptr);
+  }
+
+  test_url_loader_factory_.AddResponse(
+      "https://transport.test/v1:sendSessionMessage", "OK", net::HTTP_OK);
+  base::expected<TransportSession*, StartClientSessionError> result =
+      limit_future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), StartClientSessionError::kSessionLimitReached);
+  EXPECT_EQ(cleanup_waiter.Wait(), net::HTTP_OK);
+
+  std::vector<ClientSessionStartSnapshot> starts =
+      start_recorder->GetAllStarts(/*max_message_bytes=*/4096);
+  ASSERT_EQ(starts.size(), 1u);
+  EXPECT_EQ(starts[0].session_id, "session_limit_post2xx");
+  EXPECT_EQ(starts[0].status, ClientSessionStartStatus::kAborted);
+  EXPECT_EQ(starts[0].http_response_code, net::HTTP_OK);
+  ASSERT_EQ(starts[0].events.size(), 2u);
+  EXPECT_EQ(starts[0].events[0].http_response_code, net::HTTP_OK);
+  EXPECT_EQ(starts[0].events[1].http_response_code, net::HTTP_OK);
+  EXPECT_THAT(starts[0].events[1].message, testing::HasSubstr("close_session"));
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(TransportServiceImplTest,
+       StartClientSessionAccountSwitchClearsInFlightStartAndAllowsReuse) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/true);
+  ClientSessionStartRecorder* start_recorder =
+      service->GetClientSessionStartRecorder();
+  ASSERT_NE(start_recorder, nullptr);
+
+  browser_actuator::ControlCommand command;
+  command.mutable_close_channel();
+
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      first_future;
+  ASSERT_NE(service->StartClientSession("reused_acct", PayloadType::kControl,
+                                        command, first_future.GetCallback()),
+            nullptr);
+  ASSERT_EQ(start_recorder->GetAllStarts(/*max_message_bytes=*/4096).size(),
+            1u);
+
+  // Clear and switch primary account while seq=1 is in flight.
+  identity_test_env_.ClearPrimaryAccount();
+  EXPECT_TRUE(start_recorder->GetAllStarts(/*max_message_bytes=*/4096).empty());
+  identity_test_env_.MakePrimaryAccountAvailable("second@example.com",
+                                                 signin::ConsentLevel::kSignin);
+
+  // Immediately reuse the same session_id on the new account before the posted
+  // failure callback for the old account runs.
+  base::test::TestFuture<
+      base::expected<TransportSession*, StartClientSessionError>>
+      second_future;
+  ASSERT_NE(service->StartClientSession("reused_acct", PayloadType::kControl,
+                                        command, second_future.GetCallback()),
+            nullptr);
+
+  // Old attempt resolves as unavailable without aborting the new attempt.
+  base::expected<TransportSession*, StartClientSessionError> first_result =
+      first_future.Take();
+  ASSERT_FALSE(first_result.has_value());
+  EXPECT_EQ(first_result.error(), StartClientSessionError::kChannelUnavailable);
+
+  std::vector<ClientSessionStartSnapshot> pending_starts =
+      start_recorder->GetAllStarts(/*max_message_bytes=*/4096);
+  ASSERT_EQ(pending_starts.size(), 1u);
+  EXPECT_EQ(pending_starts[0].session_id, "reused_acct");
+  EXPECT_EQ(pending_starts[0].status, ClientSessionStartStatus::kPending);
+
+  // New account's start graduates cleanly.
+  test_url_loader_factory_.AddResponse(
+      "https://transport.test/v1:sendSessionMessage", "OK", net::HTTP_OK);
+  ASSERT_TRUE(second_future.Take().has_value());
+  std::vector<ClientSessionStartSnapshot> final_starts =
+      start_recorder->GetAllStarts(/*max_message_bytes=*/4096);
+  ASSERT_EQ(final_starts.size(), 1u);
+  EXPECT_EQ(final_starts[0].status, ClientSessionStartStatus::kGraduated);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 }  // namespace stream_transport

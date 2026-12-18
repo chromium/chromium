@@ -55,8 +55,7 @@ PendingTransportSessionImpl::BufferedMessage::operator=(
 PendingTransportSessionImpl::BufferedMessage::~BufferedMessage() = default;
 
 PendingTransportSessionImpl::PendingTransportSessionImpl(
-    std::string_view session_id,
-    base::OnceClosure on_close)
+    std::string_view session_id, base::OnceClosure on_close)
     : session_id_(session_id), on_close_(std::move(on_close)) {}
 
 PendingTransportSessionImpl::~PendingTransportSessionImpl() {
@@ -69,8 +68,7 @@ std::string_view PendingTransportSessionImpl::GetSessionId() const {
 
 base::expected<void, SendUpstreamMessageError>
 PendingTransportSessionImpl::SendUpstreamMessage(
-    PayloadType payload_type,
-    const google::protobuf::MessageLite& message) {
+    PayloadType payload_type, const google::protobuf::MessageLite& message) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK_NE(payload_type, PayloadType::kUnspecified);
   if (closed_) {
@@ -87,8 +85,7 @@ PendingTransportSessionImpl::SendUpstreamMessage(
 }
 
 void PendingTransportSessionImpl::OnWakeMessage(
-    PayloadType payload_type,
-    std::string_view serialized_payload) {
+    PayloadType payload_type, std::string_view serialized_payload) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
@@ -115,8 +112,7 @@ PendingTransportSessionImpl::TakeBufferedMessages() {
 }
 
 ClientSessionStarter::ClientSessionStarter(
-    TransportChannelImpl* channel,
-    signin::IdentityManager* identity_manager)
+    TransportChannelImpl* channel, signin::IdentityManager* identity_manager)
     : channel_(channel ? channel->GetImplWeakPtr() : nullptr),
       identity_manager_(CHECK_DEREF(identity_manager)) {
   CHECK(channel_);
@@ -127,8 +123,7 @@ ClientSessionStarter::~ClientSessionStarter() {
 }
 
 TransportSession* ClientSessionStarter::StartClientSession(
-    std::string_view session_id,
-    PayloadType payload_type,
+    std::string_view session_id, PayloadType payload_type,
     const google::protobuf::MessageLite& message,
     TransportService::StartClientSessionCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -241,6 +236,9 @@ void ClientSessionStarter::OnPostFailedStart(uint64_t start_id,
   PendingStart entry = std::move(it->second);
   pending_starts_.erase(it);
   entry.pending_session->MarkClosed();
+  if (!entry.aborted && channel_) {
+    channel_->NotifyClientSessionStartAborted(entry.session_id);
+  }
   if (!entry.cancelled && entry.callback) {
     std::move(entry.callback).Run(base::unexpected(error));
   }
@@ -261,43 +259,68 @@ void ClientSessionStarter::OnInitialMessageSent(uint64_t start_id,
   std::vector<PendingTransportSessionImpl::BufferedMessage> buffered_messages =
       entry.pending_session->TakeBufferedMessages();
 
+  const base::WeakPtr<TransportChannelImpl> channel = channel_;
   const bool is_2xx = http_status_code >= 200 && http_status_code < 300;
   const bool same_account =
       identity_manager_->GetPrimaryAccountId(signin::ConsentLevel::kSignin) ==
       entry.account_id;
-  auto* registry = channel_ ? channel_->session_registry() : nullptr;
+  auto* registry = channel ? channel->session_registry() : nullptr;
+
+  if (entry.aborted) {
+    // Already notified `OnClientSessionStartAborted()` synchronously in
+    // `AbortPendingStartsForAccountChange()`.
+    if (!entry.cancelled && entry.callback) {
+      std::move(entry.callback)
+          .Run(base::unexpected(StartClientSessionError::kChannelUnavailable));
+    }
+    return;
+  }
 
   if (entry.cancelled) {
     if (is_2xx && same_account) {
       SendUnregisteredCloseSession(entry.session_id);
     }
+    if (channel) {
+      channel->NotifyClientSessionStartAborted(entry.session_id);
+    }
     return;
   }
 
   if (!registry) {
+    if (channel) {
+      channel->NotifyClientSessionStartAborted(entry.session_id);
+    }
     std::move(entry.callback)
         .Run(base::unexpected(StartClientSessionError::kChannelUnavailable));
     return;
   }
 
   if (!same_account) {
+    if (channel) {
+      channel->NotifyClientSessionStartAborted(entry.session_id);
+    }
     std::move(entry.callback)
         .Run(base::unexpected(StartClientSessionError::kChannelUnavailable));
     return;
   }
 
   if (is_2xx) {
-    const base::WeakPtr<TransportChannelImpl> channel = channel_;
     TransportSessionImpl* session = registry->CreateSession(
         entry.session_id, InitIngressSource::kLocalChromeIngest);
     if (!session) {
       // Concurrent session limit reached while sequence 1 was in flight.
       if (channel) {
         SendUnregisteredCloseSession(entry.session_id);
+        if (channel) {
+          channel->NotifyClientSessionStartAborted(entry.session_id);
+        }
       }
       std::move(entry.callback)
           .Run(base::unexpected(StartClientSessionError::kSessionLimitReached));
       return;
+    }
+    if (channel) {
+      channel->NotifyClientSessionStartGraduated(entry.session_id);
     }
     if (entry.initial_envelope.has_value() && channel &&
         channel->session_registry()->GetSessionImpl(entry.session_id) ==
@@ -311,21 +334,21 @@ void ClientSessionStarter::OnInitialMessageSent(uint64_t start_id,
       if (!channel ||
           channel->session_registry()->GetSessionImpl(entry.session_id) !=
               session ||
-          !session->SendUpstreamMessage(buffered.payload_type, *buffered.message)
+          !session
+               ->SendUpstreamMessage(buffered.payload_type, *buffered.message)
                .has_value()) {
-        if (channel &&
-            channel->session_registry()->GetSessionImpl(entry.session_id) ==
-                session) {
+        if (channel && channel->session_registry()->GetSessionImpl(
+                           entry.session_id) == session) {
           session->Close();
         }
         std::move(entry.callback)
-            .Run(base::unexpected(StartClientSessionError::kChannelUnavailable));
+            .Run(
+                base::unexpected(StartClientSessionError::kChannelUnavailable));
         return;
       }
     }
-    if (!channel ||
-        channel->session_registry()->GetSessionImpl(entry.session_id) !=
-            session) {
+    if (!channel || channel->session_registry()->GetSessionImpl(
+                        entry.session_id) != session) {
       std::move(entry.callback)
           .Run(base::unexpected(StartClientSessionError::kChannelUnavailable));
       return;
@@ -334,6 +357,9 @@ void ClientSessionStarter::OnInitialMessageSent(uint64_t start_id,
     return;
   }
 
+  if (channel) {
+    channel->NotifyClientSessionStartAborted(entry.session_id);
+  }
   std::move(entry.callback)
       .Run(base::unexpected(
           StartClientSessionErrorFromHttpStatus(http_status_code)));
@@ -356,22 +382,38 @@ void ClientSessionStarter::SendUnregisteredCloseSession(
 
 void ClientSessionStarter::AbortPendingStartsForAccountChange() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const base::WeakPtr<TransportChannelImpl> channel = channel_;
+  std::vector<std::string> aborted_session_ids;
   for (auto& [id, entry] : pending_starts_) {
     if (!entry.aborted) {
       entry.aborted = true;
       entry.pending_session->MarkClosed();
       entry.initial_envelope.reset();
+      aborted_session_ids.push_back(entry.session_id);
       PostFailedStart(id, StartClientSessionError::kChannelUnavailable);
     }
+  }
+  // Notify synchronously before `TransportServiceImpl::ResetForAccountChange()`
+  // clears the recorder, so a queued `OnPostFailedStart()` cannot abort a new
+  // account's start reusing the same `session_id`.
+  for (const std::string& session_id : aborted_session_ids) {
+    if (!channel) {
+      break;
+    }
+    channel->NotifyClientSessionStartAborted(session_id);
   }
 }
 
 void ClientSessionStarter::Clear() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const base::WeakPtr<TransportChannelImpl> channel = channel_;
   base::flat_map<uint64_t, PendingStart> pending = std::move(pending_starts_);
   pending_starts_.clear();
   for (auto& [id, entry] : pending) {
     entry.pending_session->MarkClosed();
+    if (!entry.aborted && channel) {
+      channel->NotifyClientSessionStartAborted(entry.session_id);
+    }
   }
   for (auto& [id, entry] : pending) {
     if (!entry.cancelled && entry.callback) {

@@ -47,6 +47,10 @@ class MockTransportService : public TransportService {
               GetStreamRecorderFactory,
               (),
               (override));
+  MOCK_METHOD(ClientSessionStartRecorder*,
+              GetClientSessionStartRecorder,
+              (),
+              (override));
 };
 
 }  // namespace stream_transport

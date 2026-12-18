@@ -92,9 +92,12 @@ class RecordingTransportService : public stream_transport::TransportService {
       override {
     return nullptr;
   }
+  stream_transport::ClientSessionStartRecorder* GetClientSessionStartRecorder()
+      override {
+    return nullptr;
+  }
   stream_transport::TransportSession* StartClientSession(
-      std::string_view session_id,
-      stream_transport::PayloadType payload_type,
+      std::string_view session_id, stream_transport::PayloadType payload_type,
       const google::protobuf::MessageLite& message,
       StartClientSessionCallback callback) override {
     ++start_count_;
@@ -119,9 +122,7 @@ class MockObserver : public BrowserActuatorTaskClient::Observer {
  public:
   MOCK_METHOD(void, OnTaskStarted, (), (override));
   MOCK_METHOD(void, OnWorklogUpdate, (std::string_view), (override));
-  MOCK_METHOD(void,
-              OnTaskCompleted,
-              (const BrowserActuatorTaskClient::Result&),
+  MOCK_METHOD(void, OnTaskCompleted, (const BrowserActuatorTaskClient::Result&),
               (override));
 };
 

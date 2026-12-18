@@ -220,6 +220,10 @@ class FakeTransportService : public stream_transport::TransportService {
       override {
     return nullptr;
   }
+  stream_transport::ClientSessionStartRecorder* GetClientSessionStartRecorder()
+      override {
+    return nullptr;
+  }
   stream_transport::TransportSession* StartClientSession(
       std::string_view session_id,
       stream_transport::PayloadType payload_type,

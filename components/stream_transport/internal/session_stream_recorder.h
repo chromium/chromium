@@ -168,8 +168,7 @@ class SessionStreamRecorder {
   // client, followed by an in-place update with the response status code upon
   // completion.
   void RecordUpstreamMessage(
-      browser_actuator::ActuatorUpstreamMessage message,
-      int http_response_code,
+      browser_actuator::ActuatorUpstreamMessage message, int http_response_code,
       const TransportHandlerFactoryRegistry* handler_registry = nullptr);
 
   // Updates the HTTP response code of a previously recorded pending upstream
@@ -189,6 +188,11 @@ class SessionStreamRecorder {
 
   // Marks the session as closed.
   void MarkSessionClosed();
+
+  // Builds a diagnostic snapshot with up to `max_events` most recent entries,
+  // capping each event's serialized JSON `message` to `max_message_bytes`.
+  SessionSnapshot BuildSnapshot(size_t max_events,
+                                size_t max_message_bytes) const;
 
  private:
   SEQUENCE_CHECKER(sequence_checker_);

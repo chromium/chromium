@@ -79,6 +79,7 @@ source_set("session_stream_recorder") {
   sources = [
     "session_stream_recorder.cc",
     "session_stream_recorder.h",
+    "transport_message_observer.cc",
     "transport_message_observer.h",
   ]
 
@@ -96,6 +97,26 @@ source_set("session_stream_recorder") {
     "//components/stream_transport/internal/proto:transport_messages_extras",
     "//third_party/protobuf:protobuf_lite",
   ]
+}
+
+source_set("client_session_start_recorder") {
+  visibility = [
+    ":*",
+    "//chrome/browser/browser_actuator/internals:*",
+  ]
+
+  sources = [
+    "client_session_start_recorder.cc",
+    "client_session_start_recorder.h",
+  ]
+
+  public_deps = [
+    ":session_stream_recorder",
+    "//base",
+    "//components/stream_transport/public",
+  ]
+
+  deps = [ "//components/stream_transport/internal/proto" ]
 }
 
 # The channel, sessions and registries that route payloads between the stream
@@ -166,6 +187,7 @@ source_set("service") {
 
   deps = [
     ":channel",
+    ":client_session_start_recorder",
     ":features",
     ":session_stream_recorder",
     "//components/signin/public/base",
@@ -183,6 +205,7 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
+    "client_session_start_recorder_unittest.cc",
     "client_session_starter_unittest.cc",
     "control_transport_handler_unittest.cc",
     "downstream_message_sequencer_unittest.cc",
@@ -201,6 +224,7 @@ source_set("unit_tests") {
 
   deps = [
     ":channel",
+    ":client_session_start_recorder",
     ":features",
     ":metrics_utils",
     ":probe_payload",
@@ -243,6 +267,7 @@ group("isolation_check") {
 
   deps = [
     ":channel",
+    ":client_session_start_recorder",
     ":features",
     ":metrics_utils",
     ":probe_payload",
