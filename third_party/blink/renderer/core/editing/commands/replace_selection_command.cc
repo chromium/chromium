@@ -207,6 +207,19 @@ static Position PositionAvoidingPrecedingNodes(Position pos) {
   return pos;
 }
 
+namespace {
+
+String FilterTextBeforeInsertion(Element& editable_root, const String& text) {
+  if (RuntimeEnabledFeatures::CleanUpActivationBehaviorEnabled()) {
+    return editable_root.FilterBeforeTextInserted(text);
+  }
+  auto* event = MakeGarbageCollected<BeforeTextInsertedEvent>(text);
+  editable_root.DefaultEventHandler(*event);
+  return event->GetText();
+}
+
+}  // namespace
+
 ReplacementFragment::ReplacementFragment(Document* document,
                                          DocumentFragment* fragment,
                                          const VisibleSelection& selection)
@@ -256,6 +269,11 @@ ReplacementFragment::ReplacementFragment(Document* document,
     }
   }
 
+  const bool isolate_test_rendering =
+      RuntimeEnabledFeatures::
+          ReplacementFragmentAvoidUserAgentShadowTreeEnabled() &&
+      editable_root->IsInUserAgentShadowRoot();
+
   if (!IsRichlyEditable(*editable_root)) {
     bool is_plain_text = true;
     for (Node& node : NodeTraversal::ChildrenOf(*fragment_)) {
@@ -271,19 +289,17 @@ ReplacementFragment::ReplacementFragment(Document* document,
     if (is_plain_text) {
       RemoveInterchangeNodes(fragment_);
       String original_text = fragment_->textContent();
-      String filtered_text;
-      if (RuntimeEnabledFeatures::CleanUpActivationBehaviorEnabled()) {
-        filtered_text = editable_root->FilterBeforeTextInserted(original_text);
-      } else {
-        auto* event =
-            MakeGarbageCollected<BeforeTextInsertedEvent>(original_text);
-        editable_root->DefaultEventHandler(*event);
-        filtered_text = event->GetText();
-      }
+      String filtered_text =
+          FilterTextBeforeInsertion(*editable_root, original_text);
       if (original_text != filtered_text) {
         fragment_ = CreateFragmentFromText(
             selection.ToNormalizedEphemeralRange(), filtered_text);
         RemoveInterchangeNodes(fragment_);
+      } else if (isolate_test_rendering) {
+        fragment_ = document_->createDocumentFragment();
+        if (!filtered_text.empty()) {
+          fragment_->AppendChild(document_->createTextNode(filtered_text));
+        }
       }
       UpdateTrivialReplacementText();
       if (IsA<HTMLTextAreaElement>(EnclosingTextControl(editable_root))) {
@@ -294,41 +310,29 @@ ReplacementFragment::ReplacementFragment(Document* document,
   }
   UpdateTrivialReplacementText();
 
-  HTMLElement* holder = InsertFragmentForTestRendering(editable_root);
-  if (!holder) {
-    RemoveInterchangeNodes(fragment_);
-    return;
+  String text;
+  if (isolate_test_rendering) {
+    text = ComputePlainTextForRenderingInIsolatedDocument(
+        *document_, *fragment_, *editable_root);
+  } else {
+    HTMLElement* holder = InsertFragmentForTestRendering(editable_root);
+    if (!holder) {
+      RemoveInterchangeNodes(fragment_);
+      return;
+    }
+    text = ComputePlainTextForRenderingHolder(*holder);
+    RemoveInterchangeNodes(holder);
+    RemoveUnrenderedNodes(holder);
+    RestoreAndRemoveTestRenderingNodesToFragment(holder);
   }
-
-  const EphemeralRange range =
-      CreateVisibleSelection(
-          SelectionInDomTree::Builder().SelectAllChildren(*holder).Build())
-          .ToNormalizedEphemeralRange();
-  const TextIteratorBehavior& behavior = TextIteratorBehavior::Builder()
-                                             .SetEmitsOriginalText(true)
-                                             .SetIgnoresStyleVisibility(true)
-                                             .Build();
-  const String& text = PlainText(range, behavior);
-
-  RemoveInterchangeNodes(holder);
-  RemoveUnrenderedNodes(holder);
-  RestoreAndRemoveTestRenderingNodesToFragment(holder);
 
   // Give the root a chance to change the text.
-  String filtered_text;
-  if (RuntimeEnabledFeatures::CleanUpActivationBehaviorEnabled()) {
-    filtered_text = editable_root->FilterBeforeTextInserted(text);
-  } else {
-    auto* evt = MakeGarbageCollected<BeforeTextInsertedEvent>(text);
-    editable_root->DefaultEventHandler(*evt);
-    filtered_text = evt->GetText();
-  }
-  if (text != filtered_text || !IsRichlyEditable(*editable_root)) {
-    RestoreAndRemoveTestRenderingNodesToFragment(holder);
-
+  String filtered_text = FilterTextBeforeInsertion(*editable_root, text);
+  if (isolate_test_rendering || text != filtered_text ||
+      !IsRichlyEditable(*editable_root)) {
     // TODO(editing-dev): Use of UpdateStyleAndLayout
     // needs to be audited.  See http://crbug.com/590369 for more details.
-    document->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+    document_->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
 
     fragment_ = CreateFragmentFromText(selection.ToNormalizedEphemeralRange(),
                                        filtered_text);
@@ -339,10 +343,21 @@ ReplacementFragment::ReplacementFragment(Document* document,
     if (!fragment_->HasChildren())
       return;
 
-    holder = InsertFragmentForTestRendering(editable_root);
-    RemoveInterchangeNodes(holder);
-    RemoveUnrenderedNodes(holder);
-    RestoreAndRemoveTestRenderingNodesToFragment(holder);
+    if (isolate_test_rendering) {
+      RemoveInterchangeNodes(fragment_);
+      const ComputedStyle* style = editable_root->GetComputedStyle();
+      if (fragment_->HasChildren() &&
+          filtered_text.ContainsOnlyWhitespaceOrEmpty() &&
+          !(style && (style->ShouldPreserveWhiteSpaces() ||
+                      style->ShouldPreserveBreaks()))) {
+        RemoveNode(fragment_->firstChild());
+      }
+    } else {
+      HTMLElement* holder = InsertFragmentForTestRendering(editable_root);
+      RemoveInterchangeNodes(holder);
+      RemoveUnrenderedNodes(holder);
+      RestoreAndRemoveTestRenderingNodesToFragment(holder);
+    }
   }
 }
 

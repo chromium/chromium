@@ -5972,6 +5972,11 @@
       status: "experimental",
     },
     {
+      // https://crbug.com/593140829
+      name: "ReplacementFragmentAvoidUserAgentShadowTree",
+      status: "stable",
+    },
+    {
       name: "ReportFirstFrameTimeAsRenderTime",
       status: "test",
     },

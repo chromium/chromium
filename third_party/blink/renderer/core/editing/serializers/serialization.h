@@ -151,6 +151,19 @@ void MergeWithNextTextNode(Text*, ExceptionState&);
 // (such as MathML or SVG) or has a "math" or "svg" tag name.
 CORE_EXPORT bool IsInForeignContentForSerialization(const Node& node);
 
+// Extracts plain text from a temporary rendering container `holder` using the
+// editing selection and `TextIterator` options expected by
+// `ReplacementFragment`.
+String ComputePlainTextForRenderingHolder(const Element& holder);
+
+// Computes the plain text that `fragment` produces when rendered in an
+// isolated inert document inheriting `root_editable_element`'s editability and
+// `white-space` behavior, without connecting `fragment` into `document`.
+String ComputePlainTextForRenderingInIsolatedDocument(
+    Document& document,
+    const DocumentFragment& fragment,
+    const Element& root_editable_element);
+
 bool PropertyMissingOrEqualToNone(CSSPropertyValueSet*, CSSPropertyID);
 
 }  // namespace blink

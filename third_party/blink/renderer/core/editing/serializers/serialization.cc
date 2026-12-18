@@ -44,6 +44,7 @@
 #include "third_party/blink/renderer/core/css/css_identifier_value.h"
 #include "third_party/blink/renderer/core/css/css_property_value_set.h"
 #include "third_party/blink/renderer/core/css/css_value.h"
+#include "third_party/blink/renderer/core/css/properties/css_property.h"
 #include "third_party/blink/renderer/core/css_value_keywords.h"
 #include "third_party/blink/renderer/core/dom/cdata_section.h"
 #include "third_party/blink/renderer/core/dom/child_list_mutation_scope.h"
@@ -58,6 +59,8 @@
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/editing/editor.h"
 #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
+#include "third_party/blink/renderer/core/editing/iterators/text_iterator.h"
+#include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/serializers/markup_accumulator.h"
 #include "third_party/blink/renderer/core/editing/serializers/styled_markup_serializer.h"
 #include "third_party/blink/renderer/core/editing/visible_selection.h"
@@ -1020,6 +1023,54 @@ String CreateStrictlyProcessedMarkupWithContext(
   }
   staging_document->GetPage()->WillBeDestroyed();
   return final_markup;
+}
+
+String ComputePlainTextForRenderingHolder(const Element& holder) {
+  const EphemeralRange range =
+      CreateVisibleSelection(
+          SelectionInDomTree::Builder().SelectAllChildren(holder).Build())
+          .ToNormalizedEphemeralRange();
+  const TextIteratorBehavior behavior = TextIteratorBehavior::Builder()
+                                            .SetEmitsOriginalText(true)
+                                            .SetIgnoresStyleVisibility(true)
+                                            .Build();
+  return PlainText(range, behavior);
+}
+
+String ComputePlainTextForRenderingInIsolatedDocument(
+    Document& document,
+    const DocumentFragment& fragment,
+    const Element& root_editable_element) {
+  if (!document.GetFrame()) {
+    return fragment.textContent(/*convert_brs_to_newlines=*/true);
+  }
+  Document* staging_document = CreateStagingDocumentForMarkupSanitization(
+      *document.GetFrame()->GetFrameScheduler()->GetAgentGroupScheduler());
+  auto* holder = MakeGarbageCollected<HTMLDivElement>(*staging_document);
+  if (const ComputedStyle* style = root_editable_element.GetComputedStyle()) {
+    for (CSSPropertyID property_id :
+         {CSSPropertyID::kWebkitUserModify, CSSPropertyID::kWhiteSpaceCollapse,
+          CSSPropertyID::kTextWrapMode}) {
+      if (const CSSValue* value =
+              CSSProperty::Get(property_id)
+                  .CSSValueFromComputedStyle(*style, /*layout_object=*/nullptr,
+                                             /*allow_visited_style=*/false,
+                                             CSSValuePhase::kComputedValue)) {
+        holder->SetInlineStyleProperty(property_id, *value);
+      }
+    }
+  }
+  if (Node* imported =
+          staging_document->importNode(const_cast<DocumentFragment*>(&fragment),
+                                       /*deep=*/true, IGNORE_EXCEPTION)) {
+    holder->AppendChild(imported);
+  }
+  staging_document->body()->AppendChild(holder);
+  staging_document->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+
+  String text = ComputePlainTextForRenderingHolder(*holder);
+  staging_document->GetPage()->WillBeDestroyed();
+  return text;
 }
 
 DocumentFragment* CreateStrictlyProcessedFragmentFromMarkupWithContext(
