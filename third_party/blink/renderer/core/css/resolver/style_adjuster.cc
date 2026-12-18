@@ -1649,25 +1649,24 @@ void StyleAdjuster::RunUncacheableStyleAdjustment(
     }
   }
 
-  // File selector buttons must inherent appearance base from
-  // their parents. This cannot be done via a UA style rule
-  // because both auto and none appearance file inputs must
-  // have auto appearance buttons.
-  if (RuntimeEnabledFeatures::AppearanceBaseEnabled()) {
+  // File selector buttons and ::interest-button pseudo-elements inherit
+  // appearance: base from their parents/originating elements when their own
+  // appearance is auto. This cannot be done via a UA style rule because both
+  // auto and none appearance parents must still have auto appearance buttons.
+  if (RuntimeEnabledFeatures::AppearanceBaseEnabled() &&
+      builder.Appearance() == AppearanceValue::kAuto && parent_style) {
     const AtomicString& pseudo_id = element.ShadowPseudoId();
-
-    if (pseudo_id == shadow_element_names::kPseudoFileUploadButton &&
-        builder.Appearance() == AppearanceValue::kAuto) {
-      if (parent_style) {
-        AppearanceValue parent_appearance = parent_style->EffectiveAppearance();
-
-        if (parent_appearance == AppearanceValue::kNone ||
-            parent_appearance == AppearanceValue::kAuto) {
-          builder.SetAppearance(AppearanceValue::kAuto);
-        } else if (parent_appearance == AppearanceValue::kBase) {
-          builder.SetAppearance(AppearanceValue::kBase);
-        }
+    if (pseudo_id == shadow_element_names::kPseudoFileUploadButton) {
+      AppearanceValue parent_appearance = parent_style->EffectiveAppearance();
+      if (parent_appearance == AppearanceValue::kNone ||
+          parent_appearance == AppearanceValue::kAuto) {
+        builder.SetAppearance(AppearanceValue::kAuto);
+      } else if (parent_appearance == AppearanceValue::kBase) {
+        builder.SetAppearance(AppearanceValue::kBase);
       }
+    } else if (builder.StyleType() == kPseudoIdInterestButton &&
+               parent_style->InBaseAppearance()) {
+      builder.SetAppearance(AppearanceValue::kBase);
     }
   }
 
@@ -1694,17 +1693,25 @@ void StyleAdjuster::RunUncacheableStyleAdjustment(
     builder.MutableBackgroundInternal().ClearImage();
   }
 
+  const Element& appearance_element =
+      element_or_pseudo_element ? *element_or_pseudo_element : element;
+  const bool is_interest_button =
+      builder.StyleType() == kPseudoIdInterestButton;
   if (builder.HasBaseAppearance() &&
-      element.SupportsBaseAppearance(builder.Appearance())) {
+      ((is_interest_button && RuntimeEnabledFeatures::AppearanceBaseEnabled() &&
+        builder.Appearance() == AppearanceValue::kBase) ||
+       appearance_element.SupportsBaseAppearance(builder.Appearance()))) {
     builder.SetInBaseAppearance(true);
   }
   if (builder.InBaseAppearance() && !builder.HasBaseAppearance()) {
     // Don't allow base appearance to be inherited to elements which actually
     // support the appearance property, other than for file selector buttons
     // which must inherit base appearance from the input element.
-    if ((element.SupportsBaseAppearance(AppearanceValue::kBase) ||
-         element.SupportsBaseAppearance(AppearanceValue::kBaseSelect)) &&
-        element.ShadowPseudoId() !=
+    if ((is_interest_button ||
+         appearance_element.SupportsBaseAppearance(AppearanceValue::kBase) ||
+         appearance_element.SupportsBaseAppearance(
+             AppearanceValue::kBaseSelect)) &&
+        appearance_element.ShadowPseudoId() !=
             shadow_element_names::kPseudoFileUploadButton) {
       builder.SetInBaseAppearance(false);
     }

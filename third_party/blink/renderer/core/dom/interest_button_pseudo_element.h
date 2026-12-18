@@ -28,6 +28,7 @@ class InterestButtonPseudoElement : public PseudoElement {
   void AnchorTargetPopoverToSelf();
 
  private:
+  bool SupportsBaseAppearanceInternal(Element::BaseAppearanceValue) const final;
   void HandleButtonActivation();
 };
 

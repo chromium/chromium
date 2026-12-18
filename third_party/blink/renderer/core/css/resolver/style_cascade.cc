@@ -2614,19 +2614,28 @@ bool StyleCascade::ResolveAutoBaseInto(CSSParserTokenStream& stream,
   // state_.StyleBuilder().Appearance() here, which we are using instead of
   // EffectiveAppearance() because EffectiveAppearance hasn't been calculated
   // from Appearance yet.
-  Element& element = state_.GetElement();
   bool has_base_appearance = false;
-  if (element.SupportsBaseAppearance(state_.StyleBuilder().Appearance())) {
-    has_base_appearance = true;
-  } else if (state_.StyleBuilder().InBaseAppearance()) {
-    // Don't allow base appearance to be inherited to elements which actually
-    // support the appearance property, other than for file selector buttons.
-    bool could_support_base_appearance =
-        element.SupportsBaseAppearance(AppearanceValue::kBase) ||
-        element.SupportsBaseAppearance(AppearanceValue::kBaseSelect);
-    has_base_appearance = !could_support_base_appearance ||
-                          element.ShadowPseudoId() ==
-                              shadow_element_names::kPseudoFileUploadButton;
+  if (state_.StyleBuilder().StyleType() == kPseudoIdInterestButton) {
+    if (RuntimeEnabledFeatures::AppearanceBaseEnabled()) {
+      AppearanceValue appearance_value = state_.StyleBuilder().Appearance();
+      has_base_appearance = appearance_value == AppearanceValue::kBase ||
+                            (appearance_value == AppearanceValue::kAuto &&
+                             state_.StyleBuilder().InBaseAppearance());
+    }
+  } else {
+    Element& element = state_.GetElement();
+    if (element.SupportsBaseAppearance(state_.StyleBuilder().Appearance())) {
+      has_base_appearance = true;
+    } else if (state_.StyleBuilder().InBaseAppearance()) {
+      // Don't allow base appearance to be inherited to elements which actually
+      // support the appearance property, other than for file selector buttons.
+      bool could_support_base_appearance =
+          element.SupportsBaseAppearance(AppearanceValue::kBase) ||
+          element.SupportsBaseAppearance(AppearanceValue::kBaseSelect);
+      has_base_appearance = !could_support_base_appearance ||
+                            element.ShadowPseudoId() ==
+                                shadow_element_names::kPseudoFileUploadButton;
+    }
   }
 
   if (has_base_appearance) {

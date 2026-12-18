@@ -86,4 +86,10 @@ FocusableState InterestButtonPseudoElement::SupportsFocus(
   return FocusableState::kNotFocusable;
 }
 
+bool InterestButtonPseudoElement::SupportsBaseAppearanceInternal(
+    Element::BaseAppearanceValue value) const {
+  return RuntimeEnabledFeatures::AppearanceBaseEnabled() &&
+         value == Element::BaseAppearanceValue::kBase;
+}
+
 }  // namespace blink

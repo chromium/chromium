@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/css/style_color.h"
 #include "third_party/blink/renderer/core/css_value_keywords.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/interest_button_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/scroll_button_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
@@ -87,7 +88,8 @@ AppearanceValue AutoAppearanceFor(const Element& element) {
   if (IsA<HTMLButtonElement>(element)) {
     return AppearanceValue::kButton;
   }
-  if (IsA<ScrollButtonPseudoElement>(element)) {
+  if (IsA<ScrollButtonPseudoElement>(element) ||
+      IsA<InterestButtonPseudoElement>(element)) {
     return AppearanceValue::kButton;
   }
   if (IsA<HTMLMeterElement>(element)) {

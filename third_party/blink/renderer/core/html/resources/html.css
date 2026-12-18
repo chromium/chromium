@@ -1819,20 +1819,18 @@ button[interestfor] {
 [interestfor]::interest-button {
   /* Specific to ::interest-button */
   display: inline-block;
-  vertical-align: middle;
   color: ButtonText;
   background-color: ButtonFace;
-  padding-inline: 0.25em;
-  align-content: center;
   text-align: center;
   cursor: help;
 
-  /* From appearance: base button styling */
+  /* From <button> styling */
+  appearance: auto;
+  -internal-align-content-block: center;
   box-sizing: border-box;
-  border: 1px solid color-mix(currentColor 50%, transparent);
-  border-radius: 4px;
-  min-inline-size: 24px;
-  min-block-size: max(24px, 1lh);
+  padding-block: 1px;
+  padding-inline: 6px;
+  border: 2px outset ButtonBorder;
   user-select: none;
 
   /* Inherited property resets */
@@ -1840,16 +1838,30 @@ button[interestfor] {
   text-indent: initial;
   line-height: normal;
 }
-/* State styling from appearance: base
- * (https://github.com/w3c/csswg-drafts/issues/14496) */
-[interestfor]::interest-button:is(:hover, :focus) {
-  border-color: color-mix(currentColor 80%, transparent);
-}
 [interestfor]::interest-button:active {
-  background-color: color-mix(currentColor 8%, ButtonFace);
+  border-style: inset;
 }
 [interestfor]::interest-button:focus-visible {
   outline: auto 1px -webkit-focus-ring-color;
+}
+@supports blink-feature(AppearanceBase) {
+  [interestfor]::interest-button {
+    /* From appearance: base button styling (keeping ButtonText/ButtonFace
+     * colors and inline-block centering above). */
+    border: -internal-auto-base(revert-rule, 1px solid color-mix(currentColor 50%, transparent));
+    padding-block: -internal-auto-base(revert-rule, 0.25em);
+    padding-inline: -internal-auto-base(revert-rule, 0.5em);
+    border-radius: -internal-auto-base(revert-rule, 4px);
+    min-block-size: -internal-auto-base(revert-rule, calc-size(auto, max(size, 24px, 1lh)));
+    min-inline-size: -internal-auto-base(revert-rule, calc-size(auto, max(size, 24px)));
+  }
+  [interestfor]::interest-button:is(:hover, :focus) {
+    border-color: -internal-auto-base(revert-rule, color-mix(currentColor 80%, transparent));
+  }
+  [interestfor]::interest-button:active {
+    border-style: -internal-auto-base(revert-rule, solid);
+    background-color: -internal-auto-base(revert-rule, color-mix(currentColor 8%, ButtonFace));
+  }
 }
 
 html:focus-visible, body:focus-visible {

@@ -198,7 +198,13 @@ TEST_F(InspectorStyleResolverTest, InterestButtonPseudoElementRules) {
   ASSERT_TRUE(matched_rules);
   bool matched_author_rule = false;
   for (unsigned i = 0; i < matched_rules->size(); ++i) {
-    if (matched_rules->at(i).rule->cssText() ==
+    CSSRule* rule = matched_rules->at(i).rule.Get();
+    // Skip UA rules, which may contain internal properties that cannot be
+    // serialized via CSSOM cssText().
+    if (!rule->parentStyleSheet()) {
+      continue;
+    }
+    if (rule->cssText() ==
         "#target::interest-button { color: red; content: \"X\"; }") {
       matched_author_rule = true;
     }
