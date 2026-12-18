@@ -25,10 +25,12 @@
 #include "components/zucchini/algorithm.h"
 #include "components/zucchini/buffer_source.h"
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/disassembler.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/rel32_finder.h"
 #include "components/zucchini/rel32_utils.h"
 #include "components/zucchini/reloc_win32.h"
+#include "components/zucchini/type_win_pe.h"
 
 namespace zucchini {
 
@@ -344,7 +346,7 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreAbs32() {
     abs32_locations_.push_back(ref->target);
   }
 
-  std::sort(abs32_locations_.begin(), abs32_locations_.end());
+  std::ranges::sort(abs32_locations_);
 
   // Abs32 references must have targets translatable to offsets. Remove those
   // that are unable to do so.
@@ -411,7 +413,7 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreRel32() {
   rel32_locations_.shrink_to_fit();
   // |sections_| entries are usually sorted by offset, but there's no guarantee.
   // So sort explicitly, to be sure.
-  std::sort(rel32_locations_.begin(), rel32_locations_.end());
+  std::ranges::sort(rel32_locations_);
   return true;
 }
 

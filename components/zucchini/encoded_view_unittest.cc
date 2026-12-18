@@ -8,7 +8,9 @@
 #include <numeric>
 #include <vector>
 
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/image_index.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/test_disassembler.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -114,7 +116,7 @@ class EncodedViewTest : public testing::Test {
   EncodedViewTest()
       : buffer_(20),
         image_index_(ConstBufferView(buffer_.data(), buffer_.size())) {
-    std::iota(buffer_.begin(), buffer_.end(), 0);
+    std::ranges::iota(buffer_, 0);
     TestDisassembler disasm({2, TypeTag(0), PoolTag(0)},
                             {{1, 0}, {8, 1}, {10, 2}},
                             {4, TypeTag(1), PoolTag(0)}, {{3, 3}},

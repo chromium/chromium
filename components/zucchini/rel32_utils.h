@@ -87,8 +87,7 @@ class Rel32ReaderArm : public ReferenceReader {
         offset_to_rva_(translator),
         rva_to_offset_(translator),
         hi_(hi) {
-    cur_it_ =
-        std::lower_bound(rel32_locations.begin(), rel32_locations.end(), lo);
+    cur_it_ = std::ranges::lower_bound(rel32_locations, lo);
     rel32_end_ = rel32_locations.end();
   }
 

@@ -40,7 +40,7 @@ TEST(Abs32GapFinderTest, All) {
                       ptrdiff_t abs32_width) -> std::string {
     CHECK_LE(rlo, kRegionTotal);
     CHECK_LE(rhi, kRegionTotal);
-    CHECK(std::is_sorted(abs32_locations.begin(), abs32_locations.end()));
+    CHECK(std::ranges::is_sorted(abs32_locations));
     CHECK_GT(abs32_width, 0);
     ConstBufferView region = ConstBufferView::FromRange(
         UNSAFE_TODO(image.begin() + rlo), UNSAFE_TODO(image.begin() + rhi));

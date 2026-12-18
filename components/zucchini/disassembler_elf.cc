@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <deque>
 #include <memory>
 #include <optional>
@@ -19,6 +20,8 @@
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_span.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -28,10 +31,12 @@
 #include "components/zucchini/arm_utils.h"
 #include "components/zucchini/buffer_source.h"
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/disassembler.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/rel32_finder.h"
 #include "components/zucchini/rel32_utils.h"
 #include "components/zucchini/reloc_elf.h"
+#include "components/zucchini/type_elf.h"
 
 namespace zucchini {
 
@@ -360,8 +365,7 @@ void DisassemblerElf<TRAITS>::ParseAndStoreInterestingSectionHeaders() {
       }
     }
   }
-  std::sort(reloc_section_dims_.begin(), reloc_section_dims_.end(),
-            SectionDimensionsElf::SortsBefore);
+  std::ranges::sort(reloc_section_dims_, SectionDimensionsElf::SortsBefore);
   SectionDimensionsElf::ResolveOverlaps(&reloc_section_dims_);
   std::sort(exec_headers_.begin(), exec_headers_.end(),
             [](const typename Traits::Elf_Shdr* a,
@@ -388,7 +392,7 @@ void DisassemblerElf<TRAITS>::ParseAndStoreAbs32() {
     abs32_locations_.push_back(ref->target);
   }
 
-  std::sort(abs32_locations_.begin(), abs32_locations_.end());
+  std::ranges::sort(abs32_locations_);
 
   // Abs32 references must have targets translatable to offsets. Remove those
   // that are unable to do so.
@@ -486,7 +490,7 @@ void DisassemblerElfIntel<TRAITS>::ParseExecSection(
 template <class TRAITS>
 void DisassemblerElfIntel<TRAITS>::PostProcessRel32() {
   rel32_locations_.shrink_to_fit();
-  std::sort(rel32_locations_.begin(), rel32_locations_.end());
+  std::ranges::sort(rel32_locations_);
 }
 
 template <class TRAITS>
@@ -585,8 +589,7 @@ void DisassemblerElfArm<Traits>::ParseExecSection(
 template <class Traits>
 void DisassemblerElfArm<Traits>::PostProcessRel32() {
   for (int type = 0; type < Traits::Rel32Translator::NUM_ADDR_TYPE; ++type) {
-    std::sort(rel32_locations_table_[type].begin(),
-              rel32_locations_table_[type].end());
+    std::ranges::sort(rel32_locations_table_[type]);
     rel32_locations_table_[type].shrink_to_fit();
   }
 }

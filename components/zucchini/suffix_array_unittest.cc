@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <initializer_list>
+#include <numeric>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -181,7 +182,7 @@ void TestSuffixSort(ustring test_str) {
 
   // Expect that I[] is a permutation of [0, len].
   std::vector<size_t> sorted_suffix(suffix_array.begin(), suffix_array.end());
-  std::sort(sorted_suffix.begin(), sorted_suffix.end());
+  std::ranges::sort(sorted_suffix);
   for (size_t i = 0; i < test_str.size(); ++i) {
     EXPECT_EQ(i, sorted_suffix[i]);
   }
@@ -238,7 +239,7 @@ TEST(SuffixSortTest, InducedSuffixSortSort) {
 // Test with sequence that has every character.
 TEST(SuffixSortTest, AllChar) {
   std::vector<unsigned char> all_char(kNumChar);
-  std::iota(all_char.begin(), all_char.end(), 0);
+  std::ranges::iota(all_char, 0);
 
   {
     std::vector<size_t> suffix_array =

@@ -515,7 +515,7 @@ TEST(AddressTranslatorTest, Merge) {
       "........A.|.........a",  //
   };
   // Try all 6! permutations.
-  std::sort(test_case1.begin(), test_case1.end());
+  std::ranges::sort(test_case1);
   do {
     TestAddressTranslator translator1;
     EXPECT_EQ(AT::kSuccess, translator1.InitializeWithStrings(test_case1));
@@ -526,7 +526,7 @@ TEST(AddressTranslatorTest, Merge) {
     EXPECT_EQ(expected, translator1.units_sorted_by_offset()[0]);
     EXPECT_EQ(1U, translator1.units_sorted_by_rva().size());
     EXPECT_EQ(expected, translator1.units_sorted_by_rva()[0]);
-  } while (std::next_permutation(test_case1.begin(), test_case1.end()));
+  } while (std::ranges::next_permutation(test_case1).found);
 
   // Merge RVA-adjacent Units into two Units.
   std::vector<std::string> test_case2 = {
@@ -537,7 +537,7 @@ TEST(AddressTranslatorTest, Merge) {
       "..A.....|.....a..",  // Unit gets created.
   };
   // Try all 5! permutations.
-  std::sort(test_case2.begin(), test_case2.end());
+  std::ranges::sort(test_case2);
   do {
     TestAddressTranslator translator2;
     EXPECT_EQ(AT::kSuccess, translator2.InitializeWithStrings(test_case2));
@@ -551,7 +551,7 @@ TEST(AddressTranslatorTest, Merge) {
     EXPECT_EQ(2U, translator2.units_sorted_by_rva().size());
     EXPECT_EQ(expected2, translator2.units_sorted_by_rva()[0]);
     EXPECT_EQ(expected1, translator2.units_sorted_by_rva()[1]);
-  } while (std::next_permutation(test_case2.begin(), test_case2.end()));
+  } while (std::ranges::next_permutation(test_case2).found);
 }
 
 TEST(AddressTranslatorTest, RvaToOffsetCache_IsValid) {

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/test/gtest_util.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/test_disassembler.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -21,7 +22,7 @@ class ImageIndexTest : public testing::Test {
   ImageIndexTest()
       : buffer_(20),
         image_index_(ConstBufferView(buffer_.data(), buffer_.size())) {
-    std::iota(buffer_.begin(), buffer_.end(), 0);
+    std::ranges::iota(buffer_, 0);
   }
 
   void InitializeWithDefaultTestData() {

@@ -71,7 +71,7 @@ inline int IncrementForAlignCeil4(T pos) {
 // Sorts values in |container| and removes duplicates.
 template <class T>
 void SortAndUniquify(std::deque<T>* container) {
-  std::sort(container->begin(), container->end());
+  std::ranges::sort(*container);
   container->erase(std::unique(container->begin(), container->end()),
                    container->end());
   container->shrink_to_fit();

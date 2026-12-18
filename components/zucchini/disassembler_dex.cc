@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -704,7 +705,7 @@ class CachedItemListReferenceReader : public ReferenceReader {
         rel_location_(rel_location),
         end_it_(item_offsets.cend()),
         mapper_(std::move(mapper)) {
-    cur_it_ = std::upper_bound(item_offsets.cbegin(), item_offsets.cend(), lo);
+    cur_it_ = std::ranges::upper_bound(item_offsets, lo);
     // Adding |rel_location_| is necessary as references can be offset from the
     // start of the item.
     if (cur_it_ != item_offsets.begin() &&

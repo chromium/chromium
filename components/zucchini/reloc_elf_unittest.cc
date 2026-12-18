@@ -174,10 +174,10 @@ TEST(RelocElfTest, ResolveOverlaps) {
         expected_dims.emplace_back(sorted_dims.back());
       }
     }
-    ASSERT_TRUE(std::is_sorted(sorted_dims.begin(), sorted_dims.end(),
-                               SectionDimensionsElf::SortsBefore));
-    ASSERT_TRUE(std::is_sorted(expected_dims.begin(), expected_dims.end(),
-                               SectionDimensionsElf::SortsBefore));
+    ASSERT_TRUE(
+        std::ranges::is_sorted(sorted_dims, SectionDimensionsElf::SortsBefore));
+    ASSERT_TRUE(std::ranges::is_sorted(expected_dims,
+                                       SectionDimensionsElf::SortsBefore));
     SectionDimensionsElf::ResolveOverlaps(&sorted_dims);
     EXPECT_EQ(expected_dims, sorted_dims);
   };

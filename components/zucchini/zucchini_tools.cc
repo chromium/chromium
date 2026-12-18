@@ -77,7 +77,7 @@ status::Code ReadReferences(ConstBufferView image,
     }
 
     size_t num_locations = targets.size();
-    std::sort(targets.begin(), targets.end());
+    std::ranges::sort(targets);
     targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
     size_t num_targets = targets.size();
 

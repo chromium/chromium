@@ -20,7 +20,7 @@ TargetPool::TargetPool() = default;
 
 TargetPool::TargetPool(std::deque<offset_t> targets) {
   DCHECK(targets_.empty());
-  DCHECK(std::is_sorted(targets.begin(), targets.end()));
+  DCHECK(std::ranges::is_sorted(targets));
   targets_ = std::move(targets);
 }
 
@@ -64,13 +64,13 @@ void TargetPool::InsertTargets(ReferenceReader& references) {
 }
 
 key_t TargetPool::KeyForOffset(offset_t offset) const {
-  auto pos = std::lower_bound(targets_.begin(), targets_.end(), offset);
+  auto pos = std::ranges::lower_bound(targets_, offset);
   DCHECK(pos != targets_.end() && *pos == offset);
   return static_cast<offset_t>(pos - targets_.begin());
 }
 
 key_t TargetPool::KeyForNearestOffset(offset_t offset) const {
-  auto pos = std::lower_bound(targets_.begin(), targets_.end(), offset);
+  auto pos = std::ranges::lower_bound(targets_, offset);
   if (pos != targets_.begin()) {
     // If distances are equal, prefer lower key.
     if (pos == targets_.end() || *pos - offset >= offset - pos[-1]) {
@@ -82,7 +82,7 @@ key_t TargetPool::KeyForNearestOffset(offset_t offset) const {
 
 void TargetPool::FilterAndProject(const OffsetMapper& offset_mapper) {
   offset_mapper.ForwardProjectAll(&targets_);
-  std::sort(targets_.begin(), targets_.end());
+  std::ranges::sort(targets_);
 }
 
 }  // namespace zucchini

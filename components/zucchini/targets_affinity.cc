@@ -5,9 +5,12 @@
 #include "components/zucchini/targets_affinity.h"
 
 #include <algorithm>
+#include <deque>
+#include <vector>
 
 #include "base/check_op.h"
 #include "components/zucchini/equivalence_map.h"
+#include "components/zucchini/image_utils.h"
 
 namespace zucchini {
 
@@ -50,8 +53,7 @@ void TargetsAffinity::InferFromSimilarities(
       DCHECK_GE(new_targets[new_key], candidate.eq.dst_offset);
       offset_t old_target = new_targets[new_key] - candidate.eq.dst_offset +
                             candidate.eq.src_offset;
-      auto old_it =
-          std::lower_bound(old_targets.begin(), old_targets.end(), old_target);
+      auto old_it = std::ranges::lower_bound(old_targets, old_target);
       // If new target can be mapped via |candidate.eq| to an old target, then
       // attempt to associate them. Multiple new targets can compete for the
       // same old target. The heuristic here makes selections to maximize

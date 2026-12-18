@@ -38,8 +38,7 @@ Abs32GapFinder::Abs32GapFinder(ConstBufferView image,
   const offset_t begin_offset =
       base::checked_cast<offset_t>(region.begin() - image.begin());
   // Find the first |abs32_cur_| with |*abs32_cur_ >= begin_offset|.
-  abs32_cur_ = std::lower_bound(abs32_locations.begin(), abs32_locations.end(),
-                                begin_offset);
+  abs32_cur_ = std::ranges::lower_bound(abs32_locations, begin_offset);
 
   // Find lower boundary, accounting for the possibility that |abs32_cur_[-1]|
   // may straddle across |region.begin()|.

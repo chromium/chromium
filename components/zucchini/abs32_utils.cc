@@ -112,7 +112,7 @@ Abs32RvaExtractorWin32::Abs32RvaExtractorWin32(
   CHECK_LE(lo, hi);
   auto find_and_check = [this](const std::deque<offset_t>& locations,
                                offset_t offset) {
-    auto it = std::lower_bound(locations.begin(), locations.end(), offset);
+    auto it = std::ranges::lower_bound(locations, offset);
     // Ensure that |offset| does not straddle a reference body.
     CHECK(it == locations.begin() || offset - *(it - 1) >= addr_.width());
     return it;

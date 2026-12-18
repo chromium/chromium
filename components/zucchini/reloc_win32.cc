@@ -4,13 +4,22 @@
 
 #include "components/zucchini/reloc_win32.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <utility>
+#include <vector>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/logging.h"
+#include "base/memory/raw_ref.h"
 #include "base/numerics/safe_conversions.h"
+#include "components/zucchini/address_translator.h"
 #include "components/zucchini/algorithm.h"
+#include "components/zucchini/buffer_source.h"
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/io_utils.h"
 #include "components/zucchini/type_win_pe.h"
 
@@ -67,8 +76,7 @@ RelocRvaReaderWin32::RelocRvaReaderWin32(
   }
 
   // Find the block that contains |lo|.
-  auto block_it = std::upper_bound(reloc_block_offsets.begin(),
-                                   reloc_block_offsets.end(), lo);
+  auto block_it = std::ranges::upper_bound(reloc_block_offsets, lo);
   DCHECK(block_it != reloc_block_offsets.begin());
   --block_it;
 
@@ -197,8 +205,7 @@ RelocWriterWin32::~RelocWriterWin32() = default;
 void RelocWriterWin32::PutNext(Reference ref) {
   DCHECK_GE(ref.location, reloc_region_.lo());
   DCHECK_LT(ref.location, reloc_region_.hi());
-  auto block_it = std::upper_bound(reloc_block_offsets_->begin(),
-                                   reloc_block_offsets_->end(), ref.location);
+  auto block_it = std::ranges::upper_bound(*reloc_block_offsets_, ref.location);
   --block_it;
   rva_t rva_hi_bits = image_.read<pe::RelocHeader>(*block_it).rva_hi;
   rva_t target_rva = target_offset_to_rva_.Convert(ref.target);

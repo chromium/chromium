@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/logging.h"
 #include "base/numerics/safe_conversions.h"
 #include "components/zucchini/encoded_view.h"
@@ -306,7 +307,7 @@ offset_t OffsetMapper::ExtendedForwardProject(offset_t offset) const {
 }
 
 void OffsetMapper::ForwardProjectAll(std::deque<offset_t>* offsets) const {
-  DCHECK(std::is_sorted(offsets->begin(), offsets->end()));
+  DCHECK(std::ranges::is_sorted(*offsets));
   auto current = equivalences_.begin();
   for (auto& src : *offsets) {
     while (current != end() && current->src_end() <= src) {
@@ -325,14 +326,15 @@ void OffsetMapper::ForwardProjectAll(std::deque<offset_t>* offsets) const {
 
 void OffsetMapper::PruneEquivalencesAndSortBySource(
     std::deque<Equivalence>* equivalences) {
-  std::sort(equivalences->begin(), equivalences->end(),
-            [](const Equivalence& a, const Equivalence& b) {
-              // Sort by ascending |src_offset| (required by loop below),
-              // then by descending |length| (optimization to reduce churn),
-              // then by ascending |dst_offset| (for total ordering).
-              return std::tuple(a.src_offset, -a.length, a.dst_offset) <
-                     std::tuple(b.src_offset, -b.length, b.dst_offset);
-            });
+  std::ranges::sort(*equivalences,
+                    [](const Equivalence& a, const Equivalence& b) {
+                      // Sort by ascending |src_offset| (required by loop
+                      // below), then by descending |length| (optimization to
+                      // reduce churn), then by ascending |dst_offset| (for
+                      // total ordering).
+                      return std::tuple(a.src_offset, -a.length, a.dst_offset) <
+                             std::tuple(b.src_offset, -b.length, b.dst_offset);
+                    });
 
   for (auto current = equivalences->begin(); current != equivalences->end();
        ++current) {

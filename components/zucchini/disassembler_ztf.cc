@@ -11,6 +11,7 @@
 #include <iterator>
 #include <limits>
 #include <numeric>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -20,6 +21,7 @@
 #include "components/zucchini/algorithm.h"
 #include "components/zucchini/buffer_source.h"
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/io_utils.h"
 
 namespace zucchini {
@@ -503,8 +505,7 @@ std::optional<ztf::LineCol> ZtfTranslator::OffsetToLineCol(
 std::vector<offset_t>::const_iterator ZtfTranslator::SearchForRange(
     offset_t offset) const {
   DCHECK(!line_starts_.empty());
-  auto it =
-      std::upper_bound(line_starts_.cbegin(), line_starts_.cend(), offset);
+  auto it = std::ranges::upper_bound(line_starts_, offset);
   DCHECK(it != line_starts_.cbegin());
   return --it;
 }

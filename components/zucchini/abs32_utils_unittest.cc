@@ -500,7 +500,7 @@ TEST(Abs32UtilsTest, RemoveOverlappingAbs32Locations) {
 
   auto run_test = [&width](const std::deque<offset_t>& expected_locations,
                            std::deque<offset_t> locations) {
-    ASSERT_TRUE(std::is_sorted(locations.begin(), locations.end()));
+    ASSERT_TRUE(std::ranges::is_sorted(locations));
     size_t expected_removals = locations.size() - expected_locations.size();
     size_t removals = RemoveOverlappingAbs32Locations(width, &locations);
     EXPECT_EQ(expected_removals, removals);

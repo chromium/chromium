@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/disassembler.h"
 #include "components/zucchini/element_detection.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/type_ztf.h"
@@ -241,11 +242,11 @@ TEST(DisassemblerZtfTest, ReferenceGroups) {
   constexpr size_t kNumTypes = DisassemblerZtf::kNumTypes;
   EXPECT_EQ(kNumTypes, type_list.size());
   EXPECT_EQ(kNumTypes, CountDistinct(type_list));
-  EXPECT_TRUE(std::is_sorted(type_list.begin(), type_list.end()));
+  EXPECT_TRUE(std::ranges::is_sorted(type_list));
 
   // Check that ReferenceType elements are grouped by ReferencePool. Note that
   // repeats can occur, and pools can be skipped.
-  EXPECT_TRUE(std::is_sorted(pool_list.begin(), pool_list.end()));
+  EXPECT_TRUE(std::ranges::is_sorted(pool_list));
 }
 
 TEST(DisassemblerZtfTest, BadMagic) {

@@ -10,6 +10,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
+#include "components/zucchini/algorithm.h"
+#include "components/zucchini/image_utils.h"
+
 namespace zucchini {
 
 /******** AddressTranslator::OffsetToRvaCache ********/
@@ -94,7 +98,7 @@ AddressTranslator::Status AddressTranslator::Initialize(
   std::erase_if(units, [](const Unit& unit) { return unit.IsEmpty(); });
 
   // Sort |units| by RVA, then uniquefy.
-  std::sort(units.begin(), units.end(), [](const Unit& a, const Unit& b) {
+  std::ranges::sort(units, [](const Unit& a, const Unit& b) {
     return std::tie(a.rva_begin, a.rva_size) <
            std::tie(b.rva_begin, b.rva_size);
   });

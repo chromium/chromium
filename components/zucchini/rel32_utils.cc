@@ -5,8 +5,12 @@
 #include "components/zucchini/rel32_utils.h"
 
 #include <algorithm>
+#include <deque>
 
 #include "base/check_op.h"
+#include "components/zucchini/address_translator.h"
+#include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/io_utils.h"
 
 namespace zucchini {
@@ -25,7 +29,7 @@ Rel32ReaderX86::Rel32ReaderX86(ConstBufferView image,
       last_(locations->end()) {
   DCHECK_LE(lo, image.size());
   DCHECK_LE(hi, image.size());
-  current_ = std::lower_bound(locations->begin(), locations->end(), lo);
+  current_ = std::ranges::lower_bound(*locations, lo);
 }
 
 Rel32ReaderX86::~Rel32ReaderX86() = default;

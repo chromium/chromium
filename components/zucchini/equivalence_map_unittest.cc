@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -323,7 +324,7 @@ TEST(EquivalenceMapTest, PruneEquivalencesAndSortBySource) {
       }
       EXPECT_EQ(std::deque<Equivalence>({{0, 10, +2}}),
                 PruneEquivalencesAndSortBySourceTest(std::move(equivalences)));
-    } while (std::next_permutation(order.begin(), order.end()));
+    } while (std::ranges::next_permutation(order).found);
   }
 }
 
