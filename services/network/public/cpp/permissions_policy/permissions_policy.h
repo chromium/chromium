@@ -16,12 +16,15 @@
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_features.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_features_bitset.h"
-#include "services/network/public/mojom/permissions_policy/permissions_policy.mojom-shared.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "url/origin.h"
 
 class GURL;
+
+namespace network::mojom {
+class PermissionsPolicyDataView;
+}  // namespace network::mojom
 
 namespace network {
 
