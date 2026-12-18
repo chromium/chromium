@@ -127,6 +127,8 @@ TEST_F(ComposeboxInputPlateCoordinatorTest,
     [weak_coordinator omniboxDidBecomeFirstResponder];
   });
   OCMExpect([omnibox_coordinator_ refineWithText:@"weather"]);
+  OCMExpect(
+      [mediator_ notifyVoiceSearchTranscriptForEditingInserted:@"weather"]);
   OCMExpect([mediator_ setOmniboxFocused:YES]);
 
   [coordinator_ voiceSearchCoordinator:voice_search_coordinator
@@ -146,11 +148,14 @@ TEST_F(ComposeboxInputPlateCoordinatorTest,
   OCMExpect([omnibox_coordinator_ focusOmnibox]);
   OCMExpect([omnibox_coordinator_ isOmniboxFirstResponder]).andReturn(YES);
   OCMExpect([omnibox_coordinator_ refineWithText:@"weather in zurich"]);
+  OCMExpect([mediator_
+      notifyVoiceSearchTranscriptForEditingInserted:@"weather in zurich"]);
 
   [coordinator_ voiceSearchCoordinator:voice_search_coordinator
                 didRequestEditingQuery:@"weather in zurich"];
   EXPECT_OCMOCK_VERIFY((id)voice_search_coordinator);
   EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);
+  EXPECT_OCMOCK_VERIFY((id)mediator_);
 }
 
 // Tests that recognizing a query or finishing Voice Search stops the active
@@ -268,6 +273,8 @@ TEST_F(ComposeboxInputPlateCoordinatorTest,
       CreateCoordinator(voice_params);
 
   OCMExpect([omnibox_coordinator_ refineWithText:@"weather"]);
+  OCMExpect(
+      [mediator_ notifyVoiceSearchTranscriptForEditingInserted:@"weather"]);
   OCMExpect([mediator_ setOmniboxFocused:YES]);
   [voice_coordinator omniboxDidBecomeFirstResponder];
   EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);
@@ -300,6 +307,8 @@ TEST_F(ComposeboxInputPlateCoordinatorTest,
   [mutable_query appendString:@" mutated"];
 
   OCMExpect([omnibox_coordinator_ refineWithText:@"alpine"]);
+  OCMExpect(
+      [mediator_ notifyVoiceSearchTranscriptForEditingInserted:@"alpine"]);
   OCMExpect([mediator_ setOmniboxFocused:YES]);
   [coordinator_ omniboxDidBecomeFirstResponder];
   EXPECT_OCMOCK_VERIFY((id)omnibox_coordinator_);

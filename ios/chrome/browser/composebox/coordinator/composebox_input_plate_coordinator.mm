@@ -959,6 +959,7 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   }
   if (shouldRefine) {
     [_omniboxCoordinator refineWithText:query];
+    [_mediator notifyVoiceSearchTranscriptForEditingInserted:query];
     UIView<TextFieldViewContaining>* editView = _omniboxCoordinator.editView;
     UIView* accessibilityTarget = editView.textFieldView ?: editView;
     if (accessibilityTarget) {
@@ -975,6 +976,7 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 - (void)startVoiceSearchCoordinatorFromEntryPoint:
     (VoiceSearchEntryPoint)entryPoint {
   [self stopVoiceSearchCoordinator];
+  [_mediator notifyVoiceSearchStarting];
   _voiceSearchCoordinator = ios::provider::CreateVoiceSearchCoordinator(
       _viewController, self.browser, self, entryPoint);
   [_voiceSearchCoordinator start];

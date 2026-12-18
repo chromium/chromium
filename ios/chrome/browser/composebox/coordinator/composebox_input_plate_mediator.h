@@ -141,6 +141,14 @@ class ContextualSearchSessionHandle;
 // result.
 - (void)sendVoiceSearchQuery:(NSString*)query;
 
+// Notifies the mediator that a Voice Search `transcript` was inserted into the
+// omnibox for the user to edit.
+- (void)notifyVoiceSearchTranscriptForEditingInserted:(NSString*)transcript;
+
+// Notifies the mediator that a Voice Search session is starting over this
+// Composebox.
+- (void)notifyVoiceSearchStarting;
+
 // Records that the plus menu opened with the given visible attachment buttons,
 // and maps dynamically injected Tools and Models to metrics.
 - (void)recordPlusMenuOpenedWithVisibleInternalButtons:
