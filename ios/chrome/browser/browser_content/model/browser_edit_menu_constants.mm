@@ -7,5 +7,3 @@
 NSString* const kBrowserEditMenuChromeMenuId = @"chromecommand.menu";
 NSString* const kBrowserEditMenuSecondaryMenuId =
     @"chromecommand.secondary.menu";
-NSString* const kBrowserEditMenuLinkToTextMenuId =
-    @"chromecommand.menu.linktotext";

@@ -612,10 +612,6 @@ id<GREYMatcher> SystemSelectionCallout() {
   return [EditMenuAppInterface editMenuButtonMatcher];
 }
 
-id<GREYMatcher> SystemSelectionCalloutLinkToTextButton() {
-  return [EditMenuAppInterface editMenuLinkToTextButtonMatcher];
-}
-
 id<GREYMatcher> SystemSelectionCalloutCopyButton() {
   return [EditMenuAppInterface editMenuCopyButtonMatcher];
 }

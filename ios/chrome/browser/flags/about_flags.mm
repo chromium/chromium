@@ -71,7 +71,6 @@
 #import "components/segmentation_platform/embedder/home_modules/constants.h"
 #import "components/segmentation_platform/public/features.h"
 #import "components/send_tab_to_self/features.h"
-#import "components/shared_highlighting/core/common/shared_highlighting_features.h"
 #import "components/sharing_message/features.h"
 #import "components/signin/core/browser/account_reconcilor.h"
 #import "components/signin/ios/browser/features.h"
@@ -1703,9 +1702,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kForceStartupSigninPromoName,
      flag_descriptions::kForceStartupSigninPromoDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(switches::kForceStartupSigninPromo)},
-    {"shared-highlighting-ios", flag_descriptions::kSharedHighlightingIOSName,
-     flag_descriptions::kSharedHighlightingIOSDescription, flags_ui::kOsIos,
-     FEATURE_VALUE_TYPE(kSharedHighlightingIOS)},
     {"snapshot-background-decode",
      flag_descriptions::kSnapshotBackgroundDecodeName,
      flag_descriptions::kSnapshotBackgroundDecodeDescription, flags_ui::kOsIos,

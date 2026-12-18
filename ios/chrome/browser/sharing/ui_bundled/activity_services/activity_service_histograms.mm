@@ -26,8 +26,6 @@ const char kShareMostVisitedEntryActionsHistogram[] =
     "Mobile.Share.MostVisitedEntry.Actions";
 const char kShareRecentTabsEntryActionsHistogram[] =
     "Mobile.Share.RecentTabsEntry.Actions";
-const char kShareSharedHighlightActionsHistogram[] =
-    "Mobile.Share.SharedHighlight.Actions";
 const char kShareTabGridItemActionsHistogram[] =
     "Mobile.Share.TabGridItem.Actions";
 const char kShareTabGridSelectionModeActionsHistogram[] =
@@ -147,9 +145,6 @@ void RecordActionForScenario(ShareActionType actionType,
       break;
     case SharingScenario::RecentTabsEntry:
       histogramName = kShareRecentTabsEntryActionsHistogram;
-      break;
-    case SharingScenario::SharedHighlight:
-      histogramName = kShareSharedHighlightActionsHistogram;
       break;
     case SharingScenario::TabGridItem:
       histogramName = kShareTabGridItemActionsHistogram;

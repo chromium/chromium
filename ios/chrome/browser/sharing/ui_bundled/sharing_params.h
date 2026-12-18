@@ -36,12 +36,6 @@ class GURL;
 // Returns an instance configured to share the Chrome app.
 + (instancetype)paramsForSharingChrome;
 
-// Returns an instance configured to share a highlighted text `URL`, along with
-// its `title` and `selectedText`.
-+ (instancetype)paramsForHighlightWithURL:(const GURL&)URL
-                                    title:(NSString*)title
-                             selectedText:(NSString*)selectedText;
-
 // Initializes an instance configured to share the current tab's URL for the
 // metrics `scenario`.
 - (instancetype)initWithScenario:(SharingScenario)scenario

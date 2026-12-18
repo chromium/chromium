@@ -85,7 +85,6 @@
 #import "ios/chrome/browser/lens/model/lens_tab_helper.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_tab_helper.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
-#import "ios/chrome/browser/link_to_text/model/link_to_text_tab_helper.h"
 #import "ios/chrome/browser/location_bar/badge/model/location_bar_badge_tab_helper.h"
 #import "ios/chrome/browser/metrics/model/pageload_foreground_duration_tab_helper.h"
 #import "ios/chrome/browser/mini_map/model/mini_map_tab_helper.h"
@@ -375,9 +374,6 @@ void AttachTabHelpers(web::WebState* web_state, TabHelperFilter filter_flags) {
             [&]() {
               return std::make_unique<IOSChromePasskeyClient>(web_state);
             });
-
-  attacher.CreateWhen<LinkToTextTabHelper>(
-      base::FeatureList::IsEnabled(kSharedHighlightingIOS));
 
   attacher.Create<WebSelectionTabHelper>();
   attacher.Create<WebPerformanceMetricsTabHelper>();

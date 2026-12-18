@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_edit_menu_builder.h"
 
-#import "ios/chrome/browser/browser_content/model/browser_edit_menu_constants.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_tab_helper.h"
 #import "ios/web/public/web_state.h"
 
@@ -20,7 +19,6 @@
       data_controls::DataControlsTabHelper::FromWebState(webState);
   if (tab_helper && !tab_helper->ShouldAllowShare()) {
     [builder removeMenuForIdentifier:UIMenuShare];
-    [builder removeMenuForIdentifier:kBrowserEditMenuLinkToTextMenuId];
   }
 }
 

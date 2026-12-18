@@ -11,7 +11,5 @@
 extern NSString* const kBrowserEditMenuChromeMenuId;
 // The ID for the Chrome secondary menu used for Explain With Gemini.
 extern NSString* const kBrowserEditMenuSecondaryMenuId;
-// The ID for the inline menu wrapping the "Create link" (link to text) action.
-extern NSString* const kBrowserEditMenuLinkToTextMenuId;
 
 #endif  // IOS_CHROME_BROWSER_BROWSER_CONTENT_MODEL_BROWSER_EDIT_MENU_CONSTANTS_H_

@@ -12,22 +12,18 @@
 #import "ios/chrome/browser/reader_mode/model/reader_mode_browser_agent_delegate.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
-#import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_commands.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_options_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
-#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
-#import "ui/base/l10n/l10n_util.h"
-#import "ui/strings/grit/ui_strings.h"
 
 // Test fixture for BrowserContentCoordinator.
 class BrowserContentCoordinatorTest : public PlatformTest {
@@ -35,11 +31,6 @@ class BrowserContentCoordinatorTest : public PlatformTest {
   BrowserContentCoordinatorTest() {
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
-    mocked_activity_service_handler_ =
-        OCMStrictProtocolMock(@protocol(ActivityServiceCommands));
-    [browser_->GetCommandDispatcher()
-        startDispatchingToTarget:mocked_activity_service_handler_
-                     forProtocol:@protocol(ActivityServiceCommands)];
     mocked_browser_coordinator_handler_ =
         OCMStrictProtocolMock(@protocol(BrowserCoordinatorCommands));
     [browser_->GetCommandDispatcher()
@@ -76,7 +67,6 @@ class BrowserContentCoordinatorTest : public PlatformTest {
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
-  id mocked_activity_service_handler_;
   id mocked_browser_coordinator_handler_;
   id mocked_settings_handler_;
   id mocked_application_handler_;
@@ -86,11 +76,11 @@ class BrowserContentCoordinatorTest : public PlatformTest {
 
 // Tests that the coordinator displays an alert with given title, message and
 // actions.
-TEST_F(BrowserContentCoordinatorTest, LinkToTextConsumerLinkGenerationFailed) {
+TEST_F(BrowserContentCoordinatorTest, ShowAlertWithTitleMessageAndActions) {
   BrowserContentCoordinator* coordinator = CreateAndStartCoordinator();
 
   EditMenuAlertDelegateAction* action_ok = [[EditMenuAlertDelegateAction alloc]
-      initWithTitle:l10n_util::GetNSString(IDS_APP_OK)
+      initWithTitle:@"Cancel"
              action:^{
              }
               style:UIAlertActionStyleCancel
@@ -98,7 +88,7 @@ TEST_F(BrowserContentCoordinatorTest, LinkToTextConsumerLinkGenerationFailed) {
 
   EditMenuAlertDelegateAction* action_share =
       [[EditMenuAlertDelegateAction alloc]
-          initWithTitle:l10n_util::GetNSString(IDS_IOS_SHARE_PAGE_BUTTON_LABEL)
+          initWithTitle:@"Action"
                  action:^{
                  }
                   style:UIAlertActionStyleDefault
@@ -117,15 +107,14 @@ TEST_F(BrowserContentCoordinatorTest, LinkToTextConsumerLinkGenerationFailed) {
           coordinator.viewController.presentedViewController);
   ASSERT_EQ(2LU, alert_controller.actions.count);
 
-  // First action should be the OK button.
+  // First action should be the cancel action.
   UIAlertAction* ok_action = alert_controller.actions[0];
-  EXPECT_NSEQ(l10n_util::GetNSString(IDS_APP_OK), ok_action.title);
+  EXPECT_NSEQ(@"Cancel", ok_action.title);
   EXPECT_EQ(UIAlertActionStyleCancel, ok_action.style);
 
-  // Second action should the Share button.
+  // Second action should be the default action.
   UIAlertAction* share_action = alert_controller.actions[1];
-  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_SHARE_PAGE_BUTTON_LABEL),
-              share_action.title);
+  EXPECT_NSEQ(@"Action", share_action.title);
   EXPECT_EQ(UIAlertActionStyleDefault, share_action.style);
   [coordinator stop];
 }

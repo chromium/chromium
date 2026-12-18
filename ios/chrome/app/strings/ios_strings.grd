@@ -5084,12 +5084,6 @@ You can restart anytime.
       <message name="IDS_IOS_LEVEL_UP_YOUR_TASKS" desc="Title for the tasks card displaying the user's available level-up tasks. [iOS only]">
         Your tasks
       </message>
-      <message name="IDS_IOS_LINK_TO_TEXT_ERROR_DESCRIPTION" desc="Description message in the alert dialog shown when link-to-text link generation failed. [iOS only]">
-        A link to the highlight can not be created.
-      </message>
-      <message name="IDS_IOS_LINK_TO_TEXT_ERROR_TITLE" desc="Title of the alert dialog shown when link-to-text link generation failed. [iOS only]">
-        Unable to create link
-      </message>
       <message name="IDS_IOS_LOCAL_ADDRESS_ACCESSIBILITY_LABEL" desc="Screenreader label when an address is saved only locally">
         Address saved only on this device
       </message>
@@ -8211,18 +8205,6 @@ Handoff must also be enabled in the General section of Settings, and your device
       <message name="IDS_IOS_SHARED_GROUP_USER_EDUCATION_SHEET_TITLE" desc="The subtitle of the half sheet displaying informations about the shared tab group">
             Everyone can make changes to your shared tab groups
       </message>
-      <message name="IDS_IOS_SHARED_HIGHLIGHT_LEARN_MORE" desc="An option in a menu which appears after a user taps on a highlighted passage in a web page. When selected, the user will be taken to a help article explaining how the highlighting feature works. [Length: 25em]">
-        Learn more…
-      </message>
-      <message name="IDS_IOS_SHARED_HIGHLIGHT_MENU_TITLE" desc="The title at the top of a menu which appears after a user taps on a highlighted passage in a web page.">
-        Highlighted text
-      </message>
-      <message name="IDS_IOS_SHARED_HIGHLIGHT_REMOVE" desc="An option in a menu which appears after a user taps on a highlighted passage in a web page. Selecting this option causes the passage to no longer be highlighted. [Length: 25em]">
-        Remove
-      </message>
-      <message name="IDS_IOS_SHARED_HIGHLIGHT_RESHARE" desc="An option in a menu which appears after a user taps on a highlighted passage in a web page. Selecting this option allows the user to share a link directly to the passage on which they tapped. [Length: 25em]">
-        Share highlight
-      </message>
       <message name="IDS_IOS_SHARED_TAB_GROUP_CONFIRMATION_DELETE_MESSAGE" desc="Message of the confirmation to delete a shared tab group in the action sheet.">
         Everyone will immediately lose access to the “<ph name="GROUP_NAME">$1<ex>Vacation</ex></ph>" tab group, and it will be deleted from all devices
       </message>
@@ -8315,9 +8297,6 @@ Handoff must also be enabled in the General section of Settings, and your device
       <message name="IDS_IOS_SHARE_KIT_SHARE_GROUP_TITLE" desc="The title for sharing a tab group.">
         Share "<ph name="GROUP_NAME">$1<ex>Vacation</ex></ph>" Tab Group
       </message>
-      <message name="IDS_IOS_SHARE_LINK_TO_TEXT" desc="Option that appears in the iOS Edit Menu when highlighting text (alongside options like Copy, Paste, and Share). When selected, this generates a special URL that will open the current page and jump to/highlight the user's current selection. The user will then have the chance to share this special URL through the normal iOS sharing menu.">
-        Create link
-      </message>
       <message name="IDS_IOS_SHARE_MENU_COPY" desc="Text label of the Copy action in the extension menu that copies the current URL to the pasteboard. [iOS only]">
         Copy
       </message>
@@ -8341,9 +8320,6 @@ Handoff must also be enabled in the General section of Settings, and your device
       </message>
       <message name="IDS_IOS_SHARE_MESSAGES_COMPLETE" desc="Message shown when message share has been sent. [Length: Unknown. Keep it short.] [iOS only]">
         Message sent.
-      </message>
-      <message name="IDS_IOS_SHARE_PAGE_BUTTON_LABEL" desc="Label of a button which will initiate a share flow for the current page. [iOS only]">
-        Share page…
       </message>
       <message name="IDS_IOS_SHARE_TO_CLIPBOARD_SUCCESS" desc="Message displayed when the copy link (in Share… menu) action has succeeded. [Length: 30em] [iOS only]">
         Link copied

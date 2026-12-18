@@ -137,7 +137,8 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records errors that caused text fragment selector generation to fail.
     Recorded for all the failed link generation runs. This histogram is a
-    superset of |SharedHighlights.LinkGenerated.Error.Requested|.
+    superset of |SharedHighlights.LinkGenerated.Error.Requested|. As of M162, no
+    longer recorded on iOS (the iOS Link to Text feature was deleted).
   </summary>
 </histogram>
 
@@ -156,8 +157,9 @@ chromium-metrics-reviews@google.com.
   <owner>jeffreycohen@chromium.org</owner>
   <owner>chrome-shared-highlighting@google.com</owner>
   <summary>
-    Time it took in millisecons for a failed text fragment selector generation
-    attempt.
+    Time it took in milliseconds for a failed text fragment selector generation
+    attempt. As of M162, no longer recorded on iOS (the iOS Link to Text feature
+    was deleted).
   </summary>
 </histogram>
 
@@ -177,7 +179,8 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-shared-highlighting@google.com</owner>
   <summary>
     How long it took in milliseconds to successfully generate text fragment
-    selector.
+    selector. As of M162, no longer recorded on iOS (the iOS Link to Text
+    feature was deleted).
   </summary>
 </histogram>
 
@@ -187,7 +190,8 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-shared-highlighting@google.com</owner>
   <summary>
     Indicates whether text fragment selector generation was successful for
-    {Requested}.
+    {Requested}. As of M162, no longer recorded on iOS (the iOS Link to Text
+    feature was deleted).
   </summary>
   <token key="Requested">
     <variant name="" summary="all generation cases"/>

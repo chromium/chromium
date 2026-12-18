@@ -173,7 +173,6 @@
 #import "ios/chrome/browser/shared/public/commands/search_engine_choice_commands.h"
 #import "ios/chrome/browser/shared/public/commands/send_tab_to_self_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
-#import "ios/chrome/browser/shared/public/commands/share_highlight_command.h"
 #import "ios/chrome/browser/shared/public/commands/shared_tab_group_last_tab_closed_alert_command.h"
 #import "ios/chrome/browser/shared/public/commands/shared_tab_group_last_tab_closed_alert_commands.h"
 #import "ios/chrome/browser/shared/public/commands/sync_presenter_commands.h"
@@ -882,23 +881,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
                                                      browser:_browser
                                                       params:params
                                                   sourceItem:originView];
-  _sharingCoordinator.delegate = self;
-  [_sharingCoordinator start];
-}
-
-- (void)showShareSheetForHighlight:(ShareHighlightCommand*)command {
-  SharingParams* params =
-      [SharingParams paramsForHighlightWithURL:command.URL
-                                         title:command.title
-                                  selectedText:command.selectedText];
-
-  [self stopSharingSheet];
-  _sharingCoordinator = [[SharingCoordinator alloc]
-      initWithBaseViewController:_baseViewController
-                         browser:_browser
-                          params:params
-                      sourceView:command.sourceView
-                      sourceRect:command.sourceRect];
   _sharingCoordinator.delegate = self;
   [_sharingCoordinator start];
 }

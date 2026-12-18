@@ -8859,11 +8859,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "shared-highlighting-ios",
-    "owners": ["tmartino@chromium.org"],
-    "expiry_milestone": 101
-  },
-  {
     "name": "shimless-rma-flexible-serial-number-name",
     "owners": [
       "jeffulin@google.com",

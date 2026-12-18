@@ -5,7 +5,6 @@
 #ifndef COMPONENTS_SHARED_HIGHLIGHTING_CORE_COMMON_SHARED_HIGHLIGHTING_METRICS_H_
 #define COMPONENTS_SHARED_HIGHLIGHTING_CORE_COMMON_SHARED_HIGHLIGHTING_METRICS_H_
 
-#include "base/time/time.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/gurl.h"
@@ -148,12 +147,6 @@ void LogTextFragmentMatchRate(int matches, int text_fragments);
 // Records the total |count| of text fragment selectors in the URL param.
 void LogTextFragmentSelectorCount(int count);
 
-// Records the latency for successfully generating a link.
-void LogGenerateSuccessLatency(base::TimeDelta latency);
-
-// Records the latency for failing to generate a link.
-void LogGenerateErrorLatency(base::TimeDelta latency);
-
 // Records the outcome of link to text reshare attempt.
 void LogLinkToTextReshareStatus(LinkToTextReshareStatus status);
 
@@ -180,30 +173,14 @@ void LogLinkOpenedUkmEvent(ukm::UkmRecorder* recorder,
                            bool success);
 
 // Records a UKM event for successfully generating a link with text fragments.
-// |source_id| refers to the current frame, and this function will record using
-// the static Recorder. This API can only be used when calling from the browser
-// process, otherwise no event will be recorded.
-void LogLinkGeneratedSuccessUkmEvent(ukm::SourceId source_id);
-
-// Records a UKM event for successfully generating a link with text fragments.
 // |source_id| refers to the current frame. This function will record using the
-// given custom |recorder|. Prefer this API when calling from a process other
-// than the browser process.
+// given custom |recorder|.
 void LogLinkGeneratedSuccessUkmEvent(ukm::UkmRecorder* recorder,
                                      ukm::SourceId source_id);
 
 // Records a UKM event for failing to generate a link with text fragments.
 // |source_id| refers to the current frame and |reason| highlights the cause of
-// the failure. This function will record using the static Recorder. This API
-// can only be used when calling from the browser process, otherwise no event
-// will be recorded.
-void LogLinkGeneratedErrorUkmEvent(ukm::SourceId source_id,
-                                   LinkGenerationError reason);
-
-// Records a UKM event for failing to generate a link with text fragments.
-// |source_id| refers to the current frame and |reason| highlights the cause of
 // the failure. This function will record using the given custom |recorder|.
-// Prefer this API when calling from a process other than the browser process.
 void LogLinkGeneratedErrorUkmEvent(ukm::UkmRecorder* recorder,
                                    ukm::SourceId source_id,
                                    LinkGenerationError reason);

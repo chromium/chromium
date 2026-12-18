@@ -5,11 +5,9 @@
 #import "ios/chrome/browser/browser_content/ui_bundled/edit_menu_app_interface.h"
 
 #import "base/apple/foundation_util.h"
-#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/chrome_test_util.h"
 #import "ios/chrome/test/app/tab_test_util.h"
 #import "ios/testing/earl_grey/earl_grey_app.h"
-#import "ui/base/l10n/l10n_util.h"
 
 namespace {
 
@@ -121,12 +119,6 @@ NSDictionary* ExtractMenuElements(UIView* view,
       grey_allOf(grey_ancestor(contextMenu), contextMenuButton,
                  grey_accessibilityLabel(accessibilityLabel), nil);
   return actionButton;
-}
-
-+ (id<GREYMatcher>)editMenuLinkToTextButtonMatcher {
-  return [EditMenuAppInterface
-      editMenuActionWithAccessibilityLabel:l10n_util::GetNSString(
-                                               IDS_IOS_SHARE_LINK_TO_TEXT)];
 }
 
 + (id<GREYMatcher>)editMenuCopyButtonMatcher {

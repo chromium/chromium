@@ -76,7 +76,6 @@ source_set("model") {
     "//ios/chrome/browser/intelligence/bwg/model:tab_helper",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/language/model",
-    "//ios/chrome/browser/link_to_text/model",
     "//ios/chrome/browser/optimization_guide/model",
     "//ios/chrome/browser/overlays/model",
     "//ios/chrome/browser/shared/model/application_context",

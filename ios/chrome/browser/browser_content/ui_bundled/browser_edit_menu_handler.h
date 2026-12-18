@@ -16,9 +16,6 @@
 // The delegate to handle Explain With Gemini button selection.
 @property(nonatomic, weak) id<EditMenuBuilder> explainWithGeminiDelegate;
 
-// The delegate to handle link to text button selection.
-@property(nonatomic, weak) id<EditMenuBuilder> linkToTextDelegate;
-
 // The delegate to handle Partial Translate button selection.
 @property(nonatomic, weak) id<EditMenuBuilder> partialTranslateDelegate;
 

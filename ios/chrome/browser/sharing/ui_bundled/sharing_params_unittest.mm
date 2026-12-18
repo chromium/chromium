@@ -17,7 +17,6 @@ namespace {
 
 constexpr char kExpectedChromeAppStoreUrl[] =
     "https://apps.apple.com/app/id535886823?pt=9008&ct=iosChromeShare&mt=8";
-constexpr char kHighlightUrl[] = "https://example.com/#:~:text=hello";
 
 }  // namespace
 
@@ -35,23 +34,4 @@ TEST_F(SharingParamsTest, ParamsForSharingChrome) {
               l10n_util::GetNSString(IDS_IOS_OVERFLOW_MENU_SHARE_CHROME_TITLE));
   EXPECT_NSEQ(params.additionalText,
               l10n_util::GetNSString(IDS_IOS_OVERFLOW_MENU_SHARE_CHROME_DESC));
-}
-
-// Tests that `+paramsForHighlightWithURL:title:selectedText:` configures the
-// URL, title, selected text, and SharedHighlight scenario.
-TEST_F(SharingParamsTest, ParamsForHighlight) {
-  GURL url(kHighlightUrl);
-  NSString* title = @"Example Title";
-  NSString* selected_text = @"hello";
-
-  SharingParams* params =
-      [SharingParams paramsForHighlightWithURL:url
-                                         title:title
-                                  selectedText:selected_text];
-
-  EXPECT_EQ(params.scenario, SharingScenario::SharedHighlight);
-  ASSERT_EQ(params.URLs.count, 1u);
-  EXPECT_EQ(params.URLs[0].URL, url);
-  EXPECT_NSEQ(params.URLs[0].title, title);
-  EXPECT_NSEQ(params.additionalText, selected_text);
 }

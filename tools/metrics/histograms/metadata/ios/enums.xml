@@ -832,7 +832,7 @@ chromium-metrics-reviews@google.com.
   <int value="21" label="NativeSpeakMore"/>
   <int value="22" label="NativePause"/>
   <int value="23" label="NativeShare"/>
-  <int value="24" label="ChromeLinkToText"/>
+  <int value="24" label="(Obsolete) ChromeLinkToText"/>
   <int value="25" label="ChromePartialTranslate"/>
   <int value="26" label="CommandOther"/>
   <int value="27" label="SearchWeb"/>
@@ -2856,19 +2856,6 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(//ios/chrome/browser/level_up/model/task_types.h:LevelUpTaskType) -->
-
-<enum name="LinkToTextShouldOfferResult">
-  <int value="0" label="Success"/>
-  <int value="1" label="Rejected in JavaScript (deprecated)"/>
-  <int value="2" label="Blocklisted"/>
-  <int value="3" label="Unable to invoke JavaScript"/>
-  <int value="4" label="Web layer task timeout (deprecated)"/>
-  <int value="5" label="Dispatched timeout (deprecated)"/>
-  <int value="6" label="Selection empty"/>
-  <int value="7" label="User editing"/>
-  <int value="8" label="Text Input view not found"/>
-  <int value="9" label="Success, with lower certainty"/>
-</enum>
 
 <enum name="MediaAPIParams">
   <int value="0" label="Unknown"/>

@@ -34,9 +34,6 @@
 + (id<GREYMatcher>)contextMenuActionWithAccessibilityLabel:
     (NSString*)accessibilityLabel;
 
-// Returns a matcher for the Link to Text button in the Edit Menu.
-+ (id<GREYMatcher>)editMenuLinkToTextButtonMatcher;
-
 // Returns a matcher for the Copy button in the Edit Menu.
 + (id<GREYMatcher>)editMenuCopyButtonMatcher;
 

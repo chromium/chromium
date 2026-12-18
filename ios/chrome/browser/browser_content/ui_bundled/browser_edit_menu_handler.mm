@@ -8,8 +8,6 @@
 
 - (void)buildEditMenuWithBuilder:(id<UIMenuBuilder>)builder
                       inWebState:(web::WebState*)webState {
-  [self.linkToTextDelegate buildEditMenuWithBuilder:builder
-                                         inWebState:webState];
   [self.searchWithDelegate buildEditMenuWithBuilder:builder
                                          inWebState:webState];
   [self.explainWithGeminiDelegate buildEditMenuWithBuilder:builder

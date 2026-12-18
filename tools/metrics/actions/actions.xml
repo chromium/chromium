@@ -35331,24 +35331,6 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
-<action name="SharedHighlights.LinkGenerated.Error.OK">
-  <owner>seblalancette@chromium.org</owner>
-  <owner>chrome-shared-highlighting@google.com</owner>
-  <description>
-    User pressed the 'OK' button on the Link Generation Error Alert dialog (iOS
-    only).
-  </description>
-</action>
-
-<action name="SharedHighlights.LinkGenerated.Error.SharePage">
-  <owner>seblalancette@chromium.org</owner>
-  <owner>chrome-shared-highlighting@google.com</owner>
-  <description>
-    User pressed the 'Share Page...' button on the Link Generation Error Alert
-    dialog (iOS only).
-  </description>
-</action>
-
 <action name="SharingHubAndroid.CopyGifSelected">
   <owner>sophey@chromium.org</owner>
   <owner>src/components/send_tab_to_self/OWNERS</owner>

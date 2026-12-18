@@ -33,10 +33,6 @@ std::optional<CGRect> ParseRectImpl(const DictType& dict) {
 
 namespace shared_highlighting {
 
-BOOL IsValidDictValue(const base::Value* value) {
-  return value && value->is_dict() && !value->GetDict().empty();
-}
-
 std::optional<CGRect> ParseRect(const base::DictValue* dict) {
   if (!dict) {
     return std::nullopt;
@@ -46,19 +42,6 @@ std::optional<CGRect> ParseRect(const base::DictValue* dict) {
 
 std::optional<CGRect> ParseRect(const web::ScriptMessageDictValue& dict) {
   return ParseRectImpl(dict);
-}
-
-std::optional<GURL> ParseURL(const std::string* url_value) {
-  if (!url_value) {
-    return std::nullopt;
-  }
-
-  GURL url(*url_value);
-  if (!url.is_empty() && url.is_valid()) {
-    return url;
-  }
-
-  return std::nullopt;
 }
 
 CGRect ConvertToBrowserRect(CGRect web_view_rect, web::WebState* web_state) {

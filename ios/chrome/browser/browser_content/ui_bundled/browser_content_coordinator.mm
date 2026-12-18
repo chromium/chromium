@@ -21,8 +21,6 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/intelligence/explain_with_gemini/coordinator/explain_with_gemini_mediator.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/link_to_text/model/link_to_text_payload.h"
-#import "ios/chrome/browser/link_to_text/ui_bundled/link_to_text_mediator.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_container_coordinator.h"
 #import "ios/chrome/browser/partial_translate/ui_bundled/partial_translate_mediator.h"
@@ -37,7 +35,6 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
-#import "ios/chrome/browser/shared/public/commands/activity_service_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -74,8 +71,6 @@
   PartialTranslateMediator* _partialTranslateMediator;
   // The mediator used to configure the BrowserContentConsumer.
   BrowserContentMediator* _mediator;
-  // The mediator used for the Link to Text feature.
-  LinkToTextMediator* _linkToTextMediator;
   // The mediator used for the Explain With Gemini feature.
   ExplainWithGeminiMediator* _explainWithGeminiMediator;
   // The builder for updating the edit menu according to enterprise Data
@@ -111,13 +106,7 @@
                              browser:browser
                             modality:OverlayModality::kWebContentArea];
 
-  _linkToTextMediator = [[LinkToTextMediator alloc] init];
-  _linkToTextMediator.alertDelegate = self;
-  _linkToTextMediator.activityServiceHandler = HandlerForProtocol(
-      browser->GetCommandDispatcher(), ActivityServiceCommands);
-
   _browserEditMenuHandler = [[BrowserEditMenuHandler alloc] init];
-  _browserEditMenuHandler.linkToTextDelegate = _linkToTextMediator;
 
   PrefService* prefService = profile->GetOriginalProfile()->GetPrefs();
 
@@ -228,7 +217,6 @@
   self.viewController = nil;
   [_mediator disconnect];
   _mediator = nil;
-  _linkToTextMediator = nil;
   _partialTranslateMediator = nil;
   _searchWithMediator = nil;
   [super stop];

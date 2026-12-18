@@ -17,7 +17,7 @@ enum class SharingScenario {
   BookmarkEntry = 4,
   MostVisitedEntry = 5,
   RecentTabsEntry = 6,
-  SharedHighlight = 7,
+  // SharedHighlight = 7,  // Deprecated.
   TabGridItem = 8,
   TabGridSelectionMode = 9,
   ShareChrome = 10,

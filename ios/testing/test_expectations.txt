@@ -393,8 +393,6 @@ crbug.com/521729379 [ Device iOS18 ] ZZZ_HttpsOnlyModeTestCase/test_BadHTTPS_GoB
 crbug.com/521729379 [ Device iOS18 ] ZZZ_HttpsUpgradesTestCase/test_BadHTTPS_GoBackToAllowlistedSite [ Pass Failure ]
 crbug.com/521729379 [ Device iOS18 ] ZZZ_HttpsOnlyModeTestCase/test_SlowHTTPS_GoBackToAllowlistedSite [ Pass Failure ]
 crbug.com/521729379 [ Device iOS18 ] ZZZ_HttpsUpgradesTestCase/test_SlowHTTPS_GoBackToAllowlistedSite [ Pass Failure ]
-crbug.com/1403831 LinkToTextTestCase/testGenerateLinkForSimpleText [ Failure ]
-crbug.com/386205292 LinkToTextTestCase/testInputDisablesGenerateLink [ Pass Failure ]
 crbug.com/342245057 PermissionsTestCase/testAllowAndBlockCameraPermission [ Pass Failure ]
 crbug.com/342245057 PermissionsTestCase/testAllowAndBlockCameraAndMicrophonePermissions [ Pass Failure ]
 crbug.com/342245057 PermissionsTestCase/testTogglePermissionsInIncognito [ Pass Failure ]

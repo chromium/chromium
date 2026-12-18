@@ -88,16 +88,6 @@ void LogTextFragmentSelectorCount(int count) {
   base::UmaHistogramCounts100("TextFragmentAnchor.SelectorCount", count);
 }
 
-void LogGenerateSuccessLatency(base::TimeDelta latency) {
-  base::UmaHistogramTimes("SharedHighlights.LinkGenerated.TimeToGenerate",
-                          latency);
-}
-
-void LogGenerateErrorLatency(base::TimeDelta latency) {
-  base::UmaHistogramTimes("SharedHighlights.LinkGenerated.Error.TimeToGenerate",
-                          latency);
-}
-
 void LogLinkToTextReshareStatus(LinkToTextReshareStatus status) {
   base::UmaHistogramEnumeration("SharedHighlights.ObtainReshareLink.Status",
                                 status);
@@ -122,10 +112,6 @@ void LogLinkOpenedUkmEvent(ukm::UkmRecorder* recorder,
   }
 }
 
-void LogLinkGeneratedSuccessUkmEvent(ukm::SourceId source_id) {
-  LogLinkGeneratedSuccessUkmEvent(ukm::UkmRecorder::Get(), source_id);
-}
-
 void LogLinkGeneratedSuccessUkmEvent(ukm::UkmRecorder* recorder,
                                      ukm::SourceId source_id) {
   DCHECK(recorder);
@@ -134,11 +120,6 @@ void LogLinkGeneratedSuccessUkmEvent(ukm::UkmRecorder* recorder,
         .SetSuccess(true)
         .Record(recorder);
   }
-}
-
-void LogLinkGeneratedErrorUkmEvent(ukm::SourceId source_id,
-                                   LinkGenerationError reason) {
-  LogLinkGeneratedErrorUkmEvent(ukm::UkmRecorder::Get(), source_id, reason);
 }
 
 void LogLinkGeneratedErrorUkmEvent(ukm::UkmRecorder* recorder,

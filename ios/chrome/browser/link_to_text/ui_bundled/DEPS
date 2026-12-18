@@ -1,6 +1,0 @@
-include_rules = [
-  # keep-sorted start
-  "+ios/chrome/browser/browser_content/model",
-  "+ios/chrome/browser/browser_content/ui_bundled/edit_menu_alert_delegate.h",
-  # keep-sorted end
-]

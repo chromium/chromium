@@ -6,8 +6,6 @@ source_set("ios") {
   sources = [
     "parsing_utils.h",
     "parsing_utils.mm",
-    "shared_highlighting_constants.h",
-    "shared_highlighting_constants.mm",
   ]
 
   deps = [
@@ -15,7 +13,6 @@ source_set("ios") {
     "//ios/web/public",
     "//ios/web/public/js_messaging",
     "//ios/web/public/ui",
-    "//url",
   ]
 }
 
@@ -27,6 +24,5 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//ios/web/public/js_messaging",
     "//testing/gtest",
-    "//url",
   ]
 }

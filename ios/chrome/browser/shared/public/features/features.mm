@@ -43,8 +43,6 @@ bool IsHideToolbarEnabled() {
   return base::FeatureList::IsEnabled(kHideToolbar);
 }
 
-BASE_FEATURE(kSharedHighlightingIOS, base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kIOSBrowserEditMenuMetrics, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kIOSLevelUp, base::FEATURE_DISABLED_BY_DEFAULT);

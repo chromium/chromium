@@ -415,8 +415,6 @@ SymbolInfo InfoForSymbol(Symbol symbol) {
       return {@"questionmark.circle", SymbolType::kSystem};
     case SymbolHideAction:
       return {@"eye.slash", SymbolType::kSystem};
-    case SymbolHighlighter:
-      return {@"highlighter", SymbolType::kSystem};
     case SymbolHistory:
       return {@"clock.arrow.circlepath", SymbolType::kSystem};
     case SymbolHome:

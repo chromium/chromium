@@ -201,10 +201,10 @@ TEST_F(SharedHighlightingMetricsTest, LinkOpenedUkmCustomRecorder) {
 }
 
 TEST_F(SharedHighlightingMetricsTest, LinkGeneratedUkmSuccess) {
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  ukm::TestUkmRecorder ukm_recorder;
   ukm::SourceId source_id = 1;
 
-  LogLinkGeneratedSuccessUkmEvent(source_id);
+  LogLinkGeneratedSuccessUkmEvent(&ukm_recorder, source_id);
 
   auto entries = ukm_recorder.GetEntriesByName(
       ukm::builders::SharedHighlights_LinkGenerated::kEntryName);
@@ -216,11 +216,11 @@ TEST_F(SharedHighlightingMetricsTest, LinkGeneratedUkmSuccess) {
 }
 
 TEST_F(SharedHighlightingMetricsTest, LinkGeneratedUkmError) {
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  ukm::TestUkmRecorder ukm_recorder;
   ukm::SourceId source_id = 1;
   LinkGenerationError error = LinkGenerationError::kEmptySelection;
 
-  LogLinkGeneratedErrorUkmEvent(source_id, error);
+  LogLinkGeneratedErrorUkmEvent(&ukm_recorder, source_id, error);
 
   auto entries = ukm_recorder.GetEntriesByName(
       ukm::builders::SharedHighlights_LinkGenerated::kEntryName);
@@ -233,9 +233,9 @@ TEST_F(SharedHighlightingMetricsTest, LinkGeneratedUkmError) {
 }
 
 TEST_F(SharedHighlightingMetricsTest, LinkGeneratedUkmSuccessInvalidSourceId) {
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  ukm::TestUkmRecorder ukm_recorder;
 
-  LogLinkGeneratedSuccessUkmEvent(ukm::kInvalidSourceId);
+  LogLinkGeneratedSuccessUkmEvent(&ukm_recorder, ukm::kInvalidSourceId);
 
   auto entries = ukm_recorder.GetEntriesByName(
       ukm::builders::SharedHighlights_LinkGenerated::kEntryName);
@@ -260,26 +260,6 @@ TEST_F(SharedHighlightingMetricsTest, LinkGeneratedUkmCustomRecorder) {
   auto custom_entries = custom_ukm_recorder.GetEntriesByName(
       ukm::builders::SharedHighlights_LinkGenerated::kEntryName);
   EXPECT_EQ(2U, custom_entries.size());
-}
-
-// Tests that link generation success latency logs to the right histogram.
-TEST_F(SharedHighlightingMetricsTest, LinkGeneratedSuccessLatency) {
-  base::TimeDelta test_delta = base::Milliseconds(2000);
-
-  LogGenerateSuccessLatency(test_delta);
-
-  histogram_tester_.ExpectTimeBucketCount(
-      "SharedHighlights.LinkGenerated.TimeToGenerate", test_delta, 1);
-}
-
-// Tests that link generation failure latency logs to the right histogram.
-TEST_F(SharedHighlightingMetricsTest, LinkGeneratedErrorLatency) {
-  base::TimeDelta test_delta = base::Milliseconds(2000);
-
-  LogGenerateErrorLatency(test_delta);
-
-  histogram_tester_.ExpectTimeBucketCount(
-      "SharedHighlights.LinkGenerated.Error.TimeToGenerate", test_delta, 1);
 }
 
 // Tests all the metrics that need to be recorded in case of a failure.

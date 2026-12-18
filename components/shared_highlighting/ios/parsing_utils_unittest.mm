@@ -83,20 +83,4 @@ TEST_F(ParsingUtilsTest, ParseRectFromScriptMessageDictValue) {
   }
 }
 
-// Tests for the ParseURL utility function.
-TEST_F(ParsingUtilsTest, ParseURL) {
-  EXPECT_FALSE(ParseURL(nil).has_value());
-
-  std::string empty_str = "";
-  EXPECT_FALSE(ParseURL(&empty_str).has_value());
-
-  std::string invalid_url_str = "abcd";
-  EXPECT_FALSE(ParseURL(&invalid_url_str).has_value());
-
-  std::string valid_url_str = "https://www.example.com/";
-  std::optional<GURL> valid_url = ParseURL(&valid_url_str);
-  EXPECT_TRUE(valid_url.has_value());
-  EXPECT_EQ(GURL(valid_url_str).spec(), valid_url.value().spec());
-}
-
 }  // namespace shared_highlighting

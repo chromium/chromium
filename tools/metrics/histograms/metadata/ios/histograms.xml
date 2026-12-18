@@ -5184,16 +5184,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="IOS.LinkToText.ShouldOfferResult"
-    enum="LinkToTextShouldOfferResult" expires_after="2023-09-03">
-  <owner>tmartino@chromium.org</owner>
-  <owner>seblalancette@chromium.org</owner>
-  <summary>
-    The result of conditional disable/enable checking for the Link to Text
-    feature, including granular failure reasons when the feature is not offered.
-  </summary>
-</histogram>
-
 <histogram name="IOS.LocationBar.Badge{State}" enum="IOSLocationBarBadgeType"
     expires_after="2027-06-13">
   <owner>joemerramos@google.com</owner>

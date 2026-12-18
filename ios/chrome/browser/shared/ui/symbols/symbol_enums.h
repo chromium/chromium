@@ -224,7 +224,6 @@ typedef NS_ENUM(NSInteger, Symbol) {
   SymbolGlobeAmericas,
   SymbolHelp,
   SymbolHideAction,
-  SymbolHighlighter,
   SymbolHistory,
   SymbolHome,
   SymbolHourglass,

@@ -1823,12 +1823,6 @@ inline constexpr char kSendTabToSelfEnhancedHandoffDescription[] =
     "Enables an enhanced version of Send Tab To Self that propagates more "
     "information, such as form fields, and updates various UIs.";
 
-inline constexpr char kSharedHighlightingIOSName[] =
-    "Enable Shared Highlighting features";
-inline constexpr char kSharedHighlightingIOSDescription[] =
-    "Adds a Link to Text option in the Edit Menu which generates URLs with a "
-    "text fragment.";
-
 inline constexpr char kShowAutofillTypePredictionsName[] =
     "Show Autofill predictions";
 inline constexpr char kShowAutofillTypePredictionsDescription[] =

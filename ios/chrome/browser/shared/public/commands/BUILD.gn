@@ -92,8 +92,6 @@ source_set("commands") {
     "send_tab_to_self_commands.h",
     "settings_commands.h",
     "share_download_overlay_commands.h",
-    "share_highlight_command.h",
-    "share_highlight_command.mm",
     "show_signin_command.h",
     "show_signin_command.mm",
     "snackbar_commands.h",

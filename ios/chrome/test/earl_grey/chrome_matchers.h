@@ -492,9 +492,6 @@ id<GREYMatcher> SearchBar();
 // Returns a matcher for the system selection callout.
 id<GREYMatcher> SystemSelectionCallout();
 
-// Returns a matcher for the Link to text button in the edit menu.
-id<GREYMatcher> SystemSelectionCalloutLinkToTextButton();
-
 // Returns a matcher for the copy button on the system selection callout.
 id<GREYMatcher> SystemSelectionCalloutCopyButton();
 

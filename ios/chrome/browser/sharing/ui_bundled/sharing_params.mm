@@ -30,15 +30,6 @@ constexpr char kChromeAppStoreUrl[] =
                           scenario:SharingScenario::ShareChrome];
 }
 
-+ (instancetype)paramsForHighlightWithURL:(const GURL&)URL
-                                    title:(NSString*)title
-                             selectedText:(NSString*)selectedText {
-  return [[self alloc] initWithURL:URL
-                             title:title
-                    additionalText:selectedText
-                          scenario:SharingScenario::SharedHighlight];
-}
-
 - (instancetype)initWithScenario:(SharingScenario)scenario {
   if ((self = [super init])) {
     _scenario = scenario;
