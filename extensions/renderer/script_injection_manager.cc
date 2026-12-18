@@ -314,7 +314,7 @@ void ScriptInjectionManager::RemoveObserver(RFOHelper* helper) {
 void ScriptInjectionManager::InvalidateForFrame(content::RenderFrame* frame) {
   // If the frame invalidated is the frame being injected into, we need to
   // note it.
-  active_injection_frames_.erase(frame);
+  active_injection_frames_.erase(frame->GetWebFrame()->GetLocalFrameToken());
 
   std::erase_if(pending_injections_,
                 [&frame](const std::unique_ptr<ScriptInjection>& injection) {
@@ -383,15 +383,17 @@ void ScriptInjectionManager::InjectScripts(content::RenderFrame* frame,
   user_script_set_manager_->GetAllInjections(&frame_injections, frame, tab_id,
                                              run_location);
 
+  const blink::LocalFrameToken frame_token =
+      frame->GetWebFrame()->GetLocalFrameToken();
   // Note that we are running in |frame|.
-  active_injection_frames_.insert(frame);
+  active_injection_frames_.insert(frame_token);
 
   ScriptsRunInfo scripts_run_info(frame, run_location);
 
   for (auto iter = frame_injections.begin(); iter != frame_injections.end();) {
     // It's possible for the frame to be invalidated in the course of injection
     // (if a script removes its own frame, for example). If this happens, abort.
-    if (!active_injection_frames_.contains(frame)) {
+    if (!active_injection_frames_.contains(frame_token)) {
       break;
     }
     std::unique_ptr<ScriptInjection> injection(std::move(*iter));
@@ -400,7 +402,7 @@ void ScriptInjectionManager::InjectScripts(content::RenderFrame* frame,
   }
 
   // We are done running in the frame.
-  active_injection_frames_.erase(frame);
+  active_injection_frames_.erase(frame_token);
 
   scripts_run_info.LogRun(activity_logging_enabled_);
 }

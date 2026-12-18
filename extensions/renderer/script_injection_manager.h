@@ -22,6 +22,7 @@
 #include "extensions/common/user_script.h"
 #include "extensions/renderer/script_injection.h"
 #include "extensions/renderer/user_script_set_manager.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 
 namespace blink {
 class WebLocalFrame;
@@ -124,8 +125,10 @@ class ScriptInjectionManager : public UserScriptSetManager::Observer {
   // RunLocation of the frame corresponds to the last location that has ran.
   FrameStatusMap frame_statuses_;
 
-  // The frames currently being injected into, so long as that frame is valid.
-  std::set<raw_ptr<content::RenderFrame>> active_injection_frames_;
+  // The frames currently being injected into, so long as each frame is valid.
+  // Keyed by token rather than raw_ptr because a frame may be destroyed during
+  // injection.
+  std::set<blink::LocalFrameToken> active_injection_frames_;
 
   // The collection of RFOHelpers.
   std::vector<std::unique_ptr<RFOHelper>> rfo_helpers_;
