@@ -34,7 +34,6 @@
 #include "components/optimization_guide/core/model_execution/on_device_model_download_progress_manager.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
-#include "components/optimization_guide/proto/android_solution_config.pb.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "components/optimization_guide/proto/model_quality_metadata.pb.h"
 #include "components/optimization_guide/proto/on_device_model_execution_config.pb.h"
@@ -611,30 +610,19 @@ ModelBrokerAndroid::~ModelBrokerAndroid() = default;
 // TODO(crbug.com/585296921): Move manifest loading, fallback selection, and
 // policy handling into an AndroidManifestMonitor.
 void ModelBrokerAndroid::OnManifestReady(base::FilePath directory) {
-  manifest_task_runner_->PostTaskAndReplyWithResult(
-      FROM_HERE, base::BindOnce(&AndroidManifest::Load, std::move(directory)),
+  AndroidManifest::Load(
+      *manifest_task_runner_, directory,
       base::BindOnce(&ModelBrokerAndroid::OnComponentManifestLoaded,
                      weak_ptr_factory_.GetWeakPtr()));
 }
 
 void ModelBrokerAndroid::OnComponentManifestLoaded(
-    base::expected<proto::AndroidSolutionConfig, AndroidManifest::LoadResult>
-        config) {
-  if (!config) {
+    base::expected<AndroidManifest, AndroidManifest::LoadResult> manifest) {
+  if (!manifest) {
     // kSuccess is a histogram result, not a valid error, so error() should
     // never return kSuccess.
-    CHECK_NE(config.error(), AndroidManifest::LoadResult::kSuccess);
+    CHECK_NE(manifest.error(), AndroidManifest::LoadResult::kSuccess);
   }
-
-  // Propagate load errors without constructing a manifest.
-  base::expected<AndroidManifest, AndroidManifest::LoadResult> manifest =
-      std::move(config).transform(
-          [](proto::AndroidSolutionConfig loaded_config) {
-            AndroidManifest::ConfigMap configs;
-            configs.emplace(ToUseCaseName(mojom::OnDeviceFeature::kSummarize),
-                            std::move(loaded_config));
-            return AndroidManifest::CreateFromComponent(std::move(configs));
-          });
 
   base::UmaHistogramEnumeration(
       "OptimizationGuide.ModelExecution.AndroidManifestLoadResult",

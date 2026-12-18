@@ -11,7 +11,11 @@
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/strings/strcat.h"
+#include "base/task/task_runner.h"
 #include "base/types/expected.h"
 #include "components/optimization_guide/core/model_execution/configs/summarize_solution_config.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
@@ -74,8 +78,18 @@ AndroidManifest::AndroidManifest(AndroidManifest&&) = default;
 AndroidManifest& AndroidManifest::operator=(AndroidManifest&&) = default;
 AndroidManifest::~AndroidManifest() = default;
 
-base::expected<proto::AndroidSolutionConfig, AndroidManifest::LoadResult>
-AndroidManifest::Load(const base::FilePath& directory) {
+void AndroidManifest::Load(
+    base::TaskRunner& task_runner,
+    const base::FilePath& directory,
+    base::OnceCallback<void(base::expected<AndroidManifest, LoadResult>)>
+        callback) {
+  task_runner.PostTaskAndReplyWithResult(
+      FROM_HERE, base::BindOnce(&AndroidManifest::LoadOnBackground, directory),
+      std::move(callback));
+}
+
+base::expected<AndroidManifest, AndroidManifest::LoadResult>
+AndroidManifest::LoadOnBackground(const base::FilePath& directory) {
   if (directory.empty()) {
     return base::unexpected(LoadResult::kReadFailed);
   }
@@ -97,7 +111,10 @@ AndroidManifest::Load(const base::FilePath& directory) {
       proto::MODEL_EXECUTION_FEATURE_SUMMARIZE) {
     return base::unexpected(LoadResult::kFeatureMismatch);
   }
-  return config;
+  AndroidManifest manifest = CreateFromBuiltin();
+  manifest.component_configs_.emplace(
+      ToUseCaseName(mojom::OnDeviceFeature::kSummarize), std::move(config));
+  return manifest;
 }
 
 AndroidManifest AndroidManifest::CreateFromBuiltin() {
@@ -109,14 +126,6 @@ AndroidManifest AndroidManifest::CreateFromBuiltin() {
   return manifest;
 }
 
-AndroidManifest AndroidManifest::CreateFromComponent(
-    ConfigMap component_configs) {
-  // Keep built-in fallbacks for missing or incompatible component configs.
-  auto manifest = CreateFromBuiltin();
-  manifest.component_configs_ = std::move(component_configs);
-  return manifest;
-}
-
 AndroidManifest::FeatureRoutingConfigMap
 AndroidManifest::GetFeatureRoutingConfigs() {
   FeatureRoutingConfigMap configs;
@@ -124,6 +133,13 @@ AndroidManifest::GetFeatureRoutingConfigs() {
                   MakeFeatureRoutingConfig<proto::SummarizerFeatureConfig>(
                       mojom::OnDeviceFeature::kSummarize));
   return configs;
+}
+
+AndroidManifest AndroidManifest::CreateManifestForTesting(
+    ConfigMap component_configs) {
+  AndroidManifest manifest = CreateFromBuiltin();
+  manifest.component_configs_ = std::move(component_configs);
+  return manifest;
 }
 
 AndroidManifest::SelectedConfig AndroidManifest::SelectConfig(

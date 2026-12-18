@@ -19,7 +19,6 @@
 #include "components/optimization_guide/core/model_execution/model_broker_impl.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/usage_tracker.h"
-#include "components/optimization_guide/proto/android_solution_config.pb.h"
 #include "components/optimization_guide/proto/model_execution.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -134,8 +133,7 @@ class ModelBrokerAndroid final : public OnDeviceCapability,
 
   void OnManifestReady(base::FilePath directory);
   void OnComponentManifestLoaded(
-      base::expected<proto::AndroidSolutionConfig, AndroidManifest::LoadResult>
-          config);
+      base::expected<AndroidManifest, AndroidManifest::LoadResult> manifest);
 
   const raw_ref<PrefService> local_state_;
 

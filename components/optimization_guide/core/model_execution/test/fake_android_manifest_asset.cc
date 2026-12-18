@@ -28,7 +28,7 @@ void FakeAndroidManifestAsset::AddAndroidSolutionConfig(
 }
 
 AndroidManifest FakeAndroidManifestAsset::CreateManifest() const {
-  return AndroidManifest::CreateFromComponent(configs_);
+  return AndroidManifest::CreateManifestForTesting(configs_);
 }
 
 }  // namespace optimization_guide

@@ -10,12 +10,17 @@
 
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/token.h"
 #include "base/types/expected.h"
 #include "components/optimization_guide/proto/android_solution_config.pb.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom-forward.h"
+
+namespace base {
+class TaskRunner;
+}  // namespace base
 
 namespace on_device_model {
 struct AICoreModelSpec;
@@ -71,18 +76,20 @@ class AndroidManifest {
   AndroidManifest& operator=(AndroidManifest&&);
   ~AndroidManifest();
 
-  // Reads and validates the component config from an installed directory.
-  static base::expected<proto::AndroidSolutionConfig, LoadResult> Load(
-      const base::FilePath& directory);
-
+  // Reads the component config on `task_runner` and invokes `callback` on the
+  // calling sequence. Adds no ordering guarantees beyond `task_runner`, so
+  // callers that require ordered loads should pass a `SequencedTaskRunner`.
+  static void Load(
+      base::TaskRunner& task_runner,
+      const base::FilePath& directory,
+      base::OnceCallback<void(base::expected<AndroidManifest, LoadResult>)>
+          callback);
   static AndroidManifest CreateFromBuiltin();
-  // Creates a manifest using component configs, with built-in fallbacks for
-  // use cases omitted from component configs or incompatible with the model.
-  // TODO(crbug.com/575550015): Migrate callers to the Load interface and
-  // remove this public method.
-  static AndroidManifest CreateFromComponent(ConfigMap component_configs);
-
   static FeatureRoutingConfigMap GetFeatureRoutingConfigs();
+  // Creates a manifest using `component_configs`, retaining built-in
+  // fallbacks for use cases omitted from `component_configs` or
+  // incompatible with the model.
+  static AndroidManifest CreateManifestForTesting(ConfigMap component_configs);
 
   // Selects a compatible component config for the use case, or its built-in
   // fallback. Returns a `SelectedConfig` struct where `config` is null when
@@ -97,6 +104,9 @@ class AndroidManifest {
 
  private:
   AndroidManifest();
+
+  static base::expected<AndroidManifest, LoadResult> LoadOnBackground(
+      const base::FilePath& directory);
 
   ConfigMap builtin_configs_;
   ConfigMap component_configs_;
