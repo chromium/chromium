@@ -29,6 +29,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
@@ -722,8 +723,8 @@ void SystemWebAppManager::OnAppsSynchronized(
   // installation failures need to be handled
   pref_service_->SetString(prefs::kSystemWebAppLastUpdateVersion,
                            CurrentVersion().GetString());
-  pref_service_->SetString(prefs::kSystemWebAppLastInstalledLocale,
-                           application_locale_storage_->GetTag().tag_string());
+  pref_service_->SetLanguageTag(prefs::kSystemWebAppLastInstalledLocale,
+                                application_locale_storage_->GetTag());
 
   // Report install duration only if the install pipeline actually installs
   // all the apps (e.g. on version upgrade).
@@ -821,8 +822,8 @@ bool SystemWebAppManager::ShouldForceInstallApps() const {
   base::Version current_installed_version(
       pref_service_->GetString(prefs::kSystemWebAppLastUpdateVersion));
 
-  const std::string& current_installed_locale(
-      pref_service_->GetString(prefs::kSystemWebAppLastInstalledLocale));
+  const base::i18n::LanguageTag current_installed_locale =
+      pref_service_->GetLanguageTag(prefs::kSystemWebAppLastInstalledLocale);
 
   // If Chrome version rolls back for some reason, ensure System Web Apps are
   // always in sync with Chrome version.
@@ -832,8 +833,7 @@ bool SystemWebAppManager::ShouldForceInstallApps() const {
   // If system language changes, ensure System Web Apps launcher localization
   // are in sync with current language.
   const bool localeIsDifferent =
-      current_installed_locale !=
-      application_locale_storage_->GetTag().tag_string();
+      current_installed_locale != application_locale_storage_->GetTag();
 
   return versionIsDifferent || localeIsDifferent;
 }
@@ -842,13 +842,13 @@ void SystemWebAppManager::UpdateLastAttemptedInfo() {
   base::Version last_attempted_version(
       pref_service_->GetString(prefs::kSystemWebAppLastAttemptedVersion));
 
-  const std::string& last_attempted_locale(
-      pref_service_->GetString(prefs::kSystemWebAppLastAttemptedLocale));
+  const base::i18n::LanguageTag last_attempted_locale =
+      pref_service_->GetLanguageTag(prefs::kSystemWebAppLastAttemptedLocale);
 
-  const bool is_retry = last_attempted_version.IsValid() &&
-                        last_attempted_version == CurrentVersion() &&
-                        last_attempted_locale ==
-                            application_locale_storage_->GetTag().tag_string();
+  const bool is_retry =
+      last_attempted_version.IsValid() &&
+      last_attempted_version == CurrentVersion() &&
+      last_attempted_locale == application_locale_storage_->GetTag();
 
   if (!is_retry) {
     pref_service_->SetInteger(prefs::kSystemWebAppInstallFailureCount, 0);
@@ -856,8 +856,8 @@ void SystemWebAppManager::UpdateLastAttemptedInfo() {
 
   pref_service_->SetString(prefs::kSystemWebAppLastAttemptedVersion,
                            CurrentVersion().GetString());
-  pref_service_->SetString(prefs::kSystemWebAppLastAttemptedLocale,
-                           application_locale_storage_->GetTag().tag_string());
+  pref_service_->SetLanguageTag(prefs::kSystemWebAppLastAttemptedLocale,
+                                application_locale_storage_->GetTag());
   pref_service_->CommitPendingWrite();
 }
 

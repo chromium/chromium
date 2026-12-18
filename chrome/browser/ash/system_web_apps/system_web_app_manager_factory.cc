@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager_factory.h"
 
 #include "ash/constants/ash_pref_names.h"
+#include "base/i18n/language_tag.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
 #include "chrome/browser/browser_process.h"
@@ -78,9 +79,11 @@ content::BrowserContext* SystemWebAppManagerFactory::GetBrowserContextToUse(
 void SystemWebAppManagerFactory::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterStringPref(prefs::kSystemWebAppLastUpdateVersion, "");
-  registry->RegisterStringPref(prefs::kSystemWebAppLastInstalledLocale, "");
+  registry->RegisterLanguageTagPref(prefs::kSystemWebAppLastInstalledLocale,
+                                    base::i18n::GetKnownLanguageTag("und"));
   registry->RegisterStringPref(prefs::kSystemWebAppLastAttemptedVersion, "");
-  registry->RegisterStringPref(prefs::kSystemWebAppLastAttemptedLocale, "");
+  registry->RegisterLanguageTagPref(prefs::kSystemWebAppLastAttemptedLocale,
+                                    base::i18n::GetKnownLanguageTag("und"));
   registry->RegisterIntegerPref(prefs::kSystemWebAppInstallFailureCount, 0);
   registry->RegisterBooleanPref(
       SystemWebAppManager::kSystemWebAppSessionHasBrokenIconsPrefName, false);
