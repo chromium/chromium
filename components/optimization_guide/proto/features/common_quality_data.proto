@@ -624,6 +624,13 @@ message TextStyle {
 
   // The color of the text in RGBA format.
   uint32 color = 3 [features = { field_presence: EXPLICIT }];
+
+  // Whether CSS `white-space` preserves spaces, tabs, and line breaks (`pre`,
+  // `pre-wrap`, or `break-spaces`, matching Blink's
+  // `ShouldPreserveWhiteSpaces()`). False for `normal`, `nowrap`, and
+  // `pre-line`, which collapse spaces and tabs. `pre-line` line breaks still
+  // appear as `\n` in `text_content`. The default is false.
+  bool preserves_whitespace = 4 [features = { field_presence: EXPLICIT }];
 }
 
 // Information about the image. In the future, this may include a pixmap.
