@@ -33,7 +33,9 @@ class AddressFieldParserNG : public FormFieldParser {
   // Runs a full address parsing pass across `fields` (considering only fields
   // where `is_relevant` returns true) and adds all classified address blocks to
   // `field_candidates` without clearing existing entries. `is_relevant` must be
-  // non-null.
+  // non-null. Lazily caches per-`(field, FieldType)` rule matches across
+  // frontier states and retries, evaluating a type on a field only when
+  // incompatibility and prerequisite checks allow it.
   static void ParsePass(ParsingContext& context,
                         base::span<const FormFieldData> fields,
                         bool (*is_relevant)(const FormFieldData&),
@@ -59,6 +61,7 @@ class AddressFieldParserNG : public FormFieldParser {
 
  private:
   friend class AddressFieldParserNGTestApi;
+  struct FieldMatchCache;
 
   explicit AddressFieldParserNG(AddressCountryCode country_code);
   // Constructs a pass-scoped parser for `country_code` operating over
@@ -80,12 +83,28 @@ class AddressFieldParserNG : public FormFieldParser {
       ParsingContext& context,
       size_t start_index);
 
+  // Returns whether a new address block can begin at `start_index`, bailing
+  // out without initializing `ParseFrontier` when the field matches an
+  // exclusive `UNKNOWN_TYPE` skip or zero prerequisite-eligible address rules.
+  bool CanStartBlock(ParsingContext& context, size_t start_index);
+
   // Expands all active states in `frontier` across `assignable_types_` for the
   // field at `index`. States with no valid transition are recorded as terminal
   // candidates via `ParseFrontier::MaybeUpdateBest()`.
   void ExpandFrontierAtField(ParsingContext& context,
                              ParseFrontier& frontier,
                              size_t index);
+
+  // Lazily evaluates and caches the `UNKNOWN_TYPE` skip score for the field at
+  // `index`.
+  std::optional<double> GetSkipScore(ParsingContext& context, size_t index);
+
+  // Lazily evaluates and caches the rule score for assigning `field_type` to
+  // the field at `index`. `field_type` must not be `UNKNOWN_TYPE` (use
+  // `GetSkipScore()` for exclusive skips).
+  std::optional<double> GetTypeScore(ParsingContext& context,
+                                     size_t index,
+                                     FieldType field_type);
 
   // Returns the score of the best matching rule that assigns `field_type` to
   // `field`, assuming cross-field ordering prerequisites are satisfied. If no
@@ -120,6 +139,11 @@ class AddressFieldParserNG : public FormFieldParser {
   // Per-pass state populated only for instances constructed by `ParsePass()`.
   std::vector<raw_ref<const FormFieldData>> relevant_fields_;
   FieldTypeSet assignable_types_;
+  // Subset of `assignable_types_` whose prerequisites hold for an empty prefix
+  // (e.g. excludes `ADDRESS_HOME_LINE2`, `ADDRESS_HOME_LINE3`, and
+  // `ADDRESS_HOME_BETWEEN_STREETS_2`).
+  FieldTypeSet starting_assignable_types_;
+  std::vector<FieldMatchCache> field_caches_;
 };
 
 }  // namespace autofill

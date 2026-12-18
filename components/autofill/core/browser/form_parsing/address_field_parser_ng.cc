@@ -235,6 +235,22 @@ std::vector<raw_ref<const FormFieldData>> FilterRelevantFields(
 
 }  // namespace
 
+// Per-field lazy match cache shared across frontier states and retries within a
+// single `ParsePass()` call. Each `(field, FieldType)` pair is evaluated at
+// most once, and only when at least one active frontier state satisfies
+// incompatibility and prerequisite checks for that type.
+struct AddressFieldParserNG::FieldMatchCache {
+  // Populated on first `UNKNOWN_TYPE` skip check for this field; an inner
+  // `std::nullopt` indicates the field is not an exclusive skip.
+  std::optional<std::optional<double>> skip_score;
+  // Assignable `FieldType`s already evaluated on this field.
+  FieldTypeSet evaluated_types;
+  // Subset of `evaluated_types` that matched a rule.
+  FieldTypeSet matched_types;
+  // Scores for each type in `matched_types`.
+  base::flat_map<FieldType, double> matched_scores;
+};
+
 AddressFieldParserNG::AddressFieldParserNG(AddressCountryCode client_country)
     : constraints_(AddressHierarchyConstraintsCache::GetInstance().Get(
           std::move(client_country))) {}
@@ -245,8 +261,15 @@ AddressFieldParserNG::AddressFieldParserNG(
     : constraints_(AddressHierarchyConstraintsCache::GetInstance().Get(
           std::move(client_country))),
       relevant_fields_(std::move(relevant_fields)),
-      assignable_types_(constraints_->supported_field_types()) {
+      assignable_types_(constraints_->supported_field_types()),
+      field_caches_(relevant_fields_.size()) {
   CHECK_EQ(assignable_types_.erase(UNKNOWN_TYPE), 1u);
+  for (FieldType field_type : assignable_types_) {
+    if (ArePrerequisitesSatisfied(field_type, /*contained_types=*/{},
+                                  /*prev_was_line2=*/false)) {
+      starting_assignable_types_.insert(field_type);
+    }
+  }
 }
 
 AddressFieldParserNG::~AddressFieldParserNG() = default;
@@ -346,14 +369,17 @@ void AddressFieldParserNG::AddResultClassifications(
 std::optional<ParseFrontier::Result> AddressFieldParserNG::ParseBlockStartingAt(
     ParsingContext& context,
     size_t start_index) {
+  if (!CanStartBlock(context, start_index)) {
+    return std::nullopt;
+  }
+
   DVLOG(1) << "ParsePass starting at " << start_index << " "
            << relevant_fields_[start_index]->label();
 
   ParseFrontier frontier;
   for (size_t i = start_index;
        i < relevant_fields_.size() && !frontier.empty(); ++i) {
-    if (const std::optional<double> skip_score = FindScoreOfBestMatchingRule(
-            context, relevant_fields_[i].get(), UNKNOWN_TYPE)) {
+    if (const std::optional<double> skip_score = GetSkipScore(context, i)) {
       DVLOG(1) << "Cursor " << i << " matched UNKNOWN_TYPE skip ("
                << *skip_score << ")";
       frontier.AdvanceWithSkip(*skip_score);
@@ -364,6 +390,19 @@ std::optional<ParseFrontier::Result> AddressFieldParserNG::ParseBlockStartingAt(
     frontier.FinishStep();
   }
   return frontier.BuildBestClassification();
+}
+
+bool AddressFieldParserNG::CanStartBlock(ParsingContext& context,
+                                         size_t start_index) {
+  if (GetSkipScore(context, start_index).has_value()) {
+    return false;
+  }
+  for (FieldType field_type : starting_assignable_types_) {
+    if (GetTypeScore(context, start_index, field_type).has_value()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void AddressFieldParserNG::ExpandFrontierAtField(ParsingContext& context,
@@ -380,7 +419,7 @@ void AddressFieldParserNG::ExpandFrontierAtField(ParsingContext& context,
         continue;
       }
       const std::optional<double> score =
-          FindScoreOfBestMatchingRule(context, field, field_type);
+          GetTypeScore(context, index, field_type);
       if (!score.has_value()) {
         continue;
       }
@@ -392,6 +431,41 @@ void AddressFieldParserNG::ExpandFrontierAtField(ParsingContext& context,
       frontier.MaybeUpdateBest(state);
     }
   }
+}
+
+std::optional<double> AddressFieldParserNG::GetSkipScore(
+    ParsingContext& context,
+    size_t index) {
+  FieldMatchCache& cache = field_caches_[index];
+  if (!cache.skip_score.has_value()) {
+    cache.skip_score.emplace(FindScoreOfBestMatchingRule(
+        context, relevant_fields_[index].get(), UNKNOWN_TYPE));
+  }
+  return *cache.skip_score;
+}
+
+std::optional<double> AddressFieldParserNG::GetTypeScore(
+    ParsingContext& context,
+    size_t index,
+    FieldType field_type) {
+  CHECK_NE(field_type, UNKNOWN_TYPE);
+  FieldMatchCache& cache = field_caches_[index];
+  if (cache.evaluated_types.contains(field_type)) {
+    if (!cache.matched_types.contains(field_type)) {
+      return std::nullopt;
+    }
+    const double* score = base::FindOrNull(cache.matched_scores, field_type);
+    CHECK(score);
+    return *score;
+  }
+  cache.evaluated_types.insert(field_type);
+  const std::optional<double> score = FindScoreOfBestMatchingRule(
+      context, relevant_fields_[index].get(), field_type);
+  if (score.has_value()) {
+    cache.matched_types.insert(field_type);
+    cache.matched_scores.emplace(field_type, *score);
+  }
+  return score;
 }
 
 std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(

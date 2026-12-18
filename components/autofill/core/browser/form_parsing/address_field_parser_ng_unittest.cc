@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "base/memory/ptr_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/form_parsing/address_field_parser_ng_test_api.h"
@@ -589,6 +590,47 @@ TEST_F(AddressFieldParserTestNG, ParsePassRecoversAfterImplausiblePrefix) {
         field_candidates_map_);
     TestClassificationExpectations();
   }
+}
+
+// Tests that when the starting field only matches a prerequisite-gated type
+// (`ADDRESS_HOME_LINE2` via `"apartment"` in `"US"`, where
+// `ADDRESS_HOME_APT_NUM` is not in the hierarchy), `ParsePass()` bails out via
+// the starting-type prerequisite pre-check before constructing `ParseFrontier`,
+// then classifies the following address block—including a follow-up
+// `"apartment2"` field that lazily evaluates `ADDRESS_HOME_LINE2` once its
+// prerequisite is satisfied by `ADDRESS_HOME_LINE1`.
+TEST_F(AddressFieldParserTestNG,
+       ParsePassRecoversAfterPrerequisiteBlockedLeadingField) {
+  AddTextFormFieldData("apartment", "Apartment", UNKNOWN_TYPE);
+  AddTextFormFieldData("address", "Address", ADDRESS_HOME_LINE1);
+  AddTextFormFieldData("apartment2", "Apartment", ADDRESS_HOME_LINE2);
+  AddTextFormFieldData("city", "City", ADDRESS_HOME_CITY);
+
+  ParsingContext context(fields_, GeoIpCountryCode("US"), LanguageCode("en"),
+                         *GetActivePatternFile(), GetActiveRegexFeatures(),
+                         /*log_manager=*/nullptr);
+  AddressFieldParserNG::ParsePass(
+      context, fields_, [](const FormFieldData& field) { return true; },
+      field_candidates_map_);
+  TestClassificationExpectations();
+}
+
+// Tests that `FormFieldParser::ParseFormFields()` routes the address pass
+// through `AddressFieldParserNG::ParsePass()` when
+// `kAutofillEnableAddressFieldParserNG` is enabled.
+TEST_F(AddressFieldParserTestNG, FormFieldParserUsesParsePassWhenNgEnabled) {
+  base::test::ScopedFeatureList enabled_features(
+      features::kAutofillEnableAddressFieldParserNG);
+  AddTextFormFieldData("email", "Email", EMAIL_ADDRESS);
+  AddTextFormFieldData("address", "Address", ADDRESS_HOME_STREET_ADDRESS);
+  AddTextFormFieldData("city", "City", ADDRESS_HOME_CITY);
+  AddTextFormFieldData("zip", "Zip", ADDRESS_HOME_ZIP);
+
+  ParsingContext context(fields_, GeoIpCountryCode("US"), LanguageCode("en"),
+                         *GetActivePatternFile(), GetActiveRegexFeatures(),
+                         /*log_manager=*/nullptr);
+  FormFieldParser::ParseFormFields(context, fields_, field_candidates_map_);
+  TestClassificationExpectations();
 }
 
 }  // namespace

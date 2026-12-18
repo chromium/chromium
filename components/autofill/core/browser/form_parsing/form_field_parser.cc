@@ -218,11 +218,14 @@ void FormFieldParser::ParseFormFields(ParsingContext& context,
                       field_candidates);
 
   // Address pass.
-  ParseFormFieldsPass(base::FeatureList::IsEnabled(
-                          features::kAutofillEnableAddressFieldParserNG)
-                          ? AddressFieldParserNG::Parse
-                          : AddressFieldParser::Parse,
-                      context, fields, &IsRelevant, field_candidates);
+  if (base::FeatureList::IsEnabled(
+          features::kAutofillEnableAddressFieldParserNG)) {
+    AddressFieldParserNG::ParsePass(context, fields, &IsRelevant,
+                                    field_candidates);
+  } else {
+    ParseFormFieldsPass(AddressFieldParser::Parse, context, fields, &IsRelevant,
+                        field_candidates);
+  }
 
   const size_t candidates_size = field_candidates.size();
   // Credit card pass.
