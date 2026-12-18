@@ -39,6 +39,12 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "services/network/test/test_utils.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/files/scoped_temp_dir.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
+#include "components/safe_browsing/core/common/safebrowsing_constants.h"
+#endif
+
 using network::GetUploadData;
 using testing::Return;
 using testing::ReturnRef;
@@ -601,6 +607,61 @@ TEST_F(
       .bundled_settings_pref_change_handler = std::move(mock_handler2);
   sb_service_->SecuritySettingsBundlePrefChange(profile1);
   sb_service_->SecuritySettingsBundlePrefChange(profile2_ptr);
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(SafeBrowsingServiceTest, IgnoresAshInternalProfiles) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  base::HistogramTester histogram_tester;
+  ProfileManagerObserver* observer = sb_service_.get();
+
+  // Verify that SafeBrowsingServiceImpl::OnProfileAdded skips the backing
+  // original profiles of Ash internals (sign-in, lock screen, shimless RMA),
+  // which are identified by their directory basenames.
+  for (const char* base_name : {ash::kSigninBrowserContextBaseName,
+                                ash::kLockScreenBrowserContextBaseName,
+                                ash::kShimlessRmaAppBrowserContextBaseName}) {
+    std::unique_ptr<TestingProfile> internal_profile =
+        TestingProfile::Builder()
+            .SetPath(temp_dir.GetPath().AppendASCII(base_name))
+            .Build();
+    // Confirm the test profile is recognized as a non-user Ash internal
+    // profile.
+    ASSERT_FALSE(ash::IsUserBrowserContext(internal_profile.get()));
+    // Precondition: kSafeBrowsingEnabled defaults to true on newly created
+    // original profiles (before ApplySigninProfileModifications runs for
+    // sign-in, and always for lock screen / shimless RMA). Keeping it true
+    // proves OnProfileAdded skipped the profile rather than reading a false
+    // pref.
+    ASSERT_TRUE(
+        internal_profile->GetPrefs()->GetBoolean(prefs::kSafeBrowsingEnabled));
+
+    observer->OnProfileAdded(internal_profile.get());
+    EXPECT_FALSE(sb_service_->enabled_by_prefs());
+    histogram_tester.ExpectTotalCount(kSafeBrowsingEnabledHistogramName, 0);
+  }
+
+  // Regular user profiles must still enable SafeBrowsingService and record
+  // pref UMA.
+  ASSERT_TRUE(ash::IsUserBrowserContext(profile()));
+  observer->OnProfileAdded(profile());
+  EXPECT_TRUE(sb_service_->enabled_by_prefs());
+  histogram_tester.ExpectUniqueSample(kSafeBrowsingEnabledHistogramName, true,
+                                      1);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(SafeBrowsingServiceTest, EnablesForGuestProfile) {
+  // Guest sessions are user profiles (not Ash internals) and must still enable
+  // SafeBrowsingService.
+  std::unique_ptr<TestingProfile> guest_profile =
+      TestingProfile::Builder().SetGuestSession().Build();
+  ASSERT_TRUE(guest_profile->IsGuestSession());
+
+  static_cast<ProfileManagerObserver*>(sb_service_.get())
+      ->OnProfileAdded(guest_profile.get());
+  EXPECT_TRUE(sb_service_->enabled_by_prefs());
 }
 
 class SafeBrowsingServiceAntiPhishingTelemetryTest

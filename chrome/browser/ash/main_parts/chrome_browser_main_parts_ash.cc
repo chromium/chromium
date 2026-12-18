@@ -356,9 +356,12 @@ void ChromeOSVersionCallback(const std::optional<std::string>& version) {
 
 void ApplySigninProfileModifications(Profile* profile) {
   CHECK(ProfileHelper::IsSigninProfile(profile), base::NotFatalUntil::M161);
-  auto* prefs = profile->GetPrefs();
-
-  prefs->SetBoolean(::prefs::kSafeBrowsingEnabled, false);
+  // |profile| is the off-the-record half of the sign-in profile, whose
+  // PrefService writes to an in-memory overlay. Write to its backing original
+  // profile instead so both halves see Safe Browsing disabled and the pref is
+  // persisted.
+  profile->GetOriginalProfile()->GetPrefs()->SetBoolean(
+      ::prefs::kSafeBrowsingEnabled, false);
 }
 
 #if !defined(USE_REAL_DBUS_CLIENTS)

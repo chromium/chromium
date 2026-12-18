@@ -89,6 +89,10 @@
 #include "chrome/browser/safe_browsing/android/safe_browsing_referring_app_bridge_android.h"
 #endif
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
+#endif
+
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "components/safe_browsing/content/browser/password_protection/password_protection_service.h"
 #endif
@@ -463,6 +467,16 @@ void SafeBrowsingServiceImpl::OnProfileAdded(Profile* profile) {
   if (AreKeyedServicesDisabledForProfileByDefault(profile)) {
     return;
   }
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Skip ChromeOS internal profiles (sign-in, lock screen, shimless RMA).
+  // OnProfileAdded receives each profile's backing original profile, which is
+  // not associated with a user session and should not start SafeBrowsingService
+  // or record SafeBrowsing.Pref.* metrics.
+  if (!ash::IsUserBrowserContext(profile)) {
+    return;
+  }
+#endif
 
   // Start following the safe browsing preference on |pref_service|.
   PrefService* pref_service = profile->GetPrefs();

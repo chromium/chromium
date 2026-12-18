@@ -510,8 +510,13 @@ IN_PROC_BROWSER_TEST_F(UserAddingScreenTrayTest, TrayVisible) {
 IN_PROC_BROWSER_TEST_F(LoginManagerTest, SafeBrowsingDisabledForSigninProfile) {
   Profile* signin_profile = Profile::FromBrowserContext(
       BrowserContextHelper::Get()->GetSigninBrowserContext());
-  ASSERT_FALSE(
+  ASSERT_TRUE(signin_profile->IsOffTheRecord());
+  // Verify Safe Browsing is disabled on both the off-the-record sign-in
+  // profile and its underlying original profile, not only in the pref overlay.
+  EXPECT_FALSE(
       signin_profile->GetPrefs()->GetBoolean(::prefs::kSafeBrowsingEnabled));
+  EXPECT_FALSE(signin_profile->GetOriginalProfile()->GetPrefs()->GetBoolean(
+      ::prefs::kSafeBrowsingEnabled));
 }
 
 class LoginOfflineWithAutoEnrollmentCheckForcedTest : public LoginOfflineTest {
