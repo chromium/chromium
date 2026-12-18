@@ -444,6 +444,7 @@ after discussions on the right group.
       <annotation id="proxy_config_mac_resolver"/>
       <annotation id="glic_network_warmer"/>
       <annotation id="browser_actuator_flow_logging"/>
+      <annotation id="remoting_corp_generate_ice_config"/>
     </sender>
   </group>
   <group name="Admin Features">

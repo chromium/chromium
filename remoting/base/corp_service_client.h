@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
@@ -29,6 +30,10 @@ namespace remoting {
 class HttpStatus;
 class OAuthTokenGetter;
 
+namespace internal {
+struct GenerateIceConfigResponseStruct;
+}  // namespace internal
+
 // A helper class that communicates with backend services using the Corp API.
 class CorpServiceClient {
  public:
@@ -42,6 +47,9 @@ class CorpServiceClient {
   using UpdateRemoteAccessHostCallback = base::OnceCallback<void(
       const HttpStatus&,
       std::unique_ptr<internal::RemoteAccessHostV1Proto>)>;
+  using GenerateIceConfigCallback = base::OnceCallback<void(
+      const HttpStatus&,
+      std::unique_ptr<internal::GenerateIceConfigResponseStruct>)>;
 
   // C'tor to use for unauthenticated service requests.
   explicit CorpServiceClient(
@@ -51,6 +59,10 @@ class CorpServiceClient {
       const std::string& refresh_token,
       const std::string& service_account_email,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
+  // C'tor to use for authenticated requests with a custom OAuthTokenGetter.
+  CorpServiceClient(
+      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+      std::unique_ptr<OAuthTokenGetter> oauth_token_getter);
   ~CorpServiceClient();
 
   CorpServiceClient(const CorpServiceClient&) = delete;
@@ -77,13 +89,15 @@ class CorpServiceClient {
                               std::optional<std::string> os_version,
                               UpdateRemoteAccessHostCallback callback);
 
+  void GenerateIceConfig(GenerateIceConfigCallback callback);
+
   void CancelPendingRequests();
 
  private:
   template <typename CallbackType>
   void ExecuteRequest(
       const net::NetworkTrafficAnnotationTag& traffic_annotation,
-      const std::string& path,
+      std::string_view path,
       const std::string& method,
       bool unauthenticated,
       bool enable_retries,

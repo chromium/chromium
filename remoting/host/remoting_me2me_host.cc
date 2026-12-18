@@ -24,6 +24,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
@@ -59,6 +60,7 @@
 #include "remoting/base/branding.h"
 #include "remoting/base/buildflags.h"
 #include "remoting/base/cloud_session_authz_service_client_factory.h"
+#include "remoting/base/corp_auth_util.h"
 #include "remoting/base/corp_session_authz_service_client_factory.h"
 #include "remoting/base/cpu_utils.h"
 #include "remoting/base/errors.h"
@@ -128,6 +130,7 @@
 #include "remoting/protocol/chromium_port_allocator_factory.h"
 #include "remoting/protocol/host_authentication_config.h"
 #include "remoting/protocol/ice_config_fetcher_cloud.h"
+#include "remoting/protocol/ice_config_fetcher_corp.h"
 #include "remoting/protocol/ice_config_fetcher_default.h"
 #include "remoting/protocol/jingle_session_manager.h"
 #include "remoting/protocol/me2me_host_authenticator_factory.h"
@@ -561,6 +564,10 @@ class HostProcess : public ConfigWatcher::Delegate,
 
   // Must outlive |ftl_signal_strategy_| and |ftl_signaling_connector_|.
   std::unique_ptr<OAuthTokenGetterImpl> oauth_token_getter_;
+
+  // Corp-scoped OAuthTokenGetter used for Corp API requests (e.g.
+  // IceConfigFetcherCorp). Must outlive `host_`.
+  std::unique_ptr<OAuthTokenGetterImpl> corp_oauth_token_getter_;
 
   // Must outlive |heartbeat_sender_| and |host_|.
   std::unique_ptr<InstanceIdentityTokenGetter> instance_identity_token_getter_;
@@ -1886,6 +1893,7 @@ void HostProcess::InitializeSignaling() {
   DCHECK(!ftl_signal_strategy_);
   DCHECK(!corp_signal_strategy_);
   DCHECK(!oauth_token_getter_);
+  CHECK(!corp_oauth_token_getter_);
   DCHECK(!ftl_signaling_connector_);
   DCHECK(!heartbeat_sender_);
 
@@ -1897,6 +1905,11 @@ void HostProcess::InitializeSignaling() {
   // callback will never be invoked once it is destroyed.
   oauth_token_getter_ = std::make_unique<OAuthTokenGetterImpl>(
       std::move(oauth_credentials), context_->url_loader_factory(), false);
+  if (is_corp_host_) {
+    corp_oauth_token_getter_ =
+        CreateCorpTokenGetter(context_->url_loader_factory(),
+                              service_account_email_, oauth_refresh_token_);
+  }
 
   zombie_host_detector_ = std::make_unique<ZombieHostDetector>(base::BindOnce(
       &HostProcess::OnZombieStateDetected, base::Unretained(this)));
@@ -2041,16 +2054,20 @@ void HostProcess::StartHost() {
         },
         context_->url_loader_factory(), oauth_token_getter_.get(),
         instance_identity_token_getter_.get());
-    // TODO: joedow - Implement IceConfigFetcherCorp.
-    // } else if (is_corp_host_) {
-    // get_ice_config_fetcher_cb = base::BindRepeating(
-    //     [](scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    //        OAuthTokenGetter* oauth_token_getter)
-    //         -> std::unique_ptr<protocol::IceConfigFetcher> {
-    //       return std::make_unique<protocol::IceConfigFetcherCorp>(
-    //           url_loader_factory, oauth_token_getter);
-    //     },
-    //     context_->url_loader_factory(), oauth_token_getter_.get());
+  } else if (is_corp_host_) {
+    CHECK(corp_oauth_token_getter_);
+    get_ice_config_fetcher_cb = base::BindRepeating(
+        [](scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+           base::WeakPtr<OAuthTokenGetter> corp_oauth_token_getter,
+           scoped_refptr<base::SequencedTaskRunner> token_getter_task_runner)
+            -> std::unique_ptr<protocol::IceConfigFetcher> {
+          return std::make_unique<protocol::IceConfigFetcherCorp>(
+              url_loader_factory,
+              std::make_unique<OAuthTokenGetterProxy>(
+                  corp_oauth_token_getter, token_getter_task_runner));
+        },
+        context_->url_loader_factory(), corp_oauth_token_getter_->GetWeakPtr(),
+        context_->network_task_runner());
   } else {
     get_ice_config_fetcher_cb = base::BindRepeating(
         [](scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
@@ -2346,6 +2363,7 @@ void HostProcess::OnHostOfflineReasonAck(bool success) {
   HOST_LOG << "SendHostOfflineReason " << (success ? "succeeded." : "failed.");
   heartbeat_sender_.reset();
   oauth_token_getter_.reset();
+  corp_oauth_token_getter_.reset();
   instance_identity_token_getter_.reset();
   ftl_signaling_connector_.reset();
   ftl_echo_message_listener_.reset();

@@ -338,6 +338,7 @@ source_set("unit_tests") {
     "frame_stats_unittest.cc",
     "host_event_dispatcher_unittest.cc",
     "ice_config_fetcher_cloud_unittest.cc",
+    "ice_config_fetcher_corp_unittest.cc",
     "ice_config_fetcher_default_unittest.cc",
     "ice_config_unittest.cc",
     "input_event_tracker_unittest.cc",
@@ -388,6 +389,7 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//third_party/libyuv",
     "//third_party/webrtc_overrides:webrtc_component",
+    "//url",
   ]
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and

@@ -3921,7 +3921,7 @@ deps = {
 
   'src/remoting/internal': {
       'url': Var('chrome_git') + '/chrome/remoting/internal.git' + '@' +
-        '7bc731cf41888095bfaeda815c120ee781c05351',
+        'd41c3cf0501da656c6e00f0cf3cb875b12f750df',
       'condition': 'checkout_src_internal',
   },
 

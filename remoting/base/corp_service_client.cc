@@ -4,15 +4,24 @@
 
 #include "remoting/base/corp_service_client.h"
 
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/strings/stringize_macros.h"
 #include "net/http/http_request_headers.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
 #include "remoting/base/corp_auth_util.h"
 #include "remoting/base/internal_headers.h"
+#include "remoting/base/oauth_token_getter.h"
 #include "remoting/base/protobuf_http_request.h"
 #include "remoting/base/protobuf_http_request_config.h"
 #include "remoting/base/service_urls.h"
 #include "remoting/base/version.h"
+#include "remoting/proto/network_traversal_service.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 #if BUILDFLAG(REMOTING_INTERNAL)
@@ -31,12 +40,20 @@ CorpServiceClient::CorpServiceClient(
     const std::string& refresh_token,
     const std::string& service_account_email,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
-    : oauth_token_getter_(CreateCorpTokenGetter(url_loader_factory,
-                                                service_account_email,
-                                                refresh_token)),
+    : CorpServiceClient(url_loader_factory,
+                        CreateCorpTokenGetter(url_loader_factory,
+                                              service_account_email,
+                                              refresh_token)) {}
+
+CorpServiceClient::CorpServiceClient(
+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+    std::unique_ptr<OAuthTokenGetter> oauth_token_getter)
+    : oauth_token_getter_(std::move(oauth_token_getter)),
       http_client_(ServiceUrls::GetInstance()->remoting_corp_endpoint(),
                    oauth_token_getter_.get(),
-                   url_loader_factory) {}
+                   url_loader_factory) {
+  CHECK(oauth_token_getter_);
+}
 
 CorpServiceClient::~CorpServiceClient() = default;
 
@@ -236,6 +253,62 @@ void CorpServiceClient::UpdateRemoteAccessHost(
       std::move(callback));
 }
 
+void CorpServiceClient::GenerateIceConfig(GenerateIceConfigCallback callback) {
+  constexpr net::NetworkTrafficAnnotationTag traffic_annotation =
+      net::DefineNetworkTrafficAnnotation("remoting_corp_generate_ice_config",
+                                          R"(
+        semantics {
+          sender: "Chrome Remote Desktop"
+          description:
+            "Used only on Google-internal corporate machines running Chrome "
+            "Remote Desktop. Fetches network relay and server configuration "
+            "needed to establish and maintain a remote desktop connection "
+            "across firewalls and NATs."
+          trigger:
+            "When a user connects to a Google Corp remote access host and "
+            "periodically while a session is active if the configuration is "
+            "expired."
+          user_data {
+            type: ACCESS_TOKEN
+          }
+          data:
+            "Access token for the device robot account associated with this "
+            "machine."
+          destination: GOOGLE_OWNED_SERVICE
+          api_service_name: "remotedesktop.corp.googleapis.com"
+          internal {
+            contacts { owners: "//remoting/OWNERS" }
+          }
+          last_reviewed: "2026-12-07"
+        }
+        policy {
+          cookies_allowed: NO
+          setting:
+            "This request cannot be stopped in settings, but will not be sent "
+            "if the CRD host is not configured to run on a Corp machine."
+          chrome_policy {
+            RemoteAccessHostFirewallTraversal {
+              RemoteAccessHostFirewallTraversal: false
+            }
+          }
+        })");
+  auto response_callback = base::BindOnce(
+      [](GenerateIceConfigCallback callback, const HttpStatus& status,
+         std::unique_ptr<internal::GenerateIceConfigResponse> response) {
+        std::move(callback).Run(
+            status,
+            response ? internal::GetGenerateIceConfigResponseStruct(*response)
+                     : nullptr);
+      },
+      std::move(callback));
+  ExecuteRequest(traffic_annotation,
+                 internal::GetGenerateIceConfigRequestPath(),
+                 net::HttpRequestHeaders::kGetMethod,
+                 /*unauthenticated=*/false,
+                 /*enable_retries=*/true,
+                 /*request_message=*/nullptr, std::move(response_callback));
+}
+
 void CorpServiceClient::CancelPendingRequests() {
   http_client_.CancelPendingRequests();
 }
@@ -243,7 +316,7 @@ void CorpServiceClient::CancelPendingRequests() {
 template <typename CallbackType>
 void CorpServiceClient::ExecuteRequest(
     const net::NetworkTrafficAnnotationTag& traffic_annotation,
-    const std::string& path,
+    std::string_view path,
     const std::string& method,
     bool unauthenticated,
     bool enable_retries,
@@ -251,7 +324,7 @@ void CorpServiceClient::ExecuteRequest(
     CallbackType callback) {
   auto request_config =
       std::make_unique<ProtobufHttpRequestConfig>(traffic_annotation);
-  request_config->path = path;
+  request_config->path = std::string(path);
   request_config->method = method;
   if (unauthenticated) {
     request_config->api_key = internal::GetRemotingCorpApiKey();
