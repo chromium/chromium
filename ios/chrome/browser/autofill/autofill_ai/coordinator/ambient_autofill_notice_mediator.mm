@@ -33,7 +33,9 @@ enum class PopupNoticeInteractions {
   kLinkButtonClicked = 3,
   kMaxValue = kLinkButtonClicked,
 };
-// LINT.ThenChange(tools/metrics/histograms/metadata/personal_context/enums.xml:PopupNoticeInteractions)
+// LINT.ThenChange(
+//     //tools/metrics/histograms/metadata/personal_context/enums.xml:PopupNoticeInteractions
+// )
 
 // Returns the `AutofillClientIOS` for `web_state`, or nullptr if unavailable.
 autofill::AutofillClientIOS* GetAutofillClient(web::WebState* web_state) {
