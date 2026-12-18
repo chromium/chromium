@@ -14,6 +14,7 @@
 #include "ash/constants/ash_switches.h"
 #include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
+#include "ash/system/magic_boost/magic_boost_constants.h"
 #include "ash/system/mahi/mahi_constants.h"
 #include "ash/system/mahi/test/mock_mahi_media_app_content_manager.h"
 #include "ash/system/toast/anchored_nudge_manager_impl.h"
@@ -33,7 +34,9 @@
 #include "base/test/test_future.h"
 #include "base/unguessable_token.h"
 #include "base/version_info/channel.h"
+#include "chrome/browser/ash/magic_boost/magic_boost_controller.h"
 #include "chrome/browser/ash/magic_boost/magic_boost_state.h"
+#include "chrome/browser/ash/magic_boost/mock_editor_panel_manager.h"
 #include "chrome/browser/ash/mahi/mahi_cache_manager.h"
 #include "chrome/browser/ash/mahi/web_contents/test_support/fake_mahi_web_contents_manager.h"
 #include "chrome/browser/profiles/profile.h"
@@ -48,6 +51,7 @@
 #include "chromeos/constants/chromeos_switches.h"
 #include "components/account_id/account_id.h"
 #include "components/account_id/account_id_literal.h"
+#include "components/history/core/browser/history_service.h"
 #include "components/manta/manta_service.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
@@ -179,6 +183,25 @@ bool IsMahiNudgeShown() {
       ash::mahi_constants::kMahiNudgeId);
 }
 
+class FakeMagicBoostController : public ash::MagicBoostController {
+ public:
+  void ShowDisclaimerUi(
+      int64_t display_id,
+      ash::magic_boost::TransitionAction action,
+      ash::magic_boost::OptInFeatures opt_in_features) override {
+    ++show_disclaimer_ui_call_count_;
+  }
+
+  void CloseDisclaimerUi() override {}
+
+  int show_disclaimer_ui_call_count() const {
+    return show_disclaimer_ui_call_count_;
+  }
+
+ private:
+  int show_disclaimer_ui_call_count_ = 0;
+};
+
 }  // namespace
 
 namespace ash {
@@ -229,9 +252,9 @@ class MahiManagerImplTest : public AshTestBase {
         base::BindRepeating([]() { return static_cast<Profile*>(nullptr); }));
     mahi_manager_impl_ = std::make_unique<MahiManagerImpl>(
         TestingBrowserProcess::GetGlobal()->variations_service());
-    mahi_manager_impl_->mahi_provider_ = CreateMahiProvider();
 
     SimulateUserLogin(kRegularUserLoginInfo);
+    mahi_manager_impl_->mahi_provider_ = CreateMahiProvider();
   }
 
   void TearDown() override {
@@ -304,9 +327,35 @@ class MahiManagerImplTest : public AshTestBase {
         ash::prefs::kHmrEnabled, enabled);
   }
 
+  void SetHmrConsentStatus(chromeos::HMRConsentStatus status) {
+    Shell::Get()->session_controller()->GetActivePrefService()->SetInteger(
+        ash::prefs::kHMRConsentStatus, std::to_underlying(status));
+  }
+
+  bool HasConsentStateUpdateClosureRunner() const {
+    return mahi_manager_impl_->on_consent_state_update_closure_runner_ !=
+           nullptr;
+  }
+
+  bool IsObservingHistoryService() const {
+    return mahi_manager_impl_->scoped_history_service_observer_.IsObserving();
+  }
+
+  void ObserveHistoryService(history::HistoryService* service) {
+    mahi_manager_impl_->scoped_history_service_observer_.Observe(service);
+  }
+
+  void ResetHistoryServiceObserver() {
+    mahi_manager_impl_->scoped_history_service_observer_.Reset();
+  }
+
   FakeMahiProvider* GetMahiProvider() {
     return static_cast<FakeMahiProvider*>(
         mahi_manager_impl_->mahi_provider_.get());
+  }
+
+  void SetMahiProvider(std::unique_ptr<manta::MahiProvider> provider) {
+    mahi_manager_impl_->mahi_provider_ = std::move(provider);
   }
 
   mahi::FakeMahiWebContentsManager* GetFakeMahiWebContentsManager() {
@@ -637,24 +686,163 @@ TEST_F(MahiManagerImplTest, ClearCacheOnActiveUserChanged) {
 
   RequestSummary();
   EXPECT_EQ(GetCacheManager()->size(), 1);
+  ASSERT_NE(GetMahiProvider(), nullptr);
 
   // Logging in and switching to a second user who also has Mahi enabled clears
-  // the first user's cached entries.
+  // the first user's cached entries and resets the per-user provider.
   const AccountId user2_account_id =
       AccountId::FromUserEmail("other@user.test");
   SimulateUserLogin(user2_account_id);
   SetMahiEnabledByUserPref(true);
   ASSERT_TRUE(IsEnabled());
   EXPECT_EQ(GetCacheManager()->size(), 0);
+  EXPECT_EQ(GetMahiProvider(), nullptr);
 
   // Switching back to the first user also clears the second user's cached
-  // entries.
+  // entries and resets the provider.
+  SetMahiProvider(CreateMahiProvider());
   RequestSummary();
   EXPECT_EQ(GetCacheManager()->size(), 1);
 
   SwitchActiveUser(user1_account_id);
   ASSERT_TRUE(IsEnabled());
   EXPECT_EQ(GetCacheManager()->size(), 0);
+  EXPECT_EQ(GetMahiProvider(), nullptr);
+}
+
+TEST_F(MahiManagerImplTest, ResetsHistoryServiceObserverOnActiveUserChanged) {
+  history::HistoryService history_service;
+  base::ScopedClosureRunner cleanup_observer(
+      base::BindOnce(&MahiManagerImplTest::ResetHistoryServiceObserver,
+                     base::Unretained(this)));
+  ObserveHistoryService(&history_service);
+  ASSERT_TRUE(IsObservingHistoryService());
+
+  SimulateUserLogin(AccountId::FromUserEmail("other@user.test"));
+  EXPECT_FALSE(IsObservingHistoryService());
+}
+
+TEST_F(MahiManagerImplTest,
+       ResumesPendingDisclaimerRequestWhenSameUserApproves) {
+  FakeMagicBoostController magic_boost_controller;
+  testing::NiceMock<MockEditorPanelManager> mock_editor_panel_manager;
+  magic_boost_state_->set_editor_panel_manager_for_test(
+      &mock_editor_panel_manager);
+  base::ScopedClosureRunner reset_editor_manager(base::BindOnce(
+      [](MagicBoostState* state) {
+        state->set_editor_panel_manager_for_test(nullptr);
+      },
+      magic_boost_state_.get()));
+
+  SetMahiEnabledByUserPref(true);
+  SetHmrConsentStatus(chromeos::HMRConsentStatus::kPendingDisclaimer);
+  mahi_manager_impl_->SetCurrentFocusedPageInfo(
+      CreatePageInfo("http://url1.com/abc", /*title=*/u"Title of url1"));
+
+  chromeos::MahiContextMenuRequest request;
+  request.display_id = GetPrimaryDisplay().id();
+  request.action_type = chromeos::MahiActionType::kSummary;
+  mahi_manager_impl_->OnContextMenuClicked(request);
+
+  EXPECT_EQ(magic_boost_controller.show_disclaimer_ui_call_count(), 1);
+  EXPECT_TRUE(HasConsentStateUpdateClosureRunner());
+  EXPECT_FALSE(mahi_manager_impl_->ui_controller_for_test()->IsMahiPanelOpen());
+  EXPECT_EQ(GetFakeMahiWebContentsManager()->GetNumberOfRequestContentCalls(),
+            0);
+
+  SetHmrConsentStatus(chromeos::HMRConsentStatus::kApproved);
+
+  EXPECT_FALSE(HasConsentStateUpdateClosureRunner());
+  EXPECT_TRUE(mahi_manager_impl_->ui_controller_for_test()->IsMahiPanelOpen());
+  EXPECT_EQ(GetFakeMahiWebContentsManager()->GetNumberOfRequestContentCalls(),
+            1);
+}
+
+TEST_F(MahiManagerImplTest,
+       DiscardsPendingDisclaimerRequestOnSwitchToUnsettledUser) {
+  FakeMagicBoostController magic_boost_controller;
+  testing::NiceMock<MockEditorPanelManager> mock_editor_panel_manager;
+  magic_boost_state_->set_editor_panel_manager_for_test(
+      &mock_editor_panel_manager);
+  base::ScopedClosureRunner reset_editor_manager(base::BindOnce(
+      [](MagicBoostState* state) {
+        state->set_editor_panel_manager_for_test(nullptr);
+      },
+      magic_boost_state_.get()));
+
+  SetMahiEnabledByUserPref(true);
+  SetHmrConsentStatus(chromeos::HMRConsentStatus::kPendingDisclaimer);
+  mahi_manager_impl_->SetCurrentFocusedPageInfo(
+      CreatePageInfo("http://url1.com/abc", /*title=*/u"Title of url1"));
+
+  chromeos::MahiContextMenuRequest request;
+  request.display_id = GetPrimaryDisplay().id();
+  request.action_type = chromeos::MahiActionType::kSummary;
+  mahi_manager_impl_->OnContextMenuClicked(request);
+  ASSERT_TRUE(HasConsentStateUpdateClosureRunner());
+
+  // Switching to a second unsettled user discards user 1's pending request so
+  // user 2 later approving Magic Boost does not replay it.
+  SimulateUserLogin(AccountId::FromUserEmail("other@user.test"));
+  SetMahiEnabledByUserPref(true);
+  SetHmrConsentStatus(chromeos::HMRConsentStatus::kPendingDisclaimer);
+  SetMahiProvider(CreateMahiProvider());
+  EXPECT_FALSE(HasConsentStateUpdateClosureRunner());
+
+  SetHmrConsentStatus(chromeos::HMRConsentStatus::kApproved);
+  EXPECT_FALSE(mahi_manager_impl_->ui_controller_for_test()->IsMahiPanelOpen());
+  EXPECT_EQ(GetFakeMahiWebContentsManager()->GetNumberOfRequestContentCalls(),
+            0);
+}
+
+TEST_F(MahiManagerImplTest,
+       DiscardsPendingDisclaimerRequestOnSwitchToApprovedUser) {
+  FakeMagicBoostController magic_boost_controller;
+  testing::NiceMock<MockEditorPanelManager> mock_editor_panel_manager;
+  magic_boost_state_->set_editor_panel_manager_for_test(
+      &mock_editor_panel_manager);
+  base::ScopedClosureRunner reset_editor_manager(base::BindOnce(
+      [](MagicBoostState* state) {
+        state->set_editor_panel_manager_for_test(nullptr);
+      },
+      magic_boost_state_.get()));
+
+  const AccountId user1_account_id =
+      Shell::Get()->session_controller()->GetActiveAccountId();
+  const AccountId user2_account_id =
+      AccountId::FromUserEmail("other@user.test");
+
+  // Sign in user 2 with Mahi already approved, then switch back to user 1.
+  SimulateUserLogin(user2_account_id);
+  SetMahiEnabledByUserPref(true);
+  SetHmrConsentStatus(chromeos::HMRConsentStatus::kApproved);
+
+  SwitchActiveUser(user1_account_id);
+  SetMahiEnabledByUserPref(true);
+  // Start user 1 in `kPendingDisclaimer` so switching to user 2 delivers
+  // `kApproved` without triggering `MagicBoostState::OnHMREnabledUpdated()`'s
+  // pref overwrite.
+  SetHmrConsentStatus(chromeos::HMRConsentStatus::kPendingDisclaimer);
+  SetMahiProvider(CreateMahiProvider());
+  mahi_manager_impl_->SetCurrentFocusedPageInfo(
+      CreatePageInfo("http://url1.com/abc", /*title=*/u"Title of url1"));
+
+  chromeos::MahiContextMenuRequest request;
+  request.display_id = GetPrimaryDisplay().id();
+  request.action_type = chromeos::MahiActionType::kSummary;
+  mahi_manager_impl_->OnContextMenuClicked(request);
+  ASSERT_TRUE(HasConsentStateUpdateClosureRunner());
+
+  // Switching to already-approved user 2 triggers `OnHMRConsentStatusUpdated`
+  // before `OnActiveUserSessionChanged`; user 1's pending request must be
+  // discarded rather than replayed under user 2's session.
+  SwitchActiveUser(user2_account_id);
+  EXPECT_EQ(chromeos::MagicBoostState::Get()->hmr_consent_status(),
+            chromeos::HMRConsentStatus::kApproved);
+  EXPECT_FALSE(HasConsentStateUpdateClosureRunner());
+  EXPECT_FALSE(mahi_manager_impl_->ui_controller_for_test()->IsMahiPanelOpen());
+  EXPECT_EQ(GetFakeMahiWebContentsManager()->GetNumberOfRequestContentCalls(),
+            0);
 }
 
 TEST_F(MahiManagerImplTest, OnPreferenceChanged) {

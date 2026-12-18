@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "ash/constants/ash_pref_names.h"
+#include "ash/session/session_controller_impl.h"
 #include "ash/shell.h"
 #include "ash/system/mahi/mahi_nudge_controller.h"
 #include "ash/system/mahi/mahi_ui_controller.h"
@@ -117,9 +118,11 @@ std::optional<std::string> MaybeGetUrl(
 class OnConsentStateUpdateClosureRunner
     : public chromeos::MagicBoostState::Observer {
  public:
-  OnConsentStateUpdateClosureRunner(base::OnceClosure on_approved_closure,
+  OnConsentStateUpdateClosureRunner(AccountId requesting_account_id,
+                                    base::OnceClosure on_approved_closure,
                                     base::OnceClosure on_declined_closure)
-      : on_approved_closure_(std::move(on_approved_closure)),
+      : requesting_account_id_(std::move(requesting_account_id)),
+        on_approved_closure_(std::move(on_approved_closure)),
         on_declined_closure_(std::move(on_declined_closure)) {
     CHECK(chromeos::MagicBoostState::Get()->IsUserEligibleForGenAIFeatures());
     magic_boost_state_observation_.Observe(chromeos::MagicBoostState::Get());
@@ -134,6 +137,16 @@ class OnConsentStateUpdateClosureRunner
  private:
   // chromeos::MagicBoostState::Observer:
   void OnHMRConsentStatusUpdated(chromeos::HMRConsentStatus status) override {
+    // Discard pending requests if the active user changed before
+    // `OnActiveUserSessionChanged()` runs (e.g., during
+    // `SetUserSessionOrder()`).
+    if (ash::Shell::Get()->session_controller()->GetActiveAccountId() !=
+        requesting_account_id_) {
+      magic_boost_state_observation_.Reset();
+      std::move(on_declined_closure_).Run();
+      return;
+    }
+
     switch (status) {
       case chromeos::HMRConsentStatus::kApproved:
         magic_boost_state_observation_.Reset();
@@ -150,6 +163,8 @@ class OnConsentStateUpdateClosureRunner
   }
 
   void OnIsDeleting() override { magic_boost_state_observation_.Reset(); }
+
+  const AccountId requesting_account_id_;
 
   // The closure that runs when the consent status becomes approved.
   base::OnceClosure on_approved_closure_;
@@ -770,6 +785,10 @@ void MahiManagerImpl::OnIsDeleting() {
 
 void MahiManagerImpl::OnActiveUserSessionChanged(const AccountId& account_id) {
   weak_ptr_factory_for_requests_.InvalidateWeakPtrs();
+  weak_ptr_factory_for_closure_runner_.InvalidateWeakPtrs();
+  on_consent_state_update_closure_runner_.reset();
+  mahi_provider_.reset();
+  scoped_history_service_observer_.Reset();
   cache_manager_->ClearCache();
 }
 
@@ -867,6 +886,7 @@ void MahiManagerImpl::InterruptRequestHandlingWithDisclaimerView(
 
   on_consent_state_update_closure_runner_ =
       std::make_unique<OnConsentStateUpdateClosureRunner>(
+          Shell::Get()->session_controller()->GetActiveAccountId(),
           /*on_approved_closure=*/
           base::BindOnce(&MahiManagerImpl::OnContextMenuClicked,
                          weak_ptr_factory_for_closure_runner_.GetWeakPtr(),
