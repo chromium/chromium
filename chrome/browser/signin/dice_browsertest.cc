@@ -18,6 +18,7 @@
 #include "base/json/json_writer.h"
 #include "base/location.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/escape.h"
@@ -41,6 +42,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/extensions/api/identity/web_auth_flow.h"
 #include "chrome/browser/profiles/profile.h"
@@ -119,15 +121,21 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_launcher.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/test_utils.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_switches.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "net/base/features.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "net/test/embedded_test_server/request_handler_util.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/loader/url_loader_throttle.h"
 #include "ui/base/interaction/state_observer.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
@@ -1585,6 +1593,290 @@ IN_PROC_BROWSER_TEST_F(DiceIframeBrowserTest, IframeCanSignIn) {
       GetIdentityManager()->HasAccountWithRefreshToken(GetMainAccountID()));
   histogram_tester.ExpectUniqueSample(
       "Signin.DiceResponseHeader.IsOutermostMainFrame.Signin", false, 1);
+}
+
+namespace {
+
+constexpr char kPageWithEarlyHintsURL[] = "/page_with_early_hints";
+constexpr char kEarlyHintsTargetURL[] = "/early_hints_target";
+constexpr char kEarlyHintsSignoutAction[] = "signout";
+constexpr char kEarlyHintsSigninAction[] = "signin";
+constexpr char kOtherEmail[] = "other_email@gmail.com";
+
+// Page sending an interim 103 Early Hints response with a `rel=preload`
+// Link header pointing at `preload_url`, followed by a regular 200 response.
+class PageWithEarlyHintsResponse : public net::test_server::HttpResponse {
+ public:
+  explicit PageWithEarlyHintsResponse(const GURL& preload_url)
+      : preload_url_(preload_url) {}
+
+  void SendResponse(
+      base::WeakPtr<net::test_server::HttpResponseDelegate> delegate) override {
+    delegate->SendResponseHeaders(
+        net::HTTP_EARLY_HINTS, "Early Hints",
+        {{"Link", base::StrCat({"<", preload_url_.spec(),
+                                ">; rel=preload; as=image"})}});
+    delegate->SendResponseHeaders(
+        net::HTTP_OK, "OK",
+        {{"Content-Type", "text/html"}, {"Cache-Control", "no-store"}});
+    delegate->SendContentsAndFinish("<html><body>page</body></html>");
+  }
+
+ private:
+  const GURL preload_url_;
+};
+
+// Fake Gaia endpoint targeted by the Early Hints preload. Records whether the
+// request carried the Dice request header, and replies with a 302 redirect
+// carrying a Dice response header.
+// - The response header is always sent, even if the request had no Dice
+//   request header. This checks that Chrome ignores Dice response headers on
+//   the preload, independently of whether it sent the request header.
+// - A redirect is used because Opaque Response Blocking would strip the
+//   headers of a final response to this cross-site image request, which
+//   would make the test pass even without the fix.
+std::unique_ptr<HttpResponse> HandleEarlyHintsTarget(
+    const std::string& main_email,
+    const base::RepeatingCallback<void(bool)>& callback,
+    const HttpRequest& request) {
+  if (!net::test_server::ShouldHandle(request, kEarlyHintsTargetURL)) {
+    return nullptr;
+  }
+
+  content::GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(callback, request.headers.contains(
+                                              signin::kDiceRequestHeader)));
+
+  auto http_response = std::make_unique<BasicHttpResponse>();
+  http_response->set_code(net::HTTP_FOUND);
+  http_response->AddCustomHeader("Location", "/");
+  http_response->AddCustomHeader("Cache-Control", "no-store");
+
+  const std::string action(request.GetURL().query());
+  if (action == kEarlyHintsSignoutAction) {
+    http_response->AddCustomHeader(
+        kGoogleSignoutResponseHeader,
+        base::StringPrintf(
+            "email=\"%s\", obfuscatedid=\"%s\", sessionindex=1, "
+            "email=\"%s\", obfuscatedid=\"%s\", sessionindex=2",
+            main_email.c_str(),
+            signin::GetTestGaiaIdForEmail(main_email).ToString().c_str(),
+            kSecondaryEmail,
+            signin::GetTestGaiaIdForEmail(kSecondaryEmail).ToString().c_str()));
+  } else if (action == kEarlyHintsSigninAction) {
+    http_response->AddCustomHeader(
+        kDiceResponseHeader,
+        base::StringPrintf(
+            "action=SIGNIN,authuser=1,id=%s,email=%s,authorization_code=%s",
+            signin::GetTestGaiaIdForEmail(kOtherEmail).ToString().c_str(),
+            kOtherEmail, kAuthorizationCode));
+  } else {
+    NOTREACHED() << "Unexpected action: " << action;
+  }
+  return std::move(http_response);
+}
+
+// Throttle notifying when the browser processed a redirect of the request.
+class RedirectObserverThrottle : public blink::URLLoaderThrottle {
+ public:
+  explicit RedirectObserverThrottle(base::RepeatingClosure on_redirect)
+      : on_redirect_(std::move(on_redirect)) {}
+
+  void WillRedirectRequest(
+      net::RedirectInfo* redirect_info,
+      const network::mojom::URLResponseHead& response_head,
+      bool* defer,
+      network::HttpRequestHeadersUpdateParams* headers_update_params) override {
+    // Dice response headers are processed in a task posted to the UI thread
+    // with the same traits (see chrome_signin_helper.cc). This throttle runs
+    // after signin::URLLoaderThrottle, so `on_redirect_` runs after that task.
+    content::GetUIThreadTaskRunner({})->PostTask(FROM_HERE, on_redirect_);
+  }
+
+ private:
+  base::RepeatingClosure on_redirect_;
+};
+
+// Appends a `RedirectObserverThrottle` after the Chrome throttles for requests
+// to `kEarlyHintsTargetURL`.
+class EarlyHintsTestContentBrowserClient : public ChromeContentBrowserClient {
+ public:
+  explicit EarlyHintsTestContentBrowserClient(
+      base::RepeatingClosure on_target_redirect)
+      : on_target_redirect_(std::move(on_target_redirect)) {}
+
+  std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
+  CreateURLLoaderThrottles(
+      const network::ResourceRequest& request,
+      content::BrowserContext* browser_context,
+      const base::RepeatingCallback<content::WebContents*()>& wc_getter,
+      content::NavigationUIData* navigation_ui_data,
+      content::FrameTreeNodeId frame_tree_node_id,
+      std::optional<int64_t> navigation_id) override {
+    std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles =
+        ChromeContentBrowserClient::CreateURLLoaderThrottles(
+            request, browser_context, wc_getter, navigation_ui_data,
+            frame_tree_node_id, navigation_id);
+    if (request.url.GetPath() == kEarlyHintsTargetURL) {
+      throttles.push_back(
+          std::make_unique<RedirectObserverThrottle>(on_target_redirect_));
+    }
+    return throttles;
+  }
+
+ private:
+  base::RepeatingClosure on_target_redirect_;
+};
+
+}  // namespace
+
+// Checks that a cross-site page cannot use a 103 Early Hints preload of a Gaia
+// URL to modify the signed-in state of the profile. See crbug.com/574509887.
+class DiceEarlyHintsBrowserTest : public DiceBrowserTest {
+ protected:
+  // Host of the fake Gaia.
+  static constexpr char kGaiaHost[] = "a.test";
+  // Host of the page sending Early Hints, cross-site with Gaia.
+  static constexpr char kCrossSiteHost[] = "b.test";
+
+  DiceEarlyHintsBrowserTest() {
+    // EmbeddedTestServer only supports HTTP/1.1.
+    scoped_feature_list_.InitAndEnableFeature(
+        net::features::kEnableEarlyHintsOnHttp11);
+    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &DiceEarlyHintsBrowserTest::HandlePageWithEarlyHints,
+        base::Unretained(this)));
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &HandleEarlyHintsTarget, main_email_,
+        base::BindRepeating(&DiceEarlyHintsBrowserTest::OnEarlyHintsTarget,
+                            base::Unretained(this))));
+  }
+
+  // DiceBrowserTest:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    const GURL gaia_url = https_server_.GetURL(kGaiaHost, "/");
+    command_line->AppendSwitchASCII(switches::kGaiaUrl, gaia_url.spec());
+    command_line->AppendSwitchASCII(switches::kGoogleUrl, gaia_url.spec());
+    command_line->AppendSwitchASCII(switches::kGoogleApisUrl, gaia_url.spec());
+    command_line->AppendSwitchASCII(switches::kLsoUrl, gaia_url.spec());
+  }
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    DiceBrowserTest::SetUpOnMainThread();
+    browser_client_ = std::make_unique<EarlyHintsTestContentBrowserClient>(
+        base::BindRepeating(&DiceEarlyHintsBrowserTest::OnEarlyHintsRedirect,
+                            base::Unretained(this)));
+    browser_client_setting_.emplace(browser_client_.get());
+  }
+
+  void TearDownOnMainThread() override {
+    // The server holds request handlers bound to `this` (unretained). Shut it
+    // down so that no handler can run on a destroyed fixture.
+    EXPECT_TRUE(https_server_.ShutdownAndWaitUntilComplete());
+    browser_client_setting_.reset();
+    browser_client_.reset();
+    DiceBrowserTest::TearDownOnMainThread();
+  }
+
+  // Navigates to a page on `kCrossSiteHost` that sends a 103 Early Hints
+  // response asking Chrome to preload a fake Gaia URL. That Gaia URL replies
+  // with a redirect carrying the Dice response header selected by `action`
+  // (`kEarlyHintsSignoutAction` or `kEarlyHintsSigninAction`). Returns once
+  // the preload request reached the fake Gaia and Chrome finished processing
+  // the redirect.
+  void NavigateToPageWithEarlyHints(const std::string& action) {
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), https_server_.GetURL(
+                       kCrossSiteHost,
+                       base::StrCat({kPageWithEarlyHintsURL, "?", action}))));
+    if (early_hints_target_request_count_ == 0) {
+      WaitForClosure(&early_hints_target_quit_closure_);
+    }
+    ASSERT_EQ(1, early_hints_target_request_count_);
+
+    // Wait until the browser processed the redirect response of the preload,
+    // including any Dice response header processing it may trigger.
+    if (!early_hints_redirect_processed_) {
+      WaitForClosure(&early_hints_redirect_quit_closure_);
+    }
+  }
+
+  int early_hints_target_request_count_ = 0;
+  bool early_hints_target_had_dice_request_header_ = false;
+
+ private:
+  std::unique_ptr<HttpResponse> HandlePageWithEarlyHints(
+      const HttpRequest& request) {
+    if (!net::test_server::ShouldHandle(request, kPageWithEarlyHintsURL)) {
+      return nullptr;
+    }
+    const GURL preload_url = https_server_.GetURL(
+        kGaiaHost,
+        base::StrCat({kEarlyHintsTargetURL, "?", request.GetURL().query()}));
+    return std::make_unique<PageWithEarlyHintsResponse>(preload_url);
+  }
+
+  void OnEarlyHintsTarget(bool had_dice_request_header) {
+    ++early_hints_target_request_count_;
+    early_hints_target_had_dice_request_header_ = had_dice_request_header;
+    RunClosureIfValid(std::move(early_hints_target_quit_closure_));
+  }
+
+  void OnEarlyHintsRedirect() {
+    early_hints_redirect_processed_ = true;
+    RunClosureIfValid(std::move(early_hints_redirect_quit_closure_));
+  }
+
+  base::OnceClosure early_hints_target_quit_closure_;
+  bool early_hints_redirect_processed_ = false;
+  base::OnceClosure early_hints_redirect_quit_closure_;
+  std::unique_ptr<EarlyHintsTestContentBrowserClient> browser_client_;
+  std::optional<content::ScopedContentBrowserClientSetting>
+      browser_client_setting_;
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// A preload whose response carries `Google-Accounts-SignOut` must neither
+// invalidate the primary account nor remove secondary accounts.
+IN_PROC_BROWSER_TEST_F(DiceEarlyHintsBrowserTest, PreloadCannotSignOut) {
+  ASSERT_NO_FATAL_FAILURE(SetupSignedInAccounts());
+
+  NavigateToPageWithEarlyHints(kEarlyHintsSignoutAction);
+
+  // The Dice request header must not be sent on the cross-site preload.
+  EXPECT_FALSE(early_hints_target_had_dice_request_header_);
+  EXPECT_EQ(0, reconcilor_blocked_count_);
+
+  // The signed-in state must be unchanged.
+  EXPECT_EQ(GetMainAccountID(), GetIdentityManager()->GetPrimaryAccountId(
+                                    signin::ConsentLevel::kSignin));
+  EXPECT_TRUE(
+      GetIdentityManager()->HasAccountWithRefreshToken(GetMainAccountID()));
+  EXPECT_FALSE(
+      GetIdentityManager()->HasAccountWithRefreshTokenInPersistentErrorState(
+          GetMainAccountID()));
+  EXPECT_TRUE(GetIdentityManager()->HasAccountWithRefreshToken(
+      GetSecondaryAccountID()));
+  EXPECT_EQ(0, token_revoked_notification_count_);
+}
+
+// A preload whose response carries a Dice SIGNIN header must not add an
+// account to the profile.
+IN_PROC_BROWSER_TEST_F(DiceEarlyHintsBrowserTest, PreloadCannotSignIn) {
+  NavigateToPageWithEarlyHints(kEarlyHintsSigninAction);
+
+  // The Dice request header must not be sent on the cross-site preload.
+  EXPECT_FALSE(early_hints_target_had_dice_request_header_);
+  EXPECT_EQ(0, reconcilor_blocked_count_);
+
+  // The authorization code must not be exchanged, and no account added.
+  EXPECT_EQ(0u,
+            DiceResponseHandlerFactory::GetForProfile(browser()->GetProfile())
+                ->GetPendingDiceTokenFetchersCountForTesting());
+  EXPECT_FALSE(token_requested_);
+  EXPECT_TRUE(GetIdentityManager()->GetAccountsWithRefreshTokens().empty());
 }
 
 // Checks that Dice request header is not set from request from WebUI.

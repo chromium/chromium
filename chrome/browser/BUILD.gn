@@ -1411,6 +1411,8 @@ source_set("core") {
     "//components/send_tab_to_self:features",
     "//components/services/storage:storage_features",
     "//components/sessions",
+    "//components/signin/public/base:signin_buildflags",
+    "//components/signin/public/base:signin_switches",
     "//components/site_engagement/core/mojom:mojo_bindings",
     "//components/site_isolation",
     "//components/skills:features",

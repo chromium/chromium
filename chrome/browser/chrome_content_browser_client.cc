@@ -346,6 +346,8 @@
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "components/security_state/core/security_state.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/site_isolation/features.h"
 #include "components/site_isolation/pref_names.h"
 #include "components/site_isolation/preloaded_isolated_origins.h"
@@ -6586,18 +6588,31 @@ ChromeContentBrowserClient::CreateURLLoaderThrottles(
   }
 #endif
 
+  // On Dice platforms, only attach signin::URLLoaderThrottle to navigation
+  // requests: browser-initiated non-navigation requests (e.g. 103 Early Hints
+  // preloads) must neither carry the Dice request header nor have their Dice
+  // response headers processed.
+  bool create_signin_throttle = true;
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  create_signin_throttle =
+      navigation_id.has_value() ||
+      !base::FeatureList::IsEnabled(
+          switches::kSigninURLLoaderThrottleNavigationOnly);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+  if (create_signin_throttle) {
 #if BUILDFLAG(IS_ANDROID)
-  auto delegate = std::make_unique<signin::HeaderModificationDelegateImpl>(
-      profile, /*incognito_enabled=*/!is_custom_tab);
+    auto delegate = std::make_unique<signin::HeaderModificationDelegateImpl>(
+        profile, /*incognito_enabled=*/!is_custom_tab);
 #else
-  auto delegate =
-      std::make_unique<signin::HeaderModificationDelegateImpl>(profile);
+    auto delegate =
+        std::make_unique<signin::HeaderModificationDelegateImpl>(profile);
 #endif
 
-  auto signin_throttle =
-      signin::URLLoaderThrottle::MaybeCreate(std::move(delegate), wc_getter);
-  if (signin_throttle) {
-    result.push_back(std::move(signin_throttle));
+    auto signin_throttle =
+        signin::URLLoaderThrottle::MaybeCreate(std::move(delegate), wc_getter);
+    if (signin_throttle) {
+      result.push_back(std::move(signin_throttle));
+    }
   }
 
   if (base::FeatureList::IsEnabled(

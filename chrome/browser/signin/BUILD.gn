@@ -862,6 +862,7 @@ if (!is_android) {
     deps = [
       ":signin",
       ":test_support",
+      "//chrome/browser:chrome_content_browser_client",
       "//chrome/browser/signin:signin_browser_test_base",
       "//chrome/browser/ui:browser_tabstrip",
       "//chrome/test:test_support",
@@ -955,7 +956,6 @@ if (!is_android) {
       sources += [ "mirror_browsertest.cc" ]
       deps += [
         "//chrome/browser:browser_process",
-        "//chrome/browser:chrome_content_browser_client",
         "//chrome/common",
         "//components/google/core/common",
         "//components/prefs",
