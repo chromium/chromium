@@ -6,10 +6,14 @@
 
 #include "base/check_deref.h"
 #include "base/logging.h"
+#include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
@@ -3293,12 +3297,21 @@ TEST_F(LensQueryFlowRouterContextualTaskEnabledTest,
                         {}, {}, primary_content_type, std::nullopt,
                         ui_scale_factor, invocation_time);
 
+  contextualization_controller_->SetPageContent(
+      {lens::PageContent({'h', 'e', 'l', 'l', 'o'},
+                         lens::MimeType::kPlainText)},
+      lens::MimeType::kPlainText);
+
   // Arrange: Mock GetFileInfo to return text.
   contextual_search::FileInfo file_info;
   lens::LensOverlayServerResponse server_response;
-  server_response.mutable_objects_response()
-      ->mutable_text()
-      ->set_content_language("en");
+  auto* proto_text = server_response.mutable_objects_response()->mutable_text();
+  proto_text->set_content_language("en");
+  proto_text->mutable_text_layout()
+      ->add_paragraphs()
+      ->add_lines()
+      ->add_words()
+      ->set_plain_text("hello");
   auto* object =
       server_response.mutable_objects_response()->add_overlay_objects();
   object->set_id("test_id");
@@ -3323,6 +3336,205 @@ TEST_F(LensQueryFlowRouterContextualTaskEnabledTest,
   router.OnContextUploadStatusChangedForTesting(
       file_token, lens::MimeType::kPdf,
       contextual_search::ContextUploadStatus::kUploadSuccessful, std::nullopt);
+
+  // Assert: OCR text was forwarded to the contextualization controller for
+  // OCR-DOM similarity recording.
+  base::HistogramTester histogram_tester;
+  contextualization_controller_->TryCalculateAndRecordOcrDomSimilarity();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount("Lens.Overlay.OcrDomSimilarity",
+                                           100) == 1;
+  }));
+  histogram_tester.ExpectUniqueSample("Lens.Overlay.OcrDomSimilarity", 100, 1);
+}
+
+TEST_F(LensQueryFlowRouterContextualTaskEnabledTest,
+       OnContextUploadStatusChanged_DoesNotOverwriteTextWhenResponseHasNoText) {
+  // Arrange: Set up and create the router.
+  EXPECT_CALL(*mock_lens_search_controller_,
+              lens_search_contextualization_controller())
+      .WillRepeatedly(Return(contextualization_controller_.get()));
+  TestLensQueryFlowRouter router(mock_lens_search_controller_.get(),
+                                 mock_context_controller_.get(),
+                                 profile_.get());
+
+  GURL example_url("https://example.com");
+  std::string page_title = "Title";
+  lens::MimeType primary_content_type = lens::MimeType::kAnnotatedPageContent;
+  float ui_scale_factor = 1.0f;
+  base::TimeTicks invocation_time = base::TimeTicks::Now();
+  base::UnguessableToken file_token = base::UnguessableToken::Create();
+
+  EXPECT_CALL(*router.mock_session_handle(), NotifySessionStarted());
+  EXPECT_CALL(*router.mock_session_handle(), CreateContextToken())
+      .WillOnce(Return(file_token));
+  EXPECT_CALL(*router.mock_session_handle(),
+              StartTabContextUploadFlow(_, _, _));
+  router.StartQueryFlow(router.GetViewportScreenshot(),
+                        router.GetViewportScreenshot(), example_url, page_title,
+                        {}, {}, primary_content_type, std::nullopt,
+                        ui_scale_factor, invocation_time);
+
+  // Pre-seed page content and previously stored OCR text.
+  contextualization_controller_->SetPageContent(
+      {lens::PageContent({'h', 'e', 'l', 'l', 'o'},
+                         lens::MimeType::kPlainText)},
+      lens::MimeType::kPlainText);
+  auto existing_word = lens::mojom::Word::New();
+  existing_word->plain_text = "hello";
+  auto existing_line = lens::mojom::Line::New();
+  existing_line->words.push_back(std::move(existing_word));
+  auto existing_paragraph = lens::mojom::Paragraph::New();
+  existing_paragraph->lines.push_back(std::move(existing_line));
+  auto existing_layout = lens::mojom::TextLayout::New();
+  existing_layout->paragraphs.push_back(std::move(existing_paragraph));
+  auto existing_text = lens::mojom::Text::New();
+  existing_text->content_language = "en";
+  existing_text->text_layout = std::move(existing_layout);
+  contextualization_controller_->SetText(std::move(existing_text));
+
+  // Arrange: Mock GetFileInfo to return a response without objects_response.
+  contextual_search::FileInfo file_info;
+  lens::LensOverlayServerResponse server_response;
+  std::string serialized_response;
+  server_response.SerializeToString(&serialized_response);
+  file_info.response_bodies.push_back(serialized_response);
+  EXPECT_CALL(*mock_context_controller_, GetFileInfo(file_token))
+      .WillOnce(Return(&file_info));
+
+  EXPECT_CALL(*mock_lens_overlay_controller_, HandleStartQueryResponse(_, _, _))
+      .WillOnce([](std::vector<lens::mojom::OverlayObjectPtr> objects,
+                   lens::mojom::TextPtr text, bool is_error) {
+        EXPECT_FALSE(text);
+        EXPECT_TRUE(objects.empty());
+        EXPECT_FALSE(is_error);
+      });
+
+  // Act: Trigger file upload status changed.
+  router.OnContextUploadStatusChangedForTesting(
+      file_token, lens::MimeType::kAnnotatedPageContent,
+      contextual_search::ContextUploadStatus::kUploadSuccessful, std::nullopt);
+
+  // Assert: Previously stored OCR text was preserved instead of overwritten
+  // with nullptr.
+  base::HistogramTester histogram_tester;
+  contextualization_controller_->TryCalculateAndRecordOcrDomSimilarity();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount("Lens.Overlay.OcrDomSimilarity",
+                                           100) == 1;
+  }));
+  histogram_tester.ExpectUniqueSample("Lens.Overlay.OcrDomSimilarity", 100, 1);
+}
+
+TEST_F(LensQueryFlowRouterContextualTaskEnabledTest,
+       OnContextUploadStatusChanged_DoesNotSetTextInSelectedRegionOnlyMode) {
+  SignInUser();
+  lens::GrantLensOverlayNeededPermissions(profile_.get());
+  EXPECT_CALL(*mock_lens_search_controller_, invocation_source())
+      .WillRepeatedly(
+          Return(lens::LensOverlayInvocationSource::kOmniboxPopupButton));
+  EXPECT_CALL(*mock_lens_search_controller_,
+              lens_search_contextualization_controller())
+      .WillRepeatedly(Return(contextualization_controller_.get()));
+  TestLensQueryFlowRouter router(mock_lens_search_controller_.get(),
+                                 mock_context_controller_.get(),
+                                 profile_.get());
+
+  base::UnguessableToken region_file_token = base::UnguessableToken::Create();
+  EXPECT_CALL(*router.mock_session_handle(), NotifySessionStarted());
+  EXPECT_CALL(*router.mock_session_handle(), CreateContextToken())
+      .WillOnce(Return(region_file_token));
+  EXPECT_CALL(*router.mock_session_handle(),
+              StartTabContextUploadFlow(region_file_token, _, _));
+  EXPECT_CALL(*router.mock_session_handle(), CreateSearchUrl(_, _));
+
+  auto* service = static_cast<MockContextualTasksUiService*>(
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          profile_.get()));
+  EXPECT_CALL(*service,
+              InitSidePanelWithGhostLoader(
+                  mock_browser_window_interface_.get(), &mock_tab_interface_,
+                  testing::Pointer(router.mock_session_handle()), testing::_))
+      .WillOnce(
+          [&router](
+              BrowserWindowInterface*, tabs::TabInterface*,
+              std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+                  handle,
+              omnibox::ChromeAimEntryPoint entry_point) {
+            router.SetTransferredSessionHandle(std::move(handle));
+          });
+
+  router.StartQueryFlow(router.GetViewportScreenshot(),
+                        router.GetViewportScreenshot(),
+                        GURL("https://example.com"), "Title", {}, {},
+                        lens::MimeType::kAnnotatedPageContent, std::nullopt,
+                        1.0f, base::TimeTicks::Now());
+  ASSERT_EQ(router.context_upload_mode(),
+            LensQueryFlowRouter::ContextUploadMode::kSelectedRegionOnly);
+
+  // Full-page DOM is populated even in kSelectedRegionOnly mode.
+  contextualization_controller_->SetPageContent(
+      {lens::PageContent({'h', 'e', 'l', 'l', 'o'},
+                         lens::MimeType::kPlainText)},
+      lens::MimeType::kPlainText);
+
+  // Trigger a region search to upload the cropped region and set
+  // `overlay_tab_context_file_token_`.
+  SkBitmap region_bytes;
+  region_bytes.allocN32Pixels(10, 10);
+  auto region = lens::mojom::CenterRotatedBox::New();
+  region->box = gfx::RectF(0.3f, 0.3f, 0.2f, 0.2f);
+  region->coordinate_type =
+      lens::mojom::CenterRotatedBox_CoordinateType::kNormalized;
+  router.SendRegionSearch(
+      base::Time::Now(), std::move(region),
+      lens::LensOverlaySelectionType::REGION_SEARCH, {}, region_bytes,
+      lens::LensOverlayInvocationSource::kOmniboxPopupButton);
+
+  contextual_search::FileInfo file_info;
+  lens::LensOverlayServerResponse server_response;
+  auto* proto_text = server_response.mutable_objects_response()->mutable_text();
+  proto_text->set_content_language("en");
+  proto_text->mutable_text_layout()
+      ->add_paragraphs()
+      ->add_lines()
+      ->add_words()
+      ->set_plain_text("hello");
+  auto* object =
+      server_response.mutable_objects_response()->add_overlay_objects();
+  object->set_id("region_id");
+  object->mutable_interaction_properties()->set_select_on_tap(true);
+  std::string serialized_response;
+  server_response.SerializeToString(&serialized_response);
+  file_info.response_bodies.push_back(serialized_response);
+  EXPECT_CALL(*mock_context_controller_, GetFileInfo(region_file_token))
+      .WillOnce(Return(&file_info));
+
+  EXPECT_CALL(*mock_lens_overlay_controller_, HandleStartQueryResponse(_, _, _))
+      .WillOnce([](std::vector<lens::mojom::OverlayObjectPtr> objects,
+                   lens::mojom::TextPtr text, bool is_error) {
+        ASSERT_TRUE(text);
+        EXPECT_EQ(text->content_language, "en");
+        EXPECT_EQ(objects.size(), 1u);
+        EXPECT_EQ(objects[0]->id, "region_id");
+        EXPECT_FALSE(is_error);
+      });
+
+  // Act: Trigger file upload status changed for the cropped region upload.
+  router.OnContextUploadStatusChangedForTesting(
+      region_file_token, lens::MimeType::kImage,
+      contextual_search::ContextUploadStatus::kUploadSuccessful, std::nullopt);
+
+  // Assert: Cropped-region OCR text was NOT forwarded to the contextualization
+  // controller, so OCR-DOM similarity is not recorded against the full DOM.
+  base::HistogramTester histogram_tester;
+  contextualization_controller_->TryCalculateAndRecordOcrDomSimilarity();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  histogram_tester.ExpectTotalCount("Lens.Overlay.OcrDomSimilarity", 0);
 }
 
 TEST_F(
