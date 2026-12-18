@@ -57,8 +57,8 @@ import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.util.ActivityTestUtils;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.chrome.test.util.browser.sync.SyncTestUtil;
 import org.chromium.components.signin.test.util.TestAccounts;
@@ -289,10 +289,10 @@ public class HistoryTest {
                 ActivityTestUtils.waitForActivity(
                         InstrumentationRegistry.getInstrumentation(),
                         HistoryActivity.class,
-                        new MenuUtils.MenuActivityTrigger(
-                                InstrumentationRegistry.getInstrumentation(),
-                                mActivityTestRule.getActivity(),
-                                R.id.open_history_menu_id));
+                        () ->
+                                ChromeTriggers.invokeCustomMenuAction(
+                                        R.id.open_history_menu_id,
+                                        mActivityTestRule.getActivity()));
         assertNotNull(historyActivity);
         RecyclerView recyclerView =
                 historyActivity

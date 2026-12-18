@@ -43,9 +43,9 @@ import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeActivityTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.ActivityTestUtils;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.components.browser_ui.settings.PlaceholderSettingsForTest;
 import org.chromium.ui.base.DeviceFormFactor;
 
@@ -176,10 +176,10 @@ public class MainIntentBehaviorMetricsIntegrationTest {
                     ActivityTestUtils.waitForActivity(
                             InstrumentationRegistry.getInstrumentation(),
                             BookmarkActivity.class,
-                            new MenuUtils.MenuActivityTrigger(
-                                    InstrumentationRegistry.getInstrumentation(),
-                                    mActivityTestRule.getActivity(),
-                                    R.id.all_bookmarks_menu_id));
+                            () ->
+                                    ChromeTriggers.invokeCustomMenuAction(
+                                            R.id.all_bookmarks_menu_id,
+                                            mActivityTestRule.getActivity()));
             bookmarkActivity.finish();
             ChromeActivityTestRule.waitForActivityNativeInitializationComplete(
                     ChromeActivityTestRule.waitFor(ChromeTabbedActivity.class));
@@ -188,10 +188,10 @@ public class MainIntentBehaviorMetricsIntegrationTest {
                     ActivityTestUtils.waitForActivity(
                             InstrumentationRegistry.getInstrumentation(),
                             DownloadActivity.class,
-                            new MenuUtils.MenuActivityTrigger(
-                                    InstrumentationRegistry.getInstrumentation(),
-                                    mActivityTestRule.getActivity(),
-                                    R.id.downloads_menu_id));
+                            () ->
+                                    ChromeTriggers.invokeCustomMenuAction(
+                                            R.id.downloads_menu_id,
+                                            mActivityTestRule.getActivity()));
             downloadActivity.finish();
             ChromeActivityTestRule.waitForActivityNativeInitializationComplete(
                     ChromeActivityTestRule.waitFor(ChromeTabbedActivity.class));
@@ -200,10 +200,10 @@ public class MainIntentBehaviorMetricsIntegrationTest {
                     ActivityTestUtils.waitForActivity(
                             InstrumentationRegistry.getInstrumentation(),
                             HistoryActivity.class,
-                            new MenuUtils.MenuActivityTrigger(
-                                    InstrumentationRegistry.getInstrumentation(),
-                                    mActivityTestRule.getActivity(),
-                                    R.id.open_history_menu_id));
+                            () ->
+                                    ChromeTriggers.invokeCustomMenuAction(
+                                            R.id.open_history_menu_id,
+                                            mActivityTestRule.getActivity()));
             historyActivity.finish();
 
             assertEquals(
