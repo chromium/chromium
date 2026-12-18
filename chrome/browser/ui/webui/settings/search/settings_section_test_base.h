@@ -74,6 +74,7 @@ class SettingsSectionTestBase : public testing::Test {
   }
 
   TestingProfile& profile() { return profile_; }
+  SettingsSearchRegistry& registry() { return *registry_; }
   const SettingsSearchRegistry& registry() const { return *registry_; }
 
 #if BUILDFLAG(IS_CHROMEOS)

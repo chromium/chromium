@@ -5,7 +5,9 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_SETTINGS_SEARCH_DOWNLOADS_SECTION_H_
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_SEARCH_DOWNLOADS_SECTION_H_
 
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
+#include "components/prefs/pref_change_registrar.h"
 
 class Profile;
 
@@ -24,7 +26,14 @@ class DownloadsSection : public SettingsSection {
   ~DownloadsSection() override;
 
  private:
-  void RegisterSearchItems(Profile* profile);
+  void RegisterSearchItems();
+  // The "Open certain file types automatically after downloading" row only
+  // appears while the user has auto-open file types configured.
+  void UpdateAutoOpenFileTypesItem();
+
+  const raw_ptr<Profile> profile_;
+  PrefChangeRegistrar pref_change_registrar_;
+  bool auto_open_file_types_shown_ = false;
 };
 
 }  // namespace settings_search
