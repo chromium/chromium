@@ -57,16 +57,28 @@ def pdu_reboot() -> bool:
         return False
 
     try:
-        fd = os.open(PDU_ATTEMPTED_FILE, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        os.close(fd)
-    except FileExistsError:
-        logging.warning(
-            'PDU reboot was already attempted (%s exists), skipping.',
-            PDU_ATTEMPTED_FILE,
-        )
-        return False
+        try:
+            fd = os.open(
+                PDU_ATTEMPTED_FILE, os.O_CREAT | os.O_EXCL | os.O_WRONLY
+            )
+            os.close(fd)
+        except FileExistsError:
+            if (
+                time.time() - os.path.getmtime(PDU_ATTEMPTED_FILE)
+                < 24 * 60 * 60
+            ):
+                logging.warning(
+                    'PDU reboot was already attempted (%s exists), skipping.',
+                    PDU_ATTEMPTED_FILE,
+                )
+                return False
+            logging.info(
+                'PDU attempt file %s is older than 24 hours, retrying.',
+                PDU_ATTEMPTED_FILE,
+            )
+            os.utime(PDU_ATTEMPTED_FILE, None)
     except OSError as e:
-        logging.warning('Failed to create %s: %s', PDU_ATTEMPTED_FILE, e)
+        logging.warning('Failed to lock %s: %s', PDU_ATTEMPTED_FILE, e)
         return False
 
     logging.info(

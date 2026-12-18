@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -310,6 +311,81 @@ class SerialBootDeviceTest(unittest.TestCase):
         self.assertTrue(serial_boot_device.pdu_reboot())
         mock_run.assert_called_once()
         mock_run.reset_mock()
+        self.assertFalse(serial_boot_device.pdu_reboot())
+        mock_run.assert_not_called()
+
+    @mock.patch('serial_boot_device.CAN_PDU_REBOOT', True)
+    @mock.patch(
+        'subprocess.run',
+        return_value=CompletedProcess(args=['/bin'], returncode=0),
+    )
+    def test_pdu_reboot_skips_if_lock_younger_than_one_day(
+        self, mock_run, *_
+    ) -> None:
+        with open(serial_boot_device.PDU_ATTEMPTED_FILE, 'w'):
+            pass
+        recent_mtime = int(time.time()) - 24 * 60 * 60 + 60
+        os.utime(
+            serial_boot_device.PDU_ATTEMPTED_FILE, (recent_mtime, recent_mtime)
+        )
+        self.assertFalse(serial_boot_device.pdu_reboot())
+        mock_run.assert_not_called()
+        self.assertEqual(
+            int(os.path.getmtime(serial_boot_device.PDU_ATTEMPTED_FILE)),
+            recent_mtime,
+        )
+
+    @mock.patch('serial_boot_device.CAN_PDU_REBOOT', True)
+    @mock.patch(
+        'subprocess.run',
+        return_value=CompletedProcess(args=['/bin'], returncode=0),
+    )
+    def test_pdu_reboot_retries_stale_lock_and_refreshes_mtime(
+        self, mock_run, *_
+    ) -> None:
+        with open(serial_boot_device.PDU_ATTEMPTED_FILE, 'w'):
+            pass
+        stale_mtime = int(time.time()) - 24 * 60 * 60 - 1
+        os.utime(
+            serial_boot_device.PDU_ATTEMPTED_FILE, (stale_mtime, stale_mtime)
+        )
+        self.assertTrue(serial_boot_device.pdu_reboot())
+        mock_run.assert_called_once()
+        self.assertGreater(
+            os.path.getmtime(serial_boot_device.PDU_ATTEMPTED_FILE),
+            stale_mtime,
+        )
+        # Refreshed mtime resets the 24-hour window.
+        mock_run.reset_mock()
+        self.assertFalse(serial_boot_device.pdu_reboot())
+        mock_run.assert_not_called()
+
+    @mock.patch('serial_boot_device.CAN_PDU_REBOOT', True)
+    @mock.patch(
+        'subprocess.run',
+        return_value=CompletedProcess(
+            args=['/bin'], returncode=1, stdout=b'', stderr=b'error'
+        ),
+    )
+    def test_pdu_reboot_stale_lock_failure_clears_lock(
+        self, mock_run, *_
+    ) -> None:
+        with open(serial_boot_device.PDU_ATTEMPTED_FILE, 'w'):
+            pass
+        stale_mtime = int(time.time()) - 24 * 60 * 60 - 1
+        os.utime(
+            serial_boot_device.PDU_ATTEMPTED_FILE, (stale_mtime, stale_mtime)
+        )
+        self.assertFalse(serial_boot_device.pdu_reboot())
+        mock_run.assert_called_once()
+        self.assertFalse(os.path.exists(serial_boot_device.PDU_ATTEMPTED_FILE))
+
+    @mock.patch('serial_boot_device.CAN_PDU_REBOOT', True)
+    @mock.patch('os.open', side_effect=FileExistsError)
+    @mock.patch('subprocess.run')
+    def test_pdu_reboot_lock_removed_concurrently_returns_false(
+        self, mock_run, *_
+    ) -> None:
         self.assertFalse(serial_boot_device.pdu_reboot())
         mock_run.assert_not_called()
 
