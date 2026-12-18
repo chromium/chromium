@@ -114,7 +114,6 @@ public class BookmarkBarSettingsFragmentTest {
 
         // Cache bookmark bar setting observers.
         mBookmarkBarSettingObserverCache = new HashSet<>();
-        BookmarkBarUtils.setSettingObserverCacheForTesting(mBookmarkBarSettingObserverCache);
 
         // Update bookmark bar setting and notify observers when supplier changes.
         mBookmarkBarSettingSupplier =
@@ -193,7 +192,6 @@ public class BookmarkBarSettingsFragmentTest {
     public void testIneligibleDevice_TabHostedFinishesOnRecreate() {
         UserPrefsJni.setInstanceForTesting(null);
         TrackerFactory.setTrackerForTests(null);
-        BookmarkBarUtils.setSettingObserverCacheForTesting(null);
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(true);
         try {
             mActivityTestRule.startMainActivityOnBlankPage();

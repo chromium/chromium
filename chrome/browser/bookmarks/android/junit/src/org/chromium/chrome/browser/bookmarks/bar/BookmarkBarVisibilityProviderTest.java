@@ -109,9 +109,6 @@ public class BookmarkBarVisibilityProviderTest {
         doAnswer(removeValueAtIndexFromSet(mConfigChangeObserverCache, /* index= */ 0))
                 .when(mActivityLifecycleDispatcher)
                 .unregister(any(ConfigurationChangedObserver.class));
-
-        // Cache setting observers.
-        BookmarkBarUtils.setSettingObserverCacheForTesting(mSettingObserverCache);
     }
 
     @AfterClass

@@ -21,14 +21,12 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.embedder_support.util.UrlUtilities;
-import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
-import java.util.Collection;
 
 /** Utilities for the bookmark bar which provides users with bookmark access from top chrome. */
 @NullMarked
@@ -216,9 +214,6 @@ public class BookmarkBarUtils {
 
     /** Whether the bookmark bar user setting is forcibly enabled/disabled for testing. */
     private static @Nullable Boolean sSettingEnabledForTesting;
-
-    /** Collection in which to cache bookmark bar user setting observers for testing. */
-    private static @Nullable Collection<PrefObserver> sSettingObserverCacheForTesting;
 
     private BookmarkBarUtils() {}
 
@@ -453,8 +448,7 @@ public class BookmarkBarUtils {
      */
     public static boolean isUserPrefsShowBookmarkBarManagedByPolicy(@Nullable Profile profile) {
         return profile != null
-                ? getPrefService(profile).isManagedPreference(Pref.SHOW_BOOKMARK_BAR)
-                : false;
+                && getPrefService(profile).isManagedPreference(Pref.SHOW_BOOKMARK_BAR);
     }
 
     /**
@@ -464,9 +458,7 @@ public class BookmarkBarUtils {
      * @return Whether a recommended value exists for Pref.SHOW_BOOKMARK_BAR.
      */
     public static boolean isUserPrefsShowBookmarkBarRecommended(@Nullable Profile profile) {
-        return profile != null
-                ? getPrefService(profile).hasRecommendation(Pref.SHOW_BOOKMARK_BAR)
-                : false;
+        return profile != null && getPrefService(profile).hasRecommendation(Pref.SHOW_BOOKMARK_BAR);
     }
 
     /**
@@ -499,8 +491,7 @@ public class BookmarkBarUtils {
             @Nullable Profile profile) {
         assert isUserPrefsShowBookmarkBarRecommended(profile);
         return profile != null
-                ? getPrefService(profile).isFollowingRecommendation(Pref.SHOW_BOOKMARK_BAR)
-                : false;
+                && getPrefService(profile).isFollowingRecommendation(Pref.SHOW_BOOKMARK_BAR);
     }
 
     // [v2] (Tri-state) Using the Pref.BOOKMARK_BAR_VISIBILITY_STATE preference.
@@ -514,8 +505,7 @@ public class BookmarkBarUtils {
     public static boolean isUserPrefsBookmarkBarVisibilityStateManagedByPolicy(
             @Nullable Profile profile) {
         return profile != null
-                ? getPrefService(profile).isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE)
-                : false;
+                && getPrefService(profile).isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
     }
 
     /**
@@ -527,8 +517,7 @@ public class BookmarkBarUtils {
     public static boolean isUserPrefsBookmarkBarVisibilityStateRecommended(
             @Nullable Profile profile) {
         return profile != null
-                ? getPrefService(profile).hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE)
-                : false;
+                && getPrefService(profile).hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
     }
 
     /**
@@ -591,9 +580,8 @@ public class BookmarkBarUtils {
             @Nullable Profile profile) {
         assert isUserPrefsBookmarkBarVisibilityStateRecommended(profile);
         return profile != null
-                ? getPrefService(profile)
-                        .isFollowingRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE)
-                : false;
+                && getPrefService(profile)
+                        .isFollowingRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -613,7 +601,7 @@ public class BookmarkBarUtils {
         if (sSettingEnabledForTesting != null) {
             return sSettingEnabledForTesting;
         }
-        return profile != null ? getPrefService(profile).getBoolean(Pref.SHOW_BOOKMARK_BAR) : false;
+        return profile != null && getPrefService(profile).getBoolean(Pref.SHOW_BOOKMARK_BAR);
     }
 
     /**
@@ -873,25 +861,19 @@ public class BookmarkBarUtils {
             @BookmarkBarVisibilityState int state, @BookmarkBarSettingChangeOrigin int origin) {
         RecordHistogram.recordEnumeratedHistogram(
                 VISIBILITY_STATE_CHANGE_ORIGIN, origin, BookmarkBarSettingChangeOrigin.NUM_ENTRIES);
-        switch (origin) {
-            case BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT:
-                RecordHistogram.recordEnumeratedHistogram(
-                        TOGGLED_KEYBOARD, state, BookmarkBarVisibilityState.MAX_VALUE + 1);
-                break;
-            case BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS:
-                RecordHistogram.recordEnumeratedHistogram(
-                        TOGGLED_APPEARANCE_SETTINGS,
-                        state,
-                        BookmarkBarVisibilityState.MAX_VALUE + 1);
-                break;
-            case BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU:
-                RecordHistogram.recordEnumeratedHistogram(
-                        TOGGLED_CONTEXT_MENU, state, BookmarkBarVisibilityState.MAX_VALUE + 1);
-                break;
-            case BookmarkBarSettingChangeOrigin.APP_MENU:
-                RecordHistogram.recordEnumeratedHistogram(
-                        TOGGLED_APP_MENU, state, BookmarkBarVisibilityState.MAX_VALUE + 1);
-                break;
+        @Nullable String histogramName =
+                switch (origin) {
+                    case BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT -> TOGGLED_KEYBOARD;
+                    case BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS ->
+                            TOGGLED_APPEARANCE_SETTINGS;
+                    case BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU ->
+                            TOGGLED_CONTEXT_MENU;
+                    case BookmarkBarSettingChangeOrigin.APP_MENU -> TOGGLED_APP_MENU;
+                    default -> null;
+                };
+        if (histogramName != null) {
+            RecordHistogram.recordEnumeratedHistogram(
+                    histogramName, state, BookmarkBarVisibilityState.MAX_VALUE + 1);
         }
     }
 
@@ -946,32 +928,27 @@ public class BookmarkBarUtils {
         }
 
         // Record the reason why the Bookmark Bar is visible (hidden) in this instance.
+        @BookmarkBarShownReason int reason;
         if (DeviceInfo.isDesktop()) {
-            RecordHistogram.recordEnumeratedHistogram(
-                    BOOKMARK_BAR_SHOWN_ON_START_UP_REASON,
+            reason =
                     isCurrentlyVisible
                             ? BookmarkBarShownReason.ENABLED_BY_USER_PREF
-                            : BookmarkBarShownReason.DISABLED_BY_USER_PREF,
-                    BookmarkBarShownReason.NUM_ENTRIES);
+                            : BookmarkBarShownReason.DISABLED_BY_USER_PREF;
+        } else if (hasUserSetDevicePrefShowBookmarksBar(profile)) {
+            // On non-Desktop, consider whether the device preference was explicitly chosen by the
+            // user, or if they have a default feature param value.
+            reason =
+                    isCurrentlyVisible
+                            ? BookmarkBarShownReason.ENABLED_BY_DEVICE_PREF
+                            : BookmarkBarShownReason.DISABLED_BY_DEVICE_PREF;
         } else {
-            // On non-Desktop, we need to consider whether the device preference has been explicitly
-            // chosen by the user, or if they have a default feature param value.
-            if (hasUserSetDevicePrefShowBookmarksBar(profile)) {
-                RecordHistogram.recordEnumeratedHistogram(
-                        BOOKMARK_BAR_SHOWN_ON_START_UP_REASON,
-                        isCurrentlyVisible
-                                ? BookmarkBarShownReason.ENABLED_BY_DEVICE_PREF
-                                : BookmarkBarShownReason.DISABLED_BY_DEVICE_PREF,
-                        BookmarkBarShownReason.NUM_ENTRIES);
-            } else {
-                RecordHistogram.recordEnumeratedHistogram(
-                        BOOKMARK_BAR_SHOWN_ON_START_UP_REASON,
-                        isCurrentlyVisible
-                                ? BookmarkBarShownReason.ENABLED_BY_FEATURE_PARAM
-                                : BookmarkBarShownReason.DISABLED_BY_FEATURE_PARAM,
-                        BookmarkBarShownReason.NUM_ENTRIES);
-            }
+            reason =
+                    isCurrentlyVisible
+                            ? BookmarkBarShownReason.ENABLED_BY_FEATURE_PARAM
+                            : BookmarkBarShownReason.DISABLED_BY_FEATURE_PARAM;
         }
+        RecordHistogram.recordEnumeratedHistogram(
+                BOOKMARK_BAR_SHOWN_ON_START_UP_REASON, reason, BookmarkBarShownReason.NUM_ENTRIES);
     }
 
     public static void recordStartUpMetricsForVisibilityState(Profile profile) {
@@ -1088,15 +1065,5 @@ public class BookmarkBarUtils {
     public static void setSettingEnabledForTesting(@Nullable Boolean enabled) {
         sSettingEnabledForTesting = enabled;
         ResettersForTesting.register(() -> sSettingEnabledForTesting = null);
-    }
-
-    /**
-     * Sets the collection in which to cache bookmark bar user setting observers for testing.
-     *
-     * @param cache The collection in which to cache observers.
-     */
-    public static void setSettingObserverCacheForTesting(@Nullable Collection<PrefObserver> cache) {
-        sSettingObserverCacheForTesting = cache;
-        ResettersForTesting.register(() -> sSettingObserverCacheForTesting = null);
     }
 }

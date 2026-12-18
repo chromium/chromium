@@ -147,7 +147,6 @@ public class AppearanceSettingsFragmentTest {
 
         // Cache bookmark bar setting observers.
         mBookmarkBarSettingObserverCache = new HashSet<>();
-        BookmarkBarUtils.setSettingObserverCacheForTesting(mBookmarkBarSettingObserverCache);
 
         // Update bookmark bar setting and notify observers when supplier changes.
         mBookmarkBarSettingSupplier = ObservableSuppliers.createNonNull(false);
