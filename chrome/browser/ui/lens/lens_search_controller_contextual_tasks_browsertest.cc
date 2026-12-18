@@ -1927,7 +1927,8 @@ class LensSearchControllerRearchitectureZeroStateUploadTest
          contextual_tasks::kContextualTasksSidePanelRearchitecture,
          contextual_tasks::kContextualTasksTabBasedSuggestions,
          contextual_tasks::kContextualTasksUpdatedEntryPoints,
-         contextual_tasks::kContextualTasksForceEntryPointEligibility},
+         contextual_tasks::kContextualTasksForceEntryPointEligibility,
+         omnibox::kWebUIOmniboxAskGAboutThisPage},
         {contextual_tasks::kContextualTasksClobberActiveTab});
   }
 
