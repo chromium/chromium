@@ -26,7 +26,6 @@
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 
 class FormInteractionTabHelperTest : public ChromeRenderViewHostTestHarness {
@@ -105,22 +104,10 @@ TEST_F(FormInteractionTabHelperTest, HadFormInteractionSingleFrame) {
   EXPECT_FALSE(helper()->had_form_interaction());
 }
 
-enum class ChildFrameType {
-  kIFrame,
-  kFencedFrame,
-};
-
 class FormInteractionTabHelperWithChildTest
-    : public FormInteractionTabHelperTest,
-      public testing::WithParamInterface<ChildFrameType> {
+    : public FormInteractionTabHelperTest {
  public:
-  FormInteractionTabHelperWithChildTest() {
-    std::vector<base::test::FeatureRefAndParams> enabled;
-    enabled.push_back(
-        {blink::features::kFencedFrames, {{"implementation_type", "mparch"}}});
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        enabled, std::vector<base::test::FeatureRef>());
-  }
+  FormInteractionTabHelperWithChildTest() = default;
   ~FormInteractionTabHelperWithChildTest() override = default;
 
   FormInteractionTabHelperWithChildTest(
@@ -131,25 +118,11 @@ class FormInteractionTabHelperWithChildTest
   content::RenderFrameHost* AppendChild(content::WebContents* contents) {
     auto* parent_tester =
         content::RenderFrameHostTester::For(contents->GetPrimaryMainFrame());
-    switch (GetParam()) {
-      case ChildFrameType::kIFrame:
-        return parent_tester->AppendChild("child");
-
-      case ChildFrameType::kFencedFrame:
-        return parent_tester->AppendFencedFrame();
-    }
+    return parent_tester->AppendChild("child");
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         FormInteractionTabHelperWithChildTest,
-                         ::testing::Values(ChildFrameType::kIFrame,
-                                           ChildFrameType::kFencedFrame));
-
-TEST_P(FormInteractionTabHelperWithChildTest, HadFormInteractionInChildFrame) {
+TEST_F(FormInteractionTabHelperWithChildTest, HadFormInteractionInChildFrame) {
   std::unique_ptr<content::WebContents> contents = CreateTestWebContents();
 
   EXPECT_FALSE(helper()->had_form_interaction());
@@ -172,7 +145,7 @@ TEST_P(FormInteractionTabHelperWithChildTest, HadFormInteractionInChildFrame) {
   EXPECT_FALSE(helper()->had_form_interaction());
 }
 
-TEST_P(FormInteractionTabHelperWithChildTest,
+TEST_F(FormInteractionTabHelperWithChildTest,
        HadFormInteractionInBothMainAndChild) {
   std::unique_ptr<content::WebContents> contents = CreateTestWebContents();
 

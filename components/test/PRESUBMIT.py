@@ -30,9 +30,6 @@ def CheckChange(input_api, output_api):
             input_api, output_api, 'data/feed/unit_tests_bundle_data'
         )
         results += presubmit_support.CheckBundleData(
-            input_api, output_api, 'data/fenced_frames/unit_tests_bundle_data'
-        )
-        results += presubmit_support.CheckBundleData(
             input_api, output_api, 'data/history/unit_tests_bundle_data'
         )
         results += presubmit_support.CheckBundleData(

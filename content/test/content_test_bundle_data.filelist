@@ -5012,7 +5012,6 @@ data/accessibility/html/embed-expected-win.txt
 data/accessibility/html/embed-image-error-expected-blink.txt
 data/accessibility/html/embed-image-error.html
 data/accessibility/html/embed.html
-data/accessibility/html/fencedframe-scrollable-shadowdom-expected-blink.txt
 data/accessibility/html/fieldset-expected-android-assist-data.txt
 data/accessibility/html/fieldset-expected-android-external.txt
 data/accessibility/html/fieldset-expected-android.txt
@@ -9275,9 +9274,6 @@ data/service_worker/empty_fetch_event.js
 data/service_worker/empty_isolated.js
 data/service_worker/empty_isolated.js.mock-http-headers
 data/service_worker/execute_script_worker.js
-data/service_worker/fenced_frame.html
-data/service_worker/fenced_frame.html.mock-http-headers
-data/service_worker/fenced_frame_service_worker.js
 data/service_worker/fetch_cross_origin.html
 data/service_worker/fetch_event.js
 data/service_worker/fetch_event.js.mock-http-headers

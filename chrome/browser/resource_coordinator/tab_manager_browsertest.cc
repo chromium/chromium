@@ -1189,9 +1189,6 @@ IN_PROC_BROWSER_TEST_P(TabManagerTest,
   tsm()->AppendTab(std::move(detached_tab), /*foreground=*/false);
 }
 
-// Tests that `window.document.wasDiscarded` is updated for a fenced frame.
-
-
 // Do not run in debug or ASAN builds to avoid timeouts due to multiple
 // navigations. https://crbug.com/40706359
 #if !defined(NDEBUG) || defined(ADDRESS_SANITIZER)

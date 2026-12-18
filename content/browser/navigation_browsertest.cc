@@ -7364,11 +7364,10 @@ IN_PROC_BROWSER_TEST_F(NavigationBrowserTestCredentiallessIframe,
 
   // Set up devtools client so we can check which cookies were sent and blocked
   // with frame navigation
-  TestDevToolsProtocolClient fenced_frame_devtools_client;
-  fenced_frame_devtools_client.AttachToFrameTreeHost(
-      child->current_frame_host());
-  fenced_frame_devtools_client.SendCommandAsync("Network.enable");
-  fenced_frame_devtools_client.ClearNotifications();
+  TestDevToolsProtocolClient iframe_devtools_client;
+  iframe_devtools_client.AttachToFrameTreeHost(child->current_frame_host());
+  iframe_devtools_client.SendCommandAsync("Network.enable");
+  iframe_devtools_client.ClearNotifications();
 
   // Set a cookie on the frame and reload so we can see which cookies are
   // included in the network request
@@ -7381,7 +7380,7 @@ IN_PROC_BROWSER_TEST_F(NavigationBrowserTestCredentiallessIframe,
   EXPECT_TRUE(ExecJs(child->current_frame_host(), "location.reload();"));
 
   // Check associated cookies according to devtools
-  base::DictValue params = fenced_frame_devtools_client.WaitForNotification(
+  base::DictValue params = iframe_devtools_client.WaitForNotification(
       "Network.requestWillBeSentExtraInfo", /*allow_existing=*/true);
 
   const base::ListValue* associated_cookies =
@@ -7410,7 +7409,7 @@ IN_PROC_BROWSER_TEST_F(NavigationBrowserTestCredentiallessIframe,
                              },
                              testing::Pointee(testing::IsEmpty()))))));
 
-  fenced_frame_devtools_client.DetachProtocolClient();
+  iframe_devtools_client.DetachProtocolClient();
 }
 
 IN_PROC_BROWSER_TEST_F(NavigationBrowserTestCredentiallessIframe,

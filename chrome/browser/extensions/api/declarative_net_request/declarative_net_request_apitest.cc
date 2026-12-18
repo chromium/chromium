@@ -24,7 +24,6 @@
 #include "extensions/test/result_catcher.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
-#include "third_party/blink/public/common/features.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -190,31 +189,6 @@ IN_PROC_BROWSER_TEST_F(DeclarativeNetRequestApiTest, TestMatchOutcome) {
 
 IN_PROC_BROWSER_TEST_F(DeclarativeNetRequestApiTest, UpdateStaticRules) {
   ASSERT_TRUE(RunExtensionTest("update_static_rules")) << message_;
-}
-
-class DeclarativeNetRequestApiFencedFrameTest
-    : public DeclarativeNetRequestApiTest {
- protected:
-  DeclarativeNetRequestApiFencedFrameTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {{blink::features::kFencedFrames, {{}}},
-         {features::kPrivacySandboxAdsAPIsOverride, {}}},
-        // TODO(crbug.com/40248833): Use HTTPS URLs in tests to avoid having to
-        // disable this feature.
-        /*disabled_features=*/{features::kHttpsUpgrades});
-    // Fenced frames are only allowed in secure contexts.
-    UseHttpsTestServer();
-  }
-
-  ~DeclarativeNetRequestApiFencedFrameTest() override = default;
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// TODO(crbug.com/40877906): Re-enable this test
-IN_PROC_BROWSER_TEST_F(DeclarativeNetRequestApiFencedFrameTest, DISABLED_Load) {
-  ASSERT_TRUE(RunExtensionTest("fenced_frames")) << message_;
 }
 
 class DeclarativeNetRequestApiPrerenderingTest

@@ -44,8 +44,6 @@ import java.util.concurrent.atomic.AtomicReference;
 @Batch(Batch.PER_CLASS)
 public class ContactsProviderTest {
     private static final String TEST_URL = "/content/test/data/android/title1.html";
-    private static final String FENCED_FRAME_URL =
-            "/content/test/data/android/fenced_frames/title1.html";
     private static final String CONTACTS_SCRIPT =
             "var result = null;"
                     + "((async() => {"
@@ -200,6 +198,4 @@ public class ContactsProviderTest {
                         + " A user gesture is required to call this method\"",
                 getValue(frame));
     }
-
-    /** Tests that Contacts API fails to get contacts with the user gesture in the fenced frame. */
 }

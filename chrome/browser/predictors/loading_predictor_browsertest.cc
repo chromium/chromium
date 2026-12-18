@@ -2995,12 +2995,6 @@ IN_PROC_BROWSER_TEST_F(LoadingPredictorMultiplePageBrowserTest,
   EXPECT_EQ(2u, loading_predictor->GetTotalHintsActivatedForTesting());
 }
 
-// Test interaction with fenced frames.
-
-
-// Verify DNS prefetch is working in fenced frame.
-
-
 // TODO(crbug.com/489349560): Allow `LoadingPredictorBrowserTest` to specify the
 // type of EmbeddedTestServer, instead of the subclass to construct its own.
 class ConnectionAllowlistLoadingPredictorBrowserTest

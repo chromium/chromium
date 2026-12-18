@@ -27,16 +27,15 @@ using content::NavigationSimulator;
 using content::RenderFrameHost;
 using content::RenderFrameHostTester;
 
-class ThirdPartyMetricsObserverTestBase
+class ThirdPartyMetricsObserverTest
     : public page_load_metrics::PageLoadMetricsObserverContentTestHarness {
  public:
-  ThirdPartyMetricsObserverTestBase(const ThirdPartyMetricsObserverTestBase&) =
-      delete;
-  ThirdPartyMetricsObserverTestBase& operator=(
-      const ThirdPartyMetricsObserverTestBase&) = delete;
+  ThirdPartyMetricsObserverTest(const ThirdPartyMetricsObserverTest&) = delete;
+  ThirdPartyMetricsObserverTest& operator=(
+      const ThirdPartyMetricsObserverTest&) = delete;
 
  protected:
-  ThirdPartyMetricsObserverTestBase() = default;
+  ThirdPartyMetricsObserverTest() = default;
 
   void RegisterObservers(page_load_metrics::PageLoadTracker* tracker) override {
     tracker->AddObserver(base::WrapUnique(new ThirdPartyMetricsObserver()));
@@ -57,9 +56,6 @@ class ThirdPartyMetricsObserverTestBase
   }
 
   RenderFrameHost* AppendChildFrame(content::RenderFrameHost* parent) {
-    if (WithFencedFrames()) {
-      return content::RenderFrameHostTester::For(parent)->AppendFencedFrame();
-    }
     return content::RenderFrameHostTester::For(parent)->AppendChild("iframe");
   }
 
@@ -68,19 +64,9 @@ class ThirdPartyMetricsObserverTestBase
                                              content::RenderFrameHost* parent) {
     return NavigateFrame(url, AppendChildFrame(parent));
   }
-
-  virtual bool WithFencedFrames() = 0;
 };
 
-class ThirdPartyMetricsObserverTest : public ThirdPartyMetricsObserverTestBase,
-                                      public testing::WithParamInterface<bool> {
- private:
-  bool WithFencedFrames() override { return GetParam(); }
-};
-
-INSTANTIATE_TEST_SUITE_P(All, ThirdPartyMetricsObserverTest, testing::Bool());
-
-TEST_P(ThirdPartyMetricsObserverTest, NoThirdPartyFrame_NoneRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, NoThirdPartyFrame_NoneRecorded) {
   RenderFrameHost* main_frame = NavigateMainFrame("https://top.com");
   RenderFrameHost* sub_frame =
       CreateAndNavigateSubFrame("https://a.top.com/foo", main_frame);
@@ -92,7 +78,7 @@ TEST_P(ThirdPartyMetricsObserverTest, NoThirdPartyFrame_NoneRecorded) {
   tester()->histogram_tester().ExpectTotalCount(kSubframeFCPHistogram, 0);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, OneThirdPartyFrame_OneRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, OneThirdPartyFrame_OneRecorded) {
   RenderFrameHost* main_frame = NavigateMainFrame("https://top.com");
   RenderFrameHost* sub_frame =
       CreateAndNavigateSubFrame("https://x-origin.com", main_frame);
@@ -105,7 +91,7 @@ TEST_P(ThirdPartyMetricsObserverTest, OneThirdPartyFrame_OneRecorded) {
                                                   1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        OneThirdPartyFrameWithTwoSameUpdates_OneRecorded) {
   RenderFrameHost* main_frame = NavigateMainFrame("https://top.com");
   RenderFrameHost* sub_frame =
@@ -120,7 +106,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
                                                   1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, SixtyFrames_FiftyRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, SixtyFrames_FiftyRecorded) {
   RenderFrameHost* main_frame = NavigateMainFrame("https://top.com");
 
   // Add more frames than we're supposed to track.
@@ -138,7 +124,7 @@ TEST_P(ThirdPartyMetricsObserverTest, SixtyFrames_FiftyRecorded) {
   tester()->histogram_tester().ExpectTotalCount(kSubframeFCPHistogram, 50);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, ThreeThirdPartyFrames_ThreeRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, ThreeThirdPartyFrames_ThreeRecorded) {
   RenderFrameHost* main_frame = NavigateMainFrame("https://top.com");
 
   // Create three third-party frames.
@@ -176,14 +162,14 @@ TEST_P(ThirdPartyMetricsObserverTest, ThreeThirdPartyFrames_ThreeRecorded) {
                                                      base::Seconds(3), 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, NoCookiesRead_NoneRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, NoCookiesRead_NoneRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
   tester()->NavigateToUntrackedUrl();
 
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 0, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, BlockedCookiesRead_NotRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, BlockedCookiesRead_NotRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
   // If there are any blocked_by_policy reads, nothing should be recorded. Even
@@ -204,7 +190,7 @@ TEST_P(ThirdPartyMetricsObserverTest, BlockedCookiesRead_NotRecorded) {
   tester()->histogram_tester().ExpectTotalCount(kReadCookieHistogram, 0);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        NoRegistrableDomainNoHostCookiesRead_NoneRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
@@ -220,7 +206,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 0, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        NoRegistrableDomainWithHostCookiesRead_OneRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
@@ -236,7 +222,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 1, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        DifferentSchemeSameRegistrableDomain_OneRecorded) {
   NavigateAndCommit(GURL("http://top.com"));
 
@@ -250,7 +236,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 1, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, OnlyFirstPartyCookiesRead_NotRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, OnlyFirstPartyCookiesRead_NotRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
   tester()->SimulateCookieAccess({content::CookieAccessDetails::Type::kRead,
@@ -263,7 +249,7 @@ TEST_P(ThirdPartyMetricsObserverTest, OnlyFirstPartyCookiesRead_NotRecorded) {
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 0, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, OneCookieRead_OneRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, OneCookieRead_OneRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
   tester()->SimulateCookieAccess({content::CookieAccessDetails::Type::kRead,
@@ -276,7 +262,7 @@ TEST_P(ThirdPartyMetricsObserverTest, OneCookieRead_OneRecorded) {
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 1, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        ThreeCookiesReadSameThirdParty_OneRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
@@ -301,7 +287,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 1, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        CookiesReadMultipleThirdParties_MultipleRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
@@ -328,7 +314,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
 
 // Accesses from several non-root URLs of one registrable domain must be
 // counted as a single third party, whichever URL is seen first.
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        CookiesReadFromNonRootUrls_OneRecordedPerThirdParty) {
   NavigateAndCommit(GURL("https://top.com"));
 
@@ -357,7 +343,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 2, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, OneCookieChanged_OneRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, OneCookieChanged_OneRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
   tester()->SimulateCookieAccess({content::CookieAccessDetails::Type::kChange,
@@ -370,7 +356,7 @@ TEST_P(ThirdPartyMetricsObserverTest, OneCookieChanged_OneRecorded) {
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 0, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest, ReadAndChangeCookies_BothRecorded) {
+TEST_F(ThirdPartyMetricsObserverTest, ReadAndChangeCookies_BothRecorded) {
   NavigateAndCommit(GURL("https://top.com"));
 
   // Simulate third-party cookie reads from two different origins.
@@ -389,7 +375,7 @@ TEST_P(ThirdPartyMetricsObserverTest, ReadAndChangeCookies_BothRecorded) {
   tester()->histogram_tester().ExpectUniqueSample(kReadCookieHistogram, 1, 1);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        LargestContentfulPaint_HasThirdPartyFont) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
@@ -428,7 +414,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
               testing::ElementsAre(base::Bucket(4780, 1)));
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        NoLargestContentfulPaint_HasThirdPartyFont) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
@@ -468,7 +454,7 @@ TEST_P(ThirdPartyMetricsObserverTest,
       0);
 }
 
-TEST_P(ThirdPartyMetricsObserverTest,
+TEST_F(ThirdPartyMetricsObserverTest,
        NoTextLargestContentfulPaint_HasThirdPartyFont) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);

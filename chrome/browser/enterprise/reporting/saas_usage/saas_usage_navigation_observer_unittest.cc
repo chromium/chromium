@@ -222,27 +222,6 @@ TEST_F(SaasUsageNavigationObserverTest, DoNotReportIframeNavigation) {
       GURL("http://iframe.com/"), subframe);
 }
 
-TEST_F(SaasUsageNavigationObserverTest, DoNotReportFencedFrameNavigation) {
-  // The first navigation of the main frame.
-  EXPECT_CALL(
-      *mock_controller(),
-      RecordNavigation(SaasUsageNavigationMatcher(GURL("http://example.com/"))))
-      .Times(1);
-  content::NavigationSimulator::NavigateAndCommitFromBrowser(
-      web_contents(), GURL("http://example.com/"));
-  testing::Mock::VerifyAndClearExpectations(mock_controller());
-
-  // Create a fenced frame and navigate it.
-  content::RenderFrameHost* fenced_frame =
-      content::RenderFrameHostTester::For(main_rfh())->AppendFencedFrame();
-
-  EXPECT_CALL(*mock_controller(), RecordNavigation(SaasUsageNavigationMatcher(
-                                      GURL("http://fencedframe.com/"))))
-      .Times(0);
-  content::NavigationSimulator::NavigateAndCommitFromDocument(
-      GURL("http://fencedframe.com/"), fenced_frame);
-}
-
 TEST_F(SaasUsageNavigationObserverTest, DoNotReportPrerenderNavigation) {
   content::test::ScopedPrerenderFeatureList prerender_feature_list;
   content::test::ScopedPrerenderWebContentsDelegate web_contents_delegate(

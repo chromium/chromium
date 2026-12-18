@@ -382,8 +382,6 @@ class WebViewHelper : public ScopedMockOverlayScrollbars {
       TestWebFrameClient* = nullptr,
       WebViewClient* = nullptr,
       void (*update_settings_func)(WebSettings*) = nullptr,
-      std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-          fenced_frame_mode = std::nullopt,
       bool is_prerendering = false);
 
   // Same as InitializeWithOpener(), but always sets the opener to null.
@@ -521,12 +519,9 @@ class WebViewHelper : public ScopedMockOverlayScrollbars {
   }
 
  private:
-  void InitializeWebView(
-      WebViewClient*,
-      class WebView* opener,
-      std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-          fenced_frame_mode,
-      bool is_prerendering);
+  void InitializeWebView(WebViewClient*,
+                         class WebView* opener,
+                         bool is_prerendering);
   void CheckFrameIsAssociatedWithWebView(WebFrame* frame);
 
   bool viewport_enabled_ = false;

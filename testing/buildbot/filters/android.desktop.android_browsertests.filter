@@ -34,9 +34,6 @@
 # https://crbug.com/538259295
 -AppBannerManagerBrowserTestWithChromeBFCache.VerifyBFCacheBehavior
 
-# https://crbug.com/538266164
--AppBannerManagerFencedFrameBrowserTest.FencedFrameShouldNotUpdateState
-
 # https://crbug.com/538266717
 -org.chromium.chrome.browser.popups.PopupMultiwindowPTTest*
 

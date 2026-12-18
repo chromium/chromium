@@ -132,10 +132,6 @@ class MultipleFramesObserver : public content::WebContentsObserver {
     if (render_frame_host->GetParent() && quit_on_sub_frame_created_) {
       if (frame_to_client_map_.size() == num_frames_)
         std::move(quit_on_sub_frame_created_).Run();
-    } else if (render_frame_host->IsFencedFrameRoot() &&
-               quit_on_fenced_frame_created_) {
-      if (frame_to_client_map_.size() == num_frames_)
-        std::move(quit_on_fenced_frame_created_).Run();
     }
   }
 
@@ -153,15 +149,6 @@ class MultipleFramesObserver : public content::WebContentsObserver {
     run_loop.Run();
   }
 
-  // Wait for fenced frame creation.
-  void WaitForFencedFrame() {
-    if (frame_to_client_map_.size() == num_frames_)
-      return;
-    base::RunLoop run_loop;
-    quit_on_fenced_frame_created_ = run_loop.QuitClosure();
-    run_loop.Run();
-  }
-
   // Returns TestAutoplayConfigurationClient. If |request_main_frame| is true,
   // it searches for the main frame and return it. Otherwise, it returns a
   // sub frame.
@@ -170,13 +157,6 @@ class MultipleFramesObserver : public content::WebContentsObserver {
         [&request_main_frame](content::RenderFrameHost* rfh) {
           bool is_main_frame = rfh->GetMainFrame() == rfh;
           return request_main_frame ? is_main_frame : !is_main_frame;
-        }));
-  }
-
-  TestAutoplayConfigurationClient* GetTestClientForFencedFrame() {
-    return GetTestClientWithFilter(
-        base::BindLambdaForTesting([](content::RenderFrameHost* rfh) {
-          return rfh->IsFencedFrameRoot();
         }));
   }
 
@@ -204,7 +184,6 @@ class MultipleFramesObserver : public content::WebContentsObserver {
            std::unique_ptr<TestAutoplayConfigurationClient>>
       frame_to_client_map_;
   base::OnceClosure quit_on_sub_frame_created_;
-  base::OnceClosure quit_on_fenced_frame_created_;
   size_t num_frames_;
 };
 

@@ -211,7 +211,6 @@ void WebAppNavigationBrowserTest::SetUp() {
         auto response = std::make_unique<net::test_server::BasicHttpResponse>();
         response->set_content_type("text/html");
         response->AddCustomHeader("Access-Control-Allow-Origin", "*");
-        response->AddCustomHeader("Supports-Loading-Mode", "fenced-frame");
         return response;
       }));
 

@@ -75,6 +75,15 @@ class NetErrorTabHelperTest : public InProcessBrowserTest {
     return *tab_helper_;
   }
 
+  // Returns true if the platform has support for a diagnostics tool, and it
+  // can be launched from |render_frame_host|.
+  std::string WebContentsCanShowDiagnosticsTool(
+      RenderFrameHost* render_frame_host) {
+    auto* web_contents = WebContents::FromRenderFrameHost(render_frame_host);
+    return CanShowNetworkDiagnosticsDialog(web_contents) ? "FOUND"
+                                                         : "NOT FOUND";
+  }
+
  private:
   raw_ptr<chrome_browser_net::NetErrorTabHelper, AcrossTasksDanglingUntriaged>
       tab_helper_ = nullptr;
@@ -199,27 +208,7 @@ IN_PROC_BROWSER_TEST_F(NetErrorTabHelperWithPrerenderingTest,
   EXPECT_FALSE(host_id);
 }
 
-class NetErrorTabHelperWithFencedFrameTest : public NetErrorTabHelperTest {
- public:
-  NetErrorTabHelperWithFencedFrameTest() = default;
-  ~NetErrorTabHelperWithFencedFrameTest() override = default;
-
-  NetErrorTabHelperWithFencedFrameTest(
-      const NetErrorTabHelperWithFencedFrameTest&) = delete;
-  NetErrorTabHelperWithFencedFrameTest& operator=(
-      const NetErrorTabHelperWithFencedFrameTest&) = delete;
-
-  // Returns true if the platform has support for a diagnostics tool, and it
-  // can be launched from |render_frame_host|.
-  std::string WebContentsCanShowDiagnosticsTool(
-      RenderFrameHost* render_frame_host) {
-    auto* web_contents = WebContents::FromRenderFrameHost(render_frame_host);
-    return CanShowNetworkDiagnosticsDialog(web_contents) ? "FOUND"
-                                                         : "NOT FOUND";
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(NetErrorTabHelperWithFencedFrameTest,
+IN_PROC_BROWSER_TEST_F(NetErrorTabHelperTest,
                        CanRunDiagnosticsDialogOnMainFrame) {
   GURL initial_url =
       net::URLRequestFailedJob::GetMockHttpUrl(net::ERR_NAME_NOT_RESOLVED);

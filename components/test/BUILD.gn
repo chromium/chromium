@@ -82,11 +82,6 @@ if (is_ios) {
     filelist_name = "data/feed/unit_tests_bundle_data.filelist"
   }
 
-  bundle_data_from_filelist("fenced_frames_test_bundle_data") {
-    testonly = true
-    filelist_name = "data/fenced_frames/unit_tests_bundle_data.filelist"
-  }
-
   bundle_data_from_filelist("history_test_bundle_data") {
     testonly = true
     filelist_name = "data/history/unit_tests_bundle_data.filelist"

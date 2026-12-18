@@ -10,7 +10,6 @@
 #include <optional>
 #include <vector>
 
-#include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "components/performance_manager/graph/page_node_impl.h"
@@ -138,8 +137,6 @@ class PerformanceManagerTabHelper
  private:
   friend class content::WebContentsUserData<PerformanceManagerTabHelper>;
   friend class PerformanceManagerRegistryImpl;
-  FRIEND_TEST_ALL_PREFIXES(PerformanceManagerFencedFrameBrowserTest,
-                           FencedFrameDoesNotHaveParentFrameNode);
 
   explicit PerformanceManagerTabHelper(content::WebContents* web_contents);
 

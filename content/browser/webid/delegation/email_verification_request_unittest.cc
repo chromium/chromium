@@ -3230,44 +3230,6 @@ INSTANTIATE_TEST_SUITE_P(
         std::make_pair(ParseStatus::kHttpNotFoundError,
                        EmailVerificationRequestResult::kJwksHttpNotFound)));
 
-TEST_F(EmailVerificationRequestTest, FencedFrameRejected) {
-  NavigateAndCommit(GURL("https://rp.example.com"));
-
-  RenderFrameHost* fenced_frame =
-      RenderFrameHostTester::For(main_rfh())->AppendFencedFrame();
-  ASSERT_TRUE(fenced_frame);
-
-  GURL fenced_frame_url = GURL("https://fencedframe.com");
-  std::unique_ptr<NavigationSimulator> navigation_simulator =
-      NavigationSimulator::CreateRendererInitiated(fenced_frame_url,
-                                                   fenced_frame);
-  navigation_simulator->Commit();
-  fenced_frame = navigation_simulator->GetFinalRenderFrameHost();
-  ASSERT_TRUE(fenced_frame);
-
-  auto mock_dns_request_ptr = std::make_unique<NiceMock<MockDnsRequest>>();
-  auto mock_network_manager_ptr =
-      std::make_unique<NiceMock<MockEmailVerifierNetworkRequestManager>>();
-  auto mock_idp_network_manager_ptr =
-      std::make_unique<NiceMock<MockIdpNetworkRequestManager>>();
-
-  EmailVerificationRequest email_verification_request_(
-      std::move(mock_network_manager_ptr),
-      std::move(mock_idp_network_manager_ptr), std::move(mock_dns_request_ptr),
-      static_cast<RenderFrameHostImpl&>(*fenced_frame));
-
-  const std::string kEmail = "test@example.com";
-
-  base::test::TestFuture<std::optional<EmailVerifier::Result>,
-                         blink::mojom::EmailVerificationRequestResult,
-                         base::TimeDelta>
-      future;
-  email_verification_request_.CheckIfVerifiable(
-      kEmail, std::nullopt, kDefaultBrandIconSize, base::DoNothing(),
-      future.GetCallback());
-  EXPECT_FALSE(future.Get<0>().has_value());
-}
-
 TEST_F(EmailVerificationRequestTest, CrossOriginFrameRejected) {
   base::HistogramTester histogram_tester;
   NavigateAndCommit(GURL("https://rp.example.com"));

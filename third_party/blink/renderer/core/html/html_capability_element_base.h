@@ -243,8 +243,6 @@ class CORE_EXPORT HTMLCapabilityElementBase
   FRIEND_TEST_ALL_PREFIXES(
       HTMLCapabilityElementBaseIntersectionTest,
       IntersectionVisibleAfterRecentAttachedIntervalExpired);
-  FRIEND_TEST_ALL_PREFIXES(HTMLCapabilityElementBaseFencedFrameTest,
-                           NotAllowedInFencedFrame);
   FRIEND_TEST_ALL_PREFIXES(HTMLCapabilityElementBaseSimTest,
                            BlockedByMissingFrameAncestorsCSP);
   FRIEND_TEST_ALL_PREFIXES(HTMLCapabilityElementBaseSimTest,

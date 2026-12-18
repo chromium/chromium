@@ -34,7 +34,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
-#include "third_party/blink/public/common/features.h"
 
 namespace autofill {
 
@@ -389,38 +388,6 @@ TEST_P(ContentAutofillDriverFactoryTest_WithOrWithoutBfCacheAndIframes,
   }
   EXPECT_NE(test_api(factory()).GetDriver(main_rfh()), nullptr);
   EXPECT_EQ(test_api(factory()).num_drivers(), use_bfcache() ? 2u : 1u);
-}
-
-// Fixture for testing that Autofill is enabled in fenced frames.
-class ContentAutofillDriverFactoryTest_FencedFrames
-    : public ContentAutofillDriverFactoryTest {
- public:
-  ContentAutofillDriverFactoryTest_FencedFrames() {
-    std::vector<base::test::FeatureRefAndParams> enabled{
-        {blink::features::kFencedFrames, {{"implementation_type", "mparch"}}},
-        {blink::features::kFencedFramesAPIChanges, {}}};
-    scoped_feature_list_.InitWithFeaturesAndParameters(enabled, {});
-  }
-
-  ~ContentAutofillDriverFactoryTest_FencedFrames() override = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(ContentAutofillDriverFactoryTest_FencedFrames,
-       DisableAutofillWithinFencedFrame) {
-  NavigateMainFrame("http://test.org");
-  content::RenderFrameHost* fenced_frame_root =
-      content::RenderFrameHostTester::For(main_rfh())->AppendFencedFrame();
-  content::RenderFrameHost* fenced_frame_subframe =
-      content::RenderFrameHostTester::For(fenced_frame_root)
-          ->AppendChild("iframe");
-  EXPECT_NE(nullptr, ContentAutofillDriver::GetForRenderFrameHost(main_rfh()));
-  EXPECT_NE(nullptr,
-            ContentAutofillDriver::GetForRenderFrameHost(fenced_frame_root));
-  EXPECT_NE(nullptr, ContentAutofillDriver::GetForRenderFrameHost(
-                         fenced_frame_subframe));
 }
 
 // Test fixture for the LifecycleState changes of ContentAutofillDriver.

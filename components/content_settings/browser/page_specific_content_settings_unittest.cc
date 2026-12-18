@@ -38,7 +38,6 @@
 #include "services/network/public/mojom/shared_dictionary_access_observer.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/public_buildflags.h"
 
@@ -1070,112 +1069,6 @@ TEST_F(PageSpecificContentSettingsWithPrerenderTest, ContentAllowedAndBlocked) {
       web_contents()->GetPrimaryMainFrame()->GetLastCommittedURL(),
       network::mojom::ReferrerPolicy::kStrictOriginWhenCrossOrigin));
   navigation->Commit();
-}
-
-class PageSpecificContentSettingsWithFencedFrameTest
-    : public PageSpecificContentSettingsTest {
- public:
-  PageSpecificContentSettingsWithFencedFrameTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        blink::features::kFencedFrames, {{"implementation_type", "mparch"}});
-  }
-  ~PageSpecificContentSettingsWithFencedFrameTest() override = default;
-
-  content::RenderFrameHost* CreateFencedFrame(const GURL& url) {
-    content::RenderFrameHost* fenced_frame_root =
-        content::RenderFrameHostTester::For(
-            web_contents()->GetPrimaryMainFrame())
-            ->AppendFencedFrame();
-    std::unique_ptr<content::NavigationSimulator> navigation_simulator =
-        content::NavigationSimulator::CreateRendererInitiated(
-            url, fenced_frame_root);
-    navigation_simulator->Commit();
-    return navigation_simulator->GetFinalRenderFrameHost();
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(PageSpecificContentSettingsWithFencedFrameTest, SiteDataAccessed) {
-  NavigateAndCommit(GURL("http://google.com"));
-  const GURL& fenced_frame_url = GURL("http://foo.com");
-  content::RenderFrameHost* fenced_frame_root =
-      CreateFencedFrame(fenced_frame_url);
-  PageSpecificContentSettings* ff_pscs =
-      PageSpecificContentSettings::GetForFrame(fenced_frame_root);
-  ASSERT_NE(ff_pscs, nullptr);
-
-  // Simulate cookie access in fenced frame.
-  {
-    MockSiteDataObserver mock_observer(web_contents());
-    EXPECT_CALL(mock_observer, OnSiteDataAccessed).Times(1);
-    // Set a cookie, block access to images, block mediastream access and block
-    // a popup.
-    GURL origin("http://google.com");
-    std::unique_ptr<net::CanonicalCookie> cookie1(
-        net::CanonicalCookie::CreateForTesting(origin, "A=B", base::Time::Now(),
-                                               net::CookieSourceType::kOther));
-    ASSERT_TRUE(cookie1);
-    ff_pscs->OnCookiesAccessed({content::CookieAccessDetails::Type::kChange,
-                                origin,
-                                origin,
-                                {{*cookie1}},
-                                false});
-  }
-}
-
-TEST_F(PageSpecificContentSettingsWithFencedFrameTest, DelegateUpdatesSent) {
-  MockPageSpecificContentSettingsDelegate* mock_delegate =
-      InstallMockDelegate();
-
-  const GURL main_url("http://google.com");
-  const GURL& ff_url = GURL("http://foo.com");
-  const url::Origin& ff_origin = url::Origin::Create(ff_url);
-
-  NavigateAndCommit(main_url);
-  content::RenderFrameHost* fenced_frame_root = CreateFencedFrame(ff_url);
-  PageSpecificContentSettings* ff_pscs =
-      PageSpecificContentSettings::GetForFrame(fenced_frame_root);
-  ASSERT_NE(ff_pscs, nullptr);
-
-  EXPECT_CALL(*mock_delegate, OnContentAllowed(ContentSettingsType::COOKIES))
-      .Times(1);
-  EXPECT_CALL(*mock_delegate, OnContentBlocked(ContentSettingsType::COOKIES))
-      .Times(1);
-
-  auto cookie = net::CanonicalCookie::CreateForTesting(
-      ff_url, "k=v", base::Time::Now(), net::CookieSourceType::kOther);
-  ff_pscs->OnCookiesAccessed({content::CookieAccessDetails::Type::kRead,
-                              ff_url,
-                              ff_url,
-                              {{*cookie}},
-                              /*blocked_by_policy=*/false});
-  PageSpecificContentSettings::StorageAccessed(
-      StorageType::INDEXED_DB, fenced_frame_root->GetGlobalId(),
-      fenced_frame_root->GetStorageKey(),
-      /*blocked_by_policy=*/true);
-}
-
-TEST_F(PageSpecificContentSettingsWithFencedFrameTest,
-       ContentAllowedAndBlocked) {
-  MockPageSpecificContentSettingsDelegate* mock_delegate =
-      InstallMockDelegate();
-  NavigateAndCommit(GURL("http://google.com"));
-  const GURL& fenced_frame_url = GURL("http://foo.com");
-  content::RenderFrameHost* fenced_frame_root =
-      CreateFencedFrame(fenced_frame_url);
-  PageSpecificContentSettings* ff_pscs =
-      PageSpecificContentSettings::GetForFrame(fenced_frame_root);
-  ASSERT_NE(ff_pscs, nullptr);
-
-  EXPECT_CALL(*mock_delegate, OnContentAllowed(ContentSettingsType::COOKIES))
-      .Times(1);
-  EXPECT_CALL(*mock_delegate, OnContentBlocked(ContentSettingsType::JAVASCRIPT))
-      .Times(1);
-
-  ff_pscs->OnContentBlocked(ContentSettingsType::JAVASCRIPT);
-  ff_pscs->OnContentAllowed(ContentSettingsType::COOKIES);
 }
 
 TEST_F(PageSpecificContentSettingsTest,

@@ -36,10 +36,6 @@ class SimTest : public testing::Test {
   // Create a remote frame as the main frame and create a local child frame.
   void InitializeRemote();
 
-  // Create a WebView with a main frame being a fenced frame root.
-  void InitializeFencedFrameRoot(
-      blink::FencedFrame::DeprecatedFencedFrameMode mode);
-
   // Creates a WebView that is prerendered.
   void InitializePrerenderPageRoot();
 

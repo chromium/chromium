@@ -1553,12 +1553,6 @@ IN_PROC_BROWSER_TEST_P(HostedAppProcessModelTest,
             app_id_);
 }
 
-
-
-// Tests that a fenced frame in a hosted app uses a different SiteInstance from
-// the app.
-
-
 // Helper class that sets up two isolated origins, where one is a subdomain of
 // the other: https://isolated.com and https://very.isolated.com.
 class HostedAppIsolatedOriginTest : public HostedAppProcessModelTest {

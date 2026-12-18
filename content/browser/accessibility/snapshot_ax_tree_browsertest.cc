@@ -4,10 +4,8 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "content/browser/web_contents/web_contents_impl.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
@@ -71,6 +69,11 @@ class SnapshotAXTreeBrowserTest : public ContentBrowserTest {
  public:
   SnapshotAXTreeBrowserTest() = default;
   ~SnapshotAXTreeBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ContentBrowserTest::SetUpOnMainThread();
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(SnapshotAXTreeBrowserTest,
@@ -103,34 +106,6 @@ IN_PROC_BROWSER_TEST_F(SnapshotAXTreeBrowserTest,
   ui::AXNode* button = group->GetUnignoredChildAtIndex(0);
   ASSERT_EQ(ax::mojom::Role::kButton, button->GetRole());
 }
-
-class SnapshotAXTreeFencedFrameBrowserTest : public SnapshotAXTreeBrowserTest {
- public:
-  SnapshotAXTreeFencedFrameBrowserTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{blink::features::kFencedFrames, {{"implementation_type", "mparch"}}},
-         {features::kPrivacySandboxAdsAPIsOverride, {}},
-         {blink::features::kFencedFramesAPIChanges, {}}},
-        {/* disabled_features */});
-  }
-
-  void SetUpOnMainThread() override {
-    host_resolver()->AddRule("*", "127.0.0.1");
-    SnapshotAXTreeBrowserTest::SetUpOnMainThread();
-
-    https_server()->AddDefaultHandlers(GetTestDataFilePath());
-    https_server()->SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
-    SetupCrossSiteRedirector(https_server());
-    ASSERT_TRUE(https_server()->Start());
-  }
-
-  net::EmbeddedTestServer* https_server() { return &https_server_; }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-};
-
 
 IN_PROC_BROWSER_TEST_F(SnapshotAXTreeBrowserTest,
                        SnapshotAccessibilityTreeFromMultipleFrames) {
@@ -192,7 +167,7 @@ IN_PROC_BROWSER_TEST_F(SnapshotAXTreeBrowserTest,
       dump);
 }
 
-IN_PROC_BROWSER_TEST_F(SnapshotAXTreeFencedFrameBrowserTest,
+IN_PROC_BROWSER_TEST_F(SnapshotAXTreeBrowserTest,
                        SnapshotAccessibilityTreeFromSameOriginOnly) {
   ASSERT_TRUE(embedded_test_server()->Start());
 

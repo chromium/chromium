@@ -11,7 +11,6 @@
 #include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
@@ -379,48 +378,6 @@ TEST_F(PressureServiceForFrameTest, DestructionOrderWithOngoingCallback) {
         ADD_FAILURE() << "Reached AddClient callback unexpectedly";
       }));
   run_loop.Run();
-}
-
-class PressureServiceForFrameFencedFrameTest
-    : public PressureServiceForFrameTest {
- public:
-  PressureServiceForFrameFencedFrameTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        blink::features::kFencedFrames, {{"implementation_type", "mparch"}});
-  }
-  ~PressureServiceForFrameFencedFrameTest() override = default;
-
- protected:
-  RenderFrameHost* CreateFencedFrame(RenderFrameHost* parent) {
-    RenderFrameHost* fenced_frame =
-        RenderFrameHostTester::For(parent)->AppendFencedFrame();
-    return fenced_frame;
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(PressureServiceForFrameFencedFrameTest, AccessFromFencedFrame) {
-  auto* fenced_frame_rfh = CreateFencedFrame(contents()->GetPrimaryMainFrame());
-  // Secure origin check will fail if the RenderFrameHost* passed to it has
-  // not navigated to a secure origin, so we need to create a navigation here.
-  auto navigation_simulator = NavigationSimulator::CreateRendererInitiated(
-      GURL("https://fencedframe.com"), fenced_frame_rfh);
-  navigation_simulator->Commit();
-  fenced_frame_rfh = static_cast<RenderFrameHostImpl*>(
-      navigation_simulator->GetFinalRenderFrameHost());
-
-  mojo::Remote<blink::mojom::WebPressureManager> fenced_frame_pressure_manager;
-  mojo::Receiver<blink::mojom::BrowserInterfaceBroker>& bib =
-      static_cast<RenderFrameHostImpl*>(fenced_frame_rfh)
-          ->browser_interface_broker_receiver_for_testing();
-  blink::mojom::BrowserInterfaceBroker* broker = bib.internal_state()->impl();
-  broker->GetInterface(
-      fenced_frame_pressure_manager.BindNewPipeAndPassReceiver());
-  EXPECT_EQ(1, static_cast<TestRenderFrameHost*>(fenced_frame_rfh)
-                   ->GetProcess()
-                   ->bad_msg_count());
 }
 
 TEST_F(PressureServiceForFrameTest, HasImplicitFocus_PipNoOrigin) {

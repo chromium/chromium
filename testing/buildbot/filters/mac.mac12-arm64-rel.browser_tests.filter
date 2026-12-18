@@ -52,8 +52,6 @@
 -CrSettingsPrivacyGuidePageTest.CompletionFragmentPrivacySandboxRestricted
 -CrSettingsReviewNotificationPermissionsTest.All
 -ComponentCloudPolicyTest.InstallNewExtension
--DeclarativeNetRequestApiFencedFrameTest/DeclarativeNetRequestApiFencedFrameTest.Load/0
--DeclarativeNetRequestApiFencedFrameTest/DeclarativeNetRequestApiFencedFrameTest.Load/1
 -DevToolsNetInfoTest.EmulateNetworkConditions
 -DevToolsNetInfoTest.OfflineNetworkConditions
 -DevToolsTest.TestNetworkSize
@@ -89,7 +87,6 @@
 -IdleServiceTest.Basic
 -IdleServiceTest.MultiProfileWithDifferentThresholds
 -InlineLoginHelperBrowserTest.UntrustedSigninDialogCancel
--InspectUIFencedFrameTest.FencedFrameInFrontEnd
 -InspectUITest.LaunchUIDevtools
 -InteractiveBrowserTestBrowsertest.CheckResult
 -IntentChipButtonSkipIntentPickerBrowserTest.ShowsIntentChipCollapsed

@@ -48,7 +48,6 @@
 #include "services/network/public/cpp/web_sandbox_flags.h"
 #include "services/network/public/mojom/content_security_policy.mojom-blink-forward.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
-#include "third_party/blink/public/common/frame/fenced_frame_sandbox_flags.h"
 #include "third_party/blink/public/common/frame/frame_policy.h"
 #include "third_party/blink/public/common/page/color_provider_color_maps.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
@@ -503,13 +502,11 @@ WebViewImpl* WebViewHelper::InitializeWithOpener(
     TestWebFrameClient* web_frame_client,
     WebViewClient* web_view_client,
     void (*update_settings_func)(WebSettings*),
-    std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-        fenced_frame_mode,
     bool is_prerendering) {
   Reset();
 
   InitializeWebView(web_view_client, opener ? opener->View() : nullptr,
-                    fenced_frame_mode, is_prerendering);
+                    is_prerendering);
   if (update_settings_func)
     update_settings_func(web_view_->GetSettings());
 
@@ -523,9 +520,7 @@ WebViewImpl* WebViewHelper::InitializeWithOpener(
       // Passing a null policy_container will create an empty, default policy
       // container.
       /*policy_container=*/nullptr, opener,
-      /*name=*/WebString(),
-      fenced_frame_mode ? kFencedFrameForcedSandboxFlags
-                        : network::mojom::WebSandboxFlags::kNone);
+      /*name=*/WebString(), network::mojom::WebSandboxFlags::kNone);
   web_frame_client->Bind(frame, std::move(owned_web_frame_client));
 
   TestWebFrameWidget* frame_widget =
@@ -617,7 +612,6 @@ WebViewHelper::InitializeRemoteWithOpenerAndAssociatedRemoteAndReceivers(
   Reset();
 
   InitializeWebView(web_view_client, /*opener=*/nullptr,
-                    /*fenced_frame_mode=*/std::nullopt,
                     /*is_prerendering=*/false);
   if (update_settings_func) {
     update_settings_func(web_view_->GetSettings());
@@ -796,12 +790,9 @@ void WebViewHelper::Resize(const gfx::Size& size) {
   GetMainFrameWidget()->SetWindowRectSynchronouslyForTesting(gfx::Rect(size));
 }
 
-void WebViewHelper::InitializeWebView(
-    WebViewClient* web_view_client,
-    class WebView* opener,
-    std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-        fenced_frame_mode,
-    bool is_prerendering) {
+void WebViewHelper::InitializeWebView(WebViewClient* web_view_client,
+                                      class WebView* opener,
+                                      bool is_prerendering) {
   auto browsing_context_group_token = base::UnguessableToken::Create();
   if (opener) {
     WebViewImpl* opener_impl = To<WebViewImpl>(opener);
@@ -820,7 +811,7 @@ void WebViewHelper::InitializeWebView(
   web_view_ = To<WebViewImpl>(WebView::Create(
       web_view_client,
       /*is_hidden=*/is_prerendering, std::move(prerender_param),
-      /*fenced_frame_mode=*/fenced_frame_mode,
+      /*fenced_frame_mode=*/std::nullopt,
       /*compositing_enabled=*/true,
       /*widgets_never_composited=*/false,
       /*opener=*/opener, mojo::NullAssociatedReceiver(),

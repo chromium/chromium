@@ -38,7 +38,6 @@ OmniboxViewTest.*
 
 # Browser web UI
 InspectUITest.*
-InspectUIFencedFrameTest.*
 ChromeWebUIControllerFactoryBrowserTest.*
 ChromeWebUINavigationBrowserTest.*
 ConstrainedWebDialogBrowserTest.*

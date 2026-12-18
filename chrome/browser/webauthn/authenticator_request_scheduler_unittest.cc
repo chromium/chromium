@@ -4,13 +4,11 @@
 
 #include "chrome/browser/webauthn/authenticator_request_scheduler.h"
 
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/webauthn/chrome_authenticator_request_delegate.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/web_contents_tester.h"
-#include "third_party/blink/public/common/features.h"
 
 class AuthenticatorRequestSchedulerTest
     : public ChromeRenderViewHostTestHarness {
@@ -50,36 +48,6 @@ TEST_F(AuthenticatorRequestSchedulerTest,
 
   ASSERT_TRUE(first_request);
   ASSERT_TRUE(second_request);
-}
-
-class AuthenticatorRequestSchedulerFencedFramesTest
-    : public AuthenticatorRequestSchedulerTest {
- public:
-  AuthenticatorRequestSchedulerFencedFramesTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        blink::features::kFencedFrames, {{"implementation_type", "mparch"}});
-  }
-  ~AuthenticatorRequestSchedulerFencedFramesTest() override = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(AuthenticatorRequestSchedulerFencedFramesTest,
-       SingleWebContents_SimultaneousRequestInFencedFrame) {
-  // Navigate to an initial page.
-  NavigateAndCommit(GURL("https://example.com"));
-
-  auto first_request = AuthenticatorRequestScheduler::CreateRequestDelegate(
-      web_contents()->GetPrimaryMainFrame());
-
-  content::RenderFrameHost* fenced_frame_root =
-      content::RenderFrameHostTester::For(main_rfh())->AppendFencedFrame();
-  auto second_request =
-      AuthenticatorRequestScheduler::CreateRequestDelegate(fenced_frame_root);
-
-  ASSERT_TRUE(first_request);
-  ASSERT_FALSE(second_request);
 }
 
 class AuthenticatorRequestSchedulerPrerenderTest

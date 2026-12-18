@@ -157,8 +157,6 @@ class CONTENT_EXPORT SavePackage final
   FRIEND_TEST_ALL_PREFIXES(SavePackageTest, TestDirectoryWithTrailingSeparator);
   FRIEND_TEST_ALL_PREFIXES(SavePackageTest, TestEmptyExtension);
   FRIEND_TEST_ALL_PREFIXES(SavePackageTest, TestVeryLongDirectory);
-  FRIEND_TEST_ALL_PREFIXES(SavePackageFencedFrameTest,
-                           DontRequestSavableResourcesFromFencedFrames);
   FRIEND_TEST_ALL_PREFIXES(SavePackageBrowserTest, ImplicitCancel);
   FRIEND_TEST_ALL_PREFIXES(SavePackageBrowserTest, ExplicitCancel);
   FRIEND_TEST_ALL_PREFIXES(SavePackageBrowserTest, Reload);

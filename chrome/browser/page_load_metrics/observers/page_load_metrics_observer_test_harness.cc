@@ -39,15 +39,10 @@ bool PageLoadMetricsObserverTestHarness::IsNonTabWebUI() const {
 }
 
 void PageLoadMetricsObserverTestHarness::InitializeFeatureList() {
-  scoped_feature_list_.InitWithFeaturesAndParameters(
-      {
-          {blink::features::kFencedFrames, {{"implementation_type", "mparch"}}},
-      },
-      {
-          // Disable the memory requirement of Prerender2
-          // so the test can run on any bot.
-          {blink::features::kPrerender2MemoryControls},
-      });
+  // Disable the memory requirement of Prerender2 so the test can run on any
+  // bot.
+  scoped_feature_list_.InitAndDisableFeature(
+      blink::features::kPrerender2MemoryControls);
 }
 
 const char PageLoadMetricsObserverTestHarness::kResourceUrl[] =

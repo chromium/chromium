@@ -585,7 +585,7 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessInteractiveIFrameBrowserTest,
   EXPECT_EQ("\"root-focused-input1\"", press_tab_and_wait_for_message(false));
   EXPECT_EQ(main_frame, web_contents->GetFocusedFrame());
 
-  // Press <tab> to move focus to the <input> element in child3 fenced frame.
+  // Press <tab> to move focus to the <input> element in child3 iframe.
   EXPECT_EQ("\"child3-focused-input1\"", press_tab_and_wait_for_message(false));
   EXPECT_EQ(child3, web_contents->GetFocusedFrame());
 }
@@ -666,7 +666,7 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessInteractiveIFrameBrowserTest,
     return reply;
   };
 
-  // Press <tab> to move focus to the <input> element in child3 fenced frame.
+  // Press <tab> to move focus to the <input> element in child3 iframe.
   EXPECT_EQ("\"child3-focused-input1\"", press_tab_and_wait_for_message(false));
   EXPECT_EQ("\"child3-focused-input2\"", press_tab_and_wait_for_message(false));
   EXPECT_EQ(child3, web_contents->GetFocusedFrame());

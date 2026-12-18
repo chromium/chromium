@@ -9,17 +9,8 @@
 #include "base/memory/scoped_refptr.h"
 #include "content/browser/fenced_frame/fenced_frame_reporter.h"
 #include "content/browser/fenced_frame/fenced_frame_url_mapping.h"
-#include "net/base/net_errors.h"
 
 namespace content {
-
-class FrameTreeNode;
-class RenderFrameHost;
-
-// `node` is expected to be the child FrameTreeNode created in response to a
-// <fencedframe> element being created. This method returns the FrameTreeNode of
-// the fenced frame's inner FrameTree.
-FrameTreeNode* GetFencedFrameRootNode(FrameTreeNode* node);
 
 // Tests can use this class to observe and check the URL mapping result.
 class TestFencedFrameURLMappingResultObserver
@@ -94,14 +85,6 @@ class FencedFrameURLMappingTestPeer {
  private:
   raw_ptr<FencedFrameURLMapping> fenced_frame_url_mapping_;
 };
-
-// TODO(xiaochenzh): Once fenced frame size freezing has no time gap, remove
-// this.
-// This function keeps polling the evaluation result of the given script until
-// it returns true or times out.
-// Currently this is only used to check the fenced frame size freezing behavior.
-// The size freezing only takes effect after layout has happened.
-bool PollUntilEvalToTrue(const std::string& script, RenderFrameHost* rfh);
 
 }  // namespace content
 

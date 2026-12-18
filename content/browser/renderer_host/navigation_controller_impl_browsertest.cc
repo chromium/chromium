@@ -25218,9 +25218,7 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
   }
 }
 
-// See also tests `IframeNavigateFrameToErrorPage` below and
-// `FencedFrameRootNavigateFrameToErrorPage` in
-// `FencedFrameParameterizedBrowserTest`.
+// See also test `IframeNavigateFrameToErrorPage` below.
 IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
                        NavigateMainFrameToErrorPage) {
   GURL main_url(embedded_test_server()->GetURL(
@@ -25283,10 +25281,6 @@ IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
             "Simple page 2.\n\n\n");
 }
 
-// This test is similar to the
-// `FencedFrameParameterizedBrowserTest.FencedFrameRootNavigateFrameToErrorPage`
-// test. However, iframe does not have its own NavigationController while fenced
-// frame does.
 IN_PROC_BROWSER_TEST_P(NavigationControllerBrowserTest,
                        IframeNavigateFrameToErrorPage) {
   GURL main_url(

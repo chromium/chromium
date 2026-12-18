@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/functional/callback.h"
-#include "base/gtest_prod_util.h"
 #include "base/scoped_observation.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -92,9 +91,6 @@ class ActiveTabPermissionGranter
   };
 
   friend class content::WebContentsUserData<ActiveTabPermissionGranter>;
-
-  FRIEND_TEST_ALL_PREFIXES(ExtensionActionRunnerFencedFrameBrowserTest,
-                           FencedFrameDoesNotClearActiveExtensions);
 
   ActiveTabPermissionGranter(content::WebContents* web_contents,
                              int tab_id,

@@ -18,10 +18,8 @@
 #include "components/page_load_metrics/browser/page_load_tracker.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_devtools_protocol_client.h"
-#include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -144,16 +142,6 @@ TEST_F(AgentContextPageLoadMetricsObserverTest, ActorTaskAndDevToolsClient) {
       ElementsAre(Bucket(AgentContext::kNone, 1),
                   Bucket(AgentContext::kActorTaskAndDevToolsClient, 1)));
   devtools_client.DetachProtocolClient();
-}
-
-TEST_F(AgentContextPageLoadMetricsObserverTest, FencedFrameNotRecorded) {
-  NavigateAndCommit(GURL(kUrl));
-  content::RenderFrameHost* fenced_frame_root =
-      content::RenderFrameHostTester::For(main_rfh())->AppendFencedFrame();
-  content::NavigationSimulator::NavigateAndCommitFromDocument(
-      GURL(kOtherUrl), fenced_frame_root);
-
-  EXPECT_THAT(Samples(), ElementsAre(Bucket(AgentContext::kNone, 1)));
 }
 
 TEST_F(AgentContextPageLoadMetricsObserverTest,

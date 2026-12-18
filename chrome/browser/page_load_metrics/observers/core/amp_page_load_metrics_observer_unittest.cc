@@ -27,8 +27,7 @@
 using content::NavigationSimulator;
 
 class AMPPageLoadMetricsObserverTest
-    : public page_load_metrics::PageLoadMetricsObserverTestHarness,
-      public testing::WithParamInterface<bool> {
+    : public page_load_metrics::PageLoadMetricsObserverTestHarness {
  public:
   AMPPageLoadMetricsObserverTest() = default;
 
@@ -102,20 +101,13 @@ class AMPPageLoadMetricsObserverTest
   }
 
  protected:
-  bool WithFencedFrames() { return GetParam(); }
-
   void RegisterObservers(page_load_metrics::PageLoadTracker* tracker) override {
     tracker->AddObserver(std::make_unique<AMPPageLoadMetricsObserver>());
   }
 
   content::RenderFrameHost* AppendChildFrame(content::RenderFrameHost* parent,
                                              const char* frame_name) {
-    if (WithFencedFrames()) {
-      return content::RenderFrameHostTester::For(parent)->AppendFencedFrame();
-    } else {
-      return content::RenderFrameHostTester::For(parent)->AppendChild(
-          frame_name);
-    }
+    return content::RenderFrameHostTester::For(parent)->AppendChild(frame_name);
   }
 
   content::RenderFrameHost* AppendChildFrameAndNavigateAndCommit(
@@ -132,9 +124,7 @@ class AMPPageLoadMetricsObserverTest
   page_load_metrics::mojom::PageLoadTiming timing_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All, AMPPageLoadMetricsObserverTest, testing::Bool());
-
-TEST_P(AMPPageLoadMetricsObserverTest, AMPCachePage) {
+TEST_F(AMPPageLoadMetricsObserverTest, AMPCachePage) {
   RunTest(GURL("https://cdn.ampproject.org/page"));
   EXPECT_TRUE(tester()
                   ->test_ukm_recorder()
@@ -142,7 +132,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, AMPCachePage) {
                   .empty());
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, GoogleSearchAMPCachePage) {
+TEST_F(AMPPageLoadMetricsObserverTest, GoogleSearchAMPCachePage) {
   RunTest(GURL("https://www.google.com/amp/page"));
   EXPECT_TRUE(tester()
                   ->test_ukm_recorder()
@@ -150,7 +140,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, GoogleSearchAMPCachePage) {
                   .empty());
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, GoogleSearchAMPCachePageBaseURL) {
+TEST_F(AMPPageLoadMetricsObserverTest, GoogleSearchAMPCachePageBaseURL) {
   RunTest(GURL("https://www.google.com/amp/"));
   EXPECT_TRUE(tester()
                   ->test_ukm_recorder()
@@ -158,7 +148,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, GoogleSearchAMPCachePageBaseURL) {
                   .empty());
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, GoogleNewsAMPCachePage) {
+TEST_F(AMPPageLoadMetricsObserverTest, GoogleNewsAMPCachePage) {
   RunTest(GURL("https://news.google.com/news/amp?page"));
   EXPECT_TRUE(tester()
                   ->test_ukm_recorder()
@@ -166,7 +156,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, GoogleNewsAMPCachePage) {
                   .empty());
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, GoogleNewsAMPCachePageBaseURL) {
+TEST_F(AMPPageLoadMetricsObserverTest, GoogleNewsAMPCachePageBaseURL) {
   RunTest(GURL("https://news.google.com/news/amp"));
   EXPECT_TRUE(tester()
                   ->test_ukm_recorder()
@@ -174,7 +164,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, GoogleNewsAMPCachePageBaseURL) {
                   .empty());
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, NonAMPPage) {
+TEST_F(AMPPageLoadMetricsObserverTest, NonAMPPage) {
   RunTest(GURL("https://www.google.com/not-amp/page"));
   EXPECT_TRUE(tester()
                   ->test_ukm_recorder()
@@ -182,7 +172,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, NonAMPPage) {
                   .empty());
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, GoogleSearchAMPViewerSameDocument) {
+TEST_F(AMPPageLoadMetricsObserverTest, GoogleSearchAMPViewerSameDocument) {
   NavigationSimulator::CreateRendererInitiated(
       GURL("https://www.google.com/search"), main_rfh())
       ->Commit();
@@ -206,7 +196,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, GoogleSearchAMPViewerSameDocument) {
                   .empty());
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, SubFrameInputBeforeNavigation) {
+TEST_F(AMPPageLoadMetricsObserverTest, SubFrameInputBeforeNavigation) {
   GURL main_frame_url("https://ampviewer.com/");
   GURL amp_url("https://ampviewer.com/page");
 
@@ -266,7 +256,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, SubFrameInputBeforeNavigation) {
                          main_frame_entry.get(), "MainFrameAmpPageLoad"));
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, SubFrameNavigationBeforeInput) {
+TEST_F(AMPPageLoadMetricsObserverTest, SubFrameNavigationBeforeInput) {
   GURL amp_url("https://ampviewer.com/page");
 
   // This emulates the AMP subframe prerender flow: first we create and navigate
@@ -316,7 +306,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, SubFrameNavigationBeforeInput) {
   EXPECT_LE(*nav_delta_metric, 0ll);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, SubFrameMetrics) {
+TEST_F(AMPPageLoadMetricsObserverTest, SubFrameMetrics) {
   GURL amp_url("https://ampviewer.com/page");
 
   NavigationSimulator::CreateRendererInitiated(GURL("https://ampviewer.com/"),
@@ -383,7 +373,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, SubFrameMetrics) {
       10);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, SubFrameMetrics_LayoutInstability) {
+TEST_F(AMPPageLoadMetricsObserverTest, SubFrameMetrics_LayoutInstability) {
   GURL amp_url("https://ampviewer.com/page");
 
   NavigationSimulator::CreateRendererInitiated(GURL("https://ampviewer.com/"),
@@ -446,7 +436,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, SubFrameMetrics_LayoutInstability) {
       50);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest,
+TEST_F(AMPPageLoadMetricsObserverTest,
        SubFrameMetrics_Layout_Shift_Normalization) {
   GURL amp_url("https://ampviewer.com/page");
 
@@ -520,7 +510,7 @@ TEST_P(AMPPageLoadMetricsObserverTest,
       4, 1);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest,
+TEST_F(AMPPageLoadMetricsObserverTest,
        SubFrameInteractionToNextPaintCalculator) {
   GURL amp_url("https://ampviewer.com/page");
   NavigationSimulator::CreateRendererInitiated(GURL("https://ampviewer.com/"),
@@ -587,7 +577,7 @@ TEST_P(AMPPageLoadMetricsObserverTest,
   }
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest,
+TEST_F(AMPPageLoadMetricsObserverTest,
        SubFrameInteractionToNextPaintCalculators) {
   GURL amp_url("https://ampviewer.com/page");
 
@@ -652,7 +642,7 @@ TEST_P(AMPPageLoadMetricsObserverTest,
   }
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, SubFrameMetricsFullNavigation) {
+TEST_F(AMPPageLoadMetricsObserverTest, SubFrameMetricsFullNavigation) {
   GURL amp_url("https://ampviewer.com/page");
 
   NavigationSimulator::CreateRendererInitiated(amp_url, main_rfh())->Commit();
@@ -712,7 +702,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, SubFrameMetricsFullNavigation) {
       10);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, SubFrameRecordOnFullNavigation) {
+TEST_F(AMPPageLoadMetricsObserverTest, SubFrameRecordOnFullNavigation) {
   GURL amp_url("https://ampviewer.com/page");
 
   NavigationSimulator::CreateRendererInitiated(GURL("https://ampviewer.com/"),
@@ -753,7 +743,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, SubFrameRecordOnFullNavigation) {
   EXPECT_GE(*nav_delta_metric, 0ll);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, SubFrameRecordOnFrameDeleted) {
+TEST_F(AMPPageLoadMetricsObserverTest, SubFrameRecordOnFrameDeleted) {
   GURL amp_url("https://ampviewer.com/page");
 
   NavigationSimulator::CreateRendererInitiated(GURL("https://ampviewer.com/"),
@@ -796,7 +786,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, SubFrameRecordOnFrameDeleted) {
   EXPECT_GE(*nav_delta_metric, 0ll);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, SubFrameMultipleFrames) {
+TEST_F(AMPPageLoadMetricsObserverTest, SubFrameMultipleFrames) {
   GURL main_frame_url("https://ampviewer.com/");
   GURL amp_url1("https://ampviewer.com/page");
   GURL amp_url2("https://ampviewer.com/page2");
@@ -908,7 +898,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, SubFrameMultipleFrames) {
   EXPECT_LE(*entry2_nav_delta_metric, 0ll);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest,
+TEST_F(AMPPageLoadMetricsObserverTest,
        SubFrameWithNonSameDocumentMainFrameNavigation) {
   GURL amp_url("https://ampviewer.com/page");
 
@@ -946,7 +936,7 @@ TEST_P(AMPPageLoadMetricsObserverTest,
   EXPECT_GE(*nav_delta_metric, 0ll);
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest, NoSubFrameMetricsForNonAmpSubFrame) {
+TEST_F(AMPPageLoadMetricsObserverTest, NoSubFrameMetricsForNonAmpSubFrame) {
   NavigationSimulator::CreateRendererInitiated(GURL("https://ampviewer.com/"),
                                                main_rfh())
       ->Commit();
@@ -979,7 +969,7 @@ TEST_P(AMPPageLoadMetricsObserverTest, NoSubFrameMetricsForNonAmpSubFrame) {
                   .empty());
 }
 
-TEST_P(AMPPageLoadMetricsObserverTest,
+TEST_F(AMPPageLoadMetricsObserverTest,
        NoSubFrameMetricsForSubFrameWithoutViewerUrl) {
   GURL subframe_url("https://ampviewer.com/page");
   NavigationSimulator::CreateRendererInitiated(GURL("https://ampviewer.com/"),

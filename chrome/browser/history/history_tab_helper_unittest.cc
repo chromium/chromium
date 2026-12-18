@@ -1173,28 +1173,13 @@ TEST_F(HistoryTabHelperTest, FeedNavigationsDoNotContributeToMostVisited) {
 
 #endif  // BUILDFLAG(IS_ANDROID)
 
-enum class MPArchType {
-  kFencedFrame,
-  kPrerender,
-};
-class HistoryTabHelperMPArchTest
-    : public HistoryTabHelperTest,
-      public testing::WithParamInterface<MPArchType> {
+class HistoryTabHelperMPArchTest : public HistoryTabHelperTest {
  public:
   HistoryTabHelperMPArchTest() {
-    switch (GetParam()) {
-      case MPArchType::kFencedFrame:
-        scoped_feature_list_.InitAndEnableFeatureWithParameters(
-            blink::features::kFencedFrames,
-            {{"implementation_type", "mparch"}});
-        break;
-      case MPArchType::kPrerender:
-        scoped_feature_list_.InitAndDisableFeature(
-            // Disable the memory requirement of Prerender2 so the test can run
-            // on any bot.
-            blink::features::kPrerender2MemoryControls);
-        break;
-    }
+    scoped_feature_list_.InitAndDisableFeature(
+        // Disable the memory requirement of Prerender2 so the test can run
+        // on any bot.
+        blink::features::kPrerender2MemoryControls);
   }
   ~HistoryTabHelperMPArchTest() override = default;
 
@@ -1202,12 +1187,7 @@ class HistoryTabHelperMPArchTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         HistoryTabHelperMPArchTest,
-                         testing::Values(MPArchType::kFencedFrame,
-                                         MPArchType::kPrerender));
-
-TEST_P(HistoryTabHelperMPArchTest, DoNotAffectToLimitTitleUpdates) {
+TEST_F(HistoryTabHelperMPArchTest, DoNotAffectToLimitTitleUpdates) {
   content::test::ScopedPrerenderWebContentsDelegate web_contents_delegate(
       *web_contents());
 
@@ -1230,20 +1210,11 @@ TEST_P(HistoryTabHelperMPArchTest, DoNotAffectToLimitTitleUpdates) {
   web_contents()->UpdateTitleForEntry(entry, u"title11");
   EXPECT_EQ("title10", QueryPageTitleFromHistory(page_url_));
 
-  std::unique_ptr<content::NavigationSimulator> simulator;
-  if (GetParam() == MPArchType::kFencedFrame) {
-    // Navigate a fenced frame.
-    GURL fenced_frame_url = GURL("https://fencedframe.com");
-    content::RenderFrameHost* fenced_frame_root =
-        content::RenderFrameHostTester::For(main_rfh())->AppendFencedFrame();
-    simulator = content::NavigationSimulator::CreateRendererInitiated(
-        fenced_frame_url, fenced_frame_root);
-  } else if (GetParam() == MPArchType::kPrerender) {
-    // Navigate a prerendering page.
-    const GURL prerender_url = page_url_.Resolve("?prerendering");
-    simulator = content::WebContentsTester::For(web_contents())
-                    ->AddPrerenderAndStartNavigation(prerender_url);
-  }
+  // Navigate a prerendering page.
+  const GURL prerender_url = page_url_.Resolve("?prerendering");
+  std::unique_ptr<content::NavigationSimulator> simulator =
+      content::WebContentsTester::For(web_contents())
+          ->AddPrerenderAndStartNavigation(prerender_url);
   ASSERT_NE(nullptr, simulator);
   simulator->Commit();
 

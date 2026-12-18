@@ -268,9 +268,7 @@ class DeclarativeNetRequestBrowserTest
   DeclarativeNetRequestBrowserTest() {
     feature_list_.InitWithFeatures(
         /*enabled_features=*/
-        {blink::features::kFencedFrames,
-         blink::features::kFencedFramesAPIChanges,
-         features::kPrivacySandboxAdsAPIsOverride},
+        {features::kPrivacySandboxAdsAPIsOverride},
         /*disabled_features=*/
         {// TODO(crbug.com/40248833): Use HTTPS URLs in tests to avoid
          // having to disable these features.

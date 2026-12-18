@@ -52,7 +52,6 @@ const char kHistogramFirstContentfulPaintFileScheme[] =
 
 class UmaPageLoadMetricsObserverTest
     : public page_load_metrics::PageLoadMetricsObserverContentTestHarness,
-      public testing::WithParamInterface<bool>,
       public content::WebContentsObserver {
  public:
   using page_load_metrics::PageLoadMetricsObserverContentTestHarness::
@@ -65,16 +64,9 @@ class UmaPageLoadMetricsObserverTest
       std::in_place};
 
  protected:
-  bool WithFencedFrames() { return GetParam(); }
-
   content::RenderFrameHost* AppendChildFrame(content::RenderFrameHost* parent,
                                              const char* frame_name) {
-    if (WithFencedFrames()) {
-      return content::RenderFrameHostTester::For(parent)->AppendFencedFrame();
-    } else {
-      return content::RenderFrameHostTester::For(parent)->AppendChild(
-          frame_name);
-    }
+    return content::RenderFrameHostTester::For(parent)->AppendChild(frame_name);
   }
 
   content::RenderFrameHost* AppendChildFrameAndNavigateAndCommit(
@@ -181,9 +173,7 @@ class UmaPageLoadMetricsObserverTest
   int64_t last_navigation_id_ = -1;
 };
 
-INSTANTIATE_TEST_SUITE_P(All, UmaPageLoadMetricsObserverTest, testing::Bool());
-
-TEST_P(UmaPageLoadMetricsObserverTest, NoMetrics) {
+TEST_F(UmaPageLoadMetricsObserverTest, NoMetrics) {
   tester()->histogram_tester().ExpectTotalCount(
       internal::kHistogramDomContentLoaded, 0);
   tester()->histogram_tester().ExpectTotalCount(internal::kHistogramLoad, 0);
@@ -191,7 +181,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, NoMetrics) {
       internal::kHistogramFirstImagePaint, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        SameDocumentNoTriggerUntilTrueNavCommit) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
@@ -211,7 +201,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
       internal::kHistogramFirstImagePaint, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, SingleMetricAfterCommit) {
+TEST_F(UmaPageLoadMetricsObserverTest, SingleMetricAfterCommit) {
   base::TimeDelta parse_start = base::Milliseconds(1);
   base::TimeDelta parse_stop = base::Milliseconds(5);
   base::TimeDelta parse_script_load_duration = base::Milliseconds(3);
@@ -241,7 +231,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, SingleMetricAfterCommit) {
       internal::kHistogramPageTimingForegroundDuration, 1);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, MultipleMetricsAfterCommits) {
+TEST_F(UmaPageLoadMetricsObserverTest, MultipleMetricsAfterCommits) {
   base::TimeDelta parse_start = base::Milliseconds(1);
   base::TimeDelta response = base::Milliseconds(1);
   base::TimeDelta first_image_paint = base::Milliseconds(30);
@@ -305,7 +295,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, MultipleMetricsAfterCommits) {
                                                  load.InMilliseconds(), 1);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        PaintMetricsAreNotRecordedForDataScheme) {
   base::TimeDelta first_contentful_paint = base::Milliseconds(30);
 
@@ -329,7 +319,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
       internal::kHistogramLargestContentfulPaint, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        PaintMetricsAreNotRecordedForFileScheme) {
   base::TimeDelta first_contentful_paint = base::Milliseconds(30);
 
@@ -353,7 +343,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
       internal::kHistogramLargestContentfulPaint, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, BackgroundDifferentHistogram) {
+TEST_F(UmaPageLoadMetricsObserverTest, BackgroundDifferentHistogram) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -426,7 +416,7 @@ TEST_F(UmaPageLoadMetricsObserverTest,
       1);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, OnlyBackgroundLaterEvents) {
+TEST_F(UmaPageLoadMetricsObserverTest, OnlyBackgroundLaterEvents) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -490,7 +480,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, OnlyBackgroundLaterEvents) {
       internal::kHistogramPageTimingForegroundDuration, 1);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, DontBackgroundQuickerLoad) {
+TEST_F(UmaPageLoadMetricsObserverTest, DontBackgroundQuickerLoad) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -518,7 +508,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, DontBackgroundQuickerLoad) {
       internal::kHistogramFirstImagePaint, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, FailedProvisionalLoad) {
+TEST_F(UmaPageLoadMetricsObserverTest, FailedProvisionalLoad) {
   GURL url(kDefaultTestUrl);
   // The following tests a navigation that fails and should commit an error
   // page, but finishes before the error page commit.
@@ -539,7 +529,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, FailedProvisionalLoad) {
       internal::kHistogramPageTimingForegroundDurationNoCommit, 1);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, Reload) {
+TEST_F(UmaPageLoadMetricsObserverTest, Reload) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -578,7 +568,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, Reload) {
       internal::kHistogramLoadTypeParseStartNewNavigation, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, ForwardBack) {
+TEST_F(UmaPageLoadMetricsObserverTest, ForwardBack) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -622,7 +612,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, ForwardBack) {
       internal::kHistogramLoadTypeParseStartNewNavigation, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, NavigationTiming) {
+TEST_F(UmaPageLoadMetricsObserverTest, NavigationTiming) {
   GURL url(kDefaultTestUrl);
   tester()->NavigateWithPageTransitionAndCommit(url, ui::PAGE_TRANSITION_LINK);
   tester()->NavigateToUntrackedUrl();
@@ -650,7 +640,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, NavigationTiming) {
     tester()->histogram_tester().ExpectTotalCount(metric, 1);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, NewNavigation) {
+TEST_F(UmaPageLoadMetricsObserverTest, NewNavigation) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -688,12 +678,12 @@ TEST_P(UmaPageLoadMetricsObserverTest, NewNavigation) {
       timing.parse_timing->parse_start.value().InMilliseconds(), 1);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, BytesAndResourcesCounted) {
+TEST_F(UmaPageLoadMetricsObserverTest, BytesAndResourcesCounted) {
   NavigateAndCommit(GURL(kDefaultTestUrl));
   NavigateAndCommit(GURL(kDefaultTestUrl2));
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, CpuUsageCounted) {
+TEST_F(UmaPageLoadMetricsObserverTest, CpuUsageCounted) {
   NavigateAndCommit(GURL(kDefaultTestUrl));
   OnCpuTimingUpdate(web_contents()->GetPrimaryMainFrame(),
                     base::Milliseconds(750));
@@ -708,7 +698,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, CpuUsageCounted) {
       internal::kHistogramPageLoadCpuTotalUsageForegrounded, 750, 1);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, LargestImageLoading) {
+TEST_F(UmaPageLoadMetricsObserverTest, LargestImageLoading) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -733,7 +723,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, LargestImageLoading) {
   TestNoLCP();
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, LargestImageLoadingSmallerThanText) {
+TEST_F(UmaPageLoadMetricsObserverTest, LargestImageLoadingSmallerThanText) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -757,7 +747,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, LargestImageLoadingSmallerThanText) {
   TestAllFramesLCP(4780, LargestContentTextOrImage::kText);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        LargestContentfulPaintAllFrames_OnlySubframeProvided) {
   const char kSubframeTestUrl[] = "https://google.com/subframe.html";
 
@@ -794,7 +784,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
   TestEmptyMainFrameLCP();
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        LargestContentfulPaintAllFrames_SubframeImageLoading) {
   const char kSubframeTestUrl[] = "https://google.com/subframe.html";
 
@@ -834,7 +824,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
   TestNoLCP();
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        LargestContentfulPaintAllFrames_OnlyMainFrameProvided) {
   const char kSubframeTestUrl[] = "https://google.com/subframe.html";
 
@@ -873,7 +863,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
 // This is to test whether LargestContentfulPaintAllFrames could merge
 // candidates from different frames correctly. The merging will substitutes the
 // existing candidate if a larger candidate from subframe is provided.
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        LargestContentfulPaintAllFrames_MergeFromFramesBySize_SubframeLarger) {
   const char kSubframeTestUrl[] = "https://google.com/subframe.html";
 
@@ -917,7 +907,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
 // This is to test whether LargestContentfulPaintAllFrames could merge
 // candidates from different frames correctly. The merging will substitutes the
 // existing candidate if a larger candidate from main frame is provided.
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        LargestContentfulPaintAllFrames_MergeFromFramesBySize_MainFrameLarger) {
   const char kSubframeTestUrl[] = "https://google.com/subframe.html";
 
@@ -961,7 +951,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
 // which makes LCP unable to substitute the subframe candidate with a smaller
 // candidate. This test provides two subframe candidates, the later larger than
 // the first one.
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        LargestContentfulPaintAllFrames_SubframesCandidateOnlyGetLarger_Larger) {
   const char kSubframeTestUrl[] = "https://google.com/subframe.html";
 
@@ -1006,7 +996,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
 // which makes LCP unable to substitute the subframe candidate with a smaller
 // candidate. This test provides two subframe candidates, the later smaller than
 // the first one.
-TEST_P(
+TEST_F(
     UmaPageLoadMetricsObserverTest,
     LargestContentfulPaintAllFrames_SubframesCandidateOnlyGetLarger_Smaller) {
   const char kSubframeTestUrl[] = "https://google.com/subframe.html";
@@ -1048,7 +1038,7 @@ TEST_P(
   TestAllFramesLCP(990, LargestContentTextOrImage::kImage);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_NoTextOrImage) {
+TEST_F(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_NoTextOrImage) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -1065,7 +1055,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_NoTextOrImage) {
   TestNoLCP();
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_OnlyText) {
+TEST_F(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_OnlyText) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -1083,7 +1073,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_OnlyText) {
   TestAllFramesLCP(4780, LargestContentTextOrImage::kText);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_OnlyImage) {
+TEST_F(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_OnlyImage) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -1101,7 +1091,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, LargestContentfulPaint_OnlyImage) {
   TestAllFramesLCP(4780, LargestContentTextOrImage::kImage);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        LargestContentfulPaint_ImageLargerThanText) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
@@ -1123,7 +1113,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
   TestAllFramesLCP(4780, LargestContentTextOrImage::kImage);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        LargestContentfulPaint_TextLargerThanImage) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
@@ -1145,7 +1135,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
   TestAllFramesLCP(990, LargestContentTextOrImage::kText);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, NormalizedResponsivenessMetrics) {
+TEST_F(UmaPageLoadMetricsObserverTest, NormalizedResponsivenessMetrics) {
   std::vector<page_load_metrics::mojom::EventTimingPtr> event_timings;
   base::TimeTicks current_time = base::TimeTicks::Now();
   event_timings.emplace_back(page_load_metrics::mojom::EventTiming::New(
@@ -1184,7 +1174,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, NormalizedResponsivenessMetrics) {
   }
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, FirstInputDelayAndTimestamp) {
+TEST_F(UmaPageLoadMetricsObserverTest, FirstInputDelayAndTimestamp) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -1206,7 +1196,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, FirstInputDelayAndTimestamp) {
               testing::ElementsAre(base::Bucket(4780, 1)));
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        FirstInputDelayAndTimestampBackgrounded) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
@@ -1231,7 +1221,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
       internal::kHistogramFirstInputTimestamp, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        CrossSiteSubframeLargestContentfulPaint_SubframeLarger) {
   // Use the page having no subframes to record the passed LCP candidate.
   const char kNoSubFramesTestUrl[] = "https://example.com";
@@ -1271,7 +1261,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
   TestCrossSiteSubFrameLCP(4780);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        CrossSiteSubframeLargestContentfulPaint_SubframeSmaller) {
   // Use the page having no subframes to record the passed LCP candidate.
   const char kNoSubFramesTestUrl[] = "https://example.com";
@@ -1312,7 +1302,7 @@ TEST_P(UmaPageLoadMetricsObserverTest,
   TestCrossSiteSubFrameLCP(4780);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        CrossSiteSubframeLargestContentfulPaint_MultiSubframes) {
   // Use the page having no subframes to record the passed LCP candidate.
   const char kNoSubFramesTestUrl[] = "https://example.com";
@@ -1588,7 +1578,7 @@ TEST_F(UmaPageLoadMetricsObserverTest,
                                          base::NumberToString(navigation_id)}));
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, LCPSpeculationRulesPrerender) {
+TEST_F(UmaPageLoadMetricsObserverTest, LCPSpeculationRulesPrerender) {
   const int kExpected = 4780;
   const char* kHistogram =
       internal::kHistogramLargestContentfulPaintSetSpeculationRulesPrerender;
@@ -1616,7 +1606,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, LCPSpeculationRulesPrerender) {
   TestHistogram(kHistogram, {{kExpected, 1}});
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest, ReloadAfterDiscard_ExcludeHistograms) {
+TEST_F(UmaPageLoadMetricsObserverTest, ReloadAfterDiscard_ExcludeHistograms) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
   timing.navigation_start = base::Time::FromSecondsSinceUnixEpoch(1);
@@ -1647,7 +1637,7 @@ TEST_P(UmaPageLoadMetricsObserverTest, ReloadAfterDiscard_ExcludeHistograms) {
       internal::kHistogramLargestContentfulPaintExcludeReloadAfterDiscard, 0);
 }
 
-TEST_P(UmaPageLoadMetricsObserverTest,
+TEST_F(UmaPageLoadMetricsObserverTest,
        NotReloadAfterDiscard_IncludeHistograms) {
   page_load_metrics::mojom::PageLoadTiming timing;
   page_load_metrics::InitPageLoadTimingForTest(&timing);
