@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/peerconnection/rtc_data_channel.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
@@ -11,16 +12,19 @@
 #include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/test_simple_task_runner.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/system/data_pipe.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/functional/any_invocable.h"
@@ -50,9 +54,12 @@
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/webrtc/api/data_channel_interface.h"
+#include "third_party/webrtc/api/make_ref_counted.h"
 #include "third_party/webrtc/api/rtc_error.h"
 #include "third_party/webrtc/api/scoped_refptr.h"
 #include "third_party/webrtc/rtc_base/ref_counted_object.h"
+#include "v8/include/cppgc/heap-state.h"
+#include "v8/include/v8-cppgc.h"
 
 namespace blink {
 namespace {
@@ -99,7 +106,18 @@ class StalledBlob final : public FakeBlob {
     client_remote_->OnCalculatedSize(body_.size(), body_.size());
   }
 
+  void FlushClient() { client_remote_.FlushForTesting(); }
+
   bool HasStartedReading() const { return client_remote_.is_bound(); }
+
+  bool IsPeerClosed() const {
+    return producer_handle_.is_valid() &&
+           producer_handle_->QuerySignalsState().peer_closed();
+  }
+
+  MojoResult WriteAllData(base::span<const uint8_t> data) {
+    return producer_handle_->WriteAllData(data);
+  }
 
  private:
   mojo::ScopedDataPipeProducerHandle producer_handle_;
@@ -717,6 +735,51 @@ TEST_F(RTCDataChannelTest, ContextDestroyedWhileBlobPendingCancelsLoader) {
   ThreadState::Current()->CollectAllGarbageForTesting(
       cppgc::EmbedderStackState::kNoHeapPointers);
   EXPECT_FALSE(weak_channel);
+}
+
+TEST_F(RTCDataChannelTest, DisposeCancelsPendingBlobLoader) {
+  StalledBlob stalled_blob("hello");
+  mojo::Receiver<mojom::blink::Blob> blob_receiver(&stalled_blob);
+
+  webrtc::scoped_refptr<MockDataChannel> webrtc_channel =
+      webrtc::make_ref_counted<MockDataChannel>(signaling_thread());
+  Persistent<NullExecutionContext> context =
+      MakeGarbageCollected<NullExecutionContext>();
+  context->NotifyContextDestroyed();
+
+  ThreadState* state = ThreadState::Current();
+  v8::CppHeap& cpp_heap = state->cpp_heap();
+  cpp_heap.SetForceIncrementalSweepingForTesting(true);
+  base::ScopedClosureRunner restore_sweeping(base::BindLambdaForTesting([&] {
+    cpp_heap.FinishSweepingForTesting();
+    cpp_heap.SetForceIncrementalSweepingForTesting(false);
+  }));
+
+  auto* channel =
+      MakeGarbageCollected<RTCDataChannel>(context.Get(), webrtc_channel);
+  WeakPersistent<RTCDataChannel> weak_channel = channel;
+  webrtc_channel->ChangeState(webrtc::DataChannelInterface::kOpen);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return channel->readyState() == V8RTCDataChannelState::Enum::kOpen;
+  }));
+
+  channel->send(
+      MakeGarbageCollected<Blob>(BlobDataHandle::Create(
+          "uuid", "text/plain", 5, blob_receiver.BindNewPipeAndPassRemote())),
+      IGNORE_EXCEPTION_FOR_TESTING);
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return stalled_blob.HasStartedReading(); }));
+  stalled_blob.FlushClient();
+  ASSERT_FALSE(stalled_blob.IsPeerClosed());
+
+  channel = nullptr;
+  cpp_heap.CollectGarbageForTesting(cppgc::EmbedderStackState::kNoHeapPointers);
+  ASSERT_FALSE(weak_channel);
+  ASSERT_TRUE(cppgc::subtle::HeapState::IsSweeping(state->heap_handle()));
+
+  EXPECT_TRUE(stalled_blob.IsPeerClosed());
+  EXPECT_EQ(stalled_blob.WriteAllData({1, 2, 3}),
+            MOJO_RESULT_FAILED_PRECONDITION);
 }
 
 }  // namespace blink
