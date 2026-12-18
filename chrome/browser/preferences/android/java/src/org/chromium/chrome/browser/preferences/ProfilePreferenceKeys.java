@@ -50,12 +50,19 @@ public final class ProfilePreferenceKeys {
                             getLegacyPrefixesInUse())
                     : null;
 
+    /**
+     * Stores the user preference for displaying vertical tabs. Moved 12/2026 from {@link
+     * ChromePreferenceKeys}.
+     */
+    public static final String VERTICAL_TABS_ENABLED = "Chrome.VerticalTabs.Enabled";
+
     /** Returns the modern {@code "Chrome.[Feature].[Key]"} keys and prefixes in use. */
     @CheckDiscard("Validation is performed in tests and in debug builds.")
     static List<String> getKeysInUse() {
         return List.of(
                 BOTTOM_BAR_DEFAULT_PIN_STATE,
-                BOTTOM_BAR_ENABLED);
+                BOTTOM_BAR_ENABLED,
+                VERTICAL_TABS_ENABLED);
     }
 
     /** Returns legacy-format per-profile keys migrated from {@link ChromePreferenceKeys}. */

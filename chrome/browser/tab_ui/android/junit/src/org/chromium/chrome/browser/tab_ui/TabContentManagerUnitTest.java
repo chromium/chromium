@@ -99,7 +99,7 @@ public class TabContentManagerUnitTest {
 
     @Test
     public void testReadbackNativeView_verticalTabsDisabled_includesLeftMargin() {
-        VerticalTabUtils.setVerticalTabsEnabled(false);
+        VerticalTabUtils.setVerticalTabsEnabled(mContext, false);
 
         Bitmap bitmap = mTabContentManager.readbackNativeView(mViewToDraw, 1.0f, null);
         assertNotNull(bitmap);
@@ -111,7 +111,7 @@ public class TabContentManagerUnitTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     public void testReadbackNativeView_verticalTabsEnabled_removesLeftMargin() {
         FeatureOverrides.enable(ChromeFeatureList.ANDROID_VERTICAL_TABS);
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mContext, true);
 
         Bitmap bitmap = mTabContentManager.readbackNativeView(mViewToDraw, 1.0f, null);
         assertNotNull(bitmap);

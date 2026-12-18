@@ -73,9 +73,10 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowApp
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -739,8 +740,8 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     @Feature("Vertical Tabs Tab Group Context Menu")
     public void testKeyboardShowing_ForcesMenuLayoutUpdate() {
         setUpShowMenuMocks();
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, true);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, true);
         initializeCoordinatorForTesting(TabStripLayoutType.VERTICAL);
         mTabGroupContextMenuCoordinator.setGroupDataForTesting(TAB_GROUP_ID);
 

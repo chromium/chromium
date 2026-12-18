@@ -9,12 +9,15 @@ import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.util.TypedValue;
 
+import androidx.annotation.CheckResult;
 import androidx.annotation.IntDef;
 import androidx.annotation.StringRes;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.shared_preferences.SharedPreferenceObserver;
+import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -22,7 +25,10 @@ import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator;
 import org.chromium.components.browser_ui.styles.NewLabelUtils;
 import org.chromium.components.feature_engagement.FeatureConstants;
@@ -215,18 +221,73 @@ public class VerticalTabUtils {
             return false;
         }
         boolean defaultValue = isVerticalTabsEnabledByDefault();
-        return ChromeSharedPreferences.getInstance()
-                .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, defaultValue);
+        return getVerticalTabsEnabledPrefs(context)
+                .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, defaultValue);
     }
 
     /**
-     * Sets whether Vertical Tabs are enabled in shared preferences.
+     * Sets whether Vertical Tabs are enabled in shared preferences for {@code profile}.
      *
+     * @param profile The {@link Profile} whose preference to update.
      * @param enabled Whether Vertical Tabs should be enabled.
      */
-    public static void setVerticalTabsEnabled(boolean enabled) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, enabled);
+    public static void setVerticalTabsEnabled(Profile profile, boolean enabled) {
+        getVerticalTabsEnabledPrefs(profile)
+                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, enabled);
+    }
+
+    /**
+     * Sets whether Vertical Tabs are enabled in shared preferences for the profile owning {@code
+     * context}. Prefer {@link #setVerticalTabsEnabled(Profile, boolean)} when a {@link Profile} is
+     * available.
+     *
+     * @param context An Activity {@link Context} implementing {@link ProfileTokenProvider}.
+     * @param enabled Whether Vertical Tabs should be enabled.
+     */
+    public static void setVerticalTabsEnabled(Context context, boolean enabled) {
+        getVerticalTabsEnabledPrefs(context)
+                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, enabled);
+    }
+
+    /**
+     * Starts notifying {@code onChanged} when the user preference for Vertical Tabs changes for
+     * {@code profile}. The caller must keep a reference to the returned observer and destroy it to
+     * stop observing.
+     *
+     * @param profile The {@link Profile} whose preference to observe.
+     * @param onChanged Called on the UI thread when the preference changes.
+     */
+    @CheckResult
+    public static SharedPreferenceObserver observeVerticalTabsEnabled(
+            Profile profile, Runnable onChanged) {
+        return getVerticalTabsEnabledPrefs(profile)
+                .observe(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, onChanged);
+    }
+
+    /**
+     * Starts notifying {@code onChanged} when the user preference for Vertical Tabs changes for the
+     * profile owning {@code context}. Prefer {@link #observeVerticalTabsEnabled(Profile, Runnable)}
+     * when a {@link Profile} is available.
+     *
+     * @param context An Activity {@link Context} implementing {@link ProfileTokenProvider}.
+     * @param onChanged Called on the UI thread when the preference changes.
+     */
+    @CheckResult
+    public static SharedPreferenceObserver observeVerticalTabsEnabled(
+            Context context, Runnable onChanged) {
+        return getVerticalTabsEnabledPrefs(context)
+                .observe(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, onChanged);
+    }
+
+    private static SharedPreferencesManager getVerticalTabsEnabledPrefs(Profile profile) {
+        return ProfileSharedPreferences.get(profile.getOriginalProfile());
+    }
+
+    private static SharedPreferencesManager getVerticalTabsEnabledPrefs(@Nullable Context context) {
+        return ProfileSharedPreferences.getForProfileToken(
+                context != null
+                        ? ProfileTokenProvider.fromContextOrDefault(context)
+                        : ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
     }
 
     /** Returns whether the vertical tabs rail is collapsed as stored in shared preferences. */
@@ -539,7 +600,8 @@ public class VerticalTabUtils {
     /** Resets Vertical Tabs SharedPreferences. For testing use only. */
     public static void resetSharedPrefsForTesting() {
         sIsTabLayoutSwitchingInProgress = false;
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
         ChromeSharedPreferences.getInstance()
                 .removeKey(ChromePreferenceKeys.VERTICAL_TABS_COLLAPSED);
         ChromeSharedPreferences.getInstance()

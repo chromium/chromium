@@ -10,7 +10,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -32,7 +31,6 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.CommandLine;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
@@ -42,6 +40,7 @@ import org.chromium.base.TraceEvent;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
+import org.chromium.base.shared_preferences.SharedPreferenceObserver;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -371,7 +370,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     private final SettableNonNullObservableSupplier<Integer> mVerticalTabsWidthSupplier =
             ObservableSuppliers.createNonNull(0);
     private @Nullable PrefChangeRegistrar mPrefChangeRegistrar;
-    private @Nullable OnSharedPreferenceChangeListener mVerticalTabsPreferenceListener;
+    private @Nullable SharedPreferenceObserver mVerticalTabsPreferenceObserver;
     private @Nullable Callback<Boolean> mVerticalTabsActiveObserver;
     private @Nullable PauseResumeWithNativeObserver mPendingUnsuppressTabStripObserver;
     private @Nullable TabbedSystemUiCoordinator mSystemUiCoordinator;
@@ -933,14 +932,13 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     }
 
     @Override
-    @SuppressWarnings({"NullAway", "UseSharedPreferencesManagerFromChromeCheck"})
+    @SuppressWarnings("NullAway")
     public void onDestroy() {
         destroyInAppUpdate();
 
-        if (mVerticalTabsPreferenceListener != null) {
-            ContextUtils.getAppSharedPreferences()
-                    .unregisterOnSharedPreferenceChangeListener(mVerticalTabsPreferenceListener);
-            mVerticalTabsPreferenceListener = null;
+        if (mVerticalTabsPreferenceObserver != null) {
+            mVerticalTabsPreferenceObserver.destroy();
+            mVerticalTabsPreferenceObserver = null;
         }
         setTabLayoutSwitchingInProgress(false);
         maybeClearPendingTabStripUnsuppression();
@@ -2962,7 +2960,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         }
     }
 
-    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
     private void maybeInitializeVerticalTabs(Profile profile) {
         if (mActivity == null) return;
         if (!VerticalTabUtils.isVerticalTabsEligible(mActivity)) return;
@@ -2993,33 +2990,32 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                     });
         }
 
-        mVerticalTabsPreferenceListener =
-                (prefs, key) -> {
-                    if (TextUtils.equals(key, ChromePreferenceKeys.VERTICAL_TABS_ENABLED)) {
-                        boolean shouldShowVerticalTabs =
-                                VerticalTabUtils.isVerticalTabsEnabled(mActivity);
-                        maybeRecordTabCountsOnToggle(shouldShowVerticalTabs);
-                        setTabLayoutSwitchingInProgress(true);
-                        if (shouldShowVerticalTabs) {
-                            if (mPendingUnsuppressTabStripObserver != null) {
-                                maybeClearPendingTabStripUnsuppression();
-                                showVerticalTabs(true);
+        mVerticalTabsPreferenceObserver =
+                VerticalTabUtils.observeVerticalTabsEnabled(
+                        mActivity,
+                        () -> {
+                            boolean shouldShowVerticalTabs =
+                                    VerticalTabUtils.isVerticalTabsEnabled(mActivity);
+                            maybeRecordTabCountsOnToggle(shouldShowVerticalTabs);
+                            setTabLayoutSwitchingInProgress(true);
+                            if (shouldShowVerticalTabs) {
+                                if (mPendingUnsuppressTabStripObserver != null) {
+                                    maybeClearPendingTabStripUnsuppression();
+                                    showVerticalTabs(true);
+                                }
+                                if (mControlContainer != null) {
+                                    mControlContainer.updateToolbarHorizontalMargins();
+                                }
+                                var transitionCoord =
+                                        assumeNonNull(mToolbarManager)
+                                                .getTabStripTransitionCoordinator();
+                                assumeNonNull(transitionCoord).suppressTabStrip(true);
+                            } else {
+                                assumeNonNull(mVerticalTabsSideUiCoordinator)
+                                        .setVisible(
+                                                /* show= */ false, /* suppressAnimations= */ false);
                             }
-                            if (mControlContainer != null) {
-                                mControlContainer.updateToolbarHorizontalMargins();
-                            }
-                            var transitionCoord =
-                                    assumeNonNull(mToolbarManager)
-                                            .getTabStripTransitionCoordinator();
-                            assumeNonNull(transitionCoord).suppressTabStrip(true);
-                        } else {
-                            assumeNonNull(mVerticalTabsSideUiCoordinator)
-                                    .setVisible(/* show= */ false, /* suppressAnimations= */ false);
-                        }
-                    }
-                };
-        ContextUtils.getAppSharedPreferences()
-                .registerOnSharedPreferenceChangeListener(mVerticalTabsPreferenceListener);
+                        });
 
         if (useVerticalLayoutOnLaunch) {
             assumeNonNull(mVerticalTabsSideUiCoordinator)
@@ -3169,7 +3165,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     /** Toggle the visibility between horizontal tab strip and vertical tab list. */
     public void toggleTabStrip() {
         boolean shouldShowVerticalTabs = !VerticalTabUtils.isVerticalTabsEnabled(mActivity);
-        VerticalTabUtils.setVerticalTabsEnabled(shouldShowVerticalTabs);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, shouldShowVerticalTabs);
 
         if (shouldShowVerticalTabs) {
             if (mSideUiCoordinator != null

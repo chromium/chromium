@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -25,9 +26,16 @@ import org.robolectric.annotation.Config;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
+import org.chromium.base.shared_preferences.SharedPreferenceObserver;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
+import org.chromium.chrome.browser.profiles.TestProfile;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.ExpandOnHoverToggleEntryPoint;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.LayoutSwitchEntryPoint;
@@ -132,7 +140,7 @@ public class VerticalTabUtilsUnitTest {
     @Config(qualifiers = "sw600dp")
     public void testIsVerticalTabsEnabled_FalseWhenNotEligible() {
         FeatureOverrides.disable(ChromeFeatureList.ANDROID_VERTICAL_TABS);
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mContext, true);
         assertFalse(VerticalTabUtils.isVerticalTabsEnabled(mContext));
     }
 
@@ -140,7 +148,7 @@ public class VerticalTabUtilsUnitTest {
     @Config(qualifiers = "sw600dp")
     public void testIsVerticalTabsEnabled_NullContext() {
         FeatureOverrides.enable(ChromeFeatureList.ANDROID_VERTICAL_TABS);
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mContext, true);
         assertFalse(VerticalTabUtils.isVerticalTabsEnabled(null));
     }
 
@@ -148,7 +156,7 @@ public class VerticalTabUtilsUnitTest {
     @Config(qualifiers = "sw600dp")
     public void testIsVerticalTabsEnabled_FalseWhenPreferenceDisabled() {
         FeatureOverrides.enable(ChromeFeatureList.ANDROID_VERTICAL_TABS);
-        VerticalTabUtils.setVerticalTabsEnabled(false);
+        VerticalTabUtils.setVerticalTabsEnabled(mContext, false);
         assertFalse(VerticalTabUtils.isVerticalTabsEnabled(mContext));
     }
 
@@ -156,7 +164,7 @@ public class VerticalTabUtilsUnitTest {
     @Config(qualifiers = "sw600dp")
     public void testIsVerticalTabsEnabled_Enabled() {
         FeatureOverrides.enable(ChromeFeatureList.ANDROID_VERTICAL_TABS);
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mContext, true);
         assertTrue(VerticalTabUtils.isVerticalTabsEnabled(mContext));
     }
 
@@ -478,13 +486,13 @@ public class VerticalTabUtilsUnitTest {
                 true);
 
         // Explicitly set preference to false.
-        VerticalTabUtils.setVerticalTabsEnabled(false);
+        VerticalTabUtils.setVerticalTabsEnabled(mContext, false);
 
         // Should respect preference (false) over default (true).
         assertFalse(VerticalTabUtils.isVerticalTabsEnabled(mContext));
 
         // Explicitly set preference to true.
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mContext, true);
 
         // Should respect preference (true).
         assertTrue(VerticalTabUtils.isVerticalTabsEnabled(mContext));
@@ -585,5 +593,48 @@ public class VerticalTabUtilsUnitTest {
                 WindowWidthBoundary.FULLY_EXPANDABLE,
                 VerticalTabUtils.getWindowWidthBoundary(
                         /* windowWidthDp= */ 800, /* availableWidthDp= */ 300));
+    }
+
+    private static class TokenActivity extends Activity implements ProfileTokenProvider {
+        private final ProfileToken mToken;
+
+        TokenActivity(Context base, String profileDir) {
+            attachBaseContext(base);
+            mToken = ProfileToken.newBuilder().setRelativePath(profileDir).build();
+        }
+
+        @Override
+        public ProfileToken getProfileToken() {
+            return mToken;
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    public void testVerticalTabsEnabled_PerProfile() {
+        FeatureOverrides.enable(ChromeFeatureList.ANDROID_VERTICAL_TABS);
+        FeatureOverrides.enable(ChromeFeatureList.ANDROID_MULTIPROFILE);
+        Profile defaultProfile = TestProfile.createRegular();
+        Profile secondProfile = TestProfile.createRegular("Profile 1");
+        TokenActivity defaultActivity = new TokenActivity(mContext, "Default");
+        TokenActivity secondActivity = new TokenActivity(mContext, "Profile 1");
+        int[] secondChanges = {0};
+        SharedPreferenceObserver secondObserver =
+                VerticalTabUtils.observeVerticalTabsEnabled(
+                        secondProfile, () -> secondChanges[0]++);
+        try {
+            VerticalTabUtils.setVerticalTabsEnabled(defaultProfile, true);
+            assertTrue(VerticalTabUtils.isVerticalTabsEnabled(defaultActivity));
+            assertFalse(VerticalTabUtils.isVerticalTabsEnabled(secondActivity));
+            assertEquals(0, secondChanges[0]);
+
+            VerticalTabUtils.setVerticalTabsEnabled(secondProfile, true);
+            assertTrue(VerticalTabUtils.isVerticalTabsEnabled(secondActivity));
+            assertEquals(1, secondChanges[0]);
+        } finally {
+            secondObserver.destroy();
+            ProfileSharedPreferences.get(secondProfile)
+                    .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
+        }
     }
 }

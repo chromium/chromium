@@ -797,9 +797,6 @@ public final class ChromePreferenceKeys {
     /** Stores whether the vertical tabs rail is collapsed. */
     public static final String VERTICAL_TABS_COLLAPSED = "Chrome.VerticalTabs.Collapsed";
 
-    /** Stores the user preference for displaying vertical tabs. */
-    public static final String VERTICAL_TABS_ENABLED = "Chrome.VerticalTabs.Enabled";
-
     /** Stores the timestamp when vertical tabs were enabled. */
     public static final String VERTICAL_TABS_ENABLED_TIMESTAMP =
             "Chrome.VerticalTabs.EnabledTimestamp";
@@ -1062,7 +1059,6 @@ public final class ChromePreferenceKeys {
                 USB_NOTIFICATION_IDS,
                 USER_ENABLED_DESKTOP_SITE_GLOBAL_SETTING_PREFERENCE_KEY,
                 VERTICAL_TABS_COLLAPSED,
-                VERTICAL_TABS_ENABLED,
                 VERTICAL_TABS_ENABLED_TIMESTAMP,
                 VERTICAL_TABS_EXPAND_ON_HOVER,
                 VERTICAL_TABS_USER_RESIZED_WIDTH_DP,

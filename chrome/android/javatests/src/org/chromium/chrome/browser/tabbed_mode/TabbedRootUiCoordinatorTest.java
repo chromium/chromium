@@ -46,6 +46,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
+import org.chromium.base.ContextUtils;
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
@@ -78,7 +79,10 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.segmentation_platform.SegmentationPlatformServiceFactory;
 import org.chromium.chrome.browser.share.send_tab_to_self.EntryPointDisplayReason;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
@@ -504,8 +508,9 @@ public class TabbedRootUiCoordinatorTest {
         // Ensure we start with VT disabled.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    ChromeSharedPreferences.getInstance()
-                            .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false);
+                    ProfileSharedPreferences.getForProfileToken(
+                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                            .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
                     ChromeSharedPreferences.getInstance()
                             .removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP);
                 });
@@ -515,8 +520,9 @@ public class TabbedRootUiCoordinatorTest {
 
         // Verify preference is set to true, and timestamp is stored.
         assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         long startTime =
                 ChromeSharedPreferences.getInstance()
                         .readLong(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP, 0);
@@ -535,8 +541,9 @@ public class TabbedRootUiCoordinatorTest {
 
         // Verify preference is set to false, and timestamp is cleared.
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         assertEquals(
                 0,
                 ChromeSharedPreferences.getInstance()
@@ -600,7 +607,8 @@ public class TabbedRootUiCoordinatorTest {
                         .expectIntRecord(
                                 "Android.VerticalTabs.TabGroupCountOnToggle.Enable", tabGroupCount)
                         .build();
-        ThreadUtils.runOnUiThreadBlocking(() -> VerticalTabUtils.setVerticalTabsEnabled(true));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> VerticalTabUtils.setVerticalTabsEnabled(mPage.getActivity(), true));
         histogramWatcher.assertExpected();
     }
 
@@ -629,8 +637,8 @@ public class TabbedRootUiCoordinatorTest {
     /** Starts the activity with Vertical Tabs disabled and two regular tabs open. */
     private void startWithVerticalTabsDisabledAndTwoTabs() {
         registerVerticalTabsPrefsResetter();
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
         mPage = mActivityTestRule.startOnBlankPage();
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
@@ -704,7 +712,7 @@ public class TabbedRootUiCoordinatorTest {
     private void startWithVerticalTabsAndGlic(boolean isSidePanelFormFactor) {
         GlicEnabling.setEnabledForTesting(true);
         GlicUtils.setIsSidePanelFormFactorForTesting(isSidePanelFormFactor);
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(ContextUtils.getApplicationContext(), true);
         ResettersForTesting.register(VerticalTabUtils::resetSharedPrefsForTesting);
 
         mPage = mActivityTestRule.startOnBlankPage();
@@ -729,8 +737,8 @@ public class TabbedRootUiCoordinatorTest {
         UmaSessionStatsJni.setInstanceForTesting(mUmaSessionStatsJniMock);
 
         // Ensure we start with VT disabled.
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
 
         // Start activity. This will trigger onFinishNativeInitialization.
         mPage = mActivityTestRule.startOnBlankPage();
@@ -770,8 +778,8 @@ public class TabbedRootUiCoordinatorTest {
     @Restriction({DeviceFormFactor.ONLY_TABLET})
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     public void testCanActivateTabLayoutToggleMenu_SwitchingInProgress() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
 
         mPage = mActivityTestRule.startOnBlankPage();
         mTabbedRootUiCoordinator =
@@ -817,8 +825,8 @@ public class TabbedRootUiCoordinatorTest {
     @Restriction({DeviceFormFactor.ONLY_TABLET})
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     public void testCanActivateTabLayoutToggleMenu_NonForegroundActivity() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
 
         mPage = mActivityTestRule.startOnBlankPage();
         mTabbedRootUiCoordinator =
@@ -860,8 +868,8 @@ public class TabbedRootUiCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     public void testToggleVerticalTabs_ShowsTabList() throws TimeoutException {
         registerVerticalTabsPrefsResetter();
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
         mPage = mActivityTestRule.startOnBlankPage();
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
@@ -1313,8 +1321,9 @@ public class TabbedRootUiCoordinatorTest {
     private static void registerVerticalTabsPrefsResetter() {
         ResettersForTesting.register(
                 () -> {
-                    ChromeSharedPreferences.getInstance()
-                            .removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED);
+                    ProfileSharedPreferences.getForProfileToken(
+                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                            .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
                     ChromeSharedPreferences.getInstance()
                             .removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP);
                 });

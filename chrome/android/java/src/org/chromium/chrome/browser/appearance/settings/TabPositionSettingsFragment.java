@@ -9,6 +9,7 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.os.Bundle;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.shared_preferences.SharedPreferenceObserver;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -55,6 +56,7 @@ public class TabPositionSettingsFragment extends ChromeBaseSettingsFragment
     private @Nullable TabPositionCardPreference mCardPreference;
     private @Nullable ChromeSwitchPreference mExpandOnHoverSwitch;
     private @Nullable OnSharedPreferenceChangeListener mPrefsListener;
+    private @Nullable SharedPreferenceObserver mVerticalTabsEnabledObserver;
 
     @Override
     @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
@@ -74,7 +76,7 @@ public class TabPositionSettingsFragment extends ChromeBaseSettingsFragment
                                     == WindowWidthBoundary.NOT_SHOWABLE) {
                         return false;
                     }
-                    VerticalTabUtils.setVerticalTabsEnabled((boolean) newValue);
+                    VerticalTabUtils.setVerticalTabsEnabled(getProfile(), (boolean) newValue);
                     VerticalTabUtils.recordLayoutToggle(
                             preference.getContext(),
                             VerticalTabUtils.LayoutSwitchEntryPoint.SETTINGS,
@@ -93,12 +95,16 @@ public class TabPositionSettingsFragment extends ChromeBaseSettingsFragment
                 });
         updateExpandOnHoverSwitch();
 
+        mVerticalTabsEnabledObserver =
+                VerticalTabUtils.observeVerticalTabsEnabled(
+                        getProfile(),
+                        () -> {
+                            updateCardPreference();
+                            updateExpandOnHoverSwitch();
+                        });
         mPrefsListener =
                 (sharedPreferences, key) -> {
-                    if (ChromePreferenceKeys.VERTICAL_TABS_ENABLED.equals(key)) {
-                        updateCardPreference();
-                        updateExpandOnHoverSwitch();
-                    } else if (ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER.equals(key)) {
+                    if (ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER.equals(key)) {
                         updateExpandOnHoverSwitch();
                     }
                 };
@@ -110,6 +116,10 @@ public class TabPositionSettingsFragment extends ChromeBaseSettingsFragment
     @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
     public void onDestroy() {
         super.onDestroy();
+        if (mVerticalTabsEnabledObserver != null) {
+            mVerticalTabsEnabledObserver.destroy();
+            mVerticalTabsEnabledObserver = null;
+        }
         if (mPrefsListener != null) {
             ContextUtils.getAppSharedPreferences()
                     .unregisterOnSharedPreferenceChangeListener(mPrefsListener);

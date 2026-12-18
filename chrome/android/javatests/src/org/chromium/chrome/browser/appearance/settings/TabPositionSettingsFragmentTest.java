@@ -11,6 +11,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.appearance.settings.TabPositionSettingsFragment.PREF_EXPAND_TABS_ON_HOVER_SWITCH;
 import static org.chromium.chrome.browser.appearance.settings.TabPositionSettingsFragment.PREF_TAB_POSITION_CARD_SELECTOR;
@@ -40,7 +41,11 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.ExpandOnHoverToggleEntryPoint;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.LayoutToggleSourceAndDirection;
@@ -64,17 +69,21 @@ public class TabPositionSettingsFragmentTest {
             new BlankUiTestActivitySettingsTestRule();
 
     private TabPositionSettingsFragment mSettings;
+    private final Profile mProfile = mock(Profile.class);
     private int mOriginalScreenWidthDp;
 
     @Before
     public void setUp() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         DeviceInput.setSupportsPrecisionPointerForTesting(true);
         VerticalTabUtils.setIsVerticalTabsEligibleForTesting(true);
         VerticalTabUtils.setTabLayoutSwitchingInProgress(false);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        ChromeSharedPreferences.getInstance()
-                                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                        ProfileSharedPreferences.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
     }
 
     @After
@@ -90,8 +99,9 @@ public class TabPositionSettingsFragmentTest {
                                         .screenWidthDp =
                                 mOriginalScreenWidthDp;
                     }
-                    ChromeSharedPreferences.getInstance()
-                            .removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED);
+                    ProfileSharedPreferences.getForProfileToken(
+                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                            .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
                     ChromeSharedPreferences.getInstance()
                             .removeKey(ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER);
                 });
@@ -101,7 +111,10 @@ public class TabPositionSettingsFragmentTest {
         mSettingsTestRule.launchPreference(
                 TabPositionSettingsFragment.class,
                 null,
-                fragment -> mSettings = (TabPositionSettingsFragment) fragment);
+                fragment -> {
+                    mSettings = (TabPositionSettingsFragment) fragment;
+                    mSettings.setProfile(mProfile);
+                });
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mOriginalScreenWidthDp =
@@ -159,8 +172,9 @@ public class TabPositionSettingsFragmentTest {
         assertFalse(horizontalOption.isSelected());
         assertTrue(verticalOption.isSelected());
         assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         histogramWatcher.assertExpected();
 
         // Select Horizontal.
@@ -173,8 +187,9 @@ public class TabPositionSettingsFragmentTest {
         assertTrue(horizontalOption.isSelected());
         assertFalse(verticalOption.isSelected());
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         histogramWatcher.assertExpected();
     }
 
@@ -206,8 +221,9 @@ public class TabPositionSettingsFragmentTest {
         assertTrue(horizontalOption.isSelected());
         assertFalse(verticalOption.isSelected());
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         histogramWatcher.assertExpected();
 
         // Once switching finishes, clicking Vertical should succeed.
@@ -217,8 +233,9 @@ public class TabPositionSettingsFragmentTest {
         assertFalse(horizontalOption.isSelected());
         assertTrue(verticalOption.isSelected());
         assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
 
         // Clicking Horizontal while switching is in progress should also be ignored.
         VerticalTabUtils.setTabLayoutSwitchingInProgress(true);
@@ -231,8 +248,9 @@ public class TabPositionSettingsFragmentTest {
         assertFalse(horizontalOption.isSelected());
         assertTrue(verticalOption.isSelected());
         assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         histogramWatcher.assertExpected();
 
         // Once switching finishes, clicking Horizontal should succeed.
@@ -242,8 +260,9 @@ public class TabPositionSettingsFragmentTest {
         assertTrue(horizontalOption.isSelected());
         assertFalse(verticalOption.isSelected());
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
     }
 
     @Test
@@ -277,15 +296,17 @@ public class TabPositionSettingsFragmentTest {
         assertTrue(horizontalOption.isSelected());
         assertFalse(verticalOption.isSelected());
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         histogramWatcher.assertExpected();
 
         // Simulate Vertical Tabs already enabled and in the auto-hide state on a narrow window.
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        ChromeSharedPreferences.getInstance()
-                                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, true));
+                        ProfileSharedPreferences.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, true));
         CriteriaHelper.pollUiThread(cardPref::isVerticalTabsSelected);
 
         // Clicking Horizontal while Vertical Tabs is in auto-hide state should also be ignored.
@@ -298,8 +319,9 @@ public class TabPositionSettingsFragmentTest {
         assertFalse(horizontalOption.isSelected());
         assertTrue(verticalOption.isSelected());
         assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         histogramWatcher.assertExpected();
 
         // Once the window is wide enough, clicking Horizontal should succeed.
@@ -312,8 +334,9 @@ public class TabPositionSettingsFragmentTest {
         assertTrue(horizontalOption.isSelected());
         assertFalse(verticalOption.isSelected());
         assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                ProfileSharedPreferences.getForProfileToken(
+                                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                        .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
     }
 
     @Test
@@ -329,15 +352,17 @@ public class TabPositionSettingsFragmentTest {
         // External update to true.
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        ChromeSharedPreferences.getInstance()
-                                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, true));
+                        ProfileSharedPreferences.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, true));
         CriteriaHelper.pollUiThread(cardPref::isVerticalTabsSelected);
 
         // External update to false.
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        ChromeSharedPreferences.getInstance()
-                                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                        ProfileSharedPreferences.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         CriteriaHelper.pollUiThread(() -> !cardPref.isVerticalTabsSelected());
     }
 
@@ -358,16 +383,18 @@ public class TabPositionSettingsFragmentTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        ChromeSharedPreferences.getInstance()
-                                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, true));
+                        ProfileSharedPreferences.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, true));
         CriteriaHelper.pollUiThread(expandOnHoverSwitch::isVisible);
         // On by default.
         assertTrue(expandOnHoverSwitch.isChecked());
 
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        ChromeSharedPreferences.getInstance()
-                                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_ENABLED, false));
+                        ProfileSharedPreferences.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                                .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         CriteriaHelper.pollUiThread(() -> !expandOnHoverSwitch.isVisible());
     }
 
@@ -376,7 +403,10 @@ public class TabPositionSettingsFragmentTest {
     public void testExpandOnHoverSwitch_HiddenWhenFeatureDisabled() {
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", false);
-        ThreadUtils.runOnUiThreadBlocking(() -> VerticalTabUtils.setVerticalTabsEnabled(true));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        VerticalTabUtils.setVerticalTabsEnabled(
+                                ContextUtils.getApplicationContext(), true));
         launchSettings();
 
         CriteriaHelper.pollUiThread(() -> mSettings.getExpandOnHoverSwitchForTesting() != null);
@@ -389,7 +419,10 @@ public class TabPositionSettingsFragmentTest {
         DeviceInfo.setIsDesktopForTesting(true);
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", true);
-        ThreadUtils.runOnUiThreadBlocking(() -> VerticalTabUtils.setVerticalTabsEnabled(true));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        VerticalTabUtils.setVerticalTabsEnabled(
+                                ContextUtils.getApplicationContext(), true));
         launchSettings();
 
         CriteriaHelper.pollUiThread(() -> mSettings.getExpandOnHoverSwitchForTesting() != null);
@@ -421,7 +454,10 @@ public class TabPositionSettingsFragmentTest {
         DeviceInfo.setIsDesktopForTesting(true);
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", true);
-        ThreadUtils.runOnUiThreadBlocking(() -> VerticalTabUtils.setVerticalTabsEnabled(true));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        VerticalTabUtils.setVerticalTabsEnabled(
+                                ContextUtils.getApplicationContext(), true));
         SettingsIndexData indexData = mock(SettingsIndexData.class);
 
         updateSearchIndex(indexData);
@@ -450,7 +486,10 @@ public class TabPositionSettingsFragmentTest {
     public void testSearchIndex_ExpandOnHoverSwitchRemovedWhenFeatureDisabled() {
         FeatureOverrides.overrideParam(
                 ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", false);
-        ThreadUtils.runOnUiThreadBlocking(() -> VerticalTabUtils.setVerticalTabsEnabled(true));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        VerticalTabUtils.setVerticalTabsEnabled(
+                                ContextUtils.getApplicationContext(), true));
         SettingsIndexData indexData = mock(SettingsIndexData.class);
 
         updateSearchIndex(indexData);

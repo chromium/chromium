@@ -584,7 +584,7 @@ public class KeyboardShortcutsTest {
     @SmallTest
     public void testToggleVerticalTabsCollapseShortcutInGroup_VerticalTabsEnabled() {
         VerticalTabUtils.setIsVerticalTabsEligibleForTesting(true);
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(ApplicationProvider.getApplicationContext(), true);
         try {
             assertTrue(
                     "Toggle vertical tabs shortcut should be in the group when vertical tabs are"
@@ -644,7 +644,7 @@ public class KeyboardShortcutsTest {
         Configuration config = new Configuration(baseContext.getResources().getConfiguration());
         config.smallestScreenWidthDp = 600;
         Context ctx = baseContext.createConfigurationContext(config);
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(ctx, true);
         VerticalTabUtils.setIsVerticalTabsEligibleForTesting(false);
         List<KeyboardShortcutGroup> groups = KeyboardShortcuts.createShortcutGroup(ctx);
         List<String> groupLabels = new ArrayList<>(groups.size());

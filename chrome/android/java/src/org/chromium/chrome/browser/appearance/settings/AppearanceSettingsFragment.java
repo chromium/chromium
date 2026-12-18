@@ -15,6 +15,7 @@ import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.metrics.RecordUserAction;
+import org.chromium.base.shared_preferences.SharedPreferenceObserver;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -77,7 +78,7 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
     private @Nullable PrefChangeRegistrar mPrefChangeRegistrar;
     private @Nullable PrefObserver mPrefObserver;
     private @Nullable OnSharedPreferenceChangeListener mAddressBarPreferenceListener;
-    private @Nullable OnSharedPreferenceChangeListener mTabPositionListener;
+    private @Nullable SharedPreferenceObserver mTabPositionObserver;
 
     @Override
     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
@@ -110,10 +111,9 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
                     .unregisterOnSharedPreferenceChangeListener(mAddressBarPreferenceListener);
             mAddressBarPreferenceListener = null;
         }
-        if (mTabPositionListener != null) {
-            ContextUtils.getAppSharedPreferences()
-                    .unregisterOnSharedPreferenceChangeListener(mTabPositionListener);
-            mTabPositionListener = null;
+        if (mTabPositionObserver != null) {
+            mTabPositionObserver.destroy();
+            mTabPositionObserver = null;
         }
     }
 
@@ -421,20 +421,14 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
     }
 
     /** Initializes the tab position preference row and listens for state changes. */
-    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
     private void initTabPositionPref() {
         if (!VerticalTabUtils.isVerticalTabsEligible(getContext())) {
             removePreference(PREF_TAB_POSITION);
             return;
         }
-        mTabPositionListener =
-                (sharedPreferences, key) -> {
-                    if (ChromePreferenceKeys.VERTICAL_TABS_ENABLED.equals(key)) {
-                        updateTabPositionPref();
-                    }
-                };
-        ContextUtils.getAppSharedPreferences()
-                .registerOnSharedPreferenceChangeListener(mTabPositionListener);
+        mTabPositionObserver =
+                VerticalTabUtils.observeVerticalTabsEnabled(
+                        getProfile(), this::updateTabPositionPref);
     }
 
     /** Updates the summary text on the tab position preference row based on current state. */

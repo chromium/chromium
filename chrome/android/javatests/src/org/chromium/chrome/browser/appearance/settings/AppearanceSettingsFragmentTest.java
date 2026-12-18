@@ -28,7 +28,7 @@ import static org.chromium.chrome.browser.appearance.settings.AppearanceSettings
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.HOMEPAGE_ENABLED;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.TOOLBAR_TOP_ANCHORED;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_THEME_SETTING;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.VERTICAL_TABS_ENABLED;
+import static org.chromium.chrome.browser.preferences.ProfilePreferenceKeys.VERTICAL_TABS_ENABLED;
 import static org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant.NEW_TAB;
 import static org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant.NONE;
 
@@ -77,6 +77,7 @@ import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.toolbar.ToolbarPositionController.ToolbarPositionAndSource;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarStatePredictor;
 import org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment;
@@ -198,7 +199,8 @@ public class AppearanceSettingsFragmentTest {
     @UiThreadTest
     public void tearDownPerTest() {
         mUserActionTester.tearDown();
-        ChromeSharedPreferences.getInstance().removeKey(VERTICAL_TABS_ENABLED);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .removeKey(VERTICAL_TABS_ENABLED);
         ProfileSharedPreferences.get(mProfile).removeKey(ProfilePreferenceKeys.BOTTOM_BAR_ENABLED);
         AddressBarPreference.setToolbarPositionAndSource(ToolbarPositionAndSource.TOP_SETTINGS);
         ChromeSharedPreferences.getInstance().removeKey(TOOLBAR_TOP_ANCHORED);
@@ -495,14 +497,16 @@ public class AppearanceSettingsFragmentTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        ChromeSharedPreferences.getInstance()
+                        ProfileSharedPreferences.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                                 .writeBoolean(VERTICAL_TABS_ENABLED, true));
         assertEquals(
                 context.getString(R.string.tab_position_vertical), tabPositionPref.getSummary());
 
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        ChromeSharedPreferences.getInstance()
+                        ProfileSharedPreferences.getForProfileToken(
+                                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                                 .writeBoolean(VERTICAL_TABS_ENABLED, false));
         assertEquals(
                 context.getString(R.string.tab_position_horizontal), tabPositionPref.getSummary());

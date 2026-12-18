@@ -718,7 +718,7 @@ public class ToolbarControlContainerTest {
         initControlContainer(R.layout.toolbar_tablet);
         mControlContainer.setToolbarHorizontalMarginCallback(mHorizontalMarginCallback);
 
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, true);
         SettableNonNullObservableSupplier<Boolean> isVerticalTabsActiveSupplier =
                 ObservableSuppliers.createNonNull(true);
         mControlContainer.setIsVerticalTabsActiveSupplier(isVerticalTabsActiveSupplier);
@@ -741,7 +741,7 @@ public class ToolbarControlContainerTest {
         assertTrue(mControlContainer.isToolbarInAppHeader());
 
         // Disable vertical tabs while tab strip height is 0. Shifting is retained.
-        VerticalTabUtils.setVerticalTabsEnabled(false);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, false);
         isVerticalTabsActiveSupplier.set(false);
         verify(mHorizontalMarginCallback, never()).accept(0, 0);
 
@@ -800,7 +800,7 @@ public class ToolbarControlContainerTest {
 
         // Vertical tabs becomes active. Right margin is updated immediately even while
         // tab strip is still visible.
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, true);
         mControlContainer.updateToolbarHorizontalMargins();
         assertEquals(20, mControlContainer.getRightMarginForTesting());
         verify(mHorizontalMarginCallback).accept(0, 20);
@@ -819,7 +819,7 @@ public class ToolbarControlContainerTest {
     @Config(qualifiers = "sw600dp")
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     public void testToolbarRightOffset_StartupWithVerticalTabsOn() {
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, true);
         initControlContainer(R.layout.toolbar_tablet);
 
         var appHeaderState =
@@ -853,7 +853,7 @@ public class ToolbarControlContainerTest {
         assertEquals(0, mControlContainer.getRightMarginForTesting());
 
         // Enable vertical tabs via preference.
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, true);
         mControlContainer.updateToolbarHorizontalMargins();
 
         // Right offset is applied immediately because VerticalTabUtils.isVerticalTabsEnabled is
@@ -869,7 +869,7 @@ public class ToolbarControlContainerTest {
         initControlContainer(R.layout.toolbar_tablet);
         mControlContainer.setToolbarHorizontalMarginCallback(mHorizontalMarginCallback);
 
-        VerticalTabUtils.setVerticalTabsEnabled(true);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, true);
         SettableNonNullObservableSupplier<Boolean> isVerticalTabsActiveSupplier =
                 ObservableSuppliers.createNonNull(true);
         mControlContainer.setIsVerticalTabsActiveSupplier(isVerticalTabsActiveSupplier);
@@ -902,7 +902,7 @@ public class ToolbarControlContainerTest {
         // Collapse again (leftMargin = 128), then disable Vertical Tabs while tabStripHeight is 0.
         // Shifting is retained until tab strip expands.
         vtWidthSupplier.set(52);
-        VerticalTabUtils.setVerticalTabsEnabled(false);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, false);
         isVerticalTabsActiveSupplier.set(false);
         assertEquals(128, mControlContainer.getLeftMarginForTesting());
         assertEquals(20, mControlContainer.getRightMarginForTesting());

@@ -55,7 +55,10 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.multiwindow.UiUtils.NameWindowDialogSource;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModel.RecentlyClosedEntryType;
@@ -152,7 +155,8 @@ public class TabStripContextMenuCoordinatorUnitTest {
 
     @After
     public void tearDown() {
-        ChromeSharedPreferences.getInstance().removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED);
+        ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
+                .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
         ChromeSharedPreferences.getInstance()
                 .removeKey(ChromePreferenceKeys.VERTICAL_TABS_EXPAND_ON_HOVER);
         DeviceInfo.resetIsDesktopForTesting();
@@ -160,7 +164,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
 
     private void runToggleLayoutMenuTest(boolean isVerticalTabsEnabled, int expectedTitleRes) {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
-        VerticalTabUtils.setVerticalTabsEnabled(isVerticalTabsEnabled);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, isVerticalTabsEnabled);
         initializeCoordinatorForTesting(
                 isVerticalTabsEnabled
                         ? TabStripLayoutType.VERTICAL
@@ -346,7 +350,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
     @Config(qualifiers = "sw600dp")
     public void showMenu_verifyVerticalTabsEntryPoint_showsNewBadge() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
-        VerticalTabUtils.setVerticalTabsEnabled(false);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, false);
         when(mTracker.shouldTriggerHelpUi(FeatureConstants.ANDROID_VERTICAL_TABS_NEW_LABEL))
                 .thenReturn(true);
 
@@ -374,7 +378,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
     @Config(qualifiers = "sw600dp")
     public void showMenu_suppressesBadgeWhenTrackerReturnsFalse() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
-        VerticalTabUtils.setVerticalTabsEnabled(false);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, false);
         when(mTracker.shouldTriggerHelpUi(FeatureConstants.ANDROID_VERTICAL_TABS_NEW_LABEL))
                 .thenReturn(false);
 
@@ -397,7 +401,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
     @Config(qualifiers = "sw600dp")
     public void showMenu_desktopDevice_suppressesNewBadge() {
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
-        VerticalTabUtils.setVerticalTabsEnabled(false);
+        VerticalTabUtils.setVerticalTabsEnabled(mActivity, false);
 
         // Mock device form factor as Desktop.
         DeviceInfo.setIsDesktopForTesting(true);

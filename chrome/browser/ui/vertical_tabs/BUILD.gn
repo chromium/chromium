@@ -10,6 +10,7 @@ android_library("java") {
   resources_package = "org.chromium.chrome"
 
   deps = [
+    "//base:base_shared_preferences_java",
     "//base:build_info_java",
     "//base:metrics_java",
     "//base:resetters_java",
