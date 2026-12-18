@@ -1195,10 +1195,15 @@ class GlicBrowserTestMixin : public T {
   [[nodiscard]] TestResult<void> WaitForGlicClient(
       GlicInstance* instance = nullptr) {
     auto* instance_impl = GetInstanceImpl(instance);
-    return RunUntilEqual(
+    RETURN_IF_ERROR(RunUntilEqual(
         [&]() { return instance_impl->host().client_load_state(); },
         ClientLoadState::kReady,
-        "WaitForGlicClient: client did not become ready");
+        "WaitForGlicClient: client did not become ready"));
+    // Also wait for any `kRevealingGuest` native loading placeholder hold to
+    // finish so callers can immediately interact with or focus the guest.
+    return RunUntilEqual(
+        [&]() { return instance_impl->host().IsShowingNativeLoading(); }, false,
+        "WaitForGlicClient: native loading placeholder did not hide");
   }
 
   // Create an actor task for the instance.

@@ -646,6 +646,12 @@ void Host::OnPanelUserInteraction() {
   observers_.Notify(&Observer::PanelUserInteraction);
 }
 
+void Host::OnPanelSizeChanged() {
+  if (contents_) {
+    contents_->OnPanelSizeChanged();
+  }
+}
+
 void Host::UpdateNativeLoadingState() {
   const bool should_show = ComputeIsShowingNativeLoading();
   if (is_showing_native_loading_ == should_show) {

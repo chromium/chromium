@@ -2211,4 +2211,24 @@ TEST_F(GlicViewTest,
   EXPECT_EQ(interaction_count, ++expected_count);
 }
 
+TEST_F(GlicViewTest, SizeChangedCallbackRunsWithoutWebContents) {
+  auto glic_view =
+      std::make_unique<GlicView>(profile(), gfx::Size(384, 675), nullptr);
+  ASSERT_EQ(glic_view->web_contents(), nullptr);
+
+  int callback_count = 0;
+  glic_view->SetSizeChangedCallback(base::BindRepeating(
+      [](int* count) { ++(*count); }, base::Unretained(&callback_count)));
+
+  glic_view->SetSize(gfx::Size(420, 880));
+  EXPECT_EQ(callback_count, 1);
+
+  // Move-only bounds changes without a size change should not fire.
+  glic_view->SetBoundsRect(gfx::Rect(gfx::Point(25, 40), gfx::Size(420, 880)));
+  EXPECT_EQ(callback_count, 1);
+
+  glic_view->SetSize(gfx::Size(450, 920));
+  EXPECT_EQ(callback_count, 2);
+}
+
 }  // namespace glic

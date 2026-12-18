@@ -1101,8 +1101,9 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerImplParamBrowserTest,
       embedded_https_test_server().GetURL("/sorry/index")));
 
   // Guest contents should be shown so user can view/solve the CAPTCHA.
-  EXPECT_EQ(manager.state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager.state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_EQ(manager.active_web_contents(), manager.guest_contents());
   EXPECT_EQ(manager.guest_state(),
             GlicWebContentsManagerImpl::GuestState::kGuestError);
@@ -1119,8 +1120,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
 
   auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kReady);
 
@@ -1132,8 +1134,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   ASSERT_TRUE(content::NavigateToURL(manager->guest_contents(), login_url));
 
   EXPECT_EQ(manager->error_type(), std::nullopt);
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLogin);
@@ -1148,8 +1151,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   ASSERT_OK(WaitForGlicClient(instance));
 
   EXPECT_EQ(manager->error_type(), std::nullopt);
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kReady);
@@ -1172,8 +1176,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   ReauthAccount(GetProfile());
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_EQ(manager->error_type(), std::nullopt);
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kReady);
   EXPECT_FALSE(manager->ShouldReloadOnShow());
@@ -1769,8 +1774,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
       manager.guest_contents(),
       embedded_https_test_server().GetURL("/sorry/index")));
   EXPECT_EQ(manager.error_type(), std::nullopt);
-  EXPECT_EQ(manager.state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager.state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_EQ(manager.active_web_contents(), manager.guest_contents());
 }
 
@@ -1825,8 +1831,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_EQ(manager.error_type(), std::nullopt);
   EXPECT_EQ(manager.guest_state(),
             GlicWebContentsManagerImpl::GuestState::kGuestError);
-  EXPECT_EQ(manager.state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager.state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
 
   // A bodiless 429 on /sorry/ commits as an error page with nothing to solve,
   // so it is still a load error.
@@ -1929,8 +1936,9 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerOverlayParamBrowserTest,
       content::NavigateToURL(manager->guest_contents(), proxy_auth_url));
 
   EXPECT_EQ(manager->error_type(), std::nullopt);
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
   EXPECT_EQ(manager->guest_state(),
             GlicWebContentsManagerImpl::GuestState::kLogin);
@@ -1997,7 +2005,11 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        RecordsOverlayDisplayDuration) {
   base::HistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_TRUE(manager);
   ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_OK(RunUntilEqual([&]() { return manager->IsShowingNativeLoading(); },
+                          false));
 
   // On cold start, the guest finished loading successfully.
   histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration", 1);
@@ -2026,7 +2038,11 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
                        RecordsOverlayDisplayDurationForErrorPanels) {
   base::HistogramTester histogram_tester;
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_TRUE(manager);
   ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_OK(RunUntilEqual([&]() { return manager->IsShowingNativeLoading(); },
+                          false));
 
   // Invalidate account credentials to show the sign-in error panel while
   // visible.
@@ -2035,12 +2051,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
 
   // Reauth clears the sign-in error panel and starts loading the guest again.
   ReauthAccount(GetProfile());
-  auto* manager = GetContentsManager(instance);
-  ASSERT_TRUE(manager);
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return manager->state() ==
-           GlicWebContentsManagerImpl::DisplayState::kShowingGuest;
-  }));
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
 
   histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.SignIn", 1);
   histogram_tester.ExpectTotalCount(
@@ -2294,8 +2307,9 @@ IN_PROC_BROWSER_TEST_P(GlicWebContentsManagerSsrOverlayParamBrowserTest,
   // Once the guest web client connects, the panel transitions to the guest.
   manager->guest_contents_manager().OnWebClientStateChangedForTesting(
       mojom::WebClientState::kResponsive);
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_FALSE(manager->IsShowingNativeLoading());
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
@@ -2477,8 +2491,9 @@ IN_PROC_BROWSER_TEST_P(
 
   manager->guest_contents_manager().OnWebClientStateChangedForTesting(
       mojom::WebClientState::kResponsive);
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_FALSE(manager->IsShowingNativeLoading());
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
@@ -2598,8 +2613,9 @@ IN_PROC_BROWSER_TEST_P(
 
   manager->guest_contents_manager().OnWebClientStateChangedForTesting(
       mojom::WebClientState::kResponsive);
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_FALSE(manager->IsShowingNativeLoading());
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
@@ -2853,8 +2869,9 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(manager->overlay_contents(), nullptr);
 
   ASSERT_OK(WaitForGlicClient(instance));
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_FALSE(manager->IsShowingNativeLoading());
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->overlay_contents(), nullptr);
@@ -2885,8 +2902,9 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(manager->overlay_contents(), nullptr);
 
   ASSERT_OK(WaitForGlicClient(instance));
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   EXPECT_EQ(manager->overlay_contents(), nullptr);
   EXPECT_EQ(manager->active_web_contents(), manager->guest_contents());
@@ -3005,6 +3023,7 @@ class GlicWebContentsManagerReloadFromErrorBrowserTest
         break;
       }
       case GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading:
+      case GlicWebContentsManagerImpl::DisplayState::kRevealingGuest:
         EXPECT_TRUE(instance->host().IsShowingNativeLoading());
         break;
       case GlicWebContentsManagerImpl::DisplayState::kShowingGuest:
@@ -3266,8 +3285,9 @@ IN_PROC_BROWSER_TEST_F(
     // (`kAttachedHidden`); expand the side panel to display the guest.
     instance->Show(ShowOptions::ForSidePanel(*initial_tab));
   }
-  EXPECT_EQ(manager->state(),
-            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest));
   EXPECT_NE(manager->guest_contents()->GetLastCommittedURL().query().find(
                 "csesidx=7"),
             std::string::npos);

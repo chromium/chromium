@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/widget/glic_side_panel_ui.h"
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
@@ -107,6 +108,8 @@ std::unique_ptr<views::View> GlicSidePanelUi::CreateView(Profile* profile) {
                           weak_ptr_factory_.GetWeakPtr()),
       base::BindRepeating(&Host::OnPanelUserInteraction,
                           delegate_->host().GetWeakPtr()));
+  glic_view->SetSizeChangedCallback(base::BindRepeating(
+      &Host::OnPanelSizeChanged, delegate_->host().GetWeakPtr()));
   glic_view->SetShowingLoadingPlaceholder(
       delegate_->host().IsShowingNativeLoading());
   glic_view->SetWebContents(delegate_->host().active_web_contents());
@@ -118,6 +121,7 @@ std::unique_ptr<views::View> GlicSidePanelUi::CreateView(Profile* profile) {
 GlicSidePanelUi::~GlicSidePanelUi() {
   scoped_modal_dialog_delegate_.Reset();
   if (glic_view_) {
+    glic_view_->SetSizeChangedCallback({});
     glic_view_->SetWebContents(nullptr);
   }
 }
@@ -134,7 +138,7 @@ gfx::Size GlicSidePanelUi::GetPanelSize() {
   if (!glic_view_) {
     return {};
   }
-  return glic_view_->size();
+  return glic_view_->GetContentsBounds().size();
 }
 
 void GlicSidePanelUi::Attach() {

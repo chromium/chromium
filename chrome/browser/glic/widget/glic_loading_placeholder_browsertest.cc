@@ -22,6 +22,7 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -211,6 +212,9 @@ IN_PROC_BROWSER_TEST_F(
       content::NavigationController::LoadURLParams(test_client_url));
 
   ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return instance->host().IsShowingNativeLoading(); }, false,
+      "Timed out waiting for native loading placeholder to hide"));
   EXPECT_FALSE(instance->host().IsShowingNativeLoading());
   ASSERT_OK(RunUntilEqual([&]() { return instance->HasFocus(); }, true));
   EXPECT_EQ(true, content::EvalJs(instance->host().web_client_contents(),
@@ -291,6 +295,448 @@ IN_PROC_BROWSER_TEST_F(
       "Glic.Overlay.DisplayDuration.LoadingAndCompleted", 0);
 }
 
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
+                       GuestMatchesPanelSizeWhileNativePlaceholderIsShowing) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  GlicView* glic_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(glic_view, nullptr);
+  ASSERT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+  ASSERT_EQ(glic_view->web_contents(), nullptr);
+
+  const gfx::Size initial_panel_size = glic_view->size();
+  ASSERT_FALSE(initial_panel_size.IsEmpty());
+  auto* rwhv = manager->guest_contents()->GetRenderWidgetHostView();
+  ASSERT_NE(rwhv, nullptr);
+  EXPECT_EQ(rwhv->GetViewBounds().size(), initial_panel_size);
+
+  // Resizing the panel while the native placeholder is still covering it must
+  // forward the new size to the unattached guest immediately.
+  const gfx::Size resized_panel_size(initial_panel_size.width() + 40,
+                                     initial_panel_size.height() + 75);
+  glic_view->SetSize(resized_panel_size);
+  EXPECT_EQ(rwhv->GetViewBounds().size(), resized_panel_size);
+}
+
+class GlicNativeLoadingPlaceholderLongTimeoutDesktopBrowserTest
+    : public GlicBrowserTest {
+ public:
+  GlicNativeLoadingPlaceholderLongTimeoutDesktopBrowserTest() {
+    SetGlicPagePath("/glic/test_data/page.html");
+    // Use a 60s hold cap so these tests prove the visual-state frame callback
+    // (not the default 500ms timeout cap) ends the placeholder hold.
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kGlicNativeLoadingPlaceholder, {}},
+         {features::kGlicSyncGuestSizeBeforeReveal, {{"timeout", "60s"}}}},
+        {features::kGlicSsr});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicNativeLoadingPlaceholderLongTimeoutDesktopBrowserTest,
+    PlaceholderHoldWaitsForResizeFrameAndEndsOnCompletion) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  GlicView* glic_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(glic_view, nullptr);
+  ASSERT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+
+  // Shrink the browser window while loading (shrinking stays within small
+  // display work areas such as Ash virtual displays) so the real side panel
+  // layout resizes and queues a visual state callback, then reveal.
+  views::Widget* widget = glic_view->GetWidget();
+  ASSERT_NE(widget, nullptr);
+  const gfx::Rect initial_window_bounds = widget->GetWindowBoundsInScreen();
+  const gfx::Size initial_panel_size = glic_view->GetContentsBounds().size();
+  widget->SetBounds(gfx::Rect(initial_window_bounds.origin(),
+                              gfx::Size(initial_window_bounds.width(),
+                                        initial_window_bounds.height() - 80)));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return glic_view->GetContentsBounds().height() <
+               initial_panel_size.height();
+      },
+      true, "Timed out waiting for side panel height to shrink"));
+  const gfx::Size resized_size = glic_view->GetContentsBounds().size();
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  EXPECT_TRUE(manager->reveal_hold_timer_for_testing().IsRunning());
+  EXPECT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+  EXPECT_FALSE(glic_view->holder()->GetVisible());
+
+  // Once the renderer commits the resized frame, the hold ends well before the
+  // 60s cap and the guest is revealed at the resized dimensions.
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest,
+                    "Timed out waiting for resized guest frame"));
+  EXPECT_FALSE(manager->reveal_hold_timer_for_testing().IsRunning());
+  EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
+  EXPECT_TRUE(glic_view->holder()->GetVisible());
+  EXPECT_EQ(resized_size.width(),
+            content::EvalJs(manager->guest_contents(), "window.innerWidth"));
+  EXPECT_EQ(resized_size.height(),
+            content::EvalJs(manager->guest_contents(), "window.innerHeight"));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicNativeLoadingPlaceholderLongTimeoutDesktopBrowserTest,
+    MultipleResizesWhileLoadingWaitForFinalFrameSize) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  GlicView* glic_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(glic_view, nullptr);
+  ASSERT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+
+  // Apply two browser window resizes while loading within the initial window's
+  // bounds (shrink, then partially regrow) so neither resize is clamped by
+  // small display work areas such as Ash virtual displays.
+  views::Widget* widget = glic_view->GetWidget();
+  ASSERT_NE(widget, nullptr);
+  const gfx::Rect initial_window_bounds = widget->GetWindowBoundsInScreen();
+  const gfx::Size initial_panel_size = glic_view->GetContentsBounds().size();
+  widget->SetBounds(gfx::Rect(initial_window_bounds.origin(),
+                              gfx::Size(initial_window_bounds.width(),
+                                        initial_window_bounds.height() - 100)));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return glic_view->GetContentsBounds().height() <
+               initial_panel_size.height();
+      },
+      true, "Timed out waiting for first side panel resize"));
+  const gfx::Size first_size = glic_view->GetContentsBounds().size();
+
+  widget->SetBounds(gfx::Rect(initial_window_bounds.origin(),
+                              gfx::Size(initial_window_bounds.width(),
+                                        initial_window_bounds.height() - 40)));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return glic_view->GetContentsBounds().height() > first_size.height();
+      },
+      true, "Timed out waiting for second side panel resize"));
+  const gfx::Size final_size = glic_view->GetContentsBounds().size();
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  EXPECT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest,
+                    "Timed out waiting for final resized guest frame"));
+  EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
+  EXPECT_TRUE(glic_view->holder()->GetVisible());
+  EXPECT_EQ(final_size.width(),
+            content::EvalJs(manager->guest_contents(), "window.innerWidth"));
+  EXPECT_EQ(final_size.height(),
+            content::EvalJs(manager->guest_contents(), "window.innerHeight"));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
+                       PlaceholderHoldEndsOnTimeoutCap) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  GlicView* glic_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(glic_view, nullptr);
+  ASSERT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+
+  const gfx::Size resized_size(glic_view->width() + 25,
+                               glic_view->height() + 45);
+  glic_view->SetSize(resized_size);
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  ASSERT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  ASSERT_TRUE(manager->reveal_hold_timer_for_testing().IsRunning());
+  EXPECT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+  EXPECT_FALSE(glic_view->holder()->GetVisible());
+
+  // Simulate the timeout cap firing before the renderer produces a frame.
+  manager->reveal_hold_timer_for_testing().FireNow();
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
+  EXPECT_TRUE(glic_view->holder()->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
+                       PlaceholderHoldEndsOnError) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  GlicView* glic_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(glic_view, nullptr);
+  ASSERT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+
+  const gfx::Size resized_size(glic_view->width() + 20,
+                               glic_view->height() + 40);
+  glic_view->SetSize(resized_size);
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  ASSERT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  ASSERT_TRUE(manager->reveal_hold_timer_for_testing().IsRunning());
+
+  // An error during the hold cancels it immediately and shows the error
+  // overlay.
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kError);
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingOverlay);
+  EXPECT_FALSE(manager->reveal_hold_timer_for_testing().IsRunning());
+  EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
+  EXPECT_TRUE(glic_view->holder()->GetVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicNativeLoadingPlaceholderLongTimeoutDesktopBrowserTest,
+    FloatingUiMidLoadDetachAndResizeSyncGuestSize) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_NE(tab, nullptr);
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+  ASSERT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading);
+
+  // Detach Side Panel -> Floating UI mid-load. Because embedder deactivation is
+  // debounced, `manager` stays in `kShowingNativeLoading` across the swap and
+  // must sync the guest to the new Floating UI size.
+  instance->Detach(*tab);
+  ASSERT_OK(RunUntilEqual([&]() { return instance->IsDetached(); }, true,
+                          "Timed out waiting for detach"));
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading);
+
+  GlicView* floating_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(floating_view, nullptr);
+  const gfx::Size floating_size = floating_view->GetContentsBounds().size();
+  ASSERT_FALSE(floating_size.IsEmpty());
+  auto* rwhv = manager->guest_contents()->GetRenderWidgetHostView();
+  ASSERT_NE(rwhv, nullptr);
+  EXPECT_EQ(rwhv->GetViewBounds().size(), floating_size);
+
+  // Resize the floating widget while still loading (shrinking stays within
+  // small virtual displays such as Ash).
+  views::Widget* floating_widget = floating_view->GetWidget();
+  ASSERT_NE(floating_widget, nullptr);
+  const gfx::Rect initial_widget_bounds =
+      floating_widget->GetWindowBoundsInScreen();
+  floating_widget->SetBounds(
+      gfx::Rect(initial_widget_bounds.origin(),
+                gfx::Size(initial_widget_bounds.width(),
+                          initial_widget_bounds.height() - 60)));
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return floating_view->GetContentsBounds().height() <
+               floating_size.height();
+      },
+      true, "Timed out waiting for floating view height to shrink"));
+  const gfx::Size resized_floating_size =
+      floating_view->GetContentsBounds().size();
+  EXPECT_EQ(rwhv->GetViewBounds().size(), resized_floating_size);
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest,
+                    "Timed out waiting for floating guest frame"));
+  EXPECT_FALSE(floating_view->IsShowingLoadingPlaceholder());
+  EXPECT_TRUE(floating_view->holder()->GetVisible());
+  EXPECT_EQ(resized_floating_size.width(),
+            content::EvalJs(manager->guest_contents(), "window.innerWidth"));
+  EXPECT_EQ(resized_floating_size.height(),
+            content::EvalJs(manager->guest_contents(), "window.innerHeight"));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
+                       MetricsDeferredDuringRevealingGuestAndRecordedOnShow) {
+  base::HistogramTester histogram_tester;
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  ASSERT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration", 0);
+  histogram_tester.ExpectTotalCount(
+      "Glic.Overlay.DisplayDuration.LoadingAndCompleted", 0);
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.Loading", 0);
+
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest,
+                    "Timed out waiting for reveal to finish"));
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration", 1);
+  histogram_tester.ExpectTotalCount(
+      "Glic.Overlay.DisplayDuration.LoadingAndCompleted", 1);
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.Loading", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicNativeLoadingPlaceholderDesktopBrowserTest,
+                       HideDuringRevealingGuestCancelsHoldAndRecordsLoading) {
+  base::HistogramTester histogram_tester;
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  ASSERT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  ASSERT_TRUE(manager->reveal_hold_timer_for_testing().IsRunning());
+
+  // Hiding synchronously during `kRevealingGuest` cancels the hold timer and
+  // records incomplete loading duration without racing the reveal callback.
+  manager->SetVisibility(content::Visibility::HIDDEN);
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kAttachedHidden);
+  EXPECT_FALSE(manager->reveal_hold_timer_for_testing().IsRunning());
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration", 1);
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.Loading", 1);
+  histogram_tester.ExpectTotalCount(
+      "Glic.Overlay.DisplayDuration.LoadingAndCompleted", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicNativeLoadingPlaceholderDesktopBrowserTest,
+    ReloadDuringRevealingGuestKeepsPlaceholderUpWithoutPrematureMetric) {
+  base::HistogramTester histogram_tester;
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  GlicView* glic_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(glic_view, nullptr);
+  ASSERT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+
+  std::vector<bool> native_loading_events;
+  auto subscription = manager->RegisterNativeLoadingChangedCallback(
+      base::BindRepeating([](std::vector<bool>* events,
+                             bool showing) { events->push_back(showing); },
+                          base::Unretained(&native_loading_events)));
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  ASSERT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  ASSERT_TRUE(manager->reveal_hold_timer_for_testing().IsRunning());
+
+  // Reloading while in `kRevealingGuest` cancels the hold timer and transitions
+  // back to `kShowingNativeLoading` without hiding/re-showing the placeholder
+  // or emitting a premature loading duration sample.
+  manager->guest_contents_manager().Load();
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading);
+  EXPECT_FALSE(manager->reveal_hold_timer_for_testing().IsRunning());
+  EXPECT_TRUE(glic_view->IsShowingLoadingPlaceholder());
+  EXPECT_TRUE(native_loading_events.empty());
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration", 0);
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.Loading", 0);
+  histogram_tester.ExpectTotalCount(
+      "Glic.Overlay.DisplayDuration.LoadingAndCompleted", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicNativeLoadingPlaceholderLongTimeoutDesktopBrowserTest,
+    ResizeDuringRevealingGuestPreservesTimerAndUsesNewSize) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  GlicView* glic_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(glic_view, nullptr);
+  views::Widget* widget = glic_view->GetWidget();
+  ASSERT_NE(widget, nullptr);
+  const gfx::Rect initial_window_bounds = widget->GetWindowBoundsInScreen();
+  const gfx::Size initial_panel_size = glic_view->GetContentsBounds().size();
+
+  manager->guest_contents_manager().OnWebClientStateChangedForTesting(
+      mojom::WebClientState::kResponsive);
+  ASSERT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  ASSERT_TRUE(manager->reveal_hold_timer_for_testing().IsRunning());
+  const base::TimeTicks initial_deadline =
+      manager->reveal_hold_timer_for_testing().desired_run_time();
+
+  // Shrink the browser window synchronously while in `kRevealingGuest` so
+  // `OnPanelSizeChanged()` runs before the posted reveal callback can fire.
+  widget->SetBounds(gfx::Rect(initial_window_bounds.origin(),
+                              gfx::Size(initial_window_bounds.width(),
+                                        initial_window_bounds.height() - 80)));
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kRevealingGuest);
+  EXPECT_TRUE(manager->reveal_hold_timer_for_testing().IsRunning());
+  EXPECT_EQ(manager->reveal_hold_timer_for_testing().desired_run_time(),
+            initial_deadline);
+
+  ASSERT_OK(RunUntilEqual(
+      [&]() {
+        return glic_view->GetContentsBounds().height() <
+               initial_panel_size.height();
+      },
+      true, "Timed out waiting for side panel height to shrink"));
+  ASSERT_OK(
+      RunUntilEqual([&]() { return manager->state(); },
+                    GlicWebContentsManagerImpl::DisplayState::kShowingGuest,
+                    "Timed out waiting for resized guest frame during reveal"));
+  const gfx::Size final_size = glic_view->GetContentsBounds().size();
+  EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
+  EXPECT_TRUE(glic_view->holder()->GetVisible());
+  EXPECT_EQ(final_size.width(),
+            content::EvalJs(manager->guest_contents(), "window.innerWidth"));
+  EXPECT_EQ(final_size.height(),
+            content::EvalJs(manager->guest_contents(), "window.innerHeight"));
+}
+
 class GlicReadyNativeLoadingPlaceholderDesktopBrowserTest
     : public GlicBrowserTest {
  public:
@@ -310,8 +756,52 @@ IN_PROC_BROWSER_TEST_F(GlicReadyNativeLoadingPlaceholderDesktopBrowserTest,
 
   GlicView* glic_view = GetGlicViewForInstance(instance);
   ASSERT_NE(glic_view, nullptr);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return glic_view->IsShowingLoadingPlaceholder(); }, false,
+      "Timed out waiting for native loading placeholder to hide"));
   EXPECT_FALSE(glic_view->IsShowingLoadingPlaceholder());
   EXPECT_TRUE(glic_view->holder()->GetVisible());
+}
+
+class GlicSsrNativeLoadingPlaceholderDesktopBrowserTest
+    : public GlicBrowserTest {
+ public:
+  GlicSsrNativeLoadingPlaceholderDesktopBrowserTest() {
+    SetGlicPagePath("/glic/test_data/page.html");
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kGlicNativeLoadingPlaceholder, {}},
+         {features::kGlicSsr,
+          {{"show_loader_until_main_page_onload", "true"}}}},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicSsrNativeLoadingPlaceholderDesktopBrowserTest,
+                       SsrRevealMatchesPanelViewportSizeWhenPlaceholderHides) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  auto* manager = GetContentsManager(instance);
+  ASSERT_NE(manager, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  ASSERT_TRUE(content::WaitForLoadStop(manager->guest_contents()));
+
+  GlicView* glic_view = GetGlicViewForInstance(instance);
+  ASSERT_NE(glic_view, nullptr);
+  ASSERT_OK(RunUntilEqual(
+      [&]() { return glic_view->IsShowingLoadingPlaceholder(); }, false,
+      "Timed out waiting for native loading placeholder to hide under SSR"));
+  EXPECT_EQ(manager->state(),
+            GlicWebContentsManagerImpl::DisplayState::kShowingGuest);
+  EXPECT_TRUE(glic_view->holder()->GetVisible());
+
+  const gfx::Size expected_size = glic_view->GetContentsBounds().size();
+  ASSERT_FALSE(expected_size.IsEmpty());
+  EXPECT_EQ(expected_size.width(),
+            content::EvalJs(manager->guest_contents(), "window.innerWidth"));
+  EXPECT_EQ(expected_size.height(),
+            content::EvalJs(manager->guest_contents(), "window.innerHeight"));
 }
 
 class GlicNoWebUiLoaderDesktopBrowserTest : public GlicBrowserTest {

@@ -150,6 +150,14 @@ BASE_DECLARE_FEATURE(kGlicProcessCounterAbuseVerdict);
 BASE_DECLARE_FEATURE(kGlicNoWebUiLoader);
 BASE_DECLARE_FEATURE(kGlicNativeLoadingPlaceholder);
 bool IsGlicNativeLoadingPlaceholderEnabled();
+// When enabled, the guest WebContents is kept at the panel's size while the
+// native loading placeholder covers it, and the placeholder stays up until the
+// guest has produced a frame at that size (capped by
+// `kGlicSyncGuestSizeBeforeRevealTimeout`). Without this, the guest is first
+// revealed at its 384x675 default size and visibly re-lays out.
+BASE_DECLARE_FEATURE(kGlicSyncGuestSizeBeforeReveal);
+extern const base::FeatureParam<base::TimeDelta>
+    kGlicSyncGuestSizeBeforeRevealTimeout;
 
 // TODO(b/576288240): Move the GEiC features below into a GEiC-specific
 // header and namespace under chrome/browser/glic/gemini_enterprise/.

@@ -10,6 +10,7 @@
 #include "base/check.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
@@ -25,6 +26,7 @@
 #include "chrome/browser/glic/public/glic_provider_change.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/profiles/profile.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/geometry/size.h"
@@ -172,7 +174,8 @@ class GlicWebContentsManagerImpl::Metrics {
               std::optional<mojom::ErrorPanelType> error_type) {
     const bool is_overlay_or_loading =
         state == DisplayState::kShowingOverlay ||
-        state == DisplayState::kShowingNativeLoading;
+        state == DisplayState::kShowingNativeLoading ||
+        state == DisplayState::kRevealingGuest;
     const bool is_loading = is_overlay_or_loading && !error_type.has_value();
     const std::optional<mojom::ErrorPanelType> visible_error =
         is_overlay_or_loading ? error_type : std::nullopt;
@@ -442,7 +445,52 @@ GlicWebContentsManagerImpl::RegisterWebContentsChangedCallback(
 }
 
 bool GlicWebContentsManagerImpl::IsShowingNativeLoading() const {
-  return state_ == DisplayState::kShowingNativeLoading;
+  return state_ == DisplayState::kShowingNativeLoading ||
+         state_ == DisplayState::kRevealingGuest;
+}
+
+void GlicWebContentsManagerImpl::OnPanelSizeChanged() {
+  if (!base::FeatureList::IsEnabled(features::kGlicSyncGuestSizeBeforeReveal) ||
+      !guest_contents()) {
+    return;
+  }
+  if (state_ == DisplayState::kShowingNativeLoading) {
+    guest_manager_.ApplySize(gfx::Size());
+  } else if (state_ == DisplayState::kRevealingGuest) {
+    // The guest is already attached to the panel's view, which sizes it. Wait
+    // for a frame at the new size while keeping the existing hold timer.
+    RequestRevealFrame();
+  }
+}
+
+void GlicWebContentsManagerImpl::RequestRevealFrame() {
+  reveal_frame_weak_factory_.InvalidateWeakPtrs();
+  content::RenderFrameHost* rfh =
+      guest_contents() ? guest_contents()->GetPrimaryMainFrame() : nullptr;
+  if (!rfh || !rfh->IsRenderFrameLive()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&GlicWebContentsManagerImpl::FinishReveal,
+                                  reveal_frame_weak_factory_.GetWeakPtr()));
+    return;
+  }
+  // Post the completion so a synchronous `updated=false` fallback inside
+  // `RenderWidgetHostImpl::InsertVisualStateCallback()` cannot re-enter resize
+  // or transition handling.
+  rfh->InsertVisualStateCallback(base::BindPostTaskToCurrentDefault(
+      base::BindOnce(&GlicWebContentsManagerImpl::OnRevealFrame,
+                     reveal_frame_weak_factory_.GetWeakPtr())));
+}
+
+void GlicWebContentsManagerImpl::OnRevealFrame(bool updated) {
+  FinishReveal();
+}
+
+void GlicWebContentsManagerImpl::FinishReveal() {
+  reveal_hold_timer_.Stop();
+  reveal_frame_weak_factory_.InvalidateWeakPtrs();
+  if (state_ == DisplayState::kRevealingGuest) {
+    UpdateDisplayState();
+  }
 }
 
 base::CallbackListSubscription
@@ -513,6 +561,17 @@ GlicWebContentsManagerImpl::CalculateDesiredState() const {
   if (guest_state() != GuestState::kLoading ||
       ShouldDisableLoadingOverlayForSsr(
           profile_, guest_manager_.guest_status()->main_page_loaded)) {
+    if (state_ == DisplayState::kRevealingGuest &&
+        reveal_hold_timer_.IsRunning()) {
+      return DisplayState::kRevealingGuest;
+    }
+    if (state_ == DisplayState::kShowingNativeLoading &&
+        base::FeatureList::IsEnabled(
+            features::kGlicSyncGuestSizeBeforeReveal) &&
+        guest_contents() && guest_contents()->GetPrimaryMainFrame() &&
+        guest_contents()->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+      return DisplayState::kRevealingGuest;
+    }
     return DisplayState::kShowingGuest;
   }
   if (features::IsGlicNativeLoadingPlaceholderEnabled()) {
@@ -574,7 +633,10 @@ void GlicWebContentsManagerImpl::TransitionTo(DisplayState next_state) {
   if (state_ == next_state) {
     return;
   }
-  const bool was_native_loading = state_ == DisplayState::kShowingNativeLoading;
+  const DisplayState previous_state = state_;
+  const bool was_native_loading = IsShowingNativeLoading();
+  reveal_hold_timer_.Stop();
+  reveal_frame_weak_factory_.InvalidateWeakPtrs();
   state_ = next_state;
 
   switch (state_) {
@@ -595,11 +657,32 @@ void GlicWebContentsManagerImpl::TransitionTo(DisplayState next_state) {
       // clears `active_web_contents()` so embedders suppress inactive
       // placeholders and hide native web views prior to detaching
       // `WebContents`.
-      native_loading_changed_callbacks_.Notify(true);
+      if (!was_native_loading) {
+        native_loading_changed_callbacks_.Notify(true);
+      }
       // Do not call `EnsureOverlayContents()` for loading when the native
       // placeholder is active. Reclaim any prior error overlay immediately.
       ScheduleOverlayDeletion(base::Milliseconds(0));
       NotifyWebContentsChanged();
+      if (base::FeatureList::IsEnabled(
+              features::kGlicSyncGuestSizeBeforeReveal)) {
+        guest_manager_.ApplySize(gfx::Size());
+      }
+      break;
+
+    case DisplayState::kRevealingGuest:
+      CancelOverlayDeletion();
+      guest_manager_.ApplySize(gfx::Size());
+      NotifyWebContentsChanged();
+      ScheduleOverlayDeletion(base::Milliseconds(0));
+      // Keep the native loading placeholder up until the attached guest commits
+      // a frame at the panel's size, bounded by `reveal_hold_timer_` in case
+      // the renderer is stalled.
+      reveal_hold_timer_.Start(
+          FROM_HERE, features::kGlicSyncGuestSizeBeforeRevealTimeout.Get(),
+          base::BindOnce(&GlicWebContentsManagerImpl::FinishReveal,
+                         weak_ptr_factory_.GetWeakPtr()));
+      RequestRevealFrame();
       break;
 
     case DisplayState::kShowingOverlay:
@@ -610,20 +693,22 @@ void GlicWebContentsManagerImpl::TransitionTo(DisplayState next_state) {
 
     case DisplayState::kShowingGuest:
       CancelOverlayDeletion();
-      NotifyWebContentsChanged();
-      // Destroy the loading overlay once the guest is ready and swapped.
-      ScheduleOverlayDeletion(base::Milliseconds(0));
+      if (previous_state != DisplayState::kRevealingGuest) {
+        NotifyWebContentsChanged();
+        // Destroy the loading overlay once the guest is ready and swapped.
+        ScheduleOverlayDeletion(base::Milliseconds(0));
+      }
       break;
   }
 
   // When leaving native loading, notify after attaching the replacement
   // `WebContents` (guest or error overlay) so embedders seamlessly transition.
-  if (was_native_loading) {
+  if (was_native_loading && !IsShowingNativeLoading()) {
     native_loading_changed_callbacks_.Notify(false);
   }
 
   // The guest is mounted only while it's the WebContents shown in the panel (as
-  // opposed to the loading/error overlay WebContents).
+  // opposed to the loading/error overlay WebContents or placeholder hold).
   guest_manager_.SetGuestMounted(state_ == DisplayState::kShowingGuest);
 }
 
@@ -821,6 +906,7 @@ void GlicWebContentsManagerImpl::SetVisibility(content::Visibility visibility) {
 content::WebContents* GlicWebContentsManagerImpl::active_web_contents() const {
   switch (state_) {
     case DisplayState::kShowingGuest:
+    case DisplayState::kRevealingGuest:
       return guest_contents();
     case DisplayState::kShowingOverlay:
       return overlay_contents();

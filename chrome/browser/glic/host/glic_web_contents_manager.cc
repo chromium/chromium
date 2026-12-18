@@ -18,6 +18,8 @@ bool GlicWebContentsManager::IsShowingNativeLoading() const {
   return false;
 }
 
+void GlicWebContentsManager::OnPanelSizeChanged() {}
+
 base::CallbackListSubscription
 GlicWebContentsManager::RegisterNativeLoadingChangedCallback(
     NativeLoadingChangedCallback callback) {

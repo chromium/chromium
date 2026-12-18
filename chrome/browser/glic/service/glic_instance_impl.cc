@@ -1695,6 +1695,9 @@ void GlicInstanceImpl::SetActiveEmbedderAndNotifyVisibilityChange(
   sharing_manager_coordinator_.UpdateState(GetPanelState()->kind,
                                            interaction_mode_);
   NotifyVisibilityChange();
+  if (active_embedder_key_.has_value()) {
+    host_.OnPanelSizeChanged();
+  }
 }
 
 void GlicInstanceImpl::UpdateLastActiveTime(EmbedderKey key) {

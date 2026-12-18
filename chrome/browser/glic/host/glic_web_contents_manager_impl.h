@@ -69,6 +69,7 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   void SetVisibility(content::Visibility visibility) override;
   content::WebContents* active_web_contents() const override;
   bool IsShowingNativeLoading() const override;
+  void OnPanelSizeChanged() override;
   base::CallbackListSubscription RegisterNativeLoadingChangedCallback(
       NativeLoadingChangedCallback callback) override;
   content::WebContents* overlay_contents() const override;
@@ -102,6 +103,10 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
     // Visible to user, guest not yet ready; native loading placeholder is
     // showing and WebUI overlay is not created.
     kShowingNativeLoading,
+    // Visible to user, guest is ready and attached to the view, but the native
+    // loading placeholder remains visible until the guest commits a frame (or
+    // the hold timer expires).
+    kRevealingGuest,
     // Visible to user, guest not yet ready or error active; overlay is created
     // and showing.
     kShowingOverlay,
@@ -165,6 +170,10 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
     return unconnected_hibernation_timer_;
   }
 
+  base::OneShotTimer& reveal_hold_timer_for_testing() {
+    return reveal_hold_timer_;
+  }
+
  private:
   class Metrics;
   // Ensures that the overlay WebContents exists and returns it.
@@ -209,6 +218,13 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   // Transitions the manager to `next_state`, coordinating overlay allocation,
   // destruction, and active WebContents change notifications.
   void TransitionTo(DisplayState next_state);
+
+  // Used in `DisplayState::kRevealingGuest` with
+  // `kGlicSyncGuestSizeBeforeReveal`. Asks the guest renderer to report when it
+  // has committed a frame so the native loading placeholder can be hidden.
+  void RequestRevealFrame();
+  void OnRevealFrame(bool updated);
+  void FinishReveal();
 
   void OnProfileReadyStateChanged();
   // Called when the attached host's provider change state changes because of
@@ -257,6 +273,10 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   // True if Glic is currently visible to the user.
   bool is_visible_ = false;
 
+  // Bounds how long `DisplayState::kRevealingGuest` keeps the native loading
+  // placeholder up while waiting for the guest's first frame.
+  base::OneShotTimer reveal_hold_timer_;
+
   base::RepeatingCallbackList<void(content::WebContents*)>
       web_contents_changed_callbacks_;
   base::RepeatingCallbackList<void(bool)> native_loading_changed_callbacks_;
@@ -274,6 +294,8 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   base::CallbackListSubscription provider_change_state_subscription_;
   base::CallbackListSubscription sign_in_completed_subscription_;
 
+  base::WeakPtrFactory<GlicWebContentsManagerImpl> reveal_frame_weak_factory_{
+      this};
   base::WeakPtrFactory<GlicWebContentsManagerImpl> weak_ptr_factory_{this};
 };
 
@@ -287,6 +309,8 @@ inline std::ostream& operator<<(
       return os << "kAttachedHidden";
     case GlicWebContentsManagerImpl::DisplayState::kShowingNativeLoading:
       return os << "kShowingNativeLoading";
+    case GlicWebContentsManagerImpl::DisplayState::kRevealingGuest:
+      return os << "kRevealingGuest";
     case GlicWebContentsManagerImpl::DisplayState::kShowingOverlay:
       return os << "kShowingOverlay";
     case GlicWebContentsManagerImpl::DisplayState::kShowingGuest:

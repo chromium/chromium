@@ -413,6 +413,10 @@ class Host : public GlicSharingManagerProvider {
   // (guest WebContents, overlay WebUI, or native loading placeholder).
   void OnPanelUserInteraction();
 
+  // Called by the embedder when the size of the panel changes, including while
+  // the native loading placeholder is showing.
+  void OnPanelSizeChanged();
+
   // Informs the web client that additional context is available.
   void NotifyAdditionalContext(mojom::AdditionalContextPtr context);
 

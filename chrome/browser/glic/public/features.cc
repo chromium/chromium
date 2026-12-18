@@ -208,6 +208,16 @@ bool IsGlicNativeLoadingPlaceholderEnabled() {
          !base::FeatureList::IsEnabled(kGlicNoWebUiLoader);
 }
 
+BASE_FEATURE(kGlicSyncGuestSizeBeforeReveal,
+#if BUILDFLAG(IS_ANDROID)
+             base::FEATURE_DISABLED_BY_DEFAULT
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT
+#endif
+);
+const base::FeatureParam<base::TimeDelta> kGlicSyncGuestSizeBeforeRevealTimeout{
+    &kGlicSyncGuestSizeBeforeReveal, "timeout", base::Milliseconds(500)};
+
 BASE_FEATURE(kGeic,
 #if BUILDFLAG(IS_ANDROID)
              base::FEATURE_DISABLED_BY_DEFAULT

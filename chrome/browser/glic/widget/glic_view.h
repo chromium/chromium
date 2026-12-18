@@ -99,6 +99,12 @@ class GlicView : public views::WebView,
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
   void OnThemeChanged() override;
 
+  // Sets a callback run whenever this view's size changes, whether or not a
+  // WebContents is attached.
+  void SetSizeChangedCallback(base::RepeatingClosure callback) {
+    size_changed_callback_ = std::move(callback);
+  }
+
   bool IsPointWithinDraggableRegion(const gfx::Point& point);
 
   // Updates this view's (and, if applicable, its widget's) background color.
@@ -139,6 +145,7 @@ class GlicView : public views::WebView,
   SkRegion draggable_region_;
 
   ZoomCallback zoom_changed_callback_;
+  base::RepeatingClosure size_changed_callback_;
   bool auto_resize_enabled_ = false;
   gfx::Size auto_resize_min_size_;
   gfx::Size auto_resize_max_size_;

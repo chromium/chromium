@@ -258,6 +258,9 @@ void GlicView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
   if (!IsAutoResizeActiveForWebContents()) {
     UpdateWebContentsSize();
   }
+  if (size_changed_callback_ && previous_bounds.size() != size()) {
+    size_changed_callback_.Run();
+  }
 }
 
 void GlicView::UpdateWebContentsSize() {

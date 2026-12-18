@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/widget/glic_floating_ui.h"
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics.h"
@@ -111,6 +112,7 @@ GlicFloatingUi::~GlicFloatingUi() {
       PictureInPictureWindowManager::GetInstance()->GetOcclusionTracker();
   tracker->RemovePictureInPictureWidget(glic_widget_.get());
   if (auto* glic_view = GetGlicView()) {
+    glic_view->SetSizeChangedCallback({});
     glic_view->SetWebContents(nullptr);
   }
 }
@@ -124,8 +126,8 @@ mojom::PanelState GlicFloatingUi::GetPanelState() const {
 }
 
 gfx::Size GlicFloatingUi::GetPanelSize() {
-  if (auto* glic_widget = GetGlicWidget()) {
-    return glic_widget->GetSize();
+  if (auto* glic_view = GetGlicView()) {
+    return glic_view->GetContentsBounds().size();
   }
   return gfx::Size();
 }
@@ -163,6 +165,8 @@ void GlicFloatingUi::CreateAndSetupWidget(gfx::Rect initial_bounds) {
                           weak_ptr_factory_.GetWeakPtr()),
       base::BindRepeating(&Host::OnPanelUserInteraction,
                           delegate_->host().GetWeakPtr()));
+  glic_view->SetSizeChangedCallback(base::BindRepeating(
+      &Host::OnPanelSizeChanged, delegate_->host().GetWeakPtr()));
   glic_view->SetShowingLoadingPlaceholder(
       delegate_->host().IsShowingNativeLoading());
   glic_view->SetWebContents(delegate_->host().active_web_contents());

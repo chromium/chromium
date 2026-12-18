@@ -60,6 +60,10 @@ class GlicWebContentsManager {
   // placeholder instead of an active `WebContents`.
   virtual bool IsShowingNativeLoading() const;
 
+  // Called when the size of the panel that presents (or will present) the
+  // managed WebContents changes.
+  virtual void OnPanelSizeChanged();
+
   // Registers a callback invoked whenever `IsShowingNativeLoading()` changes.
   virtual base::CallbackListSubscription RegisterNativeLoadingChangedCallback(
       NativeLoadingChangedCallback callback);
