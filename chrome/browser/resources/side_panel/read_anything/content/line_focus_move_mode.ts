@@ -136,6 +136,7 @@ export abstract class LineFocusMoveMode {
       return;
     }
     this.textBoundsTracker_.syncOrRemeasure();
+    this.clampCurrentLineIndex_();
     const rect = rects[0]!;
     const targetRect =
         getLineForRect(rect, this.model_.getTextBounds()) ?? rect;
@@ -245,6 +246,7 @@ export abstract class LineFocusMoveMode {
 
     this.model_.setInitiatedScroll(false);
     this.textBoundsTracker_.syncOrRemeasure();
+    this.clampCurrentLineIndex_();
     return didScroll;
   }
 
@@ -258,6 +260,7 @@ export abstract class LineFocusMoveMode {
 
   protected updatePositions(container: HTMLElement, height: number): void {
     this.textBoundsTracker_.measure(container, height);
+    this.clampCurrentLineIndex_();
     this.movementThreshold =
         BASE_MOVEMENT_THRESHOLD * this.visualBrowserProxy_.getFontSize();
   }
@@ -318,6 +321,17 @@ export abstract class LineFocusMoveMode {
       this.notifyScrollToTop();
     }
   }
+
+  private clampCurrentLineIndex_(): void {
+    const currentIndex = this.model_.getCurrentLineIndex();
+    if (currentIndex === null) {
+      return;
+    }
+    this.model_.setCurrentLineIndex(
+        this.model_.getTextBounds().length === 0 ?
+            null :
+            this.styleMode_.clampLineIndex(currentIndex));
+  }
 }
 
 // Movement strategy where the focus element stays centered in the view,
@@ -331,10 +345,11 @@ export class LineFocusStaticMoveMode extends LineFocusMoveMode {
     const notificationType: LineFocusNotificationType =
         this.model_.isSessionActive() ? LineFocusNotificationType.VISUAL :
                                         LineFocusNotificationType.CONTENT;
-    this.setupEnabledMode(container, height);
     // In static mode, don't adapt the window size to line height to prevent
-    // jarring movement / jitter.
+    // jarring movement / jitter. Set before setupEnabledMode() so
+    // updatePositions() clamps currentLineIndex for this mode.
     this.model_.setAdaptMultiLineWindow(false);
+    this.setupEnabledMode(container, height);
     // When switching between Line Focus styles while active (wasEnabled ===
     // true), update the focal point quietly without calling
     // notifyMoveWithContentPositionChange(). This prevents DOM hit-testing and
@@ -437,26 +452,26 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
     const notificationType: LineFocusNotificationType = wasEnabled ?
         LineFocusNotificationType.VISUAL :
         LineFocusNotificationType.CONTENT;
-    const currentIndex = wasEnabled ? this.model_.getCurrentLineIndex() : null;
+    const hadLineIndex =
+        wasEnabled && this.model_.getCurrentLineIndex() !== null;
     // Read before setupEnabledMode() re-measures to get the content shift.
     // Only runs on unsnapped mode/style switches, not on scroll or layout
     // changes.
     let firstLineTopBefore: number|undefined;
-    if (wasEnabled && currentIndex === null) {
+    if (wasEnabled && !hadLineIndex) {
       this.textBoundsTracker_.syncOrRemeasure();
       firstLineTopBefore = this.model_.getTextBounds()[0]?.top;
     }
-    this.setupEnabledMode(container, height);
+    // Set before setupEnabledMode() so updatePositions() clamps
+    // currentLineIndex for this mode.
     this.model_.setAdaptMultiLineWindow(true);
+    this.setupEnabledMode(container, height);
     let focalPoint = this.model_.getFocalPoint();
     if (wasEnabled) {
+      const currentIndex = this.model_.getCurrentLineIndex();
       if (currentIndex !== null) {
-        const clampedIndex = this.styleMode_.clampLineIndex(currentIndex);
-        this.model_.setCurrentLineIndex(clampedIndex);
-        if (this.model_.getTextBounds().length > 0) {
-          focalPoint = this.styleMode_.getDesiredCenter(clampedIndex);
-        }
-      } else {
+        focalPoint = this.styleMode_.getDesiredCenter(currentIndex);
+      } else if (!hadLineIndex) {
         // Removing the static scroll buffer near the top or bottom clamps
         // scrollBy, shifting the text on screen; shift focalPoint with it.
         const firstLineTopAfter = this.model_.getTextBounds()[0]?.top;
@@ -540,16 +555,15 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
   }
 
   onTextLocationsChange(container: HTMLElement, height: number): void {
-    const currentIndex = this.model_.getCurrentLineIndex();
     const previousMinY = this.model_.getMinY();
 
     this.updateScrollBuffer(container);
     this.updatePositions(container, height);
+    const currentIndex = this.model_.getCurrentLineIndex();
     // If the user is focusing on a particular line when font size or spacing
     // changes, recenter that text line if it would go off screen to keep their
     // place.
-    if (this.model_.getCurrentLineIndex() !== null &&
-        !this.model_.getInitiatedScroll()) {
+    if (currentIndex !== null && !this.model_.getInitiatedScroll()) {
       if (this.recenterCurrentTextLineIfNeeded(/*instant=*/ true)) {
         this.textBoundsTracker_.syncWithScroll();
       }

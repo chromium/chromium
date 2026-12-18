@@ -89,6 +89,12 @@ suite('LineFocusMoveMode', () => {
     return {scroller, container};
   }
 
+  function createEmptyContainer(): HTMLElement {
+    const container = document.createElement('p');
+    document.body.appendChild(container);
+    return container;
+  }
+
   function getTextBoundsTops(): number[] {
     return model.getTextBounds().map(rect => rect.top);
   }
@@ -167,6 +173,28 @@ suite('LineFocusMoveMode', () => {
       const container = document.createElement('div');
       mode.onActivated(container, defaultHeight);
       assertFalse(model.getAdaptMultiLineWindow());
+    });
+
+    test('onActivated clamps out-of-range currentLineIndex', () => {
+      const container = createShortContainer();
+      model.setCurrentLineIndex(10);
+
+      mode.onActivated(container, defaultHeight);
+
+      assertEquals(2, model.getCurrentLineIndex());
+    });
+
+    test('onActivated clamps currentLineIndex without adapting window', () => {
+      const container = createShortContainer();
+      model.setSessionActive(true);
+      model.setAdaptMultiLineWindow(true);
+      model.setCurrentLineIndex(0);
+      const windowMoveMode = new LineFocusStaticMoveMode(
+          model, windowMode, delegate, textBoundsTracker);
+
+      windowMoveMode.onActivated(container, defaultHeight);
+
+      assertEquals(0, model.getCurrentLineIndex());
     });
 
     test('onActivated updates positions', () => {
@@ -651,6 +679,23 @@ suite('LineFocusMoveMode', () => {
       assertEquals(3, model.getTextBounds().length);
     });
 
+    test(
+        'onTextLocationsChange clamps or clears currentLineIndex when ' +
+            'bounds shrink',
+        () => {
+          const windowMoveMode = new LineFocusStaticMoveMode(
+              model, windowMode, delegate, textBoundsTracker);
+          const container = createShortContainer();
+          model.setCurrentLineIndex(10);
+
+          windowMoveMode.onTextLocationsChange(container, defaultHeight);
+          assertEquals(2, model.getCurrentLineIndex());
+
+          const emptyContainer = createEmptyContainer();
+          windowMoveMode.onTextLocationsChange(emptyContainer, defaultHeight);
+          assertEquals(null, model.getCurrentLineIndex());
+        });
+
     test('onTextLocationsChange re-centers focal point', () => {
       const container = createShortContainer();
 
@@ -725,6 +770,21 @@ suite('LineFocusMoveMode', () => {
 
           // A later scrollend at the new height doesn't re-measure.
           assertScrollEndSkipsRemeasure(mode);
+        });
+
+    test(
+        'onScrollEnd clamps currentLineIndex when container shrinks during ' +
+            'scroll',
+        () => {
+          const {container} = createScrollableContainer();
+          mode.onActivated(container, 400);
+          model.setCurrentLineIndex(2);
+          model.setInitiatedScroll(true);
+
+          container.innerText = 'Only one line';
+          mode.onScrollEnd(0);
+
+          assertEquals(0, model.getCurrentLineIndex());
         });
 
     test('onScrollEnd ignores pending scroll buffer adjustment', () => {
@@ -860,6 +920,16 @@ suite('LineFocusMoveMode', () => {
       mode.onActivated(container, defaultHeight);
 
       assertTrue(model.getAdaptMultiLineWindow());
+    });
+
+    test('onActivated from on clears currentLineIndex when empty', () => {
+      const emptyContainer = createEmptyContainer();
+      model.setSessionActive(true);
+      model.setCurrentLineIndex(1);
+
+      mode.onActivated(emptyContainer, defaultHeight);
+
+      assertEquals(null, model.getCurrentLineIndex());
     });
 
     test('onActivated updates positions', () => {
@@ -1197,6 +1267,19 @@ suite('LineFocusMoveMode', () => {
 
       mode.onWordBoundary(segments);
       assertGT(model.getTextBounds().length, 0);
+    });
+
+    test('onWordBoundary clamps stale currentLineIndex on remeasure', () => {
+      const container = createShortContainer();
+      mode.onActivated(container, defaultHeight);
+      model.setTextBounds([]);
+      model.setCurrentLineIndex(10);
+
+      nodeStore.setDomNode(container, 1);
+      const node = ReadAloudNode.create(container);
+      mode.onWordBoundary(createWordSegment(node, 'for a reason.', 'reason'));
+
+      assertEquals(2, model.getCurrentLineIndex());
     });
 
     test('onWordBoundary scrolls instantly during active speech', () => {
@@ -1634,6 +1717,40 @@ suite('LineFocusMoveMode', () => {
       assertLT(focalPoint, model.getTop() + model.getWindowHeight());
       assertTrue(notifiedVisualPositionChange);
     });
+
+    test(
+        'onTextLocationsChange clamps out-of-range currentLineIndex when ' +
+            'bounds shrink',
+        () => {
+          const container = createShortContainer();
+          model.setCurrentLineIndex(10);
+
+          mode.onTextLocationsChange(container, defaultHeight);
+          assertEquals(2, model.getCurrentLineIndex());
+          assertEquals(styleMode.getDesiredCenter(2), model.getFocalPoint());
+
+          const windowMoveMode = createWindowMode();
+          model.setCurrentLineIndex(10);
+          windowMoveMode.onTextLocationsChange(container, defaultHeight);
+          assertEquals(1, model.getCurrentLineIndex());
+          assertEquals(windowMode.getDesiredCenter(1), model.getFocalPoint());
+        });
+
+    test(
+        'onTextLocationsChange clears currentLineIndex when bounds become ' +
+            'empty',
+        () => {
+          const emptyContainer = createEmptyContainer();
+          model.setCurrentLineIndex(0);
+
+          mode.onTextLocationsChange(emptyContainer, defaultHeight);
+          assertEquals(null, model.getCurrentLineIndex());
+
+          const windowMoveMode = createWindowMode();
+          model.setCurrentLineIndex(0);
+          windowMoveMode.onTextLocationsChange(emptyContainer, defaultHeight);
+          assertEquals(null, model.getCurrentLineIndex());
+        });
 
     test(
         'onScroll shifts focalPoint by scrollDiff during initiated scroll',

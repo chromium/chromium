@@ -287,13 +287,21 @@ suite('LineFocusStyleMode', () => {
       assertEquals(2, smallMode.clampLineIndex(2));
     });
 
-    test('clampLineIndex when not adapting returns same index', () => {
-      model.setAdaptMultiLineWindow(false);
-      model.setTextBounds([new DOMRect(0, 10, 100, 20)]);
+    test(
+        'clampLineIndex when not adapting clamps to bounds without offset',
+        () => {
+          model.setAdaptMultiLineWindow(false);
+          model.setTextBounds([
+            new DOMRect(0, 10, 100, 20),
+            new DOMRect(0, 30, 100, 20),
+            new DOMRect(0, 50, 100, 20),
+          ]);
 
-      assertEquals(1, largeMode.clampLineIndex(1));
-      assertEquals(5, largeMode.clampLineIndex(5));
-    });
+          assertEquals(0, largeMode.clampLineIndex(-1));
+          assertEquals(0, largeMode.clampLineIndex(0));
+          assertEquals(2, largeMode.clampLineIndex(2));
+          assertEquals(2, largeMode.clampLineIndex(5));
+        });
 
     test('getOffScreenDiff returns diff if bottom line is offscreen', () => {
       const rect1 = new DOMRect(0, 10, 100, 20);

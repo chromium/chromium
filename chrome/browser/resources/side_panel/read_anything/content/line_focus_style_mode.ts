@@ -222,13 +222,13 @@ export class LineFocusWindowStyleMode extends LineFocusStyleMode {
       return 0;
     }
 
+    const maxIndex = bounds.length - 1;
     if (!this.shouldAdaptToTextBounds()) {
-      return index;
+      return Math.max(0, Math.min(maxIndex, index));
     }
 
     const numLines = this.style_.lines;
     const offset = Math.floor((numLines - 1) / 2);
-    const maxIndex = bounds.length - 1;
     const minIndex = maxIndex - offset;
     const clampedIndex = Math.max(offset, Math.min(minIndex, index));
 
