@@ -194,8 +194,10 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, RefusesCdp) {
                                      kCdpCommand)),
             "unknown command");
 
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  // Start a restricted session without ACL grants; the filter still rejects
+  // CDP.
+  ASSERT_TRUE(Succeeded(
+      SendCommand(*extension, 0, "session.new", kRestrictedCapabilities)));
   EXPECT_EQ(GetErrorCode(SendCommand(*extension, 0, "goog:cdp.sendCommand",
                                      kCdpCommand)),
             "unknown command");

@@ -109,7 +109,8 @@ class TestClient : public bidi_mapper::BidiMapperHost::Client {
   void OnAccessRequested(
       const bidi_mapper::NavigableAccessLevels& navigables,
       bidi_mapper::BidiMapperHost::RequestAccessCallback callback) override {
-    std::move(callback).Run({});
+    // Approve navigable access requests so browser-driving assertions run.
+    std::move(callback).Run({.approved = true});
   }
 
   std::unique_ptr<bidi_mapper::BidiMapperHost> host_;
@@ -143,11 +144,32 @@ class ChromeBidiMapperHostBrowserTest : public InProcessBrowserTest {
 IN_PROC_BROWSER_TEST_F(ChromeBidiMapperHostBrowserTest, DrivesBrowser) {
   ASSERT_TRUE(embedded_test_server()->Start());
 
+  // Verify restricted mode rejects `session.new` without
+  // `"goog:sessionType": "restricted"`.
+  {
+    TestClient unrestricted_client(browser()->GetProfile());
+    ASSERT_TRUE(unrestricted_client.host());
+    ASSERT_TRUE(unrestricted_client.WaitUntilStarted());
+    base::DictValue rejected = unrestricted_client.SendCommand(
+        "session.new", R"({"capabilities":{}})");
+    EXPECT_FALSE(Succeeded(rejected)) << rejected;
+    EXPECT_EQ(rejected.FindStr("error"), "session not created") << rejected;
+  }
+
   TestClient client(browser()->GetProfile());
   ASSERT_TRUE(client.host());
   ASSERT_TRUE(client.WaitUntilStarted());
-  ASSERT_TRUE(
-      Succeeded(client.SendCommand("session.new", R"({"capabilities":{}})")));
+  // Request a restricted session because `BidiMapperHost` runs in restricted
+  // mode.
+  ASSERT_TRUE(Succeeded(client.SendCommand(
+      "session.new",
+      R"({"capabilities":{"alwaysMatch":{"goog:sessionType":"restricted"}}})")));
+  // Restricted sessions start with an empty ACL; grant non-navigable commands.
+  ASSERT_TRUE(Succeeded(
+      client.SendCommand("goog:session.requestAccess",
+                         R"({"grants":[{"commands":["browsingContext.create",
+                                 "browsingContext.getTree"],
+                     "events":[]}]})")));
 
   // The session sees the tab of the browser, and not the mapper.
   base::DictValue tree = client.SendCommand("browsingContext.getTree");
@@ -164,6 +186,17 @@ IN_PROC_BROWSER_TEST_F(ChromeBidiMapperHostBrowserTest, DrivesBrowser) {
   const std::string* context = created.FindStringByDottedPath("result.context");
   ASSERT_TRUE(context) << created;
   ASSERT_EQ(tab_strip_model->count(), 2);
+  // Navigable commands require an explicit grant for the created tab.
+  base::DictValue grant;
+  grant.Set("context", *context);
+  grant.Set("commands", base::ListValue()
+                            .Append("browsingContext.getTree")
+                            .Append("browsingContext.navigate"));
+  grant.Set("events", base::ListValue());
+  base::DictValue grant_params;
+  grant_params.Set("grants", base::ListValue().Append(std::move(grant)));
+  ASSERT_TRUE(Succeeded(client.SendCommand("goog:session.requestAccess",
+                                           *base::WriteJson(grant_params))));
 
   const GURL url = embedded_test_server()->GetURL("/title2.html");
   base::DictValue navigate_params;

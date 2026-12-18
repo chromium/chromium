@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <deque>
 #include <map>
 #include <optional>
 #include <set>
@@ -26,7 +25,6 @@
 #include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/extensions/api/driver/driver_api_test_base.h"
 #include "chrome/common/chrome_features.h"
-#include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -62,8 +60,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, Session) {
   // is still starting.
   base::DictValue status = SendCommand(*extension, 0, "session.status");
   EXPECT_EQ(status.FindBoolByDottedPath("result.ready"), true) << status;
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(CreateSession(*extension, 0));
 
   // The session sees the tab of the browser, and not the page of the mapper.
   base::DictValue tree = SendCommand(*extension, 0, "browsingContext.getTree");
@@ -78,6 +75,8 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, Session) {
   std::optional<std::string_view> context =
       created.FindStrByDottedPath("result.context");
   ASSERT_TRUE(context) << created;
+  // Navigable commands require an explicit grant for the created tab.
+  ASSERT_TRUE(GrantContextAccess(*extension, 0, *context));
   const GURL url = embedded_test_server()->GetURL("/title2.html");
   ASSERT_EQ(GetPageCount(url), 0u);
   base::DictValue navigate_params;
@@ -151,11 +150,21 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, MessageSerialization) {
 
 // The remote end sends events as well as responses through port.onMessage.
 IN_PROC_BROWSER_TEST_F(DriverApiTest, Events) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
   const Extension* extension = LoadTestExtension(kDriverManifest);
   ASSERT_TRUE(extension);
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(CreateSession(*extension, 0));
+
+  // Create a tab and grant navigable access so its navigation events pass ACL
+  // checks.
+  base::DictValue created =
+      SendCommand(*extension, 0, "browsingContext.create", R"({"type":"tab"})");
+  std::optional<std::string_view> created_context =
+      created.FindStrByDottedPath("result.context");
+  ASSERT_TRUE(created_context) << created;
+  const std::string context_id(*created_context);
+  ASSERT_TRUE(GrantContextAccess(*extension, 0, context_id));
 
   std::map<int, base::DictValue> responses;
   std::set<std::string> event_contexts;
@@ -170,34 +179,38 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, Events) {
     std::optional<std::string_view> context =
         message.FindStrByDottedPath("params.context");
     ASSERT_TRUE(method && context) << message;
-    EXPECT_EQ(*method, "browsingContext.contextCreated");
+    EXPECT_EQ(*method, "browsingContext.navigationCommitted");
     event_contexts.emplace(*context);
   };
 
   const int subscribe_id = ++last_command_id_;
-  ASSERT_EQ(Send(*extension, 0,
-                 Command(subscribe_id, "session.subscribe",
-                         R"({"events":["browsingContext.contextCreated"]})")),
-            "sent");
+  ASSERT_EQ(
+      Send(*extension, 0,
+           Command(subscribe_id, "session.subscribe",
+                   R"({"events":["browsingContext.navigationCommitted"]})")),
+      "sent");
   while (!responses.contains(subscribe_id) && !HasFailure()) {
     take_next();
   }
   ASSERT_TRUE(responses.contains(subscribe_id));
   EXPECT_TRUE(Succeeded(responses[subscribe_id])) << responses[subscribe_id];
 
-  const int create_id = ++last_command_id_;
-  ASSERT_EQ(
-      Send(*extension, 0,
-           Command(create_id, "browsingContext.create", R"({"type":"tab"})")),
-      "sent");
-  while (!responses.contains(create_id) && !HasFailure()) {
+  // Navigate the granted tab to trigger `browsingContext.navigationCommitted`.
+  base::DictValue navigate_params;
+  navigate_params.Set("context", context_id);
+  navigate_params.Set("url",
+                      embedded_test_server()->GetURL("/title1.html").spec());
+  navigate_params.Set("wait", "complete");
+  const int navigate_id = ++last_command_id_;
+  ASSERT_EQ(Send(*extension, 0,
+                 Command(navigate_id, "browsingContext.navigate",
+                         *base::WriteJson(navigate_params))),
+            "sent");
+  while (!responses.contains(navigate_id) && !HasFailure()) {
     take_next();
   }
-  ASSERT_TRUE(responses.contains(create_id));
-  std::optional<std::string_view> context =
-      responses[create_id].FindStrByDottedPath("result.context");
-  ASSERT_TRUE(context) << responses[create_id];
-  const std::string context_id(*context);
+  ASSERT_TRUE(responses.contains(navigate_id));
+  EXPECT_TRUE(Succeeded(responses[navigate_id])) << responses[navigate_id];
   while (!event_contexts.contains(context_id) && !HasFailure()) {
     take_next();
   }
@@ -251,8 +264,11 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, PostMessageWhileConnecting) {
   ASSERT_EQ(GetMapperCount(), 0u);
 
   ASSERT_EQ(Send(*extension, 0, Command(11, "session.status")), "sent");
-  ASSERT_EQ(Send(*extension, 0, Command(12, "session.new", kNoCapabilities)),
-            "sent");
+  // Request a restricted session because `BidiMapperHost` runs in restricted
+  // mode.
+  ASSERT_EQ(
+      Send(*extension, 0, Command(12, "session.new", kRestrictedCapabilities)),
+      "sent");
   ASSERT_EQ(GetMapperCount(), 0u);
   ASSERT_EQ(CountReceived(*extension, 0), "0");
 
@@ -298,13 +314,11 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, TwoConnections) {
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
 
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(CreateSession(*extension, 0));
   EXPECT_TRUE(Succeeded(SendCommand(*extension, 0, "browsingContext.getTree")));
   EXPECT_EQ(GetErrorCode(SendCommand(*extension, 1, "browsingContext.getTree")),
             "invalid session id");
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 1, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(CreateSession(*extension, 1));
   EXPECT_TRUE(Succeeded(SendCommand(*extension, 1, "browsingContext.getTree")));
 
   EXPECT_TRUE(Succeeded(SendCommand(*extension, 0, "session.end")));
@@ -326,8 +340,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, TwoExtensions) {
   for (const Extension* each : {extension, other_extension}) {
     SCOPED_TRACE(each->id());
     ASSERT_EQ(Evaluate(*each, "openAndListen()"), "connected");
-    ASSERT_TRUE(
-        Succeeded(SendCommand(*each, 0, "session.new", kNoCapabilities)));
+    ASSERT_TRUE(CreateSession(*each, 0));
     EXPECT_TRUE(Succeeded(SendCommand(*each, 0, "browsingContext.getTree")));
   }
 
@@ -429,11 +442,10 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, NoListener) {
   EXPECT_EQ(CountReceived(*extension, 0), "0");
 }
 
-// Default `session.new` auto-dismisses `alert()`, `confirm()`, and `prompt()`
-// before the extension can respond (`confirm()` returns `false`). Passing
-// `capabilities.alwaysMatch.unhandledPromptBehavior` with `'ignore'` keeps
-// those dialogs open so the extension can resolve them via
-// `browsingContext.handleUserPrompt`.
+// Default restricted `session.new` auto-dismisses `alert()`, `confirm()`, and
+// `prompt()` before the extension can respond (`confirm()` returns `false`).
+// Requesting `capabilities.alwaysMatch.unhandledPromptBehavior` is rejected in
+// restricted mode.
 IN_PROC_BROWSER_TEST_F(DriverApiTest, UnhandledPromptBehavior) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   const Extension* extension = LoadTestExtension(kDriverManifest);
@@ -445,53 +457,18 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, UnhandledPromptBehavior) {
   content::RenderFrameHost* main_frame = tab->GetPrimaryMainFrame();
   const std::string context_id = main_frame->GetDevToolsFrameToken().ToString();
 
-  auto* dialog_manager =
-      javascript_dialogs::TabModalDialogManager::FromWebContents(tab);
-  ASSERT_TRUE(dialog_manager);
-
   constexpr char kSubscribePromptEvents[] =
       R"({"events":["browsingContext.userPromptOpened",
                     "browsingContext.userPromptClosed"]})";
-
-  std::map<int, base::DictValue> responses;
-  std::deque<base::DictValue> events;
-  auto read_next = [&](int port_index) {
-    base::DictValue message =
-        base::test::ParseJsonDict(TakeNext(*extension, port_index));
-    if (std::optional<int> id = message.FindInt("id")) {
-      responses[*id] = std::move(message);
-    } else {
-      events.push_back(std::move(message));
-    }
-  };
-  auto wait_for_response = [&](int port_index, int id) -> base::DictValue {
-    while (!responses.contains(id) && !HasFailure()) {
-      read_next(port_index);
-    }
-    if (!responses.contains(id)) {
-      return base::DictValue();
-    }
-    base::DictValue response = std::move(responses[id]);
-    responses.erase(id);
-    return response;
-  };
-  auto wait_for_event = [&](int port_index) -> base::DictValue {
-    while (events.empty() && !HasFailure()) {
-      read_next(port_index);
-    }
-    if (events.empty()) {
-      return base::DictValue();
-    }
-    base::DictValue event = std::move(events.front());
-    events.pop_front();
-    return event;
-  };
 
   auto expect_opened = [&](int port_index, std::string_view type,
                            std::string_view handler, std::string_view message,
                            std::optional<std::string_view> default_value =
                                std::nullopt) {
-    base::DictValue opened = wait_for_event(port_index);
+    base::DictValue opened =
+        base::test::ParseJsonDict(TakeNext(*extension, port_index));
+    // Verify the message is a BiDi event rather than a command response.
+    ASSERT_FALSE(opened.FindInt("id")) << opened;
     ASSERT_EQ(opened.FindStr("method"), "browsingContext.userPromptOpened")
         << opened;
     ASSERT_EQ(opened.FindStrByDottedPath("params.context"), context_id)
@@ -505,10 +482,12 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, UnhandledPromptBehavior) {
           << opened;
     }
   };
-  auto expect_closed = [&](int port_index, std::string_view type, bool accepted,
-                           std::optional<std::string_view> user_text =
-                               std::nullopt) {
-    base::DictValue closed = wait_for_event(port_index);
+  auto expect_closed = [&](int port_index, std::string_view type,
+                           bool accepted) {
+    base::DictValue closed =
+        base::test::ParseJsonDict(TakeNext(*extension, port_index));
+    // Verify the message is a BiDi event rather than a command response.
+    ASSERT_FALSE(closed.FindInt("id")) << closed;
     ASSERT_EQ(closed.FindStr("method"), "browsingContext.userPromptClosed")
         << closed;
     ASSERT_EQ(closed.FindStrByDottedPath("params.context"), context_id)
@@ -516,16 +495,14 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, UnhandledPromptBehavior) {
     ASSERT_EQ(closed.FindStrByDottedPath("params.type"), type) << closed;
     ASSERT_EQ(closed.FindBoolByDottedPath("params.accepted"), accepted)
         << closed;
-    if (user_text.has_value()) {
-      ASSERT_EQ(closed.FindStrByDottedPath("params.userText"), *user_text)
-          << closed;
-    }
   };
 
-  // Phase 1: Default `session.new({capabilities: {}})` auto-dismisses prompts.
+  // Phase 1: Default restricted `session.new` auto-dismisses prompts.
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(Succeeded(
+      SendCommand(*extension, 0, "session.new", kRestrictedCapabilities)));
+  // Prompt events require a navigable grant for the active tab.
+  ASSERT_TRUE(GrantContextAccess(*extension, 0, context_id));
   ASSERT_TRUE(Succeeded(
       SendCommand(*extension, 0, "session.subscribe", kSubscribePromptEvents)));
 
@@ -545,96 +522,30 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, UnhandledPromptBehavior) {
       expect_opened(0, "prompt", "dismiss", "auto prompt", "default"));
   ASSERT_NO_FATAL_FAILURE(expect_closed(0, "prompt", /*accepted=*/false));
 
-  ASSERT_TRUE(responses.empty());
-  ASSERT_TRUE(events.empty());
+  EXPECT_EQ(CountReceived(*extension, 0), "0");
   ASSERT_TRUE(Succeeded(SendCommand(*extension, 0, "session.end")));
   ASSERT_EQ(TakeNext(*extension, 0), "disconnected");
   ASSERT_TRUE(WaitForConnectionCount(0));
 
-  // Phase 2: Requesting `unhandledPromptBehavior` `'ignore'` for `alert`,
-  // `confirm`, and `prompt` gives the extension full control.
+  // Phase 2: Restricted mode rejects `unhandledPromptBehavior`.
   constexpr char kIgnorePromptsCapabilities[] =
-      R"({"capabilities":{"alwaysMatch":{"unhandledPromptBehavior":{
-            "alert":"ignore",
-            "confirm":"ignore",
-            "prompt":"ignore"
-          }}}})";
+      R"({"capabilities":{"alwaysMatch":{
+            "goog:sessionType":"restricted",
+            "unhandledPromptBehavior":{
+              "alert":"ignore",
+              "confirm":"ignore",
+              "prompt":"ignore"
+            }}}})";
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
-  ASSERT_TRUE(Succeeded(
-      SendCommand(*extension, 1, "session.new", kIgnorePromptsCapabilities)));
-  ASSERT_TRUE(Succeeded(
-      SendCommand(*extension, 1, "session.subscribe", kSubscribePromptEvents)));
+  // Include `goog:sessionType: "restricted"` so rejection comes from
+  // `unhandledPromptBehavior` specifically.
+  base::DictValue rejected =
+      SendCommand(*extension, 1, "session.new", kIgnorePromptsCapabilities);
+  EXPECT_EQ(GetErrorCode(rejected), "session not created") << rejected;
 
-  auto send_handle_prompt = [&](bool accept,
-                                std::optional<std::string_view> user_text =
-                                    std::nullopt) -> std::optional<int> {
-    base::DictValue params;
-    params.Set("context", context_id);
-    params.Set("accept", accept);
-    if (user_text.has_value()) {
-      params.Set("userText", *user_text);
-    }
-    const int id = ++last_command_id_;
-    const std::string result =
-        Send(*extension, 1,
-             Command(id, "browsingContext.handleUserPrompt",
-                     *base::WriteJson(params)));
-    EXPECT_EQ(result, "sent");
-    return result == "sent" ? std::optional<int>(id) : std::nullopt;
-  };
-
-  // `alert()` stays open until the extension handles it.
-  content::ExecuteScriptAsync(main_frame,
-                              "alert('ext alert'); window.alertDone = true;");
-  ASSERT_NO_FATAL_FAILURE(expect_opened(1, "alert", "ignore", "ext alert"));
-  ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
-  {
-    const std::optional<int> handle_id = send_handle_prompt(/*accept=*/true);
-    ASSERT_TRUE(handle_id);
-    base::DictValue handle_response = wait_for_response(1, *handle_id);
-    ASSERT_TRUE(Succeeded(handle_response)) << handle_response;
-    ASSERT_NO_FATAL_FAILURE(expect_closed(1, "alert", /*accepted=*/true));
-  }
-  ASSERT_EQ(content::EvalJs(main_frame, "window.alertDone"), true);
-
-  // `confirm()` stays open and returns `true` when accepted by the extension.
-  content::ExecuteScriptAsync(main_frame,
-                              "window.confirmResult = confirm('ext confirm');");
-  ASSERT_NO_FATAL_FAILURE(expect_opened(1, "confirm", "ignore", "ext confirm"));
-  ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
-  {
-    const std::optional<int> handle_id = send_handle_prompt(/*accept=*/true);
-    ASSERT_TRUE(handle_id);
-    base::DictValue handle_response = wait_for_response(1, *handle_id);
-    ASSERT_TRUE(Succeeded(handle_response)) << handle_response;
-    ASSERT_NO_FATAL_FAILURE(expect_closed(1, "confirm", /*accepted=*/true));
-  }
-  ASSERT_EQ(content::EvalJs(main_frame, "window.confirmResult"), true);
-
-  // `prompt()` stays open and receives `userText` provided by the extension.
-  content::ExecuteScriptAsync(
-      main_frame, "window.promptResult = prompt('ext prompt', 'default');");
-  ASSERT_NO_FATAL_FAILURE(
-      expect_opened(1, "prompt", "ignore", "ext prompt", "default"));
-  ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
-  {
-    const std::optional<int> handle_id =
-        send_handle_prompt(/*accept=*/true, "from extension");
-    ASSERT_TRUE(handle_id);
-    base::DictValue handle_response = wait_for_response(1, *handle_id);
-    ASSERT_TRUE(Succeeded(handle_response)) << handle_response;
-    ASSERT_NO_FATAL_FAILURE(
-        expect_closed(1, "prompt", /*accepted=*/true, "from extension"));
-  }
-  ASSERT_EQ(content::EvalJs(main_frame, "window.promptResult"),
-            "from extension");
-
-  EXPECT_TRUE(responses.empty());
-  EXPECT_TRUE(events.empty());
-  ASSERT_TRUE(Succeeded(SendCommand(*extension, 1, "session.end")));
-  ASSERT_EQ(TakeNext(*extension, 1), "disconnected");
-  EXPECT_TRUE(WaitForConnectionCount(0));
   EXPECT_EQ(CountReceived(*extension, 1), "0");
+  ASSERT_EQ(Evaluate(*extension, "closeConnection(1)"), "closed");
+  EXPECT_TRUE(WaitForConnectionCount(0));
 }
 
 class DriverApiAgentTest : public DriverApiTest {
@@ -667,8 +578,10 @@ class DriverApiAgentTest : public DriverApiTest {
       ADD_FAILURE() << connected;
       return std::nullopt;
     }
+    // Request a restricted session because `BidiMapperHost` runs in restricted
+    // mode.
     base::DictValue session =
-        SendCommand(extension, index, "session.new", kNoCapabilities);
+        SendCommand(extension, index, "session.new", kRestrictedCapabilities);
     const std::optional<std::string_view> session_id =
         session.FindStrByDottedPath("result.sessionId");
     if (!Succeeded(session) || !session_id) {
@@ -979,7 +892,17 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest, GatesBidiNavigateByTaskOrigins) {
   task.permissions.allowed_origins = {url::Origin::Create(allowed_url)};
   ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", std::move(task)));
 
-  ASSERT_TRUE(StartSession(*extension, 0));
+  // Capture the session ID to attach it to the task's conversation below.
+  const std::optional<std::string> session_id = StartSession(*extension, 0);
+  ASSERT_TRUE(session_id);
+  // Resolve the extension's manager so the session binds to `conv-1`.
+  agents::AgentPermissionsManager* permissions =
+      service->GetPermissionsManager(extension->id());
+  ASSERT_TRUE(permissions);
+  // Attach before requesting access so grants evaluate against the active task.
+  ASSERT_TRUE(permissions->AttachSession(*session_id, "conv-1"));
+  // Restricted mode requires a navigable grant for `browsingContext.navigate`.
+  ASSERT_TRUE(GrantContextAccess(*extension, 0, context_id));
 
   auto navigate = [&](const GURL& url) {
     base::DictValue params;

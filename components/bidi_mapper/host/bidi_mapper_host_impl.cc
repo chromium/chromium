@@ -494,9 +494,9 @@ void BidiMapperHostImpl::StartMapper(const base::DictValue* result) {
   // The message filter has to be in place before the mapper, which it stands
   // in front of. Set the session ID before importing the filter so it captures
   // and deletes it before the mapper runs. The mapper needs the id of its own
-  // target to tell it apart from the targets that it automates. The mapper
-  // uses `aclHandler`, which relays to the host, for restricted sessions, and
-  // its defaults for the arguments that are `undefined`.
+  // target to tell it apart from the targets that it automates. Run the mapper
+  // in restricted mode with `aclHandler` relaying access requests to the host,
+  // and defaults for the `undefined` arguments.
   Evaluate(base::StrCat(
                {"(async () => {", kInitCdpScript, kInitAclHandlerScript,
                 "window.", kSessionIdPropertyName, " = ",
@@ -504,7 +504,7 @@ void BidiMapperHostImpl::StartMapper(const base::DictValue* result) {
                 kBidiMessageFilterScriptPath, "'); await import('./",
                 kBidiMapperScriptPath, "'); await window.runMapperInstance(",
                 base::GetQuotedJSONString(page_host_->GetId()),
-                ", undefined, undefined, undefined, aclHandler);})()"}),
+                ", undefined, undefined, true, aclHandler);})()"}),
            /*await_promise=*/true,
            base::BindOnce(&BidiMapperHostImpl::OnMapperRunning,
                           base::Unretained(this)));

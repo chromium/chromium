@@ -53,6 +53,9 @@ using NavigableAccessLevels = base::flat_map<std::string, TabAccessLevel>;
 //    `session.end` closes the host.
 //  - Commands other than `session.status` and `session.new` are refused until
 //    a session is created.
+//  - The mapper runs in restricted mode, requiring
+//    `"goog:sessionType": "restricted"` on `session.new` and ACL grants for
+//    commands and events.
 //  - The `goog:cdp` module, which gives raw access to the DevTools protocol,
 //    is refused.
 //

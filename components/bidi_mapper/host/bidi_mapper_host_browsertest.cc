@@ -77,6 +77,10 @@ using FailureReason = BidiMapperHost::FailureReason;
 
 constexpr int32_t kPrivilegedFeatureId = 42;
 
+// Restricted mode requires `goog:sessionType: "restricted"` on `session.new`.
+constexpr char kRestrictedCapabilities[] =
+    R"({"capabilities":{"alwaysMatch":{"goog:sessionType":"restricted"}}})";
+
 void AddComponentsTestResources() {
   base::FilePath pak_dir;
 #if BUILDFLAG(IS_MAC)
@@ -135,11 +139,44 @@ class TestClient : public BidiMapperHost::Client {
     return std::move(responses_.extract(id).mapped());
   }
 
-  // Creates a BiDi session. Returns true on success.
+  // Creates a restricted BiDi session with the ACLs required by these tests.
+  // Returns true on success.
   bool CreateSession() {
+    // Request a restricted session because the host runs in restricted mode.
     base::DictValue response =
-        SendCommand("session.new", R"({"capabilities":{}})");
-    return response.FindStr("type") == "success";
+        SendCommand("session.new", kRestrictedCapabilities);
+    if (response.FindStr("type") != "success") {
+      return false;
+    }
+    // Restricted sessions start with an empty ACL.
+    return GrantTestAcl();
+  }
+
+  // Grants the non-navigable test ACLs, isolating the WebDriver BiDi ACL API.
+  bool GrantTestAcl() {
+    // Grant rootless `browsingContext.getTree` so tests can enumerate tabs.
+    constexpr char kTestAclParams[] =
+        R"({"grants":[{"commands":["browsingContext.getTree"],"events":[]}]})";
+    return SendCommand("goog:session.requestAccess", kTestAclParams)
+               .FindStr("type") == "success";
+  }
+
+  // Grants navigable test ACLs for `context`, isolating the WebDriver BiDi ACL
+  // API.
+  bool GrantContextAccess(std::string_view context) {
+    // Grant the navigable commands and events required by these browser tests.
+    base::DictValue grant;
+    grant.Set("context", context);
+    grant.Set("commands", base::ListValue()
+                              .Append("browsingContext.locateNodes")
+                              .Append("browsingContext.navigate")
+                              .Append("input.performActions"));
+    grant.Set("events",
+              base::ListValue().Append("browsingContext.contextCreated"));
+    base::DictValue params;
+    params.Set("grants", base::ListValue().Append(std::move(grant)));
+    return SendCommand("goog:session.requestAccess", *base::WriteJson(params))
+               .FindStr("type") == "success";
   }
 
   bool WaitUntilClosed() {
@@ -414,9 +451,23 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Session) {
   EXPECT_EQ(GetError(client.SendCommand("browsingContext.getTree")),
             "invalid session id");
 
+  // Restricted mode rejects `session.new` without `"goog:sessionType":
+  // "restricted"`.
+  {
+    TestClient unrestricted_client(browser_context());
+    ASSERT_TRUE(unrestricted_client.WaitUntilStarted());
+    EXPECT_EQ(GetError(unrestricted_client.SendCommand(
+                  "session.new", R"({"capabilities":{}})")),
+              "session not created");
+  }
+
   base::DictValue session =
-      client.SendCommand("session.new", R"({"capabilities":{}})");
+      client.SendCommand("session.new", kRestrictedCapabilities);
   EXPECT_EQ(GetError(session), "");
+  // Confirm the mapper accepted and echoed the restricted session type.
+  EXPECT_EQ(session.FindStrByDottedPath("result.capabilities.goog:sessionType"),
+            "restricted")
+      << session;
   std::optional<std::string_view> session_id =
       session.FindStrByDottedPath("result.sessionId");
   ASSERT_TRUE(session_id) << session;
@@ -426,8 +477,11 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Session) {
   status = client.SendCommand("session.status");
   EXPECT_EQ(status.FindBoolByDottedPath("result.ready"), false);
   EXPECT_EQ(
-      GetError(client.SendCommand("session.new", R"({"capabilities":{}})")),
+      GetError(client.SendCommand("session.new", kRestrictedCapabilities)),
       "session not created");
+
+  // Grant the required ACLs so the context-tree/DOM assertions below can run.
+  ASSERT_TRUE(client.GrantTestAcl());
 
   // The session sees the page of the shell, and not the mapper.
   base::ListValue contexts = GetContexts(client);
@@ -435,6 +489,8 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Session) {
   const base::DictValue& context = contexts[0].GetDict();
   EXPECT_EQ(context.FindStr("url"), url.spec());
   ASSERT_OK_AND_ASSIGN(std::string_view context_id, context.FindStr("context"));
+  // Navigable commands require an explicit grant for the shell tab.
+  ASSERT_TRUE(client.GrantContextAccess(context_id));
   // The session reaches into the page.
   EXPECT_EQ(CountElements(client, context_id, "title"), 1);
 
@@ -544,6 +600,8 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Navigation) {
   ASSERT_EQ(contexts.size(), 1u);
   ASSERT_OK_AND_ASSIGN(std::string_view context,
                        contexts[0].GetDict().FindStr("context"));
+  // Navigable commands require an explicit grant for the shell tab.
+  ASSERT_TRUE(client.GrantContextAccess(context));
 
   const GURL url = embedded_test_server()->GetURL("/title1.html");
   EXPECT_EQ(Navigate(client, context, url), "");
@@ -577,6 +635,8 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest,
   ASSERT_EQ(contexts.size(), 1u);
   ASSERT_OK_AND_ASSIGN(std::string_view context,
                        contexts[0].GetDict().FindStr("context"));
+  // `input.performActions` requires a navigable grant for the shell tab.
+  ASSERT_TRUE(client.GrantContextAccess(context));
 
   // Six sequential 10 ms pauses take ~60 ms unthrottled, whereas 1 Hz
   // background timer clamping delays ticks 2..6 to separate 1 s wake-up
@@ -616,6 +676,14 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, TwoHosts) {
   TestClient first(browser_context());
   ASSERT_TRUE(first.WaitUntilStarted());
   ASSERT_TRUE(first.CreateSession());
+  // Grant the shell tab before subscribing so its `contextCreated` event is
+  // delivered on subscription.
+  const std::string shell_context = shell()
+                                        ->web_contents()
+                                        ->GetPrimaryMainFrame()
+                                        ->GetDevToolsFrameToken()
+                                        .ToString();
+  ASSERT_TRUE(first.GrantContextAccess(shell_context));
   EXPECT_EQ(GetError(first.SendCommand(
                 "session.subscribe",
                 R"({"events":["browsingContext.contextCreated"]})")),
@@ -627,6 +695,8 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, TwoHosts) {
   EXPECT_NE(first.host()->GetSessionId(), second.host()->GetSessionId());
   ASSERT_TRUE(second.WaitUntilStarted());
   ASSERT_TRUE(second.CreateSession());
+  // Grant navigable access for the second session before driving the shell tab.
+  ASSERT_TRUE(second.GrantContextAccess(shell_context));
   EXPECT_THAT(GetMapperWebContents(), SizeIs(2));
 
   // Both sessions see the page of the shell only.
@@ -681,11 +751,12 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, RefusesCdp) {
             "invalid argument");
 
   // The message filter tells the module by the prefix of its name. The mapper
-  // knows the module under no other name.
+  // knows the module under no other name, and in restricted mode the ACL
+  // rejects any non-allowlisted command with `unsupported operation`.
   EXPECT_EQ(
       GetError(client.SendCommand(
           "cdp.sendCommand", R"({"method":"Browser.getVersion","params":{}})")),
-      "unknown command");
+      "unsupported operation");
   EXPECT_EQ(
       GetError(client.SendCommand(
           "session.subscribe", R"({"events":["cdp.Target.targetCreated"]})")),
@@ -912,8 +983,11 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, DestroyedInClientCallbacks) {
         Destroy();
         return;
       }
+      // Request a restricted session so `session.new` succeeds in restricted
+      // mode and triggers the follow-up `session.end`.
       host_->SendBidiMessage(
-          R"({"id":1,"method":"session.new","params":{"capabilities":{}}})");
+          R"({"id":1,"method":"session.new",)"
+          R"("params":{"capabilities":{"alwaysMatch":{"goog:sessionType":"restricted"}}}})");
     }
 
     void OnFailed(FailureReason reason) override {

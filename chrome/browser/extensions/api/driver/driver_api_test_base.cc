@@ -408,6 +408,39 @@ base::DictValue DriverApiTestBase::SendCommand(const Extension& extension,
   return response;
 }
 
+bool DriverApiTestBase::CreateSession(const Extension& extension, int index) {
+  // Request a restricted session because `BidiMapperHost` runs in restricted
+  // mode.
+  if (!Succeeded(SendCommand(extension, index, "session.new",
+                             kRestrictedCapabilities))) {
+    return false;
+  }
+  // Restricted sessions start with an empty ACL; grant non-navigable commands.
+  constexpr char kOverviewGrant[] =
+      R"({"grants":[{"commands":["browsingContext.create",
+                                 "browsingContext.getTree"],
+                     "events":[]}]})";
+  return Succeeded(SendCommand(extension, index, "goog:session.requestAccess",
+                               kOverviewGrant));
+}
+
+bool DriverApiTestBase::GrantContextAccess(const Extension& extension,
+                                           int index,
+                                           std::string_view context) {
+  // Grant navigable commands and events used by the driver API tests.
+  base::DictValue grant;
+  grant.Set("context", context);
+  grant.Set("commands", base::ListValue().Append("browsingContext.navigate"));
+  grant.Set("events", base::ListValue()
+                          .Append("browsingContext.navigationCommitted")
+                          .Append("browsingContext.userPromptOpened")
+                          .Append("browsingContext.userPromptClosed"));
+  base::DictValue params;
+  params.Set("grants", base::ListValue().Append(std::move(grant)));
+  return Succeeded(SendCommand(extension, index, "goog:session.requestAccess",
+                               *base::WriteJson(params)));
+}
+
 std::vector<uint64_t> DriverApiTestBase::GetConnectionIds() {
   DriverConnectionManager* manager =
       DriverConnectionManager::GetIfExists(profile());

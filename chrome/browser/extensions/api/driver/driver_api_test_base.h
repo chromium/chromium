@@ -63,8 +63,9 @@ class DriverApiTestBase : public ExtensionApiTest {
   static constexpr char kDisconnectedPortError[] =
       "Attempting to use a disconnected port object";
 
-  // The parameters of a session.new command.
-  static constexpr char kNoCapabilities[] = R"({"capabilities":{}})";
+  // Restricted mode requires `goog:sessionType: "restricted"` on `session.new`.
+  static constexpr char kRestrictedCapabilities[] =
+      R"({"capabilities":{"alwaysMatch":{"goog:sessionType":"restricted"}}})";
 
   static constexpr char kDriverManifest[] =
       R"({
@@ -174,6 +175,14 @@ class DriverApiTestBase : public ExtensionApiTest {
                               int index,
                               std::string_view method,
                               std::string_view params = "{}");
+  // Creates a restricted session with the non-navigable ACLs required by these
+  // tests.
+  bool CreateSession(const Extension& extension, int index);
+  // Grants navigable test ACLs for `context`, isolating the WebDriver BiDi ACL
+  // API.
+  bool GrantContextAccess(const Extension& extension,
+                          int index,
+                          std::string_view context);
 
   std::vector<uint64_t> GetConnectionIds();
   size_t GetConnectionCount();

@@ -98,6 +98,29 @@ base::DictValue SendFrameCommand(content::RenderFrameHost* frame,
           .ExtractString());
 }
 
+// Creates a restricted session from `frame` and grants rootless
+// `browsingContext.getTree` (using command IDs 1 and 2).
+bool CreateFrameSession(content::RenderFrameHost* frame, int index) {
+  const std::string index_str = base::NumberToString(index);
+  // Request a restricted session because `BidiMapperHost` runs in restricted
+  // mode.
+  const base::DictValue session = SendFrameCommand(
+      frame, index,
+      base::StrCat(
+          {"sendMessage(", index_str,
+           R"(, {"id":1,"method":"session.new","params":{"capabilities":{"alwaysMatch":{"goog:sessionType":"restricted"}}}}))"}));
+  if (session.FindStr("type") != "success") {
+    return false;
+  }
+  // Restricted sessions start with an empty ACL.
+  const base::DictValue grant = SendFrameCommand(
+      frame, index,
+      base::StrCat(
+          {"sendMessage(", index_str,
+           R"(, {"id":2,"method":"goog:session.requestAccess","params":{"grants":[{"commands":["browsingContext.getTree"],"events":[]}]}}))"}));
+  return grant.FindStr("type") == "success";
+}
+
 // The browser closes a connection whose remote end stops unexpectedly and sets
 // runtime.lastError on port.onDisconnect.
 IN_PROC_BROWSER_TEST_F(DriverApiTest, ServerCloses) {
@@ -441,12 +464,10 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, DocumentClosedWithActiveSession) {
       NavigateToURLInNewTab(extension->GetResourceURL("page.html"));
   ASSERT_TRUE(frame);
   ASSERT_EQ(content::EvalJs(frame, "openAndListen()"), "connected");
+  ASSERT_TRUE(CreateFrameSession(frame, 0));
   ASSERT_TRUE(Succeeded(SendFrameCommand(
       frame, 0,
-      SendMessageExpression(0, Command(1, "session.new", kNoCapabilities)))));
-  ASSERT_TRUE(Succeeded(SendFrameCommand(
-      frame, 0,
-      SendMessageExpression(0, Command(2, "browsingContext.getTree")))));
+      SendMessageExpression(0, Command(3, "browsingContext.getTree")))));
   ASSERT_EQ(GetConnectionCount(), 1u);
   ASSERT_EQ(GetMapperCount(), 1u);
 
@@ -464,12 +485,10 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, DocumentNavigatedWithActiveSession) {
   ASSERT_TRUE(NavigateToURL(tab, extension->GetResourceURL("page.html")));
   content::RenderFrameHost* frame = tab->GetPrimaryMainFrame();
   ASSERT_EQ(content::EvalJs(frame, "openAndListen()"), "connected");
+  ASSERT_TRUE(CreateFrameSession(frame, 0));
   ASSERT_TRUE(Succeeded(SendFrameCommand(
       frame, 0,
-      SendMessageExpression(0, Command(1, "session.new", kNoCapabilities)))));
-  ASSERT_TRUE(Succeeded(SendFrameCommand(
-      frame, 0,
-      SendMessageExpression(0, Command(2, "browsingContext.getTree")))));
+      SendMessageExpression(0, Command(3, "browsingContext.getTree")))));
   ASSERT_EQ(GetConnectionCount(), 1u);
   ASSERT_EQ(GetMapperCount(), 1u);
 
@@ -485,20 +504,17 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, WorkerStoppedWithActiveSession) {
   const Extension* extension = LoadTestExtension(kDriverManifest);
   ASSERT_TRUE(extension);
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(CreateSession(*extension, 0));
   ASSERT_TRUE(Succeeded(SendCommand(*extension, 0, "browsingContext.getTree")));
 
   content::WebContents* tab = GetActiveWebContents();
   ASSERT_TRUE(NavigateToURL(tab, extension->GetResourceURL("page.html")));
   content::RenderFrameHost* frame = tab->GetPrimaryMainFrame();
   ASSERT_EQ(content::EvalJs(frame, "openAndListen()"), "connected");
+  ASSERT_TRUE(CreateFrameSession(frame, 0));
   ASSERT_TRUE(Succeeded(SendFrameCommand(
       frame, 0,
-      SendMessageExpression(0, Command(1, "session.new", kNoCapabilities)))));
-  ASSERT_TRUE(Succeeded(SendFrameCommand(
-      frame, 0,
-      SendMessageExpression(0, Command(2, "browsingContext.getTree")))));
+      SendMessageExpression(0, Command(3, "browsingContext.getTree")))));
   ASSERT_EQ(GetConnectionCount(), 2u);
   ASSERT_EQ(GetMapperCount(), 2u);
 
@@ -509,7 +525,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, WorkerStoppedWithActiveSession) {
 
   EXPECT_TRUE(Succeeded(SendFrameCommand(
       frame, 0,
-      SendMessageExpression(0, Command(3, "browsingContext.getTree")))));
+      SendMessageExpression(0, Command(4, "browsingContext.getTree")))));
 }
 
 // Unloading an extension with active BiDi sessions synchronously tears down
@@ -523,8 +539,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, ExtensionUnloadedWithActiveSession) {
   ASSERT_TRUE(other_extension);
 
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(CreateSession(*extension, 0));
   ASSERT_TRUE(Succeeded(SendCommand(*extension, 0, "browsingContext.getTree")));
 
   content::WebContents* web_tab = GetActiveWebContents();
@@ -535,27 +550,22 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, ExtensionUnloadedWithActiveSession) {
   ASSERT_TRUE(iframe);
   content::RenderFrameHostWrapper iframe_wrapper(iframe);
   ASSERT_EQ(content::EvalJs(iframe, "openAndListen()"), "connected");
+  ASSERT_TRUE(CreateFrameSession(iframe, 0));
   ASSERT_TRUE(Succeeded(SendFrameCommand(
       iframe, 0,
-      SendMessageExpression(0, Command(1, "session.new", kNoCapabilities)))));
-  ASSERT_TRUE(Succeeded(SendFrameCommand(
-      iframe, 0,
-      SendMessageExpression(0, Command(2, "browsingContext.getTree")))));
+      SendMessageExpression(0, Command(3, "browsingContext.getTree")))));
 
   content::RenderFrameHost* frame =
       NavigateToURLInNewTab(extension->GetResourceURL("page.html"));
   ASSERT_TRUE(frame);
   ASSERT_EQ(content::EvalJs(frame, "openAndListen()"), "connected");
+  ASSERT_TRUE(CreateFrameSession(frame, 0));
   ASSERT_TRUE(Succeeded(SendFrameCommand(
       frame, 0,
-      SendMessageExpression(0, Command(1, "session.new", kNoCapabilities)))));
-  ASSERT_TRUE(Succeeded(SendFrameCommand(
-      frame, 0,
-      SendMessageExpression(0, Command(2, "browsingContext.getTree")))));
+      SendMessageExpression(0, Command(3, "browsingContext.getTree")))));
 
   ASSERT_EQ(Evaluate(*other_extension, "openAndListen()"), "connected");
-  ASSERT_TRUE(Succeeded(
-      SendCommand(*other_extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(CreateSession(*other_extension, 0));
   ASSERT_TRUE(
       Succeeded(SendCommand(*other_extension, 0, "browsingContext.getTree")));
   ASSERT_EQ(GetConnectionCount(), 4u);
@@ -594,20 +604,13 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, SelfCloseTabViaBidiWithActiveDialog) {
   ASSERT_NE(frame->GetProcess(), main_frame->GetProcess());
   ASSERT_EQ(content::EvalJs(frame, "openAndListen()"), "connected");
 
-  // Keep `alert()` open so `IsPageReadyToBeClosed()` returns true when
-  // `Target.closeTarget` invokes `WebContents::ClosePage()`.
-  constexpr char kIgnoreAlertCapabilities[] =
-      R"({"capabilities":{"alwaysMatch":{"unhandledPromptBehavior":{"alert":"ignore"}}}})";
-  ASSERT_TRUE(Succeeded(SendFrameCommand(
-      frame, 0,
-      SendMessageExpression(
-          0, Command(1, "session.new", kIgnoreAlertCapabilities)))));
-  ASSERT_TRUE(Succeeded(SendFrameCommand(
-      frame, 0,
-      SendMessageExpression(0, Command(2, "browsingContext.getTree")))));
-  ASSERT_EQ(GetConnectionCount(), 1u);
-  ASSERT_EQ(GetMapperCount(), 1u);
-
+  // Open `alert()` before `session.new` attaches so `PageHandler` does not emit
+  // `Page.javascriptDialogOpening` (which the mapper would auto-dismiss because
+  // restricted mode disallows `unhandledPromptBehavior`), keeping
+  // `IsPageReadyToBeClosed()` true when `Target.closeTarget` invokes
+  // `WebContents::ClosePage()`. This relies on `session.new` not awaiting
+  // `lifecycleLoaded()` on pre-existing page targets (`CdpTargetManager` leaves
+  // tab-level `Target.setAutoAttach` unawaited).
   auto* dialog_manager =
       javascript_dialogs::TabModalDialogManager::FromWebContents(tab);
   ASSERT_TRUE(dialog_manager);
@@ -618,12 +621,29 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, SelfCloseTabViaBidiWithActiveDialog) {
   dialog_shown_loop.Run();
   ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
 
+  ASSERT_TRUE(CreateFrameSession(frame, 0));
+  ASSERT_TRUE(Succeeded(SendFrameCommand(
+      frame, 0,
+      SendMessageExpression(0, Command(3, "browsingContext.getTree")))));
+  // `browsingContext.close` requires a navigable grant for the target tab.
+  const std::string grant_close_params = base::StrCat(
+      {R"({"grants":[{"context":)", base::GetQuotedJSONString(context_id),
+       R"(,"commands":["browsingContext.close"],"events":[]}]})"});
+  ASSERT_TRUE(Succeeded(SendFrameCommand(
+      frame, 0,
+      SendMessageExpression(
+          0, Command(4, "goog:session.requestAccess", grant_close_params)))));
+  ASSERT_EQ(GetConnectionCount(), 1u);
+  ASSERT_EQ(GetMapperCount(), 1u);
+  // Confirm session startup did not dismiss the pre-existing dialog.
+  ASSERT_TRUE(dialog_manager->IsShowingDialogForTesting());
+
   content::WebContentsDestroyedWatcher destroyed_watcher(tab);
   const std::string close_params = base::StrCat(
       {R"({"context":)", base::GetQuotedJSONString(context_id), "}"});
   content::ExecuteScriptAsync(
       frame, SendMessageExpression(
-                 0, Command(3, "browsingContext.close", close_params)));
+                 0, Command(5, "browsingContext.close", close_params)));
   destroyed_watcher.Wait();
 
   EXPECT_EQ(GetConnectionCount(), 0u);
@@ -699,8 +719,9 @@ IN_PROC_BROWSER_TEST_F(DriverApiKeepaliveTest, ReleasesKeepaliveOnRemoteClose) {
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
   ASSERT_TRUE(WaitForKeepalives(*extension, 1));
 
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  // Start a restricted session so `session.end` closes the remote end.
+  ASSERT_TRUE(Succeeded(
+      SendCommand(*extension, 0, "session.new", kRestrictedCapabilities)));
   ASSERT_TRUE(Succeeded(SendCommand(*extension, 0, "session.end")));
   ASSERT_EQ(TakeNext(*extension, 0), "disconnected");
   ASSERT_TRUE(WaitForKeepalives(*extension, 0));

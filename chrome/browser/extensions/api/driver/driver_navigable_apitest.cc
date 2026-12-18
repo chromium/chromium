@@ -56,8 +56,7 @@ IN_PROC_BROWSER_TEST_F(DriverApiTest, GetNavigableIdAndGetTabId) {
 
   // Open a BiDi session and query browsingContext.getTree.
   ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
-  ASSERT_TRUE(
-      Succeeded(SendCommand(*extension, 0, "session.new", kNoCapabilities)));
+  ASSERT_TRUE(CreateSession(*extension, 0));
   base::DictValue tree = SendCommand(*extension, 0, "browsingContext.getTree");
   const base::ListValue* contexts =
       tree.FindListByDottedPath("result.contexts");
