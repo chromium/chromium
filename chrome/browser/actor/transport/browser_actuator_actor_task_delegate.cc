@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -34,15 +37,39 @@
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor_webui.mojom.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/aggregated_journal.h"
+#include "components/actor/core/journal_details_builder.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/gfx/image/image.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace actor {
+
+namespace {
+
+std::string_view UnsupportedTransportDialogRequestName(
+    UnsupportedTransportDialogRequest request) {
+  switch (request) {
+    case UnsupportedTransportDialogRequest::kCredentialSelection:
+      return "CredentialSelection";
+    case UnsupportedTransportDialogRequest::kUserConfirmation:
+      return "UserConfirmation";
+    case UnsupportedTransportDialogRequest::kAutofillSuggestions:
+      return "AutofillSuggestions";
+    case UnsupportedTransportDialogRequest::kGmailOtpOptIn:
+      return "GmailOtpOptIn";
+    case UnsupportedTransportDialogRequest::kGmailOtpConfirmation:
+      return "GmailOtpConfirmation";
+  }
+  NOTREACHED();
+}
+
+}  // namespace
 
 BrowserActuatorActorTaskDelegate::BrowserActuatorActorTaskDelegate(
     ActorKeyedService* actor_service,
@@ -76,7 +103,7 @@ void BrowserActuatorActorTaskDelegate::RequestToShowCredentialSelectionDialog(
       !base::FeatureList::IsEnabled(kActorTransportCredentialSelectionYield) ||
       !TabContextItemUploader::IsFeatureEnabled()) {
     FailTaskForUnsupportedRequest(
-        task_id,
+        task_id, UnsupportedTransportDialogRequest::kCredentialSelection,
         base::BindOnce(
             std::move(callback),
             CredentialSelectionYieldHandler::MakeDeclineResponse(task_id)));
@@ -151,12 +178,13 @@ void BrowserActuatorActorTaskDelegate::RequestToShowUserConfirmationDialog(
   // always cancelled by the time the response runs, and an error isn't
   // recorded as a user decision in `Actor.NavigationGating` metrics.
   FailTaskForUnsupportedRequest(
-      task_id, base::BindOnce(
-                   std::move(callback),
-                   webui::mojom::UserConfirmationDialogResponse::New(
-                       webui::mojom::ConfirmationRequestResult::NewErrorReason(
-                           webui::mojom::ConfirmationRequestErrorReason::
-                               kRequestPromiseNoSubscriber))));
+      task_id, UnsupportedTransportDialogRequest::kUserConfirmation,
+      base::BindOnce(
+          std::move(callback),
+          webui::mojom::UserConfirmationDialogResponse::New(
+              webui::mojom::ConfirmationRequestResult::NewErrorReason(
+                  webui::mojom::ConfirmationRequestErrorReason::
+                      kRequestPromiseNoSubscriber))));
 }
 
 void BrowserActuatorActorTaskDelegate::RequestToConfirmNavigation(
@@ -185,7 +213,7 @@ void BrowserActuatorActorTaskDelegate::RequestToShowAutofillSuggestionsDialog(
   // TODO(crbug.com/591851968): Forward autofill suggestions request over
   // transport instead of failing the task.
   FailTaskForUnsupportedRequest(
-      task_id,
+      task_id, UnsupportedTransportDialogRequest::kAutofillSuggestions,
       base::BindOnce(
           std::move(callback),
           webui::mojom::SelectAutofillSuggestionsDialogResponse::New(
@@ -202,7 +230,7 @@ void BrowserActuatorActorTaskDelegate::RequestToShowGmailOtpOptInDialog(
   // TODO(crbug.com/591851224): Forward Gmail OTP opt-in request over transport
   // instead of failing the task.
   FailTaskForUnsupportedRequest(
-      task_id,
+      task_id, UnsupportedTransportDialogRequest::kGmailOtpOptIn,
       base::BindOnce(
           std::move(callback),
           webui::mojom::GmailOtpOptInResult::NewErrorReason(
@@ -217,7 +245,7 @@ void BrowserActuatorActorTaskDelegate::RequestToShowGmailOtpConfirmationDialog(
   // TODO(crbug.com/591850809): Forward Gmail OTP confirmation request over
   // transport instead of failing the task.
   FailTaskForUnsupportedRequest(
-      task_id,
+      task_id, UnsupportedTransportDialogRequest::kGmailOtpConfirmation,
       base::BindOnce(
           std::move(callback),
           webui::mojom::GmailOtpConfirmationResult::NewErrorReason(
@@ -241,7 +269,19 @@ bool BrowserActuatorActorTaskDelegate::CanObserveActorSurface(
 
 void BrowserActuatorActorTaskDelegate::FailTaskForUnsupportedRequest(
     TaskId task_id,
+    UnsupportedTransportDialogRequest request,
     base::OnceClosure respond) {
+  // Record which request failed the task: `kChromeFailure` alone doesn't say
+  // why. The journal shows in chrome://actor-internals, and the histogram shows
+  // which requests to support over transport first.
+  actor_service_->GetJournal().Log(
+      GURL(), task_id, "FailTaskForUnsupportedRequest",
+      JournalDetailsBuilder()
+          .Add("request", UnsupportedTransportDialogRequestName(request))
+          .AddError("Request not supported over transport")
+          .Build());
+  base::UmaHistogramEnumeration("Actor.Transport.UnsupportedDialogRequest",
+                                request);
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&BrowserActuatorActorTaskDelegate::StopTaskAndRespond,

@@ -20,6 +20,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -150,6 +151,7 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
 TEST_F(BrowserActuatorActorTaskDelegateTest,
        CredentialSelectionDialogDeclinesAndStopsTask) {
   TaskId task_id = CreateTaskAndRecordStateChanges();
+  base::HistogramTester histograms;
   base::test::TestFuture<webui::mojom::SelectCredentialDialogResponsePtr>
       future;
 
@@ -163,6 +165,9 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   ASSERT_TRUE(response);
   EXPECT_EQ(response->task_id, task_id.value());
   EXPECT_FALSE(response->selected_credential_id.has_value());
+  histograms.ExpectUniqueSample(
+      "Actor.Transport.UnsupportedDialogRequest",
+      UnsupportedTransportDialogRequest::kCredentialSelection, 1);
   ExpectTaskStoppedWithChromeFailure();
 }
 
@@ -171,6 +176,7 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   for (bool for_blocklisted_origin : {false, true}) {
     SCOPED_TRACE(for_blocklisted_origin);
     TaskId task_id = CreateTaskAndRecordStateChanges();
+    base::HistogramTester histograms;
     base::test::TestFuture<webui::mojom::UserConfirmationDialogResponsePtr>
         future;
 
@@ -186,6 +192,9 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
     EXPECT_EQ(response->result->get_error_reason(),
               webui::mojom::ConfirmationRequestErrorReason::
                   kRequestPromiseNoSubscriber);
+    histograms.ExpectUniqueSample(
+        "Actor.Transport.UnsupportedDialogRequest",
+        UnsupportedTransportDialogRequest::kUserConfirmation, 1);
     ExpectTaskStoppedWithChromeFailure();
   }
 }
@@ -195,6 +204,7 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
 TEST_F(BrowserActuatorActorTaskDelegateTest,
        ConfirmNavigationAutoApprovesWithoutStoppingTask) {
   TaskId task_id = CreateTaskAndRecordStateChanges();
+  base::HistogramTester histograms;
   base::test::TestFuture<webui::mojom::NavigationConfirmationResponsePtr>
       future;
 
@@ -208,12 +218,14 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   ASSERT_TRUE(response);
   ASSERT_TRUE(response->result->is_permission_granted());
   EXPECT_TRUE(response->result->get_permission_granted());
+  histograms.ExpectTotalCount("Actor.Transport.UnsupportedDialogRequest", 0);
   EXPECT_TRUE(actor_service_->GetTask(task_id));
 }
 
 TEST_F(BrowserActuatorActorTaskDelegateTest,
        AutofillSuggestionsDialogDeclinesAndStopsTask) {
   TaskId task_id = CreateTaskAndRecordStateChanges();
+  base::HistogramTester histograms;
   base::test::TestFuture<
       webui::mojom::SelectAutofillSuggestionsDialogResponsePtr>
       future;
@@ -232,12 +244,16 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   EXPECT_EQ(response->result->get_error_reason(),
             webui::mojom::SelectAutofillSuggestionsDialogErrorReason::
                 kDialogPromiseNoSubscriber);
+  histograms.ExpectUniqueSample(
+      "Actor.Transport.UnsupportedDialogRequest",
+      UnsupportedTransportDialogRequest::kAutofillSuggestions, 1);
   ExpectTaskStoppedWithChromeFailure();
 }
 
 TEST_F(BrowserActuatorActorTaskDelegateTest,
        GmailOtpOptInDialogDeclinesAndStopsTask) {
   TaskId task_id = CreateTaskAndRecordStateChanges();
+  base::HistogramTester histograms;
   base::test::TestFuture<webui::mojom::GmailOtpOptInResultPtr> future;
 
   delegate_->RequestToShowGmailOtpOptInDialog(task_id, future.GetCallback());
@@ -249,12 +265,16 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   ASSERT_TRUE(result->is_error_reason());
   EXPECT_EQ(result->get_error_reason(),
             webui::mojom::GmailOtpErrorReason::kRequestPromiseNoSubscriber);
+  histograms.ExpectUniqueSample(
+      "Actor.Transport.UnsupportedDialogRequest",
+      UnsupportedTransportDialogRequest::kGmailOtpOptIn, 1);
   ExpectTaskStoppedWithChromeFailure();
 }
 
 TEST_F(BrowserActuatorActorTaskDelegateTest,
        GmailOtpConfirmationDialogDeclinesAndStopsTask) {
   TaskId task_id = CreateTaskAndRecordStateChanges();
+  base::HistogramTester histograms;
   base::test::TestFuture<webui::mojom::GmailOtpConfirmationResultPtr> future;
 
   delegate_->RequestToShowGmailOtpConfirmationDialog(
@@ -268,6 +288,9 @@ TEST_F(BrowserActuatorActorTaskDelegateTest,
   ASSERT_TRUE(result->is_error_reason());
   EXPECT_EQ(result->get_error_reason(),
             webui::mojom::GmailOtpErrorReason::kRequestPromiseNoSubscriber);
+  histograms.ExpectUniqueSample(
+      "Actor.Transport.UnsupportedDialogRequest",
+      UnsupportedTransportDialogRequest::kGmailOtpConfirmation, 1);
   ExpectTaskStoppedWithChromeFailure();
 }
 

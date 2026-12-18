@@ -1771,6 +1771,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Actor.Transport.UnsupportedDialogRequest"
+    enum="ActorTransportUnsupportedDialogRequest" expires_after="2027-12-14">
+  <owner>apachaury@google.com</owner>
+  <owner>romanarora@chromium.org</owner>
+  <summary>
+    Records which delegate request (for example credential selection or user
+    confirmation) failed a task started over the actuation transport because the
+    request can't be served over transport yet. Recorded each time such a
+    request fails the task with kChromeFailure, in
+    BrowserActuatorActorTaskDelegate::FailTaskForUnsupportedRequest. Used to
+    decide which requests to support over transport first.
+  </summary>
+</histogram>
+
 <histogram name="Actor.Ui.GlobalTaskIndicator.Nudge.Shown"
     enum="TaskNudgeState" expires_after="2027-09-28">
   <owner>shaktisahu@chromium.org</owner>

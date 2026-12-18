@@ -38,6 +38,22 @@ class AutofillSelectionDialogEventHandler;
 class ToolRequest;
 struct CredentialSelectionChoice;
 
+// A delegate request that can't be served over the actuation transport yet, so
+// it fails the task. Recorded in the
+// "Actor.Transport.UnsupportedDialogRequest" histogram. These values are
+// persisted to logs. Entries should not be renumbered and numeric values
+// should never be reused.
+// LINT.IfChange(ActorTransportUnsupportedDialogRequest)
+enum class UnsupportedTransportDialogRequest {
+  kCredentialSelection = 0,
+  kUserConfirmation = 1,
+  kAutofillSuggestions = 2,
+  kGmailOtpOptIn = 3,
+  kGmailOtpConfirmation = 4,
+  kMaxValue = kGmailOtpConfirmation,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorTransportUnsupportedDialogRequest)
+
 // Handles `ActorTaskDelegate` callbacks (user interventions, confirmation
 // prompts, and task lifecycle hooks) for tasks started over the actuation
 // transport.
@@ -100,11 +116,15 @@ class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
 
  private:
   // Fails a task whose delegate request cannot be served over transport yet.
-  // Posts a task that stops the task with `kChromeFailure` and then runs
-  // `respond`, which runs the request's callback with a decline response.
-  // Posting keeps the requesting tool from being re-entered or destroyed while
-  // it is still on the stack.
-  void FailTaskForUnsupportedRequest(TaskId task_id, base::OnceClosure respond);
+  // Logs `request` to the journal and to the
+  // "Actor.Transport.UnsupportedDialogRequest" histogram, then posts a task
+  // that stops the task with `kChromeFailure` and then runs `respond`, which
+  // runs the request's callback with a decline response. Posting keeps the
+  // requesting tool from being re-entered or destroyed while it is still on
+  // the stack.
+  void FailTaskForUnsupportedRequest(TaskId task_id,
+                                     UnsupportedTransportDialogRequest request,
+                                     base::OnceClosure respond);
   void StopTaskAndRespond(TaskId task_id, base::OnceClosure respond);
   void PostDeclineCredentialSelection(TaskId task_id,
                                       CredentialSelectedCallback callback);

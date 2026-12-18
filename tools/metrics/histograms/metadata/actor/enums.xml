@@ -562,6 +562,18 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/actor/task_ui/actor_task_ui_metrics.h:ActorTaskUiUserRequestKind) -->
 
+<!-- LINT.IfChange(ActorTransportUnsupportedDialogRequest) -->
+
+<enum name="ActorTransportUnsupportedDialogRequest">
+  <int value="0" label="CredentialSelection"/>
+  <int value="1" label="UserConfirmation"/>
+  <int value="2" label="AutofillSuggestions"/>
+  <int value="3" label="GmailOtpOptIn"/>
+  <int value="4" label="GmailOtpConfirmation"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/actor/transport/browser_actuator_actor_task_delegate.h:ActorTransportUnsupportedDialogRequest) -->
+
 <!-- LINT.IfChange(ActorUiTabControllerError) -->
 
 <enum name="ActorUiTabControllerError">
