@@ -10,7 +10,9 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +23,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -127,22 +130,46 @@ public class LiveBackgroundTabTest {
                         PLACEHOLDER_TAB_ID,
                         /* originalTabIndex= */ TabModel.INVALID_TAB_INDEX);
 
-        TabGroupId placeholderGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
         TabState placeholderState = new TabState();
         placeholderState.contentsState = mPlaceholderContentsState;
-        placeholderState.tabGroupId = placeholderGroupId;
+        placeholderState.tabGroupId = null;
         placeholderState.isPinned = true;
 
         Tab attached = mLiveBackgroundTab.attachTab(mTabModel, 2, placeholderState);
 
         assertSame(mTab, attached);
-        verify(mTab).setTabGroupId(placeholderGroupId);
         assertNull(placeholderState.contentsState);
-        verify(mTabModel).pinTab(TAB_ID, /* showUngroupDialog= */ false);
-        verify(mTabModel).moveTab(TAB_ID, 2);
-        verify(mTabModel)
+        InOrder order = inOrder(mTab, mTabModel);
+        order.verify(mTab).setTabGroupId(null);
+        order.verify(mTab).setIsPinned(true);
+        order.verify(mTabModel)
                 .addTab(mTab, 2, TabLaunchType.FROM_RESTORE, TabCreationState.LIVE_IN_BACKGROUND);
+        verify(mTabModel, never()).pinTab(anyInt(), anyBoolean());
+        verify(mTabModel, never()).moveTab(anyInt(), anyInt());
         verify(mPool).removeTabById(TAB_ID);
+    }
+
+    @Test
+    public void testAttachTab_groupedPlaceholder_unpinsBeforeAdd() {
+        mLiveBackgroundTab =
+                new LiveBackgroundTab(
+                        mPool,
+                        mTab,
+                        PLACEHOLDER_TAB_ID,
+                        /* originalTabIndex= */ TabModel.INVALID_TAB_INDEX);
+
+        TabGroupId placeholderGroupId = TabGroupId.fromRawToken(new Token(3L, 4L));
+        TabState placeholderState = new TabState();
+        placeholderState.tabGroupId = placeholderGroupId;
+        placeholderState.isPinned = false;
+
+        mLiveBackgroundTab.attachTab(mTabModel, 2, placeholderState);
+
+        InOrder order = inOrder(mTab, mTabModel);
+        order.verify(mTab).setIsPinned(false);
+        order.verify(mTab).setTabGroupId(placeholderGroupId);
+        order.verify(mTabModel)
+                .addTab(mTab, 2, TabLaunchType.FROM_RESTORE, TabCreationState.LIVE_IN_BACKGROUND);
     }
 
     @Test

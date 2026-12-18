@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.actor.background_tabs;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -90,7 +91,7 @@ public class ColdBackgroundTabTest {
         TabState placeholderState = new TabState();
         placeholderState.contentsState = mPlaceholderContentsState;
         placeholderState.tabGroupId = placeholderGroupId;
-        placeholderState.isPinned = true;
+        placeholderState.isPinned = false;
 
         ColdBackgroundTab tab =
                 new ColdBackgroundTab(
@@ -110,7 +111,7 @@ public class ColdBackgroundTabTest {
 
         assertEquals(mTab, attachedTab);
         assertEquals(placeholderGroupId, mBackgroundTabState.tabGroupId);
-        assertTrue(mBackgroundTabState.isPinned);
+        assertFalse(mBackgroundTabState.isPinned);
         verify(mBackgroundTabPool).removeTabById(ORIGINAL_TAB_ID);
         verify(mTabCreator)
                 .createFrozenTab(
@@ -119,6 +120,34 @@ public class ColdBackgroundTabTest {
                         eq(DESTINATION_INDEX),
                         eq(TabLaunchType.FROM_RESTORE));
         assertNull(placeholderState.contentsState);
+    }
+
+    @Test
+    public void testAttachTab_pinnedPlaceholder_dropsBackgroundGroup() {
+        mBackgroundTabState.tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
+        TabState placeholderState = new TabState();
+        placeholderState.contentsState = mPlaceholderContentsState;
+        placeholderState.tabGroupId = null;
+        placeholderState.isPinned = true;
+
+        ColdBackgroundTab tab =
+                new ColdBackgroundTab(
+                        mBackgroundTabPool,
+                        ORIGINAL_TAB_ID,
+                        mBackgroundTabState,
+                        PLACEHOLDER_TAB_ID);
+
+        when(mTabCreator.createFrozenTab(
+                        any(),
+                        eq(ORIGINAL_TAB_ID),
+                        eq(DESTINATION_INDEX),
+                        eq(TabLaunchType.FROM_RESTORE)))
+                .thenReturn(mTab);
+
+        tab.attachTab(mTabModel, DESTINATION_INDEX, placeholderState);
+
+        assertNull(mBackgroundTabState.tabGroupId);
+        assertTrue(mBackgroundTabState.isPinned);
     }
 
     @Test

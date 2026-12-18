@@ -82,9 +82,7 @@ public class ColdBackgroundTab implements BackgroundPoolTab {
 
     private static void transferPlaceholderMetadata(
             TabState targetState, TabState placeholderState) {
-        if (placeholderState.tabGroupId != null) {
-            targetState.tabGroupId = placeholderState.tabGroupId;
-        }
+        targetState.tabGroupId = placeholderState.tabGroupId;
         targetState.isPinned = placeholderState.isPinned;
     }
 }

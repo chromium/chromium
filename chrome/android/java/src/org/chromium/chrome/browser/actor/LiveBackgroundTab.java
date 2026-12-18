@@ -120,23 +120,20 @@ public class LiveBackgroundTab implements BackgroundPoolTab {
         tabModel.addTab(
                 mTab, index, TabLaunchType.FROM_RESTORE, TabCreationState.LIVE_IN_BACKGROUND);
 
-        if (placeholderTabState != null && placeholderTabState.isPinned) {
-            tabModel.pinTab(mTab.getId(), /* showUngroupDialog= */ false);
-            tabModel.moveTab(mTab.getId(), index);
-        }
-
         return mTab;
     }
 
     /**
-     * Symmetrically transfers grouping metadata from a placeholder TabState to this live Tab.
-     *
-     * <p>Note: Pinned status is not transferred here because for a live {@link Tab}, pinned state
-     * is maintained by the {@link TabModel} and must be applied via {@link TabModel#pinTab(int,
-     * boolean)} after the tab has been added to the model.
+     * Transfers grouping and pinned metadata from the placeholder TabState to this live Tab before
+     * it is added to the TabModel, clearing the mutually exclusive property first so observers
+     * never see a tab as both pinned and grouped.
      */
     private static void transferPlaceholderMetadata(Tab targetTab, TabState placeholderState) {
-        if (placeholderState.tabGroupId != null) {
+        if (placeholderState.isPinned) {
+            targetTab.setTabGroupId(null);
+            targetTab.setIsPinned(true);
+        } else {
+            targetTab.setIsPinned(false);
             targetTab.setTabGroupId(placeholderState.tabGroupId);
         }
     }
