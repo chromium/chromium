@@ -86,7 +86,7 @@ bool ContextualCueInfobarDelegate::Create(web::WebState* web_state,
     return false;
   }
 
-  // TODO(crbug.com/559227915): Refactor the output of ContextualCueingTabHelper
+  // TODO(crbug.com/598584020): Refactor the output of ContextualCueingTabHelper
   // to expose a cleaner model object with generic fields (title, action_text,
   // subtitle, prompt) instead of exposing Optimization Guide proto internals.
   const auto& anchored_cue = cue.anchored_message_cue();
@@ -107,7 +107,7 @@ bool ContextualCueInfobarDelegate::Create(web::WebState* web_state,
     return false;
   }
 
-  // TODO(crbug.com/559227915): Move FET presentation gating out of delegate
+  // TODO(crbug.com/598590892): Move FET presentation gating out of delegate
   // creation into ContextualCueingTabHelper.
   // Atomically check Feature Engagement Tracker triggering conditions and
   // rate limits. If FET rejects the promo, do not display the banner.

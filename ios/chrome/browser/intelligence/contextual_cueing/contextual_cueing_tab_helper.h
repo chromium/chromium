@@ -396,7 +396,7 @@ class ContextualCueingTabHelper
   std::optional<PageClassificationResult> page_classification_result_;
   // The top eligible category type determined for the current page.
   std::optional<page_content_annotations::CategoryType> active_category_type_;
-  // TODO(crbug.com/559227915): Replace
+  // TODO(crbug.com/598584020): Replace
   // `optimization_guide::proto::ContextualCue` with a dedicated model struct
   // holding only the validated fields required for UI presentation and cap
   // tracking. The contextual cue proto payload returned from server model
