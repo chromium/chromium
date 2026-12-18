@@ -4329,4 +4329,10 @@
   <message name="IDS_SETTINGS_VOICE_FEATURES_SETTING_SUBLABEL" translateable="false" desc="Sublabel for the Voice features setting entry point in Settings > AI page.">
     Use your voice to browse or generate polished text
   </message>
+  <message name="IDS_SETTINGS_TTC_SECTION_HEADER" translateable="false" desc="Header for the TTC section in Voice features settings page.">
+    TTC
+  </message>
+  <message name="IDS_SETTINGS_TTC_SECTION_DESCRIPTION" translateable="false" desc="Description for the TTC section in Voice features settings page.">
+    Helps you get things done with your voice
+  </message>
 </grit-part>

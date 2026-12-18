@@ -45,6 +45,7 @@ suite('VoiceFeaturesPage', function() {
       settingsRefresh2026: '',
       showAiPage: true,
       showVoiceFeaturesPage: true,
+      showTtcControl: true,
       showDictationControl: true,
       showDictationOnDeviceSetting: false,
     });
@@ -64,6 +65,27 @@ suite('VoiceFeaturesPage', function() {
   teardown(function() {
     loadTimeData.overrideValues({settingsRefresh2026: ''});
     document.documentElement.toggleAttribute('settings-refresh-2026', false);
+  });
+
+  test('BothSectionsShownWhenBothEnabled', () => {
+    assertTrue(isVisible(page.shadowRoot.querySelector('#ttcSection')));
+    assertTrue(isVisible(page.shadowRoot.querySelector('#dictationSection')));
+  });
+
+  test('OnlyDictationSectionShownWhenTtcDisabled', async () => {
+    loadTimeData.overrideValues({showTtcControl: false});
+    await createPage();
+
+    assertFalse(!!page.shadowRoot.querySelector('#ttcSection'));
+    assertTrue(isVisible(page.shadowRoot.querySelector('#dictationSection')));
+  });
+
+  test('TtcLearnMoreShown', () => {
+    const learnMore =
+        page.shadowRoot.querySelector<HTMLAnchorElement>('#ttcLearnMoreLabel');
+    assertTrue(!!learnMore);
+    assertTrue(isVisible(learnMore));
+    assertEquals('https://www.google.com/', learnMore.href);
   });
 
   test('DictationLearnMoreShown', () => {
@@ -92,6 +114,7 @@ suite('VoiceFeaturesPage', function() {
     document.body.appendChild(page);
     await microtasksFinished();
 
+    assertTrue(isVisible(page.shadowRoot.querySelector('#ttcSection')));
     assertNull(page.shadowRoot.querySelector('#dictationSection'));
     assertEquals(0, dictationBrowserProxy.getCallCount('getDictationShortcut'));
   });

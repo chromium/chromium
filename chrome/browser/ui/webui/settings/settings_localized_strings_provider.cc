@@ -515,6 +515,8 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
       {"voiceFeaturesSettingLabel", IDS_SETTINGS_VOICE_FEATURES_SETTING_LABEL},
       {"voiceFeaturesSettingSublabel",
        IDS_SETTINGS_VOICE_FEATURES_SETTING_SUBLABEL},
+      {"ttcSectionHeader", IDS_SETTINGS_TTC_SECTION_HEADER},
+      {"ttcSectionDescription", IDS_SETTINGS_TTC_SECTION_DESCRIPTION},
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
       {"onDeviceAiEnabledLabel",
        IDS_SETTINGS_SYSTEM_FEATURE_ON_DEVICE_AI_ENABLED_LABEL},

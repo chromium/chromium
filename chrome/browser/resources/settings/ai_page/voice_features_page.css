@@ -18,3 +18,7 @@
   margin-bottom: 8px;
   margin-top: 4px;
 }
+
+.section + .section {
+  margin-top: 16px;
+}

@@ -649,6 +649,7 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
                           ai_visibility.show_dictation_page);
   html_source->AddBoolean("showVoiceFeaturesPage",
                           ai_visibility.show_voice_features_page);
+  html_source->AddBoolean("showTtcControl", ai_visibility.show_ttc_control);
 
   html_source->AddString("aiSuggestionsHelpCenterArticleLink",
                          contextual_cueing::kHelpCenterArticleLink.Get());

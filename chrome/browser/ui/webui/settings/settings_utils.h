@@ -133,6 +133,7 @@ struct AiPageVisibility {
   bool show_dictation_on_device_setting = false;
   bool show_dictation_page = false;
   bool show_voice_features_page = false;
+  bool show_ttc_control = false;
   bool enable_ai_mode_search_setting = false;
   bool show_agents_settings = false;
   bool show_ai_features_section = false;

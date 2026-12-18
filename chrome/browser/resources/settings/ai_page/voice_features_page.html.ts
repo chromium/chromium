@@ -13,6 +13,19 @@ export function getHtml(this: SettingsVoiceFeaturesPageElement) {
 <settings-subpage page-title="$i18n{voiceFeaturesSettingLabel}"
     route-path="${this.routePath}"
     class="${this.settingsRefresh2026Enabled_ ? 'multi-card' : ''}">
+  ${this.showTtcControl_ ? html`
+    <div id="ttcSection" class="section">
+      <h2 class="cr-title-text">$i18n{ttcSectionHeader}</h2>
+      <div class="cr-secondary-text section-description">
+        $i18n{ttcSectionDescription}
+        <!-- TODO(b/588446594): Link to TTC's own help article. -->
+        <a id="ttcLearnMoreLabel" href="https://www.google.com"
+            aria-description="$i18n{opensInNewTab}" target="_blank">
+          $i18n{learnMore}
+        </a>
+      </div>
+    </div>
+  ` : ''}
   ${this.showDictationControl_ ? html`
     <div id="dictationSection" class="section">
       <h2 class="cr-title-text">$i18n{dictationSettingLabel}</h2>

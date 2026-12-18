@@ -35,6 +35,8 @@ export class SettingsVoiceFeaturesPageElement extends
 
   protected readonly settingsRefresh2026Enabled_: boolean =
       loadTimeData.getString('settingsRefresh2026') !== '';
+  protected readonly showTtcControl_: boolean =
+      loadTimeData.getBoolean('showTtcControl');
   protected readonly showDictationControl_: boolean =
       loadTimeData.getBoolean('showDictationControl');
 

@@ -281,6 +281,7 @@ source_set("impl") {
     "//chrome/browser/subresource_filter",
     "//chrome/browser/sync",
     "//chrome/browser/themes",
+    "//chrome/browser/ttc/core",
     "//chrome/browser/ui:browser_commands",
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui:chrome_pages",

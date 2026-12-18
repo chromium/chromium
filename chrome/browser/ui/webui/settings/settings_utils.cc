@@ -32,6 +32,7 @@
 #include "chrome/browser/subscription_eligibility/subscription_eligibility_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
+#include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -348,6 +349,8 @@ AiPageVisibility GetAiPageVisibility(Profile* profile,
   visibility.show_dictation_on_device_setting =
       dictation_visible &&
       base::FeatureList::IsEnabled(dictation::kDictationOnDeviceSetting);
+  auto* ttc_keyed_service = ttc::TtcKeyedService::Get(profile);
+  const bool ttc_visible = ttc_keyed_service && ttc_keyed_service->IsEnabled();
 
   auto* password_change_service =
       PasswordChangeServiceFactory::GetForProfile(profile);
@@ -378,12 +381,14 @@ AiPageVisibility GetAiPageVisibility(Profile* profile,
   visibility.show_google_search_ai_mode_workspace_control =
       workspace_visible || force_available;
   visibility.show_dictation_control = dictation_visible || force_available;
+  visibility.show_ttc_control = ttc_visible || force_available;
   const bool voice_features_enabled =
       base::FeatureList::IsEnabled(voice::kVoiceFeaturesSettings);
-  visibility.show_dictation_page =
-      visibility.show_dictation_control && !voice_features_enabled;
   visibility.show_voice_features_page =
-      visibility.show_dictation_control && voice_features_enabled;
+      visibility.show_ttc_control ||
+      (visibility.show_dictation_control && voice_features_enabled);
+  visibility.show_dictation_page =
+      visibility.show_dictation_control && !visibility.show_voice_features_page;
 
   visibility.enable_ai_mode_search_setting =
       contextual_tasks::ContextualTasksContextService::
@@ -396,7 +401,7 @@ AiPageVisibility GetAiPageVisibility(Profile* profile,
       force_available || compose_visible || password_change_visible ||
       ai_suggestions_visible || visibility.show_inline_cue_menu_control ||
       skills_visible || indigo_visible || workspace_visible ||
-      dictation_visible;
+      dictation_visible || ttc_visible;
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   // The AI features section is always shown on branded builds (it hosts the On

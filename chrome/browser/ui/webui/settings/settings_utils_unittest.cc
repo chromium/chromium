@@ -668,8 +668,9 @@ TEST(SettingsUtilsTest, GetAiPageVisibilityForceAvailable) {
   EXPECT_TRUE(visibility.show_google_search_ai_mode_workspace_control);
   EXPECT_TRUE(visibility.show_dictation_control);
   EXPECT_FALSE(visibility.show_dictation_on_device_setting);
-  EXPECT_TRUE(visibility.show_dictation_page);
-  EXPECT_FALSE(visibility.show_voice_features_page);
+  EXPECT_FALSE(visibility.show_dictation_page);
+  EXPECT_TRUE(visibility.show_voice_features_page);
+  EXPECT_TRUE(visibility.show_ttc_control);
   EXPECT_TRUE(visibility.show_ai_features_section);
   EXPECT_TRUE(visibility.show_ai_page);
 }
