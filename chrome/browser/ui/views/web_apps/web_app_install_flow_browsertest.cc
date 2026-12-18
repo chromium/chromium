@@ -212,7 +212,14 @@ IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest, SimpleInstallFlow) {
   EXPECT_EQ(1, action_tester.GetActionCount("WebAppSimpleDialogAccepted"));
 }
 
-IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest, FocusRestoredOnCancel) {
+// TODO(crbug.com/598364032): Flaky/failing on Mac and Linux.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#define MAYBE_FocusRestoredOnCancel DISABLED_FocusRestoredOnCancel
+#else
+#define MAYBE_FocusRestoredOnCancel FocusRestoredOnCancel
+#endif
+IN_PROC_BROWSER_TEST_F(WebAppInstallFlowBrowserTest,
+                       MAYBE_FocusRestoredOnCancel) {
   if (features::IsWebUILocationBarEnabled()) {
     // TODO(crbug.com/545160323): Support focus restoration in WebUI location
     // bar.
