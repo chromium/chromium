@@ -63,7 +63,6 @@ bool ReadWin32Header(ConstBufferView image, BufferSource* source) {
 }
 
 // Decides whether |section| (assumed value) is a section that contains code.
-template <class TraitsT>
 bool IsWin32CodeSection(const pe::ImageSectionHeader& section) {
   return (section.characteristics & kCodeCharacteristics) ==
          kCodeCharacteristics;
@@ -276,7 +275,7 @@ bool DisassemblerWin32<TraitsT>::ParseHeader() {
     offset_t end_offset =
         section.file_offset_of_raw_data + section.size_of_raw_data;
     offset_bound = std::max(end_offset, offset_bound);
-    if (IsWin32CodeSection<Traits>(section)) {
+    if (IsWin32CodeSection(section)) {
       has_text_section = true;
     }
   }
@@ -377,7 +376,7 @@ bool DisassemblerWin32<TraitsT>::ParseAndStoreRel32() {
   AddressTranslator::RvaToOffsetCache target_rva_checker(translator_);
 
   for (const pe::ImageSectionHeader& section : sections_) {
-    if (!IsWin32CodeSection<Traits>(section)) {
+    if (!IsWin32CodeSection(section)) {
       continue;
     }
 

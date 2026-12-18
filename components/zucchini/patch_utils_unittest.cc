@@ -123,30 +123,30 @@ TEST(PatchUtilsTest, DecodeVarUInt32Malformed) {
   // written to.
   uint32_t value = kUninit;
 
-  auto TestDecodeVarInt = [&value](const std::vector<uint8_t>& buffer) {
+  auto test_decode_var_int = [&value](const std::vector<uint8_t>& buffer) {
     value = kUninit;
     return DecodeVarUInt(buffer.begin(), buffer.end(), &value);
   };
 
   // Exhausted.
-  EXPECT_EQ(0, TestDecodeVarInt(std::vector<uint8_t>{}));
+  EXPECT_EQ(0, test_decode_var_int(std::vector<uint8_t>{}));
   EXPECT_EQ(kUninit, value);
-  EXPECT_EQ(0, TestDecodeVarInt(std::vector<uint8_t>(4, 128)));
+  EXPECT_EQ(0, test_decode_var_int(std::vector<uint8_t>(4, 128)));
   EXPECT_EQ(kUninit, value);
 
   // Overflow.
-  EXPECT_EQ(0, TestDecodeVarInt(std::vector<uint8_t>(6, 128)));
+  EXPECT_EQ(0, test_decode_var_int(std::vector<uint8_t>(6, 128)));
   EXPECT_EQ(kUninit, value);
-  EXPECT_EQ(0, TestDecodeVarInt({128, 128, 128, 128, 128, 42}));
+  EXPECT_EQ(0, test_decode_var_int({128, 128, 128, 128, 128, 42}));
   EXPECT_EQ(kUninit, value);
 
   // Following are pathological cases that are not handled for simplicity,
   // hence decoding is expected to be successful.
-  EXPECT_NE(0, TestDecodeVarInt({128, 128, 128, 128, 16}));
+  EXPECT_NE(0, test_decode_var_int({128, 128, 128, 128, 16}));
   EXPECT_EQ(0U, value);
-  EXPECT_NE(0, TestDecodeVarInt({128, 128, 128, 128, 32}));
+  EXPECT_NE(0, test_decode_var_int({128, 128, 128, 128, 32}));
   EXPECT_EQ(0U, value);
-  EXPECT_NE(0, TestDecodeVarInt({128, 128, 128, 128, 64}));
+  EXPECT_NE(0, test_decode_var_int({128, 128, 128, 128, 64}));
   EXPECT_EQ(0U, value);
 }
 
@@ -154,21 +154,21 @@ TEST(PatchUtilsTest, DecodeVarUInt64Malformed) {
   constexpr uint64_t kUninit = static_cast<uint64_t>(-1);
 
   uint64_t value = kUninit;
-  auto TestDecodeVarInt = [&value](const std::vector<uint8_t>& buffer) {
+  auto test_decode_var_int = [&value](const std::vector<uint8_t>& buffer) {
     value = kUninit;
     return DecodeVarUInt(buffer.begin(), buffer.end(), &value);
   };
 
   // Exhausted.
-  EXPECT_EQ(0, TestDecodeVarInt(std::vector<uint8_t>{}));
+  EXPECT_EQ(0, test_decode_var_int(std::vector<uint8_t>{}));
   EXPECT_EQ(kUninit, value);
-  EXPECT_EQ(0, TestDecodeVarInt(std::vector<uint8_t>(9, 128)));
+  EXPECT_EQ(0, test_decode_var_int(std::vector<uint8_t>(9, 128)));
   EXPECT_EQ(kUninit, value);
 
   // Overflow.
-  EXPECT_EQ(0, TestDecodeVarInt(std::vector<uint8_t>(10, 128)));
+  EXPECT_EQ(0, test_decode_var_int(std::vector<uint8_t>(10, 128)));
   EXPECT_EQ(kUninit, value);
-  EXPECT_EQ(0, TestDecodeVarInt(
+  EXPECT_EQ(0, test_decode_var_int(
                    {128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 42}));
   EXPECT_EQ(kUninit, value);
 }

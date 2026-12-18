@@ -434,7 +434,7 @@ template <class TraitsT>
 std::vector<ReferenceGroup> DisassemblerElfIntel<TraitsT>::MakeReferenceGroups()
     const {
   return {
-      {ReferenceTypeTraits{sizeof(TraitsT::Elf_Rel::r_offset), TypeTag(kReloc),
+      {ReferenceTypeTraits{sizeof(Traits::Elf_Rel::r_offset), TypeTag(kReloc),
                            PoolTag(kReloc)},
        &DisassemblerElfIntel<TraitsT>::MakeReadRelocs,
        &DisassemblerElfIntel<TraitsT>::MakeWriteRelocs},
@@ -467,7 +467,7 @@ void DisassemblerElfIntel<TraitsT>::ParseExecSection(
   ConstBufferView region(UNSAFE_TODO(image.begin() + section.sh_offset),
                          section.sh_size);
   Abs32GapFinder gap_finder(image, region, abs32_locations, kAbs32Width);
-  typename TraitsT::Rel32FinderUse rel_finder(image, translator);
+  typename Traits::Rel32FinderUse rel_finder(image, translator);
   // Iterate over gaps between abs32 references, to avoid collision.
   while (gap_finder.FindNext()) {
     rel_finder.SetRegion(gap_finder.GetGap());
@@ -497,7 +497,7 @@ std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TraitsT>::MakeReadAbs32(
   // TODO(huangs): Don't use Abs32RvaExtractorWin32 here; use new class that
   // caters to different ELF architectures.
   Abs32RvaExtractorWin32 abs_rva_extractor(
-      this->image(), AbsoluteAddress(TraitsT::kBitness, kElfImageBase),
+      this->image(), AbsoluteAddress(Traits::kBitness, kElfImageBase),
       this->abs32_locations(), lo, hi);
   return std::make_unique<Abs32ReaderWin32>(std::move(abs_rva_extractor),
                                             this->translator());
@@ -507,7 +507,7 @@ template <class TraitsT>
 std::unique_ptr<ReferenceWriter> DisassemblerElfIntel<TraitsT>::MakeWriteAbs32(
     MutableBufferView image) {
   return std::make_unique<Abs32WriterWin32>(
-      image, AbsoluteAddress(TraitsT::kBitness, kElfImageBase),
+      image, AbsoluteAddress(Traits::kBitness, kElfImageBase),
       this->translator());
 }
 
@@ -615,7 +615,7 @@ template <class AddrTraits>
 std::unique_ptr<ReferenceReader> DisassemblerElfArm<TraitsT>::MakeReadRel32(
     offset_t lower,
     offset_t upper) {
-  static_assert(AddrTraits::kAddrType < TraitsT::Rel32Translator::kNumAddrType,
+  static_assert(AddrTraits::kAddrType < Traits::Rel32Translator::kNumAddrType,
                 "AddrTraits::kAddrType must be backed by "
                 "rel32_locations_table_.");
   this->ParseAndStoreRel32();
