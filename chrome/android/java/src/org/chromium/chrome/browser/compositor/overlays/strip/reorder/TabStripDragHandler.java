@@ -314,6 +314,8 @@ public class TabStripDragHandler extends TabDragHandlerBase {
     @Override
     public void destroy() {
         super.destroy();
+        mHandler.removeCallbacks(mOnDragExitRunnable);
+        mHandler.removeCallbacks(mOnDragEndRunnable);
         if (mMultiThumbnailCardProvider != null) {
             mMultiThumbnailCardProvider.destroy();
             mMultiThumbnailCardProvider = null;

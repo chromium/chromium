@@ -1272,6 +1272,47 @@ public class TabStripDragHandlerTest {
                         .hasCallbacks(mSourceInstance.getOnDragEndRunnableForTesting()));
     }
 
+    @Test
+    public void testDestroy_removesPendingOnDragExitRunnable() {
+        startDragAction(DragType.SINGLE_TAB);
+        mSourceInstance.onDrag(
+                mTabsToolbarView,
+                mockDragEvent(DragEvent.ACTION_DRAG_STARTED, POS_X, mPosY, DragType.SINGLE_TAB));
+        assertTrue(
+                "#onDragExit runnable should be posted.",
+                mSourceInstance
+                        .getHandlerForTesting()
+                        .hasCallbacks(mSourceInstance.getOnDragExitRunnableForTesting()));
+
+        mSourceInstance.destroy();
+        assertFalse(
+                "#onDragExit runnable should be removed on destroy.",
+                mSourceInstance
+                        .getHandlerForTesting()
+                        .hasCallbacks(mSourceInstance.getOnDragExitRunnableForTesting()));
+    }
+
+    @Test
+    public void testDestroy_removesPendingOnDragEndRunnable() {
+        new DragEventInvoker(DragType.SINGLE_TAB)
+                .dragExit(mSourceInstance)
+                .dragEnter(mDestInstance)
+                .verifyNotifyChromeHandledDrop(/* didChromeHandleDrop= */ false)
+                .end(/* res= */ true);
+        assertTrue(
+                "#onDragEnd runnable should be posted.",
+                mSourceInstance
+                        .getHandlerForTesting()
+                        .hasCallbacks(mSourceInstance.getOnDragEndRunnableForTesting()));
+
+        mSourceInstance.destroy();
+        assertFalse(
+                "#onDragEnd runnable should be removed on destroy.",
+                mSourceInstance
+                        .getHandlerForTesting()
+                        .hasCallbacks(mSourceInstance.getOnDragEndRunnableForTesting()));
+    }
+
     private void doTestOnDragDropInStripSource(boolean isGroupDrag) {
         String resultHistogram =
                 String.format(

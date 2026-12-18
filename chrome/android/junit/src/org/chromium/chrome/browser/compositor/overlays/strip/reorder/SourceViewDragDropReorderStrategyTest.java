@@ -32,6 +32,7 @@ import org.mockito.Mockito;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutGroupTitle;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTab;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutView;
 import org.chromium.chrome.browser.compositor.overlays.strip.reorder.ReorderDelegate.ReorderType;
@@ -91,6 +92,7 @@ public class SourceViewDragDropReorderStrategyTest extends ReorderStrategyTestBa
     private void setupForTabDrag() {
         mInteractingTab = buildStripTab(TAB_ID1, 0);
         mTabForInteractingView = (MockTab) mModel.getTabById(TAB_ID1);
+        mStripViews = new StripLayoutView[] {mInteractingTab};
 
         when(mTabStrategy.getInteractingView()).thenReturn(mInteractingTab);
     }
@@ -100,6 +102,7 @@ public class SourceViewDragDropReorderStrategyTest extends ReorderStrategyTestBa
         mTabForInteractingView = (MockTab) mModel.getTabById(TAB_ID1);
         mOtherSelectedTab = buildStripTab(TAB_ID2, 1);
         mStripTabs = new StripLayoutTab[] {mInteractingTab, mOtherSelectedTab};
+        mStripViews = new StripLayoutView[] {mInteractingTab, mOtherSelectedTab};
 
         when(mModel.isTabMultiSelected(TAB_ID1)).thenReturn(true);
         when(mModel.isTabMultiSelected(TAB_ID2)).thenReturn(true);
@@ -113,6 +116,10 @@ public class SourceViewDragDropReorderStrategyTest extends ReorderStrategyTestBa
         mStripTabs =
                 new StripLayoutTab[] {
                     buildStripTab(TAB_ID1, 0), buildStripTab(TAB_ID2, 0), buildStripTab(TAB_ID3, 0)
+                };
+        mStripViews =
+                new StripLayoutView[] {
+                    mInteractingGroupTitle, mStripTabs[0], mStripTabs[1], mStripTabs[2]
                 };
 
         mockTabGroup(GROUP_ID1, mModel.getTabById(TAB_ID1));
@@ -212,6 +219,56 @@ public class SourceViewDragDropReorderStrategyTest extends ReorderStrategyTestBa
                         eq(mInteractingTab),
                         eq(new PointF(END_X, 0f)));
         verifyNoMoreInteractions(mTabStrategy);
+    }
+
+    @Test
+    public void testUpdateReorder_dragOntoStrip_viewNotInStrip() {
+        setupForTabDrag();
+        when(mTabStripDragHandler.startTabDragAction(
+                        any(),
+                        eq(mTabForInteractingView),
+                        eq(DRAG_START_POINT),
+                        anyFloat(),
+                        anyFloat()))
+                .thenReturn(true);
+        mStrategy.startReorderMode(
+                mStripViews, mStripTabs, mGroupTitles, mInteractingTab, DRAG_START_POINT);
+
+        mStrategy.updateReorderPosition(
+                new StripLayoutView[0],
+                new StripLayoutGroupTitle[0],
+                new StripLayoutTab[0],
+                END_X,
+                DELTA_X,
+                ReorderType.DRAG_ONTO_STRIP);
+
+        verify(mTabStrategy, never()).startReorderMode(any(), any(), any(), any(), any());
+        verify(mStripUpdateDelegate, never()).setCompositorButtonsVisible(anyBoolean());
+        verify(mStripUpdateDelegate, never()).resizeTabStrip(any(), anyBoolean());
+    }
+
+    @Test
+    public void testUpdateReorder_dragOutOfStrip_viewNotInStrip() {
+        setupForGroupDrag();
+        when(mTabStripDragHandler.startGroupDragAction(
+                        any(), eq(GROUP_ID1), eq(DRAG_START_POINT), anyFloat(), anyFloat()))
+                .thenReturn(true);
+        mStrategy.startReorderMode(
+                mStripViews, mStripTabs, mGroupTitles, mInteractingGroupTitle, DRAG_START_POINT);
+
+        // Dragged group was removed before delayed DRAG_OUT_OF_STRIP fires.
+        mStrategy.updateReorderPosition(
+                new StripLayoutView[0],
+                new StripLayoutGroupTitle[0],
+                new StripLayoutTab[0],
+                END_X,
+                DELTA_X,
+                ReorderType.DRAG_OUT_OF_STRIP);
+
+        verify(mGroupStrategy, never()).startReorderMode(any(), any(), any(), any(), any());
+        verify(mGroupStrategy, never()).stopReorderMode(any(), any(), anyBoolean());
+        verify(mStripUpdateDelegate, never()).setCompositorButtonsVisible(anyBoolean());
+        verify(mStripUpdateDelegate, never()).resizeTabStrip(any(), anyBoolean());
     }
 
     @Test

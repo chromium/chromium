@@ -5750,6 +5750,26 @@ public class StripLayoutHelperTest {
     }
 
     @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testDragExit_afterOnlyDraggedTabRemoved() {
+        // Start dragging the only tab before the source strip gets a drag enter event.
+        initializeTest(/* tabIndex= */ 0, /* numTabs= */ 1);
+        setTabStripDragHandlerMock();
+        setupDragDropState();
+        StripLayoutTab draggedTab = mStripLayoutHelper.getStripLayoutTabsForTesting()[0];
+        mStripLayoutHelper.startDragAndDropTabForTesting(draggedTab, DRAG_START_POINT);
+
+        // The tab is reparented to another window, then the posted #onDragExit runs.
+        Tab tab = mModel.getTabAt(0);
+        mModel.closeTabs(TabClosureParams.closeTabs(List.of(tab)).build());
+        mStripLayoutHelper.tabClosed(tab);
+        mStripLayoutHelper.handleDragExit(
+                /* isSourceStrip= */ true, /* draggedTabIncognito= */ false);
+
+        assertEquals(0, mStripLayoutHelper.getStripLayoutTabsForTesting().length);
+    }
+
+    @Test
     @Feature("Pinned Tabs")
     public void testGetTabIndexForTabDrop_DropPinnedTabOverUnpinnedTab() {
         // Setup with 3 tabs.

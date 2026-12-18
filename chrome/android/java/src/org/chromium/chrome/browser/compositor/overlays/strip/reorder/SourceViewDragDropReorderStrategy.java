@@ -153,6 +153,7 @@ class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
             //  drag shadow's position in this case, which we should be able to do here with the
             //  provided touch point.
             assumeNonNull(mViewBeingDragged);
+            if (!isViewInStrip(stripViews, mViewBeingDragged)) return;
             mActiveSubStrategy.startReorderMode(
                     stripViews, stripTabs, groupTitles, mViewBeingDragged, new PointF(endX, 0f));
         } else if (reorderType == ReorderType.DRAG_WITHIN_STRIP) {
@@ -165,6 +166,7 @@ class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
         } else if (reorderType == ReorderType.DRAG_OUT_OF_STRIP) {
             if (!mActiveSubStrategy.mInProgress) {
                 assumeNonNull(mViewBeingDragged);
+                if (!isViewInStrip(stripViews, mViewBeingDragged)) return;
                 // This is possible if reorder mode was delayed to show a context menu. The next
                 // tab selection requires some initial state, so temporarily start reorder mode
                 // here if needed.
@@ -210,6 +212,13 @@ class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
 
     boolean isReorderingTab() {
         return mActiveSubStrategy == mTabSubStrategy || mActiveSubStrategy == mMultiTabSubStrategy;
+    }
+
+    private static boolean isViewInStrip(StripLayoutView[] stripViews, StripLayoutView targetView) {
+        for (StripLayoutView view : stripViews) {
+            if (view == targetView) return true;
+        }
+        return false;
     }
 
     private void removeViewOutOfStrip(StripLayoutView draggedView) {

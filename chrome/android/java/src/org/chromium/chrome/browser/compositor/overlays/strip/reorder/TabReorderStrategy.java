@@ -79,13 +79,16 @@ public class TabReorderStrategy extends ReorderStrategyBase {
             StripLayoutGroupTitle[] stripGroupTitles,
             StripLayoutView interactingView,
             PointF startPoint) {
+        mInteractingTab = (StripLayoutTab) interactingView;
+        mOriginIndex = StripLayoutUtils.findIndexForTab(stripTabs, mInteractingTab.getTabId());
+        // A delayed drag event (e.g. the posted TabStripDragHandler#onDragExit) can arrive after
+        // the tab was reparented or closed, so there is nothing left to reorder.
+        if (mOriginIndex == TabModel.INVALID_TAB_INDEX) return;
+
         // TODO(crbug.com/394945056): Investigate moving to avoid re-emitting when dragging out,
         //  then back onto the source tab strip.
         RecordUserAction.record("MobileToolbarStartReorderTab");
-        mInteractingTab = (StripLayoutTab) interactingView;
         interactingView.setIsForegrounded(/* isForegrounded= */ true);
-
-        mOriginIndex = StripLayoutUtils.findIndexForTab(stripTabs, mInteractingTab.getTabId());
 
         // 1. Select this tab so that it is always in the foreground.
         TabModelUtils.setIndex(

@@ -9,6 +9,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.isNotNull;
@@ -189,6 +190,21 @@ public class TabReorderStrategyTest extends ReorderStrategyTestBase {
         assertEquals(
                 HapticFeedbackConstants.LONG_PRESS,
                 Shadows.shadowOf(mContainerView).lastHapticFeedbackPerformed());
+    }
+
+    @Test
+    public void testStartReorder_tabNotInStrip() {
+        // A delayed drag event can restart reorder after the tab left the strip.
+        mStrategy.startReorderMode(
+                new StripLayoutView[0],
+                new StripLayoutTab[0],
+                new StripLayoutGroupTitle[0],
+                mUngroupedTab2,
+                DRAG_START_POINT);
+
+        assertEquals("Selection should not change.", 0, mModel.index());
+        verify(mScrollDelegate, never()).setReorderStartMargin(anyFloat());
+        verify(mAnimationHost, never()).startAnimations(anyList(), isNull());
     }
 
     /**
