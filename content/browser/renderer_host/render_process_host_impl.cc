@@ -309,7 +309,7 @@
 #include "content/browser/renderer_host/p2p/socket_dispatcher_host.h"
 #endif  // BUILDFLAG(IS_P2P_ENABLED)
 
-#if BUILDFLAG(ENABLE_VRP_FLAGS)
+#if BUILDFLAG(ENABLE_VRP_FLAGS) && !BUILDFLAG(IS_ANDROID)
 #include "components/vrp_flags/vrp_flags.h"
 #endif
 
@@ -3996,7 +3996,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
 #if BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS)
       switches::kDisableDevShmUsage,
 #endif
-#if BUILDFLAG(ENABLE_VRP_FLAGS)
+#if BUILDFLAG(ENABLE_VRP_FLAGS) && !BUILDFLAG(IS_ANDROID)
       vrp_flags::switches::kVrpFlags,
 #endif
 #if BUILDFLAG(IS_MAC)

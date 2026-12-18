@@ -33,6 +33,7 @@ interface VrpFlags {
 
 // Disposition for creating the target victim web contents for cross-renderer
 // exploits.
+[EnableIfNot=is_android]
 enum VictimDisposition {
   // Spawns a new tab in the foreground.
   kSpawnForegroundTab,
@@ -59,6 +60,7 @@ interface VrpFlagsFactory {
   // Spawns a victim renderer process according to `disposition` and connects
   // `receiver` to its VrpFlags implementation. Returns the port number used
   // for the victim site.
+  [EnableIfNot=is_android]
   StartRendererForVrpFlags(
       VictimDisposition disposition,
       pending_receiver<VrpFlags> receiver) => (uint16 port);

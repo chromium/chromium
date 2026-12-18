@@ -1400,7 +1400,11 @@ void NetworkService::CreateURLSessionURLLoaderAndStart(
 #if BUILDFLAG(ENABLE_VRP_FLAGS)
 void NetworkService::GetVrpFlags(GetVrpFlagsCallback callback) {
   mojo::PendingRemote<vrp_flags::mojom::VrpFlags> remote;
-  if (!vrp_flags::IsEnabled()) {
+  // Do not bind when running in-process inside the browser process, where
+  // Browser VRP flags already cover this process.
+  if (!vrp_flags::IsEnabled() || base::CommandLine::ForCurrentProcess()
+                                     ->GetSwitchValueASCII("type")
+                                     .empty()) {
     std::move(callback).Run(std::move(remote));
     return;
   }

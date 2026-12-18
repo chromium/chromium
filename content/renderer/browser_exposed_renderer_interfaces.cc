@@ -37,7 +37,7 @@
 #include "v8/include/v8-isolate.h"
 #include "v8/include/v8-statistics.h"
 
-#if BUILDFLAG(ENABLE_VRP_FLAGS)
+#if BUILDFLAG(ENABLE_VRP_FLAGS) && !BUILDFLAG(IS_ANDROID)
 #include "components/vrp_flags/vrp_flags.h"        // nogncheck
 #include "components/vrp_flags/vrp_flags.mojom.h"  // nogncheck
 #include "components/vrp_flags/vrp_flags_impl.h"   // nogncheck
@@ -251,7 +251,7 @@ void ExposeRendererInterfacesToBrowser(
         base::SingleThreadTaskRunner::GetCurrentDefault());
   }
 
-#if BUILDFLAG(ENABLE_VRP_FLAGS)
+#if BUILDFLAG(ENABLE_VRP_FLAGS) && !BUILDFLAG(IS_ANDROID)
   if (vrp_flags::IsEnabled()) {
     binders->Add<vrp_flags::mojom::VrpFlags>(
         base::BindRepeating(

@@ -4,23 +4,28 @@
 
 #include "content/browser/vrp_flags/vrp_flags_factory_impl.h"
 
-#include "base/logging.h"
 #include "base/no_destructor.h"
-#include "base/strings/stringprintf.h"
+#include "build/build_config.h"
 #include "components/vrp_flags/vrp_flags_impl.h"
 #include "content/browser/gpu/gpu_process_host.h"
-#include "content/browser/vrp_flags/vrp_navigation_throttle.h"
-#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/network_service_instance.h"
-#include "content/public/browser/page_navigator.h"
+#include "content/public/browser/network_service_util.h"
 #include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_process_host.h"
-#include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "services/network/public/mojom/network_service.mojom.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/logging.h"
+#include "base/strings/stringprintf.h"
+#include "content/browser/vrp_flags/vrp_navigation_throttle.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#endif
 
 namespace content {
 
@@ -44,6 +49,11 @@ void VrpFlagsFactoryImpl::BindBrowserVrpFlags(
 
 void VrpFlagsFactoryImpl::BindNetworkVrpFlags(
     mojo::PendingReceiver<vrp_flags::mojom::VrpFlags> receiver) {
+  if (IsInProcessNetworkService()) {
+    receiver.ResetWithReason(
+        0, "Network Service is running in-process; use Browser VRP flags.");
+    return;
+  }
   GetNetworkService()->GetVrpFlags(base::BindOnce(
       [](mojo::PendingReceiver<vrp_flags::mojom::VrpFlags> receiver,
          mojo::PendingRemote<vrp_flags::mojom::VrpFlags> remote) {
@@ -61,6 +71,11 @@ void VrpFlagsFactoryImpl::BindGpuVrpFlags(
     receiver.ResetWithReason(0, "GPU Host is not available.");
     return;
   }
+  if (gpu_host->in_process()) {
+    receiver.ResetWithReason(
+        0, "GPU Service is running in-process; use Browser VRP flags.");
+    return;
+  }
   gpu_host->gpu_service()->GetVrpFlags(base::BindOnce(
       [](mojo::PendingReceiver<vrp_flags::mojom::VrpFlags> receiver,
          mojo::PendingRemote<vrp_flags::mojom::VrpFlags> remote) {
@@ -71,6 +86,7 @@ void VrpFlagsFactoryImpl::BindGpuVrpFlags(
       std::move(receiver)));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 void VrpFlagsFactoryImpl::StartRendererForVrpFlags(
     vrp_flags::mojom::VictimDisposition disposition,
     mojo::PendingReceiver<vrp_flags::mojom::VrpFlags> receiver,
@@ -114,5 +130,6 @@ void VrpFlagsFactoryImpl::StartRendererForVrpFlags(
       target_url, open_disposition, ui::PAGE_TRANSITION_LINK);
   web_contents->OpenURL(params, /*navigation_handle_callback=*/{});
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace content

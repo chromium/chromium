@@ -35,7 +35,7 @@
 #include "content/common/features.h"
 #include "content/public/browser/navigation_handle.h"
 
-#if BUILDFLAG(ENABLE_VRP_FLAGS)
+#if BUILDFLAG(ENABLE_VRP_FLAGS) && !BUILDFLAG(IS_ANDROID)
 #include "components/vrp_flags/vrp_flags.h"
 #include "content/browser/vrp_flags/vrp_navigation_throttle.h"
 #endif
@@ -90,7 +90,7 @@ void NavigationThrottleRegistryImpl::RegisterNavigationThrottles() {
   // NavigationThrottleRunner manages.
   navigation_request_->GetDelegate()->CreateThrottlesForNavigation(*this);
 
-#if BUILDFLAG(ENABLE_VRP_FLAGS)
+#if BUILDFLAG(ENABLE_VRP_FLAGS) && !BUILDFLAG(IS_ANDROID)
   if (vrp_flags::IsEnabled()) {
     VrpNavigationThrottle::MaybeCreateAndAdd(*this);
   }

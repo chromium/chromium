@@ -414,7 +414,7 @@ target(link_target_type, "renderer") {
     configs += [ "//tools/ipc_fuzzer:ipc_fuzzer_config" ]
   }
 
-  if (enable_vrp_flags) {
+  if (enable_vrp_flags && !is_android) {
     deps += [
       "//components/vrp_flags",
       "//components/vrp_flags:mojom",

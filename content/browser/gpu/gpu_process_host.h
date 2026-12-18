@@ -93,6 +93,7 @@ class GpuProcessHost final : public BrowserChildProcessHostDelegate,
   static GpuProcessHost* FromID(int host_id);
   int host_id() const { return host_id_; }
   base::ProcessId process_id() const { return process_id_; }
+  bool in_process() const { return in_process_; }
 
   // What kind of GPU process, e.g. sandboxed or unsandboxed.
   GpuProcessKind kind();

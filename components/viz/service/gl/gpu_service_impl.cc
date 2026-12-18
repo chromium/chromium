@@ -1304,7 +1304,7 @@ void GpuServiceImpl::InduceMemoryInvalidAccess(
 #if BUILDFLAG(ENABLE_VRP_FLAGS)
 void GpuServiceImpl::GetVrpFlags(GetVrpFlagsCallback callback) {
   mojo::PendingRemote<vrp_flags::mojom::VrpFlags> remote;
-  if (!vrp_flags::IsEnabled()) {
+  if (!vrp_flags::IsEnabled() || in_host_process()) {
     std::move(callback).Run(std::move(remote));
     return;
   }

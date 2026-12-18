@@ -5,29 +5,35 @@
 #include "components/vrp_flags/vrp_flags.h"
 
 #include <set>
+#include <string>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/run_loop.h"
-#include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
+#include "build/build_config.h"
 #include "components/vrp_flags/vrp_flags_impl.h"
 #include "content/browser/vrp_flags/vrp_flags_factory_impl.h"
-#include "content/public/browser/web_contents.h"
+#include "content/public/browser/network_service_util.h"
+#include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
-#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "sandbox/policy/switches.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/strings/stringprintf.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/shell/browser/shell.h"
-#include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/host_port_pair.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
-#include "sandbox/policy/switches.h"
 #include "services/network/public/cpp/network_switches.h"
-#include "services/service_manager/public/cpp/interface_provider.h"
+#endif
 
 namespace content {
 
@@ -50,6 +56,7 @@ class VrpFlagsBrowserTest : public ContentBrowserTest {
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     command_line->AppendSwitch(vrp_flags::switches::kVrpFlags);
+#if !BUILDFLAG(IS_ANDROID)
     ASSERT_TRUE(embedded_test_server()->InitializeAndListen());
     command_line->AppendSwitchASCII(
         network::switches::kHostResolverRules,
@@ -57,8 +64,10 @@ class VrpFlagsBrowserTest : public ContentBrowserTest {
             net::HostPortPair::FromURL(embedded_test_server()->base_url())
                 .ToString() +
             ",EXCLUDE localhost");
+#endif
   }
 
+#if !BUILDFLAG(IS_ANDROID)
   void SetUpOnMainThread() override {
     ContentBrowserTest::SetUpOnMainThread();
     embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
@@ -81,6 +90,7 @@ class VrpFlagsBrowserTest : public ContentBrowserTest {
         }));
     embedded_test_server()->StartAcceptingConnections();
   }
+#endif
 
   mojo::Remote<vrp_flags::mojom::VrpFlags> GetRemote() {
     VrpFlagsFactoryImpl::Bind(nullptr, factory_.BindNewPipeAndPassReceiver());
@@ -263,6 +273,18 @@ IN_PROC_BROWSER_TEST_F(VrpFlagsBrowserTest, WriteAttemptedZero) {
 IN_PROC_BROWSER_TEST_F(VrpFlagsBrowserTest, BindGpuVrpFlags) {
   mojo::Remote<vrp_flags::mojom::VrpFlags> remote = GetGpuRemote();
   base::RunLoop run_loop;
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kInProcessGPU) ||
+      base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kSingleProcess)) {
+    remote.set_disconnect_with_reason_handler(base::BindLambdaForTesting(
+        [&](uint32_t custom_reason, const std::string& description) {
+          EXPECT_FALSE(description.empty());
+          run_loop.Quit();
+        }));
+    run_loop.Run();
+    return;
+  }
   remote->GetWriteLocations(base::BindLambdaForTesting(
       [&](const std::vector<uint64_t>& locations, uint64_t value) {
         EXPECT_EQ(locations.size(), 5u);
@@ -274,6 +296,15 @@ IN_PROC_BROWSER_TEST_F(VrpFlagsBrowserTest, BindGpuVrpFlags) {
 IN_PROC_BROWSER_TEST_F(VrpFlagsBrowserTest, BindNetworkVrpFlags) {
   mojo::Remote<vrp_flags::mojom::VrpFlags> remote = GetNetworkRemote();
   base::RunLoop run_loop;
+  if (IsInProcessNetworkService()) {
+    remote.set_disconnect_with_reason_handler(base::BindLambdaForTesting(
+        [&](uint32_t custom_reason, const std::string& description) {
+          EXPECT_FALSE(description.empty());
+          run_loop.Quit();
+        }));
+    run_loop.Run();
+    return;
+  }
   remote->GetWriteLocations(base::BindLambdaForTesting(
       [&](const std::vector<uint64_t>& locations, uint64_t value) {
         EXPECT_EQ(locations.size(), 5u);
@@ -282,6 +313,7 @@ IN_PROC_BROWSER_TEST_F(VrpFlagsBrowserTest, BindNetworkVrpFlags) {
   run_loop.Run();
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 // Verifies spawning a victim renderer in a foreground tab and binding its
 // VrpFlags.
 IN_PROC_BROWSER_TEST_F(VrpFlagsBrowserTest,
@@ -541,5 +573,6 @@ IN_PROC_BROWSER_TEST_F(VrpFlagsBrowserTest, StartRendererForVrpFlags_Iframe) {
       }));
   run_loop.Run();
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace content

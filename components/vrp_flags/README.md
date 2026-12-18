@@ -149,3 +149,30 @@ differentiate between attacker logic (on `localhost`) and victim logic (on
   run();
 </script>
 ```
+
+## Android
+
+VRP flags are supported on 64-bit Android (`arm64` and `x64`) builds.
+
+Pass `--vrp-flags` via `/data/local/tmp/chrome-command-line` and forward the
+local PoC server over ADB:
+
+```sh
+# Required on non-rooted user builds so Chrome reads /data/local/tmp/chrome-command-line
+# (use com.android.chrome for released Chrome, or org.chromium.chrome for chrome_public_apk).
+adb shell am set-debug-app --persistent org.chromium.chrome
+adb shell 'echo "_ --vrp-flags --enable-blink-features=MojoJS" > /data/local/tmp/chrome-command-line'
+adb reverse tcp:8000 tcp:8000
+```
+
+`Security VrpFlags` log output can be inspected via `adb logcat -s chromium`.
+
+Current Android differences:
+- **In-process services:** On Android, the Network Service runs in-process
+  inside the browser process by default, so `BindNetworkVrpFlags` is rejected
+  (use `BindBrowserVrpFlags` instead). Similarly, `BindGpuVrpFlags` is rejected
+  if the GPU service is running in-process (`--in-process-gpu`).
+- **Cross-renderer flags:** `StartRendererForVrpFlags` and `VictimDisposition`
+  are not yet enabled on Android. Android PoCs should import only
+  `{ VrpFlagsFactory, VrpFlagsRemote }` from `vrp_flags.mojom.m.js` and omit the
+  Victim Renderer section above.

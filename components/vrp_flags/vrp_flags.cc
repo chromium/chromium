@@ -7,8 +7,12 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/logging.h"
+#include "build/build_config.h"
 #include "sandbox/policy/switches.h"
+
+#if !BUILDFLAG(IS_ANDROID)
 #include "services/network/public/cpp/network_switches.h"
+#endif
 
 namespace vrp_flags {
 
@@ -31,6 +35,7 @@ void PostEarlyInitialization() {
   if (!IsEnabled()) {
     return;
   }
+#if !BUILDFLAG(IS_ANDROID)
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
   std::string existing_rules =
       command_line->GetSwitchValueASCII(network::switches::kHostResolverRules);
@@ -45,6 +50,7 @@ void PostEarlyInitialization() {
     command_line->AppendSwitchASCII(network::switches::kHostResolverRules,
                                     "MAP victim.test 127.0.0.1:8000");
   }
+#endif
 }
 
 }  // namespace vrp_flags

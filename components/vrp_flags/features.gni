@@ -5,6 +5,6 @@
 declare_args() {
   # If this platform provides security vrp_flags for VRP researchers. VrpFlags
   # are not available on any 32 bit platforms.
-  enable_vrp_flags = (is_win || is_mac || is_linux) &&
+  enable_vrp_flags = (is_win || is_mac || is_linux || is_android) &&
                      (current_cpu == "x64" || current_cpu == "arm64")
 }
