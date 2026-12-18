@@ -34,6 +34,19 @@
 // compromised password warning.
 - (void)restoreWarningForCurrentPassword;
 
+// Called when the user requests to copy `text` to the pasteboard. Returns
+// `YES` when copied or `NO` if ignored.
+- (BOOL)passwordDetailsViewController:
+            (PasswordDetailsTableViewController*)viewController
+                   didRequestCopyText:(NSString*)text;
+
+// Called when the user requests to copy sensitive `text` (such as a password)
+// to the pasteboard with restricted options. Returns `YES` when copied or `NO`
+// if ignored.
+- (BOOL)passwordDetailsViewController:
+            (PasswordDetailsTableViewController*)viewController
+          didRequestCopySensitiveText:(NSString*)text;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_SETTINGS_UI_BUNDLED_PASSWORD_PASSWORD_DETAILS_PASSWORD_DETAILS_TABLE_VIEW_CONTROLLER_DELEGATE_H_

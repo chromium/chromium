@@ -24,7 +24,6 @@
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_consumer.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_handler.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_constants.h"
-#import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_controller+Testing.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_controller_delegate.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
@@ -131,9 +130,30 @@ NSString* DisplayName() {
 
 @property(nonatomic, assign) BOOL restoreWarningCalled;
 
+// Most recently requested text to copy.
+@property(nonatomic, copy) NSString* copiedText;
+
+// Whether the most recent copy request was marked sensitive.
+@property(nonatomic, assign, getter=isCopiedTextSensitive)
+    BOOL copiedTextSensitive;
+
+// Whether copy delegate calls should succeed. Defaults to YES.
+@property(nonatomic, assign) BOOL shouldAllowCopy;
+
+// Number of copy requests received from the view controller.
+@property(nonatomic, assign) NSUInteger copyRequestCount;
+
 @end
 
 @implementation FakePasswordDetailsDelegate
+
+- (instancetype)init {
+  self = [super init];
+  if (self) {
+    _shouldAllowCopy = YES;
+  }
+  return self;
+}
 
 - (void)passwordDetailsViewController:
             (PasswordDetailsTableViewController*)viewController
@@ -158,6 +178,24 @@ NSString* DisplayName() {
 
 - (void)restoreWarningForCurrentPassword {
   self.restoreWarningCalled = YES;
+}
+
+- (BOOL)passwordDetailsViewController:
+            (PasswordDetailsTableViewController*)viewController
+                   didRequestCopyText:(NSString*)text {
+  self.copyRequestCount++;
+  self.copiedText = text;
+  self.copiedTextSensitive = NO;
+  return self.shouldAllowCopy;
+}
+
+- (BOOL)passwordDetailsViewController:
+            (PasswordDetailsTableViewController*)viewController
+          didRequestCopySensitiveText:(NSString*)text {
+  self.copyRequestCount++;
+  self.copiedText = text;
+  self.copiedTextSensitive = YES;
+  return self.shouldAllowCopy;
 }
 
 @end
@@ -389,14 +427,30 @@ class PasswordDetailsTableViewControllerTest
     return (FakeSnackbarImplementation*)snack_bar_;
   }
 
+  // Triggers the edit-menu copy action for `item_type` via the public
+  // `UIEditMenuInteractionDelegate` API.
+  void TriggerCopyMenuAction(PasswordDetailsItemType item_type) {
+    UIEditMenuInteraction* interaction =
+        [[UIEditMenuInteraction alloc] initWithDelegate:passwords_controller()];
+    UIEditMenuConfiguration* configuration =
+        [UIEditMenuConfiguration configurationWithIdentifier:@(item_type)
+                                                 sourcePoint:CGPointZero];
+    UIMenu* menu = [passwords_controller() editMenuInteraction:interaction
+                                          menuForConfiguration:configuration
+                                              suggestedActions:@[]];
+    ASSERT_TRUE(menu);
+    NSArray<UIMenuElement*>* children = menu.children;
+    ASSERT_EQ(1u, children.count);
+    UIAction* copy_action =
+        base::apple::ObjCCastStrict<UIAction>(children.firstObject);
+    [copy_action performWithSender:nil target:nil];
+  }
+
   void CheckCopyWebsites(const std::vector<std::string>& websites,
                          NSString* expected_pasteboard,
                          NSString* expected_snackbar_message) {
     base::HistogramTester histogram_tester;
     SetPassword(websites);
-
-    base::RunLoop run_loop;
-    base::RunLoop* run_loop_ptr = &run_loop;
 
     PasswordDetailsTableViewController* password_details =
         base::apple::ObjCCastStrict<PasswordDetailsTableViewController>(
@@ -405,15 +459,10 @@ class PasswordDetailsTableViewControllerTest
     [password_details tableView:password_details.tableView
         didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
 
-    [password_details copyPasswordDetailsHelper:PasswordDetailsItemTypeWebsite
-                                     completion:^{
-                                       run_loop_ptr->Quit();
-                                     }];
+    TriggerCopyMenuAction(PasswordDetailsItemTypeWebsite);
 
-    run_loop.Run();
-
-    UIPasteboard* general_pasteboard = [UIPasteboard generalPasteboard];
-    EXPECT_NSEQ(expected_pasteboard, general_pasteboard.string);
+    EXPECT_NSEQ(expected_pasteboard, delegate().copiedText);
+    EXPECT_FALSE(delegate().copiedTextSensitive);
     EXPECT_NSEQ(expected_snackbar_message, snack_bar().snackbarMessage);
   }
 
@@ -805,22 +854,13 @@ TEST_F(PasswordDetailsTableViewControllerTest, CopyUsername) {
   base::HistogramTester histogram_tester;
   SetPassword();
 
-  base::RunLoop run_loop;
-  base::RunLoop* run_loop_ptr = &run_loop;
-
   [passwords_controller() tableView:passwords_controller().tableView
             didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1
                                                        inSection:0]];
-  [passwords_controller()
-      copyPasswordDetailsHelper:PasswordDetailsItemTypeUsername
-                     completion:^{
-                       run_loop_ptr->Quit();
-                     }];
+  TriggerCopyMenuAction(PasswordDetailsItemTypeUsername);
 
-  run_loop.Run();
-
-  UIPasteboard* generalPasteboard = [UIPasteboard generalPasteboard];
-  EXPECT_NSEQ(Username(), generalPasteboard.string);
+  EXPECT_NSEQ(Username(), delegate().copiedText);
+  EXPECT_FALSE(delegate().copiedTextSensitive);
   EXPECT_NSEQ(
       l10n_util::GetNSString(IDS_IOS_SETTINGS_USERNAME_WAS_COPIED_MESSAGE),
       snack_bar().snackbarMessage);
@@ -833,35 +873,76 @@ TEST_F(PasswordDetailsTableViewControllerTest, CopyPasswordSuccess) {
   base::HistogramTester histogram_tester;
   SetPassword();
 
-  base::RunLoop run_loop;
-  base::RunLoop* run_loop_ptr = &run_loop;
+  [passwords_controller() tableView:passwords_controller().tableView
+            didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:2
+                                                       inSection:0]];
+  TriggerCopyMenuAction(PasswordDetailsItemTypePassword);
+
+  EXPECT_NSEQ(@"test", delegate().copiedText);
+  EXPECT_TRUE(delegate().copiedTextSensitive);
+  EXPECT_NSEQ(
+      l10n_util::GetNSString(IDS_IOS_SETTINGS_PASSWORD_WAS_COPIED_MESSAGE),
+      snack_bar().snackbarMessage);
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.AccessPasswordInSettings",
+      password_manager::metrics_util::ACCESS_PASSWORD_COPIED, 1);
+}
+
+// Tests copying a federated credential origin delegates unrestricted text.
+TEST_F(PasswordDetailsTableViewControllerTest, CopyFederation) {
+  SetFederatedPassword();
 
   [passwords_controller() tableView:passwords_controller().tableView
             didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:2
                                                        inSection:0]];
-  [passwords_controller()
-      copyPasswordDetailsHelper:PasswordDetailsItemTypePassword
-                     completion:^{
-                       run_loop_ptr->Quit();
-                     }];
+  TriggerCopyMenuAction(PasswordDetailsItemTypeFederation);
 
-  run_loop.Run();
-
-  UIPasteboard* generalPasteboard = [UIPasteboard generalPasteboard];
-  EXPECT_NSEQ(@"test", generalPasteboard.string);
-  EXPECT_NSEQ(
-      l10n_util::GetNSString(IDS_IOS_SETTINGS_PASSWORD_WAS_COPIED_MESSAGE),
-      snack_bar().snackbarMessage);
+  EXPECT_NSEQ(@"www.example.com", delegate().copiedText);
+  EXPECT_FALSE(delegate().copiedTextSensitive);
+  EXPECT_NSEQ(nil, snack_bar().snackbarMessage);
 }
 
 // Tests error histogram is emitted when we fail copying a field.
 TEST_F(PasswordDetailsTableViewControllerTest, CopyDetailsFailedEmitted) {
   base::HistogramTester histogram_tester;
 
-  [passwords_controller() copyPasswordDetailsHelper:NSIntegerMax
-                                         completion:nil];
+  TriggerCopyMenuAction(static_cast<PasswordDetailsItemType>(NSIntegerMax));
 
   EXPECT_FALSE(handler().passwordCopiedByUserCalled);
+  EXPECT_EQ(0u, delegate().copyRequestCount);
+  EXPECT_NSEQ(nil, delegate().copiedText);
+  EXPECT_NSEQ(nil, snack_bar().snackbarMessage);
+}
+
+// Tests that rejected copy delegate calls suppress confirmation toasts and
+// password copy access metrics.
+TEST_F(PasswordDetailsTableViewControllerTest,
+       CopyRejectedByDelegateDoesNotShowToastOrLogAccess) {
+  base::HistogramTester histogram_tester;
+  SetPassword();
+  delegate().shouldAllowCopy = NO;
+
+  [passwords_controller() tableView:passwords_controller().tableView
+            didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:0
+                                                       inSection:0]];
+  TriggerCopyMenuAction(PasswordDetailsItemTypeWebsite);
+  EXPECT_NSEQ(nil, snack_bar().snackbarMessage);
+
+  [passwords_controller() tableView:passwords_controller().tableView
+            didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1
+                                                       inSection:0]];
+  TriggerCopyMenuAction(PasswordDetailsItemTypeUsername);
+  EXPECT_NSEQ(nil, snack_bar().snackbarMessage);
+
+  [passwords_controller() tableView:passwords_controller().tableView
+            didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:2
+                                                       inSection:0]];
+  TriggerCopyMenuAction(PasswordDetailsItemTypePassword);
+  EXPECT_NSEQ(nil, snack_bar().snackbarMessage);
+  EXPECT_EQ(3u, delegate().copyRequestCount);
+  histogram_tester.ExpectBucketCount(
+      "PasswordManager.AccessPasswordInSettings",
+      password_manager::metrics_util::ACCESS_PASSWORD_COPIED, 0);
 }
 
 // Tests that hidden passkeys are ordered after non-hidden.

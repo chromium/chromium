@@ -41,6 +41,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -175,7 +176,8 @@ constexpr base::TimeDelta kShareSpinnerMinTime = base::Seconds(0.5);
                                profile)
                                .get()
                prefService:profile->GetPrefs()
-               syncService:SyncServiceFactory::GetForProfile(profile)];
+               syncService:SyncServiceFactory::GetForProfile(profile)
+         pasteboardService:PasteboardServiceFactory::GetForProfile(profile)];
   self.mediator.consumer = self.viewController;
   self.viewController.handler = self;
   self.viewController.delegate = self.mediator;

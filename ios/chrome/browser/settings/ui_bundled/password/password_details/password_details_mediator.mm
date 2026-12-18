@@ -9,6 +9,7 @@
 #import <utility>
 #import <vector>
 
+#import "base/check.h"
 #import "base/containers/flat_set.h"
 #import "base/containers/span.h"
 #import "base/memory/raw_ptr.h"
@@ -36,6 +37,7 @@
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_mediator_delegate.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_metrics_utils.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_controller_delegate.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/sync/model/sync_observer_bridge.h"
 
 #if !BUILDFLAG(GOOGLE_CHROME_BRANDING)
@@ -195,6 +197,9 @@ bool IsMatchingPassword(const CredentialUIEntry& credential,
   // The sync service.
   raw_ptr<syncer::SyncService> _syncService;
 
+  // Service used for pasteboard writes.
+  raw_ptr<PasteboardService> _pasteboardService;
+
   // Delegate for this mediator.
   id<PasswordDetailsMediatorDelegate> _delegate;
 
@@ -225,8 +230,10 @@ bool IsMatchingPassword(const CredentialUIEntry& credential,
                          delegate:(id<PasswordDetailsMediatorDelegate>)delegate
              passwordCheckManager:(IOSChromePasswordCheckManager*)manager
                       prefService:(PrefService*)prefService
-                      syncService:(syncer::SyncService*)syncService {
+                      syncService:(syncer::SyncService*)syncService
+                pasteboardService:(PasteboardService*)pasteboardService {
   CHECK(!credentials.empty());
+  CHECK(pasteboardService);
 
   self = [super init];
   if (!self) {
@@ -241,6 +248,7 @@ bool IsMatchingPassword(const CredentialUIEntry& credential,
   _context = context;
   _prefService = prefService;
   _syncService = syncService;
+  _pasteboardService = pasteboardService;
   _syncObserver = std::make_unique<SyncObserverBridge>(self, syncService);
   _delegate = delegate;
 
@@ -275,6 +283,7 @@ bool IsMatchingPassword(const CredentialUIEntry& credential,
   _passwordCheckObserver.reset();
   _manager = nullptr;
   _prefService = nullptr;
+  _pasteboardService = nullptr;
 }
 
 - (void)removeCredential:(CredentialDetails*)credentialDetails {
@@ -480,6 +489,28 @@ bool IsMatchingPassword(const CredentialUIEntry& credential,
   _manager->UnmuteCredential(credential);
   std::erase(_credentials, credential);
   [self providePasswordsToConsumer];
+}
+
+- (BOOL)passwordDetailsViewController:
+            (PasswordDetailsTableViewController*)viewController
+                   didRequestCopyText:(NSString*)text {
+  // Ignore copy requests after `-disconnect` clears `_pasteboardService`.
+  if (!_pasteboardService) {
+    return NO;
+  }
+  _pasteboardService->StoreText(text);
+  return YES;
+}
+
+- (BOOL)passwordDetailsViewController:
+            (PasswordDetailsTableViewController*)viewController
+          didRequestCopySensitiveText:(NSString*)text {
+  // Ignore copy requests after `-disconnect` clears `_pasteboardService`.
+  if (!_pasteboardService) {
+    return NO;
+  }
+  _pasteboardService->StoreSensitiveText(text);
+  return YES;
 }
 
 #pragma mark - PasswordCheckObserver

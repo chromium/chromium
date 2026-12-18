@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_controller.h"
 
 #import "base/apple/foundation_util.h"
-#import "base/functional/callback_helpers.h"
 #import "base/i18n/time_formatting.h"
 #import "base/ios/ios_util.h"
 #import "base/metrics/histogram_functions.h"
@@ -26,7 +25,6 @@
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_handler.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_metrics_utils.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_constants.h"
-#import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_controller+Testing.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_table_view_controller_delegate.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
@@ -42,7 +40,6 @@
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_header_footer_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_text_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
-#import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/string_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -289,7 +286,7 @@ bool ShouldAllowToRestoreWarning(DetailsContext context, bool is_muted) {
 
   // Enter editing mode.
   if (!self.tableView.editing && !self.isPasswordShown) {
-    [self showPasswordFor:PasswordAccessReasonEdit copyCompletion:nil];
+    [self showPasswordFor:PasswordAccessReasonEdit];
     return;
   }
 
@@ -1050,10 +1047,8 @@ bool ShouldAllowToRestoreWarning(DetailsContext context, bool is_muted) {
                                      kRecommendationSymbolSize);
 }
 
-// Reveals password to the user. If copyCompletion is provided and the user
-// copies the password, it will be called.
-- (void)showPasswordFor:(PasswordAccessReason)reason
-         copyCompletion:(void (^)())copyCompletion {
+// Reveals password to the user.
+- (void)showPasswordFor:(PasswordAccessReason)reason {
   switch (reason) {
     case PasswordAccessReasonShow: {
       self.passwordShown = YES;
@@ -1086,9 +1081,10 @@ bool ShouldAllowToRestoreWarning(DetailsContext context, bool is_muted) {
       NSString* copiedString =
           self.credentials[self.tableView.indexPathForSelectedRow.section]
               .password;
-      StoreTextInPasteboard(copiedString, (copyCompletion)
-                                              ? base::BindOnce(copyCompletion)
-                                              : base::DoNothing());
+      if (![self.delegate passwordDetailsViewController:self
+                            didRequestCopySensitiveText:copiedString]) {
+        return;
+      }
 
       [self showToast:l10n_util::GetNSString(
                           IDS_IOS_SETTINGS_PASSWORD_WAS_COPIED_MESSAGE)
@@ -1525,7 +1521,7 @@ bool ShouldAllowToRestoreWarning(DetailsContext context, bool is_muted) {
               handler:^(__kindof UIAction* _Nonnull action) {
                 base::RecordAction(
                     base::UserMetricsAction("MobilePasswordDetailsCopy"));
-                [self copyPasswordDetailsHelper:itemType completion:nil];
+                [self copyPasswordDetailsHelper:itemType];
               }];
   return [UIMenu menuWithChildren:@[ copy ]];
 }
@@ -1553,7 +1549,7 @@ bool ShouldAllowToRestoreWarning(DetailsContext context, bool is_muted) {
       self.passwordDetailsInfoItems[_passwordIndexToReveal].passwordTextItem
     ]];
   } else {
-    [self showPasswordFor:PasswordAccessReasonShow copyCompletion:nil];
+    [self showPasswordFor:PasswordAccessReasonShow];
     base::RecordAction(
         base::UserMetricsAction("MobilePasswordDetailsViewPassword"));
   }
@@ -1586,23 +1582,17 @@ bool ShouldAllowToRestoreWarning(DetailsContext context, bool is_muted) {
   [self presentViewController:errorInfoPopover animated:YES completion:nil];
 }
 
-// A helper function that copies the password information to system pasteboard
-// and shows a toast of success/failure. The optional completion is called when
-// the copy operation finishes.
-- (void)copyPasswordDetailsHelper:(NSInteger)itemType
-                       completion:(void (^)())completion {
+// Copies the password information for `itemType` to the pasteboard and shows
+// a confirmation toast.
+- (void)copyPasswordDetailsHelper:(NSInteger)itemType {
+  NSString* copiedString = nil;
   NSString* message = nil;
+  BOOL shouldCopy = NO;
 
-  base::OnceClosure closureCompletion =
-      (completion) ? base::BindOnce(completion) : base::DoNothing();
-
-  switch (itemType) {
+  switch (static_cast<PasswordDetailsItemType>(itemType)) {
     case PasswordDetailsItemTypeWebsite: {
-      CredentialDetails* detailsToCopy;
-      detailsToCopy =
+      CredentialDetails* detailsToCopy =
           self.credentials[self.tableView.indexPathForSelectedRow.section];
-      message =
-          l10n_util::GetNSString(IDS_IOS_SETTINGS_SITES_WERE_COPIED_MESSAGE);
       // Copy websites to pasteboard separated by a whitespace.
       NSArray<NSString*>* websites = detailsToCopy.websites;
       NSMutableString* websitesForPasteboard =
@@ -1611,31 +1601,49 @@ bool ShouldAllowToRestoreWarning(DetailsContext context, bool is_muted) {
       for (NSUInteger index = 1U; index < websites.count; index++) {
         [websitesForPasteboard appendFormat:@" %@", websites[index]];
       }
-      StoreTextInPasteboard(websitesForPasteboard,
-                            std::move(closureCompletion));
+      copiedString = websitesForPasteboard;
+      message =
+          l10n_util::GetNSString(IDS_IOS_SETTINGS_SITES_WERE_COPIED_MESSAGE);
+      shouldCopy = YES;
       break;
     }
     case PasswordDetailsItemTypeUsername: {
-      NSString* copiedString =
+      copiedString =
           self.credentials[self.tableView.indexPathForSelectedRow.section]
               .username;
-
-      StoreTextInPasteboard(copiedString, std::move(closureCompletion));
       message =
           l10n_util::GetNSString(IDS_IOS_SETTINGS_USERNAME_WAS_COPIED_MESSAGE);
+      shouldCopy = YES;
       break;
     }
     case PasswordDetailsItemTypeFederation: {
-      NSString* copiedString =
+      copiedString =
           self.credentials[self.tableView.indexPathForSelectedRow.section]
               .federation;
-      StoreTextInPasteboard(copiedString, std::move(closureCompletion));
-      return;
+      shouldCopy = YES;
+      break;
     }
-    case PasswordDetailsItemTypePassword: {
-      [self showPasswordFor:PasswordAccessReasonCopy copyCompletion:completion];
+    case PasswordDetailsItemTypePassword:
+      [self showPasswordFor:PasswordAccessReasonCopy];
       return;
-    }
+    case PasswordDetailsItemTypeNote:
+    case PasswordDetailsItemTypeNoteFooter:
+    case PasswordDetailsItemTypeChangePasswordButton:
+    case PasswordDetailsItemTypeChangePasswordRecommendation:
+    case PasswordDetailsItemTypeDismissWarningButton:
+    case PasswordDetailsItemTypeRestoreWarningButton:
+    case PasswordDetailsItemTypeDeleteButton:
+    case PasswordDetailsItemTypeMoveToAccountButton:
+    case PasswordDetailsItemTypeMoveToAccountRecommendation:
+    case PasswordDetailsItemTypeCreationDate:
+      return;
+  }
+
+  // `shouldCopy` stays NO when an out-of-range `itemType` bypasses the switch.
+  if (!shouldCopy ||
+      ![self.delegate passwordDetailsViewController:self
+                                 didRequestCopyText:copiedString]) {
+    return;
   }
 
   if (message.length) {

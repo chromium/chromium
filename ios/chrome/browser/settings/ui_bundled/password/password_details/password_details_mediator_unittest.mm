@@ -4,6 +4,11 @@
 
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_mediator.h"
 
+#import <memory>
+#import <optional>
+#import <utility>
+
+#import "base/functional/bind.h"
 #import "base/test/bind.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
@@ -23,6 +28,9 @@
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_consumer.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_details/password_details_mediator+Testing.h"
+#import "ios/chrome/browser/shared/model/pasteboard/fake_pasteboard.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
+#import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -139,7 +147,8 @@ class PasswordDetailsMediatorTest : public PlatformTest {
                     delegate:nil
         passwordCheckManager:password_check_manager_.get()
                  prefService:profile_->GetPrefs()
-                 syncService:&sync_service_];
+                 syncService:&sync_service_
+           pasteboardService:&pasteboard_service_];
     mediator_.consumer = consumer_;
   }
 
@@ -150,6 +159,9 @@ class PasswordDetailsMediatorTest : public PlatformTest {
   }
 
   PasswordDetailsMediator* mediator() { return mediator_; }
+
+  // Returns the fake pasteboard capturing mediator writes.
+  const FakePasteboard& fake_pasteboard() const { return fake_pasteboard_; }
 
   FakePasswordDetailsConsumer* consumer() { return consumer_; }
 
@@ -272,6 +284,8 @@ class PasswordDetailsMediatorTest : public PlatformTest {
   std::unique_ptr<TestProfileIOS> profile_;
   scoped_refptr<IOSChromePasswordCheckManager> password_check_manager_;
   FakePasswordDetailsConsumer* consumer_;
+  FakePasteboard fake_pasteboard_;
+  PasteboardService pasteboard_service_ = fake_pasteboard_.CreateService();
   PasswordDetailsMediator* mediator_;
   password_manager::AffiliatedGroup affiliated_group_;
   SyncServiceForPasswordTests sync_service_;
@@ -688,4 +702,43 @@ TEST_F(PasswordDetailsMediatorTest,
 
   CheckConsumerPasswords(/*expected_passwords=*/@[ expected_password_details ]);
   CheckConsumerTitle();
+}
+
+// Tests that `passwordDetailsViewController:didRequestCopyText:` writes plain
+// text without restrictions.
+TEST_F(PasswordDetailsMediatorTest, CopyTextWritesUnrestricted) {
+  EXPECT_TRUE([mediator() passwordDetailsViewController:nil
+                                     didRequestCopyText:@"username"]);
+
+  EXPECT_NSEQ(@"username", fake_pasteboard().StoredText());
+  ASSERT_TRUE(fake_pasteboard().last_options().has_value());
+  EXPECT_FALSE(fake_pasteboard().last_options()->local_only);
+  EXPECT_EQ(std::nullopt, fake_pasteboard().last_options()->expiration);
+}
+
+// Tests that `passwordDetailsViewController:didRequestCopySensitiveText:`
+// writes local-only expiring plain text.
+TEST_F(PasswordDetailsMediatorTest,
+       CopySensitiveTextWritesLocalOnlyAndExpires) {
+  EXPECT_TRUE([mediator() passwordDetailsViewController:nil
+                            didRequestCopySensitiveText:@"secret"]);
+
+  EXPECT_NSEQ(@"secret", fake_pasteboard().StoredText());
+  ASSERT_TRUE(fake_pasteboard().last_options().has_value());
+  EXPECT_TRUE(fake_pasteboard().last_options()->local_only);
+  EXPECT_EQ(kRestrictedPasteboardExpiration,
+            fake_pasteboard().last_options()->expiration);
+}
+
+// Tests that `passwordDetailsViewController:didRequestCopyText:` and
+// `passwordDetailsViewController:didRequestCopySensitiveText:` are ignored
+// after `-disconnect`.
+TEST_F(PasswordDetailsMediatorTest, CopyTextIgnoredAfterDisconnect) {
+  [mediator() disconnect];
+  EXPECT_FALSE([mediator() passwordDetailsViewController:nil
+                                      didRequestCopyText:@"ignored"]);
+  EXPECT_FALSE([mediator() passwordDetailsViewController:nil
+                             didRequestCopySensitiveText:@"ignored_secret"]);
+
+  EXPECT_EQ(0u, fake_pasteboard().write_count());
 }

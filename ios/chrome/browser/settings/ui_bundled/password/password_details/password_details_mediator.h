@@ -24,6 +24,7 @@ class SyncService;
 }  // namespace syncer
 
 class IOSChromePasswordCheckManager;
+class PasteboardService;
 class PrefService;
 
 @protocol PasswordDetailsConsumer;
@@ -42,7 +43,8 @@ class PrefService;
 
 // Vector of CredentialUIEntry is converted to an array of CredentialDetails and
 // passed to a consumer with the display name (title) for the Password Details
-// view.
+// view. `credentials` must be non-empty and `pasteboardService` must be
+// non-null.
 - (instancetype)initWithPasswords:
                     (const std::vector<password_manager::CredentialUIEntry>&)
                         credentials
@@ -52,6 +54,7 @@ class PrefService;
              passwordCheckManager:(IOSChromePasswordCheckManager*)manager
                       prefService:(PrefService*)prefService
                       syncService:(syncer::SyncService*)syncService
+                pasteboardService:(PasteboardService*)pasteboardService
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
