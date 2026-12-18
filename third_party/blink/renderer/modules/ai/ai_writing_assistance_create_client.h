@@ -180,7 +180,8 @@ class AIWritingAssistanceCreateClient
         CHECK_DEREF(this->GetCreateRecorder()).ObserveModelAvailability(result);
     if (availability == Availability::kUnavailable) {
       CHECK_DEREF(this->GetCreateRecorder()).RecordFailure(availability_result);
-      RejectPromiseWithModelNotAvailable(this->GetResolver(), result);
+      RejectPromiseWithModelNotAvailable(this->GetResolver(), GetSessionType(),
+                                         result);
       this->Cleanup();
       return;
     }

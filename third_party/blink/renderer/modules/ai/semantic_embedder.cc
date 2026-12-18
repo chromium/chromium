@@ -181,7 +181,8 @@ class CreateSemanticEmbedderClient
         CHECK_DEREF(GetCreateRecorder()).ObserveModelAvailability(result);
     if (availability == Availability::kUnavailable) {
       CHECK_DEREF(GetCreateRecorder()).RecordFailure(availability_result);
-      RejectPromiseWithModelNotAvailable(GetResolver(), result);
+      RejectPromiseWithModelNotAvailable(
+          GetResolver(), AIMetrics::AISessionType::kSemanticEmbedder, result);
       Cleanup();
       return;
     }

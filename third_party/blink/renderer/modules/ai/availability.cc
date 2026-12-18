@@ -83,6 +83,7 @@ Availability ConvertModelAvailabilityCheckResult(
         kUnavailableInsufficientDiskSpaceForCaches:
     case ModelAvailabilityCheckResult::kUnavailableUnsupportedEmbeddingSpace:
     case ModelAvailabilityCheckResult::kUnavailableMeteredNetwork:
+    case ModelAvailabilityCheckResult::kUnavailableUserSettingDisabled:
       return Availability::kUnavailable;
   }
 }
@@ -93,6 +94,9 @@ Availability HandleModelAvailabilityCheckResult(
     ModelAvailabilityCheckResult result) {
   Availability availability = ConvertModelAvailabilityCheckResult(result);
   if (execution_context && availability == Availability::kUnavailable) {
+    ReportModelUnavailableIssue(execution_context, session_type, result);
+    // TODO(crbug.com/589758623): Remove this console warning once the DevTools
+    // frontend UI for BuiltInAIIssue lands.
     execution_context->AddConsoleMessage(
         mojom::blink::ConsoleMessageSource::kJavaScript,
         mojom::blink::ConsoleMessageLevel::kWarning,

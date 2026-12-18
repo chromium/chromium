@@ -83,6 +83,8 @@ TEST(InspectorAuditsIssueTest, ReportBuiltInAIIssueMapsAllApisAndReasons) {
             {kLanguagePackLimitExceeded, Reason::LanguagePackLimitExceeded},
             {kServiceLimitExceeded, Reason::ServiceLimitExceeded},
             {kInitializationFailed, Reason::InitializationFailed},
+            {kDisabledByUserSetting, Reason::DisabledByUserSetting},
+            {kModelNotAvailable, Reason::ModelNotAvailable},
         });
     static_assert(kReasons.size() == static_cast<size_t>(kMaxValue) + 1);
 

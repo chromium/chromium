@@ -4844,7 +4844,7 @@ TEST_F(AILanguageModelTest, CreateOnDeviceAiUserSettingDisabled) {
   ai_manager_->CanCreateLanguageModel(
       blink::mojom::AILanguageModelCreateOptions::New(), future.GetCallback());
   EXPECT_EQ(future.Get(), blink::mojom::ModelAvailabilityCheckResult::
-                              kUnavailableFeatureNotEnabled);
+                              kUnavailableUserSettingDisabled);
 
   mojo::test::BadMessageObserver observer;
   TestCreateLanguageModelClient language_model_client;

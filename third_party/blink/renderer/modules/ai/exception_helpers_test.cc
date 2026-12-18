@@ -26,6 +26,8 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
+#include "third_party/blink/renderer/core/inspector/inspector_issue_storage.h"
+#include "third_party/blink/renderer/core/inspector/protocol/audits.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/modules/ai/language_model.h"
 #include "third_party/blink/renderer/modules/ai/proofreader.h"
@@ -174,10 +176,78 @@ TEST(ExceptionHelpersTest, RejectPromiseWithModelNotAvailableLogsDebugWarning) {
       scope.GetScriptState());
   ScriptPromiseTester tester(scope.GetScriptState(), resolver->Promise());
 
-  RejectPromiseWithModelNotAvailable(resolver, kResult);
+  RejectPromiseWithModelNotAvailable(
+      resolver, AIMetrics::AISessionType::kLanguageModel, kResult);
   tester.WaitUntilSettled();
 
   ExpectGenericModelNotAvailableRejection(scope, tester, kResult);
+
+  // The Chrome-specific reason goes to DevTools as a BuiltInAIIssue.
+  const auto& issues = scope.GetPage().GetInspectorIssueStorage();
+  ASSERT_EQ(issues.size(), 1u);
+  auto* details =
+      issues.at(0)->getDetails()->getBuiltInAIIssueDetails(nullptr);
+  ASSERT_TRUE(details);
+  EXPECT_EQ(details->getApi(),
+            protocol::Audits::BuiltInAIApiEnum::LanguageModel);
+  EXPECT_EQ(details->getReason(),
+            protocol::Audits::BuiltInAIIssueReasonEnum::InsufficientDiskSpace);
+}
+
+TEST(ExceptionHelpersTest, ReportModelUnavailableIssueMapsReasons) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  auto& issues = scope.GetPage().GetInspectorIssueStorage();
+  using mojom::blink::ModelAvailabilityCheckResult;
+  namespace Reason = protocol::Audits::BuiltInAIIssueReasonEnum;
+
+  const struct {
+    ModelAvailabilityCheckResult result;
+    const char* expected_reason;
+  } kCases[] = {
+      {ModelAvailabilityCheckResult::kUnavailableEnterprisePolicyDisabled,
+       Reason::DisallowedByPolicy},
+      {ModelAvailabilityCheckResult::kUnavailableUserSettingDisabled,
+       Reason::DisabledByUserSetting},
+      {ModelAvailabilityCheckResult::kUnavailableGpuBlocked,
+       Reason::UnsupportedDevice},
+      {ModelAvailabilityCheckResult::kUnavailableMeteredNetwork,
+       Reason::MeteredConnectionBlocked},
+      {ModelAvailabilityCheckResult::kUnavailableSafetyModelNotAvailable,
+       Reason::ModelNotAvailable},
+      {ModelAvailabilityCheckResult::kUnavailableTooManyRecentCrashes,
+       Reason::InitializationFailed},
+  };
+  for (const auto& test_case : kCases) {
+    issues.Clear();
+    ReportModelUnavailableIssue(scope.GetExecutionContext(),
+                                AIMetrics::AISessionType::kSummarizer,
+                                test_case.result);
+    ASSERT_EQ(issues.size(), 1u);
+    auto* details =
+        issues.at(0)->getDetails()->getBuiltInAIIssueDetails(nullptr);
+    ASSERT_TRUE(details);
+    EXPECT_EQ(details->getApi(),
+              protocol::Audits::BuiltInAIApiEnum::Summarizer);
+    EXPECT_EQ(details->getReason(), test_case.expected_reason);
+  }
+
+  // No issue for results without an actionable reason.
+  issues.Clear();
+  ReportModelUnavailableIssue(
+      scope.GetExecutionContext(), AIMetrics::AISessionType::kLanguageModel,
+      ModelAvailabilityCheckResult::kUnavailableFeatureNotEnabled);
+  EXPECT_EQ(issues.size(), 0u);
+
+  // No issue for Translator (reports its own) or APIs without a BuiltInAIApi.
+  for (auto session_type : {AIMetrics::AISessionType::kTranslator,
+                            AIMetrics::AISessionType::kSemanticEmbedder,
+                            AIMetrics::AISessionType::kDecisionModel}) {
+    ReportModelUnavailableIssue(
+        scope.GetExecutionContext(), session_type,
+        ModelAvailabilityCheckResult::kUnavailableEnterprisePolicyDisabled);
+  }
+  EXPECT_EQ(issues.size(), 0u);
 }
 
 TEST(ExceptionHelpersTest,

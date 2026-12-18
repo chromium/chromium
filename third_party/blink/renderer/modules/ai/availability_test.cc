@@ -10,6 +10,8 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
+#include "third_party/blink/renderer/core/inspector/inspector_issue_storage.h"
+#include "third_party/blink/renderer/core/inspector/protocol/audits.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/modules/ai/ai_metrics.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -44,6 +46,17 @@ TEST(AvailabilityTest, MeteredNetworkReturnsUnavailableAndLogsConsoleWarning) {
   EXPECT_EQ(message->Message(),
             "The on-device model is not available because the device is on a "
             "metered network connection.");
+
+  const auto& issues = scope.GetPage().GetInspectorIssueStorage();
+  ASSERT_EQ(issues.size(), 1u);
+  auto* details =
+      issues.at(0)->getDetails()->getBuiltInAIIssueDetails(nullptr);
+  ASSERT_TRUE(details);
+  EXPECT_EQ(details->getApi(),
+            protocol::Audits::BuiltInAIApiEnum::LanguageModel);
+  EXPECT_EQ(
+      details->getReason(),
+      protocol::Audits::BuiltInAIIssueReasonEnum::MeteredConnectionBlocked);
 }
 
 }  // namespace blink

@@ -83,6 +83,9 @@ enum ModelAvailabilityCheckResult {
   // The on-device model cannot be downloaded because the device is on a
   // metered network connection.
   kUnavailableMeteredNetwork = 24,
+  // The on-device model is not available because the user turned off the
+  // "On-device AI" setting in chrome://settings/ai.
+  kUnavailableUserSettingDisabled = 25,
 
   // Append new line here
 };

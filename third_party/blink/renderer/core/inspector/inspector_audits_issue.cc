@@ -164,6 +164,10 @@ protocol::Audits::BuiltInAIIssueReason BuiltInAIIssueReasonToProtocol(
       return Reason::ServiceLimitExceeded;
     case BuiltInAIIssueReason::kInitializationFailed:
       return Reason::InitializationFailed;
+    case BuiltInAIIssueReason::kDisabledByUserSetting:
+      return Reason::DisabledByUserSetting;
+    case BuiltInAIIssueReason::kModelNotAvailable:
+      return Reason::ModelNotAvailable;
   }
 }
 }  // namespace
@@ -269,9 +273,7 @@ void AuditsIssue::ReportCorsIssue(
     String failedParameter,
     std::optional<base::UnguessableToken> issue_id) {
   std::unique_ptr<protocol::Audits::AffectedRequest> affected_request =
-      protocol::Audits::AffectedRequest::create()
-          .setUrl(url)
-          .build();
+      protocol::Audits::AffectedRequest::create().setUrl(url).build();
   auto protocol_cors_error_status =
       protocol::Network::CorsErrorStatus::create()
           .setCorsError(RendererCorsIssueCodeToProtocol(code))

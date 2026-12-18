@@ -742,7 +742,7 @@ TEST_F(AIWriterTest, CreateOnDeviceAiUserSettingDisabled) {
   GetAIManagerInterface()->CanCreateWriter(GetDefaultOptions(),
                                            future.GetCallback());
   EXPECT_EQ(future.Get(), blink::mojom::ModelAvailabilityCheckResult::
-                              kUnavailableFeatureNotEnabled);
+                              kUnavailableUserSettingDisabled);
 
   mojo::test::BadMessageObserver observer;
   TestCreateWriterClient create_writer_client;

@@ -155,6 +155,7 @@ AISessionCreateResult AISessionCreateRecorder::ObserveModelAvailability(
     case ModelAvailabilityCheckResult::kUnavailableFeatureNotEnabled:
     case ModelAvailabilityCheckResult::kUnavailableFeatureExecutionNotEnabled:
     case ModelAvailabilityCheckResult::kUnavailableConfigNotAvailableForFeature:
+    case ModelAvailabilityCheckResult::kUnavailableUserSettingDisabled:
       start_state_ = AISessionStartState::kUnknownOrUnavailable;
       return AISessionCreateResult::kUnavailableFeatureNotEnabled;
     case ModelAvailabilityCheckResult::kUnavailableEnterprisePolicyDisabled:

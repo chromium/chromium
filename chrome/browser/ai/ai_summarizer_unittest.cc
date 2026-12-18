@@ -824,7 +824,7 @@ TEST_F(AISummarizerTest, CreateOnDeviceAiUserSettingDisabled) {
   GetAIManagerInterface()->CanCreateSummarizer(GetDefaultOptions(),
                                                future.GetCallback());
   EXPECT_EQ(future.Get(), blink::mojom::ModelAvailabilityCheckResult::
-                              kUnavailableFeatureNotEnabled);
+                              kUnavailableUserSettingDisabled);
 
   mojo::test::BadMessageObserver observer;
   TestCreateSummarizerClient create_summarizer_client;

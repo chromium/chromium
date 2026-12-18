@@ -856,6 +856,11 @@ experimental domain Audits
       # binary or version, missing ABI symbols, initialization failure,
       # session or translator creation failure, and service crashes).
       InitializationFailed
+      # The user turned off on-device AI in browser settings.
+      DisabledByUserSetting
+      # A required model, model configuration, or safety model is not
+      # available on this device.
+      ModelNotAvailable
 
   # This issue reports a failure from a Built-in AI API.
   type BuiltInAIIssueDetails extends object

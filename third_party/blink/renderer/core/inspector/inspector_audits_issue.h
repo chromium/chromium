@@ -130,7 +130,12 @@ enum class BuiltInAIIssueReason {
   // binary or version, missing ABI symbols, initialization failure, session or
   // translator creation failure, and service crashes).
   kInitializationFailed,
-  kMaxValue = kInitializationFailed,
+  // The user turned off on-device AI in browser settings.
+  kDisabledByUserSetting,
+  // A required model, model configuration, or safety model is not available
+  // on this device.
+  kModelNotAvailable,
+  kMaxValue = kModelNotAvailable,
 };
 
 // |AuditsIssue| is a thin wrapper around the Audits::InspectorIssue

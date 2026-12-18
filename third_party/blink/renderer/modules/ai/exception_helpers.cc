@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 
+#include <optional>
+
 #include "base/check.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/notreached.h"
@@ -16,6 +18,7 @@
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
+#include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -134,11 +137,92 @@ void RejectPromiseWithInternalError(ScriptPromiseResolverBase* resolver) {
   }
 }
 
+namespace {
+
+std::optional<BuiltInAIApi> SessionTypeToBuiltInAIApi(
+    AIMetrics::AISessionType session_type) {
+  switch (session_type) {
+    case AIMetrics::AISessionType::kLanguageModel:
+      return BuiltInAIApi::kLanguageModel;
+    case AIMetrics::AISessionType::kWriter:
+      return BuiltInAIApi::kWriter;
+    case AIMetrics::AISessionType::kRewriter:
+      return BuiltInAIApi::kRewriter;
+    case AIMetrics::AISessionType::kSummarizer:
+      return BuiltInAIApi::kSummarizer;
+    case AIMetrics::AISessionType::kLanguageDetector:
+      return BuiltInAIApi::kLanguageDetector;
+    case AIMetrics::AISessionType::kProofreader:
+      return BuiltInAIApi::kProofreader;
+    // Translator reports its own issues with language details from
+    // CreateTranslatorClient; its availability result here is lossy.
+    case AIMetrics::AISessionType::kTranslator:
+    // No BuiltInAIApi value exists for these yet.
+    case AIMetrics::AISessionType::kSemanticEmbedder:
+    case AIMetrics::AISessionType::kDecisionModel:
+      return std::nullopt;
+  }
+}
+
+std::optional<BuiltInAIIssueReason> ModelAvailabilityCheckResultToIssueReason(
+    mojom::blink::ModelAvailabilityCheckResult result) {
+  using mojom::blink::ModelAvailabilityCheckResult;
+  switch (result) {
+    case ModelAvailabilityCheckResult::kUnavailableEnterprisePolicyDisabled:
+      return BuiltInAIIssueReason::kDisallowedByPolicy;
+    case ModelAvailabilityCheckResult::kUnavailableUserSettingDisabled:
+      return BuiltInAIIssueReason::kDisabledByUserSetting;
+    case ModelAvailabilityCheckResult::kUnavailableGpuBlocked:
+    case ModelAvailabilityCheckResult::kUnavailableModelNotEligible:
+      return BuiltInAIIssueReason::kUnsupportedDevice;
+    case ModelAvailabilityCheckResult::kUnavailableInsufficientDiskSpace:
+    case ModelAvailabilityCheckResult::
+        kUnavailableInsufficientDiskSpaceForCaches:
+      return BuiltInAIIssueReason::kInsufficientDiskSpace;
+    case ModelAvailabilityCheckResult::kUnavailableMeteredNetwork:
+      return BuiltInAIIssueReason::kMeteredConnectionBlocked;
+    case ModelAvailabilityCheckResult::kUnavailableUnsupportedLanguage:
+      return BuiltInAIIssueReason::kUnsupportedLanguage;
+    case ModelAvailabilityCheckResult::kUnavailableServiceNotRunning:
+    case ModelAvailabilityCheckResult::kUnavailableTooManyRecentCrashes:
+    case ModelAvailabilityCheckResult::kUnavailableValidationFailed:
+      return BuiltInAIIssueReason::kInitializationFailed;
+    case ModelAvailabilityCheckResult::kUnavailableConfigNotAvailableForFeature:
+    case ModelAvailabilityCheckResult::kUnavailableSafetyModelNotAvailable:
+    case ModelAvailabilityCheckResult::
+        kUnavailableSafetyConfigNotAvailableForFeature:
+    case ModelAvailabilityCheckResult::
+        kUnavailableLanguageDetectionModelNotAvailable:
+    case ModelAvailabilityCheckResult::kUnavailableModelAdaptationNotAvailable:
+      return BuiltInAIIssueReason::kModelNotAvailable;
+    // Not actionable for page developers, transient, or option validation
+    // errors that are already reported through the exception.
+    case ModelAvailabilityCheckResult::kAvailable:
+    case ModelAvailabilityCheckResult::kDownloadable:
+    case ModelAvailabilityCheckResult::kDownloading:
+    case ModelAvailabilityCheckResult::kUnavailableUnknown:
+    case ModelAvailabilityCheckResult::kUnavailableFeatureNotEnabled:
+    case ModelAvailabilityCheckResult::kUnavailableFeatureExecutionNotEnabled:
+    case ModelAvailabilityCheckResult::kUnavailableValidationPending:
+    case ModelAvailabilityCheckResult::kUnavailableTranslationNotEligible:
+    case ModelAvailabilityCheckResult::
+        kUnavailableIncompatiblePreferenceOptions:
+    case ModelAvailabilityCheckResult::kUnavailableUnsupportedEmbeddingSpace:
+      return std::nullopt;
+  }
+}
+
+}  // namespace
+
 void RejectPromiseWithModelNotAvailable(
     ScriptPromiseResolverBase* resolver,
+    AIMetrics::AISessionType session_type,
     mojom::blink::ModelAvailabilityCheckResult result) {
   CHECK(resolver);
   if (ExecutionContext* execution_context = resolver->GetExecutionContext()) {
+    ReportModelUnavailableIssue(execution_context, session_type, result);
+    // TODO(crbug.com/589758623): Remove this console warning once the DevTools
+    // frontend UI for BuiltInAIIssue lands.
     execution_context->AddConsoleMessage(
         mojom::blink::ConsoleMessageSource::kJavaScript,
         mojom::blink::ConsoleMessageLevel::kWarning,
@@ -146,6 +230,21 @@ void RejectPromiseWithModelNotAvailable(
   }
   resolver->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
                                    kExceptionMessageModelNotAvailable);
+}
+
+void ReportModelUnavailableIssue(
+    ExecutionContext* execution_context,
+    AIMetrics::AISessionType session_type,
+    mojom::blink::ModelAvailabilityCheckResult result) {
+  std::optional<BuiltInAIApi> api = SessionTypeToBuiltInAIApi(session_type);
+  std::optional<BuiltInAIIssueReason> reason =
+      ModelAvailabilityCheckResultToIssueReason(result);
+  if (!api || !reason) {
+    return;
+  }
+  AuditsIssue::ReportBuiltInAIIssue(execution_context, *api, *reason,
+                                    g_empty_string, g_empty_string,
+                                    /*source_location=*/nullptr);
 }
 
 DOMException* CreateInternalErrorException() {
@@ -413,6 +512,10 @@ String ConvertModelAvailabilityCheckResultToDebugString(
     case mojom::blink::ModelAvailabilityCheckResult::kUnavailableMeteredNetwork:
       return "The on-device model is not available because the device is on a "
              "metered network connection.";
+    case mojom::blink::ModelAvailabilityCheckResult::
+        kUnavailableUserSettingDisabled:
+      return "The on-device model is not available because \"On-device AI\" "
+             "is turned off in chrome://settings/ai.";
     case mojom::blink::ModelAvailabilityCheckResult::kAvailable:
     case mojom::blink::ModelAvailabilityCheckResult::kDownloadable:
     case mojom::blink::ModelAvailabilityCheckResult::kDownloading:

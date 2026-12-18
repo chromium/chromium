@@ -10,10 +10,13 @@
 #include "third_party/blink/public/mojom/ai/model_streaming_responder.mojom-blink-forward.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
+#include "third_party/blink/renderer/modules/ai/ai_metrics.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 
 namespace blink {
+
+class ExecutionContext;
 
 using mojom::blink::ModelStreamingResponseStatus;
 
@@ -41,8 +44,20 @@ void ThrowAbortedException(ExceptionState& exception_state);
 
 MODULES_EXPORT void RejectPromiseWithInternalError(
     ScriptPromiseResolverBase* resolver);
+
+// Rejects `resolver` with a NotSupportedError and reports `result` to DevTools
+// as a BuiltInAIIssue for `session_type`.
 MODULES_EXPORT void RejectPromiseWithModelNotAvailable(
     ScriptPromiseResolverBase* resolver,
+    AIMetrics::AISessionType session_type,
+    mojom::blink::ModelAvailabilityCheckResult result);
+
+// Reports an unavailable `result` to DevTools as an Audits.BuiltInAIIssue.
+// No-op for results that have no matching issue reason, and for session types
+// without a BuiltInAIApi value or that report their own issues (Translator).
+MODULES_EXPORT void ReportModelUnavailableIssue(
+    ExecutionContext* execution_context,
+    AIMetrics::AISessionType session_type,
     mojom::blink::ModelAvailabilityCheckResult result);
 
 DOMException* CreateInternalErrorException();

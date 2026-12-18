@@ -692,6 +692,10 @@ INSTANTIATE_TEST_SUITE_P(
             AISessionCreateResult::kUnavailableFeatureNotEnabled},
         UnavailableMappingCase{
             mojom::blink::ModelAvailabilityCheckResult::
+                kUnavailableUserSettingDisabled,
+            AISessionCreateResult::kUnavailableFeatureNotEnabled},
+        UnavailableMappingCase{
+            mojom::blink::ModelAvailabilityCheckResult::
                 kUnavailableEnterprisePolicyDisabled,
             AISessionCreateResult::kUnavailableEnterprisePolicyDisabled},
         UnavailableMappingCase{

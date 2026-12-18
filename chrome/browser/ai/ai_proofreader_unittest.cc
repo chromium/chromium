@@ -570,7 +570,7 @@ TEST_F(AIProofreaderTest, CreateOnDeviceAiUserSettingDisabled) {
   GetAIManagerInterface()->CanCreateProofreader(GetDefaultOptions(),
                                                 future.GetCallback());
   EXPECT_EQ(future.Get(), blink::mojom::ModelAvailabilityCheckResult::
-                              kUnavailableFeatureNotEnabled);
+                              kUnavailableUserSettingDisabled);
 
   mojo::test::BadMessageObserver observer;
   TestCreateProofreaderClient create_proofreader_client;

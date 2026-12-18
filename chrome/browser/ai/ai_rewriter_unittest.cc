@@ -749,7 +749,7 @@ TEST_F(AIRewriterTest, CreateOnDeviceAiUserSettingDisabled) {
   GetAIManagerInterface()->CanCreateRewriter(GetDefaultOptions(),
                                              future.GetCallback());
   EXPECT_EQ(future.Get(), blink::mojom::ModelAvailabilityCheckResult::
-                              kUnavailableFeatureNotEnabled);
+                              kUnavailableUserSettingDisabled);
 
   mojo::test::BadMessageObserver observer;
   TestCreateRewriterClient create_rewriter_client;
