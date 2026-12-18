@@ -245,6 +245,13 @@ ci.builder(
             ),
         ],
         per_test_modifications = {
+            "blink_unittests": [
+                targets.mixin(
+                    swarming = targets.swarming(
+                        shards = 3,
+                    ),
+                ),
+            ],
             "blink_web_tests": [
                 targets.mixin(
                     swarming = targets.swarming(
