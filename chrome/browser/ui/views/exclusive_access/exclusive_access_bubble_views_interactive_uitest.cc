@@ -24,6 +24,7 @@
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/base/ozone_buildflags.h"
 #include "ui/base/test/ui_controls.h"
+#include "ui/compositor/compositor.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/menus/simple_menu_model.h"
@@ -689,6 +690,9 @@ IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
   FinishExclusiveAccessBubbleAnimation();
   ASSERT_TRUE(bubble->animation_for_test()->IsShowing());
   ASSERT_FALSE(bubble->animation_for_test()->is_animating());
+  // Wait for the first presentation to stop the initial watchdog, so that only
+  // the watchdog armed by the update below can exit fullscreen.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return IsHideTimerRunning(); }));
 
   // Simulate a hung compositor on an update to an already-visible bubble;
   // Show() must still arm the watchdog and exit fullscreen.
@@ -698,6 +702,12 @@ IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
        .type =
            EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_POINTERLOCK_EXIT_INSTRUCTION},
       base::NullCallback());
+  // The text is unchanged, so nothing else damages the browser window. It must
+  // still draw a frame to start the watchdog.
+  EXPECT_TRUE(BrowserView::GetBrowserViewForBrowser(browser())
+                  ->GetWidget()
+                  ->GetCompositor()
+                  ->next_commit_forces_minimal_damage_for_testing());
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return !IsFullscreenForBrowser() && !IsWindowFullscreenForTabOrPending();
   }));

@@ -607,8 +607,9 @@ void ExclusiveAccessBubbleViews::ArmPresentationWatchdog() {
       base::BindOnce(&ExclusiveAccessBubbleViews::OnBrowserWindowPresented,
                      weak_ptr_factory_.GetWeakPtr()));
   // Make sure the browser window produces a frame to receive presentation
-  // feedback for, even if it otherwise has nothing new to draw.
-  compositor->ScheduleDraw();
+  // feedback for, even if it otherwise has nothing new to draw. Undamaged
+  // frames are not drawn, so a plain ScheduleDraw() is not enough.
+  compositor->ScheduleMinimalDamageOnNextCommit();
 }
 
 void ExclusiveAccessBubbleViews::OnBrowserWindowPresented(
