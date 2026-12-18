@@ -174,6 +174,11 @@ Notes (hints) for the next roll(er):
   you don't nuke those changes).
 * Any argument changes to `protoc_wrapper` in `third_party/protobuf/BUILD.gn`
   may require updating `build/config/siso/protoc_wrapper.star` as well.
+* Non-official Android `cc_lite_implicit_weak_field_shards` builds merge
+  `protoc`'s `.out/*.cc` files in `tools/protoc_wrapper/protoc_wrapper.py`
+  (`_DeduplicateWeakPtrs`, `_STATIC_INIT_RE`, and `port_undef.inc`
+  separators). If a protobuf roll changes `lite_implicit_weak_fields` C++
+  output formatting, update those regexes/separators to match.
 * The `'protobuf==7.XX.Y'` wheel in `//vpython.toml` (and companion
   `//vpython.toml.uv.lock`, regenerated via `vpython3 -vpython-tool upgrade`)
   must be updated on every version bump (including patch releases), because

@@ -73,6 +73,7 @@ template("fuzzable_proto_library") {
                              "proto_out_dir",
                              "component_build_force_source_set",
                              "import_dirs",
+                             "cc_lite_implicit_weak_field_shards",
                            ])
 
     testonly = true

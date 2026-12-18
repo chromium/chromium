@@ -49,6 +49,19 @@
 #       String listing an extra include that should be passed.
 #       Example: cc_include = "foo/bar.h"
 #
+#   cc_lite_implicit_weak_field_shards (optional)
+#       Integer >= 0. When defined on non-component, non-Cronet Android builds,
+#       passes `lite_implicit_weak_fields` to protoc so unreferenced
+#       `LITE_RUNTIME` submessage classes in the static library are dropped by
+#       the linker. Official builds emit one `${target_name}_weak_<idx>.pb.cc`
+#       translation unit per message (with unused headroom shards padded as
+#       empty stubs); non-official builds cap shard TUs at 10 (merging multiple
+#       messages per shard) to keep compile times fast while preserving CQ
+#       runtime and DCHECK coverage. The build fails with the required count if
+#       protoc produces more shards than specified. Every `proto_library` in
+#       `deps` (other than google/protobuf well-known types) must also set
+#       `cc_lite_implicit_weak_field_shards`.
+#
 #   generator_plugin_label (optional)
 #       GN label for plugin executable which generates custom cc stubs.
 #       Don't specify a toolchain, host toolchain is assumed.
@@ -319,6 +332,18 @@ template("proto_library") {
   not_needed(invoker, [ "generator_visibility" ])
 
   _generate_cc = !defined(invoker.generate_cc) || invoker.generate_cc
+
+  # Restricted to non-component, non-Cronet Android builds. Official builds
+  # emit one shard TU per message (invoker.cc_lite_implicit_weak_field_shards)
+  # for full dead-stripping; non-official builds cap shard TUs at 10 (merging
+  # multiple messages per shard) to keep compile times fast while preserving
+  # CQ runtime and DCHECK coverage.
+  _use_implicit_weak =
+      _generate_cc && defined(invoker.cc_lite_implicit_weak_field_shards) &&
+      is_android && !is_component_build && !is_cronet_build
+  if (!_use_implicit_weak) {
+    not_needed(invoker, [ "cc_lite_implicit_weak_field_shards" ])
+  }
   _generate_py_runtime =
       defined(invoker.generate_py_runtime) && invoker.generate_py_runtime
   _generate_python = !defined(invoker.generate_python) ||
@@ -432,6 +457,18 @@ template("proto_library") {
       if (_generate_typescript) {
         _ts_outputs += [ "$_ts_out_dir/$_proto_path.ts" ]
       }
+    }
+  }
+  if (_use_implicit_weak) {
+    _weak_declared_shards = invoker.cc_lite_implicit_weak_field_shards
+    if (is_official_build || _weak_declared_shards <= 10) {
+      _weak_num_shards = _weak_declared_shards
+    } else {
+      _weak_num_shards = 10
+    }
+    _weak_shard_prefix = "$target_gen_dir/${target_name}_weak_"
+    foreach(_i, range(_weak_num_shards)) {
+      _cc_outputs += [ "${_weak_shard_prefix}${_i}.pb.cc" ]
     }
   }
 
@@ -570,6 +607,20 @@ template("proto_library") {
           "--cc-options",
           invoker.cc_generator_options,
         ]
+      }
+      if (_use_implicit_weak) {
+        inputs += [
+          "//build/action_helpers.py",
+          "//build/gn_helpers.py",
+        ]
+        args += [
+          "--lite-implicit-weak-shards=${_weak_num_shards}",
+          "--lite-implicit-weak-shard-prefix=" +
+              rebase_path(_weak_shard_prefix, root_build_dir),
+        ]
+        if (_weak_num_shards < _weak_declared_shards) {
+          args += [ "--lite-implicit-weak-max-shards=${_weak_declared_shards}" ]
+        }
       }
       if (defined(invoker.cc_include)) {
         args += [
@@ -726,6 +777,18 @@ template("proto_library") {
     _library_type = "static_library"
   }
 
+  if (_use_implicit_weak) {
+    assert(
+        _library_type == "static_library",
+        "cc_lite_implicit_weak_field_shards requires a static_library target.")
+    assert(!(defined(invoker.use_protobuf_full) && invoker.use_protobuf_full),
+           "cc_lite_implicit_weak_field_shards requires LITE_RUNTIME protos.")
+
+    group("${target_name}__implicit_weak_marker") {
+      visibility = [ "*" ]
+    }
+  }
+
   # Build generated protobuf stubs as libary or source set.
   target(_library_type, target_name) {
     forward_variables_from(invoker,
@@ -735,6 +798,18 @@ template("proto_library") {
                            ])
     deps = [ ":$_action_name" ]
     public_deps = []
+    if (_use_implicit_weak && defined(invoker.deps) && invoker.deps != []) {
+      # Every imported proto_library (other than google/protobuf well-known
+      # types) must also set cc_lite_implicit_weak_field_shards so its strong
+      # *_globals_ptr_ definitions exist when referenced.
+      _protobuf_dir = get_label_info(_this_dir, "dir")
+      foreach(_dep, invoker.deps) {
+        if (get_label_info(_dep, "dir") != _protobuf_dir) {
+          _dep_label = get_label_info(_dep, "label_no_toolchain")
+          deps += [ "${_dep_label}__implicit_weak_marker" ]
+        }
+      }
+    }
 
     # This will link any libraries in the deps (the use of invoker.deps in the
     # action won't link it).
@@ -753,6 +828,11 @@ template("proto_library") {
 
     if (defined(_cc_outputs)) {
       sources = _cc_outputs
+      if (_use_implicit_weak) {
+        # Weak shards are emitted in $target_gen_dir, which may differ from
+        # $_cc_out_dir (e.g. when proto_in_dir = "//" or proto_out_dir is set).
+        include_dirs = [ _cc_out_dir ]
+      }
 
       if (defined(invoker.remove_configs)) {
         configs -= invoker.remove_configs

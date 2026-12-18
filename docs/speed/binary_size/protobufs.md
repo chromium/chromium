@@ -18,6 +18,10 @@ serialization tables reference it unconditionally.
 * **Always use `LITE_RUNTIME`:** Every `.proto` shipped in Chrome must set
   `option optimize_for = LITE_RUNTIME;` (or `cc_generator_options = "lite"` in
   [`proto_library.gni`][proto-library-gni] for uneditable third-party protos).
+* **Enable `cc_lite_implicit_weak_field_shards` on hub protos (Android):** Lets
+  the linker dead-strip unreferenced `LITE_RUNTIME` submessage classes without
+  editing `.proto` files or altering wire behavior; see
+  [Implicit Weak Fields](#Implicit-Weak-Fields).
 * **Break up cross-platform and test-only protos:** A single top-level
   aggregator message with dozens of feature-specific or platform-specific
   submessages forces the linker to retain every submessage. Fixes include:
@@ -47,6 +51,52 @@ serialization tables reference it unconditionally.
   default-instance codegen overhead.
 * **Prune unused fields and submessages:** Only when safety is easy to verify
   (such as strictly write-only messages); see [Proto Pruning](#Proto-Pruning).
+
+## Implicit Weak Fields
+
+Setting `cc_lite_implicit_weak_field_shards` on a
+[`proto_library`][proto-library-gni] (or `fuzzable_proto_library`) passes
+`lite_implicit_weak_fields` to `protoc` on non-component, non-Cronet Android
+builds. Official builds emit one `.cc` translation unit per message (for full
+dead-stripping), while non-official builds cap shard TUs at 10 (merging multiple
+messages per shard) to keep compile times fast while preserving CQ runtime and
+`DCHECK` test coverage. Instead of referencing submessage globals strongly
+from parent parse and serialization tables, `protoc` emits weak pointers
+targeting a shared stub (`implicit_weak_message_globals`) and splits each
+message into its own `.cc` translation unit. Unreferenced submessage `.o`
+members in the `static_library` archive stay unextracted at link time, while
+incoming wire bytes for dropped submessage fields are preserved losslessly as
+raw bytes (avoiding the round-trip corruption hazards of
+[Proto Pruning](#Why-Pruning-is-a-Bad-Idea-Otherwise)).
+
+### Usage
+
+* **Transitive `deps`:** Every non-well-known `proto_library` in `deps` must
+  also set `cc_lite_implicit_weak_field_shards` (enforced at `gn gen` time) so
+  strong `*_globals_ptr_` definitions exist for referenced imported messages.
+* **Choosing the shard count:** Set `cc_lite_implicit_weak_field_shards` to at
+  least the total number of message/extension shards `protoc` generates across
+  all `sources` in the target (plus ~10% headroom so small `.proto` edits do
+  not immediately require updating `BUILD.gn`). To find the initial value, set
+  `cc_lite_implicit_weak_field_shards = 0` and build—`protoc_wrapper.py` will
+  fail with the exact count and a recommended value:
+
+```gn
+proto_library("my_proto") {
+  sources = [
+    "hub.proto",
+    "leaf_a.proto",
+    "mixed.proto",
+  ]
+  cc_lite_implicit_weak_field_shards = 40
+}
+```
+
+* **Avoid accidental C++ anchors:** Calling a typed submessage getter (such as
+  `request.compose()`) in shared registration or dispatch code strongly
+  references that submessage's C++ class and pulls it in. Guard platform-only
+  registrations or callbacks behind `#if BUILDFLAG(...)` so unused submessages
+  remain unreferenced.
 
 ## Proto Pruning
 
