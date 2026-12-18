@@ -9,6 +9,7 @@ import io
 import json
 import os
 import subprocess
+import tempfile
 import unittest
 from unittest import mock
 import urllib.error
@@ -33,29 +34,34 @@ _MAC_UNAME = '/usr/bin/uname -m'
 _MAC_SW_VERS = '/usr/bin/sw_vers -productVersion'
 _MAC_CHECK = senders.MacSender.CHROMEDRIVER_CHECK_CMD
 _MAC_KILL = senders.MacSender.TERMINATE_CHROMEDRIVER_CMD
-_MAC_RM_BINARIES = 'rm -rf /tmp/chrome* /tmp/chromedriver*'
+_MAC_RM_BINARIES = "sh -c 'rm -rf /tmp/chrome* /tmp/chromedriver*'"
 
 _CFT_BASE = 'https://storage.example/120.0.1.2'
 _CHROME_URL = f'{_CFT_BASE}/mac-arm64/chrome-mac-arm64.zip'
 _DRIVER_URL = f'{_CFT_BASE}/mac-arm64/chromedriver-mac-arm64.zip'
-_MAC_APP = '/tmp/chrome-mac-arm64/Google Chrome for Testing.app'
-_MAC_DRIVER = '/tmp/chromedriver-mac-arm64/chromedriver'
+_MAC_CACHE = '/Users/Shared/cft_cache/120.0.1.2'
+_MAC_APP = f'{_MAC_CACHE}/chrome-mac-arm64/Google Chrome for Testing.app'
+_MAC_DRIVER = f'{_MAC_CACHE}/chromedriver-mac-arm64/chromedriver'
 _MAC_INSTALLED_CHECK = (
     f"[ -d '{_MAC_APP}' ] && [ -f '{_MAC_DRIVER}' ] && "
     "echo 'EXISTS' || echo 'MISSING'"
 )
+# Quarantine is cleared in the partial dir, before it is renamed into the
+# cache.
 _MAC_XATTR = (
-    'xattr -cr /tmp/chrome-mac-arm64 && xattr -cr /tmp/chromedriver-mac-arm64'
+    f'xattr -cr {_MAC_CACHE}.partial/chrome-mac-arm64 && '
+    f'xattr -cr {_MAC_CACHE}.partial/chromedriver-mac-arm64'
 )
 _MAC_CHMOD = f'chmod +x {_MAC_DRIVER}'
 
 _WIN_CHROME_URL = f'{_CFT_BASE}/win64/chrome-win64.zip'
 _WIN_DRIVER_URL = f'{_CFT_BASE}/win64/chromedriver-win64.zip'
-_WIN_APP = 'C:/cft_temp/chrome-win64/chrome.exe'
-_WIN_DRIVER = 'C:/cft_temp/chromedriver-win64/chromedriver.exe'
+_WIN_CACHE = 'C:/cft_temp/cft_cache/120.0.1.2'
+_WIN_APP = f'{_WIN_CACHE}/chrome-win64/chrome.exe'
+_WIN_DRIVER = f'{_WIN_CACHE}/chromedriver-win64/chromedriver.exe'
 _WIN_MKDIR = (
-    "powershell -Command \"if (!(Test-Path 'C:/cft_temp')) "
-    "{ New-Item -ItemType Directory -Path 'C:/cft_temp' -Force }\""
+    "powershell -Command \"if (!(Test-Path 'C:/cft_temp/cft_cache')) "
+    "{ New-Item -ItemType Directory -Path 'C:/cft_temp/cft_cache' -Force }\""
 )
 _WIN_INSTALLED_CHECK = (
     f"powershell -Command \"if ((Test-Path '{_WIN_APP}') -and "
@@ -513,8 +519,9 @@ class InstallChromeTest(fakes.SenderTestCase):
         self.assertEqual(app_path, _MAC_APP)
         self.assertEqual(sender.driver_path, _MAC_DRIVER)
         self.assertTrue(
-            self.ssh.ran_prefix(
-                f'curl {senders.CURL_DOWNLOAD_FLAGS} {_CHROME_URL} '
+            any(
+                f'curl {senders.CURL_DOWNLOAD_FLAGS} {_CHROME_URL} ' in c
+                for c in self.ssh.remote_commands
             )
         )
         self.assertTrue(self.ssh.ran(_MAC_XATTR))
@@ -584,10 +591,73 @@ class InstallChromeTest(fakes.SenderTestCase):
         self.assertTrue(app_path.startswith('/usr/local/tmp/'))
         self.assertEqual(
             sender.driver_path,
-            '/usr/local/tmp/chromedriver-mac-arm64/chromedriver',
+            '/usr/local/tmp/cft_cache/120.0.1.2/chromedriver-mac-arm64/'
+            'chromedriver',
         )
         self.download.assert_called_once_with('linux64', '120')
         self.popen.assert_not_called()
+
+    def test_mac_clears_quarantine_before_publishing_to_cache(self):
+        self.ssh.responses[_MAC_INSTALLED_CHECK] = [_MISSING, _EXISTS]
+        _mac().install_chrome('120')
+        commands = self.ssh.remote_commands
+        download = [c for c in commands if 'curl' in c]
+        self.assertEqual(len(download), 1)
+        self.assertTrue(
+            download[0].startswith(f"rm -rf '{_MAC_CACHE}.partial' && ")
+        )
+        self.assertIn(
+            f"-o '{_MAC_CACHE}.partial/chrome-mac-arm64.zip'", download[0]
+        )
+        self.assertNotIn('mv ', download[0])
+        finalize = (
+            f"rm -rf '{_MAC_CACHE}' && mv '{_MAC_CACHE}.partial' '{_MAC_CACHE}'"
+        )
+        self.assertLess(commands.index(download[0]), commands.index(_MAC_XATTR))
+        self.assertLess(commands.index(_MAC_XATTR), commands.index(finalize))
+
+    def test_mac_xattr_failure_does_not_publish_to_cache(self):
+        self.ssh.responses[_MAC_INSTALLED_CHECK] = [_MISSING, _EXISTS]
+        self.ssh.responses[_MAC_XATTR] = completed(1, stderr='xattr: denied')
+        with self.assertRaises(RuntimeError):
+            _mac().install_chrome('120')
+        self.assertFalse(any('mv ' in c for c in self.ssh.remote_commands))
+
+    def test_mac_cache_hit_marks_version_used_and_prunes(self):
+        self.ssh.responses[_MAC_INSTALLED_CHECK] = _EXISTS
+        with self.assertLogs(level='INFO') as logs:
+            _mac().install_chrome('120')
+        self.assertTrue(
+            self.ssh.ran(
+                f"touch '{_MAC_CACHE}' && cd '/Users/Shared/cft_cache' && "
+                f"ls -1t | tail -n +{senders.CFT_CACHE_VERSIONS + 1} | "
+                'while read -r old; do rm -rf "$old"; done'
+            )
+        )
+        self.assertTrue(
+            any(
+                'Using cached Chrome for Testing 120.0.1.2' in line
+                for line in logs.output
+            )
+        )
+
+    def test_prune_failure_does_not_block_the_run(self):
+        self.ssh.responses[_MAC_INSTALLED_CHECK] = _EXISTS
+        self.ssh.default = completed(1, stderr='Permission denied')
+        self.ssh.responses[_MAC_CHMOD] = completed()
+        with self.assertLogs(level='WARNING'):
+            _mac().install_chrome('120')
+        self.popen.assert_called_once()
+
+    def test_binaries_cleanup_keeps_the_cache(self):
+        for sender_os in ('mac', 'linux', 'cros'):
+            with self.subTest(sender_os=sender_os):
+                sender = _mac(sender_os=sender_os)
+                # pylint: disable-next=protected-access
+                command = sender._binaries_cleanup_command()
+                self.assertNotIn('cft_cache', command)
+        # pylint: disable-next=protected-access
+        self.assertNotIn('cft_cache', _win()._binaries_cleanup_command())
 
 
 class InstallChromeWindowsTest(fakes.SenderTestCase):
@@ -662,6 +732,62 @@ class InstallChromeWindowsTest(fakes.SenderTestCase):
         self.assertIn('scheduling chromedriver', str(ctx.exception))
         self.assertIn('Access is denied', str(ctx.exception))
         self.assertFalse(self.ssh.ran(_WIN_TASK_RUN))
+
+    def test_download_unzips_into_partial_dir_then_moves(self):
+        _win().install_chrome('120')
+        setup = [
+            c
+            for c in self.ssh.remote_commands
+            if c.startswith(_WIN_SETUP_PREFIX)
+        ][0]
+        self.assertIn(f"-o '{_WIN_CACHE}.partial/chrome-win64.zip'", setup)
+        move = (
+            f"Move-Item -Path '{_WIN_CACHE}.partial' "
+            f"-Destination '{_WIN_CACHE}'"
+        )
+        self.assertIn(move, setup)
+        # The tar branch must leave the directory before moving it.
+        self.assertIn("Set-Location 'C:/cft_temp/cft_cache' }", setup)
+
+    def test_download_checks_files_before_publishing_to_cache(self):
+        # curl.exe and tar.exe failures do not stop PowerShell, so the
+        # command checks for their output before the Move-Item.
+        _win().install_chrome('120')
+        setup = [
+            c
+            for c in self.ssh.remote_commands
+            if c.startswith(_WIN_SETUP_PREFIX)
+        ][0]
+        partial = f'{_WIN_CACHE}.partial'
+        for path in (
+            f'{partial}/chrome-win64/chrome.exe',
+            f'{partial}/chrome-win64/resources.pak',
+            f'{partial}/chromedriver-win64/chromedriver.exe',
+        ):
+            self.assertIn(f"Test-Path '{path}'", setup)
+        self.assertLess(setup.index('throw'), setup.index('Move-Item'))
+        # sshd's PowerShell login shell expands $ variables to empty.
+        self.assertNotIn('$', setup)
+
+    def test_cache_hit_skips_download_and_prunes(self):
+        self.ssh.responses[_WIN_INSTALLED_CHECK] = _EXISTS
+        with self.assertLogs(level='INFO'):
+            _win().install_chrome('120')
+        self.assertFalse(self.ssh.ran_prefix(_WIN_SETUP_PREFIX))
+        prune = [c for c in self.ssh.remote_commands if 'Select-Object' in c]
+        self.assertEqual(len(prune), 1)
+        self.assertIn(f"(Get-Item '{_WIN_CACHE}').LastWriteTime", prune[0])
+        self.assertIn(
+            f'Select-Object -Skip {senders.CFT_CACHE_VERSIONS}', prune[0]
+        )
+        self.assertNotIn('$_', prune[0])
+
+    def test_console_log_reads_newest_cached_driver_logs(self):
+        # pylint: disable-next=protected-access
+        command = _win()._console_log_command()
+        self.assertIn("'C:/cft_temp/cft_cache/*/chromedriver-win*'", command)
+        self.assertIn('Select-Object -First 2', command)
+        self.assertNotIn('$', command)
 
     def test_schtasks_delete_failure_is_tolerated(self):
         self.ssh.responses[_WIN_TASK_DELETE] = completed(
@@ -815,10 +941,11 @@ class LocalInstallTest(fakes.SenderTestCase):
             'senders.download_cft_urls',
             return_value=('120.0.1.2', _CHROME_URL, _DRIVER_URL),
         )
+        cache = '/var/tmp/cft_cache/120.0.1.2'
         cases = {
-            'mac': '/tmp/chrome-mac-arm64/Google Chrome for Testing.app',
-            'linux': '/tmp/chrome-mac-arm64/chrome',
-            'win': '/tmp/chrome-mac-arm64/chrome.exe',
+            'mac': f'{cache}/chrome-mac-arm64/Google Chrome for Testing.app',
+            'linux': f'{cache}/chrome-mac-arm64/chrome',
+            'win': f'{cache}/chrome-mac-arm64/chrome.exe',
         }
         for sender_os, expected in cases.items():
             with self.subTest(sender_os=sender_os):
@@ -828,7 +955,27 @@ class LocalInstallTest(fakes.SenderTestCase):
                 with self.assertLogs(level='INFO'):
                     app_path, _ = sender.install_chrome('120')
                 self.assertEqual(app_path, expected)
-                self.assertEqual(sender.driver_path, _MAC_DRIVER)
+                self.assertEqual(
+                    sender.driver_path,
+                    f'{cache}/chromedriver-mac-arm64/chromedriver',
+                )
+
+    def test_local_prune_keeps_newest_versions(self):
+        with tempfile.TemporaryDirectory() as root:
+            for i in range(senders.CFT_CACHE_VERSIONS + 2):
+                path = os.path.join(root, f'120.0.0.{i}')
+                os.mkdir(path)
+                os.utime(path, (1000 + i, 1000 + i))
+            # The version in use is the oldest, but it must survive.
+            in_use = os.path.join(root, '120.0.0.0')
+            with self.assertLogs(level='INFO'):
+                # pylint: disable-next=protected-access
+                senders._prune_local_cft_cache(root, in_use)
+            kept = sorted(os.listdir(root))
+        self.assertEqual(len(kept), senders.CFT_CACHE_VERSIONS)
+        self.assertIn('120.0.0.0', kept)
+        self.assertNotIn('120.0.0.1', kept)
+        self.assertNotIn('120.0.0.2', kept)
 
     def test_local_download_uses_retry_flags(self):
         self.run.side_effect = None
@@ -903,11 +1050,12 @@ class CleanupTest(fakes.SenderTestCase):
 
     def test_cleanup_commands_per_os(self):
         expected = {
-            'mac': ('rm -f /tmp/*.zip', _MAC_RM_BINARIES),
-            'linux': ('rm -f /tmp/*.zip', _MAC_RM_BINARIES),
+            'mac': ("sh -c 'rm -f /tmp/*.zip'", _MAC_RM_BINARIES),
+            'linux': ("sh -c 'rm -f /tmp/*.zip'", _MAC_RM_BINARIES),
             'cros': (
-                'rm -f /usr/local/tmp/*.zip',
-                'rm -rf /usr/local/tmp/chrome* /usr/local/tmp/chromedriver*',
+                "sh -c 'rm -f /usr/local/tmp/*.zip'",
+                "sh -c 'rm -rf /usr/local/tmp/chrome* "
+                "/usr/local/tmp/chromedriver*'",
             ),
             'win': (
                 'powershell -Command "Remove-Item -Path C:/cft_temp/*.zip '

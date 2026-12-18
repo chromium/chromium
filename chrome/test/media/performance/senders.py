@@ -54,6 +54,14 @@ _XVFB_STOP_TIMEOUT_SECS = 10
 WIN_REMOTE_TMP_DIR = 'C:/cft_temp'
 WIN_SYSTEM32_TAR = 'C:/Windows/System32/tar.exe'
 
+# Chrome for Testing builds stay installed between runs, one directory per
+# version, so a sharded build that rotates through the Chrome channels
+# downloads each version once instead of once per run. The newest few
+# versions are kept: one per channel plus a spare for a version change.
+CFT_CACHE_VERSIONS = 5
+# The lab host's own cache when it is the sender (--sender localhost).
+LOCAL_CFT_CACHE_ROOT = '/var/tmp/cft_cache'
+
 
 def _fetch_cft_json(url=None):
     """Downloads and parses a Chrome for Testing JSON endpoint.
@@ -176,6 +184,10 @@ class Sender(abc.ABC):
     CFT_PLATFORMS = {}
     # Chrome executable or app bundle inside the unzipped CfT directory.
     CHROME_APP = 'chrome'
+    # Where Chrome for Testing versions are cached between runs. Not under
+    # /tmp, which the OS cleans file by file and would leave a cached build
+    # half deleted.
+    CFT_CACHE_ROOT = '/var/tmp/cft_cache'
     TERMINATE_CHROMEDRIVER_CMD = ''
     CHROMEDRIVER_CHECK_CMD = ''
     STATUS_CMD = ''
@@ -196,8 +208,11 @@ class Sender(abc.ABC):
         """Returns the OS version string, or None/'' on failure."""
 
     @abc.abstractmethod
-    def _install(self, chrome_url, driver_url):
-        """Installs Chrome on a remote sender and returns the app path."""
+    def _install(self, chrome_url, driver_url, version):
+        """Installs Chrome on a remote sender and returns the app path.
+
+        Reuses the cached install of `version` when there is one.
+        """
 
     @abc.abstractmethod
     def _console_log_command(self):
@@ -406,11 +421,13 @@ class Sender(abc.ABC):
         actual_version, chrome_url, driver_url = download_cft_urls(
             self.CFT_PLATFORMS[arch], chrome_version
         )
-        logging.info("Downloading Chrome and Chromedriver.")
         if self.transport.is_local:
-            return self._install_locally(chrome_url, driver_url), actual_version
+            app_path = self._install_locally(
+                chrome_url, driver_url, actual_version
+            )
+            return app_path, actual_version
 
-        app_path = self._install(chrome_url, driver_url)
+        app_path = self._install(chrome_url, driver_url, actual_version)
         logging.info("Finished chromedriver setup attempt.")
         return app_path, actual_version
 
@@ -438,32 +455,35 @@ class Sender(abc.ABC):
         """
         return contextlib.nullcontext()
 
-    def _install_locally(self, chrome_url, driver_url):
+    def _install_locally(self, chrome_url, driver_url, version):
         """Installs Chrome and starts chromedriver on this machine."""
-        tmp_dir = '/tmp'
-        chrome_zip, chrome_dir = _zip_name_and_dir(chrome_url)
-        driver_zip, driver_dir = _zip_name_and_dir(driver_url)
-        app_path = f"{tmp_dir}/{chrome_dir}/{self.CHROME_APP}"
-        driver_path = self.driver_path = f"{tmp_dir}/{driver_dir}/chromedriver"
+        root = LOCAL_CFT_CACHE_ROOT
+        base = f'{root}/{version}'
+        _, chrome_dir = _zip_name_and_dir(chrome_url)
+        _, driver_dir = _zip_name_and_dir(driver_url)
+        app_path = f"{base}/{chrome_dir}/{self.CHROME_APP}"
+        driver_path = self.driver_path = f"{base}/{driver_dir}/chromedriver"
 
         if os.path.exists(app_path) and os.path.exists(driver_path):
-            logging.info(
-                "Chrome and Chromedriver already installed locally. "
-                "Skipping download/extract."
-            )
+            logging.info("Using cached Chrome for Testing %s.", version)
         else:
+            logging.info("Downloading Chrome for Testing %s.", version)
             subprocess.run(
-                f"curl {CURL_DOWNLOAD_FLAGS} {chrome_url} "
-                f"-o {tmp_dir}/{chrome_zip} && "
-                f"curl {CURL_DOWNLOAD_FLAGS} {driver_url} "
-                f"-o {tmp_dir}/{driver_zip} && "
-                f"unzip -o {tmp_dir}/{chrome_zip} -d {tmp_dir} && "
-                f"unzip -o {tmp_dir}/{driver_zip} -d {tmp_dir}",
+                _posix_cache_download_command(
+                    chrome_url, driver_url, base, unzip='unzip -q -o'
+                ),
                 shell=True,
                 check=True,
-                timeout=120,
+                timeout=300,
+            )
+            subprocess.run(
+                _posix_cache_finalize_command(base),
+                shell=True,
+                check=True,
+                timeout=60,
             )
         subprocess.run(f'chmod +x {driver_path}', shell=True, check=True)
+        _prune_local_cft_cache(root, base)
         self.transport.spawn(
             f'nohup {driver_path} {_CHROMEDRIVER_FLAGS} '
             f'> /tmp/chromedriver_console.log 2>&1 &'
@@ -483,9 +503,10 @@ class Sender(abc.ABC):
         )
 
     def cleanup_binaries(self):
-        """Removes installed Chrome/chromedriver from the sender.
+        """Stops chromedriver and removes old uncached Chrome installs.
 
-        Runs from `finally` blocks, so it never raises.
+        Cached versions under CFT_CACHE_ROOT are kept for the next run. Runs
+        from `finally` blocks, so it never raises.
         """
         logging.info("Cleaning up Chrome/Chromedriver directories...")
         if self.transport.known_unreachable:
@@ -560,6 +581,66 @@ class Sender(abc.ABC):
             self.run(self._remove_file_command(csv_remote_path))
 
 
+def _partial_dir(base):
+    """Returns where a cache entry is built before it is renamed to `base`.
+
+    Installs download, unzip, and fix up Chrome in here and rename it to
+    `base` only as the last step, so a run that dies halfway never leaves a
+    cache entry that looks complete.
+    """
+    return f'{base}.partial'
+
+
+def _posix_cache_download_command(chrome_url, driver_url, base, unzip):
+    """Returns a POSIX shell command that unzips Chrome into the partial dir."""
+    chrome_zip, _ = _zip_name_and_dir(chrome_url)
+    driver_zip, _ = _zip_name_and_dir(driver_url)
+    partial = _partial_dir(base)
+    # -f makes curl fail on HTTP errors instead of saving the error page as
+    # the zip.
+    return (
+        f"rm -rf '{partial}' && mkdir -p '{partial}' && "
+        f"curl {CURL_DOWNLOAD_FLAGS} {chrome_url} "
+        f"-o '{partial}/{chrome_zip}' && "
+        f"curl {CURL_DOWNLOAD_FLAGS} {driver_url} "
+        f"-o '{partial}/{driver_zip}' && "
+        f"{unzip} '{partial}/{chrome_zip}' -d '{partial}' && "
+        f"{unzip} '{partial}/{driver_zip}' -d '{partial}' && "
+        f"rm -f '{partial}/{chrome_zip}' '{partial}/{driver_zip}'"
+    )
+
+
+def _posix_cache_finalize_command(base):
+    """Returns a POSIX shell command that publishes the partial dir."""
+    return f"rm -rf '{base}' && mv '{_partial_dir(base)}' '{base}'"
+
+
+def _posix_cache_prune_command(root, base):
+    """Returns a command that marks `base` used and keeps the newest few."""
+    return (
+        f"touch '{base}' && cd '{root}' && ls -1t | "
+        f"tail -n +{CFT_CACHE_VERSIONS + 1} | "
+        'while read -r old; do rm -rf "$old"; done'
+    )
+
+
+def _prune_local_cft_cache(root, base):
+    """Marks `base` used and removes all but the newest cached versions."""
+    try:
+        os.utime(base)
+        entries = sorted(
+            (os.path.join(root, name) for name in os.listdir(root)),
+            key=os.path.getmtime,
+            reverse=True,
+        )
+    except OSError as e:
+        logging.warning("Failed to prune the Chrome for Testing cache: %s", e)
+        return
+    for path in entries[CFT_CACHE_VERSIONS:]:
+        logging.info("Removing cached Chrome for Testing %s", path)
+        shutil.rmtree(path, ignore_errors=True)
+
+
 def _remove_local_chrome_dirs():
     tmp_dir = tempfile.gettempdir()
     for pattern in ['chrome*', 'chromedriver*']:
@@ -595,21 +676,29 @@ class PosixSender(Sender):
         )
 
     def _downloads_cleanup_command(self):
-        return f'rm -f {self.TMP_DIR}/*.zip'
+        # Through sh: macOS logs in with zsh, which fails a glob that
+        # matches nothing, and the zips now unzip inside the cache instead.
+        return f"sh -c 'rm -f {self.TMP_DIR}/*.zip'"
 
     def _binaries_cleanup_command(self):
-        return f'rm -rf {self.TMP_DIR}/chrome* {self.TMP_DIR}/chromedriver*'
+        # Removes installs from before the cache. Through sh for the same
+        # zsh reason as above; usually nothing matches now.
+        return (
+            f"sh -c 'rm -rf {self.TMP_DIR}/chrome* "
+            f"{self.TMP_DIR}/chromedriver*'"
+        )
 
     def _detect_arch(self, probes):
         arch = self._probe(f'{self.UNAME} -m', probes)
         return 'x64' if arch == 'x86_64' else arch
 
-    def _install(self, chrome_url, driver_url):
-        tmp = self.TMP_DIR
-        chrome_zip, chrome_dir = _zip_name_and_dir(chrome_url)
-        driver_zip, driver_dir = _zip_name_and_dir(driver_url)
-        app_path = f"{tmp}/{chrome_dir}/{self.CHROME_APP}"
-        driver_path = self.driver_path = f"{tmp}/{driver_dir}/chromedriver"
+    def _install(self, chrome_url, driver_url, version):
+        root = self.CFT_CACHE_ROOT
+        base = f'{root}/{version}'
+        _, chrome_dir = _zip_name_and_dir(chrome_url)
+        _, driver_dir = _zip_name_and_dir(driver_url)
+        app_path = f"{base}/{chrome_dir}/{self.CHROME_APP}"
+        driver_path = self.driver_path = f"{base}/{driver_dir}/chromedriver"
         check_cmd = (
             f"{self._installed_test(app_path, driver_path)} && "
             "echo 'EXISTS' || echo 'MISSING'"
@@ -617,36 +706,44 @@ class PosixSender(Sender):
 
         check = self.run(check_cmd)
         if check.stdout.strip() == 'EXISTS':
-            logging.info(self._already_installed_message())
+            logging.info(self._already_installed_message(version))
         else:
-            # -f makes curl fail on HTTP errors instead of saving the error
-            # page as the zip.
+            logging.info("Downloading Chrome for Testing %s.", version)
             self._run_checked(
-                f"curl {CURL_DOWNLOAD_FLAGS} {chrome_url} "
-                f"-o {tmp}/{chrome_zip} && "
-                f"curl {CURL_DOWNLOAD_FLAGS} {driver_url} "
-                f"-o {tmp}/{driver_zip} && "
-                f"unzip -o {tmp}/{chrome_zip} -d {tmp} && "
-                f"unzip -o {tmp}/{driver_zip} -d {tmp}",
+                _posix_cache_download_command(
+                    chrome_url, driver_url, base, unzip='unzip -q -o'
+                ),
                 'downloading and unzipping Chrome',
             )
-            self._after_extract(f'{tmp}/{chrome_dir}', f'{tmp}/{driver_dir}')
+            # Fix up before publishing, so the cache never holds a build
+            # that is still quarantined on macOS.
+            partial = _partial_dir(base)
+            self._after_extract(
+                f'{partial}/{chrome_dir}', f'{partial}/{driver_dir}'
+            )
+            self._run_checked(
+                _posix_cache_finalize_command(base),
+                'publishing Chrome to the cache',
+            )
             if self.run(check_cmd).stdout.strip() != 'EXISTS':
                 raise RuntimeError(
                     f"Chrome is missing on sender '{self.transport.host}' "
                     f"after install: expected {app_path}"
                 )
 
+        self._run_cleanup(
+            _posix_cache_prune_command(root, base),
+            'old cached Chrome for Testing versions',
+        )
         self._start_chromedriver(driver_path)
         return app_path
 
     def _installed_test(self, app_path, driver_path):
         return f"[ -f '{app_path}' ] && [ -f '{driver_path}' ]"
 
-    def _already_installed_message(self):
+    def _already_installed_message(self, version):
         return (
-            f"Chrome and Chromedriver already installed on remote "
-            f"{self.DISPLAY_NAME}. Skipping download/extract."
+            f"Using cached Chrome for Testing {version} on {self.DISPLAY_NAME}."
         )
 
     def _after_extract(self, chrome_dir, driver_dir):
@@ -671,6 +768,8 @@ class MacSender(PosixSender):
     UNAME = '/usr/bin/uname'
     CHROME_APP = 'Google Chrome for Testing.app'
     CFT_PLATFORMS = {'arm64': 'mac-arm64', 'x64': 'mac-x64'}
+    # Writable by every user and not cleaned by macOS.
+    CFT_CACHE_ROOT = '/Users/Shared/cft_cache'
     CHROMEDRIVER_CHECK_CMD = 'ps aux | grep chromedriver | grep -v grep'
     TERMINATE_CHROMEDRIVER_CMD = (
         'killall chromedriver 2>/dev/null || true; '
@@ -804,6 +903,8 @@ class CrosSender(LinuxSender):
     DISPLAY_NAME = 'ChromeOS'
     TMP_DIR = '/usr/local/tmp'
     LOG_DIR = '/var/log/chrome'
+    # Next to TMP_DIR, on the stateful partition the DUT already uses.
+    CFT_CACHE_ROOT = '/usr/local/tmp/cft_cache'
     UNAME = '/usr/bin/uname'
 
     def _detect_os_version(self, probes):
@@ -823,10 +924,8 @@ class CrosSender(LinuxSender):
     def _installed_test(self, app_path, driver_path):
         return f"[ -f '{app_path}' ]"
 
-    def _already_installed_message(self):
-        return (
-            "Chrome already installed on ChromeOS. Skipping download/extract."
-        )
+    def _already_installed_message(self, version):
+        return f"Using cached Chrome for Testing {version} on ChromeOS."
 
     def _start_chromedriver(self, driver_path):
         # Crossbench launches chromedriver itself.
@@ -878,6 +977,7 @@ class WindowsSender(Sender):
     OS_NAME = 'win'
     DISPLAY_NAME = 'Windows'
     TMP_DIR = WIN_REMOTE_TMP_DIR
+    CFT_CACHE_ROOT = f'{WIN_REMOTE_TMP_DIR}/cft_cache'
     CHROME_APP = 'chrome.exe'
     CFT_PLATFORMS = {'x64': 'win64', 'x86': 'win32'}
     CHROMEDRIVER_CHECK_CMD = (
@@ -913,10 +1013,15 @@ class WindowsSender(Sender):
     _ENV_ARCH = {'AMD64': 'x64', 'ARM64': 'x64', 'x86': 'x86'}
 
     def _console_log_command(self):
+        # chromedriver logs next to itself, inside its cached version. Read
+        # the two newest logs (console and verbose), which are from the last
+        # run. No $ variables: sshd's PowerShell login shell expands them.
         return (
-            'powershell -Command "Get-Content -Path '
-            f'{self.TMP_DIR}/chromedriver-win*/chromedriver_*.log '
-            '-Tail 200 -ErrorAction SilentlyContinue"'
+            'powershell -Command "Get-ChildItem -Path '
+            f"'{self.CFT_CACHE_ROOT}/*/chromedriver-win*' "
+            "-Filter 'chromedriver_*.log' -ErrorAction SilentlyContinue | "
+            'Sort-Object LastWriteTime -Descending | Select-Object -First 2 | '
+            'Get-Content -Tail 200"'
         )
 
     def _downloads_cleanup_command(self):
@@ -959,20 +1064,20 @@ class WindowsSender(Sender):
             probes,
         )
 
-    def _install(self, chrome_url, driver_url):
-        tmp = self.TMP_DIR
+    def _install(self, chrome_url, driver_url, version):
+        root = self.CFT_CACHE_ROOT
         self._run_checked(
-            f"powershell -Command \"if (!(Test-Path '{tmp}')) "
-            f"{{ New-Item -ItemType Directory -Path '{tmp}' -Force }}\"",
-            f'creating {tmp}',
+            f"powershell -Command \"if (!(Test-Path '{root}')) "
+            f"{{ New-Item -ItemType Directory -Path '{root}' -Force }}\"",
+            f'creating {root}',
         )
 
+        base = f'{root}/{version}'
+        partial = _partial_dir(base)
         chrome_zip, chrome_dir = _zip_name_and_dir(chrome_url)
         driver_zip, driver_dir = _zip_name_and_dir(driver_url)
-        chrome_zip_path = f"{tmp}/{chrome_zip}"
-        driver_zip_path = f"{tmp}/{driver_zip}"
-        app_path = f'{tmp}/{chrome_dir}/{self.CHROME_APP}'
-        driver_path = self.driver_path = f'{tmp}/{driver_dir}/chromedriver.exe'
+        app_path = f'{base}/{chrome_dir}/{self.CHROME_APP}'
+        driver_path = self.driver_path = f'{base}/{driver_dir}/chromedriver.exe'
         check_cmd = (
             f"powershell -Command \"if ((Test-Path '{app_path}') -and "
             f"(Test-Path '{driver_path}')) "
@@ -981,33 +1086,47 @@ class WindowsSender(Sender):
 
         check = self.run(check_cmd)
         if check.stdout.strip() == 'EXISTS':
-            logging.info(self._already_installed_message())
+            logging.info(self._already_installed_message(version))
         else:
-            logging.info("Downloading and unzipping Chrome/Chromedriver...")
-            # ErrorActionPreference does not apply to native commands like
-            # curl.exe and tar.exe, so the result is verified below.
+            logging.info("Downloading Chrome for Testing %s.", version)
+            # Unzip into the partial dir and rename it only once everything
+            # is there. ErrorActionPreference does not apply to native
+            # commands like curl.exe and tar.exe, so check for the files
+            # they should have produced before publishing. That check uses
+            # no $ variables (like $LASTEXITCODE), which sshd's PowerShell
+            # login shell would expand to empty.
             result = self.run(
                 f"powershell -Command \"Set-Variable -Name "
                 f"ErrorActionPreference -Value Stop; Set-Variable -Name "
                 f"ProgressPreference -Value SilentlyContinue; "
                 f"Stop-Process -Name chromedriver,chrome -Force "
                 f"-ErrorAction SilentlyContinue; "
-                f"Remove-Item -Path '{tmp}/chrome*',"
-                f"'{tmp}/chromedriver*' -Recurse -Force "
+                f"Remove-Item -Path '{partial}' -Recurse -Force "
                 f"-ErrorAction SilentlyContinue; "
+                f"New-Item -ItemType Directory -Path '{partial}' -Force "
+                f"| Out-Null; "
                 f"curl.exe {CURL_DOWNLOAD_FLAGS} '{chrome_url}' "
-                f"-o '{chrome_zip_path}'; "
+                f"-o '{partial}/{chrome_zip}'; "
                 f"curl.exe {CURL_DOWNLOAD_FLAGS} '{driver_url}' "
-                f"-o '{driver_zip_path}'; "
+                f"-o '{partial}/{driver_zip}'; "
                 f"if (Test-Path '{WIN_SYSTEM32_TAR}') {{ "
-                f"Set-Location '{tmp}'; "
+                f"Set-Location '{partial}'; "
                 f"& '{WIN_SYSTEM32_TAR}' -xf '{chrome_zip}'; "
-                f"& '{WIN_SYSTEM32_TAR}' -xf '{driver_zip}' "
+                f"& '{WIN_SYSTEM32_TAR}' -xf '{driver_zip}'; "
+                f"Set-Location '{root}' "
                 f"}} else {{ "
-                f"Expand-Archive -Path '{chrome_zip_path}' "
-                f"-DestinationPath '{tmp}' -Force; "
-                f"Expand-Archive -Path '{driver_zip_path}' "
-                f"-DestinationPath '{tmp}' -Force }}\""
+                f"Expand-Archive -Path '{partial}/{chrome_zip}' "
+                f"-DestinationPath '{partial}' -Force; "
+                f"Expand-Archive -Path '{partial}/{driver_zip}' "
+                f"-DestinationPath '{partial}' -Force }}; "
+                f"if (!(Test-Path '{partial}/{chrome_dir}/chrome.exe') "
+                f"-or !(Test-Path '{partial}/{chrome_dir}/resources.pak') "
+                f"-or !(Test-Path '{partial}/{driver_dir}/chromedriver.exe')) "
+                f"{{ throw 'Chrome for Testing download or unzip failed' }}; "
+                f"Remove-Item -Path '{partial}/*.zip' -Force; "
+                f"Remove-Item -Path '{base}' -Recurse -Force "
+                f"-ErrorAction SilentlyContinue; "
+                f"Move-Item -Path '{partial}' -Destination '{base}'\""
             )
             self.transport.raise_if_disconnected(result, 'installing Chrome')
             if (
@@ -1019,14 +1138,22 @@ class WindowsSender(Sender):
                     f"(rc={result.returncode}): {result.stderr}"
                 )
 
-        self._start_chromedriver(f'{tmp}/{driver_dir}')
+        # Mark this version used, then keep only the newest few. A pipeline
+        # with no $_ variable, which sshd's PowerShell login shell would
+        # expand to empty.
+        self._run_cleanup(
+            f"powershell -Command \"(Get-Item '{base}').LastWriteTime = "
+            f"Get-Date; Get-ChildItem -Path '{root}' -Directory | "
+            f"Sort-Object LastWriteTime -Descending | "
+            f"Select-Object -Skip {CFT_CACHE_VERSIONS} | "
+            f"Remove-Item -Recurse -Force -ErrorAction SilentlyContinue\"",
+            'old cached Chrome for Testing versions',
+        )
+        self._start_chromedriver(f'{base}/{driver_dir}')
         return app_path
 
-    def _already_installed_message(self):
-        return (
-            "Chrome and Chromedriver already installed on Windows. "
-            "Skipping download/extract."
-        )
+    def _already_installed_message(self, version):
+        return f"Using cached Chrome for Testing {version} on Windows."
 
     def _remove_file_command(self, path):
         return (
