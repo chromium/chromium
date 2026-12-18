@@ -177,7 +177,6 @@ public class TabSwitcherSearchRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
-    @DisabledTest(message = "crbug.com/541967043")
     public void testZeroPrefixSuggestions_ShownInRegular(boolean nightModeEnabled)
             throws IOException {
         List<String> urlsToOpen = Arrays.asList("/chrome/test/data/android/test.html");
@@ -188,8 +187,9 @@ public class TabSwitcherSearchRenderTest {
                         .openTabSwitcherSearch();
         searchStation.checkSuggestionsShown();
 
-        mRenderTestRule.render(
-                searchStation.getActivity().findViewById(android.R.id.content), "hub_search_zps");
+        View contentView = searchStation.getActivity().findViewById(android.R.id.content);
+        ChromeRenderTestRule.sanitize(contentView);
+        mRenderTestRule.render(contentView, "hub_search_zps");
     }
 
     @Test
@@ -213,7 +213,6 @@ public class TabSwitcherSearchRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
-    @DisabledTest(message = "crbug.com/541985794")
     public void testRenderTypedSuggestions(boolean nightModeEnabled) throws IOException {
         List<String> urlsToOpen = Arrays.asList("/chrome/test/data/android/navigate/one.html");
         TabSwitcherSearchStation searchStation =
@@ -224,8 +223,9 @@ public class TabSwitcherSearchRenderTest {
         searchStation.typeInOmnibox("one.html");
         searchStation.findSuggestion(/* index= */ 0, /* title= */ "One", /* text= */ null);
 
-        mRenderTestRule.render(
-                searchStation.getActivity().findViewById(android.R.id.content), "hub_search_typed");
+        View contentView = searchStation.getActivity().findViewById(android.R.id.content);
+        ChromeRenderTestRule.sanitize(contentView);
+        mRenderTestRule.render(contentView, "hub_search_typed");
     }
 
     @Test
@@ -241,16 +241,15 @@ public class TabSwitcherSearchRenderTest {
         searchStation.typeInOmnibox("one.html");
         searchStation.findSuggestion(/* index= */ 0, /* title= */ "One", /* text= */ null);
 
-        mRenderTestRule.render(
-                searchStation.getActivity().findViewById(android.R.id.content),
-                "hub_search_typed_incognito");
+        View contentView = searchStation.getActivity().findViewById(android.R.id.content);
+        ChromeRenderTestRule.sanitize(contentView);
+        mRenderTestRule.render(contentView, "hub_search_typed_incognito");
     }
 
     @Test
     @MediumTest
     @Feature({"RenderTest"})
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
-    @DisabledTest(message = "crbug.com/542013474")
     public void testRenderTypedTabGroupSuggestions(boolean nightModeEnabled) throws IOException {
         Tab firstTab = mInitialPage.loadedTabElement.value();
         int firstTabId = firstTab.getId();
@@ -284,16 +283,19 @@ public class TabSwitcherSearchRenderTest {
                 /* text= */ "127.0.0.1:13245/chrome/test/data/android/navigate/one.html,"
                         + " 127.0.0.1:13245/chrome/test/data/android/navigate/one.html");
 
-        mRenderTestRule.render(
-                searchStation.getActivity().findViewById(android.R.id.content),
-                "hub_search_typed_tab_group");
+        View contentView = searchStation.getActivity().findViewById(android.R.id.content);
+        ChromeRenderTestRule.sanitize(contentView);
+        mRenderTestRule.render(contentView, "hub_search_typed_tab_group");
     }
 
     @Test
     @MediumTest
     @Feature({"RenderTest"})
     @ParameterAnnotations.UseMethodParameter(NightModeTestUtils.NightModeParams.class)
-    @DisabledTest(message = "crbug.com/541938485")
+    @DisableIf.Build(
+            sdk_equals = 32,
+            supported_abis_includes = "x86_64",
+            message = "SearchActivity teardown timeouts on android-12l, crbug.com/594568446")
     public void testRenderTypedTabGroupSuggestions_URLMatch(boolean nightModeEnabled)
             throws IOException {
         Tab firstTab = mInitialPage.loadedTabElement.value();
@@ -328,9 +330,9 @@ public class TabSwitcherSearchRenderTest {
                 /* text= */ "127.0.0.1:13245/chrome/test/data/android/navigate/one.html,"
                         + " 127.0.0.1:13245/chrome/test/data/android/navigate/one.html");
 
-        mRenderTestRule.render(
-                searchStation.getActivity().findViewById(android.R.id.content),
-                "hub_search_typed_tab_group_url_match");
+        View contentView = searchStation.getActivity().findViewById(android.R.id.content);
+        ChromeRenderTestRule.sanitize(contentView);
+        mRenderTestRule.render(contentView, "hub_search_typed_tab_group_url_match");
     }
 
     @Test
