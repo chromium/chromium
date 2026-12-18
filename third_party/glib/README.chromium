@@ -1,7 +1,7 @@
 Name: glib
 URL: https://gitlab.gnome.org/GNOME/glib
-Version: 2.90.2
-Revision: ba72ed0b188741619bfc2ae0a022230981ab2cff
+Version: 2.90.3
+Revision: a8df3fa38e3ab2518424c703063ba16947b3fe98
 Update Mechanism: Autoroll
 License: LGPL-2.1
 License File: LICENSE
