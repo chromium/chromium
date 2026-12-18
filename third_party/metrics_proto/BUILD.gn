@@ -14,6 +14,9 @@ if (is_android) {
 fuzzable_proto_library("metrics_proto") {
   sources = metrics_proto_files
   proto_in_dir = "//"
+
+  # Strip unused submessages; build fails with new value if too low.
+  cc_lite_implicit_weak_field_shards = 135
 }
 
 if (is_android) {
