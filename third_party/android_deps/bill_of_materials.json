@@ -2017,27 +2017,27 @@
     {
         "name": "kotlinx-coroutines-android",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.11.0"
+        "version": "1.12.0-rc01"
     },
     {
         "name": "kotlinx-coroutines-bom",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.11.0"
+        "version": "1.12.0-rc01"
     },
     {
         "name": "kotlinx-coroutines-core",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.11.0"
+        "version": "1.12.0-rc01"
     },
     {
         "name": "kotlinx-coroutines-core-jvm",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.11.0"
+        "version": "1.12.0-rc01"
     },
     {
         "name": "kotlinx-coroutines-guava",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.11.0"
+        "version": "1.12.0-rc01"
     },
     {
         "name": "kotlinx-coroutines-play-services",
