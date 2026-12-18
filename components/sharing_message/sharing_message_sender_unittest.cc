@@ -841,15 +841,74 @@ TEST_F(SharingMessageSenderTest,
       device_info, kTimeToLive, components_sharing_message::SharingMessage(),
       device_callback.Get());
 
-  EXPECT_CALL(device_callback, Run(SharingSendMessageResult::kAckTimeout,
+  EXPECT_CALL(device_callback, Run(SharingSendMessageResult::kCommitTimeout,
                                    /*response=*/IsNull()));
   task_environment_.FastForwardBy(kTimeToLive);
   testing::Mock::VerifyAndClearExpectations(&device_callback);
 
   // Activating Sync afterwards should skip the already-timed-out message.
+  EXPECT_CALL(device_callback, Run).Times(0);
   test_sync_service_.SetMaxTransportState(
       syncer::SyncService::TransportState::ACTIVE);
   test_sync_service_.FireStateChanged();
+}
+
+// Tests that a device message that times out while queued waiting for
+// `LocalDeviceInfo` reports `kCommitTimeout` and is not sent once ready.
+TEST_F(SharingMessageSenderTest,
+       SendMessageToDevice_TimedOutWhileWaitingForLocalDeviceInfo) {
+  fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(false);
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> device_callback;
+  EXPECT_CALL(device_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToFcmTarget).Times(0);
+
+  sharing_message_sender_->SendMessageToDevice(
+      device_info, kTimeToLive, components_sharing_message::SharingMessage(),
+      device_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&device_callback);
+
+  EXPECT_CALL(device_callback, Run(SharingSendMessageResult::kCommitTimeout,
+                                   /*response=*/IsNull()));
+  task_environment_.FastForwardBy(kTimeToLive);
+  testing::Mock::VerifyAndClearExpectations(&device_callback);
+
+  // Initializing `LocalDeviceInfo` afterwards should skip the timed-out
+  // message.
+  EXPECT_CALL(device_callback, Run).Times(0);
+  fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(true);
+}
+
+// Tests that a message that times out after dispatch before commit finishes
+// reports `kCommitTimeout` instead of `kAckTimeout`.
+TEST_F(SharingMessageSenderTest, SendMessageToDevice_TimedOutBeforeCommit) {
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+
+  SharingChannelSender::SendMessageCallback send_callback;
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToFcmTarget)
+      .WillOnce(MoveArg<3>(&send_callback));
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> device_callback;
+  EXPECT_CALL(device_callback, Run).Times(0);
+  sharing_message_sender_->SendMessageToDevice(
+      device_info, kTimeToLive, components_sharing_message::SharingMessage(),
+      device_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&device_callback);
+  ASSERT_FALSE(send_callback.is_null());
+
+  EXPECT_CALL(device_callback, Run(SharingSendMessageResult::kCommitTimeout,
+                                   /*response=*/IsNull()));
+  task_environment_.FastForwardBy(kTimeToLive);
+  testing::Mock::VerifyAndClearExpectations(&device_callback);
+
+  // Late commit completion and ack should not re-invoke the callback.
+  EXPECT_CALL(device_callback, Run).Times(0);
+  std::move(send_callback)
+      .Run(SharingSendMessageResult::kSuccessful, kSenderMessageID,
+           SharingChannelType::kFcmSenderId);
+  sharing_message_sender_->OnAckReceived(kSenderMessageID,
+                                         /*response=*/nullptr);
 }
 
 // Tests that a server message that times out while queued waiting for
@@ -867,12 +926,13 @@ TEST_F(SharingMessageSenderTest,
       CreateTestServerChannel(), kTimeToLive,
       components_sharing_message::SharingMessage(), server_callback.Get());
 
-  EXPECT_CALL(server_callback, Run(SharingSendMessageResult::kAckTimeout,
+  EXPECT_CALL(server_callback, Run(SharingSendMessageResult::kCommitTimeout,
                                    /*response=*/IsNull()));
   task_environment_.FastForwardBy(kTimeToLive);
   testing::Mock::VerifyAndClearExpectations(&server_callback);
 
   // Activating Sync afterwards should skip the already-timed-out message.
+  EXPECT_CALL(server_callback, Run).Times(0);
   test_sync_service_.SetMaxTransportState(
       syncer::SyncService::TransportState::ACTIVE);
   test_sync_service_.FireStateChanged();

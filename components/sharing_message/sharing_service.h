@@ -89,8 +89,8 @@ class SharingService : public KeyedService,
 
   // Sends a Sharing message to remote device.
   // |device|: The receiver device.
-  // |response_timeout|: Maximum amount of time waiting for a response before
-  // invoking |callback| with kAckTimeout.
+  // `response_timeout`: Maximum amount of time waiting for a response before
+  // invoking `callback` with `kCommitTimeout` or `kAckTimeout`.
   // |message|: Message to be sent.
   // |callback| will be invoked once a response has received from remote device,
   // or if operation has failed or timed out.

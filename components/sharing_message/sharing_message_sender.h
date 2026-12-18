@@ -131,6 +131,9 @@ class SharingMessageSender : public syncer::SyncServiceObserver {
     int trace_id;
     SharingChannelType channel_type = SharingChannelType::kUnknown;
     base::TimeDelta receiver_pulse_interval;
+    // Set to true once the message is successfully committed and awaiting an
+    // ack.
+    bool is_waiting_for_ack = false;
   };
 
   using PendingOutgoingMessage = sharing_message::PendingOutgoingMessage;
@@ -146,6 +149,10 @@ class SharingMessageSender : public syncer::SyncServiceObserver {
       const std::string& message_guid,
       SharingSendMessageResult result,
       std::unique_ptr<components_sharing_message::ResponseMessage> response);
+
+  // Invokes the send callback with `kAckTimeout` if the message was already
+  // committed and awaiting an ack, or `kCommitTimeout` otherwise.
+  void OnMessageTimeout(const std::string& message_guid);
 
   base::OnceClosure SendMessageToTarget(
       base::TimeDelta response_timeout,

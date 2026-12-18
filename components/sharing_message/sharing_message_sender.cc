@@ -234,6 +234,8 @@ void SharingMessageSender::OnMessageSent(
     return;
   }
 
+  metadata_iter->second.is_waiting_for_ack = true;
+
   // Got a new message id, store it for later.
   message_guids_.emplace(*message_id, message_guid);
 
@@ -321,6 +323,20 @@ void SharingMessageSender::InvokeSendMessageCallback(
       "result", SharingSendMessageResultToString(result));
 }
 
+void SharingMessageSender::OnMessageTimeout(const std::string& message_guid) {
+  std::map<std::string, SentMessageMetadata>::iterator iter =
+      message_metadata_.find(message_guid);
+  if (iter == message_metadata_.end() || !iter->second.callback) {
+    return;
+  }
+
+  const SharingSendMessageResult result =
+      iter->second.is_waiting_for_ack
+          ? SharingSendMessageResult::kAckTimeout
+          : SharingSendMessageResult::kCommitTimeout;
+  InvokeSendMessageCallback(message_guid, result, /*response=*/nullptr);
+}
+
 base::OnceClosure SharingMessageSender::SendMessageToTarget(
     base::TimeDelta response_timeout,
     components_sharing_message::SharingMessage message,
@@ -367,15 +383,10 @@ base::OnceClosure SharingMessageSender::SendMessageToTarget(
   // Start the timeout timer immediately so `response_timeout` bounds the
   // caller's total wait time, including any time spent waiting for
   // `local_device_info_provider_` or `sync_service_` to initialize.
-  //
-  // TODO(crbug.com/585389233): Consider reporting a different error (e.g.
-  // `kCommitTimeout`) if the timeout expires before the message is sent.
   task_runner_->PostDelayedTask(
       FROM_HERE,
-      base::BindOnce(&SharingMessageSender::InvokeSendMessageCallback,
-                     weak_ptr_factory_.GetWeakPtr(), message_guid,
-                     SharingSendMessageResult::kAckTimeout,
-                     /*response=*/nullptr),
+      base::BindOnce(&SharingMessageSender::OnMessageTimeout,
+                     weak_ptr_factory_.GetWeakPtr(), message_guid),
       response_timeout);
 
   SendOrQueueMessage(PendingOutgoingMessage::CreatePendingMessage(
