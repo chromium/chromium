@@ -259,8 +259,7 @@ void CanvasRenderingContext2D::SendContextLostEventIfNeeded() {
 }
 
 void CanvasRenderingContext2D::ScheduleContextLostEvent() {
-  if (HTMLCanvasElement* element = canvas();
-      element && element->IsPageVisible()) {
+  if (canvas()->IsPageVisible()) {
     dispatch_context_lost_event_timer_.StartOneShot(base::TimeDelta(),
                                                     FROM_HERE);
     return;
@@ -450,7 +449,7 @@ void CanvasRenderingContext2D::DidFlushRecording(
     const cc::PaintRecord& recording,
     bool clear_frame,
     FlushReason reason) {
-  bool want_to_print = (Host() && Host()->IsPrinting()) ||
+  bool want_to_print = Host()->IsPrinting() ||
                        reason == FlushReason::kPrinting ||
                        reason == FlushReason::kCanvasPushFrameWhilePrinting;
   if (want_to_print && clear_frame) {
@@ -720,7 +719,7 @@ bool CanvasRenderingContext2D::IsHibernating() const {
 
 Color CanvasRenderingContext2D::GetCurrentColor() const {
   const HTMLCanvasElement* const element = canvas();
-  if (!element || !element->isConnected() || !element->InlineStyle()) {
+  if (!element->isConnected() || !element->InlineStyle()) {
     return Color::kBlack;
   }
   Color color = Color::kBlack;
@@ -798,7 +797,7 @@ void CanvasRenderingContext2D::ShrinkRecordingIfFlushed() {
 }
 
 cc::Layer* CanvasRenderingContext2D::CcLayer() const {
-  return canvas() ? canvas()->GetOrCreateCcLayerForCanvas2DIfNeeded() : nullptr;
+  return canvas()->GetOrCreateCcLayerForCanvas2DIfNeeded();
 }
 
 void CanvasRenderingContext2D::drawFocusIfNeeded(Element* element) {
@@ -1037,11 +1036,6 @@ base::ByteSize CanvasRenderingContext2D::AllocatedBufferSize() const {
 }
 
 bool CanvasRenderingContext2D::InitializeBacking() {
-  HTMLCanvasElement* const element = canvas();
-  if (!element) [[unlikely]] {
-    return false;
-  }
-
   if (isContextLost() && !IsContextBeingRestored()) {
     DCHECK(!HasBacking());
     return false;
