@@ -2376,10 +2376,10 @@ chromium-metrics-reviews@google.com.
     <variant name="ViewportEndTime"/>
   </token>
   <token key="CompletionStatus">
-    <variant name="Complete"
+    <variant name=".Complete"
         summary="when the performance mark was set, since the mark was set
                  successfully."/>
-    <variant name="Incomplete"
+    <variant name=".Incomplete"
         summary="when the page is being navigated away, since the performance
                  mark was not set."/>
   </token>
