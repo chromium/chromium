@@ -217,10 +217,11 @@ class ASH_EXPORT Desk {
   // deprioritized.
   void MoveWindowsToDesk(Desk* target_desk);
 
-  // Moves a single |window| from this desk to |target_desk|, possibly moving it
-  // to a different display, depending on |target_root|. |window| must belong to
-  // this desk. If |unminimize| is true, the window is unminimized after it has
-  // been moved.
+  // Moves a single `window` from this desk to `target_desk`, possibly moving it
+  // to a different display, depending on `target_root`. `window` must belong to
+  // this desk; if `window`'s transient root does not belong to this desk, the
+  // move is skipped. If `unminimize` is true, the window is unminimized after
+  // it has been moved.
   void MoveWindowToDesk(aura::Window* window,
                         Desk* target_desk,
                         aura::Window* target_root,

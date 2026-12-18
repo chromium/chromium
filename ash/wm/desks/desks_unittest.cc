@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "ash/public/cpp/shelf_model.h"
 #include "ash/public/cpp/shelf_prefs.h"
 #include "ash/public/cpp/shelf_types.h"
+#include "ash/public/cpp/shell_window_ids.h"
 #include "ash/public/cpp/test/test_shelf_item_delegate.h"
 #include "ash/public/cpp/window_finder.h"
 #include "ash/root_window_controller.h"
@@ -77,6 +79,7 @@
 #include "ash/wm/desks/templates/saved_desk_test_helper.h"
 #include "ash/wm/desks/templates/saved_desk_test_util.h"
 #include "ash/wm/desks/templates/saved_desk_util.h"
+#include "ash/wm/float/float_controller.h"
 #include "ash/wm/mru_window_tracker.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/overview/overview_grid.h"
@@ -97,11 +100,13 @@
 #include "ash/wm/workspace/backdrop_controller.h"
 #include "ash/wm/workspace/workspace_layout_manager.h"
 #include "ash/wm/workspace_controller.h"
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
@@ -119,6 +124,7 @@
 #include "chromeos/ui/frame/caption_buttons/snap_controller.h"
 #include "chromeos/ui/frame/desks/move_to_desks_menu_delegate.h"
 #include "chromeos/ui/frame/desks/move_to_desks_menu_model.h"
+#include "chromeos/ui/frame/multitask_menu/float_controller_base.h"
 #include "chromeos/ui/wm/desks/chromeos_desks_histogram_enums.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -427,6 +433,39 @@ class TestDeskObserver : public Desk::Observer {
 
  private:
   int notify_counts_ = 0;
+};
+
+// WindowObserver that unassigns `peer` from all desks as soon as `trigger` is
+// added to `container`. `trigger` and `peer` must be non-null and outlive this
+// observer.
+class UnassignPeerOnAddObserver : public aura::WindowObserver {
+ public:
+  UnassignPeerOnAddObserver(aura::Window* container,
+                            aura::Window* trigger,
+                            aura::Window* peer)
+      : trigger_(CHECK_DEREF(trigger)), peer_(CHECK_DEREF(peer)) {
+    observation_.Observe(container);
+  }
+
+  UnassignPeerOnAddObserver(const UnassignPeerOnAddObserver&) = delete;
+  UnassignPeerOnAddObserver& operator=(const UnassignPeerOnAddObserver&) =
+      delete;
+
+  ~UnassignPeerOnAddObserver() override = default;
+
+  // aura::WindowObserver:
+  void OnWindowAdded(aura::Window* new_window) override {
+    if (new_window == &*trigger_) {
+      views::Widget::GetWidgetForNativeWindow(&*peer_)
+          ->SetVisibleOnAllWorkspaces(false);
+    }
+  }
+
+ private:
+  const raw_ref<aura::Window> trigger_;
+  const raw_ref<aura::Window> peer_;
+  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
+      this};
 };
 
 class FullScreenStateObserver : public ShellObserver {
@@ -4974,6 +5013,169 @@ TEST_F(FloatAllDesksWithZOrderTest, AllDesksThenFloatThenClose) {
   ActivateDesk(DesksController::Get()->GetDeskAtIndex(1));
 }
 
+// Regression test for b/597856337: switching desks when a floated window has
+// both a float-container transient child marked visible-on-all-desks and two
+// desk-container transient children marked visible-on-all-desks must neither
+// yank the floated root out of the float container nor invalidate the
+// `visible_on_all_desks_windows_` iterator. With the transient-root guard in
+// place, `rider` stays in `kShellWindowId_FloatContainer`;
+// `SwitchDeskWithAllDesksFloatedWindowUnfloatingTargetDeskWindow` below
+// exercises the mid-iteration `flat_set` insertion path directly.
+TEST_F(FloatAllDesksWithZOrderTest,
+       SwitchDeskWithFloatedParentAndAllDesksTransientChildren) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  auto* float_controller = Shell::Get()->float_controller();
+  const Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+
+  auto floated_root = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto rider = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::AddTransientChild(floated_root.get(), rider.get());
+
+  // Floating `floated_root` moves `rider` into the float container with it.
+  float_controller->SetFloat(floated_root.get(),
+                             chromeos::FloatStartLocation::kBottomRight);
+  ASSERT_TRUE(WindowState::Get(floated_root.get())->IsFloated());
+  ASSERT_EQ(kShellWindowId_FloatContainer, floated_root->parent()->GetId());
+  ASSERT_EQ(kShellWindowId_FloatContainer, rider->parent()->GetId());
+
+  // Setting visible-on-all-desks on `rider` while in the float container does
+  // not register it in `visible_on_all_desks_windows_`.
+  views::Widget::GetWidgetForNativeWindow(rider.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  ASSERT_TRUE(desks_controller->visible_on_all_desks_windows().empty());
+
+  // Create two all-desks desk windows and attach them as transient children of
+  // `floated_root` while they stay in `desk_1`'s container.
+  auto child1 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto child2 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  views::Widget::GetWidgetForNativeWindow(child1.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  views::Widget::GetWidgetForNativeWindow(child2.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  ASSERT_EQ(2u, desks_controller->visible_on_all_desks_windows().size());
+
+  wm::AddTransientChild(floated_root.get(), child1.get());
+  wm::AddTransientChild(floated_root.get(), child2.get());
+
+  ActivateDesk(desk_2);
+
+  EXPECT_EQ(desk_2, desks_controller->active_desk());
+  EXPECT_TRUE(WindowState::Get(floated_root.get())->IsFloated());
+  EXPECT_EQ(kShellWindowId_FloatContainer, floated_root->parent()->GetId());
+  EXPECT_EQ(kShellWindowId_FloatContainer, rider->parent()->GetId());
+  EXPECT_EQ(desk_1,
+            float_controller->FindDeskOfFloatedWindow(floated_root.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_1->windows(), child1.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_1->windows(), child2.get()));
+  EXPECT_TRUE(desk_2->windows().empty());
+}
+
+// Regression test for b/597856337: without the float-container rider's
+// all-desks property, switching desks with two all-desks desk-container
+// transient children of a floated window must not add the floated root to the
+// destination desk twice (which triggers a duplicate-child CHECK in
+// `aura::Window::AddChild`).
+TEST_F(FloatAllDesksWithZOrderTest,
+       SwitchDeskWithFloatedParentAndAllDesksTransientChildrenNoRider) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  auto* float_controller = Shell::Get()->float_controller();
+  const Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+
+  auto floated_root = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  float_controller->SetFloat(floated_root.get(),
+                             chromeos::FloatStartLocation::kBottomRight);
+  ASSERT_TRUE(WindowState::Get(floated_root.get())->IsFloated());
+
+  auto child1 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto child2 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  views::Widget::GetWidgetForNativeWindow(child1.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  views::Widget::GetWidgetForNativeWindow(child2.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  wm::AddTransientChild(floated_root.get(), child1.get());
+  wm::AddTransientChild(floated_root.get(), child2.get());
+
+  ActivateDesk(desk_2);
+
+  EXPECT_EQ(desk_2, desks_controller->active_desk());
+  EXPECT_TRUE(WindowState::Get(floated_root.get())->IsFloated());
+  EXPECT_EQ(kShellWindowId_FloatContainer, floated_root->parent()->GetId());
+  EXPECT_EQ(desk_1,
+            float_controller->FindDeskOfFloatedWindow(floated_root.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_1->windows(), child1.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_1->windows(), child2.get()));
+  EXPECT_TRUE(desk_2->windows().empty());
+}
+
+// Regression test for b/597856337: moving an all-desks floated window to a desk
+// that already has a floated window unfloats the target desk's floated window,
+// which can reparent an all-desks transient child into the desk container and
+// mutate `visible_on_all_desks_windows_` mid-iteration.
+TEST_F(FloatAllDesksWithZOrderTest,
+       SwitchDeskWithAllDesksFloatedWindowUnfloatingTargetDeskWindow) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  auto* float_controller = Shell::Get()->float_controller();
+  const Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+
+  // Float whichever window sorts earlier in `visible_on_all_desks_windows_`
+  // (sorted by pointer address) so it moves first and triggers reallocation
+  // before the second window is visited.
+  auto win_a = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto win_b = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  aura::Window* floated_all_desks =
+      std::less<>{}(win_a.get(), win_b.get()) ? win_a.get() : win_b.get();
+  aura::Window* normal_all_desks =
+      floated_all_desks == win_a.get() ? win_b.get() : win_a.get();
+  float_controller->SetFloat(floated_all_desks,
+                             chromeos::FloatStartLocation::kBottomRight);
+  ASSERT_TRUE(WindowState::Get(floated_all_desks)->IsFloated());
+
+  // On `desk_2`, float a window with a transient child that carries the
+  // all-desks property while in the float container.
+  ActivateDesk(desk_2);
+  auto desk_2_floated = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto desk_2_rider = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  wm::AddTransientChild(desk_2_floated.get(), desk_2_rider.get());
+  float_controller->SetFloat(desk_2_floated.get(),
+                             chromeos::FloatStartLocation::kBottomRight);
+  ASSERT_EQ(kShellWindowId_FloatContainer, desk_2_rider->parent()->GetId());
+  views::Widget::GetWidgetForNativeWindow(desk_2_rider.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  ASSERT_TRUE(desks_controller->visible_on_all_desks_windows().empty());
+
+  // Return to `desk_1` and mark both `desk_1` windows visible on all desks.
+  ActivateDesk(desk_1);
+  views::Widget::GetWidgetForNativeWindow(floated_all_desks)
+      ->SetVisibleOnAllWorkspaces(true);
+  views::Widget::GetWidgetForNativeWindow(normal_all_desks)
+      ->SetVisibleOnAllWorkspaces(true);
+  ASSERT_EQ(2u, desks_controller->visible_on_all_desks_windows().size());
+
+  // Switching to `desk_2` unfloats `desk_2_floated`, moving `desk_2_rider` into
+  // a desk container and inserting it into `visible_on_all_desks_windows_`.
+  ActivateDesk(desk_2);
+
+  EXPECT_EQ(desk_2, desks_controller->active_desk());
+  EXPECT_TRUE(WindowState::Get(floated_all_desks)->IsFloated());
+  EXPECT_EQ(desk_2,
+            float_controller->FindDeskOfFloatedWindow(floated_all_desks));
+  EXPECT_FALSE(WindowState::Get(desk_2_floated.get())->IsFloated());
+  EXPECT_TRUE(std::ranges::contains(desk_2->windows(), desk_2_floated.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_2->windows(), desk_2_rider.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_2->windows(), normal_all_desks));
+  EXPECT_TRUE(desks_controller->visible_on_all_desks_windows().contains(
+      desk_2_rider.get()));
+  EXPECT_EQ(desk_2->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow()),
+            desk_2_rider->parent());
+  EXPECT_TRUE(desk_1->windows().empty());
+}
+
 constexpr char kUser1Email[] = "user1@desks";
 constexpr char kUser2Email[] = "user2@desks";
 
@@ -6819,6 +7021,87 @@ TEST_P(DesksTest, VisibleOnAllDesksWindowDestruction) {
   window.reset();
   EXPECT_EQ(0u, controller->visible_on_all_desks_windows().size());
   EXPECT_EQ(0u, desk_1->GetDeskContainerForRoot(root)->children().size());
+}
+
+// Tests that if moving one all-desks window during a desk switch unassigns
+// another window from all desks, the unassigned window is not moved.
+TEST_P(DesksTest, SwitchDeskSkipsWindowUnassignedFromAllDesksMidMove) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  const Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+
+  auto win_a = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto win_b = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  aura::Window* first =
+      std::less<>{}(win_a.get(), win_b.get()) ? win_a.get() : win_b.get();
+  aura::Window* second = first == win_a.get() ? win_b.get() : win_a.get();
+  views::Widget::GetWidgetForNativeWindow(first)->SetVisibleOnAllWorkspaces(
+      true);
+  views::Widget::GetWidgetForNativeWindow(second)->SetVisibleOnAllWorkspaces(
+      true);
+  ASSERT_EQ(2u, desks_controller->visible_on_all_desks_windows().size());
+
+  aura::Window* desk_2_container =
+      desk_2->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow());
+  UnassignPeerOnAddObserver observer(desk_2_container, first, second);
+
+  ActivateDesk(desk_2);
+
+  EXPECT_TRUE(std::ranges::contains(desk_2->windows(), first));
+  EXPECT_TRUE(std::ranges::contains(desk_1->windows(), second));
+  EXPECT_FALSE(std::ranges::contains(desk_2->windows(), second));
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(second));
+}
+
+// Tests that moving a desk-resident transient child whose transient root lives
+// outside `source_desk` is rejected without mutating state or double-adding.
+TEST_P(DesksTest, MoveTransientChildWithOutOfDeskRoot) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+  aura::Window* root = Shell::GetPrimaryRootWindow();
+
+  // Place `parent` on `desk_2` and its transient `child` on `desk_1`.
+  ActivateDesk(desk_2);
+  auto parent = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  ASSERT_TRUE(std::ranges::contains(desk_2->windows(), parent.get()));
+
+  ActivateDesk(desk_1);
+  auto child = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  views::Widget::GetWidgetForNativeWindow(child.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  wm::AddTransientChild(parent.get(), child.get());
+  wm::ActivateWindow(child.get());
+  ASSERT_TRUE(wm::IsActiveWindow(child.get()));
+
+  // Controller-level move must return false without clearing all-desks or
+  // deactivating `child`.
+  EXPECT_FALSE(desks_controller->MoveWindowFromActiveDeskTo(
+      child.get(), desk_2, root,
+      DesksMoveWindowFromActiveDeskSource::kShortcut));
+  EXPECT_TRUE(desks_util::IsWindowVisibleOnAllWorkspaces(child.get()));
+  EXPECT_TRUE(wm::IsActiveWindow(child.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_1->windows(), child.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_2->windows(), parent.get()));
+
+  // Direct `Desk::MoveWindowToDesk` call must also refuse to re-add `parent`
+  // (already in `desk_2`) to `desk_2` and must not notify desk observers.
+  TestDeskObserver desk_1_observer;
+  TestDeskObserver desk_2_observer;
+  base::ScopedObservation<Desk, Desk::Observer> desk_1_observation(
+      &desk_1_observer);
+  base::ScopedObservation<Desk, Desk::Observer> desk_2_observation(
+      &desk_2_observer);
+  desk_1_observation.Observe(desk_1);
+  desk_2_observation.Observe(desk_2);
+  desk_1->MoveWindowToDesk(child.get(), desk_2, root, /*unminimize=*/true);
+  EXPECT_EQ(0, desk_1_observer.notify_counts());
+  EXPECT_EQ(0, desk_2_observer.notify_counts());
+  EXPECT_TRUE(std::ranges::contains(desk_1->windows(), child.get()));
+  EXPECT_TRUE(std::ranges::contains(desk_2->windows(), parent.get()));
 }
 
 // Tests that when a window that isn't on the currently active desk is made
