@@ -209,7 +209,7 @@ UIColor* ActiveHighlightBackgroundColor() {
     // Lifting the force doesn't show a `kAlways` button by itself: for that
     // mask, `-updateVisibility` leaves `hidden` to the button's owner (it sets
     // it for every other mask). So show it here, as the force hid it.
-    self.hidden = NO;
+    [self updateHidden:NO];
   }
   [self updateAppearance];
 }
@@ -388,7 +388,7 @@ UIColor* ActiveHighlightBackgroundColor() {
 // on the current state and the visibility mask.
 - (void)updateVisibility {
   if (self.forceHidden) {
-    self.hidden = YES;
+    [self updateHidden:YES];
     return;
   }
   BOOL isCurrentRegularRegular = IsRegularXRegularSizeClass(self);
@@ -400,19 +400,36 @@ UIColor* ActiveHighlightBackgroundColor() {
     case ToolbarButtonVisibility::kAlways:
       break;
     case ToolbarButtonVisibility::kRegularRegular:
-      self.hidden = !isCurrentRegularRegular;
+      [self updateHidden:!isCurrentRegularRegular];
       break;
     case ToolbarButtonVisibility::kCompactWidth:
-      self.hidden = isCurrentWideLayout;
+      [self updateHidden:isCurrentWideLayout];
       break;
     case ToolbarButtonVisibility::kWideLayout:
-      self.hidden = !isCurrentWideLayout;
+      [self updateHidden:!isCurrentWideLayout];
       break;
     case ToolbarButtonVisibility::kCompactHeight:
-      self.hidden = !isCurrentCompactHeight;
+      [self updateHidden:!isCurrentCompactHeight];
       break;
   }
   [self checkImageVisibility];
+}
+
+// Updates `hidden`, skipping animations on iPhone Duo to work around a UIKit
+// `UIStackView` bug that leaves hidden views' layers out of sync across
+// size-class transitions.
+// TODO(crbug.com/598464048): Remove once fixed in UIKit.
+- (void)updateHidden:(BOOL)hidden {
+  if (self.hidden == hidden) {
+    return;
+  }
+  if (!IsDuoDevice()) {
+    self.hidden = hidden;
+    return;
+  }
+  [UIView performWithoutAnimation:^{
+    self.hidden = hidden;
+  }];
 }
 
 // Helper for `-updateAppearance`. Updates the shape of this button based on the
