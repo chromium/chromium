@@ -774,8 +774,20 @@ void ExternalProtocolHandler::RegisterPrefs(PrefRegistrySimple* registry) {
   registry->RegisterListPref(prefs::kAutoLaunchProtocolsFromOrigins);
 }
 
+#if BUILDFLAG(IS_CHROMEOS)
+// static
+void ExternalProtocolHandler::RegisterProfilePrefs(
+    PrefRegistrySimple* registry) {
+  registry->RegisterDictionaryPref(
+      prefs::kArcExternalProtocolPerOriginAllowedPackages);
+}
+#endif
+
 // static
 void ExternalProtocolHandler::ClearData(Profile* profile) {
   PrefService* prefs = profile->GetPrefs();
   prefs->ClearPref(prefs::kProtocolHandlerPerOriginAllowedProtocols);
+#if BUILDFLAG(IS_CHROMEOS)
+  prefs->ClearPref(prefs::kArcExternalProtocolPerOriginAllowedPackages);
+#endif
 }

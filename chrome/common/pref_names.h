@@ -1427,6 +1427,14 @@ inline constexpr char kDownloadAllowedURLsForOpenByPolicy[] =
 inline constexpr char kProtocolHandlerPerOriginAllowedProtocols[] =
     "protocol_handler.allowed_origin_protocol_pairs";
 
+#if BUILDFLAG(IS_CHROMEOS)
+// Dictionary of origins that have permission to launch an ARC app for a given
+// external protocol without first prompting the user. Each origin is a nested
+// dictionary mapping protocol scheme -> Android package name string.
+inline constexpr char kArcExternalProtocolPerOriginAllowedPackages[] =
+    "protocol_handler.arc_allowed_origin_protocol_packages";
+#endif
+
 // String containing the last known intranet redirect URL, if any.  See
 // intranet_redirect_detector.h for more information.
 inline constexpr char kLastKnownIntranetRedirectOrigin[] =

@@ -6,15 +6,23 @@
 
 #include <algorithm>
 #include <map>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/bind.h"
 #include "base/memory/ref_counted.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/types/optional_ref.h"
+#include "base/values.h"
 #include "chrome/browser/apps/link_capturing/metrics/intent_handling_metrics.h"
 #include "chrome/browser/chromeos/arc/arc_web_contents_data.h"
+#include "chrome/browser/external_protocol/external_protocol_handler.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/common/pref_names.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/experiences/arc/intent_helper/arc_intent_helper_package.h"
+#include "components/prefs/pref_service.h"
+#include "components/prefs/scoped_user_pref_update.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
@@ -39,6 +47,9 @@ struct InitiationContext {
   url::Origin initial_main_frame_origin;
   bool has_initiator_document = false;
   content::WeakDocumentPtr initiator_document;
+  // Verified non-opaque origin eligible for per-origin persistence, or
+  // std::nullopt if the initiating document is opaque or could not be verified.
+  std::optional<url::Origin> persistence_origin;
 };
 
 // Returns true if |web_contents| is gone, its primary main frame has navigated
@@ -70,6 +81,45 @@ bool HasNavigatedAway(WebContents* web_contents,
     }
   }
   return false;
+}
+
+bool CanRememberForOrigin(Profile* profile,
+                          base::optional_ref<const url::Origin> origin) {
+  if (!profile || profile->IsOffTheRecord() || !profile->GetPrefs() ||
+      !origin.has_value()) {
+    return false;
+  }
+  return ExternalProtocolHandler::MayRememberAllowDecisionsForThisOrigin(
+      origin.as_ptr());
+}
+
+std::optional<std::string_view> GetPreferredPackageForOrigin(
+    Profile* profile,
+    base::optional_ref<const url::Origin> origin,
+    std::string_view scheme) {
+  if (!CanRememberForOrigin(profile, origin)) {
+    return std::nullopt;
+  }
+  const base::DictValue& allowed_origins = profile->GetPrefs()->GetDict(
+      prefs::kArcExternalProtocolPerOriginAllowedPackages);
+  const base::DictValue* allowed_schemes =
+      allowed_origins.FindDict(origin->Serialize());
+  if (!allowed_schemes) {
+    return std::nullopt;
+  }
+  return allowed_schemes->FindStr(scheme);
+}
+
+void SetPreferredPackageForOrigin(Profile* profile,
+                                  base::optional_ref<const url::Origin> origin,
+                                  std::string_view scheme,
+                                  std::string_view package_name) {
+  if (!CanRememberForOrigin(profile, origin)) {
+    return;
+  }
+  ScopedDictPrefUpdate update(
+      profile->GetPrefs(), prefs::kArcExternalProtocolPerOriginAllowedPackages);
+  update->EnsureDict(origin->Serialize())->Set(scheme, package_name);
 }
 
 bool IsCapturableLinkNavigation(ui::PageTransition page_transition,
@@ -256,6 +306,7 @@ GetActionResult GetAction(
     const GURL& original_url,
     const std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo>& handlers,
     size_t selected_app_index,
+    std::optional<std::string_view> preferred_package_for_origin,
     GurlAndActivityInfo* out_url_and_activity_name,
     bool* in_out_safe_to_bypass_ui) {
   CHECK(out_url_and_activity_name, base::NotFatalUntil::M161);
@@ -263,13 +314,14 @@ GetActionResult GetAction(
 
   if (selected_app_index == handlers.size()) {
     // The user hasn't made the selection yet.
+    const bool started_from_arc = *in_out_safe_to_bypass_ui;
 
     // If |handlers| has only one element and either of the following conditions
     // is met, open the URL in Chrome or ARC without showing the picker UI.
     // 1) its package is "Chrome", open the fallback URL in the current tab
     // without showing the dialog.
     // 2) its package is not "Chrome" but it has been marked as
-    // |in_out_safe_to_bypass_ui|, this means that we trust the current tab
+    // `started_from_arc`, this means that we trust the current tab
     // since its content was originated from ARC.
     // 3) its package and activity are for opening ARC IME settings page. The
     // activity is launched with an explicit user action in chrome://settings.
@@ -278,8 +330,7 @@ GetActionResult GetAction(
           original_url, handlers[0], out_url_and_activity_name);
 
       if ((internal_result == GetActionResult::HANDLE_URL_IN_ARC &&
-           (*in_out_safe_to_bypass_ui ||
-            ForOpeningArcImeSettingsPage(handlers[0]))) ||
+           (started_from_arc || ForOpeningArcImeSettingsPage(handlers[0]))) ||
           internal_result == GetActionResult::OPEN_URL_IN_CHROME) {
         // Make sure the |in_out_safe_to_bypass_ui| flag is actually marked, its
         // maybe not important for OPEN_URL_IN_CHROME but just for consistency.
@@ -288,23 +339,36 @@ GetActionResult GetAction(
       }
     }
 
-    // Since we have 2+ app candidates we should display the UI, unless there is
-    // an already preferred app. |is_preferred| will never be true unless the
-    // user explicitly marked it as such.
+    // First check Chrome's origin-and-scheme-scoped preference.
+    if (preferred_package_for_origin.has_value()) {
+      for (const auto& handler : handlers) {
+        if (handler.package_name == *preferred_package_for_origin) {
+          *in_out_safe_to_bypass_ui = true;
+          return GetActionInternal(original_url, handler,
+                                   out_url_and_activity_name);
+        }
+      }
+    }
+
+    // Do not trust ARC's global `is_preferred` flag to silently launch an
+    // Android app for web-initiated navigations, as it is not scoped to the
+    // initiating origin. Only honor `is_preferred` when the navigation
+    // originated from ARC or when the preferred action stays in Chrome.
     *in_out_safe_to_bypass_ui = false;
-    for (size_t i = 0; i < handlers.size(); ++i) {
-      const ArcIntentHelperMojoDelegate::IntentHandlerInfo& handler =
-          handlers[i];
+    for (const auto& handler : handlers) {
       if (!handler.is_preferred) {
         continue;
       }
-      // This is another way to bypass the UI, since the user already expressed
-      // some sort of preference.
-      *in_out_safe_to_bypass_ui = true;
-      // A preferred activity is found. Decide how to open it, either in Chrome
-      // or ARC.
-      return GetActionInternal(original_url, handler,
-                               out_url_and_activity_name);
+      GurlAndActivityInfo candidate(
+          GURL(), ArcIntentHelperMojoDelegate::ActivityName{
+                      /*package=*/std::string(), /*activity=*/std::string()});
+      const GetActionResult result =
+          GetActionInternal(original_url, handler, &candidate);
+      if (started_from_arc || result == GetActionResult::OPEN_URL_IN_CHROME) {
+        *out_url_and_activity_name = std::move(candidate);
+        *in_out_safe_to_bypass_ui = true;
+        return result;
+      }
     }
     // Ask the user to pick one.
     return GetActionResult::ASK_USER;
@@ -345,6 +409,7 @@ bool HandleUrl(
     const InitiationContext& initiation_context,
     const std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo>& handlers,
     size_t selected_app_index,
+    std::optional<std::string_view> preferred_package_for_origin,
     GetActionResult* out_result,
     bool safe_to_bypass_ui,
     ArcIntentHelperMojoDelegate* mojo_delegate) {
@@ -363,8 +428,8 @@ bool HandleUrl(
                                                 /*activity=*/std::string()});
 
   const GetActionResult result =
-      GetAction(url, handlers, selected_app_index, &url_and_activity_name,
-                &safe_to_bypass_ui);
+      GetAction(url, handlers, selected_app_index, preferred_package_for_origin,
+                &url_and_activity_name, &safe_to_bypass_ui);
   if (out_result) {
     *out_result = result;
   }
@@ -484,16 +549,19 @@ void OnIntentPickerClosed(
         return;
       }
 
-      if (should_persist) {
-        mojo_delegate->AddPreferredPackage(
-            handlers[selected_app_index].package_name);
+      if (should_persist && context) {
+        SetPreferredPackageForOrigin(Profile::FromBrowserContext(context),
+                                     initiation_context.persistence_origin,
+                                     url.scheme(),
+                                     handlers[selected_app_index].package_name);
       }
 
       // Launch the selected app.
       // As the current web page is closed, |web_contents| will be invalidated.
       HandleUrl(web_contents, url, initiation_context, handlers,
-                selected_app_index, /*out_result=*/nullptr, safe_to_bypass_ui,
-                mojo_delegate.get());
+                selected_app_index,
+                /*preferred_package_for_origin=*/std::nullopt,
+                /*out_result=*/nullptr, safe_to_bypass_ui, mojo_delegate.get());
       break;
     case apps::IntentPickerCloseReason::PREFERRED_APP_FOUND:
       // We shouldn't be here if a preferred app was found.
@@ -583,11 +651,20 @@ void OnAppIconsReceived(
                           handler.package_name, handler.name);
   }
 
-  ShowArcIntentPicker(
-      web_contents, url, initiating_origin, std::move(initiation_context),
-      std::move(app_info), show_stay_in_chrome,
-      /*show_remember_selection=*/true, safe_to_bypass_ui, std::move(handlers),
-      std::move(mojo_delegate), std::move(handled_cb));
+  Profile* profile =
+      web_contents
+          ? Profile::FromBrowserContext(web_contents->GetBrowserContext())
+          : nullptr;
+  const bool show_remember_selection =
+      CanRememberForOrigin(profile, initiation_context.persistence_origin) &&
+      profile->GetPrefs()->GetBoolean(
+          prefs::kExternalProtocolDialogShowAlwaysOpenCheckbox);
+
+  ShowArcIntentPicker(web_contents, url, initiating_origin,
+                      std::move(initiation_context), std::move(app_info),
+                      show_stay_in_chrome, show_remember_selection,
+                      safe_to_bypass_ui, std::move(handlers),
+                      std::move(mojo_delegate), std::move(handled_cb));
 }
 
 void ShowExternalProtocolDialogWithoutApps(
@@ -632,11 +709,20 @@ void OnUrlHandlerList(
     return;
   }
 
+  Profile* profile =
+      web_contents
+          ? Profile::FromBrowserContext(web_contents->GetBrowserContext())
+          : nullptr;
+  const std::optional<std::string_view> preferred_package_for_origin =
+      GetPreferredPackageForOrigin(profile,
+                                   initiation_context.persistence_origin,
+                                   url.scheme());
+
   // Check if the |url| should be handled right away without showing the UI.
   GetActionResult result;
   if (HandleUrl(web_contents, url, initiation_context, handlers,
-                handlers.size(), &result, safe_to_bypass_ui,
-                mojo_delegate.get())) {
+                handlers.size(), preferred_package_for_origin, &result,
+                safe_to_bypass_ui, mojo_delegate.get())) {
     auto* context = web_contents ? web_contents->GetBrowserContext() : nullptr;
     if (context && result == GetActionResult::HANDLE_URL_IN_ARC) {
       apps::IntentHandlingMetrics::RecordExternalProtocolUserInteractionMetrics(
@@ -714,12 +800,26 @@ void RunArcExternalProtocolDialog(
     return std::move(handled_cb).Run(/*handled=*/false);
   }
 
+  content::RenderFrameHost* initiator_rfh =
+      initiator_document.AsRenderFrameHostIfValid();
+  // ExternalProtocolHandler::LaunchUrl() transforms opaque initiating origins
+  // (e.g., sandboxed iframes) into their precursor origin for UI display. Fail
+  // closed: only permit remembering or auto-launching when `initiator_document`
+  // is still valid, non-opaque, and matches `initiating_origin`.
+  std::optional<url::Origin> persistence_origin;
+  if (initiating_origin && initiator_rfh &&
+      !initiator_rfh->GetLastCommittedOrigin().opaque() &&
+      initiator_rfh->GetLastCommittedOrigin().IsSameOriginWith(
+          *initiating_origin)) {
+    persistence_origin = *initiating_origin;
+  }
+
   InitiationContext initiation_context{
       .initial_main_frame_origin =
           web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin(),
-      .has_initiator_document =
-          initiator_document.AsRenderFrameHostIfValid() != nullptr,
+      .has_initiator_document = initiator_rfh != nullptr,
       .initiator_document = std::move(initiator_document),
+      .persistence_origin = std::move(persistence_origin),
   };
 
   // Bail out before mutating ArcWebContentsData or issuing ARC IPCs if the
@@ -758,6 +858,7 @@ GetActionResult GetActionForTesting(
     GurlAndActivityInfo* out_url_and_activity_name,
     bool* safe_to_bypass_ui) {
   return GetAction(original_url, handlers, selected_app_index,
+                   /*preferred_package_for_origin=*/std::nullopt,
                    out_url_and_activity_name, safe_to_bypass_ui);
 }
 

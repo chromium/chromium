@@ -172,6 +172,11 @@ class ExternalProtocolHandler {
   // Register the ExcludedSchemes preference.
   static void RegisterPrefs(PrefRegistrySimple* registry);
 
+#if BUILDFLAG(IS_CHROMEOS)
+  // Registers ChromeOS per-profile external protocol preferences.
+  static void RegisterProfilePrefs(PrefRegistrySimple* registry);
+#endif
+
 #if !BUILDFLAG(IS_ANDROID)
   // Creates and runs a External Protocol dialog box.
   // |url| - The url of the request.

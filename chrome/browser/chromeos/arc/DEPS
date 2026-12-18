@@ -19,6 +19,10 @@ specific_include_rules = {
     "+chrome/browser/renderer_context_menu",
     "+chrome/test",
   ],
+  "arc_external_protocol_dialog(_unittest)?\\.cc": [
+    "+chrome/browser/external_protocol/external_protocol_handler.h",
+    "+chrome/common/pref_names.h",
+  ],
   "arc_external_protocol_dialog_unittest\\.cc": [
     "+chrome/browser/ash/browser_delegate/browser_controller_impl.h",
     "+chrome/browser/ui/tabs/tab_strip_model.h",

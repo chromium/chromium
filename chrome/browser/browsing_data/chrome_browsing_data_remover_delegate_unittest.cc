@@ -2146,6 +2146,20 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveExternalProtocolData) {
   EXPECT_FALSE(profile->GetPrefs()
                    ->GetDict(prefs::kProtocolHandlerPerOriginAllowedProtocols)
                    .empty());
+#if BUILDFLAG(IS_CHROMEOS)
+  base::DictValue allowed_arc_packages_for_origin;
+  allowed_arc_packages_for_origin.Set("tel", "com.example.app");
+  base::DictValue arc_prefs;
+  arc_prefs.Set(serialized_test_origin,
+                std::move(allowed_arc_packages_for_origin));
+  profile->GetPrefs()->SetDict(
+      prefs::kArcExternalProtocolPerOriginAllowedPackages,
+      std::move(arc_prefs));
+  EXPECT_FALSE(
+      profile->GetPrefs()
+          ->GetDict(prefs::kArcExternalProtocolPerOriginAllowedPackages)
+          .empty());
+#endif
 
   auto filter_builder = BrowsingDataFilterBuilder::Create(
       BrowsingDataFilterBuilder::Mode::kDelete);
@@ -2160,6 +2174,12 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveExternalProtocolData) {
   EXPECT_FALSE(profile->GetPrefs()
                    ->GetDict(prefs::kProtocolHandlerPerOriginAllowedProtocols)
                    .empty());
+#if BUILDFLAG(IS_CHROMEOS)
+  EXPECT_FALSE(
+      profile->GetPrefs()
+          ->GetDict(prefs::kArcExternalProtocolPerOriginAllowedPackages)
+          .empty());
+#endif
 
   BlockUntilBrowsingDataRemoved(AnHourAgo(), base::Time::Max(),
                                 constants::DATA_TYPE_EXTERNAL_PROTOCOL_DATA,
@@ -2167,6 +2187,11 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveExternalProtocolData) {
   EXPECT_TRUE(profile->GetPrefs()
                   ->GetDict(prefs::kProtocolHandlerPerOriginAllowedProtocols)
                   .empty());
+#if BUILDFLAG(IS_CHROMEOS)
+  EXPECT_TRUE(profile->GetPrefs()
+                  ->GetDict(prefs::kArcExternalProtocolPerOriginAllowedPackages)
+                  .empty());
+#endif
 }
 
 // Check that clearing browsing data (either history or cookies with other site
