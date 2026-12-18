@@ -42,6 +42,7 @@
 #include "components/stream_transport/internal/transport_session_registry_impl.h"
 #include "components/stream_transport/internal/upstream_message_client/upstream_message_client.h"
 #include "components/stream_transport/public/common.h"
+#include "components/stream_transport/public/payload_type_mapping.h"
 #include "components/stream_transport/public/transport_channel.h"
 #include "components/stream_transport/public/transport_handler.h"
 #include "components/stream_transport/public/transport_handler_factory.h"
@@ -1825,6 +1826,143 @@ TEST_F(TransportServiceImplTest,
   EXPECT_EQ(final_starts[0].status, ClientSessionStartStatus::kGraduated);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+void ExpectUnregisteredClose(
+    const browser_actuator::ActuatorUpstreamMessage& msg,
+    std::string_view session_id) {
+  EXPECT_EQ(msg.session_id(), session_id);
+  EXPECT_EQ(msg.client_sequence_number(), 0);
+  EXPECT_EQ(msg.resend_attempt(), 0);
+  EXPECT_FALSE(msg.has_responding_to_sequence_number());
+  ASSERT_EQ(msg.typed_payloads_size(), 1);
+  const auto& payload = msg.typed_payloads(0);
+  EXPECT_EQ(payload.payload_type(),
+            browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  EXPECT_EQ(payload.proto_payload().type_url(),
+            ExpectedTypeUrl(PayloadType::kControl));
+  browser_actuator::ControlCommand cmd;
+  ASSERT_TRUE(cmd.ParseFromString(payload.proto_payload().value()));
+  EXPECT_TRUE(cmd.has_close_session());
+}
+
+TEST_F(TransportServiceImplMockTimeTest,
+       ReconnectSessionHandlesActiveUnknownAndExpiredIdleSessions) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+  std::unique_ptr<TransportServiceImpl> service = CreateService(false);
+  RecordingUpstreamObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver> obs(
+      &observer);
+  obs.Observe(static_cast<TransportChannelImpl*>(service->GetChannel()));
+  base::HistogramTester histograms;
+
+  // Unknown session emits unregistered seq=0 CloseSession without registering.
+  service->ReconnectSession("reconnect_unknown");
+  EXPECT_EQ(service->GetSession("reconnect_unknown"), nullptr);
+  ASSERT_EQ(observer.messages().size(), 1u);
+  ExpectUnregisteredClose(observer.messages()[0], "reconnect_unknown");
+  histograms.ExpectTotalCount("StreamTransport.InitIngressSource", 0);
+
+  // Active session after seq=1 sends ReconnectSessionAck at seq=2 preserving
+  // last_seen_sequence_number == 1.
+  auto* active = static_cast<TransportSessionImpl*>(
+      service->WakeSession("reconnect_active", InitIngressSource::kFcmPush));
+  ASSERT_NE(active, nullptr);
+  browser_actuator::ActuatorDownstreamMessage seq1_msg;
+  seq1_msg.set_session_id("reconnect_active");
+  seq1_msg.set_sequence_number(1);
+  ASSERT_TRUE(
+      active->ProcessDownstreamMessage(std::move(seq1_msg)).has_value());
+  service->ReconnectSession("reconnect_active");
+  EXPECT_EQ(active->last_seen_sequence_number(), 1);
+  ASSERT_EQ(observer.messages().size(), 3u);
+  const auto& ack = observer.messages()[2];
+  EXPECT_EQ(ack.session_id(), "reconnect_active");
+  EXPECT_EQ(ack.client_sequence_number(), 2);
+  EXPECT_TRUE(ack.has_responding_to_sequence_number());
+  EXPECT_EQ(ack.responding_to_sequence_number(), 0);
+  ASSERT_EQ(ack.typed_payloads_size(), 1);
+  browser_actuator::ControlCommand parsed_ack;
+  ASSERT_TRUE(parsed_ack.ParseFromString(
+      ack.typed_payloads(0).proto_payload().value()));
+  EXPECT_TRUE(parsed_ack.has_reconnect_session_ack());
+  histograms.ExpectBucketCount("StreamTransport.Downstream.ControlCommand",
+                               DownstreamControlCommand::kReconnectSession, 1);
+  histograms.ExpectTotalCount("StreamTransport.InitIngressSource", 1);
+
+  // Expired idle session (aliased ID) is evicted and closed at seq=0.
+  const std::string_view aliased_id = active->GetSessionId();
+  task_environment_.FastForwardBy(kTransportSessionIdleTimeout.Get());
+  service->ReconnectSession(aliased_id);
+  EXPECT_EQ(service->GetSession("reconnect_active"), nullptr);
+  ASSERT_EQ(observer.messages().size(), 4u);
+  ExpectUnregisteredClose(observer.messages()[3], "reconnect_active");
+}
+
+TEST_F(TransportServiceImplTest, ReconnectSessionNoopsWhenChannelDisabled) {
+  base::test::ScopedFeatureList disabled;
+  disabled.InitAndDisableFeature(kBrowserActuatorChannelEnabled);
+  std::unique_ptr<TransportServiceImpl> disabled_service =
+      CreateService(/*record_sessions=*/false);
+
+  disabled_service->ReconnectSession("reconnect_disabled");
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 0u);
+}
+
+TEST_F(TransportServiceImplTest, ReconnectSessionNoopsWhenNotSignedIn) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+  signin::IdentityTestEnvironment signed_out_env(&test_url_loader_factory_);
+  TransportServiceConfig cfg;
+  cfg.watch_sessions_endpoint = GURL("https://transport.test/v1:watchSessions");
+  cfg.send_session_message_endpoint =
+      GURL("https://transport.test/v1:sendSessionMessage");
+  TransportServiceImpl signed_out_service(
+      test_shared_url_loader_factory_, signed_out_env.identity_manager(), cfg);
+  ASSERT_NE(signed_out_service.GetChannel(), nullptr);
+  RecordingUpstreamObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver> obs(
+      &observer);
+  obs.Observe(
+      static_cast<TransportChannelImpl*>(signed_out_service.GetChannel()));
+
+  signed_out_service.ReconnectSession("reconnect_signed_out");
+  EXPECT_TRUE(observer.messages().empty());
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 0u);
+}
+
+TEST_F(TransportServiceImplTest, ReconnectSessionNoopsForInvalidSessionId) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+  RecordingUpstreamObserver observer;
+  base::ScopedObservation<TransportChannelImpl, TransportMessageObserver> obs(
+      &observer);
+  obs.Observe(static_cast<TransportChannelImpl*>(service->GetChannel()));
+
+  const std::string too_long_id(kMaxSessionIdLength + 1, 'a');
+  for (std::string_view bad_id :
+       {std::string_view(""), std::string_view("has space"),
+        std::string_view(too_long_id)}) {
+    SCOPED_TRACE(bad_id);
+    service->ReconnectSession(bad_id);
+  }
+  EXPECT_TRUE(observer.messages().empty());
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 0u);
+}
+
+TEST_F(TransportServiceImplTest, ReconnectSessionNoopsAfterShutdown) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBrowserActuatorChannelEnabled);
+  std::unique_ptr<TransportServiceImpl> service =
+      CreateService(/*record_sessions=*/false);
+
+  service->Shutdown();
+  service->ReconnectSession("reconnect_after_shutdown");
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 0u);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+}
 
 }  // namespace
 }  // namespace stream_transport

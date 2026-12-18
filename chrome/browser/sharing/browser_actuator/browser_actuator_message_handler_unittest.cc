@@ -381,6 +381,26 @@ TEST_F(BrowserActuatorMessageHandlerTest, IgnoresNonZeroSequenceNumber) {
   EXPECT_EQ(done_future.Get(), nullptr);
 }
 
+TEST_F(BrowserActuatorMessageHandlerTest,
+       HandlesActuatorDownstreamMessageWithReconnectSessionPayload) {
+  components_sharing_message::SharingMessage message;
+  auto* bundled = message.mutable_actuator_downstream_message();
+  bundled->set_session_id("bundled_session_123");
+  browser_actuator::ControlCommand cmd;
+  cmd.mutable_reconnect_session();
+  AddControlPayload(bundled, cmd);
+  cmd.mutable_start_session();
+  AddControlPayload(bundled, cmd);
+  EXPECT_CALL(*mock_service_, ReconnectSession("bundled_session_123"));
+  EXPECT_CALL(*mock_service_, CreateSession(testing::_, testing::_)).Times(0);
+  EXPECT_CALL(*mock_service_, GetSession(testing::_)).Times(0);
+  base::test::TestFuture<
+      std::unique_ptr<components_sharing_message::ResponseMessage>>
+      done_future;
+  handler_->OnMessage(std::move(message), done_future.GetCallback());
+  EXPECT_EQ(done_future.Take(), nullptr);
+}
+
 // End-to-end integration test: verifies that when an FCM
 // `gcm::IncomingMessage` carrying a `SharingMessage` arrives at
 // `SharingFCMHandler`, `BrowserActuatorMessageHandler` provisions the real
@@ -447,6 +467,19 @@ class BrowserActuatorFcmIntegrationTest : public testing::Test {
     });
     EXPECT_TRUE(received);
     return parsed;
+  }
+
+  void DeliverFcmControlCommand(
+      std::string_view session_id,
+      const browser_actuator::ControlCommand& command) {
+    components_sharing_message::SharingMessage sharing_msg;
+    auto* bundled = sharing_msg.mutable_actuator_downstream_message();
+    bundled->set_session_id(std::string(session_id));
+    AddControlPayload(bundled, command);
+    gcm::IncomingMessage fcm_msg;
+    fcm_msg.message_id = "0:fcm-control";
+    ASSERT_TRUE(sharing_msg.SerializeToString(&fcm_msg.raw_data));
+    fcm_handler_->OnMessage(kSharingFCMAppID, fcm_msg);
   }
 
   // Returns the session that chrome://browser-actuator-internals recorded for
@@ -825,6 +858,77 @@ TEST_F(BrowserActuatorFcmIntegrationTest,
   EXPECT_FALSE(recorded->events[5].is_downstream);
   EXPECT_THAT(recorded->events[5].payload_types,
               testing::ElementsAre("ExperimentalTriggering"));
+}
+
+void ExpectControlCommand(
+    const browser_actuator::ActuatorUpstreamMessage& msg,
+    browser_actuator::ControlCommand::CommandCase expected_case) {
+  ASSERT_EQ(msg.typed_payloads_size(), 1);
+  const auto& payload = msg.typed_payloads(0);
+  EXPECT_EQ(payload.payload_type(),
+            browser_actuator::ACTUATOR_UPSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND);
+  EXPECT_EQ(payload.proto_payload().type_url(),
+            stream_transport::ExpectedTypeUrl(
+                stream_transport::PayloadType::kControl));
+  browser_actuator::ControlCommand cmd;
+  ASSERT_TRUE(cmd.ParseFromString(payload.proto_payload().value()));
+  EXPECT_EQ(cmd.command_case(), expected_case);
+}
+
+TEST_F(BrowserActuatorFcmIntegrationTest,
+       FcmReconnectSessionHandlesUnknownAndActiveSessions) {
+  using browser_actuator::ControlCommand;
+  stream_transport::FakeProtoStreamServer stream_server(
+      &test_url_loader_factory_, browser_actuator::GetWatchSessionsEndPoint());
+  ControlCommand reconnect_cmd;
+  reconnect_cmd.mutable_reconnect_session();
+
+  // Unknown session: sends seq=0 CloseSession without WatchSessions.
+  DeliverFcmControlCommand("fcm-restarted-1", reconnect_cmd);
+  const auto close_msg = WaitForUpstreamRequest().actuator_upstream_message();
+  EXPECT_EQ(close_msg.session_id(), "fcm-restarted-1");
+  EXPECT_EQ(close_msg.client_sequence_number(), 0);
+  EXPECT_EQ(close_msg.resend_attempt(), 0);
+  EXPECT_FALSE(close_msg.has_responding_to_sequence_number());
+  ExpectControlCommand(close_msg, ControlCommand::kCloseSession);
+  EXPECT_EQ(stream_server.connection_count(), 0);
+  EXPECT_FALSE(test_url_loader_factory_.IsPending(
+      browser_actuator::GetWatchSessionsEndPoint().spec()));
+  auto* service =
+      stream_transport::TransportServiceFactory::GetForProfile(profile_.get());
+  EXPECT_EQ(service->GetSession("fcm-restarted-1"), nullptr);
+
+  // Active session after seq=1: reconnects WatchSessions at cursor 1 and
+  // sends ReconnectSessionAck (seq=2, responding_to=0).
+  ControlCommand start_cmd;
+  start_cmd.mutable_start_session();
+  DeliverFcmControlCommand("fcm-reconnect-1", start_cmd);
+  stream_server.WaitForConnection();
+  const auto start_ack = WaitForUpstreamRequest().actuator_upstream_message();
+  ASSERT_EQ(start_ack.client_sequence_number(), 1);
+  browser_actuator::ActuatorDownstreamMessage seq1_msg;
+  seq1_msg.set_session_id("fcm-reconnect-1");
+  seq1_msg.set_sequence_number(1);
+  stream_server.PushMessage(seq1_msg);
+  ASSERT_TRUE(stream_transport::WaitFor([&]() {
+    std::optional<stream_transport::SessionSnapshot> rec =
+        GetRecordedSession("fcm-reconnect-1");
+    return rec.has_value() && rec->total_downstream_messages >= 3u;
+  }));
+
+  DeliverFcmControlCommand("fcm-reconnect-1", reconnect_cmd);
+  stream_server.WaitForConnection();
+  EXPECT_EQ(stream_server.connection_count(), 2);
+  ASSERT_EQ(stream_server.last_watch_request().sessions_size(), 1);
+  const auto& watched = stream_server.last_watch_request().sessions(0);
+  EXPECT_EQ(watched.session_id(), "fcm-reconnect-1");
+  EXPECT_EQ(watched.last_seen_sequence_number(), 1);
+  const auto ack_msg = WaitForUpstreamRequest().actuator_upstream_message();
+  EXPECT_EQ(ack_msg.session_id(), "fcm-reconnect-1");
+  EXPECT_EQ(ack_msg.client_sequence_number(), 2);
+  EXPECT_TRUE(ack_msg.has_responding_to_sequence_number());
+  EXPECT_EQ(ack_msg.responding_to_sequence_number(), 0);
+  ExpectControlCommand(ack_msg, ControlCommand::kReconnectSessionAck);
 }
 
 }  // namespace

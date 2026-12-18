@@ -6,6 +6,8 @@
 #define COMPONENTS_STREAM_TRANSPORT_INTERNAL_TRANSPORT_SERVICE_IMPL_H_
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/memory/scoped_refptr.h"
@@ -54,6 +56,7 @@ class TransportServiceImpl : public TransportService,
   TransportSession* GetSession(std::string_view session_id) override;
   TransportSession* WakeSession(std::string_view session_id,
                                 InitIngressSource ingress_source) override;
+  void ReconnectSession(std::string_view session_id) override;
   TransportSession* StartClientSession(
       std::string_view session_id,
       PayloadType payload_type,
@@ -69,6 +72,9 @@ class TransportServiceImpl : public TransportService,
       signin::IdentityManager* identity_manager) override;
 
  private:
+  std::optional<std::string> ValidateSessionAndEvictIdle(
+      std::string_view session_id);
+  bool HasReadyChannelAndAccount() const;
   void ResetForAccountChange();
   void TearDownChannel();
 

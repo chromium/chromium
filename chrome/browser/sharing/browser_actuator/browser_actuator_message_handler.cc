@@ -25,14 +25,16 @@
 
 namespace {
 
-bool IsStartSessionCommand(stream_transport::PayloadType payload_type,
-                           std::string_view serialized_payload) {
+browser_actuator::ControlCommand::CommandCase ParseControlCommandCase(
+    stream_transport::PayloadType payload_type,
+    std::string_view serialized_payload) {
   if (payload_type != stream_transport::PayloadType::kControl) {
-    return false;
+    return browser_actuator::ControlCommand::COMMAND_NOT_SET;
   }
   browser_actuator::ControlCommand command;
-  return command.ParseFromString(serialized_payload) &&
-         command.has_start_session();
+  return command.ParseFromString(serialized_payload)
+             ? command.command_case()
+             : browser_actuator::ControlCommand::COMMAND_NOT_SET;
 }
 
 bool IsDeviceOptInRequest(stream_transport::PayloadType payload_type,
@@ -86,12 +88,19 @@ void BrowserActuatorMessageHandler::OnMessage(
         }
         const std::string& payload_bytes =
             typed_payload.proto_payload().value();
+        const browser_actuator::ControlCommand::CommandCase command_case =
+            ParseControlCommandCase(*payload_type, payload_bytes);
+        if (command_case ==
+            browser_actuator::ControlCommand::kReconnectSession) {
+          transport_service_->ReconnectSession(session_id);
+          break;
+        }
         const bool is_start_session =
-            IsStartSessionCommand(*payload_type, payload_bytes);
-        // FCM only carries `StartSession` and optional `DeviceOptInRequest`
-        // payloads. Actuation prompts (`TriggerActuationRequest`) and other
-        // payloads are delivered over the One Platform `WatchSessions`
-        // connection.
+            command_case == browser_actuator::ControlCommand::kStartSession;
+        // FCM only carries `StartSession`, `ReconnectSession`, and optional
+        // `DeviceOptInRequest` payloads. Actuation prompts
+        // (`TriggerActuationRequest`) and other payloads are delivered over the
+        // One Platform `WatchSessions` connection.
         if (!is_start_session &&
             !IsDeviceOptInRequest(*payload_type, payload_bytes)) {
           continue;

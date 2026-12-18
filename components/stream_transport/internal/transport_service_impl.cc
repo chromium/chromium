@@ -5,6 +5,7 @@
 #include "components/stream_transport/internal/transport_service_impl.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -293,33 +294,48 @@ TransportSession* TransportServiceImpl::GetSession(
   return nullptr;
 }
 
-TransportSession* TransportServiceImpl::WakeSession(
-    std::string_view session_id, InitIngressSource ingress_source) {
+std::optional<std::string> TransportServiceImpl::ValidateSessionAndEvictIdle(
+    std::string_view session_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK_NE(ingress_source, InitIngressSource::kLocalChromeIngest);
   if (!IsValidSessionId(session_id)) {
-    return nullptr;
+    return std::nullopt;
   }
   // Copy `session_id` before `EvictIdleSessions()` so callers aliasing an
   // existing `TransportSession::GetSessionId()` view stay valid across
   // eviction.
-  const std::string owned_session_id(session_id);
-  auto has_ready_channel_and_account = [this]() {
-    if (!channel_) {
-      return false;
-    }
-    const signin::IdentityManager* identity_manager =
-        identity_manager_observation_.GetSource();
-    return identity_manager &&
-           identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
-  };
-  if (!has_ready_channel_and_account()) {
-    return nullptr;
+  std::string owned_session_id(session_id);
+  if (!HasReadyChannelAndAccount()) {
+    return std::nullopt;
   }
   channel_->session_registry()->EvictIdleSessions();
-  if (!has_ready_channel_and_account()) {
+  if (!HasReadyChannelAndAccount()) {
+    return std::nullopt;
+  }
+  return owned_session_id;
+}
+
+bool TransportServiceImpl::HasReadyChannelAndAccount() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!channel_) {
+    return false;
+  }
+  const signin::IdentityManager* identity_manager =
+      identity_manager_observation_.GetSource();
+  return identity_manager &&
+         identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+}
+
+TransportSession* TransportServiceImpl::WakeSession(
+    std::string_view session_id,
+    InitIngressSource ingress_source) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK_NE(ingress_source, InitIngressSource::kLocalChromeIngest);
+  std::optional<std::string> maybe_session_id =
+      ValidateSessionAndEvictIdle(session_id);
+  if (!maybe_session_id) {
     return nullptr;
   }
+  const std::string& owned_session_id = *maybe_session_id;
   auto is_session_registered =
       [this, &owned_session_id](const TransportSessionImpl* session) {
         return session && channel_ &&
@@ -342,6 +358,33 @@ TransportSession* TransportServiceImpl::WakeSession(
                               command.SerializeAsString());
   return is_session_registered(weak_session.get()) ? weak_session.get()
                                                    : nullptr;
+}
+
+void TransportServiceImpl::ReconnectSession(std::string_view session_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::optional<std::string> maybe_session_id =
+      ValidateSessionAndEvictIdle(session_id);
+  if (!maybe_session_id) {
+    return;
+  }
+  const std::string& owned_session_id = *maybe_session_id;
+  if (TransportSessionImpl* existing_session =
+          channel_->session_registry()->GetSessionImpl(owned_session_id)) {
+    base::WeakPtr<TransportSessionImpl> weak_session =
+        existing_session->GetWeakPtr();
+    weak_session->OnReconnectWake();
+    if (weak_session && HasReadyChannelAndAccount() &&
+        channel_->session_registry()->GetSessionImpl(owned_session_id) ==
+            weak_session.get()) {
+      channel_->ReconnectStream();
+    }
+    return;
+  }
+  browser_actuator::ControlCommand close_command;
+  close_command.mutable_close_session();
+  channel_->SendUnregisteredUpstreamMessage(
+      owned_session_id, /*client_sequence_number=*/0, PayloadType::kControl,
+      close_command);
 }
 
 TransportSession* TransportServiceImpl::StartClientSession(

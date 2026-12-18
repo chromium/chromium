@@ -12,9 +12,9 @@ namespace stream_transport {
 class TransportService;
 }  // namespace stream_transport
 
-// Handler for incoming initial SharingMessages for BrowserActuator service.
-// Processes `StartSession` control commands and initial `DeviceOptInRequest`
-// payloads to set up a `TransportChannel` and `TransportSession`.
+// Handler for incoming SharingMessages for BrowserActuator service. Processes
+// `StartSession`, `ReconnectSession`, and initial `DeviceOptInRequest` payloads
+// to establish or reconnect a `TransportChannel` and `TransportSession`.
 class BrowserActuatorMessageHandler : public SharingMessageHandler {
  public:
   // `transport_service` must be non-null and must outlive this handler

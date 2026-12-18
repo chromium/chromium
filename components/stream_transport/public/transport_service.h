@@ -104,6 +104,18 @@ class TransportService : public KeyedService {
   virtual TransportSession* WakeSession(std::string_view session_id,
                                         InitIngressSource ingress_source) = 0;
 
+  // Handles a server `ReconnectSession` wake for `session_id`.
+  //
+  // Validates `session_id`, channel availability, and a signed-in primary
+  // account, then evicts expired idle sessions. When `session_id` is active
+  // locally, dispatches `ControlCommand::ReconnectSession` (emitting
+  // `ReconnectSessionAck` while preserving `last_seen_sequence_number`) and
+  // reconnects `WatchSessions` from the session's live resume position. When
+  // `session_id` is absent, sends a fire-and-forget unregistered
+  // `ControlCommand::CloseSession` with `client_sequence_number = 0` without
+  // creating a local session or opening `WatchSessions`.
+  virtual void ReconnectSession(std::string_view session_id) = 0;
+
   // Starts a client-initiated session asynchronously (waits for sequence-1 HTTP
   // 2xx acknowledgement before registering the session and joining
   // `WatchSessions`).
