@@ -1129,6 +1129,11 @@ class ContextualTasksInteractiveUiTest
   bool use_real_lens_query_flow_router_ = false;
 };
 
+using ContextualTasksNonIncognitoInteractiveUiTest =
+    ContextualTasksInteractiveUiTest;
+using ContextualTasksSignedInInteractiveUiTest =
+    ContextualTasksInteractiveUiTest;
+
 class ContextualTasksPinnedToolbarInteractiveUiTest
     : public ContextualTasksInteractiveUiTest {
  public:
@@ -1218,8 +1223,6 @@ class ZeroStateOpenProbeInstaller {
 //      never scrolls its toolbar out of view.
 IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
                        OpensInZeroStateWithoutComposeboxFlashOrScroll) {
-  SkipIfIncognito("Toolbar pinning is not supported in Incognito");
-
   // Enough frames in the zero state for its entrance animations to finish.
   constexpr int kZeroStateFramesToWatch = 90;
 
@@ -1269,8 +1272,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
 //  (8) Contextual Tasks side panel closes.
 IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
                        PinnedToolbarButtonClick) {
-  SkipIfIncognito("Toolbar pinning is not supported in Incognito");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kCustomizeChromeWebContentsId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
 
@@ -1363,8 +1364,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
 //  (7) The unsubmitted draft query is still in the composebox.
 IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
                        SwitchTabsPreservesComposeboxDraft) {
-  SkipIfIncognito("Toolbar pinning is not supported in Incognito");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kReopenedSidePanelId);
 
@@ -1466,8 +1465,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
 //      moved tab's task.
 IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
                        MoveTabToNewWindowAndReopenPanel) {
-  SkipIfIncognito("Toolbar pinning is not supported in Incognito");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kMovedTabId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewWindowSidePanelId);
@@ -1651,10 +1648,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
 //      restored tab.
 IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
                        RestoreClosedTabAndReopenPanel) {
-  // Incognito profiles have no TabRestoreService, so the restore tab command
-  // is disabled.
-  SkipIfIncognito("Reopening closed tabs is not available in Incognito");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kRestoredTabId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kRestoredTabSidePanelId);
@@ -1948,10 +1941,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
 //  (4) The tab favicon chip appears in the composebox.
 //  (5) User reopens the context menu and deselects the tab.
 //  (6) The tab favicon chip is removed and no attachments remain.
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(ContextualTasksNonIncognitoInteractiveUiTest,
                        AddAndRemoveTabFromComposebox) {
-  SkipIfIncognito("Tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl = embedded_test_server()->GetURL("/title1.html");
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
@@ -1983,10 +1974,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
       WaitForComposeboxFilesCount(kSidePanelId, 0));
 }
 
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(ContextualTasksNonIncognitoInteractiveUiTest,
                        AddAndSubmitTabFromComposebox) {
-  SkipIfIncognito("Tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl = embedded_test_server()->GetURL("/title1.html");
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
@@ -2095,10 +2084,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
           lens::LensOverlayRequestId::MEDIA_TYPE_DEFAULT_IMAGE));
 }
 
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(ContextualTasksNonIncognitoInteractiveUiTest,
                        AddAndSubmitMultipleContextsFromComposebox) {
-  SkipIfIncognito("Tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl1 = embedded_test_server()->GetURL("/title1.html");
   const GURL kGenericPageUrl2 = embedded_test_server()->GetURL("/title2.html");
 
@@ -2221,10 +2208,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
   AddAndSubmitMultipleContextsWithTextFromComposebox
 #endif
 IN_PROC_BROWSER_TEST_P(
-    ContextualTasksInteractiveUiTest,
+    ContextualTasksNonIncognitoInteractiveUiTest,
     MAYBE_AddAndSubmitMultipleContextsWithTextFromComposebox) {
-  SkipIfIncognito("Tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl1 = embedded_test_server()->GetURL("/title1.html");
   const GURL kGenericPageUrl2 = embedded_test_server()->GetURL("/title2.html");
 
@@ -2306,11 +2291,8 @@ IN_PROC_BROWSER_TEST_P(
                                        std::vector<std::string>{}));
 }
 
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(ContextualTasksNonIncognitoInteractiveUiTest,
                        AutoSuggestedTabChipAppearsAndCanBeSubmitted) {
-  SkipIfIncognito(
-      "Auto-suggested tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl = embedded_test_server()->GetURL("/title1.html");
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
@@ -2367,11 +2349,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
               CONTEXTUAL_INPUT_UPLOAD_TYPE_AUTO_TAB_CHIP));
 }
 
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(ContextualTasksNonIncognitoInteractiveUiTest,
                        AutoSuggestedTabChipCanBeDismissed) {
-  SkipIfIncognito(
-      "Auto-suggested tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl = embedded_test_server()->GetURL("/title1.html");
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
@@ -2492,9 +2471,6 @@ class ContextualTasksInteractiveUiTestWithChips
 
 IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestWithChips,
                        AutoSuggestedTabChipAppearsAndCanBeSubmitted) {
-  SkipIfIncognito(
-      "Auto-suggested tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl = embedded_test_server()->GetURL("/title1.html");
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
@@ -2564,9 +2540,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestWithChips,
 
 IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestWithChips,
                        AutoSuggestedTabChipCanBeDismissed) {
-  SkipIfIncognito(
-      "Auto-suggested tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl = embedded_test_server()->GetURL("/title1.html");
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
@@ -2781,11 +2754,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        WindowOpenCUJ) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Webview window.open and tab-strip opener routing tests require "
-      "Contextual Tasks in a top-level browser tab, which requires a "
-      "signed-in session.");
-
   const GURL kInterceptionUrl("https://www.google.com/search?udm=50");
   const GURL kTargetUrl("https://a.google.com/title1.html");
 
@@ -2869,11 +2837,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        WindowOpenBlank) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Webview window.open and tab-strip opener routing tests require "
-      "Contextual Tasks in a top-level browser tab, which requires a "
-      "signed-in session.");
-
   const GURL kInterceptionUrl("https://www.google.com/search?udm=50");
   const GURL kTargetUrl("https://a.google.com/title1.html");
 
@@ -2913,11 +2876,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        WindowOpenSelf) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Webview window.open and tab-strip opener routing tests require "
-      "Contextual Tasks in a top-level browser tab, which requires a "
-      "signed-in session.");
-
   if (!GetAimTriggeredThreadLinksParam()) {
     GTEST_SKIP() << "WindowOpenSelf target=_self tab navigation requires "
                     "kAimTriggeredThreadLinks";
@@ -2958,11 +2916,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        PostMessageToDummyOpenerRoutedToWebview) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Webview window.open and tab-strip opener routing tests require "
-      "Contextual Tasks in a top-level browser tab, which requires a "
-      "signed-in session.");
-
   const GURL kActiveTabUrl =
       https_server_.GetURL("myaccount.google.com", "/title1.html");
   const GURL clicked_url =
@@ -3109,11 +3062,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        PopupPostMessageToOpenerRoutedToWebview) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Webview window.open and tab-strip opener routing tests require "
-      "Contextual Tasks in a top-level browser tab, which requires a "
-      "signed-in session.");
-
   const GURL kActiveTabUrl =
       https_server_.GetURL("myaccount.google.com", "/title1.html");
   const GURL clicked_url =
@@ -3264,9 +3212,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
 INSTANTIATE_TEST_SUITE_P(
     All,
     ContextualTasksInteractiveUiTestParameterized,
-    testing::Combine(testing::Values(UserVariation::kSignedIn,
-                                     UserVariation::kSignedOut,
-                                     UserVariation::kIncognito),
+    testing::Combine(testing::Values(UserVariation::kSignedIn),
                      testing::Bool()),
     [](const testing::TestParamInfo<std::tuple<UserVariation, bool>>& info) {
       return base::StrCat(
@@ -3368,11 +3314,8 @@ INSTANTIATE_TEST_SUITE_P(
                     UserVariation::kIncognito),
     &UserVariationToString);
 
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(ContextualTasksNonIncognitoInteractiveUiTest,
                        RecontextualizationViewportChangeOnly) {
-  SkipIfIncognito(
-      "Auto-suggested tab sharing is not supported in Incognito mode.");
-
   const GURL kGenericPageUrl = embedded_test_server()->GetURL("/title1.html");
 
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
@@ -3494,8 +3437,6 @@ class ContextualTasksRecontextUiTest
 
 IN_PROC_BROWSER_TEST_P(ContextualTasksRecontextUiTest,
                        RecontextualizationAfterContextualSearchboxQuery) {
-  SkipIfIncognito("Tab sharing is not supported in Incognito mode.");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayId);
 
@@ -3660,8 +3601,7 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     ContextualTasksRecontextUiTest,
     testing::Combine(testing::Values(UserVariation::kSignedIn,
-                                     UserVariation::kSignedOut,
-                                     UserVariation::kIncognito),
+                                     UserVariation::kSignedOut),
                      testing::Bool()),
     [](const testing::TestParamInfo<std::tuple<UserVariation, bool>>& info) {
       return base::StrCat(
@@ -3732,10 +3672,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
                                        /*expected_added_input_names=*/{}));
 }
 
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(ContextualTasksNonIncognitoInteractiveUiTest,
                        ClickSuggestionSubmitsQuery) {
-  SkipIfIncognito("Search suggestions are disabled in Incognito mode.");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelId);
   // In the side panel, typed matches render in
   // #contextualTasksSuggestionsContainer, not the composebox's internal
@@ -3767,14 +3705,10 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
 // 1) User navigates to google search contextual tasks trigger URL (udm=50)
 // 2) The tab should navigate to chrome://contextual-tasks
 // 3) The composebox becomes visible and the input field is focused
-IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(ContextualTasksSignedInInteractiveUiTest,
                        FocusComposeboxOnInitialLoad) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Top-level Contextual Tasks tab navigation interception requires a "
-      "signed-in browser session.");
-
   const GURL kInterceptionUrl("https://www.google.com/search?udm=50");
 
   StateChange composebox_focused;
@@ -3865,11 +3799,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksInteractiveUiTestParameterized,
                        LocationHrefRedirectedToOpenedTab) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Webview window.open and tab-strip opener routing tests require "
-      "Contextual Tasks in a top-level browser tab, which requires a "
-      "signed-in session.");
-
   if (!GetAimTriggeredThreadLinksParam()) {
     GTEST_SKIP()
         << "Requires AimTriggeredThreadLinks (window tracking) enabled";
@@ -4043,10 +3972,6 @@ class ContextualTasksCopyUrlTest
 IN_PROC_BROWSER_TEST_P(ContextualTasksCopyUrlTest, CopyUrl) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Testing LocationBar URL swapping requires Contextual Tasks in a "
-      "top-level browser tab, which requires a signed-in session.");
-
   content::BrowserTestClipboardScope test_clipboard_scope;
   const GURL kInterceptionUrl("https://www.google.com/search?udm=50&q=test");
 
@@ -4088,10 +4013,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksCopyUrlTest, CopyUrl) {
 IN_PROC_BROWSER_TEST_P(ContextualTasksCopyUrlTest, FocusAndBlur) {
   // TODO(crbug.com/533072196): Clean up this test once the pre-rearchitecture
   // logic is cleaned up.
-  SkipIfNotSignedIn(
-      "Testing LocationBar omnibox focus/blur requires Contextual Tasks in a "
-      "top-level browser tab, which requires a signed-in session.");
-
   const bool is_webui = IsWebUI();
 
 #if BUILDFLAG(IS_LINUX) && defined(MEMORY_SANITIZER)
@@ -4951,9 +4872,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksEphemeralToolbarInteractiveUiTest,
 INSTANTIATE_TEST_SUITE_P(
     All,
     ContextualTasksCopyUrlTest,
-    testing::Combine(testing::Values(UserVariation::kSignedIn,
-                                     UserVariation::kSignedOut,
-                                     UserVariation::kIncognito),
+    testing::Combine(testing::Values(UserVariation::kSignedIn),
                      testing::Bool()),
     [](const testing::TestParamInfo<std::tuple<UserVariation, bool>>& info) {
       return base::StrCat(
@@ -4970,17 +4889,26 @@ INSTANTIATE_TEST_SUITE_P(All,
                          &UserVariationToString);
 
 INSTANTIATE_TEST_SUITE_P(All,
+                         ContextualTasksNonIncognitoInteractiveUiTest,
+                         testing::Values(UserVariation::kSignedIn,
+                                         UserVariation::kSignedOut),
+                         &UserVariationToString);
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ContextualTasksSignedInInteractiveUiTest,
+                         testing::Values(UserVariation::kSignedIn),
+                         &UserVariationToString);
+
+INSTANTIATE_TEST_SUITE_P(All,
                          ContextualTasksPinnedToolbarInteractiveUiTest,
                          testing::Values(UserVariation::kSignedIn,
-                                         UserVariation::kSignedOut,
-                                         UserVariation::kIncognito),
+                                         UserVariation::kSignedOut),
                          &UserVariationToString);
 
 INSTANTIATE_TEST_SUITE_P(All,
                          ContextualTasksInteractiveUiTestWithChips,
                          testing::Values(UserVariation::kSignedIn,
-                                         UserVariation::kSignedOut,
-                                         UserVariation::kIncognito),
+                                         UserVariation::kSignedOut),
                          &UserVariationToString);
 
 class ContextualTasksExtensionLensButtonInteractiveUiTest
@@ -5167,9 +5095,6 @@ class ContextualTasksSidePanelRearchToolbarInteractiveUiTest
 //    and clicks the Lens button; the Lens overlay opens.
 IN_PROC_BROWSER_TEST_P(ContextualTasksExtensionLensButtonInteractiveUiTest,
                        LensButtonClickOnlyWorksInSidePanel) {
-  SkipIfIncognito(
-      "Contextual Tasks component extension is not enabled in Incognito.");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
   const GURL kRegularTabUrl("https://www.google.com/search?q=regular_tab");
   const GURL kAimUrl("https://www.google.com/search?udm=50");
@@ -5272,8 +5197,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksExtensionLensButtonInteractiveUiTest,
 INSTANTIATE_TEST_SUITE_P(All,
                          ContextualTasksExtensionLensButtonInteractiveUiTest,
                          testing::Values(UserVariation::kSignedIn,
-                                         UserVariation::kSignedOut,
-                                         UserVariation::kIncognito),
+                                         UserVariation::kSignedOut),
                          &UserVariationToString);
 
 class ContextualTasksExtensionTabPickerInteractiveUiTest
@@ -5485,9 +5409,6 @@ class ContextualTasksExtensionTabPickerInteractiveUiTest
 IN_PROC_BROWSER_TEST_P(
     ContextualTasksExtensionTabPickerInteractiveUiTest,
     TabPickerSelectAndUnselectTabEmitsOnSuggestInputsChanged) {
-  SkipIfIncognito(
-      "Contextual Tasks component extension is not enabled in Incognito.");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelWebContentsId);
   const GURL kArticleUrl = embedded_test_server()->GetURL("/title1.html");
   content::RenderFrameHost* tab_picker_rfh = nullptr;
@@ -5624,8 +5545,7 @@ IN_PROC_BROWSER_TEST_P(
 INSTANTIATE_TEST_SUITE_P(All,
                          ContextualTasksExtensionTabPickerInteractiveUiTest,
                          testing::Values(UserVariation::kSignedIn,
-                                         UserVariation::kSignedOut,
-                                         UserVariation::kIncognito),
+                                         UserVariation::kSignedOut),
                          &UserVariationToString);
 
 // This tests the following CUJ:
@@ -6375,14 +6295,6 @@ class ContextualTasksSidePanelRearchToolbarProfileIndicatorInteractiveUiTest
 IN_PROC_BROWSER_TEST_P(
     ContextualTasksSidePanelRearchToolbarProfileIndicatorInteractiveUiTest,
     ToolbarProfileIndicatorTooltipAndAccountMenu) {
-  SkipIfSignedIn(
-      "The profile indicator only shows when the user is signed in to Google "
-      "on the web but not to Chrome.");
-  SkipIfIncognito(
-      "The Incognito profile indicator reads Gaia cookies from the "
-      "off-the-record network context and needs a separate fake "
-      "ListAccounts setup, which this test does not cover.");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelToolbarWebContentsId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kManageAccountTab);
@@ -6489,14 +6401,6 @@ IN_PROC_BROWSER_TEST_P(
 IN_PROC_BROWSER_TEST_P(
     ContextualTasksSidePanelRearchToolbarProfileIndicatorInteractiveUiTest,
     ToolbarProfileIndicatorAccountMenuSignOut) {
-  SkipIfSignedIn(
-      "The profile indicator only shows when the user is signed in to Google "
-      "on the web but not to Chrome.");
-  SkipIfIncognito(
-      "The Incognito profile indicator reads Gaia cookies from the "
-      "off-the-record network context and needs a separate fake "
-      "ListAccounts setup, which this test does not cover.");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelToolbarWebContentsId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSignOutTab);
@@ -6579,9 +6483,7 @@ IN_PROC_BROWSER_TEST_P(
 INSTANTIATE_TEST_SUITE_P(
     All,
     ContextualTasksSidePanelRearchToolbarProfileIndicatorInteractiveUiTest,
-    testing::Values(UserVariation::kSignedIn,
-                    UserVariation::kSignedOut,
-                    UserVariation::kIncognito),
+    testing::Values(UserVariation::kSignedOut),
     &UserVariationToString);
 
 // Enables the Pin / Unpin item in the rearchitecture side panel toolbar's
@@ -6638,8 +6540,6 @@ class ContextualTasksSidePanelRearchToolbarPinInteractiveUiTest
 IN_PROC_BROWSER_TEST_P(
     ContextualTasksSidePanelRearchToolbarPinInteractiveUiTest,
     OverflowMenuPinAndUnpinSidePanel) {
-  SkipIfIncognito("Toolbar pinning is not eligible in Incognito.");
-
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayId);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelToolbarWebContentsId);
   DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
@@ -6709,8 +6609,7 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     ContextualTasksSidePanelRearchToolbarPinInteractiveUiTest,
     testing::Values(UserVariation::kSignedIn,
-                    UserVariation::kSignedOut,
-                    UserVariation::kIncognito),
+                    UserVariation::kSignedOut),
     &UserVariationToString);
 
 INSTANTIATE_TEST_SUITE_P(All,
