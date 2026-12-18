@@ -89,6 +89,7 @@ class CONTENT_EXPORT SynchronousCompositorHost
   void SetBeginFrameSource(viz::BeginFrameSource* begin_frame_source) override;
   void DidInvalidate() override;
   void WasEvicted() override;
+  void SetBeginFrameMode(BeginFrameMode mode) override;
 
   ui::ViewAndroid::CopyViewCallback GetCopyViewCallback();
   void DidOverscroll(const ui::DidOverscrollParams& over_scroll_params);
@@ -98,8 +99,6 @@ class CONTENT_EXPORT SynchronousCompositorHost
       uint32_t version,
       viz::CompositorFrameMetadata frame_metadata,
       std::optional<viz::LocalSurfaceId> new_local_surface_id);
-  void BeginFrameComplete(
-      blink::mojom::SyncCompositorCommonRendererParamsPtr params);
 
   // Called when the mojo channel should be created.
   void InitMojo();
@@ -116,8 +115,6 @@ class CONTENT_EXPORT SynchronousCompositorHost
   // on the next BeginFrame without sending a BeginFrame to the root renderer.
   void RequestBeginFrameForFlingProgress(
       base::WeakPtr<RenderWidgetHostImpl> fling_host);
-
-  void AddBeginFrameCompletionCallback(base::OnceClosure callback);
 
   const viz::FrameSinkId& GetFrameSinkId() const { return frame_sink_id_; }
   viz::SurfaceId GetSurfaceId() const;
@@ -146,6 +143,7 @@ class CONTENT_EXPORT SynchronousCompositorHost
   struct SharedMemoryWithSize;
   friend class ScopedSetZeroMemory;
   friend class SynchronousCompositorBase;
+  friend class SynchronousCompositorBrowserTest;
   FRIEND_TEST_ALL_PREFIXES(SynchronousCompositorBrowserTest,
                            RenderWidgetHostViewAndroidReuse);
 
@@ -170,6 +168,13 @@ class CONTENT_EXPORT SynchronousCompositorHost
 
   void SendBeginFramePaused();
   void SendBeginFrame(viz::BeginFrameArgs args);
+  // Waits for and applies the response to the last BeginFrame.
+  void WaitAndProcessBeginFrameResponse();
+  // Posts an invalidate to the client and marks a draw as pending.
+  void PostInvalidate();
+  // Returns whether renderer params with `version` are no newer than the last
+  // applied.
+  bool IsStaleRendererVersion(uint32_t version) const;
   void AddBeginFrameRequest(BeginFrameRequestType request);
   void ClearBeginFrameRequest(BeginFrameRequestType request);
 
@@ -201,6 +206,7 @@ class CONTENT_EXPORT SynchronousCompositorHost
 
   // Updated by both renderer and browser. This is in physical pixels.
   gfx::PointF root_scroll_offset_;
+  gfx::PointF begin_frame_start_scroll_offset_;
 
   float velocity_in_pixels_per_second_ = 0.f;
   base::TimeDelta last_begin_frame_time_delta_;
@@ -212,6 +218,16 @@ class CONTENT_EXPORT SynchronousCompositorHost
 
   // Whether `DemandDrawHwAsync` has ever been called.
   bool draw_hw_called_ = false;
+
+  // See SetBeginFrameMode().
+  BeginFrameMode begin_frame_mode_ = BeginFrameMode::kSynchronous;
+  // Set while an invalidate is posted and its draw hasn't happened yet.
+  bool draw_pending_ = false;
+  // Set when a BeginFrame response draws in kAsynchronous mode, so the next
+  // BeginFrame invalidates while its own response is in flight.
+  bool invalidate_in_next_begin_frame_ = false;
+  // Set when a kAsynchronous BeginFrame's response hasn't been taken yet.
+  bool async_begin_frame_pending_ = false;
 
   // From renderer.
   uint32_t renderer_param_version_;
@@ -245,6 +261,8 @@ class CONTENT_EXPORT SynchronousCompositorHost
   raw_ptr<viz::BeginFrameSource> begin_frame_source_ = nullptr;
   viz::BeginFrameArgs last_begin_frame_args_;
   viz::FrameTimingDetailsMap timing_details_;
+
+  base::WeakPtrFactory<SynchronousCompositorHost> weak_ptr_factory_{this};
 };
 
 }  // namespace content

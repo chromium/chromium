@@ -5,6 +5,7 @@
 #include "content/browser/android/synchronous_compositor_sync_call_bridge.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "content/browser/android/synchronous_compositor_host.h"
@@ -81,20 +82,17 @@ bool SynchronousCompositorSyncCallBridge::BeginFrameResponseOnIOThread(
   if (begin_frame_response_valid_)
     return false;
   begin_frame_response_valid_ = true;
-  last_render_params_ = *render_params;
+  last_render_params_ = std::move(render_params);
   begin_frame_condition_.Signal();
   return true;
 }
 
-bool SynchronousCompositorSyncCallBridge::WaitAfterVSyncOnUIThread() {
+bool SynchronousCompositorSyncCallBridge::CanBeginFrameOnUIThread() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   base::AutoLock lock(lock_);
   if (remote_state_ != RemoteState::READY)
     return false;
   CHECK(!begin_frame_response_valid_);
-  host_->AddBeginFrameCompletionCallback(base::BindOnce(
-      &SynchronousCompositorSyncCallBridge::BeginFrameCompleteOnUIThread,
-      this));
   return true;
 }
 
@@ -135,34 +133,31 @@ bool SynchronousCompositorSyncCallBridge::IsRemoteReadyOnUIThread() {
   return remote_state_ == RemoteState::READY;
 }
 
-void SynchronousCompositorSyncCallBridge::BeginFrameCompleteOnUIThread() {
+blink::mojom::SyncCompositorCommonRendererParamsPtr
+SynchronousCompositorSyncCallBridge::WaitAndTakeBeginFrameResponseOnUIThread() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 
-  blink::mojom::SyncCompositorCommonRendererParamsPtr render_params;
-  {
-    base::AutoLock lock(lock_);
-    if (remote_state_ != RemoteState::READY)
-      return;
+  base::AutoLock lock(lock_);
+  if (remote_state_ != RemoteState::READY) {
+    return nullptr;
+  }
 
-    // If we haven't received a response yet. Wait for it.
-    if (!begin_frame_response_valid_) {
-      base::ScopedAllowBaseSyncPrimitivesOutsideBlockingScope
-          allow_base_sync_primitives;
-      while (!begin_frame_response_valid_ &&
-             remote_state_ == RemoteState::READY) {
-        begin_frame_condition_.Wait();
-      }
-    }
-    CHECK(begin_frame_response_valid_ || remote_state_ != RemoteState::READY,
-          base::NotFatalUntil::M159);
-    begin_frame_response_valid_ = false;
-    if (remote_state_ == RemoteState::READY) {
-      render_params = last_render_params_.Clone();
+  // If we haven't received a response yet. Wait for it.
+  if (!begin_frame_response_valid_) {
+    base::ScopedAllowBaseSyncPrimitivesOutsideBlockingScope
+        allow_base_sync_primitives;
+    while (!begin_frame_response_valid_ &&
+           remote_state_ == RemoteState::READY) {
+      begin_frame_condition_.Wait();
     }
   }
-  if (render_params) {
-    host_->BeginFrameComplete(std::move(render_params));
+  CHECK(begin_frame_response_valid_ || remote_state_ != RemoteState::READY,
+        base::NotFatalUntil::M159);
+  begin_frame_response_valid_ = false;
+  if (remote_state_ != RemoteState::READY) {
+    return nullptr;
   }
+  return std::move(last_render_params_);
 }
 
 void SynchronousCompositorSyncCallBridge::ProcessFrameMetadataOnUIThread(

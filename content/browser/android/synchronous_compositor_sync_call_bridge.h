@@ -100,9 +100,15 @@ class SynchronousCompositorSyncCallBridge
   bool BeginFrameResponseOnIOThread(
       blink::mojom::SyncCompositorCommonRendererParamsPtr render_params);
 
-  // Schedule a callback for when vsync finishes and wait for the
-  // BeginFrameResponse callback.
-  bool WaitAfterVSyncOnUIThread();
+  // Returns whether the remote is ready for a BeginFrame. Its response must be
+  // taken with WaitAndTakeBeginFrameResponseOnUIThread() before the next
+  // BeginFrame.
+  bool CanBeginFrameOnUIThread();
+
+  // Waits for and takes the BeginFrameResponse. Returns nullptr if the remote
+  // is not ready.
+  blink::mojom::SyncCompositorCommonRendererParamsPtr
+  WaitAndTakeBeginFrameResponseOnUIThread();
 
   // Store a FrameFuture for a later ReceiveFrame callback. Return if the
   // future was stored for further handling.
@@ -124,10 +130,6 @@ class SynchronousCompositorSyncCallBridge
  private:
   friend class base::RefCountedThreadSafe<SynchronousCompositorSyncCallBridge>;
   ~SynchronousCompositorSyncCallBridge();
-
-  // Callback passed to WindowAndroid, runs when the current begin frame is
-  // completed.
-  void BeginFrameCompleteOnUIThread();
 
   // Process metadata.
   void ProcessFrameMetadataOnUIThread(
@@ -157,7 +159,7 @@ class SynchronousCompositorSyncCallBridge
   base::Lock lock_;
   FrameFutureQueue frame_futures_ GUARDED_BY(lock_);
   bool begin_frame_response_valid_ GUARDED_BY(lock_) = false;
-  blink::mojom::SyncCompositorCommonRendererParams last_render_params_
+  blink::mojom::SyncCompositorCommonRendererParamsPtr last_render_params_
       GUARDED_BY(lock_);
   base::ConditionVariable begin_frame_condition_ GUARDED_BY(lock_);
   RemoteState remote_state_ GUARDED_BY(lock_) = RemoteState::INIT;

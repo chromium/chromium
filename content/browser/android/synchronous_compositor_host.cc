@@ -237,6 +237,7 @@ SynchronousCompositorHost::DemandDrawHwAsync(
   velocity_in_pixels_per_second_ = 0.f;
   draw_hw_called_ = true;
   invalidate_needs_draw_ = false;
+  draw_pending_ = false;
   num_invalidates_since_last_draw_ = 0u;
   scoped_refptr<FrameFuture> frame_future = new FrameFuture();
   if (!allow_async_draw_) {
@@ -404,6 +405,7 @@ bool SynchronousCompositorHost::DemandDrawSw(
     std::optional<int> top_controls_visible_height) {
   velocity_in_pixels_per_second_ = 0.f;
   num_invalidates_since_last_draw_ = 0u;
+  draw_pending_ = false;
   if (use_in_process_zero_copy_software_draw_) {
     return DemandDrawSwInProc(canvas, top_controls_visible_height);
   }
@@ -572,12 +574,30 @@ float SynchronousCompositorHost::GetVelocityInPixelsPerSecond() {
 
 void SynchronousCompositorHost::DidChangeRootLayerScrollOffset(
     const gfx::PointF& root_offset) {
-  if (root_scroll_offset_ == root_offset)
-    return;
-  root_scroll_offset_ = root_offset;
-  if (blink::mojom::SynchronousCompositor* compositor =
-          GetSynchronousCompositor())
-    compositor->SetScroll(root_scroll_offset_);
+  blink::mojom::SyncCompositorCommonRendererParamsPtr pending_params;
+  if (std::exchange(async_begin_frame_pending_, false)) {
+    pending_params = bridge_->WaitAndTakeBeginFrameResponseOnUIThread();
+  }
+  // A newer UpdateState may already have superseded the pending response.
+  if (pending_params && IsStaleRendererVersion(pending_params->version)) {
+    pending_params.reset();
+  }
+  const gfx::PointF renderer_scroll_offset =
+      pending_params ? pending_params->total_scroll_offset
+                     : root_scroll_offset_;
+  if (renderer_scroll_offset != root_offset) {
+    root_scroll_offset_ = root_offset;
+    if (blink::mojom::SynchronousCompositor* compositor =
+            GetSynchronousCompositor()) {
+      compositor->SetScroll(root_scroll_offset_);
+    }
+  }
+  if (pending_params) {
+    // Apply non-scroll state from the prior BeginFrame while keeping the
+    // browser's scroll offset.
+    pending_params->total_scroll_offset = root_offset;
+    UpdateState(std::move(pending_params));
+  }
 }
 
 void SynchronousCompositorHost::SynchronouslyZoomBy(float zoom_delta,
@@ -645,9 +665,8 @@ void SynchronousCompositorHost::LayerTreeFrameSinkCreated() {
 
 void SynchronousCompositorHost::UpdateState(
     blink::mojom::SyncCompositorCommonRendererParamsPtr params) {
-  // Ignore if |renderer_param_version_| is newer than |params.version|. This
-  // comparison takes into account when the unsigned int wraps.
-  if ((renderer_param_version_ - params->version) < 0x80000000) {
+  // Ignore if `renderer_param_version_` is newer than `params.version`.
+  if (IsStaleRendererVersion(params->version)) {
     return;
   }
   renderer_param_version_ = params->version;
@@ -662,8 +681,7 @@ void SynchronousCompositorHost::UpdateState(
   if (need_invalidate_count_ != params->need_invalidate_count) {
     need_invalidate_count_ = params->need_invalidate_count;
     if (invalidate_needs_draw_) {
-      num_invalidates_since_last_draw_++;
-      client_->PostInvalidate(this);
+      PostInvalidate();
     } else {
       GetSynchronousCompositor()->WillSkipDraw();
     }
@@ -719,6 +737,13 @@ void SynchronousCompositorHost::OnBeginFrame(const viz::BeginFrameArgs& args) {
       (outstanding_begin_frame_requests_ & BEGIN_FRAME) ||
       (outstanding_begin_frame_requests_ & PERSISTENT_BEGIN_FRAME);
 
+  // Take any prior async BeginFrame response before sending the next one, so
+  // its invalidation lands before traversal. This comes before updating
+  // `last_begin_frame_time_delta_`, which its velocity is measured over.
+  if (std::exchange(async_begin_frame_pending_, false)) {
+    WaitAndProcessBeginFrameResponse();
+  }
+
   last_begin_frame_time_delta_ =
       args.frame_time - last_begin_frame_args_.frame_time;
 
@@ -758,6 +783,8 @@ void SynchronousCompositorHost::OnBeginFrame(const viz::BeginFrameArgs& args) {
   if (needs_begin_frame) {
     SendBeginFrame(args);
   }
+  // Only the BeginFrame right after a drawing response invalidates early.
+  invalidate_in_next_begin_frame_ = false;
 }
 
 const viz::BeginFrameArgs& SynchronousCompositorHost::LastUsedBeginFrameArgs()
@@ -806,22 +833,54 @@ void SynchronousCompositorHost::SendBeginFrame(viz::BeginFrameArgs args) {
                "frame_number", args.frame_id.sequence_number, "frame_time_us",
                args.frame_time);
 
-  if (!bridge_->WaitAfterVSyncOnUIThread())
+  CHECK(!async_begin_frame_pending_);
+  if (!bridge_->CanBeginFrameOnUIThread()) {
     return;
+  }
 
+  // The previous BeginFrame drew, so invalidate for this one while its response
+  // is in flight. A drained response that drew has already posted its
+  // invalidate.
+  if (invalidate_in_next_begin_frame_ && !draw_pending_) {
+    PostInvalidate();
+  }
+
+  // Unless a draw is already coming this VSync, wait for the response like sync
+  // mode so it can still invalidate before traversal.
+  const bool use_async =
+      begin_frame_mode_ == BeginFrameMode::kAsynchronous && draw_pending_;
+  if (use_async) {
+    // Taken at the next BeginFrame, scroll or mode change. If none comes it can
+    // wait: the renderer already sent the same state through UpdateState.
+    async_begin_frame_pending_ = true;
+  } else {
+    client_->AddBeginFrameCompletionCallback(base::BindOnce(
+        &SynchronousCompositorHost::WaitAndProcessBeginFrameResponse,
+        weak_ptr_factory_.GetWeakPtr()));
+  }
+
+  begin_frame_start_scroll_offset_ = root_scroll_offset_;
   blink::mojom::SynchronousCompositor* compositor = GetSynchronousCompositor();
   CHECK(compositor, base::NotFatalUntil::M159);
   compositor->BeginFrame(args, timing_details_);
   timing_details_.clear();
 }
 
-void SynchronousCompositorHost::BeginFrameComplete(
-    blink::mojom::SyncCompositorCommonRendererParamsPtr params) {
-  velocity_in_pixels_per_second_ = 0.f;
-  gfx::PointF offset = root_scroll_offset_;
-  if (params) {
-    UpdateState(std::move(params));
+void SynchronousCompositorHost::WaitAndProcessBeginFrameResponse() {
+  blink::mojom::SyncCompositorCommonRendererParamsPtr params =
+      bridge_->WaitAndTakeBeginFrameResponseOnUIThread();
+  if (!params) {
+    return;
   }
+  velocity_in_pixels_per_second_ = 0.f;
+  // An async response is taken a VSync later, after other updates may have
+  // moved the offset, so measure from when its BeginFrame was sent.
+  gfx::PointF offset = begin_frame_mode_ == BeginFrameMode::kAsynchronous
+                           ? begin_frame_start_scroll_offset_
+                           : root_scroll_offset_;
+  UpdateState(std::move(params));
+  invalidate_in_next_begin_frame_ =
+      begin_frame_mode_ == BeginFrameMode::kAsynchronous && draw_pending_;
   // Sanity check frame time delta.
   if (last_begin_frame_time_delta_.InMicroseconds() < 100 ||
       last_begin_frame_time_delta_.InMicroseconds() > 1000000) {
@@ -835,6 +894,17 @@ void SynchronousCompositorHost::BeginFrameComplete(
   TRACE_EVENT_INSTANT("cc", "SynchronousCompositorHost::BeginFrameComplete",
                       "scroll", major_scroll_in_last_begin_frame, "delta",
                       last_begin_frame_time_delta_.InMicroseconds());
+}
+
+void SynchronousCompositorHost::PostInvalidate() {
+  draw_pending_ = true;
+  num_invalidates_since_last_draw_++;
+  client_->PostInvalidate(this);
+}
+
+bool SynchronousCompositorHost::IsStaleRendererVersion(uint32_t version) const {
+  // This comparison takes into account when the unsigned int wraps.
+  return (renderer_param_version_ - version) < 0x80000000;
 }
 
 void SynchronousCompositorHost::SetBeginFrameSource(
@@ -884,21 +954,30 @@ void SynchronousCompositorHost::RequestBeginFrameForFlingProgress(
   AddBeginFrameRequest(CHILD_FLING_BEGIN_FRAME);
 }
 
-void SynchronousCompositorHost::AddBeginFrameCompletionCallback(
-    base::OnceClosure callback) {
-  client_->AddBeginFrameCompletionCallback(std::move(callback));
-}
-
 viz::SurfaceId SynchronousCompositorHost::GetSurfaceId() const {
   return viz::SurfaceId(frame_sink_id_, local_surface_id_);
 }
 
 void SynchronousCompositorHost::DidInvalidate() {
   invalidate_needs_draw_ = true;
+  draw_pending_ = true;
 }
 
 void SynchronousCompositorHost::WasEvicted() {
   was_evicted_ = true;
+}
+
+void SynchronousCompositorHost::SetBeginFrameMode(BeginFrameMode mode) {
+  if (begin_frame_mode_ == mode) {
+    return;
+  }
+  if (begin_frame_mode_ == BeginFrameMode::kAsynchronous) {
+    if (std::exchange(async_begin_frame_pending_, false)) {
+      WaitAndProcessBeginFrameResponse();
+    }
+    invalidate_in_next_begin_frame_ = false;
+  }
+  begin_frame_mode_ = mode;
 }
 
 }  // namespace content

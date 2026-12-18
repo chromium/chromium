@@ -59,6 +59,8 @@ class CONTENT_EXPORT TestSynchronousCompositor : public SynchronousCompositor {
   void SetBeginFrameSource(viz::BeginFrameSource* source) override {}
   void DidInvalidate() override {}
   void WasEvicted() override {}
+  void SetBeginFrameMode(BeginFrameMode mode) override;
+  BeginFrameMode begin_frame_mode() const { return begin_frame_mode_; }
 
   void SetHardwareFrame(uint32_t layer_tree_frame_sink_id,
                         std::unique_ptr<viz::CompositorFrame> frame);
@@ -79,6 +81,7 @@ class CONTENT_EXPORT TestSynchronousCompositor : public SynchronousCompositor {
   viz::FrameSinkId frame_sink_id_;
   std::unique_ptr<Frame> hardware_frame_;
   FrameAckArray frame_ack_array_;
+  BeginFrameMode begin_frame_mode_ = BeginFrameMode::kSynchronous;
 };
 
 }  // namespace content

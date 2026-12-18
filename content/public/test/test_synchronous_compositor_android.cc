@@ -64,6 +64,10 @@ float TestSynchronousCompositor::GetVelocityInPixelsPerSecond() {
   return 0.f;
 }
 
+void TestSynchronousCompositor::SetBeginFrameMode(BeginFrameMode mode) {
+  begin_frame_mode_ = mode;
+}
+
 void TestSynchronousCompositor::SetHardwareFrame(
     uint32_t layer_tree_frame_sink_id,
     std::unique_ptr<viz::CompositorFrame> frame) {

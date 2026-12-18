@@ -162,6 +162,21 @@ class CONTENT_EXPORT SynchronousCompositor {
   // needs to submit next frame with new LocalSurfaceId.
   virtual void WasEvicted() = 0;
 
+  // Controls when BeginFrame blocks the UI thread after VSync waiting for the
+  // renderer's response.
+  enum class BeginFrameMode {
+    // Wait after VSync for the renderer's BeginFrameResponse before traversal
+    // so scroll offsets and invalidations apply to the current VSync.
+    kSynchronous,
+    // Like kSynchronous, but only waits when no draw is already coming this
+    // VSync, so that frame still draws on time.
+    kAsynchronous,
+  };
+
+  // Sets whether BeginFrame waits for the renderer's response after VSync.
+  // Leaving kAsynchronous processes any pending response first.
+  virtual void SetBeginFrameMode(BeginFrameMode mode) = 0;
+
  protected:
   virtual ~SynchronousCompositor() {}
 };
