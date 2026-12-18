@@ -141,6 +141,15 @@ export class HistorySideBarElement extends HistorySideBarElementBase {
     }
   }
 
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    const opensInNewTab = loadTimeData.getString('opensInNewTab');
+    for (const link of this.shadowRoot.querySelectorAll(
+             '#google-account-footer a[target="_blank"]')) {
+      link.setAttribute('aria-description', opensInNewTab);
+    }
+  }
+
   private updateFooterVisibility() {
     // At most one of these values can be true.
     this.showGMAOnly_ = false;

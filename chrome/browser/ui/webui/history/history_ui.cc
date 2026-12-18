@@ -79,6 +79,7 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
       {"compareHistoryRow", IDS_COMPARE_HISTORY_ROW},
       {"compareHistoryMenuAriaLabel", IDS_COMPARE_HISTORY_MENU_ARIA_LABEL},
       {"noSyncedResults", IDS_HISTORY_NO_SYNCED_RESULTS},
+      {"opensInNewTab", IDS_SETTINGS_OPENS_IN_NEW_TAB},
       {"turnOnSyncHistoryButton", IDS_HISTORY_SYNC_HISTORY_BUTTON},
       {"turnOnSyncHistoryPromo", IDS_HISTORY_SYNC_HISTORY_PROMO},
       {"syncHistoryPromoBodySignedOut",
