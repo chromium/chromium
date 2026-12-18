@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//third_party/flatbuffers/flatbuffer.gni")
 import("//third_party/protobuf/proto_library.gni")
 
 config("sentencepiece_config") {
@@ -83,4 +84,78 @@ static_library("sentencepiece") {
   public_configs = [ ":sentencepiece_config" ]
 
   configs += [ ":sentencepiece_flags" ]
+}
+
+config("sentencepiece_lite_config") {
+  include_dirs = [ "src" ]
+
+  # sentencepiece_lite.h picks its Span and FunctionRef types by this macro.
+  defines = [ "SENTENCEPIECE_LITE_USE_ABSL" ]
+}
+
+config("sentencepiece_model_converters_config") {
+  # For sentencepiece_model.pb.h, which sentencepiece_model_converters.h
+  # includes.
+  include_dirs = [ "$root_gen_dir/third_party/sentencepiece/src/src" ]
+}
+
+# For sentencepiece_lite_generated.h, which flatc writes there.
+config("sentencepiece_lite_generated_config") {
+  include_dirs = [ "$root_gen_dir/third_party/sentencepiece/src/lite" ]
+  visibility = [ ":*" ]
+}
+
+flatbuffer("sentencepiece_lite_fbs") {
+  sources = [ "src/lite/sentencepiece_lite.fbs" ]
+  args = [ "--gen-object-api" ]
+  visibility = [ ":*" ]
+}
+
+static_library("sentencepiece_lite") {
+  sources = [
+    "src/lite/sentencepiece_lite.cc",
+    "src/lite/sentencepiece_lite.h",
+  ]
+
+  public_deps = [ "//third_party/abseil-cpp:absl" ]
+
+  deps = [ ":sentencepiece_lite_fbs" ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    "//build/config/compiler:no_chromium_code",
+    ":sentencepiece_lite_generated_config",
+  ]
+
+  public_configs = [ ":sentencepiece_lite_config" ]
+}
+
+static_library("sentencepiece_model_converters") {
+  sources = [
+    "src/lite/sentencepiece_model_converters.cc",
+    "src/lite/sentencepiece_model_converters.h",
+  ]
+
+  public_deps = [
+    ":sentencepiece_proto",
+    "//third_party/abseil-cpp:absl",
+  ]
+
+  deps = [
+    ":sentencepiece_lite",
+    ":sentencepiece_lite_fbs",
+    "//third_party/protobuf:protobuf_lite",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    "//build/config/compiler:no_chromium_code",
+    ":sentencepiece_config",
+    ":sentencepiece_lite_generated_config",
+  ]
+
+  public_configs = [
+    ":sentencepiece_lite_config",
+    ":sentencepiece_model_converters_config",
+  ]
 }

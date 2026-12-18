@@ -31,9 +31,10 @@ avoid conflict with Chrome logging.
 * 0004-Disable-exceptions-in-darts.h-under-DARTS_DISABLE_EX.patch - Disables standard exceptions in darts.h under DARTS_DISABLE_EXCEPTIONS.
 * 0006-Remove-internal-absl-base-internal-endian.h-dependen.patch - Removes usage of internal absl/base/internal/endian.h in util.cc and normalizer.cc and swaps it with public absl/numeric/bits.h (absl::byteswap).
 
-In addition the unused data, lite, python, third_party/absl,
-third_party/libsais, third_party/protobuf-lite, and third_party/rapidhash
-directories were removed.
+In addition the unused data, python, third_party/absl, third_party/libsais,
+third_party/protobuf-lite, and third_party/rapidhash directories were removed.
+Of lite, only the sources of the SentencePiece Lite library are kept, which
+MediaPipe's tokenizer uses.
 
 Rolling:
 * Update commit hashes in crowbar.txtpb, then run from this directory:

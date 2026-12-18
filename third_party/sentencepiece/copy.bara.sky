@@ -30,7 +30,13 @@ crowbar_workflow(
             ".bazelignore",
             ".bazelversion",
         ],
-    ),
+    ) + glob([
+        "lite/sentencepiece_lite.cc",
+        "lite/sentencepiece_lite.fbs",
+        "lite/sentencepiece_lite.h",
+        "lite/sentencepiece_model_converters.cc",
+        "lite/sentencepiece_model_converters.h",
+    ]),
     transformations = [
         patch.apply(
             patches = [
