@@ -58,6 +58,19 @@ config("content_shell_lib_warnings") {
   }
 }
 
+# All content_shell code should use SHELL_USE_TOOLKIT_VIEWS instead of
+# TOOLKIT_VIEWS, since any transitive dependency on //ui/views from another
+# component will cause TOOLKIT_VIEWS to be defined, even when content_shell does
+# not want to use it internally. See https://crbug.com/1218907.
+#
+# This is a public config because content_shell headers that check the
+# define are included by code outside content_shell_lib.
+config("shell_use_toolkit_views") {
+  if (shell_use_toolkit_views) {
+    defines = [ "SHELL_USE_TOOLKIT_VIEWS=1" ]
+  }
+}
+
 # Web test support not built on android, but is everywhere else.
 support_web_tests = !is_android
 
@@ -293,6 +306,7 @@ static_library("content_shell_lib") {
     ":content_shell_lib_warnings",
     "//build/config:precompiled_headers",
   ]
+  public_configs = [ ":shell_use_toolkit_views" ]
 
   defines = [
     "CONTENT_SHELL_VERSION=\"$content_shell_version\"",
@@ -443,11 +457,6 @@ static_library("content_shell_lib") {
   }
 
   if (shell_use_toolkit_views) {
-    # All content_shell code should use this define instead of TOOLKIT_VIEWS,
-    # since any transitive dependency on //ui/views from another component will
-    # cause TOOLKIT_VIEWS to be defined, even when content_shell does not want
-    # to use it internally. See https://crbug.com/1218907.
-    defines += [ "SHELL_USE_TOOLKIT_VIEWS=1" ]
     deps += [ "//ui/views" ]
   }
 
@@ -464,6 +473,9 @@ static_library("content_shell_lib") {
         "browser/shell_platform_delegate_views.cc",
         "browser/shell_web_contents_view_delegate_views.cc",
       ]
+      if (!is_win) {
+        sources += [ "browser/shell_javascript_dialog_views.cc" ]
+      }
       public_deps += [ "//ui/base/mojom:ui_base_types" ]
       deps += [
         "//ui/color:color_headers",

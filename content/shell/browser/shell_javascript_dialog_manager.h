@@ -58,7 +58,7 @@ class ShellJavaScriptDialogManager : public JavaScriptDialogManager {
                                              const std::u16string& title);
 
  private:
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || defined(SHELL_USE_TOOLKIT_VIEWS)
   // The dialog being shown. No queueing.
   std::unique_ptr<ShellJavaScriptDialog> dialog_;
 #else
