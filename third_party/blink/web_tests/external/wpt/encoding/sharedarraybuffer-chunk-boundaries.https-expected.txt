@@ -1,0 +1,47 @@
+This is a testharness.js-based test.
+[FAIL] encodeInto() into SharedArrayBuffer with 2-byte sequence starting at byte 1023
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into 1024-byte SharedArrayBuffer with 2-byte sequence starting at byte 1023
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into SharedArrayBuffer with 3-byte sequence starting at byte 1023
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into 1024-byte SharedArrayBuffer with 3-byte sequence starting at byte 1023
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into SharedArrayBuffer with 3-byte sequence starting at byte 1022
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into 1024-byte SharedArrayBuffer with 3-byte sequence starting at byte 1022
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into SharedArrayBuffer with 4-byte sequence starting at byte 1023
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into 1024-byte SharedArrayBuffer with 4-byte sequence starting at byte 1023
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into SharedArrayBuffer with 4-byte sequence starting at byte 1022
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into 1024-byte SharedArrayBuffer with 4-byte sequence starting at byte 1022
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into SharedArrayBuffer with 4-byte sequence starting at byte 1021
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] encodeInto() into 1024-byte SharedArrayBuffer with 4-byte sequence starting at byte 1021
+  Failed to execute 'encodeInto' on 'TextEncoder': The provided Uint8Array value must not be shared.
+[FAIL] decode() of 1025-byte SharedArrayBuffer with utf-8 sequence crossing byte 1024, fatal: false
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] streaming decode() of 1025-byte SharedArrayBuffer with utf-8 sequence crossing byte 1024, fatal: false
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] decode() of 1025-byte SharedArrayBuffer with utf-8 sequence crossing byte 1024, fatal: true
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] streaming decode() of 1025-byte SharedArrayBuffer with utf-8 sequence crossing byte 1024, fatal: true
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] decode() of 1024-byte SharedArrayBuffer ending with a truncated utf-8 sequence
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] decode() of 1025-byte SharedArrayBuffer with shift_jis sequence crossing byte 1024, fatal: false
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] streaming decode() of 1025-byte SharedArrayBuffer with shift_jis sequence crossing byte 1024, fatal: false
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] decode() of 1025-byte SharedArrayBuffer with shift_jis sequence crossing byte 1024, fatal: true
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] streaming decode() of 1025-byte SharedArrayBuffer with shift_jis sequence crossing byte 1024, fatal: true
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+[FAIL] decode() of 1024-byte SharedArrayBuffer ending with a truncated shift_jis sequence
+  Failed to execute 'decode' on 'TextDecoder': The provided ArrayBufferView value must not be shared.
+Harness: the test ran to completion.
+
