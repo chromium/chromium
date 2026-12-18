@@ -48,12 +48,13 @@ TEST(ThemeUtilsAndroidTest, GenerateAndroidCustomThemeColors) {
   AndroidCustomThemeColors tonal_spot = GenerateAndroidCustomThemeColors(
       kBlueSeed, BrowserColorVariant::kTonalSpot);
   // Expect Tone 67 (`#81A4E2`) rather than Tone 80 (`#AAC7FF`) for
-  // `primary_dark`.
+  // `primary_dark`. Expect Tone 92 for `background_light` and Tone 6 for
+  // `background_dark`.
   EXPECT_EQ(tonal_spot, (AndroidCustomThemeColors{
                             .primary_light = SkColorSetRGB(0x3A, 0x5E, 0x98),
                             .primary_dark = SkColorSetRGB(0x81, 0xA4, 0xE2),
-                            .background_light = SkColorSetRGB(0xF9, 0xF9, 0xFF),
-                            .background_dark = SkColorSetRGB(0x33, 0x3C, 0x4D),
+                            .background_light = SkColorSetRGB(0xE7, 0xE8, 0xEE),
+                            .background_dark = SkColorSetRGB(0x11, 0x13, 0x18),
                         }));
 
   // `kSystem` defaults to `kTonalSpot` with themed backgrounds.
@@ -80,8 +81,8 @@ TEST(ThemeUtilsAndroidTest, GenerateAndroidCustomThemeColors) {
             (AndroidCustomThemeColors{
                 .primary_light = SkColorSetRGB(0x00, 0x68, 0x74),
                 .primary_dark = SkColorSetRGB(0x4D, 0xB1, 0xBF),
-                .background_light = SkColorSetRGB(0xF5, 0xFA, 0xFB),
-                .background_dark = SkColorSetRGB(0x27, 0x3F, 0x43),
+                .background_light = SkColorSetRGB(0xE3, 0xE9, 0xEA),
+                .background_dark = SkColorSetRGB(0x0E, 0x14, 0x15),
             }));
   EXPECT_EQ(black_colors,
             GenerateAndroidCustomThemeColors(SkColorSetRGB(0x01, 0x01, 0x01),

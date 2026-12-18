@@ -59,11 +59,16 @@ AndroidCustomThemeColors GenerateAndroidCustomThemeColors(
   // `kColorSysPrimary` and the 9 presets in `one_off_colors.xml`), whereas
   // passing Tone 80 pushes Java's dark-mode `colorPrimary` up to Tone 90
   // (washed out).
+  //
+  // Android NTP cards use `colorSurface` (Tone 98) in light mode and
+  // `colorSurfaceContainer` (Tone 12) in dark mode. The NTP background uses
+  // Tone 92 (`colorSurfaceContainerHigh`) in light mode and Tone 6
+  // (`colorSurface`) in dark mode so card borders stay visible.
   return AndroidCustomThemeColors{
       .primary_light = palette->primary().get(40),
       .primary_dark = palette->primary().get(67),
-      .background_light = palette->neutral().get(98),
-      .background_dark = palette->secondary().get(25),
+      .background_light = palette->neutral().get(92),
+      .background_dark = palette->neutral().get(6),
   };
 }
 
