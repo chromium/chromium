@@ -41,8 +41,6 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.WindowAndroid;
@@ -96,8 +94,6 @@ public class WebsiteParentApprovalNativesTest {
     private EmbeddedTestServer mTestServer;
     private String mBlockedUrl;
     private WebContents mWebContents;
-    private BottomSheetController mBottomSheetController;
-    private BottomSheetTestSupport mBottomSheetTestSupport;
 
     @Mock private ParentAuthDelegate mParentAuthDelegateMock;
     private WebPageStation mPage;
@@ -122,9 +118,6 @@ public class WebsiteParentApprovalNativesTest {
                             "Adaptive UI controller must match the flag parameter",
                             mIsAdaptiveUiEnabled,
                             AdaptiveUiController.from(activity.getWindowAndroid()) != null);
-                    mBottomSheetController =
-                            activity.getRootUiCoordinatorForTesting().getBottomSheetController();
-                    mBottomSheetTestSupport = new BottomSheetTestSupport(mBottomSheetController);
                 });
 
         mSigninTestRule.addChildTestAccountThenWaitForSignin();
@@ -165,8 +158,8 @@ public class WebsiteParentApprovalNativesTest {
                         .expectIntRecord("FamilyLinkUser.LocalWebApprovalResult", /* value= */ 0)
                         .build();
 
-        WebsiteParentApprovalTestUtils.clickAskInPerson(mWebContents);
-        WebsiteParentApprovalTestUtils.clickApprove(mBottomSheetTestSupport);
+        WebsiteParentApprovalTestUtils.openApprovalUi(mPage, mWebContents, mIsAdaptiveUiEnabled)
+                .clickApprove();
 
         // Delay to ensure the asynchronous code that records the histograms is executed.
         verify(mParentAuthDelegateMock, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL).times(1))
@@ -188,8 +181,8 @@ public class WebsiteParentApprovalNativesTest {
                         .expectIntRecord("FamilyLinkUser.LocalWebApprovalResult", /* value= */ 1)
                         .build();
 
-        WebsiteParentApprovalTestUtils.clickAskInPerson(mWebContents);
-        WebsiteParentApprovalTestUtils.clickDoNotApprove(mBottomSheetTestSupport);
+        WebsiteParentApprovalTestUtils.openApprovalUi(mPage, mWebContents, mIsAdaptiveUiEnabled)
+                .clickDoNotApprove();
 
         // Delay to ensure the asynchronous code that records the histograms is executed.
         verify(mParentAuthDelegateMock, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL).times(1))
@@ -232,10 +225,12 @@ public class WebsiteParentApprovalNativesTest {
                         .expectIntRecords("FamilyLinkUser.LocalWebApprovalResult", expectedValues)
                         .build();
 
-        WebsiteParentApprovalTestUtils.clickAskInPerson(mWebContents);
+        WebsiteParentApprovalTestUtils.ParentApprovalUi approvalUi =
+                WebsiteParentApprovalTestUtils.openApprovalUi(
+                        mPage, mWebContents, mIsAdaptiveUiEnabled);
         WebsiteParentApprovalTestUtils.clickAskInPerson(mWebContents);
 
-        WebsiteParentApprovalTestUtils.clickApprove(mBottomSheetTestSupport);
+        approvalUi.clickApprove();
 
         // Delay to ensure the asynchronous code that records the histograms is executed.
         verify(mParentAuthDelegateMock, timeout(CriteriaHelper.DEFAULT_MAX_TIME_TO_POLL).times(1))

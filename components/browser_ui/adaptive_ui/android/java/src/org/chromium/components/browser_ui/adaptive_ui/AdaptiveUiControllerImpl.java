@@ -190,7 +190,7 @@ public final class AdaptiveUiControllerImpl implements AdaptiveUiController {
      * Picks the container for one {@link #show}: a dialog on desktop form factors and a sheet
      * elsewhere, falling back to the other one when the preferred one isn't allowed.
      */
-    static @AdaptiveUiContainer int selectContainer(
+    public static @AdaptiveUiContainer int selectContainer(
             Set<@AdaptiveUiContainer Integer> allowedContainers) {
         boolean dialogAllowed = allowedContainers.contains(AdaptiveUiContainer.MODAL_DIALOG);
         boolean sheetAllowed = allowedContainers.contains(AdaptiveUiContainer.BOTTOM_SHEET);

@@ -53,8 +53,9 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.page_info.PageInfoController;
 import org.chromium.components.page_info.proto.AboutThisSiteMetadataProto.Hyperlink;
 import org.chromium.components.page_info.proto.AboutThisSiteMetadataProto.MoreAbout;
@@ -101,8 +102,6 @@ public class PageInfoAboutThisSiteTest {
     private WebPageStation mStartingPage;
     private EphemeralTabCoordinator mEphemeralTabCoordinator;
 
-    private BottomSheetTestSupport mSheetTestSupport;
-
     @Mock private PageInfoAboutThisSiteController.Natives mMockAboutThisSiteJni;
 
     @Before
@@ -127,13 +126,6 @@ public class PageInfoAboutThisSiteTest {
                     mEphemeralTabCoordinator =
                             tabbedRootUiCoordinator.getEphemeralTabCoordinatorSupplier().get();
                 });
-
-        mSheetTestSupport =
-                new BottomSheetTestSupport(
-                        mActivityTestRule
-                                .getActivity()
-                                .getRootUiCoordinatorForTesting()
-                                .getBottomSheetController());
     }
 
     private void openPageInfo() {
@@ -163,20 +155,19 @@ public class PageInfoAboutThisSiteTest {
         helper.waitForCallback(0);
     }
 
-    /**
-     * End all animations that already started before so that the UI will be in a state ready for
-     * the next command.
-     */
-    private void endAnimations() {
-        ThreadUtils.runOnUiThreadBlocking(mSheetTestSupport::endAllAnimations);
+    private BottomSheetFacility<WebPageStation> openAboutThisSiteBottomSheet() {
+        return waitForView(withId(PageInfoAboutThisSiteController.ROW_ID))
+                .clickTo()
+                .exitStateAnd()
+                .withContext(mStartingPage)
+                .enterFacility(new BottomSheetFacility<>(SheetState.FULL));
     }
 
-    private void closeBottomSheet() {
-        ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::close);
-        endAnimations();
+    private void closeBottomSheet(BottomSheetFacility<WebPageStation> bottomSheet) {
+        bottomSheet.runOnUiThreadTo(mEphemeralTabCoordinator::close).exitFacility();
         assertFalse(
                 "The bottomsheet should have closed but did not indicate closed",
-                mEphemeralTabCoordinator.isOpened());
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
     }
 
     private void mockResponse(SiteInfo.Builder builder) {
@@ -254,10 +245,11 @@ public class PageInfoAboutThisSiteTest {
         mockResponse(createDescription());
         openPageInfo();
 
-        onView(withId(PageInfoAboutThisSiteController.ROW_ID)).perform(click());
+        BottomSheetFacility<WebPageStation> bottomSheet = openAboutThisSiteBottomSheet();
         verify(mMockAboutThisSiteJni).onAboutThisSiteRowClicked(true);
-        endAnimations();
-        assertTrue("The bottomsheet did not open", mEphemeralTabCoordinator.isOpened());
+        assertTrue(
+                "The bottomsheet did not open",
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
 
         String moreAboutUrl = mTestServerRule.getServer().getURL(sAboutHtml);
         assertEquals(
@@ -269,7 +261,7 @@ public class PageInfoAboutThisSiteTest {
                 waitForView(withId(R.id.bottom_sheet), ViewElement.displayingAtLeastOption(0)),
                 "page_info_about_this_site_improved_bottomsheet");
 
-        closeBottomSheet();
+        closeBottomSheet(bottomSheet);
     }
 
     @Test
@@ -278,13 +270,14 @@ public class PageInfoAboutThisSiteTest {
         mockResponse(createDescription().clearDescription());
         openPageInfo();
 
-        onView(withId(PageInfoAboutThisSiteController.ROW_ID)).perform(click());
-        endAnimations();
-        assertTrue("The bottomsheet did not open", mEphemeralTabCoordinator.isOpened());
+        BottomSheetFacility<WebPageStation> bottomSheet = openAboutThisSiteBottomSheet();
+        assertTrue(
+                "The bottomsheet did not open",
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
 
         verify(mMockAboutThisSiteJni).onAboutThisSiteRowClicked(false);
 
-        closeBottomSheet();
+        closeBottomSheet(bottomSheet);
     }
 
     @Test

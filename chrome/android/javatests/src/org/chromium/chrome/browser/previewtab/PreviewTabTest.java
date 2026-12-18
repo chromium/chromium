@@ -9,7 +9,6 @@ import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
 
 import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -18,16 +17,18 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.Condition;
+import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.ChromeActivity;
+import org.chromium.chrome.browser.contextmenu.ContextMenuCoordinator;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchManager;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabObserver;
@@ -43,11 +44,12 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
+import org.chromium.chrome.test.transit.ui.BottomSheetStateCondition;
 import org.chromium.chrome.test.util.browser.contextmenu.ContextMenuUtils;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.transit.FrameInfoUpdatedCondition;
@@ -103,7 +105,6 @@ public class PreviewTabTest {
     }
 
     private EphemeralTabCoordinator mEphemeralTabCoordinator;
-    private BottomSheetTestSupport mSheetTestSupport;
     private TestEphemeralTabObserver mEphemeralTabObserver;
     private WebPageStation mPage;
 
@@ -141,82 +142,82 @@ public class PreviewTabTest {
                     mEphemeralTabCoordinator =
                             tabbedRootUiCoordinator.getEphemeralTabCoordinatorSupplier().get();
                 });
-        mSheetTestSupport =
-                new BottomSheetTestSupport(
-                        mActivityTestRule
-                                .getActivity()
-                                .getRootUiCoordinatorForTesting()
-                                .getBottomSheetController());
         mEphemeralTabObserver = new TestEphemeralTabObserver();
     }
 
-    /**
-     * End all animations that already started before so that the UI will be in a state ready for
-     * the next command.
-     */
-    private void endAnimations() {
-        ThreadUtils.runOnUiThreadBlocking(mSheetTestSupport::endAllAnimations);
+    private void requestOpenPreviewTab() {
+        mEphemeralTabCoordinator.requestOpenSheet(
+                new GURL(mActivityTestRule.getTestServer().getURL(PREVIEW_TAB)),
+                null,
+                "PreviewTab",
+                mPage.getOriginalProfile(),
+                /* canPromoteToNewTab= */ true,
+                /* shouldHaveContextMenu= */ true,
+                /* initiatorOrigin= */ null,
+                /* additionalNavigationParams= */ null,
+                () -> {});
     }
 
-    private void closePreviewTab() {
-        ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::close);
-        endAnimations();
-        Assert.assertFalse(
-                "The Preview Tab should have closed but did not indicate closed",
-                mEphemeralTabCoordinator.isOpened());
+    private BottomSheetFacility<WebPageStation> openPreviewTabFromContextMenu(Tab tab)
+            throws TimeoutException {
+        ContextMenuCoordinator menu = ContextMenuUtils.openContextMenu(tab, PREVIEW_TAB_DOM_ID);
+        Assert.assertNotNull("Failed to open context menu", menu);
+        return mPage.runOnUiThreadTo(
+                        () -> menu.clickListItemForTesting(R.id.contextmenu_open_in_ephemeral_tab))
+                .enterFacility(new BottomSheetFacility<>(SheetState.FULL));
     }
 
-    private void closePreviewTab(WebPage page) {
-        page.runOnUiThreadTo(
-                        () -> {
-                            mEphemeralTabCoordinator.close();
-                            mSheetTestSupport.endAllAnimations();
-                        })
-                .exitState();
+    private void closePreviewTab(BottomSheetFacility<?> bottomSheet) {
+        bottomSheet.runOnUiThreadTo(mEphemeralTabCoordinator::close).exitFacility();
         Assert.assertFalse(
                 "The Preview Tab should have closed but did not indicate closed",
                 ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
     }
 
-    private void openUrlInPreviewTab(String url) throws Exception {
-        CallbackHelper callbackHelper = new CallbackHelper();
-        int callCount = callbackHelper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-                    var rootUiCoordinator = cta.getRootUiCoordinatorForTesting();
-                    var tab = cta.getActivityTab();
-                    var tabModelSelector = cta.getTabModelSelectorSupplier().get();
-                    var ephemeralTabCoordinatorSupplier =
-                            rootUiCoordinator.getEphemeralTabCoordinatorSupplier();
-                    Supplier<SnackbarManager> snackbarManagerSupplier =
-                            () -> cta.getSnackbarManager();
-                    Supplier<BottomSheetController> bottomSheetControllerSupplier =
-                            () -> rootUiCoordinator.getBottomSheetController();
-                    var contextMenu =
-                            new TabContextMenuItemDelegate(
-                                    cta,
-                                    ActivityType.TABBED,
-                                    tab,
-                                    tabModelSelector,
-                                    ephemeralTabCoordinatorSupplier,
-                                    () -> {},
-                                    snackbarManagerSupplier,
-                                    bottomSheetControllerSupplier,
-                                    /* printingDelegate= */ null);
-                    ephemeralTabCoordinatorSupplier
-                            .get()
-                            .addObserver(
-                                    new EphemeralTabObserver() {
-                                        @Override
-                                        public void onNavigationFinished(GURL clickedUrl) {
-                                            callbackHelper.notifyCalled();
-                                        }
-                                    });
-                    contextMenu.onOpenInEphemeralTab(
-                            new GURL(url), "Echo Cookie", /* additionalNavigationParams= */ null);
-                });
-        callbackHelper.waitForCallback(callCount);
+    private BottomSheetFacility<WebPageStation> openUrlInPreviewTab(String url) {
+        boolean[] navigationFinished = new boolean[1];
+        return mPage.runOnUiThreadTo(
+                        () -> {
+                            ChromeTabbedActivity cta = mActivityTestRule.getActivity();
+                            var rootUiCoordinator = cta.getRootUiCoordinatorForTesting();
+                            var tab = cta.getActivityTab();
+                            var tabModelSelector = cta.getTabModelSelectorSupplier().get();
+                            var ephemeralTabCoordinatorSupplier =
+                                    rootUiCoordinator.getEphemeralTabCoordinatorSupplier();
+                            Supplier<SnackbarManager> snackbarManagerSupplier =
+                                    () -> cta.getSnackbarManager();
+                            Supplier<BottomSheetController> bottomSheetControllerSupplier =
+                                    () -> rootUiCoordinator.getBottomSheetController();
+                            var contextMenu =
+                                    new TabContextMenuItemDelegate(
+                                            cta,
+                                            ActivityType.TABBED,
+                                            tab,
+                                            tabModelSelector,
+                                            ephemeralTabCoordinatorSupplier,
+                                            () -> {},
+                                            snackbarManagerSupplier,
+                                            bottomSheetControllerSupplier,
+                                            /* printingDelegate= */ null);
+                            ephemeralTabCoordinatorSupplier
+                                    .get()
+                                    .addObserver(
+                                            new EphemeralTabObserver() {
+                                                @Override
+                                                public void onNavigationFinished(GURL clickedUrl) {
+                                                    navigationFinished[0] = true;
+                                                }
+                                            });
+                            contextMenu.onOpenInEphemeralTab(
+                                    new GURL(url),
+                                    "Echo Cookie",
+                                    /* additionalNavigationParams= */ null);
+                        })
+                .waitForAnd(
+                        SimpleConditions.uiThreadCondition(
+                                "Ephemeral tab navigation finished",
+                                () -> Condition.whether(navigationFinished[0])))
+                .enterFacility(new BottomSheetFacility<>(SheetState.FULL));
     }
 
     /**
@@ -229,27 +230,35 @@ public class PreviewTabTest {
     public void testOpenAndClose() throws Throwable {
         Assert.assertFalse(
                 "Test should have started without any Preview Tab",
-                mEphemeralTabCoordinator.isOpened());
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
 
         ChromeActivity activity = mActivityTestRule.getActivity();
         Tab tab = activity.getActivityTab();
-        ContextMenuUtils.selectContextMenuItem(
-                InstrumentationRegistry.getInstrumentation(),
-                activity,
-                tab,
-                PREVIEW_TAB_DOM_ID,
-                R.id.contextmenu_open_in_ephemeral_tab);
-        endAnimations();
-        Assert.assertTrue("The Preview Tab did not open", mEphemeralTabCoordinator.isOpened());
+        BottomSheetFacility<WebPageStation> bottomSheet = openPreviewTabFromContextMenu(tab);
+        Assert.assertTrue(
+                "The Preview Tab did not open",
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
 
-        // Scroll the base page.
+        // Scroll the base page and wait for the scroll frame to reach the browser before checking
+        // that the sheet remains settled in FULL and open.
         DOMUtils.scrollNodeIntoView(tab.getWebContents(), NEAR_BOTTOM_DOM_ID);
-        endAnimations();
+        boolean[] scrollCommitted = new boolean[1];
+        Triggers.runOnUiThreadTo(
+                        () ->
+                                tab.getWebContents()
+                                        .getMainFrame()
+                                        .insertVisualStateCallback(
+                                                result -> scrollCommitted[0] = true))
+                .waitFor(
+                        SimpleConditions.uiThreadCondition(
+                                "Base page scroll frame committed",
+                                () -> Condition.whether(scrollCommitted[0])),
+                        BottomSheetStateCondition.forStates(() -> activity, SheetState.FULL));
         Assert.assertTrue(
                 "The Preview Tab did not stay open after a scroll action",
-                mEphemeralTabCoordinator.isOpened());
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
 
-        closePreviewTab();
+        closePreviewTab(bottomSheet);
     }
 
     /**
@@ -264,7 +273,7 @@ public class PreviewTabTest {
     public void testCloseAllIncognitoTabsClosesPreviewTab() throws Throwable {
         Assert.assertFalse(
                 "Test should have started without any Preview Tab",
-                mEphemeralTabCoordinator.isOpened());
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
 
         mActivityTestRule.loadUrlInNewTab(
                 mActivityTestRule.getTestServer().getURL(BASE_PAGE), /* incognito= */ true);
@@ -273,23 +282,16 @@ public class PreviewTabTest {
         Tab tab = activity.getActivityTab();
         Assert.assertTrue(tab.isIncognito());
 
-        ContextMenuUtils.selectContextMenuItem(
-                InstrumentationRegistry.getInstrumentation(),
-                activity,
-                tab,
-                PREVIEW_TAB_DOM_ID,
-                R.id.contextmenu_open_in_ephemeral_tab);
-        endAnimations();
-        BottomSheetController bottomSheet =
-                activity.getRootUiCoordinatorForTesting().getBottomSheetController();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    bottomSheet.expandSheet();
-                    endAnimations();
-                    IncognitoTabHostUtils.closeAllIncognitoTabs();
-                    endAnimations();
-                });
-        Assert.assertEquals(SheetState.HIDDEN, bottomSheet.getSheetState());
+        BottomSheetFacility<WebPageStation> bottomSheet = openPreviewTabFromContextMenu(tab);
+        BottomSheetController bottomSheetController =
+                bottomSheet.bottomSheetControllerElement.value();
+        bottomSheet
+                .runOnUiThreadTo(
+                        () -> {
+                            bottomSheetController.expandSheet();
+                            IncognitoTabHostUtils.closeAllIncognitoTabs();
+                        })
+                .exitFacility();
     }
 
     /** Test preview tab suppresses contextual search. */
@@ -301,23 +303,15 @@ public class PreviewTabTest {
         ContextualSearchManager csManager = activity.getContextualSearchManagerForTesting();
         Assert.assertFalse("Contextual Search should be active", csManager.isSuppressed());
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        mEphemeralTabCoordinator.requestOpenSheet(
-                                new GURL(mActivityTestRule.getTestServer().getURL(PREVIEW_TAB)),
-                                null,
-                                "PreviewTab",
-                                mActivityTestRule.getProfile(false),
-                                /* canPromoteToNewTab= */ true,
-                                /* shouldHaveContextMenu= */ true,
-                                /* initiatorOrigin= */ null,
-                                /* additionalNavigationParams= */ null,
-                                () -> {}));
-        endAnimations();
-        Assert.assertTrue("The Preview Tab did not open", mEphemeralTabCoordinator.isOpened());
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                mPage.runOnUiThreadTo(this::requestOpenPreviewTab)
+                        .enterFacility(new BottomSheetFacility<>(SheetState.FULL));
+        Assert.assertTrue(
+                "The Preview Tab did not open",
+                ThreadUtils.runOnUiThreadBlocking(mEphemeralTabCoordinator::isOpened));
         Assert.assertTrue("Contextual Search should be suppressed", csManager.isSuppressed());
 
-        closePreviewTab();
+        closePreviewTab(bottomSheet);
         Assert.assertFalse("Contextual Search should be active", csManager.isSuppressed());
     }
 
@@ -343,25 +337,13 @@ public class PreviewTabTest {
                 () -> mEphemeralTabCoordinator.addObserver(mEphemeralTabObserver));
 
         // Open Preview Tab.
-        PreviewTabPage previewPage =
-                Triggers.runOnUiThreadTo(
-                                () -> {
-                                    mEphemeralTabCoordinator.requestOpenSheet(
-                                            new GURL(
-                                                    mActivityTestRule
-                                                            .getTestServer()
-                                                            .getURL(PREVIEW_TAB)),
-                                            null,
-                                            "PreviewTab",
-                                            mActivityTestRule.getProfile(false),
-                                            /* canPromoteToNewTab= */ true,
-                                            /* shouldHaveContextMenu= */ true,
-                                            /* initiatorOrigin= */ null,
-                                            /* additionalNavigationParams= */ null,
-                                            () -> {});
-                                    mSheetTestSupport.endAllAnimations();
-                                })
-                        .enterState(new PreviewTabPage(this::getCommittedPreviewTabWebContents));
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                new BottomSheetFacility<>(SheetState.FULL);
+        PreviewTabPage previewPage = new PreviewTabPage(this::getCommittedPreviewTabWebContents);
+        previewPage.setParent(bottomSheet);
+        mPage.runOnUiThreadTo(this::requestOpenPreviewTab)
+                .enterFacilityAnd(bottomSheet)
+                .enterState(previewPage);
 
         mEphemeralTabObserver.onToolbarCreatedCallback.waitForCallback(0, 1);
         mEphemeralTabObserver.onNavigationStartedCallback.waitForCallback(0, 1);
@@ -369,19 +351,15 @@ public class PreviewTabTest {
 
         // Navigate to another page in preview tab.
         AnotherPreviewTabPage anotherPage =
-                previewPage
-                        .anotherPageLink
-                        .clickTo()
-                        .exitStateAnd()
-                        .enterState(
-                                new AnotherPreviewTabPage(this::getCommittedPreviewTabWebContents));
-        endAnimations();
+                new AnotherPreviewTabPage(this::getCommittedPreviewTabWebContents);
+        anotherPage.setParent(bottomSheet);
+        previewPage.anotherPageLink.clickTo().exitStateAnd().enterState(anotherPage);
 
         mEphemeralTabObserver.onNavigationStartedCallback.waitForCallback(1, 1);
         mEphemeralTabObserver.onTitleSetCallback.waitForCallback(1, 1);
         Assert.assertEquals(1, mEphemeralTabObserver.onToolbarCreatedCallback.getCallCount());
 
-        closePreviewTab(anotherPage);
+        closePreviewTab(bottomSheet);
     }
 
     /**
@@ -403,14 +381,14 @@ public class PreviewTabTest {
 
         // Cross-site navigation (b.com -> a.com) to preview tab
         String echoCookieUrl = testServer.getURLWithHostName("a.com", "/echoheader?Cookie");
-        openUrlInPreviewTab(echoCookieUrl);
+        BottomSheetFacility<WebPageStation> bottomSheet = openUrlInPreviewTab(echoCookieUrl);
 
         WebContents webContents = mEphemeralTabCoordinator.getWebContentsForTesting();
         String content =
                 JavaScriptUtils.executeJavaScriptAndWaitForResult(
                         webContents, "document.body.textContent");
         Assert.assertFalse("SameSite=Strict cookie should not be sent", content.contains(cookie));
-        closePreviewTab();
+        closePreviewTab(bottomSheet);
     }
 
     /**
@@ -422,36 +400,30 @@ public class PreviewTabTest {
     @MediumTest
     @Feature({"PreviewTab"})
     public void testDragHandlebarFocusAndClick() throws Throwable {
-        // Open Preview Tab.
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        mEphemeralTabCoordinator.requestOpenSheet(
-                                new GURL(mActivityTestRule.getTestServer().getURL(PREVIEW_TAB)),
-                                null,
-                                "PreviewTab",
-                                mActivityTestRule.getProfile(false),
-                                /* canPromoteToNewTab= */ true,
-                                /* shouldHaveContextMenu= */ true,
-                                /* initiatorOrigin= */ null,
-                                /* additionalNavigationParams= */ null,
-                                () -> {}));
-        endAnimations();
-
-        BottomSheetController controller =
-                mActivityTestRule
-                        .getActivity()
-                        .getRootUiCoordinatorForTesting()
-                        .getBottomSheetController();
-
-        // Ephemeral Tab opens directly in FULL state as it does not support PEEK/HALF.
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    BottomSheetContent content = controller.getCurrentSheetContent();
-                    return controller.getSheetState() == SheetState.FULL
-                            && content != null
-                            && content.getContentView().getPaddingTop() > 0;
-                },
-                "Preview Tab did not reach FULL state with toolbar padding applied");
+        // Open Preview Tab. Ephemeral Tab opens directly in FULL state as it does not support
+        // PEEK/HALF.
+        BottomSheetFacility<WebPageStation> bottomSheetFacility =
+                mPage.runOnUiThreadTo(this::requestOpenPreviewTab)
+                        .waitForAnd(
+                                SimpleConditions.uiThreadCondition(
+                                        "Preview Tab has toolbar padding applied",
+                                        () -> {
+                                            BottomSheetController controller =
+                                                    mPage.getActivity()
+                                                            .getRootUiCoordinatorForTesting()
+                                                            .getBottomSheetController();
+                                            BottomSheetContent content =
+                                                    controller != null
+                                                            ? controller.getCurrentSheetContent()
+                                                            : null;
+                                            return Condition.whether(
+                                                    content != null
+                                                            && content.getContentView()
+                                                                            .getPaddingTop()
+                                                                    > 0);
+                                        }))
+                        .enterFacility(new BottomSheetFacility<>(SheetState.FULL));
+        BottomSheetController controller = bottomSheetFacility.bottomSheetControllerElement.value();
 
         View handlebar =
                 ThreadUtils.runOnUiThreadBlocking(
@@ -463,7 +435,10 @@ public class PreviewTabTest {
                                     content.showHandlebar());
 
                             View bottomSheet =
-                                    mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+                                    bottomSheetFacility
+                                            .bottomSheetElement
+                                            .value()
+                                            .findViewById(R.id.bottom_sheet);
                             View builtInHandlebar = bottomSheet.findViewById(R.id.handlebar);
                             Assert.assertNotNull(
                                     "Built-in handlebar should not be null", builtInHandlebar);
@@ -536,12 +511,19 @@ public class PreviewTabTest {
         // Perform click on the built-in handlebar on the UI thread.
         // It should be actionable (no crash) and remain in FULL state since collapse is not
         // supported.
-        ThreadUtils.runOnUiThreadBlocking(() -> handlebar.performClick());
-        endAnimations();
-        CriteriaHelper.pollUiThread(
-                () -> controller.getSheetState() == SheetState.FULL,
-                "Preview Tab did not remain in FULL state after handlebar click");
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    handlebar.performClick();
+                    Assert.assertEquals(
+                            "Preview Tab did not remain in FULL state after handlebar click",
+                            SheetState.FULL,
+                            controller.getSheetState());
+                    Assert.assertEquals(
+                            "Preview Tab should not animate after handlebar click",
+                            SheetState.NONE,
+                            controller.getTargetSheetState());
+                });
 
-        closePreviewTab();
+        closePreviewTab(bottomSheetFacility);
     }
 }

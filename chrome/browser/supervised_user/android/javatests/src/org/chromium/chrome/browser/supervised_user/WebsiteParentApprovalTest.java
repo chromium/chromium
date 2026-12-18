@@ -4,15 +4,11 @@
 
 package org.chromium.chrome.browser.supervised_user;
 
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
-
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
-
-import static org.chromium.base.test.transit.ViewFinder.waitForNoView;
 
 import androidx.test.filters.MediumTest;
 
@@ -46,8 +42,6 @@ import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.base.WindowAndroid;
@@ -99,8 +93,6 @@ public class WebsiteParentApprovalTest {
     private EmbeddedTestServer mTestServer;
     private String mBlockedUrl;
     private WebContents mWebContents;
-    private BottomSheetController mBottomSheetController;
-    private BottomSheetTestSupport mBottomSheetTestSupport;
 
     @Mock private WebsiteParentApproval.Natives mWebsiteParentApprovalNativesMock;
     @Mock private ParentAuthDelegate mParentAuthDelegateMock;
@@ -126,9 +118,6 @@ public class WebsiteParentApprovalTest {
                             "Adaptive UI controller must match the flag parameter",
                             mIsAdaptiveUiEnabled,
                             AdaptiveUiController.from(activity.getWindowAndroid()) != null);
-                    mBottomSheetController =
-                            activity.getRootUiCoordinatorForTesting().getBottomSheetController();
-                    mBottomSheetTestSupport = new BottomSheetTestSupport(mBottomSheetController);
                 });
 
         mSigninTestRule.addChildTestAccountThenWaitForSignin();
@@ -159,25 +148,14 @@ public class WebsiteParentApprovalTest {
                         any(WindowAndroid.class), any(GURL.class), MockitoHelper.anyCallback());
     }
 
-    private void checkParentApprovalScreenClosedAfterClick() {
-        // Ensure all animations have ended. Otherwise the following check may fail.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mBottomSheetTestSupport.endAllAnimations();
-                });
-        waitForNoView(withId(R.id.local_parent_approval_layout));
-    }
-
     @Test
     @MediumTest
     public void parentApprovesScreenVisibilityAfterApproval() {
         mockParentAuthDelegateRequestLocalAuthResponse(true);
         mTabbedActivityTestRule.loadUrl(mBlockedUrl);
 
-        WebsiteParentApprovalTestUtils.clickAskInPerson(mWebContents);
-        WebsiteParentApprovalTestUtils.clickApprove(mBottomSheetTestSupport);
-
-        checkParentApprovalScreenClosedAfterClick();
+        WebsiteParentApprovalTestUtils.openApprovalUi(mPage, mWebContents, mIsAdaptiveUiEnabled)
+                .clickApprove();
     }
 
     @Test
@@ -186,10 +164,8 @@ public class WebsiteParentApprovalTest {
         mockParentAuthDelegateRequestLocalAuthResponse(true);
         mTabbedActivityTestRule.loadUrl(mBlockedUrl);
 
-        WebsiteParentApprovalTestUtils.clickAskInPerson(mWebContents);
-        WebsiteParentApprovalTestUtils.clickDoNotApprove(mBottomSheetTestSupport);
-
-        checkParentApprovalScreenClosedAfterClick();
+        WebsiteParentApprovalTestUtils.openApprovalUi(mPage, mWebContents, mIsAdaptiveUiEnabled)
+                .clickDoNotApprove();
     }
 
     @Test
@@ -203,8 +179,8 @@ public class WebsiteParentApprovalTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "FamilyLinkUser.LocalApprovalOutcome.Web", /* value= */ 0);
 
-        WebsiteParentApprovalTestUtils.clickAskInPerson(mWebContents);
-        WebsiteParentApprovalTestUtils.clickApprove(mBottomSheetTestSupport);
+        WebsiteParentApprovalTestUtils.openApprovalUi(mPage, mWebContents, mIsAdaptiveUiEnabled)
+                .clickApprove();
 
         verify(
                         mWebsiteParentApprovalNativesMock,
@@ -224,8 +200,8 @@ public class WebsiteParentApprovalTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         "FamilyLinkUser.LocalApprovalOutcome.Web", /* value= */ 1);
 
-        WebsiteParentApprovalTestUtils.clickAskInPerson(mWebContents);
-        WebsiteParentApprovalTestUtils.clickDoNotApprove(mBottomSheetTestSupport);
+        WebsiteParentApprovalTestUtils.openApprovalUi(mPage, mWebContents, mIsAdaptiveUiEnabled)
+                .clickDoNotApprove();
 
         verify(
                         mWebsiteParentApprovalNativesMock,
