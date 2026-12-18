@@ -157,6 +157,10 @@ class CueTarget {
     // Whether to opportunistically attach cached active-tab WebMCP script
     // tools (name and description only) to the MES request if this target wins.
     bool include_active_tab_script_tools = false;
+
+    // Whether the user is eligible for personal context cues (i.e., has at
+    // least one Personal Intelligence source connected).
+    bool supports_personal_context = false;
   };
   using EligibilityCallback = base::OnceCallback<void(EligibilityCheckResult)>;
 

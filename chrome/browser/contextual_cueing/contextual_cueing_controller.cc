@@ -621,9 +621,12 @@ void ContextualCueingController::OnAllEligibilityChecksComplete(
         results[winner.result_index].result.ucb_keys.size() > 1;
     const bool include_active_tab_script_tools =
         results[winner.result_index].result.include_active_tab_script_tools;
+    const bool supports_personal_context =
+        results[winner.result_index].result.supports_personal_context;
     InitiateModelExecutionRequest(winner.type, winner.ucb_key,
                                   matched_multiple_ucb_keys,
-                                  include_active_tab_script_tools);
+                                  include_active_tab_script_tools,
+                                  supports_personal_context);
   }
 }
 
@@ -652,7 +655,8 @@ void ContextualCueingController::InitiateModelExecutionRequest(
     CueTargetType winning_target_type,
     UcbTargetKey winning_ucb_key,
     bool matched_multiple_ucb_keys,
-    bool include_active_tab_script_tools) {
+    bool include_active_tab_script_tools,
+    bool supports_personal_context) {
   content::WebContents* active_web_contents = tab_->GetContents();
   CHECK(active_web_contents);
 
@@ -691,6 +695,10 @@ void ContextualCueingController::InitiateModelExecutionRequest(
       winner->GetSurface() !=
           optimization_guide::proto::CONTEXTUAL_CUEING_SURFACE_UNSPECIFIED) {
     request.add_supported_surfaces(winner->GetSurface());
+  }
+
+  if (supports_personal_context) {
+    request.mutable_client_capabilities()->set_supports_personal_context(true);
   }
 
   if (include_active_tab_script_tools && page_content_extraction_service_) {

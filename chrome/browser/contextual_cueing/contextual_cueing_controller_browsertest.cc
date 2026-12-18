@@ -5218,5 +5218,73 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(0, captured_request.active_tab_script_tools_size());
 }
 
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMockOptGuideBrowserTest,
+                       SupportsPersonalContextPopulatedInClientCapabilities) {
+  EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL("https://www.activetab.com/travel"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+  std::optional<optimization_guide::proto::ContextualCueingRequest>
+      captured_request;
+  EXPECT_CALL(
+      *mock_opt_guide(),
+      ExecuteModel(
+          optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
+          testing::_, testing::_, testing::_))
+      .WillOnce(
+          [&](optimization_guide::ModelBasedCapabilityKey feature,
+              const google::protobuf::MessageLite& request_metadata,
+              const optimization_guide::ModelExecutionOptions& options,
+              optimization_guide::OptimizationGuideModelExecutionResultCallback
+                  callback) {
+            captured_request = static_cast<
+                const optimization_guide::proto::ContextualCueingRequest&>(
+                request_metadata);
+          });
+
+  cue_target()->eligible = true;
+  cue_target()->supports_personal_context = true;
+  contextual_cueing_controller()->EvaluateCues();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return captured_request.has_value(); }));
+  EXPECT_TRUE(captured_request->has_client_capabilities());
+  EXPECT_TRUE(
+      captured_request->client_capabilities().supports_personal_context());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualCueingControllerMockOptGuideBrowserTest,
+                       SupportsPersonalContextOmittedWhenFalse) {
+  EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL("https://www.activetab.com/travel"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+
+  std::optional<optimization_guide::proto::ContextualCueingRequest>
+      captured_request;
+  EXPECT_CALL(
+      *mock_opt_guide(),
+      ExecuteModel(
+          optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
+          testing::_, testing::_, testing::_))
+      .WillOnce(
+          [&](optimization_guide::ModelBasedCapabilityKey feature,
+              const google::protobuf::MessageLite& request_metadata,
+              const optimization_guide::ModelExecutionOptions& options,
+              optimization_guide::OptimizationGuideModelExecutionResultCallback
+                  callback) {
+            captured_request = static_cast<
+                const optimization_guide::proto::ContextualCueingRequest&>(
+                request_metadata);
+          });
+
+  cue_target()->eligible = true;
+  cue_target()->supports_personal_context = false;
+  contextual_cueing_controller()->EvaluateCues();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return captured_request.has_value(); }));
+  EXPECT_FALSE(captured_request->has_client_capabilities());
+}
+
 }  // namespace
 }  // namespace contextual_cueing

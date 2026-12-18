@@ -17,6 +17,7 @@ class TestCueTarget : public CueTarget {
   bool downgrades_to_quiet_on_dismiss = false;
   bool is_persistent = false;
   bool include_active_tab_script_tools = false;
+  bool supports_personal_context = false;
   std::vector<UcbTargetKey> ucb_target_keys;
   std::optional<CueIntrusiveness> eligible_intrusiveness;
   std::set<CueIntrusiveness> supported_intrusiveness = {

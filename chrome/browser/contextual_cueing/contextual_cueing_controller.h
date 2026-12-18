@@ -152,7 +152,8 @@ class ContextualCueingController : public TabListInterfaceObserver {
   void InitiateModelExecutionRequest(CueTargetType winning_target_type,
                                      UcbTargetKey winning_ucb_key,
                                      bool matched_multiple_ucb_keys,
-                                     bool include_active_tab_script_tools);
+                                     bool include_active_tab_script_tools,
+                                     bool supports_personal_context);
 
   // Callback for when the history query completes. Populates `historical_tabs`
   // on `request` and initiates model execution.

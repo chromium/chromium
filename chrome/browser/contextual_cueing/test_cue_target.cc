@@ -65,7 +65,8 @@ void TestCueTarget::CheckEligibility(
         .eligible = true,
         .generator = std::move(generator),
         .ucb_keys = ucb_target_keys,
-        .include_active_tab_script_tools = include_active_tab_script_tools});
+        .include_active_tab_script_tools = include_active_tab_script_tools,
+        .supports_personal_context = supports_personal_context});
   } else {
     std::move(callback).Run(EligibilityCheckResult{.eligible = false});
   }
