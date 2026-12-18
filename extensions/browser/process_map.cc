@@ -32,7 +32,6 @@
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "extensions/common/constants.h"
-#include "pdf/pdf_features.h"
 #endif
 
 namespace extensions {
@@ -235,9 +234,7 @@ mojom::ContextType ProcessMap::GetMostLikelyContextType(
       // able to load the PDF Viewer. The PDF extension needs a
       // kPrivilegedExtension context to load, so the PDF extension frame is
       // added to the process map and shouldn't reach here.
-      if (chrome_pdf::features::IsOopifPdfEnabled()) {
-        CHECK_NE(extension_id, extension_misc::kPdfExtensionId);
-      }
+      CHECK_NE(extension_id, extension_misc::kPdfExtensionId);
 #endif  // BUILDFLAG(ENABLE_PDF)
 
       return mojom::ContextType::kUnprivilegedExtension;

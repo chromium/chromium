@@ -21,7 +21,6 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/browser/api/extensions_api_client.h"
-#include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/guest_view/mime_handler_view/mime_handler_stream_manager.h"
 #include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_attach_helper.h"
@@ -29,14 +28,11 @@
 #include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_guest_delegate.h"
 #include "extensions/browser/mime_handler/stream_container.h"
 #include "extensions/browser/view_type_utils.h"
-#include "extensions/common/api/mime_handler_private.h"
 #include "extensions/common/constants.h"
-#include "extensions/common/event_args.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/guest_view.mojom.h"
 #include "extensions/strings/grit/extensions_strings.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
-#include "pdf/buildflags.h"
 #include "services/service_manager/public/cpp/binder_registry.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/frame/frame_owner_element_type.h"
@@ -136,7 +132,6 @@ void MimeHandlerViewGuest::CreateInnerPage(
     RejectGuestCreation(std::move(owned_this), std::move(callback));
     return;
   }
-  mime_type_ = stream_->mime_type();
   const Extension* mime_handler_extension =
       // TODO(lazyboy): Do we need handle the case where the extension is
       // terminated (ExtensionRegistry::TERMINATED)?
@@ -150,18 +145,12 @@ void MimeHandlerViewGuest::CreateInnerPage(
     return;
   }
 
-  delegate_->RecordLoadMetric(
-      /*is_full_page=*/!GetEmbedderFrame()->GetParentOrOuterDocument(),
-      mime_type_, browser_context());
-
   scoped_refptr<content::SiteInstance> guest_site_instance =
       content::SiteInstance::CreateForURL(browser_context(),
                                           stream_->handler_url());
 
   // Clear the zoom level for the mime handler extension. The extension is
-  // responsible for managing its own zoom. This is necessary for OOP PDF, as
-  // otherwise the UI is zoomed and the calculations to determine the PDF size
-  // mix zoomed and unzoomed units.
+  // responsible for managing its own zoom.
   content::HostZoomMap::Get(guest_site_instance.get())
       ->SetZoomLevelForHostAndScheme(kExtensionScheme, stream_->extension_id(),
                                      0);
@@ -311,31 +300,6 @@ MimeHandlerViewGuest::GetJavaScriptDialogManager(
                   : nullptr;
 }
 
-bool MimeHandlerViewGuest::PluginDoSave() {
-  if (!attached() || !plugin_can_save_)
-    return false;
-
-  auto args = base::MakeRefCounted<EventArgs>();
-  args->data.Append(stream_->stream_url().spec());
-
-  auto event =
-      std::make_unique<Event>(events::MIME_HANDLER_PRIVATE_SAVE,
-                              api::mime_handler_private::OnSave::kEventName,
-                              std::move(args), browser_context());
-  EventRouter* event_router = EventRouter::Get(browser_context());
-  event_router->DispatchEventToExtension(extension_misc::kPdfExtensionId,
-                                         std::move(event));
-  return true;
-}
-
-bool MimeHandlerViewGuest::GuestSaveFrame(
-    content::WebContents* guest_web_contents) {
-  CHECK(!base::FeatureList::IsEnabled(features::kGuestViewMPArch));
-
-  MimeHandlerViewGuest* guest_view = FromWebContents(guest_web_contents);
-  return guest_view == this && PluginDoSave();
-}
-
 bool MimeHandlerViewGuest::SaveFrame(
     const GURL& url,
     const content::Referrer& referrer,
@@ -464,16 +428,6 @@ void MimeHandlerViewGuest::ReadyToCommitNavigation(
     return;
   }
 
-#if BUILDFLAG(ENABLE_PDF)
-  const GURL& url = navigation_handle->GetURL();
-  if (url.SchemeIs(kExtensionScheme) &&
-      url.host() == extension_misc::kPdfExtensionId) {
-    // The PDF viewer will navigate to the stream URL (using
-    // PdfNavigtionThrottle), rather than using it as a subresource.
-    return;
-  }
-#endif  // BUILDFLAG(ENABLE_PDF)
-
   navigation_handle->RegisterSubresourceOverride(
       stream_->TakeTransferrableURLLoader());
 }
@@ -493,18 +447,6 @@ void MimeHandlerViewGuest::DidFinishNavigation(
     const GURL& new_url = navigation_handle->GetURL();
     CHECK(url::IsSameOriginWith(new_url, stream_->handler_url()) ||
           new_url.IsAboutBlank());
-
-#if BUILDFLAG(ENABLE_PDF)
-    if (stream_->extension_id() == extension_misc::kPdfExtensionId) {
-      // Host zoom level should match the override set in `CreateInnerPage()`.
-      if (base::FeatureList::IsEnabled(features::kGuestViewMPArch)) {
-        CHECK_EQ(0, content::HostZoomMap::GetZoomLevel(
-                        web_contents(), GetGuestMainFrame()->GetGlobalId()));
-      } else {
-        DCHECK_EQ(0, content::HostZoomMap::GetZoomLevel(web_contents()));
-      }
-    }
-#endif  // BUILDFLAG(ENABLE_PDF)
   }
 }
 

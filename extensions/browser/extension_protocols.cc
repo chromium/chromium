@@ -116,10 +116,6 @@
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #endif
 
-#if BUILDFLAG(ENABLE_PDF)
-#include "pdf/pdf_features.h"
-#endif  // BUILDFLAG(ENABLE_PDF)
-
 using content::BrowserContext;
 using extensions::Extension;
 using extensions::SharedModuleInfo;
@@ -373,11 +369,10 @@ void GetSecurityPolicyForURL(const network::ResourceRequest& request,
 
   bool should_pdf_resource_send_cors_header = false;
 #if BUILDFLAG(ENABLE_PDF)
-  // The CORS headers are needed in the OOPIF PDF extension's index.html if the
+  // The CORS headers are needed in the PDF extension's index.html if the
   // original PDF has a COEP: require-corp header.
   const auto origin = extension.origin();
   should_pdf_resource_send_cors_header =
-      chrome_pdf::features::IsOopifPdfEnabled() &&
       origin.scheme() == extensions::kExtensionScheme &&
       origin.host() == extension_misc::kPdfExtensionId &&
       resource_path == "/index.html";

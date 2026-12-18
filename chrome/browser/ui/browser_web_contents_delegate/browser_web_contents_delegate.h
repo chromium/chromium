@@ -193,7 +193,6 @@ class BrowserWebContentsDelegate : public content::WebContentsDelegate {
       content::RenderWidgetHost* render_widget_host) override;
   content::JavaScriptDialogManager* GetJavaScriptDialogManager(
       content::WebContents* source) override;
-  bool GuestSaveFrame(content::WebContents* guest_web_contents) override;
   void RunFileChooser(content::RenderFrameHost* render_frame_host,
                       scoped_refptr<content::FileSelectListener> listener,
                       const blink::mojom::FileChooserParams& params) override;

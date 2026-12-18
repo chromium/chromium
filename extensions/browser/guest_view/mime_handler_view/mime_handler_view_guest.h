@@ -49,13 +49,8 @@ class MimeHandlerViewGuest
       mojo::PendingRemote<mime_handler::BeforeUnloadControl>
           pending_before_unload_control);
 
-  void SetPluginCanSave(bool can_save) { plugin_can_save_ = can_save; }
-
   void FuseBeforeUnloadControl(
       mojo::PendingReceiver<mime_handler::BeforeUnloadControl> receiver);
-
-  // Asks the plugin to do save.
-  bool PluginDoSave();
 
   void set_original_resource_url(const GURL& url) {
     original_resource_url_ = url;
@@ -65,8 +60,6 @@ class MimeHandlerViewGuest
   // frame owner. In such a case there might be a MHVFC assigned to MHVG in the
   // parent frame of the embedder frame (for post message).
   bool maybe_has_frame_container() const { return maybe_has_frame_container_; }
-
-  const std::string& mime_type() const { return mime_type_; }
 
   base::WeakPtr<MimeHandlerViewGuest> GetWeakPtr();
 
@@ -113,7 +106,6 @@ class MimeHandlerViewGuest
                          const content::ContextMenuParams& params) final;
   content::JavaScriptDialogManager* GetJavaScriptDialogManager(
       content::WebContents* source) final;
-  bool GuestSaveFrame(content::WebContents* guest_web_contents) final;
   bool SaveFrame(const GURL& url,
                  const content::Referrer& referrer,
                  content::RenderFrameHost* render_frame_host) final;
@@ -158,9 +150,7 @@ class MimeHandlerViewGuest
 
   bool is_guest_fullscreen_ = false;
   bool is_embedder_fullscreen_ = false;
-  bool plugin_can_save_ = false;
   GURL original_resource_url_;
-  std::string mime_type_;
 
   // True when the MimeHandlerViewGeust might have a frame container in its
   // embedder's parent frame to facilitate postMessage.

@@ -90,7 +90,6 @@
 #include "content/public/common/window_container_type.mojom-shared.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
-#include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_guest.h"
 #include "extensions/browser/process_manager.h"
 #include "extensions/browser/process_map.h"
 #include "extensions/buildflags/buildflags.h"
@@ -1198,13 +1197,6 @@ BrowserWebContentsDelegate::GetJavaScriptDialogManager(
     return interceptor;
   }
   return javascript_dialogs::TabModalDialogManager::FromWebContents(source);
-}
-
-bool BrowserWebContentsDelegate::GuestSaveFrame(
-    content::WebContents* guest_web_contents) {
-  auto* guest_view =
-      extensions::MimeHandlerViewGuest::FromWebContents(guest_web_contents);
-  return guest_view && guest_view->PluginDoSave();
 }
 
 void BrowserWebContentsDelegate::RunFileChooser(

@@ -61,7 +61,6 @@ source_set("impl") {
 
   deps = [
     ":guest_view",
-    "//chrome/browser/accessibility:impl",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/permissions",
@@ -73,8 +72,6 @@ source_set("impl") {
     "//components/captive_portal/core:buildflags",
     "//components/content_settings/core/common",
     "//components/guest_view/browser",
-    "//components/pdf/common:constants",
-    "//components/pdf/common:util",
     "//components/permissions",
   ]
 

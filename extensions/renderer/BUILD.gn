@@ -285,10 +285,7 @@ source_set("renderer") {
   }
 
   if (enable_pdf) {
-    deps += [
-      "//components/pdf/common:util",
-      "//pdf:features",
-    ]
+    deps += [ "//components/pdf/common:util" ]
   }
 
   if (enable_guest_view) {

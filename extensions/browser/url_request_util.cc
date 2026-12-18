@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/logging.h"
 #include "base/strings/string_util.h"
 #include "base/types/optional_util.h"
 #include "components/guest_view/buildflags/buildflags.h"
@@ -35,10 +36,6 @@
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
 #include "extensions/browser/guest_view/web_view/web_view_renderer_state.h"
 #endif
-
-#if BUILDFLAG(ENABLE_PDF)
-#include "pdf/pdf_features.h"
-#endif  // BUILDFLAG(ENABLE_PDF)
 
 namespace extensions::url_request_util {
 
@@ -187,8 +184,7 @@ bool AllowCrossRendererResourceLoadHelper(bool is_guest,
 
 #if BUILDFLAG(ENABLE_PDF)
     // Allow the PDF Viewer extension to load in guests.
-    if (chrome_pdf::features::IsOopifPdfEnabled() && extension &&
-        extension->id() == extension_misc::kPdfExtensionId) {
+    if (extension && extension->id() == extension_misc::kPdfExtensionId) {
       *allowed = true;
       return true;
     }
