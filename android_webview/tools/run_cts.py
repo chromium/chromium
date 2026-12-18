@@ -82,6 +82,7 @@ SDK_PLATFORM_DICT = {
   version_codes.UPSIDE_DOWN_CAKE: 'U',
   version_codes.VANILLA_ICE_CREAM: 'V',
   version_codes.BAKLAVA: 'B',
+  version_codes.CINNAMON_BUN: 'C',
 }
 
 # The test apks are apparently compatible across all architectures, the

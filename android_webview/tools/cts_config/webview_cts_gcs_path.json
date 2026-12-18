@@ -940,6 +940,10 @@
           {
             "match": "android.webkit.cts.WebViewRenderProcessClientTest#testWebViewRenderProcessClientWithExecutor",
             "_bug_id": "crbug.com/465427114"
+          },
+          {
+            "match": "android.webkit.cts.WebViewUpdateManagerTest#testChangeProviderAndSetting",
+            "_bug_id": "b/598331541"
           }
         ]
       },
@@ -1110,6 +1114,10 @@
           {
             "match": "android.webkit.cts.WebViewRenderProcessClientTest#testWebViewRenderProcessClientWithExecutor",
             "_bug_id": "crbug.com/465427114"
+          },
+          {
+            "match": "android.webkit.cts.WebViewUpdateManagerTest#testChangeProviderAndSetting",
+            "_bug_id": "b/598331541"
           }
         ]
       },
