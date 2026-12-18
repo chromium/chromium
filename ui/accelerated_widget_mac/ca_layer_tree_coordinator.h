@@ -134,6 +134,14 @@ class ACCELERATED_WIDGET_MAC_EXPORT CALayerTreeCoordinator {
                                base::TimeTicks display_time,
                                const DisplayLinkMac* display_link_mac);
 
+  // Commits `frame.layer_tree` to `root_ca_layer_` (or clears sublayers if
+  // null) and marks `frame` as committed. `current_tree` is the previously
+  // committed tree (may be null); when non-null, its CALayers are reused where
+  // possible, and `current_tree` is destroyed before returning. Caller must
+  // hold a ScopedCAActionDisabler.
+  void CommitLayerTree(PresentedFrame& frame,
+                       std::unique_ptr<CARendererLayerTree> current_tree);
+
   const bool allow_remote_layers_ = true;
   const bool allow_av_sample_buffer_display_layer_ = true;
   gfx::Size pixel_size_;

@@ -221,6 +221,8 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
     return;
   }
 
+  EnsureCAContextAndRootLayer();
+
   gfx::CALayerParams params;
 #if BUILDFLAG(IS_MAC)
   if (has_resized_since_last_swap_) {
@@ -234,19 +236,11 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
     has_resized_since_last_swap_ = false;
   }
 #endif
-  EnsureCAContextAndRootLayer();
 
   // Get the frame to be committed.
   auto& frame = presented_frames_.front();
 
-  if (frame.layer_tree) {
-    frame.layer_tree->CommitScheduledCALayers(
-        root_ca_layer_, std::move(current_tree), pixel_size_, scale_factor_);
-  } else {
-    root_ca_layer_.sublayers = nil;
-  }
-  frame.has_committed = true;
-
+  CommitLayerTree(frame, std::move(current_tree));
   RunSwapCompletionCallback(frame, std::move(params));
   RunPresentationCallback(frame, frame_interval, display_time,
                           display_link_mac);
@@ -323,6 +317,18 @@ void CALayerTreeCoordinator::RunPresentationCallback(
   // viz::SkiaOutputSurfaceImpl::BufferPresented().
   buffer_presented_callback_.Run(std::move(frame.presentation_callback),
                                  feedback);
+}
+
+void CALayerTreeCoordinator::CommitLayerTree(
+    PresentedFrame& frame,
+    std::unique_ptr<CARendererLayerTree> current_tree) {
+  if (frame.layer_tree) {
+    frame.layer_tree->CommitScheduledCALayers(
+        root_ca_layer_, std::move(current_tree), pixel_size_, scale_factor_);
+  } else {
+    root_ca_layer_.sublayers = nil;
+  }
+  frame.has_committed = true;
 }
 
 void CALayerTreeCoordinator::SetMaxCALayerTrees(int max_ca_layer_trees) {
