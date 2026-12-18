@@ -2,14 +2,28 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// Pass the query string params from the trusted URL.
+// Pass only allowlisted query string params from the trusted URL.
 const mainUrl = 'chrome-untrusted://eche-app/untrusted_index.html';
+const ALLOWED_URL_PARAMS = [
+  'notification_id',
+  'package_name',
+  'timestamp',
+  'user_id',
+  'visible_app_name',
+];
 // The window.location.hash starts with # and window.location.search starts
 // with ?, uses substring(1) to remove them.
-let urlParams = window.location.hash ?
+const rawUrlParams = window.location.hash ?
     new URLSearchParams(window.location.hash.substring(1)) :
     new URLSearchParams(window.location.search.substring(1));
-urlParams = urlParams.toString();
+const filteredUrlParams = new URLSearchParams();
+for (const key of ALLOWED_URL_PARAMS) {
+  const value = rawUrlParams.get(key);
+  if (value !== null) {
+    filteredUrlParams.set(key, value);
+  }
+}
+const urlParams = filteredUrlParams.toString();
 
 let iframeUrl = mainUrl;
 if (urlParams) {

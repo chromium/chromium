@@ -11,6 +11,8 @@
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace ash::eche_app {
 
@@ -38,11 +40,11 @@ class EcheAppUIBrowserTest : public WebUIMochaBrowserTest {
     WebUIMochaBrowserTest::SetUpOnMainThread();
   }
 
-  void RunTestCase(const std::string& test_case) {
+  void RunTestCase(const std::string& test_case,
+                   const GURL& url = GURL(ash::eche_app::kChromeUIEcheAppURL)) {
     content::WebContents* web_contents =
         chrome_test_utils::GetActiveWebContents(this);
-    ASSERT_TRUE(content::NavigateToURL(
-        web_contents, GURL(ash::eche_app::kChromeUIEcheAppURL)));
+    ASSERT_TRUE(content::NavigateToURL(web_contents, url));
     ASSERT_TRUE(RunMochaTestCase(web_contents, test_case));
   }
 
@@ -78,6 +80,62 @@ IN_PROC_BROWSER_TEST_F(EcheAppUIBrowserTest, HasChromeSchemeURL) {
 
 IN_PROC_BROWSER_TEST_F(EcheAppUIBrowserTest, GuestCanLoad) {
   RunTestCase("GuestCanLoad");
+}
+
+IN_PROC_BROWSER_TEST_F(EcheAppUIBrowserTest, FiltersGuestIframeUrlParams) {
+  RunTestCase(
+      "FiltersGuestIframeUrlParams",
+      GURL("chrome://eche-app/#package_name=com.fake&visible_app_name=AT%26T"
+           "&timestamp=12345&notification_id=7&user_id=1"
+           "&disallowed=value&extra=bar&unknown=foo"));
+}
+
+IN_PROC_BROWSER_TEST_F(EcheAppUIBrowserTest, FiltersSearchParamsForGuestFrame) {
+  RunTestCase("FiltersSearchParamsForGuestFrame",
+              GURL("chrome://eche-app/?package_name=com.fake.search"
+                   "&notification_id=&disallowed=value&extra=bar"));
+}
+
+IN_PROC_BROWSER_TEST_F(EcheAppUIBrowserTest, DropsAllDisallowedUrlParams) {
+  RunTestCase("DropsAllDisallowedUrlParams",
+              GURL("chrome://eche-app/#disallowed=value&unknown=foo"));
+}
+
+IN_PROC_BROWSER_TEST_F(EcheAppUIBrowserTest,
+                       UntrustedGuestBlocksExternalConnect) {
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(content::NavigateToURL(web_contents,
+                                     GURL(ash::eche_app::kChromeUIEcheAppURL)));
+
+  content::RenderFrameHost* guest_frame =
+      content::ChildFrameAt(web_contents->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(guest_frame);
+  ASSERT_EQ(guest_frame->GetLastCommittedOrigin(),
+            url::Origin::Create(GURL(ash::eche_app::kChromeUIEcheAppGuestURL)));
+
+  EXPECT_EQ("connect-src", content::EvalJs(guest_frame, R"(
+    new Promise((resolve) => {
+      document.addEventListener('securitypolicyviolation', (e) => {
+        resolve(e.effectiveDirective);
+      }, {once: true});
+      try {
+        const ws = new WebSocket('wss://example.com/');
+        ws.onopen = () => resolve('unexpected-open');
+      } catch (e) {}
+    });
+  )"));
+
+  EXPECT_EQ("connect-src:rejected", content::EvalJs(guest_frame, R"(
+    Promise.all([
+      new Promise((resolve) => {
+        document.addEventListener('securitypolicyviolation', (e) => {
+          resolve(e.effectiveDirective);
+        }, {once: true});
+      }),
+      fetch('https://example.com/').then(() => 'allowed', () => 'rejected'),
+    ]).then(([directive, outcome]) => `${directive}:${outcome}`);
+  )"));
 }
 
 }  // namespace ash::eche_app

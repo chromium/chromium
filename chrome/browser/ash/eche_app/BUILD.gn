@@ -71,6 +71,7 @@ source_set("unit_tests") {
     "//ash",
     "//ash:test_support",
     "//ash/constants",
+    "//ash/public/cpp",
     "//ash/webui/eche_app_ui",
     "//base",
     "//base/test:test_support",
@@ -80,5 +81,6 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_profile",
     "//testing/gtest",
     "//ui/gfx:test_support",
+    "//url",
   ]
 }

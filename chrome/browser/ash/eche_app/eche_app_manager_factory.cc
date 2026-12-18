@@ -21,6 +21,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
@@ -67,18 +68,20 @@ void LaunchWebApp(const std::string& package_name,
       }));
   // Use hash mark(#) to send params to webui so we don't need to reload the
   // whole eche window.
-  std::u16string url = base::StrCat(
-      {u"chrome://eche-app/#package_name=", base::UTF8ToUTF16(package_name),
-       u"&visible_app_name=", visible_name, u"&timestamp=",
-       base::NumberToString16(
-           base::Time::Now().InMillisecondsSinceUnixEpoch())});
+  std::string url = base::StrCat(
+      {"chrome://eche-app/#package_name=",
+       base::EscapeQueryParamValue(package_name, /*use_plus=*/false),
+       "&visible_app_name=",
+       base::EscapeQueryParamValue(base::UTF16ToUTF8(visible_name),
+                                   /*use_plus=*/false),
+       "&timestamp=",
+       base::NumberToString(base::Time::Now().InMillisecondsSinceUnixEpoch())});
   if (notification_id.has_value()) {
-    base::StrAppend(&url, {u"&notification_id=",
-                           base::NumberToString16(notification_id.value())});
+    base::StrAppend(&url, {"&notification_id=",
+                           base::NumberToString(notification_id.value())});
   }
   if (user_id.has_value()) {
-    base::StrAppend(&url,
-                    {u"&user_id=", base::NumberToString16(user_id.value())});
+    base::StrAppend(&url, {"&user_id=", base::NumberToString(user_id.value())});
   }
   const auto gurl = GURL(url);
 

@@ -4,10 +4,13 @@
 
 #include "chrome/browser/ash/eche_app/eche_app_manager_factory.h"
 
+#include <map>
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "ash/constants/ash_features.h"
+#include "ash/public/cpp/ash_web_view.h"
 #include "ash/system/eche/eche_tray.h"
 #include "ash/system/phonehub/phone_hub_tray.h"
 #include "ash/system/status_area_widget_test_helper.h"
@@ -15,12 +18,14 @@
 #include "ash/test/test_ash_web_view_factory.h"
 #include "ash/webui/eche_app_ui/apps_launch_info_provider.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_split.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/test/base/chrome_ash_test_base.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "ui/gfx/image/image_unittest_util.h"
+#include "url/gurl.h"
 
 namespace ash {
 namespace eche_app {
@@ -193,6 +198,37 @@ TEST_F(EcheAppManagerFactoryTest, LaunchedAppInfo) {
   EXPECT_EQ(launched_app_info->visible_name, visible_name);
   EXPECT_EQ(launched_app_info->package_name, package_name);
   EXPECT_EQ(launched_app_info->icon, icon);
+}
+
+TEST_F(EcheAppManagerFactoryTest, LaunchEcheAppEscapesUrlParams) {
+  const int64_t notification_id = 42;
+  const int64_t user_id = 1;
+  const std::string package_name = "com.fake+app#1&extra=value:8000";
+  const std::u16string visible_name = u"AT&T + C++ 100% #1&user_id=99";
+  const std::u16string phone_name = u"your phone";
+
+  EcheAppManagerFactory::LaunchEcheApp(
+      GetProfile(), notification_id, package_name, visible_name, user_id,
+      gfx::Image(), phone_name, GetAppsLaunchInfoProvider());
+  base::RunLoop().RunUntilIdle();
+
+  ASSERT_TRUE(eche_tray()->get_web_view_for_test());
+  const GURL url = eche_tray()->get_web_view_for_test()->GetVisibleURL();
+  EXPECT_EQ(url.GetWithEmptyPath(), GURL("chrome://eche-app/"));
+
+  base::StringPairs pairs;
+  ASSERT_TRUE(base::SplitStringIntoKeyValuePairs(url.ref(), '=', '&', &pairs));
+  std::map<std::string, std::string> params(pairs.begin(), pairs.end());
+
+  EXPECT_EQ(params.size(), 5u);
+  EXPECT_EQ(params["package_name"],
+            "com.fake%2Bapp%231%26extra%3Dvalue%3A8000");
+  EXPECT_EQ(params["visible_app_name"],
+            "AT%26T%20%2B%20C%2B%2B%20100%25%20%231%26user_id%3D99");
+  EXPECT_EQ(params["notification_id"], "42");
+  EXPECT_EQ(params["user_id"], "1");
+  EXPECT_TRUE(params.contains("timestamp"));
+  EXPECT_FALSE(params.contains("extra"));
 }
 
 TEST_F(EcheAppManagerFactoryWithBackgroundTest, LaunchEcheApp) {

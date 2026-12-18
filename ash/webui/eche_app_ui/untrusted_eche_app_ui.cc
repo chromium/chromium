@@ -54,6 +54,8 @@ UntrustedEcheAppUI::UntrustedEcheAppUI(content::WebUI* web_ui)
   // TODO(b/194964287): Audit and tighten CSP.
   html_source->OverrideContentSecurityPolicy(
       network::mojom::CSPDirectiveName::DefaultSrc, "");
+  html_source->OverrideContentSecurityPolicy(
+      network::mojom::CSPDirectiveName::ConnectSrc, "connect-src 'self';");
 }
 
 UntrustedEcheAppUI::~UntrustedEcheAppUI() = default;
