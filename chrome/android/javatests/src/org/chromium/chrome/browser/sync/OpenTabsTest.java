@@ -25,6 +25,7 @@ import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -77,6 +78,7 @@ public class OpenTabsTest {
 
     // A counter used for generating unique session tags. Resets to 0 in setUp().
     private int mSessionTagCounter;
+    private Profile mProfile;
 
     // A container to store OpenTabs information for data verification.
     private static class OpenTabs {
@@ -103,6 +105,7 @@ public class OpenTabsTest {
     @Before
     public void setUp() throws Exception {
         mCtaTestRule.startOnBlankPage();
+        mProfile = mCtaTestRule.getProfile(/* incognito= */ false);
         mSyncTestRule.setUpAccountAndEnableHistorySync();
         mClientName = getClientName();
         mSessionTagCounter = 0;
@@ -167,7 +170,7 @@ public class OpenTabsTest {
     @Feature({"Sync"})
     public void testDownloadOpenTab() {
         addFakeServerTabs(FAKE_CLIENT, URL);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForLocalTabsForClient(FAKE_CLIENT, URL);
     }
 
@@ -178,7 +181,7 @@ public class OpenTabsTest {
     @Feature({"Sync"})
     public void testDownloadMultipleOpenTabs() {
         addFakeServerTabs(FAKE_CLIENT, URL, URL2, URL3);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForLocalTabsForClient(FAKE_CLIENT, URL, URL2, URL3);
     }
 
@@ -190,12 +193,12 @@ public class OpenTabsTest {
     public void testDownloadDeletedOpenTab() throws Exception {
         // Add the entity to test deleting.
         addFakeServerTabs(FAKE_CLIENT, URL);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForLocalTabsForClient(FAKE_CLIENT, URL);
 
         // Delete on server, sync, and verify deleted locally.
         deleteServerTabsForClient(FAKE_CLIENT);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForLocalTabsForClient(FAKE_CLIENT);
     }
 
@@ -207,12 +210,12 @@ public class OpenTabsTest {
     public void testDownloadMultipleDeletedOpenTabs() throws Exception {
         // Add the entity to test deleting.
         addFakeServerTabs(FAKE_CLIENT, URL, URL2, URL3);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForLocalTabsForClient(FAKE_CLIENT, URL, URL2, URL3);
 
         // Delete on server, sync, and verify deleted locally.
         deleteServerTabsForClient(FAKE_CLIENT);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForLocalTabsForClient(FAKE_CLIENT);
     }
 

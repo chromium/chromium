@@ -98,7 +98,8 @@ public class TabGroupSyncLocalToRemoteTest {
         dialog.pressDone();
 
         // Verify sync.
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(
+                mCtaTestRule.getProfile(/* incognito= */ false));
         List<SyncEntity> entities = mHelper.getSyncEntities();
         assertEquals("Number of sync entities don't match", 3, entities.size());
         mHelper.assertSyncEntityCount(3);

@@ -75,6 +75,7 @@ public class TabGroupSyncRemoteToLocalTest {
             new GroupInfo("Math Group", SavedTabGroupColor.SAVED_TAB_GROUP_COLOR_ORANGE);
 
     private TabGroupSyncIntegrationTestHelper mHelper;
+    private Profile mProfile;
 
     @Before
     public void setUp() {
@@ -83,10 +84,10 @@ public class TabGroupSyncRemoteToLocalTest {
         mHelper = new TabGroupSyncIntegrationTestHelper(mSyncTestRule, mCtaTestRule);
         mSyncTestRule.setUpAccountAndEnableHistorySync();
         mHelper.assertSyncEntityCount(0);
+        mProfile = mCtaTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    Profile profile = mCtaTestRule.getProfile(/* incognito= */ false);
-                    UserPrefs.get(profile).setBoolean(Pref.AUTO_OPEN_SYNCED_TAB_GROUPS, true);
+                    UserPrefs.get(mProfile).setBoolean(Pref.AUTO_OPEN_SYNCED_TAB_GROUPS, true);
                 });
 
         CriteriaHelper.pollUiThread(
@@ -119,7 +120,7 @@ public class TabGroupSyncRemoteToLocalTest {
                 TabGroupSyncIntegrationTestHelper.createGroupInfos(
                         new GroupInfo[] {mGroup1}, new TabInfo[][] {{mTab1}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
 
@@ -135,7 +136,7 @@ public class TabGroupSyncRemoteToLocalTest {
                 TabGroupSyncIntegrationTestHelper.createGroupInfos(
                         new GroupInfo[] {mGroup1}, new TabInfo[][] {{mTab1, mTab2}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
 
@@ -152,7 +153,7 @@ public class TabGroupSyncRemoteToLocalTest {
                         new GroupInfo[] {mGroup1, mGroup2},
                         new TabInfo[][] {{mTab1, mTab2, mTab3}, {mTab4}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
         mHelper.verifyGroupInfosMatchesLocalData(new int[] {0, 1}, groups);
@@ -166,7 +167,7 @@ public class TabGroupSyncRemoteToLocalTest {
                 TabGroupSyncIntegrationTestHelper.createGroupInfos(
                         new GroupInfo[] {mGroup1}, new TabInfo[][] {{mTab1}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
 
@@ -186,7 +187,7 @@ public class TabGroupSyncRemoteToLocalTest {
                 TabGroupSyncIntegrationTestHelper.createGroupInfos(
                         new GroupInfo[] {mGroup1}, new TabInfo[][] {{mTab1, mTab2}});
         mHelper.addFakeServerGroups(groups);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
 
@@ -198,7 +199,7 @@ public class TabGroupSyncRemoteToLocalTest {
         mSyncTestRule
                 .getFakeServerHelper()
                 .deleteEntity(syncEntity.getIdString(), syncEntity.getClientTagHash());
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
         mGroup1.tabs.remove(0);
         waitForLocalTabGroupCountAndTabCount(groups.length, mHelper.getTabInfoCount(groups));
         mHelper.verifyGroupInfosMatchesLocalData(new int[] {0}, groups);
@@ -209,7 +210,7 @@ public class TabGroupSyncRemoteToLocalTest {
         mSyncTestRule
                 .getFakeServerHelper()
                 .deleteEntity(syncEntity.getIdString(), syncEntity.getClientTagHash());
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
         waitForLocalTabGroupCountAndTabCount(0, 0);
     }
 

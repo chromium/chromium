@@ -50,10 +50,6 @@ public final class SyncTestUtil {
                 });
     }
 
-    private static SyncService getSyncService(Profile profile) {
-        return ThreadUtils.runOnUiThreadBlocking(() -> SyncServiceFactory.getForProfile(profile));
-    }
-
     /** Waits for sync machinery to become active. */
     public static void waitForSyncTransportActive() {
         CriteriaHelper.pollUiThread(
@@ -70,7 +66,7 @@ public final class SyncTestUtil {
         CriteriaHelper.pollUiThread(
                 () -> {
                     Criteria.checkThat(
-                            getSyncService(profile).isTrustedVaultKeyRequired(),
+                            SyncServiceFactory.getForProfile(profile).isTrustedVaultKeyRequired(),
                             Matchers.is(required));
                 },
                 TIMEOUT_MS,
@@ -117,7 +113,7 @@ public final class SyncTestUtil {
     public static void waitForBookmarksAndReadingListEnabled(Profile profile) {
         CriteriaHelper.pollUiThread(
                 () ->
-                        getSyncService(profile)
+                        SyncServiceFactory.getForProfile(profile)
                                 .getSelectedTypes()
                                 .containsAll(
                                         Set.of(
@@ -126,40 +122,42 @@ public final class SyncTestUtil {
     }
 
     /** Triggers a sync cycle. */
-    public static void triggerSync() {
+    public static void triggerSync(Profile profile) {
         ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    getSyncServiceForLastUsedProfile().triggerRefresh();
-                });
+                () -> SyncServiceFactory.getForProfile(profile).triggerRefresh());
     }
 
     /**
      * Triggers a sync and tries to wait until it is complete.
      *
-     * This method polls until *a* sync cycle completes, but there is no guarantee it is the same
-     * one that it triggered. Therefore this method should only be used where it can result in
-     * false positives (e.g. checking that something doesn't sync), not false negatives.
+     * <p>This method polls until *a* sync cycle completes, but there is no guarantee it is the same
+     * one that it triggered. Therefore this method should only be used where it can result in false
+     * positives (e.g. checking that something doesn't sync), not false negatives.
      */
-    public static void triggerSyncAndWaitForCompletion() {
-        final long oldSyncTime = getCurrentSyncTime();
-        triggerSync();
-        CriteriaHelper.pollInstrumentationThread(
+    public static void triggerSyncAndWaitForCompletion(Profile profile) {
+        long oldSyncTime =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            SyncService syncService = SyncServiceFactory.getForProfile(profile);
+                            long lastSyncedTime = syncService.getLastSyncedTimeForDebugging();
+                            syncService.triggerRefresh();
+                            return lastSyncedTime;
+                        });
+        CriteriaHelper.pollUiThread(
                 () -> {
-                    Criteria.checkThat(getCurrentSyncTime(), Matchers.greaterThan(oldSyncTime));
+                    Criteria.checkThat(
+                            SyncServiceFactory.getForProfile(profile)
+                                    .getLastSyncedTimeForDebugging(),
+                            Matchers.greaterThan(oldSyncTime));
                 },
                 TIMEOUT_MS,
                 INTERVAL_MS);
     }
 
-    private static long getCurrentSyncTime() {
-        return ThreadUtils.runOnUiThreadBlocking(
-                () -> getSyncServiceForLastUsedProfile().getLastSyncedTimeForDebugging());
-    }
-
     /**
      * Retrieves the local Sync data as a JSONArray via SyncService.
      *
-     * This method blocks until the data is available or until it times out.
+     * <p>This method blocks until the data is available or until it times out.
      */
     private static JSONArray getAllNodesAsJsonArray() {
         class NodesCallbackHelper extends CallbackHelper {
@@ -287,14 +285,18 @@ public final class SyncTestUtil {
      */
     public static void encryptWithPassphrase(Profile profile, final String passphrase) {
         ThreadUtils.runOnUiThreadBlocking(
-                () -> getSyncService(profile).setEncryptionPassphrase(passphrase));
+                () ->
+                        SyncServiceFactory.getForProfile(profile)
+                                .setEncryptionPassphrase(passphrase));
         // Make sure the new encryption settings make it to the server.
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        triggerSyncAndWaitForCompletion(profile);
     }
 
     /** Decrypts the profile using the input |passphrase|. */
     public static void decryptWithPassphrase(Profile profile, final String passphrase) {
         ThreadUtils.runOnUiThreadBlocking(
-                () -> getSyncService(profile).setDecryptionPassphrase(passphrase));
+                () ->
+                        SyncServiceFactory.getForProfile(profile)
+                                .setDecryptionPassphrase(passphrase));
     }
 }

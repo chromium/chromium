@@ -28,6 +28,7 @@ import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -62,6 +63,7 @@ public class BookmarksTest {
     private static final String FOLDER_TITLE = "Tech";
 
     private BookmarkModel mBookmarkModel;
+    private Profile mProfile;
 
     // A container to store bookmark information for data verification.
     private static class Bookmark {
@@ -93,9 +95,10 @@ public class BookmarksTest {
     @Before
     public void setUp() throws Exception {
         mCtaTestRule.startOnBlankPage();
+        mProfile = mCtaTestRule.getProfile(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mBookmarkModel = BookmarkModel.getForProfile(mCtaTestRule.getProfile(false));
+                    mBookmarkModel = BookmarkModel.getForProfile(mProfile);
                     // The BookmarkModel needs to know how to handle partner bookmarks.
                     // Without this call to fake that knowledge for testing, it crashes.
                     mBookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
@@ -117,7 +120,7 @@ public class BookmarksTest {
     @Feature({"Sync"})
     public void testDownloadBookmark() throws Exception {
         addServerBookmark(TITLE, URL);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(1);
 
         List<Bookmark> bookmarks = getClientBookmarks();
@@ -136,13 +139,13 @@ public class BookmarksTest {
     public void testDownloadBookmarkModification() throws Exception {
         // Add the entity to test modifying.
         addServerBookmark(TITLE, URL);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(1);
 
         // Modify on server, sync, and verify the modification locally.
         Bookmark bookmark = getClientBookmarks().get(0);
         modifyServerBookmark(bookmark.id, bookmark.guid, MODIFIED_TITLE, URL);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         mSyncTestRule.pollInstrumentationThread(
                 () -> {
                     Bookmark modifiedBookmark = getClientBookmarks().get(0);
@@ -157,13 +160,13 @@ public class BookmarksTest {
     public void testDownloadBookmarkTombstone() throws Exception {
         // Add the entity to test deleting.
         addServerBookmark(TITLE, URL);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(1);
 
         // Delete on server, sync, and verify deleted locally.
         Bookmark bookmark = getClientBookmarks().get(0);
         mSyncTestRule.getFakeServerHelper().deleteEntity(bookmark.id);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(0);
     }
 
@@ -174,12 +177,12 @@ public class BookmarksTest {
     public void testDownloadMovedBookmark() throws Exception {
         // Add the entity to test moving.
         addServerBookmark(TITLE, URL);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(1);
 
         // Add the folder to move to.
         addServerBookmarkFolder(FOLDER_TITLE);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(2);
 
         // We should have exactly two (2) bookmark items: one a folder and the
@@ -202,7 +205,7 @@ public class BookmarksTest {
                 .getFakeServerHelper()
                 .modifyBookmarkEntity(
                         bookmark.id, bookmark.guid, TITLE, URL, folder.id, folder.guid);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         mSyncTestRule.pollInstrumentationThread(
                 () -> {
                     List<Bookmark> bookmarks = getClientBookmarks();
@@ -218,7 +221,7 @@ public class BookmarksTest {
     @Feature({"Sync"})
     public void testDownloadBookmarkFolder() throws Exception {
         addServerBookmarkFolder(TITLE);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(1);
 
         List<Bookmark> bookmarks = getClientBookmarks();
@@ -238,14 +241,14 @@ public class BookmarksTest {
     public void testDownloadBookmarkFolderModification() throws Exception {
         // Add the entity to test modifying.
         addServerBookmarkFolder(TITLE);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(1);
 
         // Modify on server, sync, and verify the modification locally.
         Bookmark folder = getClientBookmarks().get(0);
         Assert.assertTrue(folder.isFolder());
         modifyServerBookmarkFolder(folder.id, folder.guid, MODIFIED_TITLE);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
 
         mSyncTestRule.pollInstrumentationThread(
                 () -> {
@@ -263,7 +266,7 @@ public class BookmarksTest {
         // Add the entity to test deleting.
         addServerBookmarkFolder(TITLE);
         assertServerBookmarkCountWithName(1, TITLE);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(1);
 
         // Delete on server, sync, and verify deleted locally.
@@ -272,7 +275,7 @@ public class BookmarksTest {
 
         mSyncTestRule.getFakeServerHelper().deleteEntity(folder.id);
         assertServerBookmarkCountWithName(0, TITLE);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForClientBookmarkCount(0);
     }
 
@@ -324,12 +327,12 @@ public class BookmarksTest {
     public void testUploadMovedBookmark() throws Exception {
         // Add the entity to test moving.
         BookmarkId bookmarkId = addClientBookmark(TITLE, URL);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForServerBookmarkCountWithName(1, TITLE);
 
         // Add the folder to move to.
         BookmarkId folderId = addClientBookmarkFolder(FOLDER_TITLE);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         waitForServerBookmarkCountWithName(1, FOLDER_TITLE);
 
         List<Bookmark> bookmarks = getServerBookmarks();
@@ -338,7 +341,7 @@ public class BookmarksTest {
 
         // Move on client, sync, and verify the move on the server.
         moveClientBookmark(bookmarkId, folderId);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         mSyncTestRule.pollInstrumentationThread(
                 () -> {
                     List<Bookmark> serverBookmarks = getServerBookmarks();
@@ -395,7 +398,7 @@ public class BookmarksTest {
     public void testDisabledNoDownloadBookmark() throws Exception {
         mSyncTestRule.setSelectedType(UserSelectableType.BOOKMARKS, false);
         addServerBookmark(TITLE, URL);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
         assertClientBookmarkCount(0);
     }
 

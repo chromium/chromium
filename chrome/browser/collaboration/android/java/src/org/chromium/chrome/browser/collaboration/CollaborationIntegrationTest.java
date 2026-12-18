@@ -283,7 +283,7 @@ public class CollaborationIntegrationTest {
 
         int startingChangedCount =
                 ThreadUtils.runOnUiThreadBlocking(() -> mCountingShareObserver.groupChangedCount);
-        SyncTestUtil.triggerSync();
+        SyncTestUtil.triggerSync(mProfile);
         CriteriaHelper.pollUiThread(
                 () -> mCountingShareObserver.groupChangedCount > startingChangedCount);
     }

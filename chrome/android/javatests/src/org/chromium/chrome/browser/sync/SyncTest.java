@@ -80,7 +80,7 @@ public class SyncTest {
                 SyncTestUtil.TIMEOUT_MS,
                 SyncTestUtil.INTERVAL_MS);
 
-        mSyncTestRule.clearServerData();
+        mSyncTestRule.clearServerData(mCtaTestRule.getProfile(/* incognito= */ false));
 
         // Sync should get re-initialized with the default passphrase type, KEYSTORE_PASSPHRASE.
         CriteriaHelper.pollUiThread(

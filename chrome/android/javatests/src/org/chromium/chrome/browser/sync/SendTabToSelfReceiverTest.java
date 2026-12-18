@@ -50,6 +50,7 @@ import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManagerSupplier;
 import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.send_tab_to_self.NotificationManager;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
 import org.chromium.chrome.browser.tab.Tab;
@@ -108,10 +109,12 @@ public class SendTabToSelfReceiverTest {
     }
 
     private String mLocalCacheGuid;
+    private Profile mProfile;
 
     @Before
     public void setUp() {
         mCtaTestRule.startOnBlankPage();
+        mProfile = mCtaTestRule.getProfile(/* incognito= */ false);
         AsyncInitializationActivity.interceptMoveTaskToBackForTesting();
         PersistedTabDataConfiguration.setUseTestConfig(true);
         BaseNotificationManagerProxyFactory.setInstanceForTesting(
@@ -164,7 +167,7 @@ public class SendTabToSelfReceiverTest {
                             "Example Phone 2",
                             now + 1000);
                 });
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 3, 0);
 
@@ -190,7 +193,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example1.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
 
@@ -221,7 +224,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
 
@@ -236,7 +239,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example1.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
 
@@ -284,7 +287,7 @@ public class SendTabToSelfReceiverTest {
                             "Example Phone 2",
                             now + 1000);
                 });
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 3, 0);
 
@@ -326,7 +329,7 @@ public class SendTabToSelfReceiverTest {
                 "Example",
                 "Example Phone",
                 sharedTime);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the STTS entry is not opened in a new tab.
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 1, 0);
@@ -342,7 +345,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is opened in the background
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
@@ -375,7 +378,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
 
@@ -441,7 +444,7 @@ public class SendTabToSelfReceiverTest {
         String guid = "stts_test_guid";
         String deviceName = "Example Phone";
         injectSendTabToSelfEntity(guid, "https://www.example.com", "Example", deviceName, now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is opened in the background
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
@@ -481,7 +484,7 @@ public class SendTabToSelfReceiverTest {
         // Inject the entity. This will trigger auto-open in the background.
         injectSendTabToSelfEntity(guid, "https://www.example.com", "Example", deviceName, now);
 
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is opened in the background (we now have 2 tabs).
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
@@ -547,7 +550,7 @@ public class SendTabToSelfReceiverTest {
         // Inject the entity. This will trigger auto-open in the background.
         injectSendTabToSelfEntity(guid, "https://www.example.com", "Example", deviceName, now);
 
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is opened in the background (we now have 2 tabs).
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
@@ -595,7 +598,7 @@ public class SendTabToSelfReceiverTest {
                 "Example",
                 "Example Phone",
                 now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is auto-opened immediately (because Chrome is in foreground, even if
         // in switcher).
@@ -673,7 +676,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify tab count is now 3.
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 3, 0);
@@ -715,7 +718,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is NOT opened (still 1 tab) because app is in background.
         TabUiTestHelper.verifyTabModelTabCount(activity, 1, 0);
@@ -755,7 +758,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
         TabModel tabModel = mCtaTestRule.getActivity().getTabModelSelector().getModel(false);
@@ -795,7 +798,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example.com", "Example", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
         TabModel tabModel = mCtaTestRule.getActivity().getTabModelSelector().getModel(false);
@@ -868,7 +871,7 @@ public class SendTabToSelfReceiverTest {
                             "Example Phone 2",
                             now + 1000);
                 });
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 3, 0);
 
@@ -917,7 +920,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example1.com", "Example 1", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is opened in the background (total 2 tabs).
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
@@ -976,7 +979,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example1.com", "Example 1", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is opened in the background (total 2 tabs).
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
@@ -1031,7 +1034,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example1.com", "Example 1", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is opened in the background (total 2 tabs).
         TabUiTestHelper.verifyTabModelTabCount(mCtaTestRule.getActivity(), 2, 0);
@@ -1077,7 +1080,7 @@ public class SendTabToSelfReceiverTest {
         long now = getCurrentTimeSinceWindowsEpochMicros();
         injectSendTabToSelfEntity(
                 "stts_test_guid", "https://www.example1.com", "Example 1", "Example Phone", now);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify that the tab is opened in the background (total 2 tabs).
         ChromeTabbedActivity activity = mCtaTestRule.getActivity();

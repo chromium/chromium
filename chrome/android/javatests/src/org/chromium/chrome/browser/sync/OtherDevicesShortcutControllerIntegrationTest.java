@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.send_tab_to_self.OtherDevicesShortcutController;
 import org.chromium.chrome.browser.share.send_tab_to_self.OtherDevicesShortcutControllerFactory;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
@@ -87,18 +88,19 @@ public class OtherDevicesShortcutControllerIntegrationTest {
     private static final String REMOTE_NAME = "Remote Laptop";
 
     private ShortcutManager mShortcutManager;
+    private Profile mProfile;
 
     @Before
     public void setUp() {
         mCtaTestRule.startOnBlankPage();
+        mProfile = mCtaTestRule.getProfile(/* incognito= */ false);
         mSyncTestRule.setUpAccountAndEnableHistorySync();
         mShortcutManager =
                 ContextUtils.getApplicationContext().getSystemService(ShortcutManager.class);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    OtherDevicesShortcutControllerFactory.getForProfile(
-                            mCtaTestRule.getProfile(false));
+                    OtherDevicesShortcutControllerFactory.getForProfile(mProfile);
                 });
     }
 
@@ -240,7 +242,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
         // Setup: Inject a too-old DeviceInfo.
         final long fifteenDaysAgo = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(15);
         injectDeviceInfo(REMOTE_GUID, REMOTE_NAME, fifteenDaysAgo);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify no shortcuts are created since the DeviceInfo is too old.
         ThreadUtils.runOnUiThreadBlocking(
@@ -255,7 +257,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
 
         // Inject a foreign session for the same device (which will have modification time = Now).
         injectSession(REMOTE_GUID, REMOTE_NAME, "https://www.example.com");
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify the device is now considered active.
         CriteriaHelper.pollInstrumentationThread(
@@ -288,7 +290,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
 
         // Update the DeviceInfo entity. This should update the shortcut too.
         injectDeviceInfo(REMOTE_GUID, "New Name", System.currentTimeMillis());
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
                     List<ShortcutInfo> shortcuts = getSttsShortcuts();
@@ -301,7 +303,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
 
         // Delete the device info. This should remove the shortcut.
         Assert.assertTrue(deleteServerDeviceInfo(REMOTE_GUID));
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
                     Criteria.checkThat(getSttsShortcuts().isEmpty(), Matchers.is(true));
@@ -321,7 +323,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
         injectDeviceInfo("guid_A", "Laptop A", threeDaysAgo);
         injectDeviceInfo("guid_B", "Laptop B", twoDaysAgo);
         injectDeviceInfo("guid_C", "Laptop C", oneDayAgo);
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify shortcuts are created for C and B (the two most recent devices) in rank order.
         CriteriaHelper.pollInstrumentationThread(
@@ -333,7 +335,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
         // Inject a session for the oldest device A (making it active *now*). The shortcuts should
         // get updated to A and C (dropping B, which is now the oldest).
         injectSession("guid_A", "Laptop A", "https://www.example.com");
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
         CriteriaHelper.pollInstrumentationThread(
                 () -> {
                     List<String> guids = getSttsShortcutGuidsInRankOrder();
@@ -347,7 +349,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
     public void testDirectShareShortcutSendsTab() {
         // Setup: Inject a target device.
         injectDeviceInfo(REMOTE_GUID, REMOTE_NAME, System.currentTimeMillis());
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify a shortcut is created.
         CriteriaHelper.pollInstrumentationThread(
@@ -402,7 +404,7 @@ public class OtherDevicesShortcutControllerIntegrationTest {
     public void testLauncherShortcutOpensRecentTabs() {
         // Setup: Inject a target device.
         injectDeviceInfo(REMOTE_GUID, REMOTE_NAME, System.currentTimeMillis());
-        SyncTestUtil.triggerSyncAndWaitForCompletion();
+        SyncTestUtil.triggerSyncAndWaitForCompletion(mProfile);
 
         // Verify a shortcut is created.
         CriteriaHelper.pollInstrumentationThread(
