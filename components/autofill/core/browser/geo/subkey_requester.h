@@ -15,7 +15,7 @@
 #include "third_party/libaddressinput/chromium/chrome_address_validator.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace autofill {
@@ -81,7 +81,7 @@ class SubKeyRequester : public LoadRulesListener {
   // get the subkeys, when the rules are loaded.
   void StartRegionSubKeysRequest(const std::string& region_code,
                                  int32_t jtimeout_seconds,
-                                 const jni_zero::JavaRef<jobject>& jdelegate);
+                                 jni_zero::JavaRef<jobject> jdelegate);
 #endif  // BUILDFLAG(IS_ANDROID)
 
  private:

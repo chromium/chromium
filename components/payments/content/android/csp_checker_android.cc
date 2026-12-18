@@ -11,8 +11,7 @@
 
 namespace payments {
 
-CSPCheckerAndroid::CSPCheckerAndroid(
-    const base::android::JavaRef<jobject>& jbridge)
+CSPCheckerAndroid::CSPCheckerAndroid(jni_zero::JavaRef<jobject> jbridge)
     : jbridge_(jbridge) {}
 
 CSPCheckerAndroid::~CSPCheckerAndroid() = default;
@@ -71,7 +70,7 @@ void CSPCheckerAndroid::AllowConnectToSource(
 // A static free function declared in and invoked directly from Java.
 static int64_t JNI_CSPCheckerBridge_CreateNativeCSPChecker(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbridge) {
+    jni_zero::JavaRef<jobject> jbridge) {
   return reinterpret_cast<intptr_t>(new CSPCheckerAndroid(jbridge));
 }
 

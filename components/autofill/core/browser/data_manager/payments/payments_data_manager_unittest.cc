@@ -80,7 +80,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
-#include "base/android/scoped_java_ref.h"
 #endif
 
 namespace autofill {

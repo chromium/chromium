@@ -14,7 +14,9 @@
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/autofill/android/main_autofill_jni_headers/FillingProductBridge_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 

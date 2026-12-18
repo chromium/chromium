@@ -30,9 +30,8 @@ bool TestAddressNormalizer::NormalizeAddressSync(AutofillProfile* profile) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
-TestAddressNormalizer::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>();
+jni_zero::ScopedJavaLocalRef<jobject> TestAddressNormalizer::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<jobject>();
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

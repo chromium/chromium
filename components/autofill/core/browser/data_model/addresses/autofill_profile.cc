@@ -66,9 +66,11 @@
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -188,10 +190,9 @@ void GetFieldsForDistinguishingProfiles(
 // foundation. In case that the `existing_profile` is invalid, an empty profile
 // with a unique identifier (GUID) corresponding to the Java profile
 // (`jprofile`) is initialized.
-AutofillProfile CreateStarterProfile(
-    const base::android::JavaRef<jobject>& jprofile,
-    JNIEnv* env,
-    const AutofillProfile* existing_profile) {
+AutofillProfile CreateStarterProfile(jni_zero::JavaRef<jobject> jprofile,
+                                     JNIEnv* env,
+                                     const AutofillProfile* existing_profile) {
   std::string guid = Java_AutofillProfile_getGUID(env, jprofile);
   if (!existing_profile) {
     AutofillProfile::RecordType record_type =
@@ -299,10 +300,10 @@ AutofillProfile& AutofillProfile::operator=(const AutofillProfile& profile) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> AutofillProfile::CreateJavaObject()
+jni_zero::ScopedJavaLocalRef<jobject> AutofillProfile::CreateJavaObject()
     const {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> jprofile =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> jprofile =
       Java_AutofillProfile_Constructor(
           env, guid(), std::to_underlying(record_type()), language_code());
 
@@ -316,10 +317,10 @@ base::android::ScopedJavaLocalRef<jobject> AutofillProfile::CreateJavaObject()
 
 // static
 AutofillProfile AutofillProfile::CreateFromJavaObject(
-    const base::android::JavaRef<jobject>& jprofile,
+    jni_zero::JavaRef<jobject> jprofile,
     const AutofillProfile* existing_profile,
     const base::i18n::LanguageTag& app_locale) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   AutofillProfile profile =
       CreateStarterProfile(jprofile, env, existing_profile);
 

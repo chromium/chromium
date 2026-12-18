@@ -5,9 +5,9 @@
 #ifndef COMPONENTS_PAYMENTS_CONTENT_ANDROID_JOURNEY_LOGGER_ANDROID_H_
 #define COMPONENTS_PAYMENTS_CONTENT_ANDROID_JOURNEY_LOGGER_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "components/payments/core/journey_logger.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments {
 
@@ -42,9 +42,8 @@ class JourneyLoggerAndroid {
                                bool requested_email,
                                bool requested_phone,
                                bool requested_name);
-  void SetRequestedPaymentMethods(
-      JNIEnv* env,
-      const base::android::JavaRef<jintArray>& jmethods);
+  void SetRequestedPaymentMethods(JNIEnv* env,
+                                  jni_zero::JavaRef<jintArray> jmethods);
   void SetCompleted(JNIEnv* env);
   void SetAborted(JNIEnv* env, int32_t jreason);
   void SetNotShown(JNIEnv* env, int32_t jreason);

@@ -8,12 +8,12 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "components/webauthn/android/cred_man_support.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webauthn/android/jni_headers/CredManSupportProvider_jni.h"
@@ -110,7 +110,7 @@ WebAuthnCredManDelegate::CredManEnabledMode
 WebAuthnCredManDelegate::CredManMode() {
   if (!cred_man_support_.has_value()) {
     cred_man_support_ = Java_CredManSupportProvider_getCredManSupport(
-        base::android::AttachCurrentThread());
+        jni_zero::AttachCurrentThread());
   }
   switch (cred_man_support_.value()) {
     case CredManSupport::NOT_EVALUATED:

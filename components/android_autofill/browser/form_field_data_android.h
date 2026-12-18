@@ -10,11 +10,11 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ref.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -60,7 +60,7 @@ class FormFieldDataAndroid {
 
   virtual ~FormFieldDataAndroid();
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaPeer();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaPeer();
   void UpdateFromJava();
   void OnFormFieldDidChange(std::u16string_view value);
 

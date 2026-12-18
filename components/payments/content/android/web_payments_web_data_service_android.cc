@@ -24,7 +24,7 @@ namespace payments {
 
 WebPaymentsWebDataServiceAndroid::WebPaymentsWebDataServiceAndroid(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
+    jni_zero::JavaRef<jobject> obj,
     content::WebContents* web_contents)
     : web_contents_(web_contents->GetWeakPtr()), weak_java_obj_(env, obj) {}
 
@@ -36,8 +36,8 @@ void WebPaymentsWebDataServiceAndroid::Destroy(JNIEnv* env) {
 
 void WebPaymentsWebDataServiceAndroid::AddPaymentMethodManifest(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jmethod_name,
-    const base::android::JavaRef<jobjectArray>& japps_package_names) {
+    jni_zero::JavaRef<jstring> jmethod_name,
+    jni_zero::JavaRef<jobjectArray> japps_package_names) {
   std::vector<std::string> apps_package_names;
   base::android::AppendJavaStringArrayToStringVector(env, japps_package_names,
                                                      &apps_package_names);
@@ -55,9 +55,8 @@ void WebPaymentsWebDataServiceAndroid::AddPaymentMethodManifest(
 
 void WebPaymentsWebDataServiceAndroid::AddPaymentWebAppManifest(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jmethod_name,
-    const base::android::JavaRef<JArray<JWebAppManifestSection>>&
-        jmanifest_sections) {
+    jni_zero::JavaRef<jstring> jmethod_name,
+    jni_zero::JavaRef<JArray<JWebAppManifestSection>> jmanifest_sections) {
   scoped_refptr<payments::WebPaymentsWebDataService> web_data_service =
       GetWebPaymentsWebDataService();
   if (web_data_service == nullptr) {
@@ -74,10 +73,9 @@ void WebPaymentsWebDataServiceAndroid::AddPaymentWebAppManifest(
     section.min_version = static_cast<int64_t>(
         WebPaymentsWebDataServiceJni::getMinVersionFromSection(env, jsection));
 
-    base::android::ScopedJavaLocalRef<JArray<JArray<int8_t>>>
-        jsection_fingerprints(
-            WebPaymentsWebDataServiceJni::getFingerprintsFromSection(env,
-                                                                     jsection));
+    jni_zero::ScopedJavaLocalRef<JArray<JArray<int8_t>>> jsection_fingerprints(
+        WebPaymentsWebDataServiceJni::getFingerprintsFromSection(env,
+                                                                 jsection));
     for (auto jfingerprint : jsection_fingerprints.CreateView(env)) {
       auto jfingerprint_view = jfingerprint.CreateViewCritical(env);
       section.fingerprints.emplace_back(jfingerprint_view.begin(),
@@ -94,8 +92,8 @@ void WebPaymentsWebDataServiceAndroid::AddPaymentWebAppManifest(
 
 bool WebPaymentsWebDataServiceAndroid::GetPaymentMethodManifest(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jmethod_name,
-    const base::android::JavaRef<jobject>& jcallback) {
+    jni_zero::JavaRef<jstring> jmethod_name,
+    jni_zero::JavaRef<jobject> jcallback) {
   CHECK(jcallback);
   scoped_refptr<payments::WebPaymentsWebDataService> web_data_service =
       GetWebPaymentsWebDataService();
@@ -108,16 +106,16 @@ bool WebPaymentsWebDataServiceAndroid::GetPaymentMethodManifest(
       base::BindOnce(
           &WebPaymentsWebDataServiceAndroid::OnPaymentMethodManifestRequestDone,
           weak_ptr_factory_.GetWeakPtr(),
-          base::android::ScopedJavaGlobalRef<jobject>(env, jcallback)));
+          jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback)));
 
   return true;
 }
 
 bool WebPaymentsWebDataServiceAndroid::GetPaymentWebAppManifest(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jmethod_name,
-    const base::android::JavaRef<jstring>& japp_package_name,
-    const base::android::JavaRef<jobject>& jcallback) {
+    jni_zero::JavaRef<jstring> jmethod_name,
+    jni_zero::JavaRef<jstring> japp_package_name,
+    jni_zero::JavaRef<jobject> jcallback) {
   DCHECK(jcallback);
   scoped_refptr<payments::WebPaymentsWebDataService> web_data_service =
       GetWebPaymentsWebDataService();
@@ -131,20 +129,20 @@ bool WebPaymentsWebDataServiceAndroid::GetPaymentWebAppManifest(
       base::BindOnce(
           &WebPaymentsWebDataServiceAndroid::OnWebAppManifestRequestDone,
           weak_ptr_factory_.GetWeakPtr(),
-          base::android::ScopedJavaGlobalRef<jobject>(env, jcallback)));
+          jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback)));
 
   return true;
 }
 
 void WebPaymentsWebDataServiceAndroid::OnWebAppManifestRequestDone(
-    base::android::ScopedJavaGlobalRef<jobject> jcallback,
+    jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
     WebDataServiceBase::Handle h,
     std::unique_ptr<WDTypedResult> result) {
   if (!result) {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (weak_java_obj_.get(env).is_null()) {
     return;
   }
@@ -156,7 +154,7 @@ void WebPaymentsWebDataServiceAndroid::OnWebAppManifestRequestDone(
   const std::vector<WebAppManifestSection>* manifest =
       &(typed_result->GetValue());
 
-  base::android::ScopedJavaLocalRef<jobjectArray> jmanifest =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> jmanifest =
       Java_WebPaymentsWebDataService_createManifest(env, manifest->size());
 
   for (size_t i = 0; i < manifest->size(); ++i) {
@@ -184,14 +182,14 @@ void WebPaymentsWebDataServiceAndroid::OnWebAppManifestRequestDone(
 }
 
 void WebPaymentsWebDataServiceAndroid::OnPaymentMethodManifestRequestDone(
-    base::android::ScopedJavaGlobalRef<jobject> jcallback,
+    jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
     WebDataServiceBase::Handle h,
     std::unique_ptr<WDTypedResult> result) {
   if (!result) {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (weak_java_obj_.get(env).is_null()) {
     return;
   }
@@ -208,8 +206,8 @@ void WebPaymentsWebDataServiceAndroid::OnPaymentMethodManifestRequestDone(
 
 static int64_t JNI_WebPaymentsWebDataService_Init(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj,
-    const base::android::JavaRef<jobject>& jweb_contents) {
+    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<jobject> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {
     return 0;

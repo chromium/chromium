@@ -6,19 +6,20 @@
 #define COMPONENTS_PAYMENTS_CONTENT_ANDROID_CSP_CHECKER_ANDROID_H_
 
 #include <jni.h>
+
 #include <map>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "components/payments/core/csp_checker.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments {
 
 // Forwarding calls to a Java implementation.
 class CSPCheckerAndroid : public CSPChecker {
  public:
-  explicit CSPCheckerAndroid(const base::android::JavaRef<jobject>& jbridge);
+  explicit CSPCheckerAndroid(jni_zero::JavaRef<jobject> jbridge);
   ~CSPCheckerAndroid() override;
 
   CSPCheckerAndroid(const CSPCheckerAndroid&) = delete;
@@ -42,7 +43,7 @@ class CSPCheckerAndroid : public CSPChecker {
       bool did_follow_redirect,
       base::OnceCallback<void(bool)> result_callback) override;
 
-  base::android::ScopedJavaGlobalRef<jobject> jbridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jbridge_;
   std::map<int, base::OnceCallback<void(bool)>> result_callbacks_;
   int callback_counter_ = 0;
 

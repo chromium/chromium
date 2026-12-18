@@ -43,8 +43,9 @@
 
 #if BUILDFLAG(IS_ANDROID)
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/autofill/android/main_autofill_jni_headers/AutofillProfile_jni.h"
 
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -2498,7 +2499,7 @@ TEST_F(AutofillProfileTest, ProfilesMerge_InvalidCountryCode) {
 TEST_F(AutofillProfileTest, JavaObjectConversion_ExistingProfile) {
   const AutofillProfile profile =
       test::GetFullProfile(AddressCountryCode("DE"));
-  const base::android::ScopedJavaLocalRef<jobject> jprofile =
+  const jni_zero::ScopedJavaLocalRef<jobject> jprofile =
       profile.CreateJavaObject();
   ASSERT_TRUE(jprofile);
 
@@ -2517,7 +2518,7 @@ TEST_F(AutofillProfileTest, JavaObjectConversion_ExistingProfile) {
 TEST_F(AutofillProfileTest, JavaObjectConversion_WithoutExistingProfile) {
   const AutofillProfile profile =
       test::GetFullProfile(AddressCountryCode("DE"));
-  const base::android::ScopedJavaLocalRef<jobject> jprofile =
+  const jni_zero::ScopedJavaLocalRef<jobject> jprofile =
       profile.CreateJavaObject();
   ASSERT_TRUE(jprofile);
 
@@ -2547,10 +2548,10 @@ TEST_F(AutofillProfileTest, JavaObjectConversion_WithoutExistingProfile) {
 
 // Tests that `AutofillProfile.getInfo()` returns `GetRawInfo()` in Java.
 TEST_F(AutofillProfileTest, JavaObjectConversion_getInfo) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const AutofillProfile profile =
       test::GetFullProfile(AddressCountryCode("DE"));
-  const base::android::ScopedJavaLocalRef<jobject> jprofile =
+  const jni_zero::ScopedJavaLocalRef<jobject> jprofile =
       profile.CreateJavaObject();
   ASSERT_TRUE(jprofile);
 
@@ -2566,10 +2567,10 @@ TEST_F(AutofillProfileTest, JavaObjectConversion_getInfo) {
 
 TEST_F(AutofillProfileTest,
        JavaObjectConversion_PropagateModificationsFromJava) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const AutofillProfile profile =
       test::GetFullProfile(AddressCountryCode("DE"));
-  const base::android::ScopedJavaLocalRef<jobject> jprofile =
+  const jni_zero::ScopedJavaLocalRef<jobject> jprofile =
       profile.CreateJavaObject();
   ASSERT_TRUE(jprofile);
 

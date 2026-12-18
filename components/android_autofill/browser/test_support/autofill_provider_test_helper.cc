@@ -20,6 +20,7 @@
 #include "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/android_autofill/browser/test_support/jni_headers/AutofillProviderTestHelper_jni.h"
@@ -42,7 +43,7 @@ AutofillManager* GetAutofillManager(content::WebContents* web_contents,
 }
 
 AutofillManager* ToMainFrameAutofillManager(
-    const base::android::JavaRef<jobject>& jweb_contents) {
+    jni_zero::JavaRef<jobject> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents);
@@ -51,7 +52,7 @@ AutofillManager* ToMainFrameAutofillManager(
 
 std::vector<std::u16string> ToFieldIds(
     JNIEnv* env,
-    const base::android::JavaRef<JArray<jstring>>& jfield_ids) {
+    jni_zero::JavaRef<JArray<jstring>> jfield_ids) {
   std::vector<std::u16string> field_ids;
   for (int32_t i = 0; i < jfield_ids.GetLength(env); ++i) {
     field_ids.push_back(jfield_ids.GetAs<std::u16string>(env, i));
@@ -87,7 +88,7 @@ const FormStructure* FindFormWithFieldIds(
 // AutofillManager has not parsed a form with all `field_ids` yet. Callers are
 // expected to retry until this returns true.
 bool SimulateServerResponse(
-    const base::android::JavaRef<jobject>& jweb_contents,
+    jni_zero::JavaRef<jobject> jweb_contents,
     const std::vector<std::u16string>& field_ids,
     const std::vector<std::vector<FieldType>>& field_predictions) {
   CHECK_EQ(field_ids.size(), field_predictions.size());
@@ -127,9 +128,9 @@ bool SimulateServerResponse(
 static bool
 JNI_AutofillProviderTestHelper_SimulateMainFrameAutofillServerResponseForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
-    const base::android::JavaRef<JArray<jstring>>& jfield_ids,
-    const base::android::JavaRef<JArray<int32_t>>& jfield_types) {
+    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JArray<jstring>> jfield_ids,
+    jni_zero::JavaRef<JArray<int32_t>> jfield_types) {
   std::vector<std::vector<FieldType>> field_predictions =
       base::ToVector(jfield_types.CreateViewCritical(env), [](int32_t type) {
         return std::vector<FieldType>{
@@ -142,12 +143,12 @@ JNI_AutofillProviderTestHelper_SimulateMainFrameAutofillServerResponseForTesting
 static bool
 JNI_AutofillProviderTestHelper_SimulateMainFramePredictionsAutofillServerResponseForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
-    const base::android::JavaRef<JArray<jstring>>& jfield_ids,
-    const base::android::JavaRef<JArray<JArray<int32_t>>>& jfield_types) {
+    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<JArray<jstring>> jfield_ids,
+    jni_zero::JavaRef<JArray<JArray<int32_t>>> jfield_types) {
   std::vector<std::vector<FieldType>> field_predictions;
   for (int32_t i = 0; i < jfield_types.GetLength(env); ++i) {
-    base::android::ScopedJavaLocalRef<JArray<int32_t>> field_types_jarray =
+    jni_zero::ScopedJavaLocalRef<JArray<int32_t>> field_types_jarray =
         jfield_types.Get(env, i);
     field_predictions.push_back(base::ToVector(
         field_types_jarray.CreateViewCritical(env), [](int32_t type) {

@@ -7,10 +7,9 @@
 
 #include <string_view>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/android_autofill/browser/form_field_data_android.h"
 #include "components/android_autofill/browser/form_field_data_android_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -24,7 +23,7 @@ class FormFieldDataAndroidBridgeImpl : public FormFieldDataAndroidBridge {
   ~FormFieldDataAndroidBridgeImpl() override;
 
   // FormFieldDataAndroidBridge:
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaPeer(
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaPeer(
       const FormFieldData& field,
       const FormFieldDataAndroid::FieldTypes& field_types) override;
   void UpdateFieldFromJava(FormFieldData& field) override;
@@ -35,7 +34,7 @@ class FormFieldDataAndroidBridgeImpl : public FormFieldDataAndroidBridge {
 
  private:
   // A weak reference to the java object.
-  JavaObjectWeakGlobalRef java_ref_;
+  jni_zero::ScopedJavaGlobalWeakRef java_ref_;
 };
 
 }  // namespace autofill

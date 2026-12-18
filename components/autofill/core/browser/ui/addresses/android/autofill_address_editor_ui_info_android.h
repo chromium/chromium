@@ -26,7 +26,7 @@ struct COMPONENT_EXPORT(AUTOFILL) AutofillAddressEditorUiInfoAndroid {
 
   static AutofillAddressEditorUiInfoAndroid FromJavaAutofillAddressEditorUIInfo(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_token);
+      jni_zero::JavaRef<jobject> j_token);
 
   AutofillAddressEditorUiInfoAndroid(
       std::string best_language_tag,

@@ -78,9 +78,8 @@ class AndroidAutofillProvider : public AutofillProvider,
   ~AndroidAutofillProvider() override;
 
   // Attach this detached object to `jcaller`.
-  void AttachToJavaAutofillProvider(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jcaller);
+  void AttachToJavaAutofillProvider(JNIEnv* env,
+                                    jni_zero::JavaRef<jobject> jcaller);
 
   // AutofillProvider:
   void OnAskForValuesToFill(
@@ -124,7 +123,7 @@ class AndroidAutofillProvider : public AutofillProvider,
   // AndroidAutofillProviderBridge::Delegate:
   void OnAutofillAvailable() override;
   void OnAcceptDatalistSuggestion(const std::u16string& value) override;
-  void SetAnchorViewRect(const base::android::JavaRef<jobject>& anchor,
+  void SetAnchorViewRect(jni_zero::JavaRef<jobject> anchor,
                          const gfx::RectF& bounds) override;
   void OnShowBottomSheetResult(bool is_shown,
                                bool provided_autofill_structure) override;

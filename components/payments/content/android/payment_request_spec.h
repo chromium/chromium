@@ -11,8 +11,8 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/payments/content/payment_request_spec.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments {
 namespace android {
@@ -38,7 +38,7 @@ class PaymentRequestSpec {
   // PaymentRequestSpec.destroy() has been called.
   static base::WeakPtr<payments::PaymentRequestSpec> FromJavaPaymentRequestSpec(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jpayment_request_spec);
+      jni_zero::JavaRef<jobject> jpayment_request_spec);
 
   // Constructs the Android bridge with the given |spec|.
   explicit PaymentRequestSpec(
@@ -46,12 +46,10 @@ class PaymentRequestSpec {
 
   // Called when the renderer updates the payment details in response to, e.g.,
   // new shipping address.
-  void UpdateWith(JNIEnv* env,
-                  const base::android::JavaRef<jobject>& jdetails_buffer);
+  void UpdateWith(JNIEnv* env, jni_zero::JavaRef<jobject> jdetails_buffer);
 
   // Called when the merchant retries a failed payment.
-  void Retry(JNIEnv* env,
-             const base::android::JavaRef<jobject>& jvalidation_errors_buffer);
+  void Retry(JNIEnv* env, jni_zero::JavaRef<jobject> jvalidation_errors_buffer);
 
   // Recomputes spec based on details.
   void RecomputeSpecForDetails(JNIEnv* env);
@@ -60,14 +58,14 @@ class PaymentRequestSpec {
   bool IsSecurePaymentConfirmationRequested(JNIEnv* env);
 
   // Returns the selected shipping option error.
-  base::android::ScopedJavaLocalRef<jstring> SelectedShippingOptionError(
+  jni_zero::ScopedJavaLocalRef<jstring> SelectedShippingOptionError(
       JNIEnv* env);
 
   // Returns the payment details.
-  base::android::ScopedJavaLocalRef<jbyteArray> GetPaymentDetails(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jbyteArray> GetPaymentDetails(JNIEnv* env);
 
   // Returns the payment options.
-  base::android::ScopedJavaLocalRef<jbyteArray> GetPaymentOptions(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jbyteArray> GetPaymentOptions(JNIEnv* env);
 
   // Returns the method data.
   std::vector<std::vector<uint8_t>> GetMethodData(JNIEnv* env);

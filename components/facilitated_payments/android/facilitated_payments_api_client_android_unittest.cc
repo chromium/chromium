@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -23,6 +22,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 namespace payments::facilitated {
@@ -139,7 +139,7 @@ TEST_F(FacilitatedPaymentsApiClientAndroidTest,
 TEST_F(FacilitatedPaymentsApiClientAndroidTest,
        SpuriousJavaCallbacksDoNotCrash) {
   FacilitatedPaymentsApiClientAndroid apiClient(main_rfh());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   apiClient.OnIsAvailable(env, false);
   apiClient.OnGetClientToken(env, nullptr);

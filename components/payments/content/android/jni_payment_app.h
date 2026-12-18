@@ -9,16 +9,16 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/payments/content/android/jni_headers/JniPaymentApp_shared_jni.h"
 #include "components/payments/content/payment_app.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments {
 
 // Forwarding calls to a PaymentApp. Owned by JniPaymentApp.java.
 class JniPaymentApp : public PaymentApp::Delegate {
  public:
-  static base::android::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<jobject> Create(
       JNIEnv* env,
       std::unique_ptr<PaymentApp> payment_app);
 
@@ -26,13 +26,13 @@ class JniPaymentApp : public PaymentApp::Delegate {
   JniPaymentApp(const JniPaymentApp& other) = delete;
   JniPaymentApp& operator=(const JniPaymentApp& other) = delete;
 
-  base::android::ScopedJavaLocalRef<jobjectArray> GetInstrumentMethodNames(
+  jni_zero::ScopedJavaLocalRef<jobjectArray> GetInstrumentMethodNames(
       JNIEnv* env);
 
   bool IsValidForPaymentMethodData(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& jmethod,
-      const base::android::JavaRef<jobject>& jdata_byte_buffer);
+      jni_zero::JavaRef<jstring> jmethod,
+      jni_zero::JavaRef<jobject> jdata_byte_buffer);
 
   bool HandlesShippingAddress(JNIEnv* env);
 
@@ -46,36 +46,33 @@ class JniPaymentApp : public PaymentApp::Delegate {
 
   bool CanPreselect(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jbyteArray> GetTotalForSpc(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jbyteArray> GetTotalForSpc(JNIEnv* env);
 
-  void InvokePaymentApp(JNIEnv* env,
-                        const base::android::JavaRef<jobject>& jcallback);
+  void InvokePaymentApp(JNIEnv* env, jni_zero::JavaRef<jobject> jcallback);
 
   void UpdateWith(JNIEnv* env,
-                  const base::android::JavaRef<jobject>& jresponse_byte_buffer);
+                  jni_zero::JavaRef<jobject> jresponse_byte_buffer);
 
   void OnPaymentDetailsNotUpdated(JNIEnv* env);
 
   bool IsWaitingForPaymentDetailsUpdate(JNIEnv* env);
 
-  void AbortPaymentApp(JNIEnv* env,
-                       const base::android::JavaRef<jobject>& jcallback);
+  void AbortPaymentApp(JNIEnv* env, jni_zero::JavaRef<jobject> jcallback);
 
-  base::android::ScopedJavaLocalRef<jstring> GetApplicationIdentifierToHide(
+  jni_zero::ScopedJavaLocalRef<jstring> GetApplicationIdentifierToHide(
       JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jobjectArray>
+  jni_zero::ScopedJavaLocalRef<jobjectArray>
   GetApplicationIdentifiersThatHideThisApp(JNIEnv* env);
 
   int64_t GetUkmSourceId(JNIEnv* env);
 
-  void SetPaymentHandlerHost(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jpayment_handler_host);
+  void SetPaymentHandlerHost(JNIEnv* env,
+                             jni_zero::JavaRef<jobject> jpayment_handler_host);
 
-  base::android::ScopedJavaLocalRef<jbyteArray> SetAppSpecificResponseFields(
+  jni_zero::ScopedJavaLocalRef<jbyteArray> SetAppSpecificResponseFields(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jpayment_response);
+      jni_zero::JavaRef<jobject> jpayment_response);
 
   void FreeNativeObjectSoon(JNIEnv* env);
 
@@ -92,7 +89,7 @@ class JniPaymentApp : public PaymentApp::Delegate {
   explicit JniPaymentApp(std::unique_ptr<PaymentApp> payment_app);
 
   std::unique_ptr<PaymentApp> payment_app_;
-  base::android::ScopedJavaGlobalRef<jobject> invoke_callback_;
+  jni_zero::ScopedJavaGlobalRef<jobject> invoke_callback_;
 
   base::WeakPtrFactory<JniPaymentApp> weak_ptr_factory_{this};
 };

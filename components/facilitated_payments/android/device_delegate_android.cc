@@ -8,15 +8,14 @@
 #include <string_view>
 
 #include "base/android/application_status_listener.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "components/facilitated_payments/android/facilitated_payments_app_info_list_android.h"
 #include "components/facilitated_payments/core/browser/facilitated_payments_app_info_list.h"
 #include "components/facilitated_payments/core/metrics/facilitated_payments_metrics.h"
 #include "components/facilitated_payments/core/validation/payment_link_validator.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -74,8 +73,8 @@ void DeviceDelegateAndroid::OnApplicationStateChanged(
 
 std::unique_ptr<FacilitatedPaymentsAppInfoList>
 DeviceDelegateAndroid::GetSupportedPaymentApps(const GURL& payment_link_url) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobjectArray> raw_array =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobjectArray> raw_array =
       Java_DeviceDelegate_getSupportedPaymentApps(
           env, url::GURLAndroid::FromNativeGURL(env, payment_link_url),
           web_contents_->GetTopLevelNativeWindow()->GetJavaObject());
@@ -87,7 +86,7 @@ bool DeviceDelegateAndroid::InvokePaymentApp(std::string_view package_name,
                                              std::string_view activity_name,
                                              const GURL& payment_link_url) {
   PaymentLinkValidator validator;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_DeviceDelegate_invokePaymentApp(
       env, base::android::ConvertUTF8ToJavaString(env, package_name),
       base::android::ConvertUTF8ToJavaString(env, activity_name),
@@ -102,7 +101,7 @@ bool DeviceDelegateAndroid::IsPixSupportAvailableViaGboard() const {
       !web_contents_->GetNativeView()->GetWindowAndroid()) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_DeviceDelegate_isPixSupportAvailableViaGboard(
       env, web_contents_->GetTopLevelNativeWindow()->GetJavaObject());
 }

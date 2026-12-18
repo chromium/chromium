@@ -4,10 +4,10 @@
 
 #include "components/one_time_tokens/android/backend/sms/android_sms_otp_fetch_dispatcher_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/ptr_util.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/one_time_tokens/android/backend/sms/jni_headers/AndroidSmsOtpFetchDispatcherBridge_jni.h"
@@ -31,10 +31,10 @@ AndroidSmsOtpFetchDispatcherBridge::~AndroidSmsOtpFetchDispatcherBridge() {
 }
 
 bool AndroidSmsOtpFetchDispatcherBridge::Init(
-    base::android::ScopedJavaGlobalRef<jobject> receiver_bridge) {
+    jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   java_object_ = Java_AndroidSmsOtpFetchDispatcherBridge_create(
-      base::android::AttachCurrentThread(), receiver_bridge);
+      jni_zero::AttachCurrentThread(), receiver_bridge);
   return !java_object_.is_null();
 }
 
@@ -42,7 +42,7 @@ void AndroidSmsOtpFetchDispatcherBridge::RetrieveSmsOtp() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   CHECK(!java_object_.is_null());
   Java_AndroidSmsOtpFetchDispatcherBridge_retrieveSmsOtp(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
 }  // namespace one_time_tokens

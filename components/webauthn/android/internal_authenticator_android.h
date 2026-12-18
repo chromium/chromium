@@ -11,10 +11,10 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/webauthn/core/browser/internal_authenticator.h"
 #include "content/public/browser/global_routing_id.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace url {
 class Origin;
@@ -62,14 +62,12 @@ class InternalAuthenticatorAndroid : public webauthn::InternalAuthenticator {
   void Cancel() override;
   content::RenderFrameHost* GetRenderFrameHost() override;
 
-  void InvokeMakeCredentialResponse(
-      JNIEnv* env,
-      int32_t status,
-      const base::android::JavaRef<jobject>& byte_buffer);
-  void InvokeGetAssertionResponse(
-      JNIEnv* env,
-      int32_t status,
-      const base::android::JavaRef<jobject>& byte_buffer);
+  void InvokeMakeCredentialResponse(JNIEnv* env,
+                                    int32_t status,
+                                    jni_zero::JavaRef<jobject> byte_buffer);
+  void InvokeGetAssertionResponse(JNIEnv* env,
+                                  int32_t status,
+                                  jni_zero::JavaRef<jobject> byte_buffer);
   void InvokeIsUserVerifyingPlatformAuthenticatorAvailableResponse(
       JNIEnv* env,
       bool is_uvpaa);
@@ -81,10 +79,10 @@ class InternalAuthenticatorAndroid : public webauthn::InternalAuthenticator {
   // Returns the associated AuthenticatorImpl Java object. Initializes new
   // instance if not done so already in order to avoid possibility of any null
   // pointer issues.
-  const base::android::JavaRef<jobject>& GetJavaObject();
+  const jni_zero::JavaRef<jobject>& GetJavaObject();
 
   const content::GlobalRenderFrameHostId render_frame_host_id_;
-  base::android::ScopedJavaGlobalRef<jobject> java_internal_authenticator_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_internal_authenticator_ref_;
   blink::mojom::Authenticator::MakeCredentialCallback
       make_credential_response_callback_;
   GetAssertionCallback get_assertion_response_callback_;

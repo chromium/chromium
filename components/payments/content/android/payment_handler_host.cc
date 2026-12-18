@@ -4,7 +4,6 @@
 
 #include "components/payments/content/android/payment_handler_host.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
@@ -21,8 +20,8 @@ namespace android {
 // static
 static jni_zero::JniUniquePtr<PaymentHandlerHost> JNI_PaymentHandlerHost_Init(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& web_contents,
-    const base::android::JavaRef<jobject>& listener) {
+    jni_zero::JavaRef<jobject> web_contents,
+    jni_zero::JavaRef<jobject> listener) {
   return jni_zero::MakeUnique<PaymentHandlerHost>(web_contents, listener);
 }
 
@@ -30,14 +29,13 @@ static jni_zero::JniUniquePtr<PaymentHandlerHost> JNI_PaymentHandlerHost_Init(
 base::WeakPtr<payments::PaymentHandlerHost>
 PaymentHandlerHost::FromJavaPaymentHandlerHost(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& payment_handler_host) {
+    jni_zero::JavaRef<jobject> payment_handler_host) {
   return Java_PaymentHandlerHost_getNativeBridge(env, payment_handler_host)
       ->payment_handler_host_.AsWeakPtr();
 }
 
-PaymentHandlerHost::PaymentHandlerHost(
-    const base::android::JavaRef<jobject>& web_contents,
-    const base::android::JavaRef<jobject>& listener)
+PaymentHandlerHost::PaymentHandlerHost(jni_zero::JavaRef<jobject> web_contents,
+                                       jni_zero::JavaRef<jobject> listener)
     : listener_(listener),
       payment_handler_host_(
           content::WebContents::FromJavaWebContents(web_contents),
@@ -51,7 +49,7 @@ bool PaymentHandlerHost::IsWaitingForPaymentDetailsUpdate(JNIEnv* env) const {
 
 void PaymentHandlerHost::UpdateWith(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& response_buffer) {
+    jni_zero::JavaRef<jobject> response_buffer) {
   mojom::PaymentRequestDetailsUpdatePtr response;
   auto span = base::android::JavaByteBufferToSpan(env, response_buffer);
   bool success = mojom::PaymentRequestDetailsUpdate::Deserialize(

@@ -8,7 +8,6 @@
 #include <jni.h>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/notreached.h"
 #include "components/autofill/core/browser/data_model/payments/iban.h"
 #include "third_party/jni_zero/jni_zero.h"

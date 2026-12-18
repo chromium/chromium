@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "components/back_forward_cache/back_forward_cache_disable.h"
 #include "components/back_forward_cache/disabled_reason_id.h"
 #include "components/payments/content/payment_request_web_contents_manager.h"
@@ -11,6 +10,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/payments/content/android/jni_headers/PaymentRequestWebContentsData_jni.h"
@@ -21,7 +21,7 @@ namespace android {
 // static
 static bool JNI_PaymentRequestWebContentsData_HadActivationlessShow(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents) {
+    jni_zero::JavaRef<jobject> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents);
@@ -34,7 +34,7 @@ static bool JNI_PaymentRequestWebContentsData_HadActivationlessShow(
 // static
 static void JNI_PaymentRequestWebContentsData_RecordActivationlessShow(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents) {
+    jni_zero::JavaRef<jobject> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents);
@@ -46,7 +46,7 @@ static void JNI_PaymentRequestWebContentsData_RecordActivationlessShow(
 // static
 static int32_t JNI_PaymentRequestWebContentsData_GetSPCTransactionMode(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents) {
+    jni_zero::JavaRef<jobject> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   CHECK(web_contents);

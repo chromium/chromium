@@ -6,8 +6,8 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments::facilitated {
 
@@ -19,7 +19,7 @@ TEST_F(SecurePayloadAndroidJniTest, SecurePayloadJavaObjectCreated) {
   secure_payload.secure_data.emplace_back(1, "value_1");
   secure_payload.secure_data.emplace_back(2, "value_2");
 
-  base::android::ScopedJavaLocalRef<jobject> java_secure_payload =
+  jni_zero::ScopedJavaLocalRef<jobject> java_secure_payload =
       ConvertSecurePayloadToJavaObject(std::move(secure_payload));
 
   // Verify that the java object is created.

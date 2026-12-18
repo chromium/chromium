@@ -9,7 +9,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -22,6 +21,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -112,7 +112,7 @@ void ShowPaymentHandlerWindow(const GURL& url,
   //   BrowserContext.
   content::WebContents* payment_handler_web_contents =
       Java_PaymentRequestService_openPaymentHandlerWindowWithPreferredHeight(
-          base::android::AttachCurrentThread(), url, preferred_height);
+          jni_zero::AttachCurrentThread(), url, preferred_height);
   if (!payment_handler_web_contents) {
     std::move(callback).Run(false, 0, 0);
     return;

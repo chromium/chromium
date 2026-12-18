@@ -4,25 +4,25 @@
 
 #include "components/facilitated_payments/android/facilitated_payments_app_info_list_android.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments::facilitated {
 
 FacilitatedPaymentsAppInfoListAndroid::FacilitatedPaymentsAppInfoListAndroid(
-    base::android::ScopedJavaLocalRef<jobjectArray> apps)
+    jni_zero::ScopedJavaLocalRef<jobjectArray> apps)
     : apps_(std::move(apps)) {}
 
 FacilitatedPaymentsAppInfoListAndroid::
     ~FacilitatedPaymentsAppInfoListAndroid() = default;
 
 size_t FacilitatedPaymentsAppInfoListAndroid::Size() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // `GetArrayLength()` returns a signed integer that is always non-negative, so
   // static-casting it to an unsigned integer is safe.
   return static_cast<size_t>(env->GetArrayLength(apps_.obj()));
 }
 
-const base::android::ScopedJavaLocalRef<jobjectArray>&
+const jni_zero::ScopedJavaLocalRef<jobjectArray>&
 FacilitatedPaymentsAppInfoListAndroid::GetJavaArray() const {
   return apps_;
 }

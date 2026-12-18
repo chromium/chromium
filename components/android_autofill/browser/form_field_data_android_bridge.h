@@ -7,8 +7,8 @@
 
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/android_autofill/browser/form_field_data_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -23,7 +23,7 @@ class FormFieldDataAndroidBridge {
   // Returns the Java `FormFieldData` that this bridge keeps a reference to. If
   // the reference is null or has expired, it creates a new Java
   // `FormFieldData`.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaPeer(
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaPeer(
       const FormFieldData& field,
       const FormFieldDataAndroid::FieldTypes& type_predictions) = 0;
 

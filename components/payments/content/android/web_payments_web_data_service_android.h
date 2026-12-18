@@ -8,8 +8,6 @@
 #include <map>
 #include <memory>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/payments/content/android/jni_headers/WebPaymentsWebDataService_shared_jni.h"
@@ -17,6 +15,7 @@
 #include "components/webdata/common/web_data_results.h"
 #include "components/webdata/common/web_data_service_base.h"
 #include "components/webdata/common/web_data_service_consumer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -29,7 +28,7 @@ namespace payments {
 class WebPaymentsWebDataServiceAndroid {
  public:
   WebPaymentsWebDataServiceAndroid(JNIEnv* env,
-                                   const jni_zero::JavaRef<jobject>& obj,
+                                   jni_zero::JavaRef<jobject> obj,
                                    content::WebContents* web_contents);
 
   WebPaymentsWebDataServiceAndroid(const WebPaymentsWebDataServiceAndroid&) =
@@ -46,39 +45,36 @@ class WebPaymentsWebDataServiceAndroid {
   // cache.
   void AddPaymentMethodManifest(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& jmethod_name,
-      const base::android::JavaRef<jobjectArray>& japp_package_names);
+      jni_zero::JavaRef<jstring> jmethod_name,
+      jni_zero::JavaRef<jobjectArray> japp_package_names);
 
   // Adds the web app |jmanifest_sections| for |jmethod_name|.
   void AddPaymentWebAppManifest(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& jmethod_name,
-      const base::android::JavaRef<JArray<JWebAppManifestSection>>&
-          jmanifest_sections);
+      jni_zero::JavaRef<jstring> jmethod_name,
+      jni_zero::JavaRef<JArray<JWebAppManifestSection>> jmanifest_sections);
 
   // Gets the payment |jmethod_name|'s manifest asynchronously from the web data
   // service. Return true if the result will be returned through |jcallback|.
-  bool GetPaymentMethodManifest(
-      JNIEnv* env,
-      const base::android::JavaRef<jstring>& jmethod_name,
-      const base::android::JavaRef<jobject>& jcallback);
+  bool GetPaymentMethodManifest(JNIEnv* env,
+                                jni_zero::JavaRef<jstring> jmethod_name,
+                                jni_zero::JavaRef<jobject> jcallback);
 
   // Gets the payment |japp_package_name|'s manifest for |jmethod_name|
   // asynchronously from the web data service. Return true if the result will be
   // returned through |jcallback|.
-  bool GetPaymentWebAppManifest(
-      JNIEnv* env,
-      const base::android::JavaRef<jstring>& jmethod_name,
-      const base::android::JavaRef<jstring>& japp_package_name,
-      const base::android::JavaRef<jobject>& jcallback);
+  bool GetPaymentWebAppManifest(JNIEnv* env,
+                                jni_zero::JavaRef<jstring> jmethod_name,
+                                jni_zero::JavaRef<jstring> japp_package_name,
+                                jni_zero::JavaRef<jobject> jcallback);
 
  private:
   void OnWebAppManifestRequestDone(
-      base::android::ScopedJavaGlobalRef<jobject> jcallback,
+      jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
       WebDataServiceBase::Handle h,
       std::unique_ptr<WDTypedResult> result);
   void OnPaymentMethodManifestRequestDone(
-      base::android::ScopedJavaGlobalRef<jobject> jcallback,
+      jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
       WebDataServiceBase::Handle h,
       std::unique_ptr<WDTypedResult> result);
   scoped_refptr<WebPaymentsWebDataService> GetWebPaymentsWebDataService();
@@ -86,7 +82,7 @@ class WebPaymentsWebDataServiceAndroid {
   base::WeakPtr<content::WebContents> web_contents_;
 
   // Pointer to the java counterpart.
-  JavaObjectWeakGlobalRef weak_java_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef weak_java_obj_;
 
   base::WeakPtrFactory<WebPaymentsWebDataServiceAndroid> weak_ptr_factory_{
       this};

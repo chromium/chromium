@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "components/payments/core/has_enrolled_instrument_query.h"
+
 #include <map>
 #include <set>
 #include <string>
@@ -9,10 +11,9 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/payments/content/has_enrolled_instrument_query_factory.h"
-#include "components/payments/core/has_enrolled_instrument_query.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -23,10 +24,10 @@ namespace payments {
 // static
 static bool JNI_HasEnrolledInstrumentQuery_CanQuery(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
-    const base::android::JavaRef<jstring>& jtop_level_origin,
-    const base::android::JavaRef<jstring>& jframe_origin,
-    const base::android::JavaRef<jobject>& jquery_map) {
+    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<jstring> jtop_level_origin,
+    jni_zero::JavaRef<jstring> jframe_origin,
+    jni_zero::JavaRef<jobject> jquery_map) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents)
     return false;

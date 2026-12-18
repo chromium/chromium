@@ -7,10 +7,10 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/thread_annotations.h"
 #include "base/threading/thread_checker.h"
 #include "components/one_time_tokens/android/backend/sms/android_sms_otp_fetch_dispatcher_bridge_interface.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace one_time_tokens {
 
@@ -24,8 +24,7 @@ class AndroidSmsOtpFetchDispatcherBridge
   ~AndroidSmsOtpFetchDispatcherBridge() override;
 
   // AndroidSmsOtpFetchDispatcherBridgeInterface:
-  bool Init(
-      base::android::ScopedJavaGlobalRef<jobject> receiver_bridge) override;
+  bool Init(jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) override;
 
   void RetrieveSmsOtp() override;
 
@@ -33,7 +32,7 @@ class AndroidSmsOtpFetchDispatcherBridge
   AndroidSmsOtpFetchDispatcherBridge();
 
   // The Java counterpart to this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_
       GUARDED_BY_CONTEXT(thread_checker_);
 
   // All operations should be called on the same background thread.

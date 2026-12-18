@@ -10,7 +10,6 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -37,6 +36,7 @@
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/payments/payment_app.mojom.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "url/android/gurl_android.h"
 #include "url/origin.h"
@@ -45,20 +45,20 @@
 #include "components/payments/content/android/jni_headers/PaymentAppServiceBridge_jni.h"
 
 namespace {
-using ::base::android::AttachCurrentThread;
 using ::base::android::ConvertJavaStringToUTF8;
 using ::base::android::ConvertUTF8ToJavaString;
-using ::base::android::JavaRef;
-using ::base::android::ScopedJavaGlobalRef;
+using ::jni_zero::AttachCurrentThread;
+using ::jni_zero::JavaRef;
+using ::jni_zero::ScopedJavaGlobalRef;
 using ::payments::mojom::PaymentMethodDataPtr;
 
-void OnCanMakePaymentCalculated(const JavaRef<jobject>& jcallback,
+void OnCanMakePaymentCalculated(JavaRef<jobject> jcallback,
                                 bool can_make_payment) {
   Java_PaymentAppServiceCallback_onCanMakePaymentCalculated(
       AttachCurrentThread(), jcallback, can_make_payment);
 }
 
-void OnPaymentAppCreated(const JavaRef<jobject>& jcallback,
+void OnPaymentAppCreated(JavaRef<jobject> jcallback,
                          std::unique_ptr<payments::PaymentApp> payment_app) {
   JNIEnv* env = AttachCurrentThread();
   Java_PaymentAppServiceCallback_onPaymentAppCreated(
@@ -67,7 +67,7 @@ void OnPaymentAppCreated(const JavaRef<jobject>& jcallback,
 }
 
 void OnPaymentAppCreationError(
-    const JavaRef<jobject>& jcallback,
+    JavaRef<jobject> jcallback,
     const std::string& error_message,
     payments::AppCreationFailureReason error_reason) {
   JNIEnv* env = AttachCurrentThread();
@@ -76,12 +76,12 @@ void OnPaymentAppCreationError(
       static_cast<int32_t>(error_reason));
 }
 
-void OnDoneCreatingPaymentApps(const JavaRef<jobject>& jcallback) {
+void OnDoneCreatingPaymentApps(JavaRef<jobject> jcallback) {
   JNIEnv* env = AttachCurrentThread();
   Java_PaymentAppServiceCallback_onDoneCreatingPaymentApps(env, jcallback);
 }
 
-void SetCanMakePaymentEvenWithoutApps(const JavaRef<jobject>& jcallback) {
+void SetCanMakePaymentEvenWithoutApps(JavaRef<jobject> jcallback) {
   JNIEnv* env = AttachCurrentThread();
   if (!env)
     return;
@@ -89,7 +89,7 @@ void SetCanMakePaymentEvenWithoutApps(const JavaRef<jobject>& jcallback) {
                                                                   jcallback);
 }
 
-void SetOptOutOffered(const JavaRef<jobject>& jcallback) {
+void SetOptOutOffered(JavaRef<jobject> jcallback) {
   JNIEnv* env = AttachCurrentThread();
   if (!env)
     return;
@@ -101,16 +101,16 @@ void SetOptOutOffered(const JavaRef<jobject>& jcallback) {
 /* static */
 static void JNI_PaymentAppServiceBridge_Create(
     JNIEnv* env,
-    const JavaRef<jobject>& jrender_frame_host,
-    const JavaRef<jstring>& jtop_origin,
-    const JavaRef<jobject>& jpayment_request_spec,
-    const JavaRef<jstring>& jtwa_package_name,
+    JavaRef<jobject> jrender_frame_host,
+    JavaRef<jstring> jtop_origin,
+    JavaRef<jobject> jpayment_request_spec,
+    JavaRef<jstring> jtwa_package_name,
     // TODO(crbug.com/40182225): Remove jmay_crawl_for_installable_payment_apps,
     // as it is no longer used.
     bool jmay_crawl_for_installable_payment_apps,
     bool jis_off_the_record,
     int64_t native_csp_checker_android,
-    const JavaRef<jobject>& jcallback) {
+    JavaRef<jobject> jcallback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   auto* render_frame_host =

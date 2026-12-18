@@ -19,14 +19,14 @@ namespace payments {
 namespace {
 
 using ::base::android::ConvertJavaStringToUTF8;
-using ::base::android::JavaRef;
+using ::jni_zero::JavaRef;
 
 }  // namespace
 
 CurrencyFormatterAndroid::CurrencyFormatterAndroid(
     JNIEnv* env,
-    const JavaRef<jstring>& currency_code,
-    const JavaRef<jstring>& locale_name) {
+    JavaRef<jstring> currency_code,
+    JavaRef<jstring> locale_name) {
   currency_formatter_ = std::make_unique<CurrencyFormatter>(
       ConvertJavaStringToUTF8(env, currency_code),
       base::i18n::GetLanguageTagFromString(
@@ -46,15 +46,15 @@ void CurrencyFormatterAndroid::SetMaxFractionalDigits(
   currency_formatter_->SetMaxFractionalDigits(jmax_fractional_digits);
 }
 
-base::android::ScopedJavaLocalRef<jstring> CurrencyFormatterAndroid::Format(
+jni_zero::ScopedJavaLocalRef<jstring> CurrencyFormatterAndroid::Format(
     JNIEnv* env,
-    const JavaRef<jstring>& amount) {
+    JavaRef<jstring> amount) {
   std::u16string result =
       currency_formatter_->Format(ConvertJavaStringToUTF8(env, amount));
   return base::android::ConvertUTF16ToJavaString(env, result);
 }
 
-base::android::ScopedJavaLocalRef<jstring>
+jni_zero::ScopedJavaLocalRef<jstring>
 CurrencyFormatterAndroid::GetFormattedCurrencyCode(JNIEnv* env) {
   return base::android::ConvertUTF8ToJavaString(
       env, currency_formatter_->formatted_currency_code());
@@ -62,8 +62,8 @@ CurrencyFormatterAndroid::GetFormattedCurrencyCode(JNIEnv* env) {
 
 static int64_t JNI_CurrencyFormatter_InitCurrencyFormatterAndroid(
     JNIEnv* env,
-    const JavaRef<jstring>& currency_code,
-    const JavaRef<jstring>& locale_name) {
+    JavaRef<jstring> currency_code,
+    JavaRef<jstring> locale_name) {
   CurrencyFormatterAndroid* currency_formatter_android =
       new CurrencyFormatterAndroid(env, currency_code, locale_name);
   return reinterpret_cast<intptr_t>(currency_formatter_android);

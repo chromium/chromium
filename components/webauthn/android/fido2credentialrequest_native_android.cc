@@ -12,7 +12,6 @@
 #include "base/android/jni_array.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -23,6 +22,7 @@
 #include "device/fido/public/fido_constants.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webauthn/android/jni_headers/Fido2CredentialRequest_jni.h"
@@ -33,9 +33,9 @@ namespace {
 // MojoClassToJSON takes a serialized Mojo object and returns a Java String
 // containing its JSON representation.
 template <typename MojoClass>
-static base::android::ScopedJavaLocalRef<jstring> MojoClassToJSON(
+static jni_zero::ScopedJavaLocalRef<jstring> MojoClassToJSON(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& byte_buffer) {
+    jni_zero::JavaRef<jobject> byte_buffer) {
   auto span = base::android::JavaByteBufferToSpan(env, byte_buffer);
   auto options = MojoClass::New();
   CHECK(MojoClass::Deserialize(span.data(), span.size(), &options));
@@ -48,10 +48,10 @@ static base::android::ScopedJavaLocalRef<jstring> MojoClassToJSON(
 // that with `parse_func` to produce a Mojo object whose serialisation is
 // returned as a Java byte[].
 template <typename MojoClass, typename ParseFuncType>
-static base::android::ScopedJavaLocalRef<jbyteArray> MojoClassFromJSON(
+static jni_zero::ScopedJavaLocalRef<jbyteArray> MojoClassFromJSON(
     JNIEnv* env,
     ParseFuncType parse_func,
-    const base::android::JavaRef<jstring>& jjson) {
+    jni_zero::JavaRef<jstring> jjson) {
   const std::string json = base::android::ConvertJavaStringToUTF8(env, jjson);
   const std::optional<base::Value> parsed =
       base::JSONReader::Read(json, base::JSON_PARSE_RFC);
@@ -69,42 +69,42 @@ static base::android::ScopedJavaLocalRef<jbyteArray> MojoClassFromJSON(
 
 }  // namespace
 
-static base::android::ScopedJavaLocalRef<jstring>
+static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_Fido2CredentialRequest_CreateOptionsToJson(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& byte_buffer) {
+    jni_zero::JavaRef<jobject> byte_buffer) {
   return MojoClassToJSON<blink::mojom::PublicKeyCredentialCreationOptions>(
       env, byte_buffer);
 }
 
-static base::android::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<jbyteArray>
 JNI_Fido2CredentialRequest_MakeCredentialResponseFromJson(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jjson) {
+    jni_zero::JavaRef<jstring> jjson) {
   return MojoClassFromJSON<blink::mojom::MakeCredentialAuthenticatorResponse>(
       env, webauthn::MakeCredentialResponseFromValue, jjson);
 }
 
-static base::android::ScopedJavaLocalRef<jstring>
+static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_Fido2CredentialRequest_GetOptionsToJson(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& byte_buffer) {
+    jni_zero::JavaRef<jobject> byte_buffer) {
   return MojoClassToJSON<blink::mojom::PublicKeyCredentialRequestOptions>(
       env, byte_buffer);
 }
 
-static base::android::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<jbyteArray>
 JNI_Fido2CredentialRequest_GetCredentialResponseFromJson(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jjson) {
+    jni_zero::JavaRef<jstring> jjson) {
   return MojoClassFromJSON<blink::mojom::GetAssertionAuthenticatorResponse>(
       env, webauthn::GetAssertionResponseFromValue, jjson);
 }
 
-static base::android::ScopedJavaLocalRef<jstring>
+static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_Fido2CredentialRequest_ReportOptionsToJson(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& byte_buffer) {
+    jni_zero::JavaRef<jobject> byte_buffer) {
   return MojoClassToJSON<blink::mojom::PublicKeyCredentialReportOptions>(
       env, byte_buffer);
 }

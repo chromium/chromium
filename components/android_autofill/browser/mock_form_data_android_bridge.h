@@ -7,11 +7,11 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "components/android_autofill/browser/form_data_android.h"
 #include "components/android_autofill/browser/form_data_android_bridge.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -22,7 +22,7 @@ class MockFormDataAndroidBridge : public FormDataAndroidBridge {
   MockFormDataAndroidBridge();
   ~MockFormDataAndroidBridge() override;
 
-  MOCK_METHOD(base::android::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
               GetOrCreateJavaPeer,
               (const FormData&,
                SessionId,

@@ -3,8 +3,8 @@
 // found in the LICENSE file.
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -15,14 +15,13 @@ namespace payments {
 namespace {
 
 using ::base::android::ConvertJavaStringToUTF8;
-using ::base::android::JavaRef;
+using ::jni_zero::JavaRef;
 
 }  // namespace
 
 // static
-static bool JNI_OriginSecurityChecker_IsOriginSecure(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_url) {
+static bool JNI_OriginSecurityChecker_IsOriginSecure(JNIEnv* env,
+                                                     JavaRef<jobject> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return url.is_valid() && network::IsUrlPotentiallyTrustworthy(url);
 }
@@ -30,7 +29,7 @@ static bool JNI_OriginSecurityChecker_IsOriginSecure(
 // static
 static bool JNI_OriginSecurityChecker_IsSchemeCryptographic(
     JNIEnv* env,
-    const JavaRef<jobject>& j_url) {
+    JavaRef<jobject> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return url.is_valid() && url.SchemeIsCryptographic();
 }

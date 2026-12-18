@@ -11,7 +11,6 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_op.h"
 #include "base/numerics/safe_conversions.h"
 #include "components/payments/content/developer_console_logger.h"
@@ -32,11 +31,11 @@ PaymentManifestParserAndroid::PaymentManifestParserAndroid(
 
 PaymentManifestParserAndroid::~PaymentManifestParserAndroid() = default;
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 PaymentManifestParserAndroid::ParsePaymentMethodManifest(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jmanifest_url,
-    const base::android::JavaRef<jstring>& jcontent) {
+    jni_zero::JavaRef<jobject> jmanifest_url,
+    jni_zero::JavaRef<jstring> jcontent) {
   GURL manifest_url = url::GURLAndroid::ToNativeGURL(env, jmanifest_url);
   std::string content = base::android::ConvertJavaStringToUTF8(env, jcontent);
 
@@ -54,7 +53,7 @@ PaymentManifestParserAndroid::ParsePaymentMethodManifest(
   DCHECK_GE(100U, web_app_manifest_urls.size());
   DCHECK_GE(100000U, supported_origins.size());
 
-  base::android::ScopedJavaLocalRef<jobjectArray> jurls =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> jurls =
       Java_PaymentManifestParser_createUrlArray(env,
                                                 web_app_manifest_urls.size());
 
@@ -66,7 +65,7 @@ PaymentManifestParserAndroid::ParsePaymentMethodManifest(
     DCHECK(is_valid_uri);
   }
 
-  base::android::ScopedJavaLocalRef<jobjectArray> jorigins =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> jorigins =
       Java_PaymentManifestParser_createUrlArray(env, supported_origins.size());
 
   for (size_t i = 0; i < supported_origins.size(); ++i) {
@@ -81,10 +80,10 @@ PaymentManifestParserAndroid::ParsePaymentMethodManifest(
                                                                 jorigins);
 }
 
-base::android::ScopedJavaLocalRef<jobjectArray>
+jni_zero::ScopedJavaLocalRef<jobjectArray>
 PaymentManifestParserAndroid::ParseWebAppManifest(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jcontent) {
+    jni_zero::JavaRef<jstring> jcontent) {
   std::string content = base::android::ConvertJavaStringToUTF8(env, jcontent);
 
   std::vector<WebAppManifestSection> manifest =
@@ -96,7 +95,7 @@ PaymentManifestParserAndroid::ParseWebAppManifest(
 
   DCHECK_GE(100U, manifest.size());
 
-  base::android::ScopedJavaLocalRef<jobjectArray> jmanifest =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> jmanifest =
       Java_PaymentManifestParser_createManifest(env, manifest.size());
 
   for (size_t i = 0; i < manifest.size(); ++i) {
@@ -124,7 +123,7 @@ PaymentManifestParserAndroid::ParseWebAppManifest(
 static jni_zero::JniUniquePtr<PaymentManifestParserAndroid>
 JNI_PaymentManifestParser_CreatePaymentManifestParserAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents) {
+    jni_zero::JavaRef<jobject> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   auto log = web_contents

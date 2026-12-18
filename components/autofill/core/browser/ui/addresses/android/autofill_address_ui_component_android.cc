@@ -33,7 +33,7 @@ jni_zero::ScopedJavaLocalRef<jobject> AutofillAddressUiComponentAndroid::Create(
 AutofillAddressUiComponentAndroid
 AutofillAddressUiComponentAndroid::FromJavaAutofillAddressUiComponent(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_component) {
+    jni_zero::JavaRef<jobject> j_component) {
   FieldType field_type =
       ToSafeFieldType(
           Java_AutofillAddressUiComponent_getFieldType(env, j_component))

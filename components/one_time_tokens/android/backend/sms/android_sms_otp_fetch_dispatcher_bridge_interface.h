@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_ONE_TIME_TOKENS_ANDROID_BACKEND_SMS_ANDROID_SMS_OTP_FETCH_DISPATCHER_BRIDGE_INTERFACE_H_
 #define COMPONENTS_ONE_TIME_TOKENS_ANDROID_BACKEND_SMS_ANDROID_SMS_OTP_FETCH_DISPATCHER_BRIDGE_INTERFACE_H_
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace one_time_tokens {
 
@@ -19,8 +19,7 @@ class AndroidSmsOtpFetchDispatcherBridgeInterface {
   // `AndroidSmsOtpFetchReceiverBridge` and should outlive this object.
   // Returns true if initialization is successful and the Java counterpart
   // is created.
-  virtual bool Init(
-      base::android::ScopedJavaGlobalRef<jobject> receiver_bridge) = 0;
+  virtual bool Init(jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) = 0;
 
   // Asynchronously requests the OTP value received via SMS from the backend.
   virtual void RetrieveSmsOtp() = 0;

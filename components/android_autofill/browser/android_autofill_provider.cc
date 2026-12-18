@@ -8,7 +8,6 @@
 #include <memory>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -43,6 +42,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/gfx/geometry/rect_f.h"
 
@@ -51,7 +51,6 @@ namespace autofill {
 namespace {
 
 using ::autofill::mojom::SubmissionSource;
-using ::base::android::JavaRef;
 using ::content::BrowserThread;
 using ::password_manager::PasswordForm;
 using ::webauthn::WebAuthnCredManDelegate;
@@ -157,7 +156,7 @@ AndroidAutofillProvider::~AndroidAutofillProvider() = default;
 
 void AndroidAutofillProvider::AttachToJavaAutofillProvider(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
+    jni_zero::JavaRef<jobject> obj) {
   bridge_->AttachToJavaAutofillProvider(env, obj);
 }
 
@@ -469,7 +468,7 @@ void AndroidAutofillProvider::OnAcceptDatalistSuggestion(
 }
 
 void AndroidAutofillProvider::SetAnchorViewRect(
-    const base::android::JavaRef<jobject>& anchor,
+    jni_zero::JavaRef<jobject> anchor,
     const gfx::RectF& bounds) {
   if (ui::ViewAndroid* view_android = web_contents()->GetNativeView()) {
     view_android->SetAnchorRect(anchor, bounds);

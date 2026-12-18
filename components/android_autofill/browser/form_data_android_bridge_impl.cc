@@ -8,10 +8,10 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/containers/span.h"
 #include "components/android_autofill/browser/form_field_data_android.h"
 #include "components/autofill/core/common/form_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/android_autofill/browser/jni_headers/FormData_jni.h"
@@ -47,7 +47,7 @@ ScopedJavaLocalRef<jobject> FormDataAndroidBridgeImpl::GetOrCreateJavaPeer(
       env, session_id.value(), form.name(),
       /*origin=*/
       form.url().DeprecatedGetOriginAsURL().spec(), android_objects);
-  java_ref_ = JavaObjectWeakGlobalRef(env, obj);
+  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, obj);
   return obj;
 }
 

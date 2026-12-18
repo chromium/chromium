@@ -8,7 +8,7 @@
 #include "base/containers/span.h"
 #include "build/buildflag.h"
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 class GURL;
@@ -95,7 +95,7 @@ class AutofillImageFetcherBase {
 #if BUILDFLAG(IS_ANDROID)
   // Return the owned AutofillImageFetcher Java object. It is created if it
   // doesn't already exist.
-  virtual base::android::ScopedJavaLocalRef<jobject>
+  virtual jni_zero::ScopedJavaLocalRef<jobject>
   GetOrCreateJavaImageFetcher() = 0;
 #endif
 };

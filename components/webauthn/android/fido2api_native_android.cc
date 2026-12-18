@@ -10,16 +10,16 @@
 #include <vector>
 
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "device/fido/attestation_object.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webauthn/android/jni_headers/Fido2Api_jni.h"
 
 using base::android::JavaByteArrayToByteVector;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace webauthn {
 
@@ -31,8 +31,8 @@ namespace webauthn {
 // [2] https://w3c.github.io/webauthn/#sctn-public-key-easy
 static bool JNI_Fido2Api_ParseAttestationObject(
     JNIEnv* env,
-    const base::android::JavaRef<jbyteArray>& jattestation_object_bytes,
-    const base::android::JavaRef<jobject>& out_result) {
+    JavaRef<jbyteArray> jattestation_object_bytes,
+    JavaRef<jobject> out_result) {
   std::vector<uint8_t> attestation_object_bytes;
   JavaByteArrayToByteVector(env, jattestation_object_bytes,
                             &attestation_object_bytes);

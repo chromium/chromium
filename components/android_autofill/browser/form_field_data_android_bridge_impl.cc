@@ -9,12 +9,11 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/android_autofill/browser/select_option_android.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/form_field_data.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/android_autofill/browser/jni_headers/FormFieldData_jni.h"
@@ -26,13 +25,13 @@ namespace {
 using base::android::ConvertJavaStringToUTF16;
 using base::android::ConvertUTF16ToJavaString;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaArrayOfStrings;
 using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 // Converts the `FieldType`s to strings and returns a Java array of strings.
 // Returns `nullptr` instead if `server_predictions` is empty.
-base::android::ScopedJavaLocalRef<jobjectArray> ToJavaArrayOfPredictionStrings(
+ScopedJavaLocalRef<jobjectArray> ToJavaArrayOfPredictionStrings(
     JNIEnv* env,
     const std::vector<FieldType>& server_predictions) {
   if (!server_predictions.empty()) {
@@ -52,8 +51,7 @@ FormFieldDataAndroidBridgeImpl::FormFieldDataAndroidBridgeImpl() = default;
 
 FormFieldDataAndroidBridgeImpl::~FormFieldDataAndroidBridgeImpl() = default;
 
-base::android::ScopedJavaLocalRef<jobject>
-FormFieldDataAndroidBridgeImpl::GetOrCreateJavaPeer(
+ScopedJavaLocalRef<jobject> FormFieldDataAndroidBridgeImpl::GetOrCreateJavaPeer(
     const FormFieldData& field,
     const FormFieldDataAndroid::FieldTypes& field_types) {
   JNIEnv* env = AttachCurrentThread();
@@ -85,7 +83,7 @@ FormFieldDataAndroidBridgeImpl::GetOrCreateJavaPeer(
       field.is_visible(), field.is_autofilled_according_to_renderer(),
       FormFieldDataAndroid::IsStateOrCountryField(field, field_types),
       ConvertUTF8ToJavaString(env, field.origin().Serialize()));
-  java_ref_ = JavaObjectWeakGlobalRef(env, obj);
+  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, obj);
   return obj;
 }
 

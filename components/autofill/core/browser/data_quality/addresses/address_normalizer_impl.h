@@ -17,7 +17,7 @@
 #include "components/autofill/core/browser/data_quality/addresses/address_normalizer.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace i18n::addressinput {
@@ -54,9 +54,9 @@ class AddressNormalizerImpl : public AddressNormalizer {
   jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
 
   void LoadRulesForAddressNormalization(const std::string& region_code);
-  void StartAddressNormalization(const jni_zero::JavaRef<jobject>& jprofile,
+  void StartAddressNormalization(jni_zero::JavaRef<jobject> jprofile,
                                  int32_t jtimeout_seconds,
-                                 const jni_zero::JavaRef<jobject>& jdelegate);
+                                 jni_zero::JavaRef<jobject> jdelegate);
 #endif  // BUILDFLAG(IS_ANDROID)
 
  private:

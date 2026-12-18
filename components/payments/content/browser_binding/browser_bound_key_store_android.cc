@@ -4,7 +4,6 @@
 
 #include "components/payments/content/browser_binding/browser_bound_key_store_android.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"

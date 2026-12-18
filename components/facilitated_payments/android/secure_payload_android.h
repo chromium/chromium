@@ -7,12 +7,12 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/facilitated_payments/core/browser/model/secure_payload.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments::facilitated {
 
-base::android::ScopedJavaLocalRef<jobject> ConvertSecurePayloadToJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertSecurePayloadToJavaObject(
     const SecurePayload& secure_payload);
 
 }  // namespace payments::facilitated

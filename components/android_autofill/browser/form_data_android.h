@@ -9,12 +9,12 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/types/strong_alias.h"
 #include "components/autofill/core/browser/autofill_type.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -34,7 +34,7 @@ class FormDataAndroid {
 
   virtual ~FormDataAndroid();
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaPeer();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaPeer();
 
   // Updates `form_` with state from Java side.
   void UpdateFromJava();

@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "components/payments/content/android/byte_buffer_helper.h"
 #include "components/payments/content/payment_request_converter.h"
@@ -18,6 +17,7 @@
 #include "components/payments/core/payment_details_validation.h"
 #include "components/payments/core/payments_validators.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -27,7 +27,7 @@ namespace payments {
 
 static bool JNI_PaymentValidator_ValidatePaymentDetailsAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& buffer) {
+    jni_zero::JavaRef<jobject> buffer) {
   mojom::PaymentDetailsPtr details;
   auto span = base::android::JavaByteBufferToSpan(env, buffer);
   if (!mojom::PaymentDetails::Deserialize(span.data(), span.size(), &details)) {
@@ -40,7 +40,7 @@ static bool JNI_PaymentValidator_ValidatePaymentDetailsAndroid(
 
 static bool JNI_PaymentValidator_ValidatePaymentValidationErrorsAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& buffer) {
+    jni_zero::JavaRef<jobject> buffer) {
   mojom::PaymentValidationErrorsPtr errors;
   auto span = base::android::JavaByteBufferToSpan(env, buffer);
   if (!mojom::PaymentValidationErrors::Deserialize(span.data(), span.size(),
@@ -55,7 +55,7 @@ static bool JNI_PaymentValidator_ValidatePaymentValidationErrorsAndroid(
 static jint
 JNI_PaymentValidator_ValidateSecurePaymentConfirmationRequestAndroid(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& buffer,
+    jni_zero::JavaRef<jobject> buffer,
     const url::Origin& initiator_origin,
     const std::string& application_locale) {
   mojom::SecurePaymentConfirmationRequestPtr request;

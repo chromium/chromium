@@ -9,7 +9,6 @@
 
 #include <variant>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/types/pass_key.h"
 #include "components/credential_management/android/password_credential_response.h"

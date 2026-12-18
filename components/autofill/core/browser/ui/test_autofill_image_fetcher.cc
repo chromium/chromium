@@ -34,7 +34,7 @@ const gfx::Image* TestAutofillImageFetcher::GetCachedImageForUrl(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 TestAutofillImageFetcher::GetOrCreateJavaImageFetcher() {
   return {};
 }

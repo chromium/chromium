@@ -3,8 +3,9 @@
 // found in the LICENSE file.
 
 #include "components/payments/core/url_util.h"
+
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -17,7 +18,7 @@ namespace android {
 // static
 static bool JNI_UrlUtil_IsOriginAllowedToUseWebPaymentApis(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_url) {
+    jni_zero::JavaRef<jobject> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return UrlUtil::IsOriginAllowedToUseWebPaymentApis(url);
 }
@@ -25,7 +26,7 @@ static bool JNI_UrlUtil_IsOriginAllowedToUseWebPaymentApis(
 // static
 static bool JNI_UrlUtil_IsValidUrlBasedPaymentMethodIdentifier(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_url) {
+    jni_zero::JavaRef<jobject> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return UrlUtil::IsValidUrlBasedPaymentMethodIdentifier(url);
 }
@@ -33,7 +34,7 @@ static bool JNI_UrlUtil_IsValidUrlBasedPaymentMethodIdentifier(
 // static
 static bool JNI_UrlUtil_IsLocalDevelopmentUrl(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_url) {
+    jni_zero::JavaRef<jobject> j_url) {
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_url);
   return UrlUtil::IsLocalDevelopmentUrl(url);
 }

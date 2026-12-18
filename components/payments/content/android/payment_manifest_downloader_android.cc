@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "components/payments/content/android/csp_checker_android.h"
 #include "components/payments/content/developer_console_logger.h"
@@ -31,7 +30,7 @@ namespace {
 
 class DownloadCallback {
  public:
-  explicit DownloadCallback(const base::android::JavaRef<jobject>& jcallback)
+  explicit DownloadCallback(jni_zero::JavaRef<jobject> jcallback)
       : jcallback_(jcallback) {}
 
   DownloadCallback(const DownloadCallback&) = delete;
@@ -42,7 +41,7 @@ class DownloadCallback {
   void OnPaymentMethodManifestDownload(const GURL& url_after_redirects,
                                        const std::string& content,
                                        const std::string& error_message) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
 
     if (content.empty()) {
       Java_ManifestDownloadCallback_onManifestDownloadFailure(
@@ -60,7 +59,7 @@ class DownloadCallback {
   void OnWebAppManifestDownload(const GURL& url_after_redirects,
                                 const std::string& content,
                                 const std::string& error_message) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
 
     if (content.empty()) {
       Java_ManifestDownloadCallback_onManifestDownloadFailure(
@@ -74,7 +73,7 @@ class DownloadCallback {
   }
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> jcallback_;
+  jni_zero::ScopedJavaGlobalRef<jobject> jcallback_;
 };
 
 }  // namespace
@@ -93,9 +92,9 @@ PaymentManifestDownloaderAndroid::~PaymentManifestDownloaderAndroid() = default;
 
 void PaymentManifestDownloaderAndroid::DownloadPaymentMethodManifest(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jmerchant_origin,
-    const base::android::JavaRef<jobject>& jurl,
-    const base::android::JavaRef<jobject>& jcallback) {
+    jni_zero::JavaRef<jobject> jmerchant_origin,
+    jni_zero::JavaRef<jobject> jurl,
+    jni_zero::JavaRef<jobject> jcallback) {
   downloader_.DownloadPaymentMethodManifest(
       url::Origin::FromJavaObject(env, jmerchant_origin),
       url::GURLAndroid::ToNativeGURL(env, jurl),
@@ -105,9 +104,9 @@ void PaymentManifestDownloaderAndroid::DownloadPaymentMethodManifest(
 
 void PaymentManifestDownloaderAndroid::DownloadWebAppManifest(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jpayment_method_manifest_origin,
-    const base::android::JavaRef<jobject>& jurl,
-    const base::android::JavaRef<jobject>& jcallback) {
+    jni_zero::JavaRef<jobject> jpayment_method_manifest_origin,
+    jni_zero::JavaRef<jobject> jurl,
+    jni_zero::JavaRef<jobject> jcallback) {
   downloader_.DownloadWebAppManifest(
       url::Origin::FromJavaObject(env, jpayment_method_manifest_origin),
       url::GURLAndroid::ToNativeGURL(env, jurl),
@@ -120,8 +119,8 @@ void PaymentManifestDownloaderAndroid::DownloadWebAppManifest(
 static jni_zero::JniUniquePtr<PaymentManifestDownloaderAndroid>
 JNI_PaymentManifestDownloader_Init(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents,
-    const base::android::JavaRef<jobject>& jrender_frame_host,
+    jni_zero::JavaRef<jobject> jweb_contents,
+    jni_zero::JavaRef<jobject> jrender_frame_host,
     int64_t native_csp_checker_android) {
   if (!jweb_contents || !jrender_frame_host || !native_csp_checker_android) {
     return nullptr;
@@ -149,7 +148,7 @@ JNI_PaymentManifestDownloader_Init(
 }
 
 // Static free function declared and called directly from java.
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_PaymentManifestDownloader_CreateOpaqueOriginForTest(JNIEnv* env) {
   return url::Origin().ToJavaObject(env);
 }

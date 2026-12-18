@@ -4,9 +4,9 @@
 
 #include "components/facilitated_payments/android/secure_payload_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/facilitated_payments/android/java/jni_headers/SecureData_jni.h"
@@ -16,9 +16,9 @@ namespace payments::facilitated {
 
 namespace {
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 }  // namespace
 
@@ -27,7 +27,7 @@ ScopedJavaLocalRef<jobject> ConvertSecurePayloadToJavaObject(
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jbyteArray> action_token =
       base::android::ToJavaByteArray(env, secure_payload.action_token);
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> secure_data_array;
+  std::vector<ScopedJavaLocalRef<jobject>> secure_data_array;
   for (const SecureData& secure_data : secure_payload.secure_data) {
     secure_data_array.push_back(Java_SecureData_Constructor(
         env, secure_data.key, ConvertUTF8ToJavaString(env, secure_data.value)));

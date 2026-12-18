@@ -14,22 +14,21 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "components/webauthn/core/browser/internal_authenticator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webauthn/android/jni_headers/InternalAuthenticator_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace webauthn {
 
@@ -59,7 +58,7 @@ InternalAuthenticatorAndroid::~InternalAuthenticatorAndroid() {
 void InternalAuthenticatorAndroid::SetEffectiveOrigin(
     const url::Origin& origin) {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobject>& obj = GetJavaObject();
+  JavaRef<jobject> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   Java_InternalAuthenticator_setEffectiveOrigin(env, obj,
@@ -69,7 +68,7 @@ void InternalAuthenticatorAndroid::SetEffectiveOrigin(
 void InternalAuthenticatorAndroid::SetPaymentOptions(
     blink::mojom::PaymentOptionsPtr payment) {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobject>& obj = GetJavaObject();
+  JavaRef<jobject> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   std::vector<uint8_t> byte_vector =
@@ -85,7 +84,7 @@ void InternalAuthenticatorAndroid::MakeCredential(
     blink::mojom::PublicKeyCredentialCreationOptionsPtr options,
     blink::mojom::Authenticator::MakeCredentialCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobject>& obj = GetJavaObject();
+  JavaRef<jobject> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   make_credential_response_callback_ = std::move(callback);
@@ -103,7 +102,7 @@ void InternalAuthenticatorAndroid::GetAssertion(
     blink::mojom::PublicKeyCredentialRequestOptionsPtr options,
     GetAssertionCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobject>& obj = GetJavaObject();
+  JavaRef<jobject> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   get_assertion_response_callback_ = std::move(callback);
@@ -122,7 +121,7 @@ void InternalAuthenticatorAndroid::
         blink::mojom::Authenticator::
             IsUserVerifyingPlatformAuthenticatorAvailableCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobject>& obj = GetJavaObject();
+  JavaRef<jobject> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   is_uvpaa_callback_ = std::move(callback);
@@ -132,7 +131,7 @@ void InternalAuthenticatorAndroid::
 
 bool InternalAuthenticatorAndroid::IsGetMatchingCredentialIdsSupported() {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobject>& obj = GetJavaObject();
+  JavaRef<jobject> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   return Java_InternalAuthenticator_isGetMatchingCredentialIdsSupported(env,
@@ -145,7 +144,7 @@ void InternalAuthenticatorAndroid::GetMatchingCredentialIds(
     bool require_third_party_payment_bit,
     webauthn::GetMatchingCredentialIdsCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobject>& obj = GetJavaObject();
+  JavaRef<jobject> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   get_matching_credential_ids_callback_ = std::move(callback);
@@ -156,7 +155,7 @@ void InternalAuthenticatorAndroid::GetMatchingCredentialIds(
 
 void InternalAuthenticatorAndroid::Cancel() {
   JNIEnv* env = AttachCurrentThread();
-  const JavaRef<jobject>& obj = GetJavaObject();
+  JavaRef<jobject> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   Java_InternalAuthenticator_cancel(env, obj);
@@ -169,7 +168,7 @@ content::RenderFrameHost* InternalAuthenticatorAndroid::GetRenderFrameHost() {
 void InternalAuthenticatorAndroid::InvokeMakeCredentialResponse(
     JNIEnv* env,
     int32_t status,
-    const base::android::JavaRef<jobject>& byte_buffer) {
+    JavaRef<jobject> byte_buffer) {
   blink::mojom::MakeCredentialAuthenticatorResponsePtr response;
 
   // |byte_buffer| may be null if authentication failed.
@@ -191,7 +190,7 @@ void InternalAuthenticatorAndroid::InvokeMakeCredentialResponse(
 void InternalAuthenticatorAndroid::InvokeGetAssertionResponse(
     JNIEnv* env,
     int32_t status,
-    const base::android::JavaRef<jobject>& byte_buffer) {
+    JavaRef<jobject> byte_buffer) {
   blink::mojom::GetAssertionAuthenticatorResponsePtr response;
 
   // |byte_buffer| may be null if authentication failed.

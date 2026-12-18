@@ -9,10 +9,10 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/payments/content/payment_manifest_downloader.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WeakDocumentPtr;
@@ -45,15 +45,15 @@ class PaymentManifestDownloaderAndroid {
 
   void DownloadPaymentMethodManifest(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jmerchant_origin,
-      const base::android::JavaRef<jobject>& jurl,
-      const base::android::JavaRef<jobject>& jcallback);
+      jni_zero::JavaRef<jobject> jmerchant_origin,
+      jni_zero::JavaRef<jobject> jurl,
+      jni_zero::JavaRef<jobject> jcallback);
 
   void DownloadWebAppManifest(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jpayment_method_manifest_origin,
-      const base::android::JavaRef<jobject>& jurl,
-      const base::android::JavaRef<jobject>& jcallback);
+      jni_zero::JavaRef<jobject> jpayment_method_manifest_origin,
+      jni_zero::JavaRef<jobject> jurl,
+      jni_zero::JavaRef<jobject> jcallback);
 
  private:
   PaymentManifestDownloader downloader_;

@@ -4,11 +4,11 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/supports_user_data.h"
 #include "components/webauthn/android/webauthn_mode.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/webauthn/android/jni_headers/WebauthnModeProvider_jni.h"
@@ -19,8 +19,8 @@ namespace {
 const void* const kWebauthnModeUserDataKey = &kWebauthnModeUserDataKey;
 }  // namespace
 
-using base::android::JavaRef;
 using content::WebContents;
+using jni_zero::JavaRef;
 
 class WebauthnModeWrapper : public base::SupportsUserData::Data {
  public:
@@ -42,7 +42,7 @@ class WebauthnModeWrapper : public base::SupportsUserData::Data {
 // static
 static void JNI_WebauthnModeProvider_SetWebauthnModeForWebContents(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents,
+    JavaRef<jobject> jweb_contents,
     int32_t mode) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {
@@ -55,7 +55,7 @@ static void JNI_WebauthnModeProvider_SetWebauthnModeForWebContents(
 // static
 static int32_t JNI_WebauthnModeProvider_GetWebauthnModeForWebContents(
     JNIEnv* env,
-    const JavaRef<jobject>& jweb_contents) {
+    JavaRef<jobject> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {
     return WebauthnMode::NONE;

@@ -6,9 +6,10 @@
 #define COMPONENTS_PAYMENTS_CONTENT_ANDROID_UI_CURRENCY_FORMATTER_ANDROID_H_
 
 #include <jni.h>
+
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace payments {
 
@@ -18,8 +19,8 @@ class CurrencyFormatter;
 class CurrencyFormatterAndroid {
  public:
   CurrencyFormatterAndroid(JNIEnv* env,
-                           const base::android::JavaRef<jstring>& currency_code,
-                           const base::android::JavaRef<jstring>& locale_name);
+                           jni_zero::JavaRef<jstring> currency_code,
+                           jni_zero::JavaRef<jstring> locale_name);
 
   CurrencyFormatterAndroid(const CurrencyFormatterAndroid&) = delete;
   CurrencyFormatterAndroid& operator=(const CurrencyFormatterAndroid&) = delete;
@@ -33,12 +34,11 @@ class CurrencyFormatterAndroid {
   void SetMaxFractionalDigits(JNIEnv* env, int32_t jnum_fractional_digits);
 
   // Refer to CurrencyFormatter::Format documentation.
-  base::android::ScopedJavaLocalRef<jstring> Format(
+  jni_zero::ScopedJavaLocalRef<jstring> Format(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& amount);
+      jni_zero::JavaRef<jstring> amount);
 
-  base::android::ScopedJavaLocalRef<jstring> GetFormattedCurrencyCode(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jstring> GetFormattedCurrencyCode(JNIEnv* env);
 
  private:
   std::unique_ptr<CurrencyFormatter> currency_formatter_;

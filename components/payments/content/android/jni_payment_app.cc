@@ -25,16 +25,15 @@
 namespace payments {
 namespace {
 
-using ::base::android::AttachCurrentThread;
 using ::base::android::ConvertJavaStringToUTF8;
 using ::base::android::ConvertUTF16ToJavaString;
 using ::base::android::ConvertUTF8ToJavaString;
-using ::base::android::JavaRef;
-using ::base::android::ScopedJavaLocalRef;
 using ::base::android::ToJavaArrayOfStrings;
+using ::jni_zero::AttachCurrentThread;
+using ::jni_zero::JavaRef;
+using ::jni_zero::ScopedJavaLocalRef;
 
-void OnAbortResult(const ::base::android::JavaRef<jobject>& jcallback,
-                   bool aborted) {
+void OnAbortResult(JavaRef<jobject> jcallback, bool aborted) {
   Java_JniPaymentApp_onAbortResult(AttachCurrentThread(), jcallback, aborted);
 }
 
@@ -69,8 +68,8 @@ ScopedJavaLocalRef<jobjectArray> JniPaymentApp::GetInstrumentMethodNames(
 // used.
 bool JniPaymentApp::IsValidForPaymentMethodData(
     JNIEnv* env,
-    const JavaRef<jstring>& jmethod,
-    const JavaRef<jobject>& jdata_byte_buffer) {
+    JavaRef<jstring> jmethod,
+    JavaRef<jobject> jdata_byte_buffer) {
   if (!jdata_byte_buffer) {
     bool is_valid = false;
     payment_app_->IsValidForPaymentMethodIdentifier(
@@ -120,14 +119,13 @@ ScopedJavaLocalRef<jbyteArray> JniPaymentApp::GetTotalForSpc(JNIEnv* env) {
                                         mojom::PaymentItem::Serialize(&total));
 }
 
-void JniPaymentApp::InvokePaymentApp(JNIEnv* env,
-                                     const JavaRef<jobject>& jcallback) {
+void JniPaymentApp::InvokePaymentApp(JNIEnv* env, JavaRef<jobject> jcallback) {
   invoke_callback_ = jcallback;
   payment_app_->InvokePaymentApp(/*delegate=*/weak_ptr_factory_.GetWeakPtr());
 }
 
 void JniPaymentApp::UpdateWith(JNIEnv* env,
-                               const JavaRef<jobject>& jresponse_byte_buffer) {
+                               JavaRef<jobject> jresponse_byte_buffer) {
   mojom::PaymentRequestDetailsUpdatePtr response;
   bool success = android::DeserializeFromJavaByteBuffer(
       env, jresponse_byte_buffer, &response);
@@ -143,11 +141,9 @@ bool JniPaymentApp::IsWaitingForPaymentDetailsUpdate(JNIEnv* env) {
   return payment_app_->IsWaitingForPaymentDetailsUpdate();
 }
 
-void JniPaymentApp::AbortPaymentApp(JNIEnv* env,
-                                    const JavaRef<jobject>& jcallback) {
+void JniPaymentApp::AbortPaymentApp(JNIEnv* env, JavaRef<jobject> jcallback) {
   payment_app_->AbortPaymentApp(base::BindOnce(
-      &OnAbortResult,
-      base::android::ScopedJavaGlobalRef<jobject>(env, jcallback)));
+      &OnAbortResult, jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback)));
 }
 
 ScopedJavaLocalRef<jstring> JniPaymentApp::GetApplicationIdentifierToHide(
@@ -170,16 +166,15 @@ int64_t JniPaymentApp::GetUkmSourceId(JNIEnv* env) {
 
 void JniPaymentApp::SetPaymentHandlerHost(
     JNIEnv* env,
-    const JavaRef<jobject>& jpayment_handler_host) {
+    JavaRef<jobject> jpayment_handler_host) {
   payment_app_->SetPaymentHandlerHost(
       android::PaymentHandlerHost::FromJavaPaymentHandlerHost(
           env, jpayment_handler_host));
 }
 
-base::android::ScopedJavaLocalRef<jbyteArray>
-JniPaymentApp::SetAppSpecificResponseFields(
+ScopedJavaLocalRef<jbyteArray> JniPaymentApp::SetAppSpecificResponseFields(
     JNIEnv* env,
-    const JavaRef<jobject>& jpayment_response) {
+    JavaRef<jobject> jpayment_response) {
   mojom::PaymentResponsePtr response;
   bool success =
       android::DeserializeFromJavaByteBuffer(env, jpayment_response, &response);

@@ -7,7 +7,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -67,13 +66,13 @@ FacilitatedPaymentsApiClientAndroid::FacilitatedPaymentsApiClientAndroid(
                         ->GetWeakPtr()),
       render_frame_host_id_(render_frame_host->GetGlobalId()),
       java_bridge_(Java_FacilitatedPaymentsApiClientBridge_Constructor(
-          base::android::AttachCurrentThread(),
+          jni_zero::AttachCurrentThread(),
           jni_zero::MakeRaw(this),
           render_frame_host->GetJavaRenderFrameHost())) {}
 
 FacilitatedPaymentsApiClientAndroid::~FacilitatedPaymentsApiClientAndroid() {
   Java_FacilitatedPaymentsApiClientBridge_resetNativePointer(
-      base::android::AttachCurrentThread(), java_bridge_);
+      jni_zero::AttachCurrentThread(), java_bridge_);
 }
 
 void FacilitatedPaymentsApiClientAndroid::IsAvailable(
@@ -82,12 +81,12 @@ void FacilitatedPaymentsApiClientAndroid::IsAvailable(
 
   is_available_callback_ = std::move(callback);
   Java_FacilitatedPaymentsApiClientBridge_isAvailable(
-      base::android::AttachCurrentThread(), java_bridge_);
+      jni_zero::AttachCurrentThread(), java_bridge_);
 }
 
 bool FacilitatedPaymentsApiClientAndroid::IsAvailableSync() {
   return Java_FacilitatedPaymentsApiClientBridge_isAvailableSync(
-      base::android::AttachCurrentThread(), java_bridge_);
+      jni_zero::AttachCurrentThread(), java_bridge_);
 }
 
 void FacilitatedPaymentsApiClientAndroid::GetClientToken(
@@ -96,7 +95,7 @@ void FacilitatedPaymentsApiClientAndroid::GetClientToken(
 
   get_client_token_callback_ = std::move(callback);
   Java_FacilitatedPaymentsApiClientBridge_getClientToken(
-      base::android::AttachCurrentThread(), java_bridge_);
+      jni_zero::AttachCurrentThread(), java_bridge_);
 }
 
 void FacilitatedPaymentsApiClientAndroid::InvokePurchaseAction(
@@ -106,7 +105,7 @@ void FacilitatedPaymentsApiClientAndroid::InvokePurchaseAction(
   DCHECK(!IsAnyCallbackPending());
 
   purchase_action_callback_ = std::move(callback);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_FacilitatedPaymentsApiClientBridge_invokePurchaseAction(
       env, java_bridge_, primary_account,
       ConvertSecurePayloadToJavaObject(secure_payload));
@@ -119,7 +118,7 @@ void FacilitatedPaymentsApiClientAndroid::InvokeInstrumentManager(
   DCHECK(!IsAnyCallbackPending());
 
   invoke_instrument_manager_callback_ = std::move(callback);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // If the user navigated to another page on the same merchant origin in the
   // same tab after the API client was created (e.g. during `GetClientToken()`),
   // recreate `java_bridge_` with the new active primary main frame.
@@ -148,7 +147,7 @@ void FacilitatedPaymentsApiClientAndroid::OnIsAvailable(JNIEnv* env,
 
 void FacilitatedPaymentsApiClientAndroid::OnGetClientToken(
     JNIEnv* env,
-    const base::android::JavaRef<jbyteArray>& jclient_token_byte_array) {
+    jni_zero::JavaRef<jbyteArray> jclient_token_byte_array) {
   if (get_client_token_callback_) {
     std::vector<uint8_t> client_token;
     if (jclient_token_byte_array) {
@@ -176,7 +175,7 @@ void FacilitatedPaymentsApiClientAndroid::OnPurchaseActionResultEnum(
 
 void FacilitatedPaymentsApiClientAndroid::OnInvokeInstrumentManagerResult(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jaccount_linking_result) {
+    jni_zero::JavaRef<jobject> jaccount_linking_result) {
   if (!invoke_instrument_manager_callback_ || !jaccount_linking_result) {
     return;
   }

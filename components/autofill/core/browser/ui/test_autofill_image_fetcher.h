@@ -38,8 +38,7 @@ class TestAutofillImageFetcher : public AutofillImageFetcherBase {
   const gfx::Image* GetCachedImageForUrl(const GURL& image_url,
                                          ImageType image_type) const override;
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaImageFetcher()
-      override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaImageFetcher() override;
 #endif
 
   // Adds a `url` to `image` mapping to the local `cached_images_`

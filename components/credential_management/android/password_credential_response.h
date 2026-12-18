@@ -25,7 +25,7 @@ struct COMPONENT_EXPORT(CREDENTIAL_MANAGEMENT) PasswordCredentialResponse {
 
   static PasswordCredentialResponse FromJavaPasswordCredentialResponse(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_credential);
+      jni_zero::JavaRef<jobject> j_credential);
 
   PasswordCredentialResponse(bool success,
                              std::u16string username,

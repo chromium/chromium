@@ -14,8 +14,7 @@
 
 namespace payments {
 
-BrowserBoundKeyAndroid::BrowserBoundKeyAndroid(
-    const jni_zero::JavaRef<jobject>& impl)
+BrowserBoundKeyAndroid::BrowserBoundKeyAndroid(jni_zero::JavaRef<jobject> impl)
     : impl_(impl) {
   CHECK(impl_);
 }

@@ -36,7 +36,7 @@ FormDataAndroid::FormDataAndroid(const FormData& form, SessionId session_id)
 
 FormDataAndroid::~FormDataAndroid() = default;
 
-base::android::ScopedJavaLocalRef<jobject> FormDataAndroid::GetJavaPeer() {
+jni_zero::ScopedJavaLocalRef<jobject> FormDataAndroid::GetJavaPeer() {
   return bridge_->GetOrCreateJavaPeer(form_, session_id_, fields_);
 }
 

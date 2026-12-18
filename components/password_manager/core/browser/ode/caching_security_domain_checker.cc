@@ -22,7 +22,9 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "components/password_manager/core/browser/ode/jni_headers/PasskeySecurityDomainChecker_jni.h"
 #endif
 
@@ -63,7 +65,7 @@ void QueryIsSecurityDomainEmpty(
   // `CheckIsSecurityDomainEmptyCallback` test override once
   // `TrustedVaultClient::IsEnrolled()` is implemented on Android.
   Java_PasskeySecurityDomainChecker_getIsSecurityDomainEmpty(
-      base::android::AttachCurrentThread(), account_info, std::move(callback));
+      jni_zero::AttachCurrentThread(), account_info, std::move(callback));
 #else
   trusted_vault_client->IsEnrolled(
       account_info, base::BindOnce(&IsEnrolledToIsSecurityDomainEmpty)

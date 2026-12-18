@@ -44,7 +44,7 @@ AutofillAddressEditorUiInfoAndroid::Create(
 AutofillAddressEditorUiInfoAndroid
 AutofillAddressEditorUiInfoAndroid::FromJavaAutofillAddressEditorUIInfo(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_editor_info) {
+    jni_zero::JavaRef<jobject> j_editor_info) {
   std::string best_language_code =
       Java_AutofillAddressEditorUiInfo_getBestLanguageTag(env, j_editor_info);
   std::vector<AutofillAddressUiComponentAndroid> ui_components =

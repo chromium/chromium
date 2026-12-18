@@ -29,7 +29,7 @@ jni_zero::ScopedJavaLocalRef<jobject> PasswordCredentialResponse::Create(
 PasswordCredentialResponse
 PasswordCredentialResponse::FromJavaPasswordCredentialResponse(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& response) {
+    jni_zero::JavaRef<jobject> response) {
   return PasswordCredentialResponse(
       Java_PasswordCredentialResponse_getSuccess(env, response),
       Java_PasswordCredentialResponse_getUsername(env, response),

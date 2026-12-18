@@ -26,7 +26,7 @@ struct COMPONENT_EXPORT(AUTOFILL) AutofillAddressUiComponentAndroid {
 
   static AutofillAddressUiComponentAndroid FromJavaAutofillAddressUiComponent(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_token);
+      jni_zero::JavaRef<jobject> j_token);
 
   AutofillAddressUiComponentAndroid(FieldType field_type,
                                     std::string label,

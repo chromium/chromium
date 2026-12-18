@@ -6,10 +6,10 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/one_time_tokens/android/backend/sms/jni_headers/AndroidSmsOtpFetchReceiverBridge_jni.h"
@@ -51,16 +51,16 @@ AndroidSmsOtpFetchReceiverBridge::Create() {
 AndroidSmsOtpFetchReceiverBridge::AndroidSmsOtpFetchReceiverBridge() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   java_object_ = Java_AndroidSmsOtpFetchReceiverBridge_create(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
 AndroidSmsOtpFetchReceiverBridge::~AndroidSmsOtpFetchReceiverBridge() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
-  Java_AndroidSmsOtpFetchReceiverBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+  Java_AndroidSmsOtpFetchReceiverBridge_destroy(jni_zero::AttachCurrentThread(),
+                                                java_object_);
 }
 
-base::android::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<jobject>
 AndroidSmsOtpFetchReceiverBridge::GetJavaBridge() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   return java_object_;
@@ -74,7 +74,7 @@ void AndroidSmsOtpFetchReceiverBridge::SetConsumer(
 
 void AndroidSmsOtpFetchReceiverBridge::OnOtpValueRetrieved(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& otp_value) {
+    jni_zero::JavaRef<jstring> otp_value) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
 
   if (!consumer_) {

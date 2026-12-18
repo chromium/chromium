@@ -24,7 +24,7 @@ jni_zero::ScopedJavaLocalRef<jobject> DropdownKeyValueAndroid::Create(
 
 DropdownKeyValueAndroid DropdownKeyValueAndroid::FromJavaDropdownKeyValue(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& key_value) {
+    jni_zero::JavaRef<jobject> key_value) {
   return DropdownKeyValueAndroid(
       Java_DropdownKeyValue_getKey(env, key_value),
       Java_DropdownKeyValue_getValue(env, key_value));

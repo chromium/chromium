@@ -38,7 +38,7 @@ class MockAutofillImageFetcher : public AutofillImageFetcherBase {
               (const GURL& image_url, ImageType image_type),
               (const, override));
 #if BUILDFLAG(IS_ANDROID)
-  MOCK_METHOD(base::android::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
               GetOrCreateJavaImageFetcher,
               (),
               (override));

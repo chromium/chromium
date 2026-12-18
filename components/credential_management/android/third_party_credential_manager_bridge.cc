@@ -11,11 +11,11 @@
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
 
@@ -71,7 +71,7 @@ class JniDelegateImpl : public JniDelegate {
            base::OnceCallback<void(PasswordCredentialResponse)>
                completion_callback) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    std::vector<base::android::ScopedJavaLocalRef<jobject>> federations_array;
+    std::vector<jni_zero::ScopedJavaLocalRef<jobject>> federations_array;
     federations_array.reserve(federations.size());
     for (const GURL& federation : federations) {
       federations_array.push_back(
@@ -108,7 +108,7 @@ class JniDelegateImpl : public JniDelegate {
   }
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> GetOrCreateBridge() {
+  jni_zero::ScopedJavaGlobalRef<jobject> GetOrCreateBridge() {
     if (!java_bridge_) {
       java_bridge_.Reset(Java_ThirdPartyCredentialManagerBridge_Constructor(
           jni_zero::AttachCurrentThread()));
@@ -117,7 +117,7 @@ class JniDelegateImpl : public JniDelegate {
   }
 
   // The corresponding Java ThirdPartyCredentialManagerBridge.
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
 };
 
 ThirdPartyCredentialManagerBridge::ThirdPartyCredentialManagerBridge()

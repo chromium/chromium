@@ -37,8 +37,8 @@
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/storage.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "components/autofill/android/main_autofill_jni_headers/AddressNormalizer_jni.h"
@@ -289,9 +289,9 @@ void AddressNormalizerImpl::LoadRulesForAddressNormalization(
 }
 
 void AddressNormalizerImpl::StartAddressNormalization(
-    const jni_zero::JavaRef<jobject>& jprofile,
+    jni_zero::JavaRef<jobject> jprofile,
     int32_t jtimeout_seconds,
-    const jni_zero::JavaRef<jobject>& jdelegate) {
+    jni_zero::JavaRef<jobject> jdelegate) {
   // TODO(crbug.com/40282123): Check if existing profile needs to be passed.
   AutofillProfile profile = AutofillProfile::CreateFromJavaObject(
       jprofile, /*existing_profile=*/nullptr, app_locale_);

@@ -17,8 +17,8 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/autofill/android/payments_jni_headers/Ewallet_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 class GURL;
@@ -100,13 +100,12 @@ class Ewallet {
 };
 
 #if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject> CreateJavaEwalletFromNative(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaEwalletFromNative(
     JNIEnv* env,
     const Ewallet& ewallet);
 
-Ewallet CreateNativeEwalletFromJava(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& jewallet);
+Ewallet CreateNativeEwalletFromJava(JNIEnv* env,
+                                    jni_zero::JavaRef<jobject> jewallet);
 #endif
 
 }  // namespace autofill

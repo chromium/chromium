@@ -23,7 +23,7 @@ struct COMPONENT_EXPORT(AUTOFILL) DropdownKeyValueAndroid {
 
   static DropdownKeyValueAndroid FromJavaDropdownKeyValue(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_key_value);
+      jni_zero::JavaRef<jobject> j_key_value);
 
   DropdownKeyValueAndroid(std::string key, std::u16string value);
   ~DropdownKeyValueAndroid() = default;

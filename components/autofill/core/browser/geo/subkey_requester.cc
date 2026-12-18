@@ -23,9 +23,9 @@
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/storage.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "components/autofill/android/main_autofill_jni_headers/SubKeyRequester_jni.h"
@@ -178,7 +178,7 @@ void SubKeyRequester::LoadRulesForSubKeys(const std::string& region_code) {
 void SubKeyRequester::StartRegionSubKeysRequest(
     const std::string& region_code,
     int32_t jtimeout_seconds,
-    const jni_zero::JavaRef<jobject>& jdelegate) {
+    jni_zero::JavaRef<jobject> jdelegate) {
   SubKeyReceiverCallback cb = base::BindOnce(
       &OnSubKeysReceived, jni_zero::ScopedJavaGlobalRef<jobject>(jdelegate));
 

@@ -17,7 +17,7 @@
 
 namespace autofill {
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 FormFieldDataAndroid::FieldTypes::FieldTypes() = default;
 

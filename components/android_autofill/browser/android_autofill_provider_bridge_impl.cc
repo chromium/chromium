@@ -8,12 +8,12 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
 #include "components/android_autofill/browser/android_autofill_provider.h"
 #include "components/android_autofill/browser/form_data_android.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect_f.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -21,15 +21,15 @@
 
 namespace autofill {
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaArrayOfStrings;
 using base::android::ToJavaIntArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 static void JNI_AutofillProvider_Init(JNIEnv* env,
-                                      const JavaRef<jobject>& jcaller,
-                                      const JavaRef<jobject>& jweb_contents) {
+                                      JavaRef<jobject> jcaller,
+                                      JavaRef<jobject> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   DCHECK(web_contents);
 
@@ -51,9 +51,9 @@ AndroidAutofillProviderBridgeImpl::~AndroidAutofillProviderBridgeImpl() {
 
 void AndroidAutofillProviderBridgeImpl::AttachToJavaAutofillProvider(
     JNIEnv* env,
-    const JavaRef<jobject>& jcaller) {
+    JavaRef<jobject> jcaller) {
   DCHECK(java_ref_.get(env).is_null());
-  java_ref_ = JavaObjectWeakGlobalRef(env, jcaller);
+  java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, jcaller);
 
   ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
   if (obj.is_null()) {
@@ -248,7 +248,7 @@ void AndroidAutofillProviderBridgeImpl::OnAcceptDataListSuggestion(
 
 void AndroidAutofillProviderBridgeImpl::SetAnchorViewRect(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& anchor_view,
+    JavaRef<jobject> anchor_view,
     float x,
     float y,
     float width,
