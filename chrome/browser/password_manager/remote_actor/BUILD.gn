@@ -12,6 +12,8 @@ source_set("remote_actor") {
     "remote_actor_credential_sharing_service_factory.h",
     "remote_actor_desktop_utils.cc",
     "remote_actor_desktop_utils.h",
+    "remote_actor_sharing_flow.cc",
+    "remote_actor_sharing_flow.h",
   ]
 
   deps = [

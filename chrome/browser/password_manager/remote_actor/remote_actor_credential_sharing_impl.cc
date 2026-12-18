@@ -12,8 +12,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/check_deref.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -21,20 +19,12 @@
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
-#include "chrome/browser/password_manager/chrome_password_manager_client.h"
-#include "chrome/browser/password_manager/factories/account_password_store_factory.h"
-#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
-#include "chrome/browser/password_manager/remote_actor/remote_actor_credential_sharing_service_factory.h"
 #include "chrome/browser/password_manager/remote_actor/remote_actor_desktop_utils.h"
+#include "chrome/browser/password_manager/remote_actor/remote_actor_sharing_flow.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
-#include "chrome/browser/ui/passwords/remote_actor_selection_dialog_controller.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
-#include "components/device_reauth/device_auth_availability_checker.h"
-#include "components/device_reauth/device_authenticator.h"
-#include "components/keyed_service/core/service_access_type.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
@@ -64,16 +54,6 @@
 namespace password_manager {
 
 namespace {
-
-std::unique_ptr<RemoteActorSelectionDialogController> CreateDefaultDialog(
-    content::WebContents* web_contents,
-    std::vector<std::unique_ptr<PasswordForm>> credentials,
-    const std::string& credential_domain,
-    base::OnceCallback<void(std::optional<PasswordForm>)> callback) {
-  return std::make_unique<RemoteActorSelectionDialogController>(
-      web_contents, std::move(credentials), credential_domain,
-      std::move(callback));
-}
 
 std::unique_ptr<RemoteActorManualEntryDialogController>
 CreateDefaultManualEntryDialog(
@@ -286,12 +266,6 @@ void RemoteActorCredentialSharingImpl::BindReceiver(
 }
 
 // static
-RemoteActorCredentialSharingImpl::DialogFactory
-RemoteActorCredentialSharingImpl::CreateDefaultFactory() {
-  return base::BindRepeating(&CreateDefaultDialog);
-}
-
-// static
 RemoteActorCredentialSharingImpl::ManualEntryDialogFactory
 RemoteActorCredentialSharingImpl::CreateDefaultManualEntryFactory() {
   return base::BindRepeating(&CreateDefaultManualEntryDialog);
@@ -337,12 +311,13 @@ void RemoteActorCredentialSharingImpl::OnReceiverDisconnected() {
   // Move controllers to locals before resetting so destruction-time
   // cancellation callbacks cannot re-enter `reset()` on member pointers.
   auto manual_entry_dialog = std::move(manual_entry_dialog_controller_);
-  auto selection_dialog = std::move(dialog_controller_);
-  auto sharing_controller = std::move(controller_);
-  actor_config_.reset();
-  sharing_controller.reset();
+  auto sharing_flow = std::move(sharing_flow_);
+  sharing_flow.reset();
   manual_entry_dialog.reset();
-  selection_dialog.reset();
+}
+
+bool RemoteActorCredentialSharingImpl::HasActiveSharingFlow() const {
+  return sharing_flow_ && sharing_flow_->IsActive();
 }
 
 bool RemoteActorCredentialSharingImpl::HasActiveManualAuth() const {
@@ -370,7 +345,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     return;
   }
 
-  if ((controller_ && controller_->IsActive()) || HasActiveManualAuth()) {
+  if (HasActiveSharingFlow() || HasActiveManualAuth()) {
     LogRemoteActorCredentialSharingResult(
         RemoteActorCredentialSharingResult::kRequestAlreadyInProgress,
         *actor_type);
@@ -396,33 +371,18 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     return;
   }
 
-  if (!GetPasswordManagerClient()) {
+  if (!RemoteActorSharingFlow::HasPasswordManagerClient(render_frame_host())) {
     LogRemoteActorCredentialSharingResult(
         RemoteActorCredentialSharingResult::kOtherError, *actor_type);
     PostMojoResult(std::move(callback), /*success=*/false);
     return;
   }
 
-  actor_config_ = GetRemoteActorConfig(*actor_type);
-
-  dialog_controller_.reset();
-  controller_ = std::make_unique<RemoteActorCredentialSharingController>(
-      IdentityManagerFactory::GetForProfile(profile),
-      SyncServiceFactory::GetForProfile(profile),
-      ProfilePasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS)
-          .get(),
-      AccountPasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS)
-          .get(),
-      RemoteActorCredentialSharingServiceFactory::GetForProfile(profile), this);
-  controller_->SetActorParameters(actor_config_->actor_type,
-                                  actor_config_->oauth_client_id,
-                                  actor_config_->task_namespace_id);
-  controller_->SetUserHasAlreadyConsented(options &&
-                                          options->user_has_already_consented);
-  controller_->Start(
-      gaia_id, domain, task_id,
+  sharing_flow_ = std::make_unique<RemoteActorSharingFlow>(render_frame_host(),
+                                                           dialog_factory_);
+  sharing_flow_->Start(
+      *actor_type, gaia_id, domain, task_id,
+      options && options->user_has_already_consented,
       base::BindOnce(&RemoteActorCredentialSharingImpl::OnShareCompleted,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }
@@ -515,8 +475,8 @@ void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
       content::WebContents::FromRenderFrameHost(&render_frame_host());
   const std::optional<url::Origin> target_origin =
       GetOriginFromDomainOrOrigin(options->domain);
-  const bool has_active_flow = (controller_ && controller_->IsActive()) ||
-                               save_controller_ || HasActiveManualAuth();
+  const bool has_active_flow =
+      HasActiveSharingFlow() || save_controller_ || HasActiveManualAuth();
   if (!web_contents ||
       web_contents->GetVisibility() != content::Visibility::VISIBLE ||
       has_active_flow || !target_origin) {
@@ -613,66 +573,6 @@ void RemoteActorCredentialSharingImpl::ShowManualAuthenticationDialog(
           &RemoteActorCredentialSharingImpl::OnManualAuthenticationDialogResult,
           weak_ptr_factory_.GetWeakPtr(), std::move(request)));
   manual_entry_dialog_controller_->Show();
-}
-
-ChromePasswordManagerClient*
-RemoteActorCredentialSharingImpl::GetPasswordManagerClient() {
-  content::WebContents* web_contents =
-      content::WebContents::FromRenderFrameHost(&render_frame_host());
-  return web_contents
-             ? ChromePasswordManagerClient::FromWebContents(web_contents)
-             : nullptr;
-}
-void RemoteActorCredentialSharingImpl::ShowCredentialSelection(
-    std::vector<std::unique_ptr<PasswordForm>> credentials,
-    const url::Origin& origin,
-    base::OnceCallback<void(CredentialOrError)> callback) {
-  content::WebContents* web_contents =
-      content::WebContents::FromRenderFrameHost(&render_frame_host());
-  if (!web_contents) {
-    std::move(callback).Run(
-        base::unexpected(RemoteActorCredentialSharingResult::kOtherError));
-    return;
-  }
-
-  dialog_controller_ = dialog_factory_.Run(
-      web_contents, std::move(credentials), origin.Serialize(),
-      base::BindOnce(&RemoteActorCredentialSharingImpl::OnDialogResult,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
-  if (actor_config_.has_value()) {
-    dialog_controller_->SetActorType(actor_config_->actor_type);
-    dialog_controller_->SetActorName(actor_config_->display_name);
-    dialog_controller_->SetLearnMoreUrl(actor_config_->learn_more_url);
-    dialog_controller_->SetActorIconUrl(actor_config_->icon_url);
-  }
-  dialog_controller_->Show();
-}
-
-// `RequestAgentAuthentication()` rejects requests upfront when no
-// `ChromePasswordManagerClient` is attached to the `WebContents`, and as
-// `WebContentsUserData` the client outlives this document-scoped object.
-void RemoteActorCredentialSharingImpl::CheckIfReauthBeforeFillingRequired(
-    base::OnceCallback<void(bool)> callback) {
-  ChromePasswordManagerClient& client = CHECK_DEREF(GetPasswordManagerClient());
-  bool reauth_required = false;
-  if (!base::FeatureList::IsEnabled(features::kDeviceReauthRefactor)) {
-    std::unique_ptr<device_reauth::DeviceAuthenticator> authenticator =
-        client.GetDeviceAuthenticator();
-    reauth_required =
-        authenticator &&
-        client.IsReauthBeforeFillingRequiredLegacy(authenticator.get());
-  } else {
-    std::unique_ptr<device_reauth::DeviceAuthAvailabilityChecker> checker =
-        client.GetDeviceAuthAvailabilityChecker();
-    reauth_required =
-        checker && client.IsReauthBeforeFillingRequired(checker.get());
-  }
-  std::move(callback).Run(reauth_required);
-}
-
-std::unique_ptr<device_reauth::DeviceAuthenticator>
-RemoteActorCredentialSharingImpl::GetDeviceAuthenticator() {
-  return CHECK_DEREF(GetPasswordManagerClient()).GetDeviceAuthenticator();
 }
 
 bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(
@@ -845,25 +745,11 @@ bool RemoteActorCredentialSharingImpl::ConsumePopupUserActivation() {
   return false;
 }
 
-void RemoteActorCredentialSharingImpl::OnDialogResult(
-    base::OnceCallback<void(CredentialOrError)> callback,
-    std::optional<PasswordForm> selected_form) {
-  dialog_controller_.reset();
-  if (!selected_form) {
-    std::move(callback).Run(base::unexpected(
-        RemoteActorCredentialSharingResult::kUserCancelledDialog));
-    return;
-  }
-  std::move(callback).Run(std::move(*selected_form));
-}
-
 void RemoteActorCredentialSharingImpl::OnShareCompleted(
     RequestAgentAuthenticationCallback callback,
-    RemoteActorCredentialSharingResult result) {
-  actor_config_.reset();
-  controller_.reset();
-  std::move(callback).Run(result ==
-                          RemoteActorCredentialSharingResult::kSuccess);
+    bool success) {
+  sharing_flow_.reset();
+  std::move(callback).Run(success);
 }
 
 void RemoteActorCredentialSharingImpl::OnSaveCompleted(

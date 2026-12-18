@@ -9,33 +9,23 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/password_manager/remote_actor/remote_actor_sharing_flow.h"
 #include "chrome/browser/ui/passwords/remote_actor_manual_entry_dialog_controller.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
-#include "components/password_manager/core/browser/password_form.h"
-#include "components/password_manager/core/browser/remote_actor/remote_actor_config.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
-#include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_controller.h"
-#include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "content/public/browser/document_user_data.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 
-class ChromePasswordManagerClient;
-
 namespace content {
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
-
-namespace device_reauth {
-class DeviceAuthenticator;
-}  // namespace device_reauth
 
 namespace url {
 class Origin;
@@ -45,20 +35,13 @@ namespace password_manager {
 
 class PasswordStoreInterface;
 class RemoteActorCredentialSavingController;
-class RemoteActorSelectionDialogController;
 
 class RemoteActorCredentialSharingImpl
     : public chrome::mojom::RemoteActorCredentialSharing,
-      public content::DocumentUserData<RemoteActorCredentialSharingImpl>,
-      public RemoteActorCredentialSharingController::Delegate {
+      public content::DocumentUserData<RemoteActorCredentialSharingImpl> {
  public:
   // Factory callback type used to create the credential selection dialog.
-  using DialogFactory = base::RepeatingCallback<
-      std::unique_ptr<RemoteActorSelectionDialogController>(
-          content::WebContents* web_contents,
-          std::vector<std::unique_ptr<PasswordForm>> credentials,
-          const std::string& credential_domain,
-          base::OnceCallback<void(std::optional<PasswordForm>)> callback)>;
+  using DialogFactory = RemoteActorSharingFlow::DialogFactory;
   // Factory callback type used to create the manual authentication dialog.
   using ManualEntryDialogFactory = base::RepeatingCallback<
       std::unique_ptr<RemoteActorManualEntryDialogController>(
@@ -94,12 +77,12 @@ class RemoteActorCredentialSharingImpl
       RequestAgentManualAuthenticationCallback callback) override;
 
  private:
-  static DialogFactory CreateDefaultFactory();
   static ManualEntryDialogFactory CreateDefaultManualEntryFactory();
 
   explicit RemoteActorCredentialSharingImpl(
       content::RenderFrameHost* rfh,
-      DialogFactory dialog_factory = CreateDefaultFactory(),
+      DialogFactory dialog_factory =
+          RemoteActorSharingFlow::CreateDefaultDialogFactory(),
       ManualEntryDialogFactory manual_entry_dialog_factory =
           CreateDefaultManualEntryFactory());
 
@@ -109,6 +92,9 @@ class RemoteActorCredentialSharingImpl
   // Handles renderer disconnect (e.g., renderer crash / Sad Tab) by closing
   // any open modal dialogs and cancelling pending pre-dialog work.
   void OnReceiverDisconnected();
+
+  // Returns true if a sharing flow is currently in flight.
+  bool HasActiveSharingFlow() const;
 
   // Returns true if a manual-authentication flow is currently in flight.
   bool HasActiveManualAuth() const;
@@ -153,28 +139,9 @@ class RemoteActorCredentialSharingImpl
   // gesture.
   bool ConsumePopupUserActivation();
 
-  // Returns the `ChromePasswordManagerClient` for the current `WebContents`,
-  // or null if unavailable.
-  ChromePasswordManagerClient* GetPasswordManagerClient();
-
-  // RemoteActorCredentialSharingController::Delegate:
-  void ShowCredentialSelection(
-      std::vector<std::unique_ptr<PasswordForm>> credentials,
-      const url::Origin& origin,
-      base::OnceCallback<void(CredentialOrError)> callback) override;
-  void CheckIfReauthBeforeFillingRequired(
-      base::OnceCallback<void(bool)> callback) override;
-  std::unique_ptr<device_reauth::DeviceAuthenticator> GetDeviceAuthenticator()
-      override;
-
-  // Callback triggered when the user selects a credential or cancels the
-  // dialog.
-  void OnDialogResult(base::OnceCallback<void(CredentialOrError)> callback,
-                      std::optional<PasswordForm> selected_form);
-
-  // Callback triggered when the sharing service completes the operation.
+  // Callback triggered when the sharing flow completes the operation.
   void OnShareCompleted(RequestAgentAuthenticationCallback callback,
-                        RemoteActorCredentialSharingResult result);
+                        bool success);
 
   // Callback triggered when the saving controller completes the operation.
   void OnSaveCompleted(SaveAgentPasswordCallback callback,
@@ -225,10 +192,8 @@ class RemoteActorCredentialSharingImpl
   // already been consumed.
   bool popup_activation_consumed_ = false;
 
-  std::optional<RemoteActorConfig> actor_config_;
-  std::unique_ptr<RemoteActorCredentialSharingController> controller_;
+  std::unique_ptr<RemoteActorSharingFlow> sharing_flow_;
   std::unique_ptr<RemoteActorCredentialSavingController> save_controller_;
-  std::unique_ptr<RemoteActorSelectionDialogController> dialog_controller_;
   std::unique_ptr<ManualAuthNeverSavedChecker> manual_auth_never_saved_checker_;
   std::unique_ptr<RemoteActorManualEntryDialogController>
       manual_entry_dialog_controller_;
