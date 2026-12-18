@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.printing;
 import static org.chromium.components.embedder_support.util.UrlConstants.CONTENT_SCHEME;
 import static org.chromium.components.embedder_support.util.UrlConstants.FILE_SCHEME;
 
-import android.app.Activity;
 import android.net.Uri;
 import android.text.TextUtils;
 
@@ -16,6 +15,7 @@ import org.jni_zero.JNINamespace;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -32,7 +32,6 @@ import org.chromium.content_public.browser.GlobalRenderFrameHostId;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.selection.SelectionPopupController;
-import org.chromium.printing.PrintManagerDelegateImpl;
 import org.chromium.printing.Printable;
 import org.chromium.printing.PrintingController;
 import org.chromium.printing.PrintingControllerImpl;
@@ -55,6 +54,8 @@ import java.util.Locale;
 public class TabPrinter implements Printable {
     private static final String TAG = "printing";
 
+    private static @Nullable SelectionPopupController sSelectionPopupControllerForTesting;
+
     private final WeakReference<Tab> mTab;
     private final @Nullable GlobalRenderFrameHostId mTargetFrameId;
     private final String mDefaultTitle;
@@ -67,6 +68,12 @@ public class TabPrinter implements Printable {
     @CalledByNative
     private static TabPrinter getPrintable(Tab tab) {
         return new TabPrinter(tab);
+    }
+
+    static void setSelectionPopupControllerForTesting(
+            SelectionPopupController selectionPopupController) {
+        sSelectionPopupControllerForTesting = selectionPopupController;
+        ResettersForTesting.register(() -> sSelectionPopupControllerForTesting = null);
     }
 
     /**
@@ -85,15 +92,16 @@ public class TabPrinter implements Printable {
             return;
         }
         WindowAndroid window = tab.getWindowAndroid();
-        if (window == null) return;
-        Activity activity = window.getActivity().get();
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        if (window == null || PrintHelper.getLiveActivity(window) == null) return;
         PrintingController controller = PrintingControllerImpl.getInstance(window);
-        if (controller == null || controller.isBusy()) return;
+        if (controller.isBusy()) return;
 
         WebContents webContents = tab.getWebContents();
         if (webContents == null) return;
-        SelectionPopupController spc = SelectionPopupController.fromWebContents(webContents);
+        SelectionPopupController spc =
+                sSelectionPopupControllerForTesting != null
+                        ? sSelectionPopupControllerForTesting
+                        : SelectionPopupController.fromWebContents(webContents);
         if (spc == null || !spc.hasSelection()) return;
 
         // Final line of defense: re-check if printing is enabled by policy.
@@ -102,11 +110,15 @@ public class TabPrinter implements Printable {
             return;
         }
 
+        TabPrinter printer = new TabPrinter(tab, rfh.getGlobalRenderFrameHostId(), true);
+        if (!printer.canPrint()) return;
+
         spc.setPreserveSelectionOnNextLossOfFocus(true);
         spc.hidePopupsAndPreserveSelection();
 
-        TabPrinter printer = new TabPrinter(tab, rfh.getGlobalRenderFrameHostId(), true);
-        controller.startPrint(printer, new PrintManagerDelegateImpl(activity));
+        if (!controller.startPrint(printer)) {
+            spc.setPreserveSelectionOnNextLossOfFocus(false);
+        }
     }
 
     /**

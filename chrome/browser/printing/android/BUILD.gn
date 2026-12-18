@@ -64,16 +64,26 @@ if (enable_printing) {
 
   robolectric_library("junit") {
     sources = [
+      "junit/src/org/chromium/chrome/browser/printing/ChromeThinWebViewPrintingControllerUnitTest.java",
+      "junit/src/org/chromium/chrome/browser/printing/PrintHelperUnitTest.java",
       "junit/src/org/chromium/chrome/browser/printing/TabPrinterUnitTest.java",
       "junit/src/org/chromium/chrome/browser/printing/WebContentsPrinterUnitTest.java",
     ]
     deps = [
       ":impl_java",
+      "//base:base_java",
       "//base:base_junit_test_support",
+      "//chrome/browser/preferences:java",
+      "//chrome/browser/profiles/android:java",
       "//chrome/browser/tab:java",
+      "//chrome/browser/ui/android/native_page:java",
+      "//components/prefs/android:java",
+      "//components/user_prefs/android:java",
       "//content/public/android:content_java",
+      "//printing:printing_java",
       "//third_party/junit",
       "//third_party/mockito:mockito_java",
+      "//ui/android:ui_no_recycler_view_java",
     ]
   }
 }

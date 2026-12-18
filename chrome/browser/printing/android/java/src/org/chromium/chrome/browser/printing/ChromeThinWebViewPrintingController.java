@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.printing;
 
-import android.app.Activity;
-
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.chrome.browser.contextual_tasks.ContextualTasksUtils;
@@ -14,9 +12,6 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.thinwebview.ThinWebViewPrintingController;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.WebContents;
-import org.chromium.printing.PrintManagerDelegateImpl;
-import org.chromium.printing.Printable;
-import org.chromium.printing.PrintingController;
 import org.chromium.printing.PrintingControllerImpl;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -38,13 +33,8 @@ public class ChromeThinWebViewPrintingController implements ThinWebViewPrintingC
     @Override
     public void startPrint(WebContents webContents) {
         WindowAndroid window = webContents.getTopLevelNativeWindow();
-        if (window == null) return;
+        if (window == null || PrintHelper.getLiveActivity(window) == null) return;
 
-        Activity activity = window.getActivity().get();
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-
-        Printable printable = new WebContentsPrinter(webContents);
-        PrintingController printingController = PrintingControllerImpl.getInstance(window);
-        printingController.startPrint(printable, new PrintManagerDelegateImpl(activity));
+        PrintingControllerImpl.getInstance(window).startPrint(new WebContentsPrinter(webContents));
     }
 }

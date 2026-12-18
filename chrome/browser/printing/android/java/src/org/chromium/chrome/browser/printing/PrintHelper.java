@@ -12,7 +12,6 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.native_page.NativePage;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.printing.PrintManagerDelegateImpl;
 import org.chromium.printing.PrintingController;
 import org.chromium.printing.PrintingControllerImpl;
 import org.chromium.ui.base.WindowAndroid;
@@ -21,6 +20,13 @@ import org.chromium.ui.widget.Toast;
 /** Helper class for triggering print flow for a Tab. */
 @NullMarked
 class PrintHelper {
+    static @Nullable Activity getLiveActivity(WindowAndroid windowAndroid) {
+        if (windowAndroid.isDestroyed()) return null;
+        Activity activity = windowAndroid.getActivity().get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+        return activity;
+    }
+
     /**
      * Triggers printing for the specified tab.
      *
@@ -38,12 +44,11 @@ class PrintHelper {
 
         WindowAndroid windowAndroid = tab.getWindowAndroid();
         if (windowAndroid == null) return false;
-
-        Activity activity = windowAndroid.getActivity().get();
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
+        Activity activity = getLiveActivity(windowAndroid);
+        if (activity == null) return false;
 
         PrintingController printingController = PrintingControllerImpl.getInstance(windowAndroid);
-        if (printingController == null || printingController.isBusy()) return false;
+        if (printingController.isBusy()) return false;
 
         if (tab.isNativePage()) {
             NativePage nativePage = tab.getNativePage();
@@ -53,7 +58,6 @@ class PrintHelper {
             }
         }
 
-        printingController.startPrint(new TabPrinter(tab), new PrintManagerDelegateImpl(activity));
-        return true;
+        return printingController.startPrint(new TabPrinter(tab));
     }
 }
