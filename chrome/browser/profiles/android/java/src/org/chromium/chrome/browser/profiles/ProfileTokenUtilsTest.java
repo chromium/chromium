@@ -619,6 +619,54 @@ public class ProfileTokenUtilsTest {
         assertNull(ProfileTokenUtils.getProfileToken(intent));
     }
 
+    @Test
+    public void testCheckRegularProfileToken_Valid() {
+        ProfileTokenUtils.checkRegularProfileToken(token("Default", ""));
+        ProfileTokenUtils.checkRegularProfileToken(token("Profile 1", ""));
+    }
+
+    @Test
+    public void testCheckRegularProfileToken_RejectsOffTheRecordToken() {
+        ProfileToken token = token("Profile 1", "Incognito::1");
+        IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> ProfileTokenUtils.checkRegularProfileToken(token));
+        assertTrue(e.getMessage().contains("requires a regular profile token"));
+    }
+
+    @Test
+    public void testCheckRegularProfileToken_RejectsInvalidRelativePath() {
+        ProfileToken emptyToken = token("", "");
+        ProfileToken dotToken = token(".", "");
+        ProfileToken dotDotToken = token("..", "");
+        ProfileToken slashToken = token("a/b", "");
+        ProfileToken absoluteToken = token("/data/Profile 1", "");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileTokenUtils.checkRegularProfileToken(emptyToken));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileTokenUtils.checkRegularProfileToken(dotToken));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileTokenUtils.checkRegularProfileToken(dotDotToken));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileTokenUtils.checkRegularProfileToken(slashToken));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ProfileTokenUtils.checkRegularProfileToken(absoluteToken));
+    }
+
+    private static ProfileToken token(String relativePath, String otrProfileId) {
+        return ProfileToken.newBuilder()
+                .setRelativePath(relativePath)
+                .setOtrProfileId(otrProfileId)
+                .build();
+    }
+
     private static Intent createIntent() {
         Intent intent = new Intent();
         intent.setClass(ContextUtils.getApplicationContext(), TestActivity.class);

@@ -49,13 +49,13 @@ public final class ProfileSharedPreferences {
      * @param profileToken The regular (non-OTR) profile token.
      */
     public static SharedPreferencesManager getForProfileToken(ProfileToken profileToken) {
-        checkRegularProfileToken(profileToken);
+        ProfileTokenUtils.checkRegularProfileToken(profileToken);
         return forProfileDir(profileToken.getRelativePath());
     }
 
     // Private so that pre-native callers pass a profile token rather than a raw directory name.
     private static SharedPreferencesManager forProfileDir(String profileDirName) {
-        checkProfileDirName(profileDirName);
+        ProfileTokenUtils.checkProfileDirName(profileDirName);
         // Fast path for the 99% Default-profile case (and when multiprofile is disabled):
         // getInstanceForRegistry() returns the default-file singleton directly without string
         // concatenation.
@@ -96,14 +96,14 @@ public final class ProfileSharedPreferences {
      */
     public static SharedPreferencesManager getSideStoreForProfileToken(
             ProfileToken profileToken, String baseFileName) {
-        checkRegularProfileToken(profileToken);
+        ProfileTokenUtils.checkRegularProfileToken(profileToken);
         return getSideStoreForProfileDir(profileToken.getRelativePath(), baseFileName);
     }
 
     // Private for the same reason as forProfileDir().
     private static SharedPreferencesManager getSideStoreForProfileDir(
             String profileDirName, String baseFileName) {
-        checkProfileDirName(profileDirName);
+        ProfileTokenUtils.checkProfileDirName(profileDirName);
         if (baseFileName.isEmpty()) {
             throw new IllegalArgumentException("baseFileName must not be empty.");
         }
@@ -122,24 +122,6 @@ public final class ProfileSharedPreferences {
                     "ProfileSharedPreferences requires a regular profile; use"
                             + " profile.getOriginalProfile() if parent-profile persistence is"
                             + " intended.");
-        }
-    }
-
-    private static void checkRegularProfileToken(ProfileToken profileToken) {
-        if (!profileToken.getOtrProfileId().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "ProfileSharedPreferences requires a regular profile token; clear"
-                            + " otr_profile_id if parent-profile persistence is intended.");
-        }
-    }
-
-    private static void checkProfileDirName(String profileDirName) {
-        if (profileDirName.isEmpty()
-                || profileDirName.equals(".")
-                || profileDirName.equals("..")
-                || profileDirName.indexOf('/') >= 0) {
-            throw new IllegalArgumentException(
-                    "\"" + profileDirName + "\" is not a profile directory name.");
         }
     }
 

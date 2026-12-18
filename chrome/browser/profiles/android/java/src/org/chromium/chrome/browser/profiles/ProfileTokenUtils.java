@@ -271,6 +271,40 @@ public final class ProfileTokenUtils {
         return parsedToken == null ? null : parsedToken.getRelativePath();
     }
 
+    /**
+     * Validates that {@code profileToken} represents a regular (non-OTR) profile with a safe
+     * directory base name (not empty, {@code "."}, {@code ".."}, or containing {@code '/'}).
+     *
+     * @param profileToken The {@link ProfileToken} to validate.
+     * @throws IllegalArgumentException if {@code profileToken} is off-the-record or has an invalid
+     *     {@code relative_path}.
+     */
+    public static void checkRegularProfileToken(ProfileToken profileToken) {
+        if (!profileToken.getOtrProfileId().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Invalid token: requires a regular profile token; clear otr_profile_id if"
+                            + " parent-profile persistence is intended.");
+        }
+        checkProfileDirName(profileToken.getRelativePath());
+    }
+
+    /**
+     * Validates that {@code profileDirName} is a non-empty single directory segment without path
+     * separators or traversal segments.
+     *
+     * @param profileDirName The profile directory base name to validate.
+     * @throws IllegalArgumentException if {@code profileDirName} is invalid.
+     */
+    /* package */ static void checkProfileDirName(String profileDirName) {
+        if (profileDirName.isEmpty()
+                || profileDirName.equals(".")
+                || profileDirName.equals("..")
+                || profileDirName.indexOf('/') >= 0) {
+            throw new IllegalArgumentException(
+                    "\"" + profileDirName + "\" is not a profile directory name.");
+        }
+    }
+
     private static String buildNotificationTag(String tagPrefix, String encodedToken) {
         return tagPrefix + NOTIFICATION_TAG_SEPARATOR + encodedToken;
     }
