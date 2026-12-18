@@ -10,7 +10,10 @@
 #include "base/android/callback_android.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/ntp_customization/jni_headers/NtpCustomizationUtils_jni.h"
+#include "components/ntp_tiles/most_visited_sites.h"
+#include "components/prefs/pref_service.h"
 #include "services/data_decoder/public/cpp/decode_image.h"
 #include "services/data_decoder/public/mojom/image_decoder.mojom.h"
 #include "skia/ext/image_operations.h"
@@ -78,6 +81,14 @@ void OnImageDecoded(jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
 // halving dimensions to prevent Android Canvas/GPU texture rendering crashes.
 SkBitmap DownsampleImageIfNeeded(const SkBitmap& bitmap, int max_dimension) {
   return DownsampleImageIfNeededImpl(bitmap, max_dimension);
+}
+
+bool IsEnterpriseShortcutsVisible(const PrefService& prefs) {
+  if (!ntp_tiles::MostVisitedSites::HasEnterpriseShortcuts(prefs)) {
+    return false;
+  }
+  return !prefs.HasPrefPath(ntp_prefs::kNtpEnterpriseShortcutsVisible) ||
+         prefs.GetBoolean(ntp_prefs::kNtpEnterpriseShortcutsVisible);
 }
 
 // Decodes raw image bytes safely in an isolated utility sandbox process to

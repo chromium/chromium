@@ -4,6 +4,11 @@
 
 #include "chrome/browser/ntp_customization/ntp_customization_utils.h"
 
+#include "base/values.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
+#include "components/ntp_tiles/enterprise/enterprise_shortcuts_pref_names.h"
+#include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/testing_pref_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
@@ -56,6 +61,72 @@ TEST(NtpCustomizationUtilsTest, DownsampleImageIfNeeded_PanoramicImage) {
 
   EXPECT_EQ(result.width(), 4000);
   EXPECT_EQ(result.height(), 500);
+}
+
+class EnterpriseShortcutsVisibilityTest : public testing::Test {
+ protected:
+  EnterpriseShortcutsVisibilityTest() {
+    prefs_.registry()->RegisterListPref(
+        ntp_tiles::prefs::kEnterpriseShortcutsPolicyList);
+    prefs_.registry()->RegisterBooleanPref(
+        ntp_prefs::kNtpEnterpriseShortcutsVisible, false);
+  }
+
+  void SetValidPolicy() {
+    prefs_.SetList(
+        ntp_tiles::prefs::kEnterpriseShortcutsPolicyList,
+        base::ListValue().Append(base::DictValue()
+                                     .Set("url", "https://corp.example.com/")
+                                     .Set("title", "Corp")));
+  }
+
+  TestingPrefServiceSimple prefs_;
+};
+
+TEST_F(EnterpriseShortcutsVisibilityTest, PolicyUnset) {
+  EXPECT_FALSE(IsEnterpriseShortcutsVisible(prefs_));
+
+  // Without a policy, the user's pref has no effect.
+  prefs_.SetBoolean(ntp_prefs::kNtpEnterpriseShortcutsVisible, true);
+  EXPECT_FALSE(IsEnterpriseShortcutsVisible(prefs_));
+}
+
+TEST_F(EnterpriseShortcutsVisibilityTest, PolicySetAndPrefUnset) {
+  SetValidPolicy();
+  ASSERT_FALSE(prefs_.HasPrefPath(ntp_prefs::kNtpEnterpriseShortcutsVisible));
+
+  // An unset pref counts as on, and reading it doesn't save anything.
+  EXPECT_TRUE(IsEnterpriseShortcutsVisible(prefs_));
+  EXPECT_FALSE(prefs_.HasPrefPath(ntp_prefs::kNtpEnterpriseShortcutsVisible));
+}
+
+TEST_F(EnterpriseShortcutsVisibilityTest, PolicySetAndUserTurnedOn) {
+  SetValidPolicy();
+  prefs_.SetBoolean(ntp_prefs::kNtpEnterpriseShortcutsVisible, true);
+
+  EXPECT_TRUE(IsEnterpriseShortcutsVisible(prefs_));
+}
+
+TEST_F(EnterpriseShortcutsVisibilityTest, PolicySetAndUserTurnedOff) {
+  SetValidPolicy();
+  prefs_.SetBoolean(ntp_prefs::kNtpEnterpriseShortcutsVisible, false);
+
+  EXPECT_FALSE(IsEnterpriseShortcutsVisible(prefs_));
+}
+
+TEST_F(EnterpriseShortcutsVisibilityTest,
+       UserTurnedOffStaysOffAfterPolicyUpdate) {
+  SetValidPolicy();
+  prefs_.SetBoolean(ntp_prefs::kNtpEnterpriseShortcutsVisible, false);
+
+  // The admin changes the shortcut list; the user's choice is kept.
+  prefs_.SetList(
+      ntp_tiles::prefs::kEnterpriseShortcutsPolicyList,
+      base::ListValue().Append(base::DictValue()
+                                   .Set("url", "https://hr.example.com/")
+                                   .Set("title", "HR")));
+
+  EXPECT_FALSE(IsEnterpriseShortcutsVisible(prefs_));
 }
 
 }  // namespace

@@ -7,11 +7,19 @@
 
 #include "third_party/skia/include/core/SkBitmap.h"
 
+class PrefService;
+
 namespace ntp_customization {
 
 // Downsamples the bitmap if width or height exceeds max_dimension by
 // halving dimensions to prevent Android Canvas/GPU texture rendering crashes.
 SkBitmap DownsampleImageIfNeeded(const SkBitmap& bitmap, int max_dimension);
+
+// Returns whether organization shortcut tiles should show: the NTPShortcuts
+// policy provides shortcuts and the user hasn't turned the organization
+// shortcuts pref off. An unset pref counts as on, matching
+// MostVisitedPrefObserver::MaybeEnableEnterpriseShortcutsVisibility().
+bool IsEnterpriseShortcutsVisible(const PrefService& prefs);
 
 }  // namespace ntp_customization
 

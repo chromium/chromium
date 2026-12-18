@@ -2577,6 +2577,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
 #else
   // Registered here because they are still accessed on Android (which doesn't
   // use WebUI NTP).
+  registry->RegisterBooleanPref(ntp_prefs::kNtpEnterpriseShortcutsVisible,
+                                false);
   registry->RegisterBooleanPref(ntp_prefs::kNtpShortcutsVisible, true);
   registry->RegisterBooleanPref(prefs::kNtpModulesVisible, true);
 #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)

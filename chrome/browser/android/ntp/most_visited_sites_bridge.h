@@ -11,6 +11,8 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 
@@ -60,10 +62,20 @@ class MostVisitedSitesBridge {
 
  private:
   class JavaObserver;
+
+  // Enables the tile types that should be visible for the profile's current
+  // NTPShortcuts policy and organization shortcuts pref.
+  void UpdateMostVisitedTileTypes();
+
   std::unique_ptr<JavaObserver> java_observer_;
 
   std::unique_ptr<ntp_tiles::MostVisitedSites> most_visited_;
   raw_ptr<Profile> profile_;
+
+  // Watches the NTPShortcuts policy and the organization shortcuts pref.
+  PrefChangeRegistrar pref_change_registrar_;
+
+  base::WeakPtrFactory<MostVisitedSitesBridge> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_ANDROID_NTP_MOST_VISITED_SITES_BRIDGE_H_

@@ -16,6 +16,8 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/history/history_service_factory.h"
+#include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
+#include "chrome/browser/ntp_customization/ntp_customization_utils.h"
 #include "chrome/browser/ntp_tiles/chrome_most_visited_sites_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/favicon_base/favicon_types.h"
@@ -24,6 +26,7 @@
 #include "components/ntp_tiles/most_visited_sites.h"
 #include "components/ntp_tiles/section_type.h"
 #include "components/ntp_tiles/tile_source.h"
+#include "components/prefs/pref_service.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "url/android/gurl_android.h"
@@ -167,13 +170,32 @@ MostVisitedSitesBridge::MostVisitedSitesBridge(Profile* profile)
     : most_visited_(ChromeMostVisitedSitesFactory::NewForProfile(profile)),
       profile_(profile) {
   CHECK(!profile->IsOffTheRecord(), base::NotFatalUntil::M161);
-  most_visited_->EnableTileTypes(
-      ntp_tiles::MostVisitedSites::EnableTileTypesOptions()
-          .with_top_sites(true)
-          .with_custom_links(true));
+  UpdateMostVisitedTileTypes();
+
+  // Keeps enterprise shortcuts in sync with the NTPShortcuts policy and the
+  // organization shortcuts pref.
+  pref_change_registrar_.Init(profile_->GetPrefs());
+  pref_change_registrar_.Add(
+      ntp_prefs::kNtpEnterpriseShortcutsVisible,
+      base::BindRepeating(&MostVisitedSitesBridge::UpdateMostVisitedTileTypes,
+                          weak_ptr_factory_.GetWeakPtr()));
+  MostVisitedSites::AddEnterpriseShortcutsObserver(
+      pref_change_registrar_,
+      base::BindRepeating(&MostVisitedSitesBridge::UpdateMostVisitedTileTypes,
+                          weak_ptr_factory_.GetWeakPtr()));
 }
 
 MostVisitedSitesBridge::~MostVisitedSitesBridge() = default;
+
+void MostVisitedSitesBridge::UpdateMostVisitedTileTypes() {
+  most_visited_->EnableTileTypes(
+      MostVisitedSites::EnableTileTypesOptions()
+          .with_top_sites(true)
+          .with_custom_links(true)
+          .with_enterprise_shortcuts(
+              ntp_customization::IsEnterpriseShortcutsVisible(
+                  *profile_->GetPrefs())));
+}
 
 void MostVisitedSitesBridge::OnHomepageStateChanged() {
   most_visited_->RefreshTiles();
