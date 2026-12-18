@@ -14,7 +14,6 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/component_export.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"

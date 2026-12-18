@@ -9,8 +9,8 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "services/device/time_zone_monitor/time_zone_monitor.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -28,7 +28,7 @@ class TimeZoneMonitorAndroid : public TimeZoneMonitor {
 
  private:
   // Java provider of system time zone change notifications.
-  base::android::ScopedJavaGlobalRef<jobject> impl_;
+  jni_zero::ScopedJavaGlobalRef<jobject> impl_;
 };
 
 }  // namespace device

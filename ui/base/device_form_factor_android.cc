@@ -5,9 +5,9 @@
 #include "ui/base/device_form_factor.h"
 
 #include "base/android/device_info.h"
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/debug/dump_without_crashing.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/base/ui_base_jni_headers/DeviceFormFactor_jni.h"
@@ -37,9 +37,8 @@ DeviceFormFactor GetDeviceFormFactor() {
   }
 
   bool is_tablet;
-  if (base::android::IsJavaAvailable()) {
-    is_tablet =
-        Java_DeviceFormFactor_isTablet(base::android::AttachCurrentThread());
+  if (jni_zero::GetVM() != nullptr) {
+    is_tablet = Java_DeviceFormFactor_isTablet(jni_zero::AttachCurrentThread());
   } else {
     DCHECK(false) << "Checking if tablet in the renderer process is not"
                      "supported. See b/478256667.";

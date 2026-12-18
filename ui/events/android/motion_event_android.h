@@ -11,11 +11,11 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/time/time.h"
 #include "mojo/public/cpp/bindings/struct_traits.h"
 #include "third_party/abseil-cpp/absl/container/inlined_vector.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android_source.h"
 #include "ui/events/events_export.h"
 #include "ui/events/velocity_tracker/motion_event.h"
@@ -163,7 +163,7 @@ class EVENTS_EXPORT MotionEventAndroid : public MotionEvent {
   float GetXPix(size_t pointer_index) const;
   float GetYPix(size_t pointer_index) const;
 
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
 
   struct PointerCoordinates {
     gfx::PointF position;

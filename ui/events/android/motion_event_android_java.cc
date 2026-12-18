@@ -8,12 +8,11 @@
 
 #include <cmath>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
 #include "base/numerics/angle_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/events/android/motion_event_android_source.h"
 #include "ui/events/base_event_utils.h"
@@ -23,8 +22,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/events/motionevent_jni_headers/MotionEvent_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 

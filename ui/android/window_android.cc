@@ -8,10 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/to_vector.h"
@@ -19,6 +17,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/observer_list.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/color_utils_android.h"
 #include "ui/android/display_android_manager.h"
 #include "ui/android/modal_dialog_manager_bridge.h"
@@ -38,9 +37,9 @@
 
 namespace ui {
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 const float kDefaultMouseWheelTickMultiplier = 64;
 
@@ -75,7 +74,7 @@ WindowAndroid::ScopedWindowAndroidForTesting::~ScopedWindowAndroidForTesting() {
 }
 
 void WindowAndroid::ScopedWindowAndroidForTesting::SetModalDialogManager(
-    base::android::ScopedJavaLocalRef<jobject> modal_dialog_manager) {
+    ScopedJavaLocalRef<jobject> modal_dialog_manager) {
   JNIEnv* env = AttachCurrentThread();
   Java_WindowAndroid_setModalDialogManagerForTesting(  // IN-TEST
       env, window_->GetJavaObject(), modal_dialog_manager);
@@ -98,7 +97,7 @@ WindowAndroid::AdaptiveRefreshRateInfo::operator=(
 
 // static
 WindowAndroid* WindowAndroid::FromJavaWindowAndroid(
-    const JavaRef<jobject>& jwindow_android) {
+    JavaRef<jobject> jwindow_android) {
   if (jwindow_android.is_null())
     return nullptr;
 
@@ -107,7 +106,7 @@ WindowAndroid* WindowAndroid::FromJavaWindowAndroid(
 }
 
 WindowAndroid::WindowAndroid(JNIEnv* env,
-                             const base::android::JavaRef<JWindowAndroid>& obj,
+                             JavaRef<JWindowAndroid> obj,
                              int display_id,
                              float scroll_factor,
                              bool window_is_wide_color_gamut)
@@ -126,7 +125,7 @@ void WindowAndroid::Destroy(JNIEnv* env) {
 }
 
 ScopedJavaLocalRef<JWindowAndroid> WindowAndroid::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<JWindowAndroid>(java_window_);
+  return ScopedJavaLocalRef<JWindowAndroid>(java_window_);
 }
 
 WindowAndroid::~WindowAndroid() {
@@ -192,7 +191,7 @@ std::vector<float> WindowAndroid::GetSupportedRefreshRates() {
     return test_hooks_->GetSupportedRates();
 
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jfloatArray> j_supported_refresh_rates =
+  ScopedJavaLocalRef<jfloatArray> j_supported_refresh_rates =
       java_window_->getSupportedRefreshRates(env);
   std::vector<float> supported_refresh_rates;
   if (j_supported_refresh_rates) {
@@ -252,7 +251,7 @@ void WindowAndroid::OnUpdateDisplayId(JNIEnv* env, int display_id) {
 
 void WindowAndroid::OnSupportedRefreshRatesUpdated(
     JNIEnv* env,
-    const JavaRef<jfloatArray>& j_supported_refresh_rates) {
+    JavaRef<jfloatArray> j_supported_refresh_rates) {
   std::vector<float> supported_refresh_rates;
   if (j_supported_refresh_rates) {
     base::android::JavaFloatArrayToFloatVector(env, j_supported_refresh_rates,
@@ -322,8 +321,8 @@ ModalDialogManagerBridge* WindowAndroid::GetModalDialogManagerBridge() {
 }
 
 void WindowAndroid::SetModalDialogManagerForTesting(
-    base::android::ScopedJavaLocalRef<jobject> java_modal_dialog_manager) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+    ScopedJavaLocalRef<jobject> java_modal_dialog_manager) {
+  JNIEnv* env = AttachCurrentThread();
   ui::Java_WindowAndroid_setModalDialogManagerForTesting(
       env, GetJavaObject(), java_modal_dialog_manager);
 }
@@ -442,7 +441,7 @@ std::optional<gfx::Rect> WindowAndroid::GetBoundsInScreenCoordinates() {
   const base::TimeTicks start_time = base::TimeTicks::Now();
 
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jintArray> j_bounds_array =
+  ScopedJavaLocalRef<jintArray> j_bounds_array =
       java_window_->getBoundsInScreenCoordinates(env);
   if (!j_bounds_array) {
     return std::nullopt;
@@ -512,7 +511,7 @@ void WindowAndroid::OnNativeThemeUpdated(ui::NativeTheme* observed_theme) {
   NotifyColorProviderChanged();
 }
 
-base::android::ScopedJavaLocalRef<jobject> WindowAndroid::GetContext() const {
+ScopedJavaLocalRef<jobject> WindowAndroid::GetContext() const {
   if (java_window_.is_null()) {
     return nullptr;
   }
@@ -525,7 +524,7 @@ base::android::ScopedJavaLocalRef<jobject> WindowAndroid::GetContext() const {
 // ----------------------------------------------------------------------------
 
 static int64_t JNI_WindowAndroid_Init(JNIEnv* env,
-                                      const JavaRef<JWindowAndroid>& obj,
+                                      JavaRef<JWindowAndroid> obj,
                                       int32_t sdk_display_id,
                                       float scroll_factor,
                                       bool window_is_wide_color_gamut) {

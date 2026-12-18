@@ -173,7 +173,7 @@ class COMPONENT_EXPORT(GFX) NativeWindow : public ui::WeakNSWindow {
 #elif BUILDFLAG(IS_ANDROID)
 using NativeView = ui::ViewAndroid*;
 using NativeWindow = ui::WindowAndroid*;
-using NativeEvent = base::android::ScopedJavaGlobalRef<jobject>;
+using NativeEvent = jni_zero::ScopedJavaGlobalRef<jobject>;
 #else
 #error Unknown build environment.
 #endif

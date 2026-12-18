@@ -4,28 +4,28 @@
 
 #include "ui/events/android/motion_event_android_source_java.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/ptr_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/events_android_utils.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/events/motionevent_jni_headers/MotionEvent_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 
 // static
 std::unique_ptr<MotionEventAndroidSource> MotionEventAndroidSourceJava::Create(
-    const base::android::JavaRef<jobject>& event,
+    jni_zero::JavaRef<jobject> event,
     bool is_latest_event_time_resampled) {
   return base::WrapUnique(
       new MotionEventAndroidSourceJava(event, is_latest_event_time_resampled));
 }
 
 MotionEventAndroidSourceJava::MotionEventAndroidSourceJava(
-    const base::android::JavaRef<jobject>& event,
+    jni_zero::JavaRef<jobject> event,
     bool is_latest_event_time_resampled)
     : event_(event),
       is_latest_event_time_resampled_(is_latest_event_time_resampled) {

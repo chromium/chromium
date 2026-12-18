@@ -17,7 +17,7 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -34,18 +34,16 @@ struct COMPONENT_EXPORT(MEDIA_SESSION_BASE_CPP) MediaImage {
 
 #if BUILDFLAG(IS_ANDROID)
   // Creates a Java array of MediaImage instances and returns the JNI ref.
-  static base::android::ScopedJavaLocalRef<jobjectArray> ToJavaArray(
+  static jni_zero::ScopedJavaLocalRef<jobjectArray> ToJavaArray(
       JNIEnv* env,
       const std::vector<MediaImage>& images);
 
   // Creates a Java MediaImage instance and returns the JNI ref.
-  base::android::ScopedJavaLocalRef<jobject> CreateJavaObject(
-      JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(JNIEnv* env) const;
 
   // Creates a native MediaImage from a Java MediaImage.
-  static MediaImage FromJavaObject(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_image);
+  static MediaImage FromJavaObject(JNIEnv* env,
+                                   jni_zero::JavaRef<jobject> j_image);
 #endif
 
   // MUST be a valid url. If an icon doesn't have a valid URL, it will not be

@@ -7,8 +7,8 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/android/modal_dialog_manager_bridge.h"
 #include "ui/android/ui_android_export.h"
@@ -54,11 +54,10 @@ class UI_ANDROID_EXPORT FakeModalDialogManagerBridge {
   void DismissAllDialogs(int dismissal_cause);
 
  private:
-  FakeModalDialogManagerBridge(
-      const base::android::JavaRef<jobject>& j_fake_manager,
-      WindowAndroid* window);
+  FakeModalDialogManagerBridge(jni_zero::JavaRef<jobject> j_fake_manager,
+                               WindowAndroid* window);
 
-  const base::android::ScopedJavaGlobalRef<jobject> j_fake_manager_;
+  const jni_zero::ScopedJavaGlobalRef<jobject> j_fake_manager_;
   const raw_ptr<WindowAndroid> window_;
 };
 

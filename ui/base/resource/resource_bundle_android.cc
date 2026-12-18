@@ -10,7 +10,6 @@
 #include <utility>
 
 #include "base/android/apk_assets.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_util.h"
 #include "base/i18n/language_tag.h"
@@ -18,6 +17,7 @@
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/path_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/buildflags.h"
 #include "ui/base/resource/data_pack.h"
 #include "ui/base/resource/resource_bundle.h"
@@ -84,8 +84,8 @@ std::string GetPathForAndroidLocalePakWithinApk(
     const base::i18n::LanguageTag& locale,
     ResourceBundle::Gender gender,
     bool log_error) {
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jstring> ret =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jstring> ret =
       Java_ResourceBundle_getLocalePakResourcePath(
           env, base::android::ConvertUTF8ToJavaString(env, locale.tag_string()),
           static_cast<int32_t>(gender), log_error);

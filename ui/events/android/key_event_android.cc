@@ -4,19 +4,19 @@
 
 #include "ui/events/android/key_event_android.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/event_flags_android.h"
 #include "ui/events/android/event_type_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/events/keyevent_jni_headers/KeyEvent_jni.h"
 
-using base::android::ScopedJavaLocalRef;
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 
-KeyEventAndroid::KeyEventAndroid(const jni_zero::JavaRef<jobject>& key_event) {
+KeyEventAndroid::KeyEventAndroid(jni_zero::JavaRef<jobject> key_event) {
   event_.Reset(key_event);
 
   JNIEnv* env = AttachCurrentThread();

@@ -4,10 +4,8 @@
 
 #include "select_file_dialog_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -26,8 +24,8 @@
 #include "ui/base/select_file_dialog_jni_headers/SelectFileDialog_jni.h"
 
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 namespace {
@@ -162,7 +160,7 @@ void SelectFileDialogImpl::SelectFileImpl(Type type,
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   ScopedJavaLocalRef<jstring> intent_action =
       base::android::ConvertUTF8ToJavaString(
@@ -216,7 +214,7 @@ void SelectFileDialogImpl::SelectFileImpl(Type type,
 }
 
 SelectFileDialogImpl::~SelectFileDialogImpl() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_SelectFileDialog_nativeDestroyed(env, java_object_);
 }
 
@@ -224,7 +222,7 @@ SelectFileDialogImpl::SelectFileDialogImpl(
     Listener* listener,
     std::unique_ptr<SelectFilePolicy> policy)
     : SelectFileDialog(listener, std::move(policy)) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_object_.Reset(
       Java_SelectFileDialog_create(env, jni_zero::MakeRaw(this)));
 }

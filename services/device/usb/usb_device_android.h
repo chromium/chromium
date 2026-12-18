@@ -9,9 +9,9 @@
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "services/device/usb/usb_device.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -22,7 +22,7 @@ class UsbDeviceAndroid : public UsbDevice {
   static scoped_refptr<UsbDeviceAndroid> Create(
       JNIEnv* env,
       base::WeakPtr<UsbServiceAndroid> service,
-      const base::android::JavaRef<jobject>& usb_device);
+      jni_zero::JavaRef<jobject> usb_device);
 
   // UsbDevice:
   void RequestPermission(ResultCallback callback) override;
@@ -45,7 +45,7 @@ class UsbDeviceAndroid : public UsbDevice {
                    const std::u16string& manufacturer_string,
                    const std::u16string& product_string,
                    const std::u16string& serial_number,
-                   const base::android::JavaRef<jobject>& wrapper);
+                   jni_zero::JavaRef<jobject> wrapper);
   ~UsbDeviceAndroid() override;
 
   void CallRequestPermissionCallbacks(bool granted);
@@ -62,7 +62,7 @@ class UsbDeviceAndroid : public UsbDevice {
   base::WeakPtr<UsbServiceAndroid> service_;
 
   // Java object org.chromium.device.usb.ChromeUsbDevice.
-  base::android::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
 };
 
 }  // namespace device

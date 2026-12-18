@@ -7,7 +7,6 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -15,6 +14,7 @@
 #include "components/optimization_guide/proto/model_execution.pb.h"
 #include "services/on_device_model/android/downloader_params.mojom.h"
 #include "services/on_device_model/android/sequence_checker_helper.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace on_device_model {
 
@@ -129,7 +129,7 @@ class ModelDownloaderAndroid {
   void OnDownloadProgressOnSequence(int64_t downloaded_bytes,
                                     int64_t total_bytes);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_downloader_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_downloader_;
   OnDownloadCompleteCallback on_download_complete_callback_;
   OnDownloadProgressCallback on_download_progress_callback_;
   OnStatusCheckCompleteCallback on_status_check_callback_;

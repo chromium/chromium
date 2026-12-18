@@ -7,11 +7,10 @@
 #include <android/hardware_buffer_jni.h>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/scoped_hardware_buffer_handle.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/java_bitmap.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -21,7 +20,7 @@ namespace ui {
 
 using base::android::ScopedHardwareBufferHandle;
 
-CaptureResult::CaptureResult(const base::android::JavaRef<jobject>& obj)
+CaptureResult::CaptureResult(jni_zero::JavaRef<jobject> obj)
     : java_capture_result_(obj) {}
 
 CaptureResult::~CaptureResult() = default;
@@ -31,12 +30,12 @@ CaptureResult::operator bool() const {
 }
 
 SkBitmap CaptureResult::GetBitmap() const {
-  return Java_CaptureResult_getBitmap(base::android::AttachCurrentThread(),
+  return Java_CaptureResult_getBitmap(jni_zero::AttachCurrentThread(),
                                       java_capture_result_);
 }
 
 ScopedHardwareBufferHandle CaptureResult::GetHardwareBuffer() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_hardware_buffer =
       Java_CaptureResult_getHardwareBuffer(env, java_capture_result_);
   return ScopedHardwareBufferHandle::Create(
@@ -44,7 +43,7 @@ ScopedHardwareBufferHandle CaptureResult::GetHardwareBuffer() const {
 }
 
 base::ScopedClosureRunner CaptureResult::GetReleaseCallback() const {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::OnceClosure release_callback =
       Java_CaptureResult_getReleaseCallback(env, java_capture_result_);
   return base::ScopedClosureRunner(std::move(release_callback));

@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/task/thread_pool.h"
@@ -18,6 +17,7 @@
 #include "services/device/generic_sensor/platform_sensor_provider_android.h"
 #include "services/device/public/cpp/generic_sensor/platform_sensor_configuration.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -113,7 +113,7 @@ TEST_F(PlatformSensorProviderTestAndroid, StartStopDoesNotCreateGlobalRefs) {
   // Per-task copies of the Java global ref previously overflowed ART's global
   // reference table (b/597612836).
   g_global_refs = 0;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   g_previous_functions = env->functions;
   JNINativeInterface hooked = *g_previous_functions;
   hooked.NewGlobalRef = &CountingNewGlobalRef;

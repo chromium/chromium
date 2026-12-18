@@ -9,10 +9,10 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "components/optimization_guide/proto/model_execution.pb.h"
 #include "services/on_device_model/android/backend_session_impl_android.h"
 #include "services/on_device_model/android/model_downloader_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace on_device_model {
 
@@ -21,7 +21,7 @@ class OnDeviceModelBridgeNativeUnitTestSettings {
   OnDeviceModelBridgeNativeUnitTestSettings();
   ~OnDeviceModelBridgeNativeUnitTestSettings();
 
-  void Init(base::android::ScopedJavaGlobalRef<jobject>* java_helper);
+  void Init(jni_zero::ScopedJavaGlobalRef<jobject>* java_helper);
   void SetGenerateResult(BackendSessionImplAndroid::GenerateResult result);
   void SetCompleteAsync(bool complete_async);
   void SetDelayTokenCount(bool delay_token_count);
@@ -36,7 +36,7 @@ class OnDeviceModelBridgeNativeUnitTestSettings {
   void SetExecuteResult(const std::vector<std::string>& execute_result);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_settings_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_settings_;
 };
 
 // A test helper for calling the Java test helper. This allows centralizing the
@@ -88,7 +88,7 @@ class OnDeviceModelBridgeNativeUnitTestHelper {
   int GetStatusCheckerCount();
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_helper_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_helper_;
   OnDeviceModelBridgeNativeUnitTestSettings settings_;
 };
 

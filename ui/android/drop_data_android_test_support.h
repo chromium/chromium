@@ -5,18 +5,17 @@
 #ifndef UI_ANDROID_DROP_DATA_ANDROID_TEST_SUPPORT_H_
 #define UI_ANDROID_DROP_DATA_ANDROID_TEST_SUPPORT_H_
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 
 // Test-only `jni_zero`-backed helpers for inspecting a non-null Java
 // `DropDataAndroid` instance from native tests.
-base::android::ScopedJavaLocalRef<jstring> GetDropDataAndroidCustomData(
-    const base::android::JavaRef<jobject>& j_drop_data);
-bool HasDropDataAndroidCustomData(
-    const base::android::JavaRef<jobject>& j_drop_data);
-base::android::ScopedJavaLocalRef<jstring> GetDropDataAndroidDragId(
-    const base::android::JavaRef<jobject>& j_drop_data);
+jni_zero::ScopedJavaLocalRef<jstring> GetDropDataAndroidCustomData(
+    jni_zero::JavaRef<jobject> j_drop_data);
+bool HasDropDataAndroidCustomData(jni_zero::JavaRef<jobject> j_drop_data);
+jni_zero::ScopedJavaLocalRef<jstring> GetDropDataAndroidDragId(
+    jni_zero::JavaRef<jobject> j_drop_data);
 
 }  // namespace ui
 

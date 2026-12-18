@@ -11,8 +11,8 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/time/time.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android.h"
 #include "ui/events/android/motion_event_android_source.h"
 #include "ui/events/events_export.h"
@@ -41,7 +41,7 @@ class EVENTS_EXPORT MotionEventAndroidJava : public MotionEventAndroid {
   // Start MotionEventAndroid overrides
   std::unique_ptr<MotionEventAndroid> CreateFor(
       const gfx::PointF& point) const override;
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
   // End MotionEventAndroid overrides
 
  private:

@@ -5,13 +5,10 @@
 #ifndef UI_ANDROID_HANDLE_VIEW_RESOURCES_H_
 #define UI_ANDROID_HANDLE_VIEW_RESOURCES_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/touch_selection/touch_handle.h"
-
-using base::android::JavaRef;
 
 namespace ui {
 
@@ -23,7 +20,7 @@ class UI_ANDROID_EXPORT HandleViewResources {
   HandleViewResources(const HandleViewResources&) = delete;
   HandleViewResources& operator=(const HandleViewResources&) = delete;
 
-  void LoadIfNecessary(const JavaRef<jobject>& context);
+  void LoadIfNecessary(jni_zero::JavaRef<jobject> context);
   const SkBitmap& GetBitmap(ui::TouchHandleOrientation orientation);
   float GetDrawableHorizontalPaddingRatio() const;
 

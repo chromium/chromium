@@ -11,16 +11,13 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/gl/surface_jni_headers/Surface_jni.h"
 
-using base::android::ScopedJavaLocalRef;
-
 namespace gl {
 
 ScopedJavaSurface::ScopedJavaSurface() = default;
 ScopedJavaSurface::ScopedJavaSurface(std::nullptr_t) {}
 
-ScopedJavaSurface::ScopedJavaSurface(
-    const base::android::JavaRef<jobject>& surface,
-    bool auto_release)
+ScopedJavaSurface::ScopedJavaSurface(jni_zero::JavaRef<jobject> surface,
+                                     bool auto_release)
     : auto_release_(auto_release), j_surface_(surface) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env->IsInstanceOf(surface.obj(), android_view_Surface_clazz(env)));

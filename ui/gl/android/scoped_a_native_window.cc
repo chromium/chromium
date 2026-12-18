@@ -6,7 +6,7 @@
 
 #include <android/native_window_jni.h>
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/android/scoped_java_surface.h"
 
 namespace gl {
@@ -29,11 +29,11 @@ ScopedANativeWindow::ScopedANativeWindow(const ScopedJavaSurface& surface) {
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Note: This ensures that any local references used by
   // ANativeWindow_fromSurface are released immediately. This is needed as a
   // workaround for https://code.google.com/p/android/issues/detail?id=68174
-  base::android::ScopedJavaLocalFrame scoped_local_reference_frame;
+  jni_zero::ScopedJavaLocalFrame scoped_local_reference_frame;
   a_native_window_ = ANativeWindow_fromSurface(env, surface.j_surface().obj());
 }
 

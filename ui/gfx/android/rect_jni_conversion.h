@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/component_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_jar_jni/RectF_shared_jni.h"
 #include "ui/android/ui_jar_jni/Rect_shared_jni.h"
 #include "ui/gfx/geometry/rect.h"

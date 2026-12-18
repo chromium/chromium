@@ -24,8 +24,8 @@
 #include "services/device/usb/jni_headers/ChromeUsbDevice_jni.h"
 
 using base::android::ConvertJavaStringToUTF16;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace device {
 
@@ -33,7 +33,7 @@ namespace device {
 scoped_refptr<UsbDeviceAndroid> UsbDeviceAndroid::Create(
     JNIEnv* env,
     base::WeakPtr<UsbServiceAndroid> service,
-    const JavaRef<jobject>& usb_device) {
+    JavaRef<jobject> usb_device) {
   ScopedJavaLocalRef<jobject> wrapper =
       Java_ChromeUsbDevice_create(env, usb_device);
 
@@ -114,7 +114,7 @@ UsbDeviceAndroid::UsbDeviceAndroid(JNIEnv* env,
                                    const std::u16string& manufacturer_string,
                                    const std::u16string& product_string,
                                    const std::u16string& serial_number,
-                                   const JavaRef<jobject>& wrapper)
+                                   JavaRef<jobject> wrapper)
     : UsbDevice(usb_version,
                 device_class,
                 device_subclass,

@@ -5,8 +5,8 @@
 #ifndef SERVICES_DEVICE_USB_USB_INTERFACE_ANDROID_H_
 #define SERVICES_DEVICE_USB_USB_INTERFACE_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "services/device/usb/usb_descriptors.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -14,7 +14,7 @@ class UsbInterfaceAndroid {
  public:
   static mojom::UsbInterfaceInfoPtr Convert(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& usb_interface);
+      jni_zero::JavaRef<jobject> usb_interface);
 };
 
 }  // namespace device

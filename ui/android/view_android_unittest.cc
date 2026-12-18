@@ -8,13 +8,13 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkImageInfo.h"
@@ -39,8 +39,6 @@
 #include "ui/native_theme/native_theme.h"
 
 namespace ui {
-
-using base::android::JavaRef;
 
 class TestViewAndroid : public ViewAndroid {
  public:
@@ -105,8 +103,8 @@ class ViewAndroidBoundsTest : public testing::Test {
   void GenerateTouchEventAt(float x, float y) {
     ui::MotionEventAndroid::Pointer pointer0(0, x, y, 0, 0, 0, 0, 0, 0);
 
-    JNIEnv* env = base::android::AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jobject> obj =
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jobject> obj =
         JNI_MotionEvent::Java_MotionEvent_obtain(
             env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0,
             /*y=*/0, /*metaState=*/0);

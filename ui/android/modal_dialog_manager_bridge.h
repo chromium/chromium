@@ -5,7 +5,7 @@
 #ifndef UI_ANDROID_MODAL_DIALOG_MANAGER_BRIDGE_H_
 #define UI_ANDROID_MODAL_DIALOG_MANAGER_BRIDGE_H_
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
 
 namespace ui {
@@ -24,20 +24,20 @@ class UI_ANDROID_EXPORT ModalDialogManagerBridge {
     kApp,
   };
 
-  explicit ModalDialogManagerBridge(const jni_zero::JavaRef<jobject>& manager);
+  explicit ModalDialogManagerBridge(jni_zero::JavaRef<jobject> manager);
   ~ModalDialogManagerBridge();
 
   // Suspend / resume all dialogs of `dialog_type`, for the current Window.
   int SuspendModalDialog(ModalDialogType dialog_type);
   void ResumeModalDialog(ModalDialogType dialog_type, int token);
 
-  void ShowDialog(const jni_zero::JavaRef<jobject>& j_modal_dialog_wrapper,
+  void ShowDialog(jni_zero::JavaRef<jobject> j_modal_dialog_wrapper,
                   ModalDialogType dialog_type);
-  void DismissDialog(const jni_zero::JavaRef<jobject>& j_modal_dialog_wrapper);
+  void DismissDialog(jni_zero::JavaRef<jobject> j_modal_dialog_wrapper);
 
  private:
   // The java's `ModalDialogManagerBridge`.
-  base::android::ScopedJavaGlobalRef<jobject> j_modal_dialog_manager_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_modal_dialog_manager_bridge_;
 };
 }  // namespace ui
 

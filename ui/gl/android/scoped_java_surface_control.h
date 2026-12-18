@@ -10,8 +10,8 @@
 #include <cstddef>
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/android_surface_control_compat.h"
 #include "ui/gl/gl_export.h"
 
@@ -22,9 +22,8 @@ namespace gl {
 class GL_EXPORT ScopedJavaSurfaceControl {
  public:
   ScopedJavaSurfaceControl();
-  ScopedJavaSurfaceControl(
-      const base::android::JavaRef<jobject>& j_surface_control,
-      bool release_on_destroy);
+  ScopedJavaSurfaceControl(jni_zero::JavaRef<jobject> j_surface_control,
+                           bool release_on_destroy);
   ~ScopedJavaSurfaceControl();
 
   ScopedJavaSurfaceControl(ScopedJavaSurfaceControl&& other);
@@ -42,7 +41,7 @@ class GL_EXPORT ScopedJavaSurfaceControl {
 
   // If `release_on_destroy` arg is true, the caller is responsible for calling
   // SurfaceControl.release.
-  base::android::ScopedJavaGlobalRef<jobject> TakeJavaSurfaceControl(
+  jni_zero::ScopedJavaGlobalRef<jobject> TakeJavaSurfaceControl(
       bool& release_on_destroy);
 
   scoped_refptr<gfx::SurfaceControl::Surface> MakeSurface();
@@ -50,7 +49,7 @@ class GL_EXPORT ScopedJavaSurfaceControl {
  private:
   void DestroyIfNeeded();
 
-  base::android::ScopedJavaGlobalRef<jobject> j_surface_control_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_surface_control_;
   bool release_on_destroy_ = false;
 };
 

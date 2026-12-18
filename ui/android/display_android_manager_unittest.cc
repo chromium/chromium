@@ -7,12 +7,12 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_features.h"
 #include "ui/display/display.h"
 #include "ui/display/screen_base.h"
@@ -80,8 +80,7 @@ const DisplayParams kSecondExternalDisplayParams{
 class DisplayAndroidManagerTest : public testing::Test {
  public:
   DisplayAndroidManagerTest()
-      : env_(base::android::AttachCurrentThread()),
-        display_android_manager_(false) {
+      : env_(jni_zero::AttachCurrentThread()), display_android_manager_(false) {
     display_android_manager_.SetPrimaryDisplayId(
         env_, kPrimaryDisplayParams.sdk_display_id);
   }

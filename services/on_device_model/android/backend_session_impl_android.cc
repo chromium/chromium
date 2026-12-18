@@ -13,7 +13,6 @@
 #include <variant>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -29,6 +28,7 @@
 #include "services/on_device_model/android/on_device_model_bridge.h"
 #include "services/on_device_model/ml/chrome_ml_types.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/on_device_model/android/jni_headers/AiCoreSessionWrapper_jni.h"
@@ -41,11 +41,10 @@ namespace {
 
 // Converts mojom input pieces to Java InputPiece objects. Only token and text
 // pieces are supported on Android.
-std::vector<base::android::ScopedJavaLocalRef<jobject>>
-ConvertInputPiecesToJava(
+std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ConvertInputPiecesToJava(
     JNIEnv* env,
     const std::vector<on_device_model::mojom::InputPiecePtr>& pieces) {
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> java_inputs;
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> java_inputs;
   using Tag = on_device_model::mojom::InputPiece::Tag;
   for (const auto& piece : pieces) {
     switch (piece->which()) {
@@ -96,7 +95,7 @@ BackendSessionImplAndroid::BackendSessionImplAndroid(
 
 BackendSessionImplAndroid::~BackendSessionImplAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AiCoreSessionWrapper_onNativeDestroyed(env, java_session_);
 }
 
@@ -153,14 +152,14 @@ void BackendSessionImplAndroid::Generate(
   add_output_tokens_to_context_ = input->add_output_tokens_to_context;
   generate_on_complete_ = std::move(on_complete);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // There isn't a generic mojo utility for converting c++ mojo struct to java,
   // so disassemble the struct here and reassemble it in java.
   // Only passing the parameters that are supported on Android.
-  base::android::ScopedJavaLocalRef<jobject> java_generate_options =
+  jni_zero::ScopedJavaLocalRef<jobject> java_generate_options =
       Java_GenerateOptionsHelper_create(env, input->max_output_tokens);
 
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> java_inputs =
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> java_inputs =
       ConvertInputPiecesToJava(env, context_input_pieces_);
 
   Java_AiCoreSessionWrapper_generate(
@@ -180,10 +179,10 @@ void BackendSessionImplAndroid::SizeInTokens(
   // Store the callback to be invoked from Java.
   size_in_tokens_callback_ = std::move(callback);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Convert input pieces to Java objects.
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> java_inputs =
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> java_inputs =
       ConvertInputPiecesToJava(env, input->pieces);
 
   // Call Java method to count tokens. The result will be returned via
@@ -338,7 +337,7 @@ static void JNI_AiCoreSessionWrapper_OnComplete(JNIEnv* env,
 static void JNI_AiCoreSessionWrapper_OnResponse(
     JNIEnv* env,
     int64_t backend_session,
-    const jni_zero::JavaRef<jstring>& j_response) {
+    jni_zero::JavaRef<jstring> j_response) {
   reinterpret_cast<BackendSessionImplAndroid*>(backend_session)
       ->OnResponse(base::android::ConvertJavaStringToUTF8(env, j_response));
 }

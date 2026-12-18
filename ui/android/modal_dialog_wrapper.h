@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -130,7 +129,7 @@ class UI_ANDROID_EXPORT ModalDialogWrapper : public DialogModelHost,
 
   const raw_ptr<WindowAndroid> window_android_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };
 
 }  // namespace ui

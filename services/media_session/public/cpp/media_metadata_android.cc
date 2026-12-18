@@ -11,12 +11,11 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/media_session/public/cpp/android/media_session_jni_headers/MediaMetadata_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace media_session {
 
-base::android::ScopedJavaLocalRef<jobject> MediaMetadata::CreateJavaObject(
-    JNIEnv* env) const {
+ScopedJavaLocalRef<jobject> MediaMetadata::CreateJavaObject(JNIEnv* env) const {
   ScopedJavaLocalRef<jstring> j_title(
       base::android::ConvertUTF16ToJavaString(env, title));
   ScopedJavaLocalRef<jstring> j_artist(

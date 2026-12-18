@@ -5,8 +5,8 @@
 #ifndef SERVICES_DEVICE_USB_USB_ENDPOINT_ANDROID_H_
 #define SERVICES_DEVICE_USB_USB_ENDPOINT_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "services/device/public/mojom/usb_device.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -14,7 +14,7 @@ class UsbEndpointAndroid {
  public:
   static mojom::UsbEndpointInfoPtr Convert(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& usb_endpoint);
+      jni_zero::JavaRef<jobject> usb_endpoint);
 };
 
 }  // namespace device

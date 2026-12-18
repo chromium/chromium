@@ -8,20 +8,19 @@
 #include <cstdint>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_map.h"
 #include "base/sequence_checker.h"
 #include "services/device/hid/hid_connection.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
 class HidConnectionAndroid : public HidConnection {
  public:
-  HidConnectionAndroid(
-      scoped_refptr<HidDeviceInfo> device_info,
-      bool allow_protected_reports,
-      bool allow_fido_reports,
-      base::android::ScopedJavaGlobalRef<jobject> j_connection);
+  HidConnectionAndroid(scoped_refptr<HidDeviceInfo> device_info,
+                       bool allow_protected_reports,
+                       bool allow_fido_reports,
+                       jni_zero::ScopedJavaGlobalRef<jobject> j_connection);
 
   HidConnectionAndroid(const HidConnectionAndroid&) = delete;
   HidConnectionAndroid& operator=(const HidConnectionAndroid&) = delete;
@@ -34,7 +33,7 @@ class HidConnectionAndroid : public HidConnection {
                              const std::vector<uint8_t>& data);
   void OnInputReport(JNIEnv* env,
                      uint8_t report_id,
-                     const base::android::JavaRef<jbyteArray>& data);
+                     jni_zero::JavaRef<jbyteArray> data);
 
  private:
   ~HidConnectionAndroid() override;
@@ -49,7 +48,7 @@ class HidConnectionAndroid : public HidConnection {
                                  WriteCallback callback) override;
 
   // Java object org.chromium.device.hid.ChromeHidConnection.
-  const base::android::ScopedJavaGlobalRef<jobject> j_connection_;
+  const jni_zero::ScopedJavaGlobalRef<jobject> j_connection_;
 
   uint32_t next_callback_id_ = 0;
   base::flat_map<uint32_t, WriteCallback> pending_writes_;

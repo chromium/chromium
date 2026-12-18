@@ -19,10 +19,6 @@
 #include "ui/base/resource/resource_scale_factor.h"
 #include "ui/base/ui_base_paths.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#endif
-
 namespace {
 
 class ServiceTestSuite : public base::TestSuite {

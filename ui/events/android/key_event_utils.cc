@@ -11,21 +11,20 @@ namespace ui {
 namespace events {
 namespace android {
 
-base::android::ScopedJavaLocalRef<jobject> CreateKeyEvent(JNIEnv* env,
-                                                          int action,
-                                                          int key_code) {
+jni_zero::ScopedJavaLocalRef<jobject> CreateKeyEvent(JNIEnv* env,
+                                                     int action,
+                                                     int key_code) {
   return JNI_KeyEvent::Java_KeyEvent_Constructor(env, action, key_code);
 }
 
 int GetKeyEventUnicodeChar(JNIEnv* env,
-                           const base::android::JavaRef<jobject>& event,
+                           jni_zero::JavaRef<jobject> event,
                            int meta_state) {
   return static_cast<int>(
       JNI_KeyEvent::Java_KeyEvent_getUnicodeChar(env, event, meta_state));
 }
 
-bool IsVirtualKeyboardEvent(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& event) {
+bool IsVirtualKeyboardEvent(JNIEnv* env, jni_zero::JavaRef<jobject> event) {
   int flags =
       static_cast<int>(JNI_KeyEvent::Java_KeyEvent_getFlags(env, event));
   return (flags & KeyEventJni::FLAG_SOFT_KEYBOARD) != 0;

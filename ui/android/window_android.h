@@ -10,13 +10,12 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/common/page/content_to_visible_time_reporter.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/progress_bar_config.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/android/ui_android_jni_headers/WindowAndroid_shared_jni.h"
@@ -70,7 +69,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
   // ui::NativeThemeObserver:
   void OnNativeThemeUpdated(NativeTheme* observed_theme) override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetContext() const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetContext() const;
   // Intended for unittests only.
   class ScopedWindowAndroidForTesting {
    public:
@@ -80,7 +79,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
     WindowAndroid* get() { return window_; }
 
     void SetModalDialogManager(
-        base::android::ScopedJavaLocalRef<jobject> modal_dialog_manager);
+        jni_zero::ScopedJavaLocalRef<jobject> modal_dialog_manager);
 
     void SetSoftKeyboardVisible(bool visible);
 
@@ -106,10 +105,10 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
   };
 
   static WindowAndroid* FromJavaWindowAndroid(
-      const base::android::JavaRef<jobject>& jwindow_android);
+      jni_zero::JavaRef<jobject> jwindow_android);
 
   WindowAndroid(JNIEnv* env,
-                const base::android::JavaRef<JWindowAndroid>& obj,
+                jni_zero::JavaRef<JWindowAndroid> obj,
                 int display_id,
                 float scroll_factor,
                 bool window_is_wide_color_gamut);
@@ -121,7 +120,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
 
   void Destroy(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<JWindowAndroid> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> GetJavaObject();
 
   void AttachCompositor(WindowAndroidCompositor* compositor);
   void DetachCompositor();
@@ -150,7 +149,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
   void OnUpdateDisplayId(JNIEnv* env, int display_id);
   void OnSupportedRefreshRatesUpdated(
       JNIEnv* env,
-      const base::android::JavaRef<jfloatArray>& supported_refresh_rates);
+      jni_zero::JavaRef<jfloatArray> supported_refresh_rates);
   void OnAdaptiveRefreshRateInfoChanged(
       JNIEnv* env,
       bool supports_adaptive_refresh_rate,
@@ -180,7 +179,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
 
   // Intended for native browser tests.
   void SetModalDialogManagerForTesting(
-      base::android::ScopedJavaLocalRef<jobject> java_modal_dialog_manager);
+      jni_zero::ScopedJavaLocalRef<jobject> java_modal_dialog_manager);
 
   // Dispatches KeyEvent to the corresponding Java Activity.
   // `key_event_types` is the bit flags of ui_controls::AcceleratorState.
@@ -250,7 +249,7 @@ class UI_ANDROID_EXPORT WindowAndroid : public ViewAndroid,
   // The ID of the display that this window belongs to.
   int display_id() const { return display_id_; }
 
-  base::android::ScopedJavaGlobalRef<JWindowAndroid> java_window_;
+  jni_zero::ScopedJavaGlobalRef<JWindowAndroid> java_window_;
   int display_id_;
   const bool window_is_wide_color_gamut_;
   raw_ptr<WindowAndroidCompositor> compositor_;

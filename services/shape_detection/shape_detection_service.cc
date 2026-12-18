@@ -13,8 +13,8 @@
 #include "services/shape_detection/text_detection_impl.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "services/shape_detection/shape_detection_jni_headers/InterfaceRegistrar_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -51,8 +51,7 @@ void ShapeDetectionService::BindBarcodeDetectionProvider(
     mojo::PendingReceiver<mojom::BarcodeDetectionProvider> receiver) {
 #if BUILDFLAG(IS_ANDROID)
   Java_InterfaceRegistrar_bindBarcodeDetectionProvider(
-      base::android::AttachCurrentThread(),
-      receiver.PassPipe().release().value());
+      jni_zero::AttachCurrentThread(), receiver.PassPipe().release().value());
 #elif BUILDFLAG(IS_MAC)
   BarcodeDetectionProviderMac::Create(std::move(receiver));
 #elif BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
@@ -67,8 +66,7 @@ void ShapeDetectionService::BindFaceDetectionProvider(
     mojo::PendingReceiver<mojom::FaceDetectionProvider> receiver) {
 #if BUILDFLAG(IS_ANDROID)
   Java_InterfaceRegistrar_bindFaceDetectionProvider(
-      base::android::AttachCurrentThread(),
-      receiver.PassPipe().release().value());
+      jni_zero::AttachCurrentThread(), receiver.PassPipe().release().value());
 #elif BUILDFLAG(IS_MAC)
   FaceDetectionProviderMac::Create(std::move(receiver));
 #elif BUILDFLAG(IS_WIN)
@@ -82,8 +80,7 @@ void ShapeDetectionService::BindTextDetection(
     mojo::PendingReceiver<mojom::TextDetection> receiver) {
 #if BUILDFLAG(IS_ANDROID)
   Java_InterfaceRegistrar_bindTextDetection(
-      base::android::AttachCurrentThread(),
-      receiver.PassPipe().release().value());
+      jni_zero::AttachCurrentThread(), receiver.PassPipe().release().value());
 #else
   TextDetectionImpl::Create(std::move(receiver));
 #endif

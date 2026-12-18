@@ -7,8 +7,6 @@
 #include <jni.h>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -31,8 +29,6 @@
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/android/ui_android_jni_headers/ModalDialogWrapper_jni.h"
-
-using base::android::JavaRef;
 
 namespace ui {
 
@@ -69,14 +65,14 @@ ModalDialogWrapper::ModalDialogWrapper(
     ui::WindowAndroid* window_android)
     : dialog_model_(std::move(dialog_model)), window_android_(window_android) {
   dialog_model_->set_host(DialogModelHost::GetPassKey(), this);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_ = Java_ModalDialogWrapper_create(env, jni_zero::MakeRaw(this),
                                              window_android_->GetJavaObject());
 }
 
 ModalDialogWrapper::~ModalDialogWrapper() {
   dialog_model_->OnDialogDestroying(DialogModelHost::GetPassKey());
-  Java_ModalDialogWrapper_clearNativePtr(base::android::AttachCurrentThread(),
+  Java_ModalDialogWrapper_clearNativePtr(jni_zero::AttachCurrentThread(),
                                          java_obj_);
 }
 
@@ -234,7 +230,7 @@ float GetScaleFactor(WindowAndroid* window) {
 }
 
 void ModalDialogWrapper::BuildPropertyModel() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   std::optional<std::u16string> ok_button_label = GetButtonLabel(
       dialog_model_->ok_button(DialogModelHost::GetPassKey()), IDS_APP_OK);

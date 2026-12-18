@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/containers/span.h"
 #include "base/memory/ref_counted_memory.h"
@@ -21,15 +20,15 @@ DEFINE_JNI(ChromeHidConnection)
 
 namespace device {
 
-using ::base::android::AttachCurrentThread;
-using ::base::android::ScopedJavaLocalRef;
 using ::base::android::ToJavaByteArray;
+using ::jni_zero::AttachCurrentThread;
+using ::jni_zero::ScopedJavaLocalRef;
 
 HidConnectionAndroid::HidConnectionAndroid(
     scoped_refptr<HidDeviceInfo> device_info,
     bool allow_protected_reports,
     bool allow_fido_reports,
-    base::android::ScopedJavaGlobalRef<jobject> j_connection)
+    jni_zero::ScopedJavaGlobalRef<jobject> j_connection)
     : HidConnection(std::move(device_info),
                     allow_protected_reports,
                     allow_fido_reports),
@@ -165,10 +164,9 @@ void HidConnectionAndroid::OnReadFeatureComplete(
   std::move(callback).Run(true, std::move(buffer), size);
 }
 
-void HidConnectionAndroid::OnInputReport(
-    JNIEnv* env,
-    uint8_t report_id,
-    const base::android::JavaRef<jbyteArray>& data) {
+void HidConnectionAndroid::OnInputReport(JNIEnv* env,
+                                         uint8_t report_id,
+                                         jni_zero::JavaRef<jbyteArray> data) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // HidConnection::ProcessInputReport expects a RefCountedBytes buffer where

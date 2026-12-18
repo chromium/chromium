@@ -6,14 +6,13 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/fake_modal_dialog_manager_bridge.h"
@@ -308,7 +307,7 @@ TEST_F(ModalDialogWrapperTest, NoCrashOnJavaDismissAfterNativeDestroy) {
   ModalDialogWrapper::ShowTabModal(std::move(dialog_model), window_->get());
 
   ModalDialogWrapper* wrapper = ModalDialogWrapper::GetDialogForTesting();
-  base::android::ScopedJavaGlobalRef<jobject> java_obj = wrapper->java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj = wrapper->java_obj_;
 
   // Destroy the native wrapper. This should clear the native pointer on the
   // Java side.

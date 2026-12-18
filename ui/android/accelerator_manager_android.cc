@@ -8,8 +8,6 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -22,7 +20,7 @@
 
 namespace ui {
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 AcceleratorManagerAndroid* AcceleratorManagerAndroid::FromWindow(
     WindowAndroid* window) {
@@ -36,7 +34,7 @@ AcceleratorManagerAndroid* AcceleratorManagerAndroid::FromWindow(
 
 // static
 std::optional<Accelerator> AcceleratorManagerAndroid::AcceleratorFromKeyEvent(
-    const base::android::JavaRef<jobject>& j_key_event) {
+    jni_zero::JavaRef<jobject> j_key_event) {
   KeyEventAndroid key_event_android(j_key_event);
   // ui::KeyEvent will CHECK fail if the type is not one of these.
   if (key_event_android.Action() != AKEY_EVENT_ACTION_DOWN &&
@@ -49,7 +47,7 @@ std::optional<Accelerator> AcceleratorManagerAndroid::AcceleratorFromKeyEvent(
 }
 
 AcceleratorManagerAndroid::AcceleratorManagerAndroid(
-    base::android::ScopedJavaGlobalRef<jobject> obj)
+    jni_zero::ScopedJavaGlobalRef<jobject> obj)
     : java_ref_(std::move(obj)) {}
 
 AcceleratorManagerAndroid::~AcceleratorManagerAndroid() = default;
@@ -84,7 +82,7 @@ bool AcceleratorManagerAndroid::ProcessAccelerator(
 
 bool AcceleratorManagerAndroid::ProcessKeyEvent(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_key_event) {
+    jni_zero::JavaRef<jobject> j_key_event) {
   std::optional<Accelerator> accelerator = AcceleratorFromKeyEvent(j_key_event);
   if (!accelerator.has_value()) {
     return false;
@@ -93,9 +91,9 @@ bool AcceleratorManagerAndroid::ProcessKeyEvent(
 }
 
 static jni_zero::JniUniquePtr<AcceleratorManagerAndroid>
-JNI_AcceleratorManager_Init(const base::android::JavaRef<jobject>& obj) {
+JNI_AcceleratorManager_Init(jni_zero::JavaRef<jobject> obj) {
   return jni_zero::MakeUnique<AcceleratorManagerAndroid>(
-      base::android::ScopedJavaGlobalRef<jobject>(obj));
+      jni_zero::ScopedJavaGlobalRef<jobject>(obj));
 }
 
 }  // namespace ui

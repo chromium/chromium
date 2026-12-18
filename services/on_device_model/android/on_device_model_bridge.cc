@@ -4,8 +4,8 @@
 
 #include "services/on_device_model/android/on_device_model_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/on_device_model/android/jni_headers/OnDeviceModelBridge_jni.h"
@@ -13,14 +13,14 @@
 namespace on_device_model {
 
 // static
-base::android::ScopedJavaLocalRef<jobject> OnDeviceModelBridge::CreateSession(
+jni_zero::ScopedJavaLocalRef<jobject> OnDeviceModelBridge::CreateSession(
     optimization_guide::proto::ModelExecutionFeature feature,
     on_device_model::mojom::SessionParamsPtr params) {
   CHECK_NE(feature, optimization_guide::proto::ModelExecutionFeature::
                         MODEL_EXECUTION_FEATURE_UNSPECIFIED)
       << "Feature is required to create a session.";
   CHECK(params) << "SessionParams is required to create a session.";
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // There isn't a generic mojo utility for converting c++ mojo struct to java,
   // so disassemble the struct here and reassemble it in java.
   // Only passing the parameters that are supported on Android.
@@ -29,7 +29,7 @@ base::android::ScopedJavaLocalRef<jobject> OnDeviceModelBridge::CreateSession(
 }
 
 // static
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 OnDeviceModelBridge::CreateModelDownloader(
     optimization_guide::proto::ModelExecutionFeature feature,
     on_device_model::mojom::DownloaderParamsPtr params) {
@@ -37,7 +37,7 @@ OnDeviceModelBridge::CreateModelDownloader(
                         MODEL_EXECUTION_FEATURE_UNSPECIFIED)
       << "Feature is required to create a downloader.";
   CHECK(params) << "DownloaderParams is required to create a downloader.";
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // There isn't a generic mojo utility for converting c++ mojo struct to java,
   // so disassemble the struct here and reassemble it in java.
   // Only passing the parameters that are supported on Android.

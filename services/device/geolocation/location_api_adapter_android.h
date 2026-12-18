@@ -5,14 +5,13 @@
 #ifndef SERVICES_DEVICE_GEOLOCATION_LOCATION_API_ADAPTER_ANDROID_H_
 #define SERVICES_DEVICE_GEOLOCATION_LOCATION_API_ADAPTER_ANDROID_H_
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/singleton.h"
 #include "base/synchronization/lock.h"
 #include "base/threading/thread_checker.h"
 #include "services/device/public/mojom/geoposition.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 class SingleThreadTaskRunner;
@@ -56,9 +55,8 @@ class LocationApiAdapterAndroid {
                                      bool has_speed,
                                      double speed,
                                      bool is_precise);
-  static void OnNewErrorAvailable(
-      JNIEnv* env,
-      const base::android::JavaRef<jstring>& message);
+  static void OnNewErrorAvailable(JNIEnv* env,
+                                  jni_zero::JavaRef<jstring> message);
 
   // Returns our singleton.
   static LocationApiAdapterAndroid* GetInstance();
@@ -71,7 +69,7 @@ class LocationApiAdapterAndroid {
   // Calls |on_geoposition_callback_| with the new location.
   void NotifyNewGeoposition(mojom::GeopositionResultPtr result);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_location_provider_adapter_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_location_provider_adapter_;
 
   // Valid between Start() and Stop().
   OnGeopositionCB on_geoposition_callback_;

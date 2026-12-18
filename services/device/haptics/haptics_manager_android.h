@@ -5,10 +5,10 @@
 #ifndef SERVICES_DEVICE_HAPTICS_HAPTICS_MANAGER_ANDROID_H_
 #define SERVICES_DEVICE_HAPTICS_HAPTICS_MANAGER_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "services/device/haptics/haptics_manager_impl.h"
 #include "services/device/public/mojom/haptics.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -27,7 +27,7 @@ class HapticsManagerAndroid : public HapticsManagerImpl {
                            double intensity) override;
 
  private:
-  const base::android::ScopedJavaGlobalRef<jobject> impl_;
+  const jni_zero::ScopedJavaGlobalRef<jobject> impl_;
 };
 
 }  // namespace device

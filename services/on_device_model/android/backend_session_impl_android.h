@@ -9,13 +9,13 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "components/optimization_guide/proto/model_execution.pb.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/on_device_model/android/sequence_checker_helper.h"
 #include "services/on_device_model/backend_session.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace on_device_model {
 
@@ -120,7 +120,7 @@ class BackendSessionImplAndroid : public BackendSession {
   void OnSizeInTokensResultOnSequence(uint32_t size);
 
   // The Java counterpart of this object.
-  base::android::ScopedJavaGlobalRef<jobject> java_session_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_session_;
 
   // The responder to use for the current `Generate` call. Only storing one
   // responder is fine because `Generate` is only called until the previous one

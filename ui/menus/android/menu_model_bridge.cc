@@ -4,10 +4,9 @@
 
 #include "ui/menus/android/menu_model_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/gfx/android/java_bitmap.h"
@@ -15,20 +14,19 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/android/menu_model_bridge_jni_headers/MenuModelBridge_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaGlobalRef;
 
 namespace ui {
 MenuModelBridge::MenuModelBridge(base::WeakPtr<ui::MenuModel> menu_model)
     : menu_model_(std::move(menu_model)) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_ =
       Java_MenuModelBridge_create(env, reinterpret_cast<intptr_t>(this));
   AddExtensionItems();
 }
 
 MenuModelBridge::~MenuModelBridge() {
-  Java_MenuModelBridge_destroyNative(base::android::AttachCurrentThread(),
+  Java_MenuModelBridge_destroyNative(jni_zero::AttachCurrentThread(),
                                      java_obj_);
 }
 
@@ -48,7 +46,7 @@ void MenuModelBridge::AddExtensionItems() {
   if (!menu_model_) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   for (size_t i = 0; i < menu_model_->GetItemCount(); ++i) {
     if (!menu_model_->IsVisibleAt(i)) {
       continue;

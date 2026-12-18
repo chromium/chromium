@@ -115,7 +115,7 @@ int CachedHistoricalEventSource::GetSource() const {
   return input_source_;
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 CachedHistoricalEventSource::GetJavaObject() const {
   return nullptr;
 }

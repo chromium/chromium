@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "services/device/vibration/vibration_manager_impl.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -30,7 +30,7 @@ class VibrationManagerAndroid : public VibrationManagerImpl {
   void PlatformCancel() override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> impl_;
+  jni_zero::ScopedJavaGlobalRef<jobject> impl_;
 };
 
 }  // namespace device

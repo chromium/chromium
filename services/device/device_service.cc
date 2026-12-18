@@ -30,10 +30,10 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "services/device/device_service_jni_headers/InterfaceRegistrar_jni.h"
 #include "services/device/screen_orientation/screen_orientation_listener_android.h"
 #include "services/device/vibration/vibration_manager_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 #include "services/device/battery/battery_monitor_impl.h"
 #include "services/device/battery/battery_status_service.h"
@@ -394,7 +394,7 @@ void DeviceService::BindUsbDeviceManagerTest(
 service_manager::InterfaceProvider* DeviceService::GetJavaInterfaceProvider() {
   if (!java_interface_provider_initialized_) {
     mojo::PendingRemote<service_manager::mojom::InterfaceProvider> provider;
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_InterfaceRegistrar_createInterfaceRegistryForContext(
         env,
         provider.InitWithNewPipeAndPassReceiver().PassPipe().release().value(),

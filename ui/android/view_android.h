@@ -10,7 +10,6 @@
 #include <optional>
 
 #include "base/android/jni_array.h"
-#include "base/android/jni_weak_ref.h"
 #include "base/containers/linked_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -19,6 +18,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/observer_list.h"
 #include "base/time/time.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/android/view_android_observer.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -77,8 +77,8 @@ class UI_ANDROID_EXPORT ViewAndroid {
   class ScopedAnchorView {
    public:
     ScopedAnchorView(JNIEnv* env,
-                     const base::android::JavaRef<jobject>& jview,
-                     const base::android::JavaRef<jobject>& jdelegate);
+                     jni_zero::JavaRef<jobject> jview,
+                     jni_zero::JavaRef<jobject> jdelegate);
 
     ScopedAnchorView();
     ScopedAnchorView(ScopedAnchorView&& other);
@@ -89,7 +89,7 @@ class UI_ANDROID_EXPORT ViewAndroid {
 
     void Reset();
 
-    const base::android::ScopedJavaLocalRef<jobject> view() const;
+    const jni_zero::ScopedJavaLocalRef<jobject> view() const;
 
    private:
     void TransferViewAndDelegateFrom(ScopedAnchorView& other);
@@ -135,12 +135,12 @@ class UI_ANDROID_EXPORT ViewAndroid {
   cc::slim::Layer* GetLayer() const;
   void SetLayer(scoped_refptr<cc::slim::Layer> layer);
 
-  void SetDelegate(const base::android::JavaRef<jobject>& delegate);
+  void SetDelegate(jni_zero::JavaRef<jobject> delegate);
 
   // Gets (creates one if not present) Java object of the EventForwarder
   // for a view tree in the view hierarchy including this node.
   // Only one instance per the view tree is allowed.
-  base::android::ScopedJavaLocalRef<jobject> GetEventForwarder();
+  jni_zero::ScopedJavaLocalRef<jobject> GetEventForwarder();
 
   // Adds a child to this view.
   void AddChild(ViewAndroid* child);
@@ -167,8 +167,8 @@ class UI_ANDROID_EXPORT ViewAndroid {
   // of the drag-image.
   // |drag_obj_rect_width| is the width of the drag object.
   // |drag_obj_rect_height| is the height of the drag object.
-  bool StartDragAndDrop(const base::android::JavaRef<jobject>& jshadow_image,
-                        const base::android::JavaRef<jobject>& jdrop_data,
+  bool StartDragAndDrop(jni_zero::JavaRef<jobject> jshadow_image,
+                        jni_zero::JavaRef<jobject> jdrop_data,
                         int32_t cursor_offset_x,
                         int32_t cursor_offset_y,
                         int32_t drag_obj_rect_width,
@@ -211,7 +211,7 @@ class UI_ANDROID_EXPORT ViewAndroid {
   int GetViewportInsetBottom();
 
   ScopedAnchorView AcquireAnchorView();
-  void SetAnchorRect(const base::android::JavaRef<jobject>& anchor,
+  void SetAnchorRect(jni_zero::JavaRef<jobject> anchor,
                      const gfx::RectF& bounds);
 
   // Returns where `point_dip` is in the container view (see
@@ -222,7 +222,7 @@ class UI_ANDROID_EXPORT ViewAndroid {
   gfx::PointF ViewportDipToContainerPx(const gfx::PointF& point_dip);
 
   // This may return null.
-  base::android::ScopedJavaLocalRef<jobject> GetContainerView();
+  jni_zero::ScopedJavaLocalRef<jobject> GetContainerView();
 
   // Returns the location of the container view in physical pixels. Must be
   // called on the UI thread.
@@ -356,7 +356,7 @@ class UI_ANDROID_EXPORT ViewAndroid {
   // Returns the Java delegate for this view. This is used to delegate work
   // up to the embedding view (or the embedder that can deal with the
   // implementation details).
-  const base::android::ScopedJavaLocalRef<jobject> GetViewAndroidDelegate(
+  const jni_zero::ScopedJavaLocalRef<jobject> GetViewAndroidDelegate(
       JNIEnv* env) const;
 
   // Supports safe traversal of `children_` during synchronous mutations (e.g.

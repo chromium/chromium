@@ -4,7 +4,7 @@
 
 #include "ui/gfx/android/rect_jni_conversion.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/android/ui_jar_jni/RectF_jni.h"

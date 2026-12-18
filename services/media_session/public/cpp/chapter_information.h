@@ -18,8 +18,6 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
-
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace IPC {

@@ -4,14 +4,14 @@
 
 #include "ui/gfx/android/view_configuration.h"
 
-#include "base/android/jni_android.h"
 #include "base/no_destructor.h"
 #include "base/synchronization/lock.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/gfx/gfx_jni_headers/ViewConfigurationHelper_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace gfx {
 
@@ -20,7 +20,7 @@ namespace {
 struct ViewConfigurationData {
   ViewConfigurationData() {
     JNIEnv* env = AttachCurrentThread();
-    base::android::ScopedJavaLocalRef<jobject> j_view_configuration_helper =
+    jni_zero::ScopedJavaLocalRef<jobject> j_view_configuration_helper =
         Java_ViewConfigurationHelper_createWithListener(env);
 
     double_tap_timeout_in_ms_ =

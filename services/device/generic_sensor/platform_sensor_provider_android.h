@@ -5,9 +5,9 @@
 #ifndef SERVICES_DEVICE_GENERIC_SENSOR_PLATFORM_SENSOR_PROVIDER_ANDROID_H_
 #define SERVICES_DEVICE_GENERIC_SENSOR_PLATFORM_SENSOR_PROVIDER_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "services/device/generic_sensor/platform_sensor_provider.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -45,7 +45,7 @@ class PlatformSensorProviderAndroid : public PlatformSensorProvider {
       CreateSensorCallback callback);
 
   // Java object org.chromium.device.sensors.PlatformSensorProvider
-  base::android::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
 
   base::WeakPtrFactory<PlatformSensorProviderAndroid> weak_factory_{this};
 };

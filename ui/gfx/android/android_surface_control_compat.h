@@ -12,13 +12,13 @@
 #include <optional>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/component_export.h"
 #include "base/files/scoped_file.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/surface_control_frame_rate.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/hdr_metadata.h"
@@ -97,8 +97,7 @@ class COMPONENT_EXPORT(GFX) SurfaceControl {
     Surface();
     Surface(const Surface& parent, const char* name);
     Surface(ANativeWindow* parent, const char* name);
-    Surface(JNIEnv* env,
-            const base::android::JavaRef<jobject>& j_surface_control);
+    Surface(JNIEnv* env, jni_zero::JavaRef<jobject> j_surface_control);
 
     Surface(const Surface&) = delete;
     Surface& operator=(const Surface&) = delete;

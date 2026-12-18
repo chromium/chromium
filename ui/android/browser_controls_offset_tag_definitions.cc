@@ -4,8 +4,8 @@
 
 #include "ui/android/browser_controls_offset_tag_definitions.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "cc/input/android/offset_tag_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/browser_controls_offset_tag_constraints.h"
 #include "ui/android/browser_controls_offset_tag_definitions.h"
 #include "ui/android/ui_android_jni_headers/BrowserControlsOffsetTagConstraints_jni.h"
@@ -16,7 +16,7 @@ namespace {
 
 viz::OffsetTagConstraints FromJavaOffsetTagConstraints(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& joffset_tag_constraints) {
+    jni_zero::JavaRef<jobject> joffset_tag_constraints) {
   if (!joffset_tag_constraints) {
     return viz::OffsetTagConstraints();
   }
@@ -30,28 +30,27 @@ viz::OffsetTagConstraints FromJavaOffsetTagConstraints(
 ui::BrowserControlsOffsetTagConstraints
 FromJavaBrowserControlsOffsetTagConstraints(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>&
-        jbrowser_controls_offset_tag_constraints) {
+    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tag_constraints) {
   ui::BrowserControlsOffsetTagConstraints offset_tag_constraints;
   if (!jbrowser_controls_offset_tag_constraints) {
     return offset_tag_constraints;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> jtop_controls_constraints =
+  jni_zero::ScopedJavaLocalRef<jobject> jtop_controls_constraints =
       Java_BrowserControlsOffsetTagConstraints_getTopControlsConstraints(
           env, jbrowser_controls_offset_tag_constraints);
   viz::OffsetTagConstraints top_controls_constraints =
       FromJavaOffsetTagConstraints(env, jtop_controls_constraints);
   offset_tag_constraints.top_controls_constraints = top_controls_constraints;
 
-  base::android::ScopedJavaLocalRef<jobject> jcontent_constraints =
+  jni_zero::ScopedJavaLocalRef<jobject> jcontent_constraints =
       Java_BrowserControlsOffsetTagConstraints_getContentConstraints(
           env, jbrowser_controls_offset_tag_constraints);
   viz::OffsetTagConstraints content_constraints =
       FromJavaOffsetTagConstraints(env, jcontent_constraints);
   offset_tag_constraints.content_constraints = content_constraints;
 
-  base::android::ScopedJavaLocalRef<jobject> jbottom_controls_constraints =
+  jni_zero::ScopedJavaLocalRef<jobject> jbottom_controls_constraints =
       Java_BrowserControlsOffsetTagConstraints_getBottomControlsConstraints(
           env, jbrowser_controls_offset_tag_constraints);
   viz::OffsetTagConstraints bottom_controls_constraints =
@@ -68,21 +67,20 @@ namespace ui {
 
 BrowserControlsOffsetTagDefinitions FromJavaBrowserControlsOffsetTagDefinitions(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>&
-        jbrowser_controls_offset_tag_definitions) {
+    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tag_definitions) {
   BrowserControlsOffsetTagDefinitions offset_tag_definitions;
   if (!jbrowser_controls_offset_tag_definitions) {
     return offset_tag_definitions;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> jtags =
+  jni_zero::ScopedJavaLocalRef<jobject> jtags =
       Java_BrowserControlsOffsetTagDefinitions_getTags(
           env, jbrowser_controls_offset_tag_definitions);
   cc::BrowserControlsOffsetTags tags =
       cc::android::FromJavaBrowserControlsOffsetTags(env, jtags);
   offset_tag_definitions.tags = tags;
 
-  base::android::ScopedJavaLocalRef<jobject> jconstraints =
+  jni_zero::ScopedJavaLocalRef<jobject> jconstraints =
       Java_BrowserControlsOffsetTagDefinitions_getConstraints(
           env, jbrowser_controls_offset_tag_definitions);
   BrowserControlsOffsetTagConstraints constraints =

@@ -36,7 +36,7 @@ enum BitmapFormat {
 // various JNI methods.
 class COMPONENT_EXPORT(GFX) JavaBitmap {
  public:
-  explicit JavaBitmap(const base::android::JavaRef<jobject>& bitmap);
+  explicit JavaBitmap(jni_zero::JavaRef<jobject> bitmap);
 
   JavaBitmap(const JavaBitmap&) = delete;
   JavaBitmap& operator=(const JavaBitmap&) = delete;
@@ -53,7 +53,7 @@ class COMPONENT_EXPORT(GFX) JavaBitmap {
   }
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> bitmap_;
+  jni_zero::ScopedJavaGlobalRef<jobject> bitmap_;
   raw_ptr<void> pixels_ = nullptr;
   gfx::Size size_;
   BitmapFormat format_ = BITMAP_FORMAT_NO_CONFIG;
@@ -69,7 +69,7 @@ enum class OomBehavior {
 // Note: |skbitmap| is assumed to be non-null, non-empty and one of RGBA_8888 or
 // RGB_565 formats.
 COMPONENT_EXPORT(GFX)
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaBitmap(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaBitmap(
     const SkBitmap& skbitmap,
     OomBehavior reaction = OomBehavior::kCrashOnOom);
 

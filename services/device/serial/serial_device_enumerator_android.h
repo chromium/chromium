@@ -9,11 +9,11 @@
 
 #include <cstdint>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/threading/sequence_bound.h"
 #include "services/device/serial/serial_device_enumerator.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -94,7 +94,7 @@ class SerialDeviceEnumeratorAndroid : public SerialDeviceEnumerator {
   absl::flat_hash_map<std::string, std::unique_ptr<Callbacks>> callbacks_;
 
   // Java object org.chromium.device.serial.ChromeSerialManager.
-  base::android::ScopedJavaGlobalRef<jobject> j_serial_manager_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_serial_manager_;
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
 

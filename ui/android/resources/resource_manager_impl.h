@@ -8,11 +8,11 @@
 #include <array>
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/trace_event/memory_dump_provider.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/resource_manager.h"
 #include "ui/android/ui_android_export.h"
@@ -40,7 +40,7 @@ class UI_ANDROID_EXPORT ResourceManagerImpl
   void Init(cc::UIResourceManager* ui_resource_manager);
 
   // ResourceManager implementation.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
   Resource* GetResource(AndroidResourceType res_type, int res_id) override;
   Resource* GetStaticResourceWithTint(
       int res_id, SkColor tint_color) override;
@@ -100,7 +100,7 @@ class UI_ANDROID_EXPORT ResourceManagerImpl
 
   absl::flat_hash_map<int, SkColor> tinted_resources_to_keep_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 
   base::WeakPtrFactory<ResourceManagerImpl> weak_ptr_factory_{this};
 };

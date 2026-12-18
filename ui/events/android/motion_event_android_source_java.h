@@ -5,7 +5,7 @@
 #ifndef UI_EVENTS_ANDROID_MOTION_EVENT_ANDROID_SOURCE_JAVA_H_
 #define UI_EVENTS_ANDROID_MOTION_EVENT_ANDROID_SOURCE_JAVA_H_
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android_source.h"
 #include "ui/events/events_export.h"
 
@@ -16,7 +16,7 @@ class EVENTS_EXPORT MotionEventAndroidSourceJava
     : public MotionEventAndroidSource {
  public:
   static std::unique_ptr<MotionEventAndroidSource> Create(
-      const base::android::JavaRef<jobject>& event,
+      jni_zero::JavaRef<jobject> event,
       bool is_latest_event_time_resampled);
 
   MotionEventAndroidSourceJava(const MotionEventAndroidSourceJava&) = delete;
@@ -49,16 +49,15 @@ class EVENTS_EXPORT MotionEventAndroidSourceJava
                           size_t historical_index) const override;
   bool IsLatestEventTimeResampled() const override;
   int GetSource() const override;
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const override;
   int GetMetaState() const override;
   std::unique_ptr<MotionEventAndroidSource> Clone() const override;
 
  private:
-  explicit MotionEventAndroidSourceJava(
-      const base::android::JavaRef<jobject>& event,
-      bool is_latest_event_time_resampled);
+  explicit MotionEventAndroidSourceJava(jni_zero::JavaRef<jobject> event,
+                                        bool is_latest_event_time_resampled);
 
-  base::android::ScopedJavaGlobalRef<jobject> event_;
+  jni_zero::ScopedJavaGlobalRef<jobject> event_;
   const bool is_latest_event_time_resampled_;
 };
 

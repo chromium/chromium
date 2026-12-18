@@ -4,8 +4,8 @@
 
 #include "services/device/vibration/vibration_manager_android.h"
 
-#include "base/android/jni_android.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/device/vibration/android/vibration_jni_headers/VibrationManagerAndroid_jni.h"
@@ -16,18 +16,17 @@ VibrationManagerAndroid::VibrationManagerAndroid(
     mojo::PendingRemote<mojom::VibrationManagerListener> listener)
     : VibrationManagerImpl(std::move(listener)) {
   impl_.Reset(Java_VibrationManagerAndroid_getInstance(
-      base::android::AttachCurrentThread()));
+      jni_zero::AttachCurrentThread()));
 }
 VibrationManagerAndroid::~VibrationManagerAndroid() = default;
 
 void VibrationManagerAndroid::PlatformVibrate(int64_t milliseconds) {
-  Java_VibrationManagerAndroid_vibrate(base::android::AttachCurrentThread(),
-                                       impl_, milliseconds);
+  Java_VibrationManagerAndroid_vibrate(jni_zero::AttachCurrentThread(), impl_,
+                                       milliseconds);
 }
 
 void VibrationManagerAndroid::PlatformCancel() {
-  Java_VibrationManagerAndroid_cancel(base::android::AttachCurrentThread(),
-                                      impl_);
+  Java_VibrationManagerAndroid_cancel(jni_zero::AttachCurrentThread(), impl_);
 }
 
 void VibrationManagerAndroid::Create(

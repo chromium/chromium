@@ -4,20 +4,20 @@
 
 #include "services/device/geolocation/location_api_adapter_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "services/device/geolocation/location_provider_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/device/geolocation/geolocation_jni_headers/LocationProviderAdapter_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
 using device::LocationApiAdapterAndroid;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 static void JNI_LocationProviderAdapter_NewLocationAvailable(JNIEnv* env,
                                                              double latitude,
@@ -39,7 +39,7 @@ static void JNI_LocationProviderAdapter_NewLocationAvailable(JNIEnv* env,
 
 static void JNI_LocationProviderAdapter_NewErrorAvailable(
     JNIEnv* env,
-    const JavaRef<jstring>& message) {
+    JavaRef<jstring> message) {
   LocationApiAdapterAndroid::OnNewErrorAvailable(env, message);
 }
 
@@ -118,9 +118,8 @@ void LocationApiAdapterAndroid::OnNewLocationAvailable(double latitude,
 }
 
 // static
-void LocationApiAdapterAndroid::OnNewErrorAvailable(
-    JNIEnv* env,
-    const base::android::JavaRef<jstring>& message) {
+void LocationApiAdapterAndroid::OnNewErrorAvailable(JNIEnv* env,
+                                                    JavaRef<jstring> message) {
   LocationApiAdapterAndroid* self = GetInstance();
   self->task_runner_->PostTask(
       FROM_HERE,

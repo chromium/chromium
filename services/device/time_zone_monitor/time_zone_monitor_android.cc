@@ -7,27 +7,24 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/task/sequenced_task_runner.h"
 #include "third_party/icu/source/common/unicode/unistr.h"
 #include "third_party/icu/source/i18n/unicode/timezone.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/device/time_zone_monitor/time_zone_monitor_jni_headers/TimeZoneMonitor_jni.h"
 
-using base::android::JavaRef;
-
 namespace device {
 
 TimeZoneMonitorAndroid::TimeZoneMonitorAndroid() : TimeZoneMonitor() {
-  impl_.Reset(
-      Java_TimeZoneMonitor_getInstance(base::android::AttachCurrentThread(),
-                                       reinterpret_cast<intptr_t>(this)));
+  impl_.Reset(Java_TimeZoneMonitor_getInstance(
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
 }
 
 TimeZoneMonitorAndroid::~TimeZoneMonitorAndroid() {
-  Java_TimeZoneMonitor_stop(base::android::AttachCurrentThread(), impl_);
+  Java_TimeZoneMonitor_stop(jni_zero::AttachCurrentThread(), impl_);
 }
 
 void TimeZoneMonitorAndroid::TimeZoneChangedFromJava(

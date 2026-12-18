@@ -14,14 +14,14 @@ namespace ui {
 
 HandleViewResources::HandleViewResources() = default;
 
-void HandleViewResources::LoadIfNecessary(const JavaRef<jobject>& context) {
+void HandleViewResources::LoadIfNecessary(jni_zero::JavaRef<jobject> context) {
   if (loaded_)
     return;
 
   loaded_ = true;
 
   TRACE_EVENT0("ui", "HandleViewResources::Create");
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   left_bitmap_ = Java_HandleViewResources_getLeftHandleBitmap(env, context);
   right_bitmap_ = Java_HandleViewResources_getRightHandleBitmap(env, context);

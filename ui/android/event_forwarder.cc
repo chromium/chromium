@@ -26,8 +26,8 @@ namespace ui {
 namespace {
 static constexpr float kEpsilon = 1e-5f;
 using base::android::AppendJavaStringArrayToStringVector;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 }  // namespace
 
 EventForwarder::EventForwarder(ViewAndroid* view) : view_(view) {}
@@ -166,7 +166,7 @@ bool EventForwarder::OnTouchEvent(JNIEnv* env,
 }
 
 void EventForwarder::OnMouseEvent(JNIEnv* env,
-                                  base::android::JavaRef<jobject> motion_event,
+                                  jni_zero::JavaRef<jobject> motion_event,
                                   int64_t time_ns,
                                   int32_t android_action,
                                   int32_t android_action_button,

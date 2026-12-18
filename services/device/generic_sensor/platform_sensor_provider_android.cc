@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ref_counted.h"
 #include "services/device/generic_sensor/absolute_orientation_euler_angles_fusion_algorithm_using_accelerometer_and_magnetometer.h"
 #include "services/device/generic_sensor/gravity_fusion_algorithm_using_accelerometer.h"
@@ -17,11 +16,11 @@
 #include "services/device/generic_sensor/platform_sensor_android.h"
 #include "services/device/generic_sensor/platform_sensor_fusion.h"
 #include "services/device/generic_sensor/relative_orientation_euler_angles_fusion_algorithm_using_accelerometer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/device/generic_sensor/jni_headers/PlatformSensorProvider_jni.h"
 
-using base::android::ScopedJavaLocalRef;
 using jni_zero::AttachCurrentThread;
 
 namespace device {

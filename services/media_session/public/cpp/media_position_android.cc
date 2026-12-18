@@ -7,11 +7,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/media_session/public/cpp/android/media_session_jni_headers/MediaPosition_jni.h"
 
-using base::android::ScopedJavaLocalRef;
-
 namespace media_session {
 
-base::android::ScopedJavaLocalRef<jobject> MediaPosition::CreateJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> MediaPosition::CreateJavaObject(
     JNIEnv* env) const {
   return Java_MediaPosition_create(
       env,

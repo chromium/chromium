@@ -32,8 +32,8 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "services/device/geolocation/geolocation_jni_headers/LocationProviderFactory_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace device {
@@ -95,7 +95,7 @@ void GeolocationProviderImpl::SetGeolocationConfiguration(
       geolocation_system_permission_manager;
   if (use_gms_core_location_provider) {
 #if BUILDFLAG(IS_ANDROID)
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_LocationProviderFactory_useGmsCoreLocationProvider(env);
 #else
     NOTREACHED() << "GMS core location provider is only available for Android";

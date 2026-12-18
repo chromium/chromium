@@ -6,7 +6,7 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/gl/gl_jni_headers/ScopedJavaSurfaceControl_jni.h"
@@ -16,7 +16,7 @@ namespace gl {
 ScopedJavaSurfaceControl::ScopedJavaSurfaceControl() = default;
 
 ScopedJavaSurfaceControl::ScopedJavaSurfaceControl(
-    const base::android::JavaRef<jobject>& j_surface_control,
+    jni_zero::JavaRef<jobject> j_surface_control,
     bool release_on_destroy)
     : j_surface_control_(j_surface_control),
       release_on_destroy_(release_on_destroy) {}
@@ -47,7 +47,7 @@ ScopedJavaSurfaceControl ScopedJavaSurfaceControl::CopyRetainOwnership() const {
   return ScopedJavaSurfaceControl(j_surface_control_, false);
 }
 
-base::android::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<jobject>
 ScopedJavaSurfaceControl::TakeJavaSurfaceControl(bool& release_on_destroy) {
   release_on_destroy = release_on_destroy_;
   release_on_destroy_ = false;
@@ -58,7 +58,7 @@ scoped_refptr<gfx::SurfaceControl::Surface>
 ScopedJavaSurfaceControl::MakeSurface() {
   if (!j_surface_control_)
     return nullptr;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::MakeRefCounted<gfx::SurfaceControl::Surface>(env,
                                                             j_surface_control_);
 }
@@ -66,7 +66,7 @@ ScopedJavaSurfaceControl::MakeSurface() {
 void ScopedJavaSurfaceControl::DestroyIfNeeded() {
   if (release_on_destroy_ && j_surface_control_) {
     Java_ScopedJavaSurfaceControl_releaseSurfaceControl(
-        base::android::AttachCurrentThread(), j_surface_control_);
+        jni_zero::AttachCurrentThread(), j_surface_control_);
   }
   j_surface_control_.Reset();
   release_on_destroy_ = false;

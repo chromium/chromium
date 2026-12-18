@@ -9,14 +9,14 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/device/usb/jni_headers/ChromeUsbConfiguration_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace device {
 
 // static
 mojom::UsbConfigurationInfoPtr UsbConfigurationAndroid::Convert(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& usb_configuration) {
+    jni_zero::JavaRef<jobject> usb_configuration) {
   ScopedJavaLocalRef<jobject> wrapper =
       Java_ChromeUsbConfiguration_create(env, usb_configuration);
 

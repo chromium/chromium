@@ -5,16 +5,15 @@
 #include "ui/base/idle/idle.h"
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/callback_list.h"
 #include "base/memory/singleton.h"
 #include "base/notimplemented.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/idle/idle_internal.h"
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/base/ui_base_jni_headers/IdleDetector_jni.h"
 
 using base::android::ConvertJavaStringToUTF8;
-using base::android::ScopedJavaLocalRef;
 using jni_zero::AttachCurrentThread;
 
 namespace ui {
@@ -69,7 +68,7 @@ class AndroidIdleMonitor {
   }
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> j_idle_manager_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_idle_manager_;
 };
 
 }  // namespace

@@ -5,10 +5,9 @@
 #ifndef UI_ANDROID_EVENT_FORWARDER_H_
 #define UI_ANDROID_EVENT_FORWARDER_H_
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/gfx/geometry/point_f.h"
 
@@ -35,7 +34,7 @@ class UI_ANDROID_EXPORT EventForwarder {
 
   ~EventForwarder();
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaWindowAndroid(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaWindowAndroid(JNIEnv* env);
 
   // |oldest_event_time| and |latest_event_time| would be same for a MotionEvent
   // without any historical events attached to it. For cases when there are
@@ -44,7 +43,7 @@ class UI_ANDROID_EXPORT EventForwarder {
   // |latest_event_time| will be the event time of most recent event i.e.
   // MotionEvent.getEventTimeNanos().
   bool OnTouchEvent(JNIEnv* env,
-                    base::android::JavaRef<jobject> motion_event,
+                    jni_zero::JavaRef<jobject> motion_event,
                     int64_t oldest_event_time_ns,
                     int64_t latest_event_time_ns,
                     int32_t android_action,
@@ -57,7 +56,7 @@ class UI_ANDROID_EXPORT EventForwarder {
                     bool is_latest_event_time_resampled);
 
   void OnMouseEvent(JNIEnv* env,
-                    base::android::JavaRef<jobject> motion_event,
+                    jni_zero::JavaRef<jobject> motion_event,
                     int64_t time_ns,
                     int32_t android_action,
                     int32_t android_changed_button,
@@ -70,18 +69,18 @@ class UI_ANDROID_EXPORT EventForwarder {
                    float y,
                    float screen_x,
                    float screen_y,
-                   base::android::JavaRef<jobjectArray> j_mimeTypes,
+                   jni_zero::JavaRef<jobjectArray> j_mimeTypes,
                    bool has_files,
-                   base::android::JavaRef<jobjectArray> j_filenames,
-                   base::android::JavaRef<jstring> j_text,
-                   base::android::JavaRef<jstring> j_html,
-                   base::android::JavaRef<jstring> j_url,
-                   base::android::JavaRef<jstring> j_customData,
-                   base::android::JavaRef<jstring> j_effectAllowed,
-                   base::android::JavaRef<jstring> j_dragId,
-                   base::android::JavaRef<jbyteArray> j_imageBytes,
-                   base::android::JavaRef<jstring> j_imageExtension,
-                   base::android::JavaRef<jstring> j_imageFilename);
+                   jni_zero::JavaRef<jobjectArray> j_filenames,
+                   jni_zero::JavaRef<jstring> j_text,
+                   jni_zero::JavaRef<jstring> j_html,
+                   jni_zero::JavaRef<jstring> j_url,
+                   jni_zero::JavaRef<jstring> j_customData,
+                   jni_zero::JavaRef<jstring> j_effectAllowed,
+                   jni_zero::JavaRef<jstring> j_dragId,
+                   jni_zero::JavaRef<jbyteArray> j_imageBytes,
+                   jni_zero::JavaRef<jstring> j_imageExtension,
+                   jni_zero::JavaRef<jstring> j_imageFilename);
 
   // Dispatches a drag event carrying `clip_data` (an
   // `android.content.ClipData`) through the Java `EventForwarder`, as if it had
@@ -94,17 +93,17 @@ class UI_ANDROID_EXPORT EventForwarder {
                                    float y,
                                    float screen_x,
                                    float screen_y,
-                                   base::android::JavaRef<jobject> clip_data);
+                                   jni_zero::JavaRef<jobject> clip_data);
 
   bool OnGestureEvent(int32_t type, int64_t time_ms, float scale);
 
   bool OnGenericMotionEvent(JNIEnv* env,
-                            base::android::JavaRef<jobject> motion_event,
+                            jni_zero::JavaRef<jobject> motion_event,
                             int64_t event_time_ns,
                             int64_t down_time_ms);
 
   void OnMouseWheelEvent(JNIEnv* env,
-                         base::android::JavaRef<jobject> motion_event,
+                         jni_zero::JavaRef<jobject> motion_event,
                          int64_t time_ns,
                          int32_t action,
                          float x,
@@ -159,8 +158,8 @@ class UI_ANDROID_EXPORT EventForwarder {
 
   explicit EventForwarder(ViewAndroid* view);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(JNIEnv* env);
 
   // last_x_pos_ & last_y_pos_ are only used for trace events (see b/315762684
   // for a relevant investigation). They are useful in debugging but could be

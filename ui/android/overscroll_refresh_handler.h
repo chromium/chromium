@@ -7,8 +7,8 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/sequence_checker.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/overscroll_refresh.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/events/back_gesture_event.h"
@@ -39,7 +39,7 @@ namespace ui {
 class UI_ANDROID_EXPORT OverscrollRefreshHandler {
  public:
   explicit OverscrollRefreshHandler(
-      const base::android::JavaRef<jobject>& j_overscroll_refresh_handler);
+      jni_zero::JavaRef<jobject> j_overscroll_refresh_handler);
 
   OverscrollRefreshHandler(const OverscrollRefreshHandler&) = delete;
   OverscrollRefreshHandler& operator=(const OverscrollRefreshHandler&) = delete;

@@ -6,9 +6,9 @@
 
 #include <android/input.h>
 
-#include "base/android/jni_android.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/android/motion_event_android_factory.h"
 #include "ui/events/mojom/motion_event_android.mojom.h"
 
@@ -25,8 +25,8 @@ std::unique_ptr<MotionEventAndroid> GetMotionEvent() {
       (base::TimeTicks::Now() - base::Milliseconds(100)).ToUptimeMillis());
   const base::TimeTicks oldest_event_time = down_time + base::Milliseconds(8);
   const base::TimeTicks latest_event_time = down_time + base::Milliseconds(16);
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> java_motion_event =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
       Java_MotionEventTestUtils_getMultiTouchEventWithHistory(
           env, oldest_event_time.ToUptimeMillis(), down_time.ToUptimeMillis(),
           latest_event_time.ToUptimeMillis());
@@ -70,8 +70,8 @@ std::unique_ptr<MotionEventAndroid> GetMotionEvent() {
 
   constexpr float kPixToDip = 0.5f;
   auto event = ui::MotionEventAndroidFactory::CreateFromJava(
-      base::android::AttachCurrentThread(), java_motion_event, kPixToDip, 0, 0,
-      0, oldest_event_time, latest_event_time, down_time,
+      jni_zero::AttachCurrentThread(), java_motion_event, kPixToDip, 0, 0, 0,
+      oldest_event_time, latest_event_time, down_time,
       AMOTION_EVENT_ACTION_MOVE,
       /*pointer_count=*/
       JNI_MotionEvent::Java_MotionEvent_getPointerCount(env, java_motion_event),

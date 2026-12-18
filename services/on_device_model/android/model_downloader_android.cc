@@ -4,7 +4,6 @@
 
 #include "services/on_device_model/android/model_downloader_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
@@ -12,6 +11,7 @@
 #include "base/types/expected.h"
 #include "components/optimization_guide/core/optimization_guide_util.h"
 #include "services/on_device_model/android/on_device_model_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/on_device_model/android/jni_headers/AiCoreModelDownloaderWrapper_jni.h"
@@ -59,7 +59,7 @@ ModelDownloaderAndroid::ModelDownloaderAndroid(
 
 ModelDownloaderAndroid::~ModelDownloaderAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AiCoreModelDownloaderWrapper_onNativeDestroyed(env, java_downloader_);
 }
 
@@ -68,7 +68,7 @@ void ModelDownloaderAndroid::CheckStatus(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!on_status_check_callback_) << "CheckStatus() can only be called once.";
   on_status_check_callback_ = std::move(callback);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AiCoreModelDownloaderWrapper_checkStatus(
       env, java_downloader_, reinterpret_cast<intptr_t>(this));
 }
@@ -81,7 +81,7 @@ void ModelDownloaderAndroid::StartDownload(
       << "StartDownload() can only be called once.";
   on_download_complete_callback_ = std::move(on_download_complete_callback);
   on_download_progress_callback_ = std::move(on_download_progress_callback);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AiCoreModelDownloaderWrapper_startDownload(
       env, java_downloader_, reinterpret_cast<intptr_t>(this));
 }
@@ -154,8 +154,8 @@ void ModelDownloaderAndroid::OnDownloadProgressOnSequence(
 static void JNI_AiCoreModelDownloaderWrapper_OnAvailable(
     JNIEnv* env,
     int64_t model_downloader_android,
-    const jni_zero::JavaRef<jstring>& j_name,
-    const jni_zero::JavaRef<jstring>& j_version) {
+    jni_zero::JavaRef<jstring> j_name,
+    jni_zero::JavaRef<jstring> j_version) {
   reinterpret_cast<ModelDownloaderAndroid*>(model_downloader_android)
       ->OnAvailable(base::android::ConvertJavaStringToUTF8(env, j_name),
                     base::android::ConvertJavaStringToUTF8(env, j_version));

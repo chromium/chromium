@@ -9,10 +9,10 @@
 #include <optional>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/singleton.h"
 #include "base/test/task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/devices/device_data_manager.h"
 #include "ui/events/devices/input_device.h"
 #include "ui/events/devices/input_device_observer_android_test_helper.h"
@@ -20,7 +20,7 @@
 #include "ui/events/devices/touchpad_device.h"
 #include "ui/events/devices/touchscreen_device.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 

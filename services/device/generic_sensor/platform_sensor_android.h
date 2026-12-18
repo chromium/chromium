@@ -5,11 +5,11 @@
 #ifndef SERVICES_DEVICE_GENERIC_SENSOR_PLATFORM_SENSOR_ANDROID_H_
 #define SERVICES_DEVICE_GENERIC_SENSOR_PLATFORM_SENSOR_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/threading/sequence_bound.h"
 #include "services/device/generic_sensor/platform_sensor.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -21,7 +21,7 @@ class PlatformSensorAndroid : public PlatformSensor {
       mojom::SensorType type,
       SensorReadingSharedBuffer* reading_buffer,
       base::WeakPtr<PlatformSensorProvider> provider,
-      const base::android::JavaRef<jobject>& java_provider);
+      jni_zero::JavaRef<jobject> java_provider);
 
   PlatformSensorAndroid(mojom::SensorType type,
                         SensorReadingSharedBuffer* reading_buffer,
@@ -43,7 +43,7 @@ class PlatformSensorAndroid : public PlatformSensor {
                                    double value3,
                                    double value4);
 
-  base::android::ScopedJavaGlobalRef<jobject> GetJavaObjectForTesting() {
+  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaObjectForTesting() {
     return j_object_;
   }
 
@@ -52,7 +52,7 @@ class PlatformSensorAndroid : public PlatformSensor {
   // with length of |reading_values_length| and filled with readings with
   // (reading_index + 0.1).
   static void SimulateSensorEventFromJavaForTesting(
-      base::android::ScopedJavaGlobalRef<jobject> j_object_,
+      jni_zero::ScopedJavaGlobalRef<jobject> j_object_,
       int32_t reading_values_length);
 
  protected:
@@ -66,7 +66,7 @@ class PlatformSensorAndroid : public PlatformSensor {
   class JavaSensorController;
 
   // Java object org.chromium.device.sensors.PlatformSensor
-  base::android::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
   base::SequenceBound<JavaSensorController> controller_;
 };
 

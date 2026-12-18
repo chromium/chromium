@@ -6,10 +6,10 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::ScopedJavaLocalRef;
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 
@@ -20,16 +20,16 @@ DragEventAndroid::DragEventAndroid(
     const gfx::PointF& screen_location,
     const std::vector<std::u16string>& mime_types,
     bool has_files,
-    const base::android::JavaRef<jobjectArray>& filenames,
-    const base::android::JavaRef<jstring>& text,
-    const base::android::JavaRef<jstring>& html,
-    const base::android::JavaRef<jstring>& url,
-    const base::android::JavaRef<jstring>& custom_data,
-    const base::android::JavaRef<jstring>& effect_allowed,
-    const base::android::JavaRef<jstring>& drag_id,
-    const base::android::JavaRef<jbyteArray>& image_bytes,
-    const base::android::JavaRef<jstring>& image_extension,
-    const base::android::JavaRef<jstring>& image_filename)
+    jni_zero::JavaRef<jobjectArray> filenames,
+    jni_zero::JavaRef<jstring> text,
+    jni_zero::JavaRef<jstring> html,
+    jni_zero::JavaRef<jstring> url,
+    jni_zero::JavaRef<jstring> custom_data,
+    jni_zero::JavaRef<jstring> effect_allowed,
+    jni_zero::JavaRef<jstring> drag_id,
+    jni_zero::JavaRef<jbyteArray> image_bytes,
+    jni_zero::JavaRef<jstring> image_extension,
+    jni_zero::JavaRef<jstring> image_filename)
     : action_(action),
       location_(location),
       screen_location_(screen_location),

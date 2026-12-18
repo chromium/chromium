@@ -10,10 +10,8 @@
 #include <map>
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/feature_list.h"
 #include "base/notimplemented.h"
 #include "base/trace_event/trace_event.h"
@@ -21,6 +19,7 @@
 #include "components/viz/common/resources/shared_image_format.h"
 #include "components/viz/common/viz_utils.h"
 #include "skia/ext/skcolorspace_trfn.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/screen_android.h"
 #include "ui/android/ui_android_features.h"
 #include "ui/android/window_android.h"
@@ -36,9 +35,9 @@
 
 namespace ui {
 
-using base::android::AttachCurrentThread;
 using display::Display;
 using display::DisplayList;
+using jni_zero::AttachCurrentThread;
 
 namespace {
 static std::optional<bool> is_display_topology_available = std::nullopt;
@@ -216,10 +215,9 @@ void DisplayAndroidManager::DoUpdateDisplay(display::Display* display,
 void DisplayAndroidManager::UpdateDisplay(
     JNIEnv* env,
     int32_t sdkDisplayId,
-    const base::android::JavaRef<jstring>& label,
-    const base::android::JavaRef<jintArray>&
-        jBounds,  // {left, top, right, bottom} in dip
-    const base::android::JavaRef<jintArray>&
+    jni_zero::JavaRef<jstring> label,
+    jni_zero::JavaRef<jintArray> jBounds,  // {left, top, right, bottom} in dip
+    jni_zero::JavaRef<jintArray>
         jWorkArea,   // {left, top, right, bottom} in dip
     int32_t width,   // in physical pixels
     int32_t height,  // in physical pixels

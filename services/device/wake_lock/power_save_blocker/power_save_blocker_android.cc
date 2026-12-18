@@ -4,13 +4,13 @@
 
 #include "services/device/wake_lock/power_save_blocker/power_save_blocker.h"
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -18,9 +18,9 @@
 
 namespace device {
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 class PowerSaveBlocker::Delegate {
  public:
@@ -37,7 +37,7 @@ class PowerSaveBlocker::Delegate {
 
  private:
   mojom::WakeLockType type_;
-  base::android::ScopedJavaGlobalRef<jobject> java_power_save_blocker_;
+  ScopedJavaGlobalRef<jobject> java_power_save_blocker_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

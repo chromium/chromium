@@ -9,7 +9,7 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/accelerator_manager.h"
@@ -39,10 +39,10 @@ class UI_ANDROID_EXPORT AcceleratorManagerAndroid {
   // Converts an Android KeyEvent into a ui::Accelerator for ACTION_DOWN and
   // ACTION_UP events, or returns std::nullopt for other actions.
   static std::optional<Accelerator> AcceleratorFromKeyEvent(
-      const base::android::JavaRef<jobject>& j_key_event);
+      jni_zero::JavaRef<jobject> j_key_event);
 
   explicit AcceleratorManagerAndroid(
-      base::android::ScopedJavaGlobalRef<jobject> obj);
+      jni_zero::ScopedJavaGlobalRef<jobject> obj);
 
   AcceleratorManagerAndroid(const AcceleratorManagerAndroid&) = delete;
   AcceleratorManagerAndroid& operator=(const AcceleratorManagerAndroid&) =
@@ -63,11 +63,10 @@ class UI_ANDROID_EXPORT AcceleratorManagerAndroid {
 
   // Functions to be called by JNI only.
 
-  bool ProcessKeyEvent(JNIEnv* env,
-                       const base::android::JavaRef<jobject>& j_key_event);
+  bool ProcessKeyEvent(JNIEnv* env, jni_zero::JavaRef<jobject> j_key_event);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
   AcceleratorManager accelerator_manager_;
 };
 

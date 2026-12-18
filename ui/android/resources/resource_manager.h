@@ -5,7 +5,6 @@
 #ifndef UI_ANDROID_RESOURCES_RESOURCE_MANAGER_H_
 #define UI_ANDROID_RESOURCES_RESOURCE_MANAGER_H_
 
-#include "base/android/jni_android.h"
 #include "base/memory/weak_ptr.h"
 #include "cc/resources/scoped_ui_resource.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -33,12 +32,11 @@ enum AndroidResourceType {
 // APIs and consumed by the compositor.
 class UI_ANDROID_EXPORT ResourceManager {
  public:
-  static ResourceManager* FromJavaObject(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jobj);
+  static ResourceManager* FromJavaObject(JNIEnv* env,
+                                         jni_zero::JavaRef<jobject> jobj);
 
   // Obtain a handle to the Java ResourceManager counterpart.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
 
   // Return a handle to the resource specified by |res_type| and |res_id|.
   // If the resource has not been loaded, loading will be performed

@@ -6,9 +6,10 @@
 #define UI_GL_ANDROID_SCOPED_JAVA_SURFACE_H_
 
 #include <jni.h>
+
 #include <cstddef>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/gl_export.h"
 
 namespace gl {
@@ -22,8 +23,7 @@ class GL_EXPORT ScopedJavaSurface {
   ScopedJavaSurface(std::nullptr_t);
 
   // Wraps an existing Java Surface object in a ScopedJavaSurface.
-  ScopedJavaSurface(const base::android::JavaRef<jobject>& surface,
-                    bool auto_release);
+  ScopedJavaSurface(jni_zero::JavaRef<jobject> surface, bool auto_release);
 
   // Move constructor. Take the surface from another ScopedJavaSurface object,
   // the latter no longer owns the surface afterwards.
@@ -45,9 +45,7 @@ class GL_EXPORT ScopedJavaSurface {
   // Checks whether this object references a valid surface.
   bool IsValid() const;
 
-  const base::android::JavaRef<jobject>& j_surface() const {
-    return j_surface_;
-  }
+  const jni_zero::JavaRef<jobject>& j_surface() const { return j_surface_; }
 
  private:
   // Performs destructive move from |other| to this.
@@ -56,7 +54,7 @@ class GL_EXPORT ScopedJavaSurface {
 
   bool auto_release_ = true;
 
-  base::android::ScopedJavaGlobalRef<jobject> j_surface_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_surface_;
 };
 
 }  // namespace gl

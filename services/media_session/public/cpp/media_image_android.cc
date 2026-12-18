@@ -11,12 +11,13 @@
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/media_session/public/cpp/android/media_session_jni_headers/MediaImage_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace media_session {
 
@@ -24,8 +25,8 @@ namespace media_session {
 ScopedJavaLocalRef<jobjectArray> MediaImage::ToJavaArray(
     JNIEnv* env,
     const std::vector<MediaImage>& images) {
-  ScopedJavaLocalRef<jclass> string_clazz = base::android::GetClass(
-      env, "org/chromium/services/media_session/MediaImage");
+  ScopedJavaLocalRef<jclass> string_clazz =
+      jni_zero::GetClass(env, "org/chromium/services/media_session/MediaImage");
   jobjectArray joa =
       env->NewObjectArray(images.size(), string_clazz.obj(), NULL);
   base::android::CheckException(env);
@@ -44,7 +45,7 @@ ScopedJavaLocalRef<jobject> MediaImage::CreateJavaObject(JNIEnv* env) const {
 
   // Create a Java array to store the sizes in.
   ScopedJavaLocalRef<jclass> string_clazz =
-      base::android::GetClass(env, "android/graphics/Rect");
+      jni_zero::GetClass(env, "android/graphics/Rect");
   jobjectArray joa =
       env->NewObjectArray(sizes.size(), string_clazz.obj(), NULL);
   base::android::CheckException(env);
@@ -61,9 +62,8 @@ ScopedJavaLocalRef<jobject> MediaImage::CreateJavaObject(JNIEnv* env) const {
 }
 
 // static
-MediaImage MediaImage::FromJavaObject(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_image) {
+MediaImage MediaImage::FromJavaObject(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> j_image) {
   MediaImage image;
   if (!j_image) {
     return image;

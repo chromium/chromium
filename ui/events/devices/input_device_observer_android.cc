@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/memory/singleton.h"
 #include "base/sequence_checker.h"
@@ -19,6 +18,7 @@
 #include "base/threading/scoped_blocking_call.h"
 #include "base/threading/thread_restrictions.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/devices/device_data_manager.h"
 #include "ui/events/devices/input_device_observer_android_test_helper.h"
 #include "ui/events/devices/keyboard_device.h"
@@ -56,8 +56,7 @@ InputDeviceType GetInputDeviceType(bool is_virtual, bool is_external) {
   return is_external ? INPUT_DEVICE_USB : INPUT_DEVICE_INTERNAL;
 }
 
-KeyboardDevice KeyboardDeviceFromJava(JNIEnv* env,
-                                      const JavaRef<jobject>& j_device) {
+KeyboardDevice KeyboardDeviceFromJava(JNIEnv* env, JavaRef<jobject> j_device) {
   int id = Java_InputDeviceData_getId(env, j_device);
   std::string name = Java_InputDeviceData_getName(env, j_device);
   bool is_external = Java_InputDeviceData_isExternal(env, j_device);
@@ -70,7 +69,7 @@ KeyboardDevice KeyboardDeviceFromJava(JNIEnv* env,
   return keyboard;
 }
 
-InputDevice MouseDeviceFromJava(JNIEnv* env, const JavaRef<jobject>& j_device) {
+InputDevice MouseDeviceFromJava(JNIEnv* env, JavaRef<jobject> j_device) {
   int id = Java_InputDeviceData_getId(env, j_device);
   std::string name = Java_InputDeviceData_getName(env, j_device);
   bool is_external = Java_InputDeviceData_isExternal(env, j_device);
@@ -83,8 +82,7 @@ InputDevice MouseDeviceFromJava(JNIEnv* env, const JavaRef<jobject>& j_device) {
   return mouse;
 }
 
-TouchpadDevice TouchpadDeviceFromJava(JNIEnv* env,
-                                      const JavaRef<jobject>& j_device) {
+TouchpadDevice TouchpadDeviceFromJava(JNIEnv* env, JavaRef<jobject> j_device) {
   int id = Java_InputDeviceData_getId(env, j_device);
   std::string name = Java_InputDeviceData_getName(env, j_device);
   bool is_external = Java_InputDeviceData_isExternal(env, j_device);
@@ -98,7 +96,7 @@ TouchpadDevice TouchpadDeviceFromJava(JNIEnv* env,
 }
 
 TouchscreenDevice TouchscreenDeviceFromJava(JNIEnv* env,
-                                            const JavaRef<jobject>& j_device) {
+                                            JavaRef<jobject> j_device) {
   int id = Java_InputDeviceData_getId(env, j_device);
   std::string name = Java_InputDeviceData_getName(env, j_device);
   bool is_external = Java_InputDeviceData_isExternal(env, j_device);
@@ -262,31 +260,28 @@ void InputDeviceObserverAndroid::ApplyInputDeviceLists(InputDeviceLists lists,
 
 // Test helper implementations (declared in
 // input_device_observer_android_test_helper.h)
-KeyboardDevice KeyboardDeviceFromJavaForTesting(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_device) {
+KeyboardDevice KeyboardDeviceFromJavaForTesting(JNIEnv* env,
+                                                JavaRef<jobject> j_device) {
   return KeyboardDeviceFromJava(env, j_device);
 }
 
-InputDevice MouseDeviceFromJavaForTesting(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_device) {
+InputDevice MouseDeviceFromJavaForTesting(JNIEnv* env,
+                                          JavaRef<jobject> j_device) {
   return MouseDeviceFromJava(env, j_device);
 }
 
-TouchpadDevice TouchpadDeviceFromJavaForTesting(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_device) {
+TouchpadDevice TouchpadDeviceFromJavaForTesting(JNIEnv* env,
+                                                JavaRef<jobject> j_device) {
   return TouchpadDeviceFromJava(env, j_device);
 }
 
 TouchscreenDevice TouchscreenDeviceFromJavaForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_device) {
+    JavaRef<jobject> j_device) {
   return TouchscreenDeviceFromJava(env, j_device);
 }
 
-base::android::ScopedJavaLocalRef<jobject> CreateInputDeviceDataForTesting(
+ScopedJavaLocalRef<jobject> CreateInputDeviceDataForTesting(
     JNIEnv* env,
     int id,
     const std::string& name,

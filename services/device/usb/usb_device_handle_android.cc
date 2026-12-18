@@ -12,7 +12,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/device/usb/jni_headers/ChromeUsbConnection_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace device {
 
@@ -20,7 +20,7 @@ namespace device {
 scoped_refptr<UsbDeviceHandleAndroid> UsbDeviceHandleAndroid::Create(
     JNIEnv* env,
     scoped_refptr<UsbDevice> device,
-    const base::android::JavaRef<jobject>& usb_connection) {
+    jni_zero::JavaRef<jobject> usb_connection) {
   ScopedJavaLocalRef<jobject> wrapper =
       Java_ChromeUsbConnection_create(env, usb_connection);
   // C++ doesn't own this file descriptor so CloseBlocking() is overridden
@@ -33,7 +33,7 @@ scoped_refptr<UsbDeviceHandleAndroid> UsbDeviceHandleAndroid::Create(
 UsbDeviceHandleAndroid::UsbDeviceHandleAndroid(
     scoped_refptr<UsbDevice> device,
     base::ScopedFD fd,
-    const base::android::JavaRef<jobject>& wrapper)
+    jni_zero::JavaRef<jobject> wrapper)
     : UsbDeviceHandleUsbfs(
           device,
           std::move(fd),

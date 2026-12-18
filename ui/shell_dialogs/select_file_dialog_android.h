@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_path.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 
 namespace ui {
@@ -22,13 +22,12 @@ class SelectFileDialogImpl : public SelectFileDialog {
   SelectFileDialogImpl& operator=(const SelectFileDialogImpl&) = delete;
 
   void OnFileSelected(JNIEnv* env,
-                      base::android::JavaRef<jstring> filepath,
-                      base::android::JavaRef<jstring> display_name);
+                      jni_zero::JavaRef<jstring> filepath,
+                      jni_zero::JavaRef<jstring> display_name);
 
-  void OnMultipleFilesSelected(
-      JNIEnv* env,
-      base::android::JavaRef<jobjectArray> filepaths,
-      base::android::JavaRef<jobjectArray> display_names);
+  void OnMultipleFilesSelected(JNIEnv* env,
+                               jni_zero::JavaRef<jobjectArray> filepaths,
+                               jni_zero::JavaRef<jobjectArray> display_names);
 
   void OnFileNotSelected(JNIEnv* env);
 
@@ -62,7 +61,7 @@ class SelectFileDialogImpl : public SelectFileDialog {
   bool use_media_capture_ = false;
   bool open_writable_ = false;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 }  // namespace ui

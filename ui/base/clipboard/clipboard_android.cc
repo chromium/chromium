@@ -15,7 +15,6 @@
 
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/base64.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -32,6 +31,7 @@
 #include "base/time/time.h"
 #include "base/types/optional_util.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_change_notifier.h"
@@ -66,11 +66,11 @@
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
 using base::android::JavaByteArrayToByteVector;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
 using jni_zero::AttachCurrentThread;
 using jni_zero::ClearException;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace ui {
 
@@ -86,7 +86,7 @@ using ReadPngCallback = ClipboardAndroid::ReadPngCallback;
 
 // Fetching image data from Java as PNG bytes.
 std::vector<uint8_t> GetPngData(
-    const base::android::ScopedJavaGlobalRef<jobject>& clipboard_manager) {
+    const ScopedJavaGlobalRef<jobject>& clipboard_manager) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jbyteArray> jimage_data =
       Java_Clipboard_getPng(env, clipboard_manager);
@@ -106,7 +106,7 @@ static void JNI_Clipboard_AddMapEntry(
     JNIEnv* env,
     std::map<ClipboardFormatType, std::string>* map,
     const ClipboardFormatType& format,
-    const ScopedJavaLocalRef<jstring>& jstr) {
+    jni_zero::JavaRef<jstring> jstr) {
   if (jstr.is_null()) {
     map->erase(format);
     return;

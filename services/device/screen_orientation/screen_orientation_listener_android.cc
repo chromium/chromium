@@ -4,10 +4,10 @@
 
 #include "services/device/screen_orientation/screen_orientation_listener_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/memory/ptr_util.h"
 #include "base/task/current_thread.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "services/device/screen_orientation/screen_orientation_jni_headers/ScreenOrientationListener_jni.h"
@@ -32,7 +32,7 @@ void ScreenOrientationListenerAndroid::IsAutoRotateEnabledByUser(
     IsAutoRotateEnabledByUserCallback callback) {
   std::move(callback).Run(
       Java_ScreenOrientationListener_isAutoRotateEnabledByUser(
-          base::android::AttachCurrentThread()));
+          jni_zero::AttachCurrentThread()));
 }
 
 }  // namespace device

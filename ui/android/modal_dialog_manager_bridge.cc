@@ -4,7 +4,6 @@
 
 #include "ui/android/modal_dialog_manager_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -13,37 +12,37 @@
 namespace ui {
 
 ModalDialogManagerBridge::ModalDialogManagerBridge(
-    const jni_zero::JavaRef<jobject>& manager)
+    jni_zero::JavaRef<jobject> manager)
     : j_modal_dialog_manager_bridge_(manager) {}
 
 ModalDialogManagerBridge::~ModalDialogManagerBridge() = default;
 
 int ModalDialogManagerBridge::SuspendModalDialog(ModalDialogType dialog_type) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ModalDialogManagerBridge_suspendModalDialogs(
       env, j_modal_dialog_manager_bridge_, static_cast<int>(dialog_type));
 }
 
 void ModalDialogManagerBridge::ResumeModalDialog(ModalDialogType dialog_type,
                                                  int token) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ModalDialogManagerBridge_resumeModalDialogs(
       env, j_modal_dialog_manager_bridge_, static_cast<int>(dialog_type),
       token);
 }
 
 void ModalDialogManagerBridge::ShowDialog(
-    const jni_zero::JavaRef<jobject>& j_modal_dialog_wrapper,
+    jni_zero::JavaRef<jobject> j_modal_dialog_wrapper,
     ModalDialogType dialog_type) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ModalDialogManagerBridge_showDialog(env, j_modal_dialog_manager_bridge_,
                                            j_modal_dialog_wrapper,
                                            static_cast<int>(dialog_type));
 }
 
 void ModalDialogManagerBridge::DismissDialog(
-    const jni_zero::JavaRef<jobject>& j_modal_dialog_wrapper) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+    jni_zero::JavaRef<jobject> j_modal_dialog_wrapper) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ModalDialogManagerBridge_dismissDialog(
       env, j_modal_dialog_manager_bridge_, j_modal_dialog_wrapper);
 }
@@ -52,7 +51,7 @@ void ModalDialogManagerBridge::DismissDialog(
 // implementations.
 
 static auto JNI_ModalDialogManagerBridge_Create(
-    const jni_zero::JavaRef<jobject>& manager) {
+    jni_zero::JavaRef<jobject> manager) {
   return jni_zero::MakeUnique<ModalDialogManagerBridge>(manager);
 }
 

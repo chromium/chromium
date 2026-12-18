@@ -44,8 +44,8 @@
 #include "services/service_manager/public/cpp/interface_provider.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
 #include "services/device/public/mojom/nfc_provider.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 #include "services/device/public/mojom/hid.mojom.h"
 #endif
@@ -109,7 +109,7 @@ struct DeviceServiceParams {
   WakeLockContextCallback wake_lock_context_callback;
 
 #if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaGlobalRef<jobject> java_nfc_delegate;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_nfc_delegate;
 #endif  // BUILDFLAG(IS_ANDROID)
 };
 
@@ -274,7 +274,7 @@ class DeviceService : public mojom::DeviceService {
 
   bool java_interface_provider_initialized_ = false;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_nfc_delegate_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_nfc_delegate_;
 #endif
 
 #if BUILDFLAG(ENABLE_COMPUTE_PRESSURE)

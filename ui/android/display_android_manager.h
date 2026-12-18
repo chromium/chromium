@@ -10,9 +10,8 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/auto_reset.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/display/screen_base.h"
 #include "ui/gfx/geometry/rect.h"
@@ -66,9 +65,9 @@ class UI_ANDROID_EXPORT DisplayAndroidManager : public display::ScreenBase {
 
   void UpdateDisplay(JNIEnv* env,
                      int32_t sdkDisplayId,
-                     const base::android::JavaRef<jstring>& label,
-                     const base::android::JavaRef<jintArray>& jBounds,
-                     const base::android::JavaRef<jintArray>& jWorkArea,
+                     jni_zero::JavaRef<jstring> label,
+                     jni_zero::JavaRef<jintArray> jBounds,
+                     jni_zero::JavaRef<jintArray> jWorkArea,
                      int32_t width,
                      int32_t height,
                      float dipScale,

@@ -6,20 +6,20 @@
 
 #include <cstdint>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "ui/android/ui_android_jni_headers/OverscrollRefreshHandlerHolder_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace ui {
 
 OverscrollRefreshHandler::OverscrollRefreshHandler(
-    const JavaRef<jobject>& j_overscroll_refresh_handler) {
+    JavaRef<jobject> j_overscroll_refresh_handler) {
   if (j_overscroll_refresh_handler) {
     has_handler_ = true;
     Java_OverscrollRefreshHandlerHolder_setRef(AttachCurrentThread(),

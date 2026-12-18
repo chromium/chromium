@@ -5,8 +5,8 @@
 #ifndef UI_EVENTS_ANDROID_MOTION_EVENT_ANDROID_SOURCE_H_
 #define UI_EVENTS_ANDROID_MOTION_EVENT_ANDROID_SOURCE_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/time/time.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/events/events_export.h"
 #include "ui/events/velocity_tracker/motion_event.h"
 
@@ -50,7 +50,7 @@ class EVENTS_EXPORT MotionEventAndroidSource {
 
   // This is specific to Java-backed events. Native-backed events should
   // return nullptr.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const = 0;
   virtual int GetMetaState() const = 0;
 
   virtual std::unique_ptr<MotionEventAndroidSource> Clone() const = 0;
