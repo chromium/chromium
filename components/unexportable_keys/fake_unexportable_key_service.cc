@@ -4,8 +4,13 @@
 
 #include "components/unexportable_keys/fake_unexportable_key_service.h"
 
+#include <utility>
+
 #include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "components/unexportable_keys/background_task_priority.h"
 #include "components/unexportable_keys/service_error.h"
@@ -15,46 +20,58 @@
 
 namespace unexportable_keys {
 
+namespace {
+
+template <typename T>
+void PostKeyNotFound(base::OnceCallback<void(ServiceErrorOr<T>)> callback,
+                     const base::Location& location = FROM_HERE) {
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      location, base::BindOnce(std::move(callback),
+                               base::unexpected(ServiceError::kKeyNotFound)));
+}
+
+}  // namespace
+
 void FakeUnexportableKeyService::GenerateSigningKeySlowlyAsync(
     base::span<const crypto::sign::SignatureKind> acceptable_algorithms,
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<UnexportableSigningKeyId>)>
         callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 void FakeUnexportableKeyService::FromWrappedSigningKeySlowlyAsync(
     base::span<const uint8_t> wrapped_key,
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<UnexportableSigningKeyId>)>
         callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 void FakeUnexportableKeyService::GenerateAttestationKeySlowlyAsync(
     base::span<const crypto::sign::SignatureKind> acceptable_algorithms,
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<UnexportableAttestationKeyId>)>
         callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 void FakeUnexportableKeyService::FromWrappedAttestationKeySlowlyAsync(
     base::span<const uint8_t> wrapped_key,
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<UnexportableAttestationKeyId>)>
         callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 void FakeUnexportableKeyService::GetAllKeysForGarbageCollectionSlowlyAsync(
     BackgroundTaskPriority priority,
     base::OnceCallback<
         void(ServiceErrorOr<std::vector<UnexportableSigningKeyId>>)> callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 void FakeUnexportableKeyService::SignSlowlyAsync(
     UnexportableSigningKeyId key_id,
     base::span<const uint8_t> data,
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<std::vector<uint8_t>>)> callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 void FakeUnexportableKeyService::CertifySlowlyAsync(
     UnexportableAttestationKeyId attestation_key_id,
@@ -63,17 +80,17 @@ void FakeUnexportableKeyService::CertifySlowlyAsync(
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<crypto::AttestationStatement>)>
         callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 void FakeUnexportableKeyService::DeleteKeysSlowlyAsync(
     base::span<const UnexportableSigningKeyId> key_ids,
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<size_t>)> callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 void FakeUnexportableKeyService::DeleteAllKeysSlowlyAsync(
     base::OnceCallback<void(ServiceErrorOr<size_t>)> callback) {
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostKeyNotFound(std::move(callback));
 }
 ServiceErrorOr<std::vector<uint8_t>>
 FakeUnexportableKeyService::GetSubjectPublicKeyInfo(

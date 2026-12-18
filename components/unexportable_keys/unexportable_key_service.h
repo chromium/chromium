@@ -28,6 +28,12 @@ namespace unexportable_keys {
 // its subclass `UnexportableAttestationKeyId`), that can be passed back to the
 // service to perform operations with the key.
 //
+// All `...Async()` methods always invoke their `callback` asynchronously on the
+// calling sequence (never synchronously before returning), including on errors
+// and already-available results. Callbacks may still run with an error after
+// the service is destroyed; a success result is only delivered while the
+// service is alive and any returned key ID is still valid.
+//
 // To use the same key across several sessions, a client should perform the
 // following steps (shown for signing keys, but similar for attestation keys):
 //
