@@ -5,16 +5,28 @@
 #include "chrome/browser/ui/webui/settings/search/ai_section.h"
 
 #include "base/check.h"
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/notreached.h"
 #include "build/branding_buildflags.h"
+#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/indigo/resources/grit/indigo_strings.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/live_caption/caption_util.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/common/content_features.h"
+#include "ui/base/l10n/l10n_util.h"
 
 namespace settings_search {
 
@@ -23,6 +35,12 @@ namespace {
 using mojom::SettingId;
 
 constexpr int kAiBreadcrumbs[] = {IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE};
+constexpr int kGeminiBreadcrumbs[] = {IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE,
+                                      IDS_SETTINGS_GLIC_PAGE_TITLE};
+constexpr int kGeminiEnterpriseBreadcrumbs[] = {
+    IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE, IDS_SETTINGS_GEIC_SECTION_TITLE};
+constexpr int kSelectTextBreadcrumbs[] = {IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE,
+                                          IDS_SETTINGS_GLIC_INLINE_CUE_MENU};
 constexpr int kHelpMeWriteBreadcrumbs[] = {IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE,
                                            IDS_COMPOSE_SUGGESTION_MAIN_TEXT};
 constexpr int kAiSuggestionsBreadcrumbs[] = {
@@ -56,13 +74,15 @@ void AiSection::RegisterSearchItems() {
     return;
   }
 
-  // TODO(b/571673907): Pass the real Gemini visibility once Gemini items are
-  // registered. Until then, the Gemini-only AI page and inline cue menu row are
-  // not searchable.
+  // Mirrors SettingsUI: route.ts and ai_page_index.ts evaluate "showAiPage",
+  // "aiSettingsSection", and "showInlineCueMenuControl" once at load time.
+  // Reloading Settings after a consent change creates a new SettingsUI and
+  // AiSection.
+  const auto glic_enablement =
+      glic::GlicEnabling::EnablementForProfile(profile_);
   const settings_utils::AiPageVisibility visibility =
       settings_utils::GetAiPageVisibility(
-          profile_, /*should_show_glic_settings_page=*/false);
-  // Mirrors loadTimeData "showAiPage" for non-Gemini AI features.
+          profile_, glic_enablement.ShouldShowSettingsPage());
   if (!visibility.show_ai_page) {
     return;
   }
@@ -181,6 +201,225 @@ void AiSection::RegisterSearchItems() {
                 IDS_SETTINGS_ON_DEVICE_AI_MODELS_TOGGLE_LABEL);
   }
 #endif
+
+  // Mirrors loadTimeData "showInlineCueMenuControl".
+  if (visibility.show_inline_cue_menu_control) {
+    RegisterInlineCueMenuItems();
+  }
+
+  // Mirrors loadTimeData "aiSettingsSection".
+  if (visibility.ai_settings_section == glic::kGeminiSettingsSectionId) {
+    active_glic_section_ = ActiveGlicSection::kGemini;
+    can_use_live_at_load_ = glic_enablement.EligibleForLive();
+    show_personal_context_at_load_ =
+        settings_utils::ShouldShowGeminiPersonalContextLink(profile_);
+    show_instructions_at_load_ =
+        settings_utils::ShouldShowGeminiInstructionsLink(profile_);
+    RegisterStaticGeminiItems();
+  } else if (visibility.ai_settings_section ==
+             glic::kGeminiEnterpriseSettingsSectionId) {
+    active_glic_section_ = ActiveGlicSection::kGeminiEnterprise;
+    RegisterStaticGeminiEnterpriseItems();
+  }
+
+  if (active_glic_section_ != ActiveGlicSection::kNone) {
+    if (auto* glic_service = glic::GlicKeyedService::Get(profile_)) {
+      // `base::Unretained(this)` is safe because the subscription is owned by
+      // `this` and unregisters on destruction. Mirrors
+      // GlicHandler::OnGlicAllowedChanged(), which pushes disallowedByAdmin and
+      // provider-switcher updates to the open Settings page.
+      allowed_changed_subscription_ =
+          glic_service->enabling().RegisterAllowedChanged(base::BindRepeating(
+              &AiSection::UpdateGlicItems, base::Unretained(this)));
+    }
+    UpdateGlicItems();
+  }
+}
+
+void AiSection::RegisterInlineCueMenuItems() {
+  Page ai_page(registry(), chrome::kExperimentalAISettingsSubPage,
+               kAiBreadcrumbs);
+  // The subpage's main toggle uses the same label as the /ai link row, so one
+  // AddLink entry covers both.
+  ai_page.AddLink(SettingId::kSelectTextToAskGemini,
+                  chrome::kInlineCueMenuSubPage,
+                  IDS_SETTINGS_GLIC_INLINE_CUE_MENU);
+  Page inline_cue(registry(), chrome::kInlineCueMenuSubPage,
+                  kSelectTextBreadcrumbs);
+  // Mirrors loadTimeData "enableQuickAnswersSelectionSuggestions".
+  if (base::FeatureList::IsEnabled(
+          features::kQuickAnswersSelectionSuggestions)) {
+    inline_cue.Add(SettingId::kSelectTextExplain,
+                   IDS_SETTINGS_GLIC_INLINE_CUE_MENU_EXPLAIN_TOGGLE);
+  }
+  inline_cue.Add(SettingId::kSelectTextBlockedSites,
+                 IDS_SETTINGS_GLIC_INLINE_CUE_MENU_BLOCKED_EXCEPTIONS);
+}
+
+void AiSection::RegisterStaticGeminiItems() {
+  Page ai_page(registry(), chrome::kExperimentalAISettingsSubPage,
+               kAiBreadcrumbs);
+  ai_page.AddLink(SettingId::kGemini, chrome::kGlicSettingsSubpage,
+                  IDS_SETTINGS_GLIC_PAGE_TITLE);
+
+  Page gemini(registry(), chrome::kGlicSettingsSubpage, kGeminiBreadcrumbs);
+  // Mirrors glic_subpage.html.ts: OS widget, location, share current tab, and
+  // keep-sidepanel-open toggles stay visible (disabled) when disallowed by
+  // admin.
+  gemini.Add(SettingId::kGeminiOsWidget,
+             base::FeatureList::IsEnabled(features::kGlicHotkeyLocalScope)
+                 ? IDS_SETTINGS_GLIC_OS_WIDGET_TOGGLE_SHORTCUT_EXCLUDED
+                 : IDS_SETTINGS_GLIC_OS_WIDGET_TOGGLE);
+  gemini.Add(SettingId::kGeminiLocation,
+             IDS_SETTINGS_GLIC_PERMISSIONS_LOCATION_TOGGLE_V2);
+  // Mirrors loadTimeData "showGlicDefaultTabContextSetting".
+  gemini.Add(
+      SettingId::kGeminiShareCurrentTab,
+      base::FeatureList::IsEnabled(features::kGlicDefaultTabContextSetting)
+          ? IDS_SETTINGS_GLIC_PERMISSIONS_DEFAULT_TAB_ACCESS_TOGGLE
+          : IDS_SETTINGS_GLIC_PERMISSIONS_TAB_ACCESS_TOGGLE);
+  // Mirrors loadTimeData "showGlicKeepSidepanelOpenOnNewTabsSetting".
+  if (base::FeatureList::IsEnabled(features::kGlicDaisyChainNewTabs)) {
+    gemini.Add(SettingId::kGeminiKeepSidePanelOpenOnNewTabs,
+               IDS_SETTINGS_GLIC_KEEP_SIDEPANEL_OPEN_ON_NEW_TABS);
+  }
+}
+
+void AiSection::RegisterStaticGeminiEnterpriseItems() {
+  Page ai_page(registry(), chrome::kExperimentalAISettingsSubPage,
+               kAiBreadcrumbs);
+  ai_page.AddLink(SettingId::kGeminiEnterprise,
+                  chrome::kGlicEnterpriseSettingsSubpage,
+                  IDS_SETTINGS_GEIC_SECTION_TITLE);
+
+  Page geic(registry(), chrome::kGlicEnterpriseSettingsSubpage,
+            kGeminiEnterpriseBreadcrumbs);
+  geic.Add(SettingId::kGeminiTabStripButton, IDS_SETTINGS_GLIC_BUTTON_TOGGLE);
+  geic.Add(SettingId::kGeminiShareCurrentTab,
+           IDS_SETTINGS_GLIC_PERMISSIONS_DEFAULT_TAB_ACCESS_TOGGLE);
+}
+
+void AiSection::UpdateGlicItems() {
+  const bool disallowed_by_admin =
+      glic::GlicEnabling::EnablementForProfile(profile_).DisallowedByAdmin();
+  const bool disallowed_changed =
+      glic_disallowed_by_admin_ != disallowed_by_admin;
+  glic_disallowed_by_admin_ = disallowed_by_admin;
+
+  if (active_glic_section_ == ActiveGlicSection::kGemini &&
+      disallowed_changed) {
+    UpdateGeminiDynamicItems(disallowed_by_admin);
+  }
+  UpdateProviderSwitcherItem();
+}
+
+void AiSection::UpdateGeminiDynamicItems(bool disallowed_by_admin) {
+  for (SettingId id : gemini_dynamic_item_ids_) {
+    registry()->RemoveItem(id);
+  }
+  gemini_dynamic_item_ids_.clear();
+
+  Page gemini(registry(), chrome::kGlicSettingsSubpage, kGeminiBreadcrumbs);
+  auto add_item = [&](SettingId id, int title_id) {
+    gemini.Add(id, title_id);
+    gemini_dynamic_item_ids_.push_back(id);
+  };
+
+  // Mirrors loadTimeData "glicCanUseLive" (unconditionally rendered disabled
+  // when disallowedByAdmin).
+  if (can_use_live_at_load_ || disallowed_by_admin) {
+    add_item(SettingId::kGeminiMicrophone,
+             IDS_SETTINGS_GLIC_PERMISSIONS_MICROPHONE_TOGGLE);
+  }
+
+  if (disallowed_by_admin) {
+    return;
+  }
+
+  add_item(SettingId::kGeminiTabStripButton, IDS_SETTINGS_GLIC_BUTTON_TOGGLE);
+  // Mirrors loadTimeData "glicHotkeyLocalScopeEnabled".
+  if (base::FeatureList::IsEnabled(features::kGlicHotkeyLocalScope)) {
+    add_item(SettingId::kGeminiHotkeyGlobalScope,
+             IDS_SETTINGS_GLIC_HOTKEY_GLOBAL_SCOPE_DESCRIPTION);
+  }
+  add_item(SettingId::kGeminiNavigationShortcut,
+           IDS_SETTINGS_GLIC_NAVIGATION_SHORTCUT);
+  // Mirrors loadTimeData "glicCanUseLive".
+  if (can_use_live_at_load_) {
+    add_item(SettingId::kGeminiClosedCaptioning,
+             IDS_SETTINGS_GLIC_CLOSED_CAPTIONING);
+  }
+  // Mirrors loadTimeData "showGlicShakeTrigger".
+  if (base::FeatureList::IsEnabled(features::kGlicShakeTrigger) &&
+      features::kGlicShakeTriggerShouldTrigger.Get()) {
+    add_item(SettingId::kGeminiShakeTrigger,
+             IDS_SETTINGS_GLIC_SHAKE_TRIGGER_TOGGLE);
+  }
+  // Mirrors loadTimeData "headlessCaptionsEnabled".
+  if (captions::IsHeadlessCaptionFeatureSupported()) {
+    add_item(SettingId::kGeminiMediaUnderstanding,
+             IDS_SETTINGS_GLIC_MEDIA_UNDERSTANDING);
+  }
+  // Mirrors loadTimeData "actorLoginFederatedLoginSupportEnabled".
+  if (base::FeatureList::IsEnabled(features::kFedCmEmbedderInitiatedLogin)) {
+    gemini.AddLink(SettingId::kGeminiLoginPermissions,
+                   chrome::kGlicLoginSettingsSubpage,
+                   IDS_SETTINGS_GLIC_ACTOR_LOGIN_PERMISSIONS_SECTION_TITLE);
+    gemini_dynamic_item_ids_.push_back(SettingId::kGeminiLoginPermissions);
+  }
+  add_item(SettingId::kGeminiHistory,
+           IDS_SETTINGS_GLIC_PERMISSIONS_ACTIVITY_BUTTON);
+  // Mirrors loadTimeData "glicExtensionsFeatureEnabled".
+  if (base::FeatureList::IsEnabled(features::kGlicExtensions)) {
+    add_item(SettingId::kGeminiConnectedApps,
+             IDS_SETTINGS_GLIC_EXTENSIONS_BUTTON);
+  }
+  // Mirrors loadTimeData "showGeminiPersonalContextLink".
+  if (show_personal_context_at_load_) {
+    add_item(SettingId::kGeminiPersonalContext,
+             IDS_SETTINGS_GLIC_PERSONAL_CONTEXT);
+  }
+  // Mirrors loadTimeData "showInstructionLink".
+  if (show_instructions_at_load_) {
+    add_item(SettingId::kGeminiInstructions,
+             IDS_SETTINGS_GLIC_INSTRUCTIONS_BUTTON);
+  }
+}
+
+void AiSection::UpdateProviderSwitcherItem() {
+  // Mirrors GlicHandler::HandleGetShowGeicDevicePolicyToggle(); rendered
+  // outside the disallowedByAdmin branch in glic_subpage.html.ts.
+  const bool show_switcher =
+      glic::GlicEnabling::ShouldShowProviderSwitcherInSettings(profile_);
+  if (show_switcher == provider_switcher_registered_) {
+    return;
+  }
+  if (!show_switcher) {
+    registry()->RemoveItem(SettingId::kGeminiSwitchProvider);
+    provider_switcher_registered_ = false;
+    return;
+  }
+
+  switch (active_glic_section_) {
+    case ActiveGlicSection::kGemini:
+      Page(registry(), chrome::kGlicSettingsSubpage, kGeminiBreadcrumbs)
+          .Add(SettingId::kGeminiSwitchProvider,
+               l10n_util::GetStringFUTF16(
+                   IDS_SETTINGS_GLIC_SWITCH_TO_GEIC_TOGGLE,
+                   settings_utils::GetGeicDeviceManagerDomain()));
+      break;
+    case ActiveGlicSection::kGeminiEnterprise:
+      Page(registry(), chrome::kGlicEnterpriseSettingsSubpage,
+           kGeminiEnterpriseBreadcrumbs)
+          .Add(SettingId::kGeminiSwitchProvider,
+               l10n_util::GetStringFUTF16(
+                   IDS_SETTINGS_GEIC_ENABLED_BY_DEVICE_POLICY_TOGGLE,
+                   settings_utils::GetGeicDeviceManagerDomain()));
+      break;
+    case ActiveGlicSection::kNone:
+      NOTREACHED();
+  }
+  provider_switcher_registered_ = true;
 }
 
 }  // namespace settings_search

@@ -581,6 +581,7 @@ inline constexpr char kGoogleServicesSubpage[] = "googleServices";
 inline constexpr char kHandlerSettingsSubPage[] = "handlers";
 inline constexpr char kHelpSubPage[] = "help";
 inline constexpr char kImportDataSubPage[] = "importData";
+inline constexpr char kInlineCueMenuSubPage[] = "ai/inlineCueMenu";
 inline constexpr char kLanguageOptionsSubPage[] = "languages";
 inline constexpr char kLanguagesSubPage[] = "languages/details";
 inline constexpr char kManageProfileSubPage[] = "manageProfile";
