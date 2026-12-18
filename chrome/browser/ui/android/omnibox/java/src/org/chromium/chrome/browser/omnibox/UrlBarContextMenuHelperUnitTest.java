@@ -288,4 +288,18 @@ public class UrlBarContextMenuHelperUnitTest {
         assertTrue(model.get(ListMenuItemProperties.CHECKABLE));
         assertEquals(isChecked, model.get(ListMenuItemProperties.CHECKED));
     }
+
+    @Test
+    public void testShowListMenu_allowsRedo() {
+        setupMockContextMenu(android.R.id.redo, "Redo");
+
+        mHelper.showListMenu(mContextMenu);
+        assertEquals(1, mHelper.getModelListForTesting().size());
+        assertEquals(
+                android.R.id.redo,
+                mHelper.getModelListForTesting()
+                        .get(0)
+                        .model
+                        .get(ListMenuItemProperties.MENU_ITEM_ID));
+    }
 }

@@ -45,7 +45,7 @@ class UrlBarContextMenuHelper {
 
     private static final List<List<Integer>> ORDERED_MENU_GROUPS =
             List.of(
-                    List.of(android.R.id.undo),
+                    List.of(android.R.id.undo, android.R.id.redo),
                     List.of(
                             android.R.id.cut,
                             android.R.id.copy,
