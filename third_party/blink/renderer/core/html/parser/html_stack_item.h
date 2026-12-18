@@ -26,8 +26,10 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_HTML_PARSER_HTML_STACK_ITEM_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_HTML_PARSER_HTML_STACK_ITEM_H_
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/dcheck_is_on.h"
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/html/html_template_element.h"
@@ -100,6 +102,18 @@ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
     }
   }
 
+  // You cannot call this constructor directly (but it must be public
+  // so that MakeGarbageCollected() can); use CreateWithoutAttributes() below
+  // instead.
+  HTMLStackItem(base::PassKey<HTMLStackItem>,
+                ContainerNode* node,
+                const HTMLTokenName& token_name,
+                const AtomicString& namespace_uri)
+      : node_(node),
+        token_name_(token_name),
+        namespace_uri_(namespace_uri),
+        is_document_fragment_node_(false) {}
+
   ~HTMLStackItem() {
     // We need to clean up the attributes we initialized in the constructor
     // manually, since they are not stored in a regular member.
@@ -117,6 +131,18 @@ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
     return MakeGarbageCollected<HTMLStackItem>(
         AdditionalBytes(token->Attributes().size() * sizeof(Attribute)),
         base::PassKey<HTMLStackItem>(), node, token, namespace_uri);
+  }
+
+  // Creates a stack item without copying token attributes. Only valid for
+  // elements whose attributes are never read back from the stack item (i.e.,
+  // non-formatting elements that are not MathML `<annotation-xml>` elements).
+  static HTMLStackItem* CreateWithoutAttributes(
+      ContainerNode* node,
+      const AtomicHTMLToken* token,
+      const AtomicString& namespace_uri = html_names::xhtmlNamespaceURI) {
+    return MakeGarbageCollected<HTMLStackItem>(base::PassKey<HTMLStackItem>(),
+                                               node, token->GetTokenName(),
+                                               namespace_uri);
   }
 
   static HTMLStackItem* CreateForDocumentFragment(

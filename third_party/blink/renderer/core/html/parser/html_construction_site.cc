@@ -27,8 +27,10 @@
 #include "third_party/blink/renderer/core/html/parser/html_construction_site.h"
 
 #include <algorithm>
+#include <optional>
 #include <ranges>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/notreached.h"
 #include "third_party/blink/renderer/core/dom/active_template_mutation_scope.h"
@@ -79,6 +81,7 @@
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/keywords.h"
 #include "third_party/blink/renderer/core/loader/frame_loader.h"
+#include "third_party/blink/renderer/core/mathml_names.h"
 #include "third_party/blink/renderer/core/sanitizer/sanitizer.h"
 #include "third_party/blink/renderer/core/script/ignore_destructive_write_count_incrementer.h"
 #include "third_party/blink/renderer/core/svg/svg_script_element.h"
@@ -92,8 +95,25 @@
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_visitor.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "v8/include/v8-isolate.h"
 
 namespace blink {
+
+namespace {
+
+// TODO(b/592597065): Fold this helper into its call sites when
+// HTMLParserFastElementInsert is removed.
+HTMLStackItem* CreateStackItem(
+    ContainerNode* node,
+    AtomicHTMLToken* token,
+    const AtomicString& namespace_uri = html_names::xhtmlNamespaceURI) {
+  if (RuntimeEnabledFeatures::HTMLParserFastElementInsertEnabled()) {
+    return HTMLStackItem::CreateWithoutAttributes(node, token, namespace_uri);
+  }
+  return HTMLStackItem::Create(node, token, namespace_uri);
+}
+
+}  // namespace
 
 void HTMLConstructionSite::SetAttributes(Element* element,
                                          AtomicHTMLToken* token) {
@@ -250,8 +270,23 @@ void HTMLConstructionSite::Insert(
 
   // https://html.spec.whatwg.org/C/#insert-a-foreign-element
   // 3.1, (3) Push (pop) an element queue
-  CEReactionsScope reactions(child->GetDocument().GetAgent().isolate());
+  const bool should_use_try_catch =
+      !RuntimeEnabledFeatures::HTMLParserFastElementInsertEnabled();
+  auto HasNoPendingException = [&]() {
+    v8::Isolate* isolate = child->GetDocument().GetAgent().isolate();
+    return !isolate->HasPendingException() || isolate->IsExecutionTerminating();
+  };
   {
+    std::optional<CEReactionsScope> reactions;
+    if (should_use_try_catch) {
+      reactions.emplace(child->GetDocument().GetAgent().isolate());
+    } else {
+      // ParserInsertBefore and ParserAppendChild do not take an ExceptionState
+      // or leave a pending V8 exception, so omit v8::TryCatch while keeping the
+      // reaction scope active.
+      DCHECK(HasNoPendingException());
+      reactions.emplace(CEReactionsScope::kNoTryCatch);
+    }
     ActiveTemplateMutationScope template_scope(status, invocation);
     if (location.next_child) {
       location.parent->ParserInsertBefore(child, *location.next_child);
@@ -259,6 +294,7 @@ void HTMLConstructionSite::Insert(
       location.parent->ParserAppendChild(child);
     }
   }
+  DCHECK(should_use_try_catch || HasNoPendingException());
 }
 
 // See https://github.com/whatwg/html/pull/12709
@@ -545,7 +581,7 @@ void HTMLConstructionSite::InsertHTMLHtmlStartTagBeforeHTML(
     return;
   }
   Attach(attachment_root_, element);
-  open_elements_.PushHTMLHtmlElement(HTMLStackItem::Create(element, token));
+  open_elements_.PushHTMLHtmlElement(CreateStackItem(element, token));
   element->InsertedByParser();
 }
 
@@ -928,8 +964,8 @@ void HTMLConstructionSite::InsertCommentOnHTMLHtmlElement(
 
 void HTMLConstructionSite::InsertHTMLHeadElement(AtomicHTMLToken* token) {
   DCHECK(!ShouldFosterParent());
-  head_ = HTMLStackItem::Create(
-      CreateElement(token, html_names::xhtmlNamespaceURI), token);
+  Element* head = CreateElement(token, html_names::xhtmlNamespaceURI);
+  head_ = CreateStackItem(head, token);
   Attach(CurrentInsertionLocation(), head_->GetElement());
   open_elements_.PushHTMLHeadElement(head_);
 }
@@ -938,7 +974,7 @@ void HTMLConstructionSite::InsertHTMLBodyElement(AtomicHTMLToken* token) {
   DCHECK(!ShouldFosterParent());
   Element* body = CreateElement(token, html_names::xhtmlNamespaceURI);
   Attach(CurrentInsertionLocation(), body);
-  open_elements_.PushHTMLBodyElement(HTMLStackItem::Create(body, token));
+  open_elements_.PushHTMLBodyElement(CreateStackItem(body, token));
   if (document_) {
     document_->WillInsertBody();
   }
@@ -957,7 +993,7 @@ void HTMLConstructionSite::InsertHTMLFormElement(
     UseCounter::Count(OwnerDocumentForCurrentNode(),
                       WebFeature::kDemotedFormElement);
   }
-  HTMLStackItem* item = HTMLStackItem::Create(form_element, token);
+  HTMLStackItem* item = CreateStackItem(form_element, token);
   AttachOrFosterParent(item);
 }
 
@@ -1042,7 +1078,7 @@ void HTMLConstructionSite::InsertHTMLTemplateElement(
     }
   }
 
-  HTMLStackItem* stack_item = HTMLStackItem::Create(template_element, token);
+  HTMLStackItem* stack_item = CreateStackItem(template_element, token);
 
   if (!should_attach_template) {
     open_elements_.Push(stack_item);
@@ -1114,7 +1150,7 @@ void HTMLConstructionSite::InsertHTMLTemplateElement(
 
 void HTMLConstructionSite::InsertHTMLElement(AtomicHTMLToken* token) {
   Element* element = CreateElement(token, html_names::xhtmlNamespaceURI);
-  HTMLStackItem* item = HTMLStackItem::Create(element, token);
+  HTMLStackItem* item = CreateStackItem(element, token);
   AttachOrFosterParent(item);
 }
 
@@ -1134,7 +1170,11 @@ void HTMLConstructionSite::InsertFormattingElement(AtomicHTMLToken* token) {
   // http://www.whatwg.org/specs/web-apps/current-work/multipage/parsing.html#the-stack-of-open-elements
   // Possible active formatting elements include:
   // a, b, big, code, em, font, i, nobr, s, small, strike, strong, tt, and u.
-  InsertHTMLElement(token);
+  // Keep full token attributes on the stack item for Noah's Ark and adoption
+  // agency reconstruction.
+  Element* element = CreateElement(token, html_names::xhtmlNamespaceURI);
+  HTMLStackItem* item = HTMLStackItem::Create(element, token);
+  AttachOrFosterParent(item);
 
   // Disallow custom elements from being on the stack of active formatting
   // elements.  https://github.com/whatwg/html/issues/12327 suggests changing
@@ -1144,7 +1184,7 @@ void HTMLConstructionSite::InsertFormattingElement(AtomicHTMLToken* token) {
     return;
   }
 
-  active_formatting_elements_.Append(CurrentStackItem());
+  active_formatting_elements_.Append(item);
 }
 
 void HTMLConstructionSite::InsertScriptElement(AtomicHTMLToken* token) {
@@ -1175,7 +1215,7 @@ void HTMLConstructionSite::InsertScriptElement(AtomicHTMLToken* token) {
         OwnerDocumentForCurrentNode(), flags);
   }
   SetAttributes(element, token);
-  HTMLStackItem* item = HTMLStackItem::Create(element, token);
+  HTMLStackItem* item = CreateStackItem(element, token);
   if (is_scripting_content_allowed_) {
     AttachOrFosterParent(item);
   } else {
@@ -1191,10 +1231,17 @@ void HTMLConstructionSite::InsertForeignElement(
   DVLOG(1) << "Not implemented.";
 
   Element* element = CreateElement(token, namespace_uri);
-  HTMLStackItem* item =
-      !token->SelfClosing()
-          ? HTMLStackItem::Create(element, token, namespace_uri)
-          : nullptr;
+  HTMLStackItem* item = nullptr;
+  if (!token->SelfClosing()) {
+    // Retain token attributes so HTMLElementStack::IsHTMLIntegrationPoint()
+    // can inspect `encoding` on MathML `<annotation-xml>`.
+    const bool should_copy_stack_attributes =
+        namespace_uri == mathml_names::kNamespaceURI &&
+        token->GetName() == mathml_names::kAnnotationXmlTag.LocalName();
+    item = should_copy_stack_attributes
+               ? HTMLStackItem::Create(element, token, namespace_uri)
+               : CreateStackItem(element, token, namespace_uri);
+  }
   if (is_scripting_content_allowed_ || !element->IsScriptElement()) {
     AttachOrFosterParent(element, item, token->SelfClosing());
   } else if (item) {

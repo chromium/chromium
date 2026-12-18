@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_HTML_CUSTOM_CE_REACTIONS_SCOPE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_HTML_CUSTOM_CE_REACTIONS_SCOPE_H_
 
+#include <optional>
+
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "v8/include/v8.h"
@@ -20,9 +22,16 @@ class CORE_EXPORT [[nodiscard]] CEReactionsScope final {
   STACK_ALLOCATED();
 
  public:
+  struct NoTryCatch {};
+  static constexpr NoTryCatch kNoTryCatch{};
+
   static CEReactionsScope* Current();
 
   explicit CEReactionsScope(v8::Isolate*);
+
+  // Pushes a reaction scope without installing a v8::TryCatch. Callers must
+  // ensure no V8 exception is left pending across the scope.
+  explicit CEReactionsScope(NoTryCatch);
 
   CEReactionsScope(const CEReactionsScope&) = delete;
   CEReactionsScope& operator=(const CEReactionsScope&) = delete;
@@ -37,7 +46,7 @@ class CORE_EXPORT [[nodiscard]] CEReactionsScope final {
   static CEReactionsScope* top_of_stack_;
   CustomElementReactionStack* stack_ = nullptr;
   CEReactionsScope* prev_;
-  v8::TryCatch try_catch_;
+  std::optional<v8::TryCatch> try_catch_;
 };
 
 }  // namespace blink

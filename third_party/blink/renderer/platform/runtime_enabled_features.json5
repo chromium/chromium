@@ -4167,6 +4167,13 @@
       status: "stable",
     },
     {
+      // Skips copying token attributes onto HTMLStackItem for non-formatting
+      // tags and omits v8::TryCatch in CEReactionsScope on parser DOM inserts.
+      // https://crbug.com/592597065
+      name: "HTMLParserFastElementInsert",
+      status: "test",
+    },
+    {
       name: "HTMLParserFramesetOkSpaceOnly",
       status: "stable",
     },

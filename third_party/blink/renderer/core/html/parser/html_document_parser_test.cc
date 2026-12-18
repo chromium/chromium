@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/tracing/trace_event_analyzer.h"
 #include "base/test/tracing/trace_test_utils.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/dom/document_init.h"
@@ -32,6 +33,7 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
@@ -104,6 +106,8 @@ class HTMLDocumentParserTest
  private:
   bool original_force_synchronous_parsing_for_testing_;
 };
+
+class HTMLDocumentParserFastElementInsertSimTest : public SimTest {};
 
 // Calls DocumentParser::Detach() in the destructor. Used to ensure detach is
 // called, as otherwise some assertions may be triggered.
@@ -1185,6 +1189,117 @@ TEST_P(HTMLDocumentParserTest,
   ASSERT_EQ(1u, events.size());
   base::DictValue data = events[0]->GetKnownArgAsDict("data");
   EXPECT_EQ("found-in-first-1024-bytes", data.FindStr("disposition"));
+}
+
+TEST_P(HTMLDocumentParserTest, FastElementInsertPreservesFormattingAndMathML) {
+  static constexpr char kHtml[] =
+      R"HTML(<!doctype html><html><head><meta charset="utf-8"><title>t</title></head><body><b class='fmt' data-k='v'><p id='p1'>first</b>second</p><math><annotation-xml encoding='text/html'><div id='in_math'>hi</div></annotation-xml></math></body></html>)HTML";
+
+  enum class FeatureMode { kBaseline, kEnabled };
+  auto ParseInnerHTML = [&](FeatureMode mode) -> String {
+    ScopedHTMLParserFastElementInsertForTest scoped_feature(
+        mode == FeatureMode::kEnabled);
+    auto& document = To<HTMLDocument>(GetDocument());
+    if (document.documentElement()) {
+      document.removeChild(document.documentElement());
+    }
+    HTMLDocumentParser* parser = CreateParser(document);
+    ScopedParserDetacher detacher(parser);
+    parser->AppendBytes(base::byte_span_from_cstring(kHtml));
+    static_cast<DocumentParser*>(parser)->Finish();
+    task_environment().FastForwardBy(base::TimeDelta());
+    return document.body()->GetInnerHTMLString();
+  };
+
+  const String baseline = ParseInnerHTML(FeatureMode::kBaseline);
+  const String fast_path = ParseInnerHTML(FeatureMode::kEnabled);
+
+  EXPECT_EQ(fast_path, baseline);
+  EXPECT_NE(fast_path.find("class=\"fmt\""), kNotFound);
+  EXPECT_NE(fast_path.find("id=\"in_math\""), kNotFound);
+}
+
+TEST_F(HTMLDocumentParserFastElementInsertSimTest,
+       PreservesSynchronousCustomElementReactionsOnFormAndFieldSet) {
+  const String html = R"HTML(
+    <!doctype html>
+    <script>
+      window.events = [];
+      class FormCE extends HTMLElement {
+        static formAssociated = true;
+        formAssociatedCallback(form) {
+          window.events.push('assoc:' + (form ? form.id : 'null'));
+        }
+      }
+      customElements.define('form-ce', FormCE);
+      class FieldSetCE extends HTMLElement {
+        static formAssociated = true;
+        formDisabledCallback(disabled) {
+          window.events.push('disabled:' + disabled);
+        }
+      }
+      customElements.define('fs-ce', FieldSetCE);
+      class SelectedContentCE extends HTMLElement {
+        connectedCallback() {
+          window.events.push('sel-connected');
+        }
+      }
+      customElements.define('sel-ce', SelectedContentCE);
+
+      document.write(
+          '<form-ce form="f"></form-ce><form id="f"></form>' +
+          '<script>window.events.push("after-form");<\/script>' +
+          '<fieldset disabled id="fs"><table id="t">' +
+          '<script>' +
+          'const legend = document.createElement("legend");' +
+          'legend.appendChild(document.createElement("fs-ce"));' +
+          'document.getElementById("fs").appendChild(legend);' +
+          'window.events.push("before-foster-legend");' +
+          '<\/script><legend></legend></table></fieldset>' +
+          '<script>window.events.push("after-foster-legend");<\/script>' +
+          '<rangegroup disabled id="rg"><table id="rt"><script>' +
+          'const rgLegend = document.createElement("legend");' +
+          'rgLegend.appendChild(document.createElement("fs-ce"));' +
+          'document.getElementById("rg").appendChild(rgLegend);' +
+          'window.events.push("before-rg-legend");' +
+          '<\/script><legend></legend></table></rangegroup>' +
+          '<script>window.events.push("after-rg-legend");<\/script>' +
+          '<select><option selected><sel-ce></sel-ce></option>' +
+          '<script>window.events.push("before-selectedcontent");<\/script>' +
+          '<button><selectedcontent></selectedcontent></button>' +
+          '<script>window.events.push("after-selectedcontent");<\/script>' +
+          '</select>');
+      window.events.push('after-write');
+      document.title = window.events.join(',');
+    </script>
+  )HTML";
+
+  enum class FeatureMode { kBaseline, kEnabled };
+  auto RunAndGetTitle = [&](FeatureMode mode, const char* url) -> String {
+    ScopedHTMLParserFastElementInsertForTest scoped_feature(
+        mode == FeatureMode::kEnabled);
+    SimRequest request(url, "text/html");
+    LoadURL(url);
+    request.Complete(html);
+    Compositor().BeginFrame();
+    return GetDocument().title();
+  };
+
+  const String baseline =
+      RunAndGetTitle(FeatureMode::kBaseline, "https://example.test/base.html");
+  const String fast_path =
+      RunAndGetTitle(FeatureMode::kEnabled, "https://example.test/fast.html");
+
+  EXPECT_EQ(fast_path, baseline);
+  EXPECT_NE(fast_path.find("assoc:f,after-form"), kNotFound);
+  EXPECT_NE(
+      fast_path.find("before-foster-legend,disabled:true,after-foster-legend"),
+      kNotFound);
+  EXPECT_NE(fast_path.find("before-rg-legend,disabled:true,after-rg-legend"),
+            kNotFound);
+  EXPECT_NE(fast_path.find(
+                "before-selectedcontent,sel-connected,after-selectedcontent"),
+            kNotFound);
 }
 
 }  // namespace blink

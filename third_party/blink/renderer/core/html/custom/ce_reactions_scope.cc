@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/html/custom/ce_reactions_scope.h"
 
+#include "base/check.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -21,7 +22,11 @@ CEReactionsScope* CEReactionsScope::Current() {
 }
 
 CEReactionsScope::CEReactionsScope(v8::Isolate* isolate)
-    : prev_(top_of_stack_), try_catch_(isolate) {
+    : CEReactionsScope(kNoTryCatch) {
+  try_catch_.emplace(isolate);
+}
+
+CEReactionsScope::CEReactionsScope(NoTryCatch) : prev_(top_of_stack_) {
   // For speed of the bindings we use a global variable to determine if
   // we have a CEReactionScope. We check that this is only on the main thread
   // otherwise this global variable will have collisions.
@@ -33,8 +38,8 @@ CEReactionsScope::~CEReactionsScope() {
   if (stack_) {
     stack_->PopInvokingReactions();
   }
-  if (try_catch_.HasCaught()) [[unlikely]] {
-    try_catch_.ReThrow();
+  if (try_catch_ && try_catch_->HasCaught()) [[unlikely]] {
+    try_catch_->ReThrow();
   }
   top_of_stack_ = top_of_stack_->prev_;
 }
