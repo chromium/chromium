@@ -134,6 +134,12 @@ void GpuDataManagerImpl::RequestVideoMemoryUsageStatsUpdate(
   private_->RequestVideoMemoryUsageStatsUpdate(std::move(callback));
 }
 
+void GpuDataManagerImpl::RunWhenGpuFeatureInfoAvailable(
+    GpuFeatureInfoCallback callback) {
+  base::AutoLock auto_lock(lock_);
+  private_->RunWhenGpuFeatureInfoAvailable(std::move(callback));
+}
+
 void GpuDataManagerImpl::AddObserver(GpuDataManagerObserver* observer) {
   base::AutoLock auto_lock(lock_);
   private_->AddObserver(observer);

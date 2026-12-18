@@ -5,10 +5,16 @@
 #include "content/browser/gpu/gpu_data_manager_impl_private.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <algorithm>
+#include <optional>
+#include <utility>
+#include <vector>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/run_loop.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
@@ -1052,5 +1058,249 @@ TEST_F(GpuDataManagerImplPrivateTest,
 }
 #endif  // BUILDFLAG(IS_OZONE)
 #endif  // BUILDFLAG(ENABLE_VULKAN)
+
+TEST_F(GpuDataManagerImplPrivateTest,
+       RunWhenGpuFeatureInfoAvailable_WaitsUntilUpdate) {
+  ScopedGpuDataManagerImpl manager;
+
+  std::optional<gpu::GpuFeatureInfo> received;
+  base::RunLoop run_loop;
+  manager->RunWhenGpuFeatureInfoAvailable(base::BindOnce(
+      [](std::optional<gpu::GpuFeatureInfo>* out, base::OnceClosure quit,
+         const gpu::GpuFeatureInfo& info) {
+        *out = info;
+        std::move(quit).Run();
+      },
+      &received, run_loop.QuitClosure()));
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(received.has_value());
+
+  gpu::GpuFeatureInfo feature_info;
+  for (auto& status : feature_info.status_values) {
+    status = gpu::kGpuFeatureStatusEnabled;
+  }
+  feature_info.enabled_gpu_driver_bug_workarounds.push_back(42);
+  manager->UpdateGpuFeatureInfo(feature_info, std::nullopt);
+
+  run_loop.Run();
+  ASSERT_TRUE(received.has_value());
+  EXPECT_EQ(received->enabled_gpu_driver_bug_workarounds,
+            std::vector<int32_t>{42});
+}
+
+TEST_F(GpuDataManagerImplPrivateTest,
+       RunWhenGpuFeatureInfoAvailable_AlreadyAvailablePostsAsync) {
+  ScopedGpuDataManagerImpl manager;
+
+  gpu::GpuFeatureInfo feature_info;
+  for (auto& status : feature_info.status_values) {
+    status = gpu::kGpuFeatureStatusEnabled;
+  }
+  feature_info.enabled_gpu_driver_bug_workarounds.push_back(7);
+  manager->UpdateGpuFeatureInfo(feature_info, std::nullopt);
+
+  bool called = false;
+  std::optional<gpu::GpuFeatureInfo> received;
+  base::RunLoop run_loop;
+  manager->RunWhenGpuFeatureInfoAvailable(base::BindOnce(
+      [](bool* called_out, std::optional<gpu::GpuFeatureInfo>* out,
+         base::OnceClosure quit, const gpu::GpuFeatureInfo& info) {
+        *called_out = true;
+        *out = info;
+        std::move(quit).Run();
+      },
+      &called, &received, run_loop.QuitClosure()));
+
+  // Must be posted asynchronously, not invoked synchronously under lock.
+  EXPECT_FALSE(called);
+
+  run_loop.Run();
+  EXPECT_TRUE(called);
+  ASSERT_TRUE(received.has_value());
+  EXPECT_EQ(received->enabled_gpu_driver_bug_workarounds,
+            std::vector<int32_t>{7});
+}
+
+TEST_F(GpuDataManagerImplPrivateTest,
+       RunWhenGpuFeatureInfoAvailable_MultipleWaiters) {
+  ScopedGpuDataManagerImpl manager;
+
+  int call_count = 0;
+  base::RunLoop run_loop;
+  auto make_cb = [&]() {
+    return base::BindOnce(
+        [](int* count, base::RepeatingClosure quit,
+           const gpu::GpuFeatureInfo&) {
+          ++(*count);
+          if (*count == 2) {
+            quit.Run();
+          }
+        },
+        &call_count, run_loop.QuitClosure());
+  };
+
+  manager->RunWhenGpuFeatureInfoAvailable(make_cb());
+  manager->RunWhenGpuFeatureInfoAvailable(make_cb());
+
+  gpu::GpuFeatureInfo feature_info;
+  for (auto& status : feature_info.status_values) {
+    status = gpu::kGpuFeatureStatusEnabled;
+  }
+  manager->UpdateGpuFeatureInfo(feature_info, std::nullopt);
+
+  run_loop.Run();
+  EXPECT_EQ(call_count, 2);
+}
+
+TEST_F(GpuDataManagerImplPrivateTest,
+       RunWhenGpuFeatureInfoAvailable_WaitsAfterFallBackToNextGpuMode) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kEnableUnsafeSwiftShader);
+  ScopedGpuDataManagerImpl manager;
+  if (manager->GetGpuMode() == gpu::GpuMode::DISPLAY_COMPOSITOR ||
+      !manager->CanFallback()) {
+    GTEST_SKIP() << "Requires at least one GPU mode fallback before "
+                    "DISPLAY_COMPOSITOR";
+  }
+
+  gpu::GpuFeatureInfo initial_info;
+  for (auto& status : initial_info.status_values) {
+    status = gpu::kGpuFeatureStatusEnabled;
+  }
+  initial_info.enabled_gpu_driver_bug_workarounds.push_back(1);
+  manager->UpdateGpuFeatureInfo(initial_info, std::nullopt);
+
+  // Mode fallback invalidates current GPU process feature info (unless falling
+  // back directly to DISPLAY_COMPOSITOR, which immediately calls
+  // OnGpuBlocked()).
+  manager->FallBackToNextGpuMode();
+  if (manager->GetGpuMode() == gpu::GpuMode::DISPLAY_COMPOSITOR) {
+    GTEST_SKIP() << "Fell back directly to DISPLAY_COMPOSITOR";
+  }
+
+  std::optional<gpu::GpuFeatureInfo> received;
+  base::RunLoop run_loop;
+  manager->RunWhenGpuFeatureInfoAvailable(base::BindOnce(
+      [](std::optional<gpu::GpuFeatureInfo>* out, base::OnceClosure quit,
+         const gpu::GpuFeatureInfo& info) {
+        *out = info;
+        std::move(quit).Run();
+      },
+      &received, run_loop.QuitClosure()));
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(received.has_value());
+
+  gpu::GpuFeatureInfo restarted_info;
+  for (auto& status : restarted_info.status_values) {
+    status = gpu::kGpuFeatureStatusEnabled;
+  }
+  restarted_info.enabled_gpu_driver_bug_workarounds.push_back(99);
+  manager->UpdateGpuFeatureInfo(restarted_info, std::nullopt);
+
+  run_loop.Run();
+  ASSERT_TRUE(received.has_value());
+  EXPECT_EQ(received->enabled_gpu_driver_bug_workarounds,
+            std::vector<int32_t>{99});
+}
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS) && \
+    !BUILDFLAG(IS_FUCHSIA)
+TEST_F(
+    GpuDataManagerImplPrivateTest,
+    RunWhenGpuFeatureInfoAvailable_ResolvesWithoutWaitingWhenGpuAccessDisallowed) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(switches::kDisableGpu);
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kDisableSoftwareRasterizer);
+
+  ScopedGpuDataManagerImpl manager;
+  ASSERT_FALSE(manager->GpuAccessAllowed(nullptr));
+
+  std::optional<gpu::GpuFeatureInfo> received;
+  base::RunLoop run_loop;
+  manager->RunWhenGpuFeatureInfoAvailable(base::BindOnce(
+      [](std::optional<gpu::GpuFeatureInfo>* out, base::OnceClosure quit,
+         const gpu::GpuFeatureInfo& info) {
+        *out = info;
+        std::move(quit).Run();
+      },
+      &received, run_loop.QuitClosure()));
+
+  run_loop.Run();
+  ASSERT_TRUE(received.has_value());
+  EXPECT_TRUE(received->IsInitialized());
+}
+
+TEST_F(
+    GpuDataManagerImplPrivateTest,
+    RunWhenGpuFeatureInfoAvailable_FlushesQueuedCallbacksOnFallbackToDisplayCompositor) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kDisableSoftwareRasterizer);
+
+  ScopedGpuDataManagerImpl manager;
+  ASSERT_TRUE(manager->GpuAccessAllowed(nullptr));
+
+  std::optional<gpu::GpuFeatureInfo> received;
+  base::RunLoop run_loop;
+  manager->RunWhenGpuFeatureInfoAvailable(base::BindOnce(
+      [](std::optional<gpu::GpuFeatureInfo>* out, base::OnceClosure quit,
+         const gpu::GpuFeatureInfo& info) {
+        *out = info;
+        std::move(quit).Run();
+      },
+      &received, run_loop.QuitClosure()));
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(received.has_value());
+
+  while (manager->GetGpuMode() != gpu::GpuMode::DISPLAY_COMPOSITOR) {
+    manager->FallBackToNextGpuMode();
+  }
+
+  run_loop.Run();
+  ASSERT_TRUE(received.has_value());
+  EXPECT_TRUE(received->IsInitialized());
+  EXPECT_EQ(received->status_values[gpu::GPU_FEATURE_TYPE_ACCELERATED_GL],
+            gpu::kGpuFeatureStatusDisabled);
+}
+
+TEST_F(
+    GpuDataManagerImplPrivateTest,
+    RunWhenGpuFeatureInfoAvailable_FlushesQueuedCallbacksOnDisableHardwareAcceleration) {
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitch(
+      switches::kDisableSoftwareRasterizer);
+
+  ScopedGpuDataManagerImpl manager;
+  ASSERT_TRUE(manager->HardwareAccelerationEnabled());
+
+  std::optional<gpu::GpuFeatureInfo> received;
+  base::RunLoop run_loop;
+  manager->RunWhenGpuFeatureInfoAvailable(base::BindOnce(
+      [](std::optional<gpu::GpuFeatureInfo>* out, base::OnceClosure quit,
+         const gpu::GpuFeatureInfo& info) {
+        *out = info;
+        std::move(quit).Run();
+      },
+      &received, run_loop.QuitClosure()));
+
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(received.has_value());
+
+  manager->DisableHardwareAcceleration();
+  ASSERT_EQ(manager->GetGpuMode(), gpu::GpuMode::DISPLAY_COMPOSITOR);
+
+  run_loop.Run();
+  ASSERT_TRUE(received.has_value());
+  EXPECT_TRUE(received->IsInitialized());
+  EXPECT_EQ(received->status_values[gpu::GPU_FEATURE_TYPE_ACCELERATED_GL],
+            gpu::kGpuFeatureStatusDisabled);
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) &&
+        // !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
 
 }  // namespace content

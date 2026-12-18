@@ -571,12 +571,22 @@ void GpuDataManagerImplPrivate::SetSkiaGraphiteEnabledForTesting(bool enabled) {
       gpu::kGpuFeatureStatusEnabled;
   gpu_feature_info_.status_values[gpu::GPU_FEATURE_TYPE_SKIA_GRAPHITE] =
       enabled ? gpu::kGpuFeatureStatusEnabled : gpu::kGpuFeatureStatusDisabled;
+  has_current_gpu_feature_info_ = true;
+  for (auto& cb : std::exchange(gpu_feature_info_callbacks_, {})) {
+    std::move(cb).Run(gpu_feature_info_);
+  }
 }
 
 void GpuDataManagerImplPrivate::SetInitializedForTesting(bool initialized) {
   gpu_feature_info_.status_values[gpu::GPU_FEATURE_TYPE_ACCELERATED_GL] =
       initialized ? gpu::kGpuFeatureStatusEnabled
                   : gpu::kGpuFeatureStatusUndefined;
+  has_current_gpu_feature_info_ = initialized;
+  if (has_current_gpu_feature_info_) {
+    for (auto& cb : std::exchange(gpu_feature_info_callbacks_, {})) {
+      std::move(cb).Run(gpu_feature_info_);
+    }
+  }
 }
 
 gpu::GPUInfo GpuDataManagerImplPrivate::GetGPUInfo() const {
@@ -880,6 +890,26 @@ void GpuDataManagerImplPrivate::RequestVideoMemoryUsageStatsUpdate(
   GpuProcessHost::CallOnUI(
       FROM_HERE, GPU_PROCESS_KIND_SANDBOXED, /*force_create=*/false ,
       base::BindOnce(&RequestVideoMemoryUsageStats, std::move(callback)));
+}
+
+void GpuDataManagerImplPrivate::RunWhenGpuFeatureInfoAvailable(
+    GpuDataManagerImpl::GpuFeatureInfoCallback callback) {
+  CHECK(callback);
+
+  auto posted_callback =
+      base::BindPostTaskToCurrentDefault(std::move(callback));
+  if (has_current_gpu_feature_info_) {
+    std::move(posted_callback).Run(gpu_feature_info_);
+    return;
+  }
+  if (!GpuAccessAllowed(nullptr)) {
+    std::move(posted_callback)
+        .Run(gpu_feature_info_.IsInitialized()
+                 ? gpu_feature_info_
+                 : gpu::ComputeGpuFeatureInfoWithNoGpu());
+    return;
+  }
+  gpu_feature_info_callbacks_.push_back(std::move(posted_callback));
 }
 
 void GpuDataManagerImplPrivate::AddObserver(GpuDataManagerObserver* observer) {
@@ -1201,6 +1231,16 @@ void GpuDataManagerImplPrivate::UpdateGpuFeatureInfo(
       gpu_feature_info_
               .status_values[gpu::GPU_FEATURE_TYPE_GPU_TILE_RASTERIZATION] ==
           gpu::kGpuFeatureStatusEnabled;
+
+  // Keep this at the end, after the FallBackToNextGpuMode() call above (which
+  // resets has_current_gpu_feature_info_ to false), since we just received the
+  // new GpuFeatureInfo.
+  has_current_gpu_feature_info_ = gpu_feature_info_.IsInitialized();
+  if (has_current_gpu_feature_info_) {
+    for (auto& cb : std::exchange(gpu_feature_info_callbacks_, {})) {
+      std::move(cb).Run(gpu_feature_info_);
+    }
+  }
 }
 
 void GpuDataManagerImplPrivate::UpdateGpuExtraInfo(
@@ -1681,6 +1721,7 @@ void GpuDataManagerImplPrivate::FallBackToNextGpuMode() {
   gpu_mode_ = fallback_modes_.back();
   fallback_modes_.pop_back();
   CHECK_NE(gpu_mode_, gpu::GpuMode::UNKNOWN, base::NotFatalUntil::M159);
+  has_current_gpu_feature_info_ = false;
   if (gpu_mode_ == gpu::GpuMode::DISPLAY_COMPOSITOR)
     OnGpuBlocked();
 }

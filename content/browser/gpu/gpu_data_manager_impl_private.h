@@ -60,6 +60,8 @@ class CONTENT_EXPORT GpuDataManagerImplPrivate {
   gpu::GpuFeatureStatus GetFeatureStatus(gpu::GpuFeatureType feature) const;
   void RequestVideoMemoryUsageStatsUpdate(
       GpuDataManager::VideoMemoryUsageStatsCallback callback) const;
+  void RunWhenGpuFeatureInfoAvailable(
+      GpuDataManagerImpl::GpuFeatureInfoCallback callback);
   void AddObserver(GpuDataManagerObserver* observer);
   void RemoveObserver(GpuDataManagerObserver* observer);
   void UnblockDomainFrom3DAPIs(const GURL& url);
@@ -254,6 +256,12 @@ class CONTENT_EXPORT GpuDataManagerImplPrivate {
   const raw_ptr<GpuDataManagerImpl> owner_;
 
   gpu::GpuFeatureInfo gpu_feature_info_;
+  // True when `gpu_feature_info_` reflects the current GPU mode. Reset on
+  // GPU mode fallback so waiters block until the new mode reports its
+  // GpuFeatureInfo.
+  bool has_current_gpu_feature_info_ = false;
+  std::vector<GpuDataManagerImpl::GpuFeatureInfoCallback>
+      gpu_feature_info_callbacks_;
   FixedGpuInfo fixed_gpu_info_;
   gpu::GPUInfo gpu_info_;
 #if BUILDFLAG(IS_WIN)

@@ -61,6 +61,9 @@ class CONTENT_EXPORT GpuDataManagerImpl : public GpuDataManager,
         kGpuInfoRequestDirectX | kGpuInfoRequestDawnInfo | kGpuInfoRequestVideo,
   };
 
+  using GpuFeatureInfoCallback =
+      base::OnceCallback<void(const gpu::GpuFeatureInfo&)>;
+
   // Getter for the singleton. This will return NULL on failure.
   static GpuDataManagerImpl* GetInstance();
 
@@ -106,6 +109,20 @@ class CONTENT_EXPORT GpuDataManagerImpl : public GpuDataManager,
 
   bool IsDx12VulkanVersionAvailable() const;
   bool IsGpuFeatureInfoAvailable() const;
+
+  // Invokes `callback` on the calling sequence once GpuFeatureInfo from the
+  // current GPU process is available. Must be called from a sequence
+  // (`base::SequencedTaskRunner::HasCurrentDefault()`). If GpuFeatureInfo is
+  // already available or GPU access is disallowed, `callback` is posted to the
+  // calling sequence immediately. Otherwise, `callback` is queued and invoked
+  // once the GPU process reports its GpuFeatureInfo (or GPU access becomes
+  // disallowed).
+  //
+  // Note: This method does not launch a GPU process. Callers must ensure a GPU
+  // process launch is already in flight (or will be triggered independently);
+  // otherwise `callback` may wait indefinitely (e.g. after a GPU process crash
+  // or in SOFTWARE_GL fallback when compositing does not launch a GPU process).
+  void RunWhenGpuFeatureInfoAvailable(GpuFeatureInfoCallback callback);
 
   void UpdateGpuInfo(
       const gpu::GPUInfo& gpu_info,
