@@ -54,8 +54,6 @@ constexpr char kSaasDomain2[] = "https://another.example.com";
 
 class CountingReportingDelegateFactory : public ReportingDelegateFactoryIOS {
  public:
-  using ReportingDelegateFactoryIOS::GetReportSchedulerDelegate;
-
   CountingReportingDelegateFactory(ProfileIOS* profile, int* call_count)
       : ReportingDelegateFactoryIOS(profile), call_count_(call_count) {}
   ~CountingReportingDelegateFactory() override = default;

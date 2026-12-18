@@ -164,7 +164,7 @@ class ReportSchedulerIOSTest : public PlatformTest,
 
   std::unique_ptr<TestProfileIOS> profile_;
 
-  ReportingDelegateFactoryIOS report_delegate_factory_;
+  std::unique_ptr<ReportingDelegateFactoryIOS> report_delegate_factory_;
   std::unique_ptr<policy::MockCloudPolicyClient> client_ptr_;
   raw_ptr<policy::MockCloudPolicyClient> client_;
   std::unique_ptr<ReportScheduler> scheduler_;
@@ -178,8 +178,9 @@ class BrowserReportSchedulerIOSTest : public ReportSchedulerIOSTest {
  public:
   void SetUp() override {
     ReportSchedulerIOSTest::SetUp();
+    report_delegate_factory_ = std::make_unique<ReportingDelegateFactoryIOS>();
     generator_ptr_ =
-        std::make_unique<MockReportGenerator>(&report_delegate_factory_);
+        std::make_unique<MockReportGenerator>(report_delegate_factory_.get());
     generator_ = generator_ptr_.get();
     Init(true, kDMToken, kClientId);
   }
@@ -187,7 +188,7 @@ class BrowserReportSchedulerIOSTest : public ReportSchedulerIOSTest {
   void CreateScheduler() {
     ReportScheduler::CreateParams params;
     params.client = client_.get();
-    params.delegate = report_delegate_factory_.GetReportSchedulerDelegate();
+    params.delegate = report_delegate_factory_->GetReportSchedulerDelegate();
     params.report_generator = std::move(generator_ptr_);
     scheduler_ = std::make_unique<ReportScheduler>(std::move(params));
     scheduler_->QueueReportUploaderForTesting(std::move(uploader_));
@@ -524,9 +525,11 @@ class ProfileReportSchedulerIOSTest : public ReportSchedulerIOSTest {
     builder.SetUserCloudPolicyManager(std::move(cloud_policy_manager));
     profile_ = std::move(builder).Build();
 
+    report_delegate_factory_ =
+        std::make_unique<ReportingDelegateFactoryIOS>(profile_.get());
     profile_request_generator_ptr_ =
         std::make_unique<MockChromeProfileRequestGenerator>(
-            &report_delegate_factory_);
+            report_delegate_factory_.get());
     profile_request_generator_ = profile_request_generator_ptr_.get();
 
     Init(true, kDMToken, kClientId);
@@ -535,8 +538,7 @@ class ProfileReportSchedulerIOSTest : public ReportSchedulerIOSTest {
   void CreateScheduler(bool require_policy_fetch_with_profile_id) {
     ReportScheduler::CreateParams params;
     params.client = client_.get();
-    params.delegate =
-        report_delegate_factory_.GetReportSchedulerDelegate(profile_.get());
+    params.delegate = report_delegate_factory_->GetReportSchedulerDelegate();
     params.require_policy_fetch_with_profile_id =
         require_policy_fetch_with_profile_id;
     scheduler_ = std::make_unique<ReportScheduler>(std::move(params));
@@ -547,8 +549,7 @@ class ProfileReportSchedulerIOSTest : public ReportSchedulerIOSTest {
       bool require_policy_fetch_with_profile_id = false) {
     ReportScheduler::CreateParams params;
     params.client = client_.get();
-    params.delegate =
-        report_delegate_factory_.GetReportSchedulerDelegate(profile_.get());
+    params.delegate = report_delegate_factory_->GetReportSchedulerDelegate();
     params.require_policy_fetch_with_profile_id =
         require_policy_fetch_with_profile_id;
     if (profile_->GetPrefs()->GetTime(kLastUploadTimestamp).is_null()) {
@@ -836,7 +837,7 @@ TEST_F(ProfileReportSchedulerIOSTest, UserSecuritySignalsReportingPolicyEnabled)
   profile_->GetPrefs()->SetBoolean(kUserSecuritySignalsReporting, true);
 
   std::unique_ptr<ReportScheduler::Delegate> delegate =
-      report_delegate_factory_.GetReportSchedulerDelegate(profile_.get());
+      report_delegate_factory_->GetReportSchedulerDelegate();
   EXPECT_TRUE(delegate->AreSecurityReportsEnabled());
   EXPECT_FALSE(delegate->UseCookiesInUploads());
 }
@@ -854,7 +855,7 @@ TEST_F(ProfileReportSchedulerIOSTest,
   profile_->GetPrefs()->SetBoolean(kUserSecurityAuthenticatedReporting, true);
 
   std::unique_ptr<ReportScheduler::Delegate> delegate =
-      report_delegate_factory_.GetReportSchedulerDelegate(profile_.get());
+      report_delegate_factory_->GetReportSchedulerDelegate();
   EXPECT_TRUE(delegate->AreSecurityReportsEnabled());
   EXPECT_TRUE(delegate->UseCookiesInUploads());
 }
@@ -870,7 +871,7 @@ TEST_F(ProfileReportSchedulerIOSTest, IOSSignalSharingFeatureDisabled) {
   profile_->GetPrefs()->SetBoolean(kUserSecuritySignalsReporting, true);
 
   std::unique_ptr<ReportScheduler::Delegate> delegate =
-      report_delegate_factory_.GetReportSchedulerDelegate(profile_.get());
+      report_delegate_factory_->GetReportSchedulerDelegate();
   EXPECT_FALSE(delegate->AreSecurityReportsEnabled());
 }
 

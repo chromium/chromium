@@ -44,9 +44,6 @@ class ReportingDelegateFactoryIOS : public ReportingDelegateFactory {
   std::unique_ptr<ReportScheduler::Delegate> GetReportSchedulerDelegate()
       const override;
 
-  std::unique_ptr<ReportScheduler::Delegate> GetReportSchedulerDelegate(
-      ProfileIOS* profile) const;
-
   std::unique_ptr<RealTimeReportGenerator::Delegate>
   GetRealTimeReportGeneratorDelegate() const override;
 
