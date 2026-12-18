@@ -6,6 +6,8 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#import <utility>
+
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/metrics/user_metrics.h"
@@ -479,15 +481,11 @@ NSString* TabGroupCellAccessibilityIdentifier(NSUInteger index) {
 
   NSCollectionLayoutSection* section =
       [NSCollectionLayoutSection sectionWithGroup:group];
-  section.interGroupSpacing = kInterGroupSpacing;
   const CGFloat topInset = hasLargeInset ? kLargeVerticalInset : kVerticalInset;
   const CGFloat bottomInset = [self hasNotifications] || [self hasTabGroups]
                                   ? kVerticalInset
                                   : kLargeVerticalInset;
-  // Use the `_contentInsets` horizontal insets. See `setContentInsets:` for
-  // more details.
-  section.contentInsets = NSDirectionalEdgeInsetsMake(
-      topInset, self.contentInsets.left, bottomInset, self.contentInsets.right);
+  [self configureSection:section topInset:topInset bottomInset:bottomInset];
   return section;
 }
 
@@ -536,14 +534,10 @@ NSString* TabGroupCellAccessibilityIdentifier(NSUInteger index) {
 
   NSCollectionLayoutSection* section =
       [NSCollectionLayoutSection sectionWithGroup:group];
-  section.interGroupSpacing = kInterGroupSpacing;
   const CGFloat topInset = hasLargeInset ? kLargeVerticalInset : kVerticalInset;
   const CGFloat bottomInset =
       [self hasTabGroups] ? kVerticalInset : kLargeVerticalInset;
-  // Use the `_contentInsets` horizontal insets. See `setContentInsets:` for
-  // more details.
-  section.contentInsets = NSDirectionalEdgeInsetsMake(
-      topInset, self.contentInsets.left, bottomInset, self.contentInsets.right);
+  [self configureSection:section topInset:topInset bottomInset:bottomInset];
   return section;
 }
 
@@ -594,17 +588,35 @@ NSString* TabGroupCellAccessibilityIdentifier(NSUInteger index) {
 
   NSCollectionLayoutSection* section =
       [NSCollectionLayoutSection sectionWithGroup:group];
-  section.interGroupSpacing = kInterGroupSpacing;
   const CGFloat topInset = [self hasNotifications] || [self hasOutOfDateMessage]
                                ? kVerticalInset
                                : kLargeVerticalInset;
   const CGFloat bottomInset =
       hasLargeInset ? kLargeVerticalInset : kVerticalInset;
-  // Use the `_contentInsets` horizontal insets. See `setContentInsets:` for
-  // more details.
-  section.contentInsets = NSDirectionalEdgeInsetsMake(
-      topInset, self.contentInsets.left, bottomInset, self.contentInsets.right);
+  [self configureSection:section topInset:topInset bottomInset:bottomInset];
   return section;
+}
+
+// Configures common spacing, content insets, and insets reference on `section`.
+- (void)configureSection:(NSCollectionLayoutSection*)section
+                topInset:(CGFloat)topInset
+             bottomInset:(CGFloat)bottomInset {
+  section.interGroupSpacing = kInterGroupSpacing;
+  // Use the `contentInsets` horizontal insets; see `setContentInsets:` for more
+  // details.
+  const UIEdgeInsets contentInsets = self.contentInsets;
+  CGFloat leadingInset = contentInsets.left;
+  CGFloat trailingInset = contentInsets.right;
+  if (_collectionView.effectiveUserInterfaceLayoutDirection ==
+      UIUserInterfaceLayoutDirectionRightToLeft) {
+    std::swap(leadingInset, trailingInset);
+  }
+  section.contentInsets = NSDirectionalEdgeInsetsMake(
+      topInset, leadingInset, bottomInset, trailingInset);
+  // Ignore safeAreaInsets because `contentInsets` already includes them (and
+  // child view controllers paged in a UIScrollView can hold stale
+  // safeAreaInsets).
+  section.contentInsetsReference = UIContentInsetsReferenceNone;
 }
 
 // Whether to show the empty state view.

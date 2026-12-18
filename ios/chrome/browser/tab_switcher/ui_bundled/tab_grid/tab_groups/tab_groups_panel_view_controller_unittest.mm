@@ -21,6 +21,28 @@
 
 using tab_groups::SharingState;
 
+namespace {
+
+// Size of the tab grid on a folded iPhone Duo, in portrait.
+constexpr CGSize kFoldedPortraitSize = {466, 678};
+// Size of the tab grid on a folded iPhone Duo, in landscape.
+constexpr CGSize kFoldedLandscapeSize = {678, 466};
+// Width of the vertical bar column on a folded iPhone Duo.
+constexpr CGFloat kVerticalBarWidth = 84;
+// Bottom safe area inset on a folded iPhone Duo.
+constexpr CGFloat kBottomSafeAreaInset = 34;
+// Bottom content inset pushed by the tab grid on a folded iPhone Duo.
+constexpr CGFloat kBottomContentInset = 94;
+// Horizontal padding between a cell and the content area, on each side, in a
+// compact horizontal size class.
+constexpr CGFloat kCellHorizontalPadding = 16;
+// Number of sections populated by `PopulateAllSections()`.
+constexpr NSInteger kSectionCount = 3;
+// Tolerance when comparing layout values.
+constexpr CGFloat kLayoutTolerance = 1e-3;
+
+}  // namespace
+
 // Fake `TabGroupsPanelRemovalCommands` handler recording the requested actions.
 @interface FakeTabGroupsPanelRemovalHandler
     : NSObject <TabGroupsPanelRemovalCommands>
@@ -125,6 +147,62 @@ class TabGroupsPanelViewControllerTest : public PlatformTest {
     EXPECT_EQ(cell, fake_tab_groups_panel_removal_handler_.lastSourceView);
   }
 
+  // Populates the out-of-date message, notification, and tab groups sections.
+  void PopulateAllSections() {
+    TabGroupsPanelItem* out_of_date_item =
+        [[TabGroupsPanelItem alloc] initWithOutOfDateMessage];
+    TabGroupsPanelItem* notification_item =
+        [[TabGroupsPanelItem alloc] initWithNotificationText:@"Notification"];
+    TabGroupsPanelItem* group_item = [[TabGroupsPanelItem alloc]
+        initWithSavedTabGroupID:base::Uuid::GenerateRandomV4()
+                   sharingState:SharingState::kNotShared];
+    [view_controller_ populateOutOfDateMessageItem:out_of_date_item
+                                  notificationItem:notification_item
+                                     tabGroupItems:@[ group_item ]];
+  }
+
+  // Resizes the window and view controller to `size`, applies
+  // `additional_safe_area_insets` and `content_insets`, and forces layout.
+  void ConfigureLayout(CGSize size,
+                       UIEdgeInsets additional_safe_area_insets,
+                       UIEdgeInsets content_insets) {
+    UIWindow* window = scoped_window_.Get();
+    // Use the compact layout, whose cells have a fixed horizontal padding.
+    window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+    [window updateTraitsIfNeeded];
+    CGRect bounds = CGRectMake(0, 0, size.width, size.height);
+    window.frame = bounds;
+    view_controller_.view.frame = bounds;
+    view_controller_.additionalSafeAreaInsets = additional_safe_area_insets;
+    view_controller_.contentInsets = content_insets;
+    [view_controller_.view layoutIfNeeded];
+    [CollectionView() layoutIfNeeded];
+  }
+
+  // Checks that the first cell in every section has `kCellHorizontalPadding` on
+  // each side inside the content area bounded by `content_insets`.
+  void ExpectSymmetricCellPaddingForAllSections(CGFloat container_width,
+                                                UIEdgeInsets content_insets) {
+    const CGFloat expected_content_width =
+        container_width - content_insets.left - content_insets.right;
+    UICollectionView* collection_view = CollectionView();
+    for (NSInteger section = 0; section < kSectionCount; ++section) {
+      SCOPED_TRACE(section);
+      UICollectionViewCell* cell = [collection_view
+          cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0
+                                                     inSection:section]];
+      ASSERT_NE(nil, cell);
+      const CGFloat left_padding =
+          CGRectGetMinX(cell.frame) - content_insets.left;
+      const CGFloat right_padding =
+          (container_width - content_insets.right) - CGRectGetMaxX(cell.frame);
+      EXPECT_NEAR(kCellHorizontalPadding, left_padding, kLayoutTolerance);
+      EXPECT_NEAR(kCellHorizontalPadding, right_padding, kLayoutTolerance);
+      EXPECT_NEAR(expected_content_width - 2 * kCellHorizontalPadding,
+                  CGRectGetWidth(cell.frame), kLayoutTolerance);
+    }
+  }
+
   ScopedKeyWindow scoped_window_;
   TabGroupsPanelViewController* view_controller_;
   FakeTabGroupsPanelRemovalHandler* fake_tab_groups_panel_removal_handler_;
@@ -149,4 +227,40 @@ TEST_F(TabGroupsPanelViewControllerTest, ContextMenuDeletesOwnedSharedGroup) {
   TabGroupsPanelItem* item = PopulateItem(SharingState::kSharedAndOwned);
   TriggerContextMenuActionAndCheckRequest(item,
                                           TabGroupRemovalType::kDeleteShared);
+}
+
+// Tests that all sections lay out cells with symmetric horizontal padding
+// inside the content area when a right safe area inset and matching
+// `contentInsets` are applied (e.g. Duo folded portrait).
+TEST_F(TabGroupsPanelViewControllerTest,
+       CellsHaveSymmetricPaddingWithRightSafeAreaAndContentInsets) {
+  const UIEdgeInsets content_insets =
+      UIEdgeInsetsMake(0, 0, kBottomContentInset, kVerticalBarWidth);
+
+  PopulateAllSections();
+  ConfigureLayout(
+      kFoldedPortraitSize,
+      UIEdgeInsetsMake(0, 0, kBottomSafeAreaInset, kVerticalBarWidth),
+      content_insets);
+
+  ExpectSymmetricCellPaddingForAllSections(kFoldedPortraitSize.width,
+                                           content_insets);
+}
+
+// Tests that all sections lay out cells with symmetric horizontal padding
+// inside the content area when a left safe area inset and matching
+// `contentInsets` are applied (e.g. Duo folded landscape).
+TEST_F(TabGroupsPanelViewControllerTest,
+       CellsHaveSymmetricPaddingWithLeftSafeAreaAndContentInsets) {
+  const UIEdgeInsets content_insets =
+      UIEdgeInsetsMake(0, kVerticalBarWidth, kBottomContentInset, 0);
+
+  PopulateAllSections();
+  ConfigureLayout(
+      kFoldedLandscapeSize,
+      UIEdgeInsetsMake(0, kVerticalBarWidth, kBottomSafeAreaInset, 0),
+      content_insets);
+
+  ExpectSymmetricCellPaddingForAllSections(kFoldedLandscapeSize.width,
+                                           content_insets);
 }
