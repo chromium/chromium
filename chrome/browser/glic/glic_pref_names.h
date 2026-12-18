@@ -96,20 +96,6 @@ inline constexpr char kGlicUiLocaleOverride[] = "glic.ui_locale_override";
 // ************* PROFILE PREFS ***************
 // Prefs below are tied to a user profile.
 
-// Per-profile guest URL preset selection. Evaluated once at profile
-// initialization by `GlicProviderLatchFactory`; changing it requires a browser
-// restart. `kDefault` uses the default guest URL. The four preset URL strings
-// themselves live in local state.
-enum class GuestUrlPreset {
-  kDefault = 0,
-  kAutopush = 1,
-  kStaging = 2,
-  kPreprod = 3,
-  kProd = 4,
-  kMaxValue = kProd,
-};
-inline constexpr char kGlicGuestUrlPresetType[] = "glic.guest_url_preset_type";
-
 // Per-profile assistant selection preference. Evaluated once at profile
 // initialization by `geic::ShouldLatchToGeminiEnterprise()` (via
 // `GlicProviderLatchFactory`); changing it requires a browser restart.

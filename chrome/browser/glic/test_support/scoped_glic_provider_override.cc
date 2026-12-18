@@ -48,7 +48,7 @@ void ScopedGlicProviderOverride::OnCreateServices(
   if (profile_path_ && context->GetPath() != *profile_path_) {
     return;
   }
-  GlicProviderInitOptions options;
+  GeicProviderInitOptions geic_options;
   if (provider_ == GlicProvider::kGeminiEnterprise) {
     // GE profiles are always latched with a valid guest URL, which code such
     // as `GlicProviderSpec::GetGuestUrlKey()` relies on. Tests using this
@@ -58,10 +58,10 @@ void ScopedGlicProviderOverride::OnCreateServices(
         geic::GeicGuestUrl::FromSwitch(kTestGeicGuestUrl,
                                        /*allow_any_http_url=*/true);
     CHECK(guest_url.has_value());
-    options.geic_guest_url = *std::move(guest_url);
+    geic_options.guest_url = *std::move(guest_url);
   }
   GlicProviderLatchFactory::SetProviderForTesting(context, provider_,
-                                                  std::move(options));
+                                                  std::move(geic_options));
 }
 
 }  // namespace glic

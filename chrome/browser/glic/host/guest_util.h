@@ -105,12 +105,9 @@ base::TimeDelta GetMaxLoadingTime();
 content::StoragePartitionConfig GetGlicStoragePartitionConfig(
     content::BrowserContext* browser_context);
 
-// Resolves the active guest URL preset for `profile` (reading the selected
-// preset from `profile`'s prefs and the saved URL string from local state).
-// Returns the preset URL when a non-default preset is selected and configured
-// with a valid HTTP(S) URL; otherwise returns `std::nullopt`.
-std::optional<GURL> ResolveGuestUrlPreset(Profile* profile,
-                                          bool log_warning = false);
+// Checks if a preset url is enabled and returns it if so. Otherwise, returns
+// `guest_url`.
+GURL MaybeApplyPresetGuestUrl(GURL guest_url);
 
 // Returns an updated guest URL that includes a language parameter (`hl`).
 // Preserves an existing `hl` parameter on `guest_url` (e.g. from a guest URL

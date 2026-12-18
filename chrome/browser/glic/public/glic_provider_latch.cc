@@ -65,12 +65,12 @@ const GlicProviderSpec& GlicProviderLatch::GetSpec() const {
 void GlicProviderLatch::Set(base::PassKey<GlicProviderLatchFactory>,
                             content::BrowserContext& context,
                             GlicProvider provider,
-                            GlicProviderInitOptions options) {
+                            GeicProviderInitOptions geic_options) {
   CHECK(!context.GetUserData(kGlicProviderLatchKey));
-  context.SetUserData(
-      kGlicProviderLatchKey,
-      base::WrapUnique(new GlicProviderLatch(
-          provider, CreateGlicProviderSpec(provider, std::move(options)))));
+  context.SetUserData(kGlicProviderLatchKey,
+                      base::WrapUnique(new GlicProviderLatch(
+                          provider, CreateGlicProviderSpec(
+                                        provider, std::move(geic_options)))));
 }
 
 }  // namespace glic

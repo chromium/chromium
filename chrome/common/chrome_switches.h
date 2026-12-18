@@ -1126,6 +1126,20 @@ inline constexpr char kGlicAdminRedirectPatterns[] =
 inline constexpr char kGlicAlwaysShowWebActuationToggle[] =
     "glic-always-show-web-actuation-toggle";
 
+// Configure preset guest URLs for manual testing. These are saved to local
+// state prefs and can be selected to override the default glic guest URL
+// through corresponding entries in chrome://flags.
+inline constexpr char kGlicGuestUrlPresetAutopush[] =
+    "glic-guest-url-preset-autopush";
+
+inline constexpr char kGlicGuestUrlPresetStaging[] =
+    "glic-guest-url-preset-staging";
+
+inline constexpr char kGlicGuestUrlPresetPreprod[] =
+    "glic-guest-url-preset-preprod";
+
+inline constexpr char kGlicGuestUrlPresetProd[] = "glic-guest-url-preset-prod";
+
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 // Writes open and installed web apps for each profile to the specified file
 // without launching a new browser window or tab. Pass a absolute file path

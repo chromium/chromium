@@ -24,7 +24,6 @@
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 #include "chrome/browser/glic/gemini_enterprise/geic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_change.h"
@@ -193,20 +192,20 @@ GlicProviderLatchFactory* GlicProviderLatchFactory::GetInstance() {
 void GlicProviderLatchFactory::SetProviderForTesting(
     content::BrowserContext* context,
     GlicProvider provider,
-    GlicProviderInitOptions options) {
+    GeicProviderInitOptions geic_options) {
   // GE profiles are always latched with a valid guest URL.
   CHECK(provider != GlicProvider::kGeminiEnterprise ||
-        options.geic_guest_url.has_value());
+        geic_options.guest_url.has_value());
   GetInstance()->SetTestingFactory(
       context,
       base::BindRepeating(
-          [](GlicProvider provider, const GlicProviderInitOptions& options,
+          [](GlicProvider provider, const GeicProviderInitOptions& geic_options,
              content::BrowserContext* ctx) -> std::unique_ptr<KeyedService> {
             GlicProviderLatch::Set(base::PassKey<GlicProviderLatchFactory>(),
-                                   *ctx, provider, options);
+                                   *ctx, provider, geic_options);
             return std::make_unique<KeyedService>();
           },
-          provider, std::move(options)));
+          provider, std::move(geic_options)));
 }
 
 // static
@@ -251,28 +250,26 @@ GlicProviderLatchFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   std::optional<geic::GeicGuestUrl> geic_guest_url =
       geic::ResolveGeicGuestUrl(context);
-  Profile* profile = Profile::FromBrowserContext(context);
   MaybeMigrateAutoAssistantSelection(base::PassKey<GlicProviderLatchFactory>(),
-                                     *profile,
+                                     *Profile::FromBrowserContext(context),
                                      base::OptionalToPtr(geic_guest_url));
-  GlicProviderInitOptions options;
-  options.can_switch_between_gemini_providers =
+  GeicProviderInitOptions geic_options;
+  geic_options.can_switch_between_gemini_providers =
       geic::CanSwitchBetweenGeminiProviders(context);
   GlicProvider provider;
   if (geic::ShouldLatchToGeminiEnterprise(
           context, base::OptionalToPtr(geic_guest_url))) {
     provider = GlicProvider::kGeminiEnterprise;
-    options.geic_guest_url = std::move(geic_guest_url);
+    geic_options.guest_url = std::move(geic_guest_url);
   } else {
     provider = GlicProvider::kGemini;
-    options.preset_guest_url =
-        ResolveGuestUrlPreset(profile, /*log_warning=*/true);
   }
   GlicProviderLatch::Set(base::PassKey<GlicProviderLatchFactory>(), *context,
-                         provider, std::move(options));
+                         provider, std::move(geic_options));
   UpdateKnownProviderAtStartup(base::PassKey<GlicProviderLatchFactory>(),
-                               *profile);
-  return std::make_unique<AssistantSelectionResetter>(profile);
+                               *Profile::FromBrowserContext(context));
+  return std::make_unique<AssistantSelectionResetter>(
+      Profile::FromBrowserContext(context));
 }
 
 bool GlicProviderLatchFactory::ServiceIsCreatedWithBrowserContext() const {
