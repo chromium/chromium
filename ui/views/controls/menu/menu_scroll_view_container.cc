@@ -696,8 +696,7 @@ void MenuScrollViewContainer::CreateBubbleBorder() {
     scroll_view_->GetContents()->SetBorder(
         CreateEmptyBorder(std::exchange(additional_insets_, {})));
 
-    background_view_->SetBackground(
-        CreateRoundedRectBackground(id, background_rounded_corners_));
+    background_view_->SetBackground(CreateSolidBackground(id));
     background_view_->layer()->SetRoundedCornerRadius(GetRoundedCorners());
 
     if (background_decoration_) {

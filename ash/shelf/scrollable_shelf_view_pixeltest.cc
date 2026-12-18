@@ -130,7 +130,7 @@ TEST_P(ScrollableShelfViewWithGuestModePixelTest, VerifyShelfContextMenu) {
   // Verify the shelf context menu and the shelf.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("shelf_context_menu"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 34 : 8,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 35 : 9,
       GetPrimaryShelf()
           ->shelf_widget()
           ->shelf_view_for_testing()
