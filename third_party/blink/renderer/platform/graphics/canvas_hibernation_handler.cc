@@ -282,9 +282,6 @@ void CanvasHibernationHandler::Encode(
                       thread_timer.Elapsed());
   UMA_HISTOGRAM_PERCENTAGE("Blink.Canvas.2DLayerBridge.Compression.Ratio",
                            compression_ratio_percentage);
-  UMA_HISTOGRAM_CUSTOM_COUNTS(
-      "Blink.Canvas.2DLayerBridge.Compression.SnapshotSizeKb",
-      static_cast<int>(original_memory_size / 1024), 10, 500000, 50);
 
   auto* reply_task_runner = params->reply_task_runner.get();
   reply_task_runner->PostTask(

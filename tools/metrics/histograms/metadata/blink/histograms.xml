@@ -304,16 +304,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Blink.Canvas.2DLayerBridge.Compression.SnapshotSizeKb"
-    units="KB" expires_after="2025-11-16">
-  <owner>lizeb@chromium.org</owner>
-  <owner>jpgravel@chromium.org</owner>
-  <summary>
-    When a hibernated 2D canvas snapshot is compressed, the size before
-    compression. Reported each time a canvas snapshot is compressed.
-  </summary>
-</histogram>
-
 <histogram name="Blink.Canvas.2DLayerBridge.Compression.ThreadTime" units="ms"
     expires_after="2026-03-22">
   <owner>lizeb@chromium.org</owner>
