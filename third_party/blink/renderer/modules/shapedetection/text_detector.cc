@@ -8,7 +8,6 @@
 
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_detected_text.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_point_2d.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
@@ -133,6 +132,8 @@ void TextDetector::OnDetectText(
 }
 
 void TextDetector::OnTextServiceConnectionError() {
+  text_service_.reset();
+
   if (auto* resolver = create_request_.Release()) {
     if (IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
                                       resolver->GetScriptState())) {
@@ -140,22 +141,18 @@ void TextDetector::OnTextServiceConnectionError() {
                                        "Text Detection not implemented.");
     }
   }
-  for (const auto& request : text_service_requests_) {
+  HeapHashSet<Member<ScriptPromiseResolverBase>> requests;
+  requests.swap(text_service_requests_);
+  for (const auto& request : requests) {
     // Check if callback's resolver is still valid.
     if (!IsInParallelAlgorithmRunnable(request->GetExecutionContext(),
                                        request->GetScriptState())) {
       continue;
     }
-    // Enter into resolver's context to support creating DOMException.
-    ScriptState::Scope script_state_scope(request->GetScriptState());
 
-    request->Reject(V8ThrowDOMException::CreateOrDie(
-        request->GetScriptState()->GetIsolate(),
-        DOMExceptionCode::kNotSupportedError,
-        "Text Detection not implemented."));
+    request->RejectWithDOMException(DOMExceptionCode::kNotSupportedError,
+                                    "Text Detection not implemented.");
   }
-  text_service_requests_.clear();
-  text_service_.reset();
 }
 
 void TextDetector::Trace(Visitor* visitor) const {
