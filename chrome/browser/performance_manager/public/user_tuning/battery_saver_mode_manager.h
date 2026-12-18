@@ -23,8 +23,9 @@ namespace performance_manager::user_tuning {
 
 // When enabled, Battery Saver Mode is activated while the system is in power
 // saver mode (see base::PowerMonitor::IsPowerSaverModeEnabled()), unless the
-// user disabled Battery Saver Mode. Kill switch.
-// TODO(crbug.com/537480522): Remove once this behavior has shipped safely.
+// user disabled Battery Saver Mode. Disabled by default because Linux has no
+// persistent Energy Saver setting in chrome://settings to opt out of the
+// resulting 30 fps frame rate cap (crbug.com/597046403).
 BASE_DECLARE_FEATURE(kBatterySaverModeFollowsSystemPowerSaver);
 
 // This singleton is responsible for managing the state of battery saver mode,

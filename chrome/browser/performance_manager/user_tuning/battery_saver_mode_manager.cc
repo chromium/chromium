@@ -47,7 +47,7 @@
 namespace performance_manager::user_tuning {
 
 BASE_FEATURE(kBatterySaverModeFollowsSystemPowerSaver,
-             base::FEATURE_ENABLED_BY_DEFAULT);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 namespace {
 

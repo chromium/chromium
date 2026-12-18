@@ -456,6 +456,10 @@ class BatterySaverModeManagerPowerSaverTest
         performance_manager::user_tuning::prefs::kBatterySaverModeState,
         static_cast<int>(state));
   }
+
+ private:
+  base::test::ScopedFeatureList feature_list_{
+      kBatterySaverModeFollowsSystemPowerSaver};
 };
 
 TEST_P(BatterySaverModeManagerPowerSaverTest, FollowsSystemPowerSaverMode) {
@@ -513,7 +517,20 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(BatterySaverModeState::kEnabledOnBattery,
                       BatterySaverModeState::kEnabledBelowThreshold));
 
+TEST_F(BatterySaverModeManagerTest, SystemPowerSaverModeIgnoredByDefault) {
+  StartManager();
+  local_state_.SetInteger(
+      performance_manager::user_tuning::prefs::kBatterySaverModeState,
+      static_cast<int>(BatterySaverModeState::kEnabledBelowThreshold));
+
+  SetPowerSaverModeAndWaitForNotification(true);
+  EXPECT_FALSE(manager()->IsBatterySaverActive());
+  EXPECT_FALSE(throttling_enabled());
+}
+
 TEST_F(BatterySaverModeManagerTest, SystemPowerSaverModeRespectsDisabledPref) {
+  base::test::ScopedFeatureList feature_list{
+      kBatterySaverModeFollowsSystemPowerSaver};
   StartManager();
   local_state_.SetInteger(
       performance_manager::user_tuning::prefs::kBatterySaverModeState,
