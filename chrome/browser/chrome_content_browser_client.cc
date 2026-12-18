@@ -4768,7 +4768,9 @@ bool ChromeContentBrowserClient::CanCreateWindow(
             target_url, disposition,
             ui::PageTransition::PAGE_TRANSITION_AUTO_TOPLEVEL, referrer,
             opener->GetCurrentInitiatorNavigationState());
-    url_params.user_gesture = user_gesture;
+    const bool verified_user_gesture =
+        user_gesture && opener->HasTransientUserActivation();
+    url_params.user_gesture = verified_user_gesture;
     content::WebContents* responsible_web_contents =
         web_contents->GetResponsibleWebContents();
     bool is_from_embedded_page =
@@ -4785,6 +4787,9 @@ bool ChromeContentBrowserClient::CanCreateWindow(
             /*initiator_origin=*/opener->GetLastCommittedOrigin(),
             /*initiator_frame_token=*/opener->GetGlobalFrameToken(),
             features)) {
+      if (verified_user_gesture) {
+        std::ignore = contextual_tasks::ConsumeUserActivation(opener);
+      }
       return false;
     }
   }

@@ -1686,6 +1686,15 @@ void ContextualTasksWebContentsUserData::HandleOpenLinkInSidePanelMode(
   }
 
   content::WebContents* web_contents = &GetWebContents();
+  // Require and consume transient user activation so a compromised side panel
+  // renderer cannot programmatically trigger or replay tab focus / text
+  // fragment lookups on the active tab.
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+  if (!main_frame || !main_frame->HasTransientUserActivation() ||
+      !ConsumeUserActivation(main_frame)) {
+    return;
+  }
+
   auto* ui_service =
       contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
           web_contents->GetBrowserContext());

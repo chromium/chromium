@@ -402,6 +402,15 @@ bool IsActiveTabInContext(content::WebContents* web_contents) {
   return false;
 }
 
+// Returns true if the navigation was initiated by the browser or by a renderer
+// with a user gesture. Renderer-initiated navigations without a user gesture
+// must not trigger citation or thread-link handling, as a compromised side
+// panel renderer could otherwise probe cross-origin tabs via text fragment
+// lookups and tab-focus side-channels.
+bool CanHandleAsUserLinkClick(const content::OpenURLParams& url_params) {
+  return !url_params.is_renderer_initiated || url_params.user_gesture;
+}
+
 }  // namespace
 
 ContextualTasksUiService::ContextualTasksUiService(
@@ -1644,7 +1653,7 @@ bool ContextualTasksUiService::HandleNavigationImplPostRearchitecture(
         !url_params.user_gesture) {
       return true;
     }
-    if (!ShouldHandleCitationClick(url_params.url, source_contents)) {
+    if (!ShouldHandleCitationClick(url_params, source_contents)) {
       return false;
     }
   }
@@ -1694,7 +1703,7 @@ bool ContextualTasksUiService::HandleNavigationImplPostRearchitecture(
   }
 
   // Check if the navigation is a citation link or scroll-to-text link.
-  if (ShouldHandleCitationClick(url_params.url, source_contents)) {
+  if (ShouldHandleCitationClick(url_params, source_contents)) {
     return HandleCitationClick(std::move(url_params), source_contents, tab,
                                window_features);
   }
@@ -1964,12 +1973,14 @@ bool ContextualTasksUiService::IsAllowedSidePanelUrl(const GURL& url) {
 }
 
 bool ContextualTasksUiService::ShouldHandleCitationClick(
-    const GURL& url,
+    const content::OpenURLParams& url_params,
     content::WebContents* source_contents) {
-  if (!IsWebContentsInSidePanel(source_contents)) {
+  if (!CanHandleAsUserLinkClick(url_params) ||
+      !IsWebContentsInSidePanel(source_contents)) {
     return false;
   }
 
+  const GURL& url = url_params.url;
   if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {
     return false;
   }
@@ -2032,6 +2043,17 @@ bool ContextualTasksUiService::HandleCitationClick(
     content::WebContents* source_contents,
     tabs::TabInterface* tab,
     const blink::mojom::WindowFeatures& window_features) {
+  // TODO(crbug.com/533072235): Clean up this fallback once HandleCitationClick
+  // is only called after ShouldHandleCitationClick has already been checked.
+  // Renderer-initiated navigations without a user gesture must not be treated
+  // as citation clicks, as focusing existing tabs or running text-fragment
+  // lookups would expose a cross-origin side-channel to a compromised
+  // side-panel renderer. Route them as standard external navigations instead.
+  if (!CanHandleAsUserLinkClick(url_params)) {
+    return HandleSidePanelExternalNavigation(
+        std::move(url_params), source_contents, tab, window_features);
+  }
+
   const GURL url = url_params.url;
   OMNIBOX_LOG("nav_trace") << "ContextualTasks HandleCitationClick: "
                            << url.spec();
@@ -2272,6 +2294,17 @@ bool ContextualTasksUiService::HandleSidePanelExternalNavigation(
     content::WebContents* source_contents,
     tabs::TabInterface* tab,
     const blink::mojom::WindowFeatures& window_features) {
+  // Block renderer-initiated external navigations without a verified user
+  // gesture so a compromised side panel renderer cannot bypass the popup
+  // blocker and spawn tabs programmatically.
+  if (!CanHandleAsUserLinkClick(url_params)) {
+    OMNIBOX_LOG("nav_trace")
+        << "ContextualTasks HandleSidePanelExternalNavigation: blocking "
+           "renderer-initiated external navigation without user gesture: "
+        << url_params.url.spec();
+    return true;
+  }
+
   BrowserWindowInterface* browser_window =
       webui::GetBrowserWindowInterface(source_contents);
   if (!browser_window && tab) {
@@ -2464,7 +2497,8 @@ void ContextualTasksUiService::OpenUrl(
     nav_params.initiator_origin = url::Origin();
   }
 
-  if (contextual_tasks::IsContextualTasksClobberActiveTabEnabled() &&
+  if (CanHandleAsUserLinkClick(url_params) &&
+      contextual_tasks::IsContextualTasksClobberActiveTabEnabled() &&
       (url_params.disposition ==
            ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
        url_params.disposition ==
@@ -3152,10 +3186,14 @@ bool ContextualTasksUiService::HandleNavigationImpl(
     // A message about how to treat links is only received from aim pages. In
     // lens flows, link behavior is still treated as best-guess since the SRP
     // doesn't message the browser when a link is clicked - search results
-    // links still need to be opened as a thread link.
-    if (base::FeatureList::IsEnabled(kAimTriggeredThreadLinks) &&
-        !is_nav_from_embedded_non_ai_page) {
-      if (is_forward_link_navigation) {
+    // links still need to be opened as a thread link. Renderer-initiated
+    // navigations without a user gesture must also enter this non-thread
+    // branch (and not be treated as thread links) to avoid exposing tab-focus
+    // and text-fragment lookup side-channels to a compromised renderer.
+    if ((base::FeatureList::IsEnabled(kAimTriggeredThreadLinks) &&
+         !is_nav_from_embedded_non_ai_page) ||
+        !CanHandleAsUserLinkClick(url_params)) {
+      if (is_forward_link_navigation && CanHandleAsUserLinkClick(url_params)) {
         base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
             FROM_HERE,
             base::BindOnce(

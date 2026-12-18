@@ -624,10 +624,11 @@ class ContextualTasksUiService : public KeyedService {
   // Captcha, or sign-in domain).
   virtual bool IsAllowedSidePanelUrl(const GURL& url);
 
-  // Returns whether the given navigation should be treated as a citation link
-  // click from within the side panel.
-  virtual bool ShouldHandleCitationClick(const GURL& url,
-                                         content::WebContents* source_contents);
+  // Returns whether the given navigation should be treated as a user-initiated
+  // citation link click from within the side panel.
+  virtual bool ShouldHandleCitationClick(
+      const content::OpenURLParams& url_params,
+      content::WebContents* source_contents);
 
   // Handles a citation link click originating in the side panel.
   // Routes video and PDF citations to the active tab, activates and scrolls

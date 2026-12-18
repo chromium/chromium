@@ -6,7 +6,9 @@
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -14,6 +16,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/uuid.h"
+#include "chrome/browser/companion/text_finder/text_finder_manager.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
@@ -3739,6 +3742,7 @@ TEST_F(
       ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
       ui::PageTransition::PAGE_TRANSITION_LINK,
       /*is_renderer_initiated=*/true);
+  open_params.user_gesture = true;
 
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(open_params), web_contents.get(),
@@ -3831,8 +3835,17 @@ TEST_F(ContextualTasksUiServiceTest,
   service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
 
   GURL fragment_url("https://example.com/article#:~:text=sample+text");
-  EXPECT_TRUE(service_for_nav_->ShouldHandleCitationClick(fragment_url,
-                                                          web_contents.get()));
+  EXPECT_TRUE(service_for_nav_->ShouldHandleCitationClick(
+      CreateOpenUrlParams(fragment_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
+
+  // Renderer-initiated navigations without a user gesture must not be treated
+  // as citation clicks.
+  EXPECT_FALSE(service_for_nav_->ShouldHandleCitationClick(
+      CreateOpenUrlParams(fragment_url, /*is_renderer_initiated=*/true,
+                          ui::PageTransition::PAGE_TRANSITION_AUTO_TOPLEVEL,
+                          /*user_gesture=*/false),
+      web_contents.get()));
 }
 
 TEST_F(ContextualTasksUiServiceTest,
@@ -3846,8 +3859,9 @@ TEST_F(ContextualTasksUiServiceTest,
   service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
 
   GURL srp_url("https://www.google.com/search?q=test");
-  EXPECT_FALSE(
-      service_for_nav_->ShouldHandleCitationClick(srp_url, web_contents.get()));
+  EXPECT_FALSE(service_for_nav_->ShouldHandleCitationClick(
+      CreateOpenUrlParams(srp_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
 }
 
 TEST_F(ContextualTasksUiServiceTest,
@@ -3864,8 +3878,9 @@ TEST_F(ContextualTasksUiServiceTest,
   service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
 
   GURL external_url("https://example.com/page");
-  EXPECT_FALSE(service_for_nav_->ShouldHandleCitationClick(external_url,
-                                                           web_contents.get()));
+  EXPECT_FALSE(service_for_nav_->ShouldHandleCitationClick(
+      CreateOpenUrlParams(external_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
 }
 
 TEST_F(ContextualTasksUiServiceTest, ShouldHandleCitationClick_NotInSidePanel) {
@@ -3878,8 +3893,9 @@ TEST_F(ContextualTasksUiServiceTest, ShouldHandleCitationClick_NotInSidePanel) {
   service_for_nav_->SetIsWebContentsInSidePanelForTesting(false);
 
   GURL fragment_url("https://example.com/article#:~:text=sample+text");
-  EXPECT_FALSE(service_for_nav_->ShouldHandleCitationClick(fragment_url,
-                                                           web_contents.get()));
+  EXPECT_FALSE(service_for_nav_->ShouldHandleCitationClick(
+      CreateOpenUrlParams(fragment_url, /*is_renderer_initiated=*/true),
+      web_contents.get()));
 }
 
 TEST_F(
@@ -3938,7 +3954,38 @@ TEST_F(
 
   GURL citation_url("https://example.com/article#:~:text=sample+text");
 
-  // Since existing tab is found, it should NOT route to OpenUrl.
+  // Without a user gesture, a renderer-initiated navigation to the citation URL
+  // must be blocked without focusing the existing tab, creating a
+  // TextFinderManager, or spawning a new tab via OpenUrl.
+  {
+    EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
+
+    EXPECT_TRUE(service_for_nav_->HandleNavigation(
+        CreateOpenUrlParams(citation_url, /*is_renderer_initiated=*/true,
+                            ui::PageTransition::PAGE_TRANSITION_AUTO_TOPLEVEL,
+                            /*user_gesture=*/false),
+        panel_contents.get(), /*is_from_embedded_page=*/false,
+        /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
+        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+        blink::mojom::WindowFeatures()));
+
+    base::RunLoop flush_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, flush_loop.QuitClosure());
+    flush_loop.Run();
+    EXPECT_FALSE(companion::TextFinderManager::GetForPage(
+        tab_contents->GetPrimaryPage()));
+    EXPECT_EQ(0, histogram_tester.GetBucketCount(
+                     "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel",
+                     true));
+    EXPECT_EQ(0,
+              user_action_tester.GetActionCount(
+                  "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel"));
+    testing::Mock::VerifyAndClearExpectations(service_for_nav_.get());
+  }
+
+  // With a user gesture, since the existing tab is found, it should highlight
+  // text on that tab and NOT route to OpenUrl.
   EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
 
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
@@ -3953,6 +4000,83 @@ TEST_F(
              "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", true));
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel"));
+}
+
+TEST_F(
+    ContextualTasksUiServiceTest,
+    HandleNavigation_PostRearchitecture_Lens_CitationFallback_WithoutUserGesture_Blocked) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
+      {contextual_tasks::kContextualTasksClobberActiveTab});
+
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(testing::Return(false));
+
+  base::HistogramTester histogram_tester;
+
+  auto panel_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  auto tab_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  sessions::SessionTabHelper::CreateForWebContents(
+      tab_contents.get(),
+      base::BindRepeating([](content::WebContents* contents) {
+        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
+      }));
+
+  base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ContextualTask task(task_id);
+  ON_CALL(*contextual_tasks_service_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  GURL panel_url = net::AppendOrReplaceQueryParameter(
+      GURL("https://www.google.com/search?q=lens"), "chrome_task_id",
+      task_id.AsLowercaseString());
+  content::WebContentsTester::For(panel_contents.get())
+      ->SetLastCommittedURL(panel_url);
+
+  GURL srp_url("https://www.google.com/search?q=secret");
+  content::WebContentsTester::For(tab_contents.get())
+      ->SetLastCommittedURL(srp_url);
+
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents).WillByDefault(Return(tab_contents.get()));
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockTabListInterface> mock_tab_list;
+  ON_CALL(mock_tab_list, GetTabCount).WillByDefault(Return(1));
+  ON_CALL(mock_tab_list, GetTab(0)).WillByDefault(Return(&mock_tab));
+  ON_CALL(mock_tab_list, GetActiveTab).WillByDefault(Return(&mock_tab));
+  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
+      browser.GetUnownedUserDataHost(), mock_tab_list);
+  webui::SetBrowserWindowInterface(panel_contents.get(), &browser);
+  service_for_nav_->SetSidePanelWebContentsForTesting(panel_contents.get());
+
+  // A Google SRP URL with a text fragment enters HandleLensNavigation() and
+  // falls back to HandleCitationClick(). Without a user gesture, it must be
+  // blocked without creating a TextFinderManager, recording LinkClicked
+  // metrics, or spawning a new tab via OpenUrl.
+  GURL srp_citation_url("https://www.google.com/search?q=secret#:~:text=foo");
+  EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
+
+  EXPECT_TRUE(service_for_nav_->HandleNavigation(
+      CreateOpenUrlParams(srp_citation_url, /*is_renderer_initiated=*/true,
+                          ui::PageTransition::PAGE_TRANSITION_AUTO_TOPLEVEL,
+                          /*user_gesture=*/false),
+      panel_contents.get(), /*is_from_embedded_page=*/false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
+      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
+
+  base::RunLoop flush_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_loop.QuitClosure());
+  flush_loop.Run();
+  EXPECT_FALSE(
+      companion::TextFinderManager::GetForPage(tab_contents->GetPrimaryPage()));
+  EXPECT_EQ(
+      0, histogram_tester.GetBucketCount(
+             "ContextualTasks.AiResponse.UserAction.LinkClicked.Panel", true));
 }
 
 TEST_F(
@@ -4043,6 +4167,49 @@ TEST_F(
       CreateOpenUrlParams(citation_url, /*is_renderer_initiated=*/true),
       panel_contents.get(), /*is_from_embedded_page=*/false,
       /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
+      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
+
+  run_loop.Run();
+}
+
+TEST_F(
+    ContextualTasksUiServiceTest,
+    HandleNavigation_PreRearchitecture_SidePanel_ThreadLink_WithoutUserGesture_NotHandledAsThreadLink) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {}, {contextual_tasks::kContextualTasksSidePanelRearchitecture,
+           kAimTriggeredThreadLinks});
+
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(Return(false));
+  ON_CALL(*aim_eligibility_service_, IsAimHost(_, _))
+      .WillByDefault(Return(false));
+
+  auto web_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  content::WebContentsTester::For(web_contents.get())
+      ->SetLastCommittedURL(GURL(chrome::kChromeUIContextualTasksURL));
+
+  GURL citation_url("https://example.com/article#:~:text=sample+text");
+
+  // In the pre-rearchitecture flow, a renderer-initiated navigation without a
+  // user gesture must not be dispatched to OnThreadLinkClicked and should
+  // instead open as a standard new foreground tab via OpenUrl.
+  base::RunLoop run_loop;
+  EXPECT_CALL(*service_for_nav_, OnThreadLinkClicked(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(
+      *service_for_nav_,
+      OpenUrl(testing::Field(&content::OpenURLParams::url, citation_url), _, _))
+      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+
+  EXPECT_TRUE(service_for_nav_->HandleNavigationImpl(
+      CreateOpenUrlParams(citation_url, /*is_renderer_initiated=*/true,
+                          ui::PageTransition::PAGE_TRANSITION_AUTO_TOPLEVEL,
+                          /*user_gesture=*/false),
+      web_contents.get(), /*tab=*/nullptr,
+      /*is_from_embedded_page=*/true,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/true,
       /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
       blink::mojom::WindowFeatures()));
 
@@ -4391,6 +4558,7 @@ TEST_F(
       ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
       ui::PageTransition::PAGE_TRANSITION_LINK,
       /*is_renderer_initiated=*/true);
+  open_params.user_gesture = true;
 
   EXPECT_TRUE(service_for_nav_->HandleNavigation(
       std::move(open_params), panel_contents.get(),
@@ -6819,6 +6987,7 @@ TEST_F(ContextualTasksUiServiceTest,
       GURL("https://example.com/article"), content::Referrer(),
       ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
       /*is_renderer_initiated=*/true);
+  params.user_gesture = true;
   params.initiator_origin = url::Origin::Create(GURL("https://www.google.com"));
 
   base::RunLoop run_loop;
@@ -6878,6 +7047,7 @@ TEST_F(ContextualTasksUiServiceTest,
       content::Referrer(), ui::mojom::WindowOpenDisposition::kCurrentTab,
       ui::PAGE_TRANSITION_LINK,
       /*is_renderer_initiated=*/true);
+  params.user_gesture = true;
   params.initiator_origin = url::Origin::Create(GURL("https://www.google.com"));
 
   base::RunLoop run_loop;

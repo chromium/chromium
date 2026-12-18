@@ -4,6 +4,8 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_navigation_throttle.h"
 
+#include <tuple>
+
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -15,6 +17,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/guest_opener_user_data.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
@@ -24,6 +27,7 @@
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/url_util.h"
 #include "net/http/http_request_headers.h"
@@ -76,6 +80,26 @@ ThrottleCheckResult ContextualTasksNavigationThrottle::ProcessNavigation() {
 
   content::OpenURLParams url_params =
       content::OpenURLParams::FromNavigationHandle(navigation_handle());
+  content::RenderFrameHost* verified_initiator_rfh = nullptr;
+  if (url_params.is_renderer_initiated && url_params.user_gesture) {
+    if (navigation_handle()->GetInitiatorFrameToken().has_value()) {
+      content::RenderFrameHost* initiator_rfh =
+          content::RenderFrameHost::FromFrameToken(
+              content::GlobalRenderFrameHostToken(
+                  navigation_handle()->GetInitiatorProcessId(),
+                  navigation_handle()->GetInitiatorFrameToken().value()));
+      if (initiator_rfh &&
+          content::WebContents::FromRenderFrameHost(initiator_rfh)
+                  ->GetOutermostWebContents() ==
+              web_contents->GetOutermostWebContents() &&
+          HasUnconsumedUserActivation(initiator_rfh)) {
+        verified_initiator_rfh = initiator_rfh;
+      }
+    }
+    if (!verified_initiator_rfh) {
+      url_params.user_gesture = false;
+    }
+  }
 
   ContextualTasksUiService* const ui_service =
       ContextualTasksUiServiceFactory::GetForBrowserContext(
@@ -159,6 +183,9 @@ ThrottleCheckResult ContextualTasksNavigationThrottle::ProcessNavigation() {
           /*from_can_create_window=*/false, is_same_site_or_from_ui,
           is_mobile_ua, initiator_origin, initiator_frame_token,
           blink::mojom::WindowFeatures())) {
+    if (verified_initiator_rfh) {
+      std::ignore = ConsumeUserActivation(verified_initiator_rfh);
+    }
     return CANCEL;
   }
   return PROCEED;
