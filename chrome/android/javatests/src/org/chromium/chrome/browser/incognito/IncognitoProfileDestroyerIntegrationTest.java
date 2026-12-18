@@ -36,7 +36,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -294,7 +294,11 @@ public class IncognitoProfileDestroyerIntegrationTest {
     })
     @EnableFeatures({ChromeFeatureList.ANDROID_OPEN_INCOGNITO_AS_WINDOW})
     @DisableFeatures({ChromeFeatureList.ENFORCE_INCOGNITO_ISOLATION})
-    @DisabledTest(message = "https://crbug.com/571500377")
+    // Android 17 removes the task from Recents once its last activity finishes, so the closed
+    // window's task cannot linger there.
+    @DisableIf.Build(
+            sdk_is_greater_than = VERSION_CODES.BAKLAVA,
+            message = "https://crbug.com/571500377")
     public void test_finishIncognitoWindowTaskStaysInRecents_profileDestroyed()
             throws ExecutionException {
         setupIncognitoTab();
