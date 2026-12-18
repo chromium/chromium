@@ -115,6 +115,11 @@ class InferenceRunnerLiteRt : public InferenceRunner {
 
   absl::Status Close();
 
+  // Drops all cached AHWB TensorBuffers (and their NPU registrations), so the
+  // underlying AHWBs are not pinned while the runner is idle, e.g. due to
+  // runner caching. Must not be called concurrently with Run().
+  absl::Status ReleaseAhwbBufferCache();
+
  private:
   // Explicitly clear the model packet to save peak memory.
   void ClearModelPacket() { model_packet_ = api2::Packet<TfLiteModelPtr>(); }
@@ -153,12 +158,15 @@ class InferenceRunnerLiteRt : public InferenceRunner {
 
   // Context for holding tensors and views for a single inference run.
   struct InferenceRunContext {
+    // Temporary tensors used for alignment or channel conversion.
+    // Declared before `active_input_views` and `active_output_views` so views
+    // referencing `temporary_tensors` release their `view_mutex_` locks before
+    // the temporary `Tensor`s are destroyed.
+    std::vector<std::unique_ptr<Tensor>> temporary_tensors;
     // Active views for the input and output tensors. Should be kept alive
     // during the inference run.
     std::vector<InferenceRunnerLiteRt::MpTensorReadView> active_input_views;
     std::vector<InferenceRunnerLiteRt::MpTensorWriteView> active_output_views;
-    // Temporary tensors used for alignment or channel conversion.
-    std::vector<std::unique_ptr<Tensor>> temporary_tensors;
     // LiteRT tensor buffers for the input and output tensors.
     std::vector<litert::TensorBuffer> litert_inputs;
     std::vector<litert::TensorBuffer> litert_outputs;
@@ -300,7 +308,7 @@ class InferenceRunnerLiteRt : public InferenceRunner {
   // backed by MP tensor memory (zero-copy).
   absl::StatusOr<litert::TensorBuffer> CreateCpuInputTensorBufferFromMpTensor(
       const Tensor& mp_input_tensor,
-      const litert::RankedTensorType& tensor_type,
+      const litert::RankedTensorType& tensor_type, size_t alignment,
       std::vector<InferenceRunnerLiteRt::MpTensorReadView>&
           mp_input_tensor_views,
       std::vector<std::unique_ptr<Tensor>>& mp_aligned_input_tensors);
@@ -354,7 +362,8 @@ class InferenceRunnerLiteRt : public InferenceRunner {
   // Creates an input tensor buffer for the given buffer type.
   absl::StatusOr<litert::TensorBuffer> CreateInputTensorBufferFromMpTensor(
       litert::TensorBufferType buffer_type, const Tensor& tensor,
-      const litert::RankedTensorType& tensor_type, InferenceRunContext& ctx);
+      const litert::RankedTensorType& tensor_type, size_t alignment,
+      InferenceRunContext& ctx);
 
   // Creates an output tensor buffer for the given buffer type.
   absl::StatusOr<litert::TensorBuffer> CreateOutputTensorBufferFromMpTensor(

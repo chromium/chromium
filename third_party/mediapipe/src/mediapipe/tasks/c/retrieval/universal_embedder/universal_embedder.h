@@ -21,16 +21,9 @@ limitations under the License.
 #include "mediapipe/tasks/c/audio/core/common.h"
 #include "mediapipe/tasks/c/components/containers/embedding_result.h"
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
 #include "mediapipe/tasks/c/vision/core/image.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,16 +33,16 @@ typedef struct MpUniversalEmbedderInternal* MpUniversalEmbedderPtr;
 typedef struct MpEmbeddingResult MpUniversalEmbedderResult;
 
 // Activation data type for model execution.
-enum MpActivationDataType {
+typedef enum MpActivationDataType {
   kMpActivationDataTypeDefault = 0,
   kMpActivationDataTypeFloat32 = 1,
   kMpActivationDataTypeFloat16 = 2,
   kMpActivationDataTypeInt16 = 3,
   kMpActivationDataTypeInt8 = 4,
-};
+} MpActivationDataType;
 
 // Options for configuring a MediaPipe Universal Embedder task.
-struct MpUniversalEmbedderOptions {
+typedef struct MpUniversalEmbedderOptions {
   // Base options for configuring MediaPipe Tasks, such as specifying the model
   // file with metadata, accelerator options, op resolver, etc.
   struct MpBaseOptions base_options;
@@ -76,36 +69,48 @@ struct MpUniversalEmbedderOptions {
   enum MpDelegate text_delegate;
   enum MpDelegate vision_delegate;
   enum MpDelegate audio_delegate;
-};
+
+  // When true, vision and audio encoders are compiled on demand on the first
+  // image or audio request instead of during creation.
+  bool lazy_load_multimodal_encoders;
+} MpUniversalEmbedderOptions;
 
 // Type of part for multi-modal embedding content.
-enum MpUniversalEmbedderPartType {
+typedef enum MpUniversalEmbedderPartType {
   kMpUniversalEmbedderPartTypeText = 1,
   kMpUniversalEmbedderPartTypeImage = 2,
   kMpUniversalEmbedderPartTypeAudio = 3,
-};
+} MpUniversalEmbedderPartType;
+
+// Compressed image bytes (JPEG, PNG, TGA, etc.) for an image content part.
+typedef struct MpUniversalEmbedderImagePart {
+  const char* bytes;
+  int size;
+} MpUniversalEmbedderImagePart;
+
+// PCM float audio samples for an audio content part.
+typedef struct MpUniversalEmbedderAudioPart {
+  const float* samples;
+  int size;
+} MpUniversalEmbedderAudioPart;
+
+// Payload union for a multi-modal content part.
+typedef union MpUniversalEmbedderPartValue {
+  // UTF-8 string when type == kMpUniversalEmbedderPartTypeText.
+  const char* text;
+
+  // Compressed image bytes when type == kMpUniversalEmbedderPartTypeImage.
+  MpUniversalEmbedderImagePart image;
+
+  // PCM float audio samples when type == kMpUniversalEmbedderPartTypeAudio.
+  MpUniversalEmbedderAudioPart audio;
+} MpUniversalEmbedderPartValue;
 
 // Represents a single part in a multi-modal content block.
-struct MpUniversalEmbedderPart {
-  enum MpUniversalEmbedderPartType type;
-  union {
-    // UTF-8 string when type == kMpUniversalEmbedderPartTypeText.
-    const char* text;
-
-    // Compressed image bytes (JPEG, PNG, etc.) when type ==
-    // kMpUniversalEmbedderPartTypeImage.
-    struct {
-      const char* bytes;
-      int size;
-    } image;
-
-    // PCM float audio samples when type == kMpUniversalEmbedderPartTypeAudio.
-    struct {
-      const float* samples;
-      int size;
-    } audio;
-  } value;
-};
+typedef struct MpUniversalEmbedderPart {
+  MpUniversalEmbedderPartType type;
+  MpUniversalEmbedderPartValue value;
+} MpUniversalEmbedderPart;
 
 // Creates a UniversalEmbedder from the provided `options`.
 // If successful, returns `kMpOk` and sets `*embedder` to the new

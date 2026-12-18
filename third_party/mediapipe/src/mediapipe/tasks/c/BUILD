@@ -53,10 +53,13 @@ MEDIAPIPE_TASKS_C_VISION_DEPS = [
     "//mediapipe/tasks/c/vision/image_embedder:image_embedder_c_lib",
     "//mediapipe/tasks/c/vision/image_segmenter:image_segmenter_c_lib",
     "//mediapipe/tasks/c/vision/interactive_segmenter:interactive_segmenter_hdr",
-    "//mediapipe/tasks/c/vision/interactive_segmenter_legacy:interactive_segmenter_legacy_c_lib",
     "//mediapipe/tasks/c/vision/object_detector:object_detector_c_lib",
     "//mediapipe/tasks/c/vision/pose_landmarker:pose_landmarker_c_lib",
-]
+] + select({
+    "//mediapipe/tasks:build_for_3p": [],
+    "//conditions:default": [
+    ],
+})
 
 MEDIAPIPE_TASKS_C_TEXT_DEPS = [
     "//mediapipe/tasks/c/text/language_detector:language_detector_c_lib",
@@ -71,7 +74,11 @@ MEDIAPIPE_TASKS_C_AUDIO_DEPS = [
     "//mediapipe/tasks/c/audio/audio_embedder:audio_embedder_c_lib",
     "//mediapipe/tasks/c/audio/audio_transcriber:audio_transcriber_hdr",
     "//mediapipe/tasks/c/audio/text_to_speech:text_to_speech_hdr",
-]
+] + select({
+    "//mediapipe/tasks:build_for_3p": [],
+    "//conditions:default": [
+    ],
+})
 
 MEDIAPIPE_TASKS_C_DECISION_DEPS = [
     "//mediapipe/tasks/c/decision/decision_maker",
@@ -110,7 +117,8 @@ mediapipe_tasks_c_shared_library(
     framework_name = "MediaPipeTasksVisionC",
     version_script = ":mediapipe_tasks_vision_version_script.lds",
     visibility = ["//visibility:public"],
-    deps = MEDIAPIPE_TASKS_C_CORE_DEPS + MEDIAPIPE_TASKS_C_VISION_DEPS,
+    deps = MEDIAPIPE_TASKS_C_CORE_DEPS +
+           MEDIAPIPE_TASKS_C_VISION_DEPS,
 )
 
 mediapipe_tasks_c_shared_library(

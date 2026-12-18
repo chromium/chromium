@@ -15,6 +15,7 @@ limitations under the License.
 
 #include "mediapipe/tasks/c/retrieval/semantic_retriever/semantic_retriever.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -27,16 +28,16 @@ limitations under the License.
 #include "absl/log/absl_check.h"           // from @com_google_absl
 #include "absl/status/status.h"            // from @com_google_absl
 #include "absl/status/status_macros.h"     // from @com_google_absl
-#include "absl/status/statusor.h"          // from @com_google_absl
 #include "absl/strings/string_view.h"      // from @com_google_absl
 #include "mediapipe/tasks/c/core/base_options_converter.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
 #include "mediapipe/tasks/c/core/mp_status_converter.h"
+#include "mediapipe/tasks/c/retrieval/semantic_retriever/sqlite_vector_store_internal.h"
 #include "mediapipe/tasks/c/retrieval/universal_embedder/universal_embedder_internal.h"
 #include "mediapipe/tasks/c/text/text_embedder/text_embedder_internal.h"
-#include "mediapipe/tasks/c/vision/core/image.h"
 #include "mediapipe/tasks/c/vision/image_embedder/image_embedder_internal.h"
 #include "mediapipe/tasks/cc/core/embedding_provider.h"
+#include "mediapipe/tasks/cc/retrieval/semantic_retriever/proto/memory.pb.h"
 #include "mediapipe/tasks/cc/retrieval/semantic_retriever/semantic_retriever.h"
 #include "mediapipe/tasks/cc/retrieval/semantic_retriever/sqlite_memory_store.h"
 #include "mediapipe/tasks/cc/retrieval/semantic_retriever/text_chunker.h"
@@ -175,10 +176,7 @@ absl::Status CppSemanticRetrieverCreate(
         "MpSemanticRetrieverOptions.");
   }
 
-  std::string db_path =
-      (options.database_path && options.database_path[0] != '\0')
-          ? options.database_path
-          : "";
+  std::string db_path = NormalizeSqliteDatabasePath(options.database_path);
   ABSL_ASSIGN_OR_RETURN(
       auto memory_store,
       ::mediapipe::tasks::retrieval::SqliteMemoryStore::Create(
@@ -215,28 +213,15 @@ absl::Status CppSemanticRetrieverCreate(
   return absl::OkStatus();
 }
 
-absl::flat_hash_map<std::string, std::string> ConvertMetadataMap(
-    const struct MpKeyValuePair* metadata, int metadata_count) {
-  absl::flat_hash_map<std::string, std::string> cpp_metadata;
-  if (metadata == nullptr || metadata_count <= 0) {
-    return cpp_metadata;
-  }
-  cpp_metadata.reserve(metadata_count);
-  for (int i = 0; i < metadata_count; ++i) {
-    if (metadata[i].key != nullptr && metadata[i].value != nullptr) {
-      cpp_metadata[metadata[i].key] = metadata[i].value;
-    }
-  }
-  return cpp_metadata;
-}
-
 absl::Status CppSemanticRetrieverInsertDocument(
     MpSemanticRetrieverPtr retriever, absl::string_view id,
     absl::string_view text, struct MpKeyValuePair* metadata,
     int metadata_count) {
   auto cpp_retriever = GetCppRetriever(retriever);
-  return cpp_retriever->InsertDocument(
-      id, text, ConvertMetadataMap(metadata, metadata_count));
+  ABSL_ASSIGN_OR_RETURN(
+      (absl::flat_hash_map<std::string, std::string> converted_metadata),
+      ConvertMetadataMap(metadata, metadata_count));
+  return cpp_retriever->InsertDocument(id, text, converted_metadata);
 }
 
 absl::Status CppSemanticRetrieverInsertImage(MpSemanticRetrieverPtr retriever,
@@ -246,7 +231,9 @@ absl::Status CppSemanticRetrieverInsertImage(MpSemanticRetrieverPtr retriever,
                                              struct MpKeyValuePair* metadata,
                                              int metadata_count) {
   auto cpp_retriever = GetCppRetriever(retriever);
-  auto converted_metadata = ConvertMetadataMap(metadata, metadata_count);
+  ABSL_ASSIGN_OR_RETURN(
+      (absl::flat_hash_map<std::string, std::string> converted_metadata),
+      ConvertMetadataMap(metadata, metadata_count));
   if (file_path.empty()) {
     return absl::InvalidArgumentError("file_path must be specified.");
   }
@@ -263,7 +250,9 @@ absl::Status CppSemanticRetrieverInsertAudio(
     const float* audio_data, int audio_data_size, absl::string_view audio_path,
     struct MpKeyValuePair* metadata, int metadata_count) {
   auto cpp_retriever = GetCppRetriever(retriever);
-  auto converted_metadata = ConvertMetadataMap(metadata, metadata_count);
+  ABSL_ASSIGN_OR_RETURN(
+      (absl::flat_hash_map<std::string, std::string> converted_metadata),
+      ConvertMetadataMap(metadata, metadata_count));
   if (audio_path.empty()) {
     return absl::InvalidArgumentError("audio_path must be specified.");
   }
@@ -284,7 +273,9 @@ absl::Status CppSemanticRetrieverInsertContent(MpSemanticRetrieverPtr retriever,
                                                int metadata_count) {
   auto cpp_retriever = GetCppRetriever(retriever);
   auto cpp_parts = ConvertQueryParts(parts, parts_count);
-  auto cpp_metadata = ConvertMetadataMap(metadata, metadata_count);
+  ABSL_ASSIGN_OR_RETURN(
+      (absl::flat_hash_map<std::string, std::string> cpp_metadata),
+      ConvertMetadataMap(metadata, metadata_count));
   return cpp_retriever->InsertContent(id, cpp_parts, cpp_metadata);
 }
 
@@ -309,7 +300,9 @@ absl::Status CppSemanticRetrieverRetrieveWithMetadataFilter(
     MpRetrievalResult* result) {
   auto cpp_retriever = GetCppRetriever(retriever);
   auto cpp_parts = ConvertQueryParts(parts, parts_count);
-  auto cpp_filter = ConvertMetadataMap(metadata_filter, metadata_filter_count);
+  ABSL_ASSIGN_OR_RETURN(
+      (absl::flat_hash_map<std::string, std::string> cpp_filter),
+      ConvertMetadataMap(metadata_filter, metadata_filter_count));
   ABSL_ASSIGN_OR_RETURN(
       auto cpp_results,
       cpp_retriever->Retrieve(cpp_parts, limit, cpp_filter, min_similarity));
@@ -327,7 +320,9 @@ absl::Status CppSemanticRetrieverDeleteWithMetadataFilter(
     MpSemanticRetrieverPtr retriever,
     const struct MpKeyValuePair* metadata_filter, int metadata_filter_count) {
   auto cpp_retriever = GetCppRetriever(retriever);
-  auto cpp_filter = ConvertMetadataMap(metadata_filter, metadata_filter_count);
+  ABSL_ASSIGN_OR_RETURN(
+      (absl::flat_hash_map<std::string, std::string> cpp_filter),
+      ConvertMetadataMap(metadata_filter, metadata_filter_count));
   return cpp_retriever->Delete(cpp_filter);
 }
 
@@ -335,31 +330,8 @@ absl::Status CppSemanticRetrieverGetAllRecordIds(
     MpSemanticRetrieverPtr retriever, struct MpRecordIdsResult* result) {
   auto cpp_retriever = GetCppRetriever(retriever);
   ABSL_ASSIGN_OR_RETURN(auto cpp_ids, cpp_retriever->GetAllRecordIds());
-  result->ids_count = cpp_ids.size();
-  if (cpp_ids.empty()) {
-    result->ids = nullptr;
-    return absl::OkStatus();
-  }
-  result->ids = new char*[cpp_ids.size()];
-  for (size_t i = 0; i < cpp_ids.size(); ++i) {
-    result->ids[i] = strdup(cpp_ids[i].c_str());
-  }
+  PopulateRecordIdsResult(cpp_ids, result);
   return absl::OkStatus();
-}
-
-void CppSemanticRetrieverCloseRecordIdsResult(
-    struct MpRecordIdsResult* result) {
-  if (result == nullptr) {
-    return;
-  }
-  if (result->ids != nullptr) {
-    for (uint32_t i = 0; i < result->ids_count; ++i) {
-      free(result->ids[i]);
-    }
-    delete[] result->ids;
-    result->ids = nullptr;
-  }
-  result->ids_count = 0;
 }
 
 absl::Status CppSemanticRetrieverDeleteAll(MpSemanticRetrieverPtr retriever) {
@@ -499,12 +471,6 @@ MP_EXPORT MpStatus MpSemanticRetrieverGetAllRecordIds(
   absl::Status status = mediapipe::tasks::c::retrieval::semantic_retriever::
       CppSemanticRetrieverGetAllRecordIds(retriever, result);
   return mediapipe::tasks::c::core::HandleStatus(status, error_msg);
-}
-
-MP_EXPORT void MpSemanticRetrieverCloseRecordIdsResult(
-    struct MpRecordIdsResult* result) {
-  mediapipe::tasks::c::retrieval::semantic_retriever::
-      CppSemanticRetrieverCloseRecordIdsResult(result);
 }
 
 MP_EXPORT MpStatus MpSemanticRetrieverDeleteAll(

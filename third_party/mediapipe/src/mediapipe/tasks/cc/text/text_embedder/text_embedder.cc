@@ -22,16 +22,14 @@ limitations under the License.
 #include <variant>
 #include <vector>
 
+#include "absl/memory/memory.h"         // from @com_google_absl
 #include "absl/status/status.h"         // from @com_google_absl
 #include "absl/status/status_macros.h"  // from @com_google_absl
 #include "absl/status/statusor.h"       // from @com_google_absl
-#include "absl/strings/match.h"         // from @com_google_absl
 #include "absl/strings/string_view.h"   // from @com_google_absl
 #include "absl/strings/substitute.h"    // from @com_google_absl
-#include "mediapipe/calculators/tensor/inference_calculator.pb.h"
 #include "mediapipe/framework/api2/builder.h"
 #include "mediapipe/framework/calculator.pb.h"
-#include "mediapipe/framework/calculator_framework.h"
 #include "mediapipe/tasks/cc/components/containers/embedding_result.h"
 #include "mediapipe/tasks/cc/components/processors/embedder_options.h"
 #include "mediapipe/tasks/cc/components/processors/proto/embedder_options.pb.h"
@@ -39,6 +37,7 @@ limitations under the License.
 #include "mediapipe/tasks/cc/core/base_options.h"
 #include "mediapipe/tasks/cc/core/embedding_provider.h"
 #include "mediapipe/tasks/cc/core/proto/base_options.pb.h"
+#include "mediapipe/tasks/cc/core/proto/external_file.pb.h"
 #include "mediapipe/tasks/cc/core/running_mode.h"
 #include "mediapipe/tasks/cc/core/task_runner.h"
 #include "mediapipe/tasks/cc/text/text_embedder/graph_text_embedder_executor.h"
@@ -130,13 +129,19 @@ std::unique_ptr<proto::TextEmbedderGraphOptions>
 ConvertTextEmbedderOptionsToProto(TextEmbedderOptions* options) {
   auto options_proto = std::make_unique<proto::TextEmbedderGraphOptions>();
   auto base_options_proto = std::make_unique<tasks::core::proto::BaseOptions>(
-      tasks::core::ConvertBaseOptionsToProto(&(options->base_options)));
+      tasks::core::ConvertBaseOptionsToProto(&(options->base_options),
+                                             /*use_litert=*/true));
   options_proto->mutable_base_options()->Swap(base_options_proto.get());
   auto embedder_options_proto =
       std::make_unique<components::processors::proto::EmbedderOptions>(
           components::processors::ConvertEmbedderOptionsToProto(
               &(options->embedder_options)));
   options_proto->mutable_embedder_options()->Swap(embedder_options_proto.get());
+  if (options->sentence_piece_model_path.has_value() &&
+      !options->sentence_piece_model_path->empty()) {
+    options_proto->mutable_sentence_piece_model()->set_file_name(
+        *options->sentence_piece_model_path);
+  }
   return options_proto;
 }
 
@@ -144,14 +149,23 @@ ConvertTextEmbedderOptionsToProto(TextEmbedderOptions* options) {
 
 absl::StatusOr<std::unique_ptr<TextEmbedder>> TextEmbedder::Create(
     std::unique_ptr<TextEmbedderOptions> options) {
+  // Text embedding models can produce wrong embeddings on GPU without
+  // reporting an error, so only the CPU delegate is accepted for now.
+  if (options->base_options.delegate != tasks::core::BaseOptions::CPU) {
+    return absl::InvalidArgumentError("Only CPU delegate is supported.");
+  }
+
   // See if this is LiteRT LM model, otherwise fall back to graph executor.
   if (tasks::core::IsLiteRtLmModel(options->base_options)) {
+    if (options->sentence_piece_model_path.has_value() &&
+        !options->sentence_piece_model_path->empty()) {
+      return absl::InvalidArgumentError(
+          "sentence_piece_model_path is not supported for LiteRT LM models.");
+    }
     ABSL_ASSIGN_OR_RETURN(
         auto executor, LiteRtLmTextEmbedderExecutor::Create(
                            options->base_options, options->embedder_options));
-    auto text_embedder = std::make_unique<TextEmbedder>(nullptr);
-    text_embedder->executor_ = std::move(executor);
-    return text_embedder;
+    return absl::WrapUnique(new TextEmbedder(std::move(executor)));
   }
 
   auto options_proto = ConvertTextEmbedderOptionsToProto(options.get());
@@ -163,18 +177,18 @@ absl::StatusOr<std::unique_ptr<TextEmbedder>> TextEmbedder::Create(
       .host_environment = options->base_options.host_environment,
       .host_system = options->base_options.host_system,
       .host_version = options->base_options.host_version,
+      .app_id = options->base_options.app_id,
+      .app_version = options->base_options.app_version,
       .ca_bundle_path = options->base_options.ca_bundle_path,
   };
 
-  auto text_embedder = std::make_unique<TextEmbedder>(nullptr);
-  auto graph_executor_or =
-      GraphTextEmbedderExecutor::Create(std::move(task_runner_options));
-  if (!graph_executor_or.ok()) {
-    return graph_executor_or.status();
-  }
-  text_embedder->executor_ = std::move(*graph_executor_or);
-  return text_embedder;
+  ABSL_ASSIGN_OR_RETURN(auto executor, GraphTextEmbedderExecutor::Create(
+                                           std::move(task_runner_options)));
+  return absl::WrapUnique(new TextEmbedder(std::move(executor)));
 }
+
+TextEmbedder::TextEmbedder(std::unique_ptr<TextEmbedderExecutor> executor)
+    : executor_(std::move(executor)) {}
 
 TextEmbedder::~TextEmbedder() = default;
 

@@ -178,7 +178,6 @@ cc_test(
         ":executor_util",
         "//mediapipe/framework/port:gtest_main",
         "//mediapipe/framework/port:parse_text_proto",
-        "@com_google_absl//absl/log:absl_check",
     ],
 )
 
@@ -237,6 +236,7 @@ cc_library(
         "@com_google_absl//absl/status:status_macros",
         "@com_google_absl//absl/status:statusor",
         "@com_google_absl//absl/strings",
+        "@com_google_absl//absl/strings:cord",
     ],
 )
 
@@ -483,11 +483,12 @@ cc_library(
     hdrs = ["status_util.h"],
     visibility = ["//visibility:public"],
     deps = [
-        "//mediapipe/framework/deps:no_destructor",
         "@com_google_absl//absl/base:core_headers",
+        "@com_google_absl//absl/base:no_destructor",
         "@com_google_absl//absl/log:absl_check",
         "@com_google_absl//absl/status",
         "@com_google_absl//absl/strings",
+        "@com_google_absl//absl/types:span",
     ],
 )
 
@@ -565,7 +566,6 @@ cc_library(
         "//mediapipe/framework/port:advanced_proto",
         "//mediapipe/framework/port:map_util",
         "//mediapipe/framework/port:ret_check",
-        "@com_google_absl//absl/base:core_headers",
         "@com_google_absl//absl/container:flat_hash_set",
         "@com_google_absl//absl/log:absl_check",
         "@com_google_absl//absl/log:absl_log",
@@ -579,12 +579,30 @@ cc_library(
 
 cc_library(
     name = "type_util",
+    srcs = ["type_util.cc"],
     hdrs = ["type_util.h"],
     visibility = ["//visibility:public"],
     deps = [
         "//mediapipe/framework:demangle",
         "//mediapipe/framework:port",
         "@com_google_absl//absl/base:core_headers",
+    ],
+)
+
+cc_test(
+    name = "type_util_test",
+    size = "small",
+    srcs = [
+        "type_util_test.cc",
+        "type_util_test_helper.cc",
+        "type_util_test_helper.h",
+    ],
+    deps = [
+        ":type_util",
+        "//mediapipe/framework:port",
+        "//mediapipe/framework/port:gtest_main",
+        "@com_google_absl//absl/container:flat_hash_map",
+        "@com_google_absl//absl/hash",
     ],
 )
 
@@ -661,6 +679,8 @@ cc_test(
         ":status_util",
         "//mediapipe/framework/port:gtest_main",
         "@com_google_absl//absl/status",
+        "@com_google_absl//absl/strings:cord",
+        "@com_google_absl//absl/strings:string_view",
     ],
 )
 
@@ -741,19 +761,14 @@ cc_test(
         "//mediapipe/calculators/core:immediate_mux_calculator",
         "//mediapipe/calculators/core:round_robin_demux_calculator",
         "//mediapipe/framework:calculator_framework",
-        "//mediapipe/framework:executor",
-        "//mediapipe/framework:input_stream",
-        "//mediapipe/framework:output_stream",
         "//mediapipe/framework:test_calculators",
-        "//mediapipe/framework/port:core_proto",
+        "//mediapipe/framework/deps:clock",
         "//mediapipe/framework/port:gtest_main",
         "//mediapipe/framework/port:logging",
         "//mediapipe/framework/port:parse_text_proto",
         "//mediapipe/framework/stream_handler:immediate_input_stream_handler",
-        "@com_google_absl//absl/base:core_headers",
-        "@com_google_absl//absl/memory",
         "@com_google_absl//absl/status",
-        "@com_google_absl//absl/strings",
+        "@com_google_absl//absl/time",
     ],
 )
 
@@ -830,12 +845,12 @@ cc_library(
     deps = [
         "//mediapipe/framework:calculator_cc_proto",
         "//mediapipe/framework/deps:file_path",
-        "//mediapipe/framework/deps:no_destructor",
         "//mediapipe/framework/formats:image_format_cc_proto",
         "//mediapipe/framework/formats:image_frame",
         "//mediapipe/framework/port:advanced_proto",
         "//mediapipe/framework/port:file_helpers",
         "//mediapipe/framework/port:ret_check",
+        "@com_google_absl//absl/base:no_destructor",
         "@com_google_absl//absl/cleanup",
         "@com_google_absl//absl/container:flat_hash_set",
         "@com_google_absl//absl/log:absl_check",

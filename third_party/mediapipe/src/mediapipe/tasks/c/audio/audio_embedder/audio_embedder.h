@@ -19,15 +19,8 @@
 #include "mediapipe/tasks/c/components/containers/embedding_result.h"
 #include "mediapipe/tasks/c/components/processors/embedder_options.h"
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -89,7 +82,7 @@ MP_EXPORT MpStatus MpAudioEmbedderCreate(struct MpAudioEmbedderOptions* options,
 //     error message with `MpErrorFree()`.
 // @return An `MpStatus` indicating success or failure.
 MP_EXPORT MpStatus MpAudioEmbedderEmbed(MpAudioEmbedderPtr embedder,
-                                        const MpAudioData* audio_data,
+                                        const struct MpAudioData* audio_data,
                                         MpAudioEmbedderResult* result_out,
                                         char** error_msg);
 
@@ -101,6 +94,8 @@ MP_EXPORT MpStatus MpAudioEmbedderEmbed(MpAudioEmbedderPtr embedder,
 MP_EXPORT void MpAudioEmbedderCloseResult(MpAudioEmbedderResult* result);
 
 // Shuts down the AudioEmbedder when all the work is done. Frees all memory.
+// `embedder` is freed and must not be used anymore, even if an error is
+// returned.
 //
 // @param embedder The audio embedder instance to be closed.
 // @param error_msg An optional pointer to receive the error message if the

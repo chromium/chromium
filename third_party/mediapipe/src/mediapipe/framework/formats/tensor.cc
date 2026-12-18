@@ -34,6 +34,8 @@
 #include "mediapipe/framework/port/ret_check.h"
 #if MEDIAPIPE_OPENGL_ES_VERSION >= MEDIAPIPE_OPENGL_ES_30
 #include "mediapipe/gpu/gl_base.h"
+#include "mediapipe/gpu/gl_context.h"
+#include "mediapipe/gpu/gpu_buffer_format.h"
 #endif  // MEDIAPIPE_OPENGL_ES_VERSION >= MEDIAPIPE_OPENGL_ES_30
 #ifdef MEDIAPIPE_TENSOR_USE_AHWB
 #include "mediapipe/framework/formats/hardware_buffer.h"
@@ -54,6 +56,15 @@
 #endif  // MEDIAPIPE_USE_WEBGPU
 
 namespace mediapipe {
+
+#if !MEDIAPIPE_METAL_ENABLED
+namespace {
+// Extra bytes allocated after a malloc-backed CPU buffer. Matches XNNPACK's
+// XNN_EXTRA_BYTES, the number of bytes its kernels may read past the end of a
+// tensor.
+constexpr size_t kCpuBufferPaddingBytes = 16;
+}  // namespace
+#endif  // !MEDIAPIPE_METAL_ENABLED
 
 // Zero and negative values are not checked here.
 bool IsPowerOfTwo(int v) { return (v & (v - 1)) == 0; }
@@ -164,6 +175,20 @@ struct MtlResources {};
 #endif  // MEDIAPIPE_METAL_ENABLED
 
 #if MEDIAPIPE_OPENGL_ES_VERSION >= MEDIAPIPE_OPENGL_ES_30
+namespace {
+
+// int8 uses two's complement in normalized RGBA8.
+bool IsByteTexture(Tensor::ElementType element_type) {
+  return element_type == Tensor::ElementType::kUInt8 ||
+         element_type == Tensor::ElementType::kInt8;
+}
+
+GLenum GlTexturePixelType(Tensor::ElementType element_type) {
+  return IsByteTexture(element_type) ? GL_UNSIGNED_BYTE : GL_FLOAT;
+}
+
+}  // namespace
+
 bool Tensor::NeedsHalfFloatRenderTarget() const {
   static bool has_color_buffer_float =
       gl_context_->HasGlExtension("WEBGL_color_buffer_float") ||
@@ -210,6 +235,7 @@ Tensor::OpenGlTexture2dView Tensor::GetOpenGlTexture2dReadView() const {
     // Set alignment for the proper value (default) to avoid address sanitizer
     // error "out of boundary reading".
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    const GLenum pixel_type = GlTexturePixelType(element_type_);
 #ifdef __EMSCRIPTEN__
     // Under WebGL1, format must match in order to use glTexSubImage2D, so if we
     // have a half-float texture, then uploading from GL_FLOAT here would fail.
@@ -220,13 +246,13 @@ Tensor::OpenGlTexture2dView Tensor::GetOpenGlTexture2dReadView() const {
     // that case, which is incompatible.
     if (gl_context_->GetGlVersion() == mediapipe::GlVersion::kGLES2) {
       glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texture_width_, texture_height_,
-                   0, GL_RGBA, GL_FLOAT, temp_buffer.get());
+                   0, GL_RGBA, pixel_type, temp_buffer.get());
       texture_is_half_float_ = false;
     } else
 #endif  // __EMSCRIPTEN__
     {
       glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, texture_width_, texture_height_,
-                      GL_RGBA, GL_FLOAT, temp_buffer.get());
+                      GL_RGBA, pixel_type, temp_buffer.get());
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     valid_ |= kValidOpenGlTexture2d;
@@ -239,10 +265,11 @@ Tensor::OpenGlTexture2dView Tensor::GetOpenGlTexture2dWriteView() const {
   AllocateOpenGlTexture2d();
 #ifdef __EMSCRIPTEN__
   // On web, we may have to change type from float to half-float
-  if (!texture_is_half_float_ && NeedsHalfFloatRenderTarget()) {
+  if (!IsByteTexture(element_type_) && !texture_is_half_float_ &&
+      NeedsHalfFloatRenderTarget()) {
     glBindTexture(GL_TEXTURE_2D, opengl_texture2d_);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texture_width_, texture_height_, 0,
-                 GL_RGBA, GL_HALF_FLOAT_OES, 0 /* data */);
+                 GL_RGBA, GL_HALF_FLOAT_OES, /*data=*/nullptr);
     glBindTexture(GL_TEXTURE_2D, 0);
     texture_is_half_float_ = true;
   }
@@ -306,11 +333,12 @@ void Tensor::AllocateOpenGlTexture2d() const {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     OpenGlTexture2dView::GetLayoutDimensions(shape_, &texture_width_,
                                              &texture_height_);
+    const bool byte_texture = IsByteTexture(element_type_);
     if (gl_context_->GetGlVersion() != mediapipe::GlVersion::kGLES2) {
       glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
       glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
-      glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA32F, texture_width_,
-                     texture_height_);
+      glTexStorage2D(GL_TEXTURE_2D, 1, byte_texture ? GL_RGBA8 : GL_RGBA32F,
+                     texture_width_, texture_height_);
     } else {
       // GLES2.0 supports only clamp addressing mode for NPOT textures.
       // If any of dimensions is NPOT then both addressing modes are clamp.
@@ -318,27 +346,30 @@ void Tensor::AllocateOpenGlTexture2d() const {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
       }
-      // We assume all contexts will have the same extensions, so we only check
-      // once for OES_texture_float extension, to save time.
-      static bool has_oes_extension =
-          gl_context_->HasGlExtension("OES_texture_float");
-      ABSL_LOG_IF(FATAL, !has_oes_extension)
-          << "OES_texture_float extension required in order to use MP tensor "
-          << "with GLES 2.0";
-      // Allocate the image data; note that it's no longer RGBA32F, so will be
-      // lower precision.
-      auto type = GL_FLOAT;
-      // On web, we might need to change type to half-float (e.g. for iOS-
-      // Safari) in order to have a valid framebuffer. See b/194442743 for more
-      // details.
+      GLenum type = GL_UNSIGNED_BYTE;
+      if (!byte_texture) {
+        // We assume all contexts will have the same extensions, so we only
+        // check once for OES_texture_float extension, to save time.
+        static bool has_oes_extension =
+            gl_context_->HasGlExtension("OES_texture_float");
+        ABSL_LOG_IF(FATAL, !has_oes_extension)
+            << "OES_texture_float extension required in order to use MP tensor "
+            << "with GLES 2.0";
+        // Allocate the image data; note that it's no longer RGBA32F, so will
+        // be lower precision.
+        type = GL_FLOAT;
+        // On web, we might need to change type to half-float (e.g. for iOS-
+        // Safari) in order to have a valid framebuffer. See b/194442743 for
+        // more details.
 #ifdef __EMSCRIPTEN__
-      if (NeedsHalfFloatRenderTarget()) {
-        type = GL_HALF_FLOAT_OES;
-        texture_is_half_float_ = true;
-      }
+        if (NeedsHalfFloatRenderTarget()) {
+          type = GL_HALF_FLOAT_OES;
+          texture_is_half_float_ = true;
+        }
 #endif  // __EMSCRIPTEN
+      }
       glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texture_width_, texture_height_,
-                   0, GL_RGBA, type, 0 /* data */);
+                   0, GL_RGBA, type, /*data=*/nullptr);
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     glGenFramebuffers(1, &frame_buffer_);
@@ -378,19 +409,6 @@ Tensor::OpenGlBufferView Tensor::GetOpenGlBufferReadView() const {
       }
     }
     valid_ |= kValidOpenGlBuffer;
-  } else {
-#ifdef MEDIAPIPE_TENSOR_USE_AHWB
-    // When the OpenGL buffer (`opengl_buffer_`) is backed by an external
-    // Android AHardwareBuffer (`ready_as_ahwb()` == true) mapped via
-    // glBufferStorageExternalEXT, compute shader writes on native mobile GPU
-    // drivers (e.g., Qualcomm Adreno) reside in GPU caches (GMEM/L2). We must
-    // create a native EGL fence (`EGL_SYNC_NATIVE_FENCE_ANDROID`) to ensure
-    // these writes are flushed to external system memory before subsequent CPU
-    // or GPU reads.
-    if (ready_as_ahwb()) {
-      CreateEglSyncAndFd();
-    }
-#endif  // MEDIAPIPE_TENSOR_USE_AHWB
   }
 
   return {/*is_write_view=*/false, opengl_buffer_, std::move(lock),
@@ -428,10 +446,25 @@ Tensor::OpenGlBufferView Tensor::GetOpenGlBufferWriteView(
            "behavior due to lack of synchronization.";
   }
   valid_ = kValidOpenGlBuffer;
-  return {/*is_write_view=*/true, opengl_buffer_,
-          std::move(lock),
-          /*ssbo_read=*/nullptr,  gl_context_.get(),
-          &gl_write_read_sync_};
+  absl::AnyInvocable<void()> on_write_completed = nullptr;
+#ifdef MEDIAPIPE_TENSOR_USE_AHWB
+  // When the OpenGL buffer (`opengl_buffer_`) is backed by an external Android
+  // AHardwareBuffer (`ready_as_ahwb()` == true) mapped via
+  // glBufferStorageExternalEXT, compute shader writes on native mobile GPU
+  // drivers (e.g., Qualcomm Adreno) reside in GPU caches (GMEM/L2). Create a
+  // native EGL fence (`EGL_SYNC_NATIVE_FENCE_ANDROID`) as soon as the write
+  // view closes so these writes are flushed to external system memory before
+  // subsequent CPU, GPU, or AHWB reads, without capturing commands queued by
+  // later frames on a shared GL context.
+  if (ready_as_ahwb()) {
+    on_write_completed = [this]() { CreateEglSyncAndFd(); };
+  }
+#endif  // MEDIAPIPE_TENSOR_USE_AHWB
+  return {
+      /*is_write_view=*/true, opengl_buffer_,
+      std::move(lock),
+      /*ssbo_read=*/nullptr,  gl_context_.get(),
+      &gl_write_read_sync_,   std::move(on_write_completed)};
 }
 
 void Tensor::AllocateOpenGlBuffer() const {
@@ -492,6 +525,7 @@ void Tensor::Move(Tensor* src) {
 #if MEDIAPIPE_USE_WEBGPU
   webgpu_texture2d_ = std::move(src->webgpu_texture2d_);
   webgpu_device_ = std::move(src->webgpu_device_);
+  webgpu_instance_ = std::move(src->webgpu_instance_);
 #endif  // MEDIAPIPE_USE_WEBGPU
 }
 
@@ -664,8 +698,8 @@ absl::Status Tensor::ReadBackGpuToCpu() const {
       glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                              GL_TEXTURE_2D, opengl_texture2d_, 0);
       glPixelStorei(GL_PACK_ALIGNMENT, 4);
-      glReadPixels(0, 0, texture_width_, texture_height_, GL_RGBA, GL_FLOAT,
-                   buffer);
+      glReadPixels(0, 0, texture_width_, texture_height_, GL_RGBA,
+                   GlTexturePixelType(element_type_), buffer);
       uint8_t* dest_buffer = reinterpret_cast<uint8_t*>(cpu_buffer_);
       const int actual_depth_size = BhwcDepthFromShape(shape_) * element_size();
       const int num_slices = (BhwcDepthFromShape(shape_) + 3) / 4;
@@ -682,8 +716,7 @@ absl::Status Tensor::ReadBackGpuToCpu() const {
     return absl::OkStatus();
   }
 #endif  // MEDIAPIPE_OPENGL_ES_VERSION >= MEDIAPIPE_OPENGL_ES_30
-#if __EMSCRIPTEN__ && MEDIAPIPE_USE_WEBGPU
-  // TODO: GetTexture2dData is only supported on Emscripten right now.
+#if MEDIAPIPE_USE_WEBGPU
   if (valid_ & kValidWebGpuTexture2d) {
     const int width = BhwcWidthFromShape(shape_);
     const int height = BhwcHeightFromShape(shape_);
@@ -701,9 +734,9 @@ absl::Status Tensor::ReadBackGpuToCpu() const {
     const int buffer_size = height * bytes_per_row;
     std::vector<uint8_t> buffer_data(buffer_size);
 
-    RET_CHECK_OK(GetTexture2dData(webgpu_device_, queue, webgpu_texture2d_,
-                                  width, height, bytes_per_row,
-                                  buffer_data.data()));
+    RET_CHECK_OK(GetTexture2dData(webgpu_instance_, webgpu_device_, queue,
+                                  webgpu_texture2d_, width, height,
+                                  bytes_per_row, buffer_data.data()));
 
     uint8_t* src_buffer = buffer_data.data();
     uint8_t* dst_buffer = reinterpret_cast<uint8_t*>(cpu_buffer_);
@@ -724,7 +757,7 @@ absl::Status Tensor::ReadBackGpuToCpu() const {
 
     return absl::OkStatus();
   }
-#endif  // __EMSCRIPTEN__ && MEDIAPIPE_USE_WEBGPU
+#endif  // MEDIAPIPE_USE_WEBGPU
 
   return absl::FailedPreconditionError(absl::StrCat(
       "Failed to read back data from GPU to CPU. Valid formats: ", valid_));
@@ -801,16 +834,26 @@ absl::Status Tensor::AllocateCpuBuffer() const {
     // memory page which should match common alignment requirements.
     cpu_buffer_ = AllocateVirtualMemory(bytes());
 #else
+    // The buffer may be handed to an inference runtime without a copy. XNNPACK
+    // kernels may read up to kCpuBufferPaddingBytes past the end of a tensor,
+    // so over-allocate and zero the padding. bytes() is unchanged.
+    const int num_bytes = bytes();
+    RET_CHECK_GE(num_bytes, 0) << "Tensor byte size must be non-negative.";
+    const size_t data_bytes = static_cast<size_t>(num_bytes);
+    const size_t padded_bytes = data_bytes + kCpuBufferPaddingBytes;
     if (memory_alignment_ > 0) {
       // TODO b/339271330 - Investigate how aligned memory performs in
       // MP WebAssembly targets.
       // TfLite custom allocation requires at least memory_alignment_ bytes.
-      cpu_buffer_ = aligned_malloc(std::max(memory_alignment_, bytes()),
-                                   memory_alignment_);
+      cpu_buffer_ = aligned_malloc(
+          std::max(static_cast<size_t>(memory_alignment_), padded_bytes),
+          memory_alignment_);
     } else {
-      cpu_buffer_ = malloc(bytes());
+      cpu_buffer_ = malloc(padded_bytes);
     }
     RET_CHECK(cpu_buffer_) << "Failed to allocate CPU buffer.";
+    std::memset(static_cast<uint8_t*>(cpu_buffer_) + data_bytes, 0,
+                kCpuBufferPaddingBytes);
 #endif  // MEDIAPIPE_METAL_ENABLED
   }
   return absl::OkStatus();

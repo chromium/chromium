@@ -21,15 +21,8 @@ limitations under the License.
 #include <stdint.h>
 
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -81,7 +74,7 @@ typedef struct MpTextToSpeechOptions {
 
   // Optional directory for caching unpacked .litertlm assets and compiled
   // XNNPACK/GPU delegate weights.
-  const char* cache_directory;
+  const char* cache_dir;
 } MpTextToSpeechOptions;
 
 // Per-utterance synthesis overrides passed to MpTextToSpeechSynthesize().
@@ -204,6 +197,10 @@ MP_EXPORT MpStatus MpTextToSpeechStartStream(
 // - Returns `kMpOutOfRange` (`*num_samples == 0`) when the stream reaches EOS.
 // - Returns `kMpCancelled` if cancelled via `MpTextToSpeechStreamCancel()` or
 //   `MpTextToSpeechCancel()`.
+// - In single-threaded web (Emscripten) builds, returns `kMpUnavailable`
+//   instead of blocking when the stream needs more input. Push more text with
+//   `MpTextToSpeechStreamPushText()` or call
+//   `MpTextToSpeechStreamFinishInput()`, and then read again.
 MP_EXPORT MpStatus MpTextToSpeechStreamReadNext(
     MpTextToSpeechStreamPtr stream, MpTextToSpeechAudioResult* chunk_out,
     int32_t* chunk_index_out, bool* is_final_out, char** error_msg);

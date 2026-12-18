@@ -20,6 +20,7 @@ package(default_visibility = ["//mediapipe/tasks:internal"])
 licenses(["notice"])
 
 TEXT_SUMMARIZER_DEPS = [
+    "@com_google_absl//absl/base:core_headers",
     "@com_google_absl//absl/log:absl_check",
     "@com_google_absl//absl/status",
     "@com_google_absl//absl/status:status_macros",
@@ -27,6 +28,7 @@ TEXT_SUMMARIZER_DEPS = [
     "//mediapipe/framework/port:status",
     "//mediapipe/tasks/c/core:base_options",
     "//mediapipe/tasks/c/core:base_options_converter",
+    "//mediapipe/tasks/c/core:common",
     "//mediapipe/tasks/c/core:mp_status",
     "//mediapipe/tasks/c/core:mp_status_converter",
     "//mediapipe/tasks/cc/text/text_summarizer:text_summarizer",

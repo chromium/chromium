@@ -19,15 +19,8 @@ limitations under the License.
 #include "mediapipe/tasks/c/components/containers/embedding_result.h"
 #include "mediapipe/tasks/c/components/processors/embedder_options.h"
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -83,6 +76,10 @@ struct MpTextEmbedderOptions {
   // Options for configuring the embedder behavior, such as l2_normalize
   // and quantize.
   struct MpEmbedderOptions embedder_options;
+
+  // Optional path to an external SentencePiece tokenizer model file (null or
+  // empty when using a `.task` bundle or a `.tflite` with embedded metadata).
+  const char* sentence_piece_model_path;
 };
 
 // Creates a TextEmbedder from the provided `options`.
@@ -120,6 +117,8 @@ MpTextEmbedderEmbed(MpTextEmbedderPtr embedder, const char* utf8_str,
 MP_EXPORT void MpTextEmbedderCloseResult(MpTextEmbedderResult* result);
 
 // Shuts down the TextEmbedder when all the work is done. Frees all memory.
+// `embedder` is freed and must not be used anymore, even if an error is
+// returned.
 //
 // To obtain a detailed error, `error_msg` must be non-null pointer to a
 // `char*`, which will be populated with a newly-allocated error message upon

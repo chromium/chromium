@@ -1,4 +1,4 @@
-// Copyright 2019 The MediaPipe Authors.
+// Copyright 2026 The MediaPipe Authors.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -12,18 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef MEDIAPIPE_DEPS_SOURCE_LOCATION_H_
-#define MEDIAPIPE_DEPS_SOURCE_LOCATION_H_
+#ifndef MEDIAPIPE_GPU_WEBGPU_WEBGPU_CHECK_INTERNAL_H_
+#define MEDIAPIPE_GPU_WEBGPU_WEBGPU_CHECK_INTERNAL_H_
 
-#include "absl/types/source_location.h"  // from @com_google_absl
+namespace mediapipe::internal {
 
-namespace mediapipe {
+// Updates native WebGPU availability state. Intended only for
+// WebGpuDeviceRegistration; no-op under __EMSCRIPTEN__ (where
+// IsWebGpuAvailable() inspects Module['preinitializedWebGPUDevice']).
+// Thread-safe.
+void SetWebGpuAvailable(bool available);
 
-using source_location = absl::SourceLocation;
+}  // namespace mediapipe::internal
 
-}  // namespace mediapipe
-
-// If a function takes a source_location parameter, pass this as the argument.
-#define MEDIAPIPE_LOC absl::SourceLocation::current()
-
-#endif  // MEDIAPIPE_DEPS_SOURCE_LOCATION_H_
+#endif  // MEDIAPIPE_GPU_WEBGPU_WEBGPU_CHECK_INTERNAL_H_

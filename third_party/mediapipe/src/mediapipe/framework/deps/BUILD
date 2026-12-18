@@ -62,12 +62,6 @@ cc_library(
 )
 
 cc_library(
-    name = "cleanup",
-    hdrs = ["cleanup.h"],
-    deps = ["@com_google_absl//absl/base:core_headers"],
-)
-
-cc_library(
     name = "clock",
     srcs = [
         "clock.cc",
@@ -170,27 +164,8 @@ cc_library(
     ],
     visibility = ["//visibility:public"],
     deps = [
-        "//mediapipe/framework/port",
-        "//mediapipe/framework/port:integral_types",
-        "@com_google_absl//absl/base:core_headers",
         "@com_google_absl//absl/log:absl_check",
         "@com_google_absl//absl/log:absl_log",
-    ],
-)
-
-cc_library(
-    name = "endian",
-    hdrs = ["endian.h"],
-    deps = ["@com_google_absl//absl/base:config"],
-)
-
-cc_test(
-    name = "endian_test",
-    srcs = ["endian_test.cc"],
-    deps = [
-        ":endian",
-        "//mediapipe/framework/port:gtest_main",
-        "@com_google_absl//absl/base:config",
     ],
 )
 
@@ -208,10 +183,7 @@ cc_library(
 
     # Use this library through "mediapipe/framework/port:map_util".
     visibility = ["//mediapipe/framework/port:__pkg__"],
-    deps = [
-        "//mediapipe/framework/port:logging",
-        "@com_google_absl//absl/log:absl_check",
-    ],
+    deps = ["@com_google_absl//absl/log:absl_check"],
 )
 
 cc_library(
@@ -231,14 +203,8 @@ cc_library(
     hdrs = ["numbers.h"],
     visibility = ["//mediapipe/framework/port:__pkg__"],
     deps = [
-        "//mediapipe/framework/port:integral_types",
         "@com_google_absl//absl/strings",
     ],
-)
-
-cc_library(
-    name = "no_destructor",
-    hdrs = ["no_destructor.h"],
 )
 
 cc_library(
@@ -291,7 +257,10 @@ cc_library(
     ],
     deps = [
         ":registration_token",
+        "//mediapipe/framework:port",
+        "//mediapipe/framework/tool:type_util",
         "@com_google_absl//absl/base:core_headers",
+        "@com_google_absl//absl/base:no_destructor",
         "@com_google_absl//absl/container:flat_hash_map",
         "@com_google_absl//absl/container:flat_hash_set",
         "@com_google_absl//absl/log:absl_check",
@@ -311,18 +280,8 @@ cc_library(
     # Use this library through "mediapipe/framework/port:singleton".
     visibility = ["//mediapipe/framework/port:__pkg__"],
     deps = [
+        "@com_google_absl//absl/base:core_headers",
         "@com_google_absl//absl/synchronization",
-    ],
-)
-
-cc_library(
-    name = "source_location",
-    hdrs = ["source_location.h"],
-
-    # Use this library through "mediapipe/framework/port:source_location".
-    visibility = ["//mediapipe/framework/port:__pkg__"],
-    deps = [
-        "@com_google_absl//absl/types:source_location",
     ],
 )
 
@@ -353,14 +312,6 @@ cc_library(
         "@com_google_absl//absl/strings:string_view",
         "@com_google_googletest//:gtest",
     ],
-)
-
-cc_library(
-    name = "requires",
-    hdrs = ["requires.h"],
-
-    # Use this library through "mediapipe/framework/port:requires".
-    visibility = ["//mediapipe/framework/port:__pkg__"],
 )
 
 cc_library(
@@ -443,6 +394,15 @@ cc_test(
 )
 
 cc_test(
+    name = "numbers_test",
+    srcs = ["numbers_test.cc"],
+    deps = [
+        ":numbers",
+        "//mediapipe/framework/port:gtest_main",
+    ],
+)
+
+cc_test(
     name = "registration_token_test",
     srcs = ["registration_token_test.cc"],
     linkstatic = 1,
@@ -461,7 +421,6 @@ cc_test(
     deps = [
         ":intops",
         "//mediapipe/framework/port:gtest_main",
-        "@com_google_absl//absl/base:core_headers",
     ],
 )
 
@@ -498,6 +457,7 @@ cc_test(
     srcs = ["threadpool_test.cc"],
     linkstatic = 1,
     deps = [
+        ":thread_options",
         ":threadpool",
         "//mediapipe/framework/port:gtest_main",
         "@com_google_absl//absl/synchronization",

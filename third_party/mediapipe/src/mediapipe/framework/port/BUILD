@@ -401,7 +401,6 @@ cc_library(
     ],
     deps = [
         "//mediapipe/framework:port",
-        "//mediapipe/framework/deps:source_location",
         "@com_google_absl//absl/types:source_location",
     ],
 )
@@ -493,7 +492,7 @@ cc_library(
 cc_library(
     name = "requires",
     hdrs = ["requires.h"],
-    deps = ["//mediapipe/framework/deps:requires"],
+    visibility = ["//mediapipe:__subpackages__"],
 )
 
 cc_library(

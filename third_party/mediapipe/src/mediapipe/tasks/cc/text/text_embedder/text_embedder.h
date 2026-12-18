@@ -26,7 +26,6 @@ limitations under the License.
 #include "mediapipe/tasks/cc/components/containers/embedding_result.h"
 #include "mediapipe/tasks/cc/components/processors/embedder_options.h"
 #include "mediapipe/tasks/cc/core/base_options.h"
-#include "mediapipe/tasks/cc/core/base_task_api.h"
 #include "mediapipe/tasks/cc/core/embedding_provider.h"
 #include "mediapipe/tasks/cc/text/text_embedder/text_embedder_executor.h"
 
@@ -45,6 +44,10 @@ struct TextEmbedderOptions {
   // Options for configuring the embedder behavior, such as L2-normalization or
   // scalar-quantization.
   components::processors::EmbedderOptions embedder_options;
+
+  // Optional path to an external SentencePiece tokenizer model file (for models
+  // without TFLite Model Metadata when not packaged as a `.task` zip bundle).
+  std::optional<std::string> sentence_piece_model_path = std::nullopt;
 };
 
 // The embedding task type, used to format input text.
@@ -119,13 +122,15 @@ struct TextFormatContext {
 //      to the `N` dimensions of the returned feature vector and with shape
 //      `[1 x N]`.
 //    - input process units for a SentencePieceTokenizer in model metadata.
-class TextEmbedder : core::BaseTaskApi {
+class TextEmbedder {
  public:
-  using BaseTaskApi::BaseTaskApi;
+  TextEmbedder(const TextEmbedder&) = delete;
+  TextEmbedder& operator=(const TextEmbedder&) = delete;
 
   // Creates a TextEmbedder from the provided `options`. A non-default
   // OpResolver can be specified in the BaseOptions in order to support custom
-  // Ops or specify a subset of built-in Ops.
+  // Ops or specify a subset of built-in Ops. Only the CPU delegate is
+  // supported; any other delegate returns an InvalidArgument error.
   static absl::StatusOr<std::unique_ptr<TextEmbedder>> Create(
       std::unique_ptr<TextEmbedderOptions> options);
 
@@ -161,6 +166,9 @@ class TextEmbedder : core::BaseTaskApi {
       const components::containers::Embedding& v);
 
  private:
+  // Use Create() to get an instance.
+  explicit TextEmbedder(std::unique_ptr<TextEmbedderExecutor> executor);
+
   std::unique_ptr<TextEmbedderExecutor> executor_;
 };
 

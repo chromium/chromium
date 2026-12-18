@@ -19,15 +19,8 @@ limitations under the License.
 #include "mediapipe/tasks/c/components/containers/classification_result.h"
 #include "mediapipe/tasks/c/components/processors/classifier_options.h"
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -73,6 +66,8 @@ MP_EXPORT MpStatus MpTextClassifierClassify(MpTextClassifierPtr classifier,
 MP_EXPORT void MpTextClassifierCloseResult(MpTextClassifierResult* result);
 
 // Shuts down the TextClassifier when all the work is done. Frees all memory.
+// `classifier` is freed and must not be used anymore, even if an error is
+// returned.
 //
 // To obtain a detailed error, error_msg must be non-null pointer to a char*,
 // which will be populated with a newly-allocated error message upon failure.

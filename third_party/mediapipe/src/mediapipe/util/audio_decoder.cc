@@ -15,22 +15,29 @@
 #include "mediapipe/util/audio_decoder.h"
 
 #include <algorithm>
+#include <cerrno>
+#include <cmath>
 #include <cstdint>  // required by avutil.h
 #include <cstdlib>
+#include <cstring>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "Eigen/Core"                   // from @eigen
+#include "absl/cleanup/cleanup.h"       // from @com_google_absl
+#include "absl/flags/flag.h"            // from @com_google_absl
 #include "absl/log/absl_check.h"        // from @com_google_absl
 #include "absl/log/absl_log.h"          // from @com_google_absl
 #include "absl/status/status.h"         // from @com_google_absl
 #include "absl/status/status_macros.h"  // from @com_google_absl
-#include "absl/strings/numbers.h"       // from @com_google_absl
 #include "absl/strings/str_cat.h"       // from @com_google_absl
 #include "absl/strings/substitute.h"    // from @com_google_absl
 #include "absl/time/time.h"             // from @com_google_absl
-#include "mediapipe/framework/deps/cleanup.h"
 #include "mediapipe/framework/formats/matrix.h"
+#include "mediapipe/framework/packet.h"
 #include "mediapipe/framework/port/map_util.h"
 #include "mediapipe/framework/port/ret_check.h"
 #include "mediapipe/framework/tool/status_util.h"
@@ -144,9 +151,7 @@ std::string AvErrorToString(int error) {
     case AVERROR_OUTPUT_CHANGED:
       return "AVERROR_OUTPUT_CHANGED - Output changed between calls.";
     default:
-      // FALLTHRU
-      {
-      }
+      break;  // Fall back to av_strerror() below.
   }
 
   char buf[AV_ERROR_MAX_STRING_SIZE];
@@ -651,13 +656,13 @@ absl::Status AudioDecoder::Initialize(
     ++options_index;
   }
 
-  Cleanup<std::function<void()>> decoder_closer([this]() {
+  absl::Cleanup decoder_closer = [this]() {
     absl::Status status = Close();
     if (!status.ok()) {
       ABSL_LOG(ERROR) << "Encountered error while closing media file: "
                       << status.message();
     }
-  });
+  };
 
   avformat_ctx_ = avformat_alloc_context();
   if (avformat_open_input(&avformat_ctx_, input_file.c_str(), NULL, NULL) < 0) {
@@ -726,7 +731,7 @@ absl::Status AudioDecoder::Initialize(
   }
   is_first_packet_.resize(avformat_ctx_->nb_streams, true);
 
-  decoder_closer.release();
+  std::move(decoder_closer).Cancel();
   return absl::OkStatus();
 }
 

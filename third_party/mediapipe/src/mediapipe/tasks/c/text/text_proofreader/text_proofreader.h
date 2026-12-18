@@ -18,15 +18,8 @@ limitations under the License.
 #include <stdbool.h>
 
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -177,6 +170,18 @@ MP_EXPORT MpStatus MpTextProofreaderProofread(
 MP_EXPORT MpStatus MpTextProofreaderProofreadStreaming(
     MpTextProofreaderPtr proofreader, const char* input_text,
     MpTextProofreaderCallback callback, void* user_data, char** error_msg);
+
+// Cancels the active proofreading streaming session, if any.
+// This function only requests cancellation and does not wait for the active
+// stream callback to finish. Calling this when no streaming proofreading is
+// active is a no-op.
+//
+// To obtain a detailed error, `error_msg` must be a non-null pointer to a
+// `char*`, which will be populated with a newly-allocated error message upon
+// failure. It is the caller's responsibility to free the error message with
+// `MpErrorFree()`.
+MP_EXPORT MpStatus MpTextProofreaderCancel(MpTextProofreaderPtr proofreader,
+                                           char** error_msg);
 
 // Frees the result and its internal resources.
 MP_EXPORT void MpTextProofreaderCloseResult(

@@ -478,6 +478,9 @@ cc_library_with_tflite(
     local_defines = select({
         ":force_cpu_inference": ["MEDIAPIPE_FORCE_CPU_INFERENCE=1"],
         "//conditions:default": ["MEDIAPIPE_FORCE_CPU_INFERENCE=0"],
+    }) + select({
+        "//mediapipe/tasks:build_for_3p": ["BUILD_FOR_3P"],
+        "//conditions:default": [],
     }),
     tflite_deps = [
         ":inference_runner",
@@ -739,11 +742,20 @@ cc_library(
         "@com_google_absl//absl/status:statusor",
         "@com_google_absl//absl/time",
         "@com_google_absl//absl/types:optional",
+        "@litert//litert/c:litert_common",
+        "@litert//litert/cc:litert_macros",
         "@litert//litert/cc:litert_options",
+        "@litert//litert/tflite_support/op_resolver",
+        "@litert//tflite:mutable_op_resolver",
     ] + select({
-        "//mediapipe:apple": [
+        # Metal is only available when GPU support is compiled in: with
+        # --define=MEDIAPIPE_DISABLE_GPU=1, MEDIAPIPE_METAL_ENABLED is 0 and
+        # MPPMetalHelper does not build.
+        ":platform_apple_with_gpu": [
             "//mediapipe/gpu:MPPMetalHelper",
         ],
+        "//conditions:default": [],
+    }) + select({
         "//conditions:default": [],
     }) + select({
         "//mediapipe/gpu:disable_gpu": [],
@@ -770,13 +782,13 @@ cc_library(
         "//mediapipe/gpu:MPPMetalHelper",
         "//mediapipe/gpu:MPPMetalUtil",
         "//mediapipe/gpu:gpu_buffer",
-        "//mediapipe/objc:mediapipe_framework_ios",
         "//mediapipe/util/tflite:config",
         "@com_google_absl//absl/log:absl_log",
         "@com_google_absl//absl/memory",
         "@com_google_absl//absl/status",
         "@com_google_absl//absl/status:status_macros",
         "@com_google_absl//absl/strings:str_format",
+        "@com_google_absl//absl/strings:string_view",
         "@litert//tflite/delegates/gpu:metal_delegate",
         "@litert//tflite/delegates/gpu:metal_delegate_internal",
         "@litert//tflite/delegates/gpu/common:shape",
@@ -853,6 +865,12 @@ cc_library(
         ],
         "//conditions:default": [],
     }),
+    local_defines = select({
+        "//conditions:default": [],
+    }) + select({
+        "//mediapipe/tasks:build_for_3p": ["BUILD_FOR_3P"],
+        "//conditions:default": [],
+    }),
     deps = [
         ":inference_calculator_cc_proto",
         ":inference_calculator_interface",
@@ -890,6 +908,7 @@ cc_library(
         "@litert//litert/cc:litert_buffer_ref",
         "@litert//litert/cc:litert_common",
         "@litert//litert/cc:litert_compiled_model",
+        "@litert//litert/cc:litert_element_type",
         "@litert//litert/cc:litert_environment",
         "@litert//litert/cc:litert_environment_options",
         "@litert//litert/cc:litert_layout",
@@ -901,20 +920,24 @@ cc_library(
         "@litert//litert/cc:litert_tensor_buffer_requirements",
         "@litert//litert/cc:litert_tensor_buffer_types",
         "@litert//litert/cc/options:litert_cpu_options",
-        "@litert//litert/cc/options:litert_google_tensor_options",
         "@litert//litert/cc/options:litert_gpu_options",
         "@litert//litert/cc/options:litert_qualcomm_options",
     ] + select({
+        "//mediapipe/tasks:build_for_3p": [],
+        "//conditions:default": [
+            "@litert//litert/cc/options:litert_google_tensor_options",
+        ],
+    }) + select({
         "//mediapipe:android": [
             "//mediapipe/framework/formats:shared_fd",
             "//mediapipe/framework/formats:tensor_fd_finished_func",
             "//mediapipe/framework/formats:unique_fd",
             "//mediapipe/util:sync_wait",
         ],
-        "//mediapipe:apple": [
+        # See the comment on :inference_calculator_litert.
+        ":platform_apple_with_gpu": [
             "//mediapipe/gpu:MPPMetalHelper",
             "@litert//tflite/delegates/gpu/common:shape",
-            "@litert//tflite/delegates/gpu/metal:buffer_convert",
             "@litert//tflite/delegates/gpu/metal:metal_device",
         ],
         "//mediapipe/gpu/webgpu:use_webgpu": [
@@ -1377,7 +1400,6 @@ cc_library(
         ":platform_apple_with_gpu": [
             "//mediapipe/gpu:MPPMetalHelper",
             "//mediapipe/gpu:MPPMetalUtil",
-            "//mediapipe/objc:mediapipe_framework_ios",
         ],
         # This setting is needed to allow bazel to build all targets on Mac with GPU disabled
         ":platform_apple_without_gpu": [],
@@ -1483,6 +1505,30 @@ cc_library(
             "//mediapipe/gpu:gl_calculator_helper",
         ],
     }),
+)
+
+cc_test(
+    name = "tensors_to_detections_calculator_test",
+    srcs = ["tensors_to_detections_calculator_test.cc"],
+    deps = [
+        ":tensors_to_detections_calculator",
+        ":tensors_to_detections_calculator_cc_proto",
+        "//mediapipe/framework/api3:contract",
+        "//mediapipe/framework/api3:function_runner",
+        "//mediapipe/framework/api3:graph",
+        "//mediapipe/framework/api3:node",
+        "//mediapipe/framework/api3:packet",
+        "//mediapipe/framework/api3:stream",
+        "//mediapipe/framework/formats:detection_cc_proto",
+        "//mediapipe/framework/formats:location_data_cc_proto",
+        "//mediapipe/framework/formats:tensor",
+        "//mediapipe/framework/port:gtest_main",
+        "//mediapipe/framework/port:status_matchers",
+        "@com_google_absl//absl/log:absl_check",
+        "@com_google_absl//absl/status",
+        "@com_google_absl//absl/status:status_macros",
+        "@com_google_absl//absl/status:statusor",
+    ],
 )
 
 mediapipe_proto_library(
@@ -1887,6 +1933,7 @@ cc_test(
         "@com_google_absl//absl/log:absl_check",
         "@com_google_absl//absl/memory",
         "@com_google_absl//absl/status",
+        "@com_google_absl//absl/status:statusor",
         "@com_google_absl//absl/strings",
         "@com_google_absl//absl/strings:str_format",
         "@com_google_absl//absl/types:optional",
@@ -1977,6 +2024,7 @@ cc_library(
             ":image_to_tensor_converter",
             ":image_to_tensor_converter_gl_utils",
             ":image_to_tensor_utils",
+            "@com_google_absl//absl/log:absl_log",
             "@com_google_absl//absl/status",
             "@com_google_absl//absl/status:status_macros",
             "@com_google_absl//absl/strings",
@@ -1998,6 +2046,37 @@ cc_library(
             "@litert//tflite/delegates/gpu/gl:variable",
             "@litert//tflite/delegates/gpu/gl/converters:util",
         ],
+    }),
+)
+
+# Tests the Metal converter, see the file comment for what is (not) covered.
+mediapipe_cc_test(
+    name = "image_to_tensor_calculator_metal_test",
+    srcs = ["image_to_tensor_calculator_metal_test.cc"],
+    platforms = ["ios"],
+    deps = [
+        ":image_to_tensor_calculator",
+        ":image_to_tensor_calculator_cc_proto",
+        "//mediapipe/framework:calculator_framework",
+        "//mediapipe/framework:port",
+        "//mediapipe/framework/formats:image_frame",
+        "//mediapipe/framework/formats:rect_cc_proto",
+        "//mediapipe/framework/formats:tensor",
+        "//mediapipe/framework/port:gtest_main",
+        "//mediapipe/framework/port:ret_check",
+        "//mediapipe/framework/port:status_matchers",
+        "//mediapipe/framework/tool:sink",
+        "//mediapipe/gpu:gpu_buffer",
+        "//mediapipe/util:image_test_utils",
+        "@com_google_absl//absl/status",
+        "@com_google_absl//absl/status:status_macros",
+        "@com_google_absl//absl/status:statusor",
+    ] + select({
+        "//mediapipe:apple": [
+            "//mediapipe/objc:CFHolder",
+            "//mediapipe/objc:util",
+        ],
+        "//conditions:default": [],
     }),
 )
 
@@ -2076,10 +2155,12 @@ cc_library(
             "//mediapipe/framework/port:ret_check",
             "//mediapipe/gpu:MPPMetalHelper",
             "//mediapipe/gpu:gpu_buffer_format",
+            "@com_google_absl//absl/log:absl_log",
             "@com_google_absl//absl/status",
             "@com_google_absl//absl/status:status_macros",
             "@com_google_absl//absl/status:statusor",
             "@com_google_absl//absl/strings",
+            "@com_google_absl//absl/strings:string_view",
             "@litert//tflite/delegates/gpu/common:shape",
             "@litert//tflite/delegates/gpu/common:types",
         ],
@@ -2126,6 +2207,7 @@ cc_test(
     deps = [
         ":image_to_tensor_utils",
         "//mediapipe/framework/formats:rect_cc_proto",
+        "//mediapipe/framework/formats:tensor",
         "//mediapipe/framework/port:gtest_main",
         "//mediapipe/framework/port:parse_text_proto",
         "@com_google_absl//absl/status",

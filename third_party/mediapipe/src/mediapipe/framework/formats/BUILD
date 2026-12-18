@@ -145,17 +145,7 @@ cc_library(
         ":affine_transform_data_cc_proto",
         "//mediapipe/framework:port",
         "//mediapipe/framework:type_map",
-        "//mediapipe/framework/port:integral_types",
-        "//mediapipe/framework/port:logging",
         "//mediapipe/framework/port:point",
-        "//mediapipe/framework/port:ret_check",
-        "//mediapipe/framework/tool:status_util",
-        "@com_google_absl//absl/base:core_headers",
-        "@com_google_absl//absl/memory",
-        "@com_google_absl//absl/status",
-        "@com_google_absl//absl/status:statusor",
-        "@com_google_absl//absl/strings",
-        "@com_google_protobuf//:protobuf",
     ],
 )
 
@@ -268,6 +258,7 @@ cc_library(
         ":image_format_cc_proto",
         ":image_frame",
         "//mediapipe/framework/port:opencv_core",
+        "@com_google_absl//absl/log:absl_check",
     ],
 )
 
@@ -337,9 +328,11 @@ cc_test(
     name = "location_opencv_test",
     srcs = ["location_opencv_test.cc"],
     deps = [
+        ":location",
         ":location_opencv",
         "//mediapipe/framework/formats/annotation:rasterization_cc_proto",
         "//mediapipe/framework/port:gtest_main",
+        "//mediapipe/framework/port:opencv_core",
         "//mediapipe/framework/port:rectangle",
     ],
 )
@@ -413,9 +406,11 @@ cc_test(
     size = "small",
     srcs = ["image_frame_opencv_test.cc"],
     deps = [
+        ":image",
         ":image_format_cc_proto",
         ":image_frame",
         ":image_frame_opencv",
+        ":image_opencv",
         "//mediapipe/framework/port:gtest_main",
         "//mediapipe/framework/port:integral_types",
         "//mediapipe/framework/port:logging",
@@ -541,6 +536,7 @@ cc_library(
     deps = [
         ":image",
         ":image_format_cc_proto",
+        ":image_frame_opencv",
         "//mediapipe/framework/port:logging",
         "//mediapipe/framework/port:opencv_core",
         "@com_google_absl//absl/log:absl_check",
@@ -626,11 +622,11 @@ cc_library(
     deps = [
         "//mediapipe/framework:memory_manager",
         "//mediapipe/framework:port",
-        "//mediapipe/framework/deps:no_destructor",
         "//mediapipe/framework/port:aligned_malloc_and_free",
         "//mediapipe/framework/port:ret_check",
         "//mediapipe/gpu/webgpu:webgpu_check",
         "@com_google_absl//absl/base:core_headers",
+        "@com_google_absl//absl/base:no_destructor",
         "@com_google_absl//absl/container:flat_hash_map",
         "@com_google_absl//absl/container:flat_hash_set",
         "@com_google_absl//absl/functional:any_invocable",
@@ -673,6 +669,7 @@ cc_library(
         "//conditions:default": [
             "//mediapipe/gpu:gl_base",
             "//mediapipe/gpu:gl_context",
+            "//mediapipe/gpu:gpu_buffer_format",
         ],
     }),
 )
@@ -705,9 +702,7 @@ cc_test(
         "//mediapipe/framework/port:gtest_main",
     ] + select({
         "//conditions:default": [
-            "//mediapipe/gpu:gl_calculator_helper",
             "//mediapipe/gpu:gl_context",
-            "//mediapipe/gpu:gpu_buffer_format",
         ],
         "//mediapipe/gpu:disable_gpu": [],
     }),

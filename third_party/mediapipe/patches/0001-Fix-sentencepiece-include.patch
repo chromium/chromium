@@ -5,19 +5,23 @@ Subject: [PATCH] Fix sentencepiece include.
 
 Change-Id: I889974f0ee47e53d5302f688e88df803bd11861c
 ---
- .../tasks/cc/text/tokenizers/sentencepiece_tokenizer.h          | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+ .../tasks/cc/text/tokenizers/sentencepiece_tokenizer.h          | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
 
 diff --git a/src/mediapipe/tasks/cc/text/tokenizers/sentencepiece_tokenizer.h b/src/mediapipe/tasks/cc/text/tokenizers/sentencepiece_tokenizer.h
-index b737fd9bb5f8..a204aa76be21 100644
+index 6f08fb9f67c75..c425ee09cfbb6 100644
 --- a/src/mediapipe/tasks/cc/text/tokenizers/sentencepiece_tokenizer.h
 +++ b/src/mediapipe/tasks/cc/text/tokenizers/sentencepiece_tokenizer.h
-@@ -25,7 +25,7 @@
+@@ -31,9 +31,9 @@ limitations under the License.
  #include "absl/strings/string_view.h"  // from @com_google_absl
  #include "mediapipe/framework/port/logging.h"
  #include "mediapipe/tasks/cc/text/tokenizers/tokenizer.h"
--#include "sentencepiece/src/sentencepiece_processor.h"  // from @com_google_sentencepiece
-+#include "src/sentencepiece_processor.h"  // from @com_google_sentencepiece
+-#include "sentencepiece/lite/sentencepiece_lite.h"  // from @com_google_sentencepiece
+-#include "sentencepiece/lite/sentencepiece_model_converters.h"  // from @com_google_sentencepiece
+-#include "sentencepiece/src/sentencepiece_model.pb.h"  // from @com_google_sentencepiece
++#include "lite/sentencepiece_lite.h"  // from @com_google_sentencepiece
++#include "lite/sentencepiece_model_converters.h"  // from @com_google_sentencepiece
++#include "sentencepiece_model.pb.h"  // from @com_google_sentencepiece
  
  namespace mediapipe {
  namespace tasks {

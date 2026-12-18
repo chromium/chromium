@@ -40,7 +40,6 @@
 #include "absl/synchronization/mutex.h"     // from @com_google_absl
 #include "google/protobuf/message.h"
 #include "google/protobuf/message_lite.h"
-#include "mediapipe/framework/deps/no_destructor.h"
 #include "mediapipe/framework/deps/registration.h"
 #include "mediapipe/framework/port.h"
 #include "mediapipe/framework/port/logging.h"
@@ -514,7 +513,17 @@ ConvertToVectorOfProtoMessageLitePtrs(const T* data,
 // This registry is used to create Holders of the right concrete C++ type given
 // a proto type string (which is used as the registration key).
 class MessageHolderRegistry
-    : public GlobalFactoryRegistry<std::unique_ptr<HolderBase>> {};
+    : public GlobalFactoryRegistry<std::unique_ptr<HolderBase>> {
+ public:
+  // Holder<T> may be instantiated independently across multiple dynamic
+  // libraries with hidden visibility, so duplicate message type registrations
+  // are treated as idempotent rather than fatal.
+  static RegistrationToken Register(
+      absl::string_view name,
+      typename FunctionRegistry<std::unique_ptr<HolderBase>>::Function func) {
+    return RegisterIfAbsent(name, std::move(func));
+  }
+};
 
 template <typename T>
 struct is_concrete_proto_t

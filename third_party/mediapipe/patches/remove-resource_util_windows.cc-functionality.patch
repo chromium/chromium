@@ -4,14 +4,14 @@ Date: Wed, 22 Jan 2025 16:22:53 +0000
 Subject: [PATCH] commit
 
 ---
- .../mediapipe/util/resource_util_windows.cc   | 63 +------------------
- 1 file changed, 3 insertions(+), 60 deletions(-)
+ .../mediapipe/util/resource_util_windows.cc   | 65 ++------------------
+ 1 file changed, 3 insertions(+), 62 deletions(-)
 
 diff --git a/src/mediapipe/util/resource_util_windows.cc b/src/mediapipe/util/resource_util_windows.cc
-index e28094eef367d..5e3b202379bf2 100644
+index e02bbdcd25c63..5b303244ab691 100644
 --- a/src/mediapipe/util/resource_util_windows.cc
 +++ b/src/mediapipe/util/resource_util_windows.cc
-@@ -12,80 +12,23 @@
+@@ -12,82 +12,23 @@
  // See the License for the specific language governing permissions and
  // limitations under the License.
  
@@ -75,13 +75,15 @@ index e28094eef367d..5e3b202379bf2 100644
  
  }  // namespace internal
  
- absl::StatusOr<std::string> PathToResourceAsFile(const std::string& path,
+ absl::StatusOr<std::string> PathToResourceAsFile(absl::string_view path,
                                                   bool /*shadow_copy*/) {
--  std::string qualified_path = path;
--  if (absl::StartsWith(qualified_path, "./")) {
--    qualified_path = "mediapipe" + qualified_path.substr(1);
--  } else if (path[0] != '/') {
--    qualified_path = "mediapipe/" + qualified_path;
+-  std::string qualified_path;
+-  if (absl::StartsWith(path, "./")) {
+-    qualified_path = absl::StrCat("mediapipe", path.substr(1));
+-  } else if (!absl::StartsWith(path, "/")) {
+-    qualified_path = absl::StrCat("mediapipe/", path);
+-  } else {
+-    qualified_path = std::string(path);
 -  }
 -
 -  // Try to load the file from bazel-bin. If it does not exist, fall back to the

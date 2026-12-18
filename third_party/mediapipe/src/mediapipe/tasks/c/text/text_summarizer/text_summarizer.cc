@@ -20,6 +20,7 @@ limitations under the License.
 #include <string>
 #include <utility>
 
+#include "absl/base/attributes.h"       // from @com_google_absl
 #include "absl/log/absl_check.h"        // from @com_google_absl
 #include "absl/status/status.h"         // from @com_google_absl
 #include "absl/status/status_macros.h"  // from @com_google_absl
@@ -61,6 +62,12 @@ ConvertCModeToCppMode(enum MpTextSummarizerMode c_mode) {
       // modes.
       return CppMode::KEYPOINTS;
   }
+}
+
+template <typename Callback, typename... Args>
+ABSL_ATTRIBUTE_NO_SANITIZE_CFI auto InvokeCallback(Callback callback,
+                                                   Args... args) {
+  return callback(args...);
 }
 
 }  // namespace
@@ -134,16 +141,25 @@ absl::Status CppTextSummarizerSummarizeStreaming(
                       absl::StatusOr<TextSummarizerStreamResult> result_or) {
         if (!result_or.ok()) {
           std::string error_str = result_or.status().ToString();
-          callback(user_data, nullptr, error_str.c_str());
+          InvokeCallback(callback, user_data, nullptr, error_str.c_str());
         } else {
           const auto& result = result_or.value();
           MpTextSummarizerStreamResult c_result;
           c_result.chunk = const_cast<char*>(
               result.chunk.empty() ? nullptr : result.chunk.c_str());
           c_result.done = result.done;
-          callback(user_data, &c_result, nullptr);
+          InvokeCallback(callback, user_data, &c_result, nullptr);
         }
       });
+}
+
+absl::Status CppTextSummarizerCancel(MpTextSummarizerPtr summarizer) {
+  if (!summarizer) {
+    return absl::InvalidArgumentError(
+        "Failed to cancel: Summarizer must not be null.");
+  }
+  TextSummarizer* cpp_summarizer = GetCppSummarizer(summarizer);
+  return cpp_summarizer->Cancel();
 }
 
 void CppTextSummarizerCloseResult(MpTextSummarizerResult* result) {
@@ -161,9 +177,11 @@ absl::Status CppTextSummarizerClose(MpTextSummarizerPtr summarizer) {
     return absl::OkStatus();
   }
   TextSummarizer* cpp_summarizer = GetCppSummarizer(summarizer);
-  ABSL_RETURN_IF_ERROR(cpp_summarizer->Close());
+  absl::Status status = cpp_summarizer->Close();
+  // The summarizer is freed even if it fails to close, like the other tasks of
+  // the C API: the handle is never valid after this function returns.
   delete summarizer;
-  return absl::OkStatus();
+  return status;
 }
 
 }  // namespace mediapipe::tasks::c::text::text_summarizer
@@ -194,6 +212,14 @@ MP_EXPORT MpStatus MpTextSummarizerSummarizeStreaming(
   auto status = mediapipe::tasks::c::text::text_summarizer::
       CppTextSummarizerSummarizeStreaming(summarizer, input_text, callback,
                                           user_data);
+  return mediapipe::tasks::c::core::HandleStatus(status, error_msg);
+}
+
+MP_EXPORT MpStatus MpTextSummarizerCancel(MpTextSummarizerPtr summarizer,
+                                          char** error_msg) {
+  auto status =
+      mediapipe::tasks::c::text::text_summarizer::CppTextSummarizerCancel(
+          summarizer);
   return mediapipe::tasks::c::core::HandleStatus(status, error_msg);
 }
 

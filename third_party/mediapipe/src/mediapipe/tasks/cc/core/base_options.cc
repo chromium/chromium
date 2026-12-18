@@ -33,6 +33,7 @@ limitations under the License.
 
 #include "absl/log/absl_log.h"  // from @com_google_absl
 #include "mediapipe/calculators/tensor/inference_calculator.pb.h"
+#include "mediapipe/tasks/cc/core/host_environment.h"
 #include "mediapipe/tasks/cc/core/proto/acceleration.pb.h"
 #include "mediapipe/tasks/cc/core/proto/base_options.pb.h"
 #include "mediapipe/tasks/cc/core/proto/external_file.pb.h"
@@ -104,12 +105,27 @@ BaseOptions::GpuOptions::Backend ConvertProtoToGpuBackend(
   return BaseOptions::GpuOptions::Backend::AUTOMATIC;
 }
 
+bool ShouldUseDesktopWebGpuDefaults(
+    [[maybe_unused]] HostEnvironment host_environment) {
+#if defined(_WIN32)
+  return true;
+#elif defined(__linux__) && !defined(__ANDROID__)
+  return host_environment == HostEnvironment::HOST_ENVIRONMENT_PYTHON;
+#else
+  return false;
+#endif
+}
+
 }  // namespace
 
 proto::Acceleration ConvertDelegateOptionsToAccelerationProto(
     const BaseOptions::CpuOptions& options) {
   proto::Acceleration acceleration_proto = proto::Acceleration();
   acceleration_proto.mutable_tflite();
+  if (options.use_xnnpack) {
+    acceleration_proto.clear_tflite();
+    acceleration_proto.mutable_xnnpack()->set_num_threads(options.num_threads);
+  }
   return acceleration_proto;
 }
 
@@ -134,6 +150,12 @@ proto::Acceleration ConvertLiteRtDelegateOptionsToAccelerationProto(
     const BaseOptions::CpuOptions& options) {
   proto::Acceleration acceleration_proto;
   auto* cpu = acceleration_proto.mutable_litert()->mutable_cpu();
+  if (options.num_threads > 0) {
+    cpu->set_num_threads(options.num_threads);
+  }
+  if (options.use_xnnpack) {
+    cpu->mutable_xnnpack();
+  }
   return acceleration_proto;
 }
 
@@ -270,6 +292,33 @@ proto::BaseOptions ConvertBaseOptionsToProto(BaseOptions* base_options,
         // GPU delegate, which partial-delegates silently.
         SetLiteRtDelegateOptionsOrDie<BaseOptions::GpuOptions>(
             base_options, base_options_proto);
+        if (ShouldUseDesktopWebGpuDefaults(base_options->host_environment)) {
+          // TODO: Remove once LiteRT WebGPU FP16 vision accuracy
+          // is fixed. On desktop Linux Python and on Windows (Python and C
+          // API), MediaPipe links ml_drift_webgpu_accelerator, where default
+          // FP16 execution hits accuracy regressions on vision models. Default
+          // to FP32 unless the caller explicitly requested a precision or a
+          // non-WebGPU backend.
+          auto* gpu = base_options_proto.mutable_acceleration()
+                          ->mutable_litert()
+                          ->mutable_gpu();
+          if (gpu->precision() == ProtoGpu::DEFAULT &&
+              (gpu->backend() == ProtoGpu::AUTOMATIC ||
+               gpu->backend() == ProtoGpu::WEBGPU)) {
+            gpu->set_precision(ProtoGpu::FP32);
+          }
+          // TODO: Remove once the LiteRT WebGPU delegate works
+          // with a GPU environment created from EGL options, or once
+          // libmediapipe links an OpenCL-capable accelerator on desktop
+          // (AUTOMATIC must then be left to the accelerator). On desktop Linux
+          // Python and on Windows, MediaPipe only links
+          // ml_drift_webgpu_accelerator, so AUTOMATIC already resolves to
+          // WebGPU. Say so explicitly so the LiteRT inference runner routes
+          // directly to WebGPU without attempting EGL sharing.
+          if (gpu->backend() == ProtoGpu::AUTOMATIC) {
+            gpu->set_backend(ProtoGpu::WEBGPU);
+          }
+        }
       } else {
         base_options_proto.mutable_acceleration()
             ->mutable_gpu()
@@ -333,6 +382,14 @@ BaseOptions ConvertProtoToBaseOptions(proto::BaseOptions&& base_options_proto) {
       base_options.delegate_options = std::move(gpu_options);
     } else if (acceleration.has_xnnpack() || acceleration.has_tflite()) {
       base_options.delegate = BaseOptions::Delegate::CPU;
+      BaseOptions::CpuOptions cpu_options;
+      if (acceleration.has_xnnpack()) {
+        cpu_options.use_xnnpack = true;
+        if (acceleration.xnnpack().has_num_threads()) {
+          cpu_options.num_threads = acceleration.xnnpack().num_threads();
+        }
+        base_options.delegate_options = std::move(cpu_options);
+      }
     } else if (acceleration.has_nnapi()) {
       base_options.delegate = BaseOptions::Delegate::EDGETPU_NNAPI;
     } else if (acceleration.has_litert()) {
@@ -374,6 +431,16 @@ BaseOptions ConvertProtoToBaseOptions(proto::BaseOptions&& base_options_proto) {
         base_options.delegate_options = std::move(gpu_options);
       } else {
         base_options.delegate = BaseOptions::Delegate::CPU;
+        if (litert.has_cpu()) {
+          BaseOptions::CpuOptions cpu_options;
+          if (litert.cpu().has_num_threads()) {
+            cpu_options.num_threads = litert.cpu().num_threads();
+          }
+          if (litert.cpu().has_xnnpack()) {
+            cpu_options.use_xnnpack = true;
+          }
+          base_options.delegate_options = std::move(cpu_options);
+        }
       }
     }
   }

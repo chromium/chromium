@@ -1,9 +1,9 @@
 upstream {
-  commit: "51dbb36fe1b4037b64bc90a44f60432b7d55fc85"
+  commit: "303f527549158681a599fe48c57eda31d2731483"
   artifacts {
     git {
       repository: "https://github.com/google/mediapipe"
-      commit: "51dbb36fe1b4037b64bc90a44f60432b7d55fc85"
+      commit: "303f527549158681a599fe48c57eda31d2731483"
     }
   }
 }
@@ -12,4 +12,10 @@ stages {
     patch { copybara {} }
   }
   publish { git {} }
+}
+latest {
+  git {
+    repository: "https://github.com/google/mediapipe"
+    branch: "HEAD"
+  }
 }

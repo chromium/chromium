@@ -10,41 +10,49 @@ let package = Package(
     products: [
         .library(
             name: "MediaPipeTasksCommon",
-            targets: ["MediaPipeTasksCommon"]
+            targets: [
+                "MediaPipeTasksCommonBinary",
+                "MediaPipeTasksLinker",
+            ]
         ),
         .library(
             name: "MediaPipeTasksVision",
             targets: [
                 "MediaPipeTasksVision",
-                "MediaPipeTasksCommon",
+                "MediaPipeTasksCommonBinary",
+                "MediaPipeTasksLinker",
             ]
         ),
         .library(
             name: "MediaPipeTasksText",
             targets: [
                 "MediaPipeTasksText",
-                "MediaPipeTasksCommon",
+                "MediaPipeTasksCommonBinary",
+                "MediaPipeTasksLinker",
             ]
         ),
         .library(
             name: "MediaPipeTasksAudio",
             targets: [
                 "MediaPipeTasksAudio",
-                "MediaPipeTasksCommon",
+                "MediaPipeTasksCommonBinary",
+                "MediaPipeTasksLinker",
             ]
         ),
         .library(
             name: "MediaPipeTasksRetrieval",
             targets: [
                 "MediaPipeTasksRetrieval",
-                "MediaPipeTasksCommon",
+                "MediaPipeTasksCommonBinary",
+                "MediaPipeTasksLinker",
             ]
         ),
         .library(
             name: "MediaPipeTasksDecision",
             targets: [
                 "MediaPipeTasksDecision",
-                "MediaPipeTasksCommon",
+                "MediaPipeTasksCommonBinary",
+                "MediaPipeTasksLinker",
             ]
         ),
     ],
@@ -52,64 +60,46 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "MediaPipeTasksCommonBinary",
-            url: "https://dl.google.com/cpdc/20261102-135238/MediaPipeTasksCommon-1.2.2.xcframework.zip",
-            checksum: "3ed9b3dab1008549c60cfe994a7601a3aa5f45e84dc4542c7996d840230bb47a"
-        ),
-        .binaryTarget(
-            name: "MediaPipeTaskGraphsBinary",
-            url: "https://dl.google.com/cpdc/20261102-135238/MediaPipeTaskGraphs-1.2.2.xcframework.zip",
-            checksum: "eaf541888b07d5e748d93c9d1d76ee3d2418281b0bd38973d1818fb2805c4723"
+            url: "https://dl.google.com/cpdc/20261202-152103/MediaPipeTasksCommon-1.3.0.xcframework.zip",
+            checksum: "a60b7c89a32e8abfda9f0872dc9123c6f1553c9f2f428a7907783f046ffc563a"
         ),
         .binaryTarget(
             name: "MediaPipeTasksVision",
-            url: "https://dl.google.com/cpdc/20261102-135238/MediaPipeTasksVision-1.2.2.xcframework.zip",
-            checksum: "6432a8780c5147211181039b3f9e4e1925b405e0460d43665a5510d0a941b554"
+            url: "https://dl.google.com/cpdc/20261202-152103/MediaPipeTasksVision-1.3.0.xcframework.zip",
+            checksum: "d93cb1dfb570fb9dc5ee339825ab2f5f06013ab9d7e0b87efb4ae0c4084e2888"
         ),
         .binaryTarget(
             name: "MediaPipeTasksText",
-            url: "https://dl.google.com/cpdc/20261102-135238/MediaPipeTasksText-1.2.2.xcframework.zip",
-            checksum: "9a05a58ab2e4674c60747ef420eee4f71bc4bb2582d7dbfc765acc1ca5da8923"
+            url: "https://dl.google.com/cpdc/20261202-152103/MediaPipeTasksText-1.3.0.xcframework.zip",
+            checksum: "312eeb54b59e2d687f7fbff8afaada9d5410e41b3a617ed9fa92dd1be1e94687"
         ),
         .binaryTarget(
             name: "MediaPipeTasksAudio",
-            url: "https://dl.google.com/cpdc/20261102-135238/MediaPipeTasksAudio-1.2.2.xcframework.zip",
-            checksum: "e778f494c79dfe7d7dd2668d4405a2a29d4fae38ed88c29f24b3ae8ea916f603"
+            url: "https://dl.google.com/cpdc/20261202-152103/MediaPipeTasksAudio-1.3.0.xcframework.zip",
+            checksum: "cd80ed33773236eb3ff54a26bb50d9342ce7a020971034a4a21cc6f43a9ff282"
         ),
         .binaryTarget(
             name: "MediaPipeTasksRetrieval",
-            url: "https://dl.google.com/cpdc/20261102-135238/MediaPipeTasksRetrieval-1.2.2.xcframework.zip",
-            checksum: "27d7a20be92b58c5214aec2198f3f334de2504667e003f9fdde2bb5988cbe3f1"
+            url: "https://dl.google.com/cpdc/20261202-152103/MediaPipeTasksRetrieval-1.3.0.xcframework.zip",
+            checksum: "b541258195797217288e02af5ecb03c4013d4f46d2eb5c7c505c81b6c73b99df"
         ),
         .binaryTarget(
             name: "MediaPipeTasksDecision",
-            url: "https://dl.google.com/cpdc/20261102-135238/MediaPipeTasksDecision-1.2.2.xcframework.zip",
-            checksum: "b633dfd32ed160c55373c886c671d9bf0964b00c3421d900c6f9d2a86e3723f5"
+            url: "https://dl.google.com/cpdc/20261202-152103/MediaPipeTasksDecision-1.3.0.xcframework.zip",
+            checksum: "f125f886013d69d987bb235c420303fbc74e86bebd65b5bbf10a42608f5dd03d"
         ),
         .target(
-            name: "MediaPipeTasksCommon",
+            name: "MediaPipeTasksLinker",
             dependencies: [
                 "MediaPipeTasksCommonBinary",
-                "MediaPipeTaskGraphsBinary",
-                "MediaPipeTasksVision",
-                "MediaPipeTasksText",
-                "MediaPipeTasksAudio",
-                "MediaPipeTasksRetrieval",
-                "MediaPipeTasksDecision",
             ],
+            path: "Sources/MediaPipeTasksCommon",
             resources: [
                 .copy("PrivacyInfo.xcprivacy"),
             ],
             linkerSettings: [
-                // Note: -all_load is required to prevent the Apple linker
-                // from stripping C++ static calculator registration
-                // constructors (REGISTER_CALCULATOR) in
-                // MediaPipeTaskGraphsBinary. Downstream libraries wrapping
-                // MediaPipeTasks in a remote SPM package must reference this
-                // package by branch/revision or local path due to Apple's
-                // .unsafeFlags restriction.
-                .unsafeFlags(["-Xlinker", "-all_load"]),
                 .linkedLibrary("c++"),
-                // Required by MPPSqliteVectorStore in MediaPipeTasksRetrieval.
+                // Required by the SQLite vector store behind SemanticRetriever.
                 .linkedLibrary("sqlite3"),
                 .linkedFramework("Accelerate"),
                 .linkedFramework("AVFoundation"),

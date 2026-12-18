@@ -72,17 +72,16 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         ":audio_decoder_cc_proto",
+        ":endian",
         "//mediapipe/framework:packet",
         "//mediapipe/framework:timestamp",
-        "//mediapipe/framework/deps:cleanup",
         "//mediapipe/framework/formats:matrix",
         "//mediapipe/framework/formats:time_series_header_cc_proto",
-        "//mediapipe/framework/port:integral_types",
         "//mediapipe/framework/port:map_util",
         "//mediapipe/framework/port:ret_check",
         "//mediapipe/framework/tool:status_util",
-        "//mediapipe/util:endian",
         "//third_party:libffmpeg",
+        "@com_google_absl//absl/cleanup",
         "@com_google_absl//absl/flags:flag",
         "@com_google_absl//absl/log:absl_check",
         "@com_google_absl//absl/log:absl_log",
@@ -100,7 +99,6 @@ cc_library(
     hdrs = ["cpu_util.h"],
     visibility = ["//visibility:public"],
     deps = [
-        "//mediapipe/framework/port:integral_types",
         "@com_google_absl//absl/algorithm:container",
         "@com_google_absl//absl/flags:flag",
         "@com_google_absl//absl/status",
@@ -149,6 +147,7 @@ cc_library(
         "//mediapipe/framework/port:aligned_malloc_and_free",
         "//mediapipe/framework/port:integral_types",
         "//mediapipe/framework/port:libyuv_port",
+        "//mediapipe/framework/port:opencv_core",
         "//mediapipe/framework/port:opencv_imgproc",
         "//mediapipe/framework/tool:status_util",
         "@com_google_absl//absl/log:absl_check",
@@ -394,6 +393,7 @@ cc_library(
         "//mediapipe/framework/formats:location",
         "//mediapipe/framework/formats:location_opencv",
         "//mediapipe/framework/port:map_util",
+        "//mediapipe/framework/port:opencv_core",
         "@com_google_absl//absl/status",
         "@com_google_absl//absl/strings:str_format",
         "@com_google_absl//absl/types:variant",
@@ -451,8 +451,16 @@ cc_library(
     name = "endian",
     hdrs = ["endian.h"],
     visibility = ["//mediapipe:__subpackages__"],
+    deps = ["@com_google_absl//absl/numeric:bits"],
+)
+
+cc_test(
+    name = "endian_test",
+    srcs = ["endian_test.cc"],
     deps = [
-        "//mediapipe/framework/deps:endian",
+        ":endian",
+        "//mediapipe/framework/port:gtest_main",
+        "@com_google_absl//absl/numeric:bits",
     ],
 )
 
@@ -505,7 +513,6 @@ cc_library(
     deps = [
         "//mediapipe/framework/formats:rect_cc_proto",
         "//mediapipe/framework/port:rectangle",
-        "//mediapipe/framework/port:ret_check",
         "@com_google_absl//absl/status",
         "@com_google_absl//absl/status:status_macros",
         "@com_google_absl//absl/status:statusor",

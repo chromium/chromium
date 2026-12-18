@@ -19,15 +19,8 @@ limitations under the License.
 #include <stdbool.h>
 
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -126,12 +119,26 @@ MP_EXPORT MpStatus MpTextSummarizerSummarizeStreaming(
     MpTextSummarizerPtr summarizer, const char* input_text,
     MpTextSummarizerCallback callback, void* user_data, char** error_msg);
 
+// Cancels the active summarization streaming session, if any.
+// This function only requests cancellation and does not wait for the active
+// stream callback to finish. Calling this when no streaming summarization is
+// active is a no-op.
+//
+// To obtain a detailed error, `error_msg` must be non-null pointer to a
+// `char*`, which will be populated with a newly-allocated error message upon
+// failure. It's the caller responsibility to free the error message with
+// `MpErrorFree()`.
+MP_EXPORT MpStatus MpTextSummarizerCancel(MpTextSummarizerPtr summarizer,
+                                          char** error_msg);
+
 // Frees the memory allocated inside a `MpTextSummarizerResult` result.
 // Does not free the result pointer itself.
 MP_EXPORT void MpTextSummarizerCloseResult(
     struct MpTextSummarizerResult* result);
 
 // Shuts down the TextSummarizer when all the work is done. Frees all memory.
+// `summarizer` is freed and must not be used anymore, even if an error is
+// returned.
 //
 // To obtain a detailed error, `error_msg` must be non-null pointer to a
 // `char*`, which will be populated with a newly-allocated error message upon

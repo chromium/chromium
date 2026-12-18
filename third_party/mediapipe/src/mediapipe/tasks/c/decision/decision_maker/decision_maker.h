@@ -19,15 +19,8 @@ limitations under the License.
 #include <stdbool.h>
 
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -48,6 +41,12 @@ struct MpDecisionContext {
   const float* audio_samples;
   // Number of float samples in `audio_samples`.
   int audio_samples_length;
+  // Optional precomputed embedding vector for the context (may be null).
+  // Supported only by embedding-based DecisionMaker models (e.g.
+  // EmbeddingGemma).
+  const float* embedding;
+  // Number of float elements in `embedding`.
+  int embedding_length;
 };
 
 // Configuration for a Boolean question.
@@ -60,6 +59,28 @@ struct MpBooleanQuestion {
   float temperature;
   // Whether to subtract the empty-context prior log-odds before thresholding.
   bool normalize_prior;
+  // Optional array of `positive_examples_count` example inputs for which the
+  // answer is true (may be null when the count is 0). When both example lists
+  // are non-empty, embedding models fit a classifier on them and `condition`
+  // becomes optional; setting only one list, or an empty string, is an error.
+  const char* const* positive_examples;
+  // Number of entries in `positive_examples`.
+  int positive_examples_count;
+  // Optional array of `negative_examples_count` example inputs for which the
+  // answer is false (may be null when the count is 0).
+  const char* const* negative_examples;
+  // Number of entries in `negative_examples`.
+  int negative_examples_count;
+  // With examples, how examples and inputs are embedded
+  // (`proto::DecisionInputPrompt`): 0 = unspecified (default, same as 1),
+  // 1 = "task: classification | query: <text>", 2 = the raw text. Ignored
+  // without examples.
+  int input_prompt;
+  // Optional serialized `FittedHead` bytes (may be null when
+  // `fitted_head_length` is 0). Mutually exclusive with examples.
+  const unsigned char* fitted_head;
+  // Number of bytes in `fitted_head`.
+  int fitted_head_length;
 };
 
 // Configuration for a Choice question.
@@ -88,6 +109,28 @@ struct MpChoiceQuestion {
   const float* const* audio_samples;
   // Optional array of `count` sample counts corresponding to `audio_samples`.
   const int* audio_samples_lengths;
+  // Optional array of `count` example lists (may be null): `examples[i][j]` is
+  // example j of choice i. If any choice has examples, every choice needs at
+  // least one (none an empty string), and embedding models fit a classifier on
+  // them.
+  const char* const* const* examples;
+  // Array of `count` example counts for `examples` (required if `examples` is
+  // non-null).
+  const int* example_counts;
+  // With examples, how examples and inputs are embedded
+  // (`proto::DecisionInputPrompt`): 0 = unspecified (default, same as 1),
+  // 1 = "task: classification | query: <text>", 2 = the raw text. Ignored
+  // without examples.
+  int input_prompt;
+  // With examples, choices are weighted by N / (K * N_c) unless this is true.
+  // Negated so that a zero-initialized struct keeps the default.
+  bool omit_balanced_class_weights;
+  // Optional serialized `FittedHead` bytes (may be null when
+  // `fitted_head_length` is 0). Mutually exclusive with examples; when set,
+  // `keys` may be omitted (`count == 0`).
+  const unsigned char* fitted_head;
+  // Number of bytes in `fitted_head`.
+  int fitted_head_length;
 };
 
 // Configuration for a Score question.
@@ -178,6 +221,8 @@ struct MpDecisionMakerOptions {
   struct MpBaseOptions base_options;
   // Maximum token budget for sequence construction (0 uses model default).
   int max_num_tokens;
+  // When true, skips checking the fitted head canary vector on load.
+  bool skip_head_compatibility_check;
 };
 
 // Creates a Decision task from options.
@@ -298,6 +343,11 @@ MP_EXPORT void MpDecisionMakerCloseScoreResultBatch(
 MP_EXPORT void MpDecisionMakerCloseSchemaResult(
     struct MpSchemaQuestionResult* results, int num_questions);
 
+// Prewarms a Boolean question (for example, fits its examples).
+MP_EXPORT MpStatus MpDecisionMakerPrewarmBoolean(
+    MpDecisionMakerPtr maker, const struct MpBooleanQuestion* question,
+    char** error_msg);
+
 // Prewarms the prompt prefix and KV cache for a Choice question.
 MP_EXPORT MpStatus MpDecisionMakerPrewarmChoice(
     MpDecisionMakerPtr maker, const struct MpChoiceQuestion* question,
@@ -312,6 +362,27 @@ MP_EXPORT MpStatus MpDecisionMakerPrewarmSchema(
 MP_EXPORT MpStatus MpDecisionMakerPrewarmJson(MpDecisionMakerPtr maker,
                                               const char* json_schema,
                                               char** error_msg);
+
+// Fits `question`'s examples and returns a heap-allocated `FittedHead`
+// byte buffer in `*fitted_head_out` of length `*fitted_head_length_out` (free
+// with `MpDecisionMakerFreeFittedHead`).
+MP_EXPORT MpStatus MpDecisionMakerExportFittedHeadBoolean(
+    MpDecisionMakerPtr maker, const struct MpBooleanQuestion* question,
+    unsigned char** fitted_head_out, int* fitted_head_length_out,
+    char** error_msg);
+
+// Fits `question`'s examples and returns a heap-allocated `FittedHead`
+// byte buffer in `*fitted_head_out` of length `*fitted_head_length_out` (free
+// with `MpDecisionMakerFreeFittedHead`).
+MP_EXPORT MpStatus MpDecisionMakerExportFittedHeadChoice(
+    MpDecisionMakerPtr maker, const struct MpChoiceQuestion* question,
+    unsigned char** fitted_head_out, int* fitted_head_length_out,
+    char** error_msg);
+
+// Frees a heap-allocated fitted head byte buffer returned by
+// `MpDecisionMakerExportFittedHeadBoolean` or
+// `MpDecisionMakerExportFittedHeadChoice`.
+MP_EXPORT void MpDecisionMakerFreeFittedHead(unsigned char* fitted_head);
 
 // Closes and releases the Decision task instance.
 MP_EXPORT MpStatus MpDecisionMakerClose(MpDecisionMakerPtr maker,

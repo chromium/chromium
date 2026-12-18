@@ -16,23 +16,14 @@ limitations under the License.
 #ifndef MEDIAPIPE_TASKS_C_RETRIEVAL_SEMANTIC_RETRIEVER_SEMANTIC_RETRIEVER_H_
 #define MEDIAPIPE_TASKS_C_RETRIEVAL_SEMANTIC_RETRIEVER_SEMANTIC_RETRIEVER_H_
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #include "mediapipe/tasks/c/core/base_options.h"
+#include "mediapipe/tasks/c/core/common.h"
 #include "mediapipe/tasks/c/core/mp_status.h"
+#include "mediapipe/tasks/c/retrieval/semantic_retriever/sqlite_vector_store.h"
+#include "mediapipe/tasks/c/retrieval/semantic_retriever/text_chunker.h"
 #include "mediapipe/tasks/c/retrieval/universal_embedder/universal_embedder.h"
-#include "mediapipe/tasks/c/text/text_embedder/text_embedder.h"
-#include "mediapipe/tasks/c/vision/core/image.h"
-#include "mediapipe/tasks/c/vision/image_embedder/image_embedder.h"
-
-#ifndef MP_EXPORT
-#if defined(_MSC_VER)
-#define MP_EXPORT __declspec(dllexport)
-#else
-#define MP_EXPORT __attribute__((visibility("default")))
-#endif  // _MSC_VER
-#endif  // MP_EXPORT
 
 #ifdef __cplusplus
 extern "C" {
@@ -40,66 +31,29 @@ extern "C" {
 
 typedef struct MpSemanticRetrieverInternal* MpSemanticRetrieverPtr;
 
-// A simple key-value string pair representation for metadata.
-struct MpKeyValuePair {
-  const char* key;
-  const char* value;
-};
+// Opaque embedder types, forward-declared here so that clients do not need the
+// text and image embedder headers. `MpTextEmbedderPtr` and `MpImageEmbedderPtr`
+// are pointers to these types.
+struct MpTextEmbedderInternal;
+struct MpImageEmbedderInternal;
 
 // Represents a retrieved record in the C API.
-struct MpRetrievalRecord {
+typedef struct MpRetrievalRecord {
   char* id;
   char* text;
   float score;
   struct MpKeyValuePair* metadata;
   int metadata_count;
-};
+} MpRetrievalRecord;
 
 // Represents a list of retrieved records.
-struct MpRetrievalResult {
+typedef struct MpRetrievalResult {
   struct MpRetrievalRecord* records;
   uint32_t records_count;
-};
-
-// Represents the kind of content inside a multimodal query part.
-enum MpTaskPartKind {
-  kMpTaskPartText = 0,
-  kMpTaskPartImage = 1,
-  kMpTaskPartAudio = 2
-};
-
-struct MpTextPart {
-  const char* text;
-};
-
-struct MpImagePart {
-  const uint8_t* image_bytes;
-  int image_bytes_size;
-  const char* file_path;
-};
-
-struct MpAudioPart {
-  const float* audio_data;
-  int audio_data_size;
-  const char* audio_path;
-};
-
-// A C-compatible representation of core::TaskPart.
-struct MpTaskPart {
-  enum MpTaskPartKind kind;
-  struct MpTextPart text_part;
-  struct MpImagePart image_part;
-  struct MpAudioPart audio_part;
-};
-
-// Mode for text chunking.
-enum MpChunkingMode {
-  kMpChunkingModeCharacter = 0,
-  kMpChunkingModeWord = 1,
-};
+} MpRetrievalResult;
 
 // The options for configuring a MediaPipe SemanticRetriever task.
-struct MpSemanticRetrieverOptions {
+typedef struct MpSemanticRetrieverOptions {
   // Base options for configuring MediaPipe Tasks, such as telemetry options.
   struct MpBaseOptions base_options;
 
@@ -113,10 +67,10 @@ struct MpSemanticRetrieverOptions {
   MpUniversalEmbedderPtr embedder;
 
   // Optional text embedder ptr to use for generating embeddings.
-  MpTextEmbedderPtr text_embedder;
+  struct MpTextEmbedderInternal* text_embedder;
 
   // Optional image embedder ptr to use for generating embeddings.
-  MpImageEmbedderPtr image_embedder;
+  struct MpImageEmbedderInternal* image_embedder;
 
   // The size of each text chunk (default 512).
   int chunk_size;
@@ -126,7 +80,7 @@ struct MpSemanticRetrieverOptions {
 
   // Mode for text chunking of the default chunker (default character-based).
   enum MpChunkingMode chunking_mode;
-};
+} MpSemanticRetrieverOptions;
 
 // Creates a SemanticRetriever from the provided `options`.
 // If successful, returns `kMpOk` and sets `*retriever` to the new
@@ -227,22 +181,12 @@ MP_EXPORT MpStatus MpSemanticRetrieverDeleteWithMetadataFilter(
     const struct MpKeyValuePair* metadata_filter, int metadata_filter_count,
     char** error_msg);
 
-// Represents a list of record IDs.
-struct MpRecordIdsResult {
-  char** ids;
-  uint32_t ids_count;
-};
-
 // Returns all record IDs currently stored in the database.
 // The caller is responsible for freeing each returned string and the array
 // itself using MpSemanticRetrieverCloseRecordIdsResult.
 MP_EXPORT MpStatus MpSemanticRetrieverGetAllRecordIds(
     MpSemanticRetrieverPtr retriever, struct MpRecordIdsResult* result,
     char** error_msg);
-
-// Frees the memory allocated inside an MpRecordIdsResult.
-MP_EXPORT void MpSemanticRetrieverCloseRecordIdsResult(
-    struct MpRecordIdsResult* result);
 
 // Deletes all records from the database.
 MP_EXPORT MpStatus MpSemanticRetrieverDeleteAll(
