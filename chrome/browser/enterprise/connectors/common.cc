@@ -53,7 +53,7 @@ namespace enterprise_connectors {
 
 namespace {
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 // URL chain limit for nested iFrames.
 constexpr int kMaxFrameUrls = 10;
 
@@ -109,7 +109,7 @@ google::protobuf::RepeatedPtrField<std::string> CollectFrameUrlsImpl(
 
   return frame_urls;
 }
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
@@ -190,7 +190,13 @@ google::protobuf::RepeatedPtrField<std::string> CollectFrameUrls(
     content::WebContents* web_contents,
     DeepScanAccessPoint access_point,
     std::optional<content::GlobalRenderFrameHostId> initiating_frame_id) {
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_ANDROID)
+  if (access_point != DeepScanAccessPoint::PASTE ||
+      !base::FeatureList::IsEnabled(kEnableBulkDataEntryAndroid)) {
+    return google::protobuf::RepeatedPtrField<std::string>();
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
   if (!base::FeatureList::IsEnabled(kEnterpriseIframeDlpRulesSupport)) {
     return google::protobuf::RepeatedPtrField<std::string>();
   }
@@ -211,7 +217,7 @@ google::protobuf::RepeatedPtrField<std::string> CollectFrameUrls(
   return frame_urls;
 #else
   return google::protobuf::RepeatedPtrField<std::string>();
-#endif
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 }
 
 content::WebContents* GetTopLevelWebContents(

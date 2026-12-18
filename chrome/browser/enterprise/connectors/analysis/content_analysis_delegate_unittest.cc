@@ -2112,9 +2112,6 @@ TEST_F(ContentAnalysisDelegateReferrerChainTest, UnaffectedByNavigations) {
   EXPECT_EQ(current_referrer_chain[0].referrer_url(), kTestUrl);
 }
 
-// Frame URL chains are only collected with `ENTERPRISE_CONTENT_ANALYSIS`, which
-// Android doesn't have (see `CollectFrameUrls()`).
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 using ContentAnalysisDelegateFrameUrlChainTest = BaseTest;
 
 TEST_F(ContentAnalysisDelegateFrameUrlChainTest,
@@ -2221,7 +2218,6 @@ TEST_F(ContentAnalysisDelegateFrameUrlChainTest,
   ASSERT_EQ(1, frame_urls.size());
   EXPECT_EQ(untrusted_frame_url.spec(), frame_urls[0]);
 }
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 
 TEST(ContentAnalysisDelegateDataTest, AddClipboardDataTagsTextFormats) {
   content::ClipboardPasteData clipboard_paste_data;

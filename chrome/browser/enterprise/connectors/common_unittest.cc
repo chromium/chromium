@@ -4,9 +4,13 @@
 
 #include "chrome/browser/enterprise/connectors/common.h"
 
+#include <string>
+
 #include "base/memory/raw_ptr.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -26,7 +30,7 @@ namespace enterprise_connectors {
 
 namespace {
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 constexpr char kTestUrl[] = "http://example.com/";
 
@@ -47,18 +51,25 @@ class BaseTest : public testing::Test {
   TestingProfileManager profile_manager_;
   raw_ptr<TestingProfile> profile_;
 };
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-class CollectFrameUrlsTest : public BaseTest {
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+class CollectFrameUrlsTest
+    : public BaseTest,
+      public testing::WithParamInterface<DeepScanAccessPoint> {
  public:
   CollectFrameUrlsTest() = default;
 
  protected:
   void SetUp() override {
+#if BUILDFLAG(IS_ANDROID)
+    scoped_feature_list_.InitWithFeatures(
+        {kEnterpriseIframeDlpRulesSupport, kEnableBulkDataEntryAndroid}, {});
+#else
     scoped_feature_list_.InitAndEnableFeature(kEnterpriseIframeDlpRulesSupport);
+#endif  // BUILDFLAG(IS_ANDROID)
     BaseTest::SetUp();
 
     // Create test web contents as we need to navigate to a URL to get a valid
@@ -80,6 +91,14 @@ class CollectFrameUrlsTest : public BaseTest {
 
   content::WebContents* web_contents() { return web_contents_.get(); }
 
+  DeepScanAccessPoint access_point() const { return GetParam(); }
+
+  std::string histogram_name() const {
+    return base::StrCat({"Enterprise.IframeDlpRulesSupport.",
+                         DeepScanAccessPointToString(access_point()),
+                         ".UrlChainSize"});
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   std::unique_ptr<content::WebContents> web_contents_;
@@ -87,7 +106,7 @@ class CollectFrameUrlsTest : public BaseTest {
   content::RenderViewHostTestEnabler rvh_test_enabler_;
 };
 
-TEST_F(CollectFrameUrlsTest, NestedFramesWithUninterestingUrl) {
+TEST_P(CollectFrameUrlsTest, NestedFramesWithUninterestingUrl) {
   base::HistogramTester histogram_tester;
 
   // Create test URLs.
@@ -126,8 +145,7 @@ TEST_F(CollectFrameUrlsTest, NestedFramesWithUninterestingUrl) {
   content::FocusWebContentsOnFrame(web_contents(), child_frame3);
 
   google::protobuf::RepeatedPtrField<std::string> frame_urls =
-      CollectFrameUrls(web_contents(), DeepScanAccessPoint::DOWNLOAD,
-                       std::nullopt);
+      CollectFrameUrls(web_contents(), access_point(), std::nullopt);
 
   // Verify that the URL chain is listed in the right order and chain size
   // histogram is recorded properly. The uninteresting URL and the tab URL
@@ -137,45 +155,38 @@ TEST_F(CollectFrameUrlsTest, NestedFramesWithUninterestingUrl) {
   EXPECT_EQ(child_frame_url1.spec(), frame_urls[1]);
 
   // We still include the tab URL in the histogram chain size.
-  histogram_tester.ExpectTotalCount(
-      "Enterprise.IframeDlpRulesSupport.Download.UrlChainSize", 1);
-  histogram_tester.ExpectBucketCount(
-      "Enterprise.IframeDlpRulesSupport.Download.UrlChainSize", 3, 1);
+  histogram_tester.ExpectTotalCount(histogram_name(), 1);
+  histogram_tester.ExpectBucketCount(histogram_name(), 3, 1);
 }
 
-TEST_F(CollectFrameUrlsTest, TabUrlOnly) {
+TEST_P(CollectFrameUrlsTest, TabUrlOnly) {
   base::HistogramTester histogram_tester;
 
   google::protobuf::RepeatedPtrField<std::string> frame_urls =
-      CollectFrameUrls(web_contents(), DeepScanAccessPoint::DOWNLOAD,
-                       std::nullopt);
+      CollectFrameUrls(web_contents(), access_point(), std::nullopt);
 
   // The URL chain should be empty since there are no iframes.
   EXPECT_EQ(0, frame_urls.size());
 
   // The histogram should have a value of 1 to account for the tab's URL.
-  histogram_tester.ExpectTotalCount(
-      "Enterprise.IframeDlpRulesSupport.Download.UrlChainSize", 1);
-  histogram_tester.ExpectBucketCount(
-      "Enterprise.IframeDlpRulesSupport.Download.UrlChainSize", 1, 1);
+  histogram_tester.ExpectTotalCount(histogram_name(), 1);
+  histogram_tester.ExpectBucketCount(histogram_name(), 1, 1);
 }
 
-TEST_F(CollectFrameUrlsTest, NoWebContents) {
+TEST_P(CollectFrameUrlsTest, NoWebContents) {
   base::HistogramTester histogram_tester;
 
   google::protobuf::RepeatedPtrField<std::string> frame_urls =
-      CollectFrameUrls(nullptr, DeepScanAccessPoint::DOWNLOAD, std::nullopt);
+      CollectFrameUrls(nullptr, access_point(), std::nullopt);
 
   // Since there are no tabs, there should not be any URLs recorded.
   EXPECT_EQ(0, frame_urls.size());
 
-  histogram_tester.ExpectTotalCount(
-      "Enterprise.IframeDlpRulesSupport.Download.UrlChainSize", 1);
-  histogram_tester.ExpectBucketCount(
-      "Enterprise.IframeDlpRulesSupport.Download.UrlChainSize", 0, 1);
+  histogram_tester.ExpectTotalCount(histogram_name(), 1);
+  histogram_tester.ExpectBucketCount(histogram_name(), 0, 1);
 }
 
-TEST_F(CollectFrameUrlsTest, InitiatingFrame) {
+TEST_P(CollectFrameUrlsTest, InitiatingFrame) {
   base::HistogramTester histogram_tester;
 
   content::RenderFrameHostTester* rfh_tester =
@@ -194,14 +205,28 @@ TEST_F(CollectFrameUrlsTest, InitiatingFrame) {
                                    web_contents()->GetPrimaryMainFrame());
 
   google::protobuf::RepeatedPtrField<std::string> frame_urls =
-      CollectFrameUrls(web_contents(), DeepScanAccessPoint::DOWNLOAD,
+      CollectFrameUrls(web_contents(), access_point(),
                        std::make_optional(child_frame1->GetGlobalId()));
 
   // The child frame should be included because it is the initiating frame.
   ASSERT_EQ(1, frame_urls.size());
   EXPECT_EQ(child_frame_url1.spec(), frame_urls[0]);
+
+  histogram_tester.ExpectUniqueSample(histogram_name(), 2, 1);
 }
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    CollectFrameUrlsTest,
+#if BUILDFLAG(IS_ANDROID)
+    testing::Values(DeepScanAccessPoint::PASTE),
+#else
+    testing::Values(DeepScanAccessPoint::DOWNLOAD, DeepScanAccessPoint::PASTE),
+#endif  // BUILDFLAG(IS_ANDROID)
+    [](const testing::TestParamInfo<DeepScanAccessPoint>& info) {
+      return DeepScanAccessPointToString(info.param);
+    });
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 TEST(EnterpriseConnectorsCommonTest, GetProfileEmail) {
   content::BrowserTaskEnvironment task_environment;
