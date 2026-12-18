@@ -160,6 +160,15 @@ class TransportSessionImpl : public TransportSession,
   base::expected<void, DownstreamMessageSequencer::Error>
   ProcessDownstreamMessage(browser_actuator::ActuatorDownstreamMessage message);
 
+  // Dispatches a sequence-0 `PayloadType::kControl` `ReconnectSession` wake
+  // on an active session. Refreshes `last_activity_time_` and delivers the
+  // synthesized command to control handlers with
+  // `dispatching_sequence_number_` set to 0 while preserving `sequencer_`,
+  // `last_seen_sequence_number_`, `stream_message_seen_`, and wake
+  // deduplication bitmasks so repeated reconnect wakes succeed and
+  // `WatchSessions` keeps its live resume cursor.
+  void OnReconnectWake();
+
   // Last contiguous sequence number (>= 0) dispatched for the session, or -1
   // if no downstream message has been dispatched yet. Used for stream resume
   // positions (when > 0) and upstream reply correlation.
@@ -174,8 +183,8 @@ class TransportSessionImpl : public TransportSession,
 
   // Sequence number of the downstream message currently being dispatched on
   // the session's sequence (`0` on the out-of-band FCM wake-up path), or
-  // `std::nullopt` outside an active `OnWakeMessage()` /
-  // `ProcessDownstreamMessage()` frame. Used by `ProbeTransportHandler` to
+  // `std::nullopt` outside an active `OnWakeMessage()`, `OnReconnectWake()`,
+  // or `ProcessDownstreamMessage()` frame. Used by `ProbeTransportHandler` to
   // preserve `responding_to_sequence_number` across delayed probe replies.
   std::optional<int64_t> dispatching_sequence_number() const {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -231,6 +240,14 @@ class TransportSessionImpl : public TransportSession,
   }
 
  private:
+  // Refreshes activity, notifies `on_downstream_message_` with a sequence-0
+  // envelope, and dispatches `serialized_payload` to handlers with
+  // `dispatching_sequence_number_` set to 0.
+  // WARNING: may delete `this`, because an observer or handler may destroy the
+  // session.
+  void DispatchWakePayload(PayloadType payload_type,
+                           std::string_view serialized_payload);
+
   // Processes a single downstream typed payload.
   // WARNING: may delete `this`, because a handler may destroy the session.
   void ProcessTypedPayload(

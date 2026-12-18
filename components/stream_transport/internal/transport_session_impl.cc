@@ -364,12 +364,25 @@ void TransportSessionImpl::OnWakeMessage(PayloadType payload_type,
   seen_mask |= payload_bit;
   sequencer_.AdvanceLastSeenTo(0);
   last_seen_sequence_number_ = std::max<int64_t>(last_seen_sequence_number_, 0);
+  DispatchWakePayload(payload_type, serialized_payload);
+}
+
+void TransportSessionImpl::OnReconnectWake() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  browser_actuator::ControlCommand command;
+  command.mutable_reconnect_session();
+  DispatchWakePayload(PayloadType::kControl, command.SerializeAsString());
+}
+
+void TransportSessionImpl::DispatchWakePayload(
+    PayloadType payload_type,
+    std::string_view serialized_payload) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   last_activity_time_ = base::TimeTicks::Now();
   base::WeakPtr<TransportSessionImpl> weak_this = GetWeakPtr();
   if (on_downstream_message_) {
-    // `BrowserActuatorMessageHandler` unpacks bundled FCM messages and calls
-    // `OnWakeMessage()` one payload at a time, so report each call to observers
-    // as a single-payload envelope.
+    // Report each wake payload to observers as a single-payload sequence-0
+    // envelope before dispatching to handlers.
     browser_actuator::ActuatorDownstreamMessage envelope;
     envelope.set_session_id(session_id_);
     envelope.set_sequence_number(0);
@@ -391,11 +404,13 @@ void TransportSessionImpl::OnWakeMessage(PayloadType payload_type,
       return;
     }
   }
+  const std::optional<int64_t> previous_dispatching_sequence =
+      dispatching_sequence_number_;
   dispatching_sequence_number_ = 0;
   base::expected<void, ProcessPayloadError> result =
       ProcessPayload(payload_type, serialized_payload);
   if (weak_this) {
-    dispatching_sequence_number_.reset();
+    dispatching_sequence_number_ = previous_dispatching_sequence;
   }
   if (!result.has_value()) {
     DLOG(WARNING) << "Failed to process payload error: "

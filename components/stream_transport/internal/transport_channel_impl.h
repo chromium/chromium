@@ -112,10 +112,11 @@ class TransportChannelImpl : public TransportChannel,
       const google::protobuf::MessageLite& message,
       SendCompleteCallback callback);
 
-  // Sends a fire-and-forget upstream message for an unregistered session
-  // (e.g. a `CloseSession` cleanup command after a cancelled or rejected
-  // handshake where sequence 1 already succeeded on the server). Not buffered
-  // for replay.
+  // Sends a fire-and-forget upstream message for an unregistered session.
+  // Used for `CloseSession` cleanup at sequence 2 after a cancelled or
+  // rejected handshake where sequence 1 succeeded, and at
+  // `client_sequence_number = 0` for an unknown-session `CloseSession`
+  // response to a `ReconnectSession` wake. Not buffered for replay.
   void SendUnregisteredUpstreamMessage(
       std::string_view session_id, int64_t client_sequence_number,
       PayloadType payload_type, const google::protobuf::MessageLite& message);
@@ -127,6 +128,11 @@ class TransportChannelImpl : public TransportChannel,
   // Notifies `TransportMessageObserver`s that a pending client-initiated
   // session start aborted before registration.
   void NotifyClientSessionStartAborted(std::string_view session_id);
+
+  // Disconnects any active or pending stream attempt and reconnects so a fresh
+  // WatchSessionsRequest is sent with current session resume positions.
+  // Callers must ensure at least one session is registered.
+  void ReconnectStream();
 
   // MessageStreamClient::Observer:
   void OnStreamMessage(const std::string& message) override;
@@ -203,10 +209,6 @@ class TransportChannelImpl : public TransportChannel,
 
   // Closes the underlying stream connection.
   void Disconnect();
-
-  // Disconnects any active or pending stream attempt and reconnects so a fresh
-  // WatchSessionsRequest is sent with current session resume positions.
-  void ReconnectStream();
 
   // Sends an upstream `ControlCommand::CloseSession` for `session_id` and
   // destroys the session in `session_registry_`. Copies `session_id` before

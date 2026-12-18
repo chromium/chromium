@@ -23,6 +23,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/sharing_message/proto/actuator_downstream_message.pb.h"
 #include "components/stream_transport/internal/downstream_message_sequencer.h"
@@ -2283,6 +2284,235 @@ TEST(TransportSessionImplTest, AckUpstreamThroughClampsToClientSequenceNumber) {
   EXPECT_EQ(stats.buffered_entries, 1u);
   EXPECT_EQ(stats.oldest_sequence_number, 4);
   EXPECT_EQ(stats.newest_sequence_number, 4);
+}
+
+// Verifies that repeated OnReconnectWake() calls refresh last_activity_time_,
+// report sequence-0 ReconnectSession envelopes to observers, and dispatch to
+// control handlers with dispatching_sequence_number() == 0 without changing
+// last_seen_sequence_number_.
+TEST(TransportSessionImplTest,
+     OnReconnectWakeDispatchesRepeatedlyAndPreservesSequence) {
+  base::test::TaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  MockTransportChannel channel;
+  TransportHandlerFactoryRegistryImpl registry;
+  EXPECT_CALL(channel, GetHandlerFactoryRegistry())
+      .WillRepeatedly(testing::Return(&registry));
+
+  std::vector<browser_actuator::ActuatorDownstreamMessage> reported;
+  TransportSessionImpl session(
+      "test_session", channel.GetWeakPtr(),
+      base::BindLambdaForTesting(
+          [&](std::string_view,
+              const browser_actuator::ActuatorDownstreamMessage& msg) {
+            reported.push_back(msg);
+          }));
+
+  MockTransportHandlerFactory factory({PayloadType::kControl});
+  registry.RegisterFactory(&factory);
+  auto handler = std::make_unique<MockTransportHandler>();
+  MockTransportHandler* handler_ptr = handler.get();
+  EXPECT_CALL(factory, OnNewSession(&session))
+      .WillOnce(testing::Return(std::move(handler)));
+
+  // Advance past the initial sequence-0 wake and sequence-1 stream message so
+  // the reconnect wakes below can be verified against a live cursor of 1.
+  browser_actuator::ControlCommand start_cmd;
+  start_cmd.mutable_start_session();
+  const std::string serialized_start = start_cmd.SerializeAsString();
+  EXPECT_CALL(*handler_ptr, OnMessage(PayloadType::kControl, serialized_start));
+  session.OnWakeMessage(PayloadType::kControl, serialized_start);
+
+  EXPECT_CALL(*handler_ptr, OnMessage(PayloadType::kControl, "stream-seq-1"));
+  EXPECT_OK(session.ProcessDownstreamMessage(MakeDownstreamMessage(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND,
+      ExpectedTypeUrl(PayloadType::kControl), "stream-seq-1",
+      /*sequence_number=*/1)));
+  ASSERT_EQ(session.last_seen_sequence_number(), 1);
+  const base::TimeTicks time_before_reconnect = session.last_activity_time();
+
+  browser_actuator::ControlCommand reconnect_cmd;
+  reconnect_cmd.mutable_reconnect_session();
+  const std::string serialized_reconnect = reconnect_cmd.SerializeAsString();
+
+  EXPECT_CALL(*handler_ptr,
+              OnMessage(PayloadType::kControl, serialized_reconnect))
+      .Times(2)
+      .WillRepeatedly([&](PayloadType, std::string_view) {
+        // DispatchWakePayload temporarily sets dispatching_sequence_number_ to
+        // 0 for the wake callback, so re-entrant control replies correlate with
+        // sequence 0 despite last_seen_sequence_number() == 1.
+        browser_actuator::ControlCommand ack;
+        ack.mutable_reconnect_session_ack();
+        EXPECT_TRUE(session.SendUpstreamMessage(PayloadType::kControl, ack)
+                        .has_value());
+      });
+  EXPECT_CALL(channel,
+              SendUpstreamMessage("test_session", PayloadType::kControl,
+                                  testing::_, std::optional<int64_t>(0)))
+      .Times(2);
+
+  task_environment.FastForwardBy(base::Seconds(10));
+  session.OnReconnectWake();
+  const base::TimeTicks first_reconnect_time = session.last_activity_time();
+  EXPECT_GT(first_reconnect_time, time_before_reconnect);
+  EXPECT_EQ(session.last_seen_sequence_number(), 1);
+  EXPECT_EQ(session.dispatching_sequence_number(), std::nullopt);
+
+  task_environment.FastForwardBy(base::Seconds(10));
+  session.OnReconnectWake();
+  EXPECT_GT(session.last_activity_time(), first_reconnect_time);
+  EXPECT_EQ(session.last_seen_sequence_number(), 1);
+  EXPECT_EQ(session.dispatching_sequence_number(), std::nullopt);
+
+  // reported[0..1] capture the initial wake and sequence-1 stream message;
+  // reported[2..3] verify both ReconnectSession wakes report sequence 0 with
+  // the reconnect payload.
+  ASSERT_EQ(reported.size(), 4u);
+  for (size_t i : {2u, 3u}) {
+    EXPECT_EQ(reported[i].sequence_number(), 0);
+    ASSERT_EQ(reported[i].typed_payloads_size(), 1);
+    EXPECT_EQ(reported[i].typed_payloads(0).proto_payload().value(),
+              serialized_reconnect);
+  }
+}
+
+// Verifies that calling OnReconnectWake() on a fresh session leaves
+// last_seen_sequence_number_ unset and wake deduplication intact so a
+// subsequent OnWakeMessage() still dispatches and advances to sequence 0.
+TEST(TransportSessionImplTest,
+     OnReconnectWakeBeforeWakeOrStreamPreservesUnseenSequence) {
+  MockTransportChannel channel;
+  TransportHandlerFactoryRegistryImpl registry;
+  EXPECT_CALL(channel, GetHandlerFactoryRegistry())
+      .WillRepeatedly(testing::Return(&registry));
+
+  TransportSessionImpl session("test_session", channel.GetWeakPtr());
+  ASSERT_EQ(session.last_seen_sequence_number(), -1);
+  ASSERT_FALSE(session.has_last_seen_sequence_number());
+
+  MockTransportHandlerFactory factory({PayloadType::kControl});
+  registry.RegisterFactory(&factory);
+  auto handler = std::make_unique<MockTransportHandler>();
+  MockTransportHandler* handler_ptr = handler.get();
+  EXPECT_CALL(factory, OnNewSession(&session))
+      .WillOnce(testing::Return(std::move(handler)));
+
+  browser_actuator::ControlCommand reconnect_cmd;
+  reconnect_cmd.mutable_reconnect_session();
+  const std::string serialized_reconnect = reconnect_cmd.SerializeAsString();
+
+  browser_actuator::ControlCommand ack;
+  ack.mutable_reconnect_session_ack();
+
+  EXPECT_CALL(*handler_ptr,
+              OnMessage(PayloadType::kControl, serialized_reconnect))
+      .Times(2)
+      .WillRepeatedly([&](PayloadType, std::string_view) {
+        EXPECT_TRUE(session.SendUpstreamMessage(PayloadType::kControl, ack)
+                        .has_value());
+      });
+  EXPECT_CALL(channel,
+              SendUpstreamMessage("test_session", PayloadType::kControl,
+                                  testing::Ref(ack), std::optional<int64_t>(0)))
+      .Times(2);
+
+  session.OnReconnectWake();
+  EXPECT_EQ(session.last_seen_sequence_number(), -1);
+  EXPECT_FALSE(session.has_last_seen_sequence_number());
+  EXPECT_EQ(session.dispatching_sequence_number(), std::nullopt);
+
+  // A subsequent initial wake is still accepted because OnReconnectWake left
+  // wake deduplication and sequencer state untouched.
+  browser_actuator::ControlCommand start_cmd;
+  start_cmd.mutable_start_session();
+  const std::string serialized_start = start_cmd.SerializeAsString();
+  EXPECT_CALL(*handler_ptr, OnMessage(PayloadType::kControl, serialized_start));
+  session.OnWakeMessage(PayloadType::kControl, serialized_start);
+  EXPECT_EQ(session.last_seen_sequence_number(), 0);
+  EXPECT_TRUE(session.has_last_seen_sequence_number());
+
+  // A reconnect wake at sequence 0 preserves last_seen_sequence_number == 0.
+  session.OnReconnectWake();
+  EXPECT_EQ(session.last_seen_sequence_number(), 0);
+  EXPECT_EQ(session.dispatching_sequence_number(), std::nullopt);
+}
+
+TEST(TransportSessionImplTest, OnReconnectWakeHandlesSessionDestructionSafely) {
+  MockTransportChannel channel;
+  TransportHandlerFactoryRegistryImpl registry;
+  EXPECT_CALL(channel, GetHandlerFactoryRegistry())
+      .WillRepeatedly(testing::Return(&registry));
+
+  std::unique_ptr<TransportSessionImpl> session;
+  session = std::make_unique<TransportSessionImpl>(
+      "test_session", channel.GetWeakPtr(),
+      base::BindLambdaForTesting(
+          [&](std::string_view,
+              const browser_actuator::ActuatorDownstreamMessage&) {
+            session.reset();
+          }));
+  MockTransportHandlerFactory factory({PayloadType::kControl});
+  registry.RegisterFactory(&factory);
+  EXPECT_CALL(factory, OnNewSession).Times(0);
+
+  session->OnReconnectWake();
+  EXPECT_EQ(session, nullptr);
+}
+
+// Verifies that calling OnReconnectWake() re-entrantly inside a sequence-1
+// downstream handler sets dispatching_sequence_number() to 0 during the wake,
+// restores it to 1 immediately after OnReconnectWake() returns, and clears it
+// once the outer ProcessDownstreamMessage() dispatch finishes.
+TEST(TransportSessionImplTest,
+     OnReconnectWakeInsideDownstreamDispatchRestoresSequence) {
+  MockTransportChannel channel;
+  TransportHandlerFactoryRegistryImpl registry;
+  EXPECT_CALL(channel, GetHandlerFactoryRegistry())
+      .WillRepeatedly(testing::Return(&registry));
+
+  TransportSessionImpl session("test_session", channel.GetWeakPtr());
+  MockTransportHandlerFactory factory({PayloadType::kControl});
+  registry.RegisterFactory(&factory);
+  auto handler = std::make_unique<MockTransportHandler>();
+  MockTransportHandler* handler_ptr = handler.get();
+  EXPECT_CALL(factory, OnNewSession(&session))
+      .WillOnce(testing::Return(std::move(handler)));
+
+  browser_actuator::ControlCommand reconnect_cmd;
+  reconnect_cmd.mutable_reconnect_session();
+  const std::string serialized_reconnect = reconnect_cmd.SerializeAsString();
+
+  browser_actuator::ControlCommand ack;
+  ack.mutable_reconnect_session_ack();
+
+  EXPECT_CALL(*handler_ptr,
+              OnMessage(PayloadType::kControl, serialized_reconnect))
+      .WillOnce([&](PayloadType, std::string_view) {
+        EXPECT_EQ(session.dispatching_sequence_number(), 0);
+        EXPECT_EQ(session.last_seen_sequence_number(), 1);
+        EXPECT_TRUE(session.SendUpstreamMessage(PayloadType::kControl, ack)
+                        .has_value());
+      });
+  EXPECT_CALL(channel, SendUpstreamMessage(
+                           "test_session", PayloadType::kControl,
+                           testing::Ref(ack), std::optional<int64_t>(0)));
+
+  EXPECT_CALL(*handler_ptr, OnMessage(PayloadType::kControl, "stream-seq-1"))
+      .WillOnce([&](PayloadType, std::string_view) {
+        EXPECT_EQ(session.dispatching_sequence_number(), 1);
+        session.OnReconnectWake();
+        // DispatchWakePayload must restore the outer sequence before returning.
+        EXPECT_EQ(session.dispatching_sequence_number(), 1);
+        EXPECT_EQ(session.last_seen_sequence_number(), 1);
+      });
+
+  EXPECT_OK(session.ProcessDownstreamMessage(MakeDownstreamMessage(
+      browser_actuator::ACTUATOR_DOWNSTREAM_PAYLOAD_TYPE_CONTROL_COMMAND,
+      ExpectedTypeUrl(PayloadType::kControl), "stream-seq-1",
+      /*sequence_number=*/1)));
+  EXPECT_EQ(session.dispatching_sequence_number(), std::nullopt);
+  EXPECT_EQ(session.last_seen_sequence_number(), 1);
 }
 
 }  // namespace
