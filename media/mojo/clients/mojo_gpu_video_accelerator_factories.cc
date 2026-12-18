@@ -287,6 +287,17 @@ MojoGpuVideoAcceleratorFactories::VideoFrameOutputFormat(
       return OutputFormat::P010;
     }
 
+#if BUILDFLAG(IS_LINUX)
+    // If the compositor can upload the planes as half float (k16F), pass the
+    // frame through: VideoResourceUpdater then uploads the YUV planes and the
+    // GPU converts them to RGB, as for 8-bit frames. XR30/XB30 below would
+    // convert every frame to RGB on the CPU with libyuv, which costs more CPU
+    // and gives other colours than the GPU path.
+    if (shared_image_capabilities.is_r16f_supported) {
+      return OutputFormat::UNDEFINED;
+    }
+#endif  // BUILDFLAG(IS_LINUX)
+
 #if !BUILDFLAG(IS_MAC)
     // If high bit depth rendering is enabled, bail here, otherwise try and use
     // XR30 storage, and if not and we support RG textures, use those, albeit at
