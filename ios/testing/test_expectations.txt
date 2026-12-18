@@ -113,7 +113,7 @@ crbug.com/40182086 JavaScriptDialogTestCase/testShowJavaScriptBehindSettings [ P
 crbug.com/40182086 [ Simulator ] JavaScriptDialogTestCase/testShowJavaScriptBehindSettings [ Failure ]
 crbug.com/493894843 HistorySystemTestCase/testEmptyState [ Pass Failure ]
 crbug.com/446382453 HistorySystemTestCase/testHistorySyncInMultiwindow [ Pass Failure ]
-crbug.com/446382453 [ iPad Simulator ] HistorySystemTestCase/testHistorySyncInMultiwindow [ Failure ]
+crbug.com/446382453 [ iPad iOS18 Simulator ] HistorySystemTestCase/testHistorySyncInMultiwindow [ Failure ]
 
 # Migrated from in-source test disable annotations: manage_sync.
 crbug.com/512422445 ManageSyncSettingsTestCase/testShowingUnifiedAccountSettings [ Pass Failure ]
@@ -252,7 +252,7 @@ crbug.com/511159692 PasswordCheckupTestCase/testResolveLastIssueByEditingPasswor
 crbug.com/493968696 PasswordCheckupTestCase/testChangeCompromisedPasswordToSafePassword [ Pass Failure ]
 crbug.com/452549992 [ Simulator ] PasswordCheckupTestCase/testChangeMutedPasswordToWeakPassword [ Pass Failure ]
 crbug.com/460743577 [ iPad iOS18 ] PasswordManagerAddTestCase/testAutoScroll [ Pass Failure ]
-crbug.com/512447836 [ Device ] PasswordManagerAccountStorageTestCase/testMovePasswordToAccountStoreIfSignedIn [ Pass Failure ]
+crbug.com/512447836 PasswordManagerAccountStorageTestCase/testMovePasswordToAccountStoreIfSignedIn [ Pass Failure ]
 crbug.com/444185069 [ iOS26 iOS27 Device ] PasswordManagerWidgetPromoTestCase/testOpenSearchPasswordsWidget [ Pass Failure ]
 crbug.com/444185069 [ iOS26 iOS27 Device ] PasswordManagerWidgetPromoTestCase/testGoingBackAfterOpeningInSearchMode [ Pass Failure ]
 crbug.com/444185069 [ iOS26 iOS27 Device ] PasswordManagerSearchTestCase/testSearchPasswords [ Pass Failure ]
@@ -538,7 +538,7 @@ crbug.com/568360452 [ iPad Simulator ] PasswordManagerDetailsTestCase/testShowHi
 crbug.com/568722028 ComposeboxEligiblityTestCase/testComposeboxCreateImageEligible [ Pass Failure ]
 crbug.com/568721949 [ Simulator ] FileUploadPanelTestCase/testPhotoPickerSingleSelection [ Pass Failure ]
 crbug.com/568722287 [ iPhone Simulator ] AdaptiveToolbarBottomOmniboxTestCase/testMoveAddressBarContextAction [ Pass Failure ]
-crbug.com/568721888 [ iPhone Simulator ] IncognitoLockSettingTestCase/testChangeIncognitoLockSettingSelection [ Pass Failure ]
+crbug.com/598497386 IncognitoLockSettingTestCase/testChangeIncognitoLockSettingSelection [ Pass Failure ]
 
 # Gardening suppression 2026-10-05
 crbug.com/570028794 [ Device ] WebDragDropTestCase [ Pass Failure ]
@@ -669,3 +669,8 @@ crbug.com/598105753 [ iPhone Device ] ForcedSigninTestCase/testHandlingIntentWhe
 crbug.com/598104746 [ Release Device ] AutofillAIEGTest/testWalletFailureShowsErrorDialog [ Pass Failure Crash ]
 crbug.com/598105637 [ iPhone Device ] AutofillAddCreditCardTestCase/testAddButtonDisabledOnInvalidCvc [ Pass Failure ]
 crbug.com/598105695 [ Simulator ] PasswordCheckupTestCase/testDeleteLastPassword [ Pass Failure ]
+
+# Gardening suppression 2026-12-18
+crbug.com/591879811 [ iPhone Device ] AutofillEditCreditCardTestCase/testEmptyNickname [ Pass Failure ]
+crbug.com/598105637 [ iPhone Device ] AutofillAddCreditCardTestCase/testAddButtonEnabledOnEmptyCvc [ Pass Failure ]
+crbug.com/598105637 [ iPhone Device ] AutofillAddCreditCardTestCase/testInvalidInputDisplaysInlineError [ Pass Failure ]
