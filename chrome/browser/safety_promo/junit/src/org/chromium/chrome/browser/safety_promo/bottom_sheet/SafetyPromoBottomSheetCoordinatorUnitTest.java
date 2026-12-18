@@ -27,6 +27,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.safety_promo.R;
@@ -39,7 +40,7 @@ import java.util.List;
 /** Unit tests for {@link SafetyPromoBottomSheetCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SafetyPromoBottomSheetCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private BottomSheetController mBottomSheetController;
     @Mock private Runnable mOnDestroyRunnable;

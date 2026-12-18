@@ -8,6 +8,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -37,7 +39,7 @@ import java.util.function.Supplier;
 /** Unit tests for {@link ContextualTasksBridgeRegistrar}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ContextualTasksBridgeRegistrarUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ChromeAndroidTask mChromeAndroidTask;
     @Mock private ActivityWindowAndroid mWindowAndroid;
@@ -55,8 +57,7 @@ public class ContextualTasksBridgeRegistrarUnitTest {
     @Before
     public void setUp() {
         ContextualTasksUtilsJni.setInstanceForTesting(mMockJni);
-        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
-        when(mTabModelSelector.getModel(/* incognito= */ true)).thenReturn(mIncognitoTabModel);
+        lenient().when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
 
         mRegistrar =
                 new ContextualTasksBridgeRegistrar(
@@ -65,7 +66,6 @@ public class ContextualTasksBridgeRegistrarUnitTest {
 
     @Test
     public void testInit_registersBridgeForRegularProfile() {
-        setAllowSignedOutUserInDesktopAndroid(false);
         setValidProfiles(mRegularProfile);
 
         mRegistrar.init();
@@ -78,6 +78,7 @@ public class ContextualTasksBridgeRegistrarUnitTest {
     public void testInit_flagOn_registersBridgeForExistingIncognitoWindow() {
         setAllowSignedOutUserInDesktopAndroid(true);
         setValidProfiles(mRegularProfile, mIncognitoProfile);
+        when(mTabModelSelector.getModel(/* incognito= */ true)).thenReturn(mIncognitoTabModel);
 
         mRegistrar.init();
 
@@ -100,6 +101,7 @@ public class ContextualTasksBridgeRegistrarUnitTest {
     public void testHandleBrowserWindowAdded_flagOn_registersBridgeForIncognitoWindow() {
         setAllowSignedOutUserInDesktopAndroid(true);
         setValidProfiles(mRegularProfile);
+        when(mTabModelSelector.getModel(/* incognito= */ true)).thenReturn(mIncognitoTabModel);
         mRegistrar.init();
 
         mRegistrar.handleBrowserWindowAdded(mIncognitoProfile, mWindowAndroid);
@@ -120,7 +122,6 @@ public class ContextualTasksBridgeRegistrarUnitTest {
 
     @Test
     public void testHandleBrowserWindowAdded_otherActivity_isIgnored() {
-        setAllowSignedOutUserInDesktopAndroid(true);
         setValidProfiles(mRegularProfile);
         mRegistrar.init();
 

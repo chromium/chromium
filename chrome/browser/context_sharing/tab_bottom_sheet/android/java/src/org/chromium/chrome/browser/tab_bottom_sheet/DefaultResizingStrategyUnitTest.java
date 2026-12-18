@@ -18,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab_bottom_sheet.WebViewResizingHelper.ResizeLock;
@@ -25,7 +26,7 @@ import org.chromium.chrome.browser.tab_bottom_sheet.WebViewResizingHelper.Resize
 /** Unit tests for {@link DefaultResizingStrategy}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class DefaultResizingStrategyUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private WebViewResizingHelper mMockHelper;
     @Mock private ResizeLock mMockLock;
@@ -34,12 +35,12 @@ public class DefaultResizingStrategyUnitTest {
 
     @Before
     public void setUp() {
-        when(mMockHelper.requestResize()).thenReturn(mMockLock);
         mStrategy = new DefaultResizingStrategy(mMockHelper);
     }
 
     @Test
     public void testLockLifecycle_AcquiresAndUnlocksCorrectly() {
+        when(mMockHelper.requestResize()).thenReturn(mMockLock);
         mStrategy.onSheetOffsetChanged(
                 /* offsetPx= */ 100f,
                 /* peekHeightPx= */ 0f,
@@ -74,6 +75,7 @@ public class DefaultResizingStrategyUnitTest {
 
     @Test
     public void testDestroy_UnlocksHeldLock() {
+        when(mMockHelper.requestResize()).thenReturn(mMockLock);
         mStrategy.onSheetOffsetChanged(500f, 0f, 200f, 1000f);
         mStrategy.onSheetResizingStatusChanged(true);
         verify(mMockHelper).requestResize();

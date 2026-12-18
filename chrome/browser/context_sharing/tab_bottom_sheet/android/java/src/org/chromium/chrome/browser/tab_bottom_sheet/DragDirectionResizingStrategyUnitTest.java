@@ -16,6 +16,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab_bottom_sheet.WebViewResizingHelper.ResizeLock;
@@ -23,7 +24,7 @@ import org.chromium.chrome.browser.tab_bottom_sheet.WebViewResizingHelper.Resize
 /** Unit tests for {@link DragDirectionResizingStrategy}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class DragDirectionResizingStrategyUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private WebViewResizingHelper mMockHelper;
     @Mock private ResizeLock mMockLock;

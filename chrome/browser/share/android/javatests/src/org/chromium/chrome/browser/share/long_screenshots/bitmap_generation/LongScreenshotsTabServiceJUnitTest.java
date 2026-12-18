@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tab.Tab;
@@ -34,7 +35,9 @@ import org.chromium.paint_preview.mojom.ClipCoordOverride;
 public class LongScreenshotsTabServiceJUnitTest {
     public static final long FAKE_NATIVE_ADDR = 345L;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Tab mTab;
     private LongScreenshotsTabService mLongScreenshotsTabService;
     @Mock private LongScreenshotsTabService.Natives mLongScreenshotsTabServiceJniMock;
@@ -67,7 +70,6 @@ public class LongScreenshotsTabServiceJUnitTest {
 
     @Before
     public void setUp() {
-        when(mTab.getWebContents()).thenReturn(null);
         LongScreenshotsTabServiceJni.setInstanceForTesting(mLongScreenshotsTabServiceJniMock);
         mProcessor = new TestCaptureProcessor();
         mLongScreenshotsTabService = new LongScreenshotsTabService(FAKE_NATIVE_ADDR);
@@ -107,6 +109,7 @@ public class LongScreenshotsTabServiceJUnitTest {
      */
     @Test
     public void testCaptureTabError() {
+        when(mTab.getWebContents()).thenReturn(null);
         mLongScreenshotsTabService.captureTab(
                 mTab, new Rect(), false, ClipCoordOverride.NONE, ClipCoordOverride.NONE);
         assertTrue(mProcessor.getProcessCapturedTabCalled());

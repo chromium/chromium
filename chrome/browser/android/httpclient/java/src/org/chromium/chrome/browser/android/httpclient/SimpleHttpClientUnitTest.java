@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -30,7 +31,7 @@ import java.util.Map;
 /** Unit test for {@link SimpleHttpClient}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SimpleHttpClientUnitTest {
-    @Rule public MockitoRule mRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock public SimpleHttpClient.Natives mNativeMock;
     @Mock public Profile mMockProfile;
