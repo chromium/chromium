@@ -16,6 +16,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "components/performance_manager/embedder/graph_features.h"
 #include "components/performance_manager/graph/frame_node_impl.h"
 #include "components/performance_manager/graph/page_node_impl.h"
@@ -23,6 +24,7 @@
 #include "components/performance_manager/graph/worker_node_impl.h"
 #include "components/performance_manager/public/features.h"
 #include "components/performance_manager/public/graph/graph.h"
+#include "components/performance_manager/public/graph/node_data_describer_registry.h"
 #include "components/performance_manager/public/resource_attribution/cpu_measurement_delegate.h"
 #include "components/performance_manager/public/resource_attribution/queries.h"
 #include "components/performance_manager/public/resource_attribution/query_results.h"
@@ -205,6 +207,43 @@ TEST_F(ResourceAttrQuerySchedulerTest, AddRemoveQueries) {
   EXPECT_TRUE(scheduler->GetCPUMonitorForTesting().IsMonitoring());
   scheduler->RemoveScopedQuery(std::move(cpu_memory_query));
   EXPECT_FALSE(scheduler->GetCPUMonitorForTesting().IsMonitoring());
+}
+
+TEST_F(ResourceAttrQuerySchedulerTest, ClearsMemoryDescriberCacheWhenIdle) {
+  constexpr char kMemoryDescriber[] = "ResourceAttr.Memory";
+  auto* scheduler = QueryScheduler::GetFromGraph(graph());
+  ASSERT_TRUE(scheduler);
+
+  // The registry also invokes the CPU describer, which needs CPU node data.
+  auto cpu_query = CreateQueryParams({ResourceType::kCPUTime});
+  scheduler->AddScopedQuery(cpu_query.get());
+  auto process = CreateRendererProcessNode();
+  const auto context = process->GetResourceContext();
+  memory_delegate_factory_.memory_summaries()[context] =
+      MemoryMeasurementDelegate::MemorySummaryMeasurement{
+          .resident_set_size = base::KiB(1),
+      };
+
+  auto query = CreateQueryParams({ResourceType::kMemorySummary}, {context});
+  const auto result =
+      ElementsAre(ResultForContextMatches<MemorySummaryResult>(context, _));
+  const auto* registry = graph()->GetNodeDataDescriberRegistry();
+
+  // The first measurement returns results but doesn't cache them before the
+  // describer is used.
+  ExpectQueryResult(scheduler, query.get(), result);
+  EXPECT_FALSE(
+      registry->DescribeNodeData(process.get()).contains(kMemoryDescriber));
+
+  ExpectQueryResult(scheduler, query.get(), result);
+  EXPECT_TRUE(
+      registry->DescribeNodeData(process.get()).contains(kMemoryDescriber));
+
+  task_env().AdvanceClock(base::Minutes(5));
+  ExpectQueryResult(scheduler, query.get(), result);
+  EXPECT_FALSE(
+      registry->DescribeNodeData(process.get()).contains(kMemoryDescriber));
+  scheduler->RemoveScopedQuery(std::move(cpu_query));
 }
 
 TEST_F(ResourceAttrQuerySchedulerTest, AddRemoveNodes) {

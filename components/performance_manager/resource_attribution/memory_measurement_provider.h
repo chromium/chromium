@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "components/performance_manager/public/graph/node_data_describer.h"
 #include "components/performance_manager/public/resource_attribution/memory_measurement_delegate.h"
@@ -67,7 +68,11 @@ class MemoryMeasurementProvider
 
   raw_ptr<Graph> graph_ GUARDED_BY_CONTEXT(sequence_checker_) = nullptr;
 
-  // The last measurement, cached for the node data describers.
+  // The most recent time a node data describer accessed this provider.
+  mutable base::TimeTicks last_describe_time_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+
+  // The last measurement, cached only while a node data describer is in use.
   // TODO(crbug.com/325328567): Use a central cache for all Resource Attribution
   // measurements.
   QueryResultMap cached_results_ GUARDED_BY_CONTEXT(sequence_checker_);

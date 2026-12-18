@@ -182,13 +182,22 @@ void MemoryMeasurementProvider::OnMemorySummary(
           }
         });
   }
-  cached_results_ = results;
+  // Only node data describers read this cache. Once it is cleared, the
+  // discards graph page won't show memory data until the next measurement.
+  static constexpr base::TimeDelta kDescriberIdleTimeout = base::Minutes(5);
+  if (!last_describe_time_.is_null() &&
+      base::TimeTicks::Now() - last_describe_time_ < kDescriberIdleTimeout) {
+    cached_results_ = results;
+  } else {
+    cached_results_.clear();
+  }
   std::move(callback).Run(std::move(results));
 }
 
 base::DictValue MemoryMeasurementProvider::DescribeContextData(
     const ResourceContext& context) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  last_describe_time_ = base::TimeTicks::Now();
   base::DictValue dict;
   const auto it = cached_results_.find(context);
   if (it != cached_results_.end()) {
