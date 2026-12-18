@@ -7,33 +7,33 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/net_jni_headers/AndroidKeyStore_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::HasException;
 using base::android::JavaByteArrayToByteVector;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::HasException;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace net::android {
 
-std::string GetPrivateKeyClassName(const JavaRef<jobject>& key) {
+std::string GetPrivateKeyClassName(JavaRef<jobject> key) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> name =
       Java_AndroidKeyStore_getPrivateKeyClassName(env, key);
   return ConvertJavaStringToUTF8(env, name);
 }
 
-bool PrivateKeySupportsSignature(const base::android::JavaRef<jobject>& key,
+bool PrivateKeySupportsSignature(JavaRef<jobject> key,
                                  std::string_view algorithm) {
   JNIEnv* env = AttachCurrentThread();
 
@@ -46,7 +46,7 @@ bool PrivateKeySupportsSignature(const base::android::JavaRef<jobject>& key,
   return !HasException(env) && result;
 }
 
-bool PrivateKeySupportsCipher(const base::android::JavaRef<jobject>& key,
+bool PrivateKeySupportsCipher(JavaRef<jobject> key,
                               std::string_view algorithm) {
   JNIEnv* env = AttachCurrentThread();
 
@@ -59,7 +59,7 @@ bool PrivateKeySupportsCipher(const base::android::JavaRef<jobject>& key,
   return !HasException(env) && result;
 }
 
-bool SignWithPrivateKey(const JavaRef<jobject>& private_key_ref,
+bool SignWithPrivateKey(JavaRef<jobject> private_key_ref,
                         std::string_view algorithm,
                         base::span<const uint8_t> input,
                         std::vector<uint8_t>* signature) {
@@ -85,7 +85,7 @@ bool SignWithPrivateKey(const JavaRef<jobject>& private_key_ref,
   return true;
 }
 
-bool EncryptWithPrivateKey(const JavaRef<jobject>& private_key_ref,
+bool EncryptWithPrivateKey(JavaRef<jobject> private_key_ref,
                            std::string_view algorithm,
                            base::span<const uint8_t> input,
                            std::vector<uint8_t>* ciphertext) {

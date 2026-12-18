@@ -24,7 +24,6 @@
 #include <string_view>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/at_exit.h"
 #include "base/base_switches.h"
 #include "base/clang_profiling_buildflags.h"
@@ -40,6 +39,7 @@
 #include "testing/android/native_test/main_runner.h"
 #include "testing/android/native_test/native_test_jni/NativeTest_jni.h"
 #include "testing/android/native_test/native_test_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #if BUILDFLAG(CLANG_PROFILING)
 #include "base/test/clang_profiling.h"
@@ -77,13 +77,12 @@ void AndroidLog(int priority, const std::string& message) {
 
 }  // namespace
 
-static void JNI_NativeTest_RunTests(
-    JNIEnv* env,
-    const JavaRef<jstring>& jcommand_line_flags,
-    const JavaRef<jstring>& jcommand_line_file_path,
-    const JavaRef<jstring>& jstdout_file_path,
-    const JavaRef<jobject>& app_context,
-    const JavaRef<jstring>& jtest_data_dir) {
+static void JNI_NativeTest_RunTests(JNIEnv* env,
+                                    JavaRef<jstring> jcommand_line_flags,
+                                    JavaRef<jstring> jcommand_line_file_path,
+                                    JavaRef<jstring> jstdout_file_path,
+                                    JavaRef<jobject> app_context,
+                                    JavaRef<jstring> jtest_data_dir) {
   base::ScopedAllowBlockingForTesting allow;
 
   // Required for DEATH_TESTS.

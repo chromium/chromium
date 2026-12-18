@@ -7,9 +7,9 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/component_export.h"
 #include "google_apis/gaia/device_management_error_details.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace gaia {
 
@@ -19,7 +19,7 @@ class COMPONENT_EXPORT(GOOGLE_APIS) AndroidDeviceManagementErrorDetails
     : public DeviceManagementErrorDetails {
  public:
   explicit AndroidDeviceManagementErrorDetails(
-      base::android::ScopedJavaGlobalRef<jobject> java_ref);
+      jni_zero::ScopedJavaGlobalRef<jobject> java_ref);
   ~AndroidDeviceManagementErrorDetails() override;
 
   AndroidDeviceManagementErrorDetails(
@@ -31,12 +31,10 @@ class COMPONENT_EXPORT(GOOGLE_APIS) AndroidDeviceManagementErrorDetails
   bool Equals(const DeviceManagementErrorDetails& other) const override;
   bool IsUserActionable() const override;
 
-  const base::android::JavaRef<jobject>& GetJavaObject() const {
-    return java_ref_;
-  }
+  const jni_zero::JavaRef<jobject>& GetJavaObject() const { return java_ref_; }
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
 };
 
 }  // namespace gaia

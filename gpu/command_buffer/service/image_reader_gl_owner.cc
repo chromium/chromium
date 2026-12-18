@@ -10,7 +10,6 @@
 #include <stdint.h>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/scoped_hardware_buffer_fence_sync.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/logging.h"
@@ -24,6 +23,7 @@
 #include "base/task/bind_post_task.h"
 #include "base/types/pass_key.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/android_surface_control_compat.h"
 #include "ui/gl/gl_fence_android_native_fence_sync.h"
 #include "ui/gl/gl_utils.h"
@@ -246,7 +246,7 @@ gl::ScopedJavaSurface ImageReaderGLOwner::CreateJavaSurface() const {
   }
 
   // Get the java surface object from the Android native window.
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_surface =
       jni_zero::AdoptRef(env, ANativeWindow_toSurface(env, window));
   DCHECK(j_surface);
@@ -266,7 +266,7 @@ gl::ScopedJavaSurface ImageReaderGLOwner::CreateJaveSurfaceForTesting() {
   AImageReader_getWindow(reader, &window);
   CHECK(window);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto j_surface =
       jni_zero::AdoptRef(env, ANativeWindow_toSurface(env, window));
   CHECK(j_surface);

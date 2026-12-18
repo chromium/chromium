@@ -9,7 +9,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/check_op.h"
 #include "base/logging.h"
 #include "base/values.h"
@@ -17,12 +16,11 @@
 #include "printing/print_job_constants.h"
 #include "printing/units.h"
 #include "third_party/icu/source/i18n/unicode/ulocdata.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "printing/printing_jni_headers/PrintingContext_jni.h"
-
-using base::android::ScopedJavaLocalRef;
 
 namespace printing {
 
@@ -55,20 +53,19 @@ void PrintingContextAndroid::PdfWritingDone(int page_count,
   if (!window) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PrintingContext_pdfWritingDone(env, page_count, window->GetJavaObject());
 }
 
 // static
-bool PrintingContextAndroid::StartPrint(
-    ui::WindowAndroid* window,
-    const ScopedJavaLocalRef<jobject>& printable,
-    int render_process_id,
-    int render_frame_id) {
+bool PrintingContextAndroid::StartPrint(ui::WindowAndroid* window,
+                                        jni_zero::JavaRef<jobject> printable,
+                                        int render_process_id,
+                                        int render_frame_id) {
   if (!window) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_PrintingContext_startPrint(env, window->GetJavaObject(),
                                          printable, render_process_id,
                                          render_frame_id);

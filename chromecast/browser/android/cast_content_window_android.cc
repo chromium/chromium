@@ -6,9 +6,7 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/media_control/browser/media_blocker.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -21,13 +19,13 @@ using base::android::ConvertUTF8ToJavaString;
 
 namespace {
 
-base::android::ScopedJavaLocalRef<jobject> CreateJavaWindow(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaWindow(
     CastContentWindowAndroid* native_window,
     bool enable_touch_input,
     bool turn_on_screen,
     bool keep_screen_on,
     const std::string& session_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_CastContentWindowAndroid_create(
       env, jni_zero::MakeRaw(native_window), enable_touch_input, turn_on_screen,
       keep_screen_on, ConvertUTF8ToJavaString(env, session_id));
@@ -57,7 +55,7 @@ CastContentWindowAndroid::CastContentWindowAndroid(
                                     params_->session_id)) {}
 
 CastContentWindowAndroid::~CastContentWindowAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CastContentWindowAndroid_onNativeDestroyed(env, java_window_);
 }
 
@@ -67,9 +65,9 @@ void CastContentWindowAndroid::CreateWindow(
   if (web_contents_attached_) {
     return;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  base::android::ScopedJavaLocalRef<jobject> java_web_contents =
+  jni_zero::ScopedJavaLocalRef<jobject> java_web_contents =
       cast_web_contents()->web_contents()->GetJavaWebContents();
 
   Java_CastContentWindowAndroid_createWindowForWebContents(
@@ -81,17 +79,17 @@ void CastContentWindowAndroid::CreateWindow(
 }
 
 void CastContentWindowAndroid::GrantScreenAccess() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CastContentWindowAndroid_grantScreenAccess(env, java_window_);
 }
 
 void CastContentWindowAndroid::RevokeScreenAccess() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CastContentWindowAndroid_revokeScreenAccess(env, java_window_);
 }
 
 void CastContentWindowAndroid::EnableTouchInput(bool enabled) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_CastContentWindowAndroid_enableTouchInput(env, java_window_,
                                                  static_cast<bool>(enabled));
 }

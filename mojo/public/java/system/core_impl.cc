@@ -9,11 +9,11 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "mojo/public/c/system/core.h"
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "mojo/public/cpp/system/platform_handle.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "mojo/public/java/system/system_impl_java_jni_headers/CoreImpl_jni.h"
@@ -21,8 +21,8 @@
 namespace mojo {
 namespace android {
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 static int64_t JNI_CoreImpl_GetTimeTicksNow(JNIEnv* env) {
   return MojoGetTimeTicksNow();
@@ -30,7 +30,7 @@ static int64_t JNI_CoreImpl_GetTimeTicksNow(JNIEnv* env) {
 
 static ScopedJavaLocalRef<jobject> JNI_CoreImpl_CreateMessagePipe(
     JNIEnv* env,
-    const JavaRef<jobject>& options_buffer) {
+    JavaRef<jobject> options_buffer) {
   const MojoCreateMessagePipeOptions* options = NULL;
   if (options_buffer) {
     const void* buffer_start =
@@ -51,7 +51,7 @@ static ScopedJavaLocalRef<jobject> JNI_CoreImpl_CreateMessagePipe(
 
 static ScopedJavaLocalRef<jobject> JNI_CoreImpl_CreateDataPipe(
     JNIEnv* env,
-    const JavaRef<jobject>& options_buffer) {
+    JavaRef<jobject> options_buffer) {
   const MojoCreateDataPipeOptions* options = NULL;
   if (options_buffer) {
     const void* buffer_start =
@@ -72,7 +72,7 @@ static ScopedJavaLocalRef<jobject> JNI_CoreImpl_CreateDataPipe(
 
 static ScopedJavaLocalRef<jobject> JNI_CoreImpl_CreateSharedBuffer(
     JNIEnv* env,
-    const JavaRef<jobject>& options_buffer,
+    JavaRef<jobject> options_buffer,
     int64_t num_bytes) {
   const MojoCreateSharedBufferOptions* options = 0;
   if (options_buffer) {
@@ -95,10 +95,9 @@ static int32_t JNI_CoreImpl_Close(JNIEnv* env, int64_t mojo_handle) {
   return MojoClose(mojo_handle);
 }
 
-static int32_t JNI_CoreImpl_QueryHandleSignalsState(
-    JNIEnv* env,
-    int64_t mojo_handle,
-    const JavaRef<jobject>& buffer) {
+static int32_t JNI_CoreImpl_QueryHandleSignalsState(JNIEnv* env,
+                                                    int64_t mojo_handle,
+                                                    JavaRef<jobject> buffer) {
   MojoHandleSignalsState* signals_state = static_cast<MojoHandleSignalsState*>(
       env->GetDirectBufferAddress(buffer.obj()));
   DCHECK(signals_state);
@@ -109,9 +108,9 @@ static int32_t JNI_CoreImpl_QueryHandleSignalsState(
 
 static int32_t JNI_CoreImpl_WriteMessage(JNIEnv* env,
                                          int64_t mojo_handle,
-                                         const JavaRef<jobject>& bytes,
+                                         JavaRef<jobject> bytes,
                                          int32_t num_bytes,
-                                         const JavaRef<jobject>& handles_buffer,
+                                         JavaRef<jobject> handles_buffer,
                                          int32_t flags) {
   const void* buffer_start = 0;
   uint32_t buffer_size = 0;
@@ -187,7 +186,7 @@ static ScopedJavaLocalRef<jobject> JNI_CoreImpl_ReadMessage(JNIEnv* env,
 static ScopedJavaLocalRef<jobject> JNI_CoreImpl_ReadData(
     JNIEnv* env,
     int64_t mojo_handle,
-    const JavaRef<jobject>& elements,
+    JavaRef<jobject> elements,
     int32_t elements_capacity,
     int32_t flags) {
   void* buffer_start = 0;
@@ -238,7 +237,7 @@ static int32_t JNI_CoreImpl_EndReadData(JNIEnv* env,
 static ScopedJavaLocalRef<jobject> JNI_CoreImpl_WriteData(
     JNIEnv* env,
     int64_t mojo_handle,
-    const JavaRef<jobject>& elements,
+    JavaRef<jobject> elements,
     int32_t limit,
     int32_t flags) {
   void* buffer_start = env->GetDirectBufferAddress(elements.obj());
@@ -286,7 +285,7 @@ static int32_t JNI_CoreImpl_EndWriteData(JNIEnv* env,
 static ScopedJavaLocalRef<jobject> JNI_CoreImpl_Duplicate(
     JNIEnv* env,
     int64_t mojo_handle,
-    const JavaRef<jobject>& options_buffer) {
+    JavaRef<jobject> options_buffer) {
   const MojoDuplicateBufferHandleOptions* options = 0;
   if (options_buffer) {
     const void* buffer_start =
@@ -325,16 +324,15 @@ static ScopedJavaLocalRef<jobject> JNI_CoreImpl_Map(JNIEnv* env,
   }
 }
 
-static int JNI_CoreImpl_Unmap(JNIEnv* env, const JavaRef<jobject>& buffer) {
+static int JNI_CoreImpl_Unmap(JNIEnv* env, JavaRef<jobject> buffer) {
   void* buffer_start = env->GetDirectBufferAddress(buffer.obj());
   DCHECK(buffer_start);
   return MojoUnmapBuffer(buffer_start);
 }
 
-static int32_t JNI_CoreImpl_GetNativeBufferOffset(
-    JNIEnv* env,
-    const JavaRef<jobject>& buffer,
-    int32_t alignment) {
+static int32_t JNI_CoreImpl_GetNativeBufferOffset(JNIEnv* env,
+                                                  JavaRef<jobject> buffer,
+                                                  int32_t alignment) {
   int32_t offset =
       reinterpret_cast<uintptr_t>(env->GetDirectBufferAddress(buffer.obj())) %
       alignment;

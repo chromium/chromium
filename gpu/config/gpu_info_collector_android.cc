@@ -7,11 +7,11 @@
 #include <stddef.h>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/trace_event/trace_event.h"
 #include "third_party/angle/src/gpu_info_util/SystemInfo.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/gl_display.h"
 #include "ui/gl/gl_utils.h"
 
@@ -20,7 +20,7 @@ namespace gpu {
 bool CollectContextGraphicsInfo(GPUInfo* gpu_info) {
   // When command buffer is compiled as a standalone library, the process might
   // not have a Java environment.
-  if (base::android::IsJavaAvailable()) {
+  if (jni_zero::GetVM() != nullptr) {
     gpu_info->machine_model_name = base::android::android_info::model();
   }
 

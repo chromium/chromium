@@ -13,8 +13,8 @@
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
 #include "google_apis/gaia/android/jni_headers/GaiaId_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_IOS) && defined(__OBJC__)
@@ -97,14 +97,13 @@ std::ostream& operator<<(std::ostream& out, const GaiaId& id);
 #if BUILDFLAG(IS_ANDROID)
 // Constructs a Java GaiaId from the provided C++ GaiaId.
 COMPONENT_EXPORT(GOOGLE_APIS)
-base::android::ScopedJavaLocalRef<jobject> ConvertToJavaGaiaId(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaGaiaId(
     JNIEnv* env,
     const GaiaId& gaia_id);
 
 // Constructs a C++ GaiaId from the provided Java GaiaId.
 COMPONENT_EXPORT(GOOGLE_APIS)
-GaiaId ConvertFromJavaGaiaId(JNIEnv* env,
-                             const base::android::JavaRef<jobject>& j_gaia_id);
+GaiaId ConvertFromJavaGaiaId(JNIEnv* env, jni_zero::JavaRef<jobject> j_gaia_id);
 
 namespace jni_zero {
 

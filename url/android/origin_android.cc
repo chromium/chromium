@@ -7,8 +7,8 @@
 #include <cstdint>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/ptr_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -25,8 +25,7 @@ Origin CreateOpaqueOriginForAndroid(const std::string& scheme,
       scheme, host, port, Origin::Nonce(nonce_token));
 }
 
-base::android::ScopedJavaLocalRef<JOrigin> Origin::ToJavaObject(
-    JNIEnv* env) const {
+jni_zero::ScopedJavaLocalRef<JOrigin> Origin::ToJavaObject(JNIEnv* env) const {
   const base::UnguessableToken* token = GetNonceForSerialization();
   return OriginJni::New(env, tuple_.scheme(), tuple_.host(), tuple_.port(),
                         opaque(), token ? token->GetHighForSerialization() : 0,
@@ -34,23 +33,22 @@ base::android::ScopedJavaLocalRef<JOrigin> Origin::ToJavaObject(
 }
 
 // static
-Origin Origin::FromJavaObject(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_origin) {
+Origin Origin::FromJavaObject(JNIEnv* env,
+                              jni_zero::JavaRef<jobject> java_origin) {
   Origin ret;
   java_origin.As<JOrigin>()->assignNativeOrigin(
       env, reinterpret_cast<int64_t>(&ret));
   return ret;
 }
 
-static base::android::ScopedJavaLocalRef<jobject> JNI_Origin_CreateOpaque(
+static jni_zero::ScopedJavaLocalRef<jobject> JNI_Origin_CreateOpaque(
     JNIEnv* env) {
   return Origin().ToJavaObject(env);
 }
 
-static base::android::ScopedJavaLocalRef<jobject> JNI_Origin_CreateFromGURL(
+static jni_zero::ScopedJavaLocalRef<jobject> JNI_Origin_CreateFromGURL(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_gurl) {
+    jni_zero::JavaRef<jobject> j_gurl) {
   return Origin::Create(GURLAndroid::ToNativeGURL(env, j_gurl))
       .ToJavaObject(env);
 }

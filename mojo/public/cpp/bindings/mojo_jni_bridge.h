@@ -9,11 +9,11 @@
 
 #include <utility>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "base/types/expected.h"
 #include "mojo/public/cpp/bindings/message.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Generic JNI transport for mojom(generate_jni = true) bindings.
 //
@@ -33,7 +33,7 @@ namespace mojo {
 
 namespace internal {
 
-base::android::ScopedJavaLocalRef<jbyteArray> MessageToJavaByteArray(
+jni_zero::ScopedJavaLocalRef<jbyteArray> MessageToJavaByteArray(
     JNIEnv* env,
     const Message& message);
 
@@ -46,16 +46,15 @@ class MojoJniBridgeBase {
 
   // Dispatches |message| (header + payload) and returns the serialized
   // response message, or null if there is none.
-  virtual base::android::ScopedJavaLocalRef<jbyteArray> Invoke(
-      JNIEnv* env,
-      Message message) = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jbyteArray> Invoke(JNIEnv* env,
+                                                          Message message) = 0;
 };
 
 }  // namespace internal
 
 // Specialized by generated <mojom>.h headers for each DirectReturnStub
 // interface. Provides:
-//   static base::android::ScopedJavaLocalRef<jbyteArray> Dispatch(
+//   static jni_zero::ScopedJavaLocalRef<jbyteArray> Dispatch(
 //       JNIEnv*, <Interface>DirectReturnStub*, Message message);
 template <typename T>
 struct MojoJniBridgeTraits;
@@ -74,9 +73,8 @@ class MojoJniBridge : public internal::MojoJniBridgeBase {
   StubType* stub() const { return stub_; }
 
   // internal::MojoJniBridgeBase:
-  base::android::ScopedJavaLocalRef<jbyteArray> Invoke(
-      JNIEnv* env,
-      Message message) override {
+  jni_zero::ScopedJavaLocalRef<jbyteArray> Invoke(JNIEnv* env,
+                                                  Message message) override {
     return MojoJniBridgeTraits<StubType>::Dispatch(env, stub_,
                                                    std::move(message));
   }
@@ -88,7 +86,7 @@ class MojoJniBridge : public internal::MojoJniBridgeBase {
 // Serializes a mojom struct or union as a Mojo message (header + payload) for
 // Java.
 template <typename PtrType>
-base::android::ScopedJavaLocalRef<jbyteArray> MojoDirectJniSerialize(
+jni_zero::ScopedJavaLocalRef<jbyteArray> MojoDirectJniSerialize(
     JNIEnv* env,
     const PtrType& value) {
   CHECK(value);
@@ -102,7 +100,7 @@ base::android::ScopedJavaLocalRef<jbyteArray> MojoDirectJniSerialize(
 // Serializes a direct-return result<T, E> as its generated response union
 // message for Java.
 template <typename UnionType, typename T, typename E>
-base::android::ScopedJavaLocalRef<jbyteArray> MojoDirectJniSerialize(
+jni_zero::ScopedJavaLocalRef<jbyteArray> MojoDirectJniSerialize(
     JNIEnv* env,
     base::expected<T, E> result) {
   auto response = result.has_value()

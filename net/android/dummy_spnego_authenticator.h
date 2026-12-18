@@ -11,8 +11,8 @@
 #include <list>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr_exclusion.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Provides an interface for controlling the DummySpnegoAuthenticator service.
 // This includes a basic stub of the Mock GSSAPI library, so that OS independent
@@ -96,15 +96,14 @@ class DummySpnegoAuthenticator {
     std::string output_token;
 
     // Java callable members
-    base::android::ScopedJavaLocalRef<jstring> GetTokenToReturn(JNIEnv* env);
+    jni_zero::ScopedJavaLocalRef<jstring> GetTokenToReturn(JNIEnv* env);
     int GetResult(JNIEnv* env);
 
     // Called from Java to check the arguments passed to the GetToken. Has to
     // be in C++ since these tests are driven by googletest, and can only report
     // failures through the googletest C++ API.
-    void CheckGetTokenArguments(
-        JNIEnv* env,
-        const base::android::JavaRef<jstring>& incoming_token);
+    void CheckGetTokenArguments(JNIEnv* env,
+                                jni_zero::JavaRef<jstring> incoming_token);
   };
 
   DummySpnegoAuthenticator();

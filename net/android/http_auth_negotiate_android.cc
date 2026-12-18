@@ -5,7 +5,6 @@
 #include "net/android/http_auth_negotiate_android.h"
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -17,15 +16,16 @@
 #include "net/http/http_auth_multi_round_parse.h"
 #include "net/http/http_auth_preferences.h"
 #include "net/log/net_log_with_source.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/net_jni_headers/HttpNegotiateAuthenticator_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace net::android {
 
@@ -39,7 +39,7 @@ JavaNegotiateResultWrapper::~JavaNegotiateResultWrapper() = default;
 
 void JavaNegotiateResultWrapper::SetResult(JNIEnv* env,
                                            int result,
-                                           const JavaRef<jstring>& token) {
+                                           JavaRef<jstring> token) {
   // This will be called on the UI thread, so we have to post a task back to the
   // correct thread to actually save the result
   std::string raw_token;

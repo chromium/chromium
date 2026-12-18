@@ -6,8 +6,8 @@
 
 #include <sstream>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -25,8 +25,7 @@ static void JNI_OriginJavaTestHelper_TestOriginEquivalence(JNIEnv* env) {
       Origin::Create(GURL("http://a.com:8000")).DeriveNewOpaqueOrigin(),
   };
   for (const Origin& origin : cases) {
-    base::android::ScopedJavaLocalRef<jobject> j_origin =
-        origin.ToJavaObject(env);
+    jni_zero::ScopedJavaLocalRef<jobject> j_origin = origin.ToJavaObject(env);
     Origin sameOrigin = Origin::FromJavaObject(env, j_origin);
     if (origin != sameOrigin) {
       std::stringstream ss;

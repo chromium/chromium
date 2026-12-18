@@ -4,8 +4,6 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/at_exit.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -14,11 +12,10 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/test_support_android.h"
 #include "mojo/core/embedder/embedder.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "mojo/public/java/system/test_support_jni/MojoTestRule_jni.h"
-
-using base::android::JavaRef;
 
 namespace {
 

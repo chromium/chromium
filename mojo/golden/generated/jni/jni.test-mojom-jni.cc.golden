@@ -17,7 +17,7 @@
 
 namespace golden {
 
-base::android::ScopedJavaLocalRef<jbyteArray> DispatchJniInterfaceJniCall(
+jni_zero::ScopedJavaLocalRef<jbyteArray> DispatchJniInterfaceJniCall(
     JNIEnv* env,
     JniInterfaceDirectReturnStub* stub,
     mojo::Message message) {

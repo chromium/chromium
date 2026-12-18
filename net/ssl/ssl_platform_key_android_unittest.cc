@@ -7,10 +7,8 @@
 #include <string>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "net/android/keystore.h"
@@ -23,6 +21,7 @@
 #include "net/test/test_with_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/boringssl/src/include/openssl/ssl.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/android/net_tests_jni/AndroidKeyStoreTestUtil_jni.h"
@@ -31,7 +30,7 @@ namespace net {
 
 namespace {
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 bool ReadTestFile(const char* filename, std::string* pkcs8) {
   base::FilePath certs_dir = GetTestCertsDirectory();
@@ -43,7 +42,7 @@ bool ReadTestFile(const char* filename, std::string* pkcs8) {
 ScopedJavaLocalRef<jobject> GetPKCS8PrivateKeyJava(
     const char* algorithm,
     const std::string& pkcs8_key) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jbyteArray> bytes =
       base::android::ToJavaByteArray(env, pkcs8_key);
   ScopedJavaLocalRef<jstring> algorithm_java =

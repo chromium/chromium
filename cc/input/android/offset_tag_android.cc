@@ -4,7 +4,6 @@
 
 #include "cc/input/android/offset_tag_android.h"
 
-#include "base/android/scoped_java_ref.h"
 #include "base/android/token_android.h"
 #include "base/logging.h"
 #include "base/token.h"
@@ -13,16 +12,16 @@
 #include "cc/cc_jni_headers/OffsetTag_jni.h"
 #include "cc/input/browser_controls_offset_tag_modifications.h"
 #include "components/viz/common/quads/offset_tag.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace cc::android {
 
-viz::OffsetTag FromJavaOffsetTag(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& joffset_tag) {
+viz::OffsetTag FromJavaOffsetTag(JNIEnv* env,
+                                 jni_zero::JavaRef<jobject> joffset_tag) {
   if (!joffset_tag) {
     return viz::OffsetTag();
   }
-  base::android::ScopedJavaLocalRef<jobject> jtoken =
+  jni_zero::ScopedJavaLocalRef<jobject> jtoken =
       Java_OffsetTag_getToken(env, joffset_tag);
   base::Token token = base::android::TokenAndroid::FromJavaToken(env, jtoken);
   return viz::OffsetTag(token);
@@ -30,27 +29,27 @@ viz::OffsetTag FromJavaOffsetTag(
 
 BrowserControlsOffsetTags FromJavaBrowserControlsOffsetTags(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbrowser_controls_offset_tags) {
+    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tags) {
   BrowserControlsOffsetTags offset_tags;
   if (!jbrowser_controls_offset_tags) {
     return offset_tags;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> jtop_controls_offset_tag =
+  jni_zero::ScopedJavaLocalRef<jobject> jtop_controls_offset_tag =
       Java_BrowserControlsOffsetTags_getTopControlsOffsetTag(
           env, jbrowser_controls_offset_tags);
   viz::OffsetTag top_controls_offset_tag =
       android::FromJavaOffsetTag(env, jtop_controls_offset_tag);
   offset_tags.top_controls_offset_tag = top_controls_offset_tag;
 
-  base::android::ScopedJavaLocalRef<jobject> jcontent_offset_tag =
+  jni_zero::ScopedJavaLocalRef<jobject> jcontent_offset_tag =
       Java_BrowserControlsOffsetTags_getContentOffsetTag(
           env, jbrowser_controls_offset_tags);
   viz::OffsetTag content_offset_tag =
       android::FromJavaOffsetTag(env, jcontent_offset_tag);
   offset_tags.content_offset_tag = content_offset_tag;
 
-  base::android::ScopedJavaLocalRef<jobject> jbottom_controls_offset_tag =
+  jni_zero::ScopedJavaLocalRef<jobject> jbottom_controls_offset_tag =
       Java_BrowserControlsOffsetTags_getBottomControlsOffsetTag(
           env, jbrowser_controls_offset_tags);
   viz::OffsetTag bottom_controls_offset_tag =
@@ -63,14 +62,13 @@ BrowserControlsOffsetTags FromJavaBrowserControlsOffsetTags(
 BrowserControlsOffsetTagModifications
 FromJavaBrowserControlsOffsetTagModifications(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>&
-        jbrowser_controls_offset_tag_modifications) {
+    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tag_modifications) {
   BrowserControlsOffsetTagModifications offset_tag_modifications;
   if (!jbrowser_controls_offset_tag_modifications) {
     return offset_tag_modifications;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> jtags =
+  jni_zero::ScopedJavaLocalRef<jobject> jtags =
       Java_BrowserControlsOffsetTagModifications_getTags(
           env, jbrowser_controls_offset_tag_modifications);
   BrowserControlsOffsetTags tags =

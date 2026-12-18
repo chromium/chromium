@@ -13,10 +13,10 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/functional/callback.h"
 #include "base/no_destructor.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "testing/android/native_test/native_browser_test_jni/NativeBrowserTest_jni.h"
@@ -85,7 +85,7 @@ void RunActivityTeardownCallback() {
     return;
   }
   g_activity_teardown_started = true;
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_NativeBrowserTest_runActivityTeardownCallback(env);
 }
 

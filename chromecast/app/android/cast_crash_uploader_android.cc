@@ -6,17 +6,16 @@
 
 #include <jni.h>
 #include <stdlib.h>
+
 #include <memory>
 #include <string>
 
 #include "base/android/java_exception_reporter.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/files/file_path.h"
-#include "base/path_service.h"
-
 #include "base/command_line.h"
+#include "base/files/file_path.h"
 #include "base/logging.h"
+#include "base/path_service.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "chromecast/app/android/cast_crash_reporter_client_android.h"
@@ -26,6 +25,7 @@
 #include "components/crash/core/app/crashpad.h"
 #include "components/crash/core/common/crash_key.h"
 #include "content/public/common/content_switches.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chromecast/browser/android/crash_handler_jni_headers/CastCrashHandler_jni.h"
@@ -82,14 +82,14 @@ void CastCrashUploaderAndroid::UploadDumps(
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jstring> crash_dump_path_java =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jstring> crash_dump_path_java =
       base::android::ConvertUTF8ToJavaString(env, crash_dump_path.value());
-  base::android::ScopedJavaLocalRef<jstring> reports_path_java =
+  jni_zero::ScopedJavaLocalRef<jstring> reports_path_java =
       base::android::ConvertUTF8ToJavaString(env, crash_reports_path.value());
-  base::android::ScopedJavaLocalRef<jstring> uuid_java =
+  jni_zero::ScopedJavaLocalRef<jstring> uuid_java =
       base::android::ConvertUTF8ToJavaString(env, uuid);
-  base::android::ScopedJavaLocalRef<jstring> application_feedback_java =
+  jni_zero::ScopedJavaLocalRef<jstring> application_feedback_java =
       base::android::ConvertUTF8ToJavaString(env, application_feedback);
   // TODO(servolk): Remove the UploadToStaging param and clean up Java code, if
   // dev crash uploading to prod server works fine (b/113130776)

@@ -12,7 +12,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 namespace {
@@ -81,7 +81,7 @@ TEST(GoogleServiceAuthErrorTest, FromDeviceManagementError) {
 
 #if BUILDFLAG(IS_ANDROID)
 TEST(GoogleServiceAuthErrorTest, DeviceManagementErrorJavaConversion) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   GoogleServiceAuthError error =
       GoogleServiceAuthError::FromDeviceManagementError(
           gaia::CreateFakeDeviceManagementErrorDetails());

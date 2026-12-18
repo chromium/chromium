@@ -16,10 +16,9 @@
 #include "google_apis/gaia/oauth2_mint_token_consent_result.pb.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "google_apis/gaia/android/jni_headers/DeviceManagementErrorDetails_jni.h"
 #include "google_apis/gaia/android_device_management_error_details.h"
+#include "third_party/jni_zero/jni_zero.h"
 #else
 namespace {
 
@@ -89,9 +88,9 @@ std::string CreateListAccountsResponseInBinaryFormat(
 std::unique_ptr<DeviceManagementErrorDetails>
 CreateFakeDeviceManagementErrorDetails() {
 #if BUILDFLAG(IS_ANDROID)
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return std::make_unique<AndroidDeviceManagementErrorDetails>(
-      base::android::ScopedJavaGlobalRef<jobject>(
+      jni_zero::ScopedJavaGlobalRef<jobject>(
           Java_DeviceManagementErrorDetails_Constructor(env, nullptr)));
 #else
   return std::make_unique<FakeDeviceManagementErrorDetails>();

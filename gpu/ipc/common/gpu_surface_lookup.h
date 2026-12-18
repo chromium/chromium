@@ -7,9 +7,9 @@
 
 #include <variant>
 
-#include "base/android/scoped_java_ref.h"
 #include "gpu/ipc/common/gpu_ipc_common_export.h"
 #include "gpu/ipc/common/surface_handle.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/gl/android/scoped_java_surface.h"
 #include "ui/gl/android/scoped_java_surface_control.h"
@@ -20,10 +20,9 @@ using JavaSurfaceVariant =
     std::variant<gl::ScopedJavaSurface, gl::ScopedJavaSurfaceControl>;
 
 struct GPU_IPC_COMMON_EXPORT SurfaceRecord {
-  SurfaceRecord(
-      gl::ScopedJavaSurface surface,
-      bool can_be_used_with_surface_control,
-      const base::android::JavaRef<jobject>& host_input_token = nullptr);
+  SurfaceRecord(gl::ScopedJavaSurface surface,
+                bool can_be_used_with_surface_control,
+                jni_zero::JavaRef<jobject> host_input_token = nullptr);
   explicit SurfaceRecord(gl::ScopedJavaSurfaceControl surface_control);
   ~SurfaceRecord();
 
@@ -34,7 +33,7 @@ struct GPU_IPC_COMMON_EXPORT SurfaceRecord {
   bool can_be_used_with_surface_control = false;
   // Host input transfer token gotten from Android Window's root surface
   // control.
-  base::android::ScopedJavaGlobalRef<jobject> host_input_token;
+  jni_zero::ScopedJavaGlobalRef<jobject> host_input_token;
 };
 // This class provides an interface to look up window surface handles
 // that cannot be sent through the IPC channel.

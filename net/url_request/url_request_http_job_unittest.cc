@@ -82,8 +82,8 @@
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "net/android/net_test_support_jni/AndroidNetworkLibraryTestUtil_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
@@ -3470,7 +3470,7 @@ TEST_F(URLRequestHttpJobWithCheckClearTextPermittedTest,
       {"https://./", false, false, 0, 0, /*is_non_compliant_host=*/true},
   };
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   for (bool reject_non_compliant_hosts : {false, true}) {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitWithFeatureState(features::kRejectNonCompliantHttpHosts,

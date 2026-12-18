@@ -6,14 +6,13 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "url/url_jni_headers/Parsed_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace url {
 
@@ -21,7 +20,7 @@ namespace {
 
 ScopedJavaLocalRef<JParsed> CreateJavaParsed(JNIEnv* env,
                                              const Parsed& parsed,
-                                             const JavaRef<JParsed>& inner) {
+                                             JavaRef<JParsed> inner) {
   static constexpr bool is_signed =
       std::is_signed<decltype(parsed.scheme.begin)>::value;
   static constexpr size_t offset_size = sizeof(parsed.scheme.begin);

@@ -5,12 +5,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
 #include "mojo/public/cpp/system/handle.h"
 #include "mojo/public/cpp/system/simple_watcher.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "mojo/public/java/system/system_impl_java_jni_headers/WatcherImpl_jni.h"
@@ -18,7 +17,7 @@
 namespace mojo {
 namespace android {
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace {
 
@@ -35,7 +34,7 @@ class WatcherImpl {
   ~WatcherImpl() = default;
 
   int32_t Start(JNIEnv* env,
-                const JavaRef<jobject>& obj,
+                JavaRef<jobject> obj,
                 int64_t mojo_handle,
                 int32_t signals) {
     java_watcher_.Reset(env, obj);
@@ -62,19 +61,19 @@ class WatcherImpl {
   void OnHandleReady(MojoResult result) {
     DCHECK(!java_watcher_.is_null());
 
-    base::android::ScopedJavaGlobalRef<jobject> java_watcher_preserver;
+    jni_zero::ScopedJavaGlobalRef<jobject> java_watcher_preserver;
     if (result == MOJO_RESULT_CANCELLED) {
       java_watcher_preserver = std::move(java_watcher_);
     }
 
     Java_WatcherImpl_onHandleReady(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         java_watcher_.is_null() ? java_watcher_preserver : java_watcher_,
         result);
   }
 
   SimpleWatcher watcher_;
-  base::android::ScopedJavaGlobalRef<jobject> java_watcher_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_watcher_;
 };
 
 }  // namespace
@@ -84,7 +83,7 @@ static int64_t JNI_WatcherImpl_CreateWatcher(JNIEnv* env) {
 }
 
 static int32_t JNI_WatcherImpl_Start(JNIEnv* env,
-                                     const JavaRef<jobject>& obj,
+                                     JavaRef<jobject> obj,
                                      int64_t watcher_ptr,
                                      int64_t mojo_handle,
                                      int32_t signals) {

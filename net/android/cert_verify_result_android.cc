@@ -4,17 +4,17 @@
 
 #include "net/android/cert_verify_result_android.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/net_jni_headers/AndroidCertVerifyResult_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace net::android {
 
-void ExtractCertVerifyResult(const JavaRef<jobject>& result,
+void ExtractCertVerifyResult(JavaRef<jobject> result,
                              CertVerifyStatusAndroid* status,
                              bool* is_issued_by_known_root,
                              std::vector<std::string>* verified_chain) {

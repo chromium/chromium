@@ -4,8 +4,8 @@
 
 #include "chromecast/base/android/dumpstate_writer.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chromecast/base/jni_headers/DumpstateWriter_jni.h"
@@ -15,7 +15,7 @@ namespace chromecast {
 // static
 void DumpstateWriter::AddDumpValue(const std::string& name,
                                    const std::string& value) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_DumpstateWriter_addDumpValue(
       env, base::android::ConvertUTF8ToJavaString(env, name),
       base::android::ConvertUTF8ToJavaString(env, value));

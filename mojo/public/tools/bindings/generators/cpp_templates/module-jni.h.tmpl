@@ -15,9 +15,9 @@
 #include <concepts>
 #include <utility>
 
-#include "base/android/scoped_java_ref.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/mojo_jni_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "{{variant_path(module.path, variant)}}.h"
 
 {{namespace_begin(namespaces_as_array, variant)}}
@@ -27,7 +27,7 @@
 // Decodes a serialized {{interface.name}} method call received from Java
 // and invokes it on |stub|, returning the serialized result union. Crashes on
 // unknown ordinals and malformed messages.
-base::android::ScopedJavaLocalRef<jbyteArray> Dispatch{{interface.name}}JniCall(
+jni_zero::ScopedJavaLocalRef<jbyteArray> Dispatch{{interface.name}}JniCall(
     JNIEnv* env,
     {{interface.name}}DirectReturnStub* stub,
     mojo::Message message);
@@ -45,7 +45,7 @@ namespace mojo {
 
 template <std::derived_from<{{interface_type}}DirectReturnStub> S>
 struct MojoJniBridgeTraits<S> {
-  static base::android::ScopedJavaLocalRef<jbyteArray> Dispatch(
+  static jni_zero::ScopedJavaLocalRef<jbyteArray> Dispatch(
       JNIEnv* env,
       S* stub,
       Message message) {

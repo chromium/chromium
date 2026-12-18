@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -33,7 +32,7 @@ namespace media {
 namespace {
 
 bool IsSingleVolumeDevice() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_VolumeControl_isSingleVolumeDevice(env);
 }
 
@@ -52,7 +51,7 @@ VolumeControlAndroid::VolumeControlAndroid()
           base::WaitableEvent::InitialState::NOT_SIGNALED) {
   CHECK(j_volume_control_.is_null(), base::NotFatalUntil::M163);
   j_volume_control_.Reset(Java_VolumeControl_createVolumeControl(
-      base::android::AttachCurrentThread(), jni_zero::MakeRaw(this)));
+      jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this)));
 
   base::Thread::Options options;
   options.message_pump_type = base::MessagePumpType::IO;
@@ -66,7 +65,7 @@ VolumeControlAndroid::VolumeControlAndroid()
 
 VolumeControlAndroid::~VolumeControlAndroid() {
   if (j_volume_control_) {
-    Java_VolumeControl_destroy(base::android::AttachCurrentThread(),
+    Java_VolumeControl_destroy(jni_zero::AttachCurrentThread(),
                                j_volume_control_);
   }
 }
@@ -156,7 +155,7 @@ int VolumeControlAndroid::GetMaxVolumeIndex(AudioContentType type) {
       base::android::android_info::SDK_VERSION_NOUGAT) {
     return 1;
   }
-  return Java_VolumeMap_getMaxVolumeIndex(base::android::AttachCurrentThread(),
+  return Java_VolumeMap_getMaxVolumeIndex(jni_zero::AttachCurrentThread(),
                                           static_cast<int>(type));
 }
 
@@ -165,7 +164,7 @@ float VolumeControlAndroid::VolumeToDbFS(AudioContentType type, float volume) {
       base::android::android_info::SDK_VERSION_NOUGAT) {
     return 1.0f;
   }
-  return Java_VolumeMap_volumeToDbFs(base::android::AttachCurrentThread(),
+  return Java_VolumeMap_volumeToDbFs(jni_zero::AttachCurrentThread(),
                                      static_cast<int>(type), volume);
 }
 
@@ -180,12 +179,12 @@ void VolumeControlAndroid::InitializeOnThread() {
     volume_cache_.emplace(type, std::move(vc));
 
     volumes_[type] =
-        Java_VolumeControl_getVolume(base::android::AttachCurrentThread(),
+        Java_VolumeControl_getVolume(jni_zero::AttachCurrentThread(),
                                      j_volume_control_, static_cast<int>(type));
     float volume_db = VolumeToDbFSCached(type, volumes_[type]);
     AudioSinkManager::Get()->SetTypeVolumeDb(type, volume_db);
     muted_[type] =
-        Java_VolumeControl_isMuted(base::android::AttachCurrentThread(),
+        Java_VolumeControl_isMuted(jni_zero::AttachCurrentThread(),
                                    j_volume_control_, static_cast<int>(type));
     LOG(INFO) << __func__ << ": Initial values for"
               << " type=" << static_cast<int>(type) << ": "
@@ -221,7 +220,7 @@ void VolumeControlAndroid::SetVolumeOnThread(VolumeChangeSource source,
 
   // Set proper volume in Android OS.
   if (!from_android) {
-    Java_VolumeControl_setVolume(base::android::AttachCurrentThread(),
+    Java_VolumeControl_setVolume(jni_zero::AttachCurrentThread(),
                                  j_volume_control_, static_cast<int>(type),
                                  level);
   }
@@ -253,7 +252,7 @@ void VolumeControlAndroid::SetMutedOnThread(VolumeChangeSource source,
   }
 
   if (!from_android) {
-    Java_VolumeControl_setMuted(base::android::AttachCurrentThread(),
+    Java_VolumeControl_setMuted(jni_zero::AttachCurrentThread(),
                                 j_volume_control_, static_cast<int>(type),
                                 muted);
   }

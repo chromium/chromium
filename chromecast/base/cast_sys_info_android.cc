@@ -11,12 +11,12 @@
 #include <string>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/logging.h"
 #include "base/system/sys_info.h"
 #include "chromecast/base/cast_sys_info_util.h"
 #include "chromecast/base/version.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chromecast/base/jni_headers/CastSysInfoAndroid_jni.h"
@@ -32,7 +32,7 @@ CastSysInfo::BuildType CastSysInfoAndroid::GetBuildType() {
 }
 
 std::string CastSysInfoAndroid::GetSerialNumber() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::android::ConvertJavaStringToUTF8(
       Java_CastSysInfoAndroid_getSerialNumber(env));
 }
@@ -58,7 +58,7 @@ std::string CastSysInfoAndroid::GetSystemReleaseChannel() {
 }
 
 std::string CastSysInfoAndroid::GetBoardName() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::android::ConvertJavaStringToUTF8(
       Java_CastSysInfoAndroid_getBoard(env));
 }

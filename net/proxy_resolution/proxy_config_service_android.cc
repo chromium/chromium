@@ -30,14 +30,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/net_jni_headers/ProxyChangeListener_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::CheckException;
-using base::android::ClearException;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace net {
 
@@ -431,10 +429,10 @@ class ProxyConfigServiceAndroid::Delegate
     // ProxyConfigServiceAndroid::JNIDelegate overrides.
     void ProxySettingsChangedTo(
         JNIEnv* env,
-        const JavaRef<jstring>& jhost,
+        JavaRef<jstring> jhost,
         int32_t jport,
-        const JavaRef<jstring>& jpac_url,
-        const JavaRef<jobjectArray>& jexclusion_list) override {
+        JavaRef<jstring> jpac_url,
+        JavaRef<jobjectArray> jexclusion_list) override {
       std::string host = ConvertJavaStringToUTF8(env, jhost);
       std::string pac_url;
       if (jpac_url)

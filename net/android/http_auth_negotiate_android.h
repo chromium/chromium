@@ -10,7 +10,6 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -18,6 +17,7 @@
 #include "net/base/net_export.h"
 #include "net/http/http_auth.h"
 #include "net/http/http_auth_mechanism.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 class TaskRunner;
@@ -47,9 +47,7 @@ class NET_EXPORT_PRIVATE JavaNegotiateResultWrapper {
       const scoped_refptr<base::TaskRunner>& callback_task_runner,
       base::OnceCallback<void(int, const std::string&)> thread_safe_callback);
 
-  void SetResult(JNIEnv* env,
-                 int result,
-                 const base::android::JavaRef<jstring>& token);
+  void SetResult(JNIEnv* env, int result, jni_zero::JavaRef<jstring> token);
 
  private:
   // Class is only allowed to delete itself, nobody else is allowed to delete.
@@ -114,7 +112,7 @@ class NET_EXPORT_PRIVATE HttpAuthNegotiateAndroid : public HttpAuthMechanism {
   bool first_challenge_ = true;
   std::string server_auth_token_;
   raw_ptr<std::string> auth_token_ = nullptr;
-  base::android::ScopedJavaGlobalRef<jobject> java_authenticator_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_authenticator_;
   net::CompletionOnceCallback completion_callback_;
 
   base::WeakPtrFactory<HttpAuthNegotiateAndroid> weak_factory_{this};

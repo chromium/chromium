@@ -11,9 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/types/expected.h"
@@ -27,6 +25,7 @@
 #include "mojo/public/interfaces/bindings/tests/jni.test-mojom.h"
 #include "mojo/public/interfaces/bindings/tests/rect.test-mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after jni.test-mojom.h.
 #include "mojo/public/interfaces/bindings/tests/jni.test-mojom-params-data.h"
@@ -47,7 +46,7 @@ template <typename ResultPtr, typename StubType>
 ResultPtr InvokeAndDeserialize(JNIEnv* env,
                                MojoJniBridge<StubType>& bridge,
                                Message request) {
-  base::android::ScopedJavaLocalRef<jbyteArray> j_response =
+  jni_zero::ScopedJavaLocalRef<jbyteArray> j_response =
       bridge.Invoke(env, std::move(request));
   EXPECT_TRUE(j_response);
 
@@ -149,10 +148,10 @@ class TestUnverifiedJniTypemapStub
 };
 
 TEST(MojoJniBridgeTest, SerializeToJavaThenBackToNative) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   RectPtr input = Rect::New(7, 8, 90, 100);
 
-  base::android::ScopedJavaLocalRef<jbyteArray> j_bytes =
+  jni_zero::ScopedJavaLocalRef<jbyteArray> j_bytes =
       MojoDirectJniSerialize(env, input);
   ASSERT_TRUE(j_bytes);
 
@@ -170,7 +169,7 @@ TEST(MojoJniBridgeTest, SerializeToJavaThenBackToNative) {
 }
 
 TEST(MojoJniBridgeTest, GeneratedDirectReturnStubDispatch) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   TestJniResultStub stub;
   MojoJniBridge<TestJniResultStub> bridge(&stub);
 
@@ -182,7 +181,7 @@ TEST(MojoJniBridgeTest, GeneratedDirectReturnStubDispatch) {
   params->a = 15;
   params->b = 27;
 
-  base::android::ScopedJavaLocalRef<jbyteArray> j_response =
+  jni_zero::ScopedJavaLocalRef<jbyteArray> j_response =
       bridge.Invoke(env, std::move(request));
   ASSERT_TRUE(j_response);
 
@@ -199,13 +198,13 @@ TEST(MojoJniBridgeTest, GeneratedDirectReturnStubDispatch) {
 }
 
 TEST(MojoJniBridgeTest, JniSerializeRejectsNullPtr) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   RectPtr null_rect;
   EXPECT_DEATH_IF_SUPPORTED(MojoDirectJniSerialize(env, null_rect), "");
 }
 
 TEST(MojoJniBridgeTest, GeneratedDirectReturnStubUnverifiedParams) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   TestUnverifiedJniStub stub;
   MojoJniBridge<TestUnverifiedJniStub> bridge(&stub);
 
@@ -245,7 +244,7 @@ TEST(MojoJniBridgeTest, GeneratedDirectReturnStubUnverifiedParams) {
 }
 
 TEST(MojoJniBridgeTest, GeneratedDirectReturnStubUnverifiedTypemaps) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   TestUnverifiedJniTypemapStub stub;
   MojoJniBridge<TestUnverifiedJniTypemapStub> bridge(&stub);
 

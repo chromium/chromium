@@ -4,21 +4,20 @@
 
 #include "net/test/embedded_test_server/android/embedded_test_server_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/test/test_support_android.h"
 #include "base/trace_event/trace_event.h"
 #include "net/test/embedded_test_server/http_connection.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/android/net_test_support_provider_jni/EmbeddedTestServerImpl_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace net::test_server {
 
@@ -43,7 +42,7 @@ void EmbeddedTestServerAndroid::ConnectionListener::ReadFromSocket(
 
 EmbeddedTestServerAndroid::EmbeddedTestServerAndroid(
     JNIEnv* env,
-    const JavaRef<JEmbeddedTestServerImpl>& jobj,
+    JavaRef<JEmbeddedTestServerImpl> jobj,
     ServerProtocol protocol)
     : java_server_(jobj),
       test_server_(protocol == ServerProtocol::kHttp
@@ -63,7 +62,7 @@ EmbeddedTestServerAndroid::EmbeddedTestServerAndroid(
 }
 
 EmbeddedTestServerAndroid::~EmbeddedTestServerAndroid() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_server_->clearNativePtr(env);
 }
 
@@ -83,7 +82,7 @@ bool EmbeddedTestServerAndroid::ShutdownAndWaitUntilComplete(JNIEnv* env) {
 
 ScopedJavaLocalRef<jstring> EmbeddedTestServerAndroid::GetURL(
     JNIEnv* env,
-    const JavaRef<jstring>& jrelative_url) const {
+    JavaRef<jstring> jrelative_url) const {
   const GURL gurl(test_server_.GetURL(
       base::android::ConvertJavaStringToUTF8(env, jrelative_url)));
   return base::android::ConvertUTF8ToJavaString(env, gurl.spec());
@@ -91,8 +90,8 @@ ScopedJavaLocalRef<jstring> EmbeddedTestServerAndroid::GetURL(
 
 ScopedJavaLocalRef<jstring> EmbeddedTestServerAndroid::GetURLWithHostName(
     JNIEnv* env,
-    const JavaRef<jstring>& jhostname,
-    const JavaRef<jstring>& jrelative_url) const {
+    JavaRef<jstring> jhostname,
+    JavaRef<jstring> jrelative_url) const {
   const GURL gurl(test_server_.GetURL(
       base::android::ConvertJavaStringToUTF8(env, jhostname),
       base::android::ConvertJavaStringToUTF8(env, jrelative_url)));
@@ -101,7 +100,7 @@ ScopedJavaLocalRef<jstring> EmbeddedTestServerAndroid::GetURLWithHostName(
 
 std::vector<std::string> EmbeddedTestServerAndroid::GetRequestHeadersForUrl(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jrelative_url) {
+    JavaRef<jstring> jrelative_url) {
   base::AutoLock auto_lock(lock_);
   std::string path = base::android::ConvertJavaStringToUTF8(env, jrelative_url);
   CHECK(requests_by_path_.contains(path)) << path;
@@ -121,7 +120,7 @@ std::vector<std::string> EmbeddedTestServerAndroid::GetRequestHeadersForUrl(
 
 int EmbeddedTestServerAndroid::GetRequestCountForUrl(
     JNIEnv* env,
-    const base::android::JavaRef<jstring>& jrelative_url) {
+    JavaRef<jstring> jrelative_url) {
   base::AutoLock auto_lock(lock_);
   std::string path = base::android::ConvertJavaStringToUTF8(env, jrelative_url);
   auto it = requests_by_path_.find(path);
@@ -133,7 +132,7 @@ int EmbeddedTestServerAndroid::GetRequestCountForUrl(
 
 void EmbeddedTestServerAndroid::AddDefaultHandlers(
     JNIEnv* env,
-    const JavaRef<jstring>& jdirectory_path) {
+    JavaRef<jstring> jdirectory_path) {
   const base::FilePath directory(
       base::android::ConvertJavaStringToUTF8(env, jdirectory_path));
   test_server_.AddDefaultHandlers(directory);
@@ -156,19 +155,19 @@ void EmbeddedTestServerAndroid::RegisterRequestHandler(JNIEnv* env,
 
 void EmbeddedTestServerAndroid::ServeFilesFromDirectory(
     JNIEnv* env,
-    const JavaRef<jstring>& jdirectory_path) {
+    JavaRef<jstring> jdirectory_path) {
   const base::FilePath directory(
       base::android::ConvertJavaStringToUTF8(env, jdirectory_path));
   test_server_.ServeFilesFromDirectory(directory);
 }
 
 void EmbeddedTestServerAndroid::AcceptedSocket(const void* socket_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_server_->acceptedSocket(env, reinterpret_cast<intptr_t>(socket_id));
 }
 
 void EmbeddedTestServerAndroid::ReadFromSocket(const void* socket_id) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_server_->readFromSocket(env, reinterpret_cast<intptr_t>(socket_id));
 }
 
@@ -178,8 +177,8 @@ void EmbeddedTestServerAndroid::Destroy(JNIEnv* env) {
 
 static void JNI_EmbeddedTestServerImpl_Init(
     JNIEnv* env,
-    const JavaRef<JEmbeddedTestServerImpl>& jobj,
-    const JavaRef<jstring>& jtest_data_dir,
+    JavaRef<JEmbeddedTestServerImpl> jobj,
+    JavaRef<jstring> jtest_data_dir,
     EmbeddedTestServerAndroid::ServerProtocol protocol) {
   TRACE_EVENT0("native", "EmbeddedTestServerAndroid::Init");
   base::FilePath test_data_dir(

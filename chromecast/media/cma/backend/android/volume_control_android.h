@@ -8,13 +8,13 @@
 #include <map>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/threading/thread.h"
 #include "chromecast/media/cma/backend/android/audio_sink_manager.h"
 #include "chromecast/media/cma/backend/android/volume_cache.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace chromecast {
 namespace media {
@@ -68,7 +68,7 @@ class VolumeControlAndroid : SystemVolumeTableAccessApi {
                                           float level);
 
   const bool is_single_volume_;
-  base::android::ScopedJavaGlobalRef<jobject> j_volume_control_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_volume_control_;
 
   std::map<AudioContentType, std::unique_ptr<VolumeCache>> volume_cache_;
 

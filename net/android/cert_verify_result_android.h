@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace net::android {
 
@@ -39,7 +39,7 @@ enum CertVerifyStatusAndroid {
 };
 
 // Extract parameters out of an AndroidCertVerifyResult object.
-void ExtractCertVerifyResult(const base::android::JavaRef<jobject>& result,
+void ExtractCertVerifyResult(jni_zero::JavaRef<jobject> result,
                              CertVerifyStatusAndroid* status,
                              bool* is_issued_by_known_root,
                              std::vector<std::string>* verified_chain);

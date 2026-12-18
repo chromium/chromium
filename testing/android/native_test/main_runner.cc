@@ -7,6 +7,7 @@
 #include "base/android/jni_array.h"
 #include "base/check.h"
 #include "testing/android/native_test/native_test_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "testing/android/native_test/native_main_runner_jni/MainRunner_jni.h"
@@ -18,7 +19,7 @@ namespace android {
 
 static int32_t JNI_MainRunner_RunMain(
     JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& command_line) {
+    jni_zero::JavaRef<jobjectArray> command_line) {
   // Guards against process being reused.
   // In most cases, running main again will cause problems (static variables,
   // singletons, lazy instances won't be in the same state as a clean run).

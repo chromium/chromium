@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "chromecast/browser/cast_content_window.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace chromecast {
 
@@ -40,7 +40,7 @@ class CastContentWindowAndroid : public CastContentWindow {
 
  private:
   bool web_contents_attached_;
-  base::android::ScopedJavaGlobalRef<jobject> java_window_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_window_;
 };
 
 }  // namespace chromecast

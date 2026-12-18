@@ -348,10 +348,10 @@ class CRUBIT_UNSAFE_BITWISE_RELOCATABLE COMPONENT_EXPORT(URL) Origin {
     !BUILDFLAG(CRONET_BUILD)
   jni_zero::ScopedJavaLocalRef<JOrigin> ToJavaObject(JNIEnv* env) const;
   static Origin FromJavaObject(JNIEnv* env,
-                               const jni_zero::JavaRef<jobject>& java_origin);
+                               jni_zero::JavaRef<jobject> java_origin);
   static int64_t CreateNative(JNIEnv* env,
-                              const jni_zero::JavaRef<jstring>& java_scheme,
-                              const jni_zero::JavaRef<jstring>& java_host,
+                              jni_zero::JavaRef<jstring> java_scheme,
+                              jni_zero::JavaRef<jstring> java_host,
                               uint16_t port,
                               bool is_opaque,
                               uint64_t tokenHighBits,

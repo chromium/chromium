@@ -7,8 +7,6 @@
 #include <string>
 #include <utility>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/notreached.h"
 #include "base/types/expected.h"
@@ -16,6 +14,7 @@
 #include "mojo/public/interfaces/bindings/tests/jni.test-mojom-jni.h"
 #include "mojo/public/interfaces/bindings/tests/jni.test-mojom.h"
 #include "mojo/public/interfaces/bindings/tests/rect.test-mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "mojo/public/java/system/mojo_javatests_jni/MojoJniBridgeTestUtil_jni.h"
@@ -73,7 +72,7 @@ class TestJniResultStub
 
 template <>
 struct MojoJniBridgeTraits<android::TestJniStub> {
-  static base::android::ScopedJavaLocalRef<jbyteArray>
+  static jni_zero::ScopedJavaLocalRef<jbyteArray>
   Dispatch(JNIEnv* env, android::TestJniStub* stub, Message message) {
     CHECK(stub);
     const uint32_t method = message.name();

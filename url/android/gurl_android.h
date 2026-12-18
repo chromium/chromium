@@ -15,8 +15,7 @@ namespace url {
 
 class COMPONENT_EXPORT(URL) GURLAndroid {
  public:
-  static GURL ToNativeGURL(JNIEnv* env,
-                           const jni_zero::JavaRef<jobject>& j_gurl);
+  static GURL ToNativeGURL(JNIEnv* env, jni_zero::JavaRef<jobject> j_gurl);
   static jni_zero::ScopedJavaLocalRef<JGURL> FromNativeGURL(JNIEnv* env,
                                                             const GURL& gurl);
   static jni_zero::ScopedJavaLocalRef<JGURL> EmptyGURL(JNIEnv* env);

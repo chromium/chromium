@@ -7,14 +7,14 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/notimplemented.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace gaia {
 
 AndroidDeviceManagementErrorDetails::AndroidDeviceManagementErrorDetails(
-    base::android::ScopedJavaGlobalRef<jobject> java_ref)
+    jni_zero::ScopedJavaGlobalRef<jobject> java_ref)
     : java_ref_(std::move(java_ref)) {
   CHECK(java_ref_);
 }
@@ -33,7 +33,7 @@ bool AndroidDeviceManagementErrorDetails::Equals(
       static_cast<const AndroidDeviceManagementErrorDetails*>(&other);
   // Checks strict object identity rather than semantic equality, which is
   // sufficient as this is mainly used for unit tests.
-  return base::android::AttachCurrentThread()->IsSameObject(
+  return jni_zero::AttachCurrentThread()->IsSameObject(
       java_ref_.obj(), other_ptr->java_ref_.obj());
 }
 

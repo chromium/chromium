@@ -7,8 +7,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
 #include "net/android/net_test_support_provider_jni/EmbeddedTestServerImpl_shared_jni.h"
@@ -16,6 +14,7 @@
 #include "net/test/embedded_test_server/embedded_test_server_connection_listener.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace net::test_server {
 
@@ -26,10 +25,9 @@ class EmbeddedTestServerAndroid {
   // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.net.test
   enum class ServerProtocol { kHttp, kHttps, kHttpsWithHttp2 };
 
-  EmbeddedTestServerAndroid(
-      JNIEnv* env,
-      const base::android::JavaRef<JEmbeddedTestServerImpl>& obj,
-      ServerProtocol protocol);
+  EmbeddedTestServerAndroid(JNIEnv* env,
+                            jni_zero::JavaRef<JEmbeddedTestServerImpl> obj,
+                            ServerProtocol protocol);
 
   EmbeddedTestServerAndroid(const EmbeddedTestServerAndroid&) = delete;
   EmbeddedTestServerAndroid& operator=(const EmbeddedTestServerAndroid&) =
@@ -41,38 +39,34 @@ class EmbeddedTestServerAndroid {
 
   bool Start(JNIEnv* env, int32_t port);
 
-  base::android::ScopedJavaLocalRef<jstring> GetRootCertPemPath(
-      JNIEnv* jenv) const;
+  jni_zero::ScopedJavaLocalRef<jstring> GetRootCertPemPath(JNIEnv* jenv) const;
 
   bool ShutdownAndWaitUntilComplete(JNIEnv* env);
 
-  base::android::ScopedJavaLocalRef<jstring> GetURL(
+  jni_zero::ScopedJavaLocalRef<jstring> GetURL(
       JNIEnv* jenv,
-      const base::android::JavaRef<jstring>& jrelative_url) const;
+      jni_zero::JavaRef<jstring> jrelative_url) const;
 
-  base::android::ScopedJavaLocalRef<jstring> GetURLWithHostName(
+  jni_zero::ScopedJavaLocalRef<jstring> GetURLWithHostName(
       JNIEnv* jenv,
-      const base::android::JavaRef<jstring>& jhostname,
-      const base::android::JavaRef<jstring>& jrelative_url) const;
+      jni_zero::JavaRef<jstring> jhostname,
+      jni_zero::JavaRef<jstring> jrelative_url) const;
 
   std::vector<std::string> GetRequestHeadersForUrl(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& jrelative_url);
-  int GetRequestCountForUrl(
-      JNIEnv* env,
-      const base::android::JavaRef<jstring>& jrelative_url);
+      jni_zero::JavaRef<jstring> jrelative_url);
+  int GetRequestCountForUrl(JNIEnv* env,
+                            jni_zero::JavaRef<jstring> jrelative_url);
 
-  void AddDefaultHandlers(
-      JNIEnv* jenv,
-      const base::android::JavaRef<jstring>& jdirectory_path);
+  void AddDefaultHandlers(JNIEnv* jenv,
+                          jni_zero::JavaRef<jstring> jdirectory_path);
 
   void SetSSLConfig(JNIEnv* jenv, int32_t jserver_certificate);
 
   void RegisterRequestHandler(JNIEnv* jenv, int64_t handler);
 
-  void ServeFilesFromDirectory(
-      JNIEnv* env,
-      const base::android::JavaRef<jstring>& jdirectory_path);
+  void ServeFilesFromDirectory(JNIEnv* env,
+                               jni_zero::JavaRef<jstring> jdirectory_path);
 
  private:
   // Connection listener forwarding notifications to EmbeddedTestServerAndroid.
@@ -95,7 +89,7 @@ class EmbeddedTestServerAndroid {
 
   void MonitorResourceRequest(const net::test_server::HttpRequest& request);
 
-  base::android::ScopedJavaGlobalRef<JEmbeddedTestServerImpl> java_server_;
+  jni_zero::ScopedJavaGlobalRef<JEmbeddedTestServerImpl> java_server_;
 
   EmbeddedTestServer test_server_;
   ConnectionListener connection_listener_;

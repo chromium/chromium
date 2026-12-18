@@ -33,6 +33,10 @@
 #include "net/disk_cache/simple/simple_synchronous_entry.h"
 #include "net/disk_cache/simple/simple_util.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "third_party/jni_zero/jni_zero.h"
+#endif
+
 #if BUILDFLAG(IS_POSIX)
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -290,7 +294,7 @@ void SimpleIndex::Initialize(base::Time cache_mtime) {
     // be in a process where the base::android::ApplicationStatusListener::New
     // impl is unavailable.
     // (See https://crbug.com/881572)
-  } else if (base::android::IsJavaAvailable()) {
+  } else if (jni_zero::GetVM() != nullptr) {
     owned_app_status_listener_ = base::android::ApplicationStatusListener::New(
         base::BindRepeating(&SimpleIndex::OnApplicationStateChange,
                             weak_ptr_factory_.GetWeakPtr()));

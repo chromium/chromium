@@ -5,7 +5,6 @@
 #ifndef CC_INPUT_ANDROID_OFFSET_TAG_ANDROID_H_
 #define CC_INPUT_ANDROID_OFFSET_TAG_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "cc/cc_export.h"
 #include "cc/cc_jni_headers/OffsetTag_shared_jni.h"
 #include "cc/input/browser_controls_offset_tag_modifications.h"
@@ -17,17 +16,16 @@ namespace cc::android {
 
 CC_EXPORT viz::OffsetTag FromJavaOffsetTag(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& joffset_tag);
+    jni_zero::JavaRef<jobject> joffset_tag);
 
 CC_EXPORT BrowserControlsOffsetTags FromJavaBrowserControlsOffsetTags(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbrowser_controls_offset_tags);
+    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tags);
 
 CC_EXPORT BrowserControlsOffsetTagModifications
 FromJavaBrowserControlsOffsetTagModifications(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>&
-        jbrowser_controls_offset_tag_modifications);
+    jni_zero::JavaRef<jobject> jbrowser_controls_offset_tag_modifications);
 
 }  // namespace cc::android
 

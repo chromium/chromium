@@ -8,10 +8,8 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/test/test_support_android.h"
@@ -21,15 +19,15 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "mojo/public/java/system/mojo_javatests_jni/ValidationTestUtil_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace mojo {
 namespace android {
 
 static ScopedJavaLocalRef<jobject> JNI_ValidationTestUtil_ParseData(
     JNIEnv* env,
-    const JavaRef<jstring>& data_as_string) {
+    JavaRef<jstring> data_as_string) {
   std::string input =
       base::android::ConvertJavaStringToUTF8(env, data_as_string);
   std::vector<uint8_t> data;

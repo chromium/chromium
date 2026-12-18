@@ -8,7 +8,6 @@
 #include <atomic>
 #include <map>
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list_threadsafe.h"
 #include "base/synchronization/lock.h"
@@ -16,6 +15,7 @@
 #include "net/base/net_export.h"
 #include "net/base/network_change_notifier.h"
 #include "net/base/network_handle.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace net {
 
@@ -113,7 +113,7 @@ class NET_EXPORT_PRIVATE NetworkChangeNotifierDelegateAndroid {
   void NotifyOfNetworkDisconnect(JNIEnv* env, int64_t net_id);
   void NotifyPurgeActiveNetworkList(
       JNIEnv* env,
-      const base::android::JavaRef<jlongArray>& active_networks);
+      jni_zero::JavaRef<jlongArray> active_networks);
 
   // Called from NetworkActiveNotifier.java on the JNI thread to push down
   // notifications of default network going in to high power mode.
@@ -169,7 +169,7 @@ class NET_EXPORT_PRIVATE NetworkChangeNotifierDelegateAndroid {
   // repeated instances of: handles::NetworkHandle, ConnectionType
   static void JavaLongArrayToNetworkMap(
       JNIEnv* env,
-      const base::android::JavaRef<jlongArray>& long_array,
+      jni_zero::JavaRef<jlongArray> long_array,
       NetworkMap* network_map);
 
   // These can be selectively enabled/disabled as they might be expensive to
@@ -203,12 +203,11 @@ class NET_EXPORT_PRIVATE NetworkChangeNotifierDelegateAndroid {
   base::Lock observer_lock_;
   raw_ptr<Observer> observer_ GUARDED_BY(observer_lock_) = nullptr;
 
-  const base::android::ScopedJavaGlobalRef<jobject>
-      java_network_change_notifier_;
+  const jni_zero::ScopedJavaGlobalRef<jobject> java_network_change_notifier_;
   // True if NetworkCallback failed to register, indicating that
   // network-specific callbacks will not be issued.
   const bool register_network_callback_failed_;
-  base::android::ScopedJavaGlobalRef<jobject> java_network_active_notifier_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_network_active_notifier_;
 
   mutable base::Lock connection_lock_;  // Protects the state below.
   ConnectionType connection_type_;

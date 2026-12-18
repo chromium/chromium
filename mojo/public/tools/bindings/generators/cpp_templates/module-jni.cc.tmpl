@@ -55,7 +55,7 @@ params.{{param.name}}()
 
 {%- for interface in java_to_native_interfaces %}
 
-base::android::ScopedJavaLocalRef<jbyteArray> Dispatch{{interface.name}}JniCall(
+jni_zero::ScopedJavaLocalRef<jbyteArray> Dispatch{{interface.name}}JniCall(
     JNIEnv* env,
     {{interface.name}}DirectReturnStub* stub,
     mojo::Message message) {

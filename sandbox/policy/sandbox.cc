@@ -12,7 +12,6 @@
 #include "sandbox/policy/switches.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/process/process_info.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -91,8 +90,8 @@ bool Sandbox::IsProcessSandboxed() {
 
 #if BUILDFLAG(IS_ANDROID)
   // Note that this does not check the status of the Seccomp sandbox.
-  if (base::android::IsJavaAvailable()) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+  if (jni_zero::GetVM() != nullptr) {
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     return jni_zero::ProcessIsIsolated(env);
   }
 

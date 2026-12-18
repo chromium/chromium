@@ -12,22 +12,22 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Misc functions to access the Android platform KeyStore.
 
 namespace net::android {
 
 // Returns the name of the class which implements the private key.
-std::string GetPrivateKeyClassName(const base::android::JavaRef<jobject>& key);
+std::string GetPrivateKeyClassName(jni_zero::JavaRef<jobject> key);
 
 // Returns whether |key| supports the signature algorithm |algorithm|.
-bool PrivateKeySupportsSignature(const base::android::JavaRef<jobject>& key,
+bool PrivateKeySupportsSignature(jni_zero::JavaRef<jobject> key,
                                  std::string_view algorithm);
 
 // Returns whether |key| supports the encryption algorithm |algorithm|.
-bool PrivateKeySupportsCipher(const base::android::JavaRef<jobject>& key,
+bool PrivateKeySupportsCipher(jni_zero::JavaRef<jobject> key,
                               std::string_view algorithm);
 
 // Compute the signature of a given input using a private key. For more
@@ -39,7 +39,7 @@ bool PrivateKeySupportsCipher(const base::android::JavaRef<jobject>& key,
 // |input| is the input to sign.
 // |signature| will receive the signature on success.
 // Returns true on success, false on failure.
-bool SignWithPrivateKey(const base::android::JavaRef<jobject>& private_key,
+bool SignWithPrivateKey(jni_zero::JavaRef<jobject> private_key,
                         std::string_view algorithm,
                         base::span<const uint8_t> input,
                         std::vector<uint8_t>* signature);
@@ -52,7 +52,7 @@ bool SignWithPrivateKey(const base::android::JavaRef<jobject>& private_key,
 // |input| is the input to encrypt.
 // |ciphertext| will receive the ciphertext on success.
 // Returns true on success, false on failure.
-bool EncryptWithPrivateKey(const base::android::JavaRef<jobject>& private_key,
+bool EncryptWithPrivateKey(jni_zero::JavaRef<jobject> private_key,
                            std::string_view algorithm,
                            base::span<const uint8_t> input,
                            std::vector<uint8_t>* ciphertext);

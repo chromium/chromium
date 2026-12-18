@@ -27,9 +27,7 @@ using jni_zero::ScopedJavaLocalRef;
 namespace url {
 namespace {
 
-static void InitFromGURL(JNIEnv* env,
-                         const GURL& gurl,
-                         const JavaRef<JGURL>& target) {
+static void InitFromGURL(JNIEnv* env, const GURL& gurl, JavaRef<JGURL> target) {
   // Ensure that the spec only contains US-ASCII (single-byte characters) or the
   // parsed indices will be wrong as the indices are in bytes while Java Strings
   // are always 16-bit.
@@ -42,7 +40,7 @@ static void InitFromGURL(JNIEnv* env,
 }  // namespace
 
 // static
-GURL GURLAndroid::ToNativeGURL(JNIEnv* env, const JavaRef<jobject>& j_gurl) {
+GURL GURLAndroid::ToNativeGURL(JNIEnv* env, JavaRef<jobject> j_gurl) {
   if (!j_gurl) {
     return GURL();
   }
@@ -73,7 +71,7 @@ ScopedJavaLocalRef<JGURL> GURLAndroid::EmptyGURL(JNIEnv* env) {
 
 static void JNI_GURL_GetOrigin(JNIEnv* env,
                                const GURL& gurl,
-                               const JavaRef<JGURL>& target) {
+                               JavaRef<JGURL> target) {
   InitFromGURL(env, gurl.DeprecatedGetOriginAsURL(), target);
 }
 
@@ -91,7 +89,7 @@ static bool JNI_GURL_EqualsIgnoringRef(JNIEnv* env,
 
 static void JNI_GURL_Init(JNIEnv* env,
                           const std::string& spec,
-                          const base::android::JavaRef<JGURL>& target) {
+                          JavaRef<JGURL> target) {
   auto gurl = GURL(spec);
   InitFromGURL(env, gurl, target);
 }
@@ -106,14 +104,13 @@ static void JNI_GURL_InitNative(JNIEnv* env,
   *gurl = GURL(spec, *parsed, is_valid);
 }
 
-static void JNI_GURL_ReplaceComponents(
-    JNIEnv* env,
-    const GURL& gurl,
-    const JavaRef<jstring>& j_username_replacement,
-    bool clear_username,
-    const JavaRef<jstring>& j_password_replacement,
-    bool clear_password,
-    const JavaRef<JGURL>& j_result) {
+static void JNI_GURL_ReplaceComponents(JNIEnv* env,
+                                       const GURL& gurl,
+                                       JavaRef<jstring> j_username_replacement,
+                                       bool clear_username,
+                                       JavaRef<jstring> j_password_replacement,
+                                       bool clear_password,
+                                       JavaRef<JGURL> j_result) {
   GURL::Replacements replacements;
 
   // Replacement strings must remain in scope for ReplaceComponents().

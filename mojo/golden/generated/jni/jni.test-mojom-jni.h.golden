@@ -12,9 +12,9 @@
 #include <concepts>
 #include <utility>
 
-#include "base/android/scoped_java_ref.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/mojo_jni_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "jni.test-mojom.h"
 
 
@@ -23,7 +23,7 @@ namespace golden {
 // Decodes a serialized JniInterface method call received from Java
 // and invokes it on |stub|, returning the serialized result union. Crashes on
 // unknown ordinals and malformed messages.
-base::android::ScopedJavaLocalRef<jbyteArray> DispatchJniInterfaceJniCall(
+jni_zero::ScopedJavaLocalRef<jbyteArray> DispatchJniInterfaceJniCall(
     JNIEnv* env,
     JniInterfaceDirectReturnStub* stub,
     mojo::Message message);
@@ -35,7 +35,7 @@ namespace mojo {
 
 template <std::derived_from<::golden::JniInterfaceDirectReturnStub> S>
 struct MojoJniBridgeTraits<S> {
-  static base::android::ScopedJavaLocalRef<jbyteArray> Dispatch(
+  static jni_zero::ScopedJavaLocalRef<jbyteArray> Dispatch(
       JNIEnv* env,
       S* stub,
       Message message) {

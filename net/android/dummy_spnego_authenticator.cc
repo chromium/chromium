@@ -3,15 +3,15 @@
 // found in the LICENSE file.
 #include "net/android/dummy_spnego_authenticator.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/base64.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "net/android/dummy_spnego_authenticator_jni/DummySpnegoAuthenticator_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 
 namespace net {
 
@@ -139,7 +139,7 @@ DummySpnegoAuthenticator::SecurityContextQuery::SecurityContextQuery(
 DummySpnegoAuthenticator::SecurityContextQuery::~SecurityContextQuery() =
     default;
 
-base::android::ScopedJavaLocalRef<jstring>
+jni_zero::ScopedJavaLocalRef<jstring>
 DummySpnegoAuthenticator::SecurityContextQuery::GetTokenToReturn(JNIEnv* env) {
   return base::android::ConvertUTF8ToJavaString(env, output_token.c_str());
 }
@@ -149,7 +149,7 @@ int DummySpnegoAuthenticator::SecurityContextQuery::GetResult(JNIEnv* /*env*/) {
 
 void DummySpnegoAuthenticator::SecurityContextQuery::CheckGetTokenArguments(
     JNIEnv* env,
-    const JavaRef<jstring>& j_incoming_token) {
+    JavaRef<jstring> j_incoming_token) {
   std::string incoming_token =
       base::android::ConvertJavaStringToUTF8(env, j_incoming_token);
   EXPECT_EQ(expected_input_token, incoming_token);
@@ -162,12 +162,12 @@ DummySpnegoAuthenticator::~DummySpnegoAuthenticator() = default;
 
 void DummySpnegoAuthenticator::EnsureTestAccountExists() {
   Java_DummySpnegoAuthenticator_ensureTestAccountExists(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 void DummySpnegoAuthenticator::RemoveTestAccounts() {
   Java_DummySpnegoAuthenticator_removeTestAccounts(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 void DummySpnegoAuthenticator::ExpectSecurityContext(
@@ -182,7 +182,7 @@ void DummySpnegoAuthenticator::ExpectSecurityContext(
                              expected_input_token, output_token);
   expected_security_queries_.push_back(query);
   Java_DummySpnegoAuthenticator_setNativeAuthenticator(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
 long DummySpnegoAuthenticator::GetNextQuery(JNIEnv* /*env*/) {

@@ -54,7 +54,7 @@ class JavaLooperPreparer {
  public:
   JavaLooperPreparer() {
     Java_AndroidProxyConfigServiceTestUtil_prepareLooper(
-        base::android::AttachCurrentThread());
+        jni_zero::AttachCurrentThread());
   }
 };
 

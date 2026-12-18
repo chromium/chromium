@@ -7,9 +7,9 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "printing/mojom/print.mojom.h"
 #include "printing/printing_context.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace ui {
 class WindowAndroid;
@@ -35,11 +35,10 @@ class COMPONENT_EXPORT(PRINTING) PrintingContextAndroid
 
   // Returns true if the system print dialog took the job, i.e. if a teardown
   // callback (PdfWritingDone()/finishPrint()) can be expected to follow.
-  static bool StartPrint(
-      ui::WindowAndroid* window,
-      const base::android::ScopedJavaLocalRef<jobject>& printable,
-      int render_process_id,
-      int render_frame_id);
+  static bool StartPrint(ui::WindowAndroid* window,
+                         jni_zero::JavaRef<jobject> printable,
+                         int render_process_id,
+                         int render_frame_id);
 
   // PrintingContext implementation.
   void AskUserForSettings(int max_pages,
