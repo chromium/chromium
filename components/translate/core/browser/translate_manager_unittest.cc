@@ -19,6 +19,7 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "components/infobars/core/infobar.h"
 #include "components/language/core/browser/accept_languages_service.h"
@@ -2093,6 +2094,19 @@ TEST_F(TranslateManagerTest,
 
   ExpectHighestPriorityTriggerDecision(TriggerDecision::kShowUI);
   translate_manager_->InitiateTranslation("zu");
+}
+
+TEST_F(TranslateManagerTest, TranslatePageBlockedWhenDisabledByPolicy) {
+  PrepareTranslateManager();
+  ON_CALL(mock_translate_client_, IsTranslatableURL(_))
+      .WillByDefault(Return(true));
+  prefs_.SetManagedPref(prefs::kOfferTranslateEnabled, base::Value(false));
+
+  EXPECT_CALL(mock_translate_client_, ShowTranslateUI(_, _, _, _, _)).Times(0);
+  translate_manager_->TranslatePage("fr", "en", /*triggered_from_menu=*/false);
+
+  EXPECT_FALSE(driver_.TranslatePage_is_called());
+  EXPECT_FALSE(translate_manager_->GetLanguageState()->translation_pending());
 }
 
 }  // namespace testing

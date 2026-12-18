@@ -35,6 +35,7 @@
 #include "components/translate/core/browser/translate_download_manager.h"
 #include "components/translate/core/browser/translate_manager.h"
 #include "components/translate/core/browser/translate_metrics_logger.h"
+#include "components/translate/core/browser/translate_prefs.h"
 #include "components/translate/core/common/translate_constants.h"
 #include "components/translate/core/common/translate_features.h"
 #include "components/translate/core/common/translate_metrics.h"
@@ -442,6 +443,15 @@ void ContentTranslateDriver::MaybeTriggerPendingPdfTranslation() {
     return;
   }
 
+  if (translate_manager_->translate_client() &&
+      !translate_manager_->translate_client()
+           ->GetTranslatePrefs()
+           ->IsTranslateAllowedByPolicy()) {
+    translate_manager_->CancelPendingTranslation();
+    translate_manager_->translate_client()->RevertPdfTranslation();
+    return;
+  }
+
   auto it = translate_agents_.find(active_page_seq_no_);
   if (it == translate_agents_.end() ||
       !it->second.side_panel_agent.is_bound()) {
@@ -472,6 +482,13 @@ void ContentTranslateDriver::MaybeRetranslatePdf() {
     return;
   }
   if (!language_state->IsPageTranslated()) {
+    return;
+  }
+  if (translate_manager_->translate_client() &&
+      !translate_manager_->translate_client()
+           ->GetTranslatePrefs()
+           ->IsTranslateAllowedByPolicy()) {
+    translate_manager_->RevertTranslation();
     return;
   }
   auto it = translate_agents_.find(active_page_seq_no_);

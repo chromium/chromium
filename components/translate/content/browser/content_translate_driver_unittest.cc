@@ -16,6 +16,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "components/language/core/browser/language_model.h"
 #include "components/language/core/browser/language_prefs.h"
@@ -1389,6 +1390,24 @@ TEST_F(ContentTranslateDriverPdfRetranslationTest,
   EXPECT_TRUE(language_state()->IsPageTranslated());
   EXPECT_THAT(observer_.errors, ::testing::ElementsAre(TranslateErrors::NONE));
 }
+
+// Verifies that if TranslateEnabled is disabled by policy mid-session,
+// redistilling a translated PDF reverts it instead of sending a new
+// translation request.
+TEST_F(ContentTranslateDriverPdfRetranslationTest,
+       PolicyDisabledRevertsInsteadOfRetranslating) {
+  MarkTranslated();
+  pref_service_.SetManagedPref(prefs::kOfferTranslateEnabled,
+                               base::Value(false));
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation());
+
+  driver_->MaybeRetranslatePdf();
+  task_environment()->RunUntilIdle();
+
+  EXPECT_FALSE(side_panel_agent_.called_translate_);
+  EXPECT_TRUE(side_panel_agent_.called_revert_);
+  EXPECT_FALSE(language_state()->IsPageTranslated());
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1579,6 +1598,41 @@ TEST_F(ContentTranslateDriverPdfTimeoutTest,
   task_environment()->FastForwardBy(
       ContentTranslateDriver::kPdfTranslationTimeout);
   EXPECT_THAT(observer_.errors, ::testing::ElementsAre(TranslateErrors::NONE));
+}
+
+// Verifies that if TranslateEnabled is disabled by policy while a PDF
+// translation is waiting for Reading Mode to distill, the pending translation
+// is cancelled instead of dispatched.
+TEST_F(ContentTranslateDriverPdfTimeoutTest,
+       PendingPdfTranslationCancelledWhenDisabledByPolicy) {
+  MockTranslateAgent side_panel_agent;
+  translate::LanguageDetectionDetails details;
+  details.url = GURL("chrome-untrusted://read-anything-side-panel.top-chrome/");
+  driver_->RegisterPage(side_panel_agent.BindToNewPageRemote(), details,
+                        /*page_level_translation_criteria_met=*/true);
+  translate_manager_->set_current_seq_no(1);
+
+  StartPdfTranslation();
+  language_state()->SetPendingTranslationLanguages(
+      base::i18n::GetKnownLanguageTag("fr"),
+      base::i18n::GetKnownLanguageTag("en"));
+
+  pref_service_.SetManagedPref(prefs::kOfferTranslateEnabled,
+                               base::Value(false));
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation());
+
+  driver_->MaybeTriggerPendingPdfTranslation();
+  task_environment()->RunUntilIdle();
+
+  EXPECT_FALSE(side_panel_agent.called_translate_);
+  EXPECT_FALSE(language_state()->translation_pending());
+  EXPECT_FALSE(language_state()->pending_source_language().has_value());
+
+  // The cancelled translation must not time out later.
+  EXPECT_CALL(*mock_translate_client_, RevertPdfTranslation()).Times(0);
+  task_environment()->FastForwardBy(
+      ContentTranslateDriver::kPdfTranslationTimeout);
+  EXPECT_TRUE(observer_.errors.empty());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 #endif  // BUILDFLAG(ENABLE_PDF)

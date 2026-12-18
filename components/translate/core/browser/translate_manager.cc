@@ -389,6 +389,10 @@ void TranslateManager::TranslatePage(std::string_view original_source_lang,
                                      std::string_view target_lang,
                                      bool triggered_from_menu,
                                      TranslationType translation_type) {
+  if (!translate_client_->GetTranslatePrefs()->IsTranslateAllowedByPolicy()) {
+    return;
+  }
+
   const GURL& page_url = translate_driver_->GetVisibleURL();
   language_state_.SetTranslationType(translation_type);
   // TODO(crbug.com/40898004): Very rarely, users can reach a state where this
@@ -651,6 +655,10 @@ void TranslateManager::OnTranslateScriptFetchComplete(std::string source_lang,
                                                       bool success) {
   if (!translate_driver_->HasCurrentPage())
     return;
+
+  if (!translate_client_->GetTranslatePrefs()->IsTranslateAllowedByPolicy()) {
+    return;
+  }
 
   if (success) {
     // Translate the page.
