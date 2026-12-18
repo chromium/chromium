@@ -27,8 +27,7 @@
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
 #include "ui/base/default_style.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/metadata/metadata_header_macros.h"
-#include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
@@ -38,13 +37,13 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/paint_vector_icon.h"
-#include "ui/native_theme/native_theme.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/styled_label.h"
+#include "ui/views/controls/theme_tracking_image_view.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/view.h"
@@ -52,30 +51,6 @@
 namespace payments {
 
 namespace {
-
-class ChromeLogoImageView : public views::ImageView {
-  METADATA_HEADER(ChromeLogoImageView, views::ImageView)
-
- public:
-  ChromeLogoImageView() {
-    SetCanProcessEventsWithinSubtree(false);
-    SetTooltipText(l10n_util::GetStringUTF16(IDS_PRODUCT_NAME));
-  }
-  ~ChromeLogoImageView() override = default;
-
-  // views::ImageView:
-  void OnThemeChanged() override {
-    ImageView::OnThemeChanged();
-    SetImage(ui::ImageModel::FromResourceId(
-        (GetNativeTheme()->preferred_color_scheme() ==
-         ui::NativeTheme::PreferredColorScheme::kDark)
-            ? IDR_PRODUCT_LOGO_NAME_22_WHITE
-            : IDR_PRODUCT_LOGO_NAME_22));
-  }
-};
-
-BEGIN_METADATA(ChromeLogoImageView)
-END_METADATA
 
 // |s1|, |s2|, and |s3| are lines identifying the profile. |s1| is the
 // "headline" which may be emphasized depending on |type|. If |enabled| is
@@ -247,19 +222,13 @@ std::unique_ptr<views::ImageView> CreateAppIconView(
 }
 
 std::unique_ptr<views::View> CreateProductLogoFooterView() {
-  std::unique_ptr<views::View> content_view = std::make_unique<views::View>();
-
-  auto layout = std::make_unique<views::BoxLayout>(
-      views::BoxLayout::Orientation::kHorizontal, gfx::Insets(), 0);
-  layout->set_main_axis_alignment(views::BoxLayout::MainAxisAlignment::kStart);
-  layout->set_cross_axis_alignment(
-      views::BoxLayout::CrossAxisAlignment::kStart);
-  content_view->SetLayoutManager(std::move(layout));
-
-  // Adds the Chrome logo image.
-  content_view->AddChildView(std::make_unique<ChromeLogoImageView>());
-
-  return content_view;
+  auto logo_view = std::make_unique<views::ThemeTrackingImageView>(
+      ui::ImageModel::FromResourceId(IDR_PRODUCT_LOGO_NAME_22),
+      ui::ImageModel::FromResourceId(IDR_PRODUCT_LOGO_NAME_22_WHITE),
+      ui::kColorDialogBackground);
+  logo_view->SetCanProcessEventsWithinSubtree(false);
+  logo_view->SetTooltipText(l10n_util::GetStringUTF16(IDS_PRODUCT_NAME));
+  return logo_view;
 }
 
 std::unique_ptr<views::View> GetShippingAddressLabelWithMissingInfo(
