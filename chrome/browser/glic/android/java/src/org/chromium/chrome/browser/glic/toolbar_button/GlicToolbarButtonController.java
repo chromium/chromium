@@ -11,6 +11,8 @@ import android.content.Context;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
+import androidx.annotation.AttrRes;
+import androidx.annotation.StringRes;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import org.chromium.build.annotations.NullMarked;
@@ -134,9 +136,11 @@ public class GlicToolbarButtonController extends BaseButtonDataProvider {
     private ButtonSpec getReviewSpec() {
         if (mReviewSpec == null) {
             mReviewSpec =
-                    new ButtonSpec.Builder(createReviewSpec())
-                            .setCollapsedDrawable(getCollapsedDrawable())
-                            .build();
+                    createStatusActionChipSpec(
+                            R.string.glic_button_status_review,
+                            R.string.glic_button_status_review_a11y_label,
+                            R.attr.colorSecondaryContainer,
+                            R.attr.colorOnSecondaryContainer);
         }
         return mReviewSpec;
     }
@@ -144,34 +148,28 @@ public class GlicToolbarButtonController extends BaseButtonDataProvider {
     private ButtonSpec getDoneSpec() {
         if (mDoneSpec == null) {
             mDoneSpec =
-                    new ButtonSpec.Builder(createDoneSpec())
-                            .setCollapsedDrawable(getCollapsedDrawable())
-                            .build();
+                    createStatusActionChipSpec(
+                            R.string.glic_button_status_done,
+                            R.string.glic_button_status_done_a11y_label,
+                            R.attr.colorTertiaryContainer,
+                            R.attr.colorOnTertiaryContainer);
         }
         return mDoneSpec;
     }
 
-    private ButtonSpec createReviewSpec() {
+    private ButtonSpec createStatusActionChipSpec(
+            @StringRes int labelResId,
+            @StringRes int contentDescriptionResId,
+            @AttrRes int backgroundColorResId,
+            @AttrRes int textColorResId) {
         return new ButtonSpec.Builder(mDefaultSpec)
-                .setActionChipLabelResId(R.string.glic_button_status_review)
-                .setContentDescription(
-                        mActivity.getString(R.string.glic_button_status_review_a11y_label))
+                .setActionChipLabelResId(labelResId)
+                .setContentDescription(mActivity.getString(contentDescriptionResId))
                 .setShouldSuppressCpa(true)
                 .setActionChipCollapseDelayMs(ACTION_CHIP_COLLAPSE_DELAY_MS)
-                .setActionChipBackgroundColorResId(R.attr.colorSecondaryContainer)
-                .setActionChipTextColorResId(R.attr.colorOnSecondaryContainer)
-                .build();
-    }
-
-    private ButtonSpec createDoneSpec() {
-        return new ButtonSpec.Builder(mDefaultSpec)
-                .setActionChipLabelResId(R.string.glic_button_status_done)
-                .setContentDescription(
-                        mActivity.getString(R.string.glic_button_status_done_a11y_label))
-                .setShouldSuppressCpa(true)
-                .setActionChipCollapseDelayMs(ACTION_CHIP_COLLAPSE_DELAY_MS)
-                .setActionChipBackgroundColorResId(R.attr.colorTertiaryContainer)
-                .setActionChipTextColorResId(R.attr.colorOnTertiaryContainer)
+                .setActionChipBackgroundColorResId(backgroundColorResId)
+                .setActionChipTextColorResId(textColorResId)
+                .setCollapsedDrawable(getCollapsedDrawable())
                 .build();
     }
 
@@ -297,10 +295,8 @@ public class GlicToolbarButtonController extends BaseButtonDataProvider {
 
         List<ActorTask> tasks = mStateController.getActiveTasks();
         if (tasks != null) {
-            Tab currentTab = mActiveTabSupplier.get();
             boolean isOnActingTab =
-                    currentTab != null
-                            && mStateController.getActiveTaskIdOnTab(currentTab.getId()) != null;
+                    tab != null && mStateController.getActiveTaskIdOnTab(tab.getId()) != null;
 
             if ((!isOnActingTab || tasks.size() > 1) && !tasks.isEmpty()) {
                 if (mTaskMenuCoordinator == null) {
