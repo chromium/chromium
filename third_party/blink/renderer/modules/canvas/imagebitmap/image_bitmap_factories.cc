@@ -146,7 +146,12 @@ ScriptPromise<ImageBitmap> ImageBitmapFactories::CreateImageBitmapFromBlob(
     ImageBitmapSource* bitmap_source,
     std::optional<gfx::Rect> crop_rect,
     const ImageBitmapOptions* options) {
-  if (!script_state->ContextIsValid()) {
+  // Script can run after `NotifyContextDestroyed()` while `ContextIsValid()` is
+  // still true (e.g., during frame detach before the window proxy is cleared).
+  // Return early so `ImageBitmapLoader` is never created on a context that will
+  // not notify it of destruction.
+  if (!script_state->ContextIsValid() ||
+      ExecutionContext::From(script_state)->IsContextDestroyed()) {
     return EmptyPromise();
   }
 
@@ -190,7 +195,8 @@ ScriptPromise<ImageBitmap> ImageBitmapFactories::CreateImageBitmap(
     const DOMDataView* data_view,
     const ImageBitmapOptions* options,
     ExceptionState&) {
-  if (!script_state->ContextIsValid()) {
+  if (!script_state->ContextIsValid() ||
+      ExecutionContext::From(script_state)->IsContextDestroyed()) {
     return EmptyPromise();
   }
 
