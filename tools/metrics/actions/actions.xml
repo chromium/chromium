@@ -1152,10 +1152,6 @@ should be able to be added at any place in this file.
       summary="Enhanced Protection setting has been synced to Off"/>
   <variant name=".SyncEsbOn"
       summary="Enhanced Protection setting has been synced to On"/>
-  <variant name=".TabGroupSyncTabRemoved"
-      summary="Tab removed from shared tab group"/>
-  <variant name=".TabGroupSyncUserJoined"
-      summary="User joined shared tab group"/>
   <variant name=".TabStripSwitchDelayedHorizontal"
       summary="Tab strip switch to horizontal delayed"/>
   <variant name=".TabStripSwitchDelayedVertical"

@@ -388,6 +388,7 @@ if (enable_printing) {
           "//components/web_modal",
           "//components/web_modal:test_support",
           "//printing:test_support",
+          "//ui/web_dialogs",
         ]
 
         if (is_chromeos) {

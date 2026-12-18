@@ -68,9 +68,9 @@ chromium-metrics-reviews@google.com.
   <int value="10"
       label="ESB value was synced to 'turned on' - for security settings page"/>
   <int value="11" label="ESB value is synced to 'turned off'"/>
-  <int value="12" label="Tab removed from collaboration"/>
-  <int value="13" label="User joined collaboration"/>
-  <int value="14" label="Collaboration removed"/>
+  <int value="12" label="(Deprecated) Tab removed from collaboration"/>
+  <int value="13" label="(Deprecated) User joined collaboration"/>
+  <int value="14" label="(Deprecated) Collaboration removed"/>
   <int value="15" label="Video Frame Copied"/>
   <int value="16" label="Close pinned tab confirmation toast"/>
   <int value="17" label="Gemini will keep working on task"/>

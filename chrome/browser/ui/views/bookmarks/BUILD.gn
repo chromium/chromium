@@ -141,6 +141,7 @@ source_set("impl") {
     "//components/favicon/core",
     "//components/feature_engagement/public",
     "//components/image_fetcher/core",
+    "//components/omnibox/browser:vector_icons",
     "//components/page_image_service",
     "//components/policy/core/common:common_constants",
     "//components/profile_metrics",

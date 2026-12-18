@@ -31,9 +31,6 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
-#include "chrome/browser/ui/tabs/public/tab_features.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_observer.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_observer_factory.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/api/toast_registry.h"
 #include "chrome/browser/ui/toasts/api/toast_specification.h"
@@ -46,7 +43,6 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/commerce/core/commerce_feature_list.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/data_sharing/public/features.h"
 #include "components/omnibox/browser/vector_icons.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
@@ -202,64 +198,6 @@ void ToastService::RegisterToasts() {
                   }
                 }))
             .AddCloseButton()
-            .Build());
-  }
-
-  if (data_sharing::features::IsDataSharingFunctionalityEnabled()) {
-    // Current tab has been removed from the group.
-    toast_registry_->RegisterToast(
-        ToastId::kTabGroupSyncTabRemoved,
-        ToastSpecification::Builder(features::IsRoundedIconsEnabled()
-                                        ? kAccountCircleIcon
-                                        : kAccountCircleChromeRefreshOldIcon,
-                                    IDS_DATA_SHARING_TOAST_TAB_REMOVED)
-            .AddCloseButton()
-            .AddActionButton(
-                IDS_DATA_SHARING_TOAST_TAB_REMOVED_ACTION,
-                base::BindRepeating([](BrowserWindowInterface* window) {
-                  Profile* profile = window->GetProfile();
-                  auto* collaboration_messaging_observer =
-                      tab_groups::CollaborationMessagingObserverFactory::
-                          GetForProfile(profile);
-                  if (collaboration_messaging_observer) {
-                    collaboration_messaging_observer
-                        ->ReopenTabForCurrentInstantMessage();
-                  }
-                }))
-            .AddGlobalScoped()
-            .Build());
-
-    // Another user has joined an open group (global)
-    toast_registry_->RegisterToast(
-        ToastId::kTabGroupSyncUserJoined,
-        ToastSpecification::Builder(features::IsRoundedIconsEnabled()
-                                        ? kAccountCircleIcon
-                                        : kAccountCircleChromeRefreshOldIcon,
-                                    IDS_DATA_SHARING_TOAST_NEW_MEMBER)
-            .AddCloseButton()
-            .AddActionButton(
-                IDS_DATA_SHARING_TOAST_NEW_MEMBER_ACTION,
-                base::BindRepeating([](BrowserWindowInterface* window) {
-                  Profile* profile = window->GetProfile();
-                  auto* collaboration_messaging_observer =
-                      tab_groups::CollaborationMessagingObserverFactory::
-                          GetForProfile(profile);
-                  if (collaboration_messaging_observer) {
-                    collaboration_messaging_observer
-                        ->ManageSharingForCurrentInstantMessage(window);
-                  }
-                }))
-            .AddGlobalScoped()
-            .Build());
-
-    // Profile has been removed from open group (global)
-    toast_registry_->RegisterToast(
-        ToastId::kTabGroupSyncRemovedFromGroup,
-        ToastSpecification::Builder(features::IsRoundedIconsEnabled()
-                                        ? kGroupCustomIcon
-                                        : kTabGroupSharingOldIcon,
-                                    IDS_DATA_SHARING_TOAST_BLOCK_LEAVE)
-            .AddGlobalScoped()
             .Build());
   }
 

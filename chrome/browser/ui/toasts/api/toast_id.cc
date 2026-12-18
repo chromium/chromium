@@ -32,12 +32,6 @@ std::string_view GetToastName(ToastId toast_id) {
       return "SkillSaved";
     case ToastId::kSkillDeleted:
       return "SkillDeleted";
-    case ToastId::kTabGroupSyncTabRemoved:
-      return "TabGroupSyncTabRemoved";
-    case ToastId::kTabGroupSyncUserJoined:
-      return "TabGroupSyncUserJoined";
-    case ToastId::kTabGroupSyncRemovedFromGroup:
-      return "TabGroupSyncRemovedFromGroup";
     case ToastId::kVideoFrameCopied:
       return "VideoFrameCopied";
     case ToastId::kClosePinnedTab:

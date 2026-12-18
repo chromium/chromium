@@ -8,10 +8,7 @@ import("//chrome/common/features.gni")
 
 source_set("saved_tab_groups") {
   sources = [
-    "collaboration_messaging_observer.h",
-    "collaboration_messaging_observer_factory.h",
     "collaboration_messaging_tab_data.h",
-    "instant_message_queue_processor.h",
     "local_tab_group_listener.h",
     "saved_tab_group_metrics.h",
     "saved_tab_group_model_listener.h",
@@ -30,7 +27,6 @@ source_set("saved_tab_groups") {
     "//chrome/browser/ui/tabs:tab_group",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
-    "//chrome/browser/ui/toasts",
     "//components/collaboration/public",
     "//components/data_sharing/public:group_data",
     "//components/keyed_service/core",
@@ -57,10 +53,7 @@ source_set("saved_tab_groups") {
 
 source_set("impl") {
   sources = [
-    "collaboration_messaging_observer.cc",
-    "collaboration_messaging_observer_factory.cc",
     "collaboration_messaging_tab_data.cc",
-    "instant_message_queue_processor.cc",
     "local_tab_group_listener.cc",
     "saved_tab_group_metrics.cc",
     "saved_tab_group_model_listener.cc",
@@ -106,8 +99,6 @@ source_set("impl") {
     "//chrome/browser/ui/tabs:tab_group",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
-    "//chrome/browser/ui/toasts",
-    "//chrome/browser/ui/toasts/api:toasts",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/data_sharing",
     "//chrome/common",
@@ -154,7 +145,6 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "collaboration_messaging_tab_data_unittest.cc",
-    "instant_message_queue_processor_unittest.cc",
     "tab_group_menu_utils_unittest.cc",
   ]
   deps = [
@@ -171,8 +161,6 @@ source_set("unit_tests") {
     "//chrome/browser/ui/tabs:tab_model",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:tabs_public",
-    "//chrome/browser/ui/toasts",
-    "//chrome/browser/ui/toasts/api:toasts",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/common",
     "//chrome/test:test_support",
@@ -202,7 +190,6 @@ source_set("browser_tests") {
   testonly = true
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
   sources = [
-    "collaboration_messaging_observer_browsertest.cc",
     "saved_tab_group_web_contents_listener_browsertest.cc",
     "tab_group_sync_delegate_browsertest.cc",
     "tab_group_sync_navigation_browser_test.cc",

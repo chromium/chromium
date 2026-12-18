@@ -113,6 +113,8 @@ if (is_win || is_mac || is_linux) {
       "//chrome/browser/ui/hats",
       "//chrome/browser/ui/hats:test_support",
       "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/toasts",
+      "//chrome/browser/ui/toasts/api:toasts",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/views/relaunch_notification",
       "//chrome/browser/upgrade_detector",

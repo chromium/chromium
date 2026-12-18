@@ -38,8 +38,8 @@ enum class SharedTabGroupManageTypeDesktop {
   kManageGroup = 1,
   kDeleteGroup = 2,
   // kRecentActivity = 3,  // Obsolete: Shared Tab Groups was unlaunched.
-  kManageGroupFromUserJoinNotification = 4,
-  kMaxValue = kManageGroupFromUserJoinNotification
+  // kManageGroupFromUserJoinNotification = 4,  // Obsolete: Unlaunched.
+  kMaxValue = kDeleteGroup
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:SharedTabGroupManageTypeDesktop)
 

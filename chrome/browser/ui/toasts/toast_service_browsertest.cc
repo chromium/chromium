@@ -35,7 +35,6 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/autofill/core/common/autofill_features.h"
-#include "components/data_sharing/public/features.h"
 #include "components/multistep_filter/core/features.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "content/public/test/browser_test.h"
@@ -56,6 +55,8 @@ constexpr auto kDeprecatedToastIds =
     std::to_array<std::underlying_type_t<ToastId>>(
         {/*kLensOverlay=*/4, /*kAddedToComparisonTable=*/6,
          /*kClearBrowsingData=*/7, /*kPlusAddressOverride=*/8,
+         /*kTabGroupSyncTabRemoved=*/12, /*kTabGroupSyncUserJoined=*/13,
+         /*kTabGroupSyncRemovedFromGroup=*/14,
          /*kTabGroupSharingVersionUpToDate=*/19, /*kRecordReplay=*/29,
          /*kMultistepFilterSuggestion=*/31,
          /*kMultistepFilterSuggestionRecent=*/32,
@@ -86,7 +87,6 @@ class ToastServiceBrowserTest : public InProcessBrowserTest {
     feature_list_.InitWithFeaturesAndParameters(
         {{autofill::features::kAutofillAiWalletPrivatePasses, {}},
          {safe_browsing::kEsbAsASyncedSetting, {}},
-         {data_sharing::features::kDataSharingFeature, {}},
          {features::kGlicActorUi, {{features::kGlicActorUiToastName, "true"}}},
          {multistep_filter::kMultistepFilter, {}},
          {features::kIndigo, {}},

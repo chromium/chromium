@@ -129,7 +129,11 @@ class DataSharingBubbleControllerTest : public ChromeViewsTestBase {
       bubble_widget = bubble_view->GetWidget()->GetWeakPtr();
     }
     controller_->Close();
-    ASSERT_TRUE(base::test::RunUntil([&]() { return !bubble_widget; }));
+    // Avoid entering RunUntil when no widget was created; under MOCK_TIME,
+    // TabStripModel's repeating timer otherwise starves idle callbacks.
+    if (bubble_widget) {
+      ASSERT_TRUE(base::test::RunUntil([&]() { return !bubble_widget; }));
+    }
     controller_.reset();
     browser_elements_.reset();
     anchor_widget_.reset();
