@@ -568,12 +568,7 @@ public class TabModelMergingTest {
 
         // Close all tabs and wait for the callback.
         RegularTabSwitcherStation tabSwitcher =
-                Triggers.noopTo()
-                        .hopOnTo(
-                                mActivity1,
-                                new RegularTabSwitcherStation(
-                                        /* regularTabsExist= */ true,
-                                        /* incognitoTabsExist= */ false));
+                Triggers.noopTo().hopOnTo(mActivity1, new RegularTabSwitcherStation());
         ChromeTriggers.closeAllTabsProgrammatically(tabSwitcher);
 
         String[] expectedTabUrls = new String[3];

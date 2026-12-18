@@ -271,8 +271,7 @@ public class TabSwitcherTabletTest {
     // Hop on at the incognito tab switcher, which these tests enter without Public Transit.
     private IncognitoTabSwitcherStation hopOnIncognitoTabSwitcher() {
         ChromeTabbedActivity cta = mActivityTestRule.getActivity();
-        return TrafficControl.hopOnAt(
-                cta, IncognitoTabSwitcherStation.from(cta.getTabModelSelectorSupplier().get()));
+        return TrafficControl.hopOnAt(cta, new IncognitoTabSwitcherStation());
     }
 
     private void prepareTabs(int numTabs, int numIncognitoTabs) {

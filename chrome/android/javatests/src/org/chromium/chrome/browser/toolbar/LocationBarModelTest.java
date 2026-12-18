@@ -125,11 +125,7 @@ public class LocationBarModelTest {
                 getCurrentTabId(mActivityTestRule.getActivity()));
         RegularTabSwitcherStation tabSwitcher =
                 ChromeTriggers.closeCurrentTabTo(mPage, TabClosingSource.GRID_TAB_SWITCHER)
-                        .reach(
-                                RegularTabSwitcherStation.afterClosingTab(
-                                        mPage,
-                                        /* regularTabsExist= */ false,
-                                        /* incognitoTabsExist= */ false));
+                        .reach(RegularTabSwitcherStation.afterClosingTab(mPage));
         assertEquals(
                 "Didn't close all tabs.",
                 0,

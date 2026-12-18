@@ -627,7 +627,7 @@ public class TipsNotificationsFeaturePromoTest {
                 mainPageBottomSheet
                         .settingsButtonElement
                         .clickTo()
-                        .arriveAt(RegularTabSwitcherStation.from(openedNtp.getTabModelSelector()));
+                        .arriveAt(new RegularTabSwitcherStation());
         assertFinalDestination(tabSwitcher);
 
         tabSwitcher
@@ -673,7 +673,7 @@ public class TipsNotificationsFeaturePromoTest {
                 detailsPageBottomSheet
                         .settingsButtonElement
                         .clickTo()
-                        .arriveAt(RegularTabSwitcherStation.from(openedNtp.getTabModelSelector()));
+                        .arriveAt(new RegularTabSwitcherStation());
         assertFinalDestination(tabSwitcher);
 
         tabSwitcher

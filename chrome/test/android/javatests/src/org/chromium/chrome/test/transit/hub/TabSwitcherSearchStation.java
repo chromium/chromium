@@ -34,7 +34,6 @@ import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.transit.ViewSpec;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.omnibox.LocationBarLayout;
 import org.chromium.chrome.browser.omnibox.UrlBar;
 import org.chromium.chrome.browser.omnibox.suggestions.base.BaseSuggestionView;
@@ -78,19 +77,14 @@ public class TabSwitcherSearchStation extends Station<SearchActivity> {
         return mIsIncognito;
     }
 
-    public RegularTabSwitcherStation pressBackToRegularTabSwitcher(ChromeTabbedActivity activity) {
+    public RegularTabSwitcherStation pressBackToRegularTabSwitcher() {
         assert !mIsIncognito;
-        return backButtonElement
-                .clickTo()
-                .arriveAt(RegularTabSwitcherStation.from(activity.getTabModelSelector()));
+        return backButtonElement.clickTo().arriveAt(new RegularTabSwitcherStation());
     }
 
-    public IncognitoTabSwitcherStation pressBackToIncognitoTabSwitcher(
-            ChromeTabbedActivity activity) {
+    public IncognitoTabSwitcherStation pressBackToIncognitoTabSwitcher() {
         assert mIsIncognito;
-        return backButtonElement
-                .clickTo()
-                .arriveAt(IncognitoTabSwitcherStation.from(activity.getTabModelSelector()));
+        return backButtonElement.clickTo().arriveAt(new IncognitoTabSwitcherStation());
     }
 
     /**
@@ -207,9 +201,8 @@ public class TabSwitcherSearchStation extends Station<SearchActivity> {
         }
 
         public Pair<RegularTabSwitcherStation, TabGroupDialogFacility> openTabGroup(
-                ChromeTabbedActivity activity, List<Integer> tabIdsInGroup, String title) {
-            RegularTabSwitcherStation tabSwitcher =
-                    RegularTabSwitcherStation.from(activity.getTabModelSelector());
+                List<Integer> tabIdsInGroup, String title) {
+            RegularTabSwitcherStation tabSwitcher = new RegularTabSwitcherStation();
             TabGroupDialogFacility dialog =
                     new TabGroupDialogFacility<>(tabIdsInGroup, title, null);
             suggestionElement.clickTo().arriveAtAnd(tabSwitcher).enterFacility(dialog);

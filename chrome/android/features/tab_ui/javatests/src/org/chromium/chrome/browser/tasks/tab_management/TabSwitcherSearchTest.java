@@ -31,7 +31,6 @@ import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.history.BrowsingHistoryBridge;
@@ -168,7 +167,6 @@ public class TabSwitcherSearchTest {
     @MediumTest
     // Regression test for the currently selected tab being included/excluded randomly.
     public void testZeroPrefixSuggestions_IgnoresHiddenTabs() {
-        ChromeTabbedActivity cta = mCtaTestRule.getActivity();
         List<String> urlsToOpen =
                 List.of(
                         "/chrome/test/data/android/test.html",
@@ -182,7 +180,7 @@ public class TabSwitcherSearchTest {
         tabSwitcherSearchStation.findSuggestionsByText(urlsToOpen, URL_PREFIX);
 
         RegularTabSwitcherStation tabSwitcher =
-                tabSwitcherSearchStation.pressBackToRegularTabSwitcher(cta);
+                tabSwitcherSearchStation.pressBackToRegularTabSwitcher();
         tabSwitcherSearchStation = tabSwitcher.openTabSwitcherSearch();
 
         // ZPS for open tabs only shows the most recent 4 tabs.
@@ -303,18 +301,16 @@ public class TabSwitcherSearchTest {
     @MediumTest
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/511288229
     public void testSearchActivityBackButton() {
-        ChromeTabbedActivity cta = mCtaTestRule.getActivity();
-        mPage.openRegularTabSwitcher().openTabSwitcherSearch().pressBackToRegularTabSwitcher(cta);
+        mPage.openRegularTabSwitcher().openTabSwitcherSearch().pressBackToRegularTabSwitcher();
     }
 
     @Test
     @MediumTest
     public void testSearchActivityBackButton_Incognito() {
-        ChromeTabbedActivity cta = mCtaTestRule.getActivity();
         mPage.openNewIncognitoTabOrWindowFast()
                 .openIncognitoTabSwitcher()
                 .openTabSwitcherSearch()
-                .pressBackToIncognitoTabSwitcher(cta);
+                .pressBackToIncognitoTabSwitcher();
     }
 
     @Test
@@ -360,10 +356,7 @@ public class TabSwitcherSearchTest {
                         /* text= */ "127.0.0.1:13245/chrome/test/data/android/navigate/one.html,"
                                 + " 127.0.0.1:13245/chrome/test/data/android/navigate/one.html");
         Pair<RegularTabSwitcherStation, TabGroupDialogFacility> pair =
-                suggestion.openTabGroup(
-                        mCtaTestRule.getActivity(),
-                        List.of(firstTabId, secondTabId),
-                        tabGroupTitle);
+                suggestion.openTabGroup(List.of(firstTabId, secondTabId), tabGroupTitle);
         assertEquals(tabGroupTitle, pair.second.getTitle());
         assertEquals(
                 1,
@@ -399,10 +392,7 @@ public class TabSwitcherSearchTest {
                         /* text= */ "127.0.0.1:13245/chrome/test/data/android/navigate/one.html,"
                                 + " 127.0.0.1:13245/chrome/test/data/android/navigate/one.html");
         Pair<RegularTabSwitcherStation, TabGroupDialogFacility> pair =
-                suggestion.openTabGroup(
-                        mCtaTestRule.getActivity(),
-                        List.of(firstTabId, secondTabId),
-                        tabGroupTitle);
+                suggestion.openTabGroup(List.of(firstTabId, secondTabId), tabGroupTitle);
         assertEquals(tabGroupTitle, pair.second.getTitle());
         assertEquals(
                 1,
@@ -439,10 +429,7 @@ public class TabSwitcherSearchTest {
                         /* text= */ "127.0.0.1:13245/chrome/test/data/android/navigate/one.html,"
                                 + " 127.0.0.1:13245/chrome/test/data/android/navigate/one.html");
         Pair<RegularTabSwitcherStation, TabGroupDialogFacility> pair =
-                suggestion.openTabGroup(
-                        mCtaTestRule.getActivity(),
-                        List.of(firstTabId, secondTabId),
-                        tabGroupTitle);
+                suggestion.openTabGroup(List.of(firstTabId, secondTabId), tabGroupTitle);
         assertEquals(tabGroupTitle, pair.second.getTitle());
         assertEquals(
                 1,

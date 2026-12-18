@@ -351,11 +351,7 @@ public class ChromeTabModalPresenterTest {
         // Close the only tab in the tab switcher. Verify that the queued tab modal dialogs are
         // cleared.
         ChromeTriggers.closeCurrentTabTo(tabSwitcher, TabClosingSource.GRID_TAB_SWITCHER)
-                .reach(
-                        RegularTabSwitcherStation.afterClosingTab(
-                                tabSwitcher,
-                                /* regularTabsExist= */ false,
-                                /* incognitoTabsExist= */ false));
+                .reach(RegularTabSwitcherStation.afterClosingTab(tabSwitcher));
         checkPendingSize(mManager, ModalDialogType.TAB, 0);
         checkCurrentPresenter(mManager, null);
     }
@@ -390,11 +386,7 @@ public class ChromeTabModalPresenterTest {
         // Close current tab in the tab switcher.
         tabSwitcher =
                 ChromeTriggers.closeCurrentTabTo(tabSwitcher)
-                        .reach(
-                                RegularTabSwitcherStation.afterClosingTab(
-                                        tabSwitcher,
-                                        /* regularTabsExist= */ true,
-                                        /* incognitoTabsExist= */ false));
+                        .reach(RegularTabSwitcherStation.afterClosingTab(tabSwitcher));
         checkPendingSize(mManager, ModalDialogType.APP, 0);
         checkPendingSize(mManager, ModalDialogType.TAB, 0);
         checkCurrentPresenter(mManager, null);

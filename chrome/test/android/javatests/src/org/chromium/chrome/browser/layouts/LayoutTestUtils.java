@@ -33,9 +33,7 @@ public class LayoutTestUtils {
         TabModelSelector selector = ThreadUtils.runOnUiThreadBlocking(cta::getTabModelSelector);
         boolean incognito = ThreadUtils.runOnUiThreadBlocking(selector::isIncognitoSelected);
         TabSwitcherStation tabSwitcher =
-                incognito
-                        ? IncognitoTabSwitcherStation.from(selector)
-                        : RegularTabSwitcherStation.from(selector);
+                incognito ? new IncognitoTabSwitcherStation() : new RegularTabSwitcherStation();
         return TrafficControl.hopOnAt(cta, tabSwitcher);
     }
 

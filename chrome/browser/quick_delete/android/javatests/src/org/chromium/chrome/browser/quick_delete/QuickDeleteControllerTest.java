@@ -186,7 +186,7 @@ public class QuickDeleteControllerTest {
                                 DeleteBrowsingDataAction.QUICK_DELETE)
                         .build();
 
-        mTabSwitcher = dialog.confirmDelete(/* regularTabsExistAfterDeletion= */ true).first;
+        mTabSwitcher = dialog.confirmDelete().first;
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     assertTrue(UserPrefs.get(mProfile).getBoolean(QUICK_DELETE_EVER_USED_PREF));
@@ -205,7 +205,8 @@ public class QuickDeleteControllerTest {
     public void testDelete_AllTime() throws TimeoutException {
         QuickDeleteDialogFacility dialog = mSecondPage.openRegularTabAppMenu().clearBrowsingData();
         dialog = dialog.setTimePeriodInSpinner(TimePeriod.ALL_TIME);
-        mTabSwitcher = dialog.confirmDelete(/* regularTabsExistAfterDeletion= */ false).first;
+        mTabSwitcher = dialog.confirmDelete().first;
+        mTabSwitcher.expectEmptyState();
 
         assertDataTypesCleared(
                 TimePeriod.ALL_TIME,
@@ -219,7 +220,8 @@ public class QuickDeleteControllerTest {
     public void testDelete_LastHour() throws TimeoutException {
         QuickDeleteDialogFacility dialog = mSecondPage.openRegularTabAppMenu().clearBrowsingData();
         dialog = dialog.setTimePeriodInSpinner(TimePeriod.LAST_HOUR);
-        mTabSwitcher = dialog.confirmDelete(/* regularTabsExistAfterDeletion= */ false).first;
+        mTabSwitcher = dialog.confirmDelete().first;
+        mTabSwitcher.expectEmptyState();
 
         assertDataTypesCleared(
                 TimePeriod.LAST_HOUR,
@@ -309,7 +311,7 @@ public class QuickDeleteControllerTest {
                 });
 
         QuickDeleteDialogFacility dialog = realPage.openRegularTabAppMenu().clearBrowsingData();
-        mTabSwitcher = dialog.confirmDelete(/* regularTabsExistAfterDeletion= */ true).first;
+        mTabSwitcher = dialog.confirmDelete().first;
 
         assertEquals(1, realPage.getTabModel().getCount());
         histogramWatcher.assertExpected();
@@ -341,7 +343,7 @@ public class QuickDeleteControllerTest {
                 HistogramWatcher.newSingleRecordWatcher("Privacy.QuickDelete.TabsEnabled", true);
 
         QuickDeleteDialogFacility dialog = mSecondPage.openRegularTabAppMenu().clearBrowsingData();
-        mTabSwitcher = dialog.confirmDelete(/* regularTabsExistAfterDeletion= */ true).first;
+        mTabSwitcher = dialog.confirmDelete().first;
 
         runOnUiThreadBlocking(
                 () -> {
@@ -360,7 +362,7 @@ public class QuickDeleteControllerTest {
                 });
 
         QuickDeleteDialogFacility dialog = mSecondPage.openRegularTabAppMenu().clearBrowsingData();
-        mTabSwitcher = dialog.confirmDelete(/* regularTabsExistAfterDeletion= */ true).first;
+        mTabSwitcher = dialog.confirmDelete().first;
 
         // Verify that HISTORY is NOT in the cleared types.
         assertDataTypesCleared(

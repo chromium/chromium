@@ -199,7 +199,7 @@ public class TabSwitcherLayoutPTTest {
         return currentStation
                 .clickTabSwitcherButtonTo()
                 .enterStateAnd(new TabThumbnailsCapturedCarryOn(selector, /* isIncognito= */ false))
-                .arriveAt(RegularTabSwitcherStation.from(selector));
+                .arriveAt(new RegularTabSwitcherStation());
     }
 
     /**
@@ -235,7 +235,7 @@ public class TabSwitcherLayoutPTTest {
                             }
                         })
                 .enterStateAnd(new TabThumbnailsCapturedCarryOn(selector, /* isIncognito= */ false))
-                .arriveAt(RegularTabSwitcherStation.from(selector));
+                .arriveAt(new RegularTabSwitcherStation());
     }
 
     /** Enters the Incognito Tab Switcher, making sure all tabs have a thumbnail. */
@@ -245,7 +245,7 @@ public class TabSwitcherLayoutPTTest {
         return currentStation
                 .clickTabSwitcherButtonTo()
                 .enterStateAnd(new TabThumbnailsCapturedCarryOn(selector, /* isIncognito= */ true))
-                .arriveAt(IncognitoTabSwitcherStation.from(selector));
+                .arriveAt(new IncognitoTabSwitcherStation());
     }
 
     @Test

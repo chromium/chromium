@@ -10,7 +10,6 @@ import android.view.View;
 
 import org.chromium.base.test.transit.ConditionWithResult;
 import org.chromium.chrome.browser.hub.PaneId;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 
 /** Incognito tab switcher pane station. */
@@ -29,15 +28,6 @@ public class IncognitoTabSwitcherStation extends TabSwitcherStation {
                             incognitoTabsButton,
                             View::isSelected));
         }
-    }
-
-    // TODO(crbug.com/428030649): Remove after migrating callers.
-    /**
-     * @deprecated Use {@link #IncognitoTabSwitcherStation()} instead.
-     */
-    @Deprecated
-    public static IncognitoTabSwitcherStation from(TabModelSelector selector) {
-        return new IncognitoTabSwitcherStation();
     }
 
     @Override

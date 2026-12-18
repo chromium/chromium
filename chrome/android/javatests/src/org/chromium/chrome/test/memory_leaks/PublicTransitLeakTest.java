@@ -106,10 +106,7 @@ public class PublicTransitLeakTest {
     @LargeTest
     public void searchActivityTest() {
         var page = mChromeTabbedActivityTestRule.startOnBlankPage();
-        var activity = mChromeTabbedActivityTestRule.getActivity();
-        page.openRegularTabSwitcher()
-                .openTabSwitcherSearch()
-                .pressBackToRegularTabSwitcher(activity);
+        page.openRegularTabSwitcher().openTabSwitcherSearch().pressBackToRegularTabSwitcher();
     }
 
     @Test

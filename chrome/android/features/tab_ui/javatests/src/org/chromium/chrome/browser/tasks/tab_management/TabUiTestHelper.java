@@ -73,7 +73,6 @@ import org.chromium.chrome.browser.tab_ui.TabCardThemeUtil;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
@@ -212,15 +211,14 @@ public class TabUiTestHelper {
      * @return the {@link CtaPageStation} returned to.
      */
     public static CtaPageStation leaveTabSwitcher(ChromeTabbedActivity cta) {
-        TabModelSelector selector = cta.getTabModelSelector();
         boolean incognito =
                 ThreadUtils.runOnUiThreadBlocking(() -> cta.getCurrentTabModel().isIncognito());
         TabSwitcherStation tabSwitcher =
                 TrafficControl.hopOnAt(
                         cta,
                         incognito
-                                ? IncognitoTabSwitcherStation.from(selector)
-                                : RegularTabSwitcherStation.from(selector));
+                                ? new IncognitoTabSwitcherStation()
+                                : new RegularTabSwitcherStation());
         return tabSwitcher.leaveHubToPreviousTabViaBack(CtaPageStation.newGenericBuilder());
     }
 

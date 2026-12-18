@@ -60,9 +60,7 @@ public class ArchivedTabsDialogStation
     }
 
     public RegularTabSwitcherStation closeDialog() {
-        return closeButtonElement
-                .clickTo()
-                .arriveAt(RegularTabSwitcherStation.from(tabModelSelectorElement.value()));
+        return closeButtonElement.clickTo().arriveAt(new RegularTabSwitcherStation());
     }
 
     // Private functions.

@@ -1615,7 +1615,7 @@ public class TabGridDialogTest {
         // Programmatically ungroup. The group card at position 0 is rebound asynchronously as a
         // single tab card.
         RegularTabSwitcherStation tabSwitcher =
-                TrafficControl.hopOnAt(cta, RegularTabSwitcherStation.from(selector));
+                TrafficControl.hopOnAt(cta, new RegularTabSwitcherStation());
         Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> tabModel.getTabAt(0));
         String tabTitle = ChromeTabUtils.getTitleOnUiThread(tab);
         TabSwitcherTabCardFacility card =
@@ -1928,9 +1928,7 @@ public class TabGridDialogTest {
             // return to the regular page for the next round.
             return tabSwitcher
                     .runTo(TabUiTestHelper::closeFirstTabInDialog)
-                    .arriveAt(
-                            new RegularTabSwitcherStation(
-                                    /* regularTabsExist= */ true, /* incognitoTabsExist= */ false))
+                    .arriveAt(new RegularTabSwitcherStation())
                     .leaveHubToPreviousTabViaBack(WebPageStation.newBuilder());
         }
     }

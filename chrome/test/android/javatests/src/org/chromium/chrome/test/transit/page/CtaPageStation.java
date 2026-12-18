@@ -452,15 +452,13 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
     /** Opens the tab switcher by pressing the toolbar tab switcher button. */
     public RegularTabSwitcherStation openRegularTabSwitcher() {
         assert !mIsIncognito;
-        return clickTabSwitcherButtonTo()
-                .arriveAt(RegularTabSwitcherStation.from(getTabModelSelector()));
+        return clickTabSwitcherButtonTo().arriveAt(new RegularTabSwitcherStation());
     }
 
     /** Opens the incognito tab switcher by pressing the toolbar tab switcher button. */
     public IncognitoTabSwitcherStation openIncognitoTabSwitcher() {
         assert mIsIncognito;
-        return clickTabSwitcherButtonTo()
-                .arriveAt(IncognitoTabSwitcherStation.from(getTabModelSelector()));
+        return clickTabSwitcherButtonTo().arriveAt(new IncognitoTabSwitcherStation());
     }
 
     /** Start a Trip pressing the toolbar tab switcher button. */
@@ -473,7 +471,7 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
      */
     public RegularTabSwitcherStation openRegularTabSwitcherWithThumbnails() {
         return openTabSwitcherWithThumbnails(
-                RegularTabSwitcherStation.from(getTabModelSelector()), /* isIncognito= */ false);
+                new RegularTabSwitcherStation(), /* isIncognito= */ false);
     }
 
     /**
@@ -481,13 +479,12 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
      */
     public IncognitoTabSwitcherStation openIncognitoTabSwitcherWithThumbnails() {
         return openTabSwitcherWithThumbnails(
-                IncognitoTabSwitcherStation.from(getTabModelSelector()), /* isIncognito= */ true);
+                new IncognitoTabSwitcherStation(), /* isIncognito= */ true);
     }
 
     private <T extends TabSwitcherStation> T openTabSwitcherWithThumbnails(
             T destination, boolean isIncognito) {
         assert mIsIncognito == isIncognito;
-        assert destination.recyclerViewElement != null;
         return clickTabSwitcherButtonTo()
                 .enterStateAnd(new TabThumbnailsCapturedCarryOn(getTabModelSelector(), isIncognito))
                 .waitForAnd(new TabThumbnailsLoadedCondition(destination.recyclerViewElement))

@@ -40,24 +40,6 @@ public class RegularTabSwitcherStation extends TabSwitcherStation {
                 new ViewElementMatchesCondition(regularTabsButtonElement, isSelected()));
     }
 
-    // TODO(crbug.com/428030649): Remove after migrating callers.
-    /**
-     * @deprecated Use {@link #RegularTabSwitcherStation()} instead.
-     */
-    @Deprecated
-    public RegularTabSwitcherStation(boolean regularTabsExist, boolean incognitoTabsExist) {
-        this();
-    }
-
-    // TODO(crbug.com/428030649): Remove after migrating callers.
-    /**
-     * @deprecated Use {@link #RegularTabSwitcherStation()} instead.
-     */
-    @Deprecated
-    public static RegularTabSwitcherStation from(TabModelSelector selector) {
-        return new RegularTabSwitcherStation();
-    }
-
     /**
      * Outcome: the current tab of |origin|'s current TabModel starts closing and the regular tab
      * switcher shows.
@@ -69,18 +51,6 @@ public class RegularTabSwitcherStation extends TabSwitcherStation {
         ChromeTabbedActivity activity = origin.getActivity();
         return Outcome.enter(new RegularTabSwitcherStation())
                 .andWaitFor(new TabClosingCondition(activity::getCurrentTabModel));
-    }
-
-    // TODO(crbug.com/428030649): Remove after migrating callers.
-    /**
-     * @deprecated Use {@link #afterClosingTab(Station)} instead.
-     */
-    @Deprecated
-    public static Outcome<RegularTabSwitcherStation> afterClosingTab(
-            Station<ChromeTabbedActivity> origin,
-            boolean regularTabsExist,
-            boolean incognitoTabsExist) {
-        return afterClosingTab(origin);
     }
 
     /**
