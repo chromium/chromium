@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -64,6 +65,7 @@ public class BottomBarEducationUtilsUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Profile mProfile;
+    @Mock private Profile mIncognitoProfile;
 
     private final PrefService mPrefService = PrefService.createForTesting();
     @Mock private Tracker mTracker;
@@ -174,6 +176,53 @@ public class BottomBarEducationUtilsUnitTest {
     }
 
     @Test
+    @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR})
+    public void
+            testMaybeBackfillEducationSeen_ProfileShutdownBeforeCallback_DoesNotAccessTracker() {
+        writePinState(DefaultPinState.PENDING_OFF);
+        when(mTracker.isInitialized()).thenReturn(false);
+
+        BottomBarEducationUtils.maybeBackfillEducationSeen(mProfile);
+        verify(mTracker).addOnInitializedCallback(mInitCallbackCaptor.capture());
+
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        mInitCallbackCaptor.getValue().onResult(true);
+
+        verify(mTracker, never()).hasEverTriggered(any(), anyBoolean());
+        verify(mTracker, never()).wouldTriggerHelpUi(any());
+        assertEquals(DefaultPinState.PENDING_OFF, readPinState());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR})
+    public void testMaybeBackfillEducationSeen_ProfileAlreadyShuttingDown_DoesNotQueryTracker() {
+        writePinState(DefaultPinState.PENDING_OFF);
+        clearInvocations(mProfile);
+        when(mProfile.shutdownStarted()).thenReturn(true);
+
+        BottomBarEducationUtils.maybeBackfillEducationSeen(mProfile);
+
+        verify(mProfile, never()).getOriginalProfile();
+        verifyNoInteractions(mTracker);
+        assertEquals(DefaultPinState.PENDING_OFF, readPinState());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR})
+    public void
+            testMaybeBackfillEducationSeen_OriginalProfileAlreadyShuttingDown_DoesNotQueryTracker() {
+        writePinState(DefaultPinState.PENDING_OFF);
+        when(mIncognitoProfile.shutdownStarted()).thenReturn(false);
+        when(mIncognitoProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.shutdownStarted()).thenReturn(true);
+
+        BottomBarEducationUtils.maybeBackfillEducationSeen(mIncognitoProfile);
+
+        verifyNoInteractions(mTracker);
+        assertEquals(DefaultPinState.PENDING_OFF, readPinState());
+    }
+
+    @Test
     @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR + ":education_gemini_focused/true"})
     public void testShouldUseGlicVariant_Enabled() {
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
@@ -193,6 +242,16 @@ public class BottomBarEducationUtilsUnitTest {
     @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR + ":education_gemini_focused/false"})
     public void testShouldUseGlicVariant_FeatureParamDisabled() {
         assertFalse(BottomBarEducationUtils.shouldUseGlicVariant(mProfile));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.ANDROID_BOTTOM_BAR + ":education_gemini_focused/true"})
+    public void testShouldUseGlicVariant_ProfileShuttingDown_ReturnsFalse() {
+        when(mProfile.shutdownStarted()).thenReturn(true);
+
+        assertFalse(BottomBarEducationUtils.shouldUseGlicVariant(mProfile));
+        verify(mProfile, never()).getOriginalProfile();
+        verifyNoInteractions(mGlicEnablingJniMock);
     }
 
     @Test

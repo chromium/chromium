@@ -17,6 +17,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -469,6 +470,51 @@ public class BottomBarEducationDialogCoordinatorUnitTest {
         assertTrue(mCoordinator.maybeShow(profileA));
         assertTrue(BottomBarEducationCoordinator.hasEducationShownThisSession(profileA));
         assertFalse(BottomBarEducationCoordinator.hasEducationShownThisSession(profileB));
+    }
+
+    @Test
+    public void testMaybeShow_ProfileShuttingDown_DoesNotQueryTracker() {
+        when(mProfile.shutdownStarted()).thenReturn(true);
+
+        assertFalse(mCoordinator.maybeShow(mProfile));
+        verifyNoInteractions(mTracker);
+        verify(mModalDialogManager, never()).showDialog(any(), anyInt(), anyBoolean());
+    }
+
+    @Test
+    public void testMaybeShow_AlreadyShowing_ReturnsTrueWithoutInspectingProfile() {
+        assertTrue(mCoordinator.maybeShow(mProfile));
+
+        clearInvocations(mProfile);
+        assertTrue(mCoordinator.maybeShow(mProfile));
+        verifyNoInteractions(mProfile);
+    }
+
+    @Test
+    public void testDestroy_ProfileShuttingDown_DoesNotAccessTracker() {
+        assertTrue(mCoordinator.maybeShow(mProfile));
+
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        mCoordinator.destroy();
+
+        verify(mTracker, never()).dismissed(any());
+    }
+
+    @Test
+    public void testPositiveClick_ProfileShuttingDown_DoesNotAccessTracker() {
+        assertTrue(mCoordinator.maybeShow(mProfile));
+        verify(mModalDialogManager)
+                .showDialog(
+                        mModelCaptor.capture(),
+                        eq(ModalDialogManager.ModalDialogType.APP),
+                        eq(true));
+
+        when(mProfile.shutdownStarted()).thenReturn(true);
+        mCoordinator.onClick(mModelCaptor.getValue(), ModalDialogProperties.ButtonType.POSITIVE);
+
+        verify(mTracker, never()).notifyEvent(any());
+        verify(mTracker, never()).dismissed(any());
+        assertFalse(BottomBarConfigUtils.hasUserSetBottomBarEnabled(mProfile));
     }
 
     private @DefaultPinState int readPinState() {

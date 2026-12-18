@@ -16,9 +16,12 @@ import android.view.ViewTreeObserver;
 import androidx.annotation.IntDef;
 import androidx.annotation.StringRes;
 
+import org.chromium.base.Callback;
+import org.chromium.base.CallbackController;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
@@ -116,9 +119,14 @@ public class BottomBarEducationCoordinator
     private final @Nullable View mControlContainer;
     private final @Nullable View mBottomAppBarContainer;
     private final BottomBarView mBottomBarView;
-    private final Supplier<@Nullable Profile> mProfileSupplier;
+    private final NullableObservableSupplier<Profile> mProfileSupplier;
+    private final Callback<@Nullable Profile> mProfileObserver =
+            profile -> mCurrentProfile = profile;
     private final Supplier<@Nullable Tab> mTabSupplier;
+    private final PendingTrackerInit mPendingBubbleInit = new PendingTrackerInit();
+    private final PendingTrackerInit mPendingGlicTooltipInit = new PendingTrackerInit();
 
+    private @Nullable Profile mCurrentProfile;
     private @Nullable AnchoredPopupWindow mPopupWindow;
     private @Nullable RectProvider mBubbleRectProvider;
     private View.@Nullable OnTouchListener mTouchInterceptor;
@@ -126,6 +134,7 @@ public class BottomBarEducationCoordinator
     private @Nullable PropertyModel mScrimModel;
     private int mBrowserControlsToken = TokenHolder.INVALID_TOKEN;
     private ViewTreeObserver.@Nullable OnGlobalLayoutListener mGlobalLayoutListener;
+    private @Nullable Profile mActiveProfile;
     private @Nullable Tracker mActiveTracker;
     private @Nullable String mActiveFeature;
     private @State int mState = State.IDLE;
@@ -136,7 +145,6 @@ public class BottomBarEducationCoordinator
     private int mTooltipStep;
     private @Nullable @EducationOnboardingType String mActiveBubbleOnboardingType;
     private int mLastShownTooltipStep = NO_TOOLTIP_STEP;
-    private boolean mPendingGlicTooltipInit;
 
     @IntDef({State.IDLE, State.SHOWING_BUBBLE, State.SHOWING_TOOLTIPS, State.DONE})
     @Retention(RetentionPolicy.SOURCE)
@@ -159,6 +167,45 @@ public class BottomBarEducationCoordinator
         }
     }
 
+    /** Tracks at most one cancelable {@link Tracker#addOnInitializedCallback} request. */
+    private static final class PendingTrackerInit {
+        private @Nullable CallbackController mController;
+        private @Nullable Profile mProfile;
+
+        void runWhenInitialized(Tracker tracker, Profile profile, Runnable onInitialized) {
+            if (tracker.isInitialized()) {
+                cancel();
+                onInitialized.run();
+                return;
+            }
+            waitFor(tracker, profile, onInitialized);
+        }
+
+        void waitFor(Tracker tracker, Profile profile, Runnable onInitialized) {
+            if (mProfile == profile) return;
+            cancel();
+            mProfile = profile;
+            CallbackController controller = new CallbackController();
+            mController = controller;
+            tracker.addOnInitializedCallback(
+                    controller.makeCancelable(
+                            success -> {
+                                cancel();
+                                if (success && !profile.shutdownStarted()) {
+                                    onInitialized.run();
+                                }
+                            }));
+        }
+
+        void cancel() {
+            mProfile = null;
+            if (mController != null) {
+                mController.destroy();
+                mController = null;
+            }
+        }
+    }
+
     /**
      * Constructs the BottomBarEducationCoordinator.
      *
@@ -176,7 +223,7 @@ public class BottomBarEducationCoordinator
             @Nullable View controlContainer,
             @Nullable View bottomAppBarContainer,
             BottomBarView bottomBarView,
-            Supplier<@Nullable Profile> profileSupplier,
+            NullableObservableSupplier<Profile> profileSupplier,
             Supplier<@Nullable Tab> tabSupplier) {
         mContext = bottomBarView.getContext();
         mScrimManager = scrimManager;
@@ -185,6 +232,7 @@ public class BottomBarEducationCoordinator
         mBottomAppBarContainer = bottomAppBarContainer;
         mBottomBarView = bottomBarView;
         mProfileSupplier = profileSupplier;
+        mCurrentProfile = mProfileSupplier.addSyncObserver(mProfileObserver);
         mTabSupplier = tabSupplier;
     }
 
@@ -192,7 +240,10 @@ public class BottomBarEducationCoordinator
      * Destroys the coordinator, removing any active layout listeners and dismissing any shown UI.
      */
     public void destroy() {
-        mPendingGlicTooltipInit = false;
+        mProfileSupplier.removeObserver(mProfileObserver);
+        mCurrentProfile = null;
+        mPendingBubbleInit.cancel();
+        mPendingGlicTooltipInit.cancel();
         removeLayoutListeners();
         dismiss();
         mState = State.DONE;
@@ -205,7 +256,8 @@ public class BottomBarEducationCoordinator
      */
     public void onBottomBarHidden() {
         if (mState == State.SHOWING_TOOLTIPS) return;
-        mPendingGlicTooltipInit = false;
+        mPendingBubbleInit.cancel();
+        mPendingGlicTooltipInit.cancel();
         removeLayoutListeners();
         dismiss();
     }
@@ -215,8 +267,9 @@ public class BottomBarEducationCoordinator
      * the user accepts the opt-in dialog.
      */
     boolean wouldShowTooltips(@Nullable Profile profile) {
-        if (profile == null) return false;
-        Tracker tracker = TrackerFactory.getTrackerForProfile(profile.getOriginalProfile());
+        Profile originalProfile = BottomBarEducationUtils.getAliveOriginalProfile(profile);
+        if (originalProfile == null) return false;
+        Tracker tracker = TrackerFactory.getTrackerForProfile(originalProfile);
         return tracker != null
                 && tracker.isInitialized()
                 && tracker.wouldTriggerHelpUi(
@@ -234,40 +287,49 @@ public class BottomBarEducationCoordinator
      * @param profile The current Profile.
      */
     public boolean wouldShow(Profile profile) {
-        if (!BottomBarConfigUtils.isEducationEnabled(profile)) return false;
-        if (wouldShowTooltips(profile)) return true;
-        Tracker tracker = TrackerFactory.getTrackerForProfile(profile.getOriginalProfile());
+        Profile originalProfile = BottomBarEducationUtils.getAliveOriginalProfile(profile);
+        if (originalProfile == null) return false;
+        if (!BottomBarConfigUtils.isEducationEnabled(originalProfile)) return false;
+        Tracker tracker = TrackerFactory.getTrackerForProfile(originalProfile);
         if (!tracker.isInitialized()) return false;
+        if (tracker.wouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS)) {
+            return true;
+        }
         // Resolve a pending pin first. A release that would flip the bar turns education off for
         // this run.
         // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
-        BottomBarEducationUtils.maybeBackfillEducationSeen(profile);
-        if (!BottomBarConfigUtils.isEducationEnabled(profile)) return false;
+        BottomBarEducationUtils.maybeBackfillEducationSeen(originalProfile);
+        if (!BottomBarConfigUtils.isEducationEnabled(originalProfile)) return false;
         return tracker.wouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
     }
 
     /** Attempts to show the education bubble if the conditions are met. */
     public void maybeShow() {
         if (mState != State.IDLE) return;
-        Profile profile = mProfileSupplier.get();
-        if (profile == null) return;
-        if (!BottomBarConfigUtils.isEducationEnabled(profile)) return;
+        Profile originalProfile = BottomBarEducationUtils.getAliveOriginalProfile(mCurrentProfile);
+        if (originalProfile == null) return;
+        if (!BottomBarConfigUtils.isEducationEnabled(originalProfile)) return;
 
         if (!mBottomBarView.isLaidOut() || !mBottomBarView.isShown()) {
             waitForLayout(this::maybeShow);
             return;
         }
 
-        Tracker tracker = TrackerFactory.getTrackerForProfile(profile.getOriginalProfile());
+        Tracker tracker = TrackerFactory.getTrackerForProfile(originalProfile);
         if (!tracker.isInitialized()) {
-            tracker.addOnInitializedCallback(
-                    success -> {
-                        if (success && mState == State.IDLE) maybeShow();
+            mPendingBubbleInit.waitFor(
+                    tracker,
+                    originalProfile,
+                    () -> {
+                        if (mState == State.IDLE) {
+                            maybeShow();
+                        }
                     });
             return;
         }
 
-        if (maybeShowTooltipsAfterOptIn(profile, tracker)) return;
+        mPendingBubbleInit.cancel();
+        if (maybeShowTooltipsAfterOptIn(originalProfile, tracker)) return;
 
         View controlContainer = mControlContainer;
         View anchorView =
@@ -283,9 +345,9 @@ public class BottomBarEducationCoordinator
 
         // Record session state and the kept default as soon as Feature Engagement triggers, since
         // Feature Engagement already counts the education as shown at this point.
-        BottomBarConfigUtils.recordEducationShown(profile);
+        BottomBarConfigUtils.recordEducationShown(originalProfile);
         activate(
-                profile,
+                originalProfile,
                 State.SHOWING_BUBBLE,
                 tracker,
                 FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION);
@@ -298,30 +360,24 @@ public class BottomBarEducationCoordinator
      * user has already seen bottom bar onboarding without Gemini.
      */
     public void maybeShowGlicTooltip() {
-        if (getEligibleGlicAnchor() == null) return;
-        Profile profile = mProfileSupplier.get();
-        if (profile == null) return;
+        if (mState != State.IDLE) return;
+        Profile originalProfile = BottomBarEducationUtils.getAliveOriginalProfile(mCurrentProfile);
+        if (originalProfile == null) return;
+        if (getEligibleGlicAnchor(originalProfile) == null) return;
 
-        Profile originalProfile = profile.getOriginalProfile();
         Tracker tracker = TrackerFactory.getTrackerForProfile(originalProfile);
-        if (!tracker.isInitialized()) {
-            if (!mPendingGlicTooltipInit) {
-                mPendingGlicTooltipInit = true;
-                tracker.addOnInitializedCallback(
-                        success -> {
-                            if (!mPendingGlicTooltipInit) return;
-                            mPendingGlicTooltipInit = false;
-                            if (success) maybeShowGlicTooltipWithTracker(originalProfile, tracker);
-                        });
-            }
-            return;
-        }
-
-        maybeShowGlicTooltipWithTracker(originalProfile, tracker);
+        mPendingGlicTooltipInit.runWhenInitialized(
+                tracker,
+                originalProfile,
+                () -> maybeShowGlicTooltipWithTracker(originalProfile, tracker));
     }
 
     private void maybeShowGlicTooltipWithTracker(Profile originalProfile, Tracker tracker) {
-        View glicAnchor = getEligibleGlicAnchor();
+        if (originalProfile.shutdownStarted()) return;
+        if (BottomBarEducationUtils.getAliveOriginalProfile(mCurrentProfile) != originalProfile) {
+            return;
+        }
+        View glicAnchor = getEligibleGlicAnchor(originalProfile);
         if (glicAnchor == null) return;
 
         // Skip while the opt-in tooltip tour is still eligible so it runs before this tooltip.
@@ -356,10 +412,9 @@ public class BottomBarEducationCoordinator
         startTooltips(STANDALONE_GLIC_TOOLTIP_STEPS);
     }
 
-    private @Nullable View getEligibleGlicAnchor() {
+    private @Nullable View getEligibleGlicAnchor(Profile originalProfile) {
         if (mState != State.IDLE) return null;
-        Profile profile = mProfileSupplier.get();
-        if (profile == null || !BottomBarConfigUtils.isEducationEnabled(profile)) return null;
+        if (!BottomBarConfigUtils.isEducationEnabled(originalProfile)) return null;
         Tab currentTab = mTabSupplier.get();
         if (currentTab == null || currentTab.isOffTheRecord()) return null;
         BottomBarButtonContainer glicContainer =
@@ -377,8 +432,10 @@ public class BottomBarEducationCoordinator
      * Starts the flow in {@code state} for {@code feature}: records session state, registers
      * observers, and keeps the browser controls shown until {@link #dismiss()}.
      */
-    private void activate(Profile profile, @State int state, Tracker tracker, String feature) {
-        setEducationShownThisSession(profile);
+    private void activate(
+            Profile originalProfile, @State int state, Tracker tracker, String feature) {
+        setEducationShownThisSession(originalProfile);
+        mActiveProfile = originalProfile;
         mActiveTracker = tracker;
         mActiveFeature = feature;
         mState = state;
@@ -423,9 +480,11 @@ public class BottomBarEducationCoordinator
             mCurrentHighlightView = null;
         }
 
-        if (mActiveTracker != null && mActiveFeature != null) {
-            mActiveTracker.dismissed(mActiveFeature);
+        Tracker activeTracker = getActiveTrackerIfAlive();
+        if (activeTracker != null && mActiveFeature != null) {
+            activeTracker.dismissed(mActiveFeature);
         }
+        mActiveProfile = null;
         mActiveTracker = null;
         mActiveFeature = null;
 
@@ -522,9 +581,13 @@ public class BottomBarEducationCoordinator
     // outside the popup bounds to keep the bubble modal without triggering a click action.
     @SuppressLint("ClickableViewAccessibility")
     private void showBubble() {
-        Profile profile = mProfileSupplier.get();
+        if (mActiveProfile != null && mActiveProfile.shutdownStarted()) {
+            dismiss();
+            return;
+        }
         boolean glicFocusedParam =
-                profile != null && BottomBarEducationUtils.shouldUseGlicVariant(profile);
+                mActiveProfile != null
+                        && BottomBarEducationUtils.shouldUseGlicVariant(mActiveProfile);
         View glicButton = mBottomBarView.getContainerForAction(ActionId.GLIC);
         boolean geminiFocused = shouldUseGeminiVariant(glicFocusedParam, glicButton);
 
@@ -552,9 +615,11 @@ public class BottomBarEducationCoordinator
                     }
                     // Dismiss before writing the pref: pref listeners are notified synchronously,
                     // and ChromeTabbedActivity recreates itself without the bottom bar in response.
+                    Profile activeProfile = mActiveProfile;
                     dismiss();
-                    if (profile != null) {
-                        BottomBarConfigUtils.setBottomBarUserEnabled(profile, /* enabled= */ false);
+                    if (activeProfile != null && !activeProfile.shutdownStarted()) {
+                        BottomBarConfigUtils.setBottomBarUserEnabled(
+                                activeProfile, /* enabled= */ false);
                     }
                 };
 
@@ -566,9 +631,9 @@ public class BottomBarEducationCoordinator
                         BottomBarMetrics.recordEducationOnboardingEvent(
                                 onboardingType, EducationOnboardingEvent.ACCEPTED);
                     }
-                    if (mActiveTracker != null) {
-                        mActiveTracker.notifyEvent(
-                                EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_USED);
+                    Tracker activeTracker = getActiveTrackerIfAlive();
+                    if (activeTracker != null) {
+                        activeTracker.notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_USED);
                     }
                     mState = State.SHOWING_TOOLTIPS;
                     hideScrim();
@@ -685,8 +750,12 @@ public class BottomBarEducationCoordinator
                             : EducationOnboardingType.DEFAULT_BUBBLE;
             BottomBarMetrics.recordEducationOnboardingEvent(
                     mActiveBubbleOnboardingType, EducationOnboardingEvent.SHOWN);
-            if (geminiFocused && mActiveTracker != null) {
-                mActiveTracker.notifyEvent(EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN);
+            if (geminiFocused) {
+                Tracker activeTracker = getActiveTrackerIfAlive();
+                if (activeTracker != null) {
+                    activeTracker.notifyEvent(
+                            EventConstants.ANDROID_BOTTOM_BAR_EDUCATION_GLIC_SHOWN);
+                }
             }
         }
     }
@@ -804,11 +873,11 @@ public class BottomBarEducationCoordinator
         }
     }
 
-    private boolean maybeShowTooltipsAfterOptIn(Profile profile, Tracker tracker) {
+    private boolean maybeShowTooltipsAfterOptIn(Profile originalProfile, Tracker tracker) {
         if (tracker.shouldTriggerHelpUi(FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS)) {
             // Set at approval time like FET; if UI fails, tip is deferred.
             activate(
-                    profile,
+                    originalProfile,
                     State.SHOWING_TOOLTIPS,
                     tracker,
                     FeatureConstants.ANDROID_BOTTOM_BAR_EDUCATION_TOOLTIPS);
@@ -816,6 +885,13 @@ public class BottomBarEducationCoordinator
             return true;
         }
         return false;
+    }
+
+    private @Nullable Tracker getActiveTrackerIfAlive() {
+        if (mActiveTracker == null || mActiveProfile == null || mActiveProfile.shutdownStarted()) {
+            return null;
+        }
+        return mActiveTracker;
     }
 
     private void startTooltips(TooltipStep[] steps) {
@@ -827,6 +903,10 @@ public class BottomBarEducationCoordinator
 
     private void showCurrentTooltip() {
         if (mState != State.SHOWING_TOOLTIPS) return;
+        if (mActiveProfile != null && mActiveProfile.shutdownStarted()) {
+            dismiss();
+            return;
+        }
 
         // The bar is temporarily hidden, e.g. by the tab switcher, so resume instead of skipping.
         // TODO(crbug.com/577706671): Resume only once the tab switcher has finished hiding.
@@ -914,8 +994,11 @@ public class BottomBarEducationCoordinator
         if (mLastShownTooltipStep != mTooltipStep) {
             mLastShownTooltipStep = mTooltipStep;
             BottomBarMetrics.recordIphEvent(IphEvent.SHOWN, getTooltipTypeForAction(actionId));
-            if (step.mShownEvent != null && mActiveTracker != null) {
-                mActiveTracker.notifyEvent(step.mShownEvent);
+            if (step.mShownEvent != null) {
+                Tracker activeTracker = getActiveTrackerIfAlive();
+                if (activeTracker != null) {
+                    activeTracker.notifyEvent(step.mShownEvent);
+                }
             }
         }
     }
@@ -1043,9 +1126,8 @@ public class BottomBarEducationCoordinator
      * profile} shuts down.
      */
     static void setEducationShownThisSession(Profile profile) {
-        if (profile.shutdownStarted()) return;
-        Profile originalProfile = profile.getOriginalProfile();
-        if (originalProfile.shutdownStarted()) return;
+        Profile originalProfile = BottomBarEducationUtils.getAliveOriginalProfile(profile);
+        if (originalProfile == null) return;
         sEducationShownThisSession.getForProfile(originalProfile, p -> Boolean.TRUE);
     }
 
@@ -1056,7 +1138,9 @@ public class BottomBarEducationCoordinator
      * @return True if bottom bar education has shown this session for {@code profile}.
      */
     public static boolean hasEducationShownThisSession(@Nullable Profile profile) {
-        return profile != null && sEducationShownThisSession.getForProfile(profile) != null;
+        Profile originalProfile = BottomBarEducationUtils.getAliveOriginalProfile(profile);
+        return originalProfile != null
+                && sEducationShownThisSession.getForProfile(originalProfile) != null;
     }
 
     /**

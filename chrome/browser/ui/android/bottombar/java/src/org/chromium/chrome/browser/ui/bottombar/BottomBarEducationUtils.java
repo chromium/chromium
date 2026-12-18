@@ -24,6 +24,7 @@ import com.google.android.material.color.HarmonizedColors;
 import com.google.android.material.color.HarmonizedColorsOptions;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.actions.ActionId;
@@ -44,6 +45,16 @@ public final class BottomBarEducationUtils {
     private BottomBarEducationUtils() {}
 
     /**
+     * Returns the original profile for {@code profile} if neither {@code profile} nor its original
+     * profile has started shutting down, or null otherwise.
+     */
+    static @Nullable Profile getAliveOriginalProfile(@Nullable Profile profile) {
+        if (profile == null || profile.shutdownStarted()) return null;
+        Profile originalProfile = profile.getOriginalProfile();
+        return originalProfile.shutdownStarted() ? null : originalProfile;
+    }
+
+    /**
      * Backfills whether the user has seen the bottom bar onboarding flow for {@code profile} from
      * its Feature Engagement Tracker once initialized.
      *
@@ -54,7 +65,8 @@ public final class BottomBarEducationUtils {
      */
     // TODO(crbug.com/582747594): Remove once AndroidBottomBar is enabled by default.
     public static void maybeBackfillEducationSeen(Profile profile) {
-        Profile originalProfile = profile.getOriginalProfile();
+        Profile originalProfile = getAliveOriginalProfile(profile);
+        if (originalProfile == null) return;
         if (!BottomBarConfigUtils.shouldBackfillEducationSeen(originalProfile)) return;
         Tracker tracker = TrackerFactory.getTrackerForProfile(originalProfile);
         if (tracker.isInitialized()) {
@@ -91,8 +103,10 @@ public final class BottomBarEducationUtils {
      * Finch parameter and that Gemini (GLIC) is the eligible extra action for the given profile.
      */
     static boolean shouldUseGlicVariant(Profile profile) {
-        return BottomBarConfigUtils.isEducationGeminiFocused()
-                && BottomBarActionEligibility.getCandidateExtraAction(profile.getOriginalProfile())
+        if (!BottomBarConfigUtils.isEducationGeminiFocused()) return false;
+        Profile originalProfile = getAliveOriginalProfile(profile);
+        return originalProfile != null
+                && BottomBarActionEligibility.getCandidateExtraAction(originalProfile)
                         == ActionId.GLIC;
     }
 
