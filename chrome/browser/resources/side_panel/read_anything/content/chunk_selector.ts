@@ -73,6 +73,15 @@ export function selectChunkStarts(options: ChunkSelectorOptions): number[] {
   return chunkStarts;
 }
 
+// Whether `itemCount` items have more than one place to split while keeping at
+// least `minItemsPerChunk` items in each chunk. selectChunkStarts() leaves
+// chunks without a choice unsplit, so splits always reflect a choice between
+// scores.
+export function hasMultipleSplitPoints(
+    itemCount: number, minItemsPerChunk: number): boolean {
+  return itemCount > 2 * minItemsPerChunk;
+}
+
 function hasValidInputs(options: ChunkSelectorOptions): boolean {
   const {
     boundaryScores,
@@ -125,9 +134,7 @@ function findBestGap(
     start: number, end: number, options: ChunkSelectorOptions): number|null {
   const {boundaryScores, itemSizes, minItemsPerChunk, minBoundaryScore} =
       options;
-  // Require more than 2 * minItemsPerChunk items so there are at least two
-  // valid gaps for scores to choose between.
-  if (end - start <= 2 * minItemsPerChunk) {
+  if (!hasMultipleSplitPoints(end - start, minItemsPerChunk)) {
     return null;
   }
 

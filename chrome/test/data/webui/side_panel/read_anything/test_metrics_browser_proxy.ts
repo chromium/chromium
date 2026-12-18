@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {HighlightGranularity, MetricsBrowserProxy, ReadAloudSettingsChange, ReadAnythingAiPlaybackFeedbackDialogOutcome, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingSpeechError, ReadAnythingVoiceType} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import type {HighlightGranularity, MetricsBrowserProxy, ReadAloudSettingsChange, ReadAnythingAiPlaybackFeedbackDialogOutcome, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingSmartSpacingParagraphOutcome, ReadAnythingSpeechError, ReadAnythingVoiceType} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {TestBrowserProxy} from 'chrome-untrusted://webui-test/test_browser_proxy.js';
 
 // Test version of the BrowserProxy used in connecting Reading Mode to
@@ -24,6 +24,7 @@ export class TestMetricsBrowserProxy extends TestBrowserProxy implements
       'recordMathMlDistillationStatus',
       'recordNewPage',
       'recordNewPageWithSpeech',
+      'recordSmartSpacingParagraphOutcome',
       'recordSpeechError',
       'recordSpeechPlaybackLength',
       'recordSpeechPlaybackLengthLegacy',
@@ -150,6 +151,11 @@ export class TestMetricsBrowserProxy extends TestBrowserProxy implements
 
   recordMathMlDistillationStatus(status: ReadAnythingMathMlDistillationStatus) {
     this.methodCalled('recordMathMlDistillationStatus', status);
+  }
+
+  recordSmartSpacingParagraphOutcome(
+      outcome: ReadAnythingSmartSpacingParagraphOutcome) {
+    this.methodCalled('recordSmartSpacingParagraphOutcome', outcome);
   }
 
   updateWordsSeen(wordsSeen: number): void {

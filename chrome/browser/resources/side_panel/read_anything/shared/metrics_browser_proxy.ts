@@ -30,6 +30,8 @@ export enum UmaName {
       'Accessibility.ReadAnything.SmartSpacing.LongNonParagraphBlockCount',
   SMART_SPACING_LONG_PARAGRAPH_COUNT =
       'Accessibility.ReadAnything.SmartSpacing.LongParagraphCount',
+  SMART_SPACING_LONG_PARAGRAPH_OUTCOME =
+      'Accessibility.ReadAnything.SmartSpacing.LongParagraphOutcome',
   TEXT_SETTINGS_CHANGE = 'Accessibility.ReadAnything.SettingsChange',
   TOTAL_HEADER_COUNT =
       'Accessibility.ReadAnything.DistilledPageStructure.TotalHeaderCount',
@@ -76,6 +78,22 @@ export enum ReadAnythingMathMlDistillationStatus {
   COUNT = 5,
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingMathMlDistillationStatus)
+
+// What smart spacing did with a long paragraph. These values are persisted to
+// logs. Entries should not be renumbered and numeric values should never be
+// reused.
+//
+// LINT.IfChange(ReadAnythingSmartSpacingParagraphOutcome)
+export enum ReadAnythingSmartSpacingParagraphOutcome {
+  // Is one long sentence, so it can't be split between sentences.
+  SINGLE_SENTENCE = 0,
+  // Has 2 to 4 sentences, which is too few to have a choice of where to break.
+  TOO_FEW_SENTENCES = 1,
+
+  // Must be last.
+  COUNT = 2,
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingSmartSpacingParagraphOutcome)
 
 // Enum for logging when we play speech on a page.
 // These values are persisted to logs. Entries should not be renumbered and
@@ -227,6 +245,8 @@ export interface MetricsBrowserProxy {
   recordBoolean(umaName: string, value: boolean): void;
   recordMathMlDistillationStatus(status: ReadAnythingMathMlDistillationStatus):
       void;
+  recordSmartSpacingParagraphOutcome(
+      outcome: ReadAnythingSmartSpacingParagraphOutcome): void;
   updateWordsSeen(wordsSeen: number): void;
   updateWordsHeard(wordsHeard: number): void;
   startLineFocusSession(): void;
@@ -372,6 +392,13 @@ export class MetricsBrowserProxyImpl implements MetricsBrowserProxy {
     chrome.metricsPrivate.recordEnumerationValue(
         UmaName.MATHML_DISTILLATION_STATUS, status,
         ReadAnythingMathMlDistillationStatus.COUNT);
+  }
+
+  recordSmartSpacingParagraphOutcome(
+      outcome: ReadAnythingSmartSpacingParagraphOutcome): void {
+    chrome.metricsPrivate.recordEnumerationValue(
+        UmaName.SMART_SPACING_LONG_PARAGRAPH_OUTCOME, outcome,
+        ReadAnythingSmartSpacingParagraphOutcome.COUNT);
   }
 
   updateWordsSeen(wordsSeen: number): void {

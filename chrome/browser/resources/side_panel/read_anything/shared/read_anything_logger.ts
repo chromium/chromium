@@ -332,6 +332,9 @@ export class ReadAnythingLogger {
     this.metrics.recordCount(
         UmaName.SMART_SPACING_LONG_NON_PARAGRAPH_BLOCK_COUNT,
         stats.longNonParagraphBlocks);
+    for (const outcome of stats.longParagraphOutcomes) {
+      this.metrics.recordSmartSpacingParagraphOutcome(outcome);
+    }
   }
 
   private logOriginalPageMetrics_(wordCountContainer: Element) {

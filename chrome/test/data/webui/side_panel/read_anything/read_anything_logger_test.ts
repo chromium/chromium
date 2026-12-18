@@ -6,7 +6,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {ReadAnythingLogger} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {HighlightGranularity, LinkStatus, MAX_CHUNK_WORDS, ReadAloudSettingsChange, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingVoiceType, ReadAnythingWebUiOwner, SpeechControls, TimeFrom} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {HighlightGranularity, LinkStatus, MAX_CHUNK_WORDS, ReadAloudSettingsChange, ReadAnythingMathMlDistillationStatus, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingSmartSpacingParagraphOutcome, ReadAnythingVoiceType, ReadAnythingWebUiOwner, SpeechControls, TimeFrom} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertDeepEquals, assertEquals, assertGT, assertLE, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 
 import {createSpeechSynthesisVoice, setupTestEnvironment, stubIdleCallback} from './common.js';
@@ -460,6 +460,19 @@ suite('Logger', () => {
 
         assertDeepEquals([2], getCounts(LONG_PARAGRAPH_COUNT));
         assertDeepEquals([1], getCounts(LONG_NON_PARAGRAPH_BLOCK_COUNT));
+      });
+
+      test('logs the outcome of each long paragraph', async () => {
+        logger.logDistilledPageStructure(container);
+        await waitForIdle();
+
+        // Each long paragraph is a single sentence.
+        assertDeepEquals(
+            [
+              ReadAnythingSmartSpacingParagraphOutcome.SINGLE_SENTENCE,
+              ReadAnythingSmartSpacingParagraphOutcome.SINGLE_SENTENCE,
+            ],
+            metrics.getArgs('recordSmartSpacingParagraphOutcome'));
       });
 
       test('logs once shown', async () => {

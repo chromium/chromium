@@ -4140,6 +4140,27 @@ recorded in the same way, even if they fit the naming pattern. -->
   </summary>
 </histogram>
 
+<!-- LINT.IfChange(SmartSpacingLongParagraphOutcome) -->
+
+<histogram name="Accessibility.ReadAnything.SmartSpacing.LongParagraphOutcome"
+    enum="ReadAnythingSmartSpacingParagraphOutcome" expires_after="2027-06-01">
+  <owner>kristislee@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <summary>
+    Records whether each long paragraph on a page in the Reading Mode panel has
+    enough sentences for smart spacing to split it. Smart spacing will split
+    long paragraphs into smaller chunks between sentences. The proposed
+    heuristic keeps at least 2 sentences in each chunk, so it can't split a
+    single long sentence and needs more than 4 sentences to have a choice of
+    where to break. A long paragraph has more than 60 words. Recorded once per
+    long paragraph when the browser is idle after content is distilled and
+    updated in the panel, if the panel is shown. Long paragraphs with more than
+    4 sentences aren't recorded yet.
+  </summary>
+</histogram>
+
+<!-- LINT.ThenChange() -->
+
 <histogram name="Accessibility.ReadAnything.SmartSpacing.{CountMetric}"
     units="count" expires_after="2027-06-01">
   <owner>kristislee@google.com</owner>
