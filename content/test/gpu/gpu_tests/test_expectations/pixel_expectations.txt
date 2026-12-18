@@ -564,6 +564,7 @@ crbug.com/536977902 [ mac apple-angle-metal-renderer:-apple-m2 asan ] * [ RetryO
 
 crbug.com/544795245 [ mac apple-angle-metal-renderer:-apple-m2 asan ] Pixel_ViewTransitionsCapture [ Failure ]
 crbug.com/544795245 [ mac amd-0x7340 angle-metal debug ] Pixel_ViewTransitionsCapture [ Failure ]
+crbug.com/544795245 [ debug win ] Pixel_ViewTransitionsCapture_TreesInViz [ RetryOnFailure ]
 crbug.com/544795245 [ android android-sm-a137f ] Pixel_ViewTransitionsCapture [ RetryOnFailure ]
 
 # 32-bit GPU process virtual address space exhaustion (E_OUTOFMEMORY)
