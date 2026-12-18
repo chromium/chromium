@@ -1,8 +1,8 @@
 # Local File System Access Internal Web Tests
 
 This directory holds Chromium-internal automated web tests for the local File
-System Access API (`showOpenFilePicker()`, `showSaveFilePicker()`,
-`showDirectoryPicker()`, and handle operations on the local filesystem).
+System Access API (`showSaveFilePicker()` and handle operations on the local
+filesystem).
 
 ## How Shared OPFS / Local FSA Tests Work
 
@@ -27,14 +27,17 @@ inline their own logic), swapping in `support/local-fs-test-helpers.js` so that
 
 ## Why These Copies Exist and Planned End State
 
-The upstream `external/wpt/file-system-access/local_*-manual.https.html` tests
-are not run on CI at all, and cannot yet be automated cross-browser because
-migrating them requires WebDriver BiDi file dialog automation
-(`browser.setFileDialogBehavior`) and temporary directory provisioning
-(`browser.createTemporaryDirectory`).
+The upstream `external/wpt/file-system-access/local_*-manual.https.html` and
+`showSaveFilePicker-manual.https.html` tests are not run on CI, and cannot yet
+be automated cross-browser because writable temporary directory provisioning
+(`browser.createTemporaryDirectory`) is still missing (WebDriver BiDi file
+dialog automation via `browser.setFileDialogBehavior` is already available).
+Picker tests that only need checked-in fixtures (`showOpenFilePicker()` and
+`showDirectoryPicker()`) are already automated in
+`external/wpt/file-system-access/`.
 
 These `wpt_internal/` copies are temporary to give Chromium cross-platform CI
-coverage today. Once upstream `external/wpt/file-system-access/` migrates to
-WebDriver BiDi, this directory's `local_*` copies and
+coverage today. Once the remaining upstream `external/wpt/file-system-access/`
+manual tests migrate to WebDriver BiDi, this directory's remaining copies and
 `support/local-fs-test-helpers.js` will be deleted (tracked in
 crbug.com/346563686).

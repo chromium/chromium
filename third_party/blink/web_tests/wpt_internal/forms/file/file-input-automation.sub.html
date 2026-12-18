@@ -100,4 +100,11 @@ for (const [label, attrs] of [
     assert_equals(files.length, 0);
   }, label);
 }
+
+promise_test(async t => {
+  assert_implements(window.internals, 'window.internals is required');
+  t.add_cleanup(() => internals.setSelectFileDialogResult(null));
+  await promise_rejects_js(
+      t, TypeError, internals.setSelectFileDialogResult([]));
+}, 'setSelectFileDialogResult rejects with TypeError on an empty array');
 </script>
