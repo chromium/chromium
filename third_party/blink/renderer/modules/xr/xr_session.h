@@ -457,6 +457,11 @@ class XRSession final : public EventTarget,
 
   device::mojom::blink::XRLayerManager* LayerManager();
 
+  // Returns true if this session can render texture-array composition layers
+  // directly into multi-layer SharedImages (GL_TEXTURE_2D_ARRAY) instead of
+  // falling back to a side-by-side 2D texture wrapper.
+  bool UsesTextureArraySharedImages() const;
+
   // This is an opportunity for the session to dispatch any initial set of
   // events. Called by |XrSystem| after the session query has resolved.
   void DispatchInitialEvents();

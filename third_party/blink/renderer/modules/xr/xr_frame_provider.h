@@ -109,6 +109,7 @@ class XRFrameProvider final : public GarbageCollected<XRFrameProvider> {
   void AddImmersiveSessionObserver(ImmersiveSessionObserver*);
 
   bool DrawingIntoSharedBuffer() const;
+  bool SupportsTextureArraySharedImages() const;
 
   void Trace(Visitor*) const;
 

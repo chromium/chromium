@@ -51,7 +51,8 @@ class PLATFORM_EXPORT XRFrameTransport final
   void SetTransportOptions(
       device::mojom::blink::XRPresentationTransportOptionsPtr);
 
-  bool DrawingIntoSharedBuffer();
+  bool DrawingIntoSharedBuffer() const;
+  bool SupportsTextureArraySharedImages() const;
 
   // Call before finalizing the frame's image snapshot.
   void FramePreImage(XRFrameTransportDelegate* delegate);

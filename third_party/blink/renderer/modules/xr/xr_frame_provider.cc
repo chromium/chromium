@@ -785,11 +785,12 @@ void XRFrameProvider::UpdateLayerViewports(XRProjectionLayer* layer) {
 
   XRGraphicsBinding* binding = layer->binding();
 
-  // TODO(crbug.com/359418629): WebGPU and non-shared-buffer WebGL swapchains
-  // still copy array textures to a side-by-side 2D texture prior to submission.
-  bool uses_texture_array_shared_image =
-      frame_transport_->DrawingIntoSharedBuffer() &&
-      immersive_session_->GraphicsApi() != XRGraphicsBinding::Api::kWebGPU;
+  // TODO(crbug.com/359418629): Remove the side-by-side 2D texture width/offset
+  // fallback once WebGPU and all OpenXR backends support multi-layer
+  // texture-array SharedImages.
+  const bool uses_texture_array_shared_image =
+      SupportsTextureArraySharedImages();
+
   float width =
       (uses_texture_array_shared_image || layer->textureArrayLength() <= 1)
           ? layer->textureWidth()
@@ -958,6 +959,10 @@ void XRFrameProvider::OnRenderComplete() {
 
 bool XRFrameProvider::DrawingIntoSharedBuffer() const {
   return frame_transport_->DrawingIntoSharedBuffer();
+}
+
+bool XRFrameProvider::SupportsTextureArraySharedImages() const {
+  return frame_transport_->SupportsTextureArraySharedImages();
 }
 
 void XRFrameProvider::Trace(Visitor* visitor) const {

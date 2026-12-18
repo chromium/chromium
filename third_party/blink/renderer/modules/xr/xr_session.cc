@@ -2898,6 +2898,11 @@ device::mojom::blink::XRLayerManager* XRSession::LayerManager() {
   return xr()->frameProvider()->layer_manager();
 }
 
+bool XRSession::UsesTextureArraySharedImages() const {
+  return immersive() && !ended_ &&
+         xr_->frameProvider()->SupportsTextureArraySharedImages();
+}
+
 void XRSession::OnTransferComplete(const Vector<device::LayerId>& layer_ids) {
   if (render_state_) {
     render_state_->OnTransferComplete(layer_ids);

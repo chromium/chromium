@@ -123,11 +123,11 @@ XRCompositionLayer::CreateLayerData() const {
   layer_data->read_only_data->flip_y = drawing_context_->ShouldFlipY();
   layer_data->read_only_data->needs_raster_access =
       drawing_context_->NeedsRasterAccess();
-  // TODO(crbug.com/359418629): WebGPU and non-shared-buffer WebGL swapchains
-  // still wrap texture-array layers in a single side-by-side 2D texture.
+  // TODO(crbug.com/359418629): Remove the side-by-side 2D texture fallback once
+  // WebGPU and all OpenXR backends support multi-layer texture-array
+  // SharedImages.
   const bool uses_texture_array_shared_image =
-      session()->xr()->frameProvider()->DrawingIntoSharedBuffer() &&
-      session()->GraphicsApi() != XRGraphicsBinding::Api::kWebGPU;
+      session()->UsesTextureArraySharedImages();
   if (uses_texture_array_shared_image) {
     layer_data->read_only_data->texture_type =
         V8ToMojomTextureType(texture_type_);

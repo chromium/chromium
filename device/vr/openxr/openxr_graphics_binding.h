@@ -15,6 +15,7 @@
 #include "device/vr/openxr/openxr_layers.h"
 #include "device/vr/openxr/openxr_swapchain_info.h"
 #include "device/vr/public/mojom/isolated_xr_service.mojom.h"
+#include "device/vr/vr_export.h"
 #include "mojo/public/cpp/platform/platform_handle.h"
 #include "third_party/openxr/src/include/openxr/openxr.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -41,7 +42,7 @@ class OpenXrViewConfiguration;
 // paths that can be taken by OpenXR (e.g. DirectX vs. GLES). Any OpenXr methods
 // that need types specific for a given renderer type should go through this
 // interface.
-class OpenXrGraphicsBinding {
+class DEVICE_VR_EXPORT OpenXrGraphicsBinding {
  public:
   // Gets the set of RequiredExtensions that need to be present on the platform.
   static void GetRequiredExtensions(std::vector<const char*>& extensions);
@@ -141,6 +142,10 @@ class OpenXrGraphicsBinding {
 
   // Return if the graphics binding supports multiple XR layers.
   virtual bool SupportsLayers() const = 0;
+
+  // Returns whether the graphics binding supports multi-layer texture-array
+  // SharedImages (GL_TEXTURE_2D_ARRAY) for composition layers.
+  virtual bool SupportsTextureArraySharedImages() const;
 
 #if BUILDFLAG(IS_LINUX)
   // Return if the graphics binding can create layers of the given type.

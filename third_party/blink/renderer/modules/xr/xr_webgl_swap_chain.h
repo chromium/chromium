@@ -93,7 +93,6 @@ class XRWebGLSwapChain : public XRSwapChain<WebGLUnownedTexture> {
   virtual std::unique_ptr<SharedImageHolder> DoneWithSharedBuffer() {
     return nullptr;
   }
-  virtual bool IsCube() const { return false; }
   virtual gpu::SyncToken GetSyncToken() const { return gpu::SyncToken(); }
 
  protected:
@@ -109,6 +108,7 @@ class XRWebGLSwapChain : public XRSwapChain<WebGLUnownedTexture> {
   // context generation, or nullptr if unavailable (e.g., when the context is
   // lost).
   WebGLFramebuffer* GetFramebuffer();
+  virtual uint32_t GetClearLayerCount() const;
 
  private:
   Member<WebGLRenderingContextBase> webgl_context_;
@@ -170,10 +170,11 @@ class XRWebGLSharedImageSwapChain final
 
   gpu::SyncToken GetSyncToken() const override { return sync_token_; }
 
- protected:
-  void OnContextGenerationChanged() override;
-
  private:
+  // XRWebGLSwapChain:
+  void OnContextGenerationChanged() override;
+  uint32_t GetClearLayerCount() const override;
+
   void EndTextureAccess(bool verify_sync_token);
 
   base::WeakPtr<WebGraphicsContext3DProviderWrapper> context_provider_wrapper_;
@@ -182,6 +183,7 @@ class XRWebGLSharedImageSwapChain final
   std::unique_ptr<gpu::SharedImageTexture::ScopedAccess>
       shared_image_scoped_access_;
   gpu::SyncToken sync_token_;
+  uint32_t shared_image_array_layers_ = 0;
 };
 
 }  // namespace blink

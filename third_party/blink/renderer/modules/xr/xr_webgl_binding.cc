@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/modules/xr/xr_webgl_binding.h"
 
+#include <algorithm>
+
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_webgl2renderingcontext_webglrenderingcontext.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_xr_cube_layer_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_xr_cylinder_layer_init.h"
@@ -129,43 +132,45 @@ XRWebGLSwapChain* XRWebGLBinding::CreateColorSwapchain(
   color_desc.internal_format = InternalFormatForLayerFormat(layer_format);
   color_desc.type = TypeForLayerFormat(layer_format);
   color_desc.attachment_target = GL_COLOR_ATTACHMENT0;
-  color_desc.width = static_cast<uint32_t>(texture_size.width());
   color_desc.height = static_cast<uint32_t>(texture_size.height());
   bool is_texture_array =
       texture_type.AsEnum() == V8XRTextureType::Enum::kTextureArray;
-  uint16_t layers =
-      (is_texture_array || final_layout == V8XRLayerLayout::Enum::kStereo)
-          ? session()->array_texture_layers()
-          : 1;
+  const uint16_t layers = final_layout == V8XRLayerLayout::Enum::kStereo
+                              ? session()->array_texture_layers()
+                              : 1;
 
   bool drawing_into_shared_buffer =
       session()->xr()->frameProvider()->DrawingIntoSharedBuffer();
 
-  if (drawing_into_shared_buffer) {
-    // The shared image swapchain supports texture array directly.
+  const bool use_texture_array_wrapper =
+      is_texture_array && !session()->UsesTextureArraySharedImages();
+  color_desc.width =
+      base::checked_cast<uint16_t>(static_cast<uint32_t>(texture_size.width()) *
+                                   (use_texture_array_wrapper ? layers : 1));
+  color_desc.is_texture_array = is_texture_array && !use_texture_array_wrapper;
+  color_desc.layers = use_texture_array_wrapper ? 1 : layers;
 
-    // clear_on_access is forced on even in cases where clear_on_access was
-    // requested to be false by the page. (This is a hint that can be safely
-    // ignored.) This is because we don't have any guarantee that the shared
-    // image backing the swapchain will have been cleared at least once.
+  XRWebGLSwapChain* color_swap_chain = nullptr;
+  if (drawing_into_shared_buffer) {
+    // clear_on_access is forced on when the shared image is exposed directly to
+    // the page, even if clear_on_access was requested to be false. (This is a
+    // hint that can be safely ignored.) This is because we don't have any
+    // guarantee that the shared image backing the swapchain will have been
+    // cleared at least once. When wrapped in XRWebGLTextureArraySwapChain, the
+    // shared image is never exposed to the page and is fully overwritten on
+    // frame end.
     // TODO (https://crbug.com/578048203): Keep track of recycled shared images
     // and don't re-clear them unnecessarily.
-    color_desc.clear_on_access = true;
-    color_desc.is_texture_array = is_texture_array;
-    color_desc.layers = layers;
-    return MakeGarbageCollected<XRWebGLSharedImageSwapChain>(
+    color_desc.clear_on_access = !use_texture_array_wrapper;
+    color_swap_chain = MakeGarbageCollected<XRWebGLSharedImageSwapChain>(
+        webgl_context_, color_desc, webgl2_);
+  } else {
+    color_desc.clear_on_access = clear_on_access && !use_texture_array_wrapper;
+    color_swap_chain = MakeGarbageCollected<XRWebGLDrawingBufferSwapChain>(
         webgl_context_, color_desc, webgl2_);
   }
 
-  color_desc.clear_on_access = clear_on_access && !is_texture_array;
-  color_desc.is_texture_array = false;
-  color_desc.layers = 1;
-
-  XRWebGLSwapChain* color_swap_chain =
-      MakeGarbageCollected<XRWebGLDrawingBufferSwapChain>(webgl_context_,
-                                                          color_desc, webgl2_);
-
-  if (is_texture_array) {
+  if (use_texture_array_wrapper) {
     color_swap_chain = MakeGarbageCollected<XRWebGLTextureArraySwapChain>(
         color_swap_chain, layers, clear_on_access);
   }
@@ -208,27 +213,37 @@ XRProjectionLayer* XRWebGLBinding::createProjectionLayer(
       V8XRLayerLayout(V8XRLayerLayout::Enum::kDefault),
       init->textureType().AsEnum(), session()->StereoscopicViews());
 
-  // We have only one layer unless the layout is "stereo" or textureType is
-  // "texture-array".
-  const size_t layers =
-      (is_texture_array || final_layout == V8XRLayerLayout::Enum::kStereo)
-          ? session()->array_texture_layers()
-          : 1;
+  // We have only one layer unless the layout is "stereo".
+  const size_t layers = final_layout == V8XRLayerLayout::Enum::kStereo
+                            ? session()->array_texture_layers()
+                            : 1;
 
   scaled_size.set_width(scaled_size.width() *
                         GetHorizontalViewCount(final_layout));
   scaled_size.set_height(scaled_size.height() *
                          GetVerticalViewCount(final_layout));
 
+  // When falling back to XRWebGLTextureArraySwapChain, the wrapped 2D backing
+  // swap chain packs all layers side-by-side, so ensure `width * layers` fits
+  // within GL_MAX_TEXTURE_SIZE.
+  const size_t backing_width_multiplier =
+      (is_texture_array && !session()->UsesTextureArraySharedImages()) ? layers
+                                                                       : 1;
+
   // If the scaled texture dimensions are larger than the max texture dimension
   // for the context scale it down till it fits.
   GLint max_texture_size = 0;
   webgl_context_->ContextGL()->GetIntegerv(GL_MAX_TEXTURE_SIZE,
                                            &max_texture_size);
-  if (scaled_size.width() > max_texture_size ||
-      scaled_size.height() > max_texture_size) {
-    double max_dimension = std::max(scaled_size.width(), scaled_size.height());
-    scaled_size = gfx::ScaleSize(scaled_size, max_texture_size / max_dimension);
+  const uint32_t clamped_max_texture_size =
+      base::saturated_cast<uint16_t>(max_texture_size);
+  if (scaled_size.width() * backing_width_multiplier >
+          clamped_max_texture_size ||
+      scaled_size.height() > clamped_max_texture_size) {
+    const double max_dimension = std::max(
+        scaled_size.width() * backing_width_multiplier, scaled_size.height());
+    scaled_size =
+        gfx::ScaleSize(scaled_size, clamped_max_texture_size / max_dimension);
   }
 
   gfx::Size texture_size = gfx::ToFlooredSize(scaled_size);
@@ -1057,16 +1072,26 @@ bool XRWebGLBinding::ValidateTextureSize(const XRLayerInit* init,
   GLint max_texture_size = 0;
   webgl_context_->ContextGL()->GetIntegerv(GL_MAX_TEXTURE_SIZE,
                                            &max_texture_size);
+  const uint32_t clamped_max_texture_size =
+      base::saturated_cast<uint16_t>(max_texture_size);
 
-  if (init->viewPixelHeight() > static_cast<uint32_t>(max_texture_size) /
-                                    GetVerticalViewCount(final_layout)) {
+  if (init->viewPixelHeight() >
+      clamped_max_texture_size / GetVerticalViewCount(final_layout)) {
     exception_state.ThrowTypeError(
         "ViewPixelHeight exceeds the maximum texture size.");
     return false;
   }
 
-  if (init->viewPixelWidth() > static_cast<uint32_t>(max_texture_size) /
-                                   GetHorizontalViewCount(final_layout)) {
+  uint32_t horizontal_view_count = GetHorizontalViewCount(final_layout);
+  if (final_layout == V8XRLayerLayout::Enum::kStereo &&
+      !session()->UsesTextureArraySharedImages()) {
+    // When falling back to XRWebGLTextureArraySwapChain, stereo array layers
+    // are packed side-by-side into a single 2D backing texture.
+    horizontal_view_count *= session()->array_texture_layers();
+  }
+
+  if (init->viewPixelWidth() >
+      clamped_max_texture_size / horizontal_view_count) {
     exception_state.ThrowTypeError(
         "ViewPixelWidth exceeds the maximum texture size.");
     return false;

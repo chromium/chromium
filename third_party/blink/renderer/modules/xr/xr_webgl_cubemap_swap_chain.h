@@ -27,7 +27,6 @@ class XRWebGLCubemapSwapChain final : public XRWebGLSwapChain {
 
   void Dispose();
 
-  bool IsCube() const override { return true; }
   WebGLUnownedTexture* ProduceTexture() override;
 
   void OnFrameStart() override;

@@ -215,35 +215,46 @@ void XRWebGLSwapChain::ClearCurrentTexture() {
     gl->Disable(GL_RASTERIZER_DISCARD);
   }
 
-  if (descriptor_.is_texture_array) {
-    DLOG(ERROR) << __func__ << " Performing texture array clear";
-    for (uint32_t i = 0; i < descriptor_.layers; ++i) {
-      gl->FramebufferTextureLayer(GL_FRAMEBUFFER, attachment, texture->Object(),
-                                  0, i);
-      gl->Clear(clear_bits);
+  switch (texture->GetTarget()) {
+    case GL_TEXTURE_2D_ARRAY: {
+      DLOG(ERROR) << __func__ << " Performing texture array clear";
+      const uint32_t layer_count = GetClearLayerCount();
+      for (uint32_t i = 0; i < layer_count; ++i) {
+        gl->FramebufferTextureLayer(GL_FRAMEBUFFER, attachment,
+                                    texture->Object(), 0, i);
+        gl->Clear(clear_bits);
+      }
+      if (ShouldDetachAfterClear()) {
+        gl->FramebufferTextureLayer(GL_FRAMEBUFFER, attachment, 0, 0, 0);
+      }
+      break;
     }
-  } else if (IsCube()) {
-    DLOG(ERROR) << __func__ << " Performing cube clear";
-    for (uint32_t i = 0; i < 6; ++i) {
-      gl->FramebufferTexture2D(GL_FRAMEBUFFER, attachment,
-                               GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+    case GL_TEXTURE_CUBE_MAP:
+      DLOG(ERROR) << __func__ << " Performing cube clear";
+      for (uint32_t i = 0; i < 6; ++i) {
+        gl->FramebufferTexture2D(GL_FRAMEBUFFER, attachment,
+                                 GL_TEXTURE_CUBE_MAP_POSITIVE_X + i,
+                                 texture->Object(), 0);
+        gl->Clear(clear_bits);
+      }
+      if (ShouldDetachAfterClear()) {
+        gl->FramebufferTexture2D(GL_FRAMEBUFFER, attachment,
+                                 GL_TEXTURE_CUBE_MAP_POSITIVE_X, 0, 0);
+      }
+      break;
+    case GL_TEXTURE_2D:
+      DLOG(ERROR) << __func__ << " Performing default clear";
+      gl->FramebufferTexture2D(GL_FRAMEBUFFER, attachment, GL_TEXTURE_2D,
                                texture->Object(), 0);
       gl->Clear(clear_bits);
-    }
-  } else {
-    DLOG(ERROR) << __func__ << " Performing default clear";
-    gl->FramebufferTexture2D(GL_FRAMEBUFFER, attachment, GL_TEXTURE_2D,
-                             texture->Object(), 0);
-    gl->Clear(clear_bits);
-  }
-  if (ShouldDetachAfterClear()) {
-    if (descriptor_.is_texture_array) {
-      gl->FramebufferTextureLayer(GL_FRAMEBUFFER, attachment, 0, 0, 0);
-    } else {
-      gl->FramebufferTexture2D(
-          GL_FRAMEBUFFER, attachment,
-          IsCube() ? GL_TEXTURE_CUBE_MAP_POSITIVE_X : GL_TEXTURE_2D, 0, 0);
-    }
+      if (ShouldDetachAfterClear()) {
+        gl->FramebufferTexture2D(GL_FRAMEBUFFER, attachment, GL_TEXTURE_2D, 0,
+                                 0);
+      }
+      break;
+    default:
+      // No other textures types are supported.
+      NOTREACHED();
   }
   gl->Flush();
 
@@ -274,6 +285,10 @@ WebGLFramebuffer* XRWebGLSwapChain::GetFramebuffer() {
     return nullptr;
   }
   return framebuffer_.Get();
+}
+
+uint32_t XRWebGLSwapChain::GetClearLayerCount() const {
+  return descriptor_.layers;
 }
 
 void XRWebGLSwapChain::Trace(Visitor* visitor) const {
@@ -416,6 +431,16 @@ WebGLUnownedTexture* XRWebGLSharedImageSwapChain::ProduceTexture() {
     return nullptr;
   }
 
+  const GLenum texture_target =
+      content_image_data.shared_image->GetTextureTarget();
+  if ((texture_target != GL_TEXTURE_2D &&
+       texture_target != GL_TEXTURE_2D_ARRAY) ||
+      (texture_target == GL_TEXTURE_2D_ARRAY && !webgl2())) {
+    return nullptr;
+  }
+  DCHECK_EQ(texture_target == GL_TEXTURE_2D_ARRAY,
+            descriptor().is_texture_array);
+
   // Create a texture backed by the shared image.
   CHECK(!context_provider_wrapper_);
   CHECK(!shared_image_texture_);
@@ -429,14 +454,14 @@ WebGLUnownedTexture* XRWebGLSharedImageSwapChain::ProduceTexture() {
   shared_image_scoped_access_ =
       shared_image_texture_->BeginAccess(content_image_data.sync_token,
                                          /*readonly=*/false);
+  shared_image_array_layers_ = content_image_data.shared_image->array_layers();
 
-  GLenum texture_target =
-      descriptor().is_texture_array ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
   return MakeGarbageCollected<WebGLUnownedTexture>(
       context(), shared_image_texture_->id(), texture_target);
 }
 
 void XRWebGLSharedImageSwapChain::EndTextureAccess(bool verify_sync_token) {
+  shared_image_array_layers_ = 0;
   gpu::gles2::GLES2Interface* gl =
       context_provider_wrapper_
           ? context_provider_wrapper_->ContextProvider().ContextGL()
@@ -509,6 +534,10 @@ XRWebGLSharedImageSwapChain::DoneWithSharedBuffer() {
   }
   return std::make_unique<SharedImageHolder>(content_image_data.shared_image,
                                              sync_token_, base::DoNothing());
+}
+
+uint32_t XRWebGLSharedImageSwapChain::GetClearLayerCount() const {
+  return shared_image_array_layers_;
 }
 
 }  // namespace blink

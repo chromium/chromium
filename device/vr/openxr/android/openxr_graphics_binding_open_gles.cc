@@ -667,6 +667,12 @@ bool OpenXrGraphicsBindingOpenGLES::SupportsLayers() const {
   return true;
 }
 
+bool OpenXrGraphicsBindingOpenGLES::SupportsTextureArraySharedImages() const {
+  // Multi-layer AHardwareBuffer SharedImages only support GLES2 usage, not
+  // WebGPU.
+  return !IsWebGPUSession();
+}
+
 std::unique_ptr<OpenXrCompositionLayer::GraphicsBindingData>
 OpenXrGraphicsBindingOpenGLES::CreateLayerGraphicsBindingData() const {
   return std::make_unique<OpenGLESLayerData>();

@@ -71,6 +71,7 @@ class DEVICE_VR_EXPORT OpenXrGraphicsBindingOpenGLES
                           gpu::SharedImageInterface* sii) override;
   bool ShouldFlipSubmittedImage(OpenXrCompositionLayer& layer) const override;
   bool SupportsLayers() const override;
+  bool SupportsTextureArraySharedImages() const override;
   std::unique_ptr<OpenXrCompositionLayer::GraphicsBindingData>
   CreateLayerGraphicsBindingData() const override;
 

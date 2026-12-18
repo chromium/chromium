@@ -188,6 +188,10 @@ OpenXrGraphicsBinding::GetProjectionViews(
   return projection_views;
 }
 
+bool OpenXrGraphicsBinding::SupportsTextureArraySharedImages() const {
+  return false;
+}
+
 const void* OpenXrGraphicsBinding::GetFlipLayerLayout() const {
   if (!base_layer_) {
     return nullptr;
@@ -572,6 +576,11 @@ bool OpenXrGraphicsBinding::CreateCompositionLayer(
     mojom::XRCompositionLayerDataPtr layer_data,
     gpu::SharedImageInterface* sii) {
   if (!SupportsLayers()) {
+    return false;
+  }
+  if (layer_data->read_only_data->texture_type ==
+          mojom::XRTextureType::kTextureArray &&
+      !SupportsTextureArraySharedImages()) {
     return false;
   }
 #if BUILDFLAG(IS_LINUX)

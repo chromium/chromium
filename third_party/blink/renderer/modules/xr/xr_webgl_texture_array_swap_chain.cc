@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/xr/xr_webgl_texture_array_swap_chain.h"
 
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_framebuffer.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_texture.h"
@@ -121,8 +122,10 @@ void XRWebGLTextureArraySwapChain::OnFrameStart() {
 
 void XRWebGLTextureArraySwapChain::OnFrameEnd() {
   SyncContextGeneration();
-  if (!texture_was_queried()) {
+  absl::Cleanup end_wrapped_frame = [this] {
     wrapped_swap_chain_->OnFrameEnd();
+  };
+  if (!texture_was_queried()) {
     return;
   }
 
@@ -130,7 +133,6 @@ void XRWebGLTextureArraySwapChain::OnFrameEnd() {
   WebGLFramebuffer* framebuffer = gl ? GetFramebuffer() : nullptr;
   if (!framebuffer) {
     ResetTextureQueried();
-    wrapped_swap_chain_->OnFrameEnd();
     return;
   }
 
@@ -144,7 +146,6 @@ void XRWebGLTextureArraySwapChain::OnFrameEnd() {
       !source_texture->HasObject() || !copy_program || texture_uniform_ < 0 ||
       layer_count_uniform_ < 0) {
     ResetTextureQueried();
-    wrapped_swap_chain_->OnFrameEnd();
     return;
   }
 
@@ -154,7 +155,6 @@ void XRWebGLTextureArraySwapChain::OnFrameEnd() {
     gl->GenVertexArraysOES(1, &vao_);
     if (!vao_) {
       ResetTextureQueried();
-      wrapped_swap_chain_->OnFrameEnd();
       return;
     }
   }
@@ -164,7 +164,6 @@ void XRWebGLTextureArraySwapChain::OnFrameEnd() {
   if (!wrapped_texture || !wrapped_texture->Validate(context()) ||
       !wrapped_texture->HasObject()) {
     ResetTextureQueried();
-    wrapped_swap_chain_->OnFrameEnd();
     return;
   }
 
@@ -193,8 +192,6 @@ void XRWebGLTextureArraySwapChain::OnFrameEnd() {
     gl->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                              GL_TEXTURE_2D, 0, 0);
   }
-
-  wrapped_swap_chain_->OnFrameEnd();
 
   // Intentionally not calling ResetCurrentTexture() here to keep the previously
   // produced texture for the next frame.
@@ -310,6 +307,10 @@ std::unique_ptr<SharedImageHolder>
 XRWebGLTextureArraySwapChain::DoneWithSharedBuffer() {
   SyncContextGeneration();
   return wrapped_swap_chain_->DoneWithSharedBuffer();
+}
+
+gpu::SyncToken XRWebGLTextureArraySwapChain::GetSyncToken() const {
+  return wrapped_swap_chain_->GetSyncToken();
 }
 
 void XRWebGLTextureArraySwapChain::Trace(Visitor* visitor) const {

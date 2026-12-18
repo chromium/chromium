@@ -387,6 +387,8 @@ void OpenXrRenderLoop::StartRuntimeFinish(
   if (graphics_binding_->IsUsingSharedImages()) {
     transport_options->transport_method =
         device::mojom::XRPresentationTransportMethod::DRAW_INTO_TEXTURE_MAILBOX;
+    transport_options->supports_texture_array_shared_images =
+        graphics_binding_->SupportsTextureArraySharedImages();
   } else if constexpr (BUILDFLAG(IS_WIN)) {
     transport_options->transport_method =
         device::mojom::XRPresentationTransportMethod::SUBMIT_AS_TEXTURE_HANDLE;

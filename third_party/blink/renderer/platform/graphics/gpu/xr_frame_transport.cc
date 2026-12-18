@@ -47,7 +47,7 @@ void XRFrameTransport::BindSubmitFrameClient(
   submit_frame_client_receiver_.Bind(std::move(receiver), task_runner_);
 }
 
-bool XRFrameTransport::DrawingIntoSharedBuffer() {
+bool XRFrameTransport::DrawingIntoSharedBuffer() const {
   switch (transport_options_->transport_method) {
     case device::mojom::blink::XRPresentationTransportMethod::
         SUBMIT_AS_TEXTURE_HANDLE:
@@ -59,6 +59,11 @@ bool XRFrameTransport::DrawingIntoSharedBuffer() {
     default:
       NOTREACHED();
   }
+}
+
+bool XRFrameTransport::SupportsTextureArraySharedImages() const {
+  return transport_options_ && DrawingIntoSharedBuffer() &&
+         transport_options_->supports_texture_array_shared_images;
 }
 
 void XRFrameTransport::FramePreImage(XRFrameTransportDelegate* delegate) {

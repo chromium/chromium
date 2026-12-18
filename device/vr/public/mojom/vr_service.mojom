@@ -467,6 +467,12 @@ struct XRPresentationTransportOptions {
   bool wait_for_transfer_notification;
   bool wait_for_render_notification;
   bool wait_for_gpu_fence;
+
+  // True if the device supports multi-layer texture-array SharedImages
+  // (GL_TEXTURE_2D_ARRAY) when using DRAW_INTO_TEXTURE_MAILBOX. If false,
+  // Blink falls back to a side-by-side 2D SharedImage wrapped in a texture
+  // array swap chain.
+  bool supports_texture_array_shared_images = false;
 };
 
 // Native origins that are reference spaces are identified by their type.

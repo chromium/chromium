@@ -1270,11 +1270,11 @@ class MockRuntime {
     return this._runtimeSupportsSession(sessionOptions).then((result) => {
       // The JavaScript bindings convert c_style_names to camelCase names.
       const options = {
-        transportMethod:
-            vrMojom.XRPresentationTransportMethod.SUBMIT_AS_TEST,
+        transportMethod: vrMojom.XRPresentationTransportMethod.SUBMIT_AS_TEST,
         waitForTransferNotification: true,
         waitForRenderNotification: true,
         waitForGpuFence: false,
+        supportsTextureArraySharedImages: false,
       };
 
       let submit_frame_sink;
