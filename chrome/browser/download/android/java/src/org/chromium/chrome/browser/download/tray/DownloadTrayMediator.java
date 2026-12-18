@@ -364,6 +364,15 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
             return;
         }
 
+        // Check before the anchor so NOTHING_NEW wins over ANCHOR_HIDDEN regardless of whether
+        // the button hides first, while deferring row creation until the anchor is visible.
+        List<OfflineItem> recent = getRecentEndedItems();
+        if (!hasCompletionPopupItem(recent)) {
+            DownloadTrayMetrics.recordCompletionPopupNotShownReason(
+                    CompletionPopupNotShownReason.NOTHING_NEW);
+            return;
+        }
+
         View anchor = mAnchorSupplier.get();
         if (anchor == null || !anchor.isShown()) {
             boolean windowNotVisible =
@@ -378,12 +387,8 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         }
 
         Map<ContentId, ListItem> rowsById = new ArrayMap<>();
-        ModelList rows = buildCompletionPopupRows(rowsById);
-        if (rows.isEmpty()) {
-            DownloadTrayMetrics.recordCompletionPopupNotShownReason(
-                    CompletionPopupNotShownReason.NOTHING_NEW);
-            return;
-        }
+        ModelList rows = new ModelList();
+        addRows(rows, recent, mUnactionedIds::contains, rowsById);
 
         // Showing replaces any previous popup, whose dismissal clears the shown rows, so set them
         // after.
@@ -399,11 +404,14 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         DownloadTrayMetrics.recordShown(Surface.COMPLETION_POPUP);
     }
 
-    /** Builds the completion popup's rows: the un-actioned completions this window shows. */
-    private ModelList buildCompletionPopupRows(Map<ContentId, ListItem> rowsById) {
-        ModelList rows = new ModelList();
-        addRecentRows(rows, mUnactionedIds::contains, rowsById);
-        return rows;
+    /** Returns whether {@code recent} has an un-actioned completion to show. */
+    private boolean hasCompletionPopupItem(List<OfflineItem> recent) {
+        for (OfflineItem item : recent) {
+            if (mUnactionedIds.contains(assumeNonNull(item.id))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -422,7 +430,7 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
         ModelList rows = new ModelList();
         Predicate<ContentId> listAll = _ -> true;
         addRows(rows, active, listAll, rowsById);
-        addRecentRows(rows, listAll, rowsById);
+        addRows(rows, getRecentEndedItems(), listAll, rowsById);
         return rows;
     }
 
@@ -437,16 +445,15 @@ class DownloadTrayMediator implements DownloadStateModel.Observer {
     }
 
     /**
-     * Adds to {@code rows}, while there is room, a row for each of the model's recent ended
-     * downloads that this window shows and {@code shouldList} accepts, most recently started first.
+     * Returns this window's recent ended downloads, most recently started first, and marks any
+     * un-actioned completions no longer listed in either window mode as actioned.
      */
-    private void addRecentRows(
-            ModelList rows, Predicate<ContentId> shouldList, Map<ContentId, ListItem> rowsById) {
+    private List<OfflineItem> getRecentEndedItems() {
         // Re-checked as the window may have switched between regular and incognito since.
         boolean isIncognitoSelected = mIsIncognitoSelected.getAsBoolean();
         List<OfflineItem> recent = mModel.getRecentEndedItems(isIncognitoSelected);
         markNoLongerRecentAsActioned(recent, isIncognitoSelected);
-        addRows(rows, recent, shouldList, rowsById);
+        return recent;
     }
 
     /**

@@ -147,6 +147,9 @@ public class DownloadToolbarButtonController implements DownloadStateModel.Obser
             return;
         }
         mModel.markCompletionsActioned(mIsIncognitoSelected);
+        // Reconcile even if markCompletionsActioned() was a no-op (e.g. an ended item aged past
+        // the 24h cutoff before the timers fired); publishState() deduplicates unchanged states.
+        publishState();
     }
 
     /**

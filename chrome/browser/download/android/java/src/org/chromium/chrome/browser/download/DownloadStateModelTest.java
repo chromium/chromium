@@ -380,52 +380,75 @@ public class DownloadStateModelTest {
     }
 
     @Test
-    public void testLingerTracking_survivesTrayPruningForOldCreationTime() {
-        // Snapshot item created >24h ago with a recent completion time is excluded from the tray's
-        // recent list but still populates the linger timestamp.
+    public void testLingerTracking_excludesOldOrZeroCreationTime() {
+        // Snapshot item created >24h ago with a recent completion time is excluded from both the
+        // tray's recent list and linger tracking.
         OfflineItem oldSnapshot =
                 createCompletedItem("oldSnapshot", DownloadStateModel.RECENT_WINDOW_MS + 1);
         onAllItemsRetrieved(oldSnapshot);
         assertTrue(recentItems().isEmpty());
-        assertEquals(oldSnapshot.completionTimeMs, mModel.getLastEndedTimeMs(false));
+        assertEquals(0, mModel.getLastEndedTimeMs(false));
 
-        // Advance so the in-session completion has a distinct timestamp from oldSnapshot.
-        mFakeTime.advanceMillis(1000);
-        // An in-session completion created >24h ago keeps its linger and unactioned state even
-        // after getRecentEndedItems() prunes it from the tray list.
+        // An in-session completion or interruption started >24h ago neither enters the tray list
+        // nor lingers or records an unactioned completion.
         mModel.onItemsAdded(List.of(createItem("oldActive", OfflineItemState.IN_PROGRESS)));
         OfflineItem oldDone =
                 createCompletedItem("oldActive", DownloadStateModel.RECENT_WINDOW_MS + 1);
         mModel.onItemUpdated(oldDone, /* updateDelta= */ null);
         assertTrue(recentItems().isEmpty());
-        assertEquals(oldDone.completionTimeMs, mModel.getLastEndedTimeMs(false));
-        assertEquals(oldDone.completionTimeMs, mModel.getLastUnactionedCompletionTimeMs(false));
-
-        clearInvocations(mObserver);
-        mModel.markCompletionsActioned(/* isIncognitoSelected= */ false);
+        assertEquals(0, mModel.getLastEndedTimeMs(false));
         assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
-        assertEquals(oldDone.completionTimeMs, mModel.getLastEndedTimeMs(false));
-        verify(mObserver).onCompletionsActioned();
+
+        mModel.onItemsAdded(List.of(createItem("oldInterrupted", OfflineItemState.IN_PROGRESS)));
+        OfflineItem oldInterrupted =
+                createEndedItem(
+                        "oldInterrupted",
+                        OfflineItemState.INTERRUPTED,
+                        DownloadStateModel.RECENT_WINDOW_MS + 1);
+        mModel.onItemUpdated(oldInterrupted, /* updateDelta= */ null);
+        assertTrue(recentItems().isEmpty());
+        assertEquals(0, mModel.getLastEndedTimeMs(false));
+
+        // A missing creation time (0) is also excluded, matching desktop's DownloadUIModelIsRecent.
+        mModel.onItemsAdded(List.of(createItem("noCreationTime", OfflineItemState.IN_PROGRESS)));
+        OfflineItem zeroCreation = createItem("noCreationTime", OfflineItemState.COMPLETE);
+        zeroCreation.completionTimeMs = TimeUtils.currentTimeMillis();
+        mModel.onItemUpdated(zeroCreation, /* updateDelta= */ null);
+        assertTrue(recentItems().isEmpty());
+        assertEquals(0, mModel.getLastEndedTimeMs(false));
+        assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
     }
 
     @Test
-    public void testLingerTracking_expiresOnEndTimeIndependentlyOfCreationTime() {
+    public void testLingerTracking_expiresWithCreationTimeCutoff() {
         onAllItemsRetrieved();
         long oneHourMs = TimeUnit.HOURS.toMillis(1);
         mModel.onItemsAdded(List.of(createItem("fresh", OfflineItemState.IN_PROGRESS)));
         OfflineItem freshDone = createCompletedItem("fresh", /* startedAgoMs= */ oneHourMs);
         mModel.onItemUpdated(freshDone, /* updateDelta= */ null);
 
-        // Past 24h from creation (pruned from tray) but still within 24h of completion.
-        mFakeTime.advanceMillis(DownloadStateModel.RECENT_WINDOW_MS - oneHourMs + 1);
-        assertTrue(recentItems().isEmpty());
+        // At exactly 24h from creation, the item is still in both the tray list and linger state.
+        mFakeTime.advanceMillis(DownloadStateModel.RECENT_WINDOW_MS - oneHourMs);
+        assertEquals(List.of(id("fresh")), ids(recentItems()));
         assertEquals(freshDone.completionTimeMs, mModel.getLastEndedTimeMs(false));
         assertEquals(freshDone.completionTimeMs, mModel.getLastUnactionedCompletionTimeMs(false));
 
-        // Past 24h from completion: linger and unactioned timestamps both expire.
-        mFakeTime.advanceMillis(oneHourMs - 1);
+        // 1ms past 24h from creation (even while still within 24h of completion), both tray and
+        // linger/unactioned state drop the item together.
+        mFakeTime.advanceMillis(1);
         assertEquals(0, mModel.getLastEndedTimeMs(false));
         assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
+        assertTrue(recentItems().isEmpty());
+
+        // Calling markCompletionsActioned() on a newly expired item before any getter must prune
+        // silently without notifying observers.
+        mModel.onItemsAdded(List.of(createItem("fresh2", OfflineItemState.IN_PROGRESS)));
+        OfflineItem fresh2Done = createCompletedItem("fresh2", DownloadStateModel.RECENT_WINDOW_MS);
+        mModel.onItemUpdated(fresh2Done, /* updateDelta= */ null);
+        mFakeTime.advanceMillis(1);
+        clearInvocations(mObserver);
+        mModel.markCompletionsActioned(/* isIncognitoSelected= */ false);
+        verifyNoInteractions(mObserver);
     }
 
     @Test

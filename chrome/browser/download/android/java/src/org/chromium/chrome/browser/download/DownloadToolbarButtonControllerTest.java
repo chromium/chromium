@@ -82,6 +82,7 @@ public class DownloadToolbarButtonControllerTest {
         OfflineItem item = new OfflineItem();
         item.id = id(guid);
         item.state = state;
+        item.creationTimeMs = TimeUtils.currentTimeMillis();
         return item;
     }
 
@@ -497,21 +498,48 @@ public class DownloadToolbarButtonControllerTest {
     }
 
     @Test
-    public void testMarkActioned_clearsActiveHighlightAfterTrayPrunesOldCreationTime() {
-        onAllItemsRetrieved();
+    public void testOldCreationTimeEndedItem_doesNotLingerOrShowOnStartup() {
+        long nowMs = TimeUtils.currentTimeMillis();
+        // A snapshot item created >24h ago with a recent completion time is excluded from the tray
+        // and must not show the toolbar button on startup.
+        OfflineItem oldSnapshot = createCompletedItem("oldSnapshot");
+        oldSnapshot.creationTimeMs = nowMs - DownloadStateModel.RECENT_WINDOW_MS - 1;
+        oldSnapshot.completionTimeMs = nowMs - TimeUnit.MINUTES.toMillis(5);
+        HistogramWatcher noRecord =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(DownloadToolbarButtonMetrics.SHOWN_HISTOGRAM)
+                        .build();
+        onAllItemsRetrieved(oldSnapshot);
+        noRecord.assertExpected();
+        assertState(DownloadToolbarButtonState.HIDDEN);
+
+        // An in-session completion started >24h ago hides immediately instead of lingering.
         onItemAdded(createInProgressItem("old"));
         OfflineItem completed = createCompletedItem("old");
-        completed.creationTimeMs =
-                TimeUtils.currentTimeMillis() - DownloadStateModel.RECENT_WINDOW_MS - 1;
+        completed.creationTimeMs = nowMs - DownloadStateModel.RECENT_WINDOW_MS - 1;
+        onItemUpdated(completed);
+        assertState(DownloadToolbarButtonState.HIDDEN);
+    }
+
+    @Test
+    public void testMarkActioned_hidesButtonOnceCreationTimePassesRecentWindow() {
+        onAllItemsRetrieved();
+        long startedAgoMs = DownloadStateModel.RECENT_WINDOW_MS - TimeUnit.SECONDS.toMillis(30);
+        OfflineItem item = createInProgressItem("aging");
+        item.creationTimeMs = TimeUtils.currentTimeMillis() - startedAgoMs;
+        onItemAdded(item);
+        OfflineItem completed = createCompletedItem("aging");
+        completed.creationTimeMs = item.creationTimeMs;
         onItemUpdated(completed);
         assertTrue(state().isActive);
 
-        // Mirrors DownloadTrayMediator calling getRecentEndedItems() (e.g. on completion popup or
-        // full tray open) before markActioned() runs.
+        // Advance past 24h from creation while still inside the 1-minute active window.
+        advanceTimeMs(TimeUnit.SECONDS.toMillis(35));
+        // Mirrors ToolbarManager.onDownloadButtonClicked(): toggleFullTray() prunes via
+        // getRecentEndedItems() before markActioned() runs.
         assertTrue(mModel.getRecentEndedItems(/* isIncognitoSelected= */ false).isEmpty());
         mController.markActioned();
-        assertFalse(state().isActive);
-        assertTrue(shouldShow());
+        assertState(DownloadToolbarButtonState.HIDDEN);
     }
 
     @Test

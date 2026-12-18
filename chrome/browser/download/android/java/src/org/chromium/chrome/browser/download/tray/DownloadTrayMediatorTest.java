@@ -1123,13 +1123,16 @@ public class DownloadTrayMediatorTest {
                                 CompletionPopupNotShownReason.SHOW_FAILED)
                         .build();
 
-        // NOTHING_NEW: completed item started over 24 h ago is excluded from the recent list.
+        // NOTHING_NEW: completed item started over 24 h ago is excluded from the recent list,
+        // even if the toolbar button hides synchronously before the mediator runs.
         OfflineItem old = createItem("old", OfflineItemState.IN_PROGRESS);
         old.creationTimeMs = TimeUtils.currentTimeMillis() - TimeUnit.HOURS.toMillis(25);
         mModel.onItemsAdded(List.of(old));
+        mAnchor.setVisibility(View.GONE);
         OfflineItem oldComplete = old.clone();
         oldComplete.state = OfflineItemState.COMPLETE;
         mModel.onItemUpdated(oldComplete, /* updateDelta= */ null);
+        mAnchor.setVisibility(View.VISIBLE);
 
         // ALREADY_SHOWING: "a" shows the popup; "b" completes while it is up.
         runToState("a", OfflineItemState.COMPLETE);

@@ -55,10 +55,9 @@ import java.util.concurrent.TimeUnit;
 @NullMarked
 public class DownloadStateModel implements OfflineContentProvider.Observer, Destroyable {
     /**
-     * How far back {@link #getRecentEndedItems} reaches (measured from when a download started, as
-     * on desktop's {@code kShowItemInBubbleDuration} and {@code GetItemStartTime()} in {@code
-     * DownloadBubbleUpdateService}) and how long ended-item timestamps are retained (measured from
-     * when the item ended).
+     * Ended items (and their linger state) are kept for this long after the download started,
+     * matching desktop's {@code kShowItemInBubbleDuration} and {@code GetItemStartTime()} in {@code
+     * DownloadBubbleUpdateService}.
      */
     @VisibleForTesting static final long RECENT_WINDOW_MS = TimeUnit.HOURS.toMillis(24);
 
@@ -140,9 +139,9 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
     /**
      * End timestamps (epoch ms) and window visibility for listed ended items that may keep the
      * toolbar button lingering: items observed transitioning active -> ended in this session, plus
-     * completed snapshot items with a persisted {@link OfflineItem#completionTimeMs}. Tracked
-     * independently of {@link #mEndedItems} so tray pruning by start time cannot drop active linger
-     * or unactioned state.
+     * completed snapshot items with a persisted {@link OfflineItem#completionTimeMs}. Subset of
+     * {@link #mEndedItems}, subject to the same {@link #RECENT_WINDOW_MS} start-time cutoff so
+     * items past the cutoff do not start or sustain lingering on read.
      */
     private final Map<ContentId, LingerEntry> mLingerEntries = new HashMap<>();
 
@@ -233,8 +232,7 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
     public List<OfflineItem> getRecentEndedItems(boolean isIncognitoSelected) {
         // Items that have aged past the window are never read again, so drop them here rather than
         // hold them for the rest of the session.
-        long cutoffMs = recentCutoffMs();
-        mEndedItems.values().removeIf(item -> item.creationTimeMs < cutoffMs);
+        pruneEndedItems(recentCutoffMs());
         List<OfflineItem> recent = new ArrayList<>(mEndedItems.values());
         // Filtered before capping, so the cap applies per window.
         recent.removeIf(item -> !isVisibleInWindow(item, isIncognitoSelected));
@@ -246,9 +244,9 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
     }
 
     /**
-     * Returns the latest end timestamp (epoch ms) among tracked ended items within {@link
-     * #RECENT_WINDOW_MS} of ending that a window may surface, or {@code 0} if none exist. Mirrors
-     * desktop's {@code DownloadBubbleDisplayInfo::last_completed_time}.
+     * Returns the latest end timestamp (epoch ms) among tracked ended items started and ended
+     * within {@link #RECENT_WINDOW_MS} that a window may surface, or {@code 0} if none exist.
+     * Mirrors desktop's {@code DownloadBubbleDisplayInfo::last_completed_time}.
      */
     public long getLastEndedTimeMs(boolean isIncognitoSelected) {
         return getLatestEndTimeMs(isIncognitoSelected, /* unactionedOnly= */ false);
@@ -256,8 +254,8 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
 
     /**
      * Returns the latest completion timestamp (epoch ms) among unactioned in-session completions
-     * within {@link #RECENT_WINDOW_MS} of ending that a window may surface, or {@code 0} if none
-     * exist.
+     * started and ended within {@link #RECENT_WINDOW_MS} that a window may surface, or {@code 0} if
+     * none exist.
      */
     public long getLastUnactionedCompletionTimeMs(boolean isIncognitoSelected) {
         return getLatestEndTimeMs(isIncognitoSelected, /* unactionedOnly= */ true);
@@ -268,6 +266,7 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
      * observers if any were cleared, so other windows also drop the active button colour.
      */
     public void markCompletionsActioned(boolean isIncognitoSelected) {
+        pruneEndedItems(recentCutoffMs());
         boolean removed =
                 mUnactionedCompletions.removeIf(
                         id -> {
@@ -284,6 +283,8 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
 
     private long getLatestEndTimeMs(boolean isIncognitoSelected, boolean unactionedOnly) {
         long cutoffMs = recentCutoffMs();
+        pruneEndedItems(cutoffMs);
+        // Also prune by end time in case clock skew leaves completionTimeMs < creationTimeMs.
         mLingerEntries
                 .entrySet()
                 .removeIf(
@@ -305,6 +306,20 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
             }
         }
         return latestMs;
+    }
+
+    private void pruneEndedItems(long cutoffMs) {
+        mEndedItems
+                .entrySet()
+                .removeIf(
+                        entry -> {
+                            if (entry.getValue().creationTimeMs >= cutoffMs) {
+                                return false;
+                            }
+                            mLingerEntries.remove(entry.getKey());
+                            mUnactionedCompletions.remove(entry.getKey());
+                            return true;
+                        });
     }
 
     /** Pauses an active download. */
@@ -445,10 +460,11 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
                 // initialization path.
                 onItemChanged(item);
             } else if (isListedWhenEnded(item)) {
-                ContentId id = assertNonNull(item.id); // Checked by isTrackable().
-                if (item.creationTimeMs >= recentCutoffMs) {
-                    mEndedItems.put(id, item);
+                if (item.creationTimeMs < recentCutoffMs) {
+                    continue;
                 }
+                ContentId id = assertNonNull(item.id); // Checked by isTrackable().
+                mEndedItems.put(id, item);
                 // Completed snapshot items with a persisted completion time may keep the toolbar
                 // button lingering across a restart (matching desktop's MaybeShowButtonWhenCreated)
                 // but are already actioned so they never trigger the active highlight or popup.
@@ -473,31 +489,40 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
         ContentId id = assertNonNull(item.id); // Checked by isTrackable().
         OfflineItem previous =
                 isActive(item) ? mActiveItems.put(id, item) : mActiveItems.remove(id);
-        if (isListedWhenEnded(item)) {
-            mEndedItems.put(id, item);
-            // Only items observed active this session record an end time here; terminal updates
-            // for pre-existing downloads (e.g. being opened or renamed) do not start a linger.
-            if (previous != null && isVisibleInWindow(item, /* isIncognitoSelected= */ true)) {
-                // Interrupted downloads have no completionTimeMs; fall back to now so they still
-                // linger across Activity recreation and new windows.
-                long endTimeMs =
-                        item.completionTimeMs > 0
-                                ? item.completionTimeMs
-                                : TimeUtils.currentTimeMillis();
-                if (endTimeMs > recentCutoffMs()) {
-                    mLingerEntries.put(id, new LingerEntry(endTimeMs, item.isOffTheRecord));
-                    if (item.state == OfflineItemState.COMPLETE) {
-                        mUnactionedCompletions.add(id);
-                    }
-                }
-            }
-        } else {
+        updateEndedItem(id, item, previous);
+        for (Observer observer : mObservers) {
+            observer.onItemChanged(item, previous);
+        }
+    }
+
+    private void updateEndedItem(ContentId id, OfflineItem item, @Nullable OfflineItem previous) {
+        if (!isListedWhenEnded(item)) {
             // E.g. a completed item being re-downloaded, or an interrupted one retried or
             // cancelled, is no longer listed.
             removeEndedItem(id);
+            return;
         }
-        for (Observer observer : mObservers) {
-            observer.onItemChanged(item, previous);
+        long cutoffMs = recentCutoffMs();
+        if (item.creationTimeMs < cutoffMs) {
+            removeEndedItem(id);
+            return;
+        }
+        mEndedItems.put(id, item);
+        // Only items observed active this session record an end time here; terminal updates for
+        // pre-existing downloads (e.g. being opened or renamed) do not start a linger.
+        if (previous == null || !isVisibleInWindow(item, /* isIncognitoSelected= */ true)) {
+            return;
+        }
+        // Interrupted downloads have no completionTimeMs; fall back to now so they still linger
+        // across Activity recreation and new windows.
+        long endTimeMs =
+                item.completionTimeMs > 0 ? item.completionTimeMs : TimeUtils.currentTimeMillis();
+        if (endTimeMs <= cutoffMs) {
+            return;
+        }
+        mLingerEntries.put(id, new LingerEntry(endTimeMs, item.isOffTheRecord));
+        if (item.state == OfflineItemState.COMPLETE) {
+            mUnactionedCompletions.add(id);
         }
     }
 
