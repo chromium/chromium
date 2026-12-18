@@ -185,6 +185,11 @@ public class HistoryUmaRecorder {
         recordUserAction("CriticalActionsReviewGeminiActivity");
     }
 
+    /** Record the user action of opening the time period filter sheet. */
+    public void recordTimePeriodFilterSheetOpened() {
+        recordUserAction("OpenTimePeriodFilterSheet");
+    }
+
     /**
      * Record the time period option the user selected in the time period filter.
      *

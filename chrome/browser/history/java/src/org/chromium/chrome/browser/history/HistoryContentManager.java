@@ -554,7 +554,7 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
                         /* sheetHeaderResId= */ R.string.history_filter_by_time_period,
                         showTimePeriodFilter(),
                         this::onTimePeriodFilterUpdated,
-                        /* onSheetOpened= */ null);
+                        mUmaRecorder::recordTimePeriodFilterSheetOpened);
         mFilterChips =
                 List.of(mAppFilter, mHostFilter, mClientFilter, mActorFilter, mTimePeriodFilter);
         // The actor filter offers a fixed set of options, so no query is needed to populate it.

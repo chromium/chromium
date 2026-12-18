@@ -3578,6 +3578,16 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Android.AppHistoryPage.OpenTimePeriodFilterSheet">
+  <owner>aisulu@google.com</owner>
+  <owner>chrome-browser-privacy-team@google.com</owner>
+  <description>
+    User opened the history time period filter sheet on the Android in-app
+    history page. Reported when user taps the time period filter chip UI to
+    bring up the sheet.
+  </description>
+</action>
+
 <action name="Android.AppHistoryPage.RemoveItem">
   <owner>jinsukkim@chromium.org</owner>
   <description>
@@ -4260,6 +4270,15 @@ should be able to be added at any place in this file.
 
     This user action is of special interest to the chrome-analysis-team@. Do not
     change its semantics or retire it without talking to them first.
+  </description>
+</action>
+
+<action name="Android.HistoryPage.OpenTimePeriodFilterSheet">
+  <owner>aisulu@google.com</owner>
+  <owner>chrome-browser-privacy-team@google.com</owner>
+  <description>
+    User opened the history time period filter sheet. Reported when user taps
+    the time period filter chip UI to bring up the sheet.
   </description>
 </action>
 
