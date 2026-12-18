@@ -207,7 +207,7 @@ public class MockTabModel extends EmptyTabModel {
 
     @Override
     public boolean isIncognitoBranded() {
-        return mProfile.isOffTheRecord();
+        return mProfile.isIncognitoBranded();
     }
 
     @Override
