@@ -6,6 +6,8 @@
 
 #include "skia/ext/codec_utils.h"
 #include "third_party/blink/renderer/core/clipboard/system_clipboard.h"
+#include "third_party/blink/renderer/core/css/css_property_names.h"
+#include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/static_node_list.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/editing/editor.h"
@@ -326,6 +328,23 @@ TEST_F(EditingUtilitiesTest, IsEditablePositionWithInVisibleInertElement) {
   Element& target = *GetElementById("target");
   EXPECT_TRUE(IsEditablePosition(Position::BeforeNode(target)));
   EXPECT_FALSE(IsEditablePosition(Position(target.firstChild(), 0)));
+}
+
+// The editability check runs during focus changes; it must read the cached
+// computed style instead of flushing a pending style recalc.
+// https://issues.chromium.org/issues/41071421
+TEST_F(EditingUtilitiesTest, IsEditableDoesNotForceStyleRecalc) {
+  SetBodyContent("<div contenteditable id=target>abc</div>");
+  Element& target = *GetElementById("target");
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(IsEditable(target));
+
+  // Dirty style without flushing the recalc.
+  target.SetInlineStyleProperty(CSSPropertyID::kColor, CSSValueID::kGreen);
+  ASSERT_TRUE(GetDocument().GetStyleEngine().NeedsStyleRecalc());
+
+  EXPECT_TRUE(IsEditable(target));
+  EXPECT_TRUE(GetDocument().GetStyleEngine().NeedsStyleRecalc());
 }
 
 TEST_F(EditingUtilitiesTest, isEditablePositionWithTable) {
