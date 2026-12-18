@@ -11,6 +11,9 @@ group("remoting_all") {
 
   if (!is_component_build && (is_win || is_linux)) {
     deps += [ "//remoting/codec:webrtc_video_encoder_benchmark" ]
+    if (enable_remoting_host) {
+      deps += [ "//remoting/test:remoting_video_pipeline_benchmark" ]
+    }
   }
 
   if (is_win) {

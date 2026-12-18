@@ -119,6 +119,27 @@ source_set("video_benchmark_config") {
 }
 
 if (enable_remoting_host) {
+  source_set("video_pipeline_benchmark_helpers") {
+    testonly = true
+
+    sources = [
+      "video_pipeline_benchmark_helpers.cc",
+      "video_pipeline_benchmark_helpers.h",
+    ]
+
+    public_deps = [
+      ":test_support",
+      ":video_benchmark_config",
+      "//base",
+      "//third_party/webrtc_overrides:webrtc_component",
+    ]
+
+    deps = [
+      "//remoting/base",
+      "//remoting/protocol",
+    ]
+  }
+
   source_set("unit_tests") {
     testonly = true
 
@@ -126,6 +147,7 @@ if (enable_remoting_host) {
       "benchmark_profiler_unittest.cc",
       "synthetic_video_capturer_unittest.cc",
       "video_benchmark_config_unittest.cc",
+      "video_pipeline_benchmark_helpers_unittest.cc",
       "video_pipeline_client_components_unittest.cc",
       "video_pipeline_runner_unittest.cc",
       "video_pipeline_telemetry_unittest.cc",
@@ -135,12 +157,32 @@ if (enable_remoting_host) {
       ":benchmark_profiler",
       ":test_support",
       ":video_benchmark_config",
+      ":video_pipeline_benchmark_helpers",
       "//base",
       "//base/test:test_support",
       "//remoting/protocol",
       "//remoting/test/frame_generator:unit_tests",
       "//testing/gmock",
       "//testing/gtest",
+      "//third_party/webrtc_overrides:webrtc_component",
+    ]
+  }
+}
+
+if (enable_remoting_host && !is_component_build && (is_win || is_linux)) {
+  executable("remoting_video_pipeline_benchmark") {
+    testonly = true
+
+    sources = [ "video_pipeline_benchmark.cc" ]
+
+    deps = [
+      ":test_support",
+      ":video_benchmark_config",
+      ":video_pipeline_benchmark_helpers",
+      "//base",
+      "//base/test:test_support",
+      "//remoting/codec:encoder",
+      "//remoting/test/frame_generator:frame_generator_test_support",
       "//third_party/webrtc_overrides:webrtc_component",
     ]
   }
