@@ -21,10 +21,8 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
-#include "components/saved_tab_groups/public/types.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -67,7 +65,6 @@ struct DialogText {
   const std::u16string title;
   const std::u16string body;
   const std::u16string ok_text;
-  const std::optional<std::u16string> cancel_text;
 };
 
 // Returns the list of strings that are needed for a given dialog type.
@@ -147,95 +144,10 @@ DialogText GetDialogText(
           base::i18n::MessageFormatter::FormatWithNumberedArgs(
               l10n_util::GetStringUTF16(kDeleteOkTextId), closing_group_count)};
     }
-    case DeletionDialogController::DialogType::DeleteSingleShared: {
-      const bool title_is_empty =
-          !dialog_metadata.title_of_closing_group.has_value() ||
-          dialog_metadata.title_of_closing_group->empty();
-      std::u16string body_text =
-          title_is_empty
-              ? l10n_util::GetStringUTF16(
-                    IDS_DATA_SHARING_OWNER_DELETE_DIALOG_BODY_NO_GROUP_TITLE)
-              : l10n_util::GetStringFUTF16(
-                    IDS_DATA_SHARING_OWNER_DELETE_DIALOG_BODY,
-                    dialog_metadata.title_of_closing_group.value());
-      return DialogText{
-          l10n_util::GetStringUTF16(IDS_DATA_SHARING_OWNER_DELETE_DIALOG_TITLE),
-          std::move(body_text),
-          l10n_util::GetStringUTF16(
-              IDS_DATA_SHARING_OWNER_DELETE_DIALOG_CONFIRM)};
-    }
-    case DeletionDialogController::DialogType::CloseTabAndKeepOrLeaveGroup: {
-      return DialogText{
-          l10n_util::GetPluralStringFUTF16(
-              IDS_DATA_SHARING_DELETE_LAST_TAB_TITLE,
-              dialog_metadata.closing_group_count),
-          l10n_util::GetPluralStringFUTF16(
-              IDS_DATA_SHARING_MEMBER_DELETE_LAST_TAB_BODY,
-              dialog_metadata.closing_group_count),
-          l10n_util::GetPluralStringFUTF16(
-              IDS_DATA_SHARING_DELETE_LAST_TAB_CONFIRM,
-              dialog_metadata.closing_group_count),
-          l10n_util::GetPluralStringFUTF16(
-              IDS_DATA_SHARING_MEMBER_DELETE_LAST_TAB_CANCEL,
-              dialog_metadata.closing_group_count),
-      };
-    }
-    case DeletionDialogController::DialogType::CloseTabAndKeepOrDeleteGroup: {
-      return DialogText{
-          l10n_util::GetPluralStringFUTF16(
-              IDS_DATA_SHARING_DELETE_LAST_TAB_TITLE,
-              dialog_metadata.closing_group_count),
-          l10n_util::GetPluralStringFUTF16(
-              IDS_DATA_SHARING_OWNER_DELETE_LAST_TAB_BODY,
-              dialog_metadata.closing_group_count),
-          l10n_util::GetPluralStringFUTF16(
-              IDS_DATA_SHARING_DELETE_LAST_TAB_CONFIRM,
-              dialog_metadata.closing_group_count),
-          l10n_util::GetPluralStringFUTF16(
-              IDS_DATA_SHARING_OWNER_DELETE_LAST_TAB_CANCEL,
-              dialog_metadata.closing_group_count),
-      };
-    }
-    case DeletionDialogController::DialogType::LeaveGroup: {
-      const bool title_is_empty =
-          !dialog_metadata.title_of_closing_group.has_value() ||
-          dialog_metadata.title_of_closing_group->empty();
-      std::u16string body_text =
-          title_is_empty
-              ? l10n_util::GetStringUTF16(
-                    IDS_DATA_SHARING_LEAVE_DIALOG_BODY_NO_GROUP_TITLE)
-              : l10n_util::GetStringFUTF16(
-                    IDS_DATA_SHARING_LEAVE_DIALOG_BODY,
-                    dialog_metadata.title_of_closing_group.value());
-
-      return DialogText{
-          l10n_util::GetStringUTF16(IDS_DATA_SHARING_LEAVE_DIALOG_TITLE),
-          std::move(body_text),
-          l10n_util::GetStringUTF16(IDS_DATA_SHARING_LEAVE_DIALOG_CONFIRM)};
-    }
   }
 }
 
-bool IsDialogSkippable(DeletionDialogController::DialogType type) {
-  switch (type) {
-    // Saved tab group dialogs are skippable.
-    case DeletionDialogController::DialogType::DeleteSingle:
-    case DeletionDialogController::DialogType::UngroupSingle:
-    case DeletionDialogController::DialogType::RemoveTabAndDelete:
-    case DeletionDialogController::DialogType::CloseTabAndDelete: {
-      return true;
-    }
-    // Shared tab group dialogs aren't skippable.
-    case DeletionDialogController::DialogType::DeleteSingleShared:
-    case DeletionDialogController::DialogType::CloseTabAndKeepOrLeaveGroup:
-    case DeletionDialogController::DialogType::CloseTabAndKeepOrDeleteGroup:
-    case DeletionDialogController::DialogType::LeaveGroup: {
-      return false;
-    }
-  }
-}
-
-// Returns the the value from the settings pref for a given dialog type.
+// Returns the value from the settings pref for a given dialog type.
 bool IsDialogSkippedByUserSettings(Profile* profile,
                                    DeletionDialogController::DialogType type) {
   if (!profile) {
@@ -258,13 +170,6 @@ bool IsDialogSkippedByUserSettings(Profile* profile,
     case DeletionDialogController::DialogType::CloseTabAndDelete: {
       return pref_service->GetBoolean(
           saved_tab_groups::prefs::kTabGroupsDeletionSkipDialogOnCloseTab);
-    }
-    // Shared tab groups dialogs aren't skippable.
-    case DeletionDialogController::DialogType::DeleteSingleShared:
-    case DeletionDialogController::DialogType::CloseTabAndKeepOrLeaveGroup:
-    case DeletionDialogController::DialogType::CloseTabAndKeepOrDeleteGroup:
-    case DeletionDialogController::DialogType::LeaveGroup: {
-      return false;
     }
   }
 }
@@ -298,24 +203,7 @@ void SetSkipDialogForType(Profile* profile,
           saved_tab_groups::prefs::kTabGroupsDeletionSkipDialogOnCloseTab,
           new_value);
     }
-    // Shared tab group dialogs aren't skippable.
-    case DeletionDialogController::DialogType::DeleteSingleShared:
-    case DeletionDialogController::DialogType::CloseTabAndKeepOrLeaveGroup:
-    case DeletionDialogController::DialogType::CloseTabAndKeepOrDeleteGroup:
-    case DeletionDialogController::DialogType::LeaveGroup: {
-      // We should never try to set the skip pref for these dialog types.
-      NOTREACHED();
-    }
   }
-}
-
-// Keep type dialogs don't let the user cancel their action; instead, they
-// choose whether the group should stick around or go away.
-bool IsDialogKeepType(DeletionDialogController::DialogType type) {
-  return type == DeletionDialogController::DialogType::
-                     CloseTabAndKeepOrDeleteGroup ||
-         type ==
-             DeletionDialogController::DialogType::CloseTabAndKeepOrLeaveGroup;
 }
 
 }  // anonymous namespace
@@ -338,12 +226,10 @@ DeletionDialogController::DialogMetadata::~DialogMetadata() = default;
 DeletionDialogController::DialogState::DialogState(
     DialogType type_,
     ui::DialogModel* dialog_model_,
-    base::OnceCallback<void(DeletionDialogTiming)> callback_,
-    std::optional<base::OnceCallback<void()>> keep_groups_)
+    base::OnceCallback<void(DeletionDialogTiming)> callback_)
     : type(type_),
       dialog_model(dialog_model_),
-      callback(std::move(callback_)),
-      keep_groups(std::move(keep_groups_)) {}
+      callback(std::move(callback_)) {}
 
 DeletionDialogController::DialogState::~DialogState() = default;
 
@@ -405,14 +291,7 @@ void DeletionDialogController::CreateDialogFromBrowser(
 
 bool DeletionDialogController::MaybeShowDialog(
     const DialogMetadata& metadata,
-    base::OnceCallback<void(DeletionDialogTiming)> callback,
-    std::optional<base::OnceCallback<void()>> keep_groups) {
-  if (IsDialogKeepType(metadata.type)) {
-    CHECK(keep_groups.has_value());
-  } else {
-    CHECK(!keep_groups.has_value());
-  }
-
+    base::OnceCallback<void(DeletionDialogTiming)> callback) {
   if (!CanShowDialog()) {
     return false;
   }
@@ -424,8 +303,7 @@ bool DeletionDialogController::MaybeShowDialog(
 
   std::unique_ptr<ui::DialogModel> dialog_model = BuildDialogModel(metadata);
 
-  state_.emplace(metadata.type, dialog_model.get(), std::move(callback),
-                 std::move(keep_groups));
+  state_.emplace(metadata.type, dialog_model.get(), std::move(callback));
 
   show_dialog_model_fn_.Run(std::move(dialog_model));
   return true;
@@ -465,17 +343,12 @@ void DeletionDialogController::OnDialogOk() {
           ->is_checked()) {
     SetSkipDialogForType(GetProfile(), state_->type, true);
   }
-  if (IsDialogKeepType(state_->type)) {
-    std::move(state_->keep_groups.value()).Run();
-  }
-  std::move(state_->callback).Run(DeletionDialogTiming::Asynchronous);
+  auto callback = std::move(state_->callback);
   state_.reset();
+  std::move(callback).Run(DeletionDialogTiming::Asynchronous);
 }
 
 void DeletionDialogController::OnDialogCancel() {
-  if (IsDialogKeepType(state_->type)) {
-    std::move(state_->callback).Run(DeletionDialogTiming::Asynchronous);
-  }
   state_.reset();
 }
 
@@ -492,18 +365,13 @@ std::unique_ptr<ui::DialogModel> DeletionDialogController::BuildDialogModel(
     const DialogMetadata& metadata) {
   DialogText strings = GetDialogText(GetProfile(), metadata);
 
-  ui::DialogModel::Button::Params cancel_button_params;
-  cancel_button_params.SetEnabled(true).SetId(kDeletionDialogCancelButtonId);
-  if (strings.cancel_text.has_value()) {
-    cancel_button_params.SetLabel(strings.cancel_text.value());
-  }
-
   ui::DialogModel::Builder dialog_builder = ui::DialogModel::Builder();
   dialog_builder.SetTitle(strings.title)
       .AddParagraph(ui::DialogModelLabel(strings.body))
       .AddCancelButton(base::BindOnce(&DeletionDialogController::OnDialogCancel,
                                       weak_ptr_factory_.GetWeakPtr()),
-                       cancel_button_params)
+                       ui::DialogModel::Button::Params().SetEnabled(true).SetId(
+                           kDeletionDialogCancelButtonId))
       .AddOkButton(base::BindOnce(&DeletionDialogController::OnDialogOk,
                                   weak_ptr_factory_.GetWeakPtr()),
                    ui::DialogModel::Button::Params()
@@ -515,12 +383,9 @@ std::unique_ptr<ui::DialogModel> DeletionDialogController::BuildDialogModel(
                          weak_ptr_factory_.GetWeakPtr()))
       .SetDialogDestroyingCallback(
           base::BindOnce(&DeletionDialogController::OnDialogDestroying,
-                         weak_ptr_factory_.GetWeakPtr()));
-  if (IsDialogSkippable(metadata.type)) {
-    dialog_builder.AddCheckbox(
-        kDeletionDialogDontAskCheckboxId,
-        ui::DialogModelLabel(l10n_util::GetStringUTF16(kDontAskId)));
-  }
+                         weak_ptr_factory_.GetWeakPtr()))
+      .AddCheckbox(kDeletionDialogDontAskCheckboxId,
+                   ui::DialogModelLabel(l10n_util::GetStringUTF16(kDontAskId)));
   return dialog_builder.Build();
 }
 

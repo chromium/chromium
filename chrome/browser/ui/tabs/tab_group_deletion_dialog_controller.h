@@ -14,7 +14,6 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
-#include "ui/views/widget/widget_observer.h"
 
 namespace ui {
 class DialogModel;
@@ -41,16 +40,10 @@ class DeletionDialogController : public TabStripModelObserver {
 
   // Mapping of the different text strings and user preferences on this dialog.
   enum class DialogType {
-    // Saved tab group dialogs.
     DeleteSingle,
     UngroupSingle,
     RemoveTabAndDelete,
     CloseTabAndDelete,
-    // Shared tab group dialogs.
-    DeleteSingleShared,
-    CloseTabAndKeepOrLeaveGroup,
-    CloseTabAndKeepOrDeleteGroup,
-    LeaveGroup,
   };
 
   enum class DeletionDialogTiming {
@@ -73,15 +66,13 @@ class DeletionDialogController : public TabStripModelObserver {
     DialogType type;
     int closing_group_count = 0;
     bool closing_multiple_tabs = false;
-    std::optional<std::u16string> title_of_closing_group;
   };
 
   // State object that represents the current dialog that is being shown.
   struct DialogState {
     DialogState(DialogType type_,
                 ui::DialogModel* dialog_model_,
-                base::OnceCallback<void(DeletionDialogTiming)> callback_,
-                std::optional<base::OnceClosure> keep_groups_);
+                base::OnceCallback<void(DeletionDialogTiming)> callback_);
     ~DialogState();
 
     // The type the dialog was initiated with.
@@ -93,9 +84,6 @@ class DeletionDialogController : public TabStripModelObserver {
 
     // Callback that runs when the OK button is pressed.
     base::OnceCallback<void(DeletionDialogTiming)> callback;
-
-    // Callback to handle the 'keep' case of CloseTabAndKeepOrLeaveGroup.
-    std::optional<base::OnceClosure> keep_groups;
   };
 
   // Returns the controller for `browser`, or null if it does not have one.
@@ -131,10 +119,8 @@ class DeletionDialogController : public TabStripModelObserver {
   // showing, and if the skip dialog option hasn't been set to true.
   // `dialog_metadata` contains information that is used to help construct the
   // strings for the dialog.
-  bool MaybeShowDialog(
-      const DialogMetadata& dialog_metadata,
-      base::OnceCallback<void(DeletionDialogTiming)> callback,
-      std::optional<base::OnceCallback<void()>> keep_groups = std::nullopt);
+  bool MaybeShowDialog(const DialogMetadata& dialog_metadata,
+                       base::OnceCallback<void(DeletionDialogTiming)> callback);
 
   // TabStripModelObserver implementation:
   void OnTabStripModelChanged(
