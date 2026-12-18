@@ -354,6 +354,23 @@ CastRunnerLauncher::CastRunnerLauncher(CastRunnerFeatures runner_features) {
       (*realm_root_)->component().CloneExposedDir());
 }
 
-CastRunnerLauncher::~CastRunnerLauncher() = default;
+CastRunnerLauncher::~CastRunnerLauncher() {
+  // Tear down `realm_root_` before calling `RemoveEntry()` below so
+  // `TestProxyLocalComponent` stops using (and cannot recreate) the directory
+  // during realm teardown. Clear the remaining members first in reverse
+  // declaration order so `fake_cast_agent_` does not dangle.
+  fake_cast_agent_ = nullptr;
+  exposed_services_.reset();
+  realm_root_.reset();
+
+  // Remove the outgoing capabilities entry while this test's
+  // `async_dispatcher_t*` is still alive, so `vfs::PseudoDir` is destroyed
+  // rather than retaining a dangling dispatcher across batched tests.
+  zx_status_t status =
+      base::ComponentContextForProcess()->outgoing()->root_dir()->RemoveEntry(
+          kDynamicComponentCapabilitiesName);
+  ZX_CHECK(status == ZX_OK || status == ZX_ERR_NOT_FOUND, status)
+      << "RemoveEntry()";
+}
 
 }  // namespace test
