@@ -16,9 +16,10 @@ check it only through the profile's `GlicProviderSpec`:
     returns a params struct declared in `glic_provider_spec.h`.
 -   The feature's flag and its parameters are declared in
     `chrome/browser/glic/public/provider_features.{h,cc}`, which only
-    `glic_provider_spec_impl.cc`, `about_flags.cc` and tests include. Never call
-    `base::FeatureList::IsEnabled()`, `base::GetFieldTrialParam*()` or
-    `base::FeatureParam<T>::Get()` for these flags elsewhere.
+    `glic_provider_spec_impl.cc`, `public_feature_access.cc`, `about_flags.cc`
+    and tests include. Never call `base::FeatureList::IsEnabled()`,
+    `base::GetFieldTrialParam*()` or `base::FeatureParam<T>::Get()` for these
+    flags elsewhere.
 -   Each new `GlicFeature` is handled explicitly in both `SupportsFeature()`
     switches in `glic_provider_spec_impl.cc`. The consumer spec checks the
     flag. The Gemini Enterprise spec returns `false`, or, if Gemini Enterprise
@@ -26,11 +27,13 @@ check it only through the profile's `GlicProviderSpec`:
     The Gemini Enterprise params accessor returns the struct's defaults unless
     Gemini Enterprise needs its own values.
 
-A flag that also keys a New Badge (`user_education::NewBadgeSpecification`)
-may stay in `chrome/browser/glic/public/features.h`, since the badge is
-registered by flag, but the feature's availability is still checked only
-through `SupportsFeature()` (see `GlicFeature::kSmartSuggestionContextMenu`
-and `features::kGlicSuggestionContextMenu`).
+Code outside the spec that needs the flag itself (e.g. to register or show a
+New Badge via `user_education::NewBadgeSpecification`) goes through a narrow
+wrapper in `chrome/browser/glic/public/public_feature_access.h` (e.g.
+`glic::RegisterContextMenuNewBadge()`), and the flag stays in
+`provider_features.h`. `features::kGlicSuggestionContextMenu`
+(`GlicFeature::kSmartSuggestionContextMenu`) predates this and still lives in
+`features.h` for its New Badge; it is pending the same migration.
 
 **Why.** The Gemini Enterprise spec returns `false` from `SupportsFeature()` for
 consumer-only features such as `GlicFeature::kShareImage` and

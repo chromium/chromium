@@ -62,10 +62,6 @@ BASE_DECLARE_FEATURE(kGlicCreateTabAdjacent);
 
 BASE_DECLARE_FEATURE(kGlicSummarizeVideoSuggestion);
 
-BASE_DECLARE_FEATURE(kGlicContextMenu);
-extern const base::FeatureParam<std::string> kGlicContextMenuArm;
-extern const base::FeatureParam<bool> kGlicContextMenuWithOnboarding;
-
 BASE_DECLARE_FEATURE(kGlicContextMenuBelowSearch);
 
 BASE_DECLARE_FEATURE(kGlicTieredRolloutV2);

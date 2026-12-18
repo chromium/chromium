@@ -86,6 +86,7 @@ source_set("impl") {
     "//chrome/browser/devtools",
     "//chrome/browser/dictation",
     "//chrome/browser/dino",
+    "//chrome/browser/glic/public:public_feature_access",
     "//chrome/browser/indigo",
     "//chrome/browser/indigo/resources:indigo_strings",
     "//chrome/browser/profiles",

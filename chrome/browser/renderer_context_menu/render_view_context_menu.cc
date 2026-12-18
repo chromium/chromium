@@ -76,6 +76,7 @@
 #include "chrome/browser/glic/public/glic_passkeys.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
+#include "chrome/browser/glic/public/public_feature_access.h"
 #include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
 #include "chrome/browser/indigo/indigo_image_replacement.h"
 #include "chrome/browser/indigo/indigo_image_replacement_manager.h"
@@ -6011,7 +6012,9 @@ void RenderViewContextMenu::MaybeAppendOpenGlicItem(bool add_separator) {
         glic::GlicEnabling::IsTextSelectionContextMenuEnabled(GetProfile()) &&
         !params_.selection_text.empty() && is_page_eligible;
 
-    const std::string arm = features::kGlicContextMenuArm.Get();
+    const std::string arm = glic::GetGlicProviderSpec(GetProfile())
+                                .GetContextMenuFeatureParams()
+                                .variant;
     const bool show_summarize_page = (arm == "arm2");
 
     std::u16string label;
@@ -6042,8 +6045,7 @@ void RenderViewContextMenu::MaybeAppendOpenGlicItem(bool add_separator) {
                                     ui::kColorMenuIcon, kTabMenuIconSize));
     menu_model_.SetIsNewFeatureAt(
         menu_model_.GetItemCount() - 1,
-        UserEducationService::MaybeShowNewBadge(GetBrowserContext(),
-                                                features::kGlicContextMenu));
+        glic::MaybeShowContextMenuNewBadge(GetBrowserContext()));
     if (add_separator) {
       menu_model_.AddSeparator(ui::NORMAL_SEPARATOR);
     }

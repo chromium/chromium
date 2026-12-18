@@ -10,10 +10,12 @@
 #include "pdf/buildflags.h"
 
 // Feature flags and parameters whose availability depends on the Glic provider.
-// Production code must query GlicProviderSpec instead; only the spec, tests,
-// and flag registration may include this file.
+// Production code must query `GlicProviderSpec` instead; only the spec,
+// `public_feature_access.cc`, tests, and flag registration may include this
+// file.
 
 namespace glic {
+struct GlicContextMenuFeatureParams;
 struct GlicExperimentalTriggeringFeatureParams;
 struct GlicIndigoFeatureParams;
 struct GlicMarketingAutoOpenFeatureParams;
@@ -69,6 +71,13 @@ inline constexpr char kGlicTextSelectionContextMenuAutoSubmitParam[] =
     "auto_submit";
 glic::GlicTextSelectionContextMenuFeatureParams
 PopulateTextSelectionContextMenuFeatureParams(const base::Feature& feature);
+
+// The "Ask Gemini" item in the page context menu. External code reaches the
+// flag only through `public_feature_access.h`. See `GlicFeature::kContextMenu`.
+BASE_DECLARE_FEATURE(kGlicContextMenu);
+inline constexpr char kGlicContextMenuVariantParam[] = "variant";
+glic::GlicContextMenuFeatureParams PopulateContextMenuFeatureParams(
+    const base::Feature& feature);
 
 // Capturing a page region via the region selection overlay. See
 // GlicFeature::kCaptureRegion.

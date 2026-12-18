@@ -15,6 +15,7 @@
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
+#include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/common/chrome_features.h"
@@ -164,7 +165,7 @@ TEST_F(GlicContextMenuInvocationHelperUnittest, HandleClickArm1) {
   feature_list_.InitWithFeaturesAndParameters(
       {{features::kGlic, {}},
        {features::kGlicContextMenu,
-        {{features::kGlicContextMenuArm.name, "arm1"}}}},
+        {{features::kGlicContextMenuVariantParam, "arm1"}}}},
       {});
 
   tabs::MockTabInterface mock_tab;
@@ -185,7 +186,7 @@ TEST_F(GlicContextMenuInvocationHelperUnittest, HandleClickArm2) {
   feature_list_.InitWithFeaturesAndParameters(
       {{features::kGlic, {}},
        {features::kGlicContextMenu,
-        {{features::kGlicContextMenuArm.name, "arm2"}}}},
+        {{features::kGlicContextMenuVariantParam, "arm2"}}}},
       {});
 
   tabs::MockTabInterface mock_tab;
@@ -208,7 +209,7 @@ TEST_F(GlicContextMenuInvocationHelperUnittest, HandleClickArm3) {
   feature_list_.InitWithFeaturesAndParameters(
       {{features::kGlic, {}},
        {features::kGlicContextMenu,
-        {{features::kGlicContextMenuArm.name, "arm3"}}}},
+        {{features::kGlicContextMenuVariantParam, "arm3"}}}},
       {});
 
   tabs::MockTabInterface mock_tab;
@@ -243,6 +244,37 @@ TEST_F(GlicContextMenuInvocationHelperUnittest, HandleClickDisabled) {
   EXPECT_CALL(*mock_service_, Invoke(testing::_)).Times(0);
   EXPECT_CALL(*mock_service_, InvokeWithAutoSubmit(testing::_, testing::_))
       .Times(0);
+  GlicContextMenuInvocationHelper::HandleContextualMenuClick(&mock_tab);
+}
+
+class GlicContextMenuInvocationHelperGeicUnittest
+    : public GlicContextMenuInvocationHelperUnittest {
+ protected:
+  ScopedGlicProviderOverride provider_override_{
+      GlicProvider::kGeminiEnterprise};
+};
+
+TEST_F(GlicContextMenuInvocationHelperGeicUnittest,
+       HandleClickArm2IgnoredInGeic) {
+  feature_list_.InitWithFeaturesAndParameters(
+      {{features::kGlic, {}},
+       {features::kGlicContextMenu,
+        {{features::kGlicContextMenuVariantParam, "arm2"}}}},
+      {});
+
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(profile_.get()));
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents.get()));
+
+  EXPECT_CALL(*mock_service_, InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+  EXPECT_CALL(*mock_service_,
+              Invoke(TargetTabAndFreOverride(
+                  &mock_tab, glic::mojom::FreOverride::kTrustFirstClick)))
+      .Times(1);
   GlicContextMenuInvocationHelper::HandleContextualMenuClick(&mock_tab);
 }
 

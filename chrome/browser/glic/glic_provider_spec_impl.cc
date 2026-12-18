@@ -329,6 +329,9 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
         return base::FeatureList::IsEnabled(
                    features::kGlicWakeTransportSession) &&
                base::FeatureList::IsEnabled(browser_actuator::kBrowserActuator);
+
+      case GlicFeature::kContextMenu:
+        return base::FeatureList::IsEnabled(features::kGlicContextMenu);
     }
 
     NOTREACHED();
@@ -369,6 +372,11 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
   GetTextSelectionContextMenuFeatureParams() const override {
     return features::PopulateTextSelectionContextMenuFeatureParams(
         features::kGlicTextSelectionContextMenu);
+  }
+
+  GlicContextMenuFeatureParams GetContextMenuFeatureParams() const override {
+    return features::PopulateContextMenuFeatureParams(
+        features::kGlicContextMenu);
   }
 
   GlicNetworkWarmupFeatureParams GetNetworkWarmupFeatureParams()
@@ -623,6 +631,11 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
       case GlicFeature::kSelectionSmallChip:
       case GlicFeature::kWakeTransportSession:
         return false;
+
+      case GlicFeature::kContextMenu:
+        // Gemini Enterprise keeps the page context menu item, including its
+        // kill switch, but not its consumer experiment arms.
+        return base::FeatureList::IsEnabled(features::kGlicContextMenu);
     }
 
     NOTREACHED();
@@ -651,6 +664,10 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
 
   GlicTextSelectionContextMenuFeatureParams
   GetTextSelectionContextMenuFeatureParams() const override {
+    return {};
+  }
+
+  GlicContextMenuFeatureParams GetContextMenuFeatureParams() const override {
     return {};
   }
 

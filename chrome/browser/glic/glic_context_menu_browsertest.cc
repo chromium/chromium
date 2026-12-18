@@ -285,6 +285,91 @@ IN_PROC_BROWSER_TEST_F(GlicContextMenuBrowserTest, GlicInvokeStandard) {
   EXPECT_NE(nullptr, GetOnlyGlicInstance());
 }
 
+class GlicContextMenuGeicBrowserTest : public GlicContextMenuBrowserTestBase {
+ public:
+  GlicContextMenuGeicBrowserTest()
+      : provider_override_(GlicProvider::kGeminiEnterprise) {
+    feature_list_.InitWithFeatures(
+        {features::kGlic, features::kGlicContextMenu}, {});
+  }
+
+ protected:
+  ScopedGlicProviderOverride provider_override_;
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicContextMenuGeicBrowserTest,
+                       GlicItemPresentAndOpensGlicInGeic) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetSimpleTestUrl()));
+  auto menu = CreateContextMenu();
+  EXPECT_TRUE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_GLIC));
+  EXPECT_TRUE(menu->IsItemEnabled(IDC_CONTENT_CONTEXT_GLIC));
+  auto glic_index = menu->GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_GLIC);
+  ASSERT_TRUE(glic_index.has_value());
+  EXPECT_EQ(
+      glic_index->first->GetLabelAt(glic_index->second),
+      l10n_util::GetStringUTF16(IDS_GLIC_BUTTON_ENTRYPOINT_ASK_GEMINI_LABEL));
+
+  EXPECT_EQ(nullptr, GetOnlyGlicInstance());
+
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_GLIC, 0);
+
+  ASSERT_OK(WaitForGlicOpen());
+  EXPECT_NE(nullptr, GetOnlyGlicInstance());
+}
+
+class GlicContextMenuGeicArm2BrowserTest
+    : public GlicContextMenuBrowserTestBase {
+ public:
+  GlicContextMenuGeicArm2BrowserTest()
+      : provider_override_(GlicProvider::kGeminiEnterprise) {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{features::kGlic, {}},
+         {features::kGlicContextMenu,
+          {{features::kGlicContextMenuVariantParam, "arm2"}}}},
+        {});
+  }
+
+ protected:
+  ScopedGlicProviderOverride provider_override_;
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicContextMenuGeicArm2BrowserTest,
+                       GeicIgnoresConsumerArm) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetSimpleTestUrl()));
+  auto menu = CreateContextMenu();
+  ASSERT_TRUE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_GLIC));
+  auto glic_index = menu->GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_GLIC);
+  ASSERT_TRUE(glic_index.has_value());
+  const std::u16string label =
+      glic_index->first->GetLabelAt(glic_index->second);
+  EXPECT_NE(label, l10n_util::GetStringUTF16(
+                       IDS_GLIC_CONTEXT_MENU_SUMMARIZE_PAGE_WITH_GEMINI));
+  EXPECT_EQ(label, l10n_util::GetStringUTF16(
+                       IDS_GLIC_BUTTON_ENTRYPOINT_ASK_GEMINI_LABEL));
+}
+
+class GlicContextMenuGeicDisabledBrowserTest
+    : public GlicContextMenuBrowserTestBase {
+ public:
+  GlicContextMenuGeicDisabledBrowserTest()
+      : provider_override_(GlicProvider::kGeminiEnterprise) {
+    feature_list_.InitWithFeatures({features::kGlic},
+                                   {features::kGlicContextMenu});
+  }
+
+ protected:
+  ScopedGlicProviderOverride provider_override_;
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicContextMenuGeicDisabledBrowserTest, GlicItemAbsent) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetSimpleTestUrl()));
+  auto menu = CreateContextMenu();
+  EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_GLIC));
+}
+
 class GlicContextMenuGlicDisabledBrowserTest
     : public GlicContextMenuBrowserTestBase {
  public:
@@ -309,7 +394,7 @@ class GlicContextMenuArm2BrowserTest : public GlicContextMenuBrowserTestBase {
     feature_list_.InitWithFeaturesAndParameters(
         {{features::kGlic, {}},
          {features::kGlicContextMenu,
-          {{features::kGlicContextMenuArm.name, "arm2"}}}},
+          {{features::kGlicContextMenuVariantParam, "arm2"}}}},
         {});
   }
 
@@ -337,7 +422,7 @@ class GlicContextMenuArm3BrowserTest : public GlicContextMenuBrowserTestBase {
     feature_list_.InitWithFeaturesAndParameters(
         {{features::kGlic, {}},
          {features::kGlicContextMenu,
-          {{features::kGlicContextMenuArm.name, "arm3"}}}},
+          {{features::kGlicContextMenuVariantParam, "arm3"}}}},
         {});
   }
 

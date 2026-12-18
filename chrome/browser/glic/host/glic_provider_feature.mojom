@@ -76,4 +76,6 @@ enum GlicFeature {
   kSelectionSmallChip,
   // Waking `stream_transport` sessions from the Glic web client.
   kWakeTransportSession,
+  // The "Ask Gemini" item in the page context menu.
+  kContextMenu,
 };

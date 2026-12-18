@@ -485,7 +485,30 @@ TEST(GlicProviderSpecImplTest, GeminiWakeTransportSessionRequiresFeatureFlags) {
   }
 }
 
-TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsNoFeatures) {
+TEST(GlicProviderSpecImplTest, GeminiContextMenuFollowsGlicContextMenu) {
+  ExpectGeminiFeatureFollowsFlag(GlicFeature::kContextMenu,
+                                 features::kGlicContextMenu);
+}
+
+TEST(GlicProviderSpecImplTest,
+     GeminiEnterpriseContextMenuFollowsGlicContextMenu) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(features::kGlicContextMenu);
+    EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
+                    ->SupportsFeature(GlicFeature::kContextMenu));
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kGlicContextMenu);
+    EXPECT_FALSE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
+                     ->SupportsFeature(GlicFeature::kContextMenu));
+  }
+}
+
+// Gemini Enterprise supports `GlicFeature::kContextMenu` when its flag is
+// enabled and no other `GlicFeature`.
+TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsOnlyContextMenu) {
   std::vector<base::test::FeatureRef> enabled_features = {
       browser_actuator::kBrowserActuator,
       features::kGlicWakeTransportSession,
@@ -502,6 +525,7 @@ TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsNoFeatures) {
       features::kGlicTextSelectionContextMenu,
       features::kGlicDrivePicker,
       features::kGlicSuggestionContextMenu,
+      features::kGlicContextMenu,
       ::features::kSkillsEnabled,
       ::features::kSkillsWebViewV2Enabled,
       features::kIndigoOpenGlic,
@@ -520,7 +544,10 @@ TEST(GlicProviderSpecImplTest, GeminiEnterpriseSupportsNoFeatures) {
   feature_list.InitWithFeatures(enabled_features, {});
   auto spec = CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {});
   for (int i = 0; i <= static_cast<int>(GlicFeature::kMaxValue); ++i) {
-    EXPECT_FALSE(spec->SupportsFeature(static_cast<GlicFeature>(i))) << i;
+    const auto feature = static_cast<GlicFeature>(i);
+    EXPECT_EQ(spec->SupportsFeature(feature),
+              feature == GlicFeature::kContextMenu)
+        << i;
   }
 }
 
@@ -597,6 +624,23 @@ TEST(GlicProviderSpecImplTest, TextSelectionContextMenuFeatureParams) {
           ->GetTextSelectionContextMenuFeatureParams();
   EXPECT_FALSE(geic_params.message_first_fre);
   EXPECT_FALSE(geic_params.auto_submit);
+}
+
+TEST(GlicProviderSpecImplTest, ContextMenuFeatureParams) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicContextMenu,
+      {{features::kGlicContextMenuVariantParam, "arm2"}});
+
+  GlicContextMenuFeatureParams gemini_params =
+      CreateGlicProviderSpec(GlicProvider::kGemini, {})
+          ->GetContextMenuFeatureParams();
+  EXPECT_EQ(gemini_params.variant, "arm2");
+
+  GlicContextMenuFeatureParams geic_params =
+      CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
+          ->GetContextMenuFeatureParams();
+  EXPECT_EQ(geic_params.variant, "arm3");
 }
 
 TEST(GlicProviderSpecImplTest, NetworkWarmupFeatureParams) {

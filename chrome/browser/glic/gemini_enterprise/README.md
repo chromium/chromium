@@ -68,10 +68,13 @@ for Gemini Enterprise features.
   `GlicEnabling::Is<Feature>Enabled()` helper that calls it) and reads their
   parameters through `GlicProviderSpec::Get<Feature>FeatureParams()`. Their
   flags live in `//chrome/browser/glic/public/provider_features.h`, which only
-  the spec implementation, `about_flags.cc` and tests include; a flag that
-  also keys a New Badge may stay in `features.h`.
-  `GeminiEnterpriseGlicProviderSpec` returns `false` for features GEiC doesn't
-  support. See
+  the spec implementation, `public_feature_access.cc`, `about_flags.cc` and
+  tests include. Code outside the spec that needs the flag itself (e.g. to
+  register or show a New Badge) goes through a narrow wrapper in
+  `chrome/browser/glic/public/public_feature_access.h` (e.g.
+  `glic::RegisterContextMenuNewBadge()`), so the flag stays in
+  `provider_features.h`. `GeminiEnterpriseGlicProviderSpec` returns `false` for
+  features GEiC doesn't support. See
   `//chrome/browser/glic/knowledge_base/gate-provider-features-via-spec.md`.
 
 ## Owners

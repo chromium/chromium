@@ -4,12 +4,12 @@
 #include "chrome/browser/glic/public/glic_context_menu_invocation_helper.h"
 
 #include "base/strings/string_util.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/glic_enums.mojom.h"
 #include "chrome/grit/generated_resources.h"
@@ -22,7 +22,6 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/glic/glic_selection_observer.h"
-#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/selection/selection_attachment.h"
 #include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
@@ -109,7 +108,9 @@ void GlicContextMenuInvocationHelper::HandleContextualMenuClick(
     }
 #endif
 
-    std::string arm = features::kGlicContextMenuArm.Get();
+    std::string arm = glic::GetGlicProviderSpec(profile)
+                          .GetContextMenuFeatureParams()
+                          .variant;
     if (arm == "arm3") {
       options.fre_override = glic::mojom::FreOverride::kTrustFirstClick;
     } else {

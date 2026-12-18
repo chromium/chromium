@@ -31,6 +31,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/public_feature_access.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/indigo/indigo_page_action_controller.h"
 #include "chrome/browser/indigo/resources/grit/indigo_strings.h"
@@ -3323,10 +3324,9 @@ void MaybeRegisterChromeNewBadges(user_education::NewBadgeRegistry& registry) {
       user_education::Metadata(136, "sophey@chromium.org",
                                "Shown in the three dot menu.")));
 
-  registry.RegisterFeature(user_education::NewBadgeSpecification(
-      features::kGlicContextMenu,
-      user_education::Metadata(146, "basiaz@google.com",
-                               "Shown in the contextual menu.")));
+  glic::RegisterContextMenuNewBadge(
+      registry, user_education::Metadata(146, "basiaz@google.com",
+                                         "Shown in the contextual menu."));
 
   registry.RegisterFeature(user_education::NewBadgeSpecification(
       features::kGlicSuggestionContextMenu,

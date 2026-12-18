@@ -89,6 +89,21 @@ PopulateTextSelectionContextMenuFeatureParams(const base::Feature& feature) {
   return params;
 }
 
+BASE_FEATURE(kGlicContextMenu,
+#if BUILDFLAG(IS_ANDROID)
+             base::FEATURE_DISABLED_BY_DEFAULT
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT
+#endif
+);
+glic::GlicContextMenuFeatureParams PopulateContextMenuFeatureParams(
+    const base::Feature& feature) {
+  glic::GlicContextMenuFeatureParams params;
+  params.variant = base::GetFieldTrialParamByFeatureAsString(
+      feature, kGlicContextMenuVariantParam, params.variant);
+  return params;
+}
+
 BASE_FEATURE(kGlicCaptureRegion,
 #if BUILDFLAG(IS_ANDROID)
              base::FEATURE_DISABLED_BY_DEFAULT

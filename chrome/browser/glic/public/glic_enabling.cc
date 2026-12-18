@@ -1564,10 +1564,10 @@ bool GlicEnabling::IsContextualMenuItemEnabled(
       IsTextSelectionContextMenuEnabled(profile) &&
       !base::TrimWhitespace(std::u16string_view(selection_text), base::TRIM_ALL)
            .empty();
-  const bool enabled =
-      IsEnabledForProfile(profile) &&
-      (base::FeatureList::IsEnabled(features::kGlicContextMenu) ||
-       text_selection_menu_enabled);
+  const bool enabled = IsEnabledForProfile(profile) &&
+                       (GetGlicProviderSpec(profile).SupportsFeature(
+                            GlicFeature::kContextMenu) ||
+                        text_selection_menu_enabled);
   GlicMetricReporter(profile).RecordBoolean("WebContentContextMenu.Enabled",
                                             enabled);
   return enabled;

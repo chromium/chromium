@@ -108,6 +108,13 @@ struct GlicTextSelectionContextMenuFeatureParams {
   bool auto_submit = false;
 };
 
+struct GlicContextMenuFeatureParams {
+  // Experiment arm of the page context menu item: "arm2" labels it "Summarize
+  // page" and auto-submits a summarize prompt, "arm3" opens Glic trusting the
+  // first click, and anything else trusts the first inline interaction.
+  std::string variant = "arm3";
+};
+
 struct GlicNetworkWarmupFeatureParams {
   bool enabled = false;
   base::TimeDelta interval = base::Days(1);
@@ -285,6 +292,7 @@ class GlicProviderSpec {
       const = 0;
   virtual GlicTextSelectionContextMenuFeatureParams
   GetTextSelectionContextMenuFeatureParams() const = 0;
+  virtual GlicContextMenuFeatureParams GetContextMenuFeatureParams() const = 0;
   virtual GlicNetworkWarmupFeatureParams GetNetworkWarmupFeatureParams()
       const = 0;
   // Whether this provider's guest supports server-side rendering for the
