@@ -146,8 +146,8 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
     private final Map<ContentId, LingerEntry> mLingerEntries = new HashMap<>();
 
     /**
-     * Ids of items observed completing in this session that the user has not yet acted on via
-     * {@link #markCompletionsActioned}. Subset of {@link #mLingerEntries}.
+     * Ids of items observed completing in this session that the user has not yet acted on. Subset
+     * of {@link #mLingerEntries}.
      */
     private final Set<ContentId> mUnactionedCompletions = new HashSet<>();
 
@@ -262,10 +262,35 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
     }
 
     /**
+     * Returns whether {@code id} is an unactioned in-session completion started and ended within
+     * {@link #RECENT_WINDOW_MS}.
+     */
+    public boolean isCompletionUnactioned(ContentId id) {
+        if (!mUnactionedCompletions.contains(id)) {
+            return false;
+        }
+        long cutoffMs = recentCutoffMs();
+        OfflineItem item = mEndedItems.get(id);
+        LingerEntry entry = mLingerEntries.get(id);
+        return item != null
+                && item.creationTimeMs >= cutoffMs
+                && entry != null
+                && entry.mEndTimeMs > cutoffMs;
+    }
+
+    /** Marks {@code id} as actioned and notifies observers if it was unactioned. */
+    public void markCompletionActioned(ContentId id) {
+        pruneEndedItems(recentCutoffMs());
+        if (mUnactionedCompletions.remove(id)) {
+            notifyCompletionsActioned();
+        }
+    }
+
+    /**
      * Marks all unactioned completions visible in the given window mode as actioned and notifies
      * observers if any were cleared, so other windows also drop the active button colour.
      */
-    public void markCompletionsActioned(boolean isIncognitoSelected) {
+    public void markAllCompletionsActioned(boolean isIncognitoSelected) {
         pruneEndedItems(recentCutoffMs());
         boolean removed =
                 mUnactionedCompletions.removeIf(
@@ -273,9 +298,12 @@ public class DownloadStateModel implements OfflineContentProvider.Observer, Dest
                             LingerEntry entry = mLingerEntries.get(id);
                             return entry == null || entry.isVisibleInWindow(isIncognitoSelected);
                         });
-        if (!removed) {
-            return;
+        if (removed) {
+            notifyCompletionsActioned();
         }
+    }
+
+    private void notifyCompletionsActioned() {
         for (Observer observer : mObservers) {
             observer.onCompletionsActioned();
         }

@@ -68,7 +68,6 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
      * @param isWindowFocused Whether this is the window the user last focused; only that window
      *     shows popups.
      * @param isIncognitoSelected Whether this window is showing incognito tabs.
-     * @param onActioned Invoked when the user acts on a download from the tray.
      * @param delegate Performs actions that need dependencies outside the download module.
      */
     public DownloadTrayCoordinator(
@@ -77,7 +76,6 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
             Supplier<@Nullable View> anchorSupplier,
             BooleanSupplier isWindowFocused,
             BooleanSupplier isIncognitoSelected,
-            Runnable onActioned,
             DownloadTrayDelegate delegate) {
         mContext = context;
         mMediator =
@@ -87,7 +85,6 @@ public class DownloadTrayCoordinator implements DownloadTrayMediator.PopupContro
                         anchorSupplier,
                         isWindowFocused,
                         isIncognitoSelected,
-                        onActioned,
                         delegate,
                         /* popupController= */ this);
     }

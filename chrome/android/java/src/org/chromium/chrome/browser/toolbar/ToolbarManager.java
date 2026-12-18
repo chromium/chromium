@@ -2976,7 +2976,6 @@ public class ToolbarManager
                             // holds while e.g. the app menu is open.
                             () -> ApplicationStatus.getLastTrackedFocusedActivity() == mActivity,
                             mIncognitoStateProvider::isIncognitoSelected,
-                            mDownloadToolbarButtonController::markActioned,
                             new DownloadTrayDelegateImpl(mActivity));
         }
 
@@ -2991,7 +2990,7 @@ public class ToolbarManager
             mDownloadTrayCoordinator.toggleFullTray(openedByTouch);
         }
         if (mDownloadToolbarButtonController != null) {
-            mDownloadToolbarButtonController.markActioned();
+            mDownloadToolbarButtonController.refreshState();
         }
     }
 

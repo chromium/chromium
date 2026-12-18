@@ -64,7 +64,6 @@ public class DownloadTrayCoordinatorTest {
 
     @Mock private OfflineContentProvider mProvider;
     @Mock private DownloadTrayDelegate mDelegate;
-    @Mock private Runnable mOnActioned;
 
     private DownloadStateModel mModel;
     private DownloadTrayCoordinator mCoordinator;
@@ -88,7 +87,6 @@ public class DownloadTrayCoordinatorTest {
                         () -> mAnchor,
                         /* isWindowFocused= */ () -> true,
                         /* isIncognitoSelected= */ () -> false,
-                        mOnActioned,
                         mDelegate);
     }
 
@@ -280,7 +278,7 @@ public class DownloadTrayCoordinatorTest {
 
         firstRow().performClick();
 
-        verify(mOnActioned).run();
+        assertFalse(mModel.isCompletionUnactioned(item.id));
         verify(mDelegate).openItem(item);
         assertNull(mCoordinator.getPopupForTesting());
         closeReason.assertExpected();

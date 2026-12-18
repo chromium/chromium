@@ -18,6 +18,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -74,7 +75,6 @@ public class DownloadTrayMediatorTest {
     @Mock private OfflineContentProvider mProvider;
     @Mock private DownloadTrayMediator.PopupController mPopupController;
     @Mock private DownloadTrayDelegate mDelegate;
-    @Mock private Runnable mOnActioned;
     @Captor private ArgumentCaptor<Callback<ArrayList<OfflineItem>>> mGetAllItemsCallbackCaptor;
     @Captor private ArgumentCaptor<ModelList> mRowsCaptor;
 
@@ -83,6 +83,7 @@ public class DownloadTrayMediatorTest {
     private DownloadStateModel mModel;
     private DownloadTrayMediator mMediator;
     private boolean mIsWindowFocused = true;
+    private boolean mIsWindowBFocused;
     private boolean mIsIncognitoSelected;
     private View mCurrentAnchor;
 
@@ -114,7 +115,6 @@ public class DownloadTrayMediatorTest {
                         () -> mCurrentAnchor,
                         () -> mIsWindowFocused,
                         () -> mIsIncognitoSelected,
-                        mOnActioned,
                         mDelegate,
                         mPopupController);
     }
@@ -148,6 +148,16 @@ public class DownloadTrayMediatorTest {
         OfflineItem ended = createItem(guid, endState);
         mModel.onItemUpdated(ended, /* updateDelta= */ null);
         return ended;
+    }
+
+    /** Reports {@code guid} started {@code hoursAgo} hours ago completing now. */
+    private void addCompletionStartedHoursAgo(String guid, int hoursAgo) {
+        OfflineItem item = createItem(guid, OfflineItemState.IN_PROGRESS);
+        item.creationTimeMs = TimeUtils.currentTimeMillis() - TimeUnit.HOURS.toMillis(hoursAgo);
+        mModel.onItemsAdded(List.of(item));
+        OfflineItem completed = item.clone();
+        completed.state = OfflineItemState.COMPLETE;
+        mModel.onItemUpdated(completed, /* updateDelta= */ null);
     }
 
     /** Simulates the popup closing, e.g. auto-dismissing, and the min interval passing. */
@@ -207,7 +217,7 @@ public class DownloadTrayMediatorTest {
         runToState("cancelled", OfflineItemState.CANCELLED);
         runToState("failed", OfflineItemState.FAILED);
         runToState("interrupted", OfflineItemState.INTERRUPTED);
-        // Completions this window never saw in progress, e.g. from the initial snapshot.
+        // Completions the model never saw in progress, e.g. from the initial snapshot.
         mGetAllItemsCallbackCaptor
                 .getValue()
                 .onResult(new ArrayList<>(List.of(createItem("old", OfflineItemState.COMPLETE))));
@@ -406,8 +416,8 @@ public class DownloadTrayMediatorTest {
 
         captureShownRow().get(DownloadTrayItemProperties.ON_OPEN).onClick(mAnchor);
 
-        InOrder inOrder = inOrder(mOnActioned, mPopupController, mDelegate);
-        inOrder.verify(mOnActioned).run();
+        assertFalse(mModel.isCompletionUnactioned(item.id));
+        InOrder inOrder = inOrder(mPopupController, mDelegate);
         inOrder.verify(mPopupController).dismiss();
         inOrder.verify(mDelegate).openItem(item);
 
@@ -813,16 +823,84 @@ public class DownloadTrayMediatorTest {
         assertEquals(List.of("a.pdf"), titles(captureFullTrayRows()));
         mMediator.onDismissed();
 
-        // As on desktop, only the listed download counts as acted on, so once incognito tabs are
+        // Only downloads this window shows count as acted on, so once incognito tabs are
         // shown the next completion popup still lists the incognito one.
         mIsIncognitoSelected = true;
         runToState("c", OfflineItemState.COMPLETE);
         assertEquals(List.of("c.pdf", "b.pdf"), titles(captureShownRows()));
 
-        // With incognito tabs shown, the tray lists both profiles' downloads.
+        // With incognito tabs shown, the tray lists and actions both profiles' downloads.
         mMediator.onDismissed();
         mMediator.toggleFullTray(/* openedByTouch= */ false);
         assertEquals(List.of("c.pdf", "b.pdf", "a.pdf"), titles(captureFullTrayRows()));
+        assertFalse(mModel.isCompletionUnactioned(id("b")));
+        assertFalse(mModel.isCompletionUnactioned(id("c")));
+    }
+
+    @Test
+    public void testOpenDownloadHistory_marksVisibleCompletionsActioned() {
+        // Empty-tray fallback: opens download history while leaving incognito completions
+        // untouched.
+        OtrProfileId primary = OtrProfileId.getPrimaryOtrProfileId();
+        mModel.onItemsAdded(
+                List.of(createIncognitoItem("incog", OfflineItemState.IN_PROGRESS, primary)));
+        mModel.onItemUpdated(
+                createIncognitoItem("incog", OfflineItemState.COMPLETE, primary),
+                /* updateDelta= */ null);
+
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        assertTrue(mModel.isCompletionUnactioned(id("incog")));
+        verify(mDelegate).showDownloadManager(/* isIncognito= */ false);
+
+        // Opening full history from an open tray clears completions that arrived while it was open,
+        // still leaving incognito completions untouched.
+        runToState("a", OfflineItemState.COMPLETE);
+        mMediator.onDismissed();
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        runToState("b", OfflineItemState.COMPLETE);
+        assertTrue(mModel.isCompletionUnactioned(id("b")));
+
+        mMediator.onFullHistoryClicked();
+        mMediator.onDismissed();
+        assertFalse(mModel.isCompletionUnactioned(id("b")));
+        assertTrue(mModel.isCompletionUnactioned(id("incog")));
+        verify(mDelegate, times(2)).showDownloadManager(/* isIncognito= */ false);
+    }
+
+    @Test
+    public void testFullTray_closingDoesNotActionNewCompletions() {
+        runToState("a", OfflineItemState.COMPLETE);
+        mMediator.onDismissed();
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        runToState("b", OfflineItemState.COMPLETE);
+        assertTrue(mModel.isCompletionUnactioned(id("b")));
+
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        mMediator.onDismissed();
+        assertTrue(mModel.isCompletionUnactioned(id("b")));
+    }
+
+    @Test
+    public void testFullTray_actionsUnlistedVisibleCompletionOnShow() {
+        runToState("older", OfflineItemState.COMPLETE);
+        mMediator.onDismissed();
+        List<OfflineItem> active = new ArrayList<>();
+        for (int i = 0; i < DownloadStateModel.MAX_RECENT_ITEMS; i++) {
+            active.add(createItem("active" + i, OfflineItemState.IN_PROGRESS));
+        }
+        mModel.onItemsAdded(active);
+        assertTrue(mModel.isCompletionUnactioned(id("older")));
+
+        DownloadStateModel.Observer observer = mock(DownloadStateModel.Observer.class);
+        mModel.addObserver(observer);
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        mModel.removeObserver(observer);
+
+        ModelList rows = captureFullTrayRows();
+        assertEquals(DownloadStateModel.MAX_RECENT_ITEMS, rows.size());
+        assertFalse(titles(rows).contains("older.pdf"));
+        assertFalse(mModel.isCompletionUnactioned(id("older")));
+        verify(observer).onCompletionsActioned();
     }
 
     @Test
@@ -950,11 +1028,9 @@ public class DownloadTrayMediatorTest {
                 .onResult(interrupted.get(DownloadTrayItemProperties.ITEM_ID));
         verify(mProvider).cancelDownload(id("interrupted"));
 
-        // Completed: none. And an action neither closes the tray nor counts as acting on a
-        // download.
+        // Completed: none. And an action does not close the tray.
         assertNull(complete.get(DownloadTrayItemProperties.PRIMARY_ACTION));
         assertNull(complete.get(DownloadTrayItemProperties.SECONDARY_ACTION));
-        verify(mOnActioned, never()).run();
         verify(mPopupController, never()).dismiss();
 
         // A row's actions follow its download, here as it is paused and then completes.
@@ -1125,13 +1201,8 @@ public class DownloadTrayMediatorTest {
 
         // NOTHING_NEW: completed item started over 24 h ago is excluded from the recent list,
         // even if the toolbar button hides synchronously before the mediator runs.
-        OfflineItem old = createItem("old", OfflineItemState.IN_PROGRESS);
-        old.creationTimeMs = TimeUtils.currentTimeMillis() - TimeUnit.HOURS.toMillis(25);
-        mModel.onItemsAdded(List.of(old));
         mAnchor.setVisibility(View.GONE);
-        OfflineItem oldComplete = old.clone();
-        oldComplete.state = OfflineItemState.COMPLETE;
-        mModel.onItemUpdated(oldComplete, /* updateDelta= */ null);
+        addCompletionStartedHoursAgo("old", 25);
         mAnchor.setVisibility(View.VISIBLE);
 
         // ALREADY_SHOWING: "a" shows the popup; "b" completes while it is up.
@@ -1169,5 +1240,127 @@ public class DownloadTrayMediatorTest {
         runToState("h", OfflineItemState.COMPLETE);
 
         reasons.assertExpected();
+    }
+
+    private DownloadTrayMediator createOtherWindowMediator(
+            DownloadTrayMediator.PopupController popup) {
+        doReturn(true).when(popup).showCompletions(any(), any());
+        return new DownloadTrayMediator(
+                mActivity,
+                mModel,
+                () -> mAnchor,
+                () -> mIsWindowBFocused,
+                () -> false,
+                mDelegate,
+                popup);
+    }
+
+    @Test
+    public void testMultiWindow_fullTrayInWindowAMarksActionedForWindowB() {
+        DownloadTrayMediator.PopupController popupB =
+                mock(DownloadTrayMediator.PopupController.class);
+        DownloadTrayMediator mediatorB = createOtherWindowMediator(popupB);
+
+        // "a" completes and the user opens the full tray in Window A.
+        runToState("a", OfflineItemState.COMPLETE);
+        mMediator.onDismissed();
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        mMediator.onDismissed();
+
+        // Focus switches to Window B; when "b" completes, "a" is already actioned so only "b"
+        // appears in Window B's completion popup.
+        mIsWindowFocused = false;
+        mIsWindowBFocused = true;
+        runToState("b", OfflineItemState.COMPLETE);
+
+        ArgumentCaptor<ModelList> rowsBCaptor = ArgumentCaptor.forClass(ModelList.class);
+        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture());
+        assertEquals(List.of("b.pdf"), titles(rowsBCaptor.getValue()));
+        mediatorB.destroy();
+    }
+
+    @Test
+    public void testMultiWindow_openingSingleItemInWindowAMarksOnlyThatItemActioned() {
+        DownloadTrayMediator.PopupController popupB =
+                mock(DownloadTrayMediator.PopupController.class);
+        DownloadTrayMediator mediatorB = createOtherWindowMediator(popupB);
+
+        // "a" and "b" complete together; Window A's completion popup lists both.
+        mModel.onItemsAdded(
+                List.of(
+                        createItem("a", OfflineItemState.IN_PROGRESS),
+                        createItem("b", OfflineItemState.IN_PROGRESS)));
+        mModel.onItemUpdated(createItem("a", OfflineItemState.COMPLETE), /* updateDelta= */ null);
+        mModel.onItemUpdated(createItem("b", OfflineItemState.COMPLETE), /* updateDelta= */ null);
+        ModelList rowsA = captureShownRows();
+        assertEquals(List.of("b.pdf", "a.pdf"), titles(rowsA));
+
+        // User opens only "b" in Window A.
+        rowsA.get(0).model.get(DownloadTrayItemProperties.ON_OPEN).onClick(mAnchor);
+        mMediator.onDismissed();
+
+        // Focus switches to Window B; when "c" completes, "a" (still unactioned) is listed
+        // alongside "c", while "b" is not.
+        mIsWindowFocused = false;
+        mIsWindowBFocused = true;
+        runToState("c", OfflineItemState.COMPLETE);
+
+        ArgumentCaptor<ModelList> rowsBCaptor = ArgumentCaptor.forClass(ModelList.class);
+        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture());
+        assertEquals(List.of("c.pdf", "a.pdf"), titles(rowsBCaptor.getValue()));
+        mediatorB.destroy();
+    }
+
+    @Test
+    public void testMultiWindow_windowCreatedAfterCompletionListsUnactionedItem() {
+        // "a" completes in Window A and is not actioned.
+        runToState("a", OfflineItemState.COMPLETE);
+        mMediator.onDismissed();
+
+        // Window B is created afterwards (or recreated) and receives focus.
+        mIsWindowFocused = false;
+        mIsWindowBFocused = true;
+        DownloadTrayMediator.PopupController popupB =
+                mock(DownloadTrayMediator.PopupController.class);
+        DownloadTrayMediator mediatorB = createOtherWindowMediator(popupB);
+
+        runToState("b", OfflineItemState.COMPLETE);
+
+        ArgumentCaptor<ModelList> rowsBCaptor = ArgumentCaptor.forClass(ModelList.class);
+        verify(popupB).showCompletions(eq(mAnchor), rowsBCaptor.capture());
+        assertEquals(List.of("b.pdf", "a.pdf"), titles(rowsBCaptor.getValue()));
+        mediatorB.destroy();
+    }
+
+    @Test
+    public void testMultiWindow_actionedWhilePendingInOtherWindowSuppressesPopup() {
+        DownloadTrayMediator.PopupController popupB =
+                mock(DownloadTrayMediator.PopupController.class);
+        DownloadTrayMediator mediatorB = createOtherWindowMediator(popupB);
+
+        // "a" completes while "b" is still in progress (so Window B queues "a" as pending).
+        mModel.onItemsAdded(
+                List.of(
+                        createItem("a", OfflineItemState.IN_PROGRESS),
+                        createItem("b", OfflineItemState.IN_PROGRESS)));
+        mModel.onItemUpdated(createItem("a", OfflineItemState.COMPLETE), /* updateDelta= */ null);
+
+        // Window A opens the full tray, marking "a" actioned.
+        mMediator.toggleFullTray(/* openedByTouch= */ false);
+        mMediator.onDismissed();
+
+        // Focus moves to Window B and "b" fails: no popup and no spurious NOTHING_NEW metric.
+        mIsWindowFocused = false;
+        mIsWindowBFocused = true;
+        HistogramWatcher noNotShownReason =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(
+                                DownloadTrayMetrics.COMPLETION_POPUP_NOT_SHOWN_REASON_HISTOGRAM)
+                        .build();
+        mModel.onItemUpdated(createItem("b", OfflineItemState.FAILED), /* updateDelta= */ null);
+
+        verify(popupB, never()).showCompletions(any(), any());
+        noNotShownReason.assertExpected();
+        mediatorB.destroy();
     }
 }

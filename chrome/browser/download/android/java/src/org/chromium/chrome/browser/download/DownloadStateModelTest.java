@@ -342,7 +342,7 @@ public class DownloadStateModelTest {
     }
 
     @Test
-    public void testMarkCompletionsActioned_respectsWindowProfileAndNotifiesObservers() {
+    public void testMarkAllCompletionsActioned_respectsWindowProfileAndNotifiesObservers() {
         onAllItemsRetrieved();
         OtrProfileId primary = OtrProfileId.getPrimaryOtrProfileId();
 
@@ -365,18 +365,51 @@ public class DownloadStateModelTest {
 
         // Actioning in a regular window clears only regular completions; incognito stays pending.
         clearInvocations(mObserver);
-        mModel.markCompletionsActioned(/* isIncognitoSelected= */ false);
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ false);
         assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
         assertEquals(incogDone.completionTimeMs, mModel.getLastUnactionedCompletionTimeMs(true));
         verify(mObserver).onCompletionsActioned();
 
         // Actioning again with nothing visible left is a no-op and does not notify observers.
-        mModel.markCompletionsActioned(/* isIncognitoSelected= */ false);
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ false);
         verifyNoMoreInteractions(mObserver);
 
-        mModel.markCompletionsActioned(/* isIncognitoSelected= */ true);
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ true);
         assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(true));
         verify(mObserver, times(2)).onCompletionsActioned();
+    }
+
+    @Test
+    public void testIsCompletionUnactioned_andPerIdMarkActioned() {
+        onAllItemsRetrieved(createCompletedItem("snapshot", /* startedAgoMs= */ 0));
+        assertFalse(mModel.isCompletionUnactioned(id("snapshot")));
+        assertFalse(mModel.isCompletionUnactioned(id("missing")));
+
+        mModel.onItemsAdded(
+                List.of(
+                        createItem("a", OfflineItemState.IN_PROGRESS),
+                        createItem("b", OfflineItemState.IN_PROGRESS)));
+        mModel.onItemUpdated(
+                createCompletedItem("a", /* startedAgoMs= */ 0), /* updateDelta= */ null);
+        mModel.onItemUpdated(
+                createCompletedItem("b", /* startedAgoMs= */ 0), /* updateDelta= */ null);
+        assertTrue(mModel.isCompletionUnactioned(id("a")));
+        assertTrue(mModel.isCompletionUnactioned(id("b")));
+
+        // Single-id action clears only that id and notifies observers once.
+        clearInvocations(mObserver);
+        mModel.markCompletionActioned(id("a"));
+        assertFalse(mModel.isCompletionUnactioned(id("a")));
+        assertTrue(mModel.isCompletionUnactioned(id("b")));
+        verify(mObserver).onCompletionsActioned();
+
+        // Re-actioning an already-actioned id is a no-op.
+        mModel.markCompletionActioned(id("a"));
+        verifyNoMoreInteractions(mObserver);
+
+        // Unactioned status expires after RECENT_WINDOW_MS.
+        mFakeTime.advanceMillis(DownloadStateModel.RECENT_WINDOW_MS);
+        assertFalse(mModel.isCompletionUnactioned(id("b")));
     }
 
     @Test
@@ -440,14 +473,14 @@ public class DownloadStateModelTest {
         assertEquals(0, mModel.getLastUnactionedCompletionTimeMs(false));
         assertTrue(recentItems().isEmpty());
 
-        // Calling markCompletionsActioned() on a newly expired item before any getter must prune
-        // silently without notifying observers.
+        // Calling markAllCompletionsActioned() on a newly expired item before any getter must
+        // prune silently without notifying observers.
         mModel.onItemsAdded(List.of(createItem("fresh2", OfflineItemState.IN_PROGRESS)));
         OfflineItem fresh2Done = createCompletedItem("fresh2", DownloadStateModel.RECENT_WINDOW_MS);
         mModel.onItemUpdated(fresh2Done, /* updateDelta= */ null);
         mFakeTime.advanceMillis(1);
         clearInvocations(mObserver);
-        mModel.markCompletionsActioned(/* isIncognitoSelected= */ false);
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ false);
         verifyNoInteractions(mObserver);
     }
 

@@ -39,7 +39,8 @@ import java.util.concurrent.TimeUnit;
  * items, which the download UI doesn't list ({@link DownloadStateModel#isListedWhenEnded}), don't
  * keep it. If every tracked item is removed or stops being listed before then, it hides
  * immediately. After a download completes the icon is drawn in the active colour for {@link
- * #ACTIVE_AFTER_COMPLETE_MS}, or until the user acts on the button via {@link #markActioned()}.
+ * #ACTIVE_AFTER_COMPLETE_MS}, or until all recent completions are acted on (opening the full tray
+ * or download history, or opening items from the tray).
  *
  * <p>Items are tracked regardless of profile, but the published state only reflects those the
  * window may surface ({@link DownloadStateModel#isVisibleInWindow}), so e.g. an incognito download
@@ -139,16 +140,13 @@ public class DownloadToolbarButtonController implements DownloadStateModel.Obser
     }
 
     /**
-     * Records that the user has acted on the button (e.g. opened the downloads UI from it), which
-     * ends the active colour window of any recent completion visible in this window.
+     * Reconciles the published state with the model (e.g. if an ended item aged past the 24h cutoff
+     * before the timers fired).
      */
-    public void markActioned() {
+    public void refreshState() {
         if (mDestroyChecker.isDestroyed()) {
             return;
         }
-        mModel.markCompletionsActioned(mIsIncognitoSelected);
-        // Reconcile even if markCompletionsActioned() was a no-op (e.g. an ended item aged past
-        // the 24h cutoff before the timers fired); publishState() deduplicates unchanged states.
         publishState();
     }
 
@@ -319,8 +317,8 @@ public class DownloadToolbarButtonController implements DownloadStateModel.Obser
                 cancelInactive();
             }
         }
-        // Notify observers last so re-entrant calls (e.g. markActioned() or destroy()) see final
-        // metrics and timers and cannot have their timer updates clobbered.
+        // Notify observers last so re-entrant calls (e.g. destroy()) see final metrics and timers
+        // and cannot have their timer updates clobbered.
         if (!state.equals(mStateSupplier.get())) {
             mStateSupplier.set(state);
         }

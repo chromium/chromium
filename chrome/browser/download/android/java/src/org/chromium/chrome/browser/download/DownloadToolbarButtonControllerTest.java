@@ -478,22 +478,22 @@ public class DownloadToolbarButtonControllerTest {
     }
 
     @Test
-    public void testMarkActioned_endsActiveWindowImmediately() {
+    public void testMarkAllCompletionsActioned_endsActiveWindowImmediately() {
         onAllItemsRetrieved();
         onItemAdded(createInProgressItem("a"));
         onItemUpdated(createCompletedItem("a"));
         assertTrue(state().isActive);
 
-        mController.markActioned();
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ false);
         assertFalse(state().isActive);
         assertTrue("Acting on the button does not hide it", shouldShow());
 
-        // The cancelled window must not flip anything later, and a redundant markActioned() is a
-        // no-op rather than a republish.
+        // The cancelled window must not flip anything later, and a redundant call is a no-op
+        // rather than a republish.
         AtomicInteger notifications = new AtomicInteger();
         mController.getStateSupplier().addSyncObserver(state -> notifications.incrementAndGet());
         advanceTimeMs(DownloadToolbarButtonController.ACTIVE_AFTER_COMPLETE_MS);
-        mController.markActioned();
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ false);
         assertEquals(0, notifications.get());
     }
 
@@ -522,7 +522,7 @@ public class DownloadToolbarButtonControllerTest {
     }
 
     @Test
-    public void testMarkActioned_hidesButtonOnceCreationTimePassesRecentWindow() {
+    public void testRefreshState_hidesButtonOnceCreationTimePassesRecentWindow() {
         onAllItemsRetrieved();
         long startedAgoMs = DownloadStateModel.RECENT_WINDOW_MS - TimeUnit.SECONDS.toMillis(30);
         OfflineItem item = createInProgressItem("aging");
@@ -536,9 +536,10 @@ public class DownloadToolbarButtonControllerTest {
         // Advance past 24h from creation while still inside the 1-minute active window.
         advanceTimeMs(TimeUnit.SECONDS.toMillis(35));
         // Mirrors ToolbarManager.onDownloadButtonClicked(): toggleFullTray() prunes via
-        // getRecentEndedItems() before markActioned() runs.
+        // getRecentEndedItems() and opens download history before refreshState() runs.
         assertTrue(mModel.getRecentEndedItems(/* isIncognitoSelected= */ false).isEmpty());
-        mController.markActioned();
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ false);
+        mController.refreshState();
         assertState(DownloadToolbarButtonState.HIDDEN);
     }
 
@@ -860,7 +861,7 @@ public class DownloadToolbarButtonControllerTest {
     }
 
     @Test
-    public void testMarkActioned_syncsAcrossWindows() {
+    public void testMarkAllCompletionsActioned_syncsAcrossWindows() {
         onAllItemsRetrieved();
         onItemAdded(createInProgressItem("a"));
         onItemUpdated(createCompletedItem("a"));
@@ -870,7 +871,32 @@ public class DownloadToolbarButtonControllerTest {
         assertTrue(state().isActive);
         assertTrue(secondWindow.getStateSupplier().get().isActive);
 
-        mController.markActioned();
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ false);
+        assertFalse(state().isActive);
+        assertFalse(secondWindow.getStateSupplier().get().isActive);
+        secondWindow.destroy();
+    }
+
+    @Test
+    public void testMarkSingleCompletionActioned_keepsActiveUntilLastCompletionActioned() {
+        onAllItemsRetrieved();
+        onItemAdded(createInProgressItem("a"));
+        onItemAdded(createInProgressItem("b"));
+        onItemUpdated(createCompletedItem("a"));
+        onItemUpdated(createCompletedItem("b"));
+
+        DownloadToolbarButtonController secondWindow =
+                new DownloadToolbarButtonController(mModel, mIncognitoStateProvider);
+        assertTrue(state().isActive);
+        assertTrue(secondWindow.getStateSupplier().get().isActive);
+
+        // Actioning one completion keeps the highlight active while another remains unactioned.
+        mModel.markCompletionActioned(id("b"));
+        assertTrue(state().isActive);
+        assertTrue(secondWindow.getStateSupplier().get().isActive);
+
+        // Actioning the last unactioned completion drops the highlight across all windows.
+        mModel.markCompletionActioned(id("a"));
         assertFalse(state().isActive);
         assertFalse(secondWindow.getStateSupplier().get().isActive);
         secondWindow.destroy();
@@ -945,10 +971,10 @@ public class DownloadToolbarButtonControllerTest {
         onItemUpdated(createCompletedItem("a"));
         mController.recordButtonClicked();
 
-        mController.markActioned();
+        mModel.markAllCompletionsActioned(/* isIncognitoSelected= */ false);
         mController.recordButtonClicked();
 
-        // Lingering on an interrupted download is CompleteInactive without markActioned().
+        // Lingering on an interrupted download is CompleteInactive without marking actioned.
         onItemRemoved("a");
         onItemAdded(createInProgressItem("b"));
         onItemUpdated(createItem("b", OfflineItemState.INTERRUPTED));
