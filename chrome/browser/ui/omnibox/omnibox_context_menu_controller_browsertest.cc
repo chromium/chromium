@@ -4,9 +4,11 @@
 
 #include "chrome/browser/ui/omnibox/omnibox_context_menu_controller.h"
 
+#include <cstdint>
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -52,6 +54,7 @@
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
+#include "components/omnibox/browser/searchbox.mojom-shared.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_metrics_utils.h"
 #include "components/strings/grit/components_strings.h"
@@ -2086,17 +2089,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
       kMinOmniboxContextMenuRecentTabsCommandId + 1));
 }
 
-// TODO(crbug.com/530351886): Times out flakily on Linux, Win, Mac and ChromeOS.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_VerifyTabEnablementWhenMaxInputsReached \
-  DISABLED_VerifyTabEnablementWhenMaxInputsReached
-#else
-#define MAYBE_VerifyTabEnablementWhenMaxInputsReached \
-  VerifyTabEnablementWhenMaxInputsReached
-#endif
 IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
-                       MAYBE_VerifyTabEnablementWhenMaxInputsReached) {
+                       VerifyTabEnablementWhenMaxInputsReached) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupAimURL)));
   auto* popup_web_contents = GetWebContents();
@@ -2119,12 +2113,16 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
   auto* handler = popup_ui->composebox_handler();
   ASSERT_TRUE(handler);
 
-  // Set input state where BROWSER_TAB is allowed but disabled (limit reached).
+  // Set input state where BROWSER_TAB is allowed but disabled, and a single
+  // attached input reaches the limit.
   omnibox::InputState test_state;
+  test_state.allowed_models.emplace_back(
+      omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
   test_state.allowed_input_types.emplace_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
   test_state.disabled_input_types.emplace_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
+  test_state.max_total_inputs = 1;
   handler->input_state_model()->set_state_for_testing(test_state);
 
   auto* omnibox_controller =
@@ -2147,16 +2145,17 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
   test_state.disabled_input_types.clear();
   handler->input_state_model()->set_state_for_testing(test_state);
 
-  // Step 2: Select tab 1.
-  {
-    OmniboxContextMenuController controller(omnibox_popup_file_selector.get(),
-                                            popup_web_contents);
-    controller.ExecuteCommand(33000, 0);
-    EXPECT_TRUE(base::test::RunUntil(
-        [&]() { return !handler->selected_tabs.empty(); }));
-  }
+  // Step 2: Attach tab 1 through the handler, as the AI Mode page does when the
+  // tab is selected. This fills the single input slot.
+  int32_t tab1_id =
+      browser()->GetTabStripModel()->GetTabAtIndex(1)->GetHandle().raw_value();
+  handler->AddTabContext(tab1_id, /*delay_upload=*/false,
+                         searchbox::mojom::TabAttachmentSource::kContextMenu,
+                         base::DoNothing());
+  ASSERT_EQ(1u, handler->selected_tabs.size());
 
-  // Step 3: Disable tab context.
+  // Step 3: Disable tab context, as the browser reports once the limit is
+  // reached.
   test_state.disabled_input_types.push_back(
       omnibox::InputType::INPUT_TYPE_BROWSER_TAB);
   handler->input_state_model()->set_state_for_testing(test_state);
