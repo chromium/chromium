@@ -1405,6 +1405,11 @@
     "expiry_milestone": 150
   },
   {
+    "name": "autofill-process-frames-while-loading",
+    "owners": [ "chiraagn@google.com", "bling-transactions@google.com" ],
+    "expiry_milestone": 166
+  },
+  {
     "name": "autofill-regionalized-private-passes-ux-refine",
     "owners": [ "taminob@google.com", "yungyichen@google.com" ],
     "expiry_milestone": 170

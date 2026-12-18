@@ -334,6 +334,12 @@ inline constexpr char kAutofillPaymentsFieldSwappingDescription[] =
     "When enabled, swapping autofilled payment suggestions would result"
     "in overriding all of the payments fields with the swapped profile data";
 
+inline constexpr char kAutofillProcessFramesWhileLoadingName[] =
+    "Autofill process frames while loading";
+inline constexpr char kAutofillProcessFramesWhileLoadingDescription[] =
+    "When enabled, Autofill scans frames for forms as soon as they become "
+    "available instead of waiting for the whole page to finish loading.";
+
 inline constexpr char kAutofillPruneSuggestionsName[] =
     "Autofill Prune Suggestions";
 inline constexpr char kAutofillPruneSuggestionsDescription[] =

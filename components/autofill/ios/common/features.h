@@ -61,6 +61,10 @@ BASE_DECLARE_FEATURE(kAutofillPaymentsSheetDetachInvalidatedListenersIos);
 // via the FormSuggestionController.
 BASE_DECLARE_FEATURE(kAutofillPaymentsSheetStateless);
 
+// Scans frames for forms as soon as they become available, instead of waiting
+// for the whole page, including subresources, to finish loading.
+BASE_DECLARE_FEATURE(kAutofillProcessFramesWhileLoadingIos);
+
 // Rejects form submission events if they lack user gesture.
 BASE_DECLARE_FEATURE(kAutofillRejectFormSubmissionsWithoutUserGesture);
 

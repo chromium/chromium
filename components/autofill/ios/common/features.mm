@@ -45,6 +45,9 @@ BASE_FEATURE(kAutofillPaymentsSheetDetachInvalidatedListenersIos,
 BASE_FEATURE(kAutofillPaymentsSheetStateless,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kAutofillProcessFramesWhileLoadingIos,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kAutofillRejectFormSubmissionsWithoutUserGesture,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
