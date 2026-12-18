@@ -1396,7 +1396,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="History.Embeddings.ScheduledJobStatus{PassagePriority}"
-    enum="ComputeEmbeddingsStatus" expires_after="2027-01-24">
+    enum="ComputeEmbeddingsStatus" expires_after="2027-06-12">
   <owner>mahmadi@chromium.org</owner>
   <owner>src/components/passage_embeddings/OWNERS</owner>
   <summary>
