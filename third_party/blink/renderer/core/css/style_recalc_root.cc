@@ -47,6 +47,29 @@ bool StyleRecalcRoot::IsDirty(const Node& node) const {
 
 namespace {
 
+bool IsSlotOnRecalcRootAncestorChain(const HTMLSlotElement& slot,
+                                     const ContainerNode& host) {
+  const Element* ancestor = &slot;
+  // `slot` is a potential parent of the style recalc root, but may also be in
+  // a display locked subtree below the host.
+  // We walk up to the host, if necessary, to figure out if we're in a locked
+  // subtree.
+  //
+  // 1. A recalc root needs to have ChildNeedsStyleRecalc() all the way up to
+  //    the root.
+  // 2. A recalc root cannot have an ancestor which is style-dirty
+  //    (NeedsStyleRecalc()), so early out for that.
+  // 3. If we reach a display lock, return.
+  while (ancestor && ancestor != &host) {
+    if (!ancestor->ChildNeedsStyleRecalc() || ancestor->NeedsStyleRecalc() ||
+        ancestor->ChildStyleRecalcBlockedByDisplayLock()) {
+      return false;
+    }
+    ancestor = ancestor->GetStyleRecalcParent();
+  }
+  return ancestor == &host;
+}
+
 // Returns a pair. The first element in the pair is a boolean representing
 // whether finding an ancestor succeeded. The second element in the pair is a
 // pointer to the ancestor.
@@ -67,9 +90,10 @@ std::pair<bool, Element*> FirstFlatTreeAncestorForChildDirty(
   // The child has already been removed, so we cannot look up its slot
   // assignment directly. Find the slot which was part of the ancestor chain
   // before the removal by checking the child-dirty bits. Since the recalc root
-  // was removed, there is at most one such child-dirty slot.
+  // was removed, there is at most one such child-dirty slot whose ancestor
+  // chain up to `parent` is not blocked by a display lock.
   for (const auto& slot : root->GetSlotAssignment().Slots()) {
-    if (slot->ChildNeedsStyleRecalc()) {
+    if (IsSlotOnRecalcRootAncestorChain(*slot, parent)) {
       return {true, slot};
     }
   }

@@ -456,6 +456,159 @@ TEST_F(NodeTest, UpdateChildDirtySlotAfterRemoval) {
   EXPECT_FALSE(GetDocument().GetStyleEngine().NeedsStyleRecalc());
 }
 
+TEST_F(NodeTest, UpdateChildDirtySlotAfterRemovalWithPreviousSlotInLock) {
+  // Earlier slot is inside a display-locked ancestor.
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <div id="host">
+      <template shadowrootmode="open">
+        <div id="lock"><slot id="s1"></slot></div>
+        <slot id="s2" name="b"></slot>
+      </template>
+      <div id="t"></div>
+      <div id="e" slot="b"></div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* host = GetElementById("host");
+  ShadowRoot* sr = host->GetShadowRoot();
+  Element* lock = sr->getElementById(AtomicString("lock"));
+  Element* s1 = sr->getElementById(AtomicString("s1"));
+  Element* s2 = sr->getElementById(AtomicString("s2"));
+  Element* t = GetElementById("t");
+  Element* e = GetElementById("e");
+
+  lock->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  UpdateAllLifecyclePhasesForTest();
+
+  t->SetInlineStyleProperty(CSSPropertyID::kColor, "green");
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(lock->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(GetStyleRecalcRoot());
+
+  e->SetInlineStyleProperty(CSSPropertyID::kColor, "red");
+  EXPECT_EQ(GetStyleRecalcRoot(), e);
+  EXPECT_TRUE(s2->ChildNeedsStyleRecalc());
+
+  // Removing #e must clear #s2 (not #s1 / #lock). Because #e had a layout
+  // object, #host becomes the new recalc root for whitespace reattachment.
+  e->remove();
+  EXPECT_EQ(GetStyleRecalcRoot(), host);
+  EXPECT_FALSE(s2->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(host->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(lock->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(t->NeedsStyleRecalc());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(lock->ChildNeedsStyleRecalc());
+
+  // Unlocking must apply the pending style change on #t.
+  lock->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(s1->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(lock->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(t->NeedsStyleRecalc());
+}
+
+TEST_F(NodeTest, UpdateChildDirtySlotAfterRemovalWithLockedPreviousSlot) {
+  // Earlier slot itself is display-locked.
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <div id="host">
+      <template shadowrootmode="open">
+        <slot id="s1" style="display: block"></slot>
+        <slot id="s2" name="b"></slot>
+      </template>
+      <div id="t"></div>
+      <div id="e" slot="b"></div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* host = GetElementById("host");
+  ShadowRoot* sr = host->GetShadowRoot();
+  Element* s1 = sr->getElementById(AtomicString("s1"));
+  Element* s2 = sr->getElementById(AtomicString("s2"));
+  Element* t = GetElementById("t");
+  Element* e = GetElementById("e");
+
+  s1->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  UpdateAllLifecyclePhasesForTest();
+
+  t->SetInlineStyleProperty(CSSPropertyID::kColor, "green");
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(GetStyleRecalcRoot());
+
+  e->SetInlineStyleProperty(CSSPropertyID::kColor, "red");
+  EXPECT_EQ(GetStyleRecalcRoot(), e);
+  EXPECT_TRUE(s2->ChildNeedsStyleRecalc());
+
+  e->remove();
+  EXPECT_EQ(GetStyleRecalcRoot(), host);
+  EXPECT_FALSE(s2->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(host->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(t->NeedsStyleRecalc());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+}
+
+TEST_F(NodeTest, UpdateChildDirtySlotAfterRemovalWithPreviousNestedSlotInLock) {
+  // Earlier slot is slotted into a display-locked nested shadow tree.
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <div id="host">
+      <template shadowrootmode="open">
+        <div id="nested_host">
+          <template shadowrootmode="open">
+            <div id="lock"><slot></slot></div>
+          </template>
+          <slot id="s1"></slot>
+        </div>
+        <slot id="s2" name="b"></slot>
+      </template>
+      <div id="t"></div>
+      <div id="e" slot="b"></div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* host = GetElementById("host");
+  ShadowRoot* sr = host->GetShadowRoot();
+  Element* nested_host = sr->getElementById(AtomicString("nested_host"));
+  Element* lock =
+      nested_host->GetShadowRoot()->getElementById(AtomicString("lock"));
+  Element* s1 = sr->getElementById(AtomicString("s1"));
+  Element* s2 = sr->getElementById(AtomicString("s2"));
+  Element* t = GetElementById("t");
+  Element* e = GetElementById("e");
+
+  lock->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  UpdateAllLifecyclePhasesForTest();
+
+  t->SetInlineStyleProperty(CSSPropertyID::kColor, "green");
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(lock->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(GetStyleRecalcRoot());
+
+  e->SetInlineStyleProperty(CSSPropertyID::kColor, "red");
+  EXPECT_EQ(GetStyleRecalcRoot(), e);
+  EXPECT_TRUE(s2->ChildNeedsStyleRecalc());
+
+  e->remove();
+  EXPECT_EQ(GetStyleRecalcRoot(), host);
+  EXPECT_FALSE(s2->ChildNeedsStyleRecalc());
+  EXPECT_FALSE(host->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(lock->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(t->NeedsStyleRecalc());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(s1->ChildNeedsStyleRecalc());
+  EXPECT_TRUE(lock->ChildNeedsStyleRecalc());
+}
+
 TEST_F(NodeTest, UpdateChildDirtyAfterSlotRemoval) {
   SetBodyContent(R"HTML(
     <div id="host"><span style="display:contents"></span></div>
