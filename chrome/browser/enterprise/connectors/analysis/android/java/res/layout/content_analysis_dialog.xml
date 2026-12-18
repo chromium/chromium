@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<!-- Content of the dialog shown while enterprise content analysis is pending,
+     and to show its result. Shows an indeterminate circular progress indicator
+     while pending alongside the message, plus an optional "Learn more" link
+     and an optional bypass justification section. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/dialog_padding_sides"
+    android:paddingTop="@dimen/dialog_padding_sides"
+    android:paddingBottom="8dp">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+    <com.google.android.material.progressindicator.CircularProgressIndicator
+        android:id="@+id/content_analysis_spinner"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="16dp"
+        android:importantForAccessibility="no"
+        android:indeterminate="true"
+        app:indicatorColor="@macro/default_icon_color_accent1"
+        app:indicatorSize="36dp"
+        app:trackThickness="4dp" />
+
+    <org.chromium.ui.widget.TextViewWithClickableSpans
+        android:id="@+id/content_analysis_message"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:accessibilityLiveRegion="polite"
+        android:textAppearance="@style/TextAppearance.TextMedium.Primary" />
+  </LinearLayout>
+
+  <TextView
+      android:id="@+id/content_analysis_learn_more"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:textAppearance="@style/TextAppearance.TextMedium.Link"
+      android:visibility="gone" />
+
+  <!-- The label text is set at runtime, hence ignoring LabelFor. -->
+  <TextView
+      android:id="@+id/content_analysis_justification_label"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="16dp"
+      android:labelFor="@+id/content_analysis_justification"
+      android:textAppearance="@style/TextAppearance.TextMedium.Primary"
+      android:visibility="gone"
+      tools:ignore="LabelFor" />
+
+  <EditText
+      android:id="@+id/content_analysis_justification"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:gravity="top|start"
+      android:importantForAutofill="no"
+      android:inputType="textMultiLine|textCapSentences"
+      android:minLines="3"
+      android:visibility="gone" />
+
+  <TextView
+      android:id="@+id/content_analysis_justification_length"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="4dp"
+      android:textAppearance="@style/TextAppearance.TextSmall.Secondary"
+      android:visibility="gone" />
+</LinearLayout>

@@ -26,6 +26,9 @@ class ContentAnalysisDelegateBase;
 class ContentAnalysisDialogDelegateBase {
  public:
   // Enum used to represent what the dialog is currently showing.
+  // GENERATED_JAVA_ENUM_PACKAGE: (
+  //   org.chromium.chrome.browser.enterprise.connectors.analysis)
+  // GENERATED_JAVA_CLASS_NAME_OVERRIDE: ContentAnalysisDialogState
   enum class State {
     // The dialog is shown with an explanation that the scan is being performed
     // and that the result is pending.
