@@ -3196,10 +3196,10 @@ IN_PROC_BROWSER_TEST_F(ConnectionAllowlistLoadingPredictorBrowserTest,
       net::NetworkAnonymizationKey::CreateSameSite(
           net::SchemefulSite(disallowed_url));
 
-  content::WebContentsAddedObserver popup_observer;
+  ui_test_utils::TabAddedWaiter popup_waiter(browser());
   ASSERT_TRUE(content::ExecJs(
       main_frame_rfh, content::JsReplace("window.open($1);", disallowed_url)));
-  content::WebContents* popup = popup_observer.GetWebContents();
+  content::WebContents* popup = popup_waiter.Wait();
   ASSERT_TRUE(popup);
   // The popup navigation is blocked by the Connection-Allowlist; wait for it to
   // finish so DidStartNavigation() (and any speculative preconnect it would
