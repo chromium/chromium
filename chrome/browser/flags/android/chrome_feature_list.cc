@@ -684,8 +684,10 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kMostVisitedTilesReselectLaxRef,
     &kMostVisitedTilesReselectLaxSchemeHost,
     &kNtpAuroraChangeButtonColor,
+    &kTouchToSearchCalloutIph,
     &kXplatSyncedSetupThemesObservationOnly,
     &language::kCctAutoTranslateAllowAllFirstParties,
+    &segmentation_platform::features::kAndroidAppIntegrationModuleShowThirdPartyCard,
 // go/keep-sorted end
 };
 
@@ -693,6 +695,8 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
 const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
 // go/keep-sorted start
     &features::kGlicNativeFreAndroidSkeletonTimeoutMs,
+    &kCCTGoogleBottomBarNoVariantHeightDp,
+    &kClampAutomotiveScalingMaxScalingPercentage,
     &kClankStartupLatencyInjectionAmountMs,
     &kNotificationTrampolineImmediateJobDurationMs,
     &kNotificationTrampolineLongJobDurationMs,
@@ -712,6 +716,10 @@ const std::array<const base::FeatureParam<double>*, 0> kDoubleParamsExposedToJav
 // Alphabetical:
 const base::FeatureParam<std::string>* const kStringParamsExposedToJava[] = {
 // go/keep-sorted start
+    &kCCTGoogleBottomBarButtonList,
+    &kCCTResizableForThirdPartiesAllowlistEntries,
+    &kCCTResizableForThirdPartiesDefaultPolicy,
+    &kCCTResizableForThirdPartiesDenylistEntries,
     &kSettingsIaReorganizationArm,
     &kUsePLinkInHelpHomepageContexts,
     &language::kCctAutoTranslatePackageNamesAllowlist,
@@ -1177,10 +1185,26 @@ BASE_FEATURE_PARAM(bool,
                    "change_button_color",
                    true);
 BASE_FEATURE_PARAM(bool,
+                   kTouchToSearchCalloutIph,
+                   &kTouchToSearchCallout,
+                   "iph",
+                   false);
+BASE_FEATURE_PARAM(bool,
                    kXplatSyncedSetupThemesObservationOnly,
                    &kXplatSyncedSetupThemes,
                    "observation_only",
                    false);
+// The height of the Google Bottom Bar in DP, when its variant is NO_VARIANT.
+BASE_FEATURE_PARAM(int,
+                   kCCTGoogleBottomBarNoVariantHeightDp,
+                   &kCCTGoogleBottomBar,
+                   "google_bottom_bar_no_variant_height_dp",
+                   64);
+BASE_FEATURE_PARAM(int,
+                   kClampAutomotiveScalingMaxScalingPercentage,
+                   &kClampAutomotiveScaling,
+                   "max_automotive_scaling_percentage",
+                   150);
 // The amount of latency to inject during Clank startup, in milliseconds.
 BASE_FEATURE_PARAM(int,
                    kClankStartupLatencyInjectionAmountMs,
@@ -1232,6 +1256,27 @@ BASE_FEATURE_PARAM(int,
                    &kTabWindowManagerReportIndicesMismatch,
                    "activity_creation_timestamp_diff_threshold_ms",
                    1000);
+// The order of the Google Bottom Bar buttons.
+BASE_FEATURE_PARAM(std::string,
+                   kCCTGoogleBottomBarButtonList,
+                   &kCCTGoogleBottomBar,
+                   "google_bottom_bar_button_list",
+                   "");
+BASE_FEATURE_PARAM(std::string,
+                   kCCTResizableForThirdPartiesAllowlistEntries,
+                   &kCCTResizableForThirdParties,
+                   "allowlist_entries",
+                   "");
+BASE_FEATURE_PARAM(std::string,
+                   kCCTResizableForThirdPartiesDefaultPolicy,
+                   &kCCTResizableForThirdParties,
+                   "default_policy",
+                   "use-denylist");
+BASE_FEATURE_PARAM(std::string,
+                   kCCTResizableForThirdPartiesDenylistEntries,
+                   &kCCTResizableForThirdParties,
+                   "denylist_entries",
+                   "");
 BASE_FEATURE_PARAM(std::string,
                    kSettingsIaReorganizationArm,
                    &kSettingsIaReorganization,

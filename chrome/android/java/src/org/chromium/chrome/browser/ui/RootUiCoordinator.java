@@ -97,6 +97,7 @@ import org.chromium.chrome.browser.findinpage.FindToolbarManager;
 import org.chromium.chrome.browser.findinpage.FindToolbarObserver;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.fullscreen.ImmersiveModeMetrics;
@@ -2077,7 +2078,7 @@ public class RootUiCoordinator
             // same as Back presses, so we intercept them here and send them to the
             // BackPressManager, but Views can override this for custom behavior. Escape key
             // presses that include modifier keys (e.g. Ctrl), are not sent to BackPressManager.
-            if (ChromeFeatureList.sKeyboardEscBackNavigation.isEnabled()
+            if (ChromeFeatures.KeyboardEscBackNavigation.isEnabled()
                     && Boolean.TRUE.equals(mBackPressManager.processEscapeKeyEvent())) {
                 return true;
             }

@@ -543,9 +543,9 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
     static boolean applyOverridesForAutomotive(Context baseContext, Configuration overrideConfig) {
         if (DeviceInfo.isAutomotive()) {
             // Potentially clamp scaling for automotive devices.
-            if (ChromeFeatureList.sClampAutomotiveScaling.isEnabled()) {
+            if (ChromeFeatures.ClampAutomotiveScaling.isEnabled()) {
                 float maxScalingFactor =
-                        ChromeFeatureList.sClampAutomotiveScalingMaxScalingPercentage.getValue()
+                        ChromeFeatures.ClampAutomotiveScalingMaxScalingPercentage.getValue()
                                 / 100.0f;
                 CommandLine.getInstance()
                         .appendSwitchWithValue(

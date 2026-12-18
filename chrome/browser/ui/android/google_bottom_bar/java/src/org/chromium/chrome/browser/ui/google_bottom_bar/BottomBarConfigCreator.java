@@ -19,6 +19,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.CustomButtonParams;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -325,14 +326,17 @@ public class BottomBarConfigCreator {
             @GoogleBottomBarVariantLayoutType int variantLayoutType) {
         return switch (variantLayoutType) {
             case DOUBLE_DECKER -> DOUBLE_DECKER_HEIGHT_DP;
-            case SINGLE_DECKER -> intentParams.getSingleDeckerHeightDp() > 0
-                    ? intentParams.getSingleDeckerHeightDp()
-                    : ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp
-                            .getValue();
+            case SINGLE_DECKER ->
+                    intentParams.getSingleDeckerHeightDp() > 0
+                            ? intentParams.getSingleDeckerHeightDp()
+                            : ChromeFeatureList
+                                    .sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp
+                                    .getValue();
             case SINGLE_DECKER_WITH_RIGHT_BUTTONS -> SINGLE_DECKER_WITH_RIGHT_BUTTONS_HEIGHT_DP;
-            default -> intentParams.getNoVariantHeightDp() > 0
-                    ? intentParams.getNoVariantHeightDp()
-                    : ChromeFeatureList.sCctGoogleBottomBarNoVariantHeightDp.getValue();
+            default ->
+                    intentParams.getNoVariantHeightDp() > 0
+                            ? intentParams.getNoVariantHeightDp()
+                            : ChromeFeatures.CCTGoogleBottomBarNoVariantHeightDp.getValue();
         };
     }
 
@@ -375,8 +379,7 @@ public class BottomBarConfigCreator {
         // otherwise fall back on encoded string provided in Finch param
         return intentParams.getEncodedButtonCount() != 0
                 ? intentParams.getEncodedButtonList()
-                : getEncodedListFromString(
-                        ChromeFeatureList.sCctGoogleBottomBarButtonList.getValue());
+                : getEncodedListFromString(ChromeFeatures.CCTGoogleBottomBarButtonList.getValue());
     }
 
     /**

@@ -410,7 +410,10 @@ BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxQuery);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxRef);
 BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxSchemeHost);
 BASE_DECLARE_FEATURE_PARAM(bool, kNtpAuroraChangeButtonColor);
+BASE_DECLARE_FEATURE_PARAM(bool, kTouchToSearchCalloutIph);
 BASE_DECLARE_FEATURE_PARAM(bool, kXplatSyncedSetupThemesObservationOnly);
+BASE_DECLARE_FEATURE_PARAM(int, kCCTGoogleBottomBarNoVariantHeightDp);
+BASE_DECLARE_FEATURE_PARAM(int, kClampAutomotiveScalingMaxScalingPercentage);
 BASE_DECLARE_FEATURE_PARAM(int, kClankStartupLatencyInjectionAmountMs);
 BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineImmediateJobDurationMs);
 BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineLongJobDurationMs);
@@ -424,8 +427,15 @@ BASE_DECLARE_FEATURE_PARAM(int,
 BASE_DECLARE_FEATURE_PARAM(
     int,
     kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs);
+BASE_DECLARE_FEATURE_PARAM(std::string, kCCTGoogleBottomBarButtonList);
 BASE_DECLARE_FEATURE_PARAM(std::string, kSettingsIaReorganizationArm);
 BASE_DECLARE_FEATURE_PARAM(std::string, kUsePLinkInHelpHomepageContexts);
+BASE_DECLARE_FEATURE_PARAM(std::string,
+                           kCCTResizableForThirdPartiesAllowlistEntries);
+BASE_DECLARE_FEATURE_PARAM(std::string,
+                           kCCTResizableForThirdPartiesDefaultPolicy);
+BASE_DECLARE_FEATURE_PARAM(std::string,
+                           kCCTResizableForThirdPartiesDenylistEntries);
 // go/keep-sorted end
 
 // For FeatureParam, Alphabetical:
@@ -570,11 +580,6 @@ inline constexpr base::FeatureParam<std::string>
         &kReadAloudAudioOverviews,
         "read_aloud_audio_overviews_supported_languages",
         /* default_value=*/"en");
-
-inline constexpr base::FeatureParam<bool> kTouchToSearchCalloutIph(
-    &kTouchToSearchCallout,
-    "iph",
-    /*default_value=*/false);
 
 inline constexpr base::FeatureParam<bool>
     kTouchToSearchCalloutSnippetAsSubtitle(&kTouchToSearchCallout,

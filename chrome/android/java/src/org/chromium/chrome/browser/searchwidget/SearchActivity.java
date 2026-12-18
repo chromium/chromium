@@ -54,6 +54,7 @@ import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.init.AsyncInitializationActivity;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
@@ -538,7 +539,7 @@ public class SearchActivity extends AsyncInitializationActivity
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (!ChromeFeatureList.sKeyboardEscBackNavigation.isEnabled()
+        if (!ChromeFeatures.KeyboardEscBackNavigation.isEnabled()
                 || !KeyNavigationUtil.isEscape(event)) {
             return super.dispatchKeyEvent(event);
         }

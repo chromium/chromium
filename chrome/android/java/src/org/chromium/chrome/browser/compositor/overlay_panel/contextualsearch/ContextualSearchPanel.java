@@ -41,6 +41,7 @@ import org.chromium.chrome.browser.contextualsearch.ContextualSearchUma;
 import org.chromium.chrome.browser.contextualsearch.ResolvedSearchTerm.CardTag;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 import org.chromium.chrome.browser.layouts.scene_layer.SceneOverlayLayer;
 import org.chromium.chrome.browser.overlay_panel.PanelState;
@@ -1104,7 +1105,7 @@ public class ContextualSearchPanel extends OverlayPanel implements SideUiObserve
     }
 
     private void updateTouchToSearchIph() {
-        if (!ChromeFeatureList.sTouchToSearchCalloutIph.getValue()) {
+        if (!ChromeFeatures.TouchToSearchCalloutIph.getValue()) {
             return;
         }
 

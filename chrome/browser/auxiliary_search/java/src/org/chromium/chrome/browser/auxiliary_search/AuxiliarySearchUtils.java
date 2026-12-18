@@ -16,6 +16,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.auxiliary_search.AuxiliarySearchGroupProto.AuxiliarySearchEntry;
 import org.chromium.chrome.browser.auxiliary_search.AuxiliarySearchProvider.MetaDataVersion;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.tab.Tab;
@@ -28,10 +29,6 @@ import java.io.File;
 public class AuxiliarySearchUtils {
     @VisibleForTesting static final String TAB_DONATE_FILE_NAME = "tabs_donate";
     @VisibleForTesting static final int CURRENT_SCHEMA_VERSION = 1;
-
-    @VisibleForTesting
-    static final BooleanCachedFeatureParam SHOW_THIRD_PARTY_CARD =
-            ChromeFeatureList.sAndroidAppIntegrationModuleShowThirdPartyCard;
 
     @VisibleForTesting
     static final BooleanCachedFeatureParam MULTI_DATA_SOURCE_SKIP_SCHEMA_CHECK =
@@ -81,7 +78,7 @@ public class AuxiliarySearchUtils {
     /** Returns whether the sharing Tabs settings is enabled by default. */
     public static boolean isShareTabsWithOsDefaultEnabled() {
         return AuxiliarySearchUtils.MULTI_DATA_SOURCE_SKIP_DEVICE_CHECK.getValue()
-                ? !AuxiliarySearchUtils.SHOW_THIRD_PARTY_CARD.getValue()
+                ? !ChromeFeatures.AndroidAppIntegrationModuleShowThirdPartyCard.getValue()
                 : AuxiliarySearchControllerFactory.getInstance().isSettingDefaultEnabledByOs();
     }
 

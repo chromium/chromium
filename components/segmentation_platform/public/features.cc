@@ -5,6 +5,7 @@
 #include "components/segmentation_platform/public/features.h"
 
 #include "base/feature_list.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/strings/strcat.h"
 #include "build/build_config.h"
 #include "components/segmentation_platform/embedder/home_modules/constants.h"
@@ -162,6 +163,12 @@ constexpr base::FeatureParam<bool> kMaxAuxiliarySearchForceShow{
 constexpr base::FeatureParam<int> kMaxAuxiliarySearchCardImpressions{
     &kAndroidAppIntegrationModule, "max_auxiliary_search_card_impressions",
     /*default_value=*/3};
+
+BASE_FEATURE_PARAM(bool,
+                   kAndroidAppIntegrationModuleShowThirdPartyCard,
+                   &kAndroidAppIntegrationModule,
+                   "show_third_party_card",
+                   false);
 
 BASE_FEATURE(kSegmentationPlatformFedCmUser,
 #if BUILDFLAG(IS_ANDROID)

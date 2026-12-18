@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.crash.ChromePureJavaExceptionReporter;
 import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -928,7 +929,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         }
         // Track duplicate tab ids, and don't restore tab ids which already exist in the tab model.
         int tabId = tabToRestore.id;
-        if (ChromeFeatureList.sAndroidTabDeclutterDedupeTabIdsKillSwitch.isEnabled()
+        if (ChromeFeatures.AndroidTabDeclutterDedupeTabIdsKillSwitch.isEnabled()
                 && mSeenTabIds.contains(tabId)) {
             mDuplicateTabIdsSeen++;
             return;
@@ -1477,7 +1478,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
                 && !mTabModelSelector.isTabStateInitialized()) {
             return;
         }
-        if (ChromeFeatureList.sAndroidTabSkipSaveTabsKillswitch.isEnabled()
+        if (ChromeFeatures.AndroidTabSkipSaveTabsKillswitch.isEnabled()
                 && mMetadataSaveMode != MetadataSaveMode.SAVING_ALLOWED) {
             if (mMetadataSaveMode == MetadataSaveMode.PAUSED_AND_CLEAN) {
                 mMetadataSaveMode = MetadataSaveMode.PAUSED_AND_DIRTY;
@@ -1800,7 +1801,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
                     mTabModelSelector.getModel(true).getCount());
 
             // If there were any duplicate tab ids seen, then force a write to overwrite tab ids.
-            if (ChromeFeatureList.sAndroidTabDeclutterDedupeTabIdsKillSwitch.isEnabled()
+            if (ChromeFeatures.AndroidTabDeclutterDedupeTabIdsKillSwitch.isEnabled()
                     && mDuplicateTabIdsSeen > 0) {
                 recordDuplicateTabIdMetrics();
                 saveState();

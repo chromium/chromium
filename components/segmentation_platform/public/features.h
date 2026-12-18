@@ -123,6 +123,8 @@ extern const base::FeatureParam<bool> kSegmentationSurveyInternalsPage;
 BASE_DECLARE_FEATURE(kAndroidAppIntegrationModule);
 extern const base::FeatureParam<bool> kMaxAuxiliarySearchForceShow;
 extern const base::FeatureParam<int> kMaxAuxiliarySearchCardImpressions;
+BASE_DECLARE_FEATURE_PARAM(bool,
+                           kAndroidAppIntegrationModuleShowThirdPartyCard);
 
 // Feature flag for enabling FedCM user segment.
 BASE_DECLARE_FEATURE(kSegmentationPlatformFedCmUser);

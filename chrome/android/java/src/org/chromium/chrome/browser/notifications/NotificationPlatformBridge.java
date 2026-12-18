@@ -47,6 +47,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browserservices.TrustedWebActivityClient;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.notifications.NotificationContentDetectionManager.SuspiciousNotificationWarningInteractions;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker.SystemNotificationLifecycleEvent;
@@ -1001,7 +1002,7 @@ public class NotificationPlatformBridge {
 
         // If this is an "Always allow" confirmation notification, append the report button. Remove
         // the entry from the `sAlwaysAllowNotificationsMap`, since it is no longer needed.
-        if (ChromeFeatureList.sReportNotificationContentDetectionData.isEnabled()
+        if (ChromeFeatures.ReportNotificationContentDetectionData.isEnabled()
                 && skipUAButtons
                 && NotificationContentDetectionManager.sAlwaysAllowNotificationsMap.containsKey(
                         identifyingAttributes.origin)) {
@@ -1014,7 +1015,7 @@ public class NotificationPlatformBridge {
 
         // If reporting is enabled and the user is being shown the notification rather than a
         // warning, reporting as spam should be allowed on unsubscribe.
-        if (ChromeFeatureList.sReportNotificationContentDetectionData.isEnabled()
+        if (ChromeFeatures.ReportNotificationContentDetectionData.isEnabled()
                 && !shouldTreatNotificationAsSuspicious) {
             Bundle extras = new Bundle();
             extras.putBoolean(
@@ -1229,7 +1230,7 @@ public class NotificationPlatformBridge {
         LibraryLoader.getInstance().ensureInitialized();
         String notificationTitle;
         String notificationBody;
-        if (ChromeFeatureList.sReportNotificationContentDetectionData.isEnabled()) {
+        if (ChromeFeatures.ReportNotificationContentDetectionData.isEnabled()) {
             notificationTitle =
                     res.getString(R.string.notification_provisionally_unsubscribed_title_new);
         } else {
@@ -1272,7 +1273,7 @@ public class NotificationPlatformBridge {
         // just not using NotificationBuilderBase.
         notificationBuilder.setSuppressShowingLargeIcon(true);
         notificationBuilder.setTimeoutAfter(
-                ChromeFeatureList.sReportNotificationContentDetectionData.isEnabled()
+                ChromeFeatures.ReportNotificationContentDetectionData.isEnabled()
                         ? NEW_PROVISIONAL_UNSUBSCRIBE_DURATION_MS
                         : PROVISIONAL_UNSUBSCRIBE_DURATION_MS);
         notificationBuilder.setExtras(extras);

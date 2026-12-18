@@ -14,7 +14,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.auxiliary_search.AuxiliarySearchControllerFactory;
 import org.chromium.chrome.browser.auxiliary_search.AuxiliarySearchDonationServiceUtils;
 import org.chromium.chrome.browser.auxiliary_search.R;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleProvider;
 import org.chromium.chrome.browser.magic_stack.ModuleProviderBuilder;
@@ -62,7 +62,7 @@ public class AuxiliarySearchModuleBuilder implements ModuleProviderBuilder {
 
     @Override
     public boolean isEligible(Profile profile) {
-        if (!ChromeFeatureList.sAndroidAppIntegrationModule.isEnabled()) {
+        if (!ChromeFeatures.AndroidAppIntegrationModule.isEnabled()) {
             return false;
         }
         return AuxiliarySearchDonationServiceUtils.isBrowsingDataDonationEnabled()

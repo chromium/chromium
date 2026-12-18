@@ -16,6 +16,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.compositor.overlay_panel.OverlayPanelInflater;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.ui.resources.dynamics.DynamicResourceLoader;
 
 /** Controls the callout (e.g. "Latest results") shown in the {@link ContextualSearchBarControl}. */
@@ -67,7 +68,7 @@ public class ContextualSearchCalloutControl extends OverlayPanelInflater {
         // The callout icon feature is only enabled when IPH is disabled.
         boolean isCalloutIconFeatureEnabled =
                 ChromeFeatureList.isEnabled(ChromeFeatureList.TOUCH_TO_SEARCH_CALLOUT)
-                        && !ChromeFeatureList.sTouchToSearchCalloutIph.getValue();
+                        && !ChromeFeatures.TouchToSearchCalloutIph.getValue();
         // Pre-inflate so that the contextual search text padding is adjusted to the callout width.
         if (isCalloutIconFeatureEnabled) {
             inflate();

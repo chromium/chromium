@@ -20,6 +20,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxy;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxy.StatusBarNotificationProxy;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
@@ -148,7 +149,7 @@ public class NotificationContentDetectionManager {
                                                     mNotificationOrigin,
                                                     SchemeDisplay.OMIT_HTTP_AND_HTTPS)))
                             .setSmallIconId(
-                                    ChromeFeatureList.sReportNotificationContentDetectionData
+                                    ChromeFeatures.ReportNotificationContentDetectionData
                                                     .isEnabled()
                                             ? R.drawable.ic_warning_red_24dp
                                             : R.drawable.report_octagon)
@@ -169,7 +170,7 @@ public class NotificationContentDetectionManager {
                                     UrlFormatter.formatUrlForSecurityDisplay(
                                             mNotificationOrigin,
                                             SchemeDisplay.OMIT_HTTP_AND_HTTPS));
-            if (ChromeFeatureList.sReportNotificationContentDetectionData.isEnabled()) {
+            if (ChromeFeatures.ReportNotificationContentDetectionData.isEnabled()) {
                 // Don't show default icon on warning notification.
                 notificationBuilder.setSuppressShowingLargeIcon(true);
             }
@@ -542,7 +543,7 @@ public class NotificationContentDetectionManager {
     }
 
     static boolean shouldAllowReportingSpam(Bundle extras) {
-        if (ChromeFeatureList.sReportNotificationContentDetectionData.isEnabled()
+        if (ChromeFeatures.ReportNotificationContentDetectionData.isEnabled()
                 && extras.containsKey(
                         NotificationConstants
                                 .EXTRA_ALLOW_REPORTING_AS_SPAM_IS_NOTIFICATION_WARNED)) {

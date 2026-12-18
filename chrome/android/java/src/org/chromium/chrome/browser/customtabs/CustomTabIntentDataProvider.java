@@ -409,7 +409,7 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
     private static @Px int getInitialActivityHeight(
             boolean isTrustedIntent, @Px int initialActivityHeight, @Nullable String packageName) {
         boolean enabledDueToThirdParty =
-                ChromeFeatureList.sCctResizableForThirdParties.isEnabled()
+                ChromeFeatures.CCTResizableForThirdParties.isEnabled()
                         && isAllowedThirdParty(packageName);
         return (isTrustedIntent || enabledDueToThirdParty) ? initialActivityHeight : 0;
     }
@@ -1912,16 +1912,15 @@ public class CustomTabIntentDataProvider extends BrowserServicesIntentDataProvid
 
     static boolean isAllowedThirdParty(@Nullable String packageName) {
         if (packageName == null) return false;
-        String defaultPolicy =
-                ChromeFeatureList.sCctResizableForThirdPartiesDefaultPolicy.getValue();
+        String defaultPolicy = ChromeFeatures.CCTResizableForThirdPartiesDefaultPolicy.getValue();
         if (defaultPolicy.equals(DEFAULT_POLICY_USE_ALLOWLIST)) {
             return isPackageNameInList(
                     packageName,
-                    ChromeFeatureList.sCctResizableForThirdPartiesAllowlistEntries.getValue());
+                    ChromeFeatures.CCTResizableForThirdPartiesAllowlistEntries.getValue());
         } else if (defaultPolicy.equals(DEFAULT_POLICY_USE_DENYLIST)) {
             return !isPackageNameInList(
                     packageName,
-                    ChromeFeatureList.sCctResizableForThirdPartiesDenylistEntries.getValue());
+                    ChromeFeatures.CCTResizableForThirdPartiesDenylistEntries.getValue());
         }
         assert false : "We can't get here since the default policy is use denylist.";
         return false;

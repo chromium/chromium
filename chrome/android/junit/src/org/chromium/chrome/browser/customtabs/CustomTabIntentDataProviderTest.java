@@ -918,7 +918,7 @@ public class CustomTabIntentDataProviderTest {
     @Test
     @EnableFeatures(ChromeFeatureList.CCT_RESIZABLE_FOR_THIRD_PARTIES)
     public void isAllowedThirdParty_noDefaultPolicy() {
-        ChromeFeatureList.sCctResizableForThirdPartiesDenylistEntries.setForTesting(
+        ChromeFeatures.CCTResizableForThirdPartiesDenylistEntries.setValueForTesting(
                 "com.dc.joker|com.marvel.thanos");
         // If no default-policy is present, it defaults to use-denylist.
         assertFalse(
@@ -938,8 +938,8 @@ public class CustomTabIntentDataProviderTest {
                     + ":default_policy/use-denylist"
                     + "/denylist_entries/com.dc.joker|com.marvel.thanos")
     public void isAllowedThirdParty_denylist() {
-        ChromeFeatureList.sCctResizableForThirdPartiesDefaultPolicy.setForTesting("use-denylist");
-        ChromeFeatureList.sCctResizableForThirdPartiesDenylistEntries.setForTesting(
+        ChromeFeatures.CCTResizableForThirdPartiesDefaultPolicy.setValueForTesting("use-denylist");
+        ChromeFeatures.CCTResizableForThirdPartiesDenylistEntries.setValueForTesting(
                 "com.dc.joker|com.marvel.thanos");
         assertFalse(
                 "Entry in denylist should be rejected",
@@ -958,8 +958,8 @@ public class CustomTabIntentDataProviderTest {
                     + ":default_policy/use-allowlist"
                     + "/allowlist_entries/com.pixar.woody|com.disney.ariel")
     public void isAllowedThirdParty_allowlist() {
-        ChromeFeatureList.sCctResizableForThirdPartiesDefaultPolicy.setForTesting("use-allowlist");
-        ChromeFeatureList.sCctResizableForThirdPartiesAllowlistEntries.setForTesting(
+        ChromeFeatures.CCTResizableForThirdPartiesDefaultPolicy.setValueForTesting("use-allowlist");
+        ChromeFeatures.CCTResizableForThirdPartiesAllowlistEntries.setValueForTesting(
                 "com.pixar.woody|com.disney.ariel");
         assertTrue(
                 "Entry in allowlist should be accepted",
@@ -1024,7 +1024,7 @@ public class CustomTabIntentDataProviderTest {
         when(connection.getClientPackageNameForSession(any())).thenReturn("com.dc.joker");
         CustomTabsConnection.setInstanceForTesting(connection);
         var dataProvider = new CustomTabIntentDataProvider(intent, mContext, COLOR_SCHEME_LIGHT);
-        ChromeFeatureList.sCctResizableForThirdPartiesDenylistEntries.setForTesting(
+        ChromeFeatures.CCTResizableForThirdPartiesDenylistEntries.setValueForTesting(
                 "com.dc.joker|com.marvel.thanos");
         assertEquals("Width should be 0", 0, dataProvider.getInitialActivityWidth());
     }

@@ -13,7 +13,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.flags.ChromeFeatureList.sCctGoogleBottomBarNoVariantHeightDp;
 import static org.chromium.chrome.browser.flags.ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsGoogleDseCheckEnabled;
 import static org.chromium.chrome.browser.flags.ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsSingleDeckerHeightDp;
 import static org.chromium.chrome.browser.flags.ChromeFeatureList.sCctGoogleBottomBarVariantLayoutsVariantLayout;
@@ -52,6 +51,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.browserservices.intents.CustomButtonParams;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -88,6 +88,8 @@ public class BottomBarConfigCreatorTest {
         mActivityScenarioRule.getScenario().onActivity(activity -> mContext = activity);
         mConfigCreator = new BottomBarConfigCreator(mContext);
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
+        // Clear the button list set by the field trial testing config, which no test relies on.
+        ChromeFeatures.CCTGoogleBottomBarButtonList.setValueForTesting("");
     }
 
     @After
@@ -562,14 +564,12 @@ public class BottomBarConfigCreatorTest {
 
         BottomBarConfig bottomBarConfig = mConfigCreator.create(params, List.of());
 
-        assertEquals(
-                ChromeFeatureList.sCctGoogleBottomBarNoVariantHeightDp.getDefaultValue(),
-                bottomBarConfig.getHeightDp());
+        assertEquals(64, bottomBarConfig.getHeightDp());
     }
 
     @Test
     public void create_noVariant_heightSpecifiedByFinch_hasFinchHeight() {
-        sCctGoogleBottomBarNoVariantHeightDp.setForTesting(123);
+        ChromeFeatures.CCTGoogleBottomBarNoVariantHeightDp.setValueForTesting(123);
         GoogleBottomBarIntentParams params =
                 GoogleBottomBarIntentParams.newBuilder()
                         .setVariantLayoutType(VariantLayoutType.NO_VARIANT)
@@ -595,7 +595,7 @@ public class BottomBarConfigCreatorTest {
 
     @Test
     public void create_noVariant_heightSpecifiedByFinchAndIntent_hasIntentHeight() {
-        sCctGoogleBottomBarNoVariantHeightDp.setForTesting(123);
+        ChromeFeatures.CCTGoogleBottomBarNoVariantHeightDp.setValueForTesting(123);
         GoogleBottomBarIntentParams params =
                 GoogleBottomBarIntentParams.newBuilder()
                         .setVariantLayoutType(VariantLayoutType.NO_VARIANT)
@@ -923,9 +923,7 @@ public class BottomBarConfigCreatorTest {
                 assertEquals(2, config.getButtonList().size());
                 assertEquals(SAVE, config.getButtonList().get(0).getId());
                 assertEquals(SHARE, config.getButtonList().get(1).getId());
-                assertEquals(
-                        ChromeFeatureList.sCctGoogleBottomBarNoVariantHeightDp.getDefaultValue(),
-                        config.getHeightDp());
+                assertEquals(64, config.getHeightDp());
             }
             case DOUBLE_DECKER -> {
                 assertEquals(2, config.getButtonList().size());

@@ -11,7 +11,7 @@ import android.view.View;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.CustomButtonParams;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.Tab;
@@ -31,7 +31,7 @@ public class GoogleBottomBarCoordinator {
 
     /** Returns true if GoogleBottomBar is enabled in the feature flag. */
     public static boolean isFeatureEnabled() {
-        return ChromeFeatureList.sCctGoogleBottomBar.isEnabled();
+        return ChromeFeatures.CCTGoogleBottomBar.isEnabled();
     }
 
     /** Returns true if the id of the custom button param is supported. */
