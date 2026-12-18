@@ -2803,7 +2803,13 @@ void AXTree::UpdateReverseRelations(AXNode* node,
   }
 
   if (old_tree_id) {
-    child_tree_id_reverse_map_[*old_tree_id].erase(id);
+    if (auto it = child_tree_id_reverse_map_.find(*old_tree_id);
+        it != child_tree_id_reverse_map_.end()) {
+      it->second.erase(id);
+      if (it->second.empty()) {
+        child_tree_id_reverse_map_.erase(it);
+      }
+    }
   }
   if (new_tree_id) {
     child_tree_id_reverse_map_[*new_tree_id].insert(id);

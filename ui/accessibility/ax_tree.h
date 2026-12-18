@@ -250,6 +250,12 @@ class AX_EXPORT AXTree {
   // Get all of the child tree IDs referenced by any node in this tree.
   const std::set<AXTreeID> GetAllChildTreeIds() const;
 
+  // Map from each referenced child tree ID to its host node ID(s).
+  const std::map<AXTreeID, std::set<AXNodeID>>& child_tree_id_reverse_map()
+      const {
+    return child_tree_id_reverse_map_;
+  }
+
   // The nodes that could be ignored and host a child tree. Such a node is
   // transparent, and the root of the tree that it hosts takes its place among
   // the unignored nodes that cross the tree boundary.

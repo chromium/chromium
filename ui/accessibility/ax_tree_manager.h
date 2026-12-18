@@ -174,14 +174,13 @@ class AX_EXPORT AXTreeManager : public AXTreeObserver {
 
   static void SetLastFocusedNode(AXNode* node);
 
-  // Add parent connection if missing (!connected_to_parent_tree_node_). If the
-  // root's parent is in another accessibility tree but it wasn't previously
-  // connected, post the proper notifications on the parent.
-  void EnsureParentConnectionIfNotRootManager();
+  // Attempts to connect this tree upward to its host node in the parent tree
+  // (or clears `connected_to_parent_tree_node_` if the host node disappeared).
+  void AttemptParentTreeConnection();
 
-  // Refreshes a parent node in a parent tree when it needs to be informed that
-  // this tree is ready or being destroyed.
-  void ParentConnectionChanged(AXNode* parent);
+  // Notifies `parent_host` in the parent tree that its child tree connection
+  // changed (connected or disconnected).
+  void NotifyParentHostOfConnectionChange(AXNode& parent_host);
 
   // Inheriting classes should override this method to update the `parent`
   // attributes accordingly when the parent connection changes.

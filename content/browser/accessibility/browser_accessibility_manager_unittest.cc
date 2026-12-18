@@ -7,10 +7,18 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
+#include <array>
+#include <initializer_list>
+#include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
+#include "base/memory/ptr_util.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -145,6 +153,151 @@ class RecordingAXPlatformTreeManagerDelegate
  private:
   std::optional<ui::AXActionData> last_action_data_;
 };
+
+class ConfigurableDelegate : public ui::TestAXPlatformTreeManagerDelegate {
+ public:
+  bool CanFireAccessibilityEvents() const override { return can_fire_events_; }
+  bool AccessibilityViewHasFocus() override { return has_focus_; }
+
+  bool can_fire_events_ = true;
+  bool has_focus_ = false;
+};
+
+class TestBrowserAccessibility : public ui::BrowserAccessibility {
+ public:
+  explicit TestBrowserAccessibility(ui::AXNode* node)
+      : ui::BrowserAccessibility(node) {}
+};
+
+class RecordingSourceEventBrowserAccessibilityManager
+    : public ui::BrowserAccessibilityManager {
+ public:
+  static std::unique_ptr<RecordingSourceEventBrowserAccessibilityManager>
+  Create(const ui::AXTreeUpdate& initial_tree,
+         ui::AXNodeIdDelegate& node_id_delegate,
+         ui::AXPlatformTreeManagerDelegate* delegate) {
+    auto manager =
+        base::WrapUnique(new RecordingSourceEventBrowserAccessibilityManager(
+            node_id_delegate, delegate));
+    manager->Initialize(initial_tree);
+    return manager;
+  }
+
+  ~RecordingSourceEventBrowserAccessibilityManager() override = default;
+
+  void FireSourceEvent(ax::mojom::Event event_type,
+                       ui::BrowserAccessibility* node,
+                       int action_request_id) override {
+    source_events_.push_back(event_type);
+    ui::BrowserAccessibilityManager::FireSourceEvent(event_type, node,
+                                                     action_request_id);
+    if (on_source_event_) {
+      on_source_event_.Run(event_type);
+    }
+  }
+
+  void FireFocusEvent(ui::AXNode* node) override {
+    ++focus_event_count_;
+    ui::BrowserAccessibilityManager::FireFocusEvent(node);
+  }
+
+  void SetOnSourceEventCallback(
+      base::RepeatingCallback<void(ax::mojom::Event)> callback) {
+    on_source_event_ = std::move(callback);
+  }
+
+  size_t CountSourceEvent(ax::mojom::Event event_type) const {
+    return static_cast<size_t>(std::ranges::count(source_events_, event_type));
+  }
+  const std::vector<ax::mojom::Event>& source_events() const {
+    return source_events_;
+  }
+  size_t focus_event_count() const { return focus_event_count_; }
+
+ protected:
+  std::unique_ptr<ui::BrowserAccessibility> CreateBrowserAccessibility(
+      ui::AXNode* node) override {
+    return std::make_unique<TestBrowserAccessibility>(node);
+  }
+
+ private:
+  RecordingSourceEventBrowserAccessibilityManager(
+      ui::AXNodeIdDelegate& node_id_delegate,
+      ui::AXPlatformTreeManagerDelegate* delegate)
+      : ui::BrowserAccessibilityManager(node_id_delegate, delegate) {}
+
+  std::vector<ax::mojom::Event> source_events_;
+  size_t focus_event_count_ = 0;
+  base::RepeatingCallback<void(ax::mojom::Event)> on_source_event_;
+};
+
+ui::AXTreeUpdate MakeDocWithIframes(
+    size_t iframe_count,
+    ui::AXTreeID parent_tree_id = ui::AXTreeIDUnknown()) {
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  std::vector<ui::AXNodeData> nodes;
+  nodes.reserve(1 + iframe_count);
+  for (size_t i = 0; i < iframe_count; ++i) {
+    root.child_ids.push_back(static_cast<ui::AXNodeID>(2 + i));
+  }
+  nodes.push_back(std::move(root));
+  for (size_t i = 0; i < iframe_count; ++i) {
+    ui::AXNodeData iframe;
+    iframe.id = static_cast<ui::AXNodeID>(2 + i);
+    iframe.role = ax::mojom::Role::kIframe;
+    nodes.push_back(std::move(iframe));
+  }
+  ui::AXTreeUpdate update;
+  update.root_id = 1;
+  update.has_tree_data = true;
+  update.tree_data.tree_id = ui::AXTreeID::CreateNewAXTreeID();
+  update.tree_data.parent_tree_id = parent_tree_id;
+  update.nodes = std::move(nodes);
+  return update;
+}
+
+void ExposeChildTrees(
+    ui::BrowserAccessibilityManager& parent,
+    std::initializer_list<std::pair<ui::AXNodeID, ui::AXTreeID>> links) {
+  ui::AXTreeUpdate update;
+  for (const auto& [host_id, child_tree_id] : links) {
+    ui::AXNodeData host;
+    host.id = host_id;
+    host.role = ax::mojom::Role::kIframe;
+    host.AddChildTreeId(child_tree_id);
+    update.nodes.push_back(std::move(host));
+  }
+  ui::AXUpdatesAndEvents bundle;
+  bundle.ax_tree_id = parent.GetTreeID();
+  bundle.updates.push_back(std::move(update));
+  ASSERT_TRUE(parent.OnAccessibilityEvents(bundle));
+}
+
+void ExposeChildTree(ui::BrowserAccessibilityManager& parent,
+                     ui::AXNodeID host_id,
+                     const ui::AXTreeID& child_tree_id) {
+  ExposeChildTrees(parent, {{host_id, child_tree_id}});
+}
+
+void SendTreeEvents(ui::BrowserAccessibilityManager& manager,
+                    std::initializer_list<ax::mojom::Event> events,
+                    bool set_loaded = false) {
+  ui::AXUpdatesAndEvents bundle;
+  bundle.ax_tree_id = manager.GetTreeID();
+  if (set_loaded) {
+    ui::AXTreeUpdate update;
+    update.has_tree_data = true;
+    update.tree_data = manager.GetTreeData();
+    update.tree_data.loaded = true;
+    bundle.updates.push_back(std::move(update));
+  }
+  for (ax::mojom::Event event : events) {
+    bundle.events.emplace_back(1, event);
+  }
+  ASSERT_TRUE(manager.OnAccessibilityEvents(bundle));
+}
 
 }  // anonymous namespace
 
@@ -2685,6 +2838,727 @@ TEST_F(BrowserAccessibilityManagerTest,
   EXPECT_EQ(nullptr, child_manager->GetManagerForRootFrame());
   EXPECT_EQ(nullptr,
             child_manager->GetParentNodeFromParentTreeAsBrowserAccessibility());
+}
+
+// Exhaustively tests all 5! = 120 arrival orderings of a 3-level tree
+// (root -> mid -> leaf) across the Cartesian product of root activation state,
+// mid frame mode (web loading / web loaded / ViewsAX), and leaf event batch
+// (kLoadComplete only, kLoadStart + kLoadComplete, kLoadStart only, and
+// tree_data.loaded without kLoadComplete such as about:blank or PDF).
+TEST_F(BrowserAccessibilityManagerTest,
+       ExhaustiveThreeLevelTreeConnectionPermutations) {
+  enum class MidMode { kWebLoading, kWebLoaded, kViewsAX };
+  enum class LeafBatch {
+    kLoadCompleteOnly,
+    kLoadStartAndComplete,
+    kLoadStartOnly,
+    kLoadedWithoutEvent,
+  };
+
+  for (bool page_initially_blocked : {false, true}) {
+    for (MidMode mid_mode :
+         {MidMode::kWebLoading, MidMode::kWebLoaded, MidMode::kViewsAX}) {
+      for (LeafBatch leaf_batch :
+           {LeafBatch::kLoadCompleteOnly, LeafBatch::kLoadStartAndComplete,
+            LeafBatch::kLoadStartOnly, LeafBatch::kLoadedWithoutEvent}) {
+        std::array<size_t, 5> perm = {0, 1, 2, 3, 4};
+        do {
+          SCOPED_TRACE(testing::Message()
+                       << "page_blocked=" << page_initially_blocked
+                       << " mid_mode=" << static_cast<int>(mid_mode)
+                       << " leaf_batch=" << static_cast<int>(leaf_batch)
+                       << " perm=[" << perm[0] << "," << perm[1] << ","
+                       << perm[2] << "," << perm[3] << "," << perm[4] << "]");
+          ConfigurableDelegate root_delegate;
+          root_delegate.is_root_frame_ = true;
+          root_delegate.can_fire_events_ = !page_initially_blocked;
+
+          ConfigurableDelegate mid_delegate;
+          mid_delegate.is_root_frame_ = false;
+          mid_delegate.is_web_content_source_ = (mid_mode != MidMode::kViewsAX);
+          mid_delegate.can_fire_events_ = !page_initially_blocked;
+
+          ConfigurableDelegate leaf_delegate;
+          leaf_delegate.is_root_frame_ = false;
+          leaf_delegate.can_fire_events_ = !page_initially_blocked;
+
+          bool root_saw_children_changed = false;
+          bool mid_saw_children_changed = false;
+          auto root_mgr =
+              RecordingSourceEventBrowserAccessibilityManager::Create(
+                  MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+                  &root_delegate);
+          auto mid_mgr =
+              RecordingSourceEventBrowserAccessibilityManager::Create(
+                  MakeDocWithIframes(/*iframe_count=*/1, root_mgr->GetTreeID()),
+                  node_id_delegate_, &mid_delegate);
+          auto leaf_mgr =
+              RecordingSourceEventBrowserAccessibilityManager::Create(
+                  MakeDocWithIframes(/*iframe_count=*/0, mid_mgr->GetTreeID()),
+                  node_id_delegate_, &leaf_delegate);
+
+          root_mgr->SetGeneratedEventCallbackForTesting(
+              base::BindLambdaForTesting([&](ui::BrowserAccessibilityManager*,
+                                             ui::AXEventGenerator::Event type,
+                                             ui::AXNodeID id) {
+                if (type == ui::AXEventGenerator::Event::CHILDREN_CHANGED &&
+                    id == 2) {
+                  root_saw_children_changed = true;
+                }
+              }));
+          mid_mgr->SetGeneratedEventCallbackForTesting(
+              base::BindLambdaForTesting([&](ui::BrowserAccessibilityManager*,
+                                             ui::AXEventGenerator::Event type,
+                                             ui::AXNodeID id) {
+                if (type == ui::AXEventGenerator::Event::CHILDREN_CHANGED &&
+                    id == 2) {
+                  mid_saw_children_changed = true;
+                }
+              }));
+
+          std::array<bool, 5> done = {};
+          for (size_t step : perm) {
+            SCOPED_TRACE(testing::Message() << "step=" << step);
+            switch (step) {
+              case 0:  // Page becomes able to fire events (root update only).
+                root_delegate.can_fire_events_ = true;
+                mid_delegate.can_fire_events_ = true;
+                leaf_delegate.can_fire_events_ = true;
+                SendTreeEvents(*root_mgr, {});
+                break;
+              case 1:  // Root exposes mid's kChildTreeId.
+                ExposeChildTree(*root_mgr, 2, mid_mgr->GetTreeID());
+                break;
+              case 2:  // Mid exposes leaf's kChildTreeId.
+                ExposeChildTree(*mid_mgr, 2, leaf_mgr->GetTreeID());
+                break;
+              case 3:  // Mid receives its load batch.
+                if (mid_mode == MidMode::kWebLoaded) {
+                  SendTreeEvents(*mid_mgr, {ax::mojom::Event::kLoadComplete},
+                                 /*set_loaded=*/true);
+                } else {
+                  SendTreeEvents(*mid_mgr, {},
+                                 /*set_loaded=*/mid_mode == MidMode::kViewsAX);
+                }
+                break;
+              case 4:  // Leaf receives its load batch.
+                switch (leaf_batch) {
+                  case LeafBatch::kLoadCompleteOnly:
+                    SendTreeEvents(*leaf_mgr, {ax::mojom::Event::kLoadComplete},
+                                   /*set_loaded=*/true);
+                    break;
+                  case LeafBatch::kLoadStartAndComplete:
+                    SendTreeEvents(*leaf_mgr,
+                                   {ax::mojom::Event::kLoadStart,
+                                    ax::mojom::Event::kLoadComplete},
+                                   /*set_loaded=*/true);
+                    break;
+                  case LeafBatch::kLoadStartOnly:
+                    SendTreeEvents(*leaf_mgr, {ax::mojom::Event::kLoadStart},
+                                   /*set_loaded=*/false);
+                    break;
+                  case LeafBatch::kLoadedWithoutEvent:
+                    SendTreeEvents(*leaf_mgr, {}, /*set_loaded=*/true);
+                    break;
+                }
+                break;
+            }
+            done[step] = true;
+
+            const bool page_ready = !page_initially_blocked || done[0];
+            const bool mid_reachable = page_ready && done[1];
+            const bool leaf_reachable = mid_reachable && done[2];
+
+            const size_t expected_mid_lc =
+                (mid_mode == MidMode::kWebLoaded && done[3] && mid_reachable)
+                    ? 1u
+                    : 0u;
+            const bool leaf_sent_lc =
+                leaf_batch == LeafBatch::kLoadCompleteOnly ||
+                leaf_batch == LeafBatch::kLoadStartAndComplete;
+            const size_t expected_leaf_lc =
+                (leaf_sent_lc && done[4] && leaf_reachable) ? 1u : 0u;
+
+            ASSERT_EQ(expected_mid_lc, mid_mgr->CountSourceEvent(
+                                           ax::mojom::Event::kLoadComplete));
+            ASSERT_EQ(expected_leaf_lc, leaf_mgr->CountSourceEvent(
+                                            ax::mojom::Event::kLoadComplete));
+          }
+
+          EXPECT_TRUE(root_saw_children_changed);
+          EXPECT_TRUE(mid_saw_children_changed);
+
+          // Idempotence: subsequent updates must not duplicate kLoadComplete.
+          const size_t final_mid_lc =
+              mid_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete);
+          const size_t final_leaf_lc =
+              leaf_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete);
+          SendTreeEvents(*root_mgr, {});
+          SendTreeEvents(*mid_mgr, {});
+          SendTreeEvents(*leaf_mgr, {});
+          EXPECT_EQ(final_mid_lc,
+                    mid_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+          EXPECT_EQ(final_leaf_lc, leaf_mgr->CountSourceEvent(
+                                       ax::mojom::Event::kLoadComplete));
+        } while (std::next_permutation(perm.begin(), perm.end()));
+      }
+    }
+  }
+}
+
+TEST_F(BrowserAccessibilityManagerTest,
+       DeferredLoadCompleteReplaysPostLoadAndLoadStartCancelsDeferral) {
+  // Post-load kLoadComplete while temporarily !CanFireEvents() (e.g.
+  // NotifyAccessibilityModeChange / Reset / BFCache) replays on a subsequent
+  // non-load update once CanFireEvents() returns true.
+  {
+    ConfigurableDelegate delegate;
+    delegate.is_root_frame_ = true;
+    auto mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/0), node_id_delegate_, &delegate);
+
+    SendTreeEvents(*mgr, {ax::mojom::Event::kLoadComplete},
+                   /*set_loaded=*/true);
+    ASSERT_EQ(1u, mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+
+    delegate.can_fire_events_ = false;
+    SendTreeEvents(*mgr, {ax::mojom::Event::kLoadComplete},
+                   /*set_loaded=*/true);
+    EXPECT_EQ(1u, mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+
+    delegate.can_fire_events_ = true;
+    SendTreeEvents(*mgr, {}, /*set_loaded=*/true);
+    EXPECT_EQ(2u, mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+  }
+
+  // A new load's kLoadStart arriving once CanFireEvents() returns true cancels
+  // a stale deferred kLoadComplete (matching the !CanFireEvents() path).
+  {
+    ConfigurableDelegate delegate;
+    delegate.is_root_frame_ = true;
+    auto mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/0), node_id_delegate_, &delegate);
+
+    SendTreeEvents(*mgr, {ax::mojom::Event::kLoadComplete},
+                   /*set_loaded=*/true);
+    ASSERT_EQ(1u, mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+
+    delegate.can_fire_events_ = false;
+    SendTreeEvents(*mgr, {ax::mojom::Event::kLoadComplete},
+                   /*set_loaded=*/true);
+    EXPECT_EQ(1u, mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+
+    delegate.can_fire_events_ = true;
+    SendTreeEvents(*mgr, {ax::mojom::Event::kLoadStart}, /*set_loaded=*/false);
+    EXPECT_EQ(1u, mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+    EXPECT_EQ(1u, mgr->CountSourceEvent(ax::mojom::Event::kLoadStart));
+  }
+}
+
+TEST_F(BrowserAccessibilityManagerTest,
+       DetachedLoadStartClearsDeferredLoadComplete) {
+  ConfigurableDelegate parent_delegate;
+  parent_delegate.is_root_frame_ = true;
+  ConfigurableDelegate child_delegate;
+  child_delegate.is_root_frame_ = false;
+
+  auto parent_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+      MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+      &parent_delegate);
+  auto child_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+      MakeDocWithIframes(/*iframe_count=*/0, parent_mgr->GetTreeID()),
+      node_id_delegate_, &child_delegate);
+
+  SendTreeEvents(*child_mgr, {ax::mojom::Event::kLoadComplete},
+                 /*set_loaded=*/true);
+  SendTreeEvents(*child_mgr, {ax::mojom::Event::kLoadStart},
+                 /*set_loaded=*/false);
+  ExposeChildTree(*parent_mgr, 2, child_mgr->GetTreeID());
+  EXPECT_EQ(0u, child_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+}
+
+TEST_F(BrowserAccessibilityManagerTest,
+       DeferredChildLoadCompleteRoutesFocusThroughRootFrame) {
+  ConfigurableDelegate parent_delegate;
+  parent_delegate.is_root_frame_ = true;
+  parent_delegate.has_focus_ = true;
+  ConfigurableDelegate child_delegate;
+  child_delegate.is_root_frame_ = false;
+  child_delegate.has_focus_ = false;
+
+  auto parent_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+      MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+      &parent_delegate);
+  auto child_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+      MakeDocWithIframes(/*iframe_count=*/0, parent_mgr->GetTreeID()),
+      node_id_delegate_, &child_delegate);
+
+  SendTreeEvents(*child_mgr, {ax::mojom::Event::kLoadComplete},
+                 /*set_loaded=*/true);
+  ExposeChildTree(*parent_mgr, 2, child_mgr->GetTreeID());
+  EXPECT_EQ(1u, child_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+  EXPECT_GE(parent_mgr->focus_event_count(), 1u);
+}
+
+TEST_F(BrowserAccessibilityManagerTest,
+       ParentDestroyedDuringChildLoadCompleteDispatch) {
+  ConfigurableDelegate parent_delegate;
+  parent_delegate.is_root_frame_ = true;
+  ConfigurableDelegate child_delegate;
+  child_delegate.is_root_frame_ = false;
+
+  auto parent_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+      MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+      &parent_delegate);
+  auto child_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+      MakeDocWithIframes(/*iframe_count=*/0, parent_mgr->GetTreeID()),
+      node_id_delegate_, &child_delegate);
+
+  child_mgr->SetOnSourceEventCallback(
+      base::BindLambdaForTesting([&](ax::mojom::Event type) {
+        if (type == ax::mojom::Event::kLoadComplete) {
+          parent_mgr.reset();
+        }
+      }));
+  SendTreeEvents(*child_mgr, {ax::mojom::Event::kLoadComplete},
+                 /*set_loaded=*/true);
+  ExposeChildTree(*parent_mgr, 2, child_mgr->GetTreeID());
+  EXPECT_EQ(nullptr, parent_mgr.get());
+  EXPECT_EQ(1u, child_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+}
+
+TEST_F(BrowserAccessibilityManagerTest,
+       DetachedRootReplacementClearsDeferredLoadComplete) {
+  ConfigurableDelegate parent_delegate;
+  parent_delegate.is_root_frame_ = true;
+  ConfigurableDelegate child_delegate;
+  child_delegate.is_root_frame_ = false;
+
+  auto parent_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+      MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+      &parent_delegate);
+  auto child_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+      MakeDocWithIframes(/*iframe_count=*/0, parent_mgr->GetTreeID()),
+      node_id_delegate_, &child_delegate);
+
+  SendTreeEvents(*child_mgr, {ax::mojom::Event::kLoadComplete},
+                 /*set_loaded=*/true);
+
+  ui::AXNodeData new_root;
+  new_root.id = 99;
+  new_root.role = ax::mojom::Role::kRootWebArea;
+  ui::AXTreeUpdate root_swap;
+  root_swap.node_id_to_clear = 1;
+  root_swap.root_id = 99;
+  root_swap.nodes = {new_root};
+  ui::AXUpdatesAndEvents bundle;
+  bundle.ax_tree_id = child_mgr->GetTreeID();
+  bundle.updates.push_back(std::move(root_swap));
+  ASSERT_TRUE(child_mgr->OnAccessibilityEvents(bundle));
+
+  ExposeChildTree(*parent_mgr, 2, child_mgr->GetTreeID());
+  EXPECT_EQ(0u, child_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+}
+
+TEST_F(BrowserAccessibilityManagerTest, ChildAndParentDestructionOrderings) {
+  // Destroying a connected child notifies its parent host with
+  // CHILDREN_CHANGED.
+  {
+    ConfigurableDelegate parent_delegate;
+    parent_delegate.is_root_frame_ = true;
+    ConfigurableDelegate child_delegate;
+    child_delegate.is_root_frame_ = false;
+
+    size_t host_children_changed = 0;
+    auto parent_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+        &parent_delegate);
+    auto child_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/0, parent_mgr->GetTreeID()),
+        node_id_delegate_, &child_delegate);
+
+    parent_mgr->SetGeneratedEventCallbackForTesting(base::BindLambdaForTesting(
+        [&](ui::BrowserAccessibilityManager*, ui::AXEventGenerator::Event type,
+            ui::AXNodeID id) {
+          if (type == ui::AXEventGenerator::Event::CHILDREN_CHANGED &&
+              id == 2) {
+            ++host_children_changed;
+          }
+        }));
+    ExposeChildTree(*parent_mgr, 2, child_mgr->GetTreeID());
+    EXPECT_EQ(1u, host_children_changed);
+    child_mgr.reset();
+    EXPECT_EQ(2u, host_children_changed);
+  }
+  // Destroying a parent before its child exits cleanly without UAF.
+  {
+    ConfigurableDelegate parent_delegate;
+    parent_delegate.is_root_frame_ = true;
+    ConfigurableDelegate child_delegate;
+    child_delegate.is_root_frame_ = false;
+
+    auto parent_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+        &parent_delegate);
+    auto child_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/0, parent_mgr->GetTreeID()),
+        node_id_delegate_, &child_delegate);
+    ExposeChildTree(*parent_mgr, 2, child_mgr->GetTreeID());
+    parent_mgr.reset();
+    child_mgr.reset();
+  }
+}
+
+// Exhaustively tests able -> detached -> re-attached transitions on a 3-level
+// tree (root -> mid -> leaf) where `mid` has no updates while detached and
+// `leaf` defers `kLoadComplete` during the detached window, verifying that
+// re-attaching `root -> mid` (or restoring root readiness without a prior
+// blocked root update) cascades down through already-connected `mid` to flush
+// `leaf`.
+TEST_F(BrowserAccessibilityManagerTest,
+       ExhaustiveGrandchildReconnectCascadePermutations) {
+  enum class DetachMode { kClearHostChildTreeId, kHideRootWithoutUpdate };
+  for (DetachMode detach_mode : {DetachMode::kClearHostChildTreeId,
+                                 DetachMode::kHideRootWithoutUpdate}) {
+    std::array<size_t, 3> perm = {0, 1, 2};
+    do {
+      SCOPED_TRACE(testing::Message()
+                   << "detach_mode=" << static_cast<int>(detach_mode)
+                   << " perm=[" << perm[0] << "," << perm[1] << "," << perm[2]
+                   << "]");
+      ConfigurableDelegate root_delegate;
+      root_delegate.is_root_frame_ = true;
+      ConfigurableDelegate mid_delegate;
+      mid_delegate.is_root_frame_ = false;
+      ConfigurableDelegate leaf_delegate;
+      leaf_delegate.is_root_frame_ = false;
+
+      auto root_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+          MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+          &root_delegate);
+      auto mid_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+          MakeDocWithIframes(/*iframe_count=*/1, root_mgr->GetTreeID()),
+          node_id_delegate_, &mid_delegate);
+      auto leaf_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+          MakeDocWithIframes(/*iframe_count=*/0, mid_mgr->GetTreeID()),
+          node_id_delegate_, &leaf_delegate);
+
+      // Establish initial fully-connected, able-to-fire 3-level tree.
+      ExposeChildTree(*root_mgr, 2, mid_mgr->GetTreeID());
+      ExposeChildTree(*mid_mgr, 2, leaf_mgr->GetTreeID());
+      ASSERT_EQ(0u,
+                leaf_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+
+      // Detach or hide the root WITHOUT sending any update to `mid` (or `root`
+      // in the hide case), leaving `mid->connected_to_parent_tree_node_ ==
+      // true`.
+      if (detach_mode == DetachMode::kClearHostChildTreeId) {
+        ui::AXNodeData host;
+        host.id = 2;
+        host.role = ax::mojom::Role::kIframe;
+        ui::AXTreeUpdate detach_update;
+        detach_update.nodes = {host};
+        ui::AXUpdatesAndEvents bundle;
+        bundle.ax_tree_id = root_mgr->GetTreeID();
+        bundle.updates.push_back(std::move(detach_update));
+        ASSERT_TRUE(root_mgr->OnAccessibilityEvents(bundle));
+      } else {
+        root_delegate.can_fire_events_ = false;
+        mid_delegate.can_fire_events_ = false;
+        leaf_delegate.can_fire_events_ = false;
+      }
+
+      // Permute:
+      // 0: `leaf` receives `kLoadComplete` (deferred if still detached/hidden).
+      // 1: `root` re-exposes `mid` (or becomes able to fire again and updates).
+      // 2: `root` receives an extra idle update.
+      std::array<bool, 3> done = {};
+      for (size_t step : perm) {
+        SCOPED_TRACE(testing::Message() << "step=" << step);
+        switch (step) {
+          case 0:
+            SendTreeEvents(*leaf_mgr, {ax::mojom::Event::kLoadComplete},
+                           /*set_loaded=*/true);
+            break;
+          case 1:
+            if (detach_mode == DetachMode::kClearHostChildTreeId) {
+              ExposeChildTree(*root_mgr, 2, mid_mgr->GetTreeID());
+            } else {
+              root_delegate.can_fire_events_ = true;
+              mid_delegate.can_fire_events_ = true;
+              leaf_delegate.can_fire_events_ = true;
+              SendTreeEvents(*root_mgr, {});
+            }
+            break;
+          case 2:
+            SendTreeEvents(*root_mgr, {});
+            break;
+        }
+        done[step] = true;
+
+        const size_t expected_leaf_lc = (done[0] && done[1]) ? 1u : 0u;
+        ASSERT_EQ(expected_leaf_lc,
+                  leaf_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+      }
+
+      // Idempotence check.
+      SendTreeEvents(*root_mgr, {});
+      SendTreeEvents(*mid_mgr, {});
+      SendTreeEvents(*leaf_mgr, {});
+      EXPECT_EQ(1u,
+                leaf_mgr->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+    } while (std::next_permutation(perm.begin(), perm.end()));
+  }
+}
+
+// Exhaustively tests all 5! = 120 arrival orderings of a parent hosting two
+// sibling child trees (root -> {child_a, child_b}) across activation state and
+// independent sibling load batches, plus simultaneous single-batch exposure and
+// mid-loop sibling destruction re-entrancy.
+TEST_F(BrowserAccessibilityManagerTest,
+       ExhaustiveTwoSiblingChildTreePermutations) {
+  for (bool page_initially_blocked : {false, true}) {
+    for (bool child_a_loads : {false, true}) {
+      for (bool child_b_loads : {false, true}) {
+        std::array<size_t, 5> perm = {0, 1, 2, 3, 4};
+        do {
+          SCOPED_TRACE(testing::Message()
+                       << "page_blocked=" << page_initially_blocked
+                       << " a_loads=" << child_a_loads
+                       << " b_loads=" << child_b_loads << " perm=[" << perm[0]
+                       << "," << perm[1] << "," << perm[2] << "," << perm[3]
+                       << "," << perm[4] << "]");
+          ConfigurableDelegate root_delegate;
+          root_delegate.is_root_frame_ = true;
+          root_delegate.can_fire_events_ = !page_initially_blocked;
+
+          ConfigurableDelegate child_a_delegate;
+          child_a_delegate.is_root_frame_ = false;
+          child_a_delegate.can_fire_events_ = !page_initially_blocked;
+
+          ConfigurableDelegate child_b_delegate;
+          child_b_delegate.is_root_frame_ = false;
+          child_b_delegate.can_fire_events_ = !page_initially_blocked;
+
+          bool host_a_children_changed = false;
+          bool host_b_children_changed = false;
+          auto root_mgr =
+              RecordingSourceEventBrowserAccessibilityManager::Create(
+                  MakeDocWithIframes(/*iframe_count=*/2), node_id_delegate_,
+                  &root_delegate);
+          auto child_a =
+              RecordingSourceEventBrowserAccessibilityManager::Create(
+                  MakeDocWithIframes(/*iframe_count=*/0, root_mgr->GetTreeID()),
+                  node_id_delegate_, &child_a_delegate);
+          auto child_b =
+              RecordingSourceEventBrowserAccessibilityManager::Create(
+                  MakeDocWithIframes(/*iframe_count=*/0, root_mgr->GetTreeID()),
+                  node_id_delegate_, &child_b_delegate);
+
+          root_mgr->SetGeneratedEventCallbackForTesting(
+              base::BindLambdaForTesting([&](ui::BrowserAccessibilityManager*,
+                                             ui::AXEventGenerator::Event type,
+                                             ui::AXNodeID id) {
+                if (type == ui::AXEventGenerator::Event::CHILDREN_CHANGED) {
+                  if (id == 2) {
+                    host_a_children_changed = true;
+                  } else if (id == 3) {
+                    host_b_children_changed = true;
+                  }
+                }
+              }));
+
+          std::array<bool, 5> done = {};
+          for (size_t step : perm) {
+            SCOPED_TRACE(testing::Message() << "step=" << step);
+            switch (step) {
+              case 0:  // Page becomes able to fire events (root update only).
+                root_delegate.can_fire_events_ = true;
+                child_a_delegate.can_fire_events_ = true;
+                child_b_delegate.can_fire_events_ = true;
+                SendTreeEvents(*root_mgr, {});
+                break;
+              case 1:  // Root exposes child_a on host 2.
+                ExposeChildTree(*root_mgr, 2, child_a->GetTreeID());
+                break;
+              case 2:  // Root exposes child_b on host 3.
+                ExposeChildTree(*root_mgr, 3, child_b->GetTreeID());
+                break;
+              case 3:  // child_a receives its load batch.
+                SendTreeEvents(*child_a,
+                               {child_a_loads ? ax::mojom::Event::kLoadComplete
+                                              : ax::mojom::Event::kLoadStart},
+                               /*set_loaded=*/child_a_loads);
+                break;
+              case 4:  // child_b receives its load batch.
+                SendTreeEvents(*child_b,
+                               {child_b_loads ? ax::mojom::Event::kLoadComplete
+                                              : ax::mojom::Event::kLoadStart},
+                               /*set_loaded=*/child_b_loads);
+                break;
+            }
+            done[step] = true;
+
+            const bool page_ready = !page_initially_blocked || done[0];
+            const size_t expected_a_lc =
+                (child_a_loads && done[3] && page_ready && done[1]) ? 1u : 0u;
+            const size_t expected_b_lc =
+                (child_b_loads && done[4] && page_ready && done[2]) ? 1u : 0u;
+            ASSERT_EQ(expected_a_lc, child_a->CountSourceEvent(
+                                         ax::mojom::Event::kLoadComplete));
+            ASSERT_EQ(expected_b_lc, child_b->CountSourceEvent(
+                                         ax::mojom::Event::kLoadComplete));
+          }
+
+          EXPECT_TRUE(host_a_children_changed);
+          EXPECT_TRUE(host_b_children_changed);
+
+          const size_t final_a_lc =
+              child_a->CountSourceEvent(ax::mojom::Event::kLoadComplete);
+          const size_t final_b_lc =
+              child_b->CountSourceEvent(ax::mojom::Event::kLoadComplete);
+          SendTreeEvents(*root_mgr, {});
+          SendTreeEvents(*child_a, {});
+          SendTreeEvents(*child_b, {});
+          EXPECT_EQ(final_a_lc,
+                    child_a->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+          EXPECT_EQ(final_b_lc,
+                    child_b->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+        } while (std::next_permutation(perm.begin(), perm.end()));
+      }
+    }
+  }
+
+  // Simultaneous single-batch exposure of both siblings, where the first
+  // sibling's kLoadComplete synchronously destroys the second sibling.
+  {
+    ConfigurableDelegate root_delegate;
+    root_delegate.is_root_frame_ = true;
+    ConfigurableDelegate child_a_delegate;
+    child_a_delegate.is_root_frame_ = false;
+    ConfigurableDelegate child_b_delegate;
+    child_b_delegate.is_root_frame_ = false;
+
+    size_t total_lc = 0;
+    auto root_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/2), node_id_delegate_,
+        &root_delegate);
+    auto child_a = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/0, root_mgr->GetTreeID()),
+        node_id_delegate_, &child_a_delegate);
+    auto child_b = RecordingSourceEventBrowserAccessibilityManager::Create(
+        MakeDocWithIframes(/*iframe_count=*/0, root_mgr->GetTreeID()),
+        node_id_delegate_, &child_b_delegate);
+
+    auto destroy_other =
+        [&](std::unique_ptr<RecordingSourceEventBrowserAccessibilityManager>*
+                other) {
+          return base::BindLambdaForTesting([&, other](ax::mojom::Event type) {
+            if (type == ax::mojom::Event::kLoadComplete) {
+              ++total_lc;
+              other->reset();
+            }
+          });
+        };
+    child_a->SetOnSourceEventCallback(destroy_other(&child_b));
+    child_b->SetOnSourceEventCallback(destroy_other(&child_a));
+
+    SendTreeEvents(*child_a, {ax::mojom::Event::kLoadComplete},
+                   /*set_loaded=*/true);
+    SendTreeEvents(*child_b, {ax::mojom::Event::kLoadComplete},
+                   /*set_loaded=*/true);
+    ExposeChildTrees(*root_mgr,
+                     {{2, child_a->GetTreeID()}, {3, child_b->GetTreeID()}});
+    EXPECT_EQ(1u, total_lc);
+    EXPECT_TRUE(child_a == nullptr || child_b == nullptr);
+  }
+}
+
+// Exhaustively tests all 4! = 24 arrival orderings of swapping an iframe host's
+// kChildTreeId from child_old to child_new (e.g. iframe.src/srcdoc navigation),
+// verifying stale child_tree_id_reverse_map_ pruning, disconnection of
+// child_old, and exact kLoadComplete delivery on child_new.
+TEST_F(BrowserAccessibilityManagerTest,
+       ExhaustiveIframeChildTreeSwapPermutations) {
+  for (bool destroy_old_after_swap : {false, true}) {
+    std::array<size_t, 4> perm = {0, 1, 2, 3};
+    do {
+      SCOPED_TRACE(testing::Message()
+                   << "destroy_old=" << destroy_old_after_swap << " perm=["
+                   << perm[0] << "," << perm[1] << "," << perm[2] << ","
+                   << perm[3] << "]");
+      ConfigurableDelegate root_delegate;
+      root_delegate.is_root_frame_ = true;
+      ConfigurableDelegate old_delegate;
+      old_delegate.is_root_frame_ = false;
+      ConfigurableDelegate new_delegate;
+      new_delegate.is_root_frame_ = false;
+
+      auto root_mgr = RecordingSourceEventBrowserAccessibilityManager::Create(
+          MakeDocWithIframes(/*iframe_count=*/1), node_id_delegate_,
+          &root_delegate);
+      auto child_old = RecordingSourceEventBrowserAccessibilityManager::Create(
+          MakeDocWithIframes(/*iframe_count=*/0, root_mgr->GetTreeID()),
+          node_id_delegate_, &old_delegate);
+      auto child_new = RecordingSourceEventBrowserAccessibilityManager::Create(
+          MakeDocWithIframes(/*iframe_count=*/0, root_mgr->GetTreeID()),
+          node_id_delegate_, &new_delegate);
+      const ui::AXTreeID old_id = child_old->GetTreeID();
+      const ui::AXTreeID new_id = child_new->GetTreeID();
+
+      // Establish initial iframe connection to child_old before the swap.
+      ExposeChildTree(*root_mgr, 2, old_id);
+      SendTreeEvents(*child_old, {ax::mojom::Event::kLoadComplete},
+                     /*set_loaded=*/true);
+      ASSERT_EQ(1u,
+                child_old->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+
+      // Permute the 4 post-navigation events:
+      // 0: parent swaps host 2 from child_old -> child_new.
+      // 1: child_new sends kLoadComplete.
+      // 2: child_old receives a trailing update (or is destroyed).
+      // 3: parent receives an extra idle update.
+      std::array<bool, 4> done = {};
+      for (size_t step : perm) {
+        SCOPED_TRACE(testing::Message() << "step=" << step);
+        switch (step) {
+          case 0:
+            ExposeChildTree(*root_mgr, 2, new_id);
+            EXPECT_FALSE(
+                root_mgr->ax_tree()->child_tree_id_reverse_map().contains(
+                    old_id));
+            EXPECT_TRUE(
+                root_mgr->ax_tree()->child_tree_id_reverse_map().contains(
+                    new_id));
+            if (destroy_old_after_swap) {
+              child_old.reset();
+            }
+            break;
+          case 1:
+            SendTreeEvents(*child_new, {ax::mojom::Event::kLoadComplete},
+                           /*set_loaded=*/true);
+            break;
+          case 2:
+            if (child_old) {
+              SendTreeEvents(*child_old, {});
+            }
+            break;
+          case 3:
+            SendTreeEvents(*root_mgr, {});
+            break;
+        }
+        done[step] = true;
+
+        const size_t expected_new_lc = (done[0] && done[1]) ? 1u : 0u;
+        ASSERT_EQ(expected_new_lc,
+                  child_new->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+        if (child_old) {
+          ASSERT_EQ(
+              1u, child_old->CountSourceEvent(ax::mojom::Event::kLoadComplete));
+        }
+      }
+    } while (std::next_permutation(perm.begin(), perm.end()));
+  }
 }
 
 }  // namespace content

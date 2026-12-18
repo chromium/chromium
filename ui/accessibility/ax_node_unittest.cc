@@ -471,7 +471,7 @@ class ConnectableAXTreeManager : public TestSingleAXTreeManager {
       : TestSingleAXTreeManager(std::move(tree)) {}
 
   // The platform managers do this when they take their first event batch.
-  void ConnectToParentTree() { EnsureParentConnectionIfNotRootManager(); }
+  void ConnectToParentTree() { AttemptParentTreeConnection(); }
 };
 
 class AXNodeIgnoredChildTreeHostTest : public testing::Test {

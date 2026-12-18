@@ -267,7 +267,10 @@ AXTreeManager::~AXTreeManager() {
     ax_tree_->set_manager(nullptr);
   }
 
-  ParentConnectionChanged(parent);
+  connected_to_parent_tree_node_ = false;
+  if (parent) {
+    NotifyParentHostOfConnectionChange(*parent);
+  }
 }
 
 std::unique_ptr<AXTree> AXTreeManager::SetTree(std::unique_ptr<AXTree> tree) {
@@ -416,61 +419,57 @@ AXNode* AXTreeManager::GetUnignoredParentNodeFromParentTree() const {
   return parent_node;
 }
 
-void AXTreeManager::ParentConnectionChanged(AXNode* parent) {
-  if (!parent) {
-    connected_to_parent_tree_node_ = false;
-    return;
-  }
-  connected_to_parent_tree_node_ = true;
-
-  const AXTreeID parent_tree_id = parent->tree()->GetAXTreeID();
-  const AXNodeID parent_node_id = parent->id();
-  parent->tree()->NotifyChildTreeConnectionChanged(parent, ax_tree_.get());
-  UpdateAttributesOnParent(parent);
+void AXTreeManager::NotifyParentHostOfConnectionChange(AXNode& parent_host) {
+  const AXTreeID parent_tree_id = parent_host.tree()->GetAXTreeID();
+  const AXNodeID parent_node_id = parent_host.id();
+  parent_host.tree()->NotifyChildTreeConnectionChanged(&parent_host,
+                                                       ax_tree_.get());
+  UpdateAttributesOnParent(&parent_host);
 
   AXTreeManager* parent_manager = FromID(parent_tree_id);
   if (!parent_manager) {
     return;
   }
-  parent = parent_manager->GetNode(parent_node_id);
-  if (!parent) {
+  AXNode* retargeted_host = parent_manager->GetNode(parent_node_id);
+  if (!retargeted_host) {
     return;
   }
-  parent = parent_manager->RetargetForEvents(
-      parent, RetargetEventType::RetargetEventTypeGenerated);
-  DCHECK(parent) << "RetargetForEvents shouldn't return a "
-                    "null pointer when |parent| is not null.";
+  retargeted_host = parent_manager->RetargetForEvents(
+      retargeted_host, RetargetEventType::RetargetEventTypeGenerated);
+  DCHECK(retargeted_host) << "RetargetForEvents shouldn't return a "
+                             "null pointer when |parent_host| is not null.";
   parent_manager->FireGeneratedEvent(AXEventGenerator::Event::CHILDREN_CHANGED,
-                                     parent);
+                                     retargeted_host);
 }
 
-void AXTreeManager::EnsureParentConnectionIfNotRootManager() {
-  AXNode* parent = GetParentNodeFromParentTree();
-  if (parent) {
-    if (!connected_to_parent_tree_node_) {
-      base::WeakPtr<AXTreeManager> alive = GetWeakPtr();
-      ParentConnectionChanged(parent);
-      if (!alive) {
-        return;
-      }
+void AXTreeManager::AttemptParentTreeConnection() {
+  AXNode* parent_host = GetParentNodeFromParentTree();
+  if (!parent_host) {
+    if (connected_to_parent_tree_node_) {
+      connected_to_parent_tree_node_ = false;
+      // Two possible cases:
+      // 1. This manager was previously connected to a parent manager but now
+      // became the new root manager.
+      // 2. The parent host node for this child tree was removed. Because the
+      // connection with the root has been severed, it will no longer be
+      // possible to fire events, as this AXTreeManager is no longer tied to an
+      // existing UI element. Due to race conditions, in some cases, `this` is
+      // destroyed first, and this condition is not reached; while in other
+      // cases the parent node is destroyed first (this case).
+      CHECK(IsRoot() || !CanFireEvents(), base::NotFatalUntil::M163);
     }
-    SANITIZER_CHECK(!IsRoot());
     return;
   }
 
-  if (connected_to_parent_tree_node_) {
-    connected_to_parent_tree_node_ = false;
-    // Two possible cases:
-    // 1. This manager was previously connected to a parent manager but now
-    // became the new root manager.
-    // 2. The parent host node for this child tree was removed. Because the
-    // connection with the root has been severed, it will no longer be possible
-    // to fire events, as this AXTreeManager is no longer tied to
-    // an existing UI element. Due to race conditions, in some cases, `this` is
-    // destroyed first, and this condition is not reached; while in other cases
-    // the parent node is destroyed first (this case).
-    CHECK(IsRoot() || !CanFireEvents(), base::NotFatalUntil::M163);
+  if (!connected_to_parent_tree_node_) {
+    base::WeakPtr<AXTreeManager> alive = GetWeakPtr();
+    connected_to_parent_tree_node_ = true;
+    NotifyParentHostOfConnectionChange(*parent_host);
+    if (!alive) {
+      return;
+    }
   }
+  SANITIZER_CHECK(!IsRoot());
 }
 
 base::WeakPtr<AXTreeManager> AXTreeManager::GetWeakPtr() {

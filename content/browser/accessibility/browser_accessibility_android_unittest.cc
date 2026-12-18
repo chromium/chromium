@@ -4222,10 +4222,10 @@ TEST_F(BrowserAccessibilityAndroidTest,
       .Times(testing::AtLeast(1));
 
   // The child frame's renderer sends an update. Once it is unserialized,
-  // OnAccessibilityEvents calls EnsureParentConnectionIfNotRootManager, which
-  // looks for the node hosting this tree in the parent tree. Finding one
-  // connects the two trees through ParentConnectionChanged, which is what
-  // fires the event expected above.
+  // OnAccessibilityEvents calls AttemptParentTreeConnection, which looks for
+  // the node hosting this tree in the parent tree. Finding one connects the
+  // two trees through NotifyParentHostOfConnectionChange, which is what fires
+  // the event expected above.
   child_manager->OnAccessibilityEvents(updates_and_events);
 }
 

@@ -3248,6 +3248,8 @@ TEST(AXTreeTest, ChildTreeIds) {
 
   child_tree_3_nodes = tree.GetNodeIdsForChildTreeId(tree_id_3);
   EXPECT_EQ(0U, child_tree_3_nodes.size());
+  EXPECT_FALSE(tree.GetAllChildTreeIds().contains(tree_id_3));
+  EXPECT_EQ(1U, tree.GetAllChildTreeIds().size());
 }
 
 TEST_P(AXTreeTestWithMultipleUTFEncodings, ComputedNodeData) {
