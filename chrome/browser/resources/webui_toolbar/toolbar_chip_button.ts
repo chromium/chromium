@@ -12,8 +12,10 @@ import {getHtml} from './toolbar_chip_button.html.js';
 
 // <if expr="is_win or is_chromeos">
 // Pointer events that indicate Blink has up-to-date knowledge of the pointer
-// position relative to the button, and hence that `:hover` is accurate again.
-const STALE_HOVER_CLEAR_EVENTS =
+// position and button state, and hence that `:hover` and `:active` are accurate
+// again. Other than pointerdown, this is only the case if no buttons are
+// pressed, see clearStalePointerState_().
+const STALE_POINTER_STATE_CLEAR_EVENTS =
     ['pointerenter', 'pointermove', 'pointerleave', 'pointerdown'];
 // </if>
 
@@ -157,29 +159,38 @@ export class ToolbarChipButtonElement extends CrLitElement {
   // <if expr="is_win or is_chromeos">
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
-    // While a menu holds mouse capture, mouse exit events never reach the
-    // renderer, so Blink keeps matching `:hover` on this button after the menu
-    // closes, even if the pointer has moved away:
-    // - On Windows, the menu is in another aura root, and
-    //   aura::WindowEventDispatcher::OnOtherRootGotCapture() doesn't send a
-    //   mouse exit there.
-    // - On ChromeOS, the menu is in the same aura root, and
+    // While a menu holds mouse capture, mouse events never reach the renderer,
+    // so after the menu closes, Blink's `:hover` and `:active` state for this
+    // button may be stale until a mouse move with no buttons pressed reaches
+    // the toolbar:
+    // - Mouse exits are not delivered, so `:hover` keeps matching even if the
+    //   pointer has moved away. On Windows, the menu is in another aura root,
+    //   and aura::WindowEventDispatcher::OnOtherRootGotCapture() doesn't send
+    //   a mouse exit there. On ChromeOS, the menu is in the same aura root, and
     //   aura::WindowEventDispatcher::UpdateCapture() redirects mouse events to
     //   the menu without sending a mouse exit.
-    // Suppress the hover highlight until pointer input reaches the button again
-    // and `:hover` is accurate.
+    // - If the menu was opened during a mouse press (e.g. the overflow button,
+    //   which opens its menu on press), the release goes to the menu, so
+    //   `:active` keeps matching.
+    // Suppress the hover and pressed highlights until pointer input reaches the
+    // button again, at which point `:hover` and `:active` are accurate.
     if (changedProperties.get('isMenuOpen') === true && !this.isMenuOpen) {
-      this.toggleAttribute('suppress-stale-hover', true);
-      for (const type of STALE_HOVER_CLEAR_EVENTS) {
-        this.addEventListener(type, this.clearStaleHover_);
+      this.toggleAttribute('suppress-stale-pointer-state', true);
+      for (const type of STALE_POINTER_STATE_CLEAR_EVENTS) {
+        this.addEventListener(type, this.clearStalePointerState_);
       }
     }
   }
 
-  private clearStaleHover_ = () => {
-    this.removeAttribute('suppress-stale-hover');
-    for (const type of STALE_HOVER_CLEAR_EVENTS) {
-      this.removeEventListener(type, this.clearStaleHover_);
+  private clearStalePointerState_ = (e: Event) => {
+    // Blink only clears a stale `:active` state on a mouse move with no buttons
+    // pressed. A pointerdown starts a new press, so `:active` is accurate then.
+    if (e.type !== 'pointerdown' && (e as PointerEvent).buttons !== 0) {
+      return;
+    }
+    this.removeAttribute('suppress-stale-pointer-state');
+    for (const type of STALE_POINTER_STATE_CLEAR_EVENTS) {
+      this.removeEventListener(type, this.clearStalePointerState_);
     }
   };
   // </if>

@@ -416,27 +416,36 @@ suite('ToolbarChipButtonTest', function() {
     assertFalse(element.hasAttribute('is-menu-open'));
   });
 
-  test('SuppressesStaleHoverAfterMenuCloses', async function() {
+  test('SuppressesStalePointerStateAfterMenuCloses', async function() {
     element.toggleAttribute('is-menu-open', true);
     await microtasksFinished();
-    assertFalse(element.hasAttribute('suppress-stale-hover'));
+    assertFalse(element.hasAttribute('suppress-stale-pointer-state'));
 
     element.toggleAttribute('is-menu-open', false);
     await microtasksFinished();
-    // Only Windows and ChromeOS lose mouse exit events while a menu is open.
+    // Only Windows and ChromeOS lose mouse exit and release events while a menu
+    // is open.
     // <if expr="not is_win and not is_chromeos">
-    assertFalse(element.hasAttribute('suppress-stale-hover'));
+    assertFalse(element.hasAttribute('suppress-stale-pointer-state'));
     // </if>
     // <if expr="is_win or is_chromeos">
-    assertTrue(element.hasAttribute('suppress-stale-hover'));
+    assertTrue(element.hasAttribute('suppress-stale-pointer-state'));
 
-    // Pointer input reaching the button clears the suppression.
+    // Pointer input with a button pressed doesn't clear the suppression, since
+    // Blink doesn't clear a stale `:active` state then.
+    for (const type of ['pointerenter', 'pointermove', 'pointerleave']) {
+      element.dispatchEvent(new PointerEvent(type, {buttons: 1}));
+      assertTrue(element.hasAttribute('suppress-stale-pointer-state'), type);
+    }
+
+    // Pointer input with no buttons pressed reaching the button clears the
+    // suppression.
     element.dispatchEvent(new PointerEvent('pointermove'));
-    assertFalse(element.hasAttribute('suppress-stale-hover'));
+    assertFalse(element.hasAttribute('suppress-stale-pointer-state'));
 
     // Further pointer events don't re-add it.
     element.dispatchEvent(new PointerEvent('pointerleave'));
-    assertFalse(element.hasAttribute('suppress-stale-hover'));
+    assertFalse(element.hasAttribute('suppress-stale-pointer-state'));
 
     // Each close re-applies the suppression, and any of the clearing events
     // removes it.
@@ -445,9 +454,9 @@ suite('ToolbarChipButtonTest', function() {
       await microtasksFinished();
       element.isMenuOpen = false;
       await microtasksFinished();
-      assertTrue(element.hasAttribute('suppress-stale-hover'), type);
+      assertTrue(element.hasAttribute('suppress-stale-pointer-state'), type);
       element.dispatchEvent(new PointerEvent(type));
-      assertFalse(element.hasAttribute('suppress-stale-hover'), type);
+      assertFalse(element.hasAttribute('suppress-stale-pointer-state'), type);
     }
     // </if>
   });

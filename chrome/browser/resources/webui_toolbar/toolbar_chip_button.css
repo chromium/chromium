@@ -189,11 +189,13 @@
  * The [disable-hover-highlight] attribute suppresses the highlight (including
  * the [is-menu-open] state) for chips that are not currently interactive.
  *
- * The [suppress-stale-hover] attribute is set by toolbar_chip_button.ts after
- * a menu closes on Windows and ChromeOS, when :hover may be stale. */
-:host(:hover:not([disable-hover-highlight]):not([suppress-stale-hover]))
-    #background::before,
-:host(:active:not([disable-hover-highlight])) #background::before,
+ * The [suppress-stale-pointer-state] attribute is set by toolbar_chip_button.ts
+ * after a menu closes on Windows and ChromeOS, when :hover and :active may be
+ * stale. */
+:host(:hover:not([disable-hover-highlight]):not(
+    [suppress-stale-pointer-state])) #background::before,
+:host(:active:not([disable-hover-highlight]):not(
+    [suppress-stale-pointer-state])) #background::before,
 :host([is-menu-open]:not([disable-hover-highlight])) #background::before {
   opacity: 1;
 }
@@ -204,8 +206,11 @@
  *
  * The [disable-pressed-highlight] attribute suppresses the pointer-driven
  * (:active) pressed highlight, e.g. for chips that are not currently
- * interactive, or that play their own press animation. */
-:host(:active:not([disable-pressed-highlight])) #background::after,
+ * interactive, or that play their own press animation. The :active pressed
+ * highlight is also suppressed by [suppress-stale-pointer-state] (see the
+ * hover state above). */
+:host(:active:not([disable-pressed-highlight]):not(
+    [suppress-stale-pointer-state])) #background::after,
 :host([is-menu-open]:not([disable-hover-highlight])) #background::after {
   opacity: 1;
   transition-duration: 0s; /* Instant for pressed state */
@@ -281,13 +286,15 @@
    * foreground (and any slotted icon-from-table) to HighlightText
    * (--color-toolbar-button-icon-hovered / -pressed). */
   :host(:hover:not([disabled]):not([disable-hover-highlight]):not(
-      [suppress-stale-hover])),
-  :host(:active:not([disabled]):not([disable-hover-highlight])) {
+      [suppress-stale-pointer-state])),
+  :host(:active:not([disabled]):not([disable-hover-highlight]):not(
+      [suppress-stale-pointer-state])) {
     --icon-from-table-color-override: currentColor;
     color: var(--color-toolbar-button-icon-hovered, HighlightText);
   }
 
-  :host(:active:not([disabled]):not([disable-pressed-highlight])),
+  :host(:active:not([disabled]):not([disable-pressed-highlight]):not(
+      [suppress-stale-pointer-state])),
   :host([is-menu-open]:not([disabled]):not([disable-hover-highlight])),
   :host-context(.anchor-highlight):host(
       :not([disabled]):not([disable-hover-highlight])) {
