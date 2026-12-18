@@ -75,6 +75,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
 #include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
+#include "chrome/browser/ui/tabs/search_cuj_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/search_engines/dse_reset_dialog.h"
@@ -1007,6 +1008,10 @@ void ChromeOmniboxClient::OnAutocompleteAccept(
         PickUpCujController::NotifyRevisit(
             PickUpCujController::EntryPoint::kOmniboxHistory,
             navigation->GetWebContents());
+      } else if (AutocompleteMatch::IsSearchType(match_type) &&
+                 SearchCujController::IsForegroundDisposition(disposition)) {
+        SearchCujController::MaybeStartSearch(
+            SearchCujController::EntryPoint::kOmnibox, navigation.get());
       }
     }
     ChromeOmniboxNavigationObserver::Create(
