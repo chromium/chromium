@@ -140,6 +140,21 @@ export function getHtml(this: AgentsElement) {
       ` : ''}
     </cr-radio-group>
   </div>
+  <hr class="sp-hr">
+  <div class="agents-group">
+    <div class="agents-group-label" id="agentsFlyoutContentLabel">
+      $i18n{agentsFlyoutContentLabel}
+    </div>
+    <cr-radio-group id="agentFlyoutContentGroup"
+        aria-labelledby="agentsFlyoutContentLabel"
+        .selected="${this.getAgentFlyoutContentName_()}"
+        @selected-changed="${this.onAgentFlyoutContentSelectedChanged_}">
+      <cr-radio-button name="chrome" label="$i18n{agentsFlyoutContentChrome}">
+      </cr-radio-button>
+      <cr-radio-button name="agent" label="$i18n{agentsFlyoutContentAgent}">
+      </cr-radio-button>
+    </cr-radio-group>
+  </div>
 </div>
 <!--_html_template_end_-->`;
 }

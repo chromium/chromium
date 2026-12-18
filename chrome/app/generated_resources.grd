@@ -8071,6 +8071,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_TAB" desc="Radio option to show the glowing agent activity outline around the tab instead of a badge indicator." translateable="false">
         Around tab
       </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_FLYOUT_CONTENT_LABEL" desc="Label for choosing what an agent's flyout shows." translateable="false">
+        Flyout content
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_FLYOUT_CONTENT_AGENT" desc="Radio option to show the agent's own popup in its flyout." translateable="false">
+        Agent
+      </message>
 
       <!-- Composebox -->
       <message name="IDS_NTP_COMPOSE_ENTRYPOINT" desc="The text for the compose entrypoint in the searchbox on the New Tab Page.">

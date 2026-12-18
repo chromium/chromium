@@ -327,6 +327,11 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
        IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_FAVICON},
       {"agentsTabIndicatorAroundTab",
        IDS_NTP_CUSTOMIZE_AGENTS_TAB_INDICATOR_AROUND_TAB},
+      {"agentsFlyoutContentLabel",
+       IDS_NTP_CUSTOMIZE_AGENTS_FLYOUT_CONTENT_LABEL},
+      {"agentsFlyoutContentChrome", IDS_SHORT_PRODUCT_NAME},
+      {"agentsFlyoutContentAgent",
+       IDS_NTP_CUSTOMIZE_AGENTS_FLYOUT_CONTENT_AGENT},
   };
   source->AddLocalizedStrings(kLocalizedStrings);
 

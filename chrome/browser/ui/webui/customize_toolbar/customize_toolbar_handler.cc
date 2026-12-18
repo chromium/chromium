@@ -338,6 +338,18 @@ ToMojoTabIndicatorStyle(agents::prefs::TabIndicatorStyle style) {
   NOTREACHED();
 }
 
+side_panel::customize_chrome::mojom::AgentFlyoutContent ToMojoFlyoutContent(
+    agents::prefs::FlyoutContent content) {
+  using MojoContent = side_panel::customize_chrome::mojom::AgentFlyoutContent;
+  switch (content) {
+    case agents::prefs::FlyoutContent::kChrome:
+      return MojoContent::kChrome;
+    case agents::prefs::FlyoutContent::kAgent:
+      return MojoContent::kAgent;
+  }
+  NOTREACHED();
+}
+
 agents::prefs::TabIndicatorStyle FromMojoTabIndicatorStyle(
     side_panel::customize_chrome::mojom::AgentTabIndicatorStyle style) {
   using MojoStyle = side_panel::customize_chrome::mojom::AgentTabIndicatorStyle;
@@ -350,6 +362,18 @@ agents::prefs::TabIndicatorStyle FromMojoTabIndicatorStyle(
       return agents::prefs::TabIndicatorStyle::kAroundFavicon;
     case MojoStyle::kAroundTab:
       return agents::prefs::TabIndicatorStyle::kAroundTab;
+  }
+  NOTREACHED();
+}
+
+agents::prefs::FlyoutContent FromMojoFlyoutContent(
+    side_panel::customize_chrome::mojom::AgentFlyoutContent content) {
+  using MojoContent = side_panel::customize_chrome::mojom::AgentFlyoutContent;
+  switch (content) {
+    case MojoContent::kChrome:
+      return agents::prefs::FlyoutContent::kChrome;
+    case MojoContent::kAgent:
+      return agents::prefs::FlyoutContent::kAgent;
   }
   NOTREACHED();
 }
@@ -402,6 +426,8 @@ CustomizeToolbarHandler::CustomizeToolbarHandler(
     pref_change_registrar_.Add(agents::prefs::kAgentsTabIndicatorStyle,
                                on_agent_settings_changed);
     pref_change_registrar_.Add(prefs::kVerticalTabsEnabled,
+                               on_agent_settings_changed);
+    pref_change_registrar_.Add(agents::prefs::kAgentsFlyoutContent,
                                on_agent_settings_changed);
   }
 }
@@ -684,6 +710,7 @@ void CustomizeToolbarHandler::ResetAgentSettingsToDefault() {
     prefs()->ClearPref(agents::prefs::kAgentsHoverBehavior);
     prefs()->ClearPref(agents::prefs::kAgentsHoverDelayMs);
     prefs()->ClearPref(agents::prefs::kAgentsTabIndicatorStyle);
+    prefs()->ClearPref(agents::prefs::kAgentsFlyoutContent);
   }
   if (settings_changed) {
     OnAgentSettingsChanged();
@@ -765,6 +792,17 @@ void CustomizeToolbarHandler::SetAgentTabIndicatorStyle(
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
+void CustomizeToolbarHandler::SetAgentFlyoutContent(
+    side_panel::customize_chrome::mojom::AgentFlyoutContent content) {
+  if (!IsAgentsEnabled()) {
+    receiver_.ReportBadMessage("Agents are not enabled for this profile.");
+    return;
+  }
+  prefs()->SetInteger(agents::prefs::kAgentsFlyoutContent,
+                      static_cast<int>(FromMojoFlyoutContent(content)));
+  customize_chrome::NotifyCustomizationApplied(web_contents_);
+}
+
 void CustomizeToolbarHandler::OnActionsChanged() {
   client_->NotifyActionsUpdated();
 }
@@ -824,7 +862,9 @@ bool CustomizeToolbarHandler::IsAgentsCustomized() const {
              agents::prefs::kDefaultHoverBehavior ||
          agents::prefs::GetHoverDelay(pref_service) !=
              base::Milliseconds(agents::prefs::kDefaultHoverDelayMs) ||
-         indicator_style != agents::prefs::kDefaultTabIndicatorStyle;
+         indicator_style != agents::prefs::kDefaultTabIndicatorStyle ||
+         agents::prefs::GetFlyoutContent(pref_service) !=
+             agents::prefs::kDefaultFlyoutContent;
 }
 
 side_panel::customize_chrome::mojom::AgentSettingsPtr
@@ -845,7 +885,8 @@ CustomizeToolbarHandler::BuildAgentSettings() const {
           agents::prefs::IsSidePanelRightAligned(pref_service)),
       ToMojoHoverBehavior(agents::prefs::GetHoverBehavior(pref_service)),
       agents::prefs::GetHoverDelay(pref_service),
-      ToMojoTabIndicatorStyle(indicator_style), around_tab_supported);
+      ToMojoTabIndicatorStyle(indicator_style), around_tab_supported,
+      ToMojoFlyoutContent(agents::prefs::GetFlyoutContent(pref_service)));
 }
 
 PrefService* CustomizeToolbarHandler::prefs() const {

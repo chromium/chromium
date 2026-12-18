@@ -105,6 +105,14 @@ enum AgentTabIndicatorStyle {
   kAroundTab,
 };
 
+// What an agent's flyout shows.
+enum AgentFlyoutContent {
+  // The Chrome-provided agents flyout.
+  kChrome,
+  // The agent extension's action popup.
+  kAgent,
+};
+
 // Current agent entry-point customization settings for the profile.
 struct AgentSettings {
   AgentEntryPointPosition entry_point_position;
@@ -117,6 +125,7 @@ struct AgentSettings {
   // Whether the "Around tab" indicator style is supported in the current tab
   // strip mode (unified horizontal tab strip or vertical tabs).
   bool around_tab_indicator_supported;
+  AgentFlyoutContent flyout_content;
 };
 
 // Used by the WebUI page to bootstrap bidirectional communication.
@@ -187,6 +196,10 @@ interface CustomizeToolbarHandler {
   // called when Agents are enabled for the profile; reports a bad message
   // otherwise.
   SetAgentTabIndicatorStyle(AgentTabIndicatorStyle style);
+
+  // Updates what an agent's flyout shows. Must only be called when Agents are
+  // enabled for the profile; reports a bad message otherwise.
+  SetAgentFlyoutContent(AgentFlyoutContent content);
 };
 
 // WebUI-side handler for requests from the browser.

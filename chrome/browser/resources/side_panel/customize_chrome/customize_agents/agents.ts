@@ -16,7 +16,7 @@ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {AgentSettings, BrowserProxy} from '../customize_toolbar.mojom-webui.js';
-import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, AgentTabIndicatorStyle, browserProxyFactory} from '../customize_toolbar.mojom-webui.js';
+import {AgentEntryPointPosition, AgentFlyoutContent, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, AgentTabIndicatorStyle, browserProxyFactory} from '../customize_toolbar.mojom-webui.js';
 
 import {getCss} from './agents.css.js';
 import {getHtml} from './agents.html.js';
@@ -94,6 +94,16 @@ const TAB_INDICATOR_ENUM_TO_NAME: Record<AgentTabIndicatorStyle, string> = {
   [AgentTabIndicatorStyle.kAroundTab]: 'around-tab',
 };
 
+const FLYOUT_CONTENT_NAME_TO_ENUM: Record<string, AgentFlyoutContent> = {
+  'chrome': AgentFlyoutContent.kChrome,
+  'agent': AgentFlyoutContent.kAgent,
+};
+
+const FLYOUT_CONTENT_ENUM_TO_NAME: Record<AgentFlyoutContent, string> = {
+  [AgentFlyoutContent.kChrome]: 'chrome',
+  [AgentFlyoutContent.kAgent]: 'agent',
+};
+
 export interface AgentsElement {
   $: {
     heading: SpHeadingElement,
@@ -124,6 +134,7 @@ export class AgentsElement extends AgentsElementBase {
       agentHoverDelayMs_: {type: Number},
       agentTabIndicatorStyle_: {type: Number},
       agentAroundTabSupported_: {type: Boolean},
+      agentFlyoutContent_: {type: Number},
     };
   }
 
@@ -146,6 +157,8 @@ export class AgentsElement extends AgentsElementBase {
   private accessor agentTabIndicatorStyle_: AgentTabIndicatorStyle =
       AgentTabIndicatorStyle.kRightOfTab;
   protected accessor agentAroundTabSupported_: boolean = false;
+  private accessor agentFlyoutContent_: AgentFlyoutContent =
+      AgentFlyoutContent.kChrome;
 
   constructor() {
     super();
@@ -212,6 +225,10 @@ export class AgentsElement extends AgentsElementBase {
     return TAB_INDICATOR_ENUM_TO_NAME[this.agentTabIndicatorStyle_];
   }
 
+  protected getAgentFlyoutContentName_(): string {
+    return FLYOUT_CONTENT_ENUM_TO_NAME[this.agentFlyoutContent_];
+  }
+
   protected showAgentHoverDelay_(): boolean {
     return this.agentHoverBehavior_ !== AgentHoverBehavior.kOff;
   }
@@ -274,6 +291,16 @@ export class AgentsElement extends AgentsElementBase {
     this.apiProxy_.handler.setAgentTabIndicatorStyle(style);
   }
 
+  protected onAgentFlyoutContentSelectedChanged_(
+      e: CustomEvent<{value: string}>) {
+    const content = FLYOUT_CONTENT_NAME_TO_ENUM[e.detail.value];
+    if (content === undefined || content === this.agentFlyoutContent_) {
+      return;
+    }
+    this.agentFlyoutContent_ = content;
+    this.apiProxy_.handler.setAgentFlyoutContent(content);
+  }
+
   protected onAgentHoverDelayCrSliderValueChanged_(e: Event) {
     const slider = e.target as CrSliderElement;
     const tick = this.hoverDelayTicks_[slider.value];
@@ -309,6 +336,7 @@ export class AgentsElement extends AgentsElementBase {
     this.agentHoverBehavior_ = settings.hoverBehavior;
     this.agentTabIndicatorStyle_ = settings.tabIndicatorStyle;
     this.agentAroundTabSupported_ = settings.aroundTabIndicatorSupported;
+    this.agentFlyoutContent_ = settings.flyoutContent;
     const incomingDelayMs = Number(settings.hoverDelay.microseconds / 1000n);
     const slider = this.shadowRoot.querySelector<CrSliderElement>(
         '#agentHoverDelaySlider');

@@ -5,7 +5,7 @@
 import 'chrome://customize-chrome-side-panel.top-chrome/customize_agents/agents.js';
 
 import type {AgentsElement} from 'chrome://customize-chrome-side-panel.top-chrome/customize_agents/agents.js';
-import {AgentEntryPointPosition, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, AgentTabIndicatorStyle, browserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import {AgentEntryPointPosition, AgentFlyoutContent, AgentHoverBehavior, AgentLeftClickAction, AgentSidePanelPosition, AgentTabIndicatorStyle, browserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import type {AgentSettings, CustomizeToolbarClientRemote, CustomizeToolbarHandlerInterface} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
 import type {CrRadioButtonElement} from 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
 import type {CrRadioGroupElement} from 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
@@ -31,6 +31,7 @@ suite('CustomizeAgentsTest', () => {
         hoverDelay: {microseconds: 300000n},
         tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
         aroundTabIndicatorSupported: true,
+        flyoutContent: AgentFlyoutContent.kChrome,
       },
       isCustomized: boolean = false) {
     handler.setResultFor(
@@ -78,6 +79,7 @@ suite('CustomizeAgentsTest', () => {
           hoverDelay: {microseconds: 600000n},
           tabIndicatorStyle: AgentTabIndicatorStyle.kLeftOfFavicon,
           aroundTabIndicatorSupported: true,
+          flyoutContent: AgentFlyoutContent.kChrome,
         },
         /*isCustomized=*/ false);
     await microtasksFinished();
@@ -138,6 +140,7 @@ suite('CustomizeAgentsTest', () => {
       hoverDelay: {microseconds: 600000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kLeftOfFavicon,
       aroundTabIndicatorSupported: true,
+      flyoutContent: AgentFlyoutContent.kChrome,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -220,6 +223,7 @@ suite('CustomizeAgentsTest', () => {
       hoverDelay: {microseconds: 500000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
       aroundTabIndicatorSupported: false,
+      flyoutContent: AgentFlyoutContent.kChrome,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -255,6 +259,7 @@ suite('CustomizeAgentsTest', () => {
       hoverDelay: {microseconds: 800000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kAroundFavicon,
       aroundTabIndicatorSupported: false,
+      flyoutContent: AgentFlyoutContent.kChrome,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -269,6 +274,7 @@ suite('CustomizeAgentsTest', () => {
         hoverDelay: {microseconds: 200000n},
         tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
         aroundTabIndicatorSupported: false,
+        flyoutContent: AgentFlyoutContent.kChrome,
       },
     });
     await microtasksFinished();
@@ -306,6 +312,7 @@ suite('CustomizeAgentsTest', () => {
       hoverDelay: {microseconds: 400000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
       aroundTabIndicatorSupported: false,
+      flyoutContent: AgentFlyoutContent.kChrome,
     });
     await microtasksFinished();
 
@@ -327,6 +334,7 @@ suite('CustomizeAgentsTest', () => {
       hoverDelay: {microseconds: 900000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
       aroundTabIndicatorSupported: false,
+      flyoutContent: AgentFlyoutContent.kChrome,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -350,6 +358,7 @@ suite('CustomizeAgentsTest', () => {
       hoverDelay: {microseconds: 100000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
       aroundTabIndicatorSupported: false,
+      flyoutContent: AgentFlyoutContent.kChrome,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -372,10 +381,68 @@ suite('CustomizeAgentsTest', () => {
       hoverDelay: {microseconds: 300000n},
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
       aroundTabIndicatorSupported: false,
+      flyoutContent: AgentFlyoutContent.kChrome,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
     assertEquals(3, delaySlider.value);
     assertEquals('0.3s', delayValue.textContent.trim());
+  });
+
+  test('hydrates flyout content from initial settings', async () => {
+    createAgentsElement({
+      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      sidePanelPosition: AgentSidePanelPosition.kLeft,
+      hoverBehavior: AgentHoverBehavior.kOff,
+      hoverDelay: {microseconds: 300000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+      aroundTabIndicatorSupported: false,
+      flyoutContent: AgentFlyoutContent.kAgent,
+    });
+    await microtasksFinished();
+
+    assertEquals(
+        'agent',
+        agentsElement.$.agentsCard
+            .querySelector<CrRadioGroupElement>(
+                '#agentFlyoutContentGroup')!.selected);
+  });
+
+  test('selecting agent flyout content updates backend', async () => {
+    createAgentsElement();
+    await microtasksFinished();
+
+    agentsElement.$.agentsCard
+        .querySelector<CrRadioButtonElement>(
+            '#agentFlyoutContentGroup cr-radio-button[name="agent"]')!.click();
+    await microtasksFinished();
+
+    assertEquals(
+        AgentFlyoutContent.kAgent, handler.getArgs('setAgentFlyoutContent')[0]);
+  });
+
+  test('pushed settings update flyout content', async () => {
+    createAgentsElement();
+    await microtasksFinished();
+
+    customizeToolbarCallbackRouterRemote.setAgentSettings({
+      entryPointPosition: AgentEntryPointPosition.kRightOfOmnibox,
+      leftClickAction: AgentLeftClickAction.kOpenFlyout,
+      sidePanelPosition: AgentSidePanelPosition.kLeft,
+      hoverBehavior: AgentHoverBehavior.kOff,
+      hoverDelay: {microseconds: 300000n},
+      tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
+      aroundTabIndicatorSupported: false,
+      flyoutContent: AgentFlyoutContent.kAgent,
+    });
+    await customizeToolbarCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    assertEquals(
+        'agent',
+        agentsElement.$.agentsCard
+            .querySelector<CrRadioGroupElement>(
+                '#agentFlyoutContentGroup')!.selected);
   });
 });

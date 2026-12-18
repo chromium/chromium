@@ -66,6 +66,8 @@ class CustomizeToolbarHandler
   void SetAgentTabIndicatorStyle(
       side_panel::customize_chrome::mojom::AgentTabIndicatorStyle style)
       override;
+  void SetAgentFlyoutContent(
+      side_panel::customize_chrome::mojom::AgentFlyoutContent content) override;
 
   // PinnedToolbarActionsModel::Observer:
   void OnActionsChanged() override;
