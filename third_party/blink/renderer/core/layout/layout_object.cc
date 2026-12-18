@@ -1715,7 +1715,10 @@ void LayoutObject::MarkContainerChainForLayout(bool schedule_relayout) {
     }
 
     if (simplified_normal_flow_layout) {
-      if (object->NeedsSimplifiedLayout()) {
+      // Full child layout subsumes simplified layout; stopping here also avoids
+      // walking past subtree layout roots already marked with
+      // ChildNeedsFullLayout() during PerformLayout().
+      if (object->NeedsSimplifiedLayout() || object->ChildNeedsFullLayout()) {
         return;
       }
       object->SetNeedsSimplifiedLayout(true);

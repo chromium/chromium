@@ -1,0 +1,137 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<style>
+  #grid_locked {
+    content-visibility: auto;
+    display: grid;
+    position: relative;
+    width: 200px;
+    height: 100px;
+  }
+  #outer_cq {
+    container-name: outer;
+    container-type: inline-size;
+    width: 100px;
+  }
+  #inner_cq {
+    container-type: inline-size;
+  }
+  @container outer (min-width: 150px) {
+    #inner_cq { width: 80px; }
+    #child { color: rgb(0, 128, 0); }
+  }
+  #oof {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 10px;
+    height: 10px;
+  }
+  #outer_cq2 {
+    container-name: outer2;
+    container-type: inline-size;
+    width: 100px;
+  }
+  #inner_locked {
+    content-visibility: auto;
+  }
+  #inner_cq2 {
+    container-type: inline-size;
+  }
+  #child2 {
+    display: inline;
+    color: rgb(0, 0, 0);
+  }
+  @container outer2 (min-width: 150px) {
+    #child2 { color: rgb(0, 128, 0); }
+  }
+  #locked3 {
+    content-visibility: auto;
+  }
+  #container3 {
+    container-type: inline-size;
+  }
+  #child3 {
+    display: inline;
+    color: rgb(0, 0, 0);
+  }
+</style>
+<div style="height: 5000px"></div>
+<div id="grid_locked">
+  <div id="outer_cq">
+    <div id="inner_cq">
+      <div id="child">text</div>
+    </div>
+  </div>
+  <div id="oof">x</div>
+</div>
+<div id="outer_cq2">
+  <div style="height: 5000px"></div>
+  <div id="inner_locked">
+    <div id="inner_cq2">
+      <div id="child2">text</div>
+      <div id="content2">text</div>
+    </div>
+  </div>
+</div>
+<div id="locked3">
+  <div id="container3">
+    <div id="child3"></div>
+    <div id="content3">text</div>
+  </div>
+</div>
+<script>
+const waitFrames = () =>
+    new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+const initialObservationReady = (() => {
+  document.body.offsetTop;
+  return waitFrames();
+})();
+
+promise_test(async () => {
+  assert_true(Boolean(window.accessibilityController));
+  await initialObservationReady;
+  assert_false(child.checkVisibility({contentVisibilityAuto: true}));
+
+  child.offsetTop;
+  outer_cq.style.width = '180px';
+  child.style.outlineOffset = '1px';
+  document.body.offsetTop;
+
+  assert_equals(getComputedStyle(child).color, 'rgb(0, 128, 0)');
+}, 'Screen reader active with nested size containers inside locked grid with OOF child');
+
+promise_test(async () => {
+  assert_true(Boolean(window.accessibilityController));
+  await initialObservationReady;
+  assert_false(child2.checkVisibility({contentVisibilityAuto: true}));
+
+  child2.offsetTop;
+  content2.firstChild.data = 'updated';
+  document.body.offsetTop;
+
+  outer_cq2.style.width = '180px';
+  document.body.offsetTop;
+
+  assert_equals(getComputedStyle(child2).color, 'rgb(0, 128, 0)');
+}, 'Screen reader active with locked size container inside interleaving size container');
+
+promise_test(async () => {
+  assert_true(Boolean(window.accessibilityController));
+  await initialObservationReady;
+  assert_false(child3.checkVisibility({contentVisibilityAuto: true}));
+
+  child3.offsetTop;
+  content3.firstChild.data = 'updated';
+  document.body.offsetTop;
+
+  child3.style.color = 'rgb(255, 0, 0)';
+  document.body.style.outlineOffset = '1px';
+  getComputedStyle(document.body).outlineOffset;
+
+  assert_equals(getComputedStyle(child3).color, 'rgb(255, 0, 0)');
+}, 'Screen reader active with dirty size container under locked content-visibility: auto');
+</script>

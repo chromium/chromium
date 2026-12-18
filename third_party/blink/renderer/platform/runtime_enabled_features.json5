@@ -2797,6 +2797,10 @@
       // Android P+.
       status: { "Android": "stable" },
     },
+    {
+      name: "DisplayLockPropagateDirtyBitsWhenAllowed",
+      status: "stable",
+    },
 
     {
       name: "DocumentCookie",
