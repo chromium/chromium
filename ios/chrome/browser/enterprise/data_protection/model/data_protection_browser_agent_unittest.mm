@@ -13,6 +13,7 @@
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/tabs/model/tabs_dependency_installer_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -24,6 +25,7 @@ class DataProtectionBrowserAgentTest : public PlatformTest {
   DataProtectionBrowserAgentTest() {
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
+    TabsDependencyInstallerManager::CreateForBrowser(browser_.get());
     DataProtectionBrowserAgent::CreateForBrowser(browser_.get());
   }
 
@@ -135,4 +137,25 @@ TEST_F(DataProtectionBrowserAgentTest,
 
   // The entry must still be preserved in prefs.
   EXPECT_TRUE(GetWatermarkedTabsPref().contains(tab_id));
+}
+
+// Tests that non-WebStateList WebStates without `DataProtectionTabHelper`
+// (such as Reader Mode) installed via `TabsDependencyInstallerManager` are
+// ignored and do not crash or modify watermark prefs.
+TEST_F(DataProtectionBrowserAgentTest,
+       IgnoresManagerTrackedWebStateWithoutTabHelper) {
+  TabsDependencyInstallerManager* manager =
+      TabsDependencyInstallerManager::FromBrowser(browser_.get());
+  ASSERT_TRUE(manager);
+
+  auto web_state =
+      std::make_unique<web::FakeWebState>(web::WebStateID::NewUnique());
+  web_state->SetBrowserState(profile_.get());
+  ASSERT_FALSE(DataProtectionTabHelper::FromWebState(web_state.get()));
+
+  manager->InstallDependencies(web_state.get());
+  manager->UninstallDependencies(web_state.get());
+  manager->PurgeDependencies(web_state.get());
+
+  EXPECT_TRUE(GetWatermarkedTabsPref().empty());
 }

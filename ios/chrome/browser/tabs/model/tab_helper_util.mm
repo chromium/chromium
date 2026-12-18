@@ -467,12 +467,17 @@ void AttachTabHelpers(web::WebState* web_state, TabHelperFilter filter_flags) {
   }
 
   attacher.Create<data_controls::DataControlsTabHelper>();
-  attacher.Create<DataProtectionTabHelper>();
   attacher.Create<CaptivePortalTabHelper>();
   attacher.Create<PrintTabHelper>();
   attacher.Create<BlockedPopupTabHelper>();
   attacher.Create<NetExportTabHelper>();
   attacher.Create<TranslatePDFMetricLogger>();
+
+  // Exclude embedded WebStates used by Lens, Reader mode, Assistant AIM and
+  // Gemini. Keep prerender WebStates so navigations are evaluated before
+  // promotion to a regular tab.
+  attacher.CreateWhen<DataProtectionTabHelper>(
+      attacher.IsForStandardNavigation());
 
   // Exclude embedded WebStates used by Lens, Reader mode, Assistant AIM and
   // Gemini. Keep prerender WebStates because their document can start API

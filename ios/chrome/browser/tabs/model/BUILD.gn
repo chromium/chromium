@@ -287,6 +287,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/download/model",
     "//ios/chrome/browser/enterprise/connectors/device_trust:features",
     "//ios/chrome/browser/enterprise/connectors/device_trust/model",
+    "//ios/chrome/browser/enterprise/data_protection/model",
     "//ios/chrome/browser/enterprise/proxy/model",
     "//ios/chrome/browser/infobars/model:badge",
     "//ios/chrome/browser/intelligence/actor/model:dialog_dismissal_tab_helper",

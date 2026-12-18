@@ -31,7 +31,8 @@ class TabsDependencyInstaller : public base::CheckedObserver {
     // Observes only WebStates in the `Browser`'s `WebStateList`, skipping
     // registration with `TabsDependencyInstallerManager`. Intended for
     // installers that forward WebStates not in a `WebStateList` to
-    // `TabsDependencyInstallerManager` to avoid re-entrant notifications.
+    // `TabsDependencyInstallerManager` to avoid re-entrant notifications, as
+    // well as installers scoped strictly to `WebStateList` tabs.
     kWebStateListOnly,
   };
 

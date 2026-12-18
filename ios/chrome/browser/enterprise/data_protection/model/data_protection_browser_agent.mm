@@ -43,7 +43,10 @@ void UpdateWatermarkInPrefs(web::WebState* web_state,
 
 DataProtectionBrowserAgent::DataProtectionBrowserAgent(Browser* browser)
     : BrowserUserData(browser) {
-  StartObserving(browser);
+  // Only observe tabs in `WebStateList`. Embedded WebStates tracked by
+  // `TabsDependencyInstallerManager` (e.g. Reader Mode) do not have a
+  // `DataProtectionTabHelper` and are not tracked in watermark prefs.
+  StartObserving(browser, Policy::kWebStateListOnly);
 }
 
 DataProtectionBrowserAgent::~DataProtectionBrowserAgent() {

@@ -21,6 +21,7 @@
 #import "ios/chrome/browser/cobrowse/model/cobrowse_tab_helper.h"
 #import "ios/chrome/browser/enterprise/connectors/device_trust/features.h"
 #import "ios/chrome/browser/enterprise/connectors/device_trust/model/device_trust_challenge_tab_helper.h"
+#import "ios/chrome/browser/enterprise/data_protection/model/data_protection_tab_helper.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
@@ -516,6 +517,26 @@ TEST_P(TabHelperUtilTest,
   AttachTabHelpers(&web_state_, tab_helper_filter());
 
   EXPECT_FALSE(ActorDialogDismissalTabHelper::FromWebState(&web_state_));
+}
+
+// Validates that `DataProtectionTabHelper` is created for WebStates that serve
+// a standard navigation and suppressed for the embedded WebStates used by other
+// features.
+TEST_P(TabHelperUtilTest, DataProtectionTabHelper) {
+  AttachTabHelpers(&web_state_, tab_helper_filter());
+
+  switch (tab_helper_filter()) {
+    case TabHelperFilter::kEmpty:
+    case TabHelperFilter::kPrerender:
+      EXPECT_TRUE(DataProtectionTabHelper::FromWebState(&web_state_));
+      break;
+    case TabHelperFilter::kReaderMode:
+    case TabHelperFilter::kLensOverlay:
+    case TabHelperFilter::kAssistantAim:
+    case TabHelperFilter::kGeminiWebModal:
+      EXPECT_FALSE(DataProtectionTabHelper::FromWebState(&web_state_));
+      break;
+  }
 }
 
 INSTANTIATE_TEST_SUITE_P(,
