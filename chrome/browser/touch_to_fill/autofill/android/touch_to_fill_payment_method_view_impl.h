@@ -8,11 +8,11 @@
 #include <optional>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -80,7 +80,7 @@ class TouchToFillPaymentMethodViewImpl : public TouchToFillPaymentMethodView {
   void SetVisible(bool visible) override;
 
   // The corresponding Java TouchToFillPaymentMethodViewBridge.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
   raw_ptr<content::WebContents> web_contents_;
 };
 

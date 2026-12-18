@@ -6,15 +6,15 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/device_reauth/android/device_authenticator_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/device_reauth/android/jni_headers/DeviceAuthAvailabilityCheckerBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using device_reauth::BiometricsAvailability;
 using device_reauth::BiometricStatus;
+using jni_zero::AttachCurrentThread;
 
 namespace {
 

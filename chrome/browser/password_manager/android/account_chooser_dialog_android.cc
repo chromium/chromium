@@ -6,9 +6,7 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/password_manager/android/credential_android.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
@@ -28,11 +26,11 @@ namespace {
 
 static void JNI_AccountChooserDialog_AddElementsToJavaCredentialArray(
     JNIEnv* env,
-    base::android::ScopedJavaLocalRef<jobjectArray> java_credentials_array,
+    jni_zero::ScopedJavaLocalRef<jobjectArray> java_credentials_array,
     const std::vector<std::unique_ptr<password_manager::PasswordForm>>& forms) {
   int index = 0;
   for (const auto& password_form : forms) {
-    base::android::ScopedJavaLocalRef<jobject> java_credential =
+    jni_zero::ScopedJavaLocalRef<jobject> java_credential =
         CreateNativeCredential(env, *password_form, index);
     env->SetObjectArrayElement(java_credentials_array.obj(), index,
                                java_credential.obj());
@@ -64,7 +62,7 @@ AccountChooserDialogAndroid::~AccountChooserDialogAndroid() {
   // be shown.
   if (dialog_jobject_) {
     Java_AccountChooserDialog_notifyNativeDestroyed(
-        base::android::AttachCurrentThread(), dialog_jobject_);
+        jni_zero::AttachCurrentThread(), dialog_jobject_);
   }
 }
 
@@ -74,11 +72,11 @@ bool AccountChooserDialogAndroid::ShowDialog() {
     delete this;
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::u16string title =
       l10n_util::GetStringUTF16(IDS_PASSWORD_MANAGER_ACCOUNT_CHOOSER_TITLE);
   gfx::NativeWindow native_window = web_contents_->GetTopLevelNativeWindow();
-  base::android::ScopedJavaLocalRef<jobjectArray> java_credentials_array =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> java_credentials_array =
       CreateNativeCredentialArray(env, local_credentials_forms().size());
   JNI_AccountChooserDialog_AddElementsToJavaCredentialArray(
       env, java_credentials_array, local_credentials_forms());

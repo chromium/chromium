@@ -7,7 +7,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
@@ -28,6 +27,7 @@
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 using password_manager::MockPasswordFormManagerForUI;
@@ -150,7 +150,7 @@ void GeneratedPasswordSavedMessageDelegateTest::DismissMessage() {
   EXPECT_CALL(message_dispatcher_bridge_, DismissMessage)
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
-        message->HandleDismissCallback(base::android::AttachCurrentThread(),
+        message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       });
   delegate_->DismissPrompt();
@@ -182,7 +182,7 @@ TEST_F(GeneratedPasswordSavedMessageDelegateTest, TestUsernameAddedCallback) {
   delegate_->ShowPrompt(web_contents(), std::move(form_manager));
 
   const std::u16string username = u"test username";
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   {
     testing::InSequence s;

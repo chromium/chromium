@@ -5,16 +5,15 @@
 #ifndef CHROME_BROWSER_DEVICE_REAUTH_ANDROID_DEVICE_AUTHENTICATOR_BRIDGE_IMPL_H_
 #define CHROME_BROWSER_DEVICE_REAUTH_ANDROID_DEVICE_AUTHENTICATOR_BRIDGE_IMPL_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
 #include "chrome/browser/device_reauth/android/device_authenticator_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
 
 class DeviceAuthenticatorBridgeImpl : public DeviceAuthenticatorBridge {
  public:
   explicit DeviceAuthenticatorBridgeImpl(const gfx::NativeWindow window);
-  explicit DeviceAuthenticatorBridgeImpl(
-      const base::android::JavaRef<jobject>& activity);
+  explicit DeviceAuthenticatorBridgeImpl(jni_zero::JavaRef<jobject> activity);
   ~DeviceAuthenticatorBridgeImpl() override;
 
   DeviceAuthenticatorBridgeImpl(const DeviceAuthenticatorBridgeImpl&) = delete;
@@ -44,7 +43,7 @@ class DeviceAuthenticatorBridgeImpl : public DeviceAuthenticatorBridge {
 
   // This object is an instance of DeviceAuthenticatorBridge, i.e. the Java
   // counterpart to this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 #endif  // CHROME_BROWSER_DEVICE_REAUTH_ANDROID_DEVICE_AUTHENTICATOR_BRIDGE_IMPL_H_

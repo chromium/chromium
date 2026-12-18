@@ -108,11 +108,10 @@ void RecordAlternativeNameSeparatorUsage(
 
 PersonalDataManagerAndroid::PersonalDataManagerAndroid(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
+    JavaRef<jobject> obj,
     PersonalDataManager* personal_data_manager,
     PrefService* prefs)
-    : weak_java_obj_(env, obj),
-      prefs_(prefs) {
+    : weak_java_obj_(env, obj), prefs_(prefs) {
   pdm_observation_.Observe(personal_data_manager);
 }
 
@@ -155,7 +154,7 @@ PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(
 
 // static
 void PersonalDataManagerAndroid::PopulateNativeCreditCardFromJava(
-    const JavaRef<jobject>& jcard,
+    JavaRef<jobject> jcard,
     JNIEnv* env,
     CreditCard* card) {
   card->set_is_user_confirmed(Java_CreditCard_getIsUserConfirmed(env, jcard));
@@ -231,9 +230,8 @@ std::string PersonalDataManagerAndroid::GetDefaultCountryCodeForNewAddress()
   return address_data_manager().GetDefaultCountryCodeForNewAddress().value();
 }
 
-std::string PersonalDataManagerAndroid::SetProfile(
-    const JavaRef<jobject>& jprofile,
-    const std::string& guid) {
+std::string PersonalDataManagerAndroid::SetProfile(JavaRef<jobject> jprofile,
+                                                   const std::string& guid) {
   AutofillProfile profile = AutofillProfile::CreateFromJavaObject(
       jprofile, address_data_manager().GetProfileByGUID(guid),
       g_browser_process->GetFeatures()->application_locale_storage()->GetTag());
@@ -256,7 +254,7 @@ std::string PersonalDataManagerAndroid::SetProfile(
 }
 
 std::string PersonalDataManagerAndroid::SetProfileToLocal(
-    const JavaRef<jobject>& jprofile,
+    JavaRef<jobject> jprofile,
     const std::string& guid) {
   const AutofillProfile* target_profile =
       address_data_manager().GetProfileByGUID(guid);
@@ -287,7 +285,7 @@ std::u16string PersonalDataManagerAndroid::GetProfileDescriptionForEditor(
 
 std::u16string
 PersonalDataManagerAndroid::GetShippingAddressLabelForPaymentRequest(
-    const JavaRef<jobject>& jprofile,
+    JavaRef<jobject> jprofile,
     const std::string& guid,
     bool include_country_in_label) {
   // The full name is not included in the label for shipping address. It is
@@ -340,9 +338,8 @@ ScopedJavaLocalRef<jobject> PersonalDataManagerAndroid::GetCreditCardForNumber(
   return PersonalDataManagerAndroid::CreateJavaCreditCardFromNative(env, card);
 }
 
-std::string PersonalDataManagerAndroid::SetCreditCard(
-    JNIEnv* env,
-    const JavaRef<jobject>& jcard) {
+std::string PersonalDataManagerAndroid::SetCreditCard(JNIEnv* env,
+                                                      JavaRef<jobject> jcard) {
   std::string guid = Java_CreditCard_getGUID(env, jcard);
 
   CreditCard card;
@@ -359,7 +356,7 @@ std::string PersonalDataManagerAndroid::SetCreditCard(
 
 void PersonalDataManagerAndroid::UpdateServerCardBillingAddress(
     JNIEnv* env,
-    const JavaRef<jobject>& jcard) {
+    JavaRef<jobject> jcard) {
   CreditCard card;
   PopulateNativeCreditCardFromJava(jcard, env, &card);
 
@@ -379,7 +376,7 @@ void PersonalDataManagerAndroid::DeleteAllLocalCreditCards() {
 }
 
 void PersonalDataManagerAndroid::OnPersonalDataChanged() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto java_obj = weak_java_obj_.get(env);
   if (java_obj.is_null()) {
     return;
@@ -425,7 +422,7 @@ PersonalDataManagerAndroid::CreateJavaBankAccountFromNative(
 // static
 BankAccount PersonalDataManagerAndroid::CreateNativeBankAccountFromJava(
     JNIEnv* env,
-    const JavaRef<jobject>& jbank_account) {
+    JavaRef<jobject> jbank_account) {
   int64_t instrument_id =
       Java_PaymentInstrument_getInstrumentId(env, jbank_account);
   std::u16string nickname =
@@ -519,7 +516,7 @@ PersonalDataManagerAndroid::GetPaymentRailsFromPaymentInstrument(
 }
 
 void PersonalDataManagerAndroid::PopulateNativeIbanFromJava(
-    const JavaRef<jobject>& jiban,
+    JavaRef<jobject> jiban,
     JNIEnv* env,
     Iban* iban) {
   iban->set_nickname(Java_Iban_getNickname(env, jiban));
@@ -539,9 +536,8 @@ void PersonalDataManagerAndroid::PopulateNativeIbanFromJava(
 }
 
 // TODO(crbug.com/369626137): Move test functions to a new test helper file.
-void PersonalDataManagerAndroid::AddServerIbanForTest(
-    JNIEnv* env,
-    const JavaRef<jobject>& jiban) {
+void PersonalDataManagerAndroid::AddServerIbanForTest(JNIEnv* env,
+                                                      JavaRef<jobject> jiban) {
   std::unique_ptr<Iban> iban = std::make_unique<Iban>();
   iban->set_nickname(Java_Iban_getNickname(env, jiban));
   iban->set_identifier(
@@ -561,7 +557,7 @@ std::vector<const Iban*> PersonalDataManagerAndroid::GetIbansForSettings() {
 
 std::string PersonalDataManagerAndroid::AddOrUpdateLocalIban(
     JNIEnv* env,
-    const JavaRef<jobject>& jiban) {
+    JavaRef<jobject> jiban) {
   Iban iban;
   PopulateNativeIbanFromJava(jiban, env, &iban);
 
@@ -646,7 +642,7 @@ static std::string JNI_PersonalDataManager_ToCountryCode(
 }
 
 static int64_t JNI_PersonalDataManager_Init(JNIEnv* env,
-                                            const JavaRef<jobject>& obj,
+                                            JavaRef<jobject> obj,
                                             Profile* profile) {
   CHECK(profile);
   PersonalDataManagerAndroid* personal_data_manager_android =
@@ -669,9 +665,9 @@ bool PersonalDataManagerAndroid::ShouldShowBnplSettings() {
   return payments_data_manager().ShouldShowBnplSettings();
 }
 
-base::android::ScopedJavaLocalRef<jobjectArray>
+ScopedJavaLocalRef<jobjectArray>
 PersonalDataManagerAndroid::GetBnplIssuersForSettings(JNIEnv* env) {
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> jbnpl_issuers_list =
+  std::vector<ScopedJavaLocalRef<jobject>> jbnpl_issuers_list =
       base::ToVector(payments_data_manager().GetLinkedBnplIssuers(),
                      [env](const BnplIssuer& bnpl_issuer) {
                        return CreateBnplIssuerForSettingsFromNative(

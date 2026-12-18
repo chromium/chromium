@@ -10,7 +10,6 @@
 #include <optional>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
@@ -24,6 +23,7 @@
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -134,7 +134,7 @@ class MockTouchToFillPaymentMethodController
   MOCK_METHOD(void, OnBnplTosAccepted, (JNIEnv*), (override));
   MOCK_METHOD(void, OnUserDecisionToUseSavedCards, (JNIEnv*), (override));
   MOCK_METHOD(int, GetJavaResourceId, (int), (const, override));
-  MOCK_METHOD(base::android::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
               GetJavaObject,
               (),
               (override));

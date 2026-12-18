@@ -9,7 +9,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/types/pass_key.h"
@@ -23,19 +22,18 @@
 #include "chrome/browser/device_reauth/android/jni_headers/ReauthenticatorBridge_jni.h"
 
 static jni_zero::JniUniquePtr<ReauthenticatorBridge>
-JNI_ReauthenticatorBridge_Create(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_bridge,
-    const base::android::JavaRef<jobject>& activity,
-    Profile* profile,
-    int32_t source) {
+JNI_ReauthenticatorBridge_Create(JNIEnv* env,
+                                 jni_zero::JavaRef<jobject> java_bridge,
+                                 jni_zero::JavaRef<jobject> activity,
+                                 Profile* profile,
+                                 int32_t source) {
   return jni_zero::MakeUnique<ReauthenticatorBridge>(java_bridge, activity,
                                                      profile, source);
 }
 
 ReauthenticatorBridge::ReauthenticatorBridge(
-    const base::android::JavaRef<jobject>& java_bridge,
-    const base::android::JavaRef<jobject>& activity,
+    jni_zero::JavaRef<jobject> java_bridge,
+    jni_zero::JavaRef<jobject> activity,
     Profile* profile,
     int32_t source)
     : java_bridge_(java_bridge), profile_(profile) {
@@ -79,7 +77,7 @@ void ReauthenticatorBridge::Reauthenticate(JNIEnv* env) {
 
 void ReauthenticatorBridge::OnReauthenticationCompleted(bool auth_succeeded) {
   Java_ReauthenticatorBridge_onReauthenticationCompleted(
-      base::android::AttachCurrentThread(), java_bridge_, auth_succeeded);
+      jni_zero::AttachCurrentThread(), java_bridge_, auth_succeeded);
 }
 
 DEFINE_JNI(ReauthenticatorBridge)

@@ -6,12 +6,12 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/password_manager/android/password_settings_updater_android_dispatcher_bridge.h"
 #include "chrome/browser/password_manager/android/password_settings_updater_android_receiver_bridge.h"
 #include "components/password_manager/core/browser/password_manager_setting.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/password_manager/android/jni_headers/PasswordSettingsUpdaterDispatcherBridge_jni.h"
@@ -35,10 +35,10 @@ PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::
 }
 
 void PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::Init(
-    base::android::ScopedJavaGlobalRef<jobject> receiver_bridge) {
+    jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   java_object_ = Java_PasswordSettingsUpdaterDispatcherBridge_create(
-      base::android::AttachCurrentThread(), receiver_bridge);
+      jni_zero::AttachCurrentThread(), receiver_bridge);
 }
 
 void PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::
@@ -46,7 +46,7 @@ void PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::
                             PasswordManagerSetting setting) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Java_PasswordSettingsUpdaterDispatcherBridge_getSettingValue(
-      base::android::AttachCurrentThread(), java_object_,
+      jni_zero::AttachCurrentThread(), java_object_,
       account ? account->value() : std::string(),
       static_cast<int32_t>(setting));
 }
@@ -57,9 +57,9 @@ void PasswordSettingsUpdaterAndroidDispatcherBridgeImpl::
                             bool value) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Java_PasswordSettingsUpdaterDispatcherBridge_setSettingValue(
-      base::android::AttachCurrentThread(), java_object_,
-      account ? account->value() : std::string(),
-      static_cast<int32_t>(setting), value);
+      jni_zero::AttachCurrentThread(), java_object_,
+      account ? account->value() : std::string(), static_cast<int32_t>(setting),
+      value);
 }
 
 }  // namespace password_manager

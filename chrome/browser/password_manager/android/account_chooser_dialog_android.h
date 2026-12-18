@@ -70,7 +70,7 @@ class AccountChooserDialogAndroid : public content::WebContentsObserver {
 
   ManagePasswordsState passwords_data_;
   url::Origin origin_;
-  base::android::ScopedJavaGlobalRef<jobject> dialog_jobject_;
+  jni_zero::ScopedJavaGlobalRef<jobject> dialog_jobject_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_ACCOUNT_CHOOSER_DIALOG_ANDROID_H_

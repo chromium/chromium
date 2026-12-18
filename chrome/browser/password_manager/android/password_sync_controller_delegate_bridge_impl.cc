@@ -4,10 +4,10 @@
 
 #include "chrome/browser/password_manager/android/password_sync_controller_delegate_bridge_impl.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "components/password_manager/core/browser/password_store/android_backend_error.h"
 #include "components/password_manager/core/common/password_manager_features.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/password_manager/android/jni_headers/PasswordSyncControllerDelegateBridgeImpl_jni.h"
@@ -18,7 +18,7 @@ using password_manager::AndroidBackendErrorType;
 PasswordSyncControllerDelegateBridgeImpl::
     PasswordSyncControllerDelegateBridgeImpl() {
   java_object_ = Java_PasswordSyncControllerDelegateBridgeImpl_create(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
 PasswordSyncControllerDelegateBridgeImpl::
@@ -33,7 +33,7 @@ void PasswordSyncControllerDelegateBridgeImpl::
     NotifyCredentialManagerWhenSyncing(const std::string& account_email) {
   if (java_object_) {
     Java_PasswordSyncControllerDelegateBridgeImpl_notifyCredentialManagerWhenSyncing(
-        base::android::AttachCurrentThread(), java_object_, account_email);
+        jni_zero::AttachCurrentThread(), java_object_, account_email);
   }
 }
 
@@ -41,7 +41,7 @@ void PasswordSyncControllerDelegateBridgeImpl::
     NotifyCredentialManagerWhenNotSyncing() {
   if (java_object_) {
     Java_PasswordSyncControllerDelegateBridgeImpl_notifyCredentialManagerWhenNotSyncing(
-        base::android::AttachCurrentThread(), java_object_);
+        jni_zero::AttachCurrentThread(), java_object_);
   }
 }
 

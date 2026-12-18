@@ -5,9 +5,9 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_AUTO_SIGNIN_FIRST_RUN_DIALOG_ANDROID_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_AUTO_SIGNIN_FIRST_RUN_DIALOG_ANDROID_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -46,7 +46,7 @@ class AutoSigninFirstRunDialogAndroid : public content::WebContentsObserver {
 
   raw_ptr<content::WebContents> web_contents_;
 
-  base::android::ScopedJavaGlobalRef<jobject> dialog_jobject_;
+  jni_zero::ScopedJavaGlobalRef<jobject> dialog_jobject_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_AUTO_SIGNIN_FIRST_RUN_DIALOG_ANDROID_H_

@@ -35,12 +35,12 @@ std::unique_ptr<PasswordEditDialog> PasswordEditDialogBridge::Create(
 }
 
 PasswordEditDialogBridge::PasswordEditDialogBridge(
-    base::android::ScopedJavaLocalRef<jobject> j_window_android,
+    jni_zero::ScopedJavaLocalRef<jobject> j_window_android,
     PasswordEditDialogBridgeDelegate* delegate)
     : delegate_(delegate) {
   CHECK(delegate_);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_password_dialog_ = Java_PasswordEditDialogBridge_create(
       env, jni_zero::MakeRaw(this), j_window_android);
 }
@@ -55,7 +55,7 @@ void PasswordEditDialogBridge::ShowPasswordEditDialog(
     const std::u16string& password,
     const std::optional<std::string>& account_email,
     bool is_saving_blocked_by_trusted_vault_error) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Java_PasswordEditDialogBridge_showPasswordEditDialog(
       env, java_password_dialog_, saved_usernames, username, password,
@@ -63,7 +63,7 @@ void PasswordEditDialogBridge::ShowPasswordEditDialog(
 }
 
 void PasswordEditDialogBridge::Dismiss() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PasswordEditDialogBridge_dismiss(env, java_password_dialog_);
 }
 

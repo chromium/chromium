@@ -5,12 +5,12 @@
 #ifndef CHROME_BROWSER_AUTOFILL_ANDROID_AUTOFILL_IMAGE_FETCHER_IMPL_H_
 #define CHROME_BROWSER_AUTOFILL_ANDROID_AUTOFILL_IMAGE_FETCHER_IMPL_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "components/autofill/core/browser/ui/autofill_image_fetcher_base.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -32,13 +32,12 @@ class AutofillImageFetcherImpl : public AutofillImageFetcherBase,
   void FetchValuableImagesForURLs(base::span<const GURL> image_urls) override;
   const gfx::Image* GetCachedImageForUrl(const GURL& image_url,
                                          ImageType image_type) const override;
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaImageFetcher()
-      override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaImageFetcher() override;
 
  private:
   raw_ptr<ProfileKey> key_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_image_fetcher_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_image_fetcher_;
 };
 
 }  // namespace autofill

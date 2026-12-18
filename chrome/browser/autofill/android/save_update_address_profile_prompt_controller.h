@@ -10,7 +10,6 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/autofill/android/save_update_address_profile_prompt_mode.h"
@@ -19,6 +18,7 @@
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile_comparator.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace signin {
 class IdentityManager;
@@ -63,11 +63,10 @@ class SaveUpdateAddressProfilePromptController {
   std::u16string GetOldDiff() const;
   std::u16string GetNewDiff() const;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
   void OnUserAccepted(JNIEnv* env);
   void OnUserDeclined(JNIEnv* env);
-  void OnUserEdited(JNIEnv* env,
-                    const base::android::JavaRef<jobject>& jprofile);
+  void OnUserEdited(JNIEnv* env, jni_zero::JavaRef<jobject> jprofile);
   // Called whenever the prompt is dismissed (e.g. because the user already
   // accepted/declined/edited the profile (after OnUserAccepted/Declined/Edited
   // is called) or it was closed without interaction).
@@ -105,7 +104,7 @@ class SaveUpdateAddressProfilePromptController {
   // The callback guaranteed to be run once the prompt is dismissed.
   base::OnceCallback<void()> dismissal_callback_;
   // The corresponding Java SaveUpdateAddressProfilePromptController.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
   // This vector contains differences visible for the UI if the prompt is
   // triggered for an existing profile update.
   std::vector<ProfileValueDifference> differences_for_ui_;

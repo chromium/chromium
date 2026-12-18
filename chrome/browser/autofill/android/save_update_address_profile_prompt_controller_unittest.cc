@@ -9,8 +9,6 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
@@ -35,6 +33,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/test/test_sync_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace autofill {
@@ -122,7 +121,7 @@ class SaveUpdateAddressProfilePromptControllerTest
       decision_callback_;
   base::MockCallback<base::OnceCallback<void()>> dismissal_callback_;
   std::unique_ptr<SaveUpdateAddressProfilePromptController> controller_;
-  raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
+  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
 };
 
 void SaveUpdateAddressProfilePromptControllerTest::SigninUser() {
@@ -229,7 +228,7 @@ TEST_F(SaveUpdateAddressProfilePromptControllerTest,
               Run(AutofillClient::AddressPromptUserDecision::kEditAccepted,
                   AllOf(Property(&profile_ref::has_value, true),
                         Property(&profile_ref::value, edited_profile))));
-  base::android::ScopedJavaLocalRef<jobject> edited_profile_java =
+  jni_zero::ScopedJavaLocalRef<jobject> edited_profile_java =
       edited_profile.CreateJavaObject();
 
   controller_->OnUserEdited(env_, edited_profile_java);

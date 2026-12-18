@@ -5,9 +5,10 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_ADD_USERNAME_DIALOG_ADD_USERNAME_DIALOG_BRIDGE_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_ADD_USERNAME_DIALOG_ADD_USERNAME_DIALOG_BRIDGE_H_
 
+#include <jni.h>
+
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_forward.h"
 #include "content/public/browser/web_contents.h"

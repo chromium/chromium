@@ -172,7 +172,7 @@ class SystemInterface : public RegistrationState::SystemInterface {
     // This runs on a worker thread because this Java function can take a
     // little while and it shouldn't block the UI thread.
     return Java_CableAuthenticatorModuleProvider_canDeviceSupportCable(
-        base::android::AttachCurrentThread());
+        jni_zero::AttachCurrentThread());
   }
 
   static void GetPrelinkFromPlayServicesOnBackgroundSequence(
@@ -180,7 +180,7 @@ class SystemInterface : public RegistrationState::SystemInterface {
     // This runs on a worker thread because this Java function can take a
     // little while and it shouldn't block the UI thread.
     Java_CableAuthenticatorModuleProvider_getLinkingInformation(
-        base::android::AttachCurrentThread(), this_pointer);
+        jni_zero::AttachCurrentThread(), this_pointer);
   }
 
   void GetWorkProfileStatus() {
@@ -188,8 +188,7 @@ class SystemInterface : public RegistrationState::SystemInterface {
     // defers work to a worker thread itself. It returns its result by calling
     // `OnHaveWorkProfileResult` on this object.
     Java_CableAuthenticatorModuleProvider_amInWorkProfile(
-        base::android::AttachCurrentThread(),
-        reinterpret_cast<uintptr_t>(this));
+        jni_zero::AttachCurrentThread(), reinterpret_cast<uintptr_t>(this));
   }
 
   base::OnceCallback<void(std::optional<std::vector<uint8_t>>)>
@@ -395,7 +394,7 @@ using webauthn::authenticator::SystemInterface;
 static void JNI_CableAuthenticatorModuleProvider_OnHaveLinkingInformation(
     JNIEnv* env,
     int64_t system_interface_pointer,
-    const base::android::JavaRef<jbyteArray>& cbor_java) {
+    jni_zero::JavaRef<jbyteArray> cbor_java) {
   std::optional<std::vector<uint8_t>> optional_cbor;
 
   if (cbor_java) {

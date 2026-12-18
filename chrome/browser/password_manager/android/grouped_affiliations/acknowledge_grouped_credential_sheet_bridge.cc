@@ -10,7 +10,6 @@
 #include <memory>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/metrics/histogram_functions.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -33,13 +32,13 @@ class JniDelegateImpl : public JniDelegate {
   void Create(const gfx::NativeWindow window_android,
               AcknowledgeGroupedCredentialSheetBridge* bridge) override {
     java_bridge_.Reset(AcknowledgeGroupedCredentialSheetBridgeJni::New(
-        base::android::AttachCurrentThread(), jni_zero::MakeRaw(bridge),
+        jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(bridge),
         window_android->GetJavaObject()));
   }
 
   void Show(const std::string& current_hostname,
             const std::string& credential_hostname) override {
-    java_bridge_->show(base::android::AttachCurrentThread(), current_hostname,
+    java_bridge_->show(jni_zero::AttachCurrentThread(), current_hostname,
                        credential_hostname);
   }
 
@@ -48,13 +47,13 @@ class JniDelegateImpl : public JniDelegate {
       return;
     }
     // Dismissing a Java bridge whose sheet was resolved already is a no-op.
-    java_bridge_->dismiss(base::android::AttachCurrentThread());
+    java_bridge_->dismiss(jni_zero::AttachCurrentThread());
     java_bridge_.Reset();
   }
 
  private:
   // The corresponding Java GroupedCredentialAcknowledgeSheetBridge.
-  base::android::ScopedJavaGlobalRef<JAcknowledgeGroupedCredentialSheetBridge>
+  jni_zero::ScopedJavaGlobalRef<JAcknowledgeGroupedCredentialSheetBridge>
       java_bridge_;
 };
 }  // namespace

@@ -14,7 +14,7 @@
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/android/chrome_jni_headers/Credential_jni.h"
 
-base::android::ScopedJavaLocalRef<jobject> CreateNativeCredential(
+jni_zero::ScopedJavaLocalRef<jobject> CreateNativeCredential(
     JNIEnv* env,
     const password_manager::PasswordForm& password_form,
     int position) {
@@ -35,7 +35,7 @@ base::android::ScopedJavaLocalRef<jobject> CreateNativeCredential(
                                           origin_url, federation, position);
 }
 
-base::android::ScopedJavaLocalRef<jobjectArray> CreateNativeCredentialArray(
+jni_zero::ScopedJavaLocalRef<jobjectArray> CreateNativeCredentialArray(
     JNIEnv* env,
     size_t size) {
   return Java_Credential_createCredentialArray(env, static_cast<int>(size));

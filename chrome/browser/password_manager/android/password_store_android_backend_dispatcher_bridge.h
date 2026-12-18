@@ -34,8 +34,7 @@ class PasswordStoreAndroidBackendDispatcherBridge {
   // executed on the same thread where all operations will run.
   // `receiver_bridge` is the java counterpart of the
   // `PasswordStoreAndroidBackendReceiverBridge` and should outlive this object.
-  virtual void Init(
-      base::android::ScopedJavaGlobalRef<jobject> receiver_bridge) = 0;
+  virtual void Init(jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) = 0;
 
   // Triggers an asynchronous request to retrieve all stored passwords. The
   // registered `Consumer` is notified with `OnCompleteWithLogins` via the

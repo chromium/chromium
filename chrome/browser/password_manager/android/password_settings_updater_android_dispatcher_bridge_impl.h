@@ -7,9 +7,9 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/threading/thread_checker.h"
 #include "chrome/browser/password_manager/android/password_settings_updater_android_dispatcher_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace password_manager {
 
@@ -27,8 +27,7 @@ class PasswordSettingsUpdaterAndroidDispatcherBridgeImpl
       PasswordSettingsUpdaterAndroidDispatcherBridgeImpl&) = delete;
   ~PasswordSettingsUpdaterAndroidDispatcherBridgeImpl() override;
 
-  void Init(
-      base::android::ScopedJavaGlobalRef<jobject> receiver_bridge) override;
+  void Init(jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) override;
 
   // PasswordSettingsUpdaterAndroidDispatcherBridge implementation.
   void GetPasswordSettingValue(std::optional<SyncingAccount> account,
@@ -40,7 +39,7 @@ class PasswordSettingsUpdaterAndroidDispatcherBridgeImpl
  private:
   // This object is an instance of PasswordSettingsUpdaterDispatcherBridge, i.e.
   // the Java counterpart to this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_
       GUARDED_BY_CONTEXT(thread_checker_);
 
   // All operations should be called on the same background thread.

@@ -9,8 +9,6 @@
 #include <optional>
 #include <vector>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -60,7 +58,7 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
  public:
   EntityDataManagerAndroid(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& obj,
+      jni_zero::JavaRef<jobject> obj,
       const GoogleGroupsManager* google_groups_manager,
       PrefService* prefs,
       signin::IdentityManager* identity_manager,
@@ -115,10 +113,10 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
   // Google Wallet.
   void AddOrUpdateEntityInstance(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& jEntity,
+      jni_zero::JavaRef<jobject> jEntity,
       base::span<const int32_t> description_string_ids,
       int32_t accept_button_string_id,
-      const jni_zero::JavaRef<jbyteArray>& j_legal_message_token,
+      jni_zero::JavaRef<jbyteArray> j_legal_message_token,
       base::OnceClosure on_local_save_fallback);
 
   // Pre-fetches the details (legal message and legal message token) required to
@@ -271,7 +269,7 @@ class EntityDataManagerAndroid : public EntityDataManager::Observer {
       entity_data_manager_observer_{this};
 
   // Pointer to the java counterpart.
-  JavaObjectWeakGlobalRef weak_java_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef weak_java_obj_;
 
   const raw_ptr<const GoogleGroupsManager> google_groups_manager_;
   const raw_ptr<PrefService> prefs_;

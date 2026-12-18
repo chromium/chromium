@@ -6,7 +6,6 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -17,13 +16,13 @@
 namespace content::webid {
 
 IdentityProviderService::IdentityProviderService() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
       Java_IdentityProviderService_create(env, jni_zero::MakeRaw(this)));
 }
 
 IdentityProviderService::~IdentityProviderService() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_IdentityProviderService_destroy(env, java_obj_);
   Java_IdentityProviderService_disconnect(env, java_obj_);
 }
@@ -34,7 +33,7 @@ void IdentityProviderService::Fetch(
     const base::flat_map<std::string, std::string>& headers,
     base::OnceCallback<void(const std::optional<std::string>&)> callback) {
   CHECK(!callback_, base::NotFatalUntil::M163);
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   callback_ = std::move(callback);
   std::vector<std::string> header_keys;
   std::vector<std::string> header_values;
@@ -51,14 +50,14 @@ void IdentityProviderService::Fetch(
 void IdentityProviderService::Connect(const std::string& package_name,
                                       const std::string& service_name,
                                       base::OnceCallback<void(bool)> callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   connect_callback_ = std::move(callback);
   Java_IdentityProviderService_connect(env, java_obj_, package_name,
                                        service_name);
 }
 
 void IdentityProviderService::Disconnect(base::OnceCallback<void()> callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   disconnect_callback_ = std::move(callback);
   Java_IdentityProviderService_disconnect(env, java_obj_);
 }

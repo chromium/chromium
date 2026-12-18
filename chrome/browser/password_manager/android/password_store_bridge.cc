@@ -10,7 +10,6 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -18,6 +17,7 @@
 #include "components/password_manager/core/browser/form_parsing/form_data_parser.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
 // Must come after headers that provide symbols used by @JniType.
@@ -32,7 +32,7 @@ using std::ranges::count_if;
 
 PasswordForm ConvertJavaObjectToPasswordForm(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& credential) {
+    jni_zero::JavaRef<jobject> credential) {
   PasswordForm form;
 
   form.url = Java_PasswordStoreCredential_getUrl(env, credential);
@@ -59,15 +59,14 @@ PasswordForm Blocklist(const std::string& url) {
 // static
 static int64_t JNI_PasswordStoreBridge_Init(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& java_bridge,
+    jni_zero::JavaRef<jobject> java_bridge,
     Profile* profile) {
   return reinterpret_cast<intptr_t>(
       new PasswordStoreBridge(java_bridge, profile));
 }
 
-PasswordStoreBridge::PasswordStoreBridge(
-    const base::android::JavaRef<jobject>& java_bridge,
-    Profile* profile)
+PasswordStoreBridge::PasswordStoreBridge(jni_zero::JavaRef<jobject> java_bridge,
+                                         Profile* profile)
     : java_bridge_(java_bridge),
       profile_(profile),
       profile_store_(ProfilePasswordStoreFactory::GetForProfile(
@@ -88,14 +87,14 @@ PasswordStoreBridge::~PasswordStoreBridge() = default;
 
 void PasswordStoreBridge::InsertPasswordCredentialInProfileStoreForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& credential) {
+    jni_zero::JavaRef<jobject> credential) {
   profile_store_->AddLogin(password_manager::FromPasswordForm(
       ConvertJavaObjectToPasswordForm(env, credential)));
 }
 
 void PasswordStoreBridge::InsertPasswordCredentialInAccountStoreForTesting(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& credential) {
+    jni_zero::JavaRef<jobject> credential) {
   CHECK(account_store_);
   account_store_->AddLogin(password_manager::FromPasswordForm(
       ConvertJavaObjectToPasswordForm(env, credential)));
@@ -105,10 +104,9 @@ void PasswordStoreBridge::BlocklistForTesting(const std::string& url) {
   profile_store_->AddLogin(password_manager::FromPasswordForm(Blocklist(url)));
 }
 
-bool PasswordStoreBridge::EditPassword(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& credential,
-    const std::u16string& new_password) {
+bool PasswordStoreBridge::EditPassword(JNIEnv* env,
+                                       jni_zero::JavaRef<jobject> credential,
+                                       const std::u16string& new_password) {
   password_manager::CredentialUIEntry original_credential(
       ConvertJavaObjectToPasswordForm(env, credential));
   password_manager::CredentialUIEntry updated_credential = original_credential;
@@ -144,7 +142,7 @@ int32_t PasswordStoreBridge::GetPasswordStoreCredentialsCountForProfileStore(
 
 void PasswordStoreBridge::GetAllCredentials(
     JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& java_credentials) const {
+    jni_zero::JavaRef<jobjectArray> java_credentials) const {
   const auto credentials = saved_passwords_presenter_.GetSavedPasswords();
   for (size_t i = 0; i < credentials.size(); ++i) {
     const auto& credential = credentials[i];
@@ -171,7 +169,7 @@ void PasswordStoreBridge::Destroy(JNIEnv* env) {
 
 void PasswordStoreBridge::OnSavedPasswordsChanged(
     const password_manager::PasswordStoreChangeList& changes) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Notifies java counter side that a new set of credentials is available.
   Java_PasswordStoreBridge_passwordListAvailable(
       env, java_bridge_,
@@ -181,7 +179,7 @@ void PasswordStoreBridge::OnSavedPasswordsChanged(
 
 void PasswordStoreBridge::OnEdited(
     const password_manager::CredentialUIEntry& credential) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // Notifies java counter side that a credential has been edited.
   Java_PasswordStoreBridge_onEditCredential(
       env, java_bridge_,

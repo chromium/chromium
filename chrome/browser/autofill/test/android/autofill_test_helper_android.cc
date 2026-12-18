@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "chrome/browser/autofill/android/personal_data_manager_android.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
@@ -17,6 +16,7 @@
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/data_model/payments/ewallet.h"
 #include "components/autofill/core/common/autofill_clock.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/autofill/test/jni_headers/AutofillTestHelper_jni.h"
@@ -43,10 +43,9 @@ static int64_t JNI_AutofillTestHelper_GetDateNDaysAgo(int32_t days) {
 }
 
 // static
-static void JNI_AutofillTestHelper_AddServerCreditCard(
-    JNIEnv* env,
-    Profile* profile,
-    const base::android::JavaRef<jobject>& jcard) {
+static void JNI_AutofillTestHelper_AddServerCreditCard(JNIEnv* env,
+                                                       Profile* profile,
+                                                       JavaRef<jobject> jcard) {
   std::unique_ptr<CreditCard> card = std::make_unique<CreditCard>();
   PersonalDataManagerAndroid::PopulateNativeCreditCardFromJava(jcard, env,
                                                                card.get());
@@ -61,7 +60,7 @@ static void JNI_AutofillTestHelper_AddServerCreditCard(
 static void JNI_AutofillTestHelper_AddServerCreditCardWithAdditionalFields(
     JNIEnv* env,
     Profile* profile,
-    const base::android::JavaRef<jobject>& jcard,
+    JavaRef<jobject> jcard,
     const std::u16string& nickname,
     int32_t jcard_issuer) {
   std::unique_ptr<CreditCard> card = std::make_unique<CreditCard>();
@@ -117,7 +116,7 @@ static int64_t JNI_AutofillTestHelper_GetProfileUseDate(
 static std::string JNI_AutofillTestHelper_AddCreditCardWithUseStats(
     JNIEnv* env,
     Profile* profile,
-    const JavaRef<jobject>& jcard,
+    JavaRef<jobject> jcard,
     int32_t count,
     int32_t days_since_last_used) {
   DCHECK(count >= 0 && days_since_last_used >= 0);
@@ -188,7 +187,7 @@ static void JNI_AutofillTestHelper_SetSyncService(Profile* profile) {
 // static
 static void JNI_AutofillTestHelper_AddMaskedBankAccount(
     JNIEnv* env,
-    const JavaRef<jobject>& jbank_account) {
+    JavaRef<jobject> jbank_account) {
   BankAccount bank_account =
       PersonalDataManagerAndroid::CreateNativeBankAccountFromJava(
           env, jbank_account);

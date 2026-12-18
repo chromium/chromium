@@ -59,7 +59,7 @@ AutofillImageFetcherFactory::BuildServiceInstanceForBrowserContext(
 
 #if BUILDFLAG(IS_ANDROID)
 // Returns the AutofillImageFetcher Java object associated with `profile`.
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_AutofillImageFetcherFactory_GetForProfile(JNIEnv* env, Profile* profile) {
   CHECK(profile);
   return AutofillImageFetcherFactory::GetForProfile(profile)

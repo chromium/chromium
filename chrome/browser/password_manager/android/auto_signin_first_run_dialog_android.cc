@@ -4,7 +4,6 @@
 
 #include "chrome/browser/password_manager/android/auto_signin_first_run_dialog_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/password_manager/factories/password_manager_settings_service_factory.h"
@@ -25,7 +24,7 @@
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/android/chrome_jni_headers/AutoSigninFirstRunDialog_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace {
 
@@ -64,7 +63,7 @@ void AutoSigninFirstRunDialogAndroid::ShowDialog() {
       l10n_util::GetStringUTF16(IDS_AUTO_SIGNIN_FIRST_RUN_OK);
   std::u16string turn_off_button_text = l10n_util::GetStringUTF16(IDS_TURN_OFF);
 
-  base::android::ScopedJavaLocalRef<jobject> java_dialog =
+  jni_zero::ScopedJavaLocalRef<jobject> java_dialog =
       native_window->GetJavaObject();
   if (java_dialog) {
     dialog_jobject_.Reset(Java_AutoSigninFirstRunDialog_createAndShowDialog(

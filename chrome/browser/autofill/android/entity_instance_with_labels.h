@@ -8,8 +8,6 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/autofill/android/entity_type_android.h"
 #include "components/autofill/android/main_autofill_jni_headers/EntityInstanceWithLabels_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"

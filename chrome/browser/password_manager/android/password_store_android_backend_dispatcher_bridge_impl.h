@@ -5,11 +5,11 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_STORE_ANDROID_BACKEND_DISPATCHER_BRIDGE_IMPL_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_STORE_ANDROID_BACKEND_DISPATCHER_BRIDGE_IMPL_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/thread_annotations.h"
 #include "base/threading/thread_checker.h"
 #include "chrome/browser/password_manager/android/password_store_android_backend_dispatcher_bridge.h"
 #include "components/sync/protocol/deletion_origin.pb.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace password_manager {
 
@@ -36,8 +36,7 @@ class PasswordStoreAndroidBackendDispatcherBridgeImpl
       const PasswordStoreAndroidBackendDispatcherBridgeImpl&) = delete;
   ~PasswordStoreAndroidBackendDispatcherBridgeImpl() override;
 
-  void Init(
-      base::android::ScopedJavaGlobalRef<jobject> receiver_bridge) override;
+  void Init(jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) override;
 
  private:
   // Implements PasswordStoreAndroidBackendDispatcherBridge interface.
@@ -70,7 +69,7 @@ class PasswordStoreAndroidBackendDispatcherBridgeImpl
   // This object is an instance of
   // `PasswordStoreAndroidBackendDispatcherBridgeImpl`, i.e. the Java
   // counterpart to this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_
       GUARDED_BY_CONTEXT(thread_checker_);
 
   // All operations should be called on the same background thread.

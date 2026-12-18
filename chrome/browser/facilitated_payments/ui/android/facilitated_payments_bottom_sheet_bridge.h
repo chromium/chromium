@@ -7,7 +7,6 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -16,6 +15,7 @@
 #include "components/facilitated_payments/core/browser/account_linking_params.h"
 #include "components/facilitated_payments/core/browser/facilitated_payments_app_info_list.h"
 #include "components/facilitated_payments/core/utils/facilitated_payments_ui_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 class FacilitatedPaymentsController;
@@ -88,7 +88,7 @@ class FacilitatedPaymentsBottomSheetBridge {
 
  private:
   // Lazily initializes and returns `java_bridge_`;
-  base::android::ScopedJavaLocalRef<jobject> GetJavaBridge();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaBridge();
 
   base::WeakPtr<content::WebContents> web_contents_;
   // Owner.
@@ -96,7 +96,7 @@ class FacilitatedPaymentsBottomSheetBridge {
   // The corresponding Java FacilitatedPaymentsPaymentMethodsViewBridge. This
   // bridge is used to pass info and commands from native side to Java side for
   // showing UI prompts.
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
 };
 
 }  // namespace payments::facilitated

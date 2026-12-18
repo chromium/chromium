@@ -4,8 +4,8 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "components/password_manager/core/browser/password_form_manager.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/password_manager/android/test_support_jni_headers/PasswordManagerTestUtilsBridge_jni.h"

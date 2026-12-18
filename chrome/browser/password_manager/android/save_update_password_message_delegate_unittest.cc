@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/android/device_info.h"
-#include "base/android/jni_android.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -61,6 +60,7 @@
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/native_ui_types.h"
@@ -465,7 +465,7 @@ void SaveUpdatePasswordMessageDelegateTest::TriggerActionClick() {
 
 void SaveUpdatePasswordMessageDelegateTest::TriggerActionClick(
     messages::DismissReason dismiss_reason) {
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   // Simulate call from Java to dismiss message on primary button click.
   DismissMessage(dismiss_reason);
 }
@@ -475,10 +475,10 @@ void SaveUpdatePasswordMessageDelegateTest::TriggerPasswordEditDialog(
   ExpectDismissMessageCall();
   if (update_password) {
     GetMessageWrapper()->HandleSecondaryActionClick(
-        base::android::AttachCurrentThread());
+        jni_zero::AttachCurrentThread());
   } else {
     GetMessageWrapper()->HandleSecondaryMenuItemSelected(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         static_cast<int>(SaveUpdatePasswordMessageDelegate::
                              SavePasswordDialogMenuItem::kEditPassword));
   }
@@ -488,7 +488,7 @@ void SaveUpdatePasswordMessageDelegateTest::TriggerPasswordEditDialog(
 void SaveUpdatePasswordMessageDelegateTest::TriggerNeverSaveMenuItem() {
   ExpectDismissMessageCall();
   GetMessageWrapper()->HandleSecondaryMenuItemSelected(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(SaveUpdatePasswordMessageDelegate::
                            SavePasswordDialogMenuItem::kNeverSave));
   EXPECT_EQ(nullptr, GetMessageWrapper());
@@ -499,7 +499,7 @@ void SaveUpdatePasswordMessageDelegateTest::ExpectDismissMessageCall() {
               DismissMessage(GetMessageWrapper(), _))
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
-        message->HandleDismissCallback(base::android::AttachCurrentThread(),
+        message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       })
       .RetiresOnSaturation();
@@ -511,7 +511,7 @@ void SaveUpdatePasswordMessageDelegateTest::
               DismissMessage(delegate_->confirmation_message_.get(), _))
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
-        message->HandleDismissCallback(base::android::AttachCurrentThread(),
+        message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       });
 }
@@ -1672,7 +1672,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
                  /*update_password=*/true);
   EXPECT_NE(nullptr, GetMessageWrapper());
   ExpectDismissMessageCall();
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   EXPECT_EQ(nullptr, GetMessageWrapper());
   TriggerDialogAcceptedCallback(/*username=*/kUsername,
                                 /*password=*/kPassword);
@@ -2620,7 +2620,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
               DismissMessage(confirmation_message, _))
       .WillOnce([](messages::MessageWrapper* message,
                    messages::DismissReason dismiss_reason) {
-        message->HandleDismissCallback(base::android::AttachCurrentThread(),
+        message->HandleDismissCallback(jni_zero::AttachCurrentThread(),
                                        static_cast<int>(dismiss_reason));
       });
   delegate()->DismissAllActiveUI();
@@ -2647,7 +2647,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
 
   // User clicks "Save", which launches Device Lock UI. Keep Java message
   // dismissal in-flight (i.e. message_ is still non-null).
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   EXPECT_NE(nullptr, GetMessageWrapper());
   EXPECT_EQ(1, test_device_lock_bridge()->device_lock_ui_shown_count());
   EXPECT_FALSE(is_password_saved());
@@ -2679,7 +2679,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
   ASSERT_NE(nullptr, GetMessageWrapper());
 
   // User clicks "Save", which launches Device Lock UI with in-flight dismissal.
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   EXPECT_NE(nullptr, GetMessageWrapper());
   EXPECT_EQ(1, test_device_lock_bridge()->device_lock_ui_shown_count());
 
@@ -2732,7 +2732,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
 
   // User clicks "Save", which launches Device Lock UI. Keep Java message
   // dismissal in-flight (i.e. message_ is still non-null).
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   EXPECT_NE(nullptr, GetMessageWrapper());
   EXPECT_EQ(1, test_device_lock_bridge()->device_lock_ui_shown_count());
 
@@ -2776,7 +2776,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
 
   // User clicks "Save", but simulate the Java message dismissal as in-flight
   // (i.e. HandleActionClick runs, but DismissMessage has NOT completed yet).
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   EXPECT_NE(nullptr, GetMessageWrapper());
 
   // While dismissal is in flight, trusted vault resolves.
@@ -2837,7 +2837,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
                   _));
 
   // User clicks "Save", keeping dismissal in flight.
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   EXPECT_NE(nullptr, GetMessageWrapper());
 
   // Tab is closed/navigated -> DismissAllActiveUI is called.
@@ -2891,7 +2891,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
                   _));
 
   // User clicks Save, message dismissal is in flight.
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   EXPECT_NE(nullptr, GetMessageWrapper());
 
   base::HistogramTester histogram_tester;
@@ -3017,7 +3017,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
 
   // User dismisses confirmation message (e.g. timer or gesture).
   confirmation_message->HandleDismissCallback(
-      base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(),
       static_cast<int>(messages::DismissReason::TIMER));
 
   // No active UI left.
@@ -3226,7 +3226,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
                  /*update_password=*/false);
   ASSERT_NE(nullptr, GetMessageWrapper());
 
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   EXPECT_NE(nullptr, GetMessageWrapper());
   EXPECT_EQ(1, test_device_lock_bridge()->device_lock_ui_shown_count());
 

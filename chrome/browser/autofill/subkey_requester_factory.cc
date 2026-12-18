@@ -20,7 +20,9 @@
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/autofill/android/jni_headers/SubKeyRequesterFactory_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -47,7 +49,7 @@ SubKeyRequesterFactory::SubKeyRequesterFactory()
 SubKeyRequesterFactory::~SubKeyRequesterFactory() = default;
 
 #if BUILDFLAG(IS_ANDROID)
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_SubKeyRequesterFactory_GetInstance(JNIEnv* env) {
   return SubKeyRequesterFactory::GetInstance()->GetJavaObject();
 }

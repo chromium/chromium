@@ -5,9 +5,9 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_STORE_ANDROID_BACKEND_RECEIVER_BRIDGE_IMPL_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_STORE_ANDROID_BACKEND_RECEIVER_BRIDGE_IMPL_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/sequence_checker.h"
 #include "chrome/browser/password_manager/android/password_store_android_backend_receiver_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace password_manager {
 
@@ -30,15 +30,14 @@ class PasswordStoreAndroidBackendReceiverBridgeImpl
       const PasswordStoreAndroidBackendReceiverBridgeImpl&) = delete;
   ~PasswordStoreAndroidBackendReceiverBridgeImpl() override;
 
-  base::android::ScopedJavaGlobalRef<jobject> GetJavaBridge() const override;
+  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaBridge() const override;
 
   // Implements consumer interface
   // Called via JNI. Called when the api call with `job_id` finished and
   // provides the resulting `passwords`.
-  void OnCompleteWithLogins(
-      JNIEnv* env,
-      int32_t job_id,
-      const base::android::JavaRef<jbyteArray>& passwords);
+  void OnCompleteWithLogins(JNIEnv* env,
+                            int32_t job_id,
+                            jni_zero::JavaRef<jbyteArray> passwords);
 
   // Implements consumer interface
   // Called via JNI. Called when the api call with `job_id` finished and
@@ -46,15 +45,14 @@ class PasswordStoreAndroidBackendReceiverBridgeImpl
   virtual void OnCompleteWithBrandedLogins(
       JNIEnv* env,
       int32_t job_id,
-      const base::android::JavaRef<jbyteArray>& passwords);
+      jni_zero::JavaRef<jbyteArray> passwords);
 
   // Implements consumer interface
   // Called via JNI. Called when the api call with `job_id` finished and
   // provides the resulting affiliated `passwords`.
-  void OnCompleteWithAffiliatedLogins(
-      JNIEnv* env,
-      int32_t job_id,
-      const base::android::JavaRef<jbyteArray>& passwords);
+  void OnCompleteWithAffiliatedLogins(JNIEnv* env,
+                                      int32_t job_id,
+                                      jni_zero::JavaRef<jbyteArray> passwords);
 
   // Called via JNI. Called when the api call with `job_id` finished that could
   // have added, modified or deleted a login.
@@ -80,7 +78,7 @@ class PasswordStoreAndroidBackendReceiverBridgeImpl
   // This object is an instance of
   // `PasswordStoreAndroidBackendReceiverBridgeImpl`, i.e. the Java counterpart
   // to this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 
   // Differentiates between a receiver bridge backing an AccountStore vs a
   // ProfileStore. Use to mark the received passwords as Profile or Account

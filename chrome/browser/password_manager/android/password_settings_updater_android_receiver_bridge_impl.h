@@ -5,9 +5,9 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SETTINGS_UPDATER_ANDROID_RECEIVER_BRIDGE_IMPL_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SETTINGS_UPDATER_ANDROID_RECEIVER_BRIDGE_IMPL_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/sequence_checker.h"
 #include "chrome/browser/password_manager/android/password_settings_updater_android_receiver_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace password_manager {
 
@@ -26,7 +26,7 @@ class PasswordSettingsUpdaterAndroidReceiverBridgeImpl
   ~PasswordSettingsUpdaterAndroidReceiverBridgeImpl() override;
 
   // PasswordSettingsUpdaterAndroidReceiverBridge implementation.
-  base::android::ScopedJavaGlobalRef<jobject> GetJavaBridge() const override;
+  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaBridge() const override;
 
   void SetConsumer(base::WeakPtr<Consumer> consumer) override;
 
@@ -51,7 +51,7 @@ class PasswordSettingsUpdaterAndroidReceiverBridgeImpl
 
   // This object is an instance of PasswordSettingsUpdaterBridge, i.e.
   // the Java counterpart to this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 
   // All callbacks should be called on the default UI sequence.
   SEQUENCE_CHECKER(main_sequence_checker_);

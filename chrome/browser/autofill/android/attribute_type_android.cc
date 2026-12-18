@@ -15,7 +15,7 @@
 
 namespace autofill {
 
-base::android::ScopedJavaLocalRef<jobject> AttributeTypeAndroid::Create(
+jni_zero::ScopedJavaLocalRef<jobject> AttributeTypeAndroid::Create(
     JNIEnv* env,
     const AttributeTypeAndroid& attribute_type) {
   return Java_AttributeType_Constructor(
@@ -27,7 +27,7 @@ base::android::ScopedJavaLocalRef<jobject> AttributeTypeAndroid::Create(
 
 AttributeTypeAndroid AttributeTypeAndroid::FromJavaAttributeType(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_attribute_type) {
+    jni_zero::JavaRef<jobject> j_attribute_type) {
   return AttributeTypeAndroid(AttributeType(static_cast<AttributeTypeName>(
       Java_AttributeType_getTypeName(env, j_attribute_type))));
 }

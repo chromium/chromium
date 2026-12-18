@@ -8,13 +8,13 @@
 #include <optional>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/types/strong_alias.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_store/android_backend_error.h"
 #include "components/password_manager/core/browser/password_store/password_store_backend.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace password_manager {
 
@@ -65,7 +65,7 @@ class PasswordStoreAndroidBackendReceiverBridge {
 
   // Returns reference to the Java JNI bridge object which is Java counterpart
   // of this class.
-  virtual base::android::ScopedJavaGlobalRef<jobject> GetJavaBridge() const = 0;
+  virtual jni_zero::ScopedJavaGlobalRef<jobject> GetJavaBridge() const = 0;
 
   // Factory function for creating the bridge. Implementation is pulled in by
   // including an implementation or by defining it explicitly in tests.

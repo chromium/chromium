@@ -4,7 +4,6 @@
 
 #include "chrome/browser/device_reauth/android/device_authenticator_bridge_impl.h"
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/device_reauth/android/device_authenticator_android.h"
 #include "components/device_reauth/device_authenticator.h"
@@ -14,9 +13,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/device_reauth/android/jni_headers/DeviceAuthenticatorBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using device_reauth::BiometricsAvailability;
 using device_reauth::DeviceAuthUIResult;
+using jni_zero::AttachCurrentThread;
 
 DeviceAuthenticatorBridgeImpl::DeviceAuthenticatorBridgeImpl(
     const gfx::NativeWindow window) {
@@ -26,7 +25,7 @@ DeviceAuthenticatorBridgeImpl::DeviceAuthenticatorBridgeImpl(
 }
 
 DeviceAuthenticatorBridgeImpl::DeviceAuthenticatorBridgeImpl(
-    const base::android::JavaRef<jobject>& activity) {
+    jni_zero::JavaRef<jobject> activity) {
   java_object_ = Java_DeviceAuthenticatorBridge_createForActivity(
       AttachCurrentThread(), jni_zero::MakeRaw(this), activity);
 }

@@ -10,8 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
@@ -56,7 +54,7 @@ AutofillAiSaveUpdateEntityPromptController::
       app_locale_(app_locale),
       prompt_result_callback_(std::move(prompt_result_callback)),
       java_object_(Java_AutofillAiSaveUpdateEntityPromptController_create(
-          base::android::AttachCurrentThread(),
+          jni_zero::AttachCurrentThread(),
           jni_zero::MakeRaw(this))) {
   CHECK(prompt_view_);
   InitSourceNoticeAndUiContext();
@@ -65,7 +63,7 @@ AutofillAiSaveUpdateEntityPromptController::
 AutofillAiSaveUpdateEntityPromptController::
     ~AutofillAiSaveUpdateEntityPromptController() {
   Java_AutofillAiSaveUpdateEntityPromptController_onNativeDestroyed(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
   java_object_.Reset();
 }
 
@@ -132,9 +130,9 @@ bool AutofillAiSaveUpdateEntityPromptController::
       /*is_save_prompt=*/!IsUpdatePrompt(), entity_instance_);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 AutofillAiSaveUpdateEntityPromptController::GetJavaObject() const {
-  return base::android::ScopedJavaLocalRef<jobject>(java_object_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_object_);
 }
 
 void AutofillAiSaveUpdateEntityPromptController::OnWalletLinkClicked(

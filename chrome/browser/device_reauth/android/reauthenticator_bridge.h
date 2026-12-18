@@ -9,11 +9,11 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/pass_key.h"
 #include "components/device_reauth/device_authenticator.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class Profile;
 
@@ -21,8 +21,8 @@ class Profile;
 // biometric authentication requests.
 class ReauthenticatorBridge {
  public:
-  ReauthenticatorBridge(const base::android::JavaRef<jobject>& java_bridge,
-                        const base::android::JavaRef<jobject>& activity,
+  ReauthenticatorBridge(jni_zero::JavaRef<jobject> java_bridge,
+                        jni_zero::JavaRef<jobject> activity,
                         Profile* profile,
                         int32_t requester);
   // Test-only constructor that injects a custom `DeviceAuthenticator`.
@@ -49,7 +49,7 @@ class ReauthenticatorBridge {
 
  private:
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
 
   raw_ptr<Profile> profile_ = nullptr;
 

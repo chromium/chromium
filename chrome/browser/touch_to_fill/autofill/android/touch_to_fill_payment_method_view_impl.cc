@@ -10,9 +10,7 @@
 #include <variant>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/strings/string_util.h"
@@ -28,6 +26,7 @@
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/ui/autofill_resource_util.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "url/android/gurl_android.h"
@@ -43,8 +42,7 @@ namespace autofill {
 
 namespace {
 
-base::android::ScopedJavaLocalRef<jobject>
-ConvertBnplIssuerTosDetailToJavaObject(
+jni_zero::ScopedJavaLocalRef<jobject> ConvertBnplIssuerTosDetailToJavaObject(
     JNIEnv* env,
     const payments::BnplIssuerTosDetail& bnpl_issuer_tos_detail) {
   return Java_BnplIssuerTosDetail_Constructor(
@@ -58,8 +56,7 @@ ConvertBnplIssuerTosDetailToJavaObject(
 
 // TODO(crbug.com/449764859): Refactor BnplIssuerContext to use JNI type
 // converters.
-base::android::ScopedJavaLocalRef<jobject>
-CreateJavaBnplIssuerContextFromNative(
+jni_zero::ScopedJavaLocalRef<jobject> CreateJavaBnplIssuerContextFromNative(
     JNIEnv* env,
     const payments::BnplIssuerContext& bnpl_issuer_context,
     const base::i18n::LanguageTag& app_locale) {
@@ -101,7 +98,7 @@ bool TouchToFillPaymentMethodViewImpl::IsReadyToShow(
   }
 
   CHECK(controller, base::NotFatalUntil::M163);
-  base::android::ScopedJavaLocalRef<jobject> java_controller =
+  jni_zero::ScopedJavaLocalRef<jobject> java_controller =
       controller->GetJavaObject();
   if (!java_controller)
     return false;
@@ -121,12 +118,12 @@ bool TouchToFillPaymentMethodViewImpl::ShowPaymentMethods(
     TouchToFillPaymentMethodViewController* controller,
     base::span<const Suggestion> suggestions,
     const payments::TouchToFillDisplayOptions& options) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!IsReadyToShow(controller, env)) {
     return false;
   }
 
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> suggestions_array =
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> suggestions_array =
       base::ToVector(suggestions, [&](const Suggestion& suggestion) {
         CHECK_GT(suggestion.labels.size(), 0U);
         CHECK_EQ(suggestion.labels[0].size(), 1U);
@@ -168,7 +165,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowPaymentMethods(
 bool TouchToFillPaymentMethodViewImpl::ShowIbans(
     TouchToFillPaymentMethodViewController* controller,
     base::span<const Iban> ibans_to_suggest) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!IsReadyToShow(controller, env)) {
     return false;
   }
@@ -183,7 +180,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowAffiliatedLoyaltyCards(
     base::span<const LoyaltyCard> affiliated_loyalty_cards,
     base::span<const LoyaltyCard> all_loyalty_cards,
     bool first_time_usage) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!IsReadyToShow(controller, env)) {
     return false;
   }
@@ -198,7 +195,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowAffiliatedLoyaltyCards(
 bool TouchToFillPaymentMethodViewImpl::ShowAllLoyaltyCards(
     TouchToFillPaymentMethodViewController* controller,
     base::span<const LoyaltyCard> all_loyalty_cards) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!IsReadyToShow(controller, env)) {
     return false;
   }
@@ -217,8 +214,8 @@ bool TouchToFillPaymentMethodViewImpl::OnPurchaseAmountExtracted(
   if (!java_object_) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> issuer_context_array;
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> issuer_context_array;
   if (app_locale.has_value()) {
     issuer_context_array =
         base::ToVector(bnpl_issuer_contexts,
@@ -236,7 +233,7 @@ bool TouchToFillPaymentMethodViewImpl::OnPurchaseAmountExtracted(
 
 bool TouchToFillPaymentMethodViewImpl::ShowProgressScreen(
     TouchToFillPaymentMethodViewController* controller) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // If the TTF surface isn't already showing, and a new surface is not ready to
   // show, return that showing the progress screen failed, as the progress
@@ -258,8 +255,8 @@ bool TouchToFillPaymentMethodViewImpl::ShowBnplIssuers(
     return false;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> issuer_context_array =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> issuer_context_array =
       base::ToVector(bnpl_issuer_contexts,
                      [&](const payments::BnplIssuerContext& issuer_context) {
                        return CreateJavaBnplIssuerContextFromNative(
@@ -275,7 +272,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowErrorScreen(
     TouchToFillPaymentMethodViewController* controller,
     const std::u16string& title,
     const std::u16string& description) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // If the TTF surface isn't already showing, and a new surface is not ready to
   // show, return that showing the error screen failed, as the error screen can
@@ -298,7 +295,7 @@ bool TouchToFillPaymentMethodViewImpl::ShowBnplIssuerTos(
     return false;  // View should already be shown.
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   Java_TouchToFillPaymentMethodViewBridge_showBnplIssuerTos(
       env, java_object_,
@@ -310,14 +307,14 @@ bool TouchToFillPaymentMethodViewImpl::ShowBnplIssuerTos(
 void TouchToFillPaymentMethodViewImpl::Hide() {
   if (java_object_) {
     Java_TouchToFillPaymentMethodViewBridge_hideSheet(
-        base::android::AttachCurrentThread(), java_object_);
+        jni_zero::AttachCurrentThread(), java_object_);
   }
 }
 
 void TouchToFillPaymentMethodViewImpl::SetVisible(bool visible) {
   if (java_object_) {
     Java_TouchToFillPaymentMethodViewBridge_setVisible(
-        base::android::AttachCurrentThread(), java_object_, visible);
+        jni_zero::AttachCurrentThread(), java_object_, visible);
   }
 }
 

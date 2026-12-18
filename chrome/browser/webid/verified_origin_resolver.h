@@ -8,9 +8,9 @@
 #include <string>
 #include <utility>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/types/expected.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 namespace content::webid {
@@ -54,7 +54,7 @@ class VerifiedOriginResolver {
                         const std::string& service_name);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
   ResolveCallback callback_;
 };
 

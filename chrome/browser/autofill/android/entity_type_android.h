@@ -7,8 +7,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/autofill/android/attribute_type_android.h"
 #include "components/autofill/android/main_autofill_jni_headers/EntityType_shared_jni.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
@@ -25,7 +23,7 @@ struct EntityTypeAndroid {
 
   static EntityTypeAndroid FromJavaEntityType(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_entity_type);
+      jni_zero::JavaRef<jobject> j_entity_type);
 
   explicit EntityTypeAndroid(const EntityType& entity_type,
                              bool is_enabled,

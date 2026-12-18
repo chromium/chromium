@@ -9,7 +9,6 @@
 #include <optional>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
@@ -19,6 +18,7 @@
 #include "components/autofill/content/browser/content_autofill_driver_factory.h"
 #include "components/autofill/core/browser/data_model/valuables/loyalty_card.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -126,7 +126,7 @@ class TouchToFillPaymentMethodControllerImpl
   void OnBnplTosAccepted(JNIEnv* env) override;
   void OnUserDecisionToUseSavedCards(JNIEnv* env) override;
   int GetJavaResourceId(int native_resource_id) const override;
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
   void ResetJavaObject();
 
   TouchToFillKeyboardSuppressor& keyboard_suppressor_for_test() {
@@ -150,7 +150,7 @@ class TouchToFillPaymentMethodControllerImpl
   // View that displays the surface, owned by `this`.
   std::unique_ptr<TouchToFillPaymentMethodView> view_;
   // The corresponding Java TouchToFillPaymentMethodControllerBridge.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
   // Suppresses the keyboard between
   // AutofillManager::Observer::On{Before,After}AskForValuesToFill() events if
   // TTF may be shown.

@@ -8,7 +8,6 @@
 
 #include <cstdint>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/password_manager/android/protos/list_passwords_result.pb.h"
@@ -18,6 +17,7 @@
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/sync/password_proto_utils.h"
 #include "components/sync/protocol/deletion_origin.pb.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/password_manager/android/jni_headers/PasswordStoreAndroidBackendDispatcherBridgeImpl_jni.h"
@@ -46,10 +46,10 @@ PasswordStoreAndroidBackendDispatcherBridgeImpl::
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::Init(
-    base::android::ScopedJavaGlobalRef<jobject> receiver_bridge) {
+    jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   java_object_ = Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_create(
-      base::android::AttachCurrentThread(), receiver_bridge);
+      jni_zero::AttachCurrentThread(), receiver_bridge);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetAllLogins(
@@ -57,16 +57,14 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetAllLogins(
     std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getAllLogins(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
-      account);
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(), account);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::
     GetAllLoginsWithBrandingInfo(JobId job_id, std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getAllLoginsWithBrandingInfo(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
-      account);
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(), account);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetAutofillableLogins(
@@ -74,8 +72,7 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetAutofillableLogins(
     std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getAutofillableLogins(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
-      account);
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(), account);
 }
 
 void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetLoginsForSignonRealm(
@@ -84,7 +81,7 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::GetLoginsForSignonRealm(
     std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getLoginsForSignonRealm(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
       signon_realm, account);
 }
 
@@ -94,7 +91,7 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::
                                       std::string account) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_getAffiliatedLoginsForSignonRealm(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
       signon_realm, account);
 }
 
@@ -106,8 +103,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::AddLogin(
   password_manager::PasswordWithLocalData data =
       PasswordWithLocalDataFromStoredCredential(credential);
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_addLogin(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
-      base::android::ToJavaByteArray(base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
+      base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      data.SerializeAsString()),
       account);
 }
@@ -120,8 +117,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::UpdateLogin(
   password_manager::PasswordWithLocalData data =
       PasswordWithLocalDataFromStoredCredential(credential);
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_updateLogin(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
-      base::android::ToJavaByteArray(base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
+      base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      data.SerializeAsString()),
       account);
 }
@@ -134,8 +131,8 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::RemoveLogin(
   sync_pb::PasswordSpecificsData data =
       SpecificsDataFromStoredCredential(credential, /*base_password_data=*/{});
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_removeLogin(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
-      base::android::ToJavaByteArray(base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
+      base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      data.SerializeAsString()),
       account);
 }
@@ -149,10 +146,10 @@ void PasswordStoreAndroidBackendDispatcherBridgeImpl::RemoveLogin(
   sync_pb::PasswordSpecificsData data =
       SpecificsDataFromStoredCredential(credential, /*base_password_data=*/{});
   Java_PasswordStoreAndroidBackendDispatcherBridgeImpl_removeLogin(
-      base::android::AttachCurrentThread(), java_object_, job_id.value(),
-      base::android::ToJavaByteArray(base::android::AttachCurrentThread(),
+      jni_zero::AttachCurrentThread(), java_object_, job_id.value(),
+      base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      data.SerializeAsString()),
-      base::android::ToJavaByteArray(base::android::AttachCurrentThread(),
+      base::android::ToJavaByteArray(jni_zero::AttachCurrentThread(),
                                      deletion_origin.SerializeAsString()),
       account);
 }

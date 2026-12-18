@@ -8,8 +8,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/time/time.h"
 #include "chrome/browser/autofill/android/attribute_instance_android.h"
 #include "chrome/browser/autofill/android/entity_metadata_android.h"
@@ -31,7 +29,7 @@ struct EntityInstanceAndroid {
 
   static EntityInstanceAndroid FromJavaEntityInstance(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_entity_instance);
+      jni_zero::JavaRef<jobject> j_entity_instance);
 
   EntityInstanceAndroid(const EntityInstance& entity_instance,
                         bool is_enabled,

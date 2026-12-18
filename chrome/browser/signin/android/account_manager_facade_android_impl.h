@@ -9,7 +9,6 @@
 
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/observer_list.h"
 #include "base/sequence_checker.h"
 #include "chrome/browser/signin/android/account_manager_facade_android.h"
@@ -46,7 +45,7 @@ class AccountManagerFacadeAndroidImpl : public AccountManagerFacadeAndroid {
 
   base::ObserverList<Observer> observers_;
 
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
 };
 
 #endif  // CHROME_BROWSER_SIGNIN_ANDROID_ACCOUNT_MANAGER_FACADE_ANDROID_IMPL_H_

@@ -4,7 +4,6 @@
 
 #include "chrome/browser/password_manager/android/password_manager_error_message_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/android/android_theme_resources.h"
 #include "chrome/browser/android/resource_mapper.h"

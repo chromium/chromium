@@ -16,7 +16,7 @@
 
 namespace autofill {
 
-base::android::ScopedJavaLocalRef<jobject> EntityInstanceAndroid::Create(
+jni_zero::ScopedJavaLocalRef<jobject> EntityInstanceAndroid::Create(
     JNIEnv* env,
     const EntityInstanceAndroid& entity_instance,
     bool requires_reauth_to_see,
@@ -30,7 +30,7 @@ base::android::ScopedJavaLocalRef<jobject> EntityInstanceAndroid::Create(
 
 EntityInstanceAndroid EntityInstanceAndroid::FromJavaEntityInstance(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_entity_instance) {
+    jni_zero::JavaRef<jobject> j_entity_instance) {
   EntityInstance::RecordType record_type =
       static_cast<EntityInstance::RecordType>(
           Java_EntityInstance_getRecordType(env, j_entity_instance));

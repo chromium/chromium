@@ -17,7 +17,9 @@
 #include "third_party/libaddressinput/chromium/chrome_storage_impl.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/autofill/android/jni_headers/AddressNormalizerFactory_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -47,7 +49,7 @@ AddressNormalizerFactory::AddressNormalizerFactory()
 AddressNormalizerFactory::~AddressNormalizerFactory() = default;
 
 #if BUILDFLAG(IS_ANDROID)
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_AddressNormalizerFactory_GetInstance(JNIEnv* env) {
   return AddressNormalizerFactory::GetInstance()->GetJavaObject();
 }

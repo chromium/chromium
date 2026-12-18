@@ -15,7 +15,7 @@
 
 namespace autofill {
 
-base::android::ScopedJavaLocalRef<jobject> AttributeInstanceAndroid::Create(
+jni_zero::ScopedJavaLocalRef<jobject> AttributeInstanceAndroid::Create(
     JNIEnv* env,
     const AttributeInstanceAndroid& attribute_instance) {
   if (std::holds_alternative<AttributeInstanceAndroidDateType>(
@@ -39,7 +39,7 @@ base::android::ScopedJavaLocalRef<jobject> AttributeInstanceAndroid::Create(
 
 AttributeInstanceAndroid AttributeInstanceAndroid::FromJavaAttributeInstance(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_attribute_instance) {
+    jni_zero::JavaRef<jobject> j_attribute_instance) {
   AttributeTypeAndroid type = AttributeTypeAndroid::FromJavaAttributeType(
       env, Java_AttributeInstance_getAttributeType(env, j_attribute_instance));
   VerificationStatus attribute_verification_status =

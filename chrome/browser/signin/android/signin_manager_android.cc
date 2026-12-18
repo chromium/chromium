@@ -135,7 +135,7 @@ SigninManagerAndroid::SigninManagerAndroid(
   CHECK(user_policy_signin_service_, base::NotFatalUntil::M162);
 
   java_signin_manager_ = Java_SigninManagerImpl_create(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       profile_->GetPrefs(), identity_manager_,
       identity_manager_->GetIdentityMutatorJavaObject());
 
@@ -149,16 +149,15 @@ SigninManagerAndroid::SigninManagerAndroid(
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-SigninManagerAndroid::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(java_signin_manager_);
+jni_zero::ScopedJavaLocalRef<jobject> SigninManagerAndroid::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_signin_manager_);
 }
 
 SigninManagerAndroid::~SigninManagerAndroid() = default;
 
 void SigninManagerAndroid::Shutdown() {
   local_state_pref_change_registrar_.Reset();
-  Java_SigninManagerImpl_destroy(base::android::AttachCurrentThread(),
+  Java_SigninManagerImpl_destroy(jni_zero::AttachCurrentThread(),
                                  java_signin_manager_);
 }
 
@@ -340,7 +339,7 @@ bool SigninManagerAndroid::IsPrimaryAccountEligibilityRestrictedByPolicy()
 
 void SigninManagerAndroid::OnUsernamePatternChanged() {
   Java_SigninManagerImpl_onPrimaryAccountEligibilityChanged(
-      base::android::AttachCurrentThread(), java_signin_manager_);
+      jni_zero::AttachCurrentThread(), java_signin_manager_);
 }
 
 DEFINE_JNI(SigninManagerImpl)

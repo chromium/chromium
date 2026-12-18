@@ -4,7 +4,6 @@
 
 #include "chrome/browser/webid/verified_origin_resolver.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/webid/jni_headers/VerifiedOriginResolver_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -12,19 +11,19 @@
 
 namespace content::webid {
 VerifiedOriginResolver::VerifiedOriginResolver() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
       Java_VerifiedOriginResolver_create(env, jni_zero::MakeRaw(this)));
 }
 
 VerifiedOriginResolver::~VerifiedOriginResolver() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_VerifiedOriginResolver_destroy(env, java_obj_);
 }
 
 void VerifiedOriginResolver::Resolve(const url::Origin& origin,
                                      ResolveCallback callback) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   callback_ = std::move(callback);
   Java_VerifiedOriginResolver_resolve(env, java_obj_, origin);
 }
@@ -33,7 +32,7 @@ void VerifiedOriginResolver::Resolve(const url::Origin& origin,
 void VerifiedOriginResolver::AddVerificationOverrideForTesting(  // IN-TEST
     const std::string& package_name,
     const url::Origin& origin) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_VerifiedOriginResolver_addVerificationOverrideForTesting(  // IN-TEST
       env, package_name, origin);
 }

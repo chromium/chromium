@@ -4,7 +4,6 @@
 
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_autofill_view_impl.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/android/chrome_jni_headers/TouchToFillAutofillViewBridge_jni.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_autofill_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -19,7 +18,7 @@ TouchToFillAutofillViewImpl::TouchToFillAutofillViewImpl(
 
 TouchToFillAutofillViewImpl::~TouchToFillAutofillViewImpl() {
   if (java_object_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_TouchToFillAutofillViewBridge_destroy(env, java_object_);
   }
 }
@@ -31,7 +30,7 @@ bool TouchToFillAutofillViewImpl::EnsureJavaBridge(
   }
   controller_ = controller;
   if (!java_object_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_object_ = Java_TouchToFillAutofillViewBridge_create(
         env, jni_zero::MakeRaw(this),
         web_contents_->GetTopLevelNativeWindow()->GetJavaObject(),
@@ -45,7 +44,7 @@ bool TouchToFillAutofillViewImpl::ShowPersonalContextNotice(
   if (!EnsureJavaBridge(controller)) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TouchToFillAutofillViewBridge_showPersonalContextNotice(env,
                                                                java_object_);
   return true;
@@ -56,7 +55,7 @@ bool TouchToFillAutofillViewImpl::ShowPrivateInferenceNotice(
   if (!EnsureJavaBridge(controller)) {
     return false;
   }
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_TouchToFillAutofillViewBridge_showPrivateInferenceNotice(env,
                                                                 java_object_);
   return true;
@@ -64,7 +63,7 @@ bool TouchToFillAutofillViewImpl::ShowPrivateInferenceNotice(
 
 void TouchToFillAutofillViewImpl::Hide() {
   if (java_object_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_TouchToFillAutofillViewBridge_hide(env, java_object_);
   }
 }

@@ -9,8 +9,6 @@
 #include <string>
 #include <variant>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/autofill/android/attribute_type_android.h"
 #include "components/autofill/android/main_autofill_jni_headers/AttributeInstance_shared_jni.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_structured_address_component.h"
@@ -34,7 +32,7 @@ struct AttributeInstanceAndroid {
 
   static AttributeInstanceAndroid FromJavaAttributeInstance(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_attribute_instance);
+      jni_zero::JavaRef<jobject> j_attribute_instance);
 
   explicit AttributeInstanceAndroid(
       const AttributeInstance& attribute_instance);

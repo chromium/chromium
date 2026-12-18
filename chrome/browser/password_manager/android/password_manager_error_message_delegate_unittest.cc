@@ -4,7 +4,6 @@
 
 #include "chrome/browser/password_manager/android/password_manager_error_message_delegate.h"
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -23,6 +22,7 @@
 #include "components/sync/service/sync_service_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace {
@@ -120,8 +120,8 @@ void PasswordManagerErrorMessageDelegateTest::DismissMessageAndExpectDismissed(
   EXPECT_CALL(mock_dismissal_callback_, Run);
   // In production code this method is called as a result of a java action.
   // Since that is not possible in a unit test, the method is invoked directly.
-  GetMessageWrapper()->HandleDismissCallback(
-      base::android::AttachCurrentThread(), static_cast<int>(dismiss_reason));
+  GetMessageWrapper()->HandleDismissCallback(jni_zero::AttachCurrentThread(),
+                                             static_cast<int>(dismiss_reason));
   EXPECT_EQ(nullptr, GetMessageWrapper());
 }
 
@@ -193,7 +193,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
   EXPECT_CALL(*helper_bridge(),
               StartUpdateAccountCredentialsFlow(web_contents()));
   // Trigger the click action on the "Sign in" button and dismiss the message.
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.
   DismissMessageAndExpectDismissed(messages::DismissReason::PRIMARY_ACTION);
@@ -217,7 +217,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
   EXPECT_CALL(*helper_bridge(),
               StartUpdateAccountCredentialsFlow(web_contents()));
   // Trigger the click action on the "Sign in" button and dismiss the message.
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.
   DismissMessageAndExpectDismissed(messages::DismissReason::PRIMARY_ACTION);
@@ -296,7 +296,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
                   trusted_vault::TrustedVaultUserActionTriggerForUMA::
                       kPasswordManagerErrorMessage,
                   testing::_));
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
 
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.
@@ -324,7 +324,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
                   trusted_vault::TrustedVaultUserActionTriggerForUMA::
                       kPasswordManagerErrorMessage,
                   testing::_));
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
 
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.
@@ -353,7 +353,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
                   trusted_vault::TrustedVaultUserActionTriggerForUMA::
                       kPasswordManagerErrorMessage,
                   testing::_));
-  GetMessageWrapper()->HandleActionClick(base::android::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
 
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.

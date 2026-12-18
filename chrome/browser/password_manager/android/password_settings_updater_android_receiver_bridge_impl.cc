@@ -4,9 +4,9 @@
 
 #include "chrome/browser/password_manager/android/password_settings_updater_android_receiver_bridge_impl.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/password_manager/android/password_settings_updater_android_receiver_bridge.h"
 #include "components/password_manager/core/browser/password_manager_setting.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/password_manager/android/jni_headers/PasswordSettingsUpdaterReceiverBridge_jni.h"
@@ -30,17 +30,17 @@ PasswordSettingsUpdaterAndroidReceiverBridgeImpl::
     PasswordSettingsUpdaterAndroidReceiverBridgeImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   java_object_ = Java_PasswordSettingsUpdaterReceiverBridge_create(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
 PasswordSettingsUpdaterAndroidReceiverBridgeImpl::
     ~PasswordSettingsUpdaterAndroidReceiverBridgeImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   Java_PasswordSettingsUpdaterReceiverBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
-base::android::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<jobject>
 PasswordSettingsUpdaterAndroidReceiverBridgeImpl::GetJavaBridge() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   return java_object_;

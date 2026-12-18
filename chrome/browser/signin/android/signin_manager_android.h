@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -20,6 +19,7 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace policy {
 class UserCloudPolicyManager;
@@ -66,7 +66,7 @@ class SigninManagerAndroid : public KeyedService {
 
   void Shutdown() override;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Registers a CloudPolicyClient for fetching policy for a user and fetches
   // the policy if necessary.
@@ -169,7 +169,7 @@ class SigninManagerAndroid : public KeyedService {
       nullptr;
 
   // Java-side SigninManager object.
-  base::android::ScopedJavaGlobalRef<jobject> java_signin_manager_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_signin_manager_;
 
   PrefChangeRegistrar local_state_pref_change_registrar_;
 

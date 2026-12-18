@@ -4,7 +4,6 @@
 
 #include "chrome/browser/password_manager/android/auto_signin_first_run_dialog_android.h"
 
-#include "base/android/jni_android.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/password_manager/factories/password_manager_settings_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -18,6 +17,7 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class AutoSigninFirstRunDialogAndroidTest
     : public ChromeRenderViewHostTestHarness {
@@ -78,7 +78,7 @@ TEST_F(AutoSigninFirstRunDialogAndroidTest,
   prefs()->SetBoolean(
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown, false);
   AutoSigninFirstRunDialogAndroid* dialog = CreateDialog();
-  dialog->Destroy(base::android::AttachCurrentThread());
+  dialog->Destroy(jni_zero::AttachCurrentThread());
   EXPECT_FALSE(prefs()->GetBoolean(
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown));
 }
@@ -90,8 +90,8 @@ TEST_F(AutoSigninFirstRunDialogAndroidTest,
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown, false);
   EXPECT_CALL(*password_settings_service(), TurnOffAutoSignIn).Times(0);
   AutoSigninFirstRunDialogAndroid* dialog = CreateDialog();
-  dialog->OnOkClicked(base::android::AttachCurrentThread());
-  dialog->Destroy(base::android::AttachCurrentThread());
+  dialog->OnOkClicked(jni_zero::AttachCurrentThread());
+  dialog->Destroy(jni_zero::AttachCurrentThread());
   EXPECT_TRUE(prefs()->GetBoolean(
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown));
   histogram_tester.ExpectUniqueSample(
@@ -106,8 +106,8 @@ TEST_F(AutoSigninFirstRunDialogAndroidTest,
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown, false);
   EXPECT_CALL(*password_settings_service(), TurnOffAutoSignIn);
   AutoSigninFirstRunDialogAndroid* dialog = CreateDialog();
-  dialog->OnTurnOffClicked(base::android::AttachCurrentThread());
-  dialog->Destroy(base::android::AttachCurrentThread());
+  dialog->OnTurnOffClicked(jni_zero::AttachCurrentThread());
+  dialog->Destroy(jni_zero::AttachCurrentThread());
   EXPECT_TRUE(prefs()->GetBoolean(
       password_manager::prefs::kWasAutoSignInFirstRunExperienceShown));
   histogram_tester.ExpectUniqueSample(

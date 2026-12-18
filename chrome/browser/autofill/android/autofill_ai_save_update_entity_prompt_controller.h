@@ -12,7 +12,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
@@ -20,6 +19,7 @@
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/payments/legal_message_line.h"
 #include "components/autofill/core/browser/ui/autofill_ai/entity_attribute_update_details.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -69,7 +69,7 @@ class AutofillAiSaveUpdateEntityPromptController {
   const LegalMessageLines& GetPublicPassesNotice() const;
   bool IsEligibleForWalletPassDisclosure() const;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
   // Called by AutofillAiSaveUpdateEntityPromptController.java
   void OnWalletLinkClicked(JNIEnv* env);
   void OnPrivacyPolicyLinkClicked(JNIEnv* env);
@@ -100,7 +100,7 @@ class AutofillAiSaveUpdateEntityPromptController {
   AutofillClient::EntityImportPromptResultCallback prompt_result_callback_;
 
   // The corresponding Java SaveUpdateAddressProfilePromptController.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 }  // namespace autofill

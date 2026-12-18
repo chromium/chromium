@@ -9,7 +9,7 @@
 
 namespace autofill {
 
-base::android::ScopedJavaLocalRef<jobject> EntityMetadataAndroid::Create(
+jni_zero::ScopedJavaLocalRef<jobject> EntityMetadataAndroid::Create(
     JNIEnv* env,
     const EntityMetadataAndroid& metadata) {
   return Java_EntityMetadata_Constructor(
@@ -19,7 +19,7 @@ base::android::ScopedJavaLocalRef<jobject> EntityMetadataAndroid::Create(
 
 EntityMetadataAndroid EntityMetadataAndroid::FromJavaEntityMetadata(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_metadata) {
+    jni_zero::JavaRef<jobject> j_metadata) {
   std::string guid = Java_EntityMetadata_getGuid(env, j_metadata);
   base::Time date_modified = base::Time::FromMillisecondsSinceUnixEpoch(
       Java_EntityMetadata_getModifiedTimeMillis(env, j_metadata));

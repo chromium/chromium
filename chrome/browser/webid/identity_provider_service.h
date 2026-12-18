@@ -7,9 +7,9 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content::webid {
 
@@ -68,7 +68,7 @@ class IdentityProviderService {
   void OnDisconnected(JNIEnv* env);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
   base::OnceCallback<void(const std::optional<std::string>&)> callback_;
   base::OnceCallback<void(bool)> connect_callback_;
   base::OnceCallback<void()> disconnect_callback_;

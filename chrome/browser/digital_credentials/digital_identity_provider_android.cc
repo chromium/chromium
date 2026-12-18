@@ -6,7 +6,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
@@ -15,13 +14,14 @@
 #include "chrome/browser/digital_credentials/digital_identity_low_risk_origins.h"
 #include "content/public/browser/digital_identity_provider.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/webid/jni_headers/DigitalIdentityProvider_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 using RequestStatusForMetrics =
     content::DigitalIdentityProvider::RequestStatusForMetrics;

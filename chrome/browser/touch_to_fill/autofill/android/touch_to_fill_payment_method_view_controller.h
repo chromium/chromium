@@ -7,7 +7,7 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -53,7 +53,7 @@ class TouchToFillPaymentMethodViewController {
   // Handles the user selecting the Pay Now tab to use saved credit cards.
   virtual void OnUserDecisionToUseSavedCards(JNIEnv* env) = 0;
   virtual int GetJavaResourceId(int native_resource_id) const = 0;
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
 };
 
 }  // namespace autofill

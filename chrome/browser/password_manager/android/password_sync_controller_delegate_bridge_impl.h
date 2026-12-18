@@ -5,8 +5,8 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SYNC_CONTROLLER_DELEGATE_BRIDGE_IMPL_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SYNC_CONTROLLER_DELEGATE_BRIDGE_IMPL_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/password_manager/android/password_sync_controller_delegate_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class PasswordSyncControllerDelegateBridgeImpl
     : public PasswordSyncControllerDelegateBridge {
@@ -44,7 +44,7 @@ class PasswordSyncControllerDelegateBridgeImpl
 
   // This object is an instance of PasswordSyncControllerDelegateBridge, i.e.
   // the Java counterpart to this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SYNC_CONTROLLER_DELEGATE_BRIDGE_IMPL_H_

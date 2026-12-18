@@ -5,11 +5,11 @@
 #ifndef CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SETTINGS_UPDATER_ANDROID_RECEIVER_BRIDGE_H_
 #define CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_PASSWORD_SETTINGS_UPDATER_ANDROID_RECEIVER_BRIDGE_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/strong_alias.h"
 #include "chrome/browser/password_manager/android/password_store_android_backend_api_error_codes.h"
 #include "components/password_manager/core/browser/password_manager_setting.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace password_manager {
 
@@ -52,7 +52,7 @@ class PasswordSettingsUpdaterAndroidReceiverBridge {
   virtual ~PasswordSettingsUpdaterAndroidReceiverBridge() = default;
 
   // Returns reference to the Java JNI bridge object.
-  virtual base::android::ScopedJavaGlobalRef<jobject> GetJavaBridge() const = 0;
+  virtual jni_zero::ScopedJavaGlobalRef<jobject> GetJavaBridge() const = 0;
 
   // Sets the consumer to be called when a setting request finishes.
   virtual void SetConsumer(base::WeakPtr<Consumer> consumer) = 0;

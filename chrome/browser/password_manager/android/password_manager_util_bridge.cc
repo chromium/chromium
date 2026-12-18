@@ -6,7 +6,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
 #include "chrome/browser/password_manager/android/password_manager_android_util.h"
@@ -15,6 +14,7 @@
 #include "components/prefs/android/pref_service_android.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync/android/sync_service_android_bridge.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/password_manager/android/jni_headers/PasswordManagerUtilBridge_jni.h"
@@ -30,12 +30,12 @@ namespace password_manager_android_util {
 
 bool PasswordManagerUtilBridge::IsInternalBackendPresent() {
   return Java_PasswordManagerUtilBridge_isInternalBackendPresent(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 bool PasswordManagerUtilBridge::IsGooglePlayServicesUpdatable() {
   return Java_PasswordManagerUtilBridge_isGooglePlayServicesUpdatable(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 }  // namespace password_manager_android_util

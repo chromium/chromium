@@ -7,8 +7,6 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "components/autofill/android/main_autofill_jni_headers/AttributeType_shared_jni.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
 #include "components/autofill/core/browser/field_types.h"
@@ -25,7 +23,7 @@ struct AttributeTypeAndroid {
 
   static AttributeTypeAndroid FromJavaAttributeType(
       JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& j_attribute_type);
+      jni_zero::JavaRef<jobject> j_attribute_type);
 
   explicit AttributeTypeAndroid(const AttributeType& attribute_type);
   AttributeTypeAndroid(AttributeTypeName type_name,

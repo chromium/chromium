@@ -51,7 +51,7 @@ class ChromeDeviceAuthenticatorFactory : public ProfileKeyedServiceFactory {
   // link error.
   static std::unique_ptr<device_reauth::DeviceAuthenticator> GetForProfile(
       Profile* profile,
-      const base::android::JavaRef<jobject>& activity,
+      jni_zero::JavaRef<jobject> activity,
       const device_reauth::DeviceAuthParams& params);
 #else
   static std::unique_ptr<device_reauth::DeviceAuthenticator> GetForProfile(

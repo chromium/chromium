@@ -8,8 +8,8 @@
 
 #include <utility>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/notreached.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 
@@ -38,7 +38,7 @@ MandatoryReauthOptInViewAndroid::~MandatoryReauthOptInViewAndroid() = default;
 bool MandatoryReauthOptInViewAndroid::Show(
     content::WebContents* web_contents,
     MandatoryReauthBubbleController* controller) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents->GetNativeView();
   if (!view_android) {
     return false;
@@ -64,10 +64,10 @@ void MandatoryReauthOptInViewAndroid::Hide() {
     // Move `java_view_bridge_` to a local variable before calling into Java
     // because `close()` synchronously invokes `OnBubbleClosed()`, which resets
     // `view_android_` and destroys `this`.
-    base::android::ScopedJavaGlobalRef<jobject> java_view_bridge =
+    jni_zero::ScopedJavaGlobalRef<jobject> java_view_bridge =
         std::move(java_view_bridge_);
     Java_MandatoryReauthOptInBottomSheetViewBridge_close(
-        base::android::AttachCurrentThread(), java_view_bridge);
+        jni_zero::AttachCurrentThread(), java_view_bridge);
   }
 }
 

@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/sequence_checker.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "third_party/jni_zero/default_conversions.h"
@@ -22,12 +21,12 @@ AccountManagerFacadeAndroidImpl::AccountManagerFacadeAndroidImpl() {
   // The Java object may synchronously call `OnAccountsChanged()` if the
   // accounts are already available.
   java_bridge_ = Java_AccountManagerFacadeBridge_create(
-      base::android::AttachCurrentThread(), this);
+      jni_zero::AttachCurrentThread(), this);
 }
 
 AccountManagerFacadeAndroidImpl::~AccountManagerFacadeAndroidImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  Java_AccountManagerFacadeBridge_destroy(base::android::AttachCurrentThread(),
+  Java_AccountManagerFacadeBridge_destroy(jni_zero::AttachCurrentThread(),
                                           java_bridge_);
 }
 

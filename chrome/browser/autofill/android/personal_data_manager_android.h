@@ -7,12 +7,11 @@
 
 #include <vector>
 
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager_observer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 class PrefService;
 
@@ -29,7 +28,7 @@ class PaymentInstrument;
 class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
  public:
   PersonalDataManagerAndroid(JNIEnv* env,
-                             const jni_zero::JavaRef<jobject>& obj,
+                             jni_zero::JavaRef<jobject> obj,
                              PersonalDataManager* personal_data_manager,
                              PrefService* prefs);
 
@@ -40,12 +39,12 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Trigger the destruction of the C++ object from Java.
   void Destroy();
 
-  static base::android::ScopedJavaLocalRef<jobject>
-  CreateJavaCreditCardFromNative(JNIEnv* env, const CreditCard& card);
-  static void PopulateNativeCreditCardFromJava(
-      const base::android::JavaRef<jobject>& jcard,
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaCreditCardFromNative(
       JNIEnv* env,
-      CreditCard* card);
+      const CreditCard& card);
+  static void PopulateNativeCreditCardFromJava(jni_zero::JavaRef<jobject> jcard,
+                                               JNIEnv* env,
+                                               CreditCard* card);
 
   // Returns true if personal data manager has loaded the initial data.
   bool IsDataLoaded() const;
@@ -56,20 +55,20 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Returns all profiles with their distinguishing labels populated. The labels
   // never contain the full name and include at least 2 fields. See
   // AddressDataManager::GetProfilesForSettings for ordering details.
-  std::vector<base::android::ScopedJavaLocalRef<jobject>>
-  GetProfilesForSettings(JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetProfilesForSettings(
+      JNIEnv* env);
 
   // Returns the profiles to suggest to the user with their distinguishing
   // labels populated. The labels never contain the name, the email address, or
   // phone numbers. See AddressDataManager::GetProfilesToSuggest for ordering
   // and filtering details.
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> GetProfilesToSuggest(
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetProfilesToSuggest(
       JNIEnv* env);
 
   // Returns the profile with the specified `guid`, or NULL if there is no
   // profile with the specified `guid`. Both web and auxiliary profiles may
   // be returned.
-  base::android::ScopedJavaLocalRef<jobject> GetProfileByGUID(
+  jni_zero::ScopedJavaLocalRef<jobject> GetProfileByGUID(
       const std::string& guid);
 
   // Determines whether the logged in user (if any) is eligible to store
@@ -82,11 +81,11 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Adds or modifies a profile.  If `guid` is an empty string, we are creating
   // a new profile.  Else we are updating an existing profile.  Always returns
   // the GUID for this profile; the GUID it may have just been created.
-  std::string SetProfile(const base::android::JavaRef<jobject>& jprofile,
+  std::string SetProfile(jni_zero::JavaRef<jobject> jprofile,
                          const std::string& guid);
   // Adds or modifies a profile like SetProfile interface if `jprofile` is
   // local. Otherwise it creates a local copy of it.
-  std::string SetProfileToLocal(const base::android::JavaRef<jobject>& jprofile,
+  std::string SetProfileToLocal(jni_zero::JavaRef<jobject> jprofile,
                                 const std::string& guid);
 
   // Gets the summary of the profile which will be displayed in the editor.
@@ -98,7 +97,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // the country depending on the value of `include_country_in_label`. All other
   // fields are included in the label.
   std::u16string GetShippingAddressLabelForPaymentRequest(
-      const base::android::JavaRef<jobject>& jprofile,
+      jni_zero::JavaRef<jobject> jprofile,
       const std::string& guid,
       bool include_country_in_label);
 
@@ -107,18 +106,18 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns all credit cards. See PaymentsDataManager::GetCreditCards for
   // ordering details.
-  std::vector<base::android::ScopedJavaLocalRef<jobject>>
-  GetCreditCardsForSettings(JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetCreditCardsForSettings(
+      JNIEnv* env);
 
   // Returns the credit cards to suggest to the user. See
   // GetCreditCardsToSuggest in payments_suggestion_generator_util.h for
   // ordering and filtering details.
-  std::vector<base::android::ScopedJavaLocalRef<jobject>>
-  GetCreditCardsToSuggest(JNIEnv* env);
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetCreditCardsToSuggest(
+      JNIEnv* env);
 
   // Returns the credit card with the specified `guid`, or NULL if there is
   // no credit card with the specified `guid`.
-  base::android::ScopedJavaLocalRef<jobject> GetCreditCardByGUID(
+  jni_zero::ScopedJavaLocalRef<jobject> GetCreditCardByGUID(
       JNIEnv* env,
       const std::string& guid);
 
@@ -126,20 +125,18 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // determining the card's obfuscated number, issuer icon, and type in one go.
   // This function does not interact with the autofill table on disk, so can be
   // used for cards that are not saved.
-  base::android::ScopedJavaLocalRef<jobject> GetCreditCardForNumber(
+  jni_zero::ScopedJavaLocalRef<jobject> GetCreditCardForNumber(
       JNIEnv* env,
       const std::u16string& jcard_number);
 
   // Adds or modifies a local credit card.  If `guid` is an empty string, we
   // are creating a new card. Else we are updating an existing card. Always
   // returns the GUID for this card; the GUID it may have just been created.
-  std::string SetCreditCard(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& jcard);
+  std::string SetCreditCard(JNIEnv* env, jni_zero::JavaRef<jobject> jcard);
 
   // Updates the billing address of a server credit card `jcard`.
-  void UpdateServerCardBillingAddress(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jcard);
+  void UpdateServerCardBillingAddress(JNIEnv* env,
+                                      jni_zero::JavaRef<jobject> jcard);
 
   // Removes the credit card or IBAN represented by `guid`.
   void RemoveByGUID(const std::string& guid);
@@ -166,14 +163,12 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // date to the current time.
   void RecordAndLogCreditCardUse(const std::string& guid);
 
-  static void PopulateNativeIbanFromJava(
-      const base::android::JavaRef<jobject>& jiban,
-      JNIEnv* env,
-      Iban* iban);
+  static void PopulateNativeIbanFromJava(jni_zero::JavaRef<jobject> jiban,
+                                         JNIEnv* env,
+                                         Iban* iban);
 
   // Add a server IBAN. Used only in tests.
-  void AddServerIbanForTest(JNIEnv* env,
-                            const base::android::JavaRef<jobject>& jiban);
+  void AddServerIbanForTest(JNIEnv* env, jni_zero::JavaRef<jobject> jiban);
 
   // Return IBAN with the specified `guid`, or nullptr if there is no IBAN with
   // the specified `guid`.
@@ -185,9 +180,8 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   // Adds or modifies a local IBAN. If `jiban`'s GUID is an empty string we
   // create a new IBAN, otherwise we update the existing IBAN. Always returns
   // the GUID for this IBAN; the GUID may have just been created.
-  std::string AddOrUpdateLocalIban(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& jiban);
+  std::string AddOrUpdateLocalIban(JNIEnv* env,
+                                   jni_zero::JavaRef<jobject> jiban);
 
   // Checks if `jiban_value` is a valid IBAN.
   static bool IsValidIban(const std::u16string& jiban_value);
@@ -208,17 +202,17 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns an array of BankAccount objects retrieved from the
   // PersonalDataManager.
-  base::android::ScopedJavaLocalRef<jobjectArray> GetMaskedBankAccounts(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<jobjectArray> GetMaskedBankAccounts(JNIEnv* env);
 
   // Create an object of Java BankAccount from native BankAccount.
-  static base::android::ScopedJavaLocalRef<jobject>
-  CreateJavaBankAccountFromNative(JNIEnv* env, const BankAccount& bank_account);
+  static jni_zero::ScopedJavaLocalRef<jobject> CreateJavaBankAccountFromNative(
+      JNIEnv* env,
+      const BankAccount& bank_account);
 
   // Create an object of native BankAccount from Java BankAccount.
   static BankAccount CreateNativeBankAccountFromJava(
       JNIEnv* env,
-      const base::android::JavaRef<jobject>& jbank_account);
+      jni_zero::JavaRef<jobject> jbank_account);
 
   // Returns an array of Ewallet objects retrieved from the PersonalDataManager.
   base::span<const Ewallet> GetEwallets();
@@ -232,7 +226,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns an array of BnplIssuerForSettings objects retrieved from the
   // PersonalDataManager to be shown on the settings page.
-  base::android::ScopedJavaLocalRef<jobjectArray> GetBnplIssuersForSettings(
+  jni_zero::ScopedJavaLocalRef<jobjectArray> GetBnplIssuersForSettings(
       JNIEnv* env);
 
   // Returns whether the user has seen the Amount Extraction AI terms.
@@ -252,13 +246,13 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
 
   // Returns the Java AutofillProfiles with their labels for the `profiles`
   // passed as parameter.
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> GetProfiles(
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetProfiles(
       JNIEnv* env,
       bool address_only,
       base::span<const AutofillProfile* const> profiles);
 
   // Returns the Java CreditCards for the `credit_cards` passed as parameter.
-  std::vector<base::android::ScopedJavaLocalRef<jobject>> GetCreditCards(
+  std::vector<jni_zero::ScopedJavaLocalRef<jobject>> GetCreditCards(
       JNIEnv* env,
       base::span<const CreditCard* const> credit_cards);
 
@@ -278,7 +272,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
       const PaymentInstrument& payment_instrument);
 
   // Create an object of Java BnplIssuerForSettings from native BnplIssuer.
-  static base::android::ScopedJavaLocalRef<jobject>
+  static jni_zero::ScopedJavaLocalRef<jobject>
   CreateBnplIssuerForSettingsFromNative(JNIEnv* env,
                                         const BnplIssuer& bnpl_issuer);
 
@@ -296,7 +290,7 @@ class PersonalDataManagerAndroid : public PersonalDataManagerObserver {
   }
 
   // Pointer to the java counterpart.
-  JavaObjectWeakGlobalRef weak_java_obj_;
+  jni_zero::ScopedJavaGlobalWeakRef weak_java_obj_;
 
   base::ScopedObservation<PersonalDataManager, PersonalDataManagerObserver>
       pdm_observation_{this};

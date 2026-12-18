@@ -7,10 +7,10 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/values.h"
 #include "content/public/browser/digital_identity_provider.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 namespace content {
@@ -54,8 +54,7 @@ class DigitalIdentityProviderAndroid : public content::DigitalIdentityProvider {
               DigitalIdentityCallback callback) override;
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject>
-      j_digital_identity_provider_android_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_digital_identity_provider_android_;
   DigitalIdentityCallback callback_;
 };
 

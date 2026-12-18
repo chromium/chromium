@@ -9,7 +9,6 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
@@ -21,6 +20,7 @@
 #include "components/facilitated_payments/core/browser/facilitated_payments_app_info_list.h"
 #include "components/facilitated_payments/core/browser/payment_link_manager.h"
 #include "components/facilitated_payments/core/utils/facilitated_payments_ui_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -123,7 +123,7 @@ class FacilitatedPaymentsController {
   // linking prompt.
   void OnAccountLinkingPromptAction(JNIEnv* env, int32_t type, int32_t action);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   void SetViewForTesting(
       std::unique_ptr<
@@ -146,7 +146,7 @@ class FacilitatedPaymentsController {
 
   // The corresponding Java FacilitatedPaymentsControllerBridge. This bridge is
   // used to delegate user actions from Java to native.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 
   // Called when user selects the payment account to pay with.
   base::OnceCallback<void(int64_t)> on_payment_account_selected_;

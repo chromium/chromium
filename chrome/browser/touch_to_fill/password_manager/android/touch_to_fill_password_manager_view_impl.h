@@ -7,9 +7,9 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/touch_to_fill/password_manager/touch_to_fill_password_manager_view.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace password_manager {
 class UiCredential;
@@ -37,11 +37,9 @@ class TouchToFillPasswordManagerViewImpl
       const password_manager::UiCredential& credential) override;
   void OnDismiss() override;
 
-  void OnCredentialSelected(JNIEnv* env,
-                            const jni_zero::JavaRef<jobject>& credential);
-  void OnWebAuthnCredentialSelected(
-      JNIEnv* env,
-      const jni_zero::JavaRef<jobject>& credential);
+  void OnCredentialSelected(JNIEnv* env, jni_zero::JavaRef<jobject> credential);
+  void OnWebAuthnCredentialSelected(JNIEnv* env,
+                                    jni_zero::JavaRef<jobject> credential);
   void OnManagePasswordsSelected(bool passkeys_shown);
   void OnHybridSignInSelected();
   void OnShowCredManSelected();

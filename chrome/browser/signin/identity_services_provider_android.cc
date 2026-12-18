@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_preview_data_service_android.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
@@ -11,12 +10,12 @@
 #include "chrome/browser/signin/signin_manager_android_factory.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/signin/services/android/jni_headers/IdentityServicesProvider_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 static signin::IdentityManager* JNI_IdentityServicesProvider_GetIdentityManager(
     JNIEnv* env,

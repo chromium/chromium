@@ -8,7 +8,6 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
@@ -494,22 +493,22 @@ int TouchToFillPaymentMethodControllerImpl::GetJavaResourceId(
   return ResourceMapper::MapToJavaDrawableId(native_resource_id);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 TouchToFillPaymentMethodControllerImpl::GetJavaObject() {
   if (!java_object_) {
     java_object_ = Java_TouchToFillPaymentMethodControllerBridge_create(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         jni_zero::MakeRaw(
             static_cast<TouchToFillPaymentMethodViewController*>(this)),
         web_contents()->GetTopLevelNativeWindow()->GetJavaObject());
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_object_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_object_);
 }
 
 void TouchToFillPaymentMethodControllerImpl::ResetJavaObject() {
   if (java_object_) {
     Java_TouchToFillPaymentMethodControllerBridge_onNativeDestroyed(
-        base::android::AttachCurrentThread(), java_object_);
+        jni_zero::AttachCurrentThread(), java_object_);
   }
   java_object_.Reset();
 }

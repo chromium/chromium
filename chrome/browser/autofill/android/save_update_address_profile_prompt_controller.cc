@@ -76,7 +76,7 @@ SaveUpdateAddressProfilePromptController::
     ~SaveUpdateAddressProfilePromptController() {
   if (java_object_) {
     Java_SaveUpdateAddressProfilePromptController_onNativeDestroyed(
-        base::android::AttachCurrentThread(), java_object_);
+        jni_zero::AttachCurrentThread(), java_object_);
   }
   if (!had_user_interaction_) {
     RunSaveAddressProfileCallback(
@@ -277,13 +277,13 @@ SaveUpdateAddressProfilePromptController::GetDiffFromOldToNewProfile() const {
   return std::make_pair(std::move(old_diff), std::move(new_diff));
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 SaveUpdateAddressProfilePromptController::GetJavaObject() {
   if (!java_object_) {
     java_object_ = Java_SaveUpdateAddressProfilePromptController_create(
-        base::android::AttachCurrentThread(), jni_zero::MakeRaw(this));
+        jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_object_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_object_);
 }
 
 void SaveUpdateAddressProfilePromptController::OnUserAccepted(JNIEnv* env) {
@@ -302,7 +302,7 @@ void SaveUpdateAddressProfilePromptController::OnUserDeclined(JNIEnv* env) {
 
 void SaveUpdateAddressProfilePromptController::OnUserEdited(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& jprofile) {
+    jni_zero::JavaRef<jobject> jprofile) {
   had_user_interaction_ = true;
   AutofillProfile* existing_profile = nullptr;
   // For Home and Work profiles, edits can happen, so we treat this flow as a

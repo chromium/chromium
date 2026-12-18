@@ -7,8 +7,8 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Communicates with Java to record metrics related to saving passwords
 // in CCTs like the time elapsed from a password form submission to the CCT
@@ -37,7 +37,7 @@ class CctPasswordSavingMetricsRecorderBridge {
       ui::WindowAndroid* window_android);
 
   // Reference to the instance of the Java counterpart of this class.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
 };
 
 #endif  // CHROME_BROWSER_PASSWORD_MANAGER_ANDROID_CCT_PASSWORD_SAVING_METRICS_RECORDER_BRIDGE_H_

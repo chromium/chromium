@@ -8,7 +8,6 @@
 
 #include <cstdint>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/not_fatal_until.h"
 #include "base/sequence_checker.h"
@@ -19,6 +18,7 @@
 #include "chrome/browser/password_manager/android/unified_password_manager_proto_utils.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/password_manager/android/jni_headers/PasswordStoreAndroidBackendReceiverBridgeImpl_jni.h"
@@ -31,12 +31,12 @@ using JobId = PasswordStoreAndroidBackendReceiverBridge::JobId;
 
 template <typename ProtoType>
 std::vector<StoredCredential> CreateStoredCredentialsVector(
-    const base::android::JavaRef<jbyteArray>& passwords,
+    jni_zero::JavaRef<jbyteArray> passwords,
     password_manager::IsAccountStore is_account_store) {
   ProtoType list_passwords_result;
   {
-    auto view = passwords.CreateViewCritical<uint8_t>(
-        base::android::AttachCurrentThread());
+    auto view =
+        passwords.CreateViewCritical<uint8_t>(jni_zero::AttachCurrentThread());
     bool parsing_succeeds =
         list_passwords_result.ParseFromArray(view.data(), view.size());
     // CHECK-exclusion: `passwords` is serialized protobuf data retrieved from
@@ -65,17 +65,17 @@ PasswordStoreAndroidBackendReceiverBridgeImpl::
     : is_account_store_(is_account_store) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   java_object_ = Java_PasswordStoreAndroidBackendReceiverBridgeImpl_create(
-      base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
 PasswordStoreAndroidBackendReceiverBridgeImpl::
     ~PasswordStoreAndroidBackendReceiverBridgeImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   Java_PasswordStoreAndroidBackendReceiverBridgeImpl_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
-base::android::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<jobject>
 PasswordStoreAndroidBackendReceiverBridgeImpl::GetJavaBridge() const {
   return java_object_;
 }
@@ -89,7 +89,7 @@ void PasswordStoreAndroidBackendReceiverBridgeImpl::SetConsumer(
 void PasswordStoreAndroidBackendReceiverBridgeImpl::OnCompleteWithLogins(
     JNIEnv* env,
     int32_t job_id,
-    const base::android::JavaRef<jbyteArray>& passwords) {
+    jni_zero::JavaRef<jbyteArray> passwords) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   CHECK(consumer_, base::NotFatalUntil::M163);
   consumer_->OnCompleteWithLogins(
@@ -100,7 +100,7 @@ void PasswordStoreAndroidBackendReceiverBridgeImpl::OnCompleteWithLogins(
 void PasswordStoreAndroidBackendReceiverBridgeImpl::OnCompleteWithBrandedLogins(
     JNIEnv* env,
     int32_t job_id,
-    const base::android::JavaRef<jbyteArray>& passwords) {
+    jni_zero::JavaRef<jbyteArray> passwords) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   CHECK(consumer_, base::NotFatalUntil::M163);
   consumer_->OnCompleteWithLogins(
@@ -110,10 +110,9 @@ void PasswordStoreAndroidBackendReceiverBridgeImpl::OnCompleteWithBrandedLogins(
 }
 
 void PasswordStoreAndroidBackendReceiverBridgeImpl::
-    OnCompleteWithAffiliatedLogins(
-        JNIEnv* env,
-        int32_t job_id,
-        const base::android::JavaRef<jbyteArray>& passwords) {
+    OnCompleteWithAffiliatedLogins(JNIEnv* env,
+                                   int32_t job_id,
+                                   jni_zero::JavaRef<jbyteArray> passwords) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   CHECK(consumer_);
   consumer_->OnCompleteWithLogins(

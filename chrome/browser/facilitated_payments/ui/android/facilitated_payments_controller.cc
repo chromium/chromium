@@ -9,7 +9,6 @@
 #include <string_view>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
@@ -252,15 +251,15 @@ void FacilitatedPaymentsController::OnAccountLinkingPromptAction(
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 FacilitatedPaymentsController::GetJavaObject() {
   if (!java_object_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_object_ = payments::facilitated::
         Java_FacilitatedPaymentsPaymentMethodsControllerBridge_create(
             env, jni_zero::MakeRaw(this));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_object_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_object_);
 }
 
 void FacilitatedPaymentsController::SetViewForTesting(
@@ -274,7 +273,7 @@ void FacilitatedPaymentsController::ClearJavaViewComponents() {
   if (java_object_) {
     payments::facilitated::
         Java_FacilitatedPaymentsPaymentMethodsControllerBridge_onNativeDestroyed(
-            base::android::AttachCurrentThread(), java_object_);
+            jni_zero::AttachCurrentThread(), java_object_);
   }
   java_object_.Reset();
 

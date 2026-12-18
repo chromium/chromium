@@ -17,7 +17,7 @@
 
 namespace autofill {
 
-base::android::ScopedJavaLocalRef<jobject> EntityTypeAndroid::Create(
+jni_zero::ScopedJavaLocalRef<jobject> EntityTypeAndroid::Create(
     JNIEnv* env,
     const EntityTypeAndroid& entity_type) {
   return Java_EntityType_Constructor(
@@ -33,7 +33,7 @@ base::android::ScopedJavaLocalRef<jobject> EntityTypeAndroid::Create(
 
 EntityTypeAndroid EntityTypeAndroid::FromJavaEntityType(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& j_entity_type) {
+    jni_zero::JavaRef<jobject> j_entity_type) {
   return EntityTypeAndroid(
       EntityType(static_cast<EntityTypeName>(
           Java_EntityType_getTypeName(env, j_entity_type))),

@@ -11,9 +11,7 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/callback.h"
 #include "base/time/time.h"
@@ -22,6 +20,7 @@
 #include "components/sync/base/data_type.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after type headers used by JNI generated code.
 #include "chrome/browser/signin/services/android/jni_headers/AccountPreviewDataService_jni.h"

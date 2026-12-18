@@ -4,9 +4,9 @@
 
 #include "chrome/browser/password_manager/android/cct_password_saving_metrics_recorder_bridge.h"
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/password_manager/android/jni_headers/CctPasswordSavingMetricsRecorderBridge_jni.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 // static
@@ -26,20 +26,20 @@ CctPasswordSavingMetricsRecorderBridge::
     ~CctPasswordSavingMetricsRecorderBridge() {
   CHECK(java_object_);
   Java_CctPasswordSavingMetricsRecorderBridge_destroy(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
 void CctPasswordSavingMetricsRecorderBridge::OnPotentialSaveFormSubmitted() {
   CHECK(java_object_);
 
   Java_CctPasswordSavingMetricsRecorderBridge_onPotentialSaveFormSubmitted(
-      base::android::AttachCurrentThread(), java_object_);
+      jni_zero::AttachCurrentThread(), java_object_);
 }
 
 CctPasswordSavingMetricsRecorderBridge::CctPasswordSavingMetricsRecorderBridge(
     ui::WindowAndroid* window_android) {
   java_object_ = Java_CctPasswordSavingMetricsRecorderBridge_Constructor(
-      base::android::AttachCurrentThread(), window_android->GetJavaObject());
+      jni_zero::AttachCurrentThread(), window_android->GetJavaObject());
 }
 
 DEFINE_JNI(CctPasswordSavingMetricsRecorderBridge)

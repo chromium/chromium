@@ -111,7 +111,7 @@ TEST_F(AccountChooserDialogAndroidTest, SendsCredentialClick) {
 
   EXPECT_CALL(credential_callback_, Run(Pointee(*form.get())));
 
-  dialog->OnCredentialClicked(base::android::AttachCurrentThread(),
+  dialog->OnCredentialClicked(jni_zero::AttachCurrentThread(),
                               1 /* credential_item */,
                               false /* signin_button_clicked */);
 }

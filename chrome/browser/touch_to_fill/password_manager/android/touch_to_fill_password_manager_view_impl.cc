@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
@@ -32,15 +31,14 @@
 #include "chrome/browser/touch_to_fill/password_manager/android/jni_headers/Credential_jni.h"
 #include "chrome/browser/touch_to_fill/password_manager/android/jni_headers/WebauthnCredential_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using password_manager::PasskeyCredential;
 using password_manager::UiCredential;
 
 namespace {
 
-UiCredential ConvertJavaCredential(JNIEnv* env,
-                                   const JavaRef<jobject>& credential) {
+UiCredential ConvertJavaCredential(JNIEnv* env, JavaRef<jobject> credential) {
   return UiCredential(
       Java_Credential_getUsername(env, credential),
       password_manager::PasswordString(
@@ -55,9 +53,8 @@ UiCredential ConvertJavaCredential(JNIEnv* env,
           Java_Credential_isBackupCredential(env, credential)));
 }
 
-PasskeyCredential ConvertJavaWebauthnCredential(
-    JNIEnv* env,
-    const JavaRef<jobject>& credential) {
+PasskeyCredential ConvertJavaWebauthnCredential(JNIEnv* env,
+                                                JavaRef<jobject> credential) {
   return PasskeyCredential(
       PasskeyCredential::Source::kAndroidPhone,
       PasskeyCredential::RpId(Java_WebauthnCredential_getRpId(env, credential)),
@@ -147,13 +144,13 @@ void TouchToFillPasswordManagerViewImpl::OnDismiss() {
 
 void TouchToFillPasswordManagerViewImpl::OnCredentialSelected(
     JNIEnv* env,
-    const JavaRef<jobject>& credential) {
+    JavaRef<jobject> credential) {
   OnCredentialSelected(ConvertJavaCredential(env, credential));
 }
 
 void TouchToFillPasswordManagerViewImpl::OnWebAuthnCredentialSelected(
     JNIEnv* env,
-    const JavaRef<jobject>& credential) {
+    JavaRef<jobject> credential) {
   controller_->OnPasskeyCredentialSelected(
       ConvertJavaWebauthnCredential(env, credential));
 }

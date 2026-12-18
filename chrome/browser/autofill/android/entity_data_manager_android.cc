@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -73,7 +72,7 @@ namespace autofill {
 
 EntityDataManagerAndroid::EntityDataManagerAndroid(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& obj,
+    jni_zero::JavaRef<jobject> obj,
     const GoogleGroupsManager* google_groups_manager,
     PrefService* prefs,
     signin::IdentityManager* identity_manager,
@@ -145,7 +144,7 @@ JNI_EntityDataManager_GetPersonalContextManageConnectedAppsUrl(JNIEnv* env) {
   return personal_context::kPersonalContextConnectedAppsURL;
 }
 
-static base::android::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_EntityDataManager_GetWalletSaveEntityNotice(
     JNIEnv* env,
     int32_t entity_type,
@@ -159,7 +158,7 @@ JNI_EntityDataManager_GetWalletSaveEntityNotice(
 }
 
 static int64_t JNI_EntityDataManager_Init(JNIEnv* env,
-                                          const jni_zero::JavaRef<jobject>& obj,
+                                          jni_zero::JavaRef<jobject> obj,
                                           Profile* profile) {
   CHECK(profile);
   EntityDataManager* entity_data_manager =
@@ -260,10 +259,10 @@ void EntityDataManagerAndroid::RemoveEntityInstance(JNIEnv* env,
 
 void EntityDataManagerAndroid::AddOrUpdateEntityInstance(
     JNIEnv* env,
-    const jni_zero::JavaRef<jobject>& jEntity,
+    jni_zero::JavaRef<jobject> jEntity,
     base::span<const int32_t> description_string_ids,
     int32_t accept_button_string_id,
-    const jni_zero::JavaRef<jbyteArray>& j_legal_message_token,
+    jni_zero::JavaRef<jbyteArray> j_legal_message_token,
     base::OnceClosure on_local_save_fallback) {
   EntityInstanceAndroid entity_android =
       EntityInstanceAndroid::FromJavaEntityInstance(env, jEntity);
@@ -463,7 +462,7 @@ EntityDataManagerAndroid::GetSortedEntityTypesForListDisplay(
 }
 
 void EntityDataManagerAndroid::OnEntityInstancesChanged() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto java_obj = weak_java_obj_.get(env);
   if (java_obj.is_null()) {
     return;

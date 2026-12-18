@@ -4,12 +4,12 @@
 
 #include <cstdint>
 
-#include "base/android/jni_android.h"
 #include "base/check_op.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "components/signin/public/base/signin_deep_link_metrics.h"
 #include "components/signin/public/base/signin_metrics.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/signin/services/android/jni_headers/SigninMetricsUtils_jni.h"

@@ -9,11 +9,10 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/password_edit_dialog/android/password_edit_dialog_bridge_delegate.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
 class WebContents;
@@ -117,10 +116,10 @@ class PasswordEditDialogBridge : public PasswordEditDialog {
 
  private:
   PasswordEditDialogBridge(
-      base::android::ScopedJavaLocalRef<jobject> jwindow_android,
+      jni_zero::ScopedJavaLocalRef<jobject> jwindow_android,
       PasswordEditDialogBridgeDelegate* delegate);
 
-  base::android::ScopedJavaGlobalRef<jobject> java_password_dialog_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_password_dialog_;
   raw_ptr<PasswordEditDialogBridgeDelegate> delegate_;
 };
 

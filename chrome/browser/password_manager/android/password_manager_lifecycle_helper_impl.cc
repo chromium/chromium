@@ -9,29 +9,29 @@
 #include <cstdint>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/not_fatal_until.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/password_manager/android/jni_headers/PasswordManagerLifecycleHelper_jni.h"
 
 PasswordManagerLifecycleHelperImpl::PasswordManagerLifecycleHelperImpl() {
   java_object_ = Java_PasswordManagerLifecycleHelper_getInstance(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 }
 
 void PasswordManagerLifecycleHelperImpl::RegisterObserver(
     base::RepeatingClosure foregrounding_callback) {
   foregrounding_callback_ = std::move(foregrounding_callback);
   Java_PasswordManagerLifecycleHelper_registerObserver(
-      base::android::AttachCurrentThread(), java_object_,
+      jni_zero::AttachCurrentThread(), java_object_,
       reinterpret_cast<intptr_t>(this));
 }
 
 void PasswordManagerLifecycleHelperImpl::UnregisterObserver() {
   Java_PasswordManagerLifecycleHelper_unregisterObserver(
-      base::android::AttachCurrentThread(), java_object_,
+      jni_zero::AttachCurrentThread(), java_object_,
       reinterpret_cast<intptr_t>(this));
   foregrounding_callback_.Reset();
 }

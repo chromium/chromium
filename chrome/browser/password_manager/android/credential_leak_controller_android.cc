@@ -7,12 +7,12 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "chrome/browser/password_manager/android/password_checkup_launcher_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/android/passwords/credential_leak_dialog_view_android.h"
 #include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
 using password_manager::CreateDialogTraits;
@@ -71,7 +71,7 @@ void CredentialLeakControllerAndroid::OnAcceptDialog() {
 
   metrics_recorder_->LogLeakDialogTypeAndDismissalReason(dismissal_reason);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   switch (dialog_type) {
     case LeakDialogType::kChange:

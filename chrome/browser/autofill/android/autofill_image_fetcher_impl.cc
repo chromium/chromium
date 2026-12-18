@@ -6,12 +6,12 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/notimplemented.h"
 #include "chrome/browser/profiles/profile_key_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/image/image.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -33,7 +33,7 @@ void AutofillImageFetcherImpl::FetchCreditCardArtImagesForURLs(
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // TODO(crbug.com/388217006): Move all image fetch calls to the new API.
   std::vector<int> image_sizes_vector = base::ToVector(
@@ -50,7 +50,7 @@ void AutofillImageFetcherImpl::FetchPixAccountImagesForURLs(
     return;
   }
   Java_AutofillImageFetcher_prefetchPixAccountImages(
-      base::android::AttachCurrentThread(), GetOrCreateJavaImageFetcher(),
+      jni_zero::AttachCurrentThread(), GetOrCreateJavaImageFetcher(),
       image_urls);
 }
 
@@ -60,7 +60,7 @@ void AutofillImageFetcherImpl::FetchValuableImagesForURLs(
     return;
   }
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AutofillImageFetcher_prefetchValuableImages(
       env, GetOrCreateJavaImageFetcher(), image_urls);
 }
@@ -72,15 +72,15 @@ const gfx::Image* AutofillImageFetcherImpl::GetCachedImageForUrl(
   return nullptr;
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 AutofillImageFetcherImpl::GetOrCreateJavaImageFetcher() {
   if (!java_image_fetcher_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     java_image_fetcher_ = Java_AutofillImageFetcher_create(
         env, key_->GetProfileKeyAndroid()->GetJavaObject());
   }
 
-  return base::android::ScopedJavaLocalRef<jobject>(java_image_fetcher_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(java_image_fetcher_);
 }
 
 }  // namespace autofill

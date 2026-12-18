@@ -29,23 +29,23 @@ class JniDelegateImpl : public JniDelegate {
   void Create(ui::WindowAndroid& window_android,
               AddUsernameDialogBridge* bridge) override {
     java_bridge_.Reset(Java_AddUsernameDialogBridge_Constructor(
-        base::android::AttachCurrentThread(), jni_zero::MakeRaw(bridge),
+        jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(bridge),
         window_android.GetJavaObject()));
   }
 
   void ShowAddUsernameDialog(const std::u16string& password) override {
     Java_AddUsernameDialogBridge_showAddUsernameDialog(
-        base::android::AttachCurrentThread(), java_bridge_, password);
+        jni_zero::AttachCurrentThread(), java_bridge_, password);
   }
 
   void Dismiss() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_AddUsernameDialogBridge_dismiss(env, java_bridge_);
   }
 
  private:
   // The corresponding Java AddUsernameDialogBridge.
-  base::android::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
 };
 
 }  // namespace

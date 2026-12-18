@@ -9,7 +9,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
@@ -52,6 +51,7 @@
 #include "components/wallet/core/common/wallet_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
 
@@ -95,7 +95,7 @@ class EntityDataManagerAndroidTest : public testing::Test {
         /*strike_database=*/nullptr, GeoIpCountryCode("US"));
 
     entity_data_manager_android_ = new EntityDataManagerAndroid(
-        base::android::AttachCurrentThread(),
+        jni_zero::AttachCurrentThread(),
         /*obj=*/nullptr,
         /*google_groups_manager=*/nullptr, &prefs_,
         identity_test_env_.identity_manager(), &sync_service_,
@@ -138,7 +138,7 @@ class EntityDataManagerAndroidTest : public testing::Test {
   std::unique_ptr<EntityDataManager> entity_data_manager_;
   NiceMock<MockWalletPassAccessManager> mock_wallet_pass_access_manager_;
   raw_ptr<EntityDataManagerAndroid> entity_data_manager_android_;
-  raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
+  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
 };
 
 // Test that when saving a public pass, Google Wallet servers are not called.

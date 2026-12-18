@@ -8,7 +8,6 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/i18n/language_tag.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
@@ -33,6 +32,7 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace autofill {
@@ -146,7 +146,7 @@ class AutofillAiSaveUpdateEntityPromptControllerTest
   std::unique_ptr<AutofillAiSaveUpdateEntityPromptController> controller_;
   base::MockCallback<AutofillClient::EntityImportPromptResultCallback>
       prompt_closed_callback_;
-  raw_ptr<JNIEnv> env_ = base::android::AttachCurrentThread();
+  raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
 };
 
 TEST_F(AutofillAiSaveUpdateEntityPromptControllerTest,
