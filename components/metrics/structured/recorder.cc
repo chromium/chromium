@@ -9,7 +9,6 @@
 #include "base/no_destructor.h"
 #include "base/task/current_thread.h"
 #include "base/task/sequenced_task_runner.h"
-#include "components/metrics/structured/histogram_util.h"
 #include "components/metrics/structured/lib/histogram_util.h"
 #include "components/metrics/structured/structured_metrics_features.h"
 
@@ -27,9 +26,6 @@ Recorder* Recorder::GetInstance() {
 void Recorder::RecordEvent(Event&& event) {
   // If the recorder is null, this doesn't need to be run on the same sequence.
   if (recorder_ == nullptr) {
-    // Other values of EventRecordingState are recorded in
-    // StructuredMetricsProvider::OnRecord.
-    LogEventRecordingState(EventRecordingState::kProviderMissing);
     return;
   }
 

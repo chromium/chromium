@@ -12,8 +12,4 @@ void LogInternalError(StructuredMetricsError error) {
   UMA_HISTOGRAM_ENUMERATION("UMA.StructuredMetrics.InternalError2", error);
 }
 
-void LogKeyValidation(KeyValidationState state) {
-  UMA_HISTOGRAM_ENUMERATION("UMA.StructuredMetrics.KeyValidationState", state);
-}
-
 }  // namespace metrics::structured

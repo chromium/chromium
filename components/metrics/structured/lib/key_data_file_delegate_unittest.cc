@@ -22,7 +22,6 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/values.h"
-#include "components/metrics/structured/lib/histogram_util.h"
 #include "components/metrics/structured/lib/proto/key.pb.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -153,19 +152,6 @@ class KeyDataFileDelegateTest : public testing::Test {
                                        0);
   }
 
-  void ExpectKeyValidation(const int valid,
-                           const int created,
-                           const int rotated) {
-    static const std::string histogram =
-        "UMA.StructuredMetrics.KeyValidationState";
-    histogram_tester_.ExpectBucketCount(histogram, KeyValidationState::kValid,
-                                        valid);
-    histogram_tester_.ExpectBucketCount(histogram, KeyValidationState::kCreated,
-                                        created);
-    histogram_tester_.ExpectBucketCount(histogram, KeyValidationState::kRotated,
-                                        rotated);
-  }
-
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::MainThreadType::UI,
       base::test::TaskEnvironment::ThreadPoolExecutionMode::QUEUED,
@@ -195,7 +181,6 @@ TEST_F(KeyDataFileDelegateTest, GeneratesKeysForProjects) {
   EXPECT_NE(key_one, key_two);
 
   ExpectNoErrors();
-  ExpectKeyValidation(/*valid=*/0, /*created=*/2, /*rotated=*/0);
 }
 
 // When repeatedly initialized with no key store file present, ensure the keys
@@ -212,7 +197,6 @@ TEST_F(KeyDataFileDelegateTest, GeneratesDistinctKeys) {
     SaveKeyData();
 
     keys.insert(GetKey(kProjectOneHash).key());
-    ExpectKeyValidation(/*valid=*/0, /*created=*/i, /*rotated=*/0);
   }
 
   ExpectNoErrors();
@@ -225,7 +209,6 @@ TEST_F(KeyDataFileDelegateTest, ReuseExistingKeys) {
   MakeKeyDataFileDelegate();
   const uint64_t id_one = key_data_->Id(kProjectOneHash, kKeyRotationPeriod);
   SaveKeyData();
-  ExpectKeyValidation(/*valid=*/0, /*created=*/1, /*rotated=*/0);
   const std::string key_one = GetKey(kProjectOneHash).key();
 
   // Reset the in-memory state, leave the on-disk state intact.
@@ -235,7 +218,6 @@ TEST_F(KeyDataFileDelegateTest, ReuseExistingKeys) {
   MakeKeyDataFileDelegate();
   const uint64_t id_two = key_data_->Id(kProjectOneHash, kKeyRotationPeriod);
   SaveKeyData();
-  ExpectKeyValidation(/*valid=*/1, /*created=*/1, /*rotated=*/0);
   const std::string key_two = GetKey(kProjectOneHash).key();
 
   EXPECT_EQ(id_one, id_two);
@@ -284,7 +266,6 @@ TEST_F(KeyDataFileDelegateTest, CheckUserIDs) {
             kUserId);
   EXPECT_NE(HashToHex(key_data_->Id(kProjectTwoHash, kKeyRotationPeriod)),
             kUserId);
-  ExpectKeyValidation(/*valid=*/1, /*created=*/1, /*rotated=*/0);
   ExpectNoErrors();
 }
 
@@ -300,7 +281,6 @@ TEST_F(KeyDataFileDelegateTest, CheckHashes) {
   EXPECT_EQ(HashToHex(key_data_->HmacMetric(kProjectOneHash, kMetricTwoHash,
                                             kValueTwo, kKeyRotationPeriod)),
             kValueTwoHash);
-  ExpectKeyValidation(/*valid=*/2, /*created=*/0, /*rotated=*/0);
   ExpectNoErrors();
 }
 
@@ -314,7 +294,6 @@ TEST_F(KeyDataFileDelegateTest, KeysRotated) {
   const uint64_t first_id = key_data_->Id(kProjectOneHash, kKeyRotationPeriod);
   EXPECT_EQ(key_data_->LastKeyRotation(kProjectOneHash)->InDays(),
             start_day.InDays());
-  ExpectKeyValidation(/*valid=*/1, /*created=*/0, /*rotated=*/0);
 
   {
     // Advancing by |kKeyRotationPeriod|-1 days, the key should not be rotated.
@@ -325,7 +304,6 @@ TEST_F(KeyDataFileDelegateTest, KeysRotated) {
     SaveKeyData();
 
     ASSERT_EQ(GetKey(kProjectOneHash).last_rotation(), start_day.InDays());
-    ExpectKeyValidation(/*valid=*/2, /*created=*/0, /*rotated=*/0);
   }
 
   {
@@ -342,7 +320,6 @@ TEST_F(KeyDataFileDelegateTest, KeysRotated) {
               expected_last_key_rotation.InDays());
     EXPECT_EQ(key_data_->LastKeyRotation(kProjectOneHash)->InDays(),
               expected_last_key_rotation.InDays());
-    ExpectKeyValidation(/*valid=*/2, /*created=*/0, /*rotated=*/1);
 
     ASSERT_EQ(GetKey(kProjectOneHash).rotation_period(),
               kKeyRotationPeriod.InDays());
@@ -361,7 +338,6 @@ TEST_F(KeyDataFileDelegateTest, KeysRotated) {
               expected_last_key_rotation.InDays());
     EXPECT_EQ(key_data_->LastKeyRotation(kProjectOneHash)->InDays(),
               expected_last_key_rotation.InDays());
-    ExpectKeyValidation(/*valid=*/2, /*created=*/0, /*rotated=*/2);
   }
 }
 
@@ -377,7 +353,6 @@ TEST_F(KeyDataFileDelegateTest, KeysWithUpdatedRotations) {
       key_data_->Id(kProjectOneHash, first_key_rotation_period);
   EXPECT_EQ(key_data_->LastKeyRotation(kProjectOneHash)->InDays(),
             start_day.InDays());
-  ExpectKeyValidation(/*valid=*/1, /*created=*/0, /*rotated=*/0);
 
   // Advance days by |new_key_rotation_period| + 1. This should fall within the
   // rotation of the |new_key_rotation_period| but outside
@@ -396,7 +371,6 @@ TEST_F(KeyDataFileDelegateTest, KeysWithUpdatedRotations) {
             expected_last_key_rotation.InDays());
   EXPECT_EQ(key_data_->LastKeyRotation(kProjectOneHash)->InDays(),
             expected_last_key_rotation.InDays());
-  ExpectKeyValidation(/*valid=*/1, /*created=*/0, /*rotated=*/1);
 }
 
 }  // namespace metrics::structured

@@ -10,11 +10,6 @@
 
 namespace metrics::structured {
 
-void LogEventRecordingState(EventRecordingState state) {
-  base::UmaHistogramEnumeration("UMA.StructuredMetrics.EventRecordingState2",
-                                state);
-}
-
 void LogNumEventsInUpload(const int num_events) {
   UMA_HISTOGRAM_COUNTS_1000("UMA.StructuredMetrics.NumEventsInUpload",
                             num_events);

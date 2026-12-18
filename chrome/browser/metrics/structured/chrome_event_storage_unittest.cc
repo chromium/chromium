@@ -12,7 +12,6 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
-#include "components/metrics/structured/histogram_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/chrome_user_metrics_extension.pb.h"
 #include "third_party/metrics_proto/structured_data.pb.h"
@@ -50,11 +49,6 @@ class ChromeEventStorageTest : public testing::Test {
   void ExpectNoErrors() {
     histogram_tester_.ExpectTotalCount("UMA.StructuredMetrics.InternalError",
                                        0);
-  }
-
-  void ExpectEventRecordingStateCount(EventRecordingState state, int count) {
-    histogram_tester_.ExpectBucketCount(
-        "UMA.StructuredMetrics.EventRecordingState2", state, count);
   }
 
  private:
@@ -135,7 +129,6 @@ TEST_F(ChromeEventStorageTest, DropsEventsWhenCapacityExceeded) {
   }
 
   EXPECT_EQ(storage.RecordedEventsCount(), ChromeEventStorage::kMaxEvents);
-  ExpectEventRecordingStateCount(EventRecordingState::kLogSizeExceeded, 1);
 
   EXPECT_EQ(GetReport(&storage).events_size(), ChromeEventStorage::kMaxEvents);
 

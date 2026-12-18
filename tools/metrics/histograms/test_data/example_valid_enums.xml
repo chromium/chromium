@@ -353,15 +353,6 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Foreground"/>
 </enum>
 
-<enum name="StructuredMetricsEventRecordingState2">
-  <int value="0" label="Recorded"/>
-  <int value="1" label="Provider uninitialized"/>
-  <int value="2" label="Recording disabled"/>
-  <int value="3" label="Provider missing"/>
-  <int value="4" label="Project disallowed"/>
-  <int value="5" label="Max proto size exceeded"/>
-</enum>
-
 <enum name="StructuredMetricsInternalError2">
   <int value="0" label="Missing key (deprecated)"/>
   <int value="1" label="Wrong key length"/>
@@ -378,12 +369,6 @@ chromium-metrics-reviews@google.com.
   <int value="12" label="Failed event serialization"/>
   <int value="13" label="Uninitialized recorder"/>
   <int value="14" label="Invalid event parsed"/>
-</enum>
-
-<enum name="StructuredMetricsKeyValidationState">
-  <int value="0" label="Valid"/>
-  <int value="1" label="Created"/>
-  <int value="2" label="Rotated"/>
 </enum>
 
 <enum name="UmaChildPingStatus">

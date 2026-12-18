@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "chrome/browser/metrics/structured/chrome_event_storage.h"
-#include "components/metrics/structured/histogram_util.h"
 
 namespace metrics::structured {
 
@@ -15,7 +14,6 @@ ChromeEventStorage::~ChromeEventStorage() = default;
 
 void ChromeEventStorage::AddEvent(StructuredEventProto event) {
   if (events_.events_size() >= kMaxEvents) {
-    LogEventRecordingState(EventRecordingState::kLogSizeExceeded);
     return;
   }
   *events_.add_events() = std::move(event);

@@ -11,26 +11,11 @@
 
 namespace metrics::structured {
 
-// Whether a single event was recorded correctly, or otherwise what error state
-// occurred. These values are persisted to logs. Entries should not be
-// renumbered and numeric values should never be reused.
-enum class EventRecordingState {
-  kRecorded = 0,
-  kProviderUninitialized = 1,
-  kRecordingDisabled = 2,
-  kProviderMissing = 3,
-  kProjectDisallowed = 4,
-  kLogSizeExceeded = 5,
-  kMaxValue = kLogSizeExceeded,
-};
-
 inline constexpr std::string_view kExternalMetricsProducedHistogramPrefix =
     "StructuredMetrics.ExternalMetricsProduced2.";
 
 inline constexpr std::string_view kExternalMetricsDroppedHistogramPrefix =
     "StructuredMetrics.ExternalMetricsDropped2.";
-
-void LogEventRecordingState(EventRecordingState state);
 
 // Log how many structured metrics events were contained in a call to
 // ProvideCurrentSessionData.

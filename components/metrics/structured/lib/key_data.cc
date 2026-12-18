@@ -17,7 +17,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
-#include "components/metrics/structured/lib/histogram_util.h"
 #include "components/metrics/structured/lib/key_util.h"
 #include "crypto/hash.h"
 #include "crypto/hmac.h"
@@ -112,7 +111,6 @@ void KeyData::EnsureKeyUpdated(const uint64_t project_name_hash,
 
   // Generate or rotate key.
   if (!key || key->last_rotation() == 0) {
-    LogKeyValidation(KeyValidationState::kCreated);
     // If the key does not exist, generate a new one. Set the last rotation to a
     // uniformly selected day between today and |key_rotation_period| days
     // ago, to uniformly distribute users amongst rotation cohorts.
@@ -122,7 +120,6 @@ void KeyData::EnsureKeyUpdated(const uint64_t project_name_hash,
                                  base::Days(now - rotation_seed),
                                  key_rotation_period);
   } else if (now - key->last_rotation() > key_rotation_period_days) {
-    LogKeyValidation(KeyValidationState::kRotated);
     // If the key is outdated, generate a new one. Update the last rotation
     // such that the user stays in the same cohort.
     //
@@ -133,8 +130,6 @@ void KeyData::EnsureKeyUpdated(const uint64_t project_name_hash,
         now - (now - key->last_rotation()) % key_rotation_period_days;
     storage_delegate_->UpsertKey(
         project_name_hash, base::Days(new_last_rotation), key_rotation_period);
-  } else {
-    LogKeyValidation(KeyValidationState::kValid);
   }
 }
 
