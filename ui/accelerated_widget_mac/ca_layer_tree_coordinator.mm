@@ -203,47 +203,48 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
     base::TimeDelta frame_interval,
     base::TimeTicks display_time,
     const DisplayLinkMac* display_link_mac) {
-  // Update the CALayer hierarchy.
-  ScopedCAActionDisabler disabler;
-
-  // Remove the committed frame which is displayed on the screen from the
-  // |presented_frames_| queue;
-  std::unique_ptr<CARendererLayerTree> current_tree;
-  if (!presented_frames_.empty() && presented_frames_.front().has_committed) {
-    current_tree.swap(presented_frames_.front().layer_tree);
-    presented_frames_.pop();
-  }
-
-  if (presented_frames_.empty()) {
-    TRACE_EVENT0("gpu", "Blank frame: No overlays or CALayers");
-    DLOG(WARNING) << "Blank frame: No overlays or CALayers";
-    root_ca_layer_.sublayers = nil;
-    return;
-  }
-
-  EnsureCAContextAndRootLayer();
-
   gfx::CALayerParams params;
-#if BUILDFLAG(IS_MAC)
-  if (has_resized_since_last_swap_) {
-    // Create a new CAContext for the new size. This allows new frame update at
-    // the new size to be atomic with things like resizing the NSWindow.
-    if (base::FeatureList::IsEnabled(features::kCAContextFenceOnResize) &&
-        allow_remote_layers_) {
-      params.ca_context_fence_mach_port.reset([ca_context_ createFencePort]);
-      [ca_context_ setFencePort:params.ca_context_fence_mach_port.get()];
+
+  // Update the CALayer hierarchy related to root_ca_layer_.
+  {
+    ScopedCAActionDisabler disabler;
+
+    // Remove the committed frame which is displayed on the screen from the
+    // `presented_frames_` queue;
+    std::unique_ptr<CARendererLayerTree> current_tree;
+    if (!presented_frames_.empty() && presented_frames_.front().has_committed) {
+      current_tree.swap(presented_frames_.front().layer_tree);
+      presented_frames_.pop();
     }
-    has_resized_since_last_swap_ = false;
-  }
+
+    if (presented_frames_.empty()) {
+      TRACE_EVENT0("gpu", "Blank frame: No overlays or CALayers");
+      DLOG(WARNING) << "Blank frame: No overlays or CALayers";
+      root_ca_layer_.sublayers = nil;
+      return;
+    }
+
+    EnsureCAContextAndRootLayer();
+
+#if BUILDFLAG(IS_MAC)
+    if (has_resized_since_last_swap_) {
+      // Create a new CAContext for the new size. This allows new frame update
+      // at the new size to be atomic with things like resizing the NSWindow.
+      if (base::FeatureList::IsEnabled(features::kCAContextFenceOnResize) &&
+          allow_remote_layers_) {
+        params.ca_context_fence_mach_port.reset([ca_context_ createFencePort]);
+        [ca_context_ setFencePort:params.ca_context_fence_mach_port.get()];
+      }
+      has_resized_since_last_swap_ = false;
+    }
 #endif
 
-  // Get the frame to be committed.
-  auto& frame = presented_frames_.front();
+    CommitLayerTree(presented_frames_.front(), std::move(current_tree));
+  }
 
-  CommitLayerTree(frame, std::move(current_tree));
-  RunSwapCompletionCallback(frame, std::move(params));
-  RunPresentationCallback(frame, frame_interval, display_time,
-                          display_link_mac);
+  RunSwapCompletionCallback(presented_frames_.front(), std::move(params));
+  RunPresentationCallback(presented_frames_.front(), frame_interval,
+                          display_time, display_link_mac);
 }
 
 void CALayerTreeCoordinator::RunSwapCompletionCallback(
@@ -271,7 +272,7 @@ void CALayerTreeCoordinator::RunSwapCompletionCallback(
   params.pixel_size = pixel_size_;
   params.scale_factor = scale_factor_;
 
-  // |frame.completion_callback| will reach this function:
+  // `frame.completion_callback` will reach this function:
   // SkiaOutputDeviceBufferQueue::DoFinishSwapBuffers().
   std::move(frame.completion_callback)
       .Run(gfx::SwapCompletionResult(gfx::SwapResult::SWAP_ACK,
@@ -311,7 +312,7 @@ void CALayerTreeCoordinator::RunPresentationCallback(
                    gfx::PresentationFeedback::kVSync;
 #endif
 
-  // |frame.presentation_callback| will reach these functions:
+  // `frame.presentation_callback` will reach these functions:
   // viz::SkiaRenderer::DidReceiveReleasedOverlays(),
   // viz::Display::DidReceivePresentationFeedback(),
   // viz::SkiaOutputSurfaceImpl::BufferPresented().
