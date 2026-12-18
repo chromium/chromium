@@ -7,6 +7,7 @@ import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.FileUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.build.annotations.NullMarked;
 
 /** A class containing some utility static methods for rename. */
@@ -31,7 +32,9 @@ public class RenameUtils {
 
     /** Disables the native APIs. This is only intended for testing purposes. */
     public static void disableNativeForTesting() {
+        boolean oldValue = sIsDisabledNativeForTesting;
         sIsDisabledNativeForTesting = true;
+        ResettersForTesting.register(() -> sIsDisabledNativeForTesting = oldValue);
     }
 
     @NativeMethods

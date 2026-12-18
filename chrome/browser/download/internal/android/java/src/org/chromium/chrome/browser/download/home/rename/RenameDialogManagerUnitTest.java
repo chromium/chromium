@@ -24,6 +24,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.Callback;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.download.internal.R;
 import org.chromium.components.offline_items_collection.RenameResult;
@@ -258,6 +259,22 @@ public class RenameDialogManagerUnitTest {
         mRenameDialogManager.destroy();
 
         assertNull(mModalDialogManager.getCurrentDialogForTest());
+    }
+
+    @Test
+    public void testDisableNativeForTesting_resetsAfterHooks() {
+        RenameUtils.disableNativeForTesting();
+        // FileUtils.getExtension omits the leading dot, unlike the native stub in setUp().
+        assertEquals("jpg", RenameUtils.getFileExtension(ORIGINAL_NAME));
+
+        try {
+            ResettersForTesting.afterHooksDidExecute();
+        } finally {
+            ResettersForTesting.beforeHooksWillExecute();
+        }
+
+        RenameUtilsJni.setInstanceForTesting(fileName -> ".from-jni");
+        assertEquals(".from-jni", RenameUtils.getFileExtension(ORIGINAL_NAME));
     }
 
     private PropertyModel currentDialog() {
