@@ -306,7 +306,7 @@ public class DownloadManagerBridge {
     private static class EnqueueNewDownloadTask extends AsyncTask<Boolean> {
         private final DownloadEnqueueRequest mEnqueueRequest;
         private final Callback<DownloadEnqueueResponse> mCallback;
-        private long mDownloadId;
+        private long mDownloadId = DownloadUtils.INVALID_SYSTEM_DOWNLOAD_ID;
         private int mFailureReason;
         private long mStartTime;
 

@@ -289,6 +289,7 @@ public class DownloadManagerBridgeTest {
         DownloadEnqueueResponse response =
                 enqueue(newRequest("ftp://example.com/file.apk", /* notifyCompleted= */ true));
         assertFalse(response.result);
+        assertEquals(DownloadUtils.INVALID_SYSTEM_DOWNLOAD_ID, response.downloadId);
         assertEquals(DownloadManager.ERROR_UNHANDLED_HTTP_CODE, response.failureReason);
         verify(mDownloadManager, never()).enqueue(any());
     }
@@ -300,6 +301,7 @@ public class DownloadManagerBridgeTest {
         DownloadEnqueueResponse response =
                 enqueue(newRequest("https://example.com/file.apk", /* notifyCompleted= */ true));
         assertFalse(response.result);
+        assertEquals(DownloadUtils.INVALID_SYSTEM_DOWNLOAD_ID, response.downloadId);
         assertEquals(DownloadManager.ERROR_UNKNOWN, response.failureReason);
     }
 
@@ -310,6 +312,7 @@ public class DownloadManagerBridgeTest {
         DownloadEnqueueResponse response =
                 enqueue(newRequest("https://example.com/file.apk", /* notifyCompleted= */ true));
         assertFalse(response.result);
+        assertEquals(DownloadUtils.INVALID_SYSTEM_DOWNLOAD_ID, response.downloadId);
         assertEquals(DownloadManager.ERROR_FILE_ERROR, response.failureReason);
     }
 
