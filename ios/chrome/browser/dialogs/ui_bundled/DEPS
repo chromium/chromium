@@ -3,3 +3,19 @@ include_rules = [
   "+ios/chrome/browser/overlays/model/public",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "overlay_java_script_dialog_presenter\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/intelligence/actor/util/actor_dialog_utils.h",
+    # keep-sorted end
+  ],
+  "overlay_java_script_dialog_presenter_unittest\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h",
+    "+ios/chrome/browser/intelligence/actor/public/actor_control_state.h",
+    "+ios/chrome/browser/intelligence/actor/util/actor_dialog_utils.h",
+    "+ios/chrome/browser/intelligence/features/features.h",
+    # keep-sorted end
+  ],
+}

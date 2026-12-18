@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/intelligence/actor/util/actor_dialog_utils.h"
 
+#import <string>
+
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
@@ -14,6 +16,18 @@
 #import "testing/platform_test.h"
 
 namespace {
+
+std::string DialogTypeToString(
+    testing::TestParamInfo<ActorSuppressedDialogType> info) {
+  switch (info.param) {
+    case ActorSuppressedDialogType::kPermissions:
+      return "Permissions";
+    case ActorSuppressedDialogType::kPreExistingDialogs:
+      return "PreExistingDialogs";
+    case ActorSuppressedDialogType::kJavaScriptDialogs:
+      return "JavaScriptDialogs";
+  }
+}
 
 class ActorDialogUtilsTest : public PlatformTest {
  protected:
@@ -29,45 +43,37 @@ class ActorDialogUtilsTest : public PlatformTest {
   base::HistogramTester histogram_tester_;
 };
 
+class ActorDialogUtilsSuppressionTest
+    : public ActorDialogUtilsTest,
+      public testing::WithParamInterface<ActorSuppressedDialogType> {};
+
 // Tests that a null `WebState` never suppresses dialogs.
-TEST_F(ActorDialogUtilsTest, NullWebStateDoesNotSuppress) {
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      nullptr, ActorSuppressedDialogType::kPermissions));
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      nullptr, ActorSuppressedDialogType::kPreExistingDialogs));
+TEST_P(ActorDialogUtilsSuppressionTest, NullWebStateDoesNotSuppress) {
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(nullptr, GetParam()));
 }
 
 // Tests that a `WebState` with no `ActorTabHelper` never suppresses dialogs.
 // Most tabs are in this state, since the helper is only attached when actor
 // is enabled.
-TEST_F(ActorDialogUtilsTest, MissingTabHelperDoesNotSuppress) {
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPermissions));
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
+TEST_P(ActorDialogUtilsSuppressionTest, MissingTabHelperDoesNotSuppress) {
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(&web_state_, GetParam()));
 }
 
-// Tests that an inactive tab does not suppress dialogs, so that permission
-// prompts keep working normally outside of actuation.
-TEST_F(ActorDialogUtilsTest, InactiveTabDoesNotSuppress) {
+// Tests that an inactive tab does not suppress dialogs, so that prompts keep
+// working normally outside of actuation.
+TEST_P(ActorDialogUtilsSuppressionTest, InactiveTabDoesNotSuppress) {
   AttachActorTabHelper(actor::ActorControlState::kInactive);
 
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPermissions));
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(&web_state_, GetParam()));
 }
 
 // Tests that suppression stays off during actuation when the top-level feature
 // is explicitly disabled.
-TEST_F(ActorDialogUtilsTest, DisabledFeatureDoesNotSuppress) {
+TEST_P(ActorDialogUtilsSuppressionTest, DisabledFeatureDoesNotSuppress) {
   feature_list_.InitAndDisableFeature(kActorSuppressDialogs);
   AttachActorTabHelper(actor::ActorControlState::kActorControlled);
 
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPermissions));
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(&web_state_, GetParam()));
 }
 
 // Tests that disabling the permissions category parameter stops suppression
@@ -101,31 +107,30 @@ TEST_F(ActorDialogUtilsTest, DisabledPreExistingDialogsParamDoesNotSuppress) {
 
 // Tests that an actuating tab suppresses by default without needing explicit
 // feature enablement.
-TEST_F(ActorDialogUtilsTest, ActuatingTabSuppresses) {
+TEST_P(ActorDialogUtilsSuppressionTest, ActuatingTabSuppresses) {
   AttachActorTabHelper(actor::ActorControlState::kActorControlled);
 
-  EXPECT_TRUE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPermissions));
-  EXPECT_TRUE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
+  EXPECT_TRUE(ShouldSuppressDialogDuringActuation(&web_state_, GetParam()));
 }
 
 // Tests that suppression stops as soon as the task finishes actuating.
-TEST_F(ActorDialogUtilsTest, StoppingActuationRestoresPrompts) {
+TEST_P(ActorDialogUtilsSuppressionTest, StoppingActuationRestoresPrompts) {
   ActorTabHelper* tab_helper =
       AttachActorTabHelper(actor::ActorControlState::kActorControlled);
-  ASSERT_TRUE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPermissions));
-  ASSERT_TRUE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
+  ASSERT_TRUE(ShouldSuppressDialogDuringActuation(&web_state_, GetParam()));
 
   tab_helper->SetControlState(actor::ActorControlState::kInactive);
 
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPermissions));
-  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(
-      &web_state_, ActorSuppressedDialogType::kPreExistingDialogs));
+  EXPECT_FALSE(ShouldSuppressDialogDuringActuation(&web_state_, GetParam()));
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ActorDialogUtilsSuppressionTest,
+    testing::Values(ActorSuppressedDialogType::kPermissions,
+                    ActorSuppressedDialogType::kPreExistingDialogs,
+                    ActorSuppressedDialogType::kJavaScriptDialogs),
+    &DialogTypeToString);
 
 // Tests that each suppressed dialog bucket is recorded in the
 // `IOS.Actor.Dialog.Suppressed` histogram.
@@ -138,6 +143,12 @@ TEST_F(ActorDialogUtilsTest, RecordsSuppressedDialogs) {
       IOSDialogDuringActuation::kCameraAndMicrophonePermission);
   RecordDialogSuppressedDuringActuation(
       IOSDialogDuringActuation::kGeolocationPermission);
+  RecordDialogSuppressedDuringActuation(
+      IOSDialogDuringActuation::kJavaScriptAlert);
+  RecordDialogSuppressedDuringActuation(
+      IOSDialogDuringActuation::kJavaScriptConfirm);
+  RecordDialogSuppressedDuringActuation(
+      IOSDialogDuringActuation::kJavaScriptPrompt);
 
   histogram_tester_.ExpectBucketCount(
       kActorDialogSuppressedHistogram,
@@ -151,7 +162,16 @@ TEST_F(ActorDialogUtilsTest, RecordsSuppressedDialogs) {
   histogram_tester_.ExpectBucketCount(
       kActorDialogSuppressedHistogram,
       IOSDialogDuringActuation::kGeolocationPermission, 1);
-  histogram_tester_.ExpectTotalCount(kActorDialogSuppressedHistogram, 4);
+  histogram_tester_.ExpectBucketCount(
+      kActorDialogSuppressedHistogram,
+      IOSDialogDuringActuation::kJavaScriptAlert, 1);
+  histogram_tester_.ExpectBucketCount(
+      kActorDialogSuppressedHistogram,
+      IOSDialogDuringActuation::kJavaScriptConfirm, 1);
+  histogram_tester_.ExpectBucketCount(
+      kActorDialogSuppressedHistogram,
+      IOSDialogDuringActuation::kJavaScriptPrompt, 1);
+  histogram_tester_.ExpectTotalCount(kActorDialogSuppressedHistogram, 7);
 }
 
 }  // namespace

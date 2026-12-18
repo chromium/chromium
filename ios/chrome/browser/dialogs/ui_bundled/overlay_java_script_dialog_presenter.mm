@@ -8,6 +8,7 @@
 #import "base/metrics/histogram_macros.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/dialogs/ui_bundled/java_script_dialog_blocking_state.h"
+#import "ios/chrome/browser/intelligence/actor/util/actor_dialog_utils.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_callback_manager.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
@@ -145,6 +146,14 @@ void OverlayJavaScriptDialogPresenter::RunJavaScriptAlertDialog(
     return;
   }
 
+  if (ShouldSuppressDialogDuringActuation(
+          web_state, ActorSuppressedDialogType::kJavaScriptDialogs)) {
+    RecordDialogSuppressedDuringActuation(
+        IOSDialogDuringActuation::kJavaScriptAlert);
+    std::move(callback).Run();
+    return;
+  }
+
   std::unique_ptr<OverlayRequest> request =
       OverlayRequest::CreateWithConfig<JavaScriptAlertDialogRequest>(
           web_state, web_state->GetLastCommittedURL(), origin, message_text);
@@ -163,6 +172,14 @@ void OverlayJavaScriptDialogPresenter::RunJavaScriptConfirmDialog(
   JavaScriptDialogBlockingState::CreateForWebState(web_state);
   if (JavaScriptDialogBlockingState::FromWebState(web_state)->blocked()) {
     // Block the dialog if needed.
+    std::move(callback).Run(/*success=*/false);
+    return;
+  }
+
+  if (ShouldSuppressDialogDuringActuation(
+          web_state, ActorSuppressedDialogType::kJavaScriptDialogs)) {
+    RecordDialogSuppressedDuringActuation(
+        IOSDialogDuringActuation::kJavaScriptConfirm);
     std::move(callback).Run(/*success=*/false);
     return;
   }
@@ -186,6 +203,14 @@ void OverlayJavaScriptDialogPresenter::RunJavaScriptPromptDialog(
   JavaScriptDialogBlockingState::CreateForWebState(web_state);
   if (JavaScriptDialogBlockingState::FromWebState(web_state)->blocked()) {
     // Block the dialog if needed.
+    std::move(callback).Run(/*user_input=*/nil);
+    return;
+  }
+
+  if (ShouldSuppressDialogDuringActuation(
+          web_state, ActorSuppressedDialogType::kJavaScriptDialogs)) {
+    RecordDialogSuppressedDuringActuation(
+        IOSDialogDuringActuation::kJavaScriptPrompt);
     std::move(callback).Run(/*user_input=*/nil);
     return;
   }

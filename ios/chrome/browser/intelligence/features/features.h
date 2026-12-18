@@ -318,6 +318,12 @@ inline constexpr char kActorSuppressDialogsPreExistingDialogsParam[] =
 BASE_DECLARE_FEATURE_PARAM(bool,
                            kActorSuppressDialogsPreExistingDialogsFeatureParam);
 
+// Feature parameter for `kActorSuppressDialogs` controlling whether JavaScript
+// dialogs (alerts, confirms, and prompts) triggered during actuation are
+// automatically canceled.
+inline constexpr char kActorSuppressDialogsJsDialogsParam[] = "js_dialogs";
+BASE_DECLARE_FEATURE_PARAM(bool, kActorSuppressDialogsJsDialogsFeatureParam);
+
 // Feature flag for the sustained page mode of tabs controlled by
 // the actor.
 BASE_DECLARE_FEATURE(kActorSustainedPageMode);

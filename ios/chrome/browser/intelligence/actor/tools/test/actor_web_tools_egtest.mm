@@ -17,6 +17,7 @@
 #import "ios/chrome/browser/infobars/ui_bundled/banners/infobar_banner_constants.h"
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_app_interface.h"
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_tools_base_test_case.h"
+#import "ios/chrome/browser/overlays/model/public/web_content_area/alert_constants.h"
 #import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
@@ -50,6 +51,20 @@ void AssertKeyboardStaysHidden() {
   [super tearDownHelper];
 }
 
+// Builds a single left-click action targeting the element matching `selector`
+// in the current tab.
+- (optimization_guide::proto::Action)clickActionForSelector:
+    (const std::string&)selector {
+  optimization_guide::proto::Action action;
+  optimization_guide::proto::ClickAction* clickAction = action.mutable_click();
+  clickAction->set_tab_id([ChromeEarlGrey currentTabID].intValue);
+  clickAction->set_click_type(optimization_guide::proto::ClickAction::LEFT);
+  clickAction->set_click_count(optimization_guide::proto::ClickAction::SINGLE);
+  [self setCoordinatesOnTarget:clickAction->mutable_target()
+                  withSelector:selector];
+  return action;
+}
+
 #pragma mark - ClickTool Tests
 
 // Tests that the software keyboard is dismissed when actuation begins, remains
@@ -61,13 +76,8 @@ void AssertKeyboardStaysHidden() {
       waitForWebStateContainingElement:[ElementSelector
                                            selectorWithElementID:"username"]];
 
-  optimization_guide::proto::Action action;
-  optimization_guide::proto::ClickAction* clickAction = action.mutable_click();
-  clickAction->set_tab_id([ChromeEarlGrey currentTabID].intValue);
-  clickAction->set_click_type(optimization_guide::proto::ClickAction::LEFT);
-  clickAction->set_click_count(optimization_guide::proto::ClickAction::SINGLE);
-  [self setCoordinatesOnTarget:clickAction->mutable_target()
-                  withSelector:"#otherstuff"];
+  optimization_guide::proto::Action action =
+      [self clickActionForSelector:"#otherstuff"];
 
   // Tap into the text input so the software keyboard appears.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::WebViewMatcher()]
@@ -108,13 +118,8 @@ void AssertKeyboardStaysHidden() {
 
   // Build the click action targeting the initial tab before moving it to the
   // background.
-  optimization_guide::proto::Action action;
-  optimization_guide::proto::ClickAction* clickAction = action.mutable_click();
-  clickAction->set_tab_id([ChromeEarlGrey currentTabID].intValue);
-  clickAction->set_click_type(optimization_guide::proto::ClickAction::LEFT);
-  clickAction->set_click_count(optimization_guide::proto::ClickAction::SINGLE);
-  [self setCoordinatesOnTarget:clickAction->mutable_target()
-                  withSelector:"#otherstuff"];
+  optimization_guide::proto::Action action =
+      [self clickActionForSelector:"#otherstuff"];
 
   // Open a new foreground tab and focus an `<input>` so the software keyboard
   // appears.
@@ -157,6 +162,78 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey waitForKeyboardToAppear];
 }
 
+// Tests that JavaScript dialogs (`alert`, `confirm`, and `prompt`) triggered
+// by an actor click are automatically canceled without displaying modal
+// overlays during actuation.
+- (void)testClickTool_suppressesJavaScriptDialogsDuringActuation {
+  const std::string pageHTML =
+      R"(
+      <button id='alertButton'
+              onclick='alert("Test Alert");
+                       document.getElementById("status").innerText =
+                           "AlertDismissed";'>
+        Alert
+      </button>
+      <button id='confirmButton'
+              onclick='const res = confirm("Test Confirm");
+                       document.getElementById("status").innerText =
+                           res ? "ConfirmOK" : "ConfirmCancelled";'>
+        Confirm
+      </button>
+      <button id='promptButton'
+              onclick='const res = prompt("Test Prompt", "default");
+                       document.getElementById("status").innerText =
+                           res === null ? "PromptCancelled" : "PromptOK";'>
+        Prompt
+      </button>
+      <p id='status'>Ready</p>
+      )";
+
+  [ChromeEarlGrey loadURL:[self URLForHTML:pageHTML]];
+  [ChromeEarlGrey waitForWebStateContainingElement:
+                      [ElementSelector selectorWithElementID:"alertButton"]];
+
+  // 1. Click the "Alert" button.
+  GREYAssertNil(
+      [self executeAction:[self clickActionForSelector:"#alertButton"]],
+      @"Alert action failed.");
+  [ChromeEarlGrey waitForWebStateContainingText:"AlertDismissed"];
+
+  // Verify that no dialog overlay was displayed.
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(
+                                   kJavaScriptDialogAccessibilityIdentifier)]
+      assertWithMatcher:grey_nil()];
+
+  // 2. Click the "Confirm" button.
+  GREYAssertNil(
+      [self executeAction:[self clickActionForSelector:"#confirmButton"]],
+      @"Confirm action failed.");
+  // Confirm dialog callback is auto-canceled with `false`, so status becomes
+  // "ConfirmCancelled".
+  [ChromeEarlGrey waitForWebStateContainingText:"ConfirmCancelled"];
+
+  // Verify that no dialog overlay was displayed.
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(
+                                   kJavaScriptDialogAccessibilityIdentifier)]
+      assertWithMatcher:grey_nil()];
+
+  // 3. Click the "Prompt" button.
+  GREYAssertNil(
+      [self executeAction:[self clickActionForSelector:"#promptButton"]],
+      @"Prompt action failed.");
+  // Prompt dialog callback is auto-canceled with `nil`, so status becomes
+  // "PromptCancelled".
+  [ChromeEarlGrey waitForWebStateContainingText:"PromptCancelled"];
+
+  // Verify that no dialog overlay was displayed.
+  [[EarlGrey
+      selectElementWithMatcher:grey_accessibilityID(
+                                   kJavaScriptDialogAccessibilityIdentifier)]
+      assertWithMatcher:grey_nil()];
+}
+
 // Tests that the click tool successfully clicks an element using its
 // coordinates.
 - (void)testClickTool_clicksByCoordinates {
@@ -166,16 +243,8 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey loadURL:[self URLForHTML:buttonHTML]];
   [ChromeEarlGrey waitForWebStateContainingText:"Click Me"];
 
-  optimization_guide::proto::Action action;
-  optimization_guide::proto::ClickAction* clickAction = action.mutable_click();
-  clickAction->set_tab_id([ChromeEarlGrey currentTabID].intValue);
-  clickAction->set_click_type(optimization_guide::proto::ClickAction::LEFT);
-  clickAction->set_click_count(optimization_guide::proto::ClickAction::SINGLE);
-
-  [self setCoordinatesOnTarget:clickAction->mutable_target()
-                  withSelector:"button"];
-
-  GREYAssertNil([self executeAction:action], @"Action execution failed.");
+  GREYAssertNil([self executeAction:[self clickActionForSelector:"button"]],
+                @"Action execution failed.");
 
   [ChromeEarlGrey waitForWebStateContainingText:"Clicked"];
 }
@@ -318,15 +387,8 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey loadURL:[self URLForHTML:linkHTML]];
   [ChromeEarlGrey waitForWebStateContainingText:"View Deal"];
 
-  optimization_guide::proto::Action action;
-  optimization_guide::proto::ClickAction* clickAction = action.mutable_click();
-  clickAction->set_tab_id([ChromeEarlGrey currentTabID].intValue);
-  clickAction->set_click_type(optimization_guide::proto::ClickAction::LEFT);
-  clickAction->set_click_count(optimization_guide::proto::ClickAction::SINGLE);
-  [self setCoordinatesOnTarget:clickAction->mutable_target()
-                  withSelector:"#deal"];
-
-  GREYAssertNil([self executeAction:action], @"Action execution failed.");
+  GREYAssertNil([self executeAction:[self clickActionForSelector:"#deal"]],
+                @"Action execution failed.");
 
   [ChromeEarlGrey waitForWebStateContainingText:"You've arrived"];
   [ChromeEarlGrey waitForMainTabCount:1];
@@ -346,15 +408,10 @@ void AssertKeyboardStaysHidden() {
   [ChromeEarlGrey loadURL:windowOpenURL];
   [ChromeEarlGrey waitForWebStateContainingText:"Expected result"];
 
-  optimization_guide::proto::Action action;
-  optimization_guide::proto::ClickAction* clickAction = action.mutable_click();
-  clickAction->set_tab_id([ChromeEarlGrey currentTabID].intValue);
-  clickAction->set_click_type(optimization_guide::proto::ClickAction::LEFT);
-  clickAction->set_click_count(optimization_guide::proto::ClickAction::SINGLE);
-  [self setCoordinatesOnTarget:clickAction->mutable_target()
-                  withSelector:"#webScenarioWindowOpenRegularLink"];
-
-  GREYAssertNil([self executeAction:action], @"Action execution failed.");
+  GREYAssertNil(
+      [self executeAction:[self clickActionForSelector:
+                                    "#webScenarioWindowOpenRegularLink"]],
+      @"Action execution failed.");
 
   [ChromeEarlGrey waitForMainTabCount:1];
   GREYAssertEqual(windowOpenURL, [ChromeEarlGrey webStateLastCommittedURL],

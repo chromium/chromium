@@ -735,6 +735,9 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Microphone permission"/>
   <int value="2" label="Camera and microphone permission"/>
   <int value="3" label="Geolocation permission"/>
+  <int value="4" label="JavaScript alert dialog"/>
+  <int value="5" label="JavaScript confirm dialog"/>
+  <int value="6" label="JavaScript prompt dialog"/>
 </enum>
 
 <!-- LINT.ThenChange(//ios/chrome/browser/intelligence/actor/util/actor_dialog_utils.h:IOSDialogDuringActuation) -->
