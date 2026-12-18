@@ -8,4 +8,9 @@ specific_include_rules = {
   ".*_unittest\\.cc": [
     "+components/browser_actuator/test_support/fake_browser_actuator_task_client.h",
   ],
+  ".*_browsertest\\.cc": [
+    "+components/browser_actuator/test_support/fake_browser_actuator_task_client.h",
+    "+components/browser_actuator/test_support/mock_agent_browser_service.h",
+    "+components/browser_actuator/test_support/scripted_browser_actuator_task_client.h",
+  ],
 }
