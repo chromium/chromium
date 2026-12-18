@@ -18,7 +18,9 @@
 #import "ios/chrome/browser/infobars/ui_bundled/infobar_earl_grey_ui_test_util.h"
 #import "ios/chrome/browser/infobars/ui_bundled/modals/infobar_modal_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/intelligence/page_action_menu/utils/ai_hub_constants.h"
 #import "ios/chrome/browser/overlays/model/public/web_content_area/alert_constants.h"
+#import "ios/chrome/browser/page_info/constants/page_info_constants.h"
 #import "ios/chrome/browser/permissions/ui_bundled/permissions_app_interface.h"
 #import "ios/chrome/browser/permissions/ui_bundled/permissions_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -153,6 +155,159 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
                          @"Unexpected microphone permission state.");
   GREYAssertTrue(reached,
                  @"Timed out waiting for microphone permission state.");
+}
+
+// Matcher for blocked (slashed) microphone infobar badge.
+id<GREYMatcher> BlockedMicrophoneBadge() {
+  return grey_accessibilityID(
+      kBadgeButtonPermissionsMicrophoneBlockedAccessibilityIdentifier);
+}
+
+// Matcher for the native site permissions action sheet.
+id<GREYMatcher> PermissionsDialog() {
+  return grey_accessibilityID(kPermissionsDialogAccessibilityIdentifier);
+}
+
+// Waits for the native permissions action sheet to appear, accepting any iOS
+// system permission dialog shown beforehand.
+void WaitForPermissionsActionSheet(ChromeTestCase* test_case) {
+  id<GREYMatcher> system_alert_matcher = grey_systemAlertViewShown();
+  id<GREYMatcher> nil_matcher = grey_nil();
+  id<GREYMatcher> dialog_matcher = PermissionsDialog();
+  id<GREYMatcher> visible_matcher = grey_sufficientlyVisible();
+
+  // Poll for a system permission dialog that may appear asynchronously on the
+  // first microphone/camera request in a simulator session.
+  __block bool system_alert_shown = false;
+  ConditionBlock prompt_shown = ^{
+    NSError* system_alert_error = nil;
+    [[EarlGrey selectElementWithMatcher:system_alert_matcher]
+        assertWithMatcher:nil_matcher
+                    error:&system_alert_error];
+    if (system_alert_error) {
+      system_alert_shown = true;
+      return YES;
+    }
+    NSError* dialog_error = nil;
+    [[EarlGrey selectElementWithMatcher:dialog_matcher]
+        assertWithMatcher:visible_matcher
+                    error:&dialog_error];
+    return !dialog_error;
+  };
+  GREYAssert(
+      WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, prompt_shown),
+      @"Neither system permission alert nor permissions dialog appeared.");
+
+  if (system_alert_shown) {
+    NSError* accept_alert_error = nil;
+    [test_case grey_acceptSystemDialogWithError:&accept_alert_error];
+    GREYAssertNil(accept_alert_error, @"Error accepting system alert.\n%@",
+                  accept_alert_error);
+    [ChromeEarlGrey
+        waitForSufficientlyVisibleElementWithMatcher:dialog_matcher];
+  }
+}
+
+// Starts `test_case.testServer`, loads the microphone permissions test page,
+// waits for the permissions action sheet to appear, and returns the loaded URL.
+GURL LoadMicrophonePageAndWaitForActionSheet(ChromeTestCase* test_case) {
+  net::EmbeddedTestServer* test_server = test_case.testServer;
+  GREYAssertTrue(test_server->Start(), @"Test server failed to start.");
+  const GURL microphone_url =
+      test_server->GetURL("/permissions/microphone_only.html");
+  [ChromeEarlGrey loadURL:microphone_url];
+  WaitForPermissionsActionSheet(test_case);
+  return microphone_url;
+}
+
+// Dismisses the permissions action sheet without picking a choice, tapping
+// outside the popover (on iPad and iOS 26+) or tapping Cancel (on pre-iOS 26
+// iPhone).
+void DismissPermissionsActionSheet() {
+  id<GREYMatcher> dialog = PermissionsDialog();
+  if ([ChromeEarlGrey isIPadIdiom] || base::ios::IsRunningOnIOS26OrLater()) {
+    [ChromeEarlGreyUI tapOutsideElementWithMatcher:dialog];
+  } else {
+    [[EarlGrey
+        selectElementWithMatcher:chrome_test_util::ActionSheetCancelButton()]
+        performAction:grey_tap()];
+  }
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:dialog];
+}
+
+// Verifies the blocked microphone badge is visible, no infobar banner or
+// permission dialog is shown, navigating away clears the badge, and revisiting
+// `microphone_url` re-shows the badge silently.
+void VerifyBlockedBadgeLifecycle(const GURL& microphone_url,
+                                 const GURL& other_url) {
+  id<GREYMatcher> blocked_badge = BlockedMicrophoneBadge();
+  id<GREYMatcher> banner = grey_accessibilityID(kInfobarBannerViewIdentifier);
+
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:blocked_badge];
+  [[EarlGrey selectElementWithMatcher:banner] assertWithMatcher:grey_nil()];
+
+  // Cross-document navigation clears the badge.
+  [ChromeEarlGrey loadURL:other_url];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:blocked_badge];
+
+  // Revisiting silently denies from the saved block and re-shows the badge.
+  [ChromeEarlGrey loadURL:microphone_url];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:blocked_badge];
+  [[EarlGrey selectElementWithMatcher:PermissionsDialog()]
+      assertWithMatcher:grey_nil()];
+  [[EarlGrey selectElementWithMatcher:banner] assertWithMatcher:grey_nil()];
+}
+
+// Switches the visible microphone permission dropdown from "Not allowed" to
+// "Allowed".
+void SwitchMicrophoneDropdownToAllowed() {
+  id<GREYMatcher> dropdown = grey_accessibilityLabel(l10n_util::GetNSString(
+      IDS_IOS_AI_HUB_MICROPHONE_PERMISSION_DROPDOWN_ACCESSIBILITY_LABEL));
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:dropdown];
+  [[EarlGrey selectElementWithMatcher:dropdown]
+      assertWithMatcher:grey_accessibilityValue(l10n_util::GetNSString(
+                            IDS_IOS_PERMISSIONS_SETTING_NOT_ALLOWED))];
+  [[EarlGrey selectElementWithMatcher:dropdown] performAction:grey_tap()];
+  id<GREYMatcher> allowed_option =
+      chrome_test_util::ContextMenuItemWithAccessibilityLabelId(
+          IDS_IOS_PERMISSIONS_SETTING_ALLOWED);
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:allowed_option];
+  [[EarlGrey selectElementWithMatcher:allowed_option] performAction:grey_tap()];
+}
+
+// Blocks microphone access via "Never allow", checks the blocked badge
+// lifecycle across navigation/revisit, opens `surface` via `open_button`,
+// switches microphone to "Allowed", dismisses via `dismiss_button`, and checks
+// that the badge clears and reload grants access without prompting.
+void VerifyBlockAndUnblockFlow(ChromeTestCase* test_case,
+                               id<GREYMatcher> open_button,
+                               id<GREYMatcher> surface,
+                               id<GREYMatcher> dismiss_button) {
+  const GURL microphone_url =
+      LoadMicrophonePageAndWaitForActionSheet(test_case);
+  const GURL other_url = test_case.testServer->GetURL("/pony.html");
+  TapPermissionsActionSheetItem(
+      IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_NEVER_ALLOW);
+
+  VerifyBlockedBadgeLifecycle(microphone_url, other_url);
+
+  [[EarlGrey selectElementWithMatcher:open_button] performAction:grey_tap()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:surface];
+
+  SwitchMicrophoneDropdownToAllowed();
+  [[EarlGrey selectElementWithMatcher:dismiss_button] performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:surface];
+
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:BlockedMicrophoneBadge()];
+
+  [ChromeEarlGrey reload];
+  WaitForMicrophonePermissionState(web::PermissionStateAllowed);
+  [[EarlGrey selectElementWithMatcher:PermissionsDialog()]
+      assertWithMatcher:grey_nil()];
+
+  // Navigate away to stop active microphone capture before teardown.
+  [ChromeEarlGrey loadURL:other_url];
 }
 
 }  // namespace
@@ -800,62 +955,10 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
   return config;
 }
 
-// Waits for the native permissions action sheet to appear, accepting any
-// iOS system permission dialog shown beforehand.
-- (void)waitForPermissionsActionSheet {
-  id<GREYMatcher> systemAlertMatcher = grey_systemAlertViewShown();
-  id<GREYMatcher> nilMatcher = grey_nil();
-  id<GREYMatcher> dialogMatcher =
-      grey_accessibilityID(kPermissionsDialogAccessibilityIdentifier);
-  id<GREYMatcher> visibleMatcher = grey_sufficientlyVisible();
-
-  // Poll for a system permission dialog that may appear asynchronously on the
-  // first microphone/camera request in a simulator session.
-  __block BOOL systemAlertShown = NO;
-  ConditionBlock promptShown = ^{
-    NSError* systemAlertError = nil;
-    [[EarlGrey selectElementWithMatcher:systemAlertMatcher]
-        assertWithMatcher:nilMatcher
-                    error:&systemAlertError];
-    if (systemAlertError) {
-      systemAlertShown = YES;
-      return YES;
-    }
-    NSError* dialogError = nil;
-    [[EarlGrey selectElementWithMatcher:dialogMatcher]
-        assertWithMatcher:visibleMatcher
-                    error:&dialogError];
-    return !dialogError;
-  };
-  GREYAssert(
-      WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, promptShown),
-      @"Neither system permission alert nor permissions dialog appeared.");
-
-  if (systemAlertShown) {
-    NSError* acceptAlertError = nil;
-    [self grey_acceptSystemDialogWithError:&acceptAlertError];
-    GREYAssertNil(acceptAlertError, @"Error accepting system alert.\n%@",
-                  acceptAlertError);
-    [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:dialogMatcher];
-  }
-}
-
-// Starts the test server, loads the microphone permissions test page, waits for
-// the permissions action sheet to appear, and returns the loaded URL.
-- (GURL)loadMicrophonePageAndWaitForActionSheet {
-  net::EmbeddedTestServer* testServer = self.testServer;
-  GREYAssertTrue(testServer->Start(), @"Test server failed to start.");
-  const GURL microphoneURL =
-      testServer->GetURL("/permissions/microphone_only.html");
-  [ChromeEarlGrey loadURL:microphoneURL];
-  [self waitForPermissionsActionSheet];
-  return microphoneURL;
-}
-
 // Tests that dismissing the permissions action sheet without choosing an option
 // denies the current request without blocking future prompts on reload.
 - (void)testDismissActionSheetDoesNotPersistBlock {
-  [self loadMicrophonePageAndWaitForActionSheet];
+  LoadMicrophonePageAndWaitForActionSheet(self);
 
   // Verify the 3 neutral decision actions are shown and become enabled.
   id<GREYMatcher> allowOnceMatcher =
@@ -878,27 +981,14 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
       assertWithMatcher:grey_allOf(enabledTraitMatcher,
                                    grey_sufficientlyVisible(), nil)];
 
-  // Dismiss the action sheet by tapping outside the popover (on iPad and
-  // iOS 26+) or tapping Cancel (on pre-iOS 26 iPhone).
-  if ([ChromeEarlGrey isIPadIdiom] || base::ios::IsRunningOnIOS26OrLater()) {
-    [ChromeEarlGreyUI
-        tapOutsideElementWithMatcher:
-            grey_accessibilityID(kPermissionsDialogAccessibilityIdentifier)];
-  } else {
-    [[EarlGrey
-        selectElementWithMatcher:chrome_test_util::ActionSheetCancelButton()]
-        performAction:grey_tap()];
-  }
-  [ChromeEarlGrey
-      waitForUIElementToDisappearWithMatcher:
-          grey_accessibilityID(kPermissionsDialogAccessibilityIdentifier)];
+  DismissPermissionsActionSheet();
 
   // Permission must remain denied/inaccessible for the current request.
   WaitForMicrophonePermissionState(web::PermissionStateNotAccessible);
 
   // Reloading must prompt again because dismissal did not persist a block.
   [ChromeEarlGrey reload];
-  [self waitForPermissionsActionSheet];
+  WaitForPermissionsActionSheet(self);
 
   // Clean up by denying via Never allow.
   TapPermissionsActionSheetItem(
@@ -908,13 +998,13 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
 // Tests that tapping "Allow once" grants microphone access for the current
 // visit and prompts again after reloading.
 - (void)testAllowOnceGrantsTemporarilyAndRepromptsOnReload {
-  [self loadMicrophonePageAndWaitForActionSheet];
+  LoadMicrophonePageAndWaitForActionSheet(self);
   TapPermissionsActionSheetItem(
       IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_ALLOW_THIS_TIME);
   WaitForMicrophonePermissionState(web::PermissionStateAllowed);
 
   [ChromeEarlGrey reload];
-  [self waitForPermissionsActionSheet];
+  WaitForPermissionsActionSheet(self);
 
   TapPermissionsActionSheetItem(
       IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_NEVER_ALLOW);
@@ -923,7 +1013,7 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
 // Tests that tapping "Allow while visiting the site" grants microphone access
 // and persists the grant on subsequent visits without re-prompting.
 - (void)testAlwaysAllowPersistsAcrossNavigations {
-  const GURL microphoneURL = [self loadMicrophonePageAndWaitForActionSheet];
+  const GURL microphoneURL = LoadMicrophonePageAndWaitForActionSheet(self);
   TapPermissionsActionSheetItem(
       IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_ALWAYS_ALLOW);
   WaitForMicrophonePermissionState(web::PermissionStateAllowed);
@@ -944,7 +1034,7 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
 // Tests that opening a new tab hides the permissions action sheet and switching
 // back to the original tab re-presents it.
 - (void)testTabSwitchHidesAndRepresentsActionSheet {
-  [self loadMicrophonePageAndWaitForActionSheet];
+  LoadMicrophonePageAndWaitForActionSheet(self);
 
   [ChromeEarlGrey openNewTab];
   [ChromeEarlGrey
@@ -966,7 +1056,7 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
 // Tests that navigating away dismisses the permissions action sheet without
 // persisting a block.
 - (void)testNavigationDismissesActionSheet {
-  const GURL microphoneURL = [self loadMicrophonePageAndWaitForActionSheet];
+  const GURL microphoneURL = LoadMicrophonePageAndWaitForActionSheet(self);
 
   [ChromeEarlGrey loadURL:self.testServer->GetURL("/pony.html")];
   [ChromeEarlGrey
@@ -975,7 +1065,7 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
 
   // Returning to the page must prompt again.
   [ChromeEarlGrey loadURL:microphoneURL];
-  [self waitForPermissionsActionSheet];
+  WaitForPermissionsActionSheet(self);
 
   TapPermissionsActionSheetItem(
       IDS_IOS_PERMISSIONS_ALERT_DIALOG_BUTTON_TEXT_NEVER_ALLOW);
@@ -984,7 +1074,7 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
 // Tests that a queued web-content-area overlay (a JavaScript `alert()`) is
 // presented after tapping a choice on the permissions action sheet.
 - (void)testQueuedJavaScriptAlertShowsAfterActionSheetDecision {
-  [self loadMicrophonePageAndWaitForActionSheet];
+  LoadMicrophonePageAndWaitForActionSheet(self);
 
   // Queue a JavaScript alert while the permissions action sheet is presented.
   [ChromeEarlGrey
@@ -1003,6 +1093,105 @@ void WaitForMicrophonePermissionState(web::PermissionState expected_state) {
   [[EarlGrey selectElementWithMatcher:chrome_test_util::OKButton()]
       performAction:grey_tap()];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:jsDialogMatcher];
+}
+
+@end
+
+// Tests for the blocked-permissions omnibox badge in single-badge mode (Page
+// Action Menu disabled).
+@interface BlockedPermissionsBadgeTestCase : ChromeTestCase
+@end
+
+@implementation BlockedPermissionsBadgeTestCase
+
+- (AppLaunchConfiguration)appConfigurationForTestCase {
+  AppLaunchConfiguration config = [super appConfigurationForTestCase];
+  config.features_enabled.push_back(kDomainLevelSitePermissions);
+  config.features_enabled.push_back(kBlockedPermissionsBadge);
+  config.features_enabled.push_back(kGeminiKillSwitch);
+  config.features_disabled.push_back(kPageActionMenu);
+  return config;
+}
+
+- (void)setUp {
+  [super setUp];
+  // Disable translate to avoid the translate badge interfering with the
+  // single-badge slot.
+  [ChromeEarlGrey setBoolValue:NO
+                   forUserPref:translate::prefs::kOfferTranslateEnabled];
+}
+
+- (void)tearDownHelper {
+  [ChromeEarlGrey setBoolValue:YES
+                   forUserPref:translate::prefs::kOfferTranslateEnabled];
+  [super tearDownHelper];
+}
+
+// Tests that tapping "Never allow" shows the blocked badge silently, navigating
+// away clears it, revisiting re-shows it silently, and switching to "Allowed"
+// in Page Info clears the badge and grants access on reload without prompting.
+- (void)testNeverAllowShowsBadgeSilentlyAndUnblocksViaPageInfo {
+  VerifyBlockAndUnblockFlow(
+      self, BlockedMicrophoneBadge(),
+      grey_accessibilityID(kPageInfoViewAccessibilityIdentifier),
+      chrome_test_util::NavigationBarDoneButton());
+}
+
+// Tests that temporarily dismissing the permissions action sheet does not show
+// the blocked-permissions badge.
+- (void)testDismissActionSheetDoesNotShowBlockedBadge {
+  LoadMicrophonePageAndWaitForActionSheet(self);
+  DismissPermissionsActionSheet();
+  WaitForMicrophonePermissionState(web::PermissionStateNotAccessible);
+  [[EarlGrey selectElementWithMatcher:BlockedMicrophoneBadge()]
+      assertWithMatcher:grey_nil()];
+}
+
+@end
+
+// Tests for the blocked-permissions omnibox badge with the Page Action Menu
+// enabled.
+@interface BlockedPermissionsBadgePageActionMenuTestCase : ChromeTestCase
+@end
+
+@implementation BlockedPermissionsBadgePageActionMenuTestCase
+
+- (AppLaunchConfiguration)appConfigurationForTestCase {
+  AppLaunchConfiguration config = [super appConfigurationForTestCase];
+  config.features_enabled.push_back(kDomainLevelSitePermissions);
+  config.features_enabled.push_back(kBlockedPermissionsBadge);
+  config.features_enabled.push_back(kPageActionMenu);
+  config.features_disabled.push_back(kGeminiKillSwitch);
+  return config;
+}
+
+- (void)setUp {
+  [super setUp];
+  [ChromeEarlGrey setBoolValue:NO
+                   forUserPref:translate::prefs::kOfferTranslateEnabled];
+}
+
+- (void)tearDownHelper {
+  [ChromeEarlGrey setBoolValue:YES
+                   forUserPref:translate::prefs::kOfferTranslateEnabled];
+  [super tearDownHelper];
+}
+
+// Tests that tapping the blocked-badge pill opens the Page Action Menu showing
+// Microphone as "Not allowed", and switching to "Allowed" clears the badge and
+// grants access on reload without prompting.
+- (void)testBlockedBadgeUnblocksViaPageActionMenu {
+  // With Page Action Menu enabled, `LocationBarBadgesContainerView` covers the
+  // badge pill with a transparent overlay button labeled
+  // `IDS_IOS_ACCNAME_OPEN_PAGE_ACTION_MENU`.
+  id<GREYMatcher> pillOverlayButton =
+      grey_allOf(chrome_test_util::ButtonWithAccessibilityLabelId(
+                     IDS_IOS_ACCNAME_OPEN_PAGE_ACTION_MENU),
+                 grey_sufficientlyVisible(), nil);
+  VerifyBlockAndUnblockFlow(
+      self, pillOverlayButton,
+      grey_accessibilityID(kAIHubBottomSheetAccessibilityIdentifier),
+      grey_accessibilityID(kAIHubDismissButtonAccessibilityIdentifier));
 }
 
 @end
