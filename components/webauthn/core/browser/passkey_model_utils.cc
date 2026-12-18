@@ -644,7 +644,7 @@ bool IsSupportedAlgorithm(int32_t algorithm) {
   }
   return false;
 }
-// LINT.ThenChange(//ios/chrome/credential_provider_extension/passkey_request_details.mm:IsAlgorithmSupportedForPasskeyCreation)
+// LINT.ThenChange(//ios/chrome/credential_provider_extension/passkey_request_details.mm:IsAlgorithmSupportedForPasskeyCreation,//components/webauthn/ios/resources/passkey_controller.ts:IsSupportedAlgorithm)
 
 base::optional_ref<const DeviceAuthorizationKey>
 FindLatestDeviceAuthorizationKey(const DeviceAuthorizationKeys& keys) {

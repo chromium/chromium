@@ -44,6 +44,8 @@
 #import "components/webauthn/ios/ios_webauthn_credentials_delegate_factory.h"
 #import "components/webauthn/ios/passkey_java_script_feature.h"
 #import "components/webauthn/ios/passkey_test_util.h"
+#import "crypto/keypair.h"
+#import "device/fido/public/features.h"
 #import "device/fido/public/fido_constants.h"
 #import "ios/web/public/js_messaging/script_message.h"
 #import "ios/web/public/navigation/navigation_item.h"
@@ -3495,6 +3497,81 @@ TEST_F(PasskeyTabHelperTest,
       url::Origin::Create(GURL(kOriginURL)), std::move(params));
 
   EXPECT_FALSE(GetPasskey(kCredentialId).hidden());
+}
+
+// Tests that modal passkey creation with ES384 generates a P-384 key, resolves
+// with algorithm -35, and that the created passkey can be asserted.
+TEST_F(PasskeyTabHelperTest, CreateAndAssertP384Passkey) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({device::kWebAuthnGpmPasskeysP384Create,
+                                 device::kWebAuthnGpmPasskeysP384Assert},
+                                {});
+
+  SetUpWebFramesManagerAndWebFrame(GURL(kOriginURL));
+  SetUpIOSPasswordManagerDriver();
+  SetUpChildFrameRegistrarAndRegisterFrame(web::kMainFakeFrameId,
+                                           kMainRemoteFrameId);
+
+  IOSPasskeyClient::RequestInfo request_info(web::kMainFakeFrameId,
+                                             kFakeRequestId);
+  PasskeyRequestParams request_params(
+      std::move(request_info), device::PublicKeyCredentialRpEntity(kRpId),
+      /*challenge=*/{1, 2, 3, 4},
+      device::UserVerificationRequirement::kPreferred,
+      PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
+  RegistrationRequestParams create_params(
+      std::move(request_params),
+      device::PublicKeyCredentialUserEntity({1, 2, 3}, kUsername,
+                                            kUserDisplayName),
+      /*exclude_credentials=*/{}, device::CoseAlgorithmIdentifier::kEs384);
+
+  passkey_tab_helper()->HandleCreateRequestedEvent(std::move(create_params));
+  ASSERT_TRUE(client_->DidShowCreationBottomSheet());
+
+  passkey_tab_helper()->StartPasskeyCreation(kFakeRequestId,
+                                             /*did_complete_uv=*/true);
+
+  std::u16string js_call = GetLastJavaScriptCall();
+  EXPECT_NE(js_call.find(kResolveAttestationRequestJsCall),
+            std::u16string::npos);
+  EXPECT_NE(js_call.find(u", -35, "), std::u16string::npos);
+
+  const std::vector<sync_pb::WebauthnCredentialSpecifics> passkeys =
+      passkey_model_->GetPasskeys(PasskeyModel::AnyRp(),
+                                  PasskeyModel::ShadowedCredentials::kInclude);
+  ASSERT_EQ(passkeys.size(), 1u);
+
+  sync_pb::WebauthnCredentialSpecifics_Encrypted secrets;
+  ASSERT_TRUE(passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
+      std::vector<uint8_t>(32u, 0), /*device_authorization_key=*/{},
+      passkeys[0], &secrets));
+  std::optional<crypto::keypair::PrivateKey> ec_key =
+      crypto::keypair::PrivateKey::FromPrivateKeyInfo(
+          base::as_byte_span(secrets.private_key()));
+  ASSERT_TRUE(ec_key.has_value());
+  EXPECT_TRUE(ec_key->IsEcP384());
+
+  // Assert the created P-384 passkey.
+  IOSPasskeyClient::RequestInfo assert_request_info(
+      web::kMainFakeFrameId, "assert_request_id",
+      autofill::RemoteFrameToken(
+          *autofill::DeserializeJavaScriptFrameId(kMainRemoteFrameId)));
+  PasskeyRequestParams assert_base_params(
+      std::move(assert_request_info),
+      device::PublicKeyCredentialRpEntity(kRpId), /*challenge=*/{5, 6, 7, 8},
+      device::UserVerificationRequirement::kPreferred,
+      PasskeyRequestParams::RequestType::kModal, PasskeyExtensionData());
+  AssertionRequestParams assert_params(std::move(assert_base_params),
+                                       /*allow_credentials=*/{});
+  passkey_tab_helper()->HandleGetRequestedEvent(std::move(assert_params));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return client_->DidShowSuggestionBottomSheet(); }));
+
+  passkey_tab_helper()->StartPasskeyAssertion("assert_request_id",
+                                              passkeys[0].credential_id(),
+                                              /*did_complete_uv=*/true);
+  EXPECT_NE(GetLastJavaScriptCall().find(kResolveAssertionRequestJsCall),
+            std::u16string::npos);
 }
 
 }  // namespace webauthn

@@ -22,13 +22,17 @@ const GPM_AAGUID = new Uint8Array([
   // clang-format on
 ]);
 
+// LINT.IfChange(IsSupportedAlgorithm)
 // The COSE algorithm identifiers supported for passkey registration.
 const ES256: COSEAlgorithmIdentifier = -7;
+const ES384: COSEAlgorithmIdentifier = -35;
 
 // Returns whether `algorithm` is supported for passkey registration.
 function isSupportedAlgorithm(algorithm: COSEAlgorithmIdentifier): boolean {
-  return algorithm === ES256;
+  return algorithm === ES256 ||
+      (algorithm === ES384 && shouldSupportP384PasskeyCreation());
 }
+// LINT.ThenChange(//components/webauthn/core/browser/passkey_model_utils.cc:IsSupportedAlgorithm)
 
 // The supported AuthenticatorAttachment is 'platform'.
 const PLATFORM: AuthenticatorAttachment = 'platform';
@@ -108,6 +112,11 @@ declare const shouldHandleConditionalPasskeyRequests: () => boolean;
 // It will be called to determine whether to shim
 // PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable.
 declare const shouldShimIsUVPAA: () => boolean;
+
+// A function will be defined here by the placeholder replacement.
+// It will be called to determine whether ECDSA P-384 (ES384) passkey creation
+// is supported.
+declare const shouldSupportP384PasskeyCreation: () => boolean;
 
 /*! {{PLACEHOLDER_HANDLE_PASSKEY_REQUESTS}} */
 

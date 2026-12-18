@@ -4,6 +4,8 @@
 
 #import "components/webauthn/ios/passkey_java_script_feature.h"
 
+#import <cstdint>
+
 #import "base/base64url.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/no_destructor.h"
@@ -11,9 +13,11 @@
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/values.h"
+#import "components/webauthn/core/browser/passkey_model_utils.h"
 #import "components/webauthn/ios/features.h"
 #import "components/webauthn/ios/passkey_request_parser.h"
 #import "components/webauthn/ios/passkey_tab_helper.h"
+#import "device/fido/public/fido_constants.h"
 #import "ios/web/public/js_messaging/java_script_feature.h"
 #import "ios/web/public/js_messaging/java_script_feature_util.h"
 #import "ios/web/public/js_messaging/script_message.h"
@@ -58,6 +62,11 @@ GetPlaceholderReplacements() {
   // Overrides the placeholder for whether to shim
   // PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable.
   bool shim_is_uvpaa = base::FeatureList::IsEnabled(kIOSPasskeyUVPAAWorkaround);
+  // Overrides the placeholder for whether ECDSA P-384 (ES384) passkey creation
+  // is supported.
+  bool support_p384_passkey_creation =
+      passkey_model_utils::IsSupportedAlgorithm(
+          base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs384));
 
   std::u16string handle_passkey_requests_script_block = base::StrCat(
       {u"const shouldHandleModalPasskeyRequests = () => { return ",
@@ -65,7 +74,9 @@ GetPlaceholderReplacements() {
        u"const shouldHandleConditionalPasskeyRequests = () => { return ",
        handle_conditional_passkey_requests ? u"true;" : u"false;", u" };\n\n",
        u"const shouldShimIsUVPAA = () => { return ",
-       shim_is_uvpaa ? u"true;" : u"false;", u" };"});
+       shim_is_uvpaa ? u"true;" : u"false;", u" };\n\n",
+       u"const shouldSupportP384PasskeyCreation = () => { return ",
+       support_p384_passkey_creation ? u"true;" : u"false;", u" };"});
   return @{
     base::SysUTF8ToNSString(kHandlePasskeyRequestsPlaceholder) :
         base::SysUTF16ToNSString(handle_passkey_requests_script_block),

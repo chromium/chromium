@@ -2,12 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <vector>
+
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/webauthn/ios/features.h"
 #import "components/webauthn/ios/passkey_java_script_feature.h"
 #import "components/webauthn/ios/passkey_request_params.h"
 #import "components/webauthn/ios/passkey_types.h"
+#import "device/fido/public/features.h"
 #import "ios/web/public/test/javascript_test.h"
 #import "ios/web/public/test/js_test_util.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
@@ -455,6 +458,8 @@ class PasskeyControllerJavaScriptTest : public web::JavascriptTest {
       disabled_features.push_back(kIOSPasskeyConditionalLoginWithShim);
     }
 
+    ConfigureFeatures(enabled_features, disabled_features);
+
     feature_list_.InitWithFeatures(enabled_features, disabled_features);
 
     if (test_name.find(kUnsupportedResolvesWithNullTestNameSubstring) !=
@@ -501,6 +506,46 @@ class PasskeyControllerJavaScriptTest : public web::JavascriptTest {
     ASSERT_TRUE(server_.Start());
 
     [message_handler_ configureForWebView:web_view()];
+  }
+
+  virtual void ConfigureFeatures(
+      std::vector<base::test::FeatureRef>& enabled_features,
+      std::vector<base::test::FeatureRef>& disabled_features) {}
+
+  // Loads `kAnotherPageUrl`, triggers a modal `navigator.credentials.create`
+  // request with the given `pubKeyCredParams` JavaScript expression, and
+  // returns the received script message body (or `nil` on load/timeout error).
+  NSDictionary* TriggerModalCreateAndWaitForMessage(
+      NSString* pub_key_cred_params_js) {
+    GURL another_url = server().GetURL(kAnotherPageUrl);
+    if (!LoadUrl(another_url)) {
+      ADD_FAILURE() << "Failed to load " << another_url;
+      return nil;
+    }
+
+    NSString* create_js =
+        [NSString stringWithFormat:@"navigator.credentials.create({"
+                                   @"  publicKey: {"
+                                   @"    challenge: new ArrayBuffer(1),"
+                                   @"    rp: { id: '127.0.0.1', name: 'Test' },"
+                                   @"    user: { id: new ArrayBuffer(1), name: "
+                                   @"'u', displayName: 'U' },"
+                                   @"    pubKeyCredParams: %@"
+                                   @"  }"
+                                   @"}).catch(() => {});",
+                                   pub_key_cred_params_js];
+    message_handler().lastReceivedMessage = nil;
+    web::test::ExecuteJavaScriptInWebView(web_view(), create_js);
+
+    if (!base::test::ios::WaitUntilConditionOrTimeout(
+            base::test::ios::kWaitForPageLoadTimeout, ^{
+              return message_handler().lastReceivedMessage != nil;
+            })) {
+      ADD_FAILURE() << "Timed out waiting for script message";
+      return nil;
+    }
+
+    return message_handler().lastReceivedMessage.body;
   }
 
   const net::EmbeddedTestServer& server() { return server_; }
@@ -1760,6 +1805,116 @@ TEST_F(PasskeyControllerJavaScriptTest,
       web_view(), @"new TextDecoder('utf-8', {fatal: true}).decode("
                   @"window.credentialResult.response.clientDataJSON)");
   EXPECT_NSEQ(decoded, @"{\"v\":\"\u20ac\"}");
+}
+
+// Fixture enabling both P-384 creation and assertion flags.
+class PasskeyControllerJavaScriptP384Test
+    : public PasskeyControllerJavaScriptTest {
+ protected:
+  void ConfigureFeatures(
+      std::vector<base::test::FeatureRef>& enabled_features,
+      std::vector<base::test::FeatureRef>& disabled_features) override {
+    enabled_features.push_back(device::kWebAuthnGpmPasskeysP384Create);
+    enabled_features.push_back(device::kWebAuthnGpmPasskeysP384Assert);
+  }
+};
+
+// Fixture enabling P-384 assertion while disabling P-384 creation.
+class PasskeyControllerJavaScriptP384CreateDisabledTest
+    : public PasskeyControllerJavaScriptTest {
+ protected:
+  void ConfigureFeatures(
+      std::vector<base::test::FeatureRef>& enabled_features,
+      std::vector<base::test::FeatureRef>& disabled_features) override {
+    enabled_features.push_back(device::kWebAuthnGpmPasskeysP384Assert);
+    disabled_features.push_back(device::kWebAuthnGpmPasskeysP384Create);
+  }
+};
+
+// Fixture enabling P-384 creation while disabling P-384 assertion.
+class PasskeyControllerJavaScriptP384AssertDisabledTest
+    : public PasskeyControllerJavaScriptTest {
+ protected:
+  void ConfigureFeatures(
+      std::vector<base::test::FeatureRef>& enabled_features,
+      std::vector<base::test::FeatureRef>& disabled_features) override {
+    enabled_features.push_back(device::kWebAuthnGpmPasskeysP384Create);
+    disabled_features.push_back(device::kWebAuthnGpmPasskeysP384Assert);
+  }
+};
+
+// Tests that an ES384-only modal create request is handled when P-384 creation
+// is enabled.
+TEST_F(PasskeyControllerJavaScriptP384Test,
+       NavigatorCredentialsModalCreateEs384OnlySupported) {
+  NSDictionary* body = TriggerModalCreateAndWaitForMessage(
+      @"[{ type: 'public-key', alg: -35 }]");
+  ASSERT_TRUE(body);
+  EXPECT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-35));
+}
+
+// Tests that modal passkey creation selects the first supported algorithm in
+// relying-party preference order when ES384 precedes ES256.
+TEST_F(PasskeyControllerJavaScriptP384Test,
+       NavigatorCredentialsModalCreateEs384ThenEs256SelectsEs384) {
+  NSDictionary* body = TriggerModalCreateAndWaitForMessage(
+      @"[{ type: 'public-key', alg: -35 }, { type: 'public-key', alg: -7 }]");
+  ASSERT_TRUE(body);
+  EXPECT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-35));
+}
+
+// Tests that modal passkey creation selects the first supported algorithm in
+// relying-party preference order when ES256 precedes ES384.
+TEST_F(PasskeyControllerJavaScriptP384Test,
+       NavigatorCredentialsModalCreateEs256ThenEs384SelectsEs256) {
+  NSDictionary* body = TriggerModalCreateAndWaitForMessage(
+      @"[{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -35 }]");
+  ASSERT_TRUE(body);
+  EXPECT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-7));
+}
+
+// Tests that non-public-key ES384 entries in `pubKeyCredParams` are ignored.
+TEST_F(PasskeyControllerJavaScriptP384Test,
+       NavigatorCredentialsModalCreateIgnoresNonPublicKeyEs384) {
+  NSDictionary* body = TriggerModalCreateAndWaitForMessage(
+      @"[{ type: 'other', alg: -35 }, { type: 'public-key', alg: -7 }]");
+  ASSERT_TRUE(body);
+  EXPECT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-7));
+}
+
+// Tests that an ES384-only modal create request passes through to WebKit when
+// `kWebAuthnGpmPasskeysP384Create` is disabled.
+TEST_F(PasskeyControllerJavaScriptP384CreateDisabledTest,
+       NavigatorCredentialsModalCreateEs384OnlyDeferredWhenDisabled) {
+  NSDictionary* body = TriggerModalCreateAndWaitForMessage(
+      @"[{ type: 'public-key', alg: -35 }]");
+  ASSERT_TRUE(body);
+  EXPECT_NSEQ(body[kEventKey], kLogCreateRequestEvent);
+}
+
+// Tests that modal passkey creation requesting ES384 then ES256 falls back to
+// ES256 when `kWebAuthnGpmPasskeysP384Create` is disabled.
+TEST_F(PasskeyControllerJavaScriptP384CreateDisabledTest,
+       NavigatorCredentialsModalCreateEs384FallsBackToEs256WhenDisabled) {
+  NSDictionary* body = TriggerModalCreateAndWaitForMessage(
+      @"[{ type: 'public-key', alg: -35 }, { type: 'public-key', alg: -7 }]");
+  ASSERT_TRUE(body);
+  EXPECT_NSEQ(body[kEventKey], kHandleCreateRequestEvent);
+  EXPECT_NSEQ(body[kAlgorithmKey], @(-7));
+}
+
+// Tests that an ES384-only modal create request passes through to WebKit when
+// `kWebAuthnGpmPasskeysP384Assert` is disabled even if creation is enabled.
+TEST_F(PasskeyControllerJavaScriptP384AssertDisabledTest,
+       NavigatorCredentialsModalCreateEs384OnlyDeferredWhenAssertDisabled) {
+  NSDictionary* body = TriggerModalCreateAndWaitForMessage(
+      @"[{ type: 'public-key', alg: -35 }]");
+  ASSERT_TRUE(body);
+  EXPECT_NSEQ(body[kEventKey], kLogCreateRequestEvent);
 }
 
 }  // namespace webauthn
