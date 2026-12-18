@@ -133,6 +133,7 @@
 <translation id="2139300032719313227">ChromeOS 다시 시작</translation>
 <translation id="2147218225094845757">측면 패널 숨기기</translation>
 <translation id="2151406531797534936">지금 Chrome을 다시 시작하세요</translation>
+<translation id="2156074900444679177">Chrome(Canary)으로 검색</translation>
 <translation id="2163089732491971196">Google 계정에서 Chrome 데이터를 사용하고 저장하려면 비밀번호를 입력하세요</translation>
 <translation id="2170098639895543546">페이지에서 항목 선택</translation>
 <translation id="2174917724755363426">설치가 완료되지 않았습니다. 취소하시겠습니까?</translation>
@@ -667,6 +668,7 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="7419819959108735624">Google 렌즈로 검색할 항목을 선택하세요</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{하나 이상의 Chrome 확장 프로그램에서 USB 기기 1개에 액세스했습니다.}=1{하나 이상의 Chrome 확장 프로그램에서 USB 기기 1개에 액세스하고 있습니다}other{하나 이상의 Chrome 확장 프로그램에서 USB 기기 #개에 액세스하고 있습니다.}}</translation>
 <translation id="7426611252293106642">이 Linux 배포판에서 더 이상 Chrome을 지원하지 않으므로 Chrome이 올바르게 작동하지 않을 수 있습니다.</translation>
+<translation id="7428739545490884944">Chrome(베타)으로 검색</translation>
 <translation id="7437998757836447326">Chrome에서 로그아웃</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chrome을 1분 동안 사용하지 않으면 조직에서 자동으로 종료합니다.}other{Chrome을 #분 동안 사용하지 않으면 조직에서 자동으로 종료합니다.}}</translation>
 <translation id="7450541714075000668">텍스트 복사됨</translation>
@@ -793,6 +795,7 @@ Chrome에서 설정을 복구할 수 없습니다.</translation>
 <translation id="8496177819998570653">Google 비밀번호 관리자(&amp;A)</translation>
 <translation id="8498858610309223613">Chrome 특별 보안 업데이트를 방금 적용했습니다. 다시 시작하면 탭이 복원됩니다.</translation>
 <translation id="8502181052659370">Google 렌즈로 이 탭 검색</translation>
+<translation id="8510716236965023037">Chrome(Dev)으로 검색</translation>
 <translation id="8520489851087523435">Google 검색 측면 패널 다시 열기</translation>
 <translation id="8521348052903287641">Chrome 개발자에서 mDNS 트래픽을 허용할 때 사용되는 인바운드 규칙입니다.</translation>
 <translation id="852529348814672339">이 언어로 Chrome 표시</translation>

@@ -3964,6 +3964,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5240247138804326767">Ajratilgan rejimni tartiblash</translation>
 <translation id="5241361816687301119">&amp;Izolyatsiyalangan oynada ochish</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> hisobiga sinxronlanmoqda</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> qurilmasida tarix sinxronlanmaydi</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ilovasi ishdan chiqdi. Ilovani qayta ishga tushirish uchun, bu yerga bosing.</translation>
 <translation id="5247243947166567755">Tanlash: <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Chrome ichida Gemini yordamchisiga istalgan savolni bering</translation>
@@ -5292,6 +5293,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="6738180164164974883">Tashqi cookielarni sozlashga ruxsat berish</translation>
 <translation id="6739153164244375709">Gemini host renderlagichi</translation>
 <translation id="6739923123728562974">Yorliqni ish stolida ko‘rsatish</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 daq}other{# daq}}</translation>
 <translation id="6744397361782514824">Chap panel bilan almashtirish</translation>
 <translation id="6745569635660688171">Tanlangan hudud skrinshoti</translation>
 <translation id="6746124502594467657">Pastga tushish</translation>
@@ -5668,6 +5670,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7130680050151101667">Bu bildirgi boshqa chiqmasin</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> va <ph name="WEBSITE_3" /> saytlaridagi ma’lumotlarni ko‘rish</translation>
 <translation id="713122686776214250">Sahifa &amp;qo‘shish...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Oyna · 1 ta varaq}other{Oyna · # ta varaq}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise saytlarni kezish, shakllarni toʻldirish yoki siz bergan boshqa vazifalarni bajarishda yordam beradi.</translation>
 <translation id="7134227297966612037">Bu sahifa haqida savol berish</translation>
 <translation id="7134951043985383439">Xavfli fayl yuklab olindi</translation>
@@ -6827,6 +6830,7 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8387361103813440603">Joylashuvingizni koʻrish taqiqlangan</translation>
 <translation id="8387617938027387193">Bu siz ekaningizni isbotlang</translation>
 <translation id="8389492867173948260">Kengaytmaga tashrif buyurgan saytlaringizdagi ma’lumotlarni ko‘rish va o‘zgartirishga ruxsat bering:</translation>
+<translation id="8389638407792712197">Yangi oyna ochish</translation>
 <translation id="8390449457866780408">Server ish faoliyatida emas.</translation>
 <translation id="8391172837960094276">Parollarni koʻrish va boshqarish uchun <ph name="BEGIN_LINK" />shaxsingizni tasdiqlang<ph name="END_LINK" />.</translation>
 <translation id="8391218455464584335">Vinil</translation>

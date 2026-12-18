@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Qogʻoz turi</translation>
 <translation id="1142965388643537393">Sayohat haqida axborot</translation>
 <translation id="1143142264369994168">Sertifikat imzolovchisi</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> butun ekranda – Chiqish va yuklanmani ochish uchun |<ph name="ACCELERATOR" />| tugmasini bosib turing</translation>
 <translation id="1149617035358809955">toʻlov maʼlumotlari toʻldirilishi uchun shaxsingizni tasdiqlang</translation>
 <translation id="1150979032973867961">Bu <ph name="DOMAIN" /> serveri ekanligini tasdiqlab bo‘lmadi. Uning havfsizlik sertifikati kompyuteringizdagi operatsion tizimga ishonchli tuyulmayapti. Balki, server noto‘g‘ri sozlangan yoki kimdir ma’lumotlaringizni o‘g‘rilashga urinayotgan bo‘lishi mumkin.</translation>
 <translation id="1151858212483238980">Google Walletda saqlangan kartalarni avtomatik kiritish mumkin</translation>
@@ -2155,6 +2156,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="459089498662672729"><ph name="ORIGIN_NAME" /> sahifasidan kontent joylash administrator tomonidan tavsiya etilmaydi</translation>
 <translation id="4592951414987517459"><ph name="DOMAIN" /> domeniga ulanish zamonaviy shifrlar to‘plami yordamida shifrlangan.</translation>
 <translation id="4594403342090139922">&amp;O‘chirishni bekor qilish</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> butun ekranda – Chiqish va yuklanmani ochish uchun |<ph name="ACCELERATOR" />| tugmasini bosing</translation>
 <translation id="4598556348158889687">Xotira boshqaruvi</translation>
 <translation id="4599572944836204718">Karta saqlanganda Google Pay bilan tezroq toʻlang. Google Walletda karta tafsilotlari shifrlanadi.</translation>
 <translation id="4603727370377253901">Parvoz bandlovlari</translation>
@@ -2590,6 +2592,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="5286195392366054103">Bu siyosatda <ph name="MAX_URL_PATTERNS_LIMIT" /> tadan ortiq URL andozalari mavjud. Faqat dastlabki <ph name="MAX_URL_PATTERNS_LIMIT" /> ta URL andozasi ishlatiladi.</translation>
 <translation id="5288108484102287882">Parametr qiymatlari tekshiruvida ogohlantiruvlar aniqlandi</translation>
 <translation id="5289384342738547352">Bir nechta hujjat qayta ishlanishi</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> butun ekranda – Yuklab olish boshlandi. Uni koʻrish uchun |<ph name="ACCELERATOR" />| tugmasini bosing.</translation>
 <translation id="5293160437421672778">Joy joy band qilish mumkin oilaviy restoranlarni topib ber. Bolalar menyusi va shinam muhit boʻlishi shart</translation>
 <translation id="5298618990685278995">dastlabki qoralama</translation>
 <translation id="5299298092464848405">Siyosatni analiz qilishda xatolik yuz berdi</translation>
@@ -3009,6 +3012,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="6008122969617370890">N dan 1 gacha tartibda</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Maʼlumotlaringiz Google shifrlash tizimi bilan himoyalangan</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> butun ekranda – Yuklab olish boshlandi. Uni koʻrish uchun ekranni yuqori chetidan pastga toring va “Orqaga” tugmasini bosing.</translation>
 <translation id="6014801569448771146">Parollarni tekshiring</translation>
 <translation id="6014851866995737824">Eʼtiborga olinmadi, chunki “yoqish” yoki “oʻchirish” roʻyxati topilmadi.</translation>
 <translation id="6015796118275082299">Yil</translation>
@@ -3180,6 +3184,7 @@ Keyinroq toʻlash usullarini berkitish uchun <ph name="BEGIN_LINK" />toʻlov soz
 <translation id="6287497864845330943">Oyna <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> ta varaq</translation>
 <translation id="628877850550444614">Chegirma mavjud</translation>
 <translation id="6289939620939689042">Sahifa rangi</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> butun ekranda – Yuklab olish boshlandi. Uni koʻrish uchun |<ph name="ACCELERATOR" />| tugmasini bosib turing.</translation>
 <translation id="6292819926564202163">Chrome brauzerida qidiruv vositasi</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC kod:</translation>
@@ -4243,6 +4248,7 @@ Batafsil axborot:
 <translation id="8075588646978457437">Oʻzi yopishadigan qogʻoz</translation>
 <translation id="8075736640322370409">Google Sheetda yangi jadvalni tez yaratish</translation>
 <translation id="8075898834294118863">Sayt sozlamalarini boshqarish</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> butun ekranda – Chiqish va yuklanmani koʻrish uchun ekranni yuqori chetidan pastga torting va “Orqaga” tugmasini bosing.</translation>
 <translation id="8076492880354921740">Varaqlar</translation>
 <translation id="8077465698530018904">Tanlangan hududni olib tashlash</translation>
 <translation id="8077669823243888800">Envelope Chinese #8</translation>
@@ -4532,6 +4538,7 @@ Batafsil axborot:
 <translation id="854892890027593466">Envelope C6/C5</translation>
 <translation id="8554010658308662631">Yana yuklash</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Ruxsatni tiklash}other{Ruxsatlarni tiklash}}</translation>
+<translation id="8556453936280060080"><ph name="SITE" /> saytiga hozir kira olmaysiz, chunki uning sertifikati zaif kalitdan foydalanadi. Tarmoq xatolari va hujumlar odatda vaqtinchalik boʻladi, shuning uchun bu sahifa keyinroq ishlashi mumkin.</translation>
 <translation id="8557066899867184262">CVC kod kartangizning orqa tomonida joylashgan.</translation>
 <translation id="8558347880669160417">Kamera va mikrofonga shu safar ruxsat berildi</translation>
 <translation id="8559762987265718583">Tizimdagi sana va vaqt sozlamalari (<ph name="DATE_AND_TIME" />) noto‘g‘ri bo‘lganligi sababli <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> domeni bilan havfsiz aloqa o‘rnatib bo‘lmadi.</translation>

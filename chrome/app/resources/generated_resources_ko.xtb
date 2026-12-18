@@ -3973,6 +3973,7 @@
 <translation id="5240247138804326767">분할 뷰 정렬</translation>
 <translation id="5241361816687301119">보안 시크릿 창에서 열기(&amp;I)</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" />에 동기화</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" />에서 방문 기록 동기화가 사용 중지됨</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" />이(가) 다운되었습니다. 앱을 다시 시작하려면 이 풍선을 클릭하세요.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> 선택</translation>
 <translation id="524751727772074981">어디서든 무엇이든 Chrome의 Gemini에게 물어보세요</translation>
@@ -5301,6 +5302,7 @@
 <translation id="6738180164164974883">서드 파티 쿠키 설정 허용</translation>
 <translation id="6739153164244375709">Gemini 호스트 렌더러</translation>
 <translation id="6739923123728562974">바탕화면 바로가기 표시</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1분}other{#분}}</translation>
 <translation id="6744397361782514824">왼쪽 뷰와 바꾸기</translation>
 <translation id="6745569635660688171">영역 선택 스크린샷</translation>
 <translation id="6746124502594467657">아래로 이동</translation>
@@ -5678,6 +5680,7 @@
 <translation id="7130680050151101667">이 카드를 표시하지 않음</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, <ph name="WEBSITE_3" />에서 데이터 읽기</translation>
 <translation id="713122686776214250">페이지 추가(&amp;G)...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{창 · 탭 1개}other{창 · 탭 #개}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise는 사이트 탐색, 양식 작성 또는 사용자가 지정한 기타 작업의 처리를 지원합니다.</translation>
 <translation id="7134227297966612037">이 페이지에 관해 물어보기</translation>
 <translation id="7134951043985383439">위험한 파일이 다운로드됨</translation>
@@ -6837,6 +6840,7 @@
 <translation id="8387361103813440603">사용자 위치 확인이 허용되지 않음</translation>
 <translation id="8387617938027387193">본인 인증</translation>
 <translation id="8389492867173948260">이 확장 프로그램이 내가 방문하는 다음 웹사이트의 모든 데이터를 읽고 변경하도록 허용합니다.</translation>
+<translation id="8389638407792712197">새 창 열기</translation>
 <translation id="8390449457866780408">서버를 사용할 수 없습니다.</translation>
 <translation id="8391172837960094276">비밀번호를 확인하고 관리하려면 <ph name="BEGIN_LINK" />본인 인증<ph name="END_LINK" />을 진행하세요.</translation>
 <translation id="8391218455464584335">레코드판</translation>
