@@ -100,7 +100,9 @@ class ContentAnalysisDialogDelegateBase {
   virtual void ShowDialog(CloseCallback on_closed) = 0;
 
   // Returns true once `ShowDialog()` has been called and the dialog hasn't been
-  // destroyed.
+  // destroyed. This includes periods where the platform temporarily hides the
+  // dialog (ex: while its tab is switched away from), which is an
+  // implementation detail of the platform dialog.
   virtual bool IsDialogShowing() const = 0;
 
   // Updates `final_result_` and `dialog_state_`.
@@ -176,6 +178,7 @@ class ContentAnalysisDialogDelegateBase {
   void OpenLearnMoreUrl();
 
   State dialog_state() const { return dialog_state_; }
+  DeepScanAccessPoint access_point() const { return access_point_; }
   const ContentAnalysisDelegateBase* delegate_base() const {
     return delegate_base_;
   }

@@ -131,6 +131,7 @@ source_set("enterprise") {
 
   if (is_android) {
     public += [
+      "connectors/analysis/content_analysis_dialog_delegate_android.h",
       "net/enterprise_proxy_tab_helper_platform_delegate_android.h",
       "platform_auth/entra_provider_android.h",
       "reporting/browser_report_generator_android.h",
@@ -345,6 +346,7 @@ source_set("enterprise") {
   if (enterprise_cloud_content_analysis || is_android) {
     public += [
       "connectors/analysis/content_analysis_delegate.h",
+      "connectors/analysis/content_analysis_dialog_controller.h",
       "connectors/analysis/content_analysis_dialog_delegate_base.h",
       "connectors/analysis/files_request_handler.h",
       "data_protection/data_protection_file_chooser_utils.h",
@@ -354,7 +356,6 @@ source_set("enterprise") {
 
   if (enterprise_cloud_content_analysis) {
     public += [
-      "connectors/analysis/content_analysis_dialog_controller.h",
       "connectors/analysis/content_analysis_dialog_delegate.h",
       "connectors/analysis/content_analysis_downloads_delegate.h",
       "connectors/analysis/content_analysis_views.h",
@@ -583,6 +584,7 @@ source_set("impl") {
 
   if (is_android) {
     sources += [
+      "connectors/analysis/content_analysis_dialog_delegate_android.cc",
       "connectors/device_trust/signals/android/signals_service_factory_android.cc",
       "net/enterprise_proxy_tab_helper_platform_delegate_android.cc",
       "platform_auth/entra_provider_android.cc",
@@ -605,6 +607,7 @@ source_set("impl") {
       "//components/strings:components_strings_grit",
       "//ui/android",
       "//ui/base",
+      "//ui/gfx/range",
     ]
   } else {
     sources += [
@@ -780,6 +783,7 @@ source_set("impl") {
   if (enterprise_cloud_content_analysis || is_android) {
     sources += [
       "connectors/analysis/content_analysis_delegate.cc",
+      "connectors/analysis/content_analysis_dialog_controller.cc",
       "connectors/analysis/content_analysis_dialog_delegate_base.cc",
       "connectors/analysis/files_request_handler.cc",
       "data_protection/data_protection_file_chooser_utils.cc",
@@ -795,7 +799,6 @@ source_set("impl") {
 
   if (enterprise_cloud_content_analysis) {
     sources += [
-      "connectors/analysis/content_analysis_dialog_controller.cc",
       "connectors/analysis/content_analysis_dialog_delegate.cc",
       "connectors/analysis/content_analysis_downloads_delegate.cc",
       "connectors/analysis/content_analysis_views.cc",
@@ -966,17 +969,23 @@ source_set("unit_tests") {
 
   if (is_android) {
     sources += [
+      "connectors/analysis/content_analysis_dialog_delegate_android_unittest.cc",
       "net/enterprise_proxy_tab_helper_platform_delegate_android_unittest.cc",
       "util/management_acceptance_observer_android_unittest.cc",
     ]
     deps += [
+      "//chrome/app:generated_resources",
       "//chrome/browser/android:tabs_impl",
       "//chrome/browser/android:tabs_public",
       "//chrome/browser/flags:flags_android",
       "//chrome/browser/profiles:profile",
       "//components/keyed_service/core",
       "//components/signin/public/identity_manager",
+      "//components/strings",
       "//content/test:test_support",
+      "//ui/android",
+      "//ui/android:test_support",
+      "//ui/base",
     ]
   } else {
     deps += [
