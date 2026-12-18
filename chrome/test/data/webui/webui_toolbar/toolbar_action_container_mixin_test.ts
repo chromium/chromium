@@ -244,6 +244,73 @@ suite('ToolbarActionContainerMixinTest', function() {
     assertTrue(element.allExiting());
   });
 
+  // Items that start exiting start width transitions without changing the set
+  // of children, so should request a layout. Changes that don't involve exiting
+  // items should not.
+  //
+  // The test only sets `states`, the list of items that should be displayed.
+  // The mixin derives `keyedStates`, the list of items that are rendered, from
+  // it, setting `exiting` on removed items that are animating out, and
+  // `animateIn` on new items that are animating in.
+  test('RequestsLayoutWhenItemsExit', async function() {
+    element.states = [
+      {id: 'a', name: 'Item A'},
+      {id: 'b', name: 'Item B'},
+    ];
+    await microtasksFinished();
+
+    let requestLayoutCount = 0;
+    element.addEventListener('request-layout', () => ++requestLayoutCount);
+
+    // An update removes item A. The mixin keeps it in `keyedStates`, at its
+    // old index, so it can animate out.
+    element.states = [{id: 'b', name: 'Item B'}];
+    await microtasksFinished();
+    assertEquals('a', element.keyedStates[0]!.key);
+    assertEquals(true, element.keyedStates[0]!.exiting);
+    assertEquals(1, requestLayoutCount);
+
+    // An update renames item B. Item A is still exiting, so is re-inserted as
+    // an exiting item, which requests another layout.
+    element.states = [{id: 'b', name: 'Renamed Item B'}];
+    await microtasksFinished();
+    assertEquals(true, element.keyedStates[0]!.exiting);
+    assertEquals(2, requestLayoutCount);
+
+    // An update adds item A back while it's still animating out. The mixin
+    // clears `exiting`, reversing its running transition, which doesn't
+    // request a layout.
+    element.states = [
+      {id: 'a', name: 'Item A'},
+      {id: 'b', name: 'Item B'},
+    ];
+    await microtasksFinished();
+    assertEquals('a', element.keyedStates[0]!.key);
+    assertEquals(undefined, element.keyedStates[0]!.exiting);
+    assertEquals(2, requestLayoutCount);
+
+    // An update adds a new item, C, which the mixin marks as animating in. This
+    // adds a child, so OverflowableToolbarActionContainerMixin, which the test
+    // container doesn't use, would request a layout, rather than this mixin.
+    element.states = [
+      {id: 'a', name: 'Item A'},
+      {id: 'b', name: 'Item B'},
+      {id: 'c', name: 'Item C'},
+    ];
+    await microtasksFinished();
+    assertEquals('c', element.keyedStates[2]!.key);
+    assertEquals(true, element.keyedStates[2]!.animateIn);
+    assertEquals(2, requestLayoutCount);
+
+    // An update removes items A and C. Both start exiting, which requests one
+    // more layout.
+    element.states = [{id: 'b', name: 'Item B'}];
+    await microtasksFinished();
+    assertEquals(true, element.keyedStates[0]!.exiting);
+    assertEquals(true, element.keyedStates[2]!.exiting);
+    assertEquals(3, requestLayoutCount);
+  });
+
   test('ExitingItemsRemovedWhenAnimationsDisabled', async function() {
     AnimationTracker.showAnimations = false;
     element.states = [

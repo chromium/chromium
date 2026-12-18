@@ -380,6 +380,43 @@ suite('AvatarButtonTest', function() {
       assertGT(avatar.$.text.getAnimations().length, 0);
     }
   });
+
+  // The label's width transitions affect the toolbar's layout, but its opacity
+  // transition does not.
+  test('HasRunningWidthAnimation', async function() {
+    const prefersReducedMotion =
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    await setState({text: ''});
+    // As in RespectsReducedMotion, flush the collapsed style before enabling
+    // transitions.
+    avatar.$.text.getBoundingClientRect();
+    avatar.classList.remove('initial-load');
+    assertFalse(avatar.hasRunningWidthAnimation());
+
+    // Await Lit microtasks rather than microtasksFinished() (setTimeout) so a
+    // slow frame cannot finish the 200ms transitions first.
+    avatar.state = {...avatar.state, text: 'Work Profile'};
+    await avatar.updateComplete;
+    await avatar.$.button.updateComplete;
+    assertEquals(!prefersReducedMotion, avatar.hasRunningWidthAnimation());
+    if (prefersReducedMotion) {
+      return;
+    }
+
+    const transitions = avatar.$.text.getAnimations() as CSSTransition[];
+    const opacityTransition =
+        transitions.find(t => t.transitionProperty === 'opacity');
+    assertTrue(!!opacityTransition);
+    // Keep the opacity transition running indefinitely, and finish the others.
+    opacityTransition.playbackRate = 0;
+    for (const transition of transitions) {
+      if (transition !== opacityTransition) {
+        transition.finish();
+      }
+    }
+    assertEquals('running', opacityTransition.playState);
+    assertFalse(avatar.hasRunningWidthAnimation());
+  });
 });
 
 suite('AvatarButtonNoForcedColorsTest', function() {

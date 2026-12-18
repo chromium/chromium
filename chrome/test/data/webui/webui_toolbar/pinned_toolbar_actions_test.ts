@@ -207,6 +207,60 @@ suite('PinnedToolbarActions', function() {
     assertTrue(action3.poppedOut);
   });
 
+  test('Reports running width animations', async () => {
+    // Transitions are disabled with reduced motion, which the C++ test fixture
+    // forces off.
+    assertFalse(
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+        'Test requires reduced motion to be disabled');
+    assertFalse(container.hasRunningWidthAnimation());
+
+    // Layout constants are normally provided by the toolbar. Set the ones that
+    // affect the actions' widths, so they have widths to transition. Flush
+    // style while the container's `initial-load` class still disables
+    // transitions, so the existing actions don't transition to their new
+    // widths. The update below removes the class.
+    container.style.setProperty('--toolbar-button-height', '34px');
+    container.style.setProperty('--toolbar-button-icon-size', '20px');
+    container.style.setProperty('--toolbar-icon-default-margin', '4px');
+    container.getBoundingClientRect();
+
+    // Add an action, which slides in.
+    const newState = {
+      ...container.states[0]!,
+      action: 3,
+      elementId: 'action-3',
+    };
+    container.states = [
+      ...container.states.slice(0, 2),
+      newState,
+      ...container.states.slice(2),
+    ];
+    await container.updateComplete;
+    const newAction = container.shadowRoot.querySelector(
+        'pinned-toolbar-action[data-key="3"]')!;
+    assertTrue(!!newAction);
+    // getAnimations() updates style, which starts the transitions.
+    const transitions = newAction.getAnimations() as CSSTransition[];
+    assertTrue(transitions.some(t => t.transitionProperty === 'width'));
+    assertTrue(container.hasRunningWidthAnimation());
+
+    // Transitions of properties that don't affect the action's width, like
+    // opacity, are ignored.
+    const opacityTransition =
+        transitions.find(t => t.transitionProperty === 'opacity');
+    assertTrue(!!opacityTransition);
+    // Keep the opacity transition running indefinitely, and finish the others.
+    opacityTransition.playbackRate = 0;
+    for (const transition of transitions) {
+      if (transition !== opacityTransition) {
+        transition.finish();
+      }
+    }
+    assertEquals('running', opacityTransition.playState);
+    assertFalse(container.hasRunningWidthAnimation());
+  });
+
   test('Prevents overflow of highlighted actions', async () => {
     const actionElements =
         container.shadowRoot.querySelectorAll('pinned-toolbar-action');

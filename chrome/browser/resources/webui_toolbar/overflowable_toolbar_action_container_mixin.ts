@@ -8,6 +8,7 @@ import type {OverflowMenuItem} from '/shared/toolbar_ui_api.mojom-webui.js';
 
 import type {ToolbarAppElement} from './app.js';
 import type {OverflowableToolbarActionElement} from './overflowable_toolbar_action_mixin.js';
+import {elementHasRunningWidthTransition} from './responsive_control.js';
 import type {ResponsiveControl} from './responsive_control.js';
 
 type Constructor<T> = new (...args: any[]) => T;
@@ -57,6 +58,12 @@ export interface OverflowableToolbarActionContainer extends ResponsiveControl {
    * be tracked on the overflow button while hidden due to overflow.
    */
   getOverflowedElementIds(): string[];
+
+  /**
+   * Returns true if any action returned by getActions() has a running
+   * animation that affects its width.
+   */
+  hasRunningWidthAnimation(): boolean;
 }
 
 /**
@@ -210,6 +217,11 @@ export const OverflowableToolbarActionContainerMixin =
             }
           }
           return elementIds;
+        }
+
+        hasRunningWidthAnimation(): boolean {
+          return this.getActions().some(
+              action => elementHasRunningWidthTransition(action));
         }
 
         private isOverflowed_(action: OverflowableToolbarActionElement):
