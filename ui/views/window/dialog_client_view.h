@@ -24,6 +24,7 @@
 namespace views {
 
 class DialogDelegate;
+class InputProtectionPolicy;
 class MdTextButton;
 class Widget;
 
@@ -89,6 +90,11 @@ class VIEWS_EXPORT DialogClientView : public ClientView,
   // `force_early` is true, force to trigger even earlier (shortly before the
   // this view is visible).
   void TriggerInputProtection(bool force_early = false);
+
+  // Adds an input protection policy to the dialog's input protector.
+  // TODO(crbug.com/467460499): Remove this method once Widget-level input
+  // protection is launched.
+  void AddInputProtectionPolicy(std::unique_ptr<InputProtectionPolicy> policy);
 
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
   void ViewHierarchyChanged(

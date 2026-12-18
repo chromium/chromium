@@ -8,9 +8,13 @@
 #include <utility>
 
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
+#include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/test/mock_input_event_activation_protector.h"
 #include "ui/views/test/widget_test.h"
@@ -19,6 +23,8 @@
 
 namespace views::test {
 
+namespace {
+
 class TestBubbleDialogDelegate : public BubbleDialogDelegate {
  public:
   explicit TestBubbleDialogDelegate(View* anchor_view)
@@ -26,6 +32,26 @@ class TestBubbleDialogDelegate : public BubbleDialogDelegate {
     set_close_on_deactivate(false);
   }
 };
+
+class UnparentedTestBubbleDialogDelegate : public TestBubbleDialogDelegate {
+ public:
+  UnparentedTestBubbleDialogDelegate(View* anchor_view,
+                                     gfx::NativeWindow context)
+      : TestBubbleDialogDelegate(anchor_view), context_(context) {
+    set_has_parent(false);
+  }
+
+  // BubbleDialogDelegate:
+  void OnBeforeBubbleWidgetInit(Widget::InitParams* params,
+                                Widget* widget) const override {
+    params->context = context_;
+  }
+
+ private:
+  const gfx::NativeWindow context_;
+};
+
+}  // namespace
 
 class WindowActivationInputProtectionPolicyTest : public WidgetTest {
  public:
@@ -58,13 +84,23 @@ class WindowActivationInputProtectionPolicyTest : public WidgetTest {
   }
 
   // Shows the widget, waits for it to become visible, and synchronously
-  // activates it. We use this helper in tests to ensure that visibility and
-  // activation events are processed synchronously, which is required on Mac
-  // where native activation is simulated via `SimulateNativeActivate()`.
+  // activates it.
   void ShowAndActivateWidget(Widget& widget) {
     widget.Show();
     WidgetVisibleWaiter(&widget).Wait();
+    ActivateWidget(widget);
+  }
+
+  // Activates an already-shown widget synchronously across platforms. On Aura
+  // `WidgetTest`s, `SimulateNativeActivate()` only updates `TestFocusClient`
+  // and does not notify `wm::DefaultActivationClient` or
+  // `OnNativeWidgetActivationChanged()`.
+  void ActivateWidget(Widget& widget) {
+#if !BUILDFLAG(IS_MAC)
+    widget.Activate();
+#else
     SimulateNativeActivate(&widget);
+#endif
   }
 
   // Deactivates the given widget. On Mac, this creates and returns a temporary
@@ -82,6 +118,50 @@ class WindowActivationInputProtectionPolicyTest : public WidgetTest {
     ShowAndActivateWidget(*focus_stealer);
     return focus_stealer;
 #endif
+  }
+
+  struct BubblePolicyFixture {
+    // Declared in reverse destruction order so `policy` and `child_widget` are
+    // destroyed before `bubble_delegate` and `parent_widget`.
+    std::unique_ptr<Widget> parent_widget;
+    std::unique_ptr<TestBubbleDialogDelegate> bubble_delegate;
+    std::unique_ptr<Widget> child_widget;
+    std::unique_ptr<WindowActivationInputProtectionPolicy> policy;
+  };
+
+  BubblePolicyFixture CreateBubbleWithOnAnyActivationPolicy(
+      bool has_parent = true) {
+    BubblePolicyFixture fixture;
+    fixture.parent_widget = CreateWidgetWithZOrder();
+    fixture.parent_widget->SetBounds(gfx::Rect(0, 0, 400, 400));
+    ShowAndActivateWidget(*fixture.parent_widget);
+
+    if (has_parent) {
+      fixture.bubble_delegate = std::make_unique<TestBubbleDialogDelegate>(
+          fixture.parent_widget->GetContentsView());
+    } else {
+      fixture.bubble_delegate =
+          std::make_unique<UnparentedTestBubbleDialogDelegate>(
+              fixture.parent_widget->GetContentsView(), GetContext());
+    }
+    fixture.child_widget =
+        BubbleDialogDelegate::CreateBubble(fixture.bubble_delegate.get());
+    ShowAndActivateWidget(*fixture.child_widget);
+
+    fixture.policy = std::make_unique<WindowActivationInputProtectionPolicy>(
+        fixture.child_widget.get(), WindowActivationInputProtectionPolicy::
+                                        ActivationTrigger::kOnAnyActivation);
+    return fixture;
+  }
+
+  bool IsClickBlocked(WindowActivationInputProtectionPolicy& policy,
+                      Widget& widget,
+                      const InputEventActivationProtector& protector) {
+    const gfx::Point center =
+        widget.GetNonDecoratedClientAreaBoundsInScreen().CenterPoint();
+    ui::MouseEvent click = CreateMouseEvent(center, widget.GetRootView());
+    return policy.IsPossiblyUnintendedInteraction(click, widget.GetRootView(),
+                                                  protector);
   }
 
  private:
@@ -227,7 +307,7 @@ TEST_F(WindowActivationInputProtectionPolicyTest,
       child_widget.get());
 
   // Activate child.
-  SimulateNativeActivate(child_widget.get());
+  ActivateWidget(*child_widget);
 
   // Click immediately. It should not be blocked because parent was visible when
   // the policy was created, so it should have initialized to visible and not
@@ -277,7 +357,7 @@ TEST_F(WindowActivationInputProtectionPolicyTest,
   EXPECT_TRUE(parent_widget->IsVisible());
 
   // Activate child again (simulating popup closing).
-  SimulateNativeActivate(child_widget.get());
+  ActivateWidget(*child_widget);
 
   // Click immediately. It should not be blocked because parent was visible.
   ui::MouseEvent click_after_reactivation_allowed =
@@ -346,6 +426,170 @@ TEST_F(WindowActivationInputProtectionPolicyTest,
       CreateMouseEvent(child_center, child_widget->GetRootView());
   EXPECT_FALSE(policy->IsPossiblyUnintendedInteraction(
       click_allowed, child_widget->GetRootView(), mock_protector));
+}
+
+TEST_F(WindowActivationInputProtectionPolicyTest,
+       OnAnyActivation_HostWidgetActivation_TriggersProtection) {
+  auto fixture = CreateBubbleWithOnAnyActivationPolicy();
+  MockInputEventActivationProtector mock_protector;
+
+  EXPECT_FALSE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+
+  // Deactivate the tree by activating an unrelated window while keeping the
+  // parent visible, then reactivate the host widget.
+  auto other_widget = CreateWidgetWithZOrder();
+  ShowAndActivateWidget(*other_widget);
+  EXPECT_TRUE(fixture.parent_widget->IsVisible());
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  ActivateWidget(*fixture.parent_widget);
+
+  EXPECT_TRUE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  EXPECT_FALSE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+}
+
+TEST_F(WindowActivationInputProtectionPolicyTest,
+       OnAnyActivation_TargetWidgetActivation_TriggersProtection) {
+  auto fixture = CreateBubbleWithOnAnyActivationPolicy();
+  MockInputEventActivationProtector mock_protector;
+
+  auto other_widget = CreateWidgetWithZOrder();
+  ShowAndActivateWidget(*other_widget);
+  EXPECT_TRUE(fixture.parent_widget->IsVisible());
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  ActivateWidget(*fixture.child_widget);
+
+  EXPECT_TRUE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  EXPECT_FALSE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+}
+
+TEST_F(WindowActivationInputProtectionPolicyTest,
+       OnAnyActivation_UnrelatedSiblingActivation_DoesNotTrigger) {
+  auto fixture = CreateBubbleWithOnAnyActivationPolicy();
+  MockInputEventActivationProtector mock_protector;
+
+  auto sibling_delegate = std::make_unique<TestBubbleDialogDelegate>(
+      fixture.parent_widget->GetContentsView());
+  std::unique_ptr<Widget> sibling_widget =
+      BubbleDialogDelegate::CreateBubble(sibling_delegate.get());
+  ShowAndActivateWidget(*sibling_widget);
+
+  EXPECT_FALSE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+}
+
+TEST_F(WindowActivationInputProtectionPolicyTest,
+       OnAnyActivation_ClosedWidget_IgnoresHostActivation) {
+  auto fixture = CreateBubbleWithOnAnyActivationPolicy();
+  MockInputEventActivationProtector mock_protector;
+
+  auto other_widget = CreateWidgetWithZOrder();
+  ShowAndActivateWidget(*other_widget);
+
+  fixture.child_widget->Close();
+  ActivateWidget(*fixture.parent_widget);
+
+  ui::MouseEvent click(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                       ui::EventTimeForNow(), 0, 0);
+  EXPECT_FALSE(fixture.policy->IsPossiblyUnintendedInteraction(click, nullptr,
+                                                               mock_protector));
+}
+
+TEST_F(WindowActivationInputProtectionPolicyTest,
+       OnAnyActivation_HostWidgetDestroyed_ResetsObservationsCleanly) {
+  auto fixture = CreateBubbleWithOnAnyActivationPolicy();
+
+  fixture.parent_widget->CloseNow();
+  fixture.parent_widget.reset();
+  fixture.child_widget.reset();
+}
+
+TEST_F(WindowActivationInputProtectionPolicyTest,
+       OnAnyActivation_StandalonePrimaryWidget_TriggersProtection) {
+  auto standalone_widget = CreateWidgetWithZOrder();
+  standalone_widget->SetBounds(gfx::Rect(0, 0, 400, 400));
+  ShowAndActivateWidget(*standalone_widget);
+
+  auto policy = std::make_unique<WindowActivationInputProtectionPolicy>(
+      standalone_widget.get(), WindowActivationInputProtectionPolicy::
+                                   ActivationTrigger::kOnAnyActivation);
+  MockInputEventActivationProtector mock_protector;
+
+  auto other_widget = CreateWidgetWithZOrder();
+  ShowAndActivateWidget(*other_widget);
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  ActivateWidget(*standalone_widget);
+
+  EXPECT_TRUE(IsClickBlocked(*policy, *standalone_widget, mock_protector));
+
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  EXPECT_FALSE(IsClickBlocked(*policy, *standalone_widget, mock_protector));
+}
+
+TEST_F(WindowActivationInputProtectionPolicyTest,
+       OnAnyActivation_OnProtectionStopped_ClearsTimestamp) {
+  auto fixture = CreateBubbleWithOnAnyActivationPolicy();
+  MockInputEventActivationProtector mock_protector;
+
+  auto other_widget = CreateWidgetWithZOrder();
+  ShowAndActivateWidget(*other_widget);
+  ActivateWidget(*fixture.parent_widget);
+
+  EXPECT_TRUE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+
+  fixture.policy->OnProtectionStopped();
+
+  EXPECT_FALSE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+}
+
+TEST_F(WindowActivationInputProtectionPolicyTest,
+       OnAnyActivation_UnparentedAnchoredBubble_TriggersProtection) {
+  auto fixture = CreateBubbleWithOnAnyActivationPolicy(/*has_parent=*/false);
+  ASSERT_EQ(fixture.child_widget->parent(), nullptr);
+  ASSERT_EQ(fixture.child_widget->GetPrimaryWindowWidget(),
+            fixture.parent_widget.get());
+  MockInputEventActivationProtector mock_protector;
+
+  // Activating the unparented bubble itself triggers protection even though its
+  // primary window widget is not in its `Widget::parent()` chain.
+  auto other_widget = CreateWidgetWithZOrder();
+  ShowAndActivateWidget(*other_widget);
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  ActivateWidget(*fixture.child_widget);
+
+  EXPECT_TRUE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  // Activating the anchor's primary window widget also triggers protection.
+  ActivateWidget(*other_widget);
+  ActivateWidget(*fixture.parent_widget);
+
+  EXPECT_TRUE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
+
+  FastForwardBy(mock_protector.cooldown_interval() + base::Milliseconds(1));
+
+  EXPECT_FALSE(
+      IsClickBlocked(*fixture.policy, *fixture.child_widget, mock_protector));
 }
 
 }  // namespace views::test

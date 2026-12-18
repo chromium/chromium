@@ -19,22 +19,37 @@ class View;
 class InputEventActivationProtector;
 
 // An implementation of `InputProtectionPolicy` that protects widgets against
-// unintended interaction when the widget becomes active after its parent window
-// was invisible. It observes the target widget to track its activation state.
+// unintended interaction following window activation (configured via
+// `ActivationTrigger`).
 //
-// It blocks input events in the following case:
-//
-// 1. Sudden activation: The observed widget becomes active, but its parent
-//    window was previously invisible. Input events are blocked during a
-//    cooldown period following this activation. This protects against cases
-//    where a child dialog (e.g., a permission prompt) suddenly appears and
-//    takes focus, potentially intercepting a click intended for another
-//    window.
+// Under `kOnAnyActivation`, intra-tree activations targeting the host or target
+// widget also re-arm the cooldown; this defense-in-depth trade-off is
+// intentional because `Widget::IsTreeActive()` currently bounces across
+// open-widget focus handoffs (see crbug.com/592773288).
 class VIEWS_EXPORT WindowActivationInputProtectionPolicy final
     : public InputProtectionPolicy,
       public WidgetObserver {
  public:
-  explicit WindowActivationInputProtectionPolicy(Widget* widget);
+  // Controls which widget activation transitions arm the input protection
+  // cooldown.
+  enum class ActivationTrigger {
+    // Arm when the target widget activates after its primary window widget was
+    // previously invisible (e.g., a child dialog suddenly appearing and
+    // stealing focus).
+    kAfterParentInvisible,
+    // Arm whenever either the target widget or its primary window widget
+    // becomes active (ignoring unrelated sibling popups). Covers dialogs that
+    // remain visible while their host window is deactivated and later
+    // reactivated across Aura child widgets, macOS sheets, desktop widgets,
+    // and unparented anchored bubbles.
+    kOnAnyActivation,
+  };
+
+  // `widget` must be non-null and is observed by this policy (along with its
+  // primary window widget, if distinct).
+  explicit WindowActivationInputProtectionPolicy(
+      Widget* widget,
+      ActivationTrigger trigger = ActivationTrigger::kAfterParentInvisible);
   ~WindowActivationInputProtectionPolicy() override;
 
   // InputProtectionPolicy:
@@ -42,6 +57,7 @@ class VIEWS_EXPORT WindowActivationInputProtectionPolicy final
       const ui::Event& event,
       const View* target_view,
       const InputEventActivationProtector& protector) override;
+  void OnProtectionStopped() override;
   void OnProtectionReset() override;
 
   // WidgetObserver:
@@ -50,7 +66,10 @@ class VIEWS_EXPORT WindowActivationInputProtectionPolicy final
   void OnWidgetDestroying(Widget* widget) override;
 
  private:
-  // True if the widget requires input protection when it next becomes active.
+  const ActivationTrigger trigger_;
+
+  // True if the widget requires input protection when it next becomes active
+  // (used for `ActivationTrigger::kAfterParentInvisible`).
   bool needs_activation_protection_ = false;
 
   // The timestamp when the widget was last protected.
@@ -59,7 +78,8 @@ class VIEWS_EXPORT WindowActivationInputProtectionPolicy final
   // Observation of the target widget.
   base::ScopedObservation<Widget, WidgetObserver> widget_observation_{this};
 
-  // Observation of the parent widget.
+  // Observation of the primary window widget when it differs from the target
+  // widget.
   base::ScopedObservation<Widget, WidgetObserver> parent_observation_{this};
 };
 

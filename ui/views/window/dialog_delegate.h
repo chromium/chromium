@@ -287,6 +287,12 @@ class VIEWS_EXPORT DialogDelegate : public WidgetDelegate {
     // present in |buttons| (see above).
     int enabled_buttons = static_cast<int>(ui::mojom::DialogButton::kOk) |
                           static_cast<int>(ui::mojom::DialogButton::kCancel);
+
+    // Whether to re-arm input protection whenever the dialog widget or its
+    // primary window widget becomes active.
+    // TODO(crbug.com/467460499): Remove once Widget-level input protection is
+    // launched.
+    bool trigger_input_protection_on_activation = false;
   };
 
   DialogDelegate();
@@ -491,6 +497,17 @@ class VIEWS_EXPORT DialogDelegate : public WidgetDelegate {
   // clicks that happen in shorter succession than the user's double click
   // interval. Refer to InputEventActivationProtector for more information.
   void TriggerInputProtection(bool force_early = false);
+
+  // When enabled before widget creation, attaches a
+  // `WindowActivationInputProtectionPolicy` (`kOnAnyActivation`) in
+  // `CreateClientView()` to re-arm input protection whenever the dialog widget
+  // or its primary window widget becomes active.
+  // TODO(crbug.com/467460499): Remove once Widget-level input protection is
+  // launched.
+  void SetTriggerInputProtectionOnActivation(bool trigger);
+  bool trigger_input_protection_on_activation() const {
+    return params_.trigger_input_protection_on_activation;
+  }
 
   void set_use_round_corners(bool round) { params_.round_corners = round; }
   void set_corner_radius(int corner_radius) {

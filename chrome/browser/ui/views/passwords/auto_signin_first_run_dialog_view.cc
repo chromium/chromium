@@ -33,6 +33,7 @@ AutoSigninFirstRunDialogView::AutoSigninFirstRunDialogView(
                  l10n_util::GetStringUTF16(IDS_TURN_OFF));
 
   SetModalType(ui::mojom::ModalType::kChild);
+  SetTriggerInputProtectionOnActivation(true);
   SetShowCloseButton(false);
   set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
       views::DISTANCE_MODAL_DIALOG_PREFERRED_WIDTH));

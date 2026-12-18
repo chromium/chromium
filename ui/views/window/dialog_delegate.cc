@@ -29,6 +29,7 @@
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/buildflags.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/input_protection/window_activation_input_protection_policy.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/style/platform_style.h"
 #include "ui/views/view_utils.h"
@@ -322,7 +323,15 @@ DialogDelegate* DialogDelegate::AsDialogDelegate() {
 }
 
 ClientView* DialogDelegate::CreateClientView(Widget* widget) {
-  return new DialogClientView(widget, TransferOwnershipOfContentsView());
+  auto* client_view =
+      new DialogClientView(widget, TransferOwnershipOfContentsView());
+  if (params_.trigger_input_protection_on_activation) {
+    client_view->AddInputProtectionPolicy(
+        std::make_unique<WindowActivationInputProtectionPolicy>(
+            widget, WindowActivationInputProtectionPolicy::ActivationTrigger::
+                        kOnAnyActivation));
+  }
+  return client_view;
 }
 
 std::unique_ptr<FrameView> DialogDelegate::CreateFrameView(Widget* widget) {
@@ -464,6 +473,11 @@ void DialogDelegate::DialogModelChanged() {
 
 void DialogDelegate::TriggerInputProtection(bool force_early) {
   GetDialogClientView()->TriggerInputProtection(force_early);
+}
+
+void DialogDelegate::SetTriggerInputProtectionOnActivation(bool trigger) {
+  CHECK(!GetWidget());
+  params_.trigger_input_protection_on_activation = trigger;
 }
 
 void DialogDelegate::SetDefaultButton(int button) {

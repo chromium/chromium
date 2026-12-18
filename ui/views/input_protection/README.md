@@ -247,9 +247,14 @@ Implemented by `DefaultInputProtectionPolicy`:
 
 Implemented by `WindowActivationInputProtectionPolicy`:
 
-- **Sudden Activation**: Triggered when a widget becomes active, but its parent
-  window was previously invisible. This protects against cases where a dialog
-  suddenly appears and steals focus just as the user is clicking.
+- **Sudden Activation (`kAfterParentInvisible`, default)**: Triggered when a
+  widget becomes active, but its parent window was previously invisible. This
+  protects against cases where a child dialog suddenly appears and steals focus
+  just as the user is clicking.
+- **Any Activation (`kOnAnyActivation`)**: Triggered whenever the target widget
+  or its primary window widget becomes active (ignoring unrelated sibling
+  popups). This protects dialogs that remain visible while their host window is
+  deactivated and later reactivated.
 
 ### View Bounds and Visibility Input Protection Policy
 

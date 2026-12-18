@@ -46,6 +46,7 @@ AccountChooserDialogView::AccountChooserDialogView(
       ui::mojom::DialogButton::kOk,
       l10n_util::GetStringUTF16(IDS_PASSWORD_MANAGER_ACCOUNT_CHOOSER_SIGN_IN));
   SetModalType(ui::mojom::ModalType::kChild);
+  SetTriggerInputProtectionOnActivation(true);
   if (controller_->ShouldShowFooter()) {
     auto* label = SetFootnoteView(std::make_unique<views::Label>(
         l10n_util::GetStringUTF16(IDS_SAVE_PASSWORD_FOOTER),

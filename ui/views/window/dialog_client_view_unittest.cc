@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -31,6 +32,7 @@
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/input_protection/widget_stationarity_monitor.h"
+#include "ui/views/input_protection/window_activation_input_protection_policy.h"
 #include "ui/views/layout/layout_manager_base.h"
 #include "ui/views/layout/proposed_layout.h"
 #include "ui/views/metrics.h"
@@ -654,6 +656,76 @@ TEST_F(DialogClientViewTest, IgnorePossiblyUnintendedClicks_ClickAfterShown) {
                      ui::EventTimeForNow() + GetDoubleClickInterval(),
                      ui::EF_NONE, ui::EF_NONE));
   EXPECT_TRUE(widget()->IsClosed());
+}
+
+// Ensures that custom policies attached via `AddInputProtectionPolicy()` are
+// evaluated for dialog button clicks.
+TEST_F(DialogClientViewTest, AddInputProtectionPolicy) {
+  widget()->Show();
+  SetDialogButtons(static_cast<int>(ui::mojom::DialogButton::kCancel) |
+                   static_cast<int>(ui::mojom::DialogButton::kOk));
+  task_environment()->FastForwardBy(GetDoubleClickInterval() * 2);
+
+  client_view()->AddInputProtectionPolicy(
+      std::make_unique<WindowActivationInputProtectionPolicy>(
+          widget(), WindowActivationInputProtectionPolicy::ActivationTrigger::
+                        kOnAnyActivation));
+
+  widget()->OnNativeWidgetActivationChanged(false);
+  widget()->OnNativeWidgetActivationChanged(true);
+
+  ui::MouseEvent immediate_click(ui::EventType::kMousePressed, gfx::Point(),
+                                 gfx::Point(), ui::EventTimeForNow(),
+                                 ui::EF_NONE, ui::EF_NONE);
+  test::ButtonTestApi cancel_button(client_view()->cancel_button());
+  cancel_button.NotifyClick(immediate_click);
+  EXPECT_FALSE(widget()->IsClosed());
+
+  cancel_button.NotifyClick(
+      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                     ui::EventTimeForNow() + GetDoubleClickInterval(),
+                     ui::EF_NONE, ui::EF_NONE));
+  EXPECT_TRUE(widget()->IsClosed());
+}
+
+// Ensures that opting in via
+// `DialogDelegate::SetTriggerInputProtectionOnActivation()` attaches the
+// activation policy in `CreateClientView()` and blocks clicks immediately
+// after the host window is reactivated.
+TEST_F(DialogClientViewTest, TriggerInputProtectionOnActivation) {
+  auto parent_widget = CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+  parent_widget->Show();
+
+  auto delegate = std::make_unique<DialogDelegate>();
+  EXPECT_FALSE(delegate->trigger_input_protection_on_activation());
+  delegate->SetOwnershipOfNewWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+  delegate->SetButtons(static_cast<int>(ui::mojom::DialogButton::kCancel) |
+                       static_cast<int>(ui::mojom::DialogButton::kOk));
+  delegate->SetContentsView(std::make_unique<View>());
+  delegate->SetTriggerInputProtectionOnActivation(true);
+  EXPECT_TRUE(delegate->trigger_input_protection_on_activation());
+
+  std::unique_ptr<Widget> dialog_widget =
+      base::WrapUnique(DialogDelegate::CreateDialogWidget(
+          delegate.get(), GetContext(), parent_widget->GetNativeView()));
+  dialog_widget->Show();
+  task_environment()->FastForwardBy(GetDoubleClickInterval() * 2);
+
+  parent_widget->OnNativeWidgetActivationChanged(false);
+  parent_widget->OnNativeWidgetActivationChanged(true);
+
+  ui::MouseEvent immediate_click(ui::EventType::kMousePressed, gfx::Point(),
+                                 gfx::Point(), ui::EventTimeForNow(),
+                                 ui::EF_NONE, ui::EF_NONE);
+  test::ButtonTestApi cancel_button(delegate->GetCancelButton());
+  cancel_button.NotifyClick(immediate_click);
+  EXPECT_FALSE(dialog_widget->IsClosed());
+
+  cancel_button.NotifyClick(
+      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                     ui::EventTimeForNow() + GetDoubleClickInterval(),
+                     ui::EF_NONE, ui::EF_NONE));
+  EXPECT_TRUE(dialog_widget->IsClosed());
 }
 
 // Ensures that key events are not ignored for short time, after view has been

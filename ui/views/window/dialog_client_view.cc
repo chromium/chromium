@@ -29,6 +29,7 @@
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/input_protection/input_protection_policy.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/layout/table_layout.h"
 #include "ui/views/metadata/view_factory.h"
@@ -355,6 +356,12 @@ void DialogClientView::OnButtonVisibilityChanged(View* child) {
 
 void DialogClientView::TriggerInputProtection(bool force_early) {
   input_protector_->MaybeUpdateViewProtectedTimeStamp(force_early);
+}
+
+void DialogClientView::AddInputProtectionPolicy(
+    std::unique_ptr<InputProtectionPolicy> policy) {
+  CHECK(policy);
+  input_protector_->AddPolicy(std::move(policy));
 }
 
 void DialogClientView::OnDialogChanged() {

@@ -12,16 +12,30 @@
 namespace views {
 
 WindowActivationInputProtectionPolicy::WindowActivationInputProtectionPolicy(
-    Widget* widget) {
+    Widget* widget,
+    ActivationTrigger trigger)
+    : trigger_(trigger) {
   CHECK(widget);
   Widget* parent = widget->GetPrimaryWindowWidget();
-  if (!parent || parent == widget) {
-    return;
+  switch (trigger_) {
+    case ActivationTrigger::kAfterParentInvisible:
+      if (!parent || parent == widget) {
+        return;
+      }
+      widget_observation_.Observe(widget);
+      parent_observation_.Observe(parent);
+      needs_activation_protection_ = !parent->IsVisible();
+      return;
+    case ActivationTrigger::kOnAnyActivation:
+      if (widget->IsClosed() || !parent) {
+        return;
+      }
+      widget_observation_.Observe(widget);
+      if (parent != widget) {
+        parent_observation_.Observe(parent);
+      }
+      return;
   }
-
-  widget_observation_.Observe(widget);
-  parent_observation_.Observe(parent);
-  needs_activation_protection_ = !parent->IsVisible();
 }
 
 WindowActivationInputProtectionPolicy::
@@ -39,6 +53,10 @@ bool WindowActivationInputProtectionPolicy::IsPossiblyUnintendedInteraction(
          widget_protected_time_stamp_ + protector.cooldown_interval();
 }
 
+void WindowActivationInputProtectionPolicy::OnProtectionStopped() {
+  widget_protected_time_stamp_ = base::TimeTicks();
+}
+
 void WindowActivationInputProtectionPolicy::OnProtectionReset() {
   if (!widget_protected_time_stamp_.is_null()) {
     widget_protected_time_stamp_ = base::TimeTicks::Now();
@@ -48,20 +66,39 @@ void WindowActivationInputProtectionPolicy::OnProtectionReset() {
 void WindowActivationInputProtectionPolicy::OnWidgetActivationChanged(
     Widget* widget,
     bool active) {
-  if (widget != widget_observation_.GetSource()) {
+  if (!active) {
     return;
   }
-  if (!active || !needs_activation_protection_) {
+  Widget* target_widget = widget_observation_.GetSource();
+  if (!target_widget) {
     return;
   }
-
-  widget_protected_time_stamp_ = base::TimeTicks::Now();
-  needs_activation_protection_ = false;
+  switch (trigger_) {
+    case ActivationTrigger::kAfterParentInvisible:
+      if (widget != target_widget || !needs_activation_protection_) {
+        return;
+      }
+      widget_protected_time_stamp_ = base::TimeTicks::Now();
+      needs_activation_protection_ = false;
+      return;
+    case ActivationTrigger::kOnAnyActivation:
+      if (target_widget->IsClosed()) {
+        return;
+      }
+      if (widget == target_widget ||
+          widget == parent_observation_.GetSource()) {
+        widget_protected_time_stamp_ = base::TimeTicks::Now();
+      }
+      return;
+  }
 }
 
 void WindowActivationInputProtectionPolicy::OnWidgetVisibilityChanged(
     Widget* widget,
     bool visible) {
+  if (trigger_ != ActivationTrigger::kAfterParentInvisible) {
+    return;
+  }
   if (widget != parent_observation_.GetSource() || visible) {
     return;
   }
@@ -72,8 +109,8 @@ void WindowActivationInputProtectionPolicy::OnWidgetVisibilityChanged(
 void WindowActivationInputProtectionPolicy::OnWidgetDestroying(Widget* widget) {
   if (widget_observation_.IsObservingSource(widget)) {
     widget_observation_.Reset();
-  }
-  if (parent_observation_.IsObservingSource(widget)) {
+    parent_observation_.Reset();
+  } else if (parent_observation_.IsObservingSource(widget)) {
     parent_observation_.Reset();
   }
 }
