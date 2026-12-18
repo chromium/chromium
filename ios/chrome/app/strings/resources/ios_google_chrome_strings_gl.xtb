@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="gl">
+<translation id="1074351264807130949">Gemini en Chrome usa a navegación automática para traballar nas túas pestanas e axudarche a realizar tarefas, como reservar citas ou crear carros da compra, entre outras cousas. Mostra os pasos que vai dar e tenta obter confirmación antes de levar a cabo accións delicadas. Podes detelo ou tomar o control cando queiras.</translation>
 <translation id="1076643793026027628">Chrome abre automaticamente as ligazóns de incógnito de YouTube no modo de incógnito.</translation>
 <translation id="1081114897601629648">Non se importaron os seguintes contrasinais ao xestor de contrasinais de Google porque non cumpren os requisitos.</translation>
 <translation id="1086486568852410168">Buscar con Google Lens</translation>
@@ -246,6 +247,7 @@ Espera uns minutiños antes de cambiar de conta. Se a cambias agora, eliminarans
 <translation id="6373751563207403289">Comprobación de seguranza protéxete contra as violacións da seguranza dos datos, os sitios web que non sexan seguros e moito máis. Recibe alertas sobre calquera problema de privacidade ou seguranza que detecte Chrome.</translation>
 <translation id="6389317667633680932">Explora novas funcións que che axudarán a tirar o máximo proveito de Chrome.</translation>
 <translation id="6427126399757991875">A túa organización está configurando Chrome…</translation>
+<translation id="6453685805545451386">Realiza tarefas coa navegación automática de Chrome</translation>
 <translation id="6481963882741794338">Vincula Chrome e outros servizos de Google para beneficiarte da personalización, entre outras cousas</translation>
 <translation id="6484712497741564393">Tes a sesión iniciada como <ph name="EMAIL" />.
 
