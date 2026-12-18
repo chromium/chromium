@@ -30,8 +30,14 @@
 
 #include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
 
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/null_task_runner.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
+#include "cc/base/math_util.h"
+#include "cc/paint/paint_canvas.h"
+#include "cc/test/fake_paint_image_generator.h"
 #include "components/viz/test/test_raster_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -47,6 +53,8 @@
 #include "third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
 #include "third_party/blink/renderer/platform/graphics/image_orientation_enum.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_image.h"
+#include "third_party/blink/renderer/platform/graphics/paint/paint_recorder.h"
 #include "third_party/blink/renderer/platform/graphics/skia/skia_utils.h"
 #include "third_party/blink/renderer/platform/graphics/test/fake_web_graphics_context_3d_provider.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
@@ -57,7 +65,10 @@
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
+#include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
+#include "third_party/blink/renderer/platform/scheduler/public/worker_pool.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkPixelRef.h"
@@ -419,6 +430,65 @@ TEST_F(ImageBitmapTest, ElementSizeAfterClose) {
   image_bitmap->close();
   EXPECT_EQ(image_bitmap->ElementSize(gfx::SizeF(), kRespectImageOrientation),
             gfx::SizeF());
+}
+
+// Tests that subnormal floats are disabled while playing back a `PaintRecord`
+// on a worker-pool thread and restored afterward.
+TEST_F(ImageBitmapTest, SubnormalFloatsDisabledDuringBackgroundRaster) {
+  auto generator = sk_make_sp<cc::FakePaintImageGenerator>(
+      SkImageInfo::MakeN32Premul(10, 10), base::BindLambdaForTesting([]() {
+        EXPECT_TRUE(cc::ScopedSubnormalFloatDisabler::
+                        IsUnsupportedOrActiveForTesting());
+      }));
+  PaintImage paint_image = PaintImageBuilder::WithDefault()
+                               .set_id(PaintImage::GetNextId())
+                               .set_paint_image_generator(generator)
+                               .TakePaintImage();
+  PaintRecorder recorder;
+  recorder.beginRecording()->drawImage(paint_image, 0, 0, SkSamplingOptions(),
+                                       nullptr);
+  PaintRecord paint_record = recorder.finishRecordingAsPicture();
+
+  base::test::TestFuture<sk_sp<SkImage>, ImageOrientationEnum> future;
+  base::test::TestFuture<void> worker_done;
+  auto main_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  worker_pool::PostTask(
+      FROM_HERE,
+      CrossThreadBindOnce(
+          [](PaintRecord record,
+             scoped_refptr<base::SequencedTaskRunner> task_runner,
+             base::test::TestFuture<sk_sp<SkImage>, ImageOrientationEnum>*
+                 future,
+             base::test::TestFuture<void>* worker_done) {
+            EXPECT_TRUE(cc::ScopedSubnormalFloatDisabler::
+                            IsUnsupportedOrInactiveForTesting());
+            ImageBitmap::RasterizeImageOnBackgroundThread(
+                std::move(record), gfx::Rect(10, 10), task_runner,
+                CrossThreadBindOnce(
+                    [](base::test::TestFuture<sk_sp<SkImage>,
+                                              ImageOrientationEnum>* future,
+                       sk_sp<SkImage> image,
+                       const ImageOrientationEnum orientation) {
+                      future->SetValue(std::move(image), orientation);
+                    },
+                    CrossThreadUnretained(future)));
+            EXPECT_TRUE(cc::ScopedSubnormalFloatDisabler::
+                            IsUnsupportedOrInactiveForTesting());
+            PostCrossThreadTask(*task_runner, FROM_HERE,
+                                CrossThreadBindOnce(
+                                    [](base::test::TestFuture<void>* done) {
+                                      done->SetValue();
+                                    },
+                                    CrossThreadUnretained(worker_done)));
+          },
+          std::move(paint_record), main_runner, CrossThreadUnretained(&future),
+          CrossThreadUnretained(&worker_done)));
+
+  // Wait for background rasterization to finish and verify a non-null `SkImage`
+  // snapshot was returned, then wait for the post-call MXCSR assertion.
+  EXPECT_TRUE(future.Get<0>());
+  EXPECT_TRUE(worker_done.Wait());
+  EXPECT_EQ(generator->frames_decoded().size(), 1u);
 }
 
 }  // namespace blink

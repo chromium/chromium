@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom-blink.h"
@@ -165,6 +166,8 @@ class CORE_EXPORT ImageBitmap final : public ScriptWrappable,
   };
 
  private:
+  FRIEND_TEST_ALL_PREFIXES(ImageBitmapTest,
+                           SubnormalFloatsDisabledDuringBackgroundRaster);
   void UpdateImageBitmapMemoryUsage();
   static void ResolvePromiseOnOriginalThread(
       ScriptPromiseResolver<ImageBitmap>*,
