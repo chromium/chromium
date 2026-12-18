@@ -58,6 +58,7 @@ import org.chromium.chrome.browser.customtabs.features.toolbar.CustomTabToolbar;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.history.HistoryFeatures;
 import org.chromium.chrome.browser.history.HistoryManagerUtils;
 import org.chromium.chrome.browser.history.HistoryTabHelper;
@@ -98,7 +99,7 @@ public class CustomTabActivity extends BaseCustomTabActivity {
     private CustomTabsOpenTimeRecorder mOpenTimeRecorder;
 
     private static final boolean sBlockTouchesDuringEnterAnimation =
-            ChromeFeatureList.sCctBlockTouchesDuringEnterAnimation.isEnabled();
+            ChromeFeatures.CCTBlockTouchesDuringEnterAnimation.isEnabled();
     private boolean mIsEnterAnimationCompleted;
     private @Nullable AuxiliarySearchController mAuxiliarySearchController;
     private @Nullable PopupBoundsAdjuster mPopupBoundsAdjuster;

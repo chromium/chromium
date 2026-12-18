@@ -16,7 +16,7 @@ import org.chromium.base.TimeUtils;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -115,8 +115,7 @@ public class TrampolineActivityTracker {
         long delayToFinish =
                 mNativeInitialized
                         ? getJobDuration(JobDuration.NORMAL)
-                        : ChromeFeatureList.sNotificationTrampolineTimeoutPriorNativeInitMs
-                                .getValue();
+                        : ChromeFeatures.NotificationTrampolineTimeoutPriorNativeInitMs.getValue();
         long estimatedFinishTime = TimeUtils.elapsedRealtimeMillis() + delayToFinish;
         // Extend the timeout if necessary.
         if (estimatedFinishTime > mActivityFinishTimeInMillis) {
@@ -232,11 +231,11 @@ public class TrampolineActivityTracker {
     private int getJobDuration(@JobDuration int jobDuration) {
         switch (jobDuration) {
             case JobDuration.IMMEDIATE:
-                return ChromeFeatureList.sNotificationTrampolineImmediateJobDurationMs.getValue();
+                return ChromeFeatures.NotificationTrampolineImmediateJobDurationMs.getValue();
             case JobDuration.NORMAL:
-                return ChromeFeatureList.sNotificationTrampolineNormalJobDurationMs.getValue();
+                return ChromeFeatures.NotificationTrampolineNormalJobDurationMs.getValue();
             case JobDuration.LONG:
-                return ChromeFeatureList.sNotificationTrampolineLongJobDurationMs.getValue();
+                return ChromeFeatures.NotificationTrampolineLongJobDurationMs.getValue();
         }
         return 0;
     }

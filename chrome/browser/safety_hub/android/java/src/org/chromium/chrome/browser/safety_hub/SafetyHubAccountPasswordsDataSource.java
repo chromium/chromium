@@ -9,7 +9,7 @@ import androidx.annotation.IntDef;
 import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.password_manager.PasswordStoreBridge;
 import org.chromium.chrome.browser.password_manager.PasswordStoreCredential;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -137,7 +137,7 @@ public class SafetyHubAccountPasswordsDataSource
     // Calculates the password module type according to the application state.
     private @ModuleType int calculateModuleType() {
         boolean isWeakAndReusedFeatureEnabled =
-                ChromeFeatureList.sSafetyHubWeakAndReusedPasswords.isEnabled();
+                ChromeFeatures.SafetyHubWeakAndReusedPasswords.isEnabled();
 
         if (!isSignedIn()) {
             assert mCompromisedPasswordCount == INVALID_BREACHED_CREDENTIALS_COUNT;

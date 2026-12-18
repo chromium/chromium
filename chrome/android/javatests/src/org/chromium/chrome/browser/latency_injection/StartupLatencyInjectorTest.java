@@ -14,6 +14,7 @@ import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -37,7 +38,7 @@ public class StartupLatencyInjectorTest {
                 HistogramWatcher.newBuilder()
                         .expectAnyRecordTimes(HISTOGRAM_TOTAL_WAIT_TIME, 2)
                         .build();
-        ChromeFeatureList.sClankStartupLatencyInjectionAmountMs.setForTesting(100);
+        ChromeFeatures.ClankStartupLatencyInjectionAmountMs.setValueForTesting(100);
         mTabbedActivityTestRule.startFromLauncherAtNtp();
         mTabbedActivityTestRule.waitForActivityNativeInitializationComplete();
         ChromeApplicationTestUtils.fireHomeScreenIntent(mTabbedActivityTestRule.getActivity());

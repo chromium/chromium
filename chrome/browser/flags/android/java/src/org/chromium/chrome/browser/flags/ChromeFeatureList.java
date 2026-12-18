@@ -1068,8 +1068,6 @@ public abstract class ChromeFeatureList {
                     BACKGROUND_THREAD_POOL_FIELD_TRIAL,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sBookmarkPaneAndroid =
-            newCachedFlag(BOOKMARK_PANE_ANDROID, false);
     public static final CachedFlag sBookmarkWidgetV2 = newCachedFlag(BOOKMARK_WIDGET_V2, false);
     public static final CachedFlag sBottomControlsJankImprovement =
             newCachedFlag(
@@ -1096,8 +1094,6 @@ public abstract class ChromeFeatureList {
                     CCT_ALWAYS_OPEN_IN_BROWSER,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sCctBlockTouchesDuringEnterAnimation =
-            newCachedFlag(CCT_BLOCK_TOUCHES_DURING_ENTER_ANIMATION, true);
     public static final CachedFlag sCctCloseLogging = newCachedFlag(CCT_CLOSE_LOGGING, false);
     public static final CachedFlag sCctDestroyTabWhenModelIsEmpty =
             newCachedFlag(CCT_DESTROY_TAB_WHEN_MODEL_IS_EMPTY, true);
@@ -1106,7 +1102,6 @@ public abstract class ChromeFeatureList {
                     CCT_EARLY_INIT_POWER_MANAGER,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sCctFreInSameTask = newCachedFlag(CCT_FRE_IN_SAME_TASK, true);
     public static final CachedFlag sCctGoogleBottomBar =
             newCachedFlag(
                     CCT_GOOGLE_BOTTOM_BAR,
@@ -1152,8 +1147,6 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sClankBubbles = newCachedFlag(CLANK_BUBBLES, false);
     public static final CachedFlag sClankOmniboxMinimization =
             newCachedFlag(CLANK_OMNIBOX_MINIMIZATION, false);
-    public static final CachedFlag sClankStartupLatencyInjection =
-            newCachedFlag(CLANK_STARTUP_LATENCY_INJECTION, false);
     public static final CachedFlag sClankStartupTabOptimizations =
             newCachedFlag(
                     CLANK_STARTUP_TAB_OPTIMIZATIONS,
@@ -1180,8 +1173,6 @@ public abstract class ChromeFeatureList {
                     CONTEXTUAL_PAGE_ACTION_TAB_GROUPING,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sCrossDeviceTabPaneAndroid =
-            newCachedFlag(CROSS_DEVICE_TAB_PANE_ANDROID, false);
     public static final CachedFlag sDeferArchivedTabModelCreation =
             newCachedFlag(
                     DEFER_ARCHIVED_TAB_MODEL_CREATION,
@@ -1207,8 +1198,6 @@ public abstract class ChromeFeatureList {
             newCachedFlag(DOCUMENT_PICTURE_IN_PICTURE_API, false, /* defaultValueInTests= */ true);
     public static final CachedFlag sEdgeToEdgeAutomotive =
             newCachedFlag(EDGE_TO_EDGE_AUTOMOTIVE, /* defaultValue= */ true);
-    public static final CachedFlag sEdgeToEdgeBottomChin =
-            newCachedFlag(EDGE_TO_EDGE_BOTTOM_CHIN, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeEverywhereFullRollout =
             newCachedFlag(EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeExtraLogs =
@@ -1271,8 +1260,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sFixToolbarHairlineRegression =
             newCachedFlag(FIX_TOOLBAR_HAIRLINE_REGRESSION, /* defaultValue= */ true);
-    public static final CachedFlag sForceTranslucentNotificationTrampoline =
-            newCachedFlag(FORCE_TRANSLUCENT_NOTIFICATION_TRAMPOLINE, false);
     public static final CachedFlag sFullscreenVideoPictureInPicture =
             newCachedFlag(FULLSCREEN_VIDEO_PICTURE_IN_PICTURE, true);
     public static final CachedFlag sGestureUserEducationBackSwipe =
@@ -1329,8 +1316,6 @@ public abstract class ChromeFeatureList {
                     MIGRATE_MANAGEMENT_TO_WEBUI_ON_MOBILE,
                     /* defaultValue= */ true,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sMostVisitedTilesReselect =
-            newCachedFlag(MOST_VISITED_TILES_RESELECT, false);
     public static final CachedFlag sMoveToFrontInLaunchIntentDispatcher =
             newCachedFlag(
                     MOVE_TO_FRONT_IN_LAUNCH_INTENT_DISPATCHER,
@@ -1338,8 +1323,6 @@ public abstract class ChromeFeatureList {
                     /* defaultValueInTests= */ true);
     public static final CachedFlag sNewTabPageCustomizationThemeSync =
             newCachedFlag(NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC, /* defaultValue= */ false);
-    public static final CachedFlag sNotificationTrampoline =
-            newCachedFlag(NOTIFICATION_TRAMPOLINE, false);
     public static final CachedFlag sNotificationTrampolineNoNewTask =
             newCachedFlag(NOTIFICATION_TRAMPOLINE_NO_NEW_TASK, true);
     public static final CachedFlag sOffloadStartupSettingsObservers =
@@ -1373,8 +1356,6 @@ public abstract class ChromeFeatureList {
                     REPORT_NOTIFICATION_CONTENT_DETECTION_DATA,
                     /* defaultValue= */ false,
                     /* defaultValueInTests= */ true);
-    public static final CachedFlag sSafetyHubWeakAndReusedPasswords =
-            newCachedFlag(SAFETY_HUB_WEAK_AND_REUSED_PASSWORDS, false);
     public static final CachedFlag sSessionRestoreAfterCrash =
             newCachedFlag(SESSION_RESTORE_AFTER_CRASH, true);
     // Do not use this flag directly. Use SettingsInTab.shouldOpenSettingsInTab(), which takes into
@@ -1533,7 +1514,6 @@ public abstract class ChromeFeatureList {
                     sAvoidRecreateOnTouchscreenOrColorModeChange,
                     sBackGestureReflectsDesktopBehavior,
                     sBackgroundThreadPoolFieldTrial,
-                    sBookmarkPaneAndroid,
                     sBookmarkWidgetV2,
                     sBottomControlsJankImprovement,
                     sBottomSheetAsBrowserControls,
@@ -1543,11 +1523,9 @@ public abstract class ChromeFeatureList {
                     sCacheIsGoogleSigned,
                     sCacheIsMultiInstanceApi31Enabled,
                     sCctAlwaysOpenInBrowser,
-                    sCctBlockTouchesDuringEnterAnimation,
                     sCctCloseLogging,
                     sCctDestroyTabWhenModelIsEmpty,
                     sCctEarlyInitPowerManager,
-                    sCctFreInSameTask,
                     sCctGoogleBottomBar,
                     sCctGoogleBottomBarVariantLayouts,
                     sCctNavigationInfoScreenshot,
@@ -1567,7 +1545,6 @@ public abstract class ChromeFeatureList {
                     sClampAutomotiveScaling,
                     sClankBubbles,
                     sClankOmniboxMinimization,
-                    sClankStartupLatencyInjection,
                     sClankStartupTabOptimizations,
                     sClearIntentWhenRecreated,
                     sCommandLineOnNonRooted,
@@ -1579,7 +1556,6 @@ public abstract class ChromeFeatureList {
                     sContextualTasksSidePanel,
                     sControlsInBrowser,
                     sCpaTabGroupingButton,
-                    sCrossDeviceTabPaneAndroid,
                     sDeferArchivedTabModelCreation,
                     sDensityChangeRecreationRaceFix,
                     sDesktopAndroidLinkCapturing,
@@ -1591,7 +1567,6 @@ public abstract class ChromeFeatureList {
                     sDisablePartnerHomepageAndroid,
                     sDocumentPictureInPictureAPI,
                     sEdgeToEdgeAutomotive,
-                    sEdgeToEdgeBottomChin,
                     sEdgeToEdgeEverywhereFullRollout,
                     sEdgeToEdgeExtraLogs,
                     sEdgeToEdgeMonitorConfigurations,
@@ -1609,7 +1584,6 @@ public abstract class ChromeFeatureList {
                     sEnableXAxisActivityTransition,
                     sEnforceIncognitoIsolation,
                     sFixToolbarHairlineRegression,
-                    sForceTranslucentNotificationTrampoline,
                     sFullscreenVideoPictureInPicture,
                     sGestureUserEducationBackSwipe,
                     sGlic,
@@ -1626,10 +1600,8 @@ public abstract class ChromeFeatureList {
                     sLoadAllTabsAtStartup,
                     sLockTopControlsOnLargeTabletsV2,
                     sMigrateManagementToWebUIOnMobile,
-                    sMostVisitedTilesReselect,
                     sMoveToFrontInLaunchIntentDispatcher,
                     sNewTabPageCustomizationThemeSync,
-                    sNotificationTrampoline,
                     sNotificationTrampolineNoNewTask,
                     sOffloadStartupSettingsObservers,
                     sOnStartupSettingsUiDesktop,
@@ -1642,7 +1614,6 @@ public abstract class ChromeFeatureList {
                     sProtectRecentlyVisibleTab,
                     sQueuedCompositorWebContentsUpdates,
                     sReportNotificationContentDetectionData,
-                    sSafetyHubWeakAndReusedPasswords,
                     sSessionRestoreAfterCrash,
                     sSettingsInTab,
                     sSettingsInTabDesktop,
@@ -2202,14 +2173,6 @@ public abstract class ChromeFeatureList {
     public static final IntCachedFeatureParam sClankOmniboxMinimizationMiniToolbarHeightDp =
             newIntCachedFeatureParam(CLANK_OMNIBOX_MINIMIZATION, "mini_toolbar_height_dp", 44);
 
-    /**
-     * A cached parameter representing the amount of latency to inject during Clank startup based on
-     * experiment configuration.
-     */
-    public static final IntCachedFeatureParam sClankStartupLatencyInjectionAmountMs =
-            newIntCachedFeatureParam(
-                    CLANK_STARTUP_LATENCY_INJECTION, "latency_injection_amount_millis", 0);
-
     public static final BooleanCachedFeatureParam
             sNewTabPageCustomizationThemeDebugShowColorPicker =
                     newBooleanCachedFeatureParam(
@@ -2290,24 +2253,6 @@ public abstract class ChromeFeatureList {
     public static final StringCachedFeatureParam sInAppUpdateRestartMode =
             newStringCachedFeatureParam(IN_APP_UPDATE_FLOW, "restart_mode", "snackbar");
 
-    public static final BooleanCachedFeatureParam sMostVisitedTilesReselectLaxSchemeHost =
-            newBooleanCachedFeatureParam(MOST_VISITED_TILES_RESELECT, "lax_scheme_host", false);
-    public static final BooleanCachedFeatureParam sMostVisitedTilesReselectLaxRef =
-            newBooleanCachedFeatureParam(MOST_VISITED_TILES_RESELECT, "lax_ref", false);
-    public static final BooleanCachedFeatureParam sMostVisitedTilesReselectLaxQuery =
-            newBooleanCachedFeatureParam(MOST_VISITED_TILES_RESELECT, "lax_query", false);
-    public static final BooleanCachedFeatureParam sMostVisitedTilesReselectLaxPath =
-            newBooleanCachedFeatureParam(MOST_VISITED_TILES_RESELECT, "lax_path", false);
-    public static final IntCachedFeatureParam sNotificationTrampolineLongJobDurationMs =
-            newIntCachedFeatureParam(NOTIFICATION_TRAMPOLINE, "long_job_duration_millis", 8 * 1000);
-    public static final IntCachedFeatureParam sNotificationTrampolineNormalJobDurationMs =
-            newIntCachedFeatureParam(
-                    NOTIFICATION_TRAMPOLINE, "normal_job_duration_millis", 1 * 1000);
-    public static final IntCachedFeatureParam sNotificationTrampolineImmediateJobDurationMs =
-            newIntCachedFeatureParam(NOTIFICATION_TRAMPOLINE, "minimum_job_duration_millis", 10);
-    public static final IntCachedFeatureParam sNotificationTrampolineTimeoutPriorNativeInitMs =
-            newIntCachedFeatureParam(
-                    NOTIFICATION_TRAMPOLINE, "timeout_in_millis_prior_native_init", 5 * 1000);
     public static final IntCachedFeatureParam sOmahaMinSdkVersionMinSdkVersion =
             newIntCachedFeatureParam(OMAHA_MIN_SDK_VERSION_ANDROID, "min_sdk_version", -1);
 
@@ -2426,7 +2371,6 @@ public abstract class ChromeFeatureList {
                     sClankOmniboxMinimizationFallbackShowAfterMs,
                     sClankOmniboxMinimizationMiniToolbarHeightDp,
                     sClankOmniboxMinimizationSuppressPullToRefreshReveal,
-                    sClankStartupLatencyInjectionAmountMs,
                     sDisablePartnerHomepageAndroidApplyToAllCountries,
                     sDisablePartnerHomepageAndroidForZeroTabs,
                     sEdgeToEdgeTabletMinWidthThreshold,
@@ -2445,17 +2389,9 @@ public abstract class ChromeFeatureList {
                     sInAppUpdateRestartMode,
                     sLockTopControlsForceAdjustHeightOnStartup,
                     sLowMemoryDeviceThresholdMb,
-                    sMostVisitedTilesReselectLaxPath,
-                    sMostVisitedTilesReselectLaxQuery,
-                    sMostVisitedTilesReselectLaxRef,
-                    sMostVisitedTilesReselectLaxSchemeHost,
                     sNewTabPageCustomizationThemeDebugDailyRefreshThresholdMs,
                     sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet,
                     sNewTabPageCustomizationThemeDebugShowColorPicker,
-                    sNotificationTrampolineImmediateJobDurationMs,
-                    sNotificationTrampolineLongJobDurationMs,
-                    sNotificationTrampolineNormalJobDurationMs,
-                    sNotificationTrampolineTimeoutPriorNativeInitMs,
                     sOmahaMinSdkVersionMinSdkVersion,
                     sReadAloudAudioOverviewsSpeedAdditionPercentage,
                     sReadAloudAudioOverviewsSupportedLanguages,

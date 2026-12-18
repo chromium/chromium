@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.customtabs.AuthTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandler;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.locale.LocaleManager;
 import org.chromium.chrome.browser.partnercustomizations.PartnerBrowserCustomizations;
@@ -291,7 +292,7 @@ public abstract class FirstRunFlowSequencer {
 
         boolean isAuthTab = AuthTabIntentDataProvider.isAuthTabIntent(fromIntent);
         boolean isCustomTab = LaunchIntentDispatcher.isCustomTabIntent(fromIntent);
-        boolean cctFreInSameTask = ChromeFeatureList.sCctFreInSameTask.isEnabled();
+        boolean cctFreInSameTask = ChromeFeatures.CCTFreInSameTask.isEnabled();
         boolean inSameTask = isAuthTab || (cctFreInSameTask && isCustomTab);
         return launch(caller, fromIntent, preferLightweightFre, inSameTask);
     }

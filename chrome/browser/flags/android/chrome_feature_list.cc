@@ -679,6 +679,10 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
     &kFREStringChangesPersonalized,
     &kFREStringChangesSafety,
     &kFREStringChangesSeamlessness,
+    &kMostVisitedTilesReselectLaxPath,
+    &kMostVisitedTilesReselectLaxQuery,
+    &kMostVisitedTilesReselectLaxRef,
+    &kMostVisitedTilesReselectLaxSchemeHost,
     &kNtpAuroraChangeButtonColor,
     &kXplatSyncedSetupThemesObservationOnly,
     &language::kCctAutoTranslateAllowAllFirstParties,
@@ -689,6 +693,11 @@ const base::FeatureParam<bool>* const kBooleanParamsExposedToJava[] = {
 const base::FeatureParam<int>* const kIntParamsExposedToJava[] = {
 // go/keep-sorted start
     &features::kGlicNativeFreAndroidSkeletonTimeoutMs,
+    &kClankStartupLatencyInjectionAmountMs,
+    &kNotificationTrampolineImmediateJobDurationMs,
+    &kNotificationTrampolineLongJobDurationMs,
+    &kNotificationTrampolineNormalJobDurationMs,
+    &kNotificationTrampolineTimeoutPriorNativeInitMs,
     &kNtpAuroraPaddingStyle,
     &kNtpAuroraV2ActionChips,
     &kNtpAuroraV2LayoutType,
@@ -1143,6 +1152,26 @@ BASE_FEATURE_PARAM(bool,
                    "seamlessness",
                    false);
 BASE_FEATURE_PARAM(bool,
+                   kMostVisitedTilesReselectLaxPath,
+                   &kMostVisitedTilesReselect,
+                   "lax_path",
+                   false);
+BASE_FEATURE_PARAM(bool,
+                   kMostVisitedTilesReselectLaxQuery,
+                   &kMostVisitedTilesReselect,
+                   "lax_query",
+                   false);
+BASE_FEATURE_PARAM(bool,
+                   kMostVisitedTilesReselectLaxRef,
+                   &kMostVisitedTilesReselect,
+                   "lax_ref",
+                   false);
+BASE_FEATURE_PARAM(bool,
+                   kMostVisitedTilesReselectLaxSchemeHost,
+                   &kMostVisitedTilesReselect,
+                   "lax_scheme_host",
+                   false);
+BASE_FEATURE_PARAM(bool,
                    kNtpAuroraChangeButtonColor,
                    &kNtpAurora,
                    "change_button_color",
@@ -1152,6 +1181,32 @@ BASE_FEATURE_PARAM(bool,
                    &kXplatSyncedSetupThemes,
                    "observation_only",
                    false);
+// The amount of latency to inject during Clank startup, in milliseconds.
+BASE_FEATURE_PARAM(int,
+                   kClankStartupLatencyInjectionAmountMs,
+                   &kClankStartupLatencyInjection,
+                   "latency_injection_amount_millis",
+                   0);
+BASE_FEATURE_PARAM(int,
+                   kNotificationTrampolineImmediateJobDurationMs,
+                   &kNotificationTrampoline,
+                   "minimum_job_duration_millis",
+                   10);
+BASE_FEATURE_PARAM(int,
+                   kNotificationTrampolineLongJobDurationMs,
+                   &kNotificationTrampoline,
+                   "long_job_duration_millis",
+                   8000);
+BASE_FEATURE_PARAM(int,
+                   kNotificationTrampolineNormalJobDurationMs,
+                   &kNotificationTrampoline,
+                   "normal_job_duration_millis",
+                   1000);
+BASE_FEATURE_PARAM(int,
+                   kNotificationTrampolineTimeoutPriorNativeInitMs,
+                   &kNotificationTrampoline,
+                   "timeout_in_millis_prior_native_init",
+                   5000);
 BASE_FEATURE_PARAM(int,
                    kNtpAuroraPaddingStyle,
                    &kNtpAurora,

@@ -7,7 +7,7 @@ package org.chromium.chrome.browser.suggestions;
 import android.app.Activity;
 
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.native_page.NativePageNavigationDelegateImpl;
 import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -68,10 +68,10 @@ public class SuggestionsNavigationDelegate extends NativePageNavigationDelegateI
     public boolean maybeSelectTabWithUrl(GURL keyUrl) {
         TabModel tabModel = mTabModelSelector.getModel(/* incognito= */ false);
 
-        boolean laxSchemeHost = ChromeFeatureList.sMostVisitedTilesReselectLaxSchemeHost.getValue();
-        boolean laxRef = ChromeFeatureList.sMostVisitedTilesReselectLaxRef.getValue();
-        boolean laxQuery = ChromeFeatureList.sMostVisitedTilesReselectLaxQuery.getValue();
-        boolean laxPath = ChromeFeatureList.sMostVisitedTilesReselectLaxPath.getValue();
+        boolean laxSchemeHost = ChromeFeatures.MostVisitedTilesReselectLaxSchemeHost.getValue();
+        boolean laxRef = ChromeFeatures.MostVisitedTilesReselectLaxRef.getValue();
+        boolean laxQuery = ChromeFeatures.MostVisitedTilesReselectLaxQuery.getValue();
+        boolean laxPath = ChromeFeatures.MostVisitedTilesReselectLaxPath.getValue();
         UrlSimilarityScorer scorer =
                 new UrlSimilarityScorer(keyUrl, laxSchemeHost, laxRef, laxQuery, laxPath);
         MatchResult result = scorer.findTabWithMostSimilarUrl(tabModel);

@@ -8,7 +8,7 @@ import org.chromium.base.TimeUtils;
 import org.chromium.base.TimeUtils.UptimeMillisTimer;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 
 @NullMarked
 public final class StartupLatencyInjector {
@@ -19,11 +19,11 @@ public final class StartupLatencyInjector {
 
     public StartupLatencyInjector() {
         mBusyWaitDurationMillis =
-                (long) ChromeFeatureList.sClankStartupLatencyInjectionAmountMs.getValue();
+                (long) ChromeFeatures.ClankStartupLatencyInjectionAmountMs.getValue();
     }
 
     private boolean isEnabled() {
-        return ChromeFeatureList.sClankStartupLatencyInjection.isEnabled();
+        return ChromeFeatures.ClankStartupLatencyInjection.isEnabled();
     }
 
     public void maybeInjectLatency() {

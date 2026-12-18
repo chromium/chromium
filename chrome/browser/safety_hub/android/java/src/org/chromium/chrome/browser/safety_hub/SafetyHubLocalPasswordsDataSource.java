@@ -9,7 +9,7 @@ import androidx.annotation.IntDef;
 import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.password_manager.PasswordStoreBridge;
 import org.chromium.chrome.browser.password_manager.PasswordStoreCredential;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -135,7 +135,7 @@ public class SafetyHubLocalPasswordsDataSource
         if (mCompromisedPasswordCount > 0) {
             return ModuleType.HAS_COMPROMISED_PASSWORDS;
         }
-        if (ChromeFeatureList.sSafetyHubWeakAndReusedPasswords.isEnabled()) {
+        if (ChromeFeatures.SafetyHubWeakAndReusedPasswords.isEnabled()) {
             // Reused passwords take priority over the weak passwords count.
             if (mReusedPasswordCount > 0) {
                 return ModuleType.HAS_REUSED_PASSWORDS;

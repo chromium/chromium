@@ -155,6 +155,7 @@ import org.chromium.chrome.browser.finds.FindsManager;
 import org.chromium.chrome.browser.finds.FindsService;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.gesturenav.NavigationSheet;
 import org.chromium.chrome.browser.glic.GlicKeyedService;
@@ -1380,7 +1381,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                     LazyOneshotSupplier.fromSupplier(() -> createTabSwitcherPane(true)));
         }
         if (!defaultToIncognitoPane) {
-            if (ChromeFeatureList.sCrossDeviceTabPaneAndroid.isEnabled()) {
+            if (ChromeFeatures.CrossDeviceTabPaneAndroid.isEnabled()) {
                 builder.registerPane(
                         PaneId.CROSS_DEVICE,
                         LazyOneshotSupplier.fromSupplier(this::createCrossDevicePane));
@@ -1390,7 +1391,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         PaneId.HISTORY, LazyOneshotSupplier.fromSupplier(this::createHistoryPane));
             }
             // TODO(crbug.com/444744105): Adapt the bookmark pane for incognito windows.
-            if (ChromeFeatureList.sBookmarkPaneAndroid.isEnabled()) {
+            if (ChromeFeatures.BookmarkPaneAndroid.isEnabled()) {
                 builder.registerPane(
                         PaneId.BOOKMARKS,
                         LazyOneshotSupplier.fromSupplier(this::createBookmarkPane));

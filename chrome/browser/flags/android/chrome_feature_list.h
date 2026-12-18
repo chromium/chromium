@@ -405,12 +405,22 @@ BASE_DECLARE_FEATURE_PARAM(bool, kAndroidThemeResourceProviderForceLight);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesPersonalized);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSafety);
 BASE_DECLARE_FEATURE_PARAM(bool, kFREStringChangesSeamlessness);
+BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxPath);
+BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxQuery);
+BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxRef);
+BASE_DECLARE_FEATURE_PARAM(bool, kMostVisitedTilesReselectLaxSchemeHost);
 BASE_DECLARE_FEATURE_PARAM(bool, kNtpAuroraChangeButtonColor);
 BASE_DECLARE_FEATURE_PARAM(bool, kXplatSyncedSetupThemesObservationOnly);
+BASE_DECLARE_FEATURE_PARAM(int, kClankStartupLatencyInjectionAmountMs);
+BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineImmediateJobDurationMs);
+BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineLongJobDurationMs);
+BASE_DECLARE_FEATURE_PARAM(int, kNotificationTrampolineNormalJobDurationMs);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraPaddingStyle);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2ActionChips);
 BASE_DECLARE_FEATURE_PARAM(int, kNtpAuroraV2LayoutType);
 BASE_DECLARE_FEATURE_PARAM(int, kStartSurfaceReturnTimeTabletSecs);
+BASE_DECLARE_FEATURE_PARAM(int,
+                           kNotificationTrampolineTimeoutPriorNativeInitMs);
 BASE_DECLARE_FEATURE_PARAM(
     int,
     kTabWindowManagerReportIndicesMismatchTimeDiffThresholdMs);

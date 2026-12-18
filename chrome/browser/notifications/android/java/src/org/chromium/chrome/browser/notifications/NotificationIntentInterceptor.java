@@ -31,6 +31,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.base.SplitCompatIntentService;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.components.browser_ui.notifications.NotificationMetadata;
 import org.chromium.components.browser_ui.notifications.PendingIntentProvider;
 import org.chromium.ui.widget.Toast;
@@ -165,7 +166,7 @@ public class NotificationIntentInterceptor {
                 return;
             }
 
-            if (!ChromeFeatureList.sForceTranslucentNotificationTrampoline.isEnabled()
+            if (!ChromeFeatures.ForceTranslucentNotificationTrampoline.isEnabled()
                     && getApplicationContext().getApplicationInfo().targetSdkVersion
                             < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 handleNotificationIntent();
