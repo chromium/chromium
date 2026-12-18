@@ -131,6 +131,20 @@
 
 @end
 
+// Counts the user takeovers reported by the store.
+@interface FakeGeminiActorTaskStoreDelegate
+    : NSObject <GeminiActorTaskStoreDelegate>
+@property(nonatomic, assign) NSInteger takeoverStartCount;
+@end
+
+@implementation FakeGeminiActorTaskStoreDelegate
+
+- (void)actorTaskStoreDidStartUserTakeover:(GeminiActorTaskStore*)store {
+  ++_takeoverStartCount;
+}
+
+@end
+
 // Fake favicon data source for `ActorFormSuggestion` in store tests.
 @interface FakeStoreFaviconDataSource
     : NSObject <ActorFormSuggestionFaviconDataSource>
@@ -1590,8 +1604,12 @@ TEST_F(GeminiActorTaskStoreTest, ActionForReplacedInterventionIsIgnored) {
 // Tests that a takeover interrupt appends its message to the worklog, shows a
 // "Take over task" button in `kWaitingOnUser`, swaps to "Give back task" in
 // `kPausedByActor` when tapped, logs both taps as the user's responses, and
-// resumes the task with `kTakeoverCompleted`.
+// resumes the task with `kTakeoverCompleted`. The delegate is told once, when
+// the user takes over.
 TEST_F(GeminiActorTaskStoreTest, TakeoverInterruptAppendsMessageAndResumes) {
+  FakeGeminiActorTaskStoreDelegate* delegate =
+      [[FakeGeminiActorTaskStoreDelegate alloc] init];
+  store_.delegate = delegate;
   AttachAndRegister();
   base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
       result;
@@ -1619,8 +1637,10 @@ TEST_F(GeminiActorTaskStoreTest, TakeoverInterruptAppendsMessageAndResumes) {
       take_over_action.title,
       l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TAKE_OVER_TASK_BUTTON));
   const NSUInteger count_before_take_over = observer_.items.count;
+  EXPECT_EQ(delegate.takeoverStartCount, 0);
 
   [store_ resolveInterventionWithAction:take_over_action];
+  EXPECT_EQ(delegate.takeoverStartCount, 1);
   ASSERT_EQ(observer_.items.count, count_before_take_over + 1);
   EXPECT_EQ(observer_.items[count_before_take_over - 1], message);
   ExpectUserResponseItem(
@@ -1655,6 +1675,7 @@ TEST_F(GeminiActorTaskStoreTest, TakeoverInterruptAppendsMessageAndResumes) {
   ExpectUserResponseItem(
       observer_.items.lastObject,
       l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_GIVE_BACK_TASK_BUTTON));
+  EXPECT_EQ(delegate.takeoverStartCount, 1);
 
   ASSERT_TRUE(result.Get().has_value());
   EXPECT_EQ(result.Get().value().reply.response(),

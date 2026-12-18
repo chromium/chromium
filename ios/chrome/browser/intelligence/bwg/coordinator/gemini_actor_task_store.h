@@ -16,6 +16,18 @@ namespace actor {
 class ActorService;
 }  // namespace actor
 
+@class GeminiActorTaskStore;
+
+// Delegate notified of the user's decisions on the task that the surface
+// showing its worklog reacts to.
+@protocol GeminiActorTaskStoreDelegate <NSObject>
+
+// Called when the user takes over the task of `store`, to act on the page
+// themselves until they give the task back.
+- (void)actorTaskStoreDidStartUserTakeover:(GeminiActorTaskStore*)store;
+
+@end
+
 // Keeps the worklog of a Gemini actor task, built from `ActorService` updates
 // plus Gemini-specific steps, and handles the task's interventions.
 @interface GeminiActorTaskStore : NSObject <ActorTaskInterventionDelegate,
@@ -25,6 +37,9 @@ class ActorService;
 
 // ID of the observed task.
 @property(nonatomic, readonly) actor::ActorTaskId taskID;
+
+// Delegate notified of the user's decisions on the task.
+@property(nonatomic, weak) id<GeminiActorTaskStoreDelegate> delegate;
 
 // Designated initializer. Starts observing `taskID` updates on `actorService`
 // and handling its interventions; the worklog stays empty if they can't be

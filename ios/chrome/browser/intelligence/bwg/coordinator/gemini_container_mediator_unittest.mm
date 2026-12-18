@@ -97,6 +97,7 @@
 #import "url/gurl.h"
 
 @interface GeminiContainerMediator (Testing) <
+    GeminiActorTaskStoreDelegate,
     GeminiActorTaskStoreManagerObserver,
     IdentityManagerObserving,
     IncognitoStateObserver>
@@ -1708,6 +1709,35 @@ TEST_F(GeminiContainerMediatorTest, TestGeminiActuationTaskNotifiesDelegate) {
   [mediator_ actorTaskStoreManager:nil didDisconnectStore:store];
   EXPECT_TRUE(delegate.taskStopped);
   EXPECT_FALSE(delegate.actuationActiveOnStop);
+}
+
+// Tests that the container is minimized when the user takes over the actuation
+// task, so that they can act on the page, and not once the task stopped.
+TEST_F(GeminiContainerMediatorTest, TestUserTakeoverMinimizesContainer) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+
+  GeminiActorTaskStore* store =
+      [[GeminiActorTaskStore alloc] initWithTaskID:kTaskId
+                                      actorService:nullptr];
+  [mediator_ actorTaskStoreManager:nil didCreateStore:store];
+  EXPECT_EQ(store.delegate, mediator_);
+
+  OCMExpect([mock_container_handler_
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized]);
+  [mediator_ actorTaskStoreDidStartUserTakeover:store];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+
+  [mediator_ actorTaskStoreManager:nil didDisconnectStore:store];
+  [[mock_container_handler_ reject]
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized];
+  [mediator_ actorTaskStoreDidStartUserTakeover:store];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+  [mediator_ onFloatyDismiss];
 }
 
 // Tests that the input plate and header are hidden while a Gemini actuation

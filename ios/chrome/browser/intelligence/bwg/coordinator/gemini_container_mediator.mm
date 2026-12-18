@@ -91,7 +91,8 @@ using ios::provider::GeminiLocationPermissionState;
 using ios::provider::GeminiViewMode;
 using ios::provider::GeminiViewState;
 
-@interface GeminiContainerMediator () <GeminiActorTaskStoreManagerObserver,
+@interface GeminiContainerMediator () <GeminiActorTaskStoreDelegate,
+                                       GeminiActorTaskStoreManagerObserver,
                                        GeminiContainerUIStateManagerDelegate,
                                        IdentityManagerObserving,
                                        IncognitoStateObserver,
@@ -626,6 +627,18 @@ class GeminiContainerMediatorTabHelperObserver
   [self forceDismiss];
 }
 
+#pragma mark - GeminiActorTaskStoreDelegate
+
+- (void)actorTaskStoreDidStartUserTakeover:(GeminiActorTaskStore*)store {
+  if (!_stateManager.currentUIState.actuating) {
+    return;
+  }
+  // The user takes over to act on the page, which the container covers. Its
+  // minimized header still offers to give the task back.
+  [self.containerHandler
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMinimized];
+}
+
 #pragma mark - GeminiActorTaskStoreManagerObserver
 
 - (void)actorTaskStoreManager:(GeminiActorTaskStoreManager*)manager
@@ -633,6 +646,7 @@ class GeminiContainerMediatorTabHelperObserver
   // Actuation must be active before the worklog starts, otherwise its initial
   // height updates are ignored by `containerDidChangeActuationHeight:`.
   [self setActuationActive:YES];
+  store.delegate = self;
   [self.delegate geminiContainerMediator:self
       didStartActuationTaskWithDataSource:store
                             actionHandler:store];

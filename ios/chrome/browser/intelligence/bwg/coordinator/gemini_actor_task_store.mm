@@ -275,6 +275,15 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
                completionCallback:(ActorTakeoverCallback)completionCallback {
   CHECK(completionCallback);
   CHECK(!_pendingIntervention, base::NotFatalUntil::M165);
+  if (prompt) {
+    // Tells the delegate once the user accepted to take over.
+    __weak __typeof(self) weakSelf = self;
+    ProceduralBlock startCallback = prompt->start_callback();
+    prompt = actor::TakeoverPrompt(prompt->message(), ^{
+      startCallback();
+      [weakSelf didStartUserTakeover];
+    });
+  }
   [self startIntervention:[GeminiIntervention
                               takeoverWithPrompt:std::move(prompt)
                               completionCallback:completionCallback]];
@@ -422,6 +431,11 @@ bool IsDuplicateOfLastItem(ActuationWorklogItem* item,
   [self startIntervention:[GeminiIntervention answerWithMessage:message
                                                     placeholder:placeholder
                                                        callback:callback]];
+}
+
+// Tells the delegate that the user took over the task.
+- (void)didStartUserTakeover {
+  [self.delegate actorTaskStoreDidStartUserTakeover:self];
 }
 
 // Builds the state from the fields and sends it to the observers. Called once
