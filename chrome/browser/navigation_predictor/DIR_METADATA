@@ -1,6 +1,1 @@
-monorail: {
-  component: "Blink>Loader"
-}
-buganizer_public: {
-  component_id: 1456695
-}
+mixins: "//content/browser/preloading/COMMON_METADATA"
