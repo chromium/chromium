@@ -37,6 +37,7 @@
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/annotation/annotation.mojom-test-utils.h"
+#include "ui/base/base_window.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
 
@@ -89,13 +90,6 @@ DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kScrollToRequestReceived);
 bool kTestDisabledForVirtualMachineMac =
     (base::mac::MacOSMajorVersion() == 15) && base::mac::IsVirtualMachine();
 #endif  // BUILDFLAG(IS_MAC)
-
-constexpr char kActivateSurfaceIncompatibilityNotice[] =
-    "Programmatic window activation does not work on the Weston reference "
-    "implementation of Wayland used on Linux testbots. It also doesn't work "
-    "reliably on Linux in general. For this reason, some of these tests which "
-    "use ActivateSurface() (which is also called by FocusWebContents()) may be "
-    "skipped on machine configurations which do not reliably support them.";
 
 // A fake service that can be used for more fine-grained control and timing
 // around when selector matching completes.
@@ -194,6 +188,14 @@ class GlicAnnotationManagerUiTestBase : public GlicBrowserInteractiveTest {
     histogram_tester_ = std::make_unique<base::HistogramTester>();
     embedded_test_server()->ServeFilesFromSourceDirectory("content/test/data");
     GlicBrowserInteractiveTest::SetUpOnMainThread();
+    // Ignore macOS app-active and IsVisibleOnScreen checks which can be false
+    // under parallel browser_tests execution.
+    GlicFocusedBrowserManagerImpl::SetTestingModeForTesting(true);
+  }
+
+  void TearDownOnMainThread() override {
+    GlicFocusedBrowserManagerImpl::SetTestingModeForTesting(false);
+    GlicBrowserInteractiveTest::TearDownOnMainThread();
   }
 
   Host* GetGlicHost() {
@@ -762,34 +764,38 @@ class MAYBE_GlicAnnotationManagerWithFloatingWindowInLiveModeUiTest
   ~MAYBE_GlicAnnotationManagerWithFloatingWindowInLiveModeUiTest() override =
       default;
 
-  void SetUpOnMainThread() override {
-    MAYBE_GlicAnnotationManagerUiTest::SetUpOnMainThread();
-    // Ignore macOS app-active and IsVisibleOnScreen checks which can be false
-    // on Mac bots even when the Glic widget is active (b/585545082).
-    GlicFocusedBrowserManagerImpl::SetTestingModeForTesting(true);
+  MultiStep ActivateBrowserWindow() {
+    return Steps(
+        Do([this]() { GetBrowser()->GetWindow()->Activate(); }),
+        PollUntil([this]() { return GetBrowser()->GetWindow()->IsActive(); },
+                  "BrowserWindowActive"));
   }
 
-  void TearDownOnMainThread() override {
-    GlicFocusedBrowserManagerImpl::SetTestingModeForTesting(false);
-    MAYBE_GlicAnnotationManagerUiTest::TearDownOnMainThread();
+  MultiStep FocusGlicEmbedder() {
+    return Steps(Do([this]() {
+                   GlicUiEmbedder* embedder =
+                       GetOnlyGlicInstance()->GetActiveEmbedder();
+                   ASSERT_TRUE(embedder);
+                   embedder->Focus();
+                 }),
+                 PollUntil(
+                     [this]() {
+                       GlicUiEmbedder* embedder =
+                           GetOnlyGlicInstance()->GetActiveEmbedder();
+                       return embedder && embedder->HasFocus();
+                     },
+                     "GlicEmbedderFocused"));
   }
 
   MultiStep OpenGlicFloatingWindowInLiveMode(
       std::optional<ui::ElementIdentifier> web_contents_id = kActiveTabId) {
-    return Steps(
-#if BUILDFLAG(IS_MAC)
-        // On Mac, opening a floating window with activation independence does
-        // not activate the app, so activate the browser window first so the app
-        // and browser are active for GlicFocusedBrowserManagerImpl.
-        ActivateSurface(kBrowserViewElementId),
-#endif
-        OpenGlicFloatingWindow(), Do([&]() {
-          // This is to switch to using GlicFocusedTabManager (which is
-          // used by default with GlicMultiInstance disabled).
-          GetOnlyGlicInstance()->OnInteractionModeChange(
-              mojom::WebClientMode::kAudio);
-        }),
-        WaitUntilGlicFocusedTabIs(web_contents_id));
+    return Steps(ActivateBrowserWindow(), OpenGlicFloatingWindow(), Do([&]() {
+                   // This is to switch to using GlicFocusedTabManager (which is
+                   // used by default with GlicMultiInstance disabled).
+                   GetOnlyGlicInstance()->OnInteractionModeChange(
+                       mojom::WebClientMode::kAudio);
+                 }),
+                 WaitUntilGlicFocusedTabIs(web_contents_id));
   }
 };
 
@@ -969,14 +975,12 @@ IN_PROC_BROWSER_TEST_F(
   }
 #endif  // BUILDFLAG(IS_MAC)
   RunTestSequence(
-      SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
-                              kActivateSurfaceIncompatibilityNotice),
       InstrumentTab(kActiveTabId),
       NavigateWebContents(
           kActiveTabId,
           embedded_test_server()->GetURL("/scrollable_page_with_content.html")),
       OpenGlicFloatingWindowInLiveMode(), SetContextAccessIndicator(true),
-      GetPageContextFromFocusedTab(), FocusWebContents(kGlicContentsElementId),
+      GetPageContextFromFocusedTab(), FocusGlicEmbedder(),
       InsertFakeAnnotationService(),
       ScrollToAsyncWithDocumentId(ExactTextSelector("does not matter")),
       WaitForEvent(kBrowserViewElementId, kScrollToRequestReceived), Do([&]() {
@@ -984,7 +988,10 @@ IN_PROC_BROWSER_TEST_F(
             gfx::Rect(20, 20), blink::mojom::AttachmentResult::kSuccess);
       }),
       WaitForEvent(kBrowserViewElementId, kScrollStarted),
-      FocusWebContents(kActiveTabId), WaitUntilGlicFocusedTabIs(kActiveTabId),
+      ActivateBrowserWindow(), Do([this]() {
+        GetTabListInterface()->GetActiveTab()->GetContents()->Focus();
+      }),
+      WaitUntilGlicFocusedTabIs(kActiveTabId),
       Check([&]() { return fake_service()->HighlightIsActive(); },
             "Agent connection should still be alive."));
 }
