@@ -41,6 +41,7 @@
 #include "third_party/blink/public/platform/web_common.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_autofill_state.h"
+#include "third_party/blink/public/web/web_ax_enums.h"
 #include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_form_element.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
@@ -199,6 +200,11 @@ class BLINK_EXPORT WebFormControlElement : public WebElement {
   // Returns the ax node id of the form control element in the accessibility
   // tree. The ax node id is consistent across renderer and browser processes.
   int32_t GetAxId() const;
+
+  // Notifies accessibility of the autofill suggestion availability state for
+  // this form control element.
+  void SetAutofillSuggestionAvailability(
+      WebAXAutofillSuggestionAvailability availability);
 
   // If this element is a <textarea>, then returns a list with information (such
   // as typeface and glyphs) for the text inside. Otherwise returns

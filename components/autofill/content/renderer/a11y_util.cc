@@ -4,14 +4,14 @@
 
 #include "components/autofill/content/renderer/a11y_util.h"
 
-#include "base/check.h"
-#include "third_party/blink/public/web/web_ax_object.h"
+#include "base/notreached.h"
+#include "third_party/blink/public/web/web_ax_enums.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
 
 namespace autofill {
 
 void SetAutofillSuggestionAvailability(
-    const blink::WebFormControlElement& element,
+    blink::WebFormControlElement& element,
     mojom::AutofillSuggestionAvailability suggestion_availability) {
   auto to_blink_enum = [](mojom::AutofillSuggestionAvailability
                               suggestion_availability) {
@@ -26,8 +26,7 @@ void SetAutofillSuggestionAvailability(
     }
     NOTREACHED();
   };
-  CHECK(!element.IsNull());
-  blink::WebAXObject::SetAutofillSuggestionAvailability(
-      element, to_blink_enum(suggestion_availability));
+  element.SetAutofillSuggestionAvailability(
+      to_blink_enum(suggestion_availability));
 }
 }  // namespace autofill

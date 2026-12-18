@@ -35,6 +35,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
+#include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
@@ -281,6 +282,15 @@ WebFormElement WebFormControlElement::GetOwningFormForAutofill() const {
 
 int32_t WebFormControlElement::GetAxId() const {
   return ConstUnwrap<HTMLFormControlElement>()->GetAxId();
+}
+
+void WebFormControlElement::SetAutofillSuggestionAvailability(
+    WebAXAutofillSuggestionAvailability availability) {
+  CHECK(!IsNull());
+  HTMLFormControlElement* element = Unwrap<HTMLFormControlElement>();
+  if (auto* cache = element->GetDocument().ExistingAXObjectCache()) {
+    cache->SetAutofillSuggestionAvailability(*element, availability);
+  }
 }
 
 std::optional<WebFormControlElement::TextInfo>

@@ -13,7 +13,7 @@ namespace autofill {
 // Sets corresponding blink's AutofillSuggestionAvailability enum value on an
 // `element`.
 void SetAutofillSuggestionAvailability(
-    const blink::WebFormControlElement& element,
+    blink::WebFormControlElement& element,
     mojom::AutofillSuggestionAvailability suggestion_availability);
 
 }  // namespace autofill

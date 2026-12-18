@@ -519,7 +519,7 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
       AXID id) const;
   void SetAutofillSuggestionAvailability(
       const Node& node,
-      WebAXAutofillSuggestionAvailability suggestion_availability);
+      WebAXAutofillSuggestionAvailability suggestion_availability) override;
 
   // Plugin support. These could in (along with the tree source/serializer
   // fields) move to their own subclass of AXObject.

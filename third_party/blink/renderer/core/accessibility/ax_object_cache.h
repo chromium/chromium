@@ -30,6 +30,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/stack_allocated.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-blink-forward.h"
+#include "third_party/blink/public/web/web_ax_enums.h"
 #include "third_party/blink/renderer/core/accessibility/axid.h"
 #include "third_party/blink/renderer/core/accessibility/blink_ax_event_intent.h"
 #include "third_party/blink/renderer/core/core_export.h"
@@ -193,6 +194,10 @@ class CORE_EXPORT AXObjectCache : public GarbageCollected<AXObjectCache> {
   virtual void SetCanvasObjectBounds(HTMLCanvasElement*,
                                      Element*,
                                      const PhysicalRect&) = 0;
+
+  virtual void SetAutofillSuggestionAvailability(
+      const Node& node,
+      WebAXAutofillSuggestionAvailability suggestion_availability) = 0;
 
   virtual void InlineTextBoxesUpdated(LayoutObject*) = 0;
 
