@@ -234,6 +234,7 @@ blink::WebKeyboardEvent WebKeyboardEventBuilder::Build(gfx::NativeEvent event) {
   bool is_key_up = false;
   double time_stamp_seconds;
   ui::KeyboardCode key_code;
+  UIKeyboardHIDUsage native_key_code;
   NSString* key_characters;
   UIKeyModifierFlags flags;
 #if BUILDFLAG(IS_IOS_TVOS)
@@ -241,7 +242,8 @@ blink::WebKeyboardEvent WebKeyboardEventBuilder::Build(gfx::NativeEvent event) {
   CHECK(press);
 
   // KeyCode from UIPress is UIKeyboardHIDUsage. Convert it to ui::KeyboardCode.
-  key_code = ui::KeyboardCodeFromUIKeyCode(press.key.keyCode);
+  native_key_code = press.key.keyCode;
+  key_code = ui::KeyboardCodeFromUIKeyCode(native_key_code);
   dom_code = ui::DomCodeFromUIPress(press, key_code);
   is_key_up = press.phase == UIPressPhaseEnded;
   time_stamp_seconds = press.timestamp;
@@ -255,8 +257,10 @@ blink::WebKeyboardEvent WebKeyboardEventBuilder::Build(gfx::NativeEvent event) {
   dom_code = ui::DomCodeFromBEKeyEntry(entry);
   is_key_up = entry.state == BEKeyPressStateUp;
   time_stamp_seconds = entry.timestamp;
-  // the keyCode is the keyboard code in BEKeyEntry
-  key_code = static_cast<ui::KeyboardCode>(entry.key.keyCode);
+  // KeyCode from BEKeyEntry is UIKeyboardHIDUsage. Convert it to
+  // ui::KeyboardCode.
+  native_key_code = entry.key.keyCode;
+  key_code = ui::KeyboardCodeFromUIKeyCode(native_key_code);
   dom_key = ui::DomKeyFromBEKeyEntry(entry);
   key_characters = entry.key.characters;
   flags = entry.key.modifierFlags;
@@ -275,7 +279,7 @@ blink::WebKeyboardEvent WebKeyboardEventBuilder::Build(gfx::NativeEvent event) {
                                 ? key_code
                                 : ui::LocatedToNonLocatedKeyboardCode(key_code);
 
-  result.native_key_code = key_code;
+  result.native_key_code = static_cast<int>(native_key_code);
   result.dom_code = static_cast<int>(dom_code);
   result.dom_key = dom_key;
   NSString* text_str = FilterSpecialCharacter(key_characters);

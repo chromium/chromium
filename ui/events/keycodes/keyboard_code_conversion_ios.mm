@@ -19,6 +19,7 @@
 #include "base/strings/utf_string_conversion_utils.h"
 #include "base/third_party/icu/icu_utf.h"
 #include "build/build_config.h"
+#include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/keycode_converter.h"
 #include "ui/events/keycodes/keyboard_code_conversion.h"
 
@@ -41,64 +42,33 @@ bool IsDomKeyUnicodeCharacter(char32_t c) {
   return base::IsValidCodepoint(c) && !base::IsUnicodeControl(c);
 }
 
-DomKey DomKeyFromKeyCode(unsigned short key_code) {
-  static constexpr auto kMap = base::MakeFixedFlatMap<unsigned short, DomKey>({
-      {VKEY_RETURN, DomKey::ENTER},
-      {VKEY_TAB, DomKey::TAB},
-      {VKEY_BACK, DomKey::BACKSPACE},
-      {VKEY_ESCAPE, DomKey::ESCAPE},
-      {VKEY_LWIN, DomKey::META},
-      {VKEY_RWIN, DomKey::META},
-      {VKEY_LSHIFT, DomKey::SHIFT},
-      {VKEY_RSHIFT, DomKey::SHIFT},
-      {VKEY_CAPITAL, DomKey::CAPS_LOCK},
-      {VKEY_LMENU, DomKey::ALT},
-      {VKEY_RMENU, DomKey::ALT},
-      {VKEY_LCONTROL, DomKey::CONTROL},
-      {VKEY_RCONTROL, DomKey::CONTROL},
-      {VKEY_VOLUME_UP, DomKey::AUDIO_VOLUME_UP},
-      {VKEY_VOLUME_DOWN, DomKey::AUDIO_VOLUME_DOWN},
-      {VKEY_VOLUME_MUTE, DomKey::AUDIO_VOLUME_MUTE},
-      {VKEY_F1, DomKey::F1},
-      {VKEY_F2, DomKey::F2},
-      {VKEY_F3, DomKey::F3},
-      {VKEY_F4, DomKey::F4},
-      {VKEY_F5, DomKey::F5},
-      {VKEY_F6, DomKey::F6},
-      {VKEY_F7, DomKey::F7},
-      {VKEY_F8, DomKey::F8},
-      {VKEY_F9, DomKey::F9},
-      {VKEY_F10, DomKey::F10},
-      {VKEY_F11, DomKey::F11},
-      {VKEY_F12, DomKey::F12},
-      {VKEY_F13, DomKey::F13},
-      {VKEY_F14, DomKey::F14},
-      {VKEY_F15, DomKey::F15},
-      {VKEY_F16, DomKey::F16},
-      {VKEY_F17, DomKey::F17},
-      {VKEY_F18, DomKey::F18},
-      {VKEY_F19, DomKey::F19},
-      {VKEY_F20, DomKey::F20},
-      {VKEY_HELP, DomKey::HELP},
-      {VKEY_HOME, DomKey::HOME},
-      {VKEY_PRIOR, DomKey::PAGE_UP},
-      {VKEY_DELETE, DomKey::DEL},
-      {VKEY_END, DomKey::END},
-      {VKEY_NEXT, DomKey::PAGE_DOWN},
-      {VKEY_LEFT, DomKey::ARROW_LEFT},
-      {VKEY_RIGHT, DomKey::ARROW_RIGHT},
-      {VKEY_DOWN, DomKey::ARROW_DOWN},
-      {VKEY_UP, DomKey::ARROW_UP},
-      {VKEY_APPS, DomKey::CONTEXT_MENU},
-      {VKEY_DBE_SBCSCHAR, DomKey::EISU},
-      {VKEY_KANJI, DomKey::KANJI_MODE},
-  });
-
-  auto it = kMap.find(key_code);
-  if (it != kMap.end()) {
-    return it->second;
+DomCode DomCodeFromUIKeyCode(UIKeyboardHIDUsage key_code) {
+  switch (key_code) {
+    case UIKeyboardHIDUsageKeyboardReturn:
+      // USB HID usage 0x07009E (Keyboard Return) is not in dom_code_data.inc.
+      return DomCode::ENTER;
+    case UIKeyboardHIDUsageKeyboardNonUSPound:
+      // W3C UI Events merges USB HID usage 0x070032 (Non-US # and ~) into
+      // Backslash (0x070031), so it is omitted from dom_code_data.inc.
+      return DomCode::BACKSLASH;
+    default:
+      break;
   }
+  const CFIndex usage = static_cast<CFIndex>(key_code);
+  if (usage <= 0 || usage > 0xFFFF) {
+    return DomCode::NONE;
+  }
+  constexpr uint32_t kUsbHidKeyboardPage = 0x070000;
+  return KeycodeConverter::UsbKeycodeToDomCode(kUsbHidKeyboardPage |
+                                               static_cast<uint32_t>(usage));
+}
 
+DomKey DomKeyFromDomCode(DomCode dom_code) {
+  DomKey dom_key = DomKey::NONE;
+  KeyboardCode unused_key_code = VKEY_UNKNOWN;
+  if (DomCodeToNonPrintableDomKey(dom_code, &dom_key, &unused_key_code)) {
+    return dom_key;
+  }
   return DomKey::NONE;
 }
 
@@ -212,57 +182,11 @@ char32_t ReadLastUnicodeCharacter(NSString* characters) {
 
 }  // namespace
 
-#if BUILDFLAG(IS_IOS_TVOS)
 KeyboardCode KeyboardCodeFromUIKeyCode(UIKeyboardHIDUsage key_code) {
-  // Refer to:
-  // https://developer.apple.com/documentation/uikit/uikeyboardhidusage?language=objc
-  static constexpr auto kMap =
-      base::MakeFixedFlatMap<UIKeyboardHIDUsage, KeyboardCode>(
-          {{UIKeyboardHIDUsageKeyboardLeftArrow, KeyboardCode::VKEY_LEFT},
-           {UIKeyboardHIDUsageKeyboardRightArrow, KeyboardCode::VKEY_RIGHT},
-           {UIKeyboardHIDUsageKeyboardUpArrow, KeyboardCode::VKEY_UP},
-           {UIKeyboardHIDUsageKeyboardDownArrow, KeyboardCode::VKEY_DOWN},
-           {UIKeyboardHIDUsageKeyboardHome, KeyboardCode::VKEY_HOME},
-           {UIKeyboardHIDUsageKeyboardEnd, KeyboardCode::VKEY_END},
-           {UIKeyboardHIDUsageKeyboardDeleteForward, KeyboardCode::VKEY_DELETE},
-           {UIKeyboardHIDUsageKeyboardDeleteOrBackspace,
-            KeyboardCode::VKEY_BACK},
-           {UIKeyboardHIDUsageKeyboardEscape, KeyboardCode::VKEY_ESCAPE},
-           {UIKeyboardHIDUsageKeyboardInsert, KeyboardCode::VKEY_INSERT},
-           {UIKeyboardHIDUsageKeyboardReturn, KeyboardCode::VKEY_RETURN},
-           {UIKeyboardHIDUsageKeyboardReturnOrEnter, KeyboardCode::VKEY_RETURN},
-           {UIKeyboardHIDUsageKeyboardTab, KeyboardCode::VKEY_TAB},
-           {UIKeyboardHIDUsageKeyboardF1, KeyboardCode::VKEY_F1},
-           {UIKeyboardHIDUsageKeyboardF2, KeyboardCode::VKEY_F2},
-           {UIKeyboardHIDUsageKeyboardF3, KeyboardCode::VKEY_F3},
-           {UIKeyboardHIDUsageKeyboardF4, KeyboardCode::VKEY_F4},
-           {UIKeyboardHIDUsageKeyboardF5, KeyboardCode::VKEY_F5},
-           {UIKeyboardHIDUsageKeyboardF6, KeyboardCode::VKEY_F6},
-           {UIKeyboardHIDUsageKeyboardF7, KeyboardCode::VKEY_F7},
-           {UIKeyboardHIDUsageKeyboardF8, KeyboardCode::VKEY_F8},
-           {UIKeyboardHIDUsageKeyboardF9, KeyboardCode::VKEY_F9},
-           {UIKeyboardHIDUsageKeyboardF10, KeyboardCode::VKEY_F10},
-           {UIKeyboardHIDUsageKeyboardF11, KeyboardCode::VKEY_F11},
-           {UIKeyboardHIDUsageKeyboardF12, KeyboardCode::VKEY_F12},
-           {UIKeyboardHIDUsageKeyboardF13, KeyboardCode::VKEY_F13},
-           {UIKeyboardHIDUsageKeyboardF14, KeyboardCode::VKEY_F14},
-           {UIKeyboardHIDUsageKeyboardF15, KeyboardCode::VKEY_F15},
-           {UIKeyboardHIDUsageKeyboardF16, KeyboardCode::VKEY_F16},
-           {UIKeyboardHIDUsageKeyboardF17, KeyboardCode::VKEY_F17},
-           {UIKeyboardHIDUsageKeyboardF18, KeyboardCode::VKEY_F18},
-           {UIKeyboardHIDUsageKeyboardF19, KeyboardCode::VKEY_F19},
-           {UIKeyboardHIDUsageKeyboardF20, KeyboardCode::VKEY_F20},
-           {UIKeyboardHIDUsageKeyboardF21, KeyboardCode::VKEY_F21},
-           {UIKeyboardHIDUsageKeyboardF22, KeyboardCode::VKEY_F22},
-           {UIKeyboardHIDUsageKeyboardF23, KeyboardCode::VKEY_F23},
-           {UIKeyboardHIDUsageKeyboardF24, KeyboardCode::VKEY_F24}});
-
-  auto it = kMap.find(key_code);
-  if (it != kMap.end()) {
-    return it->second;
-  }
-  return KeyboardCode::VKEY_UNKNOWN;
+  return DomCodeToUsLayoutKeyboardCode(DomCodeFromUIKeyCode(key_code));
 }
+
+#if BUILDFLAG(IS_IOS_TVOS)
 
 DomCode DomCodeFromUIPress(UIPress* press, KeyboardCode key_code) {
   // TODO(https://crbug.com/391914246): Fix the assumption of the keyboard
@@ -291,7 +215,8 @@ DomKey DomKeyFromKeyboardCode(UIPress* press, KeyboardCode key_code) {
     return DomKeyFromNsCharCode(character);
   }
   // Map non-character keys based on the physical key identifier.
-  return DomKeyFromKeyCode(key_code);
+  return DomKeyFromDomCode(press.key ? DomCodeFromUIKeyCode(press.key.keyCode)
+                                     : UsLayoutKeyboardCodeToDomCode(key_code));
 }
 #else
 DomCode DomCodeFromBEKeyEntry(BEKeyEntry* entry) {
@@ -315,7 +240,7 @@ DomKey DomKeyFromBEKeyEntry(BEKeyEntry* entry) {
     return DomKeyFromNsCharCode(character);
   }
   // Map non-character keys based on the physical key identifier.
-  return DomKeyFromKeyCode(entry.key.keyCode);
+  return DomKeyFromDomCode(DomCodeFromUIKeyCode(entry.key.keyCode));
 }
 #endif  // BUILDFLAG(IS_IOS_TVOS)
 

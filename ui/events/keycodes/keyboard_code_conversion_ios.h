@@ -5,13 +5,14 @@
 #ifndef UI_EVENTS_KEYCODES_KEYBOARD_CODE_CONVERSION_IOS_H_
 #define UI_EVENTS_KEYCODES_KEYBOARD_CODE_CONVERSION_IOS_H_
 
+#import <UIKit/UIKit.h>
+
+#include "build/build_config.h"
 #include "ui/events/events_base_export.h"
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/keyboard_codes_posix.h"
 
-#if BUILDFLAG(IS_IOS_TVOS)
-#import <UIKit/UIKit.h>
-#else
+#if !BUILDFLAG(IS_IOS_TVOS)
 @class BEKeyEntry;
 #endif
 
@@ -19,10 +20,10 @@ namespace ui {
 
 enum class DomCode : uint32_t;
 
-#if BUILDFLAG(IS_IOS_TVOS)
-
 EVENTS_BASE_EXPORT KeyboardCode
 KeyboardCodeFromUIKeyCode(UIKeyboardHIDUsage key_code);
+
+#if BUILDFLAG(IS_IOS_TVOS)
 
 EVENTS_BASE_EXPORT DomKey DomKeyFromKeyboardCode(UIPress* press,
                                                  KeyboardCode key_code);
