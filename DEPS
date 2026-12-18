@@ -3111,7 +3111,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/google/snappy.git' + '@' + '9c28114a38866f6deeaa826db918293bc28ae410',
 
   'src/third_party/sqlite/src':
-    Var('chromium_git') + '/chromium/deps/sqlite.git' + '@' + '6264c87d086bc2db4ed707726915c81e76e36f44',
+    Var('chromium_git') + '/chromium/deps/sqlite.git' + '@' + '9c7f37598e7a8bb09f9174756ee40b69c7a1557a',
 
   'src/third_party/sqlite4java/cipd': {
       'packages': [
