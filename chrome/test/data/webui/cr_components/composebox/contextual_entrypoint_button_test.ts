@@ -11,6 +11,7 @@ import {MojoPluralStringProxy} from 'chrome://resources/cr_components/search/moj
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {FakeMediaQueryList} from 'chrome://webui-test/fake_media_query_list.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {TestPluralStringProxy} from 'chrome://webui-test/test_plural_string_proxy.js';
 import {$$, eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -49,33 +50,7 @@ suite('ContextualEntrypointButton', () => {
   });
 
   test('hides description when window is narrow', async () => {
-    class MockMediaQueryList extends EventTarget implements MediaQueryList {
-      matches: boolean = false;
-      media: string = '(width <= 264px)';
-      onchange = null;
-
-      addListener(
-          callback: ((this: MediaQueryList, ev: MediaQueryListEvent) => any)|
-          null): void {
-        this.addEventListener('change', callback as EventListener);
-      }
-
-      removeListener(
-          callback: ((this: MediaQueryList, ev: MediaQueryListEvent) => any)|
-          null): void {
-        this.removeEventListener('change', callback as EventListener);
-      }
-
-      // Custom helper to simulate the browser window resizing.
-      simulateResize(matches: boolean) {
-        this.matches = matches;
-        const event = new Event('change') as Event & {matches: boolean};
-        event.matches = matches;
-        this.dispatchEvent(event);
-      }
-    }
-
-    const mockMql = new MockMediaQueryList();
+    const mockMql = new FakeMediaQueryList('(width <= 264px)');
 
     const windowProxy = TestMock.fromClass(WindowProxy);
     windowProxy.setResultMapperFor('matchMedia', (query: string) => {
@@ -96,7 +71,7 @@ suite('ContextualEntrypointButton', () => {
     assertTrue(!!description);
 
     // Act: Simulate the window becoming narrow by firing the change event.
-    mockMql.simulateResize(true);
+    mockMql.matches = true;
     await microtasksFinished();
 
     // Assert narrow state.

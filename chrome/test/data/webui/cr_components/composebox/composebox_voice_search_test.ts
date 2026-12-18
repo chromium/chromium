@@ -8,7 +8,7 @@ import 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 
 import {PageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
-import type {ComposeboxVoiceSearchElement} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
+import type {ComposeboxVoiceSearchElement, VoicePermissionPromptState} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 import {VoiceSearchAction, VoiceSearchError} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 import {WindowProxy} from 'chrome://resources/cr_components/composebox/window_proxy.js';
 import {AudioProcessor} from 'chrome://resources/cr_components/search/audio_processor.service.js';
@@ -723,8 +723,8 @@ suite('ComposeboxVoiceSearch', () => {
                         .classList.contains('has-error'));
 
         // Trigger other error (like `audio-capture`).
-        mockSpeechRecognition.onerror!
-            ({error: 'audio-capture'} as any);
+        mockSpeechRecognition.onerror!(new SpeechRecognitionErrorEvent(
+            'error', {message: '', error: 'audio-capture'}));
         await microtasksFinished();
 
         // Verify `tryAgainLink` is hidden and `details` link is visible.
@@ -1138,13 +1138,9 @@ suite('ComposeboxVoiceSearch', () => {
             });
 
         // Track voice-permission-changed events fired on voiceSearchElement.
-        let voicePermissionEventFired = false;
-        let voicePermissionEventDetail: any = null;
-        voiceSearchElement.addEventListener(
-            'voice-permission-changed', (e: Event) => {
-              voicePermissionEventFired = true;
-              voicePermissionEventDetail = (e as CustomEvent).detail;
-            });
+        const voicePermissionEventPromise =
+            eventToPromise<CustomEvent<VoicePermissionPromptState>>(
+                'voice-permission-changed', voiceSearchElement);
 
         // Grab and execute the setTimeout callback to attach listeners.
         // It is the second setTimeout call after clicking (index 1, ID 2).
@@ -1163,8 +1159,8 @@ suite('ComposeboxVoiceSearch', () => {
 
         // Verify: it scheduled the stop callback (delay 100).
         const setTimeoutCallsAfterBlur = windowProxy.getArgs('setTimeout');
-        const blurTimerCallIndex =
-            setTimeoutCallsAfterBlur.findIndex((args: any) => args[1] === 100);
+        const blurTimerCallIndex = setTimeoutCallsAfterBlur.findIndex(
+            (args: [() => void, number]) => args[1] === 100);
         assertTrue(blurTimerCallIndex !== -1, 'Should schedule blur timeout');
         const blurTimerId = blurTimerCallIndex + 1;
 
@@ -1193,10 +1189,10 @@ suite('ComposeboxVoiceSearch', () => {
             clearedIds.includes(idleTimerId), 'Should clear speech idle timer');
 
         // Verify: voice-permission-changed event was fired.
-        assertTrue(voicePermissionEventFired);
-        assertTrue(voicePermissionEventDetail.isOpened);
-        assertEquals(0, voicePermissionEventDetail.width);
-        assertEquals(0, voicePermissionEventDetail.height);
+        const voicePermissionEvent = await voicePermissionEventPromise;
+        assertTrue(voicePermissionEvent.detail.isOpened);
+        assertEquals(0, voicePermissionEvent.detail.width);
+        assertEquals(0, voicePermissionEvent.detail.height);
 
         // Verify: resize was NOT fired to the parent.
         assertFalse(
@@ -1233,8 +1229,8 @@ suite('ComposeboxVoiceSearch', () => {
 
         // Retrieve scheduled blur timeout and trigger it.
         const setTimeoutCallsFinal = windowProxy.getArgs('setTimeout');
-        const finalBlurTimeoutCall =
-            setTimeoutCallsFinal.reverse().find((args: any) => args[1] === 100);
+        const finalBlurTimeoutCall = setTimeoutCallsFinal.reverse().find(
+            (args: [() => void, number]) => args[1] === 100);
         assertTrue(!!finalBlurTimeoutCall, 'Should schedule blur timeout');
         const blurCallback = finalBlurTimeoutCall[0];
         blurCallback();
@@ -1420,11 +1416,9 @@ suite('ComposeboxVoiceSearch', () => {
         // Initially permission prompt is not open.
         assertFalse(voiceSearchElement.isPermissionPromptOpen);
 
-        let permissionEventDetail: any = null;
-        voiceSearchElement.addEventListener(
-            'voice-permission-changed', (e: Event) => {
-              permissionEventDetail = (e as CustomEvent).detail;
-            });
+        const permissionEventPromise =
+            eventToPromise<CustomEvent<VoicePermissionPromptState>>(
+                'voice-permission-changed', voiceSearchElement);
 
         // Fire `onPermissionPromptChanged(true, promptSize)`.
         const searchboxCallbackRouterRemote =
@@ -1437,10 +1431,10 @@ suite('ComposeboxVoiceSearch', () => {
 
         // Verify state, event, and textarea placeholder.
         assertTrue(voiceSearchElement.isPermissionPromptOpen);
-        assertTrue(!!permissionEventDetail);
-        assertTrue(permissionEventDetail.isOpened);
-        assertEquals(100, permissionEventDetail.width);
-        assertEquals(200, permissionEventDetail.height);
+        const permissionEvent = await permissionEventPromise;
+        assertTrue(permissionEvent.detail.isOpened);
+        assertEquals(100, permissionEvent.detail.width);
+        assertEquals(200, permissionEvent.detail.height);
 
         const inputDiv =
             voiceSearchElement.shadowRoot.querySelector<HTMLElement>('#input');
@@ -1479,7 +1473,7 @@ suite('ComposeboxVoiceSearch', () => {
         // Grab and execute the listener registration timeout callback.
         const setTimeoutCalls = windowProxy.getArgs('setTimeout');
         const listenersCallback =
-            setTimeoutCalls.find((call: any) => call[1] === 0);
+            setTimeoutCalls.find((call: [() => void, number]) => call[1] === 0);
         assertTrue(
             !!listenersCallback, 'Listeners callback should be scheduled');
         listenersCallback[0]();
@@ -1508,7 +1502,7 @@ suite('ComposeboxVoiceSearch', () => {
     // Grab and execute the listener registration timeout callback.
     const setTimeoutCalls = windowProxy.getArgs('setTimeout');
     const listenersCallback =
-        setTimeoutCalls.find((call: any) => call[1] === 0);
+        setTimeoutCalls.find((call: [() => void, number]) => call[1] === 0);
     assertTrue(!!listenersCallback, 'Listeners callback should be scheduled');
     listenersCallback[0]();
     await microtasksFinished();
@@ -1523,8 +1517,8 @@ suite('ComposeboxVoiceSearch', () => {
 
     // Verify no timeout was scheduled for closing voice search.
     const setTimeoutCallsAfterBlur = windowProxy.getArgs('setTimeout');
-    const blurTimeoutCall =
-        setTimeoutCallsAfterBlur.find((call: any) => call[1] === 100);
+    const blurTimeoutCall = setTimeoutCallsAfterBlur.find(
+        (call: [() => void, number]) => call[1] === 100);
     assertFalse(!!blurTimeoutCall, 'No blur timeout should be scheduled');
   });
 
@@ -1537,7 +1531,7 @@ suite('ComposeboxVoiceSearch', () => {
         // Grab and execute the listener registration timeout callback.
         const setTimeoutCalls = windowProxy.getArgs('setTimeout');
         const listenersCallback =
-            setTimeoutCalls.find((call: any) => call[1] === 0);
+            setTimeoutCalls.find((call: [() => void, number]) => call[1] === 0);
         assertTrue(
             !!listenersCallback, 'Listeners callback should be scheduled');
         listenersCallback[0]();
@@ -1554,8 +1548,8 @@ suite('ComposeboxVoiceSearch', () => {
 
         // Verify a 100ms timeout was scheduled.
         const setTimeoutCallsAfterBlur = windowProxy.getArgs('setTimeout');
-        const blurTimeoutCall =
-            setTimeoutCallsAfterBlur.find((call: any) => call[1] === 100);
+        const blurTimeoutCall = setTimeoutCallsAfterBlur.find(
+            (call: [() => void, number]) => call[1] === 100);
         assertTrue(!!blurTimeoutCall, 'Blur timeout should be scheduled');
 
         // Case: Permission prompt is opened before timeout fires.

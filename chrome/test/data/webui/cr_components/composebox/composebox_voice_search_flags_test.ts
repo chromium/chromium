@@ -463,9 +463,9 @@ suite('ComposeboxVoiceSearchFlags', () => {
         let finalResultFired = false;
         let submittedResult = '';
         voiceSearchElement.addEventListener(
-            'voice-search-final-result', (e: any) => {
+            'voice-search-final-result', (e: Event) => {
               finalResultFired = true;
-              submittedResult = e.detail;
+              submittedResult = (e as CustomEvent<string>).detail;
             });
 
         // Construct a long string exceeding the set 120 character limit.

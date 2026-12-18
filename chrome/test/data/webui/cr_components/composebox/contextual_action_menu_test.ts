@@ -6,12 +6,13 @@ import 'chrome://webui-test/strings.m.js';
 import 'chrome://resources/cr_components/composebox/contextual_action_menu.js';
 import 'chrome://resources/cr_components/composebox/composebox_favicon_group.js';
 
-import {SingleTabMenuItemAction, SingleTabType, SmartTabSharingSurface} from 'chrome://resources/cr_components/composebox/common.js';
+import {SingleTabMenuItemAction, SingleTabType, SmartTabSharingSurface, TabPickerSurface} from 'chrome://resources/cr_components/composebox/common.js';
 import type {ComposeboxFaviconGroupElement} from 'chrome://resources/cr_components/composebox/composebox_favicon_group.js';
 import type {ContextualActionMenuElement} from 'chrome://resources/cr_components/composebox/contextual_action_menu.js';
 import {DEFAULT_FLYOUT_WIDTH_PX, DEFAULT_MAX_MENU_HEIGHT_PX, MIN_MENU_HEIGHT_PX, SHARE_TABS_FLYOUT_GAP_PX, SHARE_TABS_FLYOUT_MAX_HEIGHT_PX, VIEWPORT_BUFFER_PX} from 'chrome://resources/cr_components/composebox/contextual_action_menu.js';
 import {MojoPluralStringProxy} from 'chrome://resources/cr_components/search/mojo_plural_string_proxy.js';
 import {AnchorAlignment} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import type {ShowAtConfig} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrIconsetElement} from 'chrome://resources/cr_elements/cr_icon/cr_iconset.js';
 import {IconsetMap} from 'chrome://resources/cr_elements/cr_icon/iconset_map.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -3429,8 +3430,8 @@ suite('ContextualActionMenu', () => {
 
   suite('Positioning', () => {
     let anchor: HTMLButtonElement;
-    let showAtCalls: any[] = [];
-    let originalShowAt: any;
+    let showAtCalls: Array<ShowAtConfig|undefined> = [];
+    let originalShowAt: typeof actionMenu.$.menu.showAt;
 
     setup(() => {
       anchor = document.createElement('button');
@@ -3438,10 +3439,11 @@ suite('ContextualActionMenu', () => {
 
       showAtCalls = [];
       originalShowAt = actionMenu.$.menu.showAt.bind(actionMenu.$.menu);
-      actionMenu.$.menu.showAt = (_anchor: HTMLElement, options?: any) => {
-        showAtCalls.push(options);
-        originalShowAt(_anchor, options);
-      };
+      actionMenu.$.menu.showAt =
+          (_anchor: HTMLElement, options?: ShowAtConfig) => {
+            showAtCalls.push(options);
+            originalShowAt(_anchor, options);
+          };
     });
 
     teardown(() => {
@@ -3476,7 +3478,7 @@ suite('ContextualActionMenu', () => {
       // showAt is called twice: once for natural measurement, once for finalized positioning.
       assertEquals(2, showAtCalls.length);
       // The second call is the final positioning alignment.
-      assertEquals(AnchorAlignment.AFTER_END, showAtCalls[1].anchorAlignmentY);
+      assertEquals(AnchorAlignment.AFTER_END, showAtCalls[1]!.anchorAlignmentY);
     });
 
     test('Renders underneath the button when in zero state', async () => {
@@ -3544,7 +3546,7 @@ suite('ContextualActionMenu', () => {
 
       assertEquals(2, showAtCalls.length);
       assertEquals(
-          AnchorAlignment.BEFORE_START, showAtCalls[1].anchorAlignmentY);
+          AnchorAlignment.BEFORE_START, showAtCalls[1]!.anchorAlignmentY);
     });
 
     test('Reposition is no-op while closed', () => {
@@ -3579,7 +3581,7 @@ suite('ContextualActionMenu', () => {
           await microtasksFinished();
           assertEquals(2, showAtCalls.length);
           assertEquals(
-              AnchorAlignment.BEFORE_START, showAtCalls[1].anchorAlignmentY);
+              AnchorAlignment.BEFORE_START, showAtCalls[1]!.anchorAlignmentY);
 
           Object.defineProperty(window, 'innerHeight', {
             value: 800,
@@ -3590,7 +3592,7 @@ suite('ContextualActionMenu', () => {
 
           assertEquals(4, showAtCalls.length);
           assertEquals(
-              AnchorAlignment.AFTER_END, showAtCalls[3].anchorAlignmentY);
+              AnchorAlignment.AFTER_END, showAtCalls[3]!.anchorAlignmentY);
         });
 
     test(
@@ -3627,9 +3629,9 @@ suite('ContextualActionMenu', () => {
 
           assertEquals(2, showAtCalls.length);
           assertEquals(
-              AnchorAlignment.AFTER_END, showAtCalls[1].anchorAlignmentX);
+              AnchorAlignment.AFTER_END, showAtCalls[1]!.anchorAlignmentX);
           assertEquals(
-              AnchorAlignment.AFTER_START, showAtCalls[1].anchorAlignmentY);
+              AnchorAlignment.AFTER_START, showAtCalls[1]!.anchorAlignmentY);
         });
 
     test(
@@ -3666,9 +3668,9 @@ suite('ContextualActionMenu', () => {
 
           assertEquals(2, showAtCalls.length);
           assertEquals(
-              AnchorAlignment.AFTER_END, showAtCalls[1].anchorAlignmentX);
+              AnchorAlignment.AFTER_END, showAtCalls[1]!.anchorAlignmentX);
           assertEquals(
-              AnchorAlignment.AFTER_START, showAtCalls[1].anchorAlignmentY);
+              AnchorAlignment.AFTER_START, showAtCalls[1]!.anchorAlignmentY);
         });
 
     test(
@@ -3721,11 +3723,11 @@ suite('ContextualActionMenu', () => {
 
           assertEquals(2, showAtCalls.length);
           assertEquals(
-              AnchorAlignment.AFTER_END, showAtCalls[1].anchorAlignmentX);
+              AnchorAlignment.AFTER_END, showAtCalls[1]!.anchorAlignmentX);
           assertEquals(
-              AnchorAlignment.AFTER_START, showAtCalls[1].anchorAlignmentY);
-          assertEquals(100, showAtCalls[1].left);
-          assertEquals(30, showAtCalls[1].width);
+              AnchorAlignment.AFTER_START, showAtCalls[1]!.anchorAlignmentY);
+          assertEquals(100, showAtCalls[1]!.left);
+          assertEquals(30, showAtCalls[1]!.width);
 
           mockIcon.remove();
         });
@@ -3785,9 +3787,9 @@ suite('ContextualActionMenu', () => {
 
           assertEquals(2, showAtCalls.length);
           assertEquals(
-              AnchorAlignment.AFTER_START, showAtCalls[1].anchorAlignmentX);
+              AnchorAlignment.AFTER_START, showAtCalls[1]!.anchorAlignmentX);
           assertEquals(
-              AnchorAlignment.AFTER_END, showAtCalls[1].anchorAlignmentY);
+              AnchorAlignment.AFTER_END, showAtCalls[1]!.anchorAlignmentY);
         });
 
     test('Does not overlap the button when anchoring from above',
@@ -3953,7 +3955,10 @@ suite('ContextualActionMenu', () => {
 
           actionMenu.showAt(anchor);
           await microtasksFinished();
-          assertEquals(AnchorAlignment.AFTER_END, showAtCalls[showAtCalls.length - 1].anchorAlignmentY);
+          assertTrue(showAtCalls.length > 0);
+          assertEquals(
+              AnchorAlignment.AFTER_END,
+              showAtCalls[showAtCalls.length - 1]!.anchorAlignmentY);
           assertEquals('284px', actionMenu.$.menu.style.getPropertyValue('--contextual-menu-max-height'));
 
           // 2. Above position (spaceAbove = 200 >= 136, spaceBelow = 300 - 250 = 50 < 136)
@@ -3973,7 +3978,10 @@ suite('ContextualActionMenu', () => {
 
           actionMenu.showAt(anchor);
           await microtasksFinished();
-          assertEquals(AnchorAlignment.BEFORE_START, showAtCalls[showAtCalls.length - 1].anchorAlignmentY);
+          assertTrue(showAtCalls.length > 0);
+          assertEquals(
+              AnchorAlignment.BEFORE_START,
+              showAtCalls[showAtCalls.length - 1]!.anchorAlignmentY);
           assertEquals('184px', actionMenu.$.menu.style.getPropertyValue('--contextual-menu-max-height'));
 
           // 3. Right position (spaceAbove = 100 < 136, spaceBelow = 100 < 136, right vertical = 250 - 32 >= 120)
@@ -3993,8 +4001,13 @@ suite('ContextualActionMenu', () => {
 
           actionMenu.showAt(anchor);
           await microtasksFinished();
-          assertEquals(AnchorAlignment.AFTER_END, showAtCalls[showAtCalls.length - 1].anchorAlignmentX);
-          assertEquals(AnchorAlignment.AFTER_START, showAtCalls[showAtCalls.length - 1].anchorAlignmentY);
+          assertTrue(showAtCalls.length > 0);
+          assertEquals(
+              AnchorAlignment.AFTER_END,
+              showAtCalls[showAtCalls.length - 1]!.anchorAlignmentX);
+          assertEquals(
+              AnchorAlignment.AFTER_START,
+              showAtCalls[showAtCalls.length - 1]!.anchorAlignmentY);
           assertEquals('', actionMenu.$.menu.style.getPropertyValue('--contextual-menu-max-height'));
         });
 
@@ -4045,9 +4058,9 @@ suite('ContextualActionMenu', () => {
           // Assert: It should be positioned below (since 100 + 16 < 270).
           assertEquals(2, showAtCalls.length);
           assertEquals(
-              AnchorAlignment.AFTER_END, showAtCalls[1].anchorAlignmentY);
+              AnchorAlignment.AFTER_END, showAtCalls[1]!.anchorAlignmentY);
           assertEquals(
-              AnchorAlignment.AFTER_START, showAtCalls[1].anchorAlignmentX);
+              AnchorAlignment.AFTER_START, showAtCalls[1]!.anchorAlignmentX);
 
           // Simulate suggestions loading.
           // Mock large scrollHeight and offsetHeight for populated menu.
@@ -4071,9 +4084,9 @@ suite('ContextualActionMenu', () => {
           // It should now anchor right because 400 + 16 > 270 (below) and 400 +
           // 16 > 300 (above).
           assertEquals(
-              AnchorAlignment.AFTER_END, showAtCalls[3].anchorAlignmentX);
+              AnchorAlignment.AFTER_END, showAtCalls[3]!.anchorAlignmentX);
           assertEquals(
-              AnchorAlignment.AFTER_START, showAtCalls[3].anchorAlignmentY);
+              AnchorAlignment.AFTER_START, showAtCalls[3]!.anchorAlignmentY);
 
           // Verify actual position (shifted up to fit in viewport).
           const dialog = actionMenu.$.menu.getDialog();
@@ -4898,34 +4911,10 @@ suite('ContextualActionMenu', () => {
   });
 
   suite('SmartTabSharingMetrics', () => {
-    let originalRecordEnumerationValue: any;
-    let recordedMetrics:
-        Array<{metricName: string, value: number, enumSize: number}> = [];
-
-    suiteSetup(() => {
-      (window as any).chrome = (window as any).chrome || {};
-      (window as any).chrome.histograms =
-          (window as any).chrome.histograms || {};
-      originalRecordEnumerationValue =
-          (window as any).chrome.histograms.recordEnumerationValue;
-      (window as any).chrome.histograms.recordEnumerationValue =
-          (metricName: string, value: number, enumSize: number) => {
-            recordedMetrics.push({metricName, value, enumSize});
-            if (originalRecordEnumerationValue) {
-              originalRecordEnumerationValue(metricName, value, enumSize);
-            }
-          };
-    });
-
-    suiteTeardown(() => {
-      if ((window as any).chrome && (window as any).chrome.histograms) {
-        (window as any).chrome.histograms.recordEnumerationValue =
-            originalRecordEnumerationValue;
-      }
-    });
+    let metrics: MetricsTracker;
 
     setup(() => {
-      recordedMetrics = [];
+      metrics = fakeMetricsPrivate();
     });
 
     test(
@@ -4938,13 +4927,15 @@ suite('ContextualActionMenu', () => {
           actionMenu.showAt(actionMenu);
           await microtasksFinished();
 
-          assertEquals(1, recordedMetrics.length);
           assertEquals(
-              'ContextualSearch.SmartTabSharing.MenuOptionShown',
-              recordedMetrics[0]!.metricName);
+              1,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown'));
           assertEquals(
-              SmartTabSharingSurface.OMNIBOX_COMPOSEBOX,
-              recordedMetrics[0]!.value);
+              1,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown',
+                  SmartTabSharingSurface.OMNIBOX_COMPOSEBOX));
         });
 
     test(
@@ -4957,10 +4948,15 @@ suite('ContextualActionMenu', () => {
           actionMenu.showAt(actionMenu);
           await microtasksFinished();
 
-          assertEquals(1, recordedMetrics.length);
           assertEquals(
-              SmartTabSharingSurface.OMNIBOX_COMPOSEBOX,
-              recordedMetrics[0]!.value);
+              1,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown'));
+          assertEquals(
+              1,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown',
+                  SmartTabSharingSurface.OMNIBOX_COMPOSEBOX));
         });
 
     test(
@@ -4973,10 +4969,15 @@ suite('ContextualActionMenu', () => {
           actionMenu.showAt(actionMenu);
           await microtasksFinished();
 
-          assertEquals(1, recordedMetrics.length);
           assertEquals(
-              SmartTabSharingSurface.CONTEXTUAL_SEARCHBOX,
-              recordedMetrics[0]!.value);
+              1,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown'));
+          assertEquals(
+              1,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown',
+                  SmartTabSharingSurface.CONTEXTUAL_SEARCHBOX));
         });
 
     test(
@@ -4989,7 +4990,10 @@ suite('ContextualActionMenu', () => {
           actionMenu.showAt(actionMenu);
           await microtasksFinished();
 
-          assertEquals(0, recordedMetrics.length);
+          assertEquals(
+              0,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown'));
         });
 
     test(
@@ -5011,10 +5015,15 @@ suite('ContextualActionMenu', () => {
           actionMenu.shareTabsFlyoutOpen = true;
           await microtasksFinished();
 
-          assertEquals(1, recordedMetrics.length);
           assertEquals(
-              SmartTabSharingSurface.OMNIBOX_COMPOSEBOX,
-              recordedMetrics[0]!.value);
+              1,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown'));
+          assertEquals(
+              1,
+              metrics.count(
+                  'ContextualSearch.SmartTabSharing.MenuOptionShown',
+                  SmartTabSharingSurface.OMNIBOX_COMPOSEBOX));
         });
 
     test('Logs only once per show', async () => {
@@ -5025,22 +5034,26 @@ suite('ContextualActionMenu', () => {
       actionMenu.showAt(actionMenu);
       await microtasksFinished();
 
-      assertEquals(1, recordedMetrics.length);
+      assertEquals(
+          1, metrics.count('ContextualSearch.SmartTabSharing.MenuOptionShown'));
 
       // Trigger update and reposition without closing, should not log again
       actionMenu.requestUpdate();
       await microtasksFinished();
-      assertEquals(1, recordedMetrics.length);
+      assertEquals(
+          1, metrics.count('ContextualSearch.SmartTabSharing.MenuOptionShown'));
 
       actionMenu.reposition();
       await microtasksFinished();
-      assertEquals(1, recordedMetrics.length);
+      assertEquals(
+          1, metrics.count('ContextualSearch.SmartTabSharing.MenuOptionShown'));
 
       // Refreshing tabSuggestions calls showAt() from updated(); should still
       // log only once per open.
       actionMenu.tabSuggestions = [createTabSuggestion({tabId: 1})];
       await microtasksFinished();
-      assertEquals(1, recordedMetrics.length);
+      assertEquals(
+          1, metrics.count('ContextualSearch.SmartTabSharing.MenuOptionShown'));
 
       // Close and re-show, should log again
       const closePromise = eventToPromise('close', actionMenu);
@@ -5049,7 +5062,8 @@ suite('ContextualActionMenu', () => {
 
       actionMenu.showAt(actionMenu);
       await microtasksFinished();
-      assertEquals(2, recordedMetrics.length);
+      assertEquals(
+          2, metrics.count('ContextualSearch.SmartTabSharing.MenuOptionShown'));
     });
   });
 
@@ -5146,46 +5160,14 @@ suite('ContextualActionMenu', () => {
   });
 
   suite('ContextualSearchTabPickerTelemetry', () => {
-    let recordedMetrics:
-        Array<{metricName: string, value: number, enumSize: number}> = [];
-    let originalRecordEnumerationValue: any;
-    let recordedBooleans: Array<{metricName: string, value: boolean}> = [];
-    let originalRecordBoolean: any;
-
-    suiteSetup(() => {
-      (window as any).chrome = (window as any).chrome || {};
-      (window as any).chrome.histograms =
-          (window as any).chrome.histograms || {};
-      originalRecordEnumerationValue =
-          (window as any).chrome.histograms.recordEnumerationValue;
-      (window as any).chrome.histograms.recordEnumerationValue =
-          (metricName: string, value: number, enumSize: number) => {
-            recordedMetrics.push({metricName, value, enumSize});
-            if (originalRecordEnumerationValue) {
-              originalRecordEnumerationValue(metricName, value, enumSize);
-            }
-          };
-      originalRecordBoolean = (window as any).chrome.histograms.recordBoolean;
-      (window as any).chrome.histograms.recordBoolean =
-          (metricName: string, value: boolean) => {
-            recordedBooleans.push({metricName, value});
-            if (originalRecordBoolean) {
-              originalRecordBoolean(metricName, value);
-            }
-          };
-    });
-
-    suiteTeardown(() => {
-      if ((window as any).chrome && (window as any).chrome.histograms) {
-        (window as any).chrome.histograms.recordEnumerationValue =
-            originalRecordEnumerationValue;
-        (window as any).chrome.histograms.recordBoolean = originalRecordBoolean;
-      }
-    });
+    const POSITION_METRIC_PREFIX =
+        'ContextualSearch.TabPicker.SelectedTabPosition.';
+    const IS_ACTIVE_METRIC_PREFIX =
+        'ContextualSearch.TabPicker.SelectedTabIsActive.';
+    let metrics: MetricsTracker;
 
     setup(async () => {
-      recordedMetrics = [];
-      recordedBooleans = [];
+      metrics = fakeMetricsPrivate();
       asInternal(actionMenu).metricsSource_ = 'ContextualTasks';
       actionMenu.inputState = new MockInputState({
         allowedInputTypes: [
@@ -5234,25 +5216,20 @@ suite('ContextualActionMenu', () => {
             {position: 2, isActive: false},
           ];
           for (const expected of expectations) {
-            recordedMetrics = [];
-            recordedBooleans = [];
+            metrics = fakeMetricsPrivate();
             tabItems[expected.position]!.click();
             await microtasksFinished();
 
-            const position = recordedMetrics.find(m => {
-              return m.metricName ===
-                  'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksWebUi';
-            });
-            assertTrue(!!position);
-            assertEquals(expected.position, position.value);
-            assertEquals(21, position.enumSize);
-
-            const isActive = recordedBooleans.find(m => {
-              return m.metricName ===
-                  'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksWebUi';
-            });
-            assertTrue(!!isActive);
-            assertEquals(expected.isActive, isActive.value);
+            assertEquals(
+                1,
+                metrics.count(
+                    `${POSITION_METRIC_PREFIX}ContextualTasksWebUi`,
+                    expected.position));
+            assertEquals(
+                1,
+                metrics.count(
+                    `${IS_ACTIVE_METRIC_PREFIX}ContextualTasksWebUi`,
+                    expected.isActive));
           }
         });
 
@@ -5281,24 +5258,15 @@ suite('ContextualActionMenu', () => {
                 flyout.querySelectorAll<HTMLButtonElement>('.dropdown-item'));
             assertTrue(tabItems.length > 0);
 
-            recordedMetrics = [];
-            recordedBooleans = [];
+            metrics = fakeMetricsPrivate();
             tabItems[0]!.click();
             await microtasksFinished();
 
-            const position = recordedMetrics.find(m => {
-              return m.metricName ===
-                  `ContextualSearch.TabPicker.SelectedTabPosition.${tc.suffix}`;
-            });
-            assertTrue(!!position);
-            assertEquals(0, position.value);
-
-            const isActive = recordedBooleans.find(m => {
-              return m.metricName ===
-                  `ContextualSearch.TabPicker.SelectedTabIsActive.${tc.suffix}`;
-            });
-            assertTrue(!!isActive);
-            assertFalse(isActive.value);
+            assertEquals(
+                1, metrics.count(`${POSITION_METRIC_PREFIX}${tc.suffix}`, 0));
+            assertEquals(
+                1,
+                metrics.count(`${IS_ACTIVE_METRIC_PREFIX}${tc.suffix}`, false));
           }
         });
 
@@ -5320,15 +5288,17 @@ suite('ContextualActionMenu', () => {
               flyout.querySelectorAll<HTMLButtonElement>('.dropdown-item'));
           assertTrue(tabItems.length > 0);
 
-          recordedMetrics = [];
-          recordedBooleans = [];
+          metrics = fakeMetricsPrivate();
           tabItems[0]!.click();
           await microtasksFinished();
 
-          assertFalse(!!recordedMetrics.find(
-              m => m.metricName.startsWith('ContextualSearch.TabPicker.')));
-          assertFalse(!!recordedBooleans.find(
-              m => m.metricName.startsWith('ContextualSearch.TabPicker.')));
+          for (const surface
+                   of [...Object.values(TabPickerSurface), 'UnknownSource']) {
+            assertEquals(
+                0, metrics.count(`${POSITION_METRIC_PREFIX}${surface}`));
+            assertEquals(
+                0, metrics.count(`${IS_ACTIVE_METRIC_PREFIX}${surface}`));
+          }
         });
 
     test(
@@ -5352,23 +5322,17 @@ suite('ContextualActionMenu', () => {
               flyout.querySelectorAll<HTMLButtonElement>('.dropdown-item'));
           assertTrue(tabItems.length > 0);
 
-          recordedMetrics = [];
-          recordedBooleans = [];
+          metrics = fakeMetricsPrivate();
           tabItems[0]!.click();
           await microtasksFinished();
 
-          const position = recordedMetrics.find(m => {
-            return m.metricName ===
-                'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksWebUi';
-          });
-          assertTrue(!!position);
-          assertEquals(0, position.value);
-
-          const isActive = recordedBooleans.find(m => {
-            return m.metricName ===
-                'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksWebUi';
-          });
-          assertFalse(!!isActive);
+          assertEquals(
+              1,
+              metrics.count(
+                  `${POSITION_METRIC_PREFIX}ContextualTasksWebUi`, 0));
+          assertEquals(
+              0,
+              metrics.count(`${IS_ACTIVE_METRIC_PREFIX}ContextualTasksWebUi`));
         });
   });
 

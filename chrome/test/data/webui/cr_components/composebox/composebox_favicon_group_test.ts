@@ -34,33 +34,32 @@ suite('ComposeboxFaviconGroupTest', () => {
   });
 
   test(
-    'Render favicon group with counter if more than three tabs added',
-    async () => {
-    const tabs = [
-      {url: 'https://google.com'},
-      {url: 'https://youtube.com'},
-      {url: 'https://gmail.com'},
-      {url: 'https://maps.google.com'},
-    ];
-        // Cast to any to avoid mocking full TabInfo.
-        element.tabs = tabs as any;
-    await element.updateComplete;
+      'Render favicon group with counter if more than three tabs added',
+      async () => {
+        const tabs = [
+          createTab({url: 'https://google.com'}),
+          createTab({url: 'https://youtube.com'}),
+          createTab({url: 'https://gmail.com'}),
+          createTab({url: 'https://maps.google.com'}),
+        ];
+        element.tabs = tabs;
+        await element.updateComplete;
 
-    const items = element.shadowRoot.querySelectorAll('.favicon-item');
+        const items = element.shadowRoot.querySelectorAll('.favicon-item');
         // Should show 3 favicon circles. (The +1 counter is checked separately below).
-    assertEquals(3, items.length);
+        assertEquals(3, items.length);
 
-    const counter = element.shadowRoot.querySelector('#more-items');
-    assertTrue(!!counter);
-    assertEquals('+1', counter.textContent.trim());
-  });
+        const counter = element.shadowRoot.querySelector('#more-items');
+        assertTrue(!!counter);
+        assertEquals('+1', counter.textContent.trim());
+      });
 
   test('Render tab favicons without counter if below the limit', async () => {
     const tabs = [
-      {url: 'https://google.com'},
-      {url: 'https://youtube.com'},
+      createTab({url: 'https://google.com'}),
+      createTab({url: 'https://youtube.com'}),
     ];
-    element.tabs = tabs as any;
+    element.tabs = tabs;
     await element.updateComplete;
 
     const items = element.shadowRoot.querySelectorAll('.favicon-item');
@@ -76,11 +75,11 @@ suite('ComposeboxFaviconGroupTest', () => {
         // Populate with multiple tabs to trigger overlapping coin elements
         // along with the overflow counter badge.
         element.tabs = [
-          {url: 'https://google.com'},
-          {url: 'https://youtube.com'},
-          {url: 'https://gmail.com'},
-          {url: 'https://maps.google.com'},
-        ] as any;
+          createTab({url: 'https://google.com'}),
+          createTab({url: 'https://youtube.com'}),
+          createTab({url: 'https://gmail.com'}),
+          createTab({url: 'https://maps.google.com'}),
+        ];
         await element.updateComplete;
 
         // Position container explicitly at top-left of the viewport with
@@ -140,8 +139,8 @@ suite('ComposeboxFaviconGroupTest', () => {
 
     element.submittedTabIds = new Set([1]);
     element.tabs = [
-      {tabId: 1, url: 'https://google.com'},
-    ] as any;
+      createTab({tabId: 1, url: 'https://google.com'}),
+    ];
     await element.updateComplete;
 
     assertFalse(fired);
@@ -150,8 +149,8 @@ suite('ComposeboxFaviconGroupTest', () => {
   test('Retain original favicon for submitted tabs', async () => {
     element.submittedTabIds = new Set([1]);
     element.tabs = [
-      {tabId: 1, url: 'https://google.com'},
-    ] as any;
+      createTab({tabId: 1, url: 'https://google.com'}),
+    ];
     await element.updateComplete;
 
     const internalElement = element as any;
