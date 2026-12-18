@@ -9,6 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_multi_source_observation.h"
 #include "chrome/browser/download/download_target_determiner_delegate.h"
 #include "components/download/public/common/download_item.h"
 
@@ -53,6 +54,10 @@ class DuplicateDownloadDialogBridgeDelegate
   // Download items that are requesting the dialog. Could get deleted while
   // the dialog is showing.
   std::vector<raw_ptr<download::DownloadItem>> download_items_;
+
+  base::ScopedMultiSourceObservation<download::DownloadItem,
+                                     download::DownloadItem::Observer>
+      download_observations_{this};
 
   base::WeakPtrFactory<DuplicateDownloadDialogBridgeDelegate> weak_factory_{
       this};

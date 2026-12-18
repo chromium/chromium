@@ -31,11 +31,7 @@ DuplicateDownloadDialogBridgeDelegate::DuplicateDownloadDialogBridgeDelegate() =
     default;
 
 DuplicateDownloadDialogBridgeDelegate::
-    ~DuplicateDownloadDialogBridgeDelegate() {
-  for (download::DownloadItem* download_item : download_items_) {
-    download_item->RemoveObserver(this);
-  }
-}
+    ~DuplicateDownloadDialogBridgeDelegate() = default;
 
 void DuplicateDownloadDialogBridgeDelegate::CreateDialog(
     download::DownloadItem* download_item,
@@ -48,7 +44,7 @@ void DuplicateDownloadDialogBridgeDelegate::CreateDialog(
   if (std::ranges::contains(download_items_, download_item)) {
     return;
   }
-  download_item->AddObserver(this);
+  download_observations_.AddObservation(download_item);
   download_items_.push_back(download_item);
 
   DuplicateDownloadDialogBridge::GetInstance()->Show(
@@ -69,7 +65,7 @@ void DuplicateDownloadDialogBridgeDelegate::OnConfirmed(
       &download_items_, download_guid);
   if (!download)
     return;
-  download->RemoveObserver(this);
+  download_observations_.RemoveObservation(download);
 
   if (accepted) {
     base::FilePath download_dir;
@@ -91,6 +87,8 @@ void DuplicateDownloadDialogBridgeDelegate::OnConfirmed(
 void DuplicateDownloadDialogBridgeDelegate::OnDownloadDestroyed(
     download::DownloadItem* download_item) {
   auto iter = std::ranges::find(download_items_, download_item);
-  if (iter != download_items_.end())
+  if (iter != download_items_.end()) {
+    download_observations_.RemoveObservation(download_item);
     download_items_.erase(iter);
+  }
 }

@@ -22,11 +22,7 @@ OpenDownloadDialogBridgeDelegate::OpenDownloadDialogBridgeDelegate()
     : open_download_dialog_bridge_(
           std::make_unique<OpenDownloadDialogBridge>(this)) {}
 
-OpenDownloadDialogBridgeDelegate::~OpenDownloadDialogBridgeDelegate() {
-  for (download::DownloadItem* download_item : download_items_) {
-    download_item->RemoveObserver(this);
-  }
-}
+OpenDownloadDialogBridgeDelegate::~OpenDownloadDialogBridgeDelegate() = default;
 
 void OpenDownloadDialogBridgeDelegate::CreateDialog(
     download::DownloadItem* download_item) {
@@ -34,7 +30,7 @@ void OpenDownloadDialogBridgeDelegate::CreateDialog(
   if (std::ranges::contains(download_items_, download_item)) {
     return;
   }
-  download_item->AddObserver(this);
+  download_observations_.AddObservation(download_item);
   download_items_.push_back(download_item);
 
   content::BrowserContext* browser_context =
@@ -52,7 +48,7 @@ void OpenDownloadDialogBridgeDelegate::OnConfirmed(
   if (!download) {
     return;
   }
-  download->RemoveObserver(this);
+  download_observations_.RemoveObservation(download);
 
   if (accepted) {
     download->OpenDownload();
@@ -63,6 +59,7 @@ void OpenDownloadDialogBridgeDelegate::OnDownloadDestroyed(
     download::DownloadItem* download_item) {
   auto iter = std::ranges::find(download_items_, download_item);
   if (iter != download_items_.end()) {
+    download_observations_.RemoveObservation(download_item);
     download_items_.erase(iter);
   }
 }
