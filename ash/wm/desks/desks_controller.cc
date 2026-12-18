@@ -277,6 +277,22 @@ AccountId GetPrimaryUserAccountId() {
       ->user_info.account_id;
 }
 
+// Updates `kWindowWorkspaceKey` for windows on `desk` that are not visible on
+// all workspaces. Uses `aura::WindowTracker` because `SetProperty` notifies
+// observers synchronously and may reallocate `Desk::windows_` or destroy
+// windows on `desk`.
+void UpdateDeskWindowWorkspaces(const Desk* desk, int workspace_index) {
+  aura::WindowTracker windows(desk->windows());
+  while (!windows.windows().empty()) {
+    aura::Window* window = windows.Pop();
+    if (!std::ranges::contains(desk->windows(), window) ||
+        desks_util::IsWindowVisibleOnAllWorkspaces(window)) {
+      continue;
+    }
+    window->SetProperty(aura::client::kWindowWorkspaceKey, workspace_index);
+  }
+}
+
 }  // namespace
 
 // Class that can hold the data for a removed desk while it waits for a user
@@ -746,11 +762,7 @@ void DesksController::ReorderDesk(int old_index, int new_index) {
   // 4. For restoring windows to the right desks, update workspaces of all
   // windows in the affected desks for all simultaneously logged-in users.
   for (int i = starting_affected_index; i <= ending_affected_index; i++) {
-    for (aura::Window* window : desks_[i]->windows()) {
-      if (desks_util::IsWindowVisibleOnAllWorkspaces(window))
-        continue;
-      window->SetProperty(aura::client::kWindowWorkspaceKey, i);
-    }
+    UpdateDeskWindowWorkspaces(desks_[i].get(), i);
   }
 }
 
@@ -1770,11 +1782,7 @@ void DesksController::RemoveDeskInternal(const Desk* desk,
   // removed desk since indices of those desks shift by one.
   for (int i = removed_desk_index + 1; i < static_cast<int>(desks_.size());
        i++) {
-    for (aura::Window* window : desks_[i]->windows()) {
-      if (desks_util::IsWindowVisibleOnAllWorkspaces(window))
-        continue;
-      window->SetProperty(aura::client::kWindowWorkspaceKey, i - 1);
-    }
+    UpdateDeskWindowWorkspaces(desks_[i].get(), i - 1);
   }
 
   // If the removed desk is before the active desk (or the active desk) of any

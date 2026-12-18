@@ -98,6 +98,7 @@
 #include "ash/wm/workspace/workspace_layout_manager.h"
 #include "ash/wm/workspace_controller.h"
 #include "base/command_line.h"
+#include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/raw_ptr.h"
@@ -209,6 +210,36 @@ namespace {
 using ::testing::ElementsAre;
 using ::testing::ElementsAreArray;
 using ::testing::ValuesIn;
+
+// Runs a one-shot callback when `kWindowWorkspaceKey` changes on an observed
+// window, simulating observers that mutate a desk's window list mid-iteration.
+class WorkspacePropertyChangeObserver : public aura::WindowObserver {
+ public:
+  WorkspacePropertyChangeObserver(aura::Window* window,
+                                  base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(window);
+  }
+  WorkspacePropertyChangeObserver(const WorkspacePropertyChangeObserver&) =
+      delete;
+  WorkspacePropertyChangeObserver& operator=(
+      const WorkspacePropertyChangeObserver&) = delete;
+  ~WorkspacePropertyChangeObserver() override = default;
+
+  // aura::WindowObserver:
+  void OnWindowPropertyChanged(aura::Window* window,
+                               const void* key,
+                               intptr_t old) override {
+    if (key == aura::client::kWindowWorkspaceKey && callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure callback_;
+  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
+      this};
+};
 
 std::unique_ptr<aura::Window> CreateTransientWindow(
     aura::Window* transient_parent,
@@ -805,6 +836,95 @@ TEST_P(DesksTest, RemovingActiveDeskUpdatesWindowWorkspaces) {
   // the workspace values of windows in those desks are reduced by one.
   EXPECT_EQ(1, windows[2]->GetProperty(aura::client::kWindowWorkspaceKey));
   EXPECT_EQ(2, windows[3]->GetProperty(aura::client::kWindowWorkspaceKey));
+}
+
+// Verifies that mutating `Desk::windows_` (via reallocation or window
+// destruction) from a `kWindowWorkspaceKey` observer during desk removal does
+// not cause a use-after-free.
+TEST_P(DesksTest, RemoveDeskUpdatesWorkspacesWhenDeskWindowsMutate) {
+  auto* controller = DesksController::Get();
+  NewDesk();
+  const Desk* desk_1 = controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = controller->GetDeskAtIndex(1);
+  ASSERT_EQ(desk_1, controller->active_desk());
+
+  // Populate `desk_2` to a power-of-two capacity (4) so adding another child
+  // reallocates `Desk::windows_`.
+  auto win0 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto win1 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto win2 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto win3 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  for (aura::Window* win : {win0.get(), win1.get(), win2.get(), win3.get()}) {
+    controller->SendToDeskAtIndex(win, 1);
+  }
+  ASSERT_EQ(4u, desk_2->windows().size());
+  ASSERT_EQ(desk_2->windows().size(), desk_2->windows().capacity());
+  ASSERT_EQ(win0.get(), desk_2->windows()[0]);
+
+  auto added_window = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  aura::Window* desk_2_container =
+      desk_2->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow());
+  WorkspacePropertyChangeObserver observer(
+      win0.get(), base::BindLambdaForTesting([&]() {
+        desk_2_container->AddChild(added_window.get());
+        win1.reset();
+      }));
+
+  EnterOverview();
+  ASSERT_TRUE(OverviewController::Get()->InOverviewSession());
+
+  RemoveDesk(desk_1);
+  EXPECT_EQ(1u, controller->desks().size());
+  EXPECT_EQ(nullptr, win1.get());
+  EXPECT_TRUE(std::ranges::contains(desk_2->windows(), added_window.get()));
+  // `added_window` was added mid-loop before `desk_1` was erased; snapshot
+  // iteration intentionally leaves windows added during the loop untouched.
+  EXPECT_EQ(1, added_window->GetProperty(aura::client::kWindowWorkspaceKey));
+  EXPECT_EQ(0, win0->GetProperty(aura::client::kWindowWorkspaceKey));
+  EXPECT_EQ(0, win2->GetProperty(aura::client::kWindowWorkspaceKey));
+  EXPECT_EQ(0, win3->GetProperty(aura::client::kWindowWorkspaceKey));
+}
+
+// Verifies that mutating `Desk::windows_` from a `kWindowWorkspaceKey` observer
+// during desk reorder does not cause a use-after-free.
+TEST_P(DesksTest, ReorderDeskUpdatesWorkspacesWhenDeskWindowsMutate) {
+  auto* controller = DesksController::Get();
+  NewDesk();
+  NewDesk();
+  const Desk* desk_2 = controller->GetDeskAtIndex(1);
+  const Desk* desk_3 = controller->GetDeskAtIndex(2);
+
+  auto win0 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto win1 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto win2 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  auto win3 = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  for (aura::Window* win : {win0.get(), win1.get(), win2.get(), win3.get()}) {
+    controller->SendToDeskAtIndex(win, 1);
+  }
+  ASSERT_EQ(4u, desk_2->windows().size());
+  ASSERT_EQ(desk_2->windows().size(), desk_2->windows().capacity());
+  ASSERT_EQ(win0.get(), desk_2->windows()[0]);
+
+  auto added_window = CreateWindowWithAppType(AppType::SYSTEM_APP);
+  aura::Window* desk_2_container =
+      desk_2->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow());
+  aura::Window* desk_3_container =
+      desk_3->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow());
+  WorkspacePropertyChangeObserver observer(
+      win0.get(), base::BindLambdaForTesting([&]() {
+        desk_2_container->AddChild(added_window.get());
+        win1.reset();
+        // Moving `win3` to unaffected `desk_3` (index 2) mid-loop must prevent
+        // `desk_2`'s loop from overwriting `win3`'s new workspace index.
+        desk_3_container->AddChild(win3.get());
+      }));
+
+  controller->ReorderDesk(1, 0);
+  EXPECT_EQ(nullptr, win1.get());
+  EXPECT_TRUE(std::ranges::contains(desk_2->windows(), added_window.get()));
+  EXPECT_EQ(0, win0->GetProperty(aura::client::kWindowWorkspaceKey));
+  EXPECT_EQ(0, win2->GetProperty(aura::client::kWindowWorkspaceKey));
+  EXPECT_EQ(2, win3->GetProperty(aura::client::kWindowWorkspaceKey));
 }
 
 // Test that gesture taps do not reset the button state to normal when the
