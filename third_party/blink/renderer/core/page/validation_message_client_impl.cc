@@ -140,9 +140,9 @@ void ValidationMessageClientImpl::Reset(TimerBase*) {
   timer_ = nullptr;
   current_anchor_ = nullptr;
   message_ = String();
+  overlay_delegate_ = nullptr;
   if (overlay_)
     overlay_.Release()->Destroy();
-  overlay_delegate_ = nullptr;
   page_->GetChromeClient().UnregisterPopupOpeningObserver(this);
   ValidationMessageVisibilityChanged(anchor);
 }
@@ -181,8 +181,12 @@ void ValidationMessageClientImpl::CheckAnchorStatus(TimerBase*) {
     return;
   }
 
-  gfx::Rect new_anchor_rect_in_local_root =
-      current_anchor_->VisibleBoundsInLocalRoot();
+  Element* anchor = current_anchor_;
+  gfx::Rect new_anchor_rect_in_local_root = anchor->VisibleBoundsInLocalRoot();
+  // VisibleBoundsInLocalRoot() may re-entrantly clear or change the anchor.
+  if (current_anchor_ != anchor) {
+    return;
+  }
   if (new_anchor_rect_in_local_root.IsEmpty()) {
     // In a remote frame, VisibleBoundsInLocalRoot() may return an empty
     // rectangle while waiting for updated ancestor rects from the browser

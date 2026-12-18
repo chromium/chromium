@@ -2673,7 +2673,17 @@ void PaintLayer::SetNeedsReorderOverlayOverflowControls(bool b) {
 gfx::RectF PaintLayer::MapRectForFilter(const gfx::RectF& rect) const {
   if (!HasFilterThatMovesPixels())
     return rect;
-  return FilterOperationsIncludingReflection().MapRect(rect);
+  // Avoid FilterOperationsIncludingReflection() so we don't paint the
+  // -webkit-box-reflect mask image during geometry mapping; BoxReflection's
+  // MapRect() only uses direction and offset.
+  const ComputedStyle& style = GetLayoutObject().Style();
+  gfx::RectF mapped_rect = style.Filter().MapRect(rect);
+  if (GetLayoutObject().HasReflection() && GetLayoutObject().IsBox()) {
+    mapped_rect =
+        BoxReflectionForPaintLayer(*this, style, /*include_mask=*/false)
+            .MapRect(mapped_rect);
+  }
+  return mapped_rect;
 }
 
 PhysicalRect PaintLayer::MapRectForFilter(const PhysicalRect& rect) const {

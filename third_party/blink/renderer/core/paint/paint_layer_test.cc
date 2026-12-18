@@ -4,10 +4,13 @@
 
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 
+#include "base/auto_reset.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_matrix_init.h"
+#include "third_party/blink/renderer/core/css/mock_css_paint_image_generator.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/events/mouse_event.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/geometry/dom_rect.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_plugin_element.h"
@@ -20,6 +23,7 @@
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/heap_auto_reset.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
@@ -2646,6 +2650,57 @@ TEST_P(PaintLayerTest, ContentVisibilityHiddenObjectDoesNotPaintSubframe) {
 
   EXPECT_THAT(ContentDisplayItems(),
               ElementsAre(VIEW_SCROLLING_BACKGROUND_DISPLAY_ITEM));
+}
+
+namespace {
+
+MockCSSPaintImageGenerator* g_override_paint_generator = nullptr;
+CSSPaintImageGenerator* ProvideOverridePaintGenerator(
+    const String& /*name*/,
+    const Document&,
+    CSSPaintImageGenerator::Observer*) {
+  return g_override_paint_generator;
+}
+
+}  // namespace
+
+// Regression test for crbug.com/593423267.
+TEST_P(PaintLayerTest, MapRectForFilterDoesNotPaintReflectionMask) {
+  auto* mock_generator =
+      MakeGarbageCollected<testing::NiceMock<MockCSSPaintImageGenerator>>();
+  HeapAutoReset<MockCSSPaintImageGenerator> scoped_override_generator(
+      &g_override_paint_generator, mock_generator);
+  base::AutoReset<CSSPaintImageGenerator::CSSPaintImageGeneratorCreateFunction>
+      scoped_create_function(
+          CSSPaintImageGenerator::GetCreateFunctionForTesting(),
+          ProvideOverridePaintGenerator);
+  ON_CALL(*mock_generator, IsImageGeneratorReady())
+      .WillByDefault(testing::Return(true));
+  GetDocument()
+      .domWindow()
+      ->GetSecurityContext()
+      .SetSecureContextModeForTesting(SecureContextMode::kSecureContext);
+
+  // Verify the mock paint generator is wired up and invoked when painting the
+  // reflection mask during lifecycle update, so the Times(0) check below cannot
+  // pass vacuously.
+  EXPECT_CALL(*mock_generator, Paint(testing::_, testing::_, testing::_))
+      .Times(testing::AtLeast(1));
+  SetBodyInnerHTML(R"HTML(
+    <div id="target" style="width: 100px; height: 50px;
+                            -webkit-box-reflect: below 10px paint(foo);"></div>
+  )HTML");
+  testing::Mock::VerifyAndClearExpectations(mock_generator);
+
+  PaintLayer* target_layer = GetPaintLayerByElementId("target");
+  ASSERT_TRUE(target_layer);
+
+  // MapRectForFilter() should map reflection geometry without painting the mask
+  // image.
+  EXPECT_CALL(*mock_generator, Paint(testing::_, testing::_, testing::_))
+      .Times(0);
+  EXPECT_EQ(gfx::RectF(0, 0, 100, 110),
+            target_layer->MapRectForFilter(gfx::RectF(0, 0, 100, 50)));
 }
 
 }  // namespace blink
