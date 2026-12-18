@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Load page later</translation>
 <translation id="1010225406377140704">Contact the sender to ask for a new link</translation>
 <translation id="1011206368273183593">Preparing files</translation>
+<translation id="1014131330798096362">This pattern does not appear to match a valid email address domain. Users may be unable to sign in or may be signed out.</translation>
 <translation id="1014509239502131234">Undoing result</translation>
 <translation id="1015730422737071372">Provide additional details.</translation>
 <translation id="1016671033299705843">Add driving licence securely</translation>
@@ -2212,6 +2213,7 @@ To hide pay later options, go to <ph name="BEGIN_LINK" />payment settings<ph nam
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtual reality</translation>
 <translation id="4671339777629075741">Envelope DL</translation>
+<translation id="4673368870541813206">Data is sent out by a web page</translation>
 <translation id="4675391562155186035">Passkey • your Chrome profile</translation>
 <translation id="467662567472608290">This server could not prove that it is <ph name="DOMAIN" />; its security certificate contains errors. This may be caused by a misconfiguration or an attacker intercepting your connection.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> wants to respond to accessibility events</translation>
@@ -4480,6 +4482,7 @@ Additional details:
 <translation id="8406071103346257942">stop using your screen lock for filling in passwords</translation>
 <translation id="8407618705357144341">Microsoft Entra join:</translation>
 <translation id="8409413588194360210">payment handlers</translation>
+<translation id="8410622133567216434">Content sent out by pages that you visit on certain websites, such as background requests, form entries or prompts, is sent to Google Cloud or third parties for analysis. Based on your organisation's policies, data may be scanned for sensitive content or stored for review by an administrator.</translation>
 <translation id="8410956920192583322">Monthly or 4 instalments</translation>
 <translation id="8412145213513410671">Crashes (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">You must enter the same passphrase twice.</translation>

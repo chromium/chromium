@@ -41,6 +41,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="1330562121671411446">Detect language</translation>
 <translation id="1344429655882689538">{COUNT,plural, =1{Advanced Protection requires that you relaunch Chromium to apply an update. There is an Incognito or Isolated Window open. It won't reopen after you relaunch.}other{Advanced Protection requires that you relaunch Chromium to apply an update. There are # Incognito and Isolated Windows open across profiles. They won't reopen after you relaunch.}}</translation>
 <translation id="1345251407431278948">Pinned! You can access image search again from the new button on the toolbar</translation>
+<translation id="1371721670344140302">If you stop using <ph name="USER_EMAIL" /> as your account in Chromium, you won't be able to pick up where you left off on your phone.</translation>
 <translation id="1383876407941801731">Search</translation>
 <translation id="141901961143729572">Share your thoughts</translation>
 <translation id="1465192221147974788">To share your window, allow screen recording for Chromium in System Settings.</translation>
@@ -165,6 +166,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="2635452620547538388">Verify that it's you to use and save Chromium data in your account, <ph name="ACCOUNT_EMAIL" /></translation>
 <translation id="2637732208198500597">{COUNT,plural, =0{Advanced Protection requires that you relaunch Chromium to apply an update}=1{Advanced Protection requires that you relaunch Chromium to apply an update. Your Incognito window won't reopen.}other{Advanced Protection requires that you relaunch Chromium to apply an update. Your # Incognito windows won't reopen.}}</translation>
 <translation id="263863604136125912">Start Chromium</translation>
+<translation id="2640178793698001348">If you stop using <ph name="USER_EMAIL" /> as your account in Chromium, you won't be able to pick up where you left off on your other device.</translation>
 <translation id="2648074677641340862">An operating system error occurred during installation. Please download Chromium again.</translation>
 <translation id="2676569452213089702">Easy access to use Gemini in Chromium across your device, even if Chromium is minimised.</translation>
 <translation id="2711502716910134313">Chromium Tab</translation>
@@ -258,6 +260,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="3728124580182886854">Link Chromium and other Google services for personalisation and other purposes</translation>
 <translation id="3729187154190517324">Deepen your search by adding multiple tabs, files and tools using the 'Add a tab and more' button.</translation>
 <translation id="3751920144677881410">From the 'Search side panel' button on the toolbar, you can reopen Search side panel to ask questions while you browse</translation>
+<translation id="3752825155028161026">Control how browsing history is used with your other data across Google services. To get more personalised experiences, turn on Web &amp; App Activity and include Chromium history and activity.</translation>
 <translation id="3788675262216168505">Manage Chromium profiles</translation>
 <translation id="3790262771324122253">Learn why Chromium blocks some downloads</translation>
 <translation id="3793196697433239004">Uses device storage. Chromium removes unused AI models after 45 days or when storage is low</translation>
@@ -336,6 +339,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="4549180975214802957">Improve online safety for everyone when you report a site that you think is harmful.</translation>
 <translation id="4570813286784708942">Chromium blocked this download because you turned Safe Browsing off and the file can't be verified</translation>
 <translation id="4583692638088316420">Try Google Lens with Chromium on your phone</translation>
+<translation id="4585792140112663256">To use both accounts in Chromium, create a new profile.</translation>
 <translation id="4594305310729380060">To Password Manager on this device</translation>
 <translation id="459535195905078186">Chromium Apps</translation>
 <translation id="4598116752460667024">Search for any process from the list.</translation>
@@ -349,6 +353,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="4673151026126227699">If you also share Chromium usage reports, those reports include the URLs that you visit</translation>
 <translation id="4673710618874938871">Signed in as <ph name="USER_NAME" />, membership. Open the account menu</translation>
 <translation id="4677944499843243528">The profile appears to be in use by another Chromium process (<ph name="PROCESS_ID" />) on another computer (<ph name="HOST_NAME" />). Chromium has locked the profile so that it doesn't get corrupted. If you are sure that no other processes are using this profile, you can unlock the profile and relaunch Chromium.</translation>
+<translation id="4678301364380025386">If you stop using <ph name="USER_EMAIL" /> as your account in Chromium, you won't be able to pick up where you left off on your tablet.</translation>
 <translation id="4680828127924988555">Cancel installation</translation>
 <translation id="4708193446201257833">While you're signed in, you can use your passwords and more from your Google Account in Chromium. <ph name="SHORTCUT" /> can change your Google services settings.</translation>
 <translation id="4708774505295300557">Someone previously signed in to Chromium on this computer as <ph name="ACCOUNT_EMAIL_LAST" />. Please create a new Chromium user to keep your information separate.</translation>
@@ -387,6 +392,7 @@ Some features may be unavailable and changes to preferences won't be saved.</tra
 <translation id="5289287148052354622">Get the Chromium app</translation>
 <translation id="5294316920224716406">When browsing in Incognito mode, Chromium will warn you before loading a site using an insecure connection</translation>
 <translation id="5296581118566748922">Search with Chromium</translation>
+<translation id="5296599232588824197">If you stop using <ph name="USER_EMAIL" /> as your account in Chromium, you won’t be able to pick up where you left off on your other computer.</translation>
 <translation id="5313228254328109263">Chromium updater internal service</translation>
 <translation id="5324450571874973775">Use them alongside other Gemini features in Chromium</translation>
 <translation id="5346389065299425353">Deepen your search by adding multiple tabs, files and tools</translation>
@@ -538,6 +544,7 @@ If this page isn't working as expected, try allowing optimisation.</translation>
 <translation id="6637855549677695722">Next time you open Chromium on your <ph name="DEVICE_TYPE" />, you'll see a prompt to get Chromium's best safety features.</translation>
 <translation id="6637908313088374648">Chromium now launches when Windows starts so that you can begin browsing instantly. You can turn this off in settings.</translation>
 <translation id="6644846457769259194">Updating your device (<ph name="PROGRESS_PERCENT" />)</translation>
+<translation id="6651251230970242022">Change your account in Chromium back to <ph name="USER_EMAIL" />?</translation>
 <translation id="665732753414869868">Chromium needs camera permission to create a 3D map of your surroundings</translation>
 <translation id="6669284030132180248">If you also save your bookmarks in your Google Account, you can track product prices in Chromium and get notified when the price drops</translation>
 <translation id="6676384891291319759">Access the Internet</translation>
@@ -608,6 +615,7 @@ New bookmarks can't be saved in your account until you delete some. If you sign 
 <translation id="7252276985725323153">Begin browsing instantly: Chromium can now launch when Windows starts.</translation>
 <translation id="7274695763216404502">Pinned! Use image search again from the toolbar</translation>
 <translation id="7288567540154601580">Tabs and extensions</translation>
+<translation id="7292471077214270524">If you stop using <ph name="USER_EMAIL" /> as your account in Chromium, you won't be able to pick up where you left off on your other devices.</translation>
 <translation id="7295544978856094497">{NUM_EXTENSIONS,plural, =1{Chromium recommends that you remove it}other{Chromium recommends that you remove them}}</translation>
 <translation id="7296334833518879294">To share system audio, open System Settings and allow 'System audio recording only' for Chromium. You'll then need to restart Chromium.</translation>
 <translation id="7299899569525778554">Search from desktop</translation>

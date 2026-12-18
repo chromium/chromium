@@ -7,7 +7,7 @@
 <translation id="1010200102790553230">Učitaj stranicu kasnije</translation>
 <translation id="1010225406377140704">Kontaktirajte pošiljaoca da zatražite novi link</translation>
 <translation id="1011206368273183593">Pripremanje fajlova</translation>
-<translation id="1014131330798096362">Čini se da se ovaj uzorak ne podudara s domenom važeće e-adrese. Korisnici se možda neće moći prijaviti ili će se možda odjaviti.</translation>
+<translation id="1014131330798096362">Izgleda da se ovaj uzorak ne podudara s važećom domenom adrese e-pošte. Korisnici se možda neće moći prijaviti ili će se možda odjaviti.</translation>
 <translation id="1014509239502131234">Poništavanje rezultata</translation>
 <translation id="1015730422737071372">Navedite dodatne detalje</translation>
 <translation id="1016671033299705843">Sigurno dodajte vozačku dozvolu</translation>
@@ -2213,7 +2213,7 @@ Da sakrijete opcije kasnijeg plaćanja, idite u <ph name="BEGIN_LINK" />postavke
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuelna realnost</translation>
 <translation id="4671339777629075741">Koverta DL</translation>
-<translation id="4673368870541813206">Web-stranica šalje podatke</translation>
+<translation id="4673368870541813206">Web stranica šalje podatke</translation>
 <translation id="4675391562155186035">Pristupni ključ • Vaš Chrome profil</translation>
 <translation id="467662567472608290">Ovaj server nije uspio dokazati da je <ph name="DOMAIN" />; njegova potvrda sigurnosti sadrži greške. Uzrok tome može biti pogrešna konfiguracija ili napadač koji je prekinuo vašu vezu.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> želi odgovoriti na događaje pristupačnosti</translation>
@@ -4482,7 +4482,7 @@ Dodatni detalji:
 <translation id="8406071103346257942">prestati koristiti zaključavanje ekrana za popunjavanje lozinki</translation>
 <translation id="8407618705357144341">Pridruživanje Microsoft Entri:</translation>
 <translation id="8409413588194360210">obrađivači plaćanja</translation>
-<translation id="8410622133567216434">Sadržaj koji šalju stranice koje posjetite na određenim web-lokacijama, kao što su zahtjevi u pozadini, unosi u obrasce ili upiti, šalje se na analizu Google Cloudu ili trećim stranama. U skladu s pravilima vaše organizacije, podaci se mogu skenirati radi otkrivanja osjetljivog sadržaja ili pohraniti kako bi ih administrator mogao pregledati.</translation>
+<translation id="8410622133567216434">Sadržaj koji šalju stranice koje posjećujete na određenim web lokacijama, npr. zahtjevi u pozadini, unosi u obrasce ili upiti, šalje se na Google Cloud ili trećim stranama na analizu. Na osnovu pravila vaše organizacije, podaci se mogu skenirati radi otkrivanja osjetljivog sadržaja ili se mogu pohranjivati radi pregleda administratora.</translation>
 <translation id="8410956920192583322">Mjesečne ili 4 rate</translation>
 <translation id="8412145213513410671">Padovi (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Morate unijeti isti pristupni izraz dva puta.</translation>

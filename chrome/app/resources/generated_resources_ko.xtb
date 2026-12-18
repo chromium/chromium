@@ -2942,7 +2942,7 @@
 <translation id="4120817667028078560">경로가 너무 김</translation>
 <translation id="4124823734405044952">보안 키가 재설정되었습니다.</translation>
 <translation id="4124935795427217608">유니콘</translation>
-<translation id="4125194502694636697">사이트에는 선택한 탭만 표시됩니다</translation>
+<translation id="4125194502694636697">사이트에는 선택한 탭만 공유됩니다</translation>
 <translation id="412730574613779332">스판덱스</translation>
 <translation id="4130199216115862831">기기 로그</translation>
 <translation id="4130948219446157616">하단 뷰 닫기</translation>
@@ -6137,7 +6137,7 @@
 <translation id="7612989789287281429">로그인하는 중…</translation>
 <translation id="76131528886466333">Microsoft Edge용 Google 검색 확장 프로그램 설치</translation>
 <translation id="7613308212159091597"><ph name="GROUP_LABEL" />에 포커스됨</translation>
-<translation id="7615983329033515783">사용 가능한 열린 탭 없음</translation>
+<translation id="7615983329033515783">공유 가능한 열린 탭 없음</translation>
 <translation id="7616964248951412133">사이트에서 이 기능을 사용하여 게임이나 원격 데스크톱 앱과 같은 마우스 입력을 캡처하고 사용합니다.</translation>
 <translation id="7617648809369507487">조용한 메시지 전송 사용</translation>
 <translation id="7620049858153799769">Gemini 개선을 위해 인적 검토자가 공유된 탭에 관한 대화를 볼 수 있습니다.</translation>

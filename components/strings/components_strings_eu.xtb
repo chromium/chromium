@@ -866,6 +866,7 @@ Bestela, pribatutasun-ezarpenek blokeatu egingo dute baimen hori. Baimen honekin
 <translation id="2413528052993050574">Zerbitzari honek ezin izan du egiaztatu <ph name="DOMAIN" /> domeinua denik. Bere segurtasun-ziurtagiria baliogabetuta egon liteke. Baliteke gaizki konfiguratuta dagoelako izatea edo erasotzaile batek zure konexioa atzeman duelako izatea.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Iluna</translation>
+<translation id="2425492359998362660">Sinatu gabea</translation>
 <translation id="2429702686644080813">Hasi saioa bideoa gordetzeko</translation>
 <translation id="2429716554270894715">Ehuna (iragazgaitza)</translation>
 <translation id="2436186046335138073"><ph name="PROTOCOL" /> esteka guztiak irekitzeko baimena eman nahi diozu <ph name="HANDLER_HOSTNAME" /> maneiatzaileari?</translation>
@@ -1032,6 +1033,7 @@ Bestela, pribatutasun-ezarpenek blokeatu egingo dute baimen hori. Baimen honekin
 <translation id="2679659833697380">Gailuan gordetzen da informazioa</translation>
 <translation id="2683195745483370038">Beste emaitza batzuk aurkitu dira</translation>
 <translation id="2686919536310834199">Bidali idazteko laguntzari buruzko oharrak.</translation>
+<translation id="2687416458665007743">Lortu informazio gehiago eta kudeatu ezarpenetan</translation>
 <translation id="2687555958734450033">Doikuntzarik onena</translation>
 <translation id="2688186765492306706">500 × 760 mm</translation>
 <translation id="2688969097326701645">Bai, egin aurrera</translation>
@@ -1182,6 +1184,7 @@ Bestela, pribatutasun-ezarpenek blokeatu egingo dute baimen hori. Baimen honekin
 <translation id="2962073860865348475">30,48 × 45,72 cm (12 × 18 in)</translation>
 <translation id="2965779286557330949">Segundo batzuk behar dira…</translation>
 <translation id="2967098518029543669">gorde Google-ko kontuan</translation>
+<translation id="2970246374182665350">Saioa hasita daukazun bitartean, <ph name="DOMAIN" /> domeinuak <ph name="EMAIL" /> berrets dezake onartzen diren webguneetan, sarrera-ontzia egiaztatu behar ez izateko. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Berregin</translation>
 <translation id="2974468223369775963">Ezin izan da gorde IBANa Google-ko kontuan. Horren ordez, gailu honetako Chrome-n gorde da. IBANa erabiltzen duzun hurrengoan, Chrome-k berriro galdetuko dizu.</translation>
 <translation id="297667759942911166">Jardun elkarlanean fitxa taldeetan</translation>
