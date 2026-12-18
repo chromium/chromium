@@ -169,10 +169,6 @@ TEST_F('MessagePipeBrowserTest', 'CrossContextErrors', async () => {
       console.log(JSON.stringify(error));
   untrustedMessagePipe.rethrowErrors = false;
 
-  untrustedMessagePipe.registerHandler('bad-handler', () => {
-    throw Error('This is an error from trusted');
-  });
-
   let caughtError = {};
 
   try {
@@ -198,7 +194,7 @@ TEST_F('MessagePipeBrowserTest', 'CrossContextErrors', async () => {
     // Error stack of the trusted context.
     'Error from chrome://system-app-test',
     'Error: This is an error from trusted',
-    'at .*message_pipe_browsertest.js',
+    'at .*message_pipe_browsertest_trusted.js',
     'at MessagePipe.callHandlerForMessageType_',
     'at MessagePipe.receiveMessage_',
     'at messageListener_',

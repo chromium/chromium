@@ -14,6 +14,9 @@ const untrustedMessagePipe =
  */
 const testMessageHandlersReady = new Promise(resolve => {
   window.addEventListener('DOMContentLoaded', () => {
+    untrustedMessagePipe.registerHandler('bad-handler', () => {
+      throw Error('This is an error from trusted');
+    });
     untrustedMessagePipe.registerHandler('test-handlers-ready', resolve);
   });
 });
