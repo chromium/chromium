@@ -2622,6 +2622,7 @@
 <translation id="3786224729726357296"><ph name="SITE" /> အတွက် ဝဘ်ဆိုက်ဒေတာနှင့် ခွင့်ပြုချက်များ ဖျက်ရန်</translation>
 <translation id="3786890785076278600">ပုံသေလိုင်း</translation>
 <translation id="3787434344076711519">ဘာသာပြန်ရန် စောင့်နေသည်</translation>
+<translation id="378881628763859478">နောက်အစည်းအဝေးသည် မနက်ဖြန် <ph name="START_TIME" /> တွင် ဖြစ်သည်</translation>
 <translation id="3789432704615470433">SharePoint နှင့် OneDrive ဖိုင်များ</translation>
 <translation id="3789493399245366422">ဖန်သားပြင်အပြည့်၊ စခရင်အပြည့်၊ ချဲ့ရန်၊ ချဲ့ရန်၊ ဘက်ပေါင်းစုံ၊ ကိရိယာဘား ဖျောက်ရန်၊ တင်ပြမှု၊ F11</translation>
 <translation id="3789841737615482174">တပ်ဆင်ရန်</translation>
@@ -2903,6 +2904,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">ဆက်တင်များကို သိမ်းပြီး၍ စင့်ခ်လုပ်ခြင်းကို စတင်ထားပါသည်။</translation>
+<translation id="4090539374356483788">ယနေ့ အစည်းအဝေး မရှိပါ</translation>
 <translation id="4091346685368677743">စနစ်အသံဖြင့် မျှဝေရန်။ အသံပဲ့တင်မှု မဖြစ်စေရန် ဤစက်ကို အသံပိတ်ပါမည်။</translation>
 <translation id="4092709865241032354">သင်၏လက်မှတ်ထိုးဝင်သည့် အချက်အလက်ကို Google Password Manager ကသိမ်းပေးနိုင်ရန် ဤဝဘ်ဆိုက်အတွက် သင့်အသုံးပြုသူအမည် ထည့်ပါ</translation>
 <translation id="4093955363990068916">ဒေသန္တရ ဖိုင်:</translation>
@@ -4042,6 +4044,7 @@
 <translation id="5357010010552553606">ဖန်သားပြင်အပြည့်သို့ အလိုအလျောက် ဝင်ခွင့်မပြုပါ</translation>
 <translation id="5359910752122114278">ရလဒ် ၁ ခု</translation>
 <translation id="5359944933953785675">တဘ် <ph name="NUM" /> ခု</translation>
+<translation id="5361178654165527562">လာမည့် ၇ ရက်အတွက် အစည်းအဝေးများကို ဤနေရာတွင် ပြသည်</translation>
 <translation id="5362741141255528695">ကိုယ်ပိုင် သော့ ဖိုင် ရွေးရန်</translation>
 <translation id="536278396489099088">ChromeOS စနစ်အခြေအနေနှင့် အစီရင်ခံစာများ</translation>
 <translation id="5362916924854054326">SharePoint နှင့် OneDrive ဖိုင်များကို မပြပါနှင့်</translation>
@@ -5647,6 +5650,7 @@
 <translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> အဖြစ် ပါဝင်ရန်</translation>
 <translation id="7121728544325372695">အဆင့်မြင့် တုံးတိုများ</translation>
 <translation id="7123030151043029868">ဖိုင်အများအပြားကို အလိုအလျောက်ဒေါင်းလုဒ်လုပ်ရန် ခွင့်ပြုထားသည်</translation>
+<translation id="7123552243137865079">ယနေ့နှင့် မနက်ဖြန်အတွက် အစည်းအဝေးများကို ဤနေရာတွင် ပြသည်</translation>
 <translation id="7124712201233930202">သင့်အဖွဲ့အစည်း၏ မူဝါဒများနှင့် မကိုက်ညီပါ</translation>
 <translation id="7125576351373654452">သင့်စက်အားလုံးတွင် နောက်ဆက်တွဲနှင့် အခြားအရာများ ရယူရန် လက်မှတ်ထိုးဝင်ပါ</translation>
 <translation id="7127980134843952133">ဒေါင်းလုဒ် မှတ်တမ်း</translation>
@@ -6597,6 +6601,7 @@
 <translation id="8160775796528709999">ဆက်တင်များတွင် 'တိုက်ရိုက်စာတန်း' ဖွင့်ခြင်းဖြင့် သင့်အသံနှင့် ဗီဒီယိုအတွက် စာတန်းများ ရယူပါ</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />၊ <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">ဘရောက်စ်လုပ်ခြင်း ဆက်လုပ်ရန်</translation>
+<translation id="8162119658466024976">နောက်အစည်းအဝေးသည် <ph name="DAY" />၊ <ph name="START_TIME" /> တွင် ဖြစ်သည်</translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{တဘ်ကို ဝင်းဒိုးအသစ်သို့ ရွှေ့ခြင်း}other{တဘ်များကို ဝင်းဒိုးအသစ်သို့ ရွှေ့ခြင်း}}</translation>
 <translation id="8163152278172770963">ဝဘ်ဆိုက်များအား နှစ်ခုထပ်၍ကြည့်ခြင်းသို့ အလိုအလျောက် ဝင်ခွင့်မပြုပါ</translation>
 <translation id="8163708146810922598">အဟောင်းဆုံး</translation>
