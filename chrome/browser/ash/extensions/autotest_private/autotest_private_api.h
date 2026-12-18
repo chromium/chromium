@@ -56,10 +56,6 @@ class AccessTokenFetcher;
 struct AccessTokenInfo;
 }  // namespace signin
 
-namespace update_client {
-enum class Error;
-}
-
 namespace extensions {
 
 class WindowStateChangeObserver;
@@ -650,24 +646,6 @@ class AutotestPrivateRefreshRemoteCommandsFunction : public ExtensionFunction {
  private:
   ~AutotestPrivateRefreshRemoteCommandsFunction() override;
   ResponseAction Run() override;
-};
-
-class AutotestPrivateLoadSmartDimComponentFunction : public ExtensionFunction {
- public:
-  AutotestPrivateLoadSmartDimComponentFunction();
-  DECLARE_EXTENSION_FUNCTION("autotestPrivate.loadSmartDimComponent",
-                             AUTOTESTPRIVATE_LOADSMARTDIMCOMPONENT)
-
- private:
-  ~AutotestPrivateLoadSmartDimComponentFunction() override;
-  // ExtensionFunction:
-  ResponseAction Run() override;
-
-  void OnComponentUpdatedCallback(update_client::Error error);
-  void TryRespond();
-
-  base::RetainingOneShotTimer timer_;
-  int timer_triggered_count_ = 0;
 };
 
 class AutotestPrivateIsArcPackageListInitialRefreshedFunction

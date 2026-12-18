@@ -47,10 +47,6 @@ struct CrxComponent;
 struct CrxUpdateItem;
 }  // namespace update_client
 
-namespace extensions {
-class AutotestPrivateLoadSmartDimComponentFunction;
-}
-
 namespace component_updater {
 
 // Called when a non-blocking call in this module completes.
@@ -221,7 +217,6 @@ class OnDemandUpdater {
   friend class SodaLanguagePackComponentInstallerPolicy;
   friend class TranslateKitComponentInstallerPolicy;
   friend class TranslateKitLanguagePackComponentInstallerPolicy;
-  friend class ::extensions::AutotestPrivateLoadSmartDimComponentFunction;
 #if BUILDFLAG(IS_CHROMEOS)
   friend class ash::SmartDimComponentIntegrationTest;
   friend class CrOSComponentInstaller;

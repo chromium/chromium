@@ -111,7 +111,6 @@
 #include "chrome/browser/ash/login/wizard_context.h"
 #include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
 #include "chrome/browser/ash/policy/core/user_cloud_policy_manager_ash.h"
-#include "chrome/browser/ash/power/ml/smart_dim/ml_agent.h"
 #include "chrome/browser/ash/printing/cups_printers_manager.h"
 #include "chrome/browser/ash/printing/cups_printers_manager_factory.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
@@ -122,7 +121,6 @@
 #include "chrome/browser/banners/app_banner_manager_desktop.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_platform_part.h"
-#include "chrome/browser/component_updater/smart_dim_component_installer.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/policy/chrome_policy_conversions_client.h"
@@ -172,6 +170,7 @@
 #include "chromeos/ui/wm/desks/desks_helper.h"
 #include "components/app_restore/full_restore_utils.h"
 #include "components/app_restore/window_properties.h"
+#include "components/component_updater/ash/component_manager_ash.h"
 #include "components/device_event_log/device_event_log.h"
 #include "components/policy/core/browser/policy_conversions.h"
 #include "components/policy/core/common/cloud/cloud_policy_manager.h"
@@ -191,7 +190,6 @@
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/update_client/update_client_errors.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 #include "components/variations/pref_names.h"
@@ -2985,64 +2983,6 @@ ExtensionFunction::ResponseAction AutotestPrivateRemovePrinterFunction::Run() {
       ash::CupsPrintersManagerFactory::GetForBrowserContext(browser_context());
   printers_manager->RemoveSavedPrinter(params->printer_id);
   return RespondNow(NoArguments());
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// AutotestPrivateLoadSmartDimComponentFunction
-///////////////////////////////////////////////////////////////////////////////
-
-AutotestPrivateLoadSmartDimComponentFunction::
-    AutotestPrivateLoadSmartDimComponentFunction() = default;
-AutotestPrivateLoadSmartDimComponentFunction::
-    ~AutotestPrivateLoadSmartDimComponentFunction() = default;
-
-ExtensionFunction::ResponseAction
-AutotestPrivateLoadSmartDimComponentFunction::Run() {
-  DVLOG(1) << "AutotestPrivateLoadSmartDimComponentFunction";
-
-  if (ash::power::ml::SmartDimMlAgent::GetInstance()->IsDownloadWorkerReady()) {
-    return RespondNow(NoArguments());
-  }
-
-  const std::string crx_id =
-      component_updater::SmartDimComponentInstallerPolicy::GetExtensionId();
-  g_browser_process->component_updater()->GetOnDemandUpdater().OnDemandUpdate(
-      crx_id, component_updater::OnDemandUpdater::Priority::FOREGROUND,
-      base::BindOnce(&AutotestPrivateLoadSmartDimComponentFunction::
-                         OnComponentUpdatedCallback,
-                     this));
-
-  timer_.Start(
-      FROM_HERE, base::Seconds(5),
-      base::BindRepeating(
-          &AutotestPrivateLoadSmartDimComponentFunction::TryRespond, this));
-
-  return RespondLater();
-}
-
-void AutotestPrivateLoadSmartDimComponentFunction::OnComponentUpdatedCallback(
-    update_client::Error error) {
-  if (error != update_client::Error::NONE &&
-      error != update_client::Error::UPDATE_IN_PROGRESS) {
-    Respond(Error(base::StringPrintf(
-        "On demand update of the SmartDim component failed with error: %d.",
-        static_cast<int>(error))));
-  }
-}
-
-void AutotestPrivateLoadSmartDimComponentFunction::TryRespond() {
-  ++timer_triggered_count_;
-  if (did_respond()) {
-    return;
-  }
-
-  if (ash::power::ml::SmartDimMlAgent::GetInstance()->IsDownloadWorkerReady()) {
-    Respond(NoArguments());
-  } else if (timer_triggered_count_ >= 48 /* 48 * 5 sec == 4 minutes */) {
-    Respond(Error("Timeout occurred before SmartDim component was loaded."));
-  } else {
-    timer_.Reset();
-  }
 }
 
 ///////////////////////////////////////////////////////////////////////////////

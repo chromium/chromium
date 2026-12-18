@@ -924,11 +924,6 @@ interface AutotestPrivate {
   // |PromiseValue|: base64Png
   static Promise<DOMString> takeScreenshotForDisplay(DOMString displayId);
 
-  // Triggers an on-demand update of smart dim component and checks whether
-  // it's successfully loaded by smart dim ml_agent.
-  // |Returns|: Promise that resolves when the operation has completed.
-  static Promise<undefined> loadSmartDimComponent();
-
   // Whether the local list of installed ARC packages has been refreshed for
   // the first time after user login.
   // |PromiseValue|: refreshed
