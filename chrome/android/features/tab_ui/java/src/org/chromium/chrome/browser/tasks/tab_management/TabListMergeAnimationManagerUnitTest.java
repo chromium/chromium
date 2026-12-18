@@ -30,6 +30,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -67,7 +68,8 @@ public class TabListMergeAnimationManagerUnitTest {
     // Fully shows items 0 and 1, and only half of item 2.
     private static final int RECYCLER_VIEW_HEIGHT = 250;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Runnable mOnAnimationEndRunnable;
     @Mock private Runnable mSecondOnAnimationEndRunnable;

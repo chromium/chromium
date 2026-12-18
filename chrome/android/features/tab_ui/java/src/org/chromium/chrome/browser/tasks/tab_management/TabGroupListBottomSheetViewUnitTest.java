@@ -25,6 +25,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -43,11 +44,11 @@ public class TabGroupListBottomSheetViewUnitTest {
     public ActivityScenarioRule<TestActivity> mActivityScenarioRule =
             new ActivityScenarioRule<>(TestActivity.class);
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     // These values are chosen somewhat arbitrarily.
     private static final int CONTAINER_HEIGHT_FOR_TEST = 1000;
-    private static final int CONTAINER_WIDTH_FOR_TEST = 500;
     private static final int ITEM_HEIGHT_FOR_TEST = 50;
     private static final int ITEM_WIDTH_FOR_TEST = 500;
 
@@ -115,7 +116,6 @@ public class TabGroupListBottomSheetViewUnitTest {
     @Test
     public void testSheetHeight_withFewItems() {
         when(mBottomSheetController.getContainerHeight()).thenReturn(CONTAINER_HEIGHT_FOR_TEST);
-        when(mBottomSheetController.getContainerWidth()).thenReturn(CONTAINER_WIDTH_FOR_TEST);
         mBottomSheetView = new TabGroupListBottomSheetView(mContext, mBottomSheetController, false);
         ModelList modelList = new ModelList();
         addItemsToModelList(modelList, 2);
@@ -132,7 +132,6 @@ public class TabGroupListBottomSheetViewUnitTest {
     @Test
     public void testSheetHeight_withManyItems() {
         when(mBottomSheetController.getContainerHeight()).thenReturn(CONTAINER_HEIGHT_FOR_TEST);
-        when(mBottomSheetController.getContainerWidth()).thenReturn(CONTAINER_WIDTH_FOR_TEST);
         mBottomSheetView = new TabGroupListBottomSheetView(mContext, mBottomSheetController, false);
         ModelList modelList = new ModelList();
         addItemsToModelList(modelList, 10);
@@ -149,7 +148,6 @@ public class TabGroupListBottomSheetViewUnitTest {
     @Test
     public void testSheetHeight_withItemsTallerThanContent() {
         when(mBottomSheetController.getContainerHeight()).thenReturn(CONTAINER_HEIGHT_FOR_TEST);
-        when(mBottomSheetController.getContainerWidth()).thenReturn(CONTAINER_WIDTH_FOR_TEST);
         mBottomSheetView = new TabGroupListBottomSheetView(mContext, mBottomSheetController, false);
         ModelList modelList = new ModelList();
         addItemsToModelList(modelList, 25);
