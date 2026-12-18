@@ -3497,13 +3497,20 @@ void HTMLElement::InvokePopover(Element& invoker,
 
 void HTMLElement::SetImplicitAnchor(Element* element) {
   CHECK(IsPopover() || RuntimeEnabledFeatures::UnboundedElementEnabled());
+  if (implicitAnchor() == element) {
+    return;
+  }
   if (!element) {
     if (NodeRareData* data = RareData()) {
       data->SetImplicitAnchor(nullptr).RefreshNode(*this);
     }
-    return;
+  } else {
+    EnsureRareData().SetImplicitAnchor(element).RefreshNode(*this);
   }
-  EnsureRareData().SetImplicitAnchor(element).RefreshNode(*this);
+  if (LayoutObject* layout_object = GetLayoutObject()) {
+    layout_object->SetNeedsLayoutAndFullPaintInvalidation(
+        layout_invalidation_reason::kAnchorPositioning);
+  }
 }
 
 Element* HTMLElement::implicitAnchor() const {

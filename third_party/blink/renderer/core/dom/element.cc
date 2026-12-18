@@ -13719,6 +13719,29 @@ Element* InterestAncestor(Element& element) {
   return nullptr;
 }
 
+// Returns true if `node` is `ancestor` or a descendant of `ancestor` along the
+// `InterestAncestor()` chain (crossing flat-tree and iframe boundaries).
+bool IsInterestDescendantOf(Element& node, const Element& ancestor) {
+  for (Element* el = &node; el; el = InterestAncestor(*el)) {
+    if (el == &ancestor) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Returns true if interest in `invoker` is currently maintained by focus on
+// `invoker` or within its active interest target chain.
+bool HasActiveFocusInterest(Element& invoker) {
+  if (invoker.HasFocusWithin()) {
+    return true;
+  }
+  if (Element* focused = invoker.GetDocument().FocusedElement()) {
+    return AllSourceInterestInvokers(*focused).Contains(&invoker);
+  }
+  return false;
+}
+
 }  // namespace
 
 // Mechanics of `interestfor` invokers ("interest invokers"):
@@ -13758,6 +13781,32 @@ void Element::HandleInterestForHoverOrFocus(InterestSource source,
       break;
     }
     element->ScheduleInterestChangesIfNeeded(source);
+    if (source == InterestSource::kHover) {
+      // If hovering moves between an [interestfor] element and its
+      // ::interest-button while an interest-invoked popover is already open
+      // and anchored to one of them, re-anchor the popover to whichever of
+      // the two is currently hovered. Skip re-anchoring when hovering inside
+      // a descendant popover so moving onto the popover keeps its anchor.
+      if (Element* interest_button =
+              element->GetPseudoElement(kPseudoIdInterestButton)) {
+        if (auto* popover =
+                DynamicTo<HTMLElement>(element->InterestForElement());
+            popover && popover->popoverOpen() &&
+            popover->SourceInterestInvoker() == element &&
+            popover->GetPopoverData()->invokedVia() ==
+                PopoverInvokedVia::kInterest) {
+          Element* desired_anchor =
+              this == interest_button ? interest_button : element;
+          Element* current_anchor = popover->implicitAnchor();
+          if ((current_anchor == element ||
+               current_anchor == interest_button) &&
+              (this == interest_button ||
+               !IsInterestDescendantOf(*this, *popover))) {
+            popover->SetImplicitAnchor(desired_anchor);
+          }
+        }
+      }
+    }
   }
 }
 
@@ -13801,13 +13850,21 @@ void Element::ScheduleInterestChangesIfNeeded(InterestSource source) {
     if (invoker_data) [[unlikely]] {
       // This is an interest invoker which was just de-hovered or blurred.
       // Cancel any pending InterestGained tasks, and (if the invoker already
-      // has interest) schedule an InterestLost task.
+      // has interest) schedule an InterestLost task, unless focus still
+      // maintains interest when de-hovering.
       invoker_data->CancelInterestGainedTask();
-      if (invoker_data->GetInterestState() == InterestState::kFullInterest) {
+      if (invoker_data->GetInterestState() == InterestState::kFullInterest &&
+          (source != InterestSource::kDeHover ||
+           !HasActiveFocusInterest(*this))) {
         ScheduleInterestLostTask();
       }
     }
     for (Member<Element> upstream : AllSourceInterestInvokers(*this)) {
+      if (upstream->GetInterestState() != InterestState::kFullInterest ||
+          (source == InterestSource::kDeHover &&
+           HasActiveFocusInterest(*upstream))) {
+        continue;
+      }
       // This is the target of an interest invoker, which was just de-hovered or
       // blurred. Schedule an InterestLost task.
       upstream->ScheduleInterestLostTask();
