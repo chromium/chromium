@@ -25,6 +25,7 @@
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/coordinator/form_input_accessory_mediator_handler.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_consumer.h"
+#import "ios/chrome/browser/autofill/model/form_input_navigator.h"
 #import "ios/chrome/browser/autofill/model/ios_autofill_entity_data_manager_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/webdata_services/model/web_data_service_factory.h"
@@ -258,6 +259,11 @@ using FieldType = autofill::FormActivityParams::FieldType;
 @property(nonatomic, copy)
     SuggestionsReadyCompletion pendingSuggestionsReadyCompletion;
 
+// Completion handler captured from the latest suggestion selection. Cleared by
+// tests once invoked or discarded.
+@property(nonatomic, copy)
+    SuggestionHandledCompletion pendingSelectionCompletion;
+
 @end
 
 @implementation ManualCompletionSuggestionProvider
@@ -279,6 +285,18 @@ using FieldType = autofill::FormActivityParams::FieldType;
   self.askedForSuggestions = YES;
   (void)webState->GetLastCommittedURL();
   self.pendingSuggestionsReadyCompletion = completion;
+}
+
+- (void)didSelectSuggestion:(FormSuggestion*)suggestion
+                    atIndex:(NSInteger)index
+                       form:(NSString*)formName
+             formRendererID:(FormRendererId)formRendererID
+            fieldIdentifier:(NSString*)fieldIdentifier
+            fieldRendererID:(FieldRendererId)fieldRendererID
+                    frameID:(NSString*)frameID
+          completionHandler:(SuggestionHandledCompletion)completion {
+  self.selected = YES;
+  self.pendingSelectionCompletion = completion;
 }
 
 @end
@@ -1016,6 +1034,84 @@ TEST_F(FormSuggestionControllerTest,
   EXPECT_EQ(suggestion_controller_.type, SuggestionProviderTypePassword);
   EXPECT_FALSE(provider.askedIfSuggestionsAvailable);
   EXPECT_FALSE(update_block_called_);
+}
+
+// Tests that `didSelectSuggestion:atIndex:completion:` closes the keyboard only
+// when the controller's `WebState` is active and visible, while always invoking
+// `completion`.
+TEST_F(FormSuggestionControllerTest,
+       DidSelectSuggestionClosesKeyboardOnlyWhenWebStateActiveAndVisible) {
+  auto web_state = std::make_unique<web::FakeWebState>();
+  ManualCompletionSuggestionProvider* provider =
+      [[ManualCompletionSuggestionProvider alloc] initWithSuggestions:@[]];
+  suggestion_controller_ =
+      [[FormSuggestionController alloc] initWithWebState:web_state.get()
+                                               providers:@[ provider ]];
+  id mock_navigator = OCMProtocolMock(@protocol(FormInputNavigator));
+  suggestion_controller_.formInputNavigator = mock_navigator;
+
+  autofill::FormActivityParams params;
+  params.form_name = "form";
+  params.field_identifier = "field_id";
+  FormSuggestion* suggestion = [FormSuggestion
+              copy:[FormSuggestion
+                       suggestionWithValue:@"foo"
+                        displayDescription:nil
+                                      icon:nil
+                                      type:autofill::SuggestionType::
+                                               kAddressEntry
+                                   payload:autofill::Suggestion::Payload()
+                            requiresReauth:NO]
+      andSetParams:params
+          provider:provider];
+
+  // Visible WebState: closes the keyboard and invokes completion.
+  web_state->WasShown();
+  OCMExpect([mock_navigator closeKeyboardWithoutButtonPress]);
+  __block int completion_count = 0;
+  [suggestion_controller_ didSelectSuggestion:suggestion
+                                      atIndex:0
+                                   completion:^{
+                                     ++completion_count;
+                                   }];
+  ASSERT_TRUE(provider.pendingSelectionCompletion);
+  SuggestionHandledCompletion selection_completion =
+      provider.pendingSelectionCompletion;
+  provider.pendingSelectionCompletion = nil;
+  selection_completion();
+  EXPECT_OCMOCK_VERIFY(mock_navigator);
+  EXPECT_EQ(1, completion_count);
+
+  // Hidden WebState: skips keyboard dismissal, still invokes completion.
+  web_state->WasHidden();
+  OCMReject([mock_navigator closeKeyboardWithoutButtonPress]);
+  [suggestion_controller_ didSelectSuggestion:suggestion
+                                      atIndex:0
+                                   completion:^{
+                                     ++completion_count;
+                                   }];
+  ASSERT_TRUE(provider.pendingSelectionCompletion);
+  selection_completion = provider.pendingSelectionCompletion;
+  provider.pendingSelectionCompletion = nil;
+  selection_completion();
+  EXPECT_OCMOCK_VERIFY(mock_navigator);
+  EXPECT_EQ(2, completion_count);
+
+  // Destroyed WebState: skips keyboard dismissal, still invokes completion.
+  web_state->WasShown();
+  OCMReject([mock_navigator closeKeyboardWithoutButtonPress]);
+  [suggestion_controller_ didSelectSuggestion:suggestion
+                                      atIndex:0
+                                   completion:^{
+                                     ++completion_count;
+                                   }];
+  ASSERT_TRUE(provider.pendingSelectionCompletion);
+  selection_completion = provider.pendingSelectionCompletion;
+  provider.pendingSelectionCompletion = nil;
+  web_state.reset();
+  selection_completion();
+  EXPECT_OCMOCK_VERIFY(mock_navigator);
+  EXPECT_EQ(3, completion_count);
 }
 
 }  // namespace

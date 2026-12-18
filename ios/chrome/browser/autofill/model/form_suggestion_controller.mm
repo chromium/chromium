@@ -314,19 +314,24 @@ NSArray<FormSuggestion*>* SetParamsAndProviderInSuggestions(
   // Send the suggestion to the provider. Upon completion advance the cursor
   // for single-field Autofill, or close the keyboard for full-form Autofill.
   __weak FormSuggestionController* weakSelf = self;
-  [provider didSelectSuggestion:suggestion
-                        atIndex:index
-                           form:base::SysUTF8ToNSString(params.form_name)
-                 formRendererID:params.form_renderer_id
-                fieldIdentifier:base::SysUTF8ToNSString(params.field_identifier)
-                fieldRendererID:params.field_renderer_id
-                        frameID:base::SysUTF8ToNSString(params.frame_id)
-              completionHandler:^{
-                [[weakSelf formInputNavigator] closeKeyboardWithoutButtonPress];
-                if (completion) {
-                  completion();
-                }
-              }];
+  [provider
+      didSelectSuggestion:suggestion
+                  atIndex:index
+                     form:base::SysUTF8ToNSString(params.form_name)
+           formRendererID:params.form_renderer_id
+          fieldIdentifier:base::SysUTF8ToNSString(params.field_identifier)
+          fieldRendererID:params.field_renderer_id
+                  frameID:base::SysUTF8ToNSString(params.frame_id)
+        completionHandler:^{
+          FormSuggestionController* strongSelf = weakSelf;
+          if (web::WebState* webState = [strongSelf activeWebState];
+              webState && webState->IsVisible()) {
+            [[strongSelf formInputNavigator] closeKeyboardWithoutButtonPress];
+          }
+          if (completion) {
+            completion();
+          }
+        }];
 }
 
 #pragma mark - FormInputSuggestionsProvider

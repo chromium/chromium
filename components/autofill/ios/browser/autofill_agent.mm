@@ -349,6 +349,13 @@ bool HasGuid(const Suggestion::Payload& payload) {
   }
 }
 
+#pragma mark - Public
+
+- (void)setPendingSuggestionHandledCompletion:
+    (SuggestionHandledCompletion)completion {
+  _suggestionHandledCompletion = [completion copy];
+}
+
 #pragma mark - FormSuggestionProvider
 
 - (void)checkIfSuggestionsAvailableForForm:
@@ -750,8 +757,11 @@ bool HasGuid(const Suggestion::Payload& payload) {
     return;
   }
 
+  AutofillData pendingFormData = std::move(*_pendingFormData);
+  _pendingFormData.reset();
+
   // The frameID cannot be empty.
-  const std::string& frameID = _pendingFormData->frameID;
+  const std::string& frameID = pendingFormData.frameID;
   CHECK(!frameID.empty());
   web::WebFramesManager* frames_manager =
       AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(_webState);
@@ -759,9 +769,13 @@ bool HasGuid(const Suggestion::Payload& payload) {
   // Skip filling if the frame or its driver was deleted while hidden.
   if (frame &&
       autofill::AutofillDriverIOS::FromWebStateAndWebFrame(_webState, frame)) {
-    [self sendData:std::move(*_pendingFormData) toFrame:frame];
+    [self sendData:std::move(pendingFormData) toFrame:frame];
+  } else if (IsAutofillBAMSuggestionFlowEnabled()) {
+    if (SuggestionHandledCompletion completion =
+            std::exchange(_suggestionHandledCompletion, nil)) {
+      completion();
+    }
   }
-  _pendingFormData.reset();
 }
 
 - (void)webState:(web::WebState*)webState didLoadPageWithSuccess:(BOOL)success {
@@ -792,6 +806,11 @@ bool HasGuid(const Suggestion::Payload& payload) {
   _pendingFormData.reset();
   // Do not wait for deallocation. Remove all observers here.
   _prefChangeRegistrar.RemoveAll();
+  SuggestionHandledCompletion completion =
+      std::exchange(_suggestionHandledCompletion, nil);
+  if (completion && IsAutofillBAMSuggestionFlowEnabled()) {
+    completion();
+  }
 }
 
 #pragma mark - CRWWebFramesManagerObserver
@@ -830,27 +849,34 @@ bool HasGuid(const Suggestion::Payload& payload) {
 
 - (void)webFramesManager:(web::WebFramesManager*)webFramesManager
     frameBecameUnavailable:(const std::string&)frameId {
+  SuggestionHandledCompletion pendingFillCompletion = nil;
   if (_pendingFormData.has_value() &&
       base::EqualsCaseInsensitiveASCII(_pendingFormData->frameID, frameId)) {
     _pendingFormData.reset();
-  }
-  std::optional<base::UnguessableToken> token =
-      autofill::DeserializeJavaScriptFrameId(frameId);
-  if (!token) {
-    return;
-  }
-  const autofill::LocalFrameToken frameToken(*token);
-  if (_lastReceivedFieldId.frame_token == frameToken ||
-      _lastReceivedFormId.frame_token == frameToken) {
-    [self resetLastReceivedSuggestionState];
-    _mostRecentSuggestions = @[];
-  }
-  if (_lastQueriedFieldID.frame_token == frameToken) {
-    _lastQueriedFieldID = {};
-    if (SuggestionsAvailableCompletion completion =
-            std::exchange(_suggestionsAvailableCompletion, nil)) {
-      completion(/*suggestionsAvailable=*/NO);
+    if (IsAutofillBAMSuggestionFlowEnabled()) {
+      pendingFillCompletion = std::exchange(_suggestionHandledCompletion, nil);
     }
+  }
+  SuggestionsAvailableCompletion pendingQueryCompletion = nil;
+  if (std::optional<base::UnguessableToken> token =
+          autofill::DeserializeJavaScriptFrameId(frameId)) {
+    const autofill::LocalFrameToken frameToken(*token);
+    if (_lastReceivedFieldId.frame_token == frameToken ||
+        _lastReceivedFormId.frame_token == frameToken) {
+      [self resetLastReceivedSuggestionState];
+      _mostRecentSuggestions = @[];
+    }
+    if (_lastQueriedFieldID.frame_token == frameToken) {
+      _lastQueriedFieldID = {};
+      pendingQueryCompletion =
+          std::exchange(_suggestionsAvailableCompletion, nil);
+    }
+  }
+  if (pendingFillCompletion) {
+    pendingFillCompletion();
+  }
+  if (pendingQueryCompletion) {
+    pendingQueryCompletion(/*suggestionsAvailable=*/NO);
   }
 }
 
@@ -1127,6 +1153,10 @@ bool HasGuid(const Suggestion::Payload& payload) {
   // `frame` may come from a frame ID that was previously cached; the frame
   // could have been destroyed since then. See crbug.com/425991572.
   if (!frame) {
+    if (SuggestionHandledCompletion completion =
+            std::exchange(_suggestionHandledCompletion, nil)) {
+      completion();
+    }
     return;
   }
 
@@ -1356,6 +1386,7 @@ bool HasGuid(const Suggestion::Payload& payload) {
 
   if (frame->IsMainFrame()) {
     [self resetLastReceivedSuggestionState];
+    _pendingFormData.reset();
     _suggestionsAvailableCompletion = nil;
     _suggestionHandledCompletion = nil;
     _mostRecentSuggestions = nil;

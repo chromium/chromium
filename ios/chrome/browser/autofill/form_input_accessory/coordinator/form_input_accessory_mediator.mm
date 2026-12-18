@@ -7,18 +7,24 @@
 #import <optional>
 #import <string>
 
+#import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/check_op.h"
 #import "base/containers/fixed_flat_set.h"
 #import "base/containers/flat_map.h"
 #import "base/feature_list.h"
+#import "base/functional/bind.h"
 #import "base/ios/block_types.h"
 #import "base/ios/ios_util.h"
+#import "base/location.h"
 #import "base/memory/raw_ptr.h"
+#import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/not_fatal_until.h"
+#import "base/numerics/safe_conversions.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/time/time.h"
 #import "base/unguessable_token.h"
 #import "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
@@ -27,7 +33,9 @@
 #import "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #import "components/autofill/core/browser/data_model/payments/credit_card.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
+#import "components/autofill/core/browser/metrics/autofill_metrics.h"
 #import "components/autofill/core/common/unique_ids.h"
+#import "components/autofill/ios/browser/autofill_agent.h"
 #import "components/autofill/ios/browser/autofill_suggestion_controller_ios.h"
 #import "components/autofill/ios/browser/autofill_suggestion_controller_observer_bridge.h"
 #import "components/autofill/ios/browser/autofill_util.h"
@@ -166,6 +174,10 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   return base::FeatureList::IsEnabled(
       kAutofillScopeFormActivityToFocusedFieldIos);
 }
+
+// Delay before posting the VoiceOver acceptance announcement so standard
+// VoiceOver utterances aren't interrupted.
+constexpr base::TimeDelta kA11yAnnouncementQueueDelay = base::Seconds(1);
 
 // Returns true if `controller` is showing suggestions for the field of
 // `params`.
@@ -319,6 +331,9 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   // Touch-down timestamps keyed by suggestion index so completion metrics and
   // guard checks measure physical touch-down without exposing time to views.
   base::flat_map<NSInteger, base::TimeTicks> _touchBeganTimesByIndex;
+
+  // Optional test override for `UIAccessibilityPostNotification`.
+  void (^_accessibilityNotificationPoster)(UIAccessibilityNotifications, id);
 }
 
 - (instancetype)
@@ -1080,8 +1095,8 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   if (suggestions.count == 0) {
     mainFillingProduct = autofill::FillingProduct::kNone;
   }
-  // Bind `currentProvider` so selections reach the pull provider.
-  // TODO(crbug.com/580915440): Accept pushed suggestions via the controller.
+  // Keep `currentProvider` bound so suggestions the controller cannot accept
+  // fall back to it.
   self.currentProvider = self.provider;
   _currentSuggestionProvider = suggestions.firstObject.provider;
 
@@ -1161,6 +1176,103 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
   }
 }
 
+// Closes the keyboard when `targetWebState` is still the active, visible,
+// live WebState for this mediator.
+- (void)closeKeyboardIfActiveForWebState:(web::WebState*)targetWebState {
+  if (!_isDisconnected && targetWebState &&
+      !targetWebState->IsBeingDestroyed() && _webState == targetWebState &&
+      _webState->IsVisible()) {
+    [self.formNavigationHandler closeKeyboardWithoutButtonPress];
+  }
+}
+
+// Accepts `formSuggestion` via the suggestion controller if pushed; returns
+// `YES` if handled (accepted or dropped as stale), `NO` to fall back.
+- (BOOL)acceptPushedSuggestion:(FormSuggestion*)formSuggestion
+                    completion:(ProceduralBlock)completion {
+  const FormSuggestionMetadata metadata = formSuggestion.metadata;
+  if (!metadata.popup_suggestion_index || !metadata.ui_session_id ||
+      formSuggestion.provider.type == SuggestionProviderTypePassword ||
+      autofill::GetFillingProductFromSuggestionType(formSuggestion.type) ==
+          autofill::FillingProduct::kPassword ||
+      !IsAutofillBAMSuggestionFlowEnabled()) {
+    return NO;
+  }
+  autofill::ChromeAutofillClientIOS* client = [self chromeAutofillClient];
+  if (!_hasLastSeenParams || !client ||
+      client->suggestion_controller().GetUiSessionId() !=
+          metadata.ui_session_id ||
+      !IsShowingSuggestionsForField(client->suggestion_controller(),
+                                    _lastSeenParams)) {
+    if (completion) {
+      completion();
+    }
+    return YES;
+  }
+  const int suggestionIndex =
+      base::checked_cast<int>(*metadata.popup_suggestion_index);
+  if (!client->suggestion_controller().CanAcceptSuggestion(suggestionIndex)) {
+    if (completion) {
+      completion();
+    }
+    return YES;
+  }
+  AutofillTabHelper* autofillTabHelper =
+      AutofillTabHelper::FromWebState(_webState);
+  CHECK(autofillTabHelper);
+  AutofillAgent* autofillAgent = base::apple::ObjCCastStrict<AutofillAgent>(
+      autofillTabHelper->GetSuggestionProvider());
+  base::WeakPtr<web::WebState> targetWebState = _webState->GetWeakPtr();
+  if (autofillAgent) {
+    __weak __typeof(self) weakSelf = self;
+    [autofillAgent setPendingSuggestionHandledCompletion:^{
+      [weakSelf closeKeyboardIfActiveForWebState:targetWebState.get()];
+      if (completion) {
+        completion();
+      }
+    }];
+  }
+  const bool accepted = client->suggestion_controller().AcceptSuggestion(
+      suggestionIndex,
+      autofill::AutofillMetrics::SuggestionAcceptedMethod::kTap);
+  CHECK(accepted);
+  if (formSuggestion.featureForIPH != SuggestionFeatureForIPH::kUnknown) {
+    [self.handler
+        notifyAutofillSuggestionWithIPHSelectedFor:formSuggestion
+                                                       .featureForIPH];
+  }
+  [UIDevice.currentDevice playInputClick];
+  NSString* announcement = [formSuggestion.acceptanceA11yAnnouncement copy];
+  if (announcement.length > 0) {
+    void (^poster)(UIAccessibilityNotifications, id) =
+        [_accessibilityNotificationPoster copy];
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, base::BindOnce(^{
+          NSAttributedString* message = [[NSAttributedString alloc]
+              initWithString:announcement
+                  attributes:@{
+                    UIAccessibilitySpeechAttributeQueueAnnouncement : @YES
+                  }];
+          if (poster) {
+            poster(UIAccessibilityAnnouncementNotification, message);
+          } else {
+            UIAccessibilityPostNotification(
+                UIAccessibilityAnnouncementNotification, message);
+          }
+        }),
+        kA11yAnnouncementQueueDelay);
+  }
+  if (!autofillAgent) {
+    // Close keyboard and run `completion` directly when no `AutofillAgent`
+    // owns JS fill completion.
+    [self closeKeyboardIfActiveForWebState:targetWebState.get()];
+    if (completion) {
+      completion();
+    }
+  }
+  return YES;
+}
+
 // Posts the passed `suggestions` to the consumer.
 - (void)updateWithProvider:(id<FormInputSuggestionsProvider>)provider
                suggestions:(NSArray<FormSuggestion*>*)suggestions {
@@ -1211,6 +1323,9 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
 - (void)handleSuggestion:(FormSuggestion*)formSuggestion
                  atIndex:(NSInteger)index
               completion:(ProceduralBlock)completion {
+  if ([self acceptPushedSuggestion:formSuggestion completion:completion]) {
+    return;
+  }
   if (formSuggestion.provider.type == SuggestionProviderTypePassword) {
     default_browser::NotifyPasswordAutofillSuggestionUsed(_engagementTracker);
   } else if (formSuggestion.featureForIPH !=
@@ -1536,6 +1651,16 @@ base::TimeDelta EffectiveIgnoreEarlyTapsDuration() {
 
 - (void)injectCurrentProvider:(id<FormInputSuggestionsProvider>)provider {
   self.currentProvider = provider;
+}
+
+- (void)injectFormNavigationHandler:
+    (FormInputAccessoryViewHandler*)formNavigationHandler {
+  self.formNavigationHandler = formNavigationHandler;
+}
+
+- (void)injectAccessibilityNotificationPoster:
+    (void (^)(UIAccessibilityNotifications, id))poster {
+  _accessibilityNotificationPoster = [poster copy];
 }
 
 #pragma mark - Private

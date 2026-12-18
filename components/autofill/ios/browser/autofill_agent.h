@@ -73,6 +73,12 @@ enum class SuggestionAcceptedFailureReason {
 
 - (instancetype)init NS_UNAVAILABLE;
 
+// Sets the completion invoked when the next Autofill fill or undo finishes in
+// JS (and, under the BAM suggestion flow, on pending-frame removal or WebState
+// destruction). Cleared without running on main-frame reload or `nil`.
+- (void)setPendingSuggestionHandledCompletion:
+    (SuggestionHandledCompletion)completion;
+
 @end
 
 #endif  // COMPONENTS_AUTOFILL_IOS_BROWSER_AUTOFILL_AGENT_H_

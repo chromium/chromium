@@ -6,6 +6,7 @@
 #define IOS_CHROME_BROWSER_AUTOFILL_FORM_INPUT_ACCESSORY_COORDINATOR_FORM_INPUT_ACCESSORY_MEDIATOR_H_
 
 #import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
 
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_mutator.h"
@@ -14,6 +15,7 @@
 
 @protocol FormInputAccessoryConsumer;
 @protocol FormInputAccessoryMediatorHandler;
+@class FormInputAccessoryViewHandler;
 @protocol FormInputSuggestionsProvider;
 @protocol ReauthenticationProtocol;
 @protocol SecurityAlertCommands;
@@ -143,6 +145,14 @@ class WebStateList;
 
 // Replaces the current provider selected by the mediator.
 - (void)injectCurrentProvider:(id<FormInputSuggestionsProvider>)provider;
+
+// Replaces the object in charge of form navigation.
+- (void)injectFormNavigationHandler:
+    (FormInputAccessoryViewHandler*)formNavigationHandler;
+
+// Replaces the poster invoked for `UIAccessibilityPostNotification` calls.
+- (void)injectAccessibilityNotificationPoster:
+    (void (^)(UIAccessibilityNotifications, id))poster;
 
 @end
 

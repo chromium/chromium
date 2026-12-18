@@ -9,6 +9,7 @@
 #import <optional>
 #import <string>
 
+#import "base/apple/foundation_util.h"
 #import "base/apple/scoped_nsautorelease_pool.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
@@ -17,6 +18,7 @@
 #import "base/strings/string_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/time/time.h"
 #import "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #import "components/autofill/core/browser/filling/filling_product.h"
 #import "components/autofill/core/browser/metrics/autofill_metrics.h"
@@ -25,6 +27,7 @@
 #import "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #import "components/autofill/core/browser/ui/mock_autofill_suggestion_delegate.h"
 #import "components/autofill/core/common/unique_ids.h"
+#import "components/autofill/ios/browser/autofill_agent.h"
 #import "components/autofill/ios/browser/autofill_suggestion_controller_ios.h"
 #import "components/autofill/ios/browser/autofill_util.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
@@ -45,6 +48,7 @@
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_observer_bridge.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/features.h"
+#import "ios/chrome/browser/autofill/model/form_input_accessory_view_handler.h"
 #import "ios/chrome/browser/autofill/model/form_input_suggestions_provider.h"
 #import "ios/chrome/browser/autofill/ui_bundled/chrome_autofill_client_ios.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
@@ -231,6 +235,11 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
   }
 
   void TearDown() override {
+    if (autofill_agent_mock_) {
+      EXPECT_OCMOCK_VERIFY(autofill_agent_mock_);
+      [autofill_agent_mock_ stopMocking];
+      autofill_agent_mock_ = nil;
+    }
     if (mock_mediator_) {
       EXPECT_OCMOCK_VERIFY(mock_mediator_);
       [mock_mediator_ stopMocking];
@@ -376,11 +385,33 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
   // Creates the `AutofillTabHelper` of the active WebState and binds the
   // mediator to its suggestion controller. Returns the Autofill client.
   autofill::ChromeAutofillClientIOS* SetUpSuggestionController() {
+    // Accepting a pushed suggestion closes the keyboard, which the real
+    // `FormInputAccessoryViewHandler` can't do without a keyboard view.
+    [mediator_
+        injectFormNavigationHandler:OCMClassMock(
+                                        [FormInputAccessoryViewHandler class])];
     web::FakeWebState* web_state = GetActiveFakeWebState();
     autofill::ChromeAutofillClientIOS* client = AttachAutofillClient(web_state);
     [mediator_ injectWebState:web_state];
     client->suggestion_controller().SetDisableThresholdForTesting(true);
     return client;
+  }
+
+  // Captures completions armed on the active WebState's `AutofillAgent` so
+  // tests can verify deferred JS fill completion and `nil`-clearing on
+  // rejection.
+  void CapturePendingSuggestionHandledCompletion() {
+    AutofillAgent* autofill_agent = base::apple::ObjCCastStrict<AutofillAgent>(
+        AutofillTabHelper::FromWebState(GetActiveFakeWebState())
+            ->GetSuggestionProvider());
+    autofill_agent_mock_ = OCMPartialMock(autofill_agent);
+    OCMStub([autofill_agent_mock_
+                setPendingSuggestionHandledCompletion:[OCMArg any]])
+        .andDo(^(NSInvocation* invocation) {
+          __unsafe_unretained SuggestionHandledCompletion block = nil;
+          [invocation getArgument:&block atIndex:2];
+          pending_suggestion_handled_completion_ = [block copy];
+        });
   }
 
   // Returns the params of a focus on the text field `field_id` of the main
@@ -484,6 +515,8 @@ class FormInputAccessoryMediatorTest : public PlatformTest {
   id handler_;
   id provider_;
   id mock_mediator_ = nil;
+  id autofill_agent_mock_ = nil;
+  SuggestionHandledCompletion pending_suggestion_handled_completion_ = nil;
   TestFormSuggestionProvider* suggestion_provider_ = nil;
   NSArray<FormSuggestion*>* received_suggestions_ = nil;
   std::optional<autofill::TestFormActivityTabHelper>
@@ -2346,6 +2379,166 @@ TEST_F(FormInputAccessoryMediatorTest,
   EXPECT_OCMOCK_VERIFY(provider_);
 }
 
+// Tests that selecting a pushed suggestion routes through `AcceptSuggestion`
+// and defers `completion` until `AutofillAgent` finishes filling.
+TEST_F(FormInputAccessoryMediatorTest,
+       DidSelectSuggestion_RoutesToControllerInBAMFlow) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  FocusField(kFocusedFieldId);
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+
+  id formInputSuggestionProviderMock =
+      OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectCurrentProvider:formInputSuggestionProviderMock];
+  [[formInputSuggestionProviderMock reject] didSelectSuggestion:[OCMArg any]
+                                                        atIndex:0
+                                                     completion:[OCMArg any]];
+
+  FormSuggestionMetadata metadata;
+  metadata.popup_suggestion_index = 0;
+  metadata.ui_session_id = client->suggestion_controller().GetUiSessionId();
+  FormSuggestion* suggestion = [FormSuggestion
+             suggestionWithValue:@"John Doe"
+              displayDescription:nil
+                            icon:nil
+                            type:autofill::SuggestionType::kAddressEntry
+                         payload:autofill::Suggestion::Payload()
+                  requiresReauth:NO
+      acceptanceA11yAnnouncement:nil
+                        metadata:metadata];
+
+  EXPECT_CALL(
+      suggestion_delegate_,
+      DidAcceptSuggestion(testing::_, testing::_, testing::_, testing::_));
+
+  __block BOOL completion_called = NO;
+  [mediator_ didSelectSuggestion:suggestion
+                         atIndex:0
+                      completion:^{
+                        completion_called = YES;
+                      }];
+  EXPECT_FALSE(completion_called);
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+  pending_suggestion_handled_completion_();
+  EXPECT_TRUE(completion_called);
+  EXPECT_OCMOCK_VERIFY(formInputSuggestionProviderMock);
+}
+
+// Tests that selecting a suggestion maps via `popup_suggestion_index`.
+TEST_F(FormInputAccessoryMediatorTest,
+       DidSelectSuggestion_UsesPopupSuggestionIndexWhenPresent) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  FocusField(kFocusedFieldId);
+  // Prepend non-acceptable items so the fillable index (2) differs from UI (0).
+  PushSuggestions(
+      client, kFocusedFieldId,
+      {
+          autofill::Suggestion(u"Manage Addresses",
+                               autofill::SuggestionType::kTitle),
+          autofill::Suggestion(autofill::SuggestionType::kSeparator),
+          autofill::Suggestion(u"John Doe",
+                               autofill::SuggestionType::kAddressEntry),
+      });
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+
+  id formInputSuggestionProviderMock =
+      OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectCurrentProvider:formInputSuggestionProviderMock];
+  [[formInputSuggestionProviderMock reject] didSelectSuggestion:[OCMArg any]
+                                                        atIndex:0
+                                                     completion:[OCMArg any]];
+
+  FormSuggestionMetadata metadata;
+  metadata.popup_suggestion_index = 2;
+  metadata.ui_session_id = client->suggestion_controller().GetUiSessionId();
+  FormSuggestion* suggestion = [FormSuggestion
+             suggestionWithValue:@"John Doe"
+              displayDescription:nil
+                            icon:nil
+                            type:autofill::SuggestionType::kAddressEntry
+                         payload:autofill::Suggestion::Payload()
+                  requiresReauth:NO
+      acceptanceA11yAnnouncement:nil
+                        metadata:metadata];
+
+  EXPECT_CALL(suggestion_delegate_,
+              DidAcceptSuggestion(
+                  testing::Field(&autofill::Suggestion::type,
+                                 autofill::SuggestionType::kAddressEntry),
+                  testing::Field(&autofill::AutofillSuggestionDelegate::
+                                     SuggestionMetadata::multi_index,
+                                 testing::ElementsAre(2)),
+                  testing::_, testing::_));
+
+  __block BOOL completion_called = NO;
+  [mediator_ didSelectSuggestion:suggestion
+                         atIndex:0
+                      completion:^{
+                        completion_called = YES;
+                      }];
+  EXPECT_FALSE(completion_called);
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+  pending_suggestion_handled_completion_();
+  EXPECT_TRUE(completion_called);
+  EXPECT_OCMOCK_VERIFY(formInputSuggestionProviderMock);
+}
+
+// Tests that password suggestions bypass the suggestion controller.
+TEST_F(FormInputAccessoryMediatorTest,
+       DidSelectSuggestion_BypassesSuggestionControllerForPasswordProvider) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  FocusField(kFocusedFieldId);
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_TRUE(client->suggestion_controller().is_showing());
+
+  id<FormInputSuggestionsProvider> formInputSuggestionProviderMock =
+      OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  OCMStub([formInputSuggestionProviderMock type])
+      .andReturn(SuggestionProviderTypePassword);
+  [mediator_ injectCurrentProvider:formInputSuggestionProviderMock];
+
+  id<FormSuggestionProvider> suggestionProviderMock =
+      OCMProtocolMock(@protocol(FormSuggestionProvider));
+  OCMStub([suggestionProviderMock type])
+      .andReturn(SuggestionProviderTypePassword);
+
+  FormSuggestionMetadata metadata;
+  metadata.popup_suggestion_index = 0;
+  metadata.ui_session_id = client->suggestion_controller().GetUiSessionId();
+  FormSuggestion* suggestion = [FormSuggestion
+             suggestionWithValue:@"password_user"
+              displayDescription:nil
+                            icon:nil
+                            type:autofill::SuggestionType::kPasswordEntry
+                         payload:autofill::Suggestion::Payload()
+                  requiresReauth:NO
+      acceptanceA11yAnnouncement:nil
+                        metadata:metadata];
+  suggestion.provider = suggestionProviderMock;
+
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion(testing::_, testing::_,
+                                                        testing::_, testing::_))
+      .Times(0);
+
+  OCMExpect([formInputSuggestionProviderMock didSelectSuggestion:[OCMArg any]
+                                                         atIndex:0
+                                                      completion:[OCMArg any]]);
+
+  [mediator_ didSelectSuggestion:suggestion atIndex:0 completion:nil];
+
+  EXPECT_OCMOCK_VERIFY(formInputSuggestionProviderMock);
+}
+
 // Tests that suggestions pushed to the suggestion controller for the focused
 // field are converted and shown.
 TEST_F(FormInputAccessoryMediatorTest,
@@ -2476,6 +2669,91 @@ TEST_F(FormInputAccessoryMediatorTest,
   EXPECT_EQ(0U, received_suggestions_.count);
 }
 
+// Tests that accepting a pushed suggestion goes through the controller with the
+// index from the metadata, and closes the keyboard and runs `completion` only
+// once `AutofillAgent` finishes filling.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_AcceptPushedSuggestionClosesKeyboard) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  id navigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  __block BOOL keyboard_closed = NO;
+  OCMStub([navigationHandlerMock closeKeyboardWithoutButtonPress])
+      .andDo(^(NSInvocation*) {
+        keyboard_closed = YES;
+      });
+  [mediator_ injectFormNavigationHandler:navigationHandlerMock];
+  id providerMock = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:providerMock];
+  [[providerMock reject] didSelectSuggestion:[OCMArg any]
+                                     atIndex:1
+                                  completion:[OCMArg any]];
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                       u"John Doe", autofill::SuggestionType::kAddressEntry),
+                   autofill::Suggestion(
+                       u"Jane Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_EQ(2U, received_suggestions_.count);
+
+  EXPECT_CALL(suggestion_delegate_,
+              DidAcceptSuggestion(
+                  testing::Field(&autofill::Suggestion::type,
+                                 autofill::SuggestionType::kAddressEntry),
+                  testing::Field(&autofill::AutofillSuggestionDelegate::
+                                     SuggestionMetadata::multi_index,
+                                 testing::ElementsAre(1)),
+                  testing::_, testing::_));
+
+  __block BOOL completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[1]
+                         atIndex:1
+                      completion:^{
+                        completion_called = YES;
+                      }];
+
+  EXPECT_FALSE(keyboard_closed);
+  EXPECT_FALSE(completion_called);
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+
+  pending_suggestion_handled_completion_();
+  EXPECT_TRUE(keyboard_closed);
+  EXPECT_TRUE(completion_called);
+  EXPECT_OCMOCK_VERIFY(navigationHandlerMock);
+  EXPECT_OCMOCK_VERIFY(providerMock);
+}
+
+// Tests that non-controller selections (e.g. suggestions without a
+// controller session/index) route to the current provider.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_SuggestionWithoutIndexRoutesToCurrentProvider) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  id providerMock = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:providerMock];
+  FocusField(kFocusedFieldId);
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+
+  FormSuggestion* suggestion = CreateFormSuggestion(@"AtMemory");
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion).Times(0);
+  // The mediator forwards a copy of the suggestion with its params.
+  OCMExpect([providerMock
+      didSelectSuggestion:[OCMArg checkWithBlock:^BOOL(FormSuggestion* arg) {
+        return [arg.value isEqualToString:suggestion.value];
+      }]
+                  atIndex:0
+               completion:[OCMArg any]]);
+
+  [mediator_ didSelectSuggestion:suggestion atIndex:0 completion:nil];
+
+  EXPECT_OCMOCK_VERIFY(providerMock);
+}
+
 // Tests that pulled Autofill suggestions are ignored in favor of pushed ones.
 TEST_F(FormInputAccessoryMediatorTest,
        BAMSuggestionFlow_PulledAutofillSuggestionsAreIgnored) {
@@ -2552,6 +2830,89 @@ TEST_F(FormInputAccessoryMediatorTest,
                       u"Jane Doe", autofill::SuggestionType::kAddressEntry)});
   ASSERT_EQ(1U, received_suggestions_.count);
   EXPECT_NSEQ(@"Jane Doe", received_suggestions_[0].value);
+}
+
+// Tests that the tapjacking barrier starts when suppressed suggestions
+// render, not when they were pushed.
+TEST_F(
+    FormInputAccessoryMediatorTest,
+    BAMSuggestionFlow_TapjackingBarrierStartsWhenSuppressedSuggestionsRender) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  client->suggestion_controller().SetDisableThresholdForTesting(false);
+  id providerMock = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:providerMock];
+  OCMReject([providerMock didSelectSuggestion:[OCMArg any]
+                                      atIndex:0
+                                   completion:[OCMArg any]]);
+  id rejectedNavigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMReject([rejectedNavigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:rejectedNavigationHandlerMock];
+
+  __block int iph_selected_count = 0;
+  OCMStub(
+      [handler_ notifyAutofillSuggestionWithIPHSelectedFor:
+                    SuggestionFeatureForIPH::kAutofillExternalAccountProfile])
+      .andDo(^(NSInvocation*) {
+        ++iph_selected_count;
+      });
+
+  constexpr base::TimeDelta kBarrier = autofill::
+      AutofillSuggestionControllerIOS::kIgnoreEarlyClicksOnSuggestionsDuration;
+  constexpr base::TimeDelta kEarlyTapDelay = base::Milliseconds(100);
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+
+  autofill::Suggestion suggestion(u"John Doe",
+                                  autofill::SuggestionType::kAddressEntry);
+  suggestion.iph_metadata = autofill::Suggestion::IPHMetadata(
+      &feature_engagement::kIPHAutofillExternalAccountProfileSuggestionFeature);
+
+  mediator_.suggestionsEnabled = NO;
+  received_suggestions_ = nil;
+  PushSuggestions(client, kFocusedFieldId, {suggestion});
+  EXPECT_EQ(nil, received_suggestions_);
+  task_environment_.FastForwardBy(kBarrier + kEarlyTapDelay);
+
+  mediator_.suggestionsEnabled = YES;
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  task_environment_.FastForwardBy(kEarlyTapDelay);
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion).Times(0);
+  __block BOOL rejected_completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        rejected_completion_called = YES;
+                      }];
+  EXPECT_TRUE(rejected_completion_called);
+  EXPECT_EQ(nil, pending_suggestion_handled_completion_);
+  EXPECT_EQ(0, iph_selected_count);
+  EXPECT_OCMOCK_VERIFY(rejectedNavigationHandlerMock);
+  testing::Mock::VerifyAndClearExpectations(&suggestion_delegate_);
+
+  id acceptedNavigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMExpect([acceptedNavigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:acceptedNavigationHandlerMock];
+
+  task_environment_.FastForwardBy(kBarrier - kEarlyTapDelay);
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion);
+  __block BOOL accepted_completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        accepted_completion_called = YES;
+                      }];
+  EXPECT_EQ(1, iph_selected_count);
+  EXPECT_FALSE(accepted_completion_called);
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+  pending_suggestion_handled_completion_();
+  EXPECT_TRUE(accepted_completion_called);
+  EXPECT_OCMOCK_VERIFY(acceptedNavigationHandlerMock);
+  EXPECT_OCMOCK_VERIFY(providerMock);
 }
 
 // Tests that `reloadFirstResponderInputViews` runs on `kFocus`, not `kInput`.
@@ -2921,4 +3282,430 @@ TEST_F(FormInputAccessoryMediatorTest,
   client->HideSuggestions(autofill::SuggestionHidingReason::kUserAborted,
                           /*product=*/std::nullopt);
   EXPECT_TRUE([mediator_ shouldIgnoreTapOnSuggestionAtIndex:0]);
+}
+
+// Tests that `acceptPushedSuggestion:completion:` rejects mismatched session
+// IDs without falling back, closing the keyboard, or firing IPH.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_RejectsPushedSuggestionWithMismatchedUiSessionId) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  id navigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMReject([navigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:navigationHandlerMock];
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+
+  autofill::Suggestion suggestion(u"John Doe",
+                                  autofill::SuggestionType::kAddressEntry);
+  suggestion.iph_metadata = autofill::Suggestion::IPHMetadata(
+      &feature_engagement::kIPHAutofillExternalAccountProfileSuggestionFeature);
+  PushSuggestions(client, kFocusedFieldId, {suggestion});
+  ASSERT_EQ(1U, received_suggestions_.count);
+  FormSuggestion* stale_suggestion = received_suggestions_[0];
+
+  // Rotate the active `UiSessionId` via another field.
+  PushSuggestions(client, kOtherFieldId,
+                  {autofill::Suggestion(
+                      u"Other", autofill::SuggestionType::kAddressEntry)});
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"Jane Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_NE(stale_suggestion.metadata.ui_session_id,
+            client->suggestion_controller().GetUiSessionId());
+
+  OCMReject([provider_ didSelectSuggestion:[OCMArg any]
+                                   atIndex:0
+                                completion:[OCMArg any]]);
+  [[handler_ reject]
+      notifyAutofillSuggestionWithIPHSelectedFor:
+          SuggestionFeatureForIPH::kAutofillExternalAccountProfile];
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion).Times(0);
+  __block BOOL completion_called = NO;
+  [mediator_ didSelectSuggestion:stale_suggestion
+                         atIndex:0
+                      completion:^{
+                        completion_called = YES;
+                      }];
+  EXPECT_TRUE(completion_called);
+  EXPECT_EQ(nil, pending_suggestion_handled_completion_);
+  EXPECT_OCMOCK_VERIFY(navigationHandlerMock);
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that `acceptPushedSuggestion:completion:` rejects pushed suggestions
+// when the focused field does not match or the controller is hidden.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_RejectsPushedSuggestionWhenHiddenOrFieldMismatched) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  provider_ = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:provider_];
+  id navigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMReject([navigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:navigationHandlerMock];
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+
+  autofill::Suggestion suggestion(u"John Doe",
+                                  autofill::SuggestionType::kAddressEntry);
+  suggestion.iph_metadata = autofill::Suggestion::IPHMetadata(
+      &feature_engagement::kIPHAutofillExternalAccountProfileSuggestionFeature);
+  PushSuggestions(client, kFocusedFieldId, {suggestion});
+  ASSERT_EQ(1U, received_suggestions_.count);
+  FormSuggestion* pushed_suggestion = received_suggestions_[0];
+
+  OCMReject([provider_ didSelectSuggestion:[OCMArg any]
+                                   atIndex:0
+                                completion:[OCMArg any]]);
+  [[handler_ reject]
+      notifyAutofillSuggestionWithIPHSelectedFor:
+          SuggestionFeatureForIPH::kAutofillExternalAccountProfile];
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion).Times(0);
+
+  // Field mismatch: focus moves to another field while suggestions belong to
+  // `kFocusedFieldId`.
+  FocusField(kOtherFieldId);
+  __block BOOL mismatch_completion_called = NO;
+  [mediator_ didSelectSuggestion:pushed_suggestion
+                         atIndex:0
+                      completion:^{
+                        mismatch_completion_called = YES;
+                      }];
+  EXPECT_TRUE(mismatch_completion_called);
+  EXPECT_EQ(nil, pending_suggestion_handled_completion_);
+
+  // Hidden controller: focus returns to `kFocusedFieldId`, but controller is
+  // hidden.
+  FocusField(kFocusedFieldId);
+  client->HideSuggestions(autofill::SuggestionHidingReason::kUserAborted,
+                          /*product=*/std::nullopt);
+  ASSERT_FALSE(client->suggestion_controller().is_showing());
+  __block BOOL hidden_completion_called = NO;
+  [mediator_ didSelectSuggestion:pushed_suggestion
+                         atIndex:0
+                      completion:^{
+                        hidden_completion_called = YES;
+                      }];
+  EXPECT_TRUE(hidden_completion_called);
+  EXPECT_EQ(nil, pending_suggestion_handled_completion_);
+  EXPECT_OCMOCK_VERIFY(navigationHandlerMock);
+  EXPECT_OCMOCK_VERIFY(provider_);
+}
+
+// Tests that re-enabling the accessory restarts the 500ms tapjacking barrier.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_TapjackingBarrierRestartsWhenManualFillCloses) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  client->suggestion_controller().SetDisableThresholdForTesting(false);
+  id providerMock = OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:providerMock];
+  OCMReject([providerMock didSelectSuggestion:[OCMArg any]
+                                      atIndex:0
+                                   completion:[OCMArg any]]);
+  id rejectedNavigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMReject([rejectedNavigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:rejectedNavigationHandlerMock];
+
+  __block int iph_selected_count = 0;
+  OCMStub(
+      [handler_ notifyAutofillSuggestionWithIPHSelectedFor:
+                    SuggestionFeatureForIPH::kAutofillExternalAccountProfile])
+      .andDo(^(NSInvocation*) {
+        ++iph_selected_count;
+      });
+
+  constexpr base::TimeDelta kBarrier = autofill::
+      AutofillSuggestionControllerIOS::kIgnoreEarlyClicksOnSuggestionsDuration;
+  constexpr base::TimeDelta kEarlyTapDelay = base::Milliseconds(100);
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+
+  autofill::Suggestion suggestion(u"John Doe",
+                                  autofill::SuggestionType::kAddressEntry);
+  suggestion.iph_metadata = autofill::Suggestion::IPHMetadata(
+      &feature_engagement::kIPHAutofillExternalAccountProfileSuggestionFeature);
+  PushSuggestions(client, kFocusedFieldId, {suggestion});
+  ASSERT_EQ(1U, received_suggestions_.count);
+  task_environment_.FastForwardBy(kBarrier + kEarlyTapDelay);
+
+  mediator_.suggestionsEnabled = NO;
+  task_environment_.FastForwardBy(kBarrier + kEarlyTapDelay);
+  received_suggestions_ = nil;
+  mediator_.suggestionsEnabled = YES;
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  task_environment_.FastForwardBy(kEarlyTapDelay);
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion).Times(0);
+  __block BOOL rejected_completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        rejected_completion_called = YES;
+                      }];
+  EXPECT_TRUE(rejected_completion_called);
+  EXPECT_EQ(nil, pending_suggestion_handled_completion_);
+  EXPECT_EQ(0, iph_selected_count);
+  EXPECT_OCMOCK_VERIFY(rejectedNavigationHandlerMock);
+  testing::Mock::VerifyAndClearExpectations(&suggestion_delegate_);
+
+  id acceptedNavigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMExpect([acceptedNavigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:acceptedNavigationHandlerMock];
+
+  task_environment_.FastForwardBy(kBarrier - kEarlyTapDelay);
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion);
+  __block BOOL accepted_completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        accepted_completion_called = YES;
+                      }];
+  EXPECT_EQ(1, iph_selected_count);
+  EXPECT_FALSE(accepted_completion_called);
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+  pending_suggestion_handled_completion_();
+  EXPECT_TRUE(accepted_completion_called);
+  EXPECT_OCMOCK_VERIFY(acceptedNavigationHandlerMock);
+  EXPECT_OCMOCK_VERIFY(providerMock);
+}
+
+// Tests that a deferred fill completion does not dismiss the keyboard after
+// switching to a different active tab, while still running `completion`.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_DeferredCompletionDoesNotCloseKeyboardAfterTabSwitch) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  id navigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMReject([navigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:navigationHandlerMock];
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  __block BOOL completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        completion_called = YES;
+                      }];
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+
+  InsertAndActivateWebStateWithAutofill();
+  pending_suggestion_handled_completion_();
+
+  EXPECT_TRUE(completion_called);
+  EXPECT_OCMOCK_VERIFY(navigationHandlerMock);
+}
+
+// Tests that a deferred fill completion does not dismiss the keyboard after
+// the originating WebState is hidden, while still running `completion`.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_DeferredCompletionDoesNotCloseKeyboardWhenHidden) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  id navigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMReject([navigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:navigationHandlerMock];
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  __block BOOL completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        completion_called = YES;
+                      }];
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+
+  GetActiveFakeWebState()->WasHidden();
+  pending_suggestion_handled_completion_();
+
+  EXPECT_TRUE(completion_called);
+  EXPECT_OCMOCK_VERIFY(navigationHandlerMock);
+}
+
+// Tests that a deferred fill completion invoked on WebState destruction does
+// not dismiss the keyboard while still running `completion`.
+TEST_F(
+    FormInputAccessoryMediatorTest,
+    BAMSuggestionFlow_DeferredCompletionDoesNotCloseKeyboardWhenWebStateDestroyed) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  id navigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMReject([navigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:navigationHandlerMock];
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  __block BOOL completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        completion_called = YES;
+                      }];
+  EXPECT_FALSE(completion_called);
+
+  CloseActiveWebState();
+
+  EXPECT_TRUE(completion_called);
+  EXPECT_OCMOCK_VERIFY(navigationHandlerMock);
+}
+
+// Tests that a deferred fill completion does not dismiss the keyboard after
+// the mediator is disconnected, while still running `completion`.
+TEST_F(
+    FormInputAccessoryMediatorTest,
+    BAMSuggestionFlow_DeferredCompletionDoesNotCloseKeyboardWhenDisconnected) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  id navigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMReject([navigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:navigationHandlerMock];
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                      u"John Doe", autofill::SuggestionType::kAddressEntry)});
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  __block BOOL completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        completion_called = YES;
+                      }];
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+
+  [mediator_ disconnect];
+  pending_suggestion_handled_completion_();
+
+  EXPECT_TRUE(completion_called);
+  EXPECT_OCMOCK_VERIFY(navigationHandlerMock);
+}
+
+// Tests that a rejected tap (e.g. on an unacceptable loading chip) does not
+// clobber an already-armed fill completion on `AutofillAgent`.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_RejectedTapDoesNotClobberInFlightCompletion) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  id navigationHandlerMock =
+      OCMClassMock([FormInputAccessoryViewHandler class]);
+  OCMExpect([navigationHandlerMock closeKeyboardWithoutButtonPress]);
+  [mediator_ injectFormNavigationHandler:navigationHandlerMock];
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+
+  autofill::Suggestion loading_suggestion(
+      u"Loading", autofill::SuggestionType::kAddressEntry);
+  loading_suggestion.acceptability =
+      autofill::Suggestion::Acceptability::kUnselectableAndUnacceptable;
+  PushSuggestions(client, kFocusedFieldId,
+                  {autofill::Suggestion(
+                       u"John Doe", autofill::SuggestionType::kAddressEntry),
+                   std::move(loading_suggestion)});
+  ASSERT_EQ(2U, received_suggestions_.count);
+
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion).Times(1);
+  __block BOOL first_completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:^{
+                        first_completion_called = YES;
+                      }];
+  EXPECT_FALSE(first_completion_called);
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+
+  __block BOOL rejected_completion_called = NO;
+  [mediator_ didSelectSuggestion:received_suggestions_[1]
+                         atIndex:1
+                      completion:^{
+                        rejected_completion_called = YES;
+                      }];
+  EXPECT_TRUE(rejected_completion_called);
+  EXPECT_FALSE(first_completion_called);
+  ASSERT_NE(nil, pending_suggestion_handled_completion_);
+
+  pending_suggestion_handled_completion_();
+  EXPECT_TRUE(first_completion_called);
+  EXPECT_OCMOCK_VERIFY(navigationHandlerMock);
+}
+
+// Tests that accepting a pushed suggestion with an `acceptanceA11yAnnouncement`
+// posts a queued `UIAccessibilityAnnouncementNotification` after a 1s delay.
+TEST_F(FormInputAccessoryMediatorTest,
+       BAMSuggestionFlow_PostsDelayedAcceptanceA11yAnnouncement) {
+  EnableBAMSuggestionFlow();
+  autofill::ChromeAutofillClientIOS* client = SetUpSuggestionController();
+  CapturePendingSuggestionHandledCompletion();
+  FocusField(kFocusedFieldId);
+  CaptureAccessorySuggestions();
+
+  __block int posted_count = 0;
+  __block UIAccessibilityNotifications posted_notification = 0;
+  __block id posted_argument = nil;
+  [mediator_ injectAccessibilityNotificationPoster:^(
+                 UIAccessibilityNotifications notification, id argument) {
+    ++posted_count;
+    posted_notification = notification;
+    posted_argument = argument;
+  }];
+
+  autofill::Suggestion suggestion(u"John Doe",
+                                  autofill::SuggestionType::kAddressEntry);
+  suggestion.acceptance_a11y_announcement = u"Address filled";
+  PushSuggestions(client, kFocusedFieldId, {std::move(suggestion)});
+  ASSERT_EQ(1U, received_suggestions_.count);
+
+  EXPECT_CALL(suggestion_delegate_, DidAcceptSuggestion).Times(1);
+  [mediator_ didSelectSuggestion:received_suggestions_[0]
+                         atIndex:0
+                      completion:nil];
+
+  // Announcement must not fire before the 1s queue delay elapses.
+  EXPECT_EQ(0, posted_count);
+  task_environment_.FastForwardBy(base::Milliseconds(999));
+  EXPECT_EQ(0, posted_count);
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  ASSERT_EQ(1, posted_count);
+  EXPECT_EQ(UIAccessibilityAnnouncementNotification, posted_notification);
+  ASSERT_TRUE([posted_argument isKindOfClass:[NSAttributedString class]]);
+  NSAttributedString* message =
+      base::apple::ObjCCastStrict<NSAttributedString>(posted_argument);
+  EXPECT_NSEQ(@"Address filled", message.string);
+  EXPECT_NSEQ(@YES,
+              [message attribute:UIAccessibilitySpeechAttributeQueueAnnouncement
+                         atIndex:0
+                  effectiveRange:nullptr]);
 }

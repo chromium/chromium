@@ -936,5 +936,59 @@ TEST_F(AutofillSuggestionControllerIOSTest,
   local_bridge.reset();
 }
 
+// Tests `CanAcceptSuggestion()` across bounds, tapjacking lockout,
+// acceptability, hidden state, and dead delegate conditions.
+TEST_F(AutofillSuggestionControllerIOSTest,
+       CanAcceptSuggestionChecksPreconditions) {
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(0));
+
+  std::vector<Suggestion> suggestions = CreateTestSuggestions();
+  Suggestion loading_suggestion(u"Loading", SuggestionType::kAddressEntry);
+  loading_suggestion.acceptability =
+      Suggestion::Acceptability::kUnselectableAndUnacceptable;
+  suggestions.push_back(std::move(loading_suggestion));
+
+  auto local_delegate =
+      std::make_unique<NiceMock<MockAutofillSuggestionDelegate>>();
+  ON_CALL(*local_delegate, GetMainFillingProduct())
+      .WillByDefault(Return(FillingProduct::kAddress));
+  const auto session_id = controller_.Show(
+      std::move(suggestions),
+      AutofillSuggestionTriggerSource::kFormControlElementClicked,
+      local_delegate->GetWeakPtr(), test_form_id(), test_field_id());
+
+  // Blocked before `NotifyShown()`.
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(0));
+
+  controller_.NotifyShown(session_id);
+  // Blocked during the 500ms tapjacking threshold.
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(0));
+  task_environment_.FastForwardBy(base::Milliseconds(499));
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(0));
+
+  // Allowed once the threshold elapses, only for valid acceptable indices.
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_TRUE(controller_.CanAcceptSuggestion(0));
+  EXPECT_TRUE(controller_.CanAcceptSuggestion(1));
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(-1));
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(3));
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(2));
+
+  // Blocked when the surface is hidden until `NotifyShown()` runs again.
+  controller_.OnSurfaceHidden();
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(0));
+  controller_.NotifyShown(session_id);
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  EXPECT_TRUE(controller_.CanAcceptSuggestion(0));
+
+  // Blocked when the delegate is destroyed.
+  local_delegate.reset();
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(0));
+
+  // Blocked when the controller is hidden.
+  controller_.Hide(SuggestionHidingReason::kUserAborted);
+  EXPECT_FALSE(controller_.CanAcceptSuggestion(0));
+}
+
 }  // namespace
 }  // namespace autofill

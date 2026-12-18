@@ -171,9 +171,7 @@ void AutofillSuggestionControllerIOS::Hide(SuggestionHidingReason reason) {
   }
 }
 
-bool AutofillSuggestionControllerIOS::AcceptSuggestion(
-    int index,
-    AutofillMetrics::SuggestionAcceptedMethod accept_method) {
+bool AutofillSuggestionControllerIOS::CanAcceptSuggestion(int index) const {
   if (index < 0 || static_cast<size_t>(index) >= suggestions_.size()) {
     return false;
   }
@@ -192,6 +190,16 @@ bool AutofillSuggestionControllerIOS::AcceptSuggestion(
   }
 
   if (!delegate_) {
+    return false;
+  }
+
+  return true;
+}
+
+bool AutofillSuggestionControllerIOS::AcceptSuggestion(
+    int index,
+    AutofillMetrics::SuggestionAcceptedMethod accept_method) {
+  if (!CanAcceptSuggestion(index)) {
     return false;
   }
 

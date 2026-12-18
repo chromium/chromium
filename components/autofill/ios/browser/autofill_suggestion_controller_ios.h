@@ -102,6 +102,9 @@ class AutofillSuggestionControllerIOS {
   // session.
   FieldGlobalId field_id() const { return field_id_; }
 
+  // Returns true if the suggestion at `index` can currently be accepted.
+  bool CanAcceptSuggestion(int index) const;
+
   // Accepts the suggestion at `index` if the surface has rendered
   // (`NotifyShown()`) and the tapjacking threshold has elapsed. Returns true
   // if accepted.
