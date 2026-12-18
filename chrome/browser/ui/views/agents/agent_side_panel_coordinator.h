@@ -8,7 +8,9 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
@@ -110,6 +112,8 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
   void DetachPaneWebContents(content::WebContents* web_contents);
   void ClearDisplayedPaneView();
   void SyncSidePanelToActiveTab();
+  bool IsDisplayingPane(std::string_view pane_id) const;
+  bool IsPaneShadowed(std::string_view pane_id) const;
   std::unique_ptr<views::View> CreateSidePanelView(SidePanelEntryScope& scope);
   void UpdateHeaderForPane(const AgentPaneInfo& pane);
   void UpdateToolbarActiveAgent(const extensions::ExtensionId& agent_id);
@@ -132,6 +136,9 @@ class AgentSidePanelCoordinator : public AgentService::Observer,
   bool is_closing_programmatically_ = false;
   bool is_hiding_ = false;
   std::optional<std::string> pending_user_close_pane_id_;
+  // Pane IDs whose `kAgentPane` entry was replaced by another side-panel entry
+  // (`SidePanelEntryHideReason::kReplaced`) and has not been shown again since.
+  base::flat_set<std::string> shadowed_pane_ids_;
 
   base::ScopedObservation<AgentService, AgentService::Observer>
       agent_service_observation_{this};

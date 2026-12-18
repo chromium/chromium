@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_AGENTS_AGENT_PANE_HOST_H_
 #define CHROME_BROWSER_AGENTS_AGENT_PANE_HOST_H_
 
+#include <string_view>
+
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class BrowserWindowInterface;
@@ -46,6 +48,15 @@ class AgentPaneHost {
   // bound pane (showing, swapping, or hiding as needed). Must not call back
   // into `AgentPaneManager`.
   virtual void SyncSidePanelToActiveTab() = 0;
+
+  // Returns true if `pane_id` is currently displayed (and not hiding) in this
+  // window's side panel.
+  virtual bool IsDisplayingPane(std::string_view pane_id) const = 0;
+
+  // Returns true if `pane_id` was replaced in this window's side panel by
+  // another entry (such as Bookmarks or an extension panel) and has not been
+  // shown again since.
+  virtual bool IsPaneShadowed(std::string_view pane_id) const = 0;
 
  private:
   ui::ScopedUnownedUserData<AgentPaneHost> scoped_unowned_user_data_;

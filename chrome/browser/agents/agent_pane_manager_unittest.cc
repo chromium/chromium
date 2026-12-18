@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -96,6 +97,12 @@ class FakeAgentPaneHost : public AgentPaneHost {
     events.push_back(
         {.kind = Event::Kind::kSync, .sequence_index = (*next_seq_)++});
   }
+
+  bool IsDisplayingPane(std::string_view pane_id) const override {
+    return false;
+  }
+
+  bool IsPaneShadowed(std::string_view pane_id) const override { return false; }
 
   void Clear() { events.clear(); }
 
@@ -2207,11 +2214,19 @@ TEST_F(AgentPaneManagerTest, ImplicitTabAuthorizationLifecycle) {
   EXPECT_FALSE(
       manager()->IsTabImplicitlyAuthorized(kAgentB, tab1->GetHandle()));
 
-  // 3) Cross-origin navigation on the target tab invalidates authorization.
+  // 3) Cross-origin navigation on the target tab invalidates origin-pinned
+  // implicit task authorization while retaining the user-authorized co-browse
+  // binding for origin-gating exemption until the pane closes or unbinds.
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       tab1->GetContents(), GURL("https://bank.example/account"));
   EXPECT_FALSE(
       manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
+  EXPECT_EQ(pane2->pane_id, manager()->GetUserAuthorizedCobrowsePaneId(
+                                kAgentA, tab1->GetHandle()));
+  EXPECT_EQ(std::nullopt, manager()->GetUserAuthorizedCobrowsePaneId(
+                              kAgentB, tab1->GetHandle()));
+  EXPECT_EQ(std::nullopt, manager()->GetUserAuthorizedCobrowsePaneId(
+                              kAgentA, tab2->GetHandle()));
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       tab1->GetContents(), GURL("https://site-a.example/other"));
   EXPECT_TRUE(manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
@@ -2244,6 +2259,10 @@ TEST_F(AgentPaneManagerTest, ImplicitTabAuthorizationLifecycle) {
       manager()->IsTabImplicitlyAuthorized(kAgentA, tab1->GetHandle()));
   EXPECT_FALSE(
       manager()->IsTabImplicitlyAuthorized(kAgentA, tab2->GetHandle()));
+  EXPECT_EQ(std::nullopt, manager()->GetUserAuthorizedCobrowsePaneId(
+                              kAgentA, tab1->GetHandle()));
+  EXPECT_EQ(std::nullopt, manager()->GetUserAuthorizedCobrowsePaneId(
+                              kAgentA, tab2->GetHandle()));
 }
 
 TEST_F(AgentPaneManagerTest, CreatePaneFromTabSnapshotsActiveTabBeforeDetach) {

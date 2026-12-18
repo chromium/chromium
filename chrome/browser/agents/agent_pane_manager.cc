@@ -1212,6 +1212,29 @@ bool AgentPaneManager::IsTabImplicitlyAuthorized(
   return current_origin.has_value() && *current_origin == *authorized_origin;
 }
 
+std::optional<std::string> AgentPaneManager::GetUserAuthorizedCobrowsePaneId(
+    const extensions::ExtensionId& agent_id,
+    tabs::TabHandle tab) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (tab == tabs::TabHandle::Null()) {
+    return std::nullopt;
+  }
+  const std::string* pane_id = base::FindOrNull(tab_to_pane_id_, tab);
+  if (!pane_id) {
+    return std::nullopt;
+  }
+  auto pane_it = panes_.find(*pane_id);
+  if (pane_it == panes_.end()) {
+    return std::nullopt;
+  }
+  const PaneEntry& entry = *pane_it->second;
+  if (entry.agent_id != agent_id || entry.mode != AgentPaneMode::kCobrowse ||
+      !entry.authorized_target_tabs.contains(tab)) {
+    return std::nullopt;
+  }
+  return entry.pane_id;
+}
+
 content::WebContents* AgentPaneManager::GetWebContents(
     std::string_view pane_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

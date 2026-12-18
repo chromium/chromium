@@ -13,6 +13,8 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_pane_host.h"
+#include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_api.h"
@@ -459,6 +461,158 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
       SidePanelEntryHideReason::kSidePanelClosed,
       /*suppress_animations=*/true);
   ASSERT_NO_FATAL_FAILURE(OpenContextualPanel(*other_agent, tab));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(cross_origin_url));
+}
+
+// Verifies that a tab bound to the active task agent's user-authorized
+// `chrome.agent` co-browse pane bypasses origin gating for HTTP(S) navigations
+// and redirects (including while backgrounded), still blocks non-HTTP(S)
+// schemes, does not exempt other write tabs, re-engages gating when shadowed by
+// another side panel entry, and resumes gating once the pane closes.
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       CobrowsePaneTabBypassesOriginGating) {
+  const extensions::Extension* agent = LoadAgentExtension("Agent");
+  ASSERT_TRUE(agent);
+
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL cross_origin_url =
+      embedded_test_server()->GetURL("cross.example", "/empty.html");
+  const GURL redirect_target_url =
+      embedded_test_server()->GetURL("final.example", "/empty.html");
+  const GURL redirect_url = embedded_test_server()->GetURL(
+      "redirect.example", "/server-redirect?" + redirect_target_url.spec());
+  const GURL background_nav_url =
+      embedded_test_server()->GetURL("background.example", "/empty.html");
+  const GURL shadowed_nav_url =
+      embedded_test_server()->GetURL("shadowed.example", "/empty.html");
+  const GURL resumed_nav_url =
+      embedded_test_server()->GetURL("resumed.example", "/empty.html");
+  const GURL blocked_after_close_url =
+      embedded_test_server()->GetURL("closed.example", "/empty.html");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  tabs::TabInterface* tab1 = browser()->tab_strip_model()->GetActiveTab();
+  content::WebContents* tab1_contents = tab1->GetContents();
+
+  CreatePaneOptions pane_options;
+  pane_options.url = GURL("chrome-extension://" + agent->id() + "/panel.html");
+  pane_options.mode = AgentPaneMode::kCobrowse;
+  pane_options.target_tabs = {tab1->GetHandle()};
+  pane_options.initiated_by_user_gesture = true;
+  auto pane = service()->GetPaneManager()->CreatePane(agent->id(),
+                                                      std::move(pane_options));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
+
+  // Add a second tab in the same task without a bound co-browse pane.
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), start_url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  ASSERT_EQ(2, browser()->tab_strip_model()->count());
+  tabs::TabInterface* tab2 = browser()->tab_strip_model()->GetTabAtIndex(1);
+  content::WebContents* tab2_contents = tab2->GetContents();
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {tab1->GetHandle(), tab2->GetHandle()};
+  ASSERT_NO_FATAL_FAILURE(
+      StartTaskForExtension(agent->id(), std::move(permissions)));
+
+  // Active co-browse pane tab allows cross-origin HTTP(S) navigations and
+  // redirects, while still blocking non-HTTP(S) schemes.
+  EXPECT_EQ(net::OK, NavigateFromApi(tab1_contents, cross_origin_url));
+  EXPECT_EQ(net::OK, NavigateFromApi(tab1_contents, redirect_url));
+  EXPECT_EQ(redirect_target_url, tab1_contents->GetLastCommittedURL());
+  EXPECT_EQ(net::ERR_ABORTED,
+            NavigateFromApi(tab1_contents, GURL("chrome://version/")));
+
+  // Switching to tab 2 leaves tab 1's co-browse pane bound while tab 2 remains
+  // gated.
+  browser()->tab_strip_model()->ActivateTabAt(1);
+  EXPECT_EQ(net::OK, NavigateFromApi(tab1_contents, background_nav_url));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(tab2_contents, cross_origin_url));
+
+  // Switching back to tab 1 and shadowing `kAgentPane` with another side panel
+  // entry re-enables gating while tab 1 is active AND stays gated if tab 1 is
+  // subsequently backgrounded before `kAgentPane` is shown again.
+  browser()->tab_strip_model()->ActivateTabAt(0);
+  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
+  ASSERT_NO_FATAL_FAILURE(OpenWindowScopedPanel(*agent));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(tab1_contents, shadowed_nav_url));
+
+  browser()->tab_strip_model()->ActivateTabAt(1);
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(tab1_contents, shadowed_nav_url));
+
+  // Re-activating tab 1 restores `kAgentPane` and its origin-gating exemption.
+  browser()->tab_strip_model()->ActivateTabAt(0);
+  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
+  EXPECT_EQ(net::OK, NavigateFromApi(tab1_contents, resumed_nav_url));
+
+  // Starting an animated close immediately flips `IsDisplayingPane()` to false
+  // while the pane is still closing and re-enables gating.
+  SidePanelUI::From(browser())->Close(
+      SidePanelEntryHideReason::kSidePanelClosed,
+      /*suppress_animations=*/false);
+  EXPECT_FALSE(AgentPaneHost::From(browser())->IsDisplayingPane(pane->pane_id));
+  EXPECT_EQ(net::ERR_ABORTED,
+            NavigateFromApi(tab1_contents, blocked_after_close_url));
+}
+
+// Verifies that programmatically docked (non-user-authorized) co-browse panes
+// and another agent's co-browse pane do not bypass origin gating.
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       ProgrammaticOrOtherAgentCobrowsePaneStillGates) {
+  const extensions::Extension* agent = LoadAgentExtension("Agent");
+  const extensions::Extension* other_agent = LoadAgentExtension("Other Agent");
+  ASSERT_TRUE(agent);
+  ASSERT_TRUE(other_agent);
+
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL cross_origin_url =
+      embedded_test_server()->GetURL("cross.example", "/empty.html");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  tabs::TabInterface* tab = browser()->tab_strip_model()->GetActiveTab();
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {tab->GetHandle()};
+  ASSERT_NO_FATAL_FAILURE(
+      StartTaskForExtension(agent->id(), std::move(permissions)));
+
+  // Programmatic co-browse pane without user gesture or CTA grant still gates.
+  CreatePaneOptions programmatic_options;
+  programmatic_options.url =
+      GURL("chrome-extension://" + agent->id() + "/panel.html");
+  programmatic_options.mode = AgentPaneMode::kCobrowse;
+  programmatic_options.target_tabs = {tab->GetHandle()};
+  programmatic_options.initiated_by_user_gesture = false;
+  auto programmatic_pane = service()->GetPaneManager()->CreatePane(
+      agent->id(), std::move(programmatic_options));
+  ASSERT_TRUE(programmatic_pane.has_value()) << programmatic_pane.error();
+  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
+  EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(cross_origin_url));
+  ASSERT_TRUE(service()
+                  ->GetPaneManager()
+                  ->ClosePane(agent->id(), programmatic_pane->pane_id)
+                  .has_value());
+
+  // User-authorized co-browse pane belonging to another agent still gates.
+  CreatePaneOptions other_options;
+  other_options.url =
+      GURL("chrome-extension://" + other_agent->id() + "/panel.html");
+  other_options.mode = AgentPaneMode::kCobrowse;
+  other_options.target_tabs = {tab->GetHandle()};
+  other_options.initiated_by_user_gesture = true;
+  auto other_pane = service()->GetPaneManager()->CreatePane(
+      other_agent->id(), std::move(other_options));
+  ASSERT_TRUE(other_pane.has_value()) << other_pane.error();
+  ASSERT_TRUE(SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+      SidePanelEntryKey(SidePanelEntryId::kAgentPane)));
   EXPECT_EQ(net::ERR_ABORTED, NavigateFromApi(cross_origin_url));
 }
 

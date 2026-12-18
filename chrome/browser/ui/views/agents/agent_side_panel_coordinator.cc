@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -525,6 +526,12 @@ class AgentSidePanelCoordinator::PaneHost final : public AgentPaneHost {
   void SyncSidePanelToActiveTab() override {
     coordinator_->SyncSidePanelToActiveTab();
   }
+  bool IsDisplayingPane(std::string_view pane_id) const override {
+    return coordinator_->IsDisplayingPane(pane_id);
+  }
+  bool IsPaneShadowed(std::string_view pane_id) const override {
+    return coordinator_->IsPaneShadowed(pane_id);
+  }
 
  private:
   const raw_ref<AgentSidePanelCoordinator> coordinator_;
@@ -572,6 +579,7 @@ AgentSidePanelCoordinator::~AgentSidePanelCoordinator() {
   ClearToolbarActiveAgent();
   is_hiding_ = false;
   pending_user_close_pane_id_.reset();
+  shadowed_pane_ids_.clear();
   displayed_web_contents_ = nullptr;
   displayed_pane_.reset();
   shared_tabs_controller_.reset();
@@ -618,9 +626,11 @@ void AgentSidePanelCoordinator::DetachPaneWebContents(
     ClearDisplayedPaneView();
   }
   if (displayed_web_contents_ == web_contents) {
-    if (displayed_pane_.has_value() &&
-        pending_user_close_pane_id_ == displayed_pane_->pane_id) {
-      pending_user_close_pane_id_.reset();
+    if (displayed_pane_.has_value()) {
+      shadowed_pane_ids_.erase(displayed_pane_->pane_id);
+      if (pending_user_close_pane_id_ == displayed_pane_->pane_id) {
+        pending_user_close_pane_id_.reset();
+      }
     }
     displayed_web_contents_ = nullptr;
     displayed_pane_.reset();
@@ -643,11 +653,17 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
       browser_->GetTabStripModel()->closing_all()) {
     is_hiding_ = false;
     pending_user_close_pane_id_.reset();
+    shadowed_pane_ids_.clear();
     displayed_web_contents_ = nullptr;
     displayed_pane_.reset();
     ClearDisplayedPaneView();
     return;
   }
+
+  base::EraseIf(shadowed_pane_ids_, [&](const std::string& pane_id) {
+    std::optional<AgentPaneInfo> info = pane_manager_->GetPane(pane_id);
+    return !info || info->mode != AgentPaneMode::kCobrowse;
+  });
 
   SidePanelUI* side_panel_ui = SidePanelUI::From(&browser_.get());
   if (!side_panel_ui) {
@@ -687,6 +703,7 @@ void AgentSidePanelCoordinator::SyncSidePanelToActiveTab() {
   if (desired_wc) {
     displayed_pane_ = std::move(bound_pane);
     displayed_web_contents_ = desired_wc;
+    shadowed_pane_ids_.erase(displayed_pane_->pane_id);
     if (view_) {
       UpdateHeaderForPane(*displayed_pane_);
       view_->SetWebContents(desired_wc, displayed_pane_->agent_id);
@@ -720,6 +737,21 @@ void AgentSidePanelCoordinator::OnAgentsChanged() {
   }
 }
 
+bool AgentSidePanelCoordinator::IsDisplayingPane(
+    std::string_view pane_id) const {
+  if (is_hiding_ || !displayed_pane_.has_value() ||
+      displayed_pane_->pane_id != pane_id) {
+    return false;
+  }
+  const SidePanelUI* side_panel_ui = SidePanelUI::From(&browser_.get());
+  return side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(
+                              SidePanelEntryKey(SidePanelEntryId::kAgentPane));
+}
+
+bool AgentSidePanelCoordinator::IsPaneShadowed(std::string_view pane_id) const {
+  return shadowed_pane_ids_.contains(pane_id);
+}
+
 void AgentSidePanelCoordinator::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
@@ -743,10 +775,12 @@ void AgentSidePanelCoordinator::OnEntryWillHide(
   // incoming entry (e.g., the same agent's `kExtension` side panel), and as
   // soon as a close animation starts.
   ClearToolbarActiveAgent();
-  if (!is_closing_programmatically_ &&
-      reason == SidePanelEntryHideReason::kSidePanelClosed &&
-      displayed_pane_.has_value()) {
-    pending_user_close_pane_id_ = displayed_pane_->pane_id;
+  if (!is_closing_programmatically_ && displayed_pane_.has_value()) {
+    if (reason == SidePanelEntryHideReason::kSidePanelClosed) {
+      pending_user_close_pane_id_ = displayed_pane_->pane_id;
+    } else if (reason == SidePanelEntryHideReason::kReplaced) {
+      shadowed_pane_ids_.insert(displayed_pane_->pane_id);
+    }
   }
 }
 
@@ -754,6 +788,7 @@ void AgentSidePanelCoordinator::OnEntryHideCancelled(SidePanelEntry* entry) {
   is_hiding_ = false;
   pending_user_close_pane_id_.reset();
   if (displayed_pane_.has_value()) {
+    shadowed_pane_ids_.erase(displayed_pane_->pane_id);
     UpdateToolbarActiveAgent(displayed_pane_->agent_id);
   }
 }

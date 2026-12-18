@@ -394,6 +394,13 @@ class AgentPaneManager : public ProfileObserver {
   bool IsTabImplicitlyAuthorized(const extensions::ExtensionId& agent_id,
                                  tabs::TabHandle tab) const;
 
+  // Returns the pane ID of the `kCobrowse` pane owned by `agent_id` bound to
+  // `tab` if `tab` was authorized for co-browse by an explicit user action
+  // (regardless of subsequent navigations on `tab`), or `std::nullopt`.
+  std::optional<std::string> GetUserAuthorizedCobrowsePaneId(
+      const extensions::ExtensionId& agent_id,
+      tabs::TabHandle tab) const;
+
   // Returns the live `WebContents` for `pane_id`, or nullptr if not found.
   content::WebContents* GetWebContents(std::string_view pane_id) const;
 

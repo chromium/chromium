@@ -68,6 +68,7 @@
 #include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/agents/agent_pane_host.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/agents/agent_tab_group_coordinator.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -226,12 +227,11 @@ void PruneStandaloneTabs(Agent::Conversation& conversation) {
 }
 
 // Returns true if `handle` is a live tab in a normal, non-closing window with
-// `extension_id`'s tab-scoped side panel active. For the active tab, the panel
+// `extension_id`'s legacy tab-scoped `chrome.sidePanel` entry active (kept
+// while agents migrate to `chrome.agent` panes). For the active tab, the panel
 // must also be showing in `SidePanelUI`. An inactive tab keeps its tab-scoped
 // entry active in `SidePanelRegistry` while backgrounded, so navigating the
 // side-panel tab still works if the user switches away.
-// TODO(crbug.com/593046030): Replace with co-browse tab authorization once and
-// if that API lands.
 // TODO(crbug.com/595634851): Handle the close animation
 // (`IsSidePanelEntryShowing()` and `GetActiveEntry()` stay set until it ends).
 bool HasActiveTabScopedSidePanel(const extensions::ExtensionId& extension_id,
@@ -261,6 +261,47 @@ bool HasActiveTabScopedSidePanel(const extensions::ExtensionId& extension_id,
   std::optional<SidePanelEntry*> active_entry = registry->GetActiveEntry();
   return active_entry.has_value() && (*active_entry)->key() == entry_key;
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// Returns true if `handle` is a live tab in a normal, non-closing window bound
+// to a user-authorized `chrome.agent` co-browse pane owned by `extension_id`.
+// For the active tab, the pane must also currently be displayed (and not
+// hiding) in the window's `AgentPaneHost` so a shadowed or closing pane does
+// not bypass origin gating. An inactive tab stays bound in `AgentPaneManager`
+// while backgrounded, so navigating the co-browsed tab still works if the user
+// switches away, unless the pane was shadowed by another side-panel entry
+// (`kReplaced`) and has not been shown again since.
+bool HasActiveCobrowsePane(const AgentPaneManager* pane_manager,
+                           const extensions::ExtensionId& extension_id,
+                           tabs::TabHandle handle) {
+  if (!pane_manager) {
+    return false;
+  }
+  std::optional<std::string> pane_id =
+      pane_manager->GetUserAuthorizedCobrowsePaneId(extension_id, handle);
+  if (!pane_id) {
+    return false;
+  }
+  tabs::TabInterface* tab = handle.Get();
+  if (!tab) {
+    return false;
+  }
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  CHECK(browser);
+  if (browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+      browser->IsDeleteScheduled()) {
+    return false;
+  }
+  const AgentPaneHost* host = AgentPaneHost::From(browser);
+  if (!host) {
+    return false;
+  }
+  if (tab->IsActivated()) {
+    return host->IsDisplayingPane(*pane_id);
+  }
+  return !host->IsPaneShadowed(*pane_id);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
@@ -1131,6 +1172,11 @@ origin_gating::Decision AgentService::EvaluateTaskAllowedOrigins(
           HasActiveTabScopedSidePanel(agent.extension_id, tab)) {
         return origin_gating::Decision::kAllowed;
       }
+#if !BUILDFLAG(IS_ANDROID)
+      if (HasActiveCobrowsePane(pane_manager_.get(), agent.extension_id, tab)) {
+        return origin_gating::Decision::kAllowed;
+      }
+#endif  // !BUILDFLAG(IS_ANDROID)
     }
   }
   return origin_gating::Decision::kNoDecision;
