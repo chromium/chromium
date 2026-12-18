@@ -3,7 +3,7 @@ Short Name: Vulkan Validation Layers
 Version: N/A
 URL: https://github.com/KhronosGroup/Vulkan-ValidationLayers
 SOURCE CODE: git clone https://github.com/KhronosGroup/Vulkan-ValidationLayers.git
-Revision: 1d64d170b0baed7a5a86c101fcd5a5544786e67a
+Revision: 0d7528138803364f0ad065b1f492edc329eef648
 Update Mechanism: Autoroll
 Security Critical: no
 Shipped: no
