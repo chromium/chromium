@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section_test_base.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
@@ -658,6 +659,109 @@ TEST_F(AutofillSectionTest, EnhancedAutofillGatedByEligibility) {
   EXPECT_THAT(GetIds(), Not(Contains(SettingId::kManageConnectedApps)));
 }
 
+TEST_F(AutofillSectionTest, GmailOtpFillingDisabledWithoutFeatures) {
+  base::test::ScopedFeatureList feature_list(
+      {}, {features::kGlicActorAutofillOneTimePassword,
+           autofill::features::kAutofillShowGmailOtpSuggestions});
+  IdentityTestProfile identity_profile;
+
+  RegisterItems(identity_profile.profile());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGmailOtpFilling)));
+
+  // Signing in after construction must not register the item either, proving
+  // IdentityManager is not observed when both features are off.
+  identity_profile.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGmailOtpFilling)));
+
+  // Re-registering while already signed in still omits the item.
+  RegisterItems(identity_profile.profile());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGmailOtpFilling)));
+}
+
+// Guards against skipping initial registration when already signed in.
+TEST_F(AutofillSectionTest, GmailOtpFillingRegisteredWhenAlreadySignedIn) {
+  base::test::ScopedFeatureList feature_list(
+      {features::kGlicActorAutofillOneTimePassword},
+      {autofill::features::kAutofillShowGmailOtpSuggestions});
+  IdentityTestProfile signed_in_profile;
+  signed_in_profile.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+
+  RegisterItems(signed_in_profile.profile());
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGmailOtpFilling));
+}
+
+TEST_F(AutofillSectionTest,
+       GmailOtpFillingFollowsPrimaryAccountWithActorFeature) {
+  base::test::ScopedFeatureList feature_list(
+      {features::kGlicActorAutofillOneTimePassword},
+      {autofill::features::kAutofillShowGmailOtpSuggestions});
+  IdentityTestProfile identity_profile;
+
+  RegisterItems(identity_profile.profile());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGmailOtpFilling)));
+
+  identity_profile.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGmailOtpFilling));
+
+  const SettingsSearchItem& gmail_otp = GetItem(SettingId::kGmailOtpFilling);
+  EXPECT_EQ("/contactInfo", gmail_otp.route_path());
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_AUTOFILL_GMAIL_OTP_FILLING_TOGGLE_TITLE),
+      gmail_otp.GetTitle());
+  EXPECT_THAT(
+      gmail_otp.breadcrumbs(),
+      ElementsAre(
+          l10n_util::GetStringUTF16(IDS_SETTINGS_AUTOFILL_AND_PASSWORDS),
+          l10n_util::GetStringUTF16(IDS_AUTOFILL_CONTACT_INFO_TITLE)));
+  EXPECT_THAT(gmail_otp.GetSynonyms(), IsEmpty());
+
+// IdentityTestEnvironment::ClearPrimaryAccount() is NOTREACHED() on ChromeOS.
+#if !BUILDFLAG(IS_CHROMEOS)
+  identity_profile.identity_test_env()->ClearPrimaryAccount();
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGmailOtpFilling)));
+
+  identity_profile.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGmailOtpFilling));
+#endif
+}
+
+TEST_F(AutofillSectionTest,
+       GmailOtpFillingFollowsPrimaryAccountWithAutofillFeature) {
+  base::test::ScopedFeatureList feature_list(
+      {autofill::features::kAutofillShowGmailOtpSuggestions},
+      {features::kGlicActorAutofillOneTimePassword});
+  IdentityTestProfile identity_profile;
+
+  RegisterItems(identity_profile.profile());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGmailOtpFilling)));
+
+  identity_profile.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGmailOtpFilling));
+}
+
+// Guards against dangling IdentityManager observations if the profile shuts
+// down while AutofillSection is still alive.
+TEST_F(AutofillSectionTest, IdentityManagerShutdownStopsObserving) {
+  base::test::ScopedFeatureList feature_list(
+      {features::kGlicActorAutofillOneTimePassword},
+      {autofill::features::kAutofillShowGmailOtpSuggestions});
+  auto identity_profile = std::make_unique<IdentityTestProfile>();
+  identity_profile->identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+
+  RegisterItems(identity_profile->profile());
+  ASSERT_THAT(GetIds(), Contains(SettingId::kGmailOtpFilling));
+
+  // Shutting down the profile triggers OnIdentityManagerShutdown() while the
+  // section is still alive; subsequent fixture teardown must then succeed.
+  identity_profile.reset();
+}
+
 // Enable all static and eligibility conditions to guard against registering
 // items before the IsGuest() short-circuit.
 TEST_F(AutofillSectionTest, GuestRegistersNothing) {
@@ -667,7 +771,9 @@ TEST_F(AutofillSectionTest, GuestRegistersNothing) {
        autofill::features::kAutofillAmbientAutofill,
        autofill::features::kAutofillAiWalletShopping,
        autofill::features::kAutofillEnableBuyNowPayLater,
+       autofill::features::kAutofillShowGmailOtpSuggestions,
        features::kEmailVerificationProtocol,
+       features::kGlicActorAutofillOneTimePassword,
        wallet::features::kWalletablePassDetection});
   PersonalContextTestProfile guest_profile;
   guest_profile.profile()->GetPrefs()->SetBoolean(

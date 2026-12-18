@@ -9,14 +9,18 @@
 #include "build/build_config.h"
 #include "chrome/browser/autofill/autofill_client_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
+#include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/common/content_features.h"
 
@@ -134,6 +138,20 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
                     kContactInfoBreadcrumbs);
   contact_info.Add(SettingId::kSaveAndFillAddresses,
                    IDS_AUTOFILL_ENABLE_PROFILES_TOGGLE_LABEL);
+  // Mirrors loadTimeData "autofillGmailOtpFillingEnabled" in settings_ui.cc,
+  // computeShowGmailOtpFillingToggle_() (`accountInfo_`) in
+  // contact_info_page.ts, and AddressDataManager::GetPrimaryAccountInfo()
+  // (`ConsentLevel::kSignin`).
+  if (base::FeatureList::IsEnabled(
+          features::kGlicActorAutofillOneTimePassword) ||
+      base::FeatureList::IsEnabled(
+          autofill::features::kAutofillShowGmailOtpSuggestions)) {
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(profile->GetOriginalProfile());
+    CHECK(identity_manager);
+    identity_manager_observation_.Observe(identity_manager);
+    UpdateGmailOtpFillingItem();
+  }
   // Mirrors loadTimeData "emailVerificationProtocolEnabled".
   if (base::FeatureList::IsEnabled(features::kEmailVerificationProtocol)) {
     contact_info.Add(SettingId::kEmailVerification,
@@ -184,6 +202,35 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
         SettingId::kManageConnectedApps,
         IDS_AUTOFILL_PERSONAL_CONTEXT_SETTINGS_MANAGE_CONNECTED_APPS_TITLE);
   }
+}
+
+void AutofillSection::UpdateGmailOtpFillingItem() {
+  signin::IdentityManager* identity_manager =
+      identity_manager_observation_.GetSource();
+  CHECK(identity_manager);
+  const bool shown =
+      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin);
+  if (shown == gmail_otp_filling_shown_) {
+    return;
+  }
+  gmail_otp_filling_shown_ = shown;
+  if (!shown) {
+    registry()->RemoveItem(SettingId::kGmailOtpFilling);
+    return;
+  }
+  Page(registry(), chrome::kContactInfoSubPage, kContactInfoBreadcrumbs)
+      .Add(SettingId::kGmailOtpFilling,
+           IDS_AUTOFILL_GMAIL_OTP_FILLING_TOGGLE_TITLE);
+}
+
+void AutofillSection::OnPrimaryAccountChanged(
+    const signin::PrimaryAccountChangeEvent& event_details) {
+  UpdateGmailOtpFillingItem();
+}
+
+void AutofillSection::OnIdentityManagerShutdown(
+    signin::IdentityManager* identity_manager) {
+  identity_manager_observation_.Reset();
 }
 
 }  // namespace settings_search
