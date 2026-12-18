@@ -62,6 +62,8 @@
 #ifndef BASE_SYNCHRONIZATION_CONDITION_VARIABLE_H_
 #define BASE_SYNCHRONIZATION_CONDITION_VARIABLE_H_
 
+#include <concepts>
+
 #include "base/dcheck_is_on.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -86,6 +88,16 @@ class BASE_EXPORT ConditionVariable {
  public:
   // Construct a cv for use with ONLY one user lock.
   explicit ConditionVariable(Lock* user_lock);
+
+  // Constructs a cv for use with a lock decorator (such as `TaggedMetricLock`)
+  // that exposes a private `Lock& mutable_underlying_lock()` to
+  // `ConditionVariable`.
+  template <typename TaggedLock>
+    requires requires(TaggedLock& lock) {
+      { lock.mutable_underlying_lock() } -> std::same_as<Lock&>;
+    }
+  explicit ConditionVariable(TaggedLock* user_lock)
+      : ConditionVariable(&user_lock->mutable_underlying_lock()) {}
 
   ConditionVariable(const ConditionVariable&) = delete;
   ConditionVariable& operator=(const ConditionVariable&) = delete;

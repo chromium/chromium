@@ -34,14 +34,42 @@ void AutoUnlockWithoutHoldingLock(StructWithLock* s) {
   AutoUnlock unlock(s->lock); // expected-error {{calling function 'BasicAutoUnlock' requires holding mutex 's->lock' exclusively}}
 }
 
+inline constexpr LockMetricTag kTestLockTag("BaseLock.TestLock",
+                                            &kBaseLockMetricTag);
+inline constexpr LockMetricTag kTestUnrelatedTag("BaseLock.TestUnrelated",
+                                                 &kBaseLockMetricTag);
+
 void TaggedMetricAutoLockWithStandardLock(Lock& lock) {
-  TaggedMetricAutoLock auto_lock(lock); // expected-error {{no matching constructor for initialization of 'TaggedMetricAutoLock'}}
+  TaggedMetricAutoLock auto_lock(lock); // expected-error {{no viable constructor or deduction guide for deduction of template arguments of 'TaggedMetricAutoLock'}}
 }
 
-void AutoLockWithTaggedMetricLock(TaggedMetricLock& lock) {
+void AutoLockWithTaggedMetricLock(TaggedMetricLock<Lock, kTestLockTag>& lock) {
   AutoLock auto_lock(lock); // expected-error {{no matching constructor for initialization of 'AutoLock'}}
 }
 
+void AutoLockWithLockMetricTagOverride(Lock& lock) {
+  AutoLock auto_lock(lock, LockMetricTagOverride<kTestLockTag>{}); // expected-error {{no matching constructor for initialization of 'AutoLock'}}
+}
+
+void TaggedMetricAutoLockWithLockMetricTagPtr(
+    TaggedMetricLock<Lock, kTestLockTag>& lock) {
+  TaggedMetricAutoLock auto_lock(lock, LockMetricTagPtr(&kTestUnrelatedTag)); // expected-error {{no matching constructor for initialization of}}
+}
+
+inline constexpr LockMetricTag kTestOrphanTag("BaseLock.Orphan");
+
+void TaggedMetricLockWithoutBaseLockAncestor() {
+  TaggedMetricLock<Lock, kTestOrphanTag> lock; // expected-error@base/synchronization/tagged_metric_lock.h:* {{TaggedMetricLock tags must include kBaseLockMetricTag in their parent chain.}}
+}
+
+void NestedTaggedMetricLock() {
+  TaggedMetricLock<TaggedMetricLock<Lock, kTestLockTag>, kTestUnrelatedTag> lock; // expected-error {{constraints not satisfied for class template 'TaggedMetricLock'}}
+}
+
+void TaggedMetricAutoLockOverrideNotDescendant() {
+  TaggedMetricLock<Lock, kTestLockTag> lock;
+  TaggedMetricAutoLock auto_lock(lock, LockMetricTagOverride<kTestUnrelatedTag>{}); // expected-error {{no matching constructor for initialization of}}
+}
 // expected-error@+2 {{call to consteval function 'base::LockMetricTag::LockMetricTag' is not a constant expression}}
 // expected-error@+1 {{constexpr variable 'kEmptyTag' must be initialized by a constant expression}}
 inline constexpr LockMetricTag kEmptyTag("");

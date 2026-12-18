@@ -5,74 +5,114 @@
 #ifndef BASE_SYNCHRONIZATION_TAGGED_METRIC_LOCK_H_
 #define BASE_SYNCHRONIZATION_TAGGED_METRIC_LOCK_H_
 
-#include "base/base_export.h"
-#include "base/check.h"
-#include "base/memory/raw_ptr_exclusion.h"
-#include "base/synchronization/lock.h"
+#include <concepts>
+#include <utility>
+
+#include "base/synchronization/lock_impl.h"
 #include "base/synchronization/lock_metrics_recorder_tags.h"
 #include "base/synchronization/lock_subtle.h"
 #include "base/thread_annotations.h"
 
 namespace base {
 
-// A lock annotated with metric tags for tracking lock contention.
+class ConditionVariable;
+
+// Tag type for overriding a `TaggedMetricLock`'s metric tag with a descendant
+// tag at a specific acquisition site.
+template <const LockMetricTag& kOverrideTag>
+struct LockMetricTagOverride {};
+
+namespace internal {
+
+// Concept satisfied by lock types that can be wrapped by `TaggedMetricLock`
+// (such as `base::Lock` and `base::internal::CheckedLock`). `TaggedMetricLock`
+// itself intentionally does not satisfy `TaggableLock`, preventing nested
+// tagged locks at declaration time.
+template <typename T>
+concept TaggableLock = requires(T& lock,
+                                const T& const_lock,
+                                LockMetricTagPtr tag,
+                                subtle::LockTracking tracking) {
+  lock.Acquire(tag, tracking);
+  lock.Release();
+  const_lock.AssertAcquired();
+  const_lock.AssertNotHeld();
+};
+
+}  // namespace internal
+
+// A zero-overhead lock decorator that binds a compile-time `LockMetricTag` to
+// any `internal::TaggableLock` (such as `base::Lock` or
+// `base::internal::CheckedLock`).
 //
-// Usage:
-// `TaggedMetricLock` is used to measure and categorize lock acquisition
-// times under UMA metrics.
+// `sizeof(TaggedMetricLock<LockType, kTag>) == sizeof(LockType)`. Acquire with
+// `base::TaggedMetricAutoLock` (and `TaggedMetricAutoLockMaybe`,
+// `TaggedMetricMovableAutoLock`, `TaggedMetricAutoTryLock`,
+// `TaggedMetricAutoUnlock`, `TaggedMetricReleasableAutoLock`).
 //
-// Must be acquired using `base::TaggedMetricAutoLock`. Attempting to pass a
-// `TaggedMetricLock` to standard `base::AutoLock` will result in a compile-time
-// type error.
-//
-// Tag Selection:
-// Pass a `LockMetricTagPtr` (for example `&kMojoChannelLockTag`) whose parent
-// chain includes `kBaseLockMetricTag`. When contended, `LockMetricsRecorder`
-// walks the `parent()` chain and records to every ancestor histogram.
+// Individual acquisition sites can override `kTag` with a descendant tag via
+// `LockMetricTagOverride<kOverrideTag>{}` (statically verified with
+// `kOverrideTag.HasAncestor(kTag)`).
 //
 // Example Usage:
-//   inline constexpr base::LockMetricTag kMojoTag("BaseLock.Mojo",
-//                                                 &base::kBaseLockMetricTag);
-//   inline constexpr base::LockMetricTag kMojoChannelLockTag(
-//       "BaseLock.MojoChannel", &kMojoTag);
+//   inline constexpr base::LockMetricTag kMojoCoreTag(
+//       "BaseLock.Mojo", &base::kBaseLockMetricTag);
+//   inline constexpr base::LockMetricTag kMojoChannelTag(
+//       "BaseLock.MojoChannel", &kMojoCoreTag);
 //
 //   class MojoChannel {
 //    public:
-//     MojoChannel() : lock_(&kMojoChannelLockTag) {}
-//
 //     void WriteMessage() {
 //       base::TaggedMetricAutoLock auto_lock(lock_);
 //       // Critical section...
 //     }
 //
 //    private:
-//     base::TaggedMetricLock lock_;
+//     base::TaggedMetricLock<base::Lock, kMojoChannelTag> lock_;
 //   };
-class LOCKABLE BASE_EXPORT TaggedMetricLock {
+template <internal::TaggableLock LockType, const LockMetricTag& kTag>
+class LOCKABLE TaggedMetricLock {
+  static_assert(kTag == kBaseLockMetricTag ||
+                    kTag.HasAncestor(kBaseLockMetricTag),
+                "TaggedMetricLock tags must include kBaseLockMetricTag in "
+                "their parent chain.");
+
  public:
-  explicit TaggedMetricLock(LockMetricTagPtr tag) : tag_(tag) {
-    CHECK(*tag == kBaseLockMetricTag || tag->HasAncestor(kBaseLockMetricTag));
-  }
+  TaggedMetricLock() = default;
+
+  template <typename... Args>
+    requires(sizeof...(Args) > 0 && std::constructible_from<LockType, Args...>)
+  explicit TaggedMetricLock(Args&&... args)
+      : lock_(std::forward<Args>(args)...) {}
 
   TaggedMetricLock(const TaggedMetricLock&) = delete;
   TaggedMetricLock& operator=(const TaggedMetricLock&) = delete;
 
+  ~TaggedMetricLock() = default;
+
+  // Used only for Clang's thread-annotation negative capabilities; left
+  // undefined intentionally.
+  TaggedMetricLock& operator!();
+
   bool Try(subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
-      EXCLUSIVE_TRYLOCK_FUNCTION(true) {
+    requires requires(LockType& l, subtle::LockTracking t) {
+      { l.Try(t) } -> std::convertible_to<bool>;
+    }
+  EXCLUSIVE_TRYLOCK_FUNCTION(true) {
     return lock_.Try(tracking);
   }
 
   void Acquire(subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION() {
-    lock_.Acquire(tag_, tracking);
+    lock_.Acquire(&kTag, tracking);
   }
 
-  // Overrides the tag at acquisition time with a descendant of `tag_`.
-  void Acquire(LockMetricTagPtr override_tag,
+  template <const LockMetricTag& kOverrideTag>
+    requires(kOverrideTag.HasAncestor(kTag))
+  void Acquire(LockMetricTagOverride<kOverrideTag>,
                subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION() {
-    CHECK(override_tag->HasAncestor(*tag_));
-    lock_.Acquire(override_tag, tracking);
+    lock_.Acquire(&kOverrideTag, tracking);
   }
 
   void Release() UNLOCK_FUNCTION() { lock_.Release(); }
@@ -81,68 +121,67 @@ class LOCKABLE BASE_EXPORT TaggedMetricLock {
   }
   void AssertNotHeld() const { lock_.AssertNotHeld(); }
 
-  const LockMetricTag& tag() const { return *tag_; }
+  // Returns a const reference to the underlying lock for read-only interop such
+  // as `CheckedLock` predecessor tracking. Mutable access is private to
+  // `ConditionVariable` so callers cannot bypass metric tagging or
+  // `-Wthread-safety`.
+  const LockType& underlying_lock() const { return lock_; }
 
  private:
-  Lock lock_;
-  LockMetricTagPtr tag_;
+  friend class ConditionVariable;
+
+  LockType& mutable_underlying_lock() { return lock_; }
+
+  LockType lock_;
 };
 
-// A helper that acquires the given `TaggedMetricLock` while in scope.
-// `TaggedMetricAutoLock` can only be used to acquire a `TaggedMetricLock`.
-// Lock tags can optionally be overridden at acquisition time.
-//
-// Example Usage:
-//   inline constexpr base::LockMetricTag kWriteMessageTag(
-//       "BaseLock.MojoWriteMessage", &kMojoChannelLockTag);
-//
-//   class MojoChannel {
-//    public:
-//     MojoChannel() : lock_(&kMojoChannelLockTag) {}
-//
-//     void WriteMessage() {
-//       // Acquires lock_ and overrides the tag with a descendant for this site.
-//       base::TaggedMetricAutoLock auto_lock(lock_, &kWriteMessageTag);
-//       // Critical section...
-//     }
-//
-//    private:
-//     base::TaggedMetricLock lock_;
-//   };
-class [[nodiscard]] SCOPED_LOCKABLE BASE_EXPORT TaggedMetricAutoLock {
-  STACK_ALLOCATED();
+namespace internal {
 
- public:
-  explicit TaggedMetricAutoLock(
-      TaggedMetricLock& lock,
-      subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
-      EXCLUSIVE_LOCK_FUNCTION(lock)
-      : lock_(lock) {
-    lock_.Acquire(tracking);
-  }
+template <typename T>
+inline constexpr bool kIsTaggedMetricLock = false;
 
-  // Overrides the lock's tag at acquisition time with a descendant tag
-  // (`CHECK`-enforced via `override_tag->HasAncestor(lock.tag())`).
-  TaggedMetricAutoLock(
-      TaggedMetricLock& lock,
-      LockMetricTagPtr override_tag,
-      subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
-      EXCLUSIVE_LOCK_FUNCTION(lock)
-      : lock_(lock) {
-    lock_.Acquire(override_tag, tracking);
-  }
+template <TaggableLock LockType, const LockMetricTag& kTag>
+inline constexpr bool kIsTaggedMetricLock<TaggedMetricLock<LockType, kTag>> =
+    true;
 
-  TaggedMetricAutoLock(const TaggedMetricAutoLock&) = delete;
-  TaggedMetricAutoLock& operator=(const TaggedMetricAutoLock&) = delete;
+template <typename T>
+concept TaggedMetricLockType = kIsTaggedMetricLock<T>;
 
-  ~TaggedMetricAutoLock() UNLOCK_FUNCTION() {
-    lock_.AssertAcquired();
-    lock_.Release();
-  }
+}  // namespace internal
 
- private:
-  TaggedMetricLock& lock_;
-};
+// Scoped RAII lock guards constrained to `TaggedMetricLock` instantiations.
+// These mirror `AutoLock`, `AutoLockMaybe`, `MovableAutoLock`, `AutoTryLock`,
+// `AutoUnlock`, and `ReleasableAutoLock` (and forward per-site
+// `LockMetricTagOverride` tags where applicable). Clients must not rely on
+// these remaining aliases of `internal::Basic*`.
+
+// Acquires a `TaggedMetricLock` for the lifetime of the guard.
+template <internal::TaggedMetricLockType LockType>
+using TaggedMetricAutoLock = internal::BasicAutoLock<LockType>;
+
+// Acquires a nullable `TaggedMetricLock*` for the lifetime of the guard.
+template <internal::TaggedMetricLockType LockType>
+using TaggedMetricAutoLockMaybe = internal::BasicAutoLockMaybe<LockType>;
+
+// Acquires a `TaggedMetricLock` with move-transferable ownership.
+template <internal::TaggedMetricLockType LockType>
+using TaggedMetricMovableAutoLock = internal::BasicMovableAutoLock<LockType>;
+
+// Attempts to acquire a `TaggedMetricLock` without blocking for the guard's
+// scope.
+template <internal::TaggedMetricLockType LockType>
+using TaggedMetricAutoTryLock = internal::BasicAutoTryLock<LockType>;
+
+// Temporarily releases an already-held `TaggedMetricLock` for the guard's
+// scope and reacquires it on destruction.
+template <internal::TaggedMetricLockType LockType>
+using TaggedMetricAutoUnlock = internal::BasicAutoUnlock<LockType>;
+
+// Acquires a `TaggedMetricLock*` for the guard's scope with support for early
+// `Release()`.
+template <internal::TaggedMetricLockType LockType>
+using TaggedMetricReleasableAutoLock =
+    internal::BasicReleasableAutoLock<LockType>;
 
 }  // namespace base
 

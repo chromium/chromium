@@ -178,12 +178,14 @@ class [[nodiscard]] SCOPED_LOCKABLE BasicAutoLock {
   STACK_ALLOCATED();
 
  public:
-  explicit BasicAutoLock(
-      LockType& lock,
-      subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
+  template <typename... Args>
+    requires requires(LockType& l, Args&&... args) {
+      l.Acquire(std::forward<Args>(args)...);
+    }
+  explicit BasicAutoLock(LockType& lock, Args&&... args)
       EXCLUSIVE_LOCK_FUNCTION(lock)
       : lock_(lock) {
-    lock_.Acquire(tracking);
+    lock_.Acquire(std::forward<Args>(args)...);
   }
 
   BasicAutoLock(const BasicAutoLock&) = delete;
@@ -198,17 +200,22 @@ class [[nodiscard]] SCOPED_LOCKABLE BasicAutoLock {
   LockType& lock_;
 };
 
+template <class LockType, typename... Args>
+BasicAutoLock(LockType&, Args&&...) -> BasicAutoLock<LockType>;
+
 // This is an implementation used for MovableAutoLock templated on the lock
 // type.
 template <class LockType>
 class [[nodiscard]] SCOPED_LOCKABLE BasicMovableAutoLock {
  public:
-  explicit BasicMovableAutoLock(
-      LockType& lock,
-      subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
+  template <typename... Args>
+    requires requires(LockType& l, Args&&... args) {
+      l.Acquire(std::forward<Args>(args)...);
+    }
+  explicit BasicMovableAutoLock(LockType& lock, Args&&... args)
       EXCLUSIVE_LOCK_FUNCTION(lock)
       : lock_(&lock) {
-    lock_->Acquire(tracking);
+    lock_->Acquire(std::forward<Args>(args)...);
   }
 
   BasicMovableAutoLock(const BasicMovableAutoLock&) = delete;
@@ -229,6 +236,9 @@ class [[nodiscard]] SCOPED_LOCKABLE BasicMovableAutoLock {
   // RAW_PTR_EXCLUSION: Stack-scoped.
   RAW_PTR_EXCLUSION LockType* lock_;
 };
+
+template <class LockType, typename... Args>
+BasicMovableAutoLock(LockType&, Args&&...) -> BasicMovableAutoLock<LockType>;
 
 // This is an implementation used for AutoTryLock templated on the lock type.
 template <class LockType>
@@ -267,6 +277,11 @@ class [[nodiscard]] SCOPED_LOCKABLE BasicAutoTryLock {
   const bool is_acquired_;
 };
 
+template <class LockType>
+BasicAutoTryLock(LockType&,
+                 subtle::LockTracking = subtle::LockTracking::kDisabled)
+    -> BasicAutoTryLock<LockType>;
+
 // This is an implementation used for AutoUnlock templated on the lock type.
 //
 // Clang's `SCOPED_LOCKABLE` only supports scoped acquisition, not scoped
@@ -294,19 +309,24 @@ class [[nodiscard]] BasicAutoUnlock {
   LockType& lock_;
 };
 
+template <class LockType>
+BasicAutoUnlock(LockType&) -> BasicAutoUnlock<LockType>;
+
 // This is an implementation used for AutoLockMaybe templated on the lock type.
 template <class LockType>
 class [[nodiscard]] SCOPED_LOCKABLE BasicAutoLockMaybe {
   STACK_ALLOCATED();
 
  public:
-  explicit BasicAutoLockMaybe(
-      LockType* lock,
-      subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
+  template <typename... Args>
+    requires requires(LockType& l, Args&&... args) {
+      l.Acquire(std::forward<Args>(args)...);
+    }
+  explicit BasicAutoLockMaybe(LockType* lock, Args&&... args)
       EXCLUSIVE_LOCK_FUNCTION(lock)
       : lock_(lock) {
     if (lock_) {
-      lock_->Acquire(tracking);
+      lock_->Acquire(std::forward<Args>(args)...);
     }
   }
 
@@ -324,6 +344,9 @@ class [[nodiscard]] SCOPED_LOCKABLE BasicAutoLockMaybe {
   LockType* const lock_;
 };
 
+template <class LockType, typename... Args>
+BasicAutoLockMaybe(LockType*, Args&&...) -> BasicAutoLockMaybe<LockType>;
+
 // This is an implementation used for ReleasableAutoLock templated on the lock
 // type.
 template <class LockType>
@@ -331,13 +354,15 @@ class [[nodiscard]] SCOPED_LOCKABLE BasicReleasableAutoLock {
   STACK_ALLOCATED();
 
  public:
-  explicit BasicReleasableAutoLock(
-      LockType* lock,
-      subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
+  template <typename... Args>
+    requires requires(LockType& l, Args&&... args) {
+      l.Acquire(std::forward<Args>(args)...);
+    }
+  explicit BasicReleasableAutoLock(LockType* lock, Args&&... args)
       EXCLUSIVE_LOCK_FUNCTION(lock)
       : lock_(lock) {
     DCHECK(lock_);
-    lock_->Acquire(tracking);
+    lock_->Acquire(std::forward<Args>(args)...);
   }
 
   BasicReleasableAutoLock(const BasicReleasableAutoLock&) = delete;
@@ -360,6 +385,10 @@ class [[nodiscard]] SCOPED_LOCKABLE BasicReleasableAutoLock {
  private:
   LockType* lock_;
 };
+
+template <class LockType, typename... Args>
+BasicReleasableAutoLock(LockType*, Args&&...)
+    -> BasicReleasableAutoLock<LockType>;
 
 }  // namespace internal
 

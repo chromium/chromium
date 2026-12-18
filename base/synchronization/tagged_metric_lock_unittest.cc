@@ -4,12 +4,19 @@
 
 #include "base/synchronization/tagged_metric_lock.h"
 
+#include <string_view>
+#include <utility>
+
 #include "base/features.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/strings/strcat.h"
+#include "base/synchronization/condition_variable.h"
+#include "base/synchronization/lock.h"
 #include "base/synchronization/lock_metrics_recorder.h"
+#include "base/synchronization/lock_metrics_recorder_tags.h"
+#include "base/synchronization/lock_subtle.h"
 #include "base/synchronization/waitable_event.h"
-#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
@@ -31,9 +38,24 @@ inline constexpr LockMetricTag kTestOverrideCustomLockMetricTag(
     "BaseLock.TestOverrideCustomTag",
     &kTestCoreLockMetricTag);
 
+static_assert(sizeof(TaggedMetricLock<Lock, kTestCoreLockMetricTag>) ==
+              sizeof(Lock));
+static_assert(sizeof(TaggedMetricLock<Lock, kTestCustomLockMetricTag>) ==
+              sizeof(Lock));
+
+template <typename T>
+concept HasTry = requires(T& l) { l.Try(); };
+
+template <typename LockType>
+void ConsumeMovedLock(TaggedMetricMovableAutoLock<LockType> moved_lock,
+                      const LockType& lock) NO_THREAD_SAFETY_ANALYSIS {
+  lock.AssertAcquired();
+}
+
 // Helper to perform a loop of Acquire/Try/Release operations and track
 // acquisition count.
-void AcquireAndTryLoop(TaggedMetricLock& lock,
+template <typename LockType>
+void AcquireAndTryLoop(LockType& lock,
                        size_t iterations,
                        size_t& acquired_count) {
   for (size_t i = 0; i < iterations; ++i) {
@@ -48,9 +70,10 @@ void AcquireAndTryLoop(TaggedMetricLock& lock,
   }
 }
 
+template <typename LockType>
 class BasicTaggedLockTestThread : public PlatformThread::Delegate {
  public:
-  explicit BasicTaggedLockTestThread(TaggedMetricLock* lock) : lock_(lock) {}
+  explicit BasicTaggedLockTestThread(LockType& lock) : lock_(lock) {}
 
   BasicTaggedLockTestThread(const BasicTaggedLockTestThread&) = delete;
   BasicTaggedLockTestThread& operator=(const BasicTaggedLockTestThread&) =
@@ -61,7 +84,7 @@ class BasicTaggedLockTestThread : public PlatformThread::Delegate {
   size_t acquired() const { return acquired_; }
 
  private:
-  raw_ptr<TaggedMetricLock> lock_;
+  const raw_ref<LockType> lock_;
   size_t acquired_ = 0;
 };
 
@@ -84,9 +107,10 @@ class TaggedMetricLockTest : public ::testing::Test {
   static constexpr char kThreadName[] = "TestThread";
 
   // Helper thread to safely create lock contention.
+  template <typename LockType>
   class TestThread : public PlatformThread::Delegate {
    public:
-    explicit TestThread(TaggedMetricLock* lock) : lock_(lock) {
+    explicit TestThread(LockType& lock) : lock_(lock) {
       EXPECT_TRUE(PlatformThread::Create(0, this, &handle_));
     }
 
@@ -107,13 +131,15 @@ class TaggedMetricLockTest : public ::testing::Test {
       TaggedMetricAutoLock auto_lock(*lock_);
     }
 
-    void CreateLockContention(LockMetricTagPtr custom_tag) {
+    template <const LockMetricTag& kOverrideTag>
+    void CreateLockContentionWithOverride() {
       lock_acquired_event_.Wait();
-      TaggedMetricAutoLock auto_lock(*lock_, custom_tag);
+      TaggedMetricAutoLock auto_lock(*lock_,
+                                     LockMetricTagOverride<kOverrideTag>{});
     }
 
    private:
-    raw_ptr<TaggedMetricLock> lock_;
+    const raw_ref<LockType> lock_;
     WaitableEvent lock_acquired_event_;
     PlatformThreadHandle handle_;
   };
@@ -122,18 +148,9 @@ class TaggedMetricLockTest : public ::testing::Test {
   MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample_;
 };
 
-// Test TaggedMetricLock tag getter.
-TEST_F(TaggedMetricLockTest, GettersReturnCorrectTags) {
-  TaggedMetricLock lock_single_tag(&kTestCoreLockMetricTag);
-  EXPECT_EQ(lock_single_tag.tag(), kTestCoreLockMetricTag);
-
-  TaggedMetricLock lock_both_tags(&kTestCustomLockMetricTag);
-  EXPECT_EQ(lock_both_tags.tag(), kTestCustomLockMetricTag);
-}
-
 // Test TaggedMetricLock direct Try, AssertAcquired, AssertNotHeld, and Release.
 TEST_F(TaggedMetricLockTest, DirectAcquireAndRelease) {
-  TaggedMetricLock tagged_lock(&kTestCoreLockMetricTag);
+  TaggedMetricLock<Lock, kTestCoreLockMetricTag> tagged_lock;
   tagged_lock.AssertNotHeld();
 
   EXPECT_TRUE(tagged_lock.Try());
@@ -143,23 +160,193 @@ TEST_F(TaggedMetricLockTest, DirectAcquireAndRelease) {
   tagged_lock.AssertNotHeld();
 }
 
-// Test TaggedMetricAutoLock acquires on creation and releases on scope exit.
-TEST_F(TaggedMetricLockTest, TaggedMetricAutoLockRAII) {
-  TaggedMetricLock tagged_lock(&kTestCoreLockMetricTag);
+// Test tagged RAII guards acquire on creation and release on scope exit.
+TEST_F(TaggedMetricLockTest, AutoLockRAII) {
+  using TestLock = TaggedMetricLock<Lock, kTestCoreLockMetricTag>;
+  TestLock tagged_lock;
   tagged_lock.AssertNotHeld();
 
   {
     TaggedMetricAutoLock auto_lock(tagged_lock);
     tagged_lock.AssertAcquired();
+    {
+      TaggedMetricAutoUnlock auto_unlock(tagged_lock);
+      tagged_lock.AssertNotHeld();
+    }
+    tagged_lock.AssertAcquired();
+  }
+  tagged_lock.AssertNotHeld();
+
+  {
+    TaggedMetricAutoLockMaybe auto_lock(&tagged_lock);
+    tagged_lock.AssertAcquired();
+  }
+  tagged_lock.AssertNotHeld();
+
+  {
+    TaggedMetricAutoLockMaybe<TestLock> auto_lock(nullptr);
+    tagged_lock.AssertNotHeld();
   }
 
+  {
+    TaggedMetricMovableAutoLock<TestLock> auto_lock(tagged_lock);
+    tagged_lock.AssertAcquired();
+    ConsumeMovedLock(std::move(auto_lock), tagged_lock);
+  }
   tagged_lock.AssertNotHeld();
+
+  {
+    TaggedMetricReleasableAutoLock auto_lock(&tagged_lock);
+    tagged_lock.AssertAcquired();
+    auto_lock.Release();
+    tagged_lock.AssertNotHeld();
+  }
+
+  {
+    TaggedMetricAutoTryLock auto_lock(tagged_lock);
+    EXPECT_TRUE(auto_lock.is_acquired());
+    tagged_lock.AssertAcquired();
+  }
+  tagged_lock.AssertNotHeld();
+
+  // Exercise `LockMetricTagOverride` forwarding across Maybe/Movable/Releasable
+  // guards.
+  {
+    TaggedMetricAutoLockMaybe auto_lock(
+        &tagged_lock, LockMetricTagOverride<kTestOverrideCustomLockMetricTag>{});
+    tagged_lock.AssertAcquired();
+  }
+  tagged_lock.AssertNotHeld();
+
+  {
+    TaggedMetricMovableAutoLock<TestLock> auto_lock(
+        tagged_lock, LockMetricTagOverride<kTestOverrideCustomLockMetricTag>{});
+    tagged_lock.AssertAcquired();
+  }
+  tagged_lock.AssertNotHeld();
+
+  {
+    TaggedMetricReleasableAutoLock auto_lock(
+        &tagged_lock, LockMetricTagOverride<kTestOverrideCustomLockMetricTag>{});
+    tagged_lock.AssertAcquired();
+    auto_lock.Release();
+    tagged_lock.AssertNotHeld();
+  }
+}
+
+// Verify `ConditionVariable::Wait()` works with a `TaggedMetricLock`.
+TEST_F(TaggedMetricLockTest, ConditionVariableWait) {
+  using TestLock = TaggedMetricLock<Lock, kTestCoreLockMetricTag>;
+  TestLock tagged_lock;
+  ConditionVariable cv(&tagged_lock);
+  bool ready = false;
+
+  class SignalerThread : public PlatformThread::Delegate {
+   public:
+    SignalerThread(TestLock& lock, ConditionVariable& cv, bool& ready)
+        : lock_(lock), cv_(cv), ready_(ready) {}
+    void ThreadMain() override {
+      TaggedMetricAutoLock auto_lock(*lock_);
+      *ready_ = true;
+      cv_->Signal();
+    }
+
+   private:
+    const raw_ref<TestLock> lock_;
+    const raw_ref<ConditionVariable> cv_;
+    const raw_ref<bool> ready_;
+  };
+
+  SignalerThread signaler(tagged_lock, cv, ready);
+  PlatformThreadHandle handle;
+
+  {
+    TaggedMetricAutoLock auto_lock(tagged_lock);
+    ASSERT_TRUE(PlatformThread::Create(0, &signaler, &handle));
+    while (!ready) {
+      cv.Wait();
+    }
+    EXPECT_TRUE(ready);
+  }
+  PlatformThread::Join(handle);
+}
+
+// Verify `TaggedMetricAutoTryLock` fails when the lock is already held.
+TEST_F(TaggedMetricLockTest, ContendedAutoTryLockFails) {
+  using TestLock = TaggedMetricLock<Lock, kTestCoreLockMetricTag>;
+  TestLock tagged_lock;
+  WaitableEvent held_event;
+  WaitableEvent release_event;
+
+  class HolderThread : public PlatformThread::Delegate {
+   public:
+    HolderThread(TestLock& lock, WaitableEvent& held, WaitableEvent& release)
+        : lock_(lock), held_(held), release_(release) {}
+    void ThreadMain() override {
+      TaggedMetricAutoLock auto_lock(*lock_);
+      held_->Signal();
+      release_->Wait();
+    }
+
+   private:
+    const raw_ref<TestLock> lock_;
+    const raw_ref<WaitableEvent> held_;
+    const raw_ref<WaitableEvent> release_;
+  };
+
+  HolderThread holder(tagged_lock, held_event, release_event);
+  PlatformThreadHandle handle;
+  ASSERT_TRUE(PlatformThread::Create(0, &holder, &handle));
+
+  held_event.Wait();
+  {
+    TaggedMetricAutoTryLock try_lock(tagged_lock);
+    EXPECT_FALSE(try_lock.is_acquired());
+  }
+  release_event.Signal();
+  PlatformThread::Join(handle);
+}
+
+// Verify `TaggedMetricLock` forwarding constructor, `underlying_lock()`, and
+// constrained `Try()` omission on a custom `TaggableLock` without `Try()`.
+TEST_F(TaggedMetricLockTest, CustomTaggableLockWithoutTry) {
+  class NonTryStubLock {
+   public:
+    explicit NonTryStubLock(int id) : id_(id) {}
+    void Acquire(LockMetricTagPtr tag, subtle::LockTracking) {
+      last_tag_ = tag.get();
+      held_ = true;
+    }
+    void Release() { held_ = false; }
+    void AssertAcquired() const { EXPECT_TRUE(held_); }
+    void AssertNotHeld() const { EXPECT_FALSE(held_); }
+    int id() const { return id_; }
+    const LockMetricTag* last_tag() const { return last_tag_; }
+
+   private:
+    int id_;
+    bool held_ = false;
+    raw_ptr<const LockMetricTag> last_tag_ = nullptr;
+  };
+
+  using TaggedStub = TaggedMetricLock<NonTryStubLock, kTestCoreLockMetricTag>;
+  static_assert(!HasTry<TaggedStub>);
+
+  TaggedStub tagged_stub(42);
+  EXPECT_EQ(tagged_stub.underlying_lock().id(), 42);
+  {
+    TaggedMetricAutoLock auto_lock(tagged_stub);
+    EXPECT_EQ(tagged_stub.underlying_lock().last_tag(),
+              &kTestCoreLockMetricTag);
+  }
+  tagged_stub.AssertNotHeld();
 }
 
 // Test TaggedMetricLock basic functionality on different threads.
 TEST_F(TaggedMetricLockTest, ConcurrentAcquireAndRelease) {
-  TaggedMetricLock tagged_lock(&kTestCoreLockMetricTag);
-  BasicTaggedLockTestThread thread(&tagged_lock);
+  using TestLock = TaggedMetricLock<Lock, kTestCoreLockMetricTag>;
+  TestLock tagged_lock;
+  BasicTaggedLockTestThread<TestLock> thread(tagged_lock);
   PlatformThreadHandle handle;
 
   constexpr size_t kAcquiredCount = 10;
@@ -174,11 +361,12 @@ TEST_F(TaggedMetricLockTest, ConcurrentAcquireAndRelease) {
   EXPECT_GE(thread.acquired(), kAcquiredCount);
 }
 
-// Test TaggedMetricLock contention records the tag and its parent chain.
-TEST_F(TaggedMetricLockTest, ContentionRecordsBothTags) {
-  TaggedMetricLock tagged_lock(&kTestCustomLockMetricTag);
+// Test TaggedMetricLock contention records the lock's tag.
+TEST_F(TaggedMetricLockTest, ContentionRecordsTag) {
+  using TestLock = TaggedMetricLock<Lock, kTestCustomLockMetricTag>;
+  TestLock tagged_lock;
 
-  TestThread thread(&tagged_lock);
+  TestThread<TestLock> thread(tagged_lock);
   thread.CreateLockContention();
 
   // Iterate through recorded samples to find the expected tags.
@@ -199,15 +387,17 @@ TEST_F(TaggedMetricLockTest, ContentionRecordsBothTags) {
 
 // Test multiple TaggedMetricLocks log their respective tags.
 TEST_F(TaggedMetricLockTest, MultipleLocksLogDistinctTags) {
-  TaggedMetricLock lock1(&kTestCoreLockMetricTag);
-  TaggedMetricLock lock2(&kTestCustomLockMetricTag);
+  using Lock1 = TaggedMetricLock<Lock, kTestCoreLockMetricTag>;
+  using Lock2 = TaggedMetricLock<Lock, kTestCustomLockMetricTag>;
+  Lock1 lock1;
+  Lock2 lock2;
 
   {
-    TestThread thread1(&lock1);
+    TestThread<Lock1> thread1(lock1);
     thread1.CreateLockContention();
   }
   {
-    TestThread thread2(&lock2);
+    TestThread<Lock2> thread2(lock2);
     thread2.CreateLockContention();
   }
 
@@ -229,7 +419,7 @@ TEST_F(TaggedMetricLockTest, MultipleLocksLogDistinctTags) {
 
 // Test uncontended TaggedMetricLock records no samples.
 TEST_F(TaggedMetricLockTest, TaggedMetricLockUncontendedRecordsNoSamples) {
-  TaggedMetricLock tagged_lock(&kTestCustomLockMetricTag);
+  TaggedMetricLock<Lock, kTestCustomLockMetricTag> tagged_lock;
 
   {
     TaggedMetricAutoLock auto_lock(tagged_lock);
@@ -243,46 +433,77 @@ TEST_F(TaggedMetricLockTest, TaggedMetricLockUncontendedRecordsNoSamples) {
   EXPECT_EQ(sample_count, 0u);
 }
 
-// Test using different TaggedMetricAutoLock constructor overloads on the same
-// lock instance to verify per-acquisition custom tag overriding in histograms.
-TEST_F(TaggedMetricLockTest, TaggedMetricAutoLockOverloadOverridesCustomTag) {
+// Test per-acquisition descendant tag overrides via `LockMetricTagOverride`.
+TEST_F(TaggedMetricLockTest, OverrideTagLogsDescendantHistogram) {
   constexpr std::string_view kHistogramPrefix =
       "Scheduling.ContendedLockAcquisitionTime.BaseLock.";
   base::HistogramTester histogram_tester;
 
-  TaggedMetricLock tagged_lock(&kTestCoreLockMetricTag);
+  using TestLock = TaggedMetricLock<Lock, kTestCoreLockMetricTag>;
+  TestLock tagged_lock;
 
-  // Standard TaggedMetricAutoLock (uses default core_tag) under contention.
+  // Standard TaggedMetricAutoLock (uses default tag) under contention.
   {
-    TestThread thread(&tagged_lock);
+    TestThread<TestLock> thread(tagged_lock);
     thread.CreateLockContention();
   }
 
-  // TaggedMetricAutoLock with custom_tag override under contention.
+  // TaggedMetricAutoLock with descendant tag override under contention.
   {
-    TestThread thread(&tagged_lock);
-    thread.CreateLockContention(&kTestOverrideCustomLockMetricTag);
+    TestThread<TestLock> thread(tagged_lock);
+    thread.template CreateLockContentionWithOverride<
+        kTestOverrideCustomLockMetricTag>();
   }
 
   LockMetricsRecorder::GetForCurrentThread()->ReportLockAcquisitionTimes();
 
-  // Core tag histogram should receive both acquisitions
+  // Core tag histogram should receive both acquisitions.
   histogram_tester.ExpectTotalCount(
       StrCat({kHistogramPrefix, "TestCoreLockTag.TestThread"}), 2);
 
-  // Custom tag histogram should receive only 1 acquisition
+  // Override tag histogram should receive only 1 acquisition.
   histogram_tester.ExpectTotalCount(
       StrCat({kHistogramPrefix, "TestOverrideCustomTag.TestThread"}), 1);
 }
 
-inline constexpr LockMetricTag kTestOrphanTag("BaseLock.TestOrphanTag");
+// Test `AutoLock` forwarding a `LockMetricTagPtr` to `Lock::Acquire`.
+TEST_F(TaggedMetricLockTest, AutoLockForwardsLockMetricTagPtr) {
+  Lock lock;
+  WaitableEvent lock_acquired_event;
 
-TEST_F(TaggedMetricLockTest, InvalidTagInvariantsCheckFail) {
-  EXPECT_CHECK_DEATH(TaggedMetricLock orphan_lock(&kTestOrphanTag));
+  class HolderThread : public PlatformThread::Delegate {
+   public:
+    HolderThread(Lock& lock, WaitableEvent& event)
+        : lock_(lock), event_(event) {}
+    void ThreadMain() override {
+      AutoLock auto_lock(*lock_);
+      event_->Signal();
+      PlatformThread::Sleep(TestTimeouts::tiny_timeout());
+    }
 
-  TaggedMetricLock lock(&kTestCoreLockMetricTag);
-  EXPECT_CHECK_DEATH(
-      TaggedMetricAutoLock auto_lock(lock, &kBaseLockMetricTag));
+   private:
+    const raw_ref<Lock> lock_;
+    const raw_ref<WaitableEvent> event_;
+  };
+
+  HolderThread holder(lock, lock_acquired_event);
+  PlatformThreadHandle handle;
+  ASSERT_TRUE(PlatformThread::Create(0, &holder, &handle));
+
+  lock_acquired_event.Wait();
+  {
+    AutoLock auto_lock(lock, LockMetricTagPtr(&kTestCoreLockMetricTag));
+  }
+  PlatformThread::Join(handle);
+
+  bool recorded = false;
+  LockMetricsRecorder::GetForCurrentThread()->ForEachSample(
+      [&](const LockMetricsRecorder::LockMetricSample& sample) {
+        if (sample.tag && *sample.tag == kTestCoreLockMetricTag) {
+          recorded = true;
+        }
+      });
+  EXPECT_TRUE(recorded);
 }
 
 }  // namespace base
