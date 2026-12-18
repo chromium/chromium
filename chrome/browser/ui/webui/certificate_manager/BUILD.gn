@@ -91,12 +91,13 @@ if (chrome_root_store_cert_management_ui) {
     deps = [
       ":certificate_manager",
       "//base/test:test_support",
+      "//chrome/browser/net",
       "//chrome/browser/policy",
       "//chrome/browser/resources/certificate_manager:mojom",
       "//chrome/common:constants",
-      "//chrome/test:test_support",
       "//chrome/test/base:chrome_render_view_host_test_harness",
       "//chrome/test/base:testing_browser_process",
+      "//chrome/test/base:testing_profile",
       "//components/enterprise",
       "//components/enterprise/client_certificates/core",
       "//components/enterprise/client_certificates/core:test_support",
@@ -112,13 +113,17 @@ if (chrome_root_store_cert_management_ui) {
     if (use_nss_client_certs) {
       sources += [ "client_cert_sources_writable_unittest.cc" ]
       deps += [
+        "//chrome/app:generated_resources",
         "//chrome/browser/net",
+        "//chrome/browser/net:test_support",
         "//components/account_id:test_support",
         "//net:test_support",
       ]
       if (is_chromeos) {
         deps += [
+          "//ash/constants",
           "//chrome/browser/ash/kcer",
+          "//chromeos/constants",
           "//components/user_manager:test_support",
           "//crypto:test_support",
           "//google_apis",

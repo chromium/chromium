@@ -73,7 +73,7 @@ if (!is_android) {
     deps = [
       ":feedback",
       "//chrome/common:constants",
-      "//chrome/test:test_support",
+      "//chrome/test/base:testing_profile",
       "//components/prefs",
       "//content/test:test_support",
       "//testing/gtest",

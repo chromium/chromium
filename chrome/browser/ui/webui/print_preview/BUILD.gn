@@ -288,11 +288,13 @@ source_set("browser_tests") {
     ":print_preview",
     "//base",
     "//chrome/browser/printing",
+    "//chrome/browser/task_manager:test_support",
     "//chrome/browser/ui:browser_commands",
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui/dialogs:browser_dialogs",
     "//chrome/browser/ui/tabs:tab_strip",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:ui_test_utils",
     "//content/test:test_support",
     "//printing:test_support",
     "//testing/gmock",
@@ -316,7 +318,7 @@ source_set("interactive_ui_tests") {
     sources = [ "print_preview_chromeos_interactive_uitest.cc" ]
     deps = [
       ":print_preview",
-      "//chrome/test:test_support",
+      "//chrome/browser/ui:browser_element_identifiers",
       "//chrome/test/base/ash/interactive:test_support",
       "//content/test:test_support",
     ]

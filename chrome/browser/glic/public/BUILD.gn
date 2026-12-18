@@ -44,6 +44,8 @@ source_set("provider_features") {
     "//chrome/browser/ui/views/profiles/feature_showcase:unit_tests",
     "//chrome/browser/ui/webui/drive_picker_host:unit_tests",
     "//chrome/browser/ui/webui/drive_picker_host/untrusted:unit_tests",
+    "//chrome/browser/ui/webui/settings:browser_tests",
+    "//chrome/browser/ui/webui/settings/search:unit_tests",
     "//chrome/test:test_support",  # testonly = true
     "//chrome/test/data/webui:browser_tests",
   ]

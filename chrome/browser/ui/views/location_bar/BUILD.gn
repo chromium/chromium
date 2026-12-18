@@ -243,6 +243,7 @@ source_set("omnibox_popup_file_selector_browsertest") {
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui/omnibox",
     "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/searchbox:searchbox_test_utils",
     "//chrome/test/base:in_process_browser_test",
@@ -417,6 +418,7 @@ source_set("interactive_ui_tests") {
 
   deps = [
     ":location_bar",
+    "//chrome/browser/extensions:test_support",
     "//chrome/browser/ui:accelerator_utils_headers",
     "//chrome/browser/ui:browser_commands",
     "//chrome/browser/ui:browser_window_header",
@@ -436,6 +438,7 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/waap:manager",
     "//chrome/browser/ui/web_applications/test:test_support_ui",
     "//chrome/browser/ui/webui/searchbox:searchbox_test_utils",
+    "//chrome/browser/ui/webui/test_support",
     "//chrome/browser/web_applications:web_applications_test_support",
     "//chrome/test/base:in_process_browser_test",
     "//chrome/test/base:interactive_test_utils",
@@ -445,6 +448,8 @@ source_set("interactive_ui_tests") {
     "//chrome/test/user_education",
     "//chrome/test/user_education:impl",
     "//components/commerce/core:proto",
+    "//components/omnibox/browser:test_support",
+    "//components/permissions:test_support",
     "//content/test:test_support",
     "//testing/gtest",
     "//ui/events:test_support",
