@@ -6,7 +6,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/logging.h"
 #include "base/memory_jni/MemoryInfoBridge_jni.h"
 #include "base/system_jni/Debug__MemoryInfo_jni.h"
@@ -14,6 +13,7 @@
 #include "base/time/time.h"
 #include "base/trace_event/memory_dump_manager.h"
 #include "base/trace_event/trace_event.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::android {
 
@@ -63,8 +63,8 @@ bool MeminfoDumpProvider::OnMemoryDump(
   dump->AddScalar(kIsStaleName, "bool", stale_data);
 
   last_collection_time_ = now;
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<JDebug_MemoryInfo> memory_info =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<JDebug_MemoryInfo> memory_info =
       MemoryInfoBridgeJni::getActivityManagerMemoryInfoForSelf(env);
   // Tell the manager that collection failed. Since this is likely not a
   // transient failure, don't return an empty dump, and let the manager exclude

@@ -4,7 +4,6 @@
 
 #include "base/android/screen_state_receiver.h"
 
-#include "base/android/jni_android.h"
 #include "base/location.h"
 #include "base/no_destructor.h"
 #include "base/observer_list_threadsafe.h"

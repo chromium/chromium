@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/base_export.h"
 #include "base/callback_jni/Callback2_shared_jni.h"
 #include "base/callback_jni/Callback_shared_jni.h"
@@ -46,57 +45,61 @@ using JniRepeatingWrappedCallback2Type =
     base::RepeatingCallback<void(jni_zero::JavaRef<jobject>,
                                  jni_zero::JavaRef<jobject>)>;
 
-BASE_EXPORT void RunObjectCallbackAndroid(JavaRef<jobject> callback,
-                                          JavaRef<jobject> arg);
+BASE_EXPORT void RunObjectCallbackAndroid(jni_zero::JavaRef<jobject> callback,
+                                          jni_zero::JavaRef<jobject> arg);
 
-BASE_EXPORT void RunObjectCallbackAndroid2(JavaRef<jobject> callback,
-                                           JavaRef<jobject> arg1,
-                                           JavaRef<jobject> arg2);
+BASE_EXPORT void RunObjectCallbackAndroid2(jni_zero::JavaRef<jobject> callback,
+                                           jni_zero::JavaRef<jobject> arg1,
+                                           jni_zero::JavaRef<jobject> arg2);
 
-BASE_EXPORT void RunBooleanCallbackAndroid(JavaRef<jobject> callback, bool arg);
+BASE_EXPORT void RunBooleanCallbackAndroid(jni_zero::JavaRef<jobject> callback,
+                                           bool arg);
 
-BASE_EXPORT void RunIntCallbackAndroid(JavaRef<jobject> callback, int32_t arg);
+BASE_EXPORT void RunIntCallbackAndroid(jni_zero::JavaRef<jobject> callback,
+                                       int32_t arg);
 
-BASE_EXPORT void RunLongCallbackAndroid(JavaRef<jobject> callback, int64_t arg);
+BASE_EXPORT void RunLongCallbackAndroid(jni_zero::JavaRef<jobject> callback,
+                                        int64_t arg);
 
-BASE_EXPORT void RunTimeCallbackAndroid(JavaRef<jobject> callback,
+BASE_EXPORT void RunTimeCallbackAndroid(jni_zero::JavaRef<jobject> callback,
                                         base::Time time);
 
-BASE_EXPORT void RunStringCallbackAndroid(JavaRef<jobject> callback,
+BASE_EXPORT void RunStringCallbackAndroid(jni_zero::JavaRef<jobject> callback,
                                           const std::string& arg);
 
 BASE_EXPORT void RunOptionalStringCallbackAndroid(
-    JavaRef<jobject> callback,
+    jni_zero::JavaRef<jobject> callback,
     base::optional_ref<const std::string> optional_string_arg);
 
-BASE_EXPORT void RunByteArrayCallbackAndroid(JavaRef<jobject> callback,
-                                             const std::vector<uint8_t>& arg);
+BASE_EXPORT void RunByteArrayCallbackAndroid(
+    jni_zero::JavaRef<jobject> callback,
+    const std::vector<uint8_t>& arg);
 
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     base::OnceClosure&& callback);
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     const base::RepeatingClosure& callback);
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     base::RepeatingClosure&& callback);
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     JniOnceWrappedCallbackType&& callback);
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     JniRepeatingWrappedCallbackType&& callback);
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     const JniRepeatingWrappedCallbackType& callback);
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     JniOnceWrappedCallback2Type&& callback);
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     JniRepeatingWrappedCallback2Type&& callback);
-BASE_EXPORT ScopedJavaLocalRef<jobject> ToJniCallback(
+BASE_EXPORT jni_zero::ScopedJavaLocalRef<jobject> ToJniCallback(
     JNIEnv* env,
     const JniRepeatingWrappedCallback2Type& callback);
 
@@ -114,7 +117,7 @@ using JObjectRef = jni_zero::JavaRef<jobject>;
 // |std::type_identity<std::tuple<JArgs...>>| carries the target Java parameter
 // types explicitly without constructing a tuple.
 template <typename... JArgs, typename R, typename... Args>
-ScopedJavaLocalRef<jobject> ToJniCallbackWithJArgs(
+jni_zero::ScopedJavaLocalRef<jobject> ToJniCallbackWithJArgs(
     JNIEnv* env,
     base::OnceCallback<R(Args...)>&& callback,
     std::type_identity<std::tuple<JArgs...>>) {
@@ -131,7 +134,7 @@ ScopedJavaLocalRef<jobject> ToJniCallbackWithJArgs(
 
 // Same as above, for RepeatingCallback<R(Args...)>.
 template <typename... JArgs, typename R, typename... Args>
-ScopedJavaLocalRef<jobject> ToJniCallbackWithJArgs(
+jni_zero::ScopedJavaLocalRef<jobject> ToJniCallbackWithJArgs(
     JNIEnv* env,
     base::RepeatingCallback<R(Args...)> callback,
     std::type_identity<std::tuple<JArgs...>>) {
@@ -314,14 +317,14 @@ namespace base::android {
 // spelling the outer callback mirror type.
 template <typename JArg, typename R, typename Arg>
   requires jni_zero::internal::IsJobject<JArg>
-ScopedJavaLocalRef<JJniOnceCallback<JArg>> ToJniCallback(
+jni_zero::ScopedJavaLocalRef<JJniOnceCallback<JArg>> ToJniCallback(
     base::OnceCallback<R(Arg)>&& callback) {
   return jni_zero::ToJniType<JJniOnceCallback<JArg>>(std::move(callback));
 }
 
 template <typename JArg, typename R, typename Arg>
   requires jni_zero::internal::IsJobject<JArg>
-ScopedJavaLocalRef<JJniRepeatingCallback<JArg>> ToJniCallback(
+jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback<JArg>> ToJniCallback(
     base::RepeatingCallback<R(Arg)> callback) {
   return jni_zero::ToJniType<JJniRepeatingCallback<JArg>>(std::move(callback));
 }
@@ -333,7 +336,7 @@ template <typename JArg1,
           typename Arg2>
   requires(jni_zero::internal::IsJobject<JArg1> &&
            jni_zero::internal::IsJobject<JArg2>)
-ScopedJavaLocalRef<JJniOnceCallback2<JArg1, JArg2>> ToJniCallback(
+jni_zero::ScopedJavaLocalRef<JJniOnceCallback2<JArg1, JArg2>> ToJniCallback(
     base::OnceCallback<R(Arg1, Arg2)>&& callback) {
   return jni_zero::ToJniType<JJniOnceCallback2<JArg1, JArg2>>(
       std::move(callback));
@@ -346,8 +349,8 @@ template <typename JArg1,
           typename Arg2>
   requires(jni_zero::internal::IsJobject<JArg1> &&
            jni_zero::internal::IsJobject<JArg2>)
-ScopedJavaLocalRef<JJniRepeatingCallback2<JArg1, JArg2>> ToJniCallback(
-    base::RepeatingCallback<R(Arg1, Arg2)> callback) {
+jni_zero::ScopedJavaLocalRef<JJniRepeatingCallback2<JArg1, JArg2>>
+ToJniCallback(base::RepeatingCallback<R(Arg1, Arg2)> callback) {
   return jni_zero::ToJniType<JJniRepeatingCallback2<JArg1, JArg2>>(
       std::move(callback));
 }

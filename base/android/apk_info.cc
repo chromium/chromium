@@ -7,14 +7,13 @@
 #include <string>
 #include <variant>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/synchronization/lock.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/build_info_jni/ApkInfo_jni.h"
@@ -53,7 +52,7 @@ static std::optional<IApkInfo>& get_holder() {
 const IApkInfo& get_apk_info() {
   const std::optional<IApkInfo>& holder = get_holder();
   if (!holder.has_value()) {
-    Java_ApkInfo_nativeReadyForFields(AttachCurrentThread());
+    Java_ApkInfo_nativeReadyForFields(jni_zero::AttachCurrentThread());
   }
   return *holder;
 }
@@ -141,7 +140,7 @@ const std::string& primary_cpu_abi() {
 }
 
 std::string host_signing_cert_sha256() {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ApkInfo_getHostSigningCertSha256(env);
 }
 }  // namespace base::android::apk_info

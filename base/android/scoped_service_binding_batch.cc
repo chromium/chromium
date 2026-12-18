@@ -4,15 +4,17 @@
 
 #include "base/android/scoped_service_binding_batch.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "base/process_launcher_jni/ScopedServiceBindingBatch_jni.h"
 
 namespace base::android {
 
 ScopedServiceBindingBatch::ScopedServiceBindingBatch() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   // The Java method can return null if the feature is not activated.
-  base::android::ScopedJavaLocalRef<jobject> java_scoped_batch_update =
+  jni_zero::ScopedJavaLocalRef<jobject> java_scoped_batch_update =
       Java_ScopedServiceBindingBatch_scoped(env);
   if (java_scoped_batch_update) {
     java_object_.Reset(java_scoped_batch_update);
@@ -23,7 +25,7 @@ ScopedServiceBindingBatch::~ScopedServiceBindingBatch() {
   // If java_object_ is null, it means the batch update was not started,
   // so there is no need to close it.
   if (java_object_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_ScopedServiceBindingBatch_close(env, java_object_);
   }
 }

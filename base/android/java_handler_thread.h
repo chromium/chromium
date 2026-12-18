@@ -9,12 +9,12 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/dcheck_is_on.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/sequence_manager/sequence_manager.h"
 #include "base/task/sequence_manager/task_queue.h"
 #include "base/task/single_thread_task_runner.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 
@@ -35,9 +35,7 @@ class BASE_EXPORT JavaHandlerThread {
       base::ThreadType thread_type = base::ThreadType::kDefault);
   // Wrap and connect to an existing JavaHandlerThread.
   // |obj| is an instance of JavaHandlerThread.
-  explicit JavaHandlerThread(
-      const char* name,
-      const base::android::ScopedJavaLocalRef<jobject>& obj);
+  explicit JavaHandlerThread(const char* name, jni_zero::JavaRef<jobject> obj);
   virtual ~JavaHandlerThread();
 
   // Gets the TaskRunner associated with the message loop.
@@ -65,7 +63,7 @@ class BASE_EXPORT JavaHandlerThread {
   // See comment in JavaHandlerThread.java regarding use of this function.
   void ListenForUncaughtExceptionsForTesting();
   // Called from this thread.
-  ScopedJavaLocalRef<jthrowable> GetUncaughtExceptionIfAny();
+  jni_zero::ScopedJavaLocalRef<jthrowable> GetUncaughtExceptionIfAny();
 
   // Returns the thread ID.  Should not be called before the first Start*()
   // call. This method is thread-safe.
@@ -104,7 +102,7 @@ class BASE_EXPORT JavaHandlerThread {
 
   const char* name_;
   base::PlatformThreadId thread_id_{};
-  ScopedJavaGlobalRef<jobject> java_thread_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_thread_;
 #if DCHECK_IS_ON()
   bool initialized_ = false;
 #endif

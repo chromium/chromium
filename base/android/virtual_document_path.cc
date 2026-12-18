@@ -8,17 +8,17 @@
 #include <string_view>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/virtual_document_path_jni/VirtualDocumentPath_jni.h"
 
 namespace base::files_internal {
 
-VirtualDocumentPath::VirtualDocumentPath(base::android::JavaRef<jobject> obj) {
+VirtualDocumentPath::VirtualDocumentPath(jni_zero::JavaRef<jobject> obj) {
   obj_.Reset(obj);
 }
 
@@ -31,8 +31,8 @@ VirtualDocumentPath::~VirtualDocumentPath() = default;
 
 std::optional<VirtualDocumentPath> VirtualDocumentPath::Parse(
     const std::string& path) {
-  JNIEnv* env = android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> obj =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> obj =
       Java_VirtualDocumentPath_parse(env, path);
   if (obj.is_null()) {
     return std::nullopt;
@@ -50,8 +50,8 @@ std::optional<std::string> VirtualDocumentPath::ResolveToContentUri() const {
 
 base::expected<ResolvedDocument, base::File::Error>
 VirtualDocumentPath::ResolveDocument() const {
-  JNIEnv* env = android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> result =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> result =
       Java_VirtualDocumentPath_resolveDocument(env, obj_);
   if (result.is_null()) {
     return base::unexpected(base::File::FILE_ERROR_FAILED);
@@ -70,18 +70,18 @@ VirtualDocumentPath::ResolveDocument() const {
 }
 
 std::string VirtualDocumentPath::ToString() const {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_VirtualDocumentPath_toString(env, obj_);
 }
 
 bool VirtualDocumentPath::Mkdir(mode_t mode) const {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_VirtualDocumentPath_mkdir(env, obj_);
 }
 
 bool VirtualDocumentPath::WriteFile(span<const uint8_t> data) const {
-  JNIEnv* env = android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jbyteArray> bs =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jbyteArray> bs =
       base::android::ToJavaByteArray(env, data);
   return Java_VirtualDocumentPath_writeFile(env, obj_, bs);
 }
@@ -89,8 +89,8 @@ bool VirtualDocumentPath::WriteFile(span<const uint8_t> data) const {
 base::expected<std::string, base::File::Error>
 VirtualDocumentPath::CreateDocument(std::string_view mime_type) const {
   CHECK(!mime_type.empty());
-  JNIEnv* env = android::AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobject> result =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> result =
       Java_VirtualDocumentPath_createDocument(env, obj_, mime_type);
   if (result.is_null()) {
     return base::unexpected(base::File::FILE_ERROR_FAILED);

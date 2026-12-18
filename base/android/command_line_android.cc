@@ -10,8 +10,6 @@
 #include "base/command_line_jni/CommandLine_jni.h"
 
 using base::CommandLine;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 
 namespace {
 

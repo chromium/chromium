@@ -11,10 +11,10 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/files/file.h"
 #include "base/types/expected.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::files_internal {
 
@@ -128,9 +128,9 @@ class VirtualDocumentPath {
       std::string_view mime_type) const;
 
  private:
-  explicit VirtualDocumentPath(base::android::JavaRef<jobject> obj);
+  explicit VirtualDocumentPath(jni_zero::JavaRef<jobject> obj);
 
-  base::android::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
 };
 
 }  // namespace base::files_internal

@@ -18,6 +18,7 @@
 #include "build/robolectric_buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/base_unittest_support_jni/JniAndroidTestUtils_jni.h"
@@ -78,7 +79,7 @@ class JniAndroidExceptionTestContext final {
       GetJavaExceptionCallback();
 
  public:
-  const raw_ptr<JNIEnv> env = base::android::AttachCurrentThread();
+  const raw_ptr<JNIEnv> env = jni_zero::AttachCurrentThread();
   bool throw_in_exception_callback = false;
   bool throw_oom_in_exception_callback = false;
   std::optional<std::string> assertion_message;
@@ -90,9 +91,8 @@ JniAndroidExceptionTestContext* JniAndroidExceptionTestContext::instance =
 
 std::atomic<jmethodID> g_atomic_id(nullptr);
 int LazyMethodIDCall(JNIEnv* env, jclass clazz, int p) {
-  jmethodID id =
-      base::android::MethodID::LazyGet<base::android::MethodID::TYPE_STATIC>(
-          env, clazz, "abs", "(I)I", &g_atomic_id);
+  jmethodID id = jni_zero::MethodID::LazyGet<jni_zero::MethodID::TYPE_STATIC>(
+      env, clazz, "abs", "(I)I", &g_atomic_id);
 
   return env->CallStaticIntMethod(clazz, id, p);
 }
@@ -104,8 +104,9 @@ int MethodIDCall(JNIEnv* env, jclass clazz, jmethodID id, int p) {
 }  // namespace
 
 TEST(JNIAndroidMicrobenchmark, MethodId) {
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jclass> clazz(GetClass(env, "java/lang/Math"));
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jclass> clazz(
+      jni_zero::GetClass(env, "java/lang/Math"));
   base::Time start_lazy = base::Time::Now();
   int o = 0;
   for (int i = 0; i < 1024; ++i) {
@@ -146,7 +147,7 @@ TEST(JniAndroidTest, GetJavaStackTraceIfPresent_NoEnv) {
       java_stack_1_ = GetJavaStackTraceIfPresent();
 
       // Test with a JNIEnv but no Java frames.
-      AttachCurrentThreadWithName("TestThread");
+      jni_zero::AttachCurrentThreadWithName("TestThread");
       java_stack_2_ = GetJavaStackTraceIfPresent();
     }
 
@@ -161,7 +162,7 @@ TEST(JniAndroidTest, GetJavaStackTraceIfPresent_NoEnv) {
 }
 
 TEST(JniAndroidTest, GetJavaStackTraceIfPresent_PendingException) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_JniAndroidTestUtils_throwRuntimeExceptionUnchecked(env);
   std::string result = GetJavaStackTraceIfPresent();
   env->ExceptionClear();
@@ -169,7 +170,7 @@ TEST(JniAndroidTest, GetJavaStackTraceIfPresent_PendingException) {
 }
 
 TEST(JniAndroidTest, GetJavaStackTraceIfPresent_OutOfMemoryError) {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_JniAndroidTestUtils_setSimulateOomInSanitizedStacktrace(env, true);
   std::string result = GetJavaStackTraceIfPresent();
   Java_JniAndroidTestUtils_setSimulateOomInSanitizedStacktrace(env, false);
@@ -272,7 +273,7 @@ class ScopedJniUnhooker {
 };
 
 void TestHookJniFindClassImpl() {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const JNINativeInterface* orig_functions = env->functions;
 
   // Before hooking, the test helper should return null (meaning not hooked yet
@@ -309,7 +310,7 @@ TEST(JniAndroidTest, HookJniFindClassSingleThread) {
 }
 
 TEST(JniAndroidTest, HookJniFindClassThreadSafe) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   const JNINativeInterface* orig_functions = env->functions;
 
   // Hook the main thread, and ensure it is cleaned up when this test exits.

@@ -5,7 +5,6 @@
 #include <map>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/containers/map_util.h"
@@ -18,6 +17,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/time/time.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/metrics_jni/NativeUmaRecorder_jni.h"
@@ -150,7 +150,7 @@ struct ActionCallbackWrapper {
   base::ActionCallback action_callback;
 };
 
-static void OnActionRecorded(JavaRef<jobject> callback,
+static void OnActionRecorded(jni_zero::JavaRef<jobject> callback,
                              const std::string& action,
                              TimeTicks action_time) {
   RunStringCallbackAndroid(callback, action);
@@ -315,11 +315,12 @@ static void JNI_NativeUmaRecorder_DestroyHistogramSnapshotForTesting(
 
 static int64_t JNI_NativeUmaRecorder_AddActionCallbackForTesting(
     JNIEnv* env,
-    JavaRef<jobject> callback) {
+    jni_zero::JavaRef<jobject> callback) {
   // Create a wrapper for the ActionCallback, so it can life on the heap until
   // RemoveActionCallbackForTesting() is called.
   auto* wrapper = new ActionCallbackWrapper{base::BindRepeating(
-      &OnActionRecorded, ScopedJavaGlobalRef<jobject>(env, callback))};
+      &OnActionRecorded,
+      jni_zero::ScopedJavaGlobalRef<jobject>(env, callback))};
   base::AddActionCallback(wrapper->action_callback);
   return reinterpret_cast<intptr_t>(wrapper);
 }

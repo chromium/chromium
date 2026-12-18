@@ -4,19 +4,19 @@
 
 #include "base/android/unguessable_token_android.h"
 
-#include "base/android/jni_android.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 namespace android {
 
 TEST(UnguessableTokenAndroid, BasicCreateToken) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   uint64_t high = 0x1234567812345678;
   uint64_t low = 0x0583503029282304;
   base::UnguessableToken token =
       base::UnguessableToken::CreateForTesting(high, low);
-  ScopedJavaLocalRef<jobject> jtoken =
+  jni_zero::ScopedJavaLocalRef<jobject> jtoken =
       UnguessableTokenAndroid::Create(env, token);
   std::optional<base::UnguessableToken> result =
       UnguessableTokenAndroid::FromJavaUnguessableToken(env, jtoken);
@@ -26,14 +26,14 @@ TEST(UnguessableTokenAndroid, BasicCreateToken) {
 }
 
 TEST(UnguessableTokenAndroid, ParcelAndUnparcel) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   uint64_t high = 0x1234567812345678;
   uint64_t low = 0x0583503029282304;
   base::UnguessableToken token =
       base::UnguessableToken::CreateForTesting(high, low);
-  ScopedJavaLocalRef<jobject> jtoken =
+  jni_zero::ScopedJavaLocalRef<jobject> jtoken =
       UnguessableTokenAndroid::Create(env, token);
-  ScopedJavaLocalRef<jobject> jtoken_clone =
+  jni_zero::ScopedJavaLocalRef<jobject> jtoken_clone =
       UnguessableTokenAndroid::ParcelAndUnparcelForTesting(env, jtoken);
   std::optional<base::UnguessableToken> token_clone =
       UnguessableTokenAndroid::FromJavaUnguessableToken(env, jtoken_clone);

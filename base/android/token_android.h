@@ -9,22 +9,23 @@
 
 #include <optional>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/base_export.h"
 #include "base/containers/span.h"
 #include "base/token.h"
 #include "base/token_jni/Token_shared_jni.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::android {
 
 class BASE_EXPORT TokenAndroid {
  public:
   // Create a Java Token with the same value as `token`.
-  static ScopedJavaLocalRef<jobject> Create(JNIEnv* env,
-                                            const base::Token& token);
+  static jni_zero::ScopedJavaLocalRef<jobject> Create(JNIEnv* env,
+                                                      const base::Token& token);
 
   // Creates a Token from `j_token`.
-  static base::Token FromJavaToken(JNIEnv* env, JavaRef<jobject> j_token);
+  static base::Token FromJavaToken(JNIEnv* env,
+                                   jni_zero::JavaRef<jobject> j_token);
 
   TokenAndroid() = delete;
   TokenAndroid(const TokenAndroid&) = delete;

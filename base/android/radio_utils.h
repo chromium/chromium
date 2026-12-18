@@ -7,7 +7,7 @@
 
 #include <optional>
 
-#include "base/android/jni_android.h"
+#include "base/base_export.h"
 
 namespace base {
 namespace android {

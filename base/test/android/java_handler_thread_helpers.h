@@ -9,7 +9,7 @@
 
 #include <memory>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 
@@ -29,7 +29,7 @@ class JavaHandlerThreadHelpers {
   static void ThrowExceptionAndAbort(WaitableEvent* event);
 
   static bool IsExceptionTestException(
-      ScopedJavaLocalRef<jthrowable> exception);
+      jni_zero::ScopedJavaLocalRef<jthrowable> exception);
 
  private:
   JavaHandlerThreadHelpers() = default;

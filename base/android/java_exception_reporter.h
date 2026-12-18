@@ -7,9 +7,9 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/base_export.h"
 #include "base/functional/callback_forward.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 namespace android {
@@ -39,7 +39,7 @@ void SetJavaException(const char* exception);
 // report. |java_exception_filter| should return true if a crash report should
 // be generated.
 BASE_EXPORT void SetJavaExceptionFilter(
-    base::RepeatingCallback<bool(const JavaRef<jthrowable>&)>
+    base::RepeatingCallback<bool(jni_zero::JavaRef<jthrowable>)>
         java_exception_filter);
 
 }  // namespace android

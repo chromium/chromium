@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/test/task_environment.h"
 #include "base/test/tracing/test_trace_processor.h"
 #include "base/test/tracing/trace_test_utils.h"
@@ -37,13 +36,13 @@ namespace webview_pb =
 class TraceEventBindingTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    JNIEnv* env = AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     was_enabled_ = Java_TraceEventNativeTestSupport_enabled(env);
     Java_TraceEventNativeTestSupport_setEnabled(env, true);
   }
 
   void TearDown() override {
-    JNIEnv* env = AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_TraceEventNativeTestSupport_setEnabled(env, was_enabled_);
   }
 
@@ -87,7 +86,7 @@ class TraceEventBindingTest : public ::testing::Test {
 // keep their exact durations when emitted out of order or sharing millisecond
 // boundaries with each other and with live thread slices.
 TEST_F(TraceEventBindingTest, WebViewStartupOutOfOrderAndOverlappingSlices) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::test::TestTraceProcessor test_trace_processor;
   test_trace_processor.StartTrace("android_webview.timeline,test_ui");
   Java_TraceEventNativeTestSupport_setEnabled(env, true);
@@ -168,7 +167,7 @@ TEST_F(TraceEventBindingTest, WebViewStartupOutOfOrderAndOverlappingSlices) {
 
 TEST_F(TraceEventBindingTest,
        WebViewStartupFirstInstanceWithoutGlobalStartupAndArgs) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::test::TestTraceProcessor test_trace_processor;
   test_trace_processor.StartTrace("android_webview.timeline");
   Java_TraceEventNativeTestSupport_setEnabled(env, true);

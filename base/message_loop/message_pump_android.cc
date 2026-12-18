@@ -19,8 +19,6 @@
 #include <utility>
 
 #include "base/android/input_hint_checker.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/android/yield_to_looper_checker.h"
 #include "base/check.h"
 #include "base/check_op.h"
@@ -35,6 +33,7 @@
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "partition_alloc/buildflags.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 #include "partition_alloc/stack/stack.h"  // nogncheck
@@ -359,7 +358,7 @@ class IOWatcherImpl : public IOWatcher {
 }  // namespace
 
 MessagePumpAndroid::MessagePumpAndroid()
-    : env_(base::android::AttachCurrentThread()),
+    : env_(jni_zero::AttachCurrentThread()),
       should_update_pseudo_stack_top_(PlatformThread::CurrentId().raw() ==
                                       getpid()) {
   // The Android native ALooper uses epoll to poll our file descriptors and wake
@@ -404,7 +403,7 @@ void MessagePumpAndroid::OnDelayedLooperCallback() {
   // callbacks. Check here, and if there's already an exception, just skip this
   // iteration without clearing the fd. If the exception ends up being non-fatal
   // then we'll just get called again on the next polling iteration.
-  if (base::android::HasException(env_)) {
+  if (jni_zero::HasException(env_)) {
     return;
   }
 
@@ -462,7 +461,7 @@ void MessagePumpAndroid::OnNonDelayedLooperCallback() {
   // callbacks. Check here, and if there's already an exception, just skip this
   // iteration without clearing the fd. If the exception ends up being non-fatal
   // then we'll just get called again on the next polling iteration.
-  if (base::android::HasException(env_)) {
+  if (jni_zero::HasException(env_)) {
     return;
   }
 

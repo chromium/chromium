@@ -44,8 +44,8 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/trace_event/java_heap_dump_provider_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -148,7 +148,7 @@ void MemoryDumpManager::Initialize(
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-  if (base::android::IsJavaAvailable()) {
+  if (jni_zero::GetVM() != nullptr) {
     RegisterDumpProvider(JavaHeapDumpProvider::GetInstance(), "JavaHeap",
                          nullptr);
   }

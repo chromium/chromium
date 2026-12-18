@@ -29,7 +29,7 @@
 #include "third_party/icu/source/i18n/unicode/timezone.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -1869,12 +1869,12 @@ TEST(TimeTicks, SnappedToNextTickOverflow) {
 
 #if BUILDFLAG(IS_ANDROID)
 TEST(TimeTicks, Android_FromUptimeMillis_ClocksMatch) {
-  JNIEnv* const env = android::AttachCurrentThread();
-  android::ScopedJavaLocalRef<jclass> clazz(
-      android::GetClass(env, "android/os/SystemClock"));
+  JNIEnv* const env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jclass> clazz(
+      jni_zero::GetClass(env, "android/os/SystemClock"));
   ASSERT_TRUE(clazz.obj());
   const jmethodID method_id =
-      android::MethodID::Get<android::MethodID::TYPE_STATIC>(
+      jni_zero::MethodID::Get<jni_zero::MethodID::TYPE_STATIC>(
           env, clazz.obj(), "uptimeMillis", "()J");
   ASSERT_FALSE(!method_id);
   // Subtract 1ms from the expected lower bound to allow millisecond-level
@@ -1888,13 +1888,13 @@ TEST(TimeTicks, Android_FromUptimeMillis_ClocksMatch) {
 }
 
 TEST(TimeTicks, Android_FromJavaNanoTime_ClocksMatch) {
-  JNIEnv* const env = android::AttachCurrentThread();
-  android::ScopedJavaLocalRef<jclass> clazz(
-      android::GetClass(env, "java/lang/System"));
+  JNIEnv* const env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jclass> clazz(
+      jni_zero::GetClass(env, "java/lang/System"));
   ASSERT_TRUE(clazz.obj());
   const jmethodID method_id =
-      android::MethodID::Get<android::MethodID::TYPE_STATIC>(env, clazz.obj(),
-                                                             "nanoTime", "()J");
+      jni_zero::MethodID::Get<jni_zero::MethodID::TYPE_STATIC>(
+          env, clazz.obj(), "nanoTime", "()J");
   ASSERT_FALSE(!method_id);
   const TimeTicks lower_bound_ticks = TimeTicks::Now();
   const TimeTicks converted_ticks = TimeTicks::FromJavaNanoTime(

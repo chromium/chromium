@@ -4,7 +4,6 @@
 
 #include "base/android/java_handler_thread.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
 #include "base/message_loop/message_pump.h"
@@ -15,11 +14,10 @@
 #include "base/threading/platform_thread_internal_posix.h"
 #include "base/threading/thread_id_name_manager.h"
 #include "base/threading/thread_restrictions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/base_jni/JavaHandlerThread_jni.h"
-
-using base::android::AttachCurrentThread;
 
 namespace base {
 
@@ -30,17 +28,16 @@ JavaHandlerThread::JavaHandlerThread(const char* name,
     : JavaHandlerThread(
           name,
           Java_JavaHandlerThread_create(
-              AttachCurrentThread(),
+              jni_zero::AttachCurrentThread(),
               name,
               base::internal::ThreadTypeToNiceValue(thread_type))) {}
 
-JavaHandlerThread::JavaHandlerThread(
-    const char* name,
-    const base::android::ScopedJavaLocalRef<jobject>& obj)
+JavaHandlerThread::JavaHandlerThread(const char* name,
+                                     jni_zero::JavaRef<jobject> obj)
     : name_(name), java_thread_(obj) {}
 
 JavaHandlerThread::~JavaHandlerThread() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(!Java_JavaHandlerThread_isAlive(env, java_thread_));
   DCHECK(!state_ || state_->pump->IsAborted());
   // TODO(mthiesse): We shouldn't leak the MessageLoop as this could affect
@@ -59,7 +56,7 @@ void JavaHandlerThread::Start() {
   // Check the thread has not already been started.
   DCHECK(!state_);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   base::WaitableEvent initialize_event(
       WaitableEvent::ResetPolicy::AUTOMATIC,
       WaitableEvent::InitialState::NOT_SIGNALED);
@@ -77,7 +74,7 @@ void JavaHandlerThread::Stop() {
   task_runner()->PostTask(
       FROM_HERE,
       base::BindOnce(&JavaHandlerThread::StopOnThread, base::Unretained(this)));
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_JavaHandlerThread_joinThread(env, java_thread_);
 }
 
@@ -117,20 +114,21 @@ void JavaHandlerThread::StopSequenceManagerForTesting() {
 
 void JavaHandlerThread::JoinForTesting() {
   DCHECK(!task_runner()->BelongsToCurrentThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_JavaHandlerThread_joinThread(env, java_thread_);
 }
 
 void JavaHandlerThread::ListenForUncaughtExceptionsForTesting() {
   DCHECK(!task_runner()->BelongsToCurrentThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_JavaHandlerThread_listenForUncaughtExceptionsForTesting(env,
                                                                java_thread_);
 }
 
-ScopedJavaLocalRef<jthrowable> JavaHandlerThread::GetUncaughtExceptionIfAny() {
+jni_zero::ScopedJavaLocalRef<jthrowable>
+JavaHandlerThread::GetUncaughtExceptionIfAny() {
   DCHECK(!task_runner()->BelongsToCurrentThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_JavaHandlerThread_getUncaughtExceptionIfAny(env, java_thread_);
 }
 
@@ -150,7 +148,7 @@ void JavaHandlerThread::StopOnThread() {
 
 void JavaHandlerThread::QuitThreadSafely() {
   DCHECK(task_runner()->BelongsToCurrentThread());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_JavaHandlerThread_quitThreadSafely(env, java_thread_,
                                           reinterpret_cast<intptr_t>(this));
 }

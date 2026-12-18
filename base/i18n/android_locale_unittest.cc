@@ -6,19 +6,18 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::i18n {
 
 namespace {
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::MethodID;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::MethodID;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 // Sets java.util.Locale's default to `new Locale(language, country)` for the
 // lifetime of this object, restoring the previous default on destruction.
@@ -26,8 +25,8 @@ class ScopedJavaDefaultLocale {
  public:
   ScopedJavaDefaultLocale(const std::string& language,
                           const std::string& country) {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    locale_class_.Reset(base::android::GetClass(env, "java/util/Locale"));
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    locale_class_.Reset(jni_zero::GetClass(env, "java/util/Locale"));
 
     jmethodID get_default = MethodID::Get<MethodID::TYPE_STATIC>(
         env, locale_class_.obj(), "getDefault", "()Ljava/util/Locale;");
@@ -51,7 +50,7 @@ class ScopedJavaDefaultLocale {
   ScopedJavaDefaultLocale& operator=(const ScopedJavaDefaultLocale&) = delete;
 
   ~ScopedJavaDefaultLocale() {
-    SetDefault(base::android::AttachCurrentThread(), original_locale_.obj());
+    SetDefault(jni_zero::AttachCurrentThread(), original_locale_.obj());
   }
 
  private:

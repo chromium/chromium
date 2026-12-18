@@ -7,13 +7,13 @@
 
 #include <jni.h>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/base_export.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/threading/thread_checker.h"
 #include "base/time/time.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::android {
 
@@ -120,11 +120,11 @@ class BASE_EXPORT InputHintChecker {
 
   // The android.view.View object reference used to fetch the hint in
   // HasInput().
-  JavaObjectWeakGlobalRef view_;
+  jni_zero::ScopedJavaGlobalWeakRef view_;
 
   // Represents a reference to android.view.View.class. Used during
   // initialization.
-  ScopedJavaGlobalRef<jobject> view_class_;
+  jni_zero::ScopedJavaGlobalRef<jobject> view_class_;
 
   // The ID corresponding to android.view.View#probablyHasInput().
   jmethodID has_input_method_id_ = nullptr;

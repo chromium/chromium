@@ -7,11 +7,11 @@
 
 #include <memory>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/android/task_scheduler/task_traits_android.h"
 #include "base/base_export.h"
 #include "base/functional/callback_forward.h"
 #include "base/task/single_thread_task_runner.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 
@@ -33,13 +33,12 @@ class BASE_EXPORT TaskRunnerAndroid {
 
   void PostDelayedTask(JNIEnv* env, int64_t delay, int32_t taskIndex);
 
-  void PostDelayedTaskWithLocation(
-      JNIEnv* env,
-      int64_t delay,
-      int32_t taskIndex,
-      const android::JavaRef<jstring>& fileName,
-      const android::JavaRef<jstring>& functionName,
-      int32_t lineNumber);
+  void PostDelayedTaskWithLocation(JNIEnv* env,
+                                   int64_t delay,
+                                   int32_t taskIndex,
+                                   jni_zero::JavaRef<jstring> fileName,
+                                   jni_zero::JavaRef<jstring> functionName,
+                                   int32_t lineNumber);
 
   bool BelongsToCurrentThread(JNIEnv* env);
 

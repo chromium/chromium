@@ -22,7 +22,7 @@ class ScopedAllowBlockingForImportantFileWriter
 static bool JNI_ImportantFileWriterAndroid_WriteFileAtomically(
     JNIEnv* env,
     const std::string& native_file_name,
-    const JavaRef<JArray<int8_t>>& data) {
+    jni_zero::JavaRef<JArray<int8_t>> data) {
   std::string byte_str;
   JavaByteArrayToString(env, data, &byte_str);
   // This is called on the UI thread during shutdown to save tab data, so

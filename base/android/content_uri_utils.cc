@@ -7,27 +7,27 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/files/file.h"
 #include "base/logging.h"
 #include "base/posix/eintr_wrapper.h"
 #include "base/time/time.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/content_uri_utils_jni/ContentUriUtils_jni.h"
 
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace base {
 
 namespace internal {
 
 bool ContentUriExists(const FilePath& content_uri) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ContentUriUtils_contentUriExists(env, content_uri.value());
 }
 
@@ -61,7 +61,7 @@ OpenContentUriWithExplicitMode(const FilePath& content_uri,
       mode != "wa") {
     return base::unexpected(File::FILE_ERROR_INVALID_OPERATION);
   }
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jobject> result =
       Java_ContentUriUtils_openContentUriWithStatus(env, content_uri.value(),
                                                     std::string(mode));
@@ -81,11 +81,11 @@ OpenContentUriWithExplicitMode(const FilePath& content_uri,
 }
 
 ScopedPlatformFile ContentUriGetFd(
-    const JavaRef<jobject>& java_parcel_file_descriptor) {
+    JavaRef<jobject> java_parcel_file_descriptor) {
   if (!java_parcel_file_descriptor) {
     return ScopedPlatformFile();
   }
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   int fd = Java_ContentUriUtils_getFd(env, java_parcel_file_descriptor);
   if (fd < 0) {
     return ScopedPlatformFile();
@@ -93,14 +93,14 @@ ScopedPlatformFile ContentUriGetFd(
   return ScopedPlatformFile(HANDLE_EINTR(fcntl(fd, F_DUPFD_CLOEXEC, 0)));
 }
 
-void ContentUriClose(const JavaRef<jobject>& java_parcel_file_descriptor) {
-  JNIEnv* env = android::AttachCurrentThread();
+void ContentUriClose(JavaRef<jobject> java_parcel_file_descriptor) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_ContentUriUtils_close(env, java_parcel_file_descriptor);
 }
 
 bool ContentUriGetFileInfo(const FilePath& content_uri,
                            FileEnumerator::FileInfo* info) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<FileEnumerator::FileInfo> list;
   Java_ContentUriUtils_getFileInfo(env, content_uri.value(),
                                    reinterpret_cast<int64_t>(&list));
@@ -121,7 +121,7 @@ bool ContentUriGetFileInfo(const FilePath& content_uri,
 std::vector<FileEnumerator::FileInfo> ListContentUriDirectory(
     const FilePath& content_uri,
     int file_type) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<FileEnumerator::FileInfo> result;
   Java_ContentUriUtils_listDirectory(env, content_uri.value(), file_type,
                                      reinterpret_cast<int64_t>(&result));
@@ -131,13 +131,13 @@ std::vector<FileEnumerator::FileInfo> ListContentUriDirectory(
 
 bool DeleteContentUri(const FilePath& content_uri) {
   DCHECK(content_uri.IsContentUri());
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ContentUriUtils_delete(env, content_uri.value());
 }
 
 bool IsDocumentUri(const FilePath& content_uri) {
   DCHECK(content_uri.IsContentUri());
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ContentUriUtils_isDocumentUri(env, content_uri.value());
 }
 
@@ -159,13 +159,13 @@ static void JNI_ContentUriUtils_AddFileInfoToVector(
 }
 
 ContentUriOwner ResolveContentUriOwner(const FilePath& content_uri) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return static_cast<ContentUriOwner>(
       Java_ContentUriUtils_resolveContentUriOwner(env, content_uri.value()));
 }
 
 std::string GetContentUriMimeType(const FilePath& content_uri) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ContentUriUtils_getMimeType(env, content_uri.value());
 }
 
@@ -177,7 +177,7 @@ bool MaybeGetFileDisplayName(const FilePath& content_uri,
 
   DCHECK(file_display_name);
 
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<jstring> j_display_name =
       Java_ContentUriUtils_maybeGetDisplayName(env, content_uri.value());
 
@@ -192,7 +192,7 @@ bool MaybeGetFileDisplayName(const FilePath& content_uri,
 FilePath ContentUriBuildDocumentUriUsingTree(
     const FilePath& tree_uri,
     const std::string& encoded_document_id) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string j_uri = Java_ContentUriUtils_buildDocumentUriUsingTree(
       env, tree_uri.value(), encoded_document_id);
   return FilePath(j_uri);
@@ -203,21 +203,21 @@ FilePath ContentUriGetChildDocumentOrQuery(const FilePath& parent,
                                            const std::string& mime_type,
                                            bool is_directory,
                                            bool create) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string j_uri = Java_ContentUriUtils_getChildDocumentOrQuery(
       env, parent.value(), display_name, mime_type, is_directory, create);
   return FilePath(j_uri);
 }
 
 bool ContentUriIsCreateChildDocumentQuery(const FilePath& content_uri) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ContentUriUtils_isCreateChildDocumentQuery(env,
                                                          content_uri.value());
 }
 
 FilePath ContentUriGetDocumentFromQuery(const FilePath& content_uri,
                                         bool create) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string j_uri = Java_ContentUriUtils_getDocumentFromQuery(
       env, content_uri.value(), create);
   return FilePath(j_uri);

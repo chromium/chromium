@@ -12,17 +12,22 @@
 #include <cstdint>
 #include <limits>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::android {
+namespace {
+
+using jni_zero::AttachCurrentThread;
+using jni_zero::HasException;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 TEST(JniArray, GetLength) {
   const auto bytes = std::to_array<uint8_t>({0, 1, 2, 3});
@@ -83,7 +88,7 @@ TEST(JniArray, ByteArrayStringConversions) {
 
 void CheckBoolConversion(JNIEnv* env,
                          span<const bool> bool_array,
-                         const ScopedJavaLocalRef<jbooleanArray>& booleans) {
+                         JavaRef<jbooleanArray> booleans) {
   ASSERT_TRUE(booleans);
 
   jsize java_array_len = env->GetArrayLength(booleans.obj());
@@ -114,7 +119,7 @@ TEST(JniArray, BoolVectorConversions) {
 
 void CheckIntConversion(JNIEnv* env,
                         span<const int> in,
-                        const ScopedJavaLocalRef<jintArray>& ints) {
+                        JavaRef<jintArray> ints) {
   ASSERT_TRUE(ints);
 
   jsize java_array_len = env->GetArrayLength(ints.obj());
@@ -137,7 +142,7 @@ TEST(JniArray, IntConversions) {
 
 void CheckLongConversion(JNIEnv* env,
                          span<const int64_t> in,
-                         const ScopedJavaLocalRef<jlongArray>& longs) {
+                         JavaRef<jlongArray> longs) {
   ASSERT_TRUE(longs);
 
   jsize java_array_len = env->GetArrayLength(longs.obj());
@@ -160,7 +165,7 @@ TEST(JniArray, LongConversions) {
 
 void CheckFloatConversion(JNIEnv* env,
                           span<const float> in,
-                          const ScopedJavaLocalRef<jfloatArray>& floats) {
+                          JavaRef<jfloatArray> floats) {
   ASSERT_TRUE(floats);
 
   jsize java_array_len = env->GetArrayLength(floats.obj());
@@ -182,7 +187,7 @@ TEST(JniArray, FloatConversions) {
 
 void CheckDoubleConversion(JNIEnv* env,
                            span<const double> in,
-                           const ScopedJavaLocalRef<jdoubleArray>& doubles) {
+                           JavaRef<jdoubleArray> doubles) {
   ASSERT_TRUE(doubles);
 
   jsize java_array_len = env->GetArrayLength(doubles.obj());
@@ -603,4 +608,5 @@ TEST(JniArray, ToJavaArrayOfObjectLocalRef) {
                                   j_array.obj(), 2)))));
 }
 
+}  // namespace
 }  // namespace base::android

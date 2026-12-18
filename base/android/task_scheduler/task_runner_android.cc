@@ -46,8 +46,8 @@ TaskRunnerAndroid::UiThreadTaskRunnerCallback& GetUiThreadTaskRunnerCallback() {
 class JavaLocation {
  public:
   JavaLocation(JNIEnv* env,
-               const android::JavaRef<jstring>& file_name,
-               const android::JavaRef<jstring>& function_name,
+               jni_zero::JavaRef<jstring> file_name,
+               jni_zero::JavaRef<jstring> function_name,
                int line_number)
       : JavaLocation(base::android::ConvertJavaStringToUTF8(env, file_name),
                      base::android::ConvertJavaStringToUTF8(env, function_name),
@@ -116,8 +116,8 @@ void TaskRunnerAndroid::PostDelayedTaskWithLocation(
     JNIEnv* env,
     int64_t delay,
     int32_t task_index,
-    const android::JavaRef<jstring>& file_name,
-    const android::JavaRef<jstring>& function_name,
+    jni_zero::JavaRef<jstring> file_name,
+    jni_zero::JavaRef<jstring> function_name,
     int32_t line_number) {
   // This could be run on any java thread, so we can't cache |env| in the
   // BindOnce because JNIEnv is thread specific.

@@ -9,8 +9,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -19,6 +17,10 @@
 
 namespace base {
 namespace android {
+namespace {
+
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 TEST(JniString, FastConversionsUTF8) {
   const std::string kSimpleString = "SimpleTest8";
@@ -142,5 +144,6 @@ TEST(JniString, TypeConversions) {
   EXPECT_EQ(17, cb_arg);
 }
 
+}  // namespace
 }  // namespace android
 }  // namespace base

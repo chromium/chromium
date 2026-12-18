@@ -7,7 +7,6 @@
 #include <jni.h>
 #include <pthread.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
@@ -90,7 +89,7 @@ void InputHintChecker::SetView(JNIEnv* env,
   if (state == InitState::kFailedToInitialize) {
     return;
   }
-  view_ = JavaObjectWeakGlobalRef(env, root_view);
+  view_ = jni_zero::ScopedJavaGlobalWeakRef(env, root_view);
   if (!root_view) {
     return;
   }
@@ -99,7 +98,7 @@ void InputHintChecker::SetView(JNIEnv* env,
     // separate non-Java thread is required to obtain a reference to
     // j.l.reflect.Method via double-reflection.
     TransitionToState(InitState::kInProgress);
-    view_class_ = ScopedJavaGlobalRef<jobject>(
+    view_class_ = jni_zero::ScopedJavaGlobalRef<jobject>(
         env, jni_zero::AdoptRef(env, env->GetObjectClass(root_view.obj())));
     pthread_t new_thread;
     if (pthread_create(&new_thread, nullptr, OffThreadInitInvoker::Run,
@@ -152,8 +151,8 @@ bool InputHintChecker::HasInputImplWithThrottling() {
 
   // Input processing is associated with the root view. Early return when the
   // root view is not available. It can happen in cases like multi-window.
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> scoped_view = view_.get(env);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> scoped_view = view_.get(env);
   if (!scoped_view) {
     return false;
   }
@@ -166,7 +165,7 @@ bool InputHintChecker::HasInputImplNoThrottlingForTesting(_JNIEnv* env) {
   if (FetchState() != InitState::kInitialized) {
     return false;
   }
-  ScopedJavaLocalRef<jobject> scoped_view = view_.get(env);
+  jni_zero::ScopedJavaLocalRef<jobject> scoped_view = view_.get(env);
   CHECK(scoped_view.obj());
   return HasInputImpl(env, scoped_view.obj());
 }
@@ -181,7 +180,7 @@ bool InputHintChecker::HasInputImplWithThrottlingForTesting(_JNIEnv* env) {
 bool InputHintChecker::HasInputImpl(JNIEnv* env, jobject o) {
   bool value =
       static_cast<bool>(env->CallBooleanMethod(o, has_input_method_id_));
-  if (ClearException(env)) {
+  if (jni_zero::ClearException(env)) {
     LOG(ERROR) << "Exception when calling has_input_method_id_";
     TransitionToState(InitState::kFailedToInitialize);
     return false;
@@ -223,7 +222,7 @@ void InputHintChecker::InitGlobalRefsAndMethodIds(JNIEnv* env) {
   // Obtain j.l.reflect.Method using View.class.getMethod("probablyHasInput",
   // "...").
   jclass view_class = env->GetObjectClass(view_class_.obj());
-  if (ClearException(env)) {
+  if (jni_zero::ClearException(env)) {
     LOG(ERROR) << "exception on GetObjectClass(view)";
     TransitionToState(InitState::kFailedToInitialize);
     return;
@@ -231,17 +230,17 @@ void InputHintChecker::InitGlobalRefsAndMethodIds(JNIEnv* env) {
   jmethodID get_method_id = env->GetMethodID(
       view_class, "getMethod",
       "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;");
-  if (ClearException(env)) {
+  if (jni_zero::ClearException(env)) {
     LOG(ERROR) << "exception when looking for method getMethod()";
     TransitionToState(InitState::kFailedToInitialize);
     return;
   }
-  ScopedJavaLocalRef<jstring> has_input_string =
+  jni_zero::ScopedJavaLocalRef<jstring> has_input_string =
       jni_zero::NewAsciiString(env, "probablyHasInput");
-  ScopedJavaLocalRef<jobject> method = jni_zero::AdoptRef(
+  jni_zero::ScopedJavaLocalRef<jobject> method = jni_zero::AdoptRef(
       env, env->CallObjectMethod(view_class_.obj(), get_method_id,
                                  has_input_string.obj(), nullptr));
-  if (ClearException(env)) {
+  if (jni_zero::ClearException(env)) {
     LOG(ERROR) << "exception when calling getMethod(probablyHasInput)";
     TransitionToState(InitState::kFailedToInitialize);
     return;
@@ -253,7 +252,7 @@ void InputHintChecker::InitGlobalRefsAndMethodIds(JNIEnv* env) {
   }
 
   has_input_method_id_ = env->FromReflectedMethod(method.obj());
-  if (ClearException(env) || !has_input_method_id_) {
+  if (jni_zero::ClearException(env) || !has_input_method_id_) {
     LOG(ERROR) << "exception on FromReflectedMethod or null returned";
     TransitionToState(InitState::kFailedToInitialize);
     return;

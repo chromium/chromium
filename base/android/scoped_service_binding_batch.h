@@ -5,9 +5,9 @@
 #ifndef BASE_ANDROID_SCOPED_SERVICE_BINDING_BATCH_H_
 #define BASE_ANDROID_SCOPED_SERVICE_BINDING_BATCH_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/base_export.h"
 #include "base/memory/stack_allocated.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::android {
 
@@ -49,7 +49,7 @@ class BASE_EXPORT ScopedServiceBindingBatch {
   ScopedServiceBindingBatch& operator=(ScopedServiceBindingBatch&&) = delete;
 
  private:
-  base::android::ScopedJavaLocalRef<jobject> java_object_;
+  jni_zero::ScopedJavaLocalRef<jobject> java_object_;
 };
 
 }  // namespace base::android

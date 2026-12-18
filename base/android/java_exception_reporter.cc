@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/java_exception_reporter_jni/JavaExceptionReporter_jni.h"
@@ -24,8 +25,7 @@ namespace {
 
 JavaExceptionCallback g_java_exception_callback;
 
-using JavaExceptionFilter =
-    base::RepeatingCallback<bool(const JavaRef<jthrowable>&)>;
+using JavaExceptionFilter = base::RepeatingCallback<bool(JavaRef<jthrowable>)>;
 
 JavaExceptionFilter& GetJavaExceptionFilter() {
   static base::NoDestructor<JavaExceptionFilter> java_exception_filter;
@@ -43,18 +43,18 @@ void InitJavaExceptionReporter() {
   // own JavaExceptionReporter handler and would expect it to be called.
   constexpr bool crash_after_report = false;
   SetJavaExceptionFilter(
-      base::BindRepeating([](const JavaRef<jthrowable>&) { return true; }));
+      base::BindRepeating([](JavaRef<jthrowable>) { return true; }));
   Java_JavaExceptionReporter_installHandler(env, crash_after_report);
 }
 
 void InitJavaExceptionReporterForChildProcess() {
-  if (!base::android::IsJavaAvailable()) {
+  if (jni_zero::GetVM() == nullptr) {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   constexpr bool crash_after_report = true;
   SetJavaExceptionFilter(
-      base::BindRepeating([](const JavaRef<jthrowable>&) { return true; }));
+      base::BindRepeating([](JavaRef<jthrowable>) { return true; }));
   Java_JavaExceptionReporter_installHandler(env, crash_after_report);
 }
 

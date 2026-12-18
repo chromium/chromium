@@ -324,12 +324,12 @@ public class JniCallbacksTest {
         @JniType("base::RepeatingCallback<void(bool, int32_t)>")
         JniRepeatingCallback2<Boolean, Integer> getRepeatingCallback2();
 
-        @JniType("base::OnceCallback<void(const jni_zero::JavaRef<jstring>&)>")
+        @JniType("base::OnceCallback<void(jni_zero::JavaRef<jstring>)>")
         Callback<String> getOnceCallbackWithSubtype();
 
         String getOnceCallbackWithSubtypeResult();
 
-        @JniType("base::RepeatingCallback<void(const jni_zero::JavaRef<jstring>&)>")
+        @JniType("base::RepeatingCallback<void(jni_zero::JavaRef<jstring>)>")
         JniRepeatingCallback<String> getRepeatingCallbackWithSubtype();
 
         void passOnceClosure(@JniType("base::OnceClosure") Runnable r);
@@ -349,7 +349,7 @@ public class JniCallbacksTest {
                         Callback2<Boolean, Integer> c);
 
         void passOnceCallbackWithSubtype(
-                @JniType("base::OnceCallback<void(const jni_zero::JavaRef<jstring>&)>")
+                @JniType("base::OnceCallback<void(jni_zero::JavaRef<jstring>)>")
                         Callback<String> c);
 
         void passOnceCallbackWithScopedSubtype(
@@ -357,7 +357,7 @@ public class JniCallbacksTest {
                         Callback<String> c);
 
         void passRepeatingCallbackWithSubtype(
-                @JniType("base::RepeatingCallback<void(const jni_zero::JavaRef<jstring>&)>")
+                @JniType("base::RepeatingCallback<void(jni_zero::JavaRef<jstring>)>")
                         Callback<String> c);
     }
 }

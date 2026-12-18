@@ -7,7 +7,6 @@
 #include <android/dlext.h>
 #include <dlfcn.h>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/bundle_utils_jni/BundleUtils_jni.h"
 #include "base/check.h"
@@ -15,6 +14,7 @@
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/notreached.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // These symbols are added by the lld linker when creating a partitioned shared
 // library. The symbols live in the base library, and are used to properly load
@@ -53,13 +53,14 @@ UNSAFE_BUFFER_USAGE void* ReadRelPtr(int32_t* relptr) {
 // static
 std::string BundleUtils::ResolveLibraryPath(const std::string& library_name,
                                             const std::string& split_name) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_BundleUtils_getNativeLibraryPath(env, library_name, split_name);
 }
 
 // static
 bool BundleUtils::HasAnyInstalledSplits() {
-  return Java_BundleUtils_hasAnyInstalledSplits(AttachCurrentThread());
+  return Java_BundleUtils_hasAnyInstalledSplits(
+      jni_zero::AttachCurrentThread());
 }
 
 // static

@@ -18,8 +18,6 @@ namespace android {
 
 namespace {
 
-using base::android::ScopedJavaLocalRef;
-
 // An invalid ApplicationState value.
 const ApplicationState kInvalidApplicationState =
     static_cast<ApplicationState>(100);

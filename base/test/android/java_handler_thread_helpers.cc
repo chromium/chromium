@@ -32,7 +32,7 @@ void JavaHandlerThreadHelpers::ThrowExceptionAndAbort(WaitableEvent* event) {
 
 // static
 bool JavaHandlerThreadHelpers::IsExceptionTestException(
-    ScopedJavaLocalRef<jthrowable> exception) {
+    jni_zero::ScopedJavaLocalRef<jthrowable> exception) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_JavaHandlerThreadHelpers_isExceptionTestException(env, exception);
 }

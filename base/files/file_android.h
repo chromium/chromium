@@ -7,12 +7,12 @@
 
 #include <string_view>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/base_export.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/platform_file.h"
 #include "base/types/expected.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 
@@ -69,7 +69,7 @@ struct OpenAndroidFileResult {
   OpenAndroidFileResult(
       FilePath content_uri,
       ScopedPlatformFile fd,
-      android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor,
+      jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor,
       bool created);
 
   OpenAndroidFileResult(const OpenAndroidFileResult&) = delete;
@@ -85,7 +85,7 @@ struct OpenAndroidFileResult {
   // `java_parcel_file_descriptor`. Both must be closed when `File` closes.
   ScopedPlatformFile fd;
   // The corresponding Java ParcelFileDescriptor object.
-  android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor;
   // Set to true for `File::FLAG_CREATE_ALWAYS`, matching the POSIX convention
   // of reporting creation also when an existing file was truncated.
   bool created;

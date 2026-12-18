@@ -10,13 +10,13 @@
 #include <utility>
 
 #include "base/android/content_uri_utils.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/android/virtual_document_path.h"
 #include "base/check.h"
 #include "base/location.h"
 #include "base/notreached.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/types/expected_macros.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 
@@ -24,7 +24,7 @@ namespace {
 
 struct OpenContentUriResult {
   ScopedPlatformFile fd;
-  android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor;
 };
 
 std::string_view AccessModeToJavaMode(AndroidDocumentAccessMode access) {
@@ -48,7 +48,7 @@ expected<OpenContentUriResult, File::Error> OpenContentUriWithModeAndGetFd(
     std::string_view mode) {
   CHECK(path.IsContentUri());
 
-  ASSIGN_OR_RETURN(android::ScopedJavaLocalRef<jobject> pfd,
+  ASSIGN_OR_RETURN(jni_zero::ScopedJavaLocalRef<jobject> pfd,
                    internal::OpenContentUriWithExplicitMode(path, mode));
 
   ScopedPlatformFile fd = internal::ContentUriGetFd(pfd);
@@ -57,7 +57,7 @@ expected<OpenContentUriResult, File::Error> OpenContentUriWithModeAndGetFd(
     return unexpected(File::Error::FILE_ERROR_FAILED);
   }
   return OpenContentUriResult{std::move(fd),
-                              android::ScopedJavaGlobalRef<jobject>(pfd)};
+                              jni_zero::ScopedJavaGlobalRef<jobject>(pfd)};
 }
 
 std::optional<files_internal::VirtualDocumentPath> ParseVirtualPath(
@@ -72,7 +72,7 @@ std::optional<files_internal::VirtualDocumentPath> ParseVirtualPath(
 
 File::File(FilePath path,
            ScopedPlatformFile platform_file,
-           android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor)
+           jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor)
     : File(std::move(platform_file)) {
   path_ = std::move(path);
   java_parcel_file_descriptor_ = std::move(java_parcel_file_descriptor);
@@ -128,7 +128,7 @@ namespace files_internal {
 OpenAndroidFileResult::OpenAndroidFileResult(
     FilePath content_uri,
     ScopedPlatformFile fd,
-    android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor,
+    jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor,
     bool created)
     : content_uri(std::move(content_uri)),
       fd(std::move(fd)),

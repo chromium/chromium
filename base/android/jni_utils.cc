@@ -5,10 +5,10 @@
 #include "base/android/jni_utils.h"
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_map.h"
 #include "base/no_destructor.h"
 #include "base/synchronization/lock.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/jni_utils_jni/JNIUtils_jni.h"
@@ -19,7 +19,7 @@ namespace android {
 namespace {
 struct LockAndMap {
   base::Lock lock;
-  base::flat_map<const char*, ScopedJavaGlobalRef<jobject>> map
+  base::flat_map<const char*, jni_zero::ScopedJavaGlobalRef<jobject>> map
       GUARDED_BY(lock);
 };
 LockAndMap* GetLockAndMap() {
@@ -36,7 +36,7 @@ jobject GetSplitClassLoader(JNIEnv* env, const char* split_name) {
     return it->second.obj();
   }
 
-  ScopedJavaGlobalRef<jobject> class_loader(
+  jni_zero::ScopedJavaGlobalRef<jobject> class_loader(
       env, Java_JNIUtils_getSplitClassLoader(env, split_name));
   jobject class_loader_obj = class_loader.obj();
   lock_and_map->map.try_emplace(split_name, std::move(class_loader));

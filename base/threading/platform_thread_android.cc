@@ -21,7 +21,6 @@
 #include <vector>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
@@ -323,7 +322,7 @@ void SetCurrentThreadTypeImpl(ThreadType thread_type,
   if (thread_type == ThreadType::kRealtimeAudio &&
       base::android::android_info::sdk_int() <
           base::android::android_info::SDK_VERSION_T) {
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     Java_ThreadUtils_setThreadPriorityAudio(env,
                                             PlatformThread::CurrentId().raw());
   } else if (thread_type == ThreadType::kPresentation &&
@@ -370,7 +369,7 @@ void ResetInheritedCoreAffinityPolicy() {
 }
 
 std::optional<ThreadType> GetCurrentEffectiveThreadTypeForPlatformForTest() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (Java_ThreadUtils_isThreadPriorityAudio(
           env, PlatformThread::CurrentId().raw())) {
     return std::make_optional(ThreadType::kRealtimeAudio);

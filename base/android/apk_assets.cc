@@ -14,6 +14,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/file_descriptor_store.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/base_jni/ApkAssets_jni.h"
@@ -26,7 +27,7 @@ int OpenApkAsset(const std::string& file_path,
                  base::MemoryMappedFile::Region* region) {
   // The AssetManager API of the NDK does not expose a method for accessing raw
   // resources :(
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<int64_t> results =
       Java_ApkAssets_open(env, file_path, split_name);
   CHECK_EQ(3U, results.size());
@@ -56,7 +57,7 @@ bool RegisterApkAssetWithFileDescriptorStore(const std::string& key,
 }
 
 void DumpLastOpenApkAssetFailure() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string error = Java_ApkAssets_takeLastErrorString(env);
   if (error.empty()) {
     return;

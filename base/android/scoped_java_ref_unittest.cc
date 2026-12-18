@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/android/scoped_java_ref.h"
-
 #include <sys/prctl.h>
 
 #include <array>
@@ -12,11 +10,11 @@
 #include <type_traits>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/compiler_specific.h"
 #include "base/threading/simple_thread.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/jni_zero/system_jni/Integer_shared_jni.h"
 
 #define EXPECT_SAME_OBJECT(a, b) EXPECT_TRUE((a).IsSameObject(env, b))
@@ -25,6 +23,14 @@ namespace base {
 namespace android {
 
 namespace {
+
+using jni_zero::AttachCurrentThread;
+using jni_zero::GetClass;
+using jni_zero::JavaRef;
+using jni_zero::MethodID;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
+
 int g_local_refs = 0;
 int g_global_refs = 0;
 
@@ -49,7 +55,6 @@ void DeleteLocalRef(JNIEnv* env, jobject obj) {
   --g_local_refs;
   return g_previous_functions->DeleteLocalRef(env, obj);
 }
-}  // namespace
 
 class ScopedJavaRefTest : public testing::Test {
  protected:
@@ -614,8 +619,6 @@ TEST_F(JArrayViewTest, RangeBasedFor) {
   EXPECT_EQ(i, array_len_);
 }
 
-namespace {
-
 NOINLINE JNIEnv* CallAttachCurrentThreadOutOfLine() {
   return AttachCurrentThread();
 }
@@ -636,8 +639,6 @@ std::string GetOsThreadName() {
   EXPECT_EQ(0, prctl(PR_GET_NAME, name.data()));
   return name.data();
 }
-
-}  // namespace
 
 TEST(JniThreadEnvTest, AttachAndDetachReattachPreservesThreadName) {
   VerifyThreadEnvOnAttachedThread();
@@ -664,6 +665,8 @@ TEST(JniThreadEnvTest, AttachAndDetachReattachPreservesThreadName) {
   worker.Start();
   worker.Join();
 }
+
+}  // namespace
 
 }  // namespace android
 }  // namespace base

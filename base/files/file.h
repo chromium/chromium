@@ -20,7 +20,7 @@
 #include "build/build_config.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif
 
 struct stat;
@@ -437,12 +437,12 @@ class BASE_EXPORT File {
 
   File(FilePath path,
        ScopedPlatformFile platform_file,
-       base::android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor);
+       jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor);
 
   // Keeps the Java ParcelFileDescriptor alive when `this` wraps a file from an
   // Android content provider (i.e. a content URI). Close() is called on the
   // object when the file is closed.
-  base::android::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor_;
+  jni_zero::ScopedJavaGlobalRef<jobject> java_parcel_file_descriptor_;
 #endif
 
   // Platform path to `file_`. Set if `this` wraps a file from an Android

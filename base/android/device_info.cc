@@ -9,10 +9,8 @@
 #include <optional>
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/no_destructor.h"
@@ -20,6 +18,7 @@
 #include "base/synchronization/lock.h"
 #include "base/types/pass_key.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/build_info_jni/DeviceInfo_jni.h"
@@ -32,6 +31,9 @@ using aidl::org::chromium::base::IDeviceInfo;
 #endif
 
 namespace base::android::device_info {
+
+using jni_zero::AttachCurrentThread;
+
 #if __ANDROID_API__ < 29
 struct IDeviceInfo {
   std::string gmsVersionCode;
@@ -107,7 +109,7 @@ const std::string& gms_version_code() {
   base::AutoLock lock(get_device_info_lock());
   if (info.gmsVersionCode.empty()) {
     info.gmsVersionCode =
-        IsJavaAvailable()
+        jni_zero::GetVM() != nullptr
             ? Java_DeviceInfo_getGmsVersionCodeForNative(AttachCurrentThread())
             : "gms versionCode not available.";
   }

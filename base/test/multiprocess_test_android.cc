@@ -8,12 +8,11 @@
 
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/base_switches.h"
 #include "base/check.h"
 #include "base/command_line.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/test/test_support_jni_headers/MainReturnCodeResult_jni.h"
@@ -30,7 +29,7 @@ namespace base {
 Process SpawnMultiProcessTestChild(const std::string& procname,
                                    const CommandLine& base_command_line,
                                    const LaunchOptions& options) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
   std::vector<int> fd_keys;
@@ -40,7 +39,7 @@ Process SpawnMultiProcessTestChild(const std::string& procname,
     fd_fds.push_back(iter.first);
   }
 
-  android::ScopedJavaLocalRef<jobjectArray> fds =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> fds =
       android::Java_MultiprocessTestClientLauncher_makeFdInfoArray(
           env, android::ToJavaIntArray(env, fd_keys),
           android::ToJavaIntArray(env, fd_fds));
@@ -50,7 +49,7 @@ Process SpawnMultiProcessTestChild(const std::string& procname,
     command_line.AppendSwitchASCII(switches::kTestChildProcess, procname);
   }
 
-  android::ScopedJavaLocalRef<jobjectArray> j_argv =
+  jni_zero::ScopedJavaLocalRef<jobjectArray> j_argv =
       android::ToJavaArrayOfStrings(env, command_line.argv());
 
   int32_t pid = android::Java_MultiprocessTestClientLauncher_launchClient(
@@ -61,10 +60,10 @@ Process SpawnMultiProcessTestChild(const std::string& procname,
 bool WaitForMultiprocessTestChildExit(const Process& process,
                                       TimeDelta timeout,
                                       int* exit_code) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
-  android::ScopedJavaLocalRef<jobject> result_code =
+  jni_zero::ScopedJavaLocalRef<jobject> result_code =
       android::Java_MultiprocessTestClientLauncher_waitForMainToReturn(
           env, process.Pid(), static_cast<int32_t>(timeout.InMilliseconds()));
   if (result_code.is_null() ||
@@ -81,7 +80,7 @@ bool WaitForMultiprocessTestChildExit(const Process& process,
 bool TerminateMultiProcessTestChild(const Process& process,
                                     int exit_code,
                                     bool wait) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
   return android::Java_MultiprocessTestClientLauncher_terminate(
@@ -89,7 +88,7 @@ bool TerminateMultiProcessTestChild(const Process& process,
 }
 
 bool MultiProcessTestChildHasCleanExit(const Process& process) {
-  JNIEnv* env = android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(env);
 
   return android::Java_MultiprocessTestClientLauncher_hasCleanExit(

@@ -20,7 +20,6 @@
 #include "base/process_launcher_jni/ChildProcessService_jni.h"
 
 using base::android::JavaIntArrayToIntVector;
-using base::android::JavaRef;
 
 namespace base {
 namespace android {

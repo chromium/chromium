@@ -14,7 +14,6 @@
 #include "android_webview/common/aw_switches.h"
 #include "android_webview/common/crash_reporter/crash_keys.h"
 #include "base/android/java_exception_reporter.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/base_paths_android.h"
 #include "base/base_switches.h"
@@ -31,11 +30,12 @@
 #include "components/crash/core/common/crash_key.h"
 #include "components/version_info/android/channel_getter.h"
 #include "components/version_info/version_info.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/crash_client_jni/AwCrashReporterClient_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace android_webview {
 
@@ -128,8 +128,7 @@ class AwCrashReporterClient : public crash_reporter::CrashReporterClient {
     primary_cpu_abi_bitness_ = std::move(bitness);
   }
 
-  bool JavaExceptionFilter(
-      const base::android::JavaRef<jthrowable>& java_exception) {
+  bool JavaExceptionFilter(jni_zero::JavaRef<jthrowable> java_exception) {
     return Java_AwCrashReporterClient_stackTraceContainsWebViewCode(
         AttachCurrentThread(), java_exception);
   }

@@ -9,13 +9,15 @@
 
 namespace base::android {
 
-ScopedJavaLocalRef<jobject> TokenAndroid::Create(JNIEnv* env,
-                                                 const base::Token& token) {
+jni_zero::ScopedJavaLocalRef<jobject> TokenAndroid::Create(
+    JNIEnv* env,
+    const base::Token& token) {
   return Java_Token_Constructor(env, static_cast<int64_t>(token.high()),
                                 static_cast<int64_t>(token.low()));
 }
 
-base::Token TokenAndroid::FromJavaToken(JNIEnv* env, JavaRef<jobject> j_token) {
+base::Token TokenAndroid::FromJavaToken(JNIEnv* env,
+                                        jni_zero::JavaRef<jobject> j_token) {
   const uint64_t high = static_cast<uint64_t>(
       Java_TokenBase_getHighForSerialization(env, j_token));
   const uint64_t low = static_cast<uint64_t>(

@@ -17,6 +17,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace {
 
@@ -72,16 +73,18 @@ std::string ConvertJavaStringToUTF8(JNIEnv* env, jstring str) {
   return result;
 }
 
-std::string ConvertJavaStringToUTF8(JavaRef<jstring> str) {
-  return ConvertJavaStringToUTF8(AttachCurrentThread(), str.obj());
+std::string ConvertJavaStringToUTF8(jni_zero::JavaRef<jstring> str) {
+  return ConvertJavaStringToUTF8(jni_zero::AttachCurrentThread(), str.obj());
 }
 
-std::string ConvertJavaStringToUTF8(JNIEnv* env, JavaRef<jstring> str) {
+std::string ConvertJavaStringToUTF8(JNIEnv* env,
+                                    jni_zero::JavaRef<jstring> str) {
   return ConvertJavaStringToUTF8(env, str.obj());
 }
 
-ScopedJavaLocalRef<jstring> ConvertUTF8ToJavaString(JNIEnv* env,
-                                                    std::string_view str) {
+jni_zero::ScopedJavaLocalRef<jstring> ConvertUTF8ToJavaString(
+    JNIEnv* env,
+    std::string_view str) {
   // ART allocates new empty strings, so use a singleton when applicable.
   if (str.empty()) {
     return jni_zero::g_empty_string.AsLocalRef(env);
@@ -152,16 +155,18 @@ std::u16string ConvertJavaStringToUTF16(JNIEnv* env, jstring str) {
   return result;
 }
 
-std::u16string ConvertJavaStringToUTF16(JavaRef<jstring> str) {
-  return ConvertJavaStringToUTF16(AttachCurrentThread(), str.obj());
+std::u16string ConvertJavaStringToUTF16(jni_zero::JavaRef<jstring> str) {
+  return ConvertJavaStringToUTF16(jni_zero::AttachCurrentThread(), str.obj());
 }
 
-std::u16string ConvertJavaStringToUTF16(JNIEnv* env, JavaRef<jstring> str) {
+std::u16string ConvertJavaStringToUTF16(JNIEnv* env,
+                                        jni_zero::JavaRef<jstring> str) {
   return ConvertJavaStringToUTF16(env, str.obj());
 }
 
-ScopedJavaLocalRef<jstring> ConvertUTF16ToJavaString(JNIEnv* env,
-                                                     std::u16string_view str) {
+jni_zero::ScopedJavaLocalRef<jstring> ConvertUTF16ToJavaString(
+    JNIEnv* env,
+    std::u16string_view str) {
   // ART allocates new empty strings, so use a singleton when applicable.
   if (str.empty()) {
     return jni_zero::g_empty_string.AsLocalRef(env);

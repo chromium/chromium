@@ -5,7 +5,7 @@
 #include "base/test/android/url_utils.h"
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/test/test_support_jni_headers/UrlUtils_jni.h"

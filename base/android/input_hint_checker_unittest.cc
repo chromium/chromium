@@ -7,8 +7,6 @@
 #include <jni.h>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/platform_thread.h"
@@ -44,8 +42,8 @@ TEST(InputHintCheckerTest, RealViewInitialization) {
       kYieldWithInputHint, {{"poll_interval_ms", "1000"}});
   InputHintChecker::InitializeFeatures();
 
-  JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> view =
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  jni_zero::ScopedJavaLocalRef<jobject> view =
       Java_InputHintCheckerTestUtil_createView(env);
   ASSERT_FALSE(view.is_null());
 

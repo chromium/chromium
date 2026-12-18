@@ -9,15 +9,14 @@
 #include <string>
 #include <variant>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/synchronization/lock.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/build_info_jni/AndroidInfo_jni.h"
@@ -64,7 +63,7 @@ static std::optional<IAndroidInfo>& get_holder() {
 const IAndroidInfo& get_android_info() {
   const std::optional<IAndroidInfo>& holder = get_holder();
   if (!holder.has_value()) {
-    Java_AndroidInfo_nativeReadyForFields(AttachCurrentThread());
+    Java_AndroidInfo_nativeReadyForFields(jni_zero::AttachCurrentThread());
   }
   return *holder;
 }

@@ -44,7 +44,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/java_handler_thread.h"
-#include "base/android/jni_android.h"
 #include "base/test/android/java_handler_thread_helpers.h"
 #endif
 

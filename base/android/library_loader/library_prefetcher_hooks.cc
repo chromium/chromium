@@ -4,9 +4,9 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
 #include "base/android/library_loader/anchor_functions_buildflags.h"
 #include "base/android/library_loader/library_prefetcher.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/library_loader_jni/LibraryPrefetcher_jni.h"

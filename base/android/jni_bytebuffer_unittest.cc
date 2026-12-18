@@ -10,19 +10,18 @@
 #include <algorithm>
 #include <limits>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/strings/utf_string_conversions.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base::android {
 
 TEST(JniByteBuffer, ConversionDoesNotCopy) {
   uint8_t bytes[] = {0, 1, 2, 3};
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   auto jbuffer =
       jni_zero::AdoptRef(env, env->NewDirectByteBuffer(bytes, sizeof(bytes)));
@@ -38,13 +37,12 @@ TEST(JniByteBuffer, ConversionDoesNotCopy) {
 // and env->GetDirectBufferCapacity() is returning >= 0, both of which they are
 // not supposed to do in this situation.
 TEST(JniByteBuffer, DISABLED_ConversionFromNonBuffer) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   jclass cls = env->FindClass("java/util/ArrayList");
   ASSERT_TRUE(cls);
 
-  jmethodID init =
-      base::android::MethodID::Get<base::android::MethodID::TYPE_INSTANCE>(
-          env, cls, "<init>", "()V");
+  jmethodID init = jni_zero::MethodID::Get<jni_zero::MethodID::TYPE_INSTANCE>(
+      env, cls, "<init>", "()V");
 
   auto jnonbuffer = jni_zero::AdoptRef(env, env->NewObject(cls, init));
 
@@ -54,7 +52,7 @@ TEST(JniByteBuffer, DISABLED_ConversionFromNonBuffer) {
 }
 
 TEST(JniByteBuffer, ZeroByteConversionSucceeds) {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   auto jbuffer = jni_zero::AdoptRef(env, env->NewDirectByteBuffer(nullptr, 0));
   ASSERT_TRUE(jbuffer);
 

@@ -7,17 +7,18 @@
 
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/base_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 namespace android {
 
 // Runs the Java |callback| by calling its onResult method and passing the
 // integer and string as its arguments.
-void BASE_EXPORT RunIntStringCallbackAndroid(JavaRef<jobject> callback,
-                                             int int_arg,
-                                             const std::string& str_arg);
+void BASE_EXPORT
+RunIntStringCallbackAndroid(jni_zero::JavaRef<jobject> callback,
+                            int int_arg,
+                            const std::string& str_arg);
 
 }  // namespace android
 }  // namespace base

@@ -6,6 +6,9 @@
 
 #include <optional>
 
+#include "base/check.h"
+#include "third_party/jni_zero/jni_zero.h"
+
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/base_jni/RadioUtils_jni.h"
 
@@ -17,7 +20,7 @@ namespace {
 RadioUtils::OverrideForTesting* g_overrider_for_tests = nullptr;
 
 bool InitializeIsSupported() {
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_RadioUtils_isSupported(env);
 }
 }  // namespace
@@ -46,7 +49,7 @@ RadioConnectionType RadioUtils::GetConnectionType() {
     return RadioConnectionType::kUnknown;
   }
 
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (Java_RadioUtils_isWifiConnected(env)) {
     return RadioConnectionType::kWifi;
   } else {
@@ -59,7 +62,7 @@ std::optional<RadioSignalLevel> RadioUtils::GetCellSignalLevel() {
     return std::nullopt;
   }
 
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   int signal_level = Java_RadioUtils_getCellSignalLevel(env);
   if (signal_level < 0) {
     return std::nullopt;
@@ -73,7 +76,7 @@ std::optional<RadioDataActivity> RadioUtils::GetCellDataActivity() {
     return std::nullopt;
   }
 
-  JNIEnv* env = AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return static_cast<RadioDataActivity>(
       Java_RadioUtils_getCellDataActivity(env));
 }

@@ -4,7 +4,9 @@
 
 #include "base/test/clang_profiling.h"
 
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "base/clang_profiler_jni/ClangProfiler_jni.h"
 
 // Used in java tests when clang profiling is enabled.

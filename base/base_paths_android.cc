@@ -12,7 +12,6 @@
 
 #include <ostream>
 
-#include "base/android/jni_android.h"
 #include "base/android/path_utils.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"

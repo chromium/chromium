@@ -8,10 +8,10 @@
 #include <string>
 #include <string_view>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "base/base_jni/LocaleUtils_jni.h"
@@ -19,12 +19,12 @@
 namespace base::i18n {
 
 std::string GetAndroidDefaultCountryCode() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_LocaleUtils_getDefaultCountryCode(env);
 }
 
 LanguageTag GetAndroidDefaultLocale() {
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string locale_str = Java_LocaleUtils_getDefaultLocaleString(env);
 
   // The default java.util.Locale is not guaranteed to map to a well-formed

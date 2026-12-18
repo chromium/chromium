@@ -89,7 +89,7 @@ jclass FindClassHook(JNIEnv* env, const char* class_name) {
   }
   // ClassLoader.loadClass() throws ClassNotFoundException, but FindClass()
   // throws only NoClassDefFoundError.
-  ClearException(env);
+  jni_zero::ClearException(env);
   return g_previous_functions->FindClass(env, class_name);
 }
 #endif  // !BUILDFLAG(IS_ROBOLECTRIC)
@@ -217,7 +217,7 @@ void CheckException(JNIEnv* env) {
   const std::string native_stack_trace = base::debug::StackTrace().ToString();
   LOG(ERROR) << "Native stack trace:" << std::endl << native_stack_trace;
 
-  ScopedJavaLocalRef<jthrowable> secondary_exception =
+  jni_zero::ScopedJavaLocalRef<jthrowable> secondary_exception =
       Java_JniAndroid_handleException(env, throwable, native_stack_trace);
 
   // Ideally handleException() should have terminated the process and we should
@@ -238,7 +238,8 @@ void CheckException(JNIEnv* env) {
   g_reentering = false;
 }
 
-std::string GetJavaExceptionInfo(JNIEnv* env, JavaRef<jthrowable> throwable) {
+std::string GetJavaExceptionInfo(JNIEnv* env,
+                                 jni_zero::JavaRef<jthrowable> throwable) {
   std::string sanitized_exception_string =
       Java_JniAndroid_sanitizedStacktraceForUnhandledException(env, throwable);
   // Returns null when PiiElider results in an OutOfMemoryError.
@@ -258,14 +259,14 @@ std::string GetJavaStackTraceIfPresent() {
     return {};
   }
 
-  if (HasException(env)) {
+  if (jni_zero::HasException(env)) {
     // This can happen if CheckException() is being re-entered, decided to
     // LOG(FATAL) immediately, and LOG(FATAL) itself is calling us. In that case
     // it is imperative that we don't try to call Java again.
     return kUnableToGetStackTraceMessage;
   }
 
-  ScopedJavaLocalRef<jthrowable> throwable =
+  jni_zero::ScopedJavaLocalRef<jthrowable> throwable =
       JNI_Throwable::Java_Throwable_Constructor(env);
   std::string ret = GetJavaExceptionInfo(env, throwable);
   // Strip the exception message and leave only the "at" lines. Example:

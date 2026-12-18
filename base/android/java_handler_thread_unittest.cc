@@ -98,7 +98,7 @@ void RunTest_AbortDontRunMoreTasks(bool delayed, bool init_java_first) {
   }
   test_done_event.Wait();
   java_thread->Stop();
-  android::ScopedJavaLocalRef<jthrowable> exception =
+  jni_zero::ScopedJavaLocalRef<jthrowable> exception =
       java_thread->GetUncaughtExceptionIfAny();
   ASSERT_TRUE(
       android::JavaHandlerThreadHelpers::IsExceptionTestException(exception));

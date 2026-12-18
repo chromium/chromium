@@ -7,7 +7,7 @@
 
 #include <string>
 
-#include "base/android/jni_android.h"
+#include "base/base_export.h"
 #include "base/files/file_path.h"
 #include "base/files/memory_mapped_file.h"
 

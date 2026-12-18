@@ -125,23 +125,23 @@ JNI_JniCallbacksTest_GetRepeatingCallback2(JNIEnv* env) {
   return base::BindRepeating([](bool r1, int32_t r2) { g_run_count++; });
 }
 
-static base::OnceCallback<void(const jni_zero::JavaRef<jstring>&)>
+static base::OnceCallback<void(jni_zero::JavaRef<jstring>)>
 JNI_JniCallbacksTest_GetOnceCallbackWithSubtype(JNIEnv* env) {
-  return base::BindOnce([](const jni_zero::JavaRef<jstring>& r) {
+  return base::BindOnce([](jni_zero::JavaRef<jstring> r) {
     GetOnceCallbackWithSubtypeResult() =
         ConvertJavaStringToUTF8(jni_zero::AttachCurrentThread(), r);
   });
 }
 
-static ScopedJavaLocalRef<jstring>
+static jni_zero::ScopedJavaLocalRef<jstring>
 JNI_JniCallbacksTest_GetOnceCallbackWithSubtypeResult(JNIEnv* env) {
   return ConvertUTF8ToJavaString(env, GetOnceCallbackWithSubtypeResult());
 }
 
-static base::RepeatingCallback<void(const jni_zero::JavaRef<jstring>&)>
+static base::RepeatingCallback<void(jni_zero::JavaRef<jstring>)>
 JNI_JniCallbacksTest_GetRepeatingCallbackWithSubtype(JNIEnv* env) {
   return base::BindRepeating(
-      [](const jni_zero::JavaRef<jstring>& r) { g_run_count++; });
+      [](jni_zero::JavaRef<jstring> r) { g_run_count++; });
 }
 
 static void JNI_JniCallbacksTest_PassOnceClosure(JNIEnv* env,
@@ -184,7 +184,7 @@ static void JNI_JniCallbacksTest_PassRepeatingCallback2(
 
 static void JNI_JniCallbacksTest_PassOnceCallbackWithSubtype(
     JNIEnv* env,
-    base::OnceCallback<void(const jni_zero::JavaRef<jstring>&)> callback) {
+    base::OnceCallback<void(jni_zero::JavaRef<jstring>)> callback) {
   std::move(callback).Run(jni_zero::NewAsciiString(env, "test string"));
 }
 
@@ -196,7 +196,7 @@ static void JNI_JniCallbacksTest_PassOnceCallbackWithScopedSubtype(
 
 static void JNI_JniCallbacksTest_PassRepeatingCallbackWithSubtype(
     JNIEnv* env,
-    base::RepeatingCallback<void(const jni_zero::JavaRef<jstring>&)> callback) {
+    base::RepeatingCallback<void(jni_zero::JavaRef<jstring>)> callback) {
   callback.Run(jni_zero::NewAsciiString(env, "s1"));
   callback.Run(jni_zero::NewAsciiString(env, "s2"));
 }
