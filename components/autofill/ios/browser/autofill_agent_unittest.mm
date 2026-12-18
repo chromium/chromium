@@ -5,9 +5,11 @@
 #import "components/autofill/ios/browser/autofill_agent.h"
 
 #import <cstdint>
+#import <memory>
 #import <optional>
 #import <string>
 #import <string_view>
+#import <utility>
 #import <variant>
 
 #import "base/apple/bundle_locations.h"
@@ -1526,6 +1528,9 @@ class AutofillAgentTestFrameInitializationOrderFrames
 // Both frames available, then page loaded.
 TEST_F(AutofillAgentTestFrameInitializationOrderFrames,
        BothFramesAvailableThenPageLoaded) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kAutofillProcessFramesWhileLoadingIos);
   fake_web_state_.SetLoading(true);
   std::unique_ptr<web::FakeWebFrame> main_frame_unique = CreateMainWebFrame();
   web::FakeWebFrame* main_frame = main_frame_unique.get();
@@ -1554,6 +1559,9 @@ TEST_F(AutofillAgentTestFrameInitializationOrderFrames,
 // Main frame available, then page loaded, then iframe available.
 TEST_F(AutofillAgentTestFrameInitializationOrderFrames,
        MainFrameAvailableThenPageLoadedThenIframeAvailable) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kAutofillProcessFramesWhileLoadingIos);
   std::unique_ptr<web::FakeWebFrame> main_frame_unique = CreateMainWebFrame();
   web::FakeWebFrame* main_frame = main_frame_unique.get();
   auto* main_frame_driver =
@@ -1633,6 +1641,53 @@ TEST_F(AutofillAgentTestFrameInitializationOrderFrames,
   EXPECT_FALSE(iframe_driver->is_processed());
   AddWebFrame(std::move(iframe_unique));
   EXPECT_FALSE(main_frame_driver->is_processed());
+  EXPECT_FALSE(iframe_driver->is_processed());
+  AddWebFrame(std::move(main_frame_unique));
+  EXPECT_TRUE(main_frame_driver->is_processed());
+  EXPECT_TRUE(iframe_driver->is_processed());
+  RemoveWebFrame(main_frame->GetFrameId());
+  RemoveWebFrame(iframe->GetFrameId());
+}
+
+// Tests that frames are processed as soon as they become available while the
+// page is still loading.
+TEST_F(AutofillAgentTestFrameInitializationOrderFrames,
+       FramesAvailableWhileLoadingAreProcessed) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kAutofillProcessFramesWhileLoadingIos);
+  std::unique_ptr<web::FakeWebFrame> main_frame_unique = CreateMainWebFrame();
+  web::FakeWebFrame* main_frame = main_frame_unique.get();
+  AutofillDriverIOS* main_frame_driver =
+      AutofillDriverIOS::FromWebStateAndWebFrame(&fake_web_state_, main_frame);
+  std::unique_ptr<web::FakeWebFrame> iframe_unique = CreateChildWebFrame();
+  web::FakeWebFrame* iframe = iframe_unique.get();
+  AutofillDriverIOS* iframe_driver =
+      AutofillDriverIOS::FromWebStateAndWebFrame(&fake_web_state_, iframe);
+  fake_web_state_.SetLoading(true);
+  AddWebFrame(std::move(main_frame_unique));
+  EXPECT_TRUE(main_frame_driver->is_processed());
+  AddWebFrame(std::move(iframe_unique));
+  EXPECT_TRUE(iframe_driver->is_processed());
+  RemoveWebFrame(main_frame->GetFrameId());
+  RemoveWebFrame(iframe->GetFrameId());
+}
+
+// Tests that an iframe available before the main frame while the page is
+// loading is processed once the main frame becomes available.
+TEST_F(AutofillAgentTestFrameInitializationOrderFrames,
+       IframeAvailableWhileLoadingIsProcessedWithMainFrame) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      kAutofillProcessFramesWhileLoadingIos);
+  std::unique_ptr<web::FakeWebFrame> main_frame_unique = CreateMainWebFrame();
+  web::FakeWebFrame* main_frame = main_frame_unique.get();
+  AutofillDriverIOS* main_frame_driver =
+      AutofillDriverIOS::FromWebStateAndWebFrame(&fake_web_state_, main_frame);
+  std::unique_ptr<web::FakeWebFrame> iframe_unique = CreateChildWebFrame();
+  web::FakeWebFrame* iframe = iframe_unique.get();
+  AutofillDriverIOS* iframe_driver =
+      AutofillDriverIOS::FromWebStateAndWebFrame(&fake_web_state_, iframe);
+  fake_web_state_.SetLoading(true);
+  AddWebFrame(std::move(iframe_unique));
   EXPECT_FALSE(iframe_driver->is_processed());
   AddWebFrame(std::move(main_frame_unique));
   EXPECT_TRUE(main_frame_driver->is_processed());

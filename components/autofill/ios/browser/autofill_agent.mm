@@ -800,24 +800,32 @@ bool HasGuid(const Suggestion::Payload& payload) {
     frameBecameAvailable:(web::WebFrame*)webFrame {
   DCHECK(_webState);
   DCHECK(webFrame);
-  if (![self isAutofillEnabled] || _webState->IsLoading()) {
+  if (![self isAutofillEnabled]) {
+    return;
+  }
+  if (!webFrame->IsMainFrame()) {
+    // Check that the main frame has already been processed.
+    if (!webFramesManager->GetMainWebFrame()) {
+      return;
+    }
+    auto* main_driver = autofill::AutofillDriverIOS::FromWebStateAndWebFrame(
+        _webState, webFramesManager->GetMainWebFrame());
+    DLOG_IF(WARNING, !main_driver) << "No AutofillDriverIOS found for WebFrame";
+    if (!main_driver || !main_driver->is_processed()) {
+      return;
+    }
+  }
+  // Frames register once their document is parsed, so with the flag on there
+  // is no need to wait for the page's subresources to load.
+  if (_webState->IsLoading() &&
+      !base::FeatureList::IsEnabled(kAutofillProcessFramesWhileLoadingIos)) {
     return;
   }
   if (webFrame->IsMainFrame()) {
     [self processPage:_webState];
-    return;
+  } else {
+    [self processFrame:webFrame inWebState:_webState];
   }
-  // Check that the main frame has already been processed.
-  if (!webFramesManager->GetMainWebFrame()) {
-    return;
-  }
-  auto* main_driver = autofill::AutofillDriverIOS::FromWebStateAndWebFrame(
-      _webState, webFramesManager->GetMainWebFrame());
-  DLOG_IF(WARNING, !main_driver) << "No AutofillDriverIOS found for WebFrame";
-  if (!main_driver || !main_driver->is_processed()) {
-    return;
-  }
-  [self processFrame:webFrame inWebState:_webState];
 }
 
 - (void)webFramesManager:(web::WebFramesManager*)webFramesManager
