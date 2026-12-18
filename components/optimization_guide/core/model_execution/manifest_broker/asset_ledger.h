@@ -155,13 +155,15 @@ class AssetLedger {
     OnDeviceBaseModel base_model_ = OnDeviceBaseModel::kUnknown;
     std::string requested_version_;
     ModelInstallState install_state_ = ModelInstallState::kNeverInstalled;
+    // Whether an in-progress or interrupted uninstall (when
+    // `requested_version_ == "uninstalling"`) should transition
+    // `install_state_` to `kUninstalledObsolete` upon completion.
+    bool pending_uninstall_obsolete_ = false;
 
     // Transient state (in memory)
     ComponentState state_ = ComponentState::kNotRegistered;
     std::optional<base::FilePath> install_dir_;
     std::optional<base::Version> version_;
-    Manifest::UninstallReason uninstall_reason_ =
-        Manifest::UninstallReason::kUnknown;
     // Bitmask of `ManifestAssetManager::RegistrationMode` values logged since
     // the last `SetRegistering()` to prevent duplicate histogram emissions
     // across retries or `UpdateRegistrations()` passes.
