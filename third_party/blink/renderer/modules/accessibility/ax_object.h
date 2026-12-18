@@ -254,22 +254,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
  protected:
   explicit AXObject(AXObjectCacheImpl&, bool is_node_object = false);
 
-#if DCHECK_IS_ON()
-  bool is_initializing_ = false;
-  bool is_computing_role_ = false;
-  bool is_updating_cached_values_ = false;
-#endif
-#if !defined(NDEBUG)
-  // Keep track of what the object used to be, to make it easier to debug
-  // situations involving detached objects.
-  String detached_object_debug_info_;
-#endif
-
-#if AX_FAIL_FAST_BUILD()
-  bool is_adding_children_ = false;
-  mutable bool is_computing_text_from_descendants_ = false;
-#endif
-
  public:
   // Tag used to construct a mock alert AXObject for a native HTML validation
   // message popup.
@@ -557,9 +541,12 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // more than one object but have only one primary parent.
   bool IsExcludedByFormControlsFilter() const;
 
-  void SetIsOnScreen(bool visibility) { cached_is_on_screen_ = visibility; }
+  void SetIsOnScreen(bool visibility) {
+    has_cached_is_on_screen_ = true;
+    cached_is_on_screen_ = visibility;
+  }
   bool WasEverOnScreen() const {
-    return cached_is_on_screen_ ? cached_is_on_screen_.value() : false;
+    return has_cached_is_on_screen_ && cached_is_on_screen_;
   }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -587,7 +574,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // on-screen, it can't also flip from on-screen to off-screen because of this
   // reason.
   bool CanFlipFromOffScreenToOnScreen() const {
-    return cached_is_on_screen_ && !cached_is_on_screen_.value();
+    return has_cached_is_on_screen_ && !cached_is_on_screen_;
   }
 
   //
@@ -1617,10 +1604,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   Member<AXObject> parent_;
   // Only children that are included in tree, maybe rename to children_in_tree_.
   AXObjectVector children_;
-  bool has_dirty_descendants_ = false;
-  // When true, actions may use more expensive layout-based computations.
-  // e.g. DefaultActionVerb::kClickInHitTest.
-  bool use_layout_based_action_ = false;
 
   // The final role, taking into account the ARIA role and native role.
   ax::mojom::blink::Role role_;
@@ -1766,10 +1749,24 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // Such a popover gets a minimum role of tooltip instead of group.
   bool HasRichHintMinimumRole() const;
 
+  Member<AXObject> cached_live_region_root_;
+  mutable gfx::RectF cached_local_bounding_box_;
+
+  Member<AXObjectCacheImpl> ax_object_cache_;
+
+#if BUILDFLAG(IS_ANDROID)
+  int paint_order_ = 0;
+#endif
+
+  // Keep bitfields contiguous to minimize padding.
   // Whether this is an AXNodeObject.
   bool is_node_object_ : 1 = false;
   // Whether this is a mock alert object for a native validation message popup.
   bool is_validation_message_ : 1 = false;
+  bool has_dirty_descendants_ : 1 = false;
+  // When true, actions may use more expensive layout-based computations.
+  // e.g. DefaultActionVerb::kClickInHitTest.
+  bool use_layout_based_action_ : 1 = false;
 
   bool children_dirty_ : 1 = false;
   // True if any child AXObject has set its `parent_` to this object since the
@@ -1780,8 +1777,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool cached_values_need_update_ : 1 = true;
   // Do children need to recompute their cached values?
   bool child_cached_values_need_update_ : 1 = false;
-
-  std::optional<TreeUpdateReason> cached_values_dirty_reason_;
 
   // The following cached attribute values (the ones starting with cached_**)
   // are only valid if cached_values_need_update_ is false.
@@ -1803,17 +1798,30 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool cached_is_ignored_as_inside_inactive_scroll_marker_tab_ : 1 = false;
   bool always_load_inline_text_boxes_ : 1 = false;  // Used for Android only.
   mutable bool is_cached_local_bounding_box_valid_ : 1 = false;
-  std::optional<bool> cached_is_on_screen_;
+  bool has_cached_is_on_screen_ : 1 = false;
+  bool cached_is_on_screen_ : 1 = false;
+  bool has_cached_values_dirty_reason_ : 1 = false;
 
-  Member<AXObject> cached_live_region_root_;
-  mutable gfx::RectF cached_local_bounding_box_;
+  // Valid only when `has_cached_values_dirty_reason_` is true.
+  TreeUpdateReason cached_values_dirty_reason_{};
 
-  Member<AXObjectCacheImpl> ax_object_cache_;
-
-#if BUILDFLAG(IS_ANDROID)
-  int paint_order_ = 0;
+ protected:
+#if !defined(NDEBUG)
+  // Keep track of what the object used to be, to make it easier to debug
+  // situations involving detached objects.
+  String detached_object_debug_info_;
+#endif
+#if DCHECK_IS_ON()
+  bool is_initializing_ = false;
+  bool is_computing_role_ = false;
+  bool is_updating_cached_values_ = false;
+#endif
+#if AX_FAIL_FAST_BUILD()
+  bool is_adding_children_ = false;
+  mutable bool is_computing_text_from_descendants_ = false;
 #endif
 
+ private:
   bool IsCheckable() const;
   static bool IsNativeCheckboxInMixedState(const Node*);
   const ComputedStyle* GetComputedStyle() const;

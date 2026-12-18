@@ -159,6 +159,7 @@
 #include "third_party/blink/renderer/platform/text/platform_locale.h"
 #include "third_party/blink/renderer/platform/text/text_break_iterator.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
+#include "third_party/blink/renderer/platform/wtf/size_assertions.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
@@ -187,6 +188,33 @@
 #endif
 
 namespace blink {
+
+struct SameSizeAsAXObject : public GarbageCollected<SameSizeAsAXObject> {
+  virtual ~SameSizeAsAXObject() = default;
+  AXID id;
+  Member<void*> parent;
+  AXObject::AXObjectVector children;
+  ax::mojom::blink::Role role;
+  Member<void*> cached_live_region_root;
+  gfx::RectF cached_local_bounding_box;
+  Member<void*> ax_object_cache;
+#if BUILDFLAG(IS_ANDROID)
+  int paint_order;
+#endif
+  // 23 bitfields (3 bytes) + 1-byte TreeUpdateReason.
+  uint32_t bitfields_and_dirty_reason;
+#if !defined(NDEBUG)
+  String detached_object_debug_info;
+#endif
+#if DCHECK_IS_ON()
+  bool dcheck_flags[3];
+#endif
+#if AX_FAIL_FAST_BUILD()
+  bool fail_fast_flags[2];
+#endif
+};
+
+ASSERT_SIZE(AXObject, SameSizeAsAXObject);
 
 using mojom::blink::FormControlType;
 
@@ -520,9 +548,9 @@ AXObject::AXObject(AXObjectCacheImpl& ax_object_cache, bool is_node_object)
     : id_(0),
       parent_(nullptr),
       role_(ax::mojom::blink::Role::kUnknown),
-      is_node_object_(is_node_object),
       cached_live_region_root_(nullptr),
-      ax_object_cache_(&ax_object_cache) {
+      ax_object_cache_(&ax_object_cache),
+      is_node_object_(is_node_object) {
   ++number_of_live_ax_objects_;
 }
 
@@ -1237,8 +1265,11 @@ void AXObject::SetCachedValuesNeedUpdate(
   if (cached_values_need_update) {
     is_cached_local_bounding_box_valid_ = false;
   }
-  cached_values_dirty_reason_ =
-      cached_values_need_update ? reason : std::nullopt;
+  has_cached_values_dirty_reason_ =
+      cached_values_need_update && reason.has_value();
+  if (has_cached_values_dirty_reason_) {
+    cached_values_dirty_reason_ = *reason;
+  }
 #if AX_FAIL_FAST_BUILD()
   CHECK(ax_object_cache_);
   if (cached_values_need_update) {
@@ -9531,8 +9562,8 @@ void AXObject::PreSerializationConsistencyCheck() const {
   CHECK(!IsDetached()) << "Do not serialize detached nodes: " << this;
   CHECK(AXObjectCache().IsFrozen());
   if (NeedsToUpdateCachedValues()) [[unlikely]] {
-    int reason_val = cached_values_dirty_reason_.has_value()
-                         ? static_cast<int>(cached_values_dirty_reason_.value())
+    int reason_val = has_cached_values_dirty_reason_
+                         ? static_cast<int>(cached_values_dirty_reason_)
                          : -1;
     SCOPED_CRASH_KEY_NUMBER("AXObject", "DirtyReason", reason_val);
     NOTREACHED() << "Stale values on: " << this;
