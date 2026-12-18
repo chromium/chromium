@@ -1138,25 +1138,25 @@ inline constexpr char kVerticalTabsEnabled[] = "vertical_tabs.enabled";
 inline constexpr char kVerticalTabsEnabledFirstTime[] =
     "vertical_tabs.enabled_first_time";
 
-// Boolean representing the most recently used vertical tab strip collapse
-// state. Only used during startup when session restore is not used.
-inline constexpr char kVerticalTabsCollapsedState[] =
-    "vertical_tabs.collapsed_state";
-
-// Integer representing the most recently used vertical tab strip uncollapsed
-// width. Only used during startup when session restore is not used.
-inline constexpr char kVerticalTabsUncollapsedWidth[] =
-    "vertical_tabs.uncollapsed_width";
-
 // Time representing the last time the everything menu button in the vertical
 // tab strip top container was pressed.
 inline constexpr char kVerticalTabsEverythingMenuLastPressed[] =
     "vertical_tabs.everything_menu_last_pressed";
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+// Boolean representing the most recently used vertical tab strip collapse
+// state. On desktop, only used during startup when session restore is not used.
+inline constexpr char kVerticalTabsCollapsedState[] =
+    "vertical_tabs.collapsed_state";
+
 // Boolean determining whether expand on hover for vertical tabs is enabled.
 inline constexpr char kVerticalTabsExpandOnHoverEnabled[] =
     "vertical_tabs.expand_on_hover";
+
+// Integer representing the most recently used vertical tab strip uncollapsed
+// width. On desktop, only used during startup when session restore is not used.
+inline constexpr char kVerticalTabsUncollapsedWidth[] =
+    "vertical_tabs.uncollapsed_width";
 
 #if BUILDFLAG(ENABLE_COMPOSE)
 // Boolean indicating whether or not the Compose FRE has been completed.

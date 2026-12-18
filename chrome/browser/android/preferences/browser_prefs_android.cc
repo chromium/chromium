@@ -145,7 +145,12 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                std::string());
   registry->RegisterInt64Pref(prefs::kSyncErrorMessageShownAtTime, 0);
   // Registered for other platforms in tabs::RegisterProfilePrefs().
+  registry->RegisterBooleanPref(prefs::kVerticalTabsCollapsedState, false);
+  registry->RegisterInt64Pref(prefs::kVerticalTabsEnabledTimestamp, 0);
+  // Registered for other platforms in tabs::RegisterProfilePrefs().
   registry->RegisterBooleanPref(prefs::kVerticalTabsExpandOnHoverEnabled, true);
+  // Registered for other platforms in tabs::RegisterProfilePrefs().
+  registry->RegisterIntegerPref(prefs::kVerticalTabsUncollapsedWidth, 0);
   registry->RegisterIntegerPref(
       prefs::kWebSigninAccountPickerActiveDismissalCount, 0);
 }
@@ -297,8 +302,17 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       {"Chrome.Sharing.LastSharedComponentName",
        prefs::kSharingLastSharedComponentName, kString},
       // Added 12/2026.
+      {"Chrome.VerticalTabs.Collapsed", prefs::kVerticalTabsCollapsedState,
+       kBoolean},
+      // Added 12/2026.
+      {"Chrome.VerticalTabs.EnabledTimestamp",
+       prefs::kVerticalTabsEnabledTimestamp, kLong},
+      // Added 12/2026.
       {"Chrome.VerticalTabs.ExpandOnHover",
        prefs::kVerticalTabsExpandOnHoverEnabled, kBoolean},
+      // Added 12/2026.
+      {"Chrome.VerticalTabs.UserResizedWidthDp",
+       prefs::kVerticalTabsUncollapsedWidth, kInt},
       // Added 12/2026.
       {"content_suggestions_shown", ntp_prefs::kContentSuggestionsShown,
        kBoolean},

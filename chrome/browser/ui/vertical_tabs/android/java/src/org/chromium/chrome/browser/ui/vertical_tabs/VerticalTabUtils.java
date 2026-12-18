@@ -23,8 +23,6 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preferences.ProfilePreferenceKeys;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -33,6 +31,7 @@ import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator;
 import org.chromium.components.browser_ui.styles.NewLabelUtils;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.DeviceInput;
@@ -292,16 +291,27 @@ public class VerticalTabUtils {
                         : ProfileTokenProvider.DEFAULT_PROFILE_TOKEN);
     }
 
-    /** Returns whether the vertical tabs rail is collapsed as stored in shared preferences. */
-    public static boolean isRailCollapsedFromSharedPref() {
-        return ChromeSharedPreferences.getInstance()
-                .readBoolean(ChromePreferenceKeys.VERTICAL_TABS_COLLAPSED, false);
+    /**
+     * Returns whether the vertical tabs rail is collapsed as stored in profile preferences.
+     *
+     * @param profile The profile whose setting to read. Off-the-record profiles use the setting of
+     *     their original profile.
+     */
+    public static boolean isRailCollapsed(Profile profile) {
+        return UserPrefs.get(profile.getOriginalProfile())
+                .getBoolean(Pref.VERTICAL_TABS_COLLAPSED_STATE);
     }
 
-    /** Sets whether the vertical tabs rail is collapsed in shared preferences. */
-    public static void setRailCollapsedInSharedPref(boolean collapsed) {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.VERTICAL_TABS_COLLAPSED, collapsed);
+    /**
+     * Sets whether the vertical tabs rail is collapsed in profile preferences.
+     *
+     * @param profile The profile whose setting to change. Off-the-record profiles change the
+     *     setting of their original profile.
+     * @param collapsed Whether the rail is collapsed.
+     */
+    public static void setRailCollapsed(Profile profile, boolean collapsed) {
+        UserPrefs.get(profile.getOriginalProfile())
+                .setBoolean(Pref.VERTICAL_TABS_COLLAPSED_STATE, collapsed);
     }
 
     /**
@@ -315,12 +325,13 @@ public class VerticalTabUtils {
     /**
      * Returns the expanded vertical tabs rail width in dp that the user last chose by dragging the
      * rail's resize handle, or {@code 0} if the user has never resized the rail.
+     *
+     * @param profile The profile whose setting to read. Off-the-record profiles use the setting of
+     *     their original profile.
      */
-    public static int getUserResizedWidthDpFromSharedPref() {
-        return ChromeSharedPreferences.getInstance()
-                .readInt(
-                        ChromePreferenceKeys.VERTICAL_TABS_USER_RESIZED_WIDTH_DP,
-                        /* defaultValue= */ 0);
+    public static int getUserResizedWidthDp(Profile profile) {
+        return UserPrefs.get(profile.getOriginalProfile())
+                .getInteger(Pref.VERTICAL_TABS_UNCOLLAPSED_WIDTH);
     }
 
     /**
@@ -330,17 +341,18 @@ public class VerticalTabUtils {
      * <p>The width is stored as-is. Callers are responsible for clamping it to the rail's bounds
      * and to the width actually available when applying it.
      *
+     * @param profile The profile whose setting to change. Off-the-record profiles change the
+     *     setting of their original profile.
      * @param widthDp The user-chosen width in dp. A non-positive value clears the preference, so
      *     the rail width is determined automatically from the window size again.
      */
-    public static void setUserResizedWidthDpInSharedPref(int widthDp) {
+    public static void setUserResizedWidthDp(Profile profile, int widthDp) {
+        PrefService prefs = UserPrefs.get(profile.getOriginalProfile());
         if (widthDp <= 0) {
-            ChromeSharedPreferences.getInstance()
-                    .removeKey(ChromePreferenceKeys.VERTICAL_TABS_USER_RESIZED_WIDTH_DP);
+            prefs.clearPref(Pref.VERTICAL_TABS_UNCOLLAPSED_WIDTH);
             return;
         }
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.VERTICAL_TABS_USER_RESIZED_WIDTH_DP, widthDp);
+        prefs.setInteger(Pref.VERTICAL_TABS_UNCOLLAPSED_WIDTH, widthDp);
     }
 
     /**
@@ -607,10 +619,6 @@ public class VerticalTabUtils {
         sIsTabLayoutSwitchingInProgress = false;
         ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                 .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.VERTICAL_TABS_COLLAPSED);
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.VERTICAL_TABS_USER_RESIZED_WIDTH_DP);
     }
 
     /** Sets whether Vertical Tabs is eligible for testing. */

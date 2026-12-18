@@ -26,9 +26,13 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabListProperties.RailCollapseState;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.WindowWidthBoundary;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 
 /** Unit tests for {@link VerticalTabRailCollapseController}. */
@@ -43,16 +47,21 @@ public class VerticalTabRailCollapseControllerUnitTest {
     @Mock private Callback<Boolean> mMockCollapseButtonEnabledCallback;
     @Mock private WindowAndroid mMockWindowAndroid;
 
+    private final Profile mProfile = TestProfile.createRegular();
     private VerticalTabRailCollapseController mController;
 
     @Before
     public void setUp() {
+        UserPrefs.setPrefServiceForTesting(mProfile, PrefService.createForTesting());
         mController = createController();
     }
 
     private VerticalTabRailCollapseController createController() {
         return new VerticalTabRailCollapseController(
-                mMockSetRailStateCallback, mMockCollapseButtonEnabledCallback, mMockWindowAndroid);
+                mMockSetRailStateCallback,
+                mMockCollapseButtonEnabledCallback,
+                mMockWindowAndroid,
+                mProfile);
     }
 
     private void hoverInsideRail() {
@@ -79,7 +88,7 @@ public class VerticalTabRailCollapseControllerUnitTest {
 
     @Test
     public void testInitialState_RestoredFromSharedPreferences() {
-        VerticalTabUtils.setRailCollapsedInSharedPref(true);
+        VerticalTabUtils.setRailCollapsed(mProfile, true);
         VerticalTabRailCollapseController controller = createController();
         assertTrue(controller.isCollapsedByUserForTesting());
         assertEquals(
@@ -91,10 +100,10 @@ public class VerticalTabRailCollapseControllerUnitTest {
     @Test
     public void testToggleCollapseState_PersistsToSharedPreferences() {
         mController.toggleCollapseState();
-        assertTrue(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        assertTrue(VerticalTabUtils.isRailCollapsed(mProfile));
 
         mController.toggleCollapseState();
-        assertFalse(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        assertFalse(VerticalTabUtils.isRailCollapsed(mProfile));
     }
 
     @Test
@@ -386,27 +395,27 @@ public class VerticalTabRailCollapseControllerUnitTest {
         mController.toggleCollapseState();
 
         // Another window becomes active and persists its own preference.
-        VerticalTabUtils.setRailCollapsedInSharedPref(false);
+        VerticalTabUtils.setRailCollapsed(mProfile, false);
         // This window keeps its own preference in memory.
         assertTrue(mController.isCollapsedByUserForTesting());
 
         // Losing top resumed does not write.
         mController.onActivityTopResumedChanged(false);
-        assertFalse(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        assertFalse(VerticalTabUtils.isRailCollapsed(mProfile));
 
         // Becoming top resumed writes this window's preference, so a new window inherits it.
         mController.onActivityTopResumedChanged(true);
-        assertTrue(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        assertTrue(VerticalTabUtils.isRailCollapsed(mProfile));
     }
 
     @Test
     public void testResize_LiveCollapsesWithoutPersistingUntilCommitted() {
         mController.onResizeLive(/* proposedWidthDp= */ 40);
         assertEquals(RailCollapseState.COLLAPSED, mController.getEffectiveRailCollapseState());
-        assertFalse(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        assertFalse(VerticalTabUtils.isRailCollapsed(mProfile));
 
         assertTrue(mController.onResizeCommitted(/* finalWidthDp= */ 40));
-        assertTrue(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        assertTrue(VerticalTabUtils.isRailCollapsed(mProfile));
     }
 
     @Test
@@ -418,7 +427,7 @@ public class VerticalTabRailCollapseControllerUnitTest {
         assertEquals(RailCollapseState.EXPANDED, mController.getEffectiveRailCollapseState());
 
         assertFalse(mController.onResizeCommitted(/* finalWidthDp= */ 200));
-        assertFalse(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        assertFalse(VerticalTabUtils.isRailCollapsed(mProfile));
     }
 
     @Test
@@ -487,7 +496,7 @@ public class VerticalTabRailCollapseControllerUnitTest {
 
     @Test
     public void testSetApplyDeferred_NothingPending_DoesNotApply() {
-        VerticalTabUtils.setRailCollapsedInSharedPref(true);
+        VerticalTabUtils.setRailCollapsed(mProfile, true);
         mController = createController();
         mController.setRailStateChangeDelegate(mMockDelegate);
         mController.setApplyDeferred(true);
@@ -504,7 +513,7 @@ public class VerticalTabRailCollapseControllerUnitTest {
 
     @Test
     public void testSetApplyDeferred_AppliesStateMovedWithoutApplyRequest() {
-        VerticalTabUtils.setRailCollapsedInSharedPref(true);
+        VerticalTabUtils.setRailCollapsed(mProfile, true);
         mController = createController();
         mController.setRailStateChangeDelegate(mMockDelegate);
         mController.setApplyDeferred(true);
@@ -588,7 +597,7 @@ public class VerticalTabRailCollapseControllerUnitTest {
 
     @Test
     public void testSetApplyDeferred_InputsStillRecorded() {
-        VerticalTabUtils.setRailCollapsedInSharedPref(true);
+        VerticalTabUtils.setRailCollapsed(mProfile, true);
         mController = createController();
         mController.setApplyDeferred(true);
 

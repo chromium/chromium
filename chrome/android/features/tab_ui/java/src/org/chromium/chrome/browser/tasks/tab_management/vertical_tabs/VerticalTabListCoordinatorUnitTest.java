@@ -100,8 +100,6 @@ import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -413,9 +411,6 @@ public class VerticalTabListCoordinatorUnitTest {
     @After
     public void tearDown() {
         MultiInstanceOrchestratorFactory.setInstanceForTesting(null);
-        // toggleCollapseState() persists the user preference; reset it between tests.
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.VERTICAL_TABS_COLLAPSED);
     }
 
     // =============================================================================================
@@ -4634,7 +4629,8 @@ public class VerticalTabListCoordinatorUnitTest {
         return new VerticalTabRailCollapseController(
                 state -> mCoordinator.setRailCollapseState(state),
                 enabled -> mCoordinator.setCollapseButtonEnabled(enabled),
-                mWindowAndroid);
+                mWindowAndroid,
+                mProfile);
     }
 
     private void createCoordinatorWithoutMockDragHandlers() {

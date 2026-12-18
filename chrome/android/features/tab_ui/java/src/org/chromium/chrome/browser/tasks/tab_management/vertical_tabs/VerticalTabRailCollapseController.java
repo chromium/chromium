@@ -11,6 +11,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tasks.tab_management.vertical_tabs.VerticalTabListProperties.RailCollapseState;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils.WindowWidthBoundary;
@@ -87,6 +88,7 @@ public class VerticalTabRailCollapseController implements WindowAndroid.Activity
     private final Callback<@RailCollapseState Integer> mSetRailCollapseStateCallback;
     private final Callback<Boolean> mSetCollapseButtonEnabledCallback;
     private final WindowAndroid mWindowAndroid;
+    private final Profile mProfile;
     private final SettableNonNullObservableSupplier<@RailCollapseState Integer>
             mRailCollapseStateSupplier;
     private @Nullable RailStateChangeDelegate mRailStateChangeDelegate;
@@ -116,15 +118,18 @@ public class VerticalTabRailCollapseController implements WindowAndroid.Activity
      *     the view layer.
      * @param windowAndroid The window hosting the rail, used to observe whether its activity is the
      *     top resumed activity.
+     * @param profile The profile whose collapse state preference is used.
      */
     VerticalTabRailCollapseController(
             Callback<@RailCollapseState Integer> setRailCollapseStateCallback,
             Callback<Boolean> setCollapseButtonEnabledCallback,
-            WindowAndroid windowAndroid) {
+            WindowAndroid windowAndroid,
+            Profile profile) {
         mSetRailCollapseStateCallback = setRailCollapseStateCallback;
         mSetCollapseButtonEnabledCallback = setCollapseButtonEnabledCallback;
         mWindowAndroid = windowAndroid;
-        mIsCollapsedByUser = VerticalTabUtils.isRailCollapsedFromSharedPref();
+        mProfile = profile;
+        mIsCollapsedByUser = VerticalTabUtils.isRailCollapsed(mProfile);
         mRailCollapseStateSupplier =
                 ObservableSuppliers.createNonNull(getEffectiveRailCollapseState());
         mWindowAndroid.addActivityStateObserver(this);
@@ -149,7 +154,7 @@ public class VerticalTabRailCollapseController implements WindowAndroid.Activity
     public void onActivityTopResumedChanged(boolean isTopResumedActivity) {
         if (!isTopResumedActivity) return;
         // Make this window's preference the one a new window starts with.
-        VerticalTabUtils.setRailCollapsedInSharedPref(mIsCollapsedByUser);
+        VerticalTabUtils.setRailCollapsed(mProfile, mIsCollapsedByUser);
     }
 
     ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -161,7 +166,7 @@ public class VerticalTabRailCollapseController implements WindowAndroid.Activity
         if (isForcedCollapsed()) return;
 
         mIsCollapsedByUser = !mIsCollapsedByUser;
-        VerticalTabUtils.setRailCollapsedInSharedPref(mIsCollapsedByUser);
+        VerticalTabUtils.setRailCollapsed(mProfile, mIsCollapsedByUser);
         RecordHistogram.recordBooleanHistogram(
                 "Android.VerticalTabs.RailCollapsed", mIsCollapsedByUser);
 
@@ -221,7 +226,7 @@ public class VerticalTabRailCollapseController implements WindowAndroid.Activity
     boolean onResizeCommitted(int finalWidthDp) {
         boolean isCollapsed = shouldCollapseForResizeWidth(finalWidthDp);
         setCollapsedByUserFromResize(isCollapsed);
-        VerticalTabUtils.setRailCollapsedInSharedPref(isCollapsed);
+        VerticalTabUtils.setRailCollapsed(mProfile, isCollapsed);
         return isCollapsed;
     }
 

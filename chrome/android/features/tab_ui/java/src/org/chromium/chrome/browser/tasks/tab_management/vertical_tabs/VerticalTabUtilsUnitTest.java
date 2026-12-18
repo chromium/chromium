@@ -78,34 +78,49 @@ public class VerticalTabUtilsUnitTest {
 
     @Test
     public void testVerticalTabRailCollapsedPreference() {
-        assertFalse(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        assertFalse(VerticalTabUtils.isRailCollapsed(mProfile));
 
-        VerticalTabUtils.setRailCollapsedInSharedPref(true);
-        assertTrue(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        VerticalTabUtils.setRailCollapsed(mProfile, true);
+        assertTrue(VerticalTabUtils.isRailCollapsed(mProfile));
 
-        VerticalTabUtils.setRailCollapsedInSharedPref(false);
-        assertFalse(VerticalTabUtils.isRailCollapsedFromSharedPref());
+        VerticalTabUtils.setRailCollapsed(mProfile, false);
+        assertFalse(VerticalTabUtils.isRailCollapsed(mProfile));
     }
 
     @Test
     public void testUserResizedWidthPreference() {
-        assertEquals(0, VerticalTabUtils.getUserResizedWidthDpFromSharedPref());
+        assertEquals(0, VerticalTabUtils.getUserResizedWidthDp(mProfile));
 
-        VerticalTabUtils.setUserResizedWidthDpInSharedPref(300);
-        assertEquals(300, VerticalTabUtils.getUserResizedWidthDpFromSharedPref());
+        VerticalTabUtils.setUserResizedWidthDp(mProfile, 300);
+        assertEquals(300, VerticalTabUtils.getUserResizedWidthDp(mProfile));
     }
 
     @Test
     public void testUserResizedWidthPreference_ClearedByNonPositiveWidth() {
-        VerticalTabUtils.setUserResizedWidthDpInSharedPref(300);
-        assertEquals(300, VerticalTabUtils.getUserResizedWidthDpFromSharedPref());
+        VerticalTabUtils.setUserResizedWidthDp(mProfile, 300);
+        assertEquals(300, VerticalTabUtils.getUserResizedWidthDp(mProfile));
 
-        VerticalTabUtils.setUserResizedWidthDpInSharedPref(0);
-        assertEquals(0, VerticalTabUtils.getUserResizedWidthDpFromSharedPref());
+        VerticalTabUtils.setUserResizedWidthDp(mProfile, 0);
+        assertEquals(0, VerticalTabUtils.getUserResizedWidthDp(mProfile));
 
-        VerticalTabUtils.setUserResizedWidthDpInSharedPref(300);
-        VerticalTabUtils.setUserResizedWidthDpInSharedPref(-1);
-        assertEquals(0, VerticalTabUtils.getUserResizedWidthDpFromSharedPref());
+        VerticalTabUtils.setUserResizedWidthDp(mProfile, 300);
+        VerticalTabUtils.setUserResizedWidthDp(mProfile, -1);
+        assertEquals(0, VerticalTabUtils.getUserResizedWidthDp(mProfile));
+    }
+
+    @Test
+    public void testRailCollapsedAndWidth_IsolatedAcrossProfilesAndSharedWithIncognito() {
+        TestProfile otherProfile = TestProfile.createRegular("Profile 1");
+        UserPrefs.setPrefServiceForTesting(otherProfile, createPrefService());
+        TestProfile incognitoProfile = TestProfile.createIncognito(mProfile);
+
+        VerticalTabUtils.setRailCollapsed(mProfile, true);
+        VerticalTabUtils.setUserResizedWidthDp(mProfile, 280);
+
+        assertTrue(VerticalTabUtils.isRailCollapsed(incognitoProfile));
+        assertEquals(280, VerticalTabUtils.getUserResizedWidthDp(incognitoProfile));
+        assertFalse(VerticalTabUtils.isRailCollapsed(otherProfile));
+        assertEquals(0, VerticalTabUtils.getUserResizedWidthDp(otherProfile));
     }
 
     @Test

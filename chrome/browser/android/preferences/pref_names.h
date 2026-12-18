@@ -161,6 +161,12 @@ inline constexpr char kSharingLastSharedComponentName[] =
 inline constexpr char kSyncErrorMessageShownAtTime[] =
     "sync.error_message_shown_at_time";
 
+// Int64 timestamp (milliseconds since the Unix epoch) of when vertical tabs
+// were enabled. 0 when vertical tabs are disabled or unset. Migrated from the
+// Android SharedPreferences key "Chrome.VerticalTabs.EnabledTimestamp".
+inline constexpr char kVerticalTabsEnabledTimestamp[] =
+    "vertical_tabs.enabled_timestamp";
+
 }  // namespace prefs
 
 #endif  // CHROME_BROWSER_ANDROID_PREFERENCES_PREF_NAMES_H_

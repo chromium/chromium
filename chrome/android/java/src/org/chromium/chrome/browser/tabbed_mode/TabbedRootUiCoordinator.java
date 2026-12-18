@@ -183,6 +183,7 @@ import org.chromium.chrome.browser.open_in_app.TabbedOpenInAppEntryPoint;
 import org.chromium.chrome.browser.pdf.PdfPageIphController;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerFactory;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -319,6 +320,7 @@ import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.feature_engagement.UiFormat;
 import org.chromium.components.prefs.PrefChangeRegistrar;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.AccountManagerFacadeProvider;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
@@ -3168,24 +3170,23 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         boolean shouldShowVerticalTabs = !VerticalTabUtils.isVerticalTabsEnabled(mActivity);
         VerticalTabUtils.setVerticalTabsEnabled(mActivity, shouldShowVerticalTabs);
 
+        Profile profile = mProfileSupplier.get();
         if (shouldShowVerticalTabs) {
             if (mSideUiCoordinator != null
                     && mSideUiCoordinator.isSideUiShowing(SideUiId.SIDE_PANEL)) {
                 RecordUserAction.record("Android.VerticalTabs.EnabledWithSidePanel");
             }
-            Profile profile = mProfileSupplier.get();
             if (profile != null) {
                 TrackerFactory.getTrackerForProfile(profile)
                         .notifyEvent(EventConstants.ANDROID_VERTICAL_TABS_PROMO_USED);
+                UserPrefs.get(profile.getOriginalProfile())
+                        .setLong(
+                                Pref.VERTICAL_TABS_ENABLED_TIMESTAMP,
+                                TimeUtils.currentTimeMillis());
             }
-            ChromeSharedPreferences.getInstance()
-                    .writeLong(
-                            ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP,
-                            TimeUtils.currentTimeMillis());
-        } else {
-            long startTime =
-                    ChromeSharedPreferences.getInstance()
-                            .readLong(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP, 0);
+        } else if (profile != null) {
+            PrefService prefs = UserPrefs.get(profile.getOriginalProfile());
+            long startTime = prefs.getLong(Pref.VERTICAL_TABS_ENABLED_TIMESTAMP);
             if (startTime > 0) {
                 long durationMs = TimeUtils.currentTimeMillis() - startTime;
                 if (durationMs > 0) {
@@ -3193,8 +3194,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             "Android.VerticalTabs.DurationEnabled", durationMs);
                 }
             }
-            ChromeSharedPreferences.getInstance()
-                    .removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP);
+            prefs.clearPref(Pref.VERTICAL_TABS_ENABLED_TIMESTAMP);
         }
 
         if (VerticalTabUtils.isVerticalTabsEligible(mActivity)) {

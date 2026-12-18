@@ -136,10 +136,11 @@ public class VerticalTabsSideUiCoordinator
                 new VerticalTabRailCollapseController(
                         this::applyRailCollapseState,
                         this::applyCollapseButtonEnabled,
-                        windowAndroid);
+                        windowAndroid,
+                        mProfile);
         mTabListCoordinatorFactory = tabListCoordinatorFactory;
         mIsVerticalTabsActiveSupplier = isVerticalTabsActiveSupplier;
-        mCommittedResizeWidthDp = VerticalTabUtils.getUserResizedWidthDpFromSharedPref();
+        mCommittedResizeWidthDp = VerticalTabUtils.getUserResizedWidthDp(mProfile);
 
         mRootView = new FrameLayout(activity);
         mRootView.setLayoutParams(
@@ -468,7 +469,7 @@ public class VerticalTabsSideUiCoordinator
         // an expanded rail.
         if (!isCollapsed) {
             mCommittedResizeWidthDp = finalWidthDp;
-            VerticalTabUtils.setUserResizedWidthDpInSharedPref(mCommittedResizeWidthDp);
+            VerticalTabUtils.setUserResizedWidthDp(mProfile, mCommittedResizeWidthDp);
         }
     }
 
@@ -477,7 +478,7 @@ public class VerticalTabsSideUiCoordinator
     public void onActivityTopResumedChanged(boolean isTopResumedActivity) {
         if (!isTopResumedActivity) return;
         // Make this window's width the one a new window starts with.
-        VerticalTabUtils.setUserResizedWidthDpInSharedPref(mCommittedResizeWidthDp);
+        VerticalTabUtils.setUserResizedWidthDp(mProfile, mCommittedResizeWidthDp);
     }
 
     // SideUiObserver implementation:

@@ -501,7 +501,9 @@ public class TabbedRootUiCoordinatorTest {
     @Restriction({DeviceFormFactor.ONLY_TABLET})
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     public void testToggleTabStripMetrics() {
+        registerVerticalTabsPrefsResetter();
         mPage = mActivityTestRule.startOnBlankPage();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
 
@@ -511,8 +513,7 @@ public class TabbedRootUiCoordinatorTest {
                     ProfileSharedPreferences.getForProfileToken(
                                     ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                             .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
-                    ChromeSharedPreferences.getInstance()
-                            .removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP);
+                    UserPrefs.get(mProfile).clearPref(Pref.VERTICAL_TABS_ENABLED_TIMESTAMP);
                 });
 
         // 1. Toggle ON: HT -> VT.
@@ -524,8 +525,10 @@ public class TabbedRootUiCoordinatorTest {
                                 ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                         .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         long startTime =
-                ChromeSharedPreferences.getInstance()
-                        .readLong(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP, 0);
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                UserPrefs.get(mProfile)
+                                        .getLong(Pref.VERTICAL_TABS_ENABLED_TIMESTAMP));
         assertTrue(startTime > 0);
 
         var histogramWatcher =
@@ -545,9 +548,12 @@ public class TabbedRootUiCoordinatorTest {
                                 ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                         .readBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false));
         assertEquals(
-                0,
-                ChromeSharedPreferences.getInstance()
-                        .readLong(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP, 0));
+                0L,
+                (long)
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () ->
+                                        UserPrefs.get(mProfile)
+                                                .getLong(Pref.VERTICAL_TABS_ENABLED_TIMESTAMP)));
 
         // Verify histogram was logged.
         histogramWatcher.assertExpected();
@@ -640,6 +646,7 @@ public class TabbedRootUiCoordinatorTest {
         ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                 .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
         mPage = mActivityTestRule.startOnBlankPage();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
         mActivityTestRule.loadUrlInNewTab(ContentUrlConstants.ABOUT_BLANK_DISPLAY_URL);
@@ -871,6 +878,7 @@ public class TabbedRootUiCoordinatorTest {
         ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                 .writeBoolean(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED, false);
         mPage = mActivityTestRule.startOnBlankPage();
+        mProfile = mActivityTestRule.getProfile(/* incognito= */ false);
         mTabbedRootUiCoordinator =
                 (TabbedRootUiCoordinator) mPage.getActivity().getRootUiCoordinatorForTesting();
         ChromeTabbedActivity activity = mActivityTestRule.getActivity();
@@ -1318,14 +1326,19 @@ public class TabbedRootUiCoordinatorTest {
                 .getEntryPointDisplayReason(any(), eq(url));
     }
 
-    private static void registerVerticalTabsPrefsResetter() {
+    private void registerVerticalTabsPrefsResetter() {
         ResettersForTesting.register(
                 () -> {
                     ProfileSharedPreferences.getForProfileToken(
                                     ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                             .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
-                    ChromeSharedPreferences.getInstance()
-                            .removeKey(ChromePreferenceKeys.VERTICAL_TABS_ENABLED_TIMESTAMP);
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> {
+                                if (mProfile != null) {
+                                    UserPrefs.get(mProfile)
+                                            .clearPref(Pref.VERTICAL_TABS_ENABLED_TIMESTAMP);
+                                }
+                            });
                 });
     }
 

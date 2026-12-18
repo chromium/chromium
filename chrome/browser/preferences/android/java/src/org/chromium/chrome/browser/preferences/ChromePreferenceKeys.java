@@ -794,21 +794,6 @@ public final class ChromePreferenceKeys {
 
     public static final String VERIFIED_DIGITAL_ASSET_LINKS = "verified_digital_asset_links";
 
-    /** Stores whether the vertical tabs rail is collapsed. */
-    public static final String VERTICAL_TABS_COLLAPSED = "Chrome.VerticalTabs.Collapsed";
-
-    /** Stores the timestamp when vertical tabs were enabled. */
-    public static final String VERTICAL_TABS_ENABLED_TIMESTAMP =
-            "Chrome.VerticalTabs.EnabledTimestamp";
-
-    /**
-     * Stores the expanded vertical tabs rail width, in dp, that the user last chose by dragging the
-     * rail's resize handle. Unset (or non-positive) means the user has never resized the rail, so
-     * its width is determined automatically from the window size.
-     */
-    public static final String VERTICAL_TABS_USER_RESIZED_WIDTH_DP =
-            "Chrome.VerticalTabs.UserResizedWidthDp";
-
     /** Key for deferred recording of list of uninstalled WebAPK packages. */
     public static final String WEBAPK_UNINSTALLED_PACKAGES = "webapk_uninstalled_packages";
 
@@ -1052,11 +1037,14 @@ public final class ChromePreferenceKeys {
                 UMA_ON_RESUME_COUNTER,
                 USB_NOTIFICATION_IDS,
                 USER_ENABLED_DESKTOP_SITE_GLOBAL_SETTING_PREFERENCE_KEY,
-                VERTICAL_TABS_COLLAPSED,
-                VERTICAL_TABS_ENABLED_TIMESTAMP,
+                // Migrated 12/2026 to prefs::kVerticalTabsCollapsedState.
+                "Chrome.VerticalTabs.Collapsed",
+                // Migrated 12/2026 to prefs::kVerticalTabsEnabledTimestamp.
+                "Chrome.VerticalTabs.EnabledTimestamp",
                 // Migrated 12/2026 to prefs::kVerticalTabsExpandOnHoverEnabled.
                 "Chrome.VerticalTabs.ExpandOnHover",
-                VERTICAL_TABS_USER_RESIZED_WIDTH_DP,
+                // Migrated 12/2026 to prefs::kVerticalTabsUncollapsedWidth.
+                "Chrome.VerticalTabs.UserResizedWidthDp",
                 // Migrated 12/2026 to prefs::kWebSigninAccountPickerActiveDismissalCount.
                 "Chrome.AccountPickerBottomSheet.ConsecutiveActiveDismissalCount",
                 WINDOW_CONTROLS_OVERLAY_ENABLED_PACKAGES);
