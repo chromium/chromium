@@ -11,12 +11,14 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_app_interface.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_eg_utils.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/chrome/test/earl_grey/test_switches.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
+#import "ui/base/l10n/l10n_util.h"
 
 using chrome_test_util::CancelButton;
 using chrome_test_util::CloseGroupButton;
@@ -430,19 +432,23 @@ void CancelTabGroupConfirmation() {
 
   GREYAssertTrue(groupsDeleted, @"Failed to delete group");
 
-  // The tab group should have been closed automatically.
-  [[EarlGrey
-      selectElementWithMatcher:grey_accessibilityID(kTabGroupViewIdentifier)]
-      assertWithMatcher:grey_nil()];
+  // The sync update closes the tab group view and removes the group cell from
+  // the tab grid asynchronously. Wait for both to settle before switching
+  // pages, otherwise the page switch can overlap with these updates.
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
+                                                 kTabGroupViewIdentifier)];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:TabGridGroupCellAtIndex(1)];
 
-  // Verify that the tab group view is not displayed.
-  [[EarlGrey selectElementWithMatcher:TabGridGroupCellAtIndex(1)]
-      assertWithMatcher:grey_not(grey_sufficientlyVisible())];
-
-  // Verify that the group is also no longer in the tab groups panel.
+  // Verify that the group is also no longer in the tab groups panel. The panel
+  // is a transparent full-page container, so wait for its empty state instead,
+  // which also checks that no group is left.
   [[EarlGrey selectElementWithMatcher:TabGridTabGroupsPanelButton()]
       performAction:grey_tap()];
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:TabGroupsPanel()];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:
+                      grey_text(l10n_util::GetNSString(
+                          IDS_IOS_TAB_GRID_TAB_GROUPS_EMPTY_TITLE))];
   [[EarlGrey
       selectElementWithMatcher:TabGroupsPanelCellWithName(kSyncedGroup1Name, 1)]
       assertWithMatcher:grey_nil()];
