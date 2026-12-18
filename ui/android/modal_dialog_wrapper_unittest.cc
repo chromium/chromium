@@ -5,7 +5,9 @@
 #include "ui/android/modal_dialog_wrapper.h"
 
 #include <utility>
+#include <vector>
 
+#include "base/android/jni_array.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -15,6 +17,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/android/bubble_anchor.h"
 #include "ui/android/fake_modal_dialog_manager_bridge.h"
 #include "ui/android/window_android.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -24,12 +27,16 @@
 #include "ui/color/color_provider_key.h"
 #include "ui/color/color_provider_manager.h"
 #include "ui/display/screen.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/strings/grit/ui_strings.h"
+
+// Must come after all headers that specialize FromJniType() / ToJniType().
+#include "ui/android/ui_javatest_jni_headers/FakeBubbleManager_jni.h"
 
 namespace ui {
 
@@ -70,6 +77,104 @@ ui::ImageModel CreateBitmapImage(SkColor color) {
   return ui::ImageModel::FromImage(gfx::Image::CreateFrom1xBitmap(bitmap));
 }
 
+class ScopedFakeBubbleManager {
+ public:
+  explicit ScopedFakeBubbleManager(WindowAndroid* window) {
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    j_fake_ =
+        Java_FakeBubbleManager_createAndAttach(env, window->GetJavaObject());
+  }
+
+  ScopedFakeBubbleManager(const ScopedFakeBubbleManager&) = delete;
+  ScopedFakeBubbleManager& operator=(const ScopedFakeBubbleManager&) = delete;
+
+  ~ScopedFakeBubbleManager() {
+    Java_FakeBubbleManager_destroy(jni_zero::AttachCurrentThread(), j_fake_);
+  }
+
+  void SetDismissSynchronouslyOnShow(bool dismiss_synchronously) {
+    Java_FakeBubbleManager_setDismissSynchronouslyOnShow(
+        jni_zero::AttachCurrentThread(), j_fake_, dismiss_synchronously);
+  }
+
+  bool IsShowing() const {
+    return Java_FakeBubbleManager_isShowing(jni_zero::AttachCurrentThread(),
+                                            j_fake_);
+  }
+
+  int GetActiveBubbleCount() const {
+    return Java_FakeBubbleManager_getActiveBubbleCount(
+        jni_zero::AttachCurrentThread(), j_fake_);
+  }
+
+  int GetShowCount() const {
+    return Java_FakeBubbleManager_getShowCount(jni_zero::AttachCurrentThread(),
+                                               j_fake_);
+  }
+
+  BubbleAnchorSlot GetAnchorSlot() const {
+    return static_cast<BubbleAnchorSlot>(Java_FakeBubbleManager_getAnchorSlot(
+        jni_zero::AttachCurrentThread(), j_fake_));
+  }
+
+  bool HasAnchorWindowRectDp() const {
+    return Java_FakeBubbleManager_hasAnchorWindowRectDp(
+        jni_zero::AttachCurrentThread(), j_fake_);
+  }
+
+  gfx::Rect GetAnchorWindowRectDp() const {
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    jni_zero::ScopedJavaLocalRef<jintArray> j_rect =
+        Java_FakeBubbleManager_getAnchorWindowRectDp(env, j_fake_);
+    std::vector<int> coords;
+    base::android::JavaIntArrayToIntVector(env, j_rect, &coords);
+    if (coords.size() != 4) {
+      return gfx::Rect();
+    }
+    return gfx::Rect(coords[0], coords[1], coords[2] - coords[0],
+                     coords[3] - coords[1]);
+  }
+
+  bool GetCancelOnTouchOutside() const {
+    return Java_FakeBubbleManager_getCancelOnTouchOutside(
+        jni_zero::AttachCurrentThread(), j_fake_);
+  }
+
+  bool ShouldDismissOnNarrowResize() const {
+    return Java_FakeBubbleManager_shouldDismissOnNarrowResize(
+        jni_zero::AttachCurrentThread(), j_fake_);
+  }
+
+  bool IsTabScoped() const {
+    return Java_FakeBubbleManager_isTabScoped(jni_zero::AttachCurrentThread(),
+                                              j_fake_);
+  }
+
+  void ClickPositiveButton() {
+    Java_FakeBubbleManager_clickPositiveButton(jni_zero::AttachCurrentThread(),
+                                               j_fake_);
+  }
+
+  void ClickNegativeButton() {
+    Java_FakeBubbleManager_clickNegativeButton(jni_zero::AttachCurrentThread(),
+                                               j_fake_);
+  }
+
+  void Dismiss(ModalDialogWrapper::DismissalCause cause) {
+    Java_FakeBubbleManager_dismiss(jni_zero::AttachCurrentThread(), j_fake_,
+                                   static_cast<int>(cause));
+  }
+
+  ModalDialogWrapper::DismissalCause GetLastDismissalCause() const {
+    return static_cast<ModalDialogWrapper::DismissalCause>(
+        Java_FakeBubbleManager_getLastDismissalCause(
+            jni_zero::AttachCurrentThread(), j_fake_));
+  }
+
+ private:
+  jni_zero::ScopedJavaGlobalRef<jobject> j_fake_;
+};
+
 }  // namespace
 
 class ModalDialogWrapperTest : public testing::Test {
@@ -99,6 +204,11 @@ class ModalDialogWrapperTest : public testing::Test {
 
     DialogModelBuilder& WithCloseAction(base::OnceClosure callback) {
       close_callback_ = std::move(callback);
+      return *this;
+    }
+
+    DialogModelBuilder& DisableCloseOnDeactivate() {
+      disable_close_on_deactivate_ = true;
       return *this;
     }
 
@@ -194,6 +304,9 @@ class ModalDialogWrapperTest : public testing::Test {
       if (override_button_) {
         dialog_builder.OverrideDefaultButton(*override_button_);
       }
+      if (disable_close_on_deactivate_) {
+        dialog_builder.DisableCloseOnDeactivate();
+      }
       return dialog_builder.Build();
     }
 
@@ -216,6 +329,7 @@ class ModalDialogWrapperTest : public testing::Test {
 
     bool has_checkbox_ = false;
     bool checkbox_is_checked_ = false;
+    bool disable_close_on_deactivate_ = false;
     std::optional<ui::ImageModel> icon_;
   };
 
@@ -819,6 +933,228 @@ TEST_F(ModalDialogWrapperTest, DismissalCause_NotSetOnPositiveButtonClick) {
 
   EXPECT_TRUE(dialog_destroyed_);
   EXPECT_EQ(observed_cause, std::nullopt);
+}
+
+TEST_F(ModalDialogWrapperTest, BubbleAnchor_FromSlotAndWindowRectDp) {
+  BubbleAnchor slot_anchor =
+      BubbleAnchor::FromSlot(BubbleAnchorSlot::kLocationBarStatusIcon);
+  EXPECT_EQ(slot_anchor.slot(), BubbleAnchorSlot::kLocationBarStatusIcon);
+  EXPECT_EQ(slot_anchor.window_rect_dp(), std::nullopt);
+
+  gfx::Rect rect_dp(12, 24, 80, 40);
+  BubbleAnchor rect_anchor = BubbleAnchor::FromWindowRectDp(rect_dp);
+  EXPECT_EQ(rect_anchor.slot(), BubbleAnchorSlot::kTopCenter);
+  EXPECT_EQ(rect_anchor.window_rect_dp(), rect_dp);
+
+  BubbleAnchor copied = rect_anchor;
+  EXPECT_EQ(copied.window_rect_dp(), rect_dp);
+  BubbleAnchor moved = std::move(copied);
+  EXPECT_EQ(moved.window_rect_dp(), rect_dp);
+}
+
+TEST_F(ModalDialogWrapperTest, ShowBubble_NullWindowIsNoOp) {
+  auto dialog_model = DialogModelBuilder(&dialog_destroyed_).Build();
+
+  ModalDialogWrapper::ShowBubble(
+      std::move(dialog_model), /*window=*/nullptr,
+      BubbleAnchor::FromSlot(BubbleAnchorSlot::kTopCenter));
+
+  EXPECT_FALSE(dialog_destroyed_);
+}
+
+TEST_F(ModalDialogWrapperTest,
+       ShowBubble_FallsBackToTabModalWhenNoBubbleManager) {
+  bool ok_called = false;
+  auto dialog_model =
+      DialogModelBuilder(&dialog_destroyed_)
+          .WithOkButton(base::BindLambdaForTesting([&]() { ok_called = true; }))
+          .Build();
+
+  ModalDialogWrapper::ShowBubble(
+      std::move(dialog_model), window_->get(),
+      BubbleAnchor::FromSlot(BubbleAnchorSlot::kShareButton));
+
+  fake_dialog_manager_->ClickPositiveButton();
+  EXPECT_TRUE(ok_called);
+  EXPECT_TRUE(dialog_destroyed_);
+}
+
+TEST_F(ModalDialogWrapperTest, ShowBubble_SlotAnchorAndDefaults) {
+  bool ok_called = false;
+  ScopedFakeBubbleManager fake_bubble_manager(window_->get());
+  auto dialog_model =
+      DialogModelBuilder(&dialog_destroyed_)
+          .WithOkButton(base::BindLambdaForTesting([&]() { ok_called = true; }))
+          .Build();
+
+  ModalDialogWrapper::ShowBubble(
+      std::move(dialog_model), window_->get(),
+      BubbleAnchor::FromSlot(BubbleAnchorSlot::kShareButton));
+
+  EXPECT_TRUE(fake_bubble_manager.IsShowing());
+  EXPECT_EQ(fake_bubble_manager.GetShowCount(), 1);
+  EXPECT_EQ(fake_bubble_manager.GetAnchorSlot(),
+            BubbleAnchorSlot::kShareButton);
+  EXPECT_FALSE(fake_bubble_manager.HasAnchorWindowRectDp());
+  EXPECT_TRUE(fake_bubble_manager.GetCancelOnTouchOutside());
+  EXPECT_TRUE(fake_bubble_manager.ShouldDismissOnNarrowResize());
+  EXPECT_TRUE(fake_bubble_manager.IsTabScoped());
+  EXPECT_FALSE(dialog_destroyed_);
+
+  fake_bubble_manager.ClickPositiveButton();
+  EXPECT_TRUE(ok_called);
+  EXPECT_TRUE(dialog_destroyed_);
+  EXPECT_FALSE(fake_bubble_manager.IsShowing());
+  EXPECT_EQ(ModalDialogWrapper::GetDialogForTesting(), nullptr);
+}
+
+TEST_F(ModalDialogWrapperTest, ShowBubble_WindowRectAnchorAndCustomOptions) {
+  bool cancel_called = false;
+  ScopedFakeBubbleManager fake_bubble_manager(window_->get());
+  auto dialog_model = DialogModelBuilder(&dialog_destroyed_)
+                          .WithCancelButton(base::BindLambdaForTesting(
+                              [&]() { cancel_called = true; }))
+                          .DisableCloseOnDeactivate()
+                          .Build();
+
+  gfx::Rect expected_rect(10, 20, 100, 50);
+  ModalDialogWrapper::ShowBubble(std::move(dialog_model), window_->get(),
+                                 BubbleAnchor::FromWindowRectDp(expected_rect),
+                                 /*dismiss_on_narrow_resize=*/false,
+                                 /*tab_scoped=*/false);
+
+  EXPECT_TRUE(fake_bubble_manager.IsShowing());
+  EXPECT_TRUE(fake_bubble_manager.HasAnchorWindowRectDp());
+  EXPECT_EQ(fake_bubble_manager.GetAnchorWindowRectDp(), expected_rect);
+  EXPECT_FALSE(fake_bubble_manager.GetCancelOnTouchOutside());
+  EXPECT_FALSE(fake_bubble_manager.ShouldDismissOnNarrowResize());
+  EXPECT_FALSE(fake_bubble_manager.IsTabScoped());
+
+  fake_bubble_manager.ClickNegativeButton();
+  EXPECT_TRUE(cancel_called);
+  EXPECT_TRUE(dialog_destroyed_);
+  EXPECT_FALSE(fake_bubble_manager.IsShowing());
+}
+
+TEST_F(ModalDialogWrapperTest, ShowBubble_ExternalDismissalRecordsCause) {
+  bool closed = false;
+  std::optional<ModalDialogWrapper::DismissalCause> observed_cause;
+  ScopedFakeBubbleManager fake_bubble_manager(window_->get());
+  auto dialog_model =
+      DialogModelBuilder(&dialog_destroyed_)
+          .WithCloseAction(base::BindLambdaForTesting([&]() {
+            closed = true;
+            observed_cause =
+                ModalDialogWrapper::GetDialogForTesting()->GetDismissalCause();
+          }))
+          .Build();
+
+  ModalDialogWrapper::ShowBubble(
+      std::move(dialog_model), window_->get(),
+      BubbleAnchor::FromSlot(BubbleAnchorSlot::kMenuButton));
+
+  fake_bubble_manager.Dismiss(
+      ModalDialogWrapper::DismissalCause::TOUCH_OUTSIDE);
+
+  EXPECT_TRUE(closed);
+  EXPECT_TRUE(dialog_destroyed_);
+  EXPECT_EQ(observed_cause, ModalDialogWrapper::DismissalCause::TOUCH_OUTSIDE);
+}
+
+TEST_F(ModalDialogWrapperTest, ShowBubble_CloseFromNativeDismissesBubble) {
+  bool closed = false;
+  std::optional<ModalDialogWrapper::DismissalCause> observed_cause;
+  ScopedFakeBubbleManager fake_bubble_manager(window_->get());
+  auto dialog_model =
+      DialogModelBuilder(&dialog_destroyed_)
+          .WithCloseAction(base::BindLambdaForTesting([&]() {
+            closed = true;
+            observed_cause =
+                ModalDialogWrapper::GetDialogForTesting()->GetDismissalCause();
+          }))
+          .Build();
+
+  ModalDialogWrapper::ShowBubble(
+      std::move(dialog_model), window_->get(),
+      BubbleAnchor::FromSlot(BubbleAnchorSlot::kBookmarkButton));
+
+  ModalDialogWrapper::GetDialogForTesting()->Close();
+
+  EXPECT_TRUE(closed);
+  EXPECT_TRUE(dialog_destroyed_);
+  EXPECT_FALSE(fake_bubble_manager.IsShowing());
+  EXPECT_EQ(fake_bubble_manager.GetLastDismissalCause(),
+            ModalDialogWrapper::DismissalCause::DISMISSED_BY_NATIVE);
+  EXPECT_EQ(observed_cause,
+            ModalDialogWrapper::DismissalCause::DISMISSED_BY_NATIVE);
+}
+
+TEST_F(ModalDialogWrapperTest,
+       ShowBubble_SynchronousDismissDuringShowDoesNotUaf) {
+  bool closed = false;
+  ScopedFakeBubbleManager fake_bubble_manager(window_->get());
+  fake_bubble_manager.SetDismissSynchronouslyOnShow(true);
+  auto dialog_model =
+      DialogModelBuilder(&dialog_destroyed_)
+          .WithCloseAction(base::BindLambdaForTesting([&]() { closed = true; }))
+          .Build();
+
+  ModalDialogWrapper::ShowBubble(
+      std::move(dialog_model), window_->get(),
+      BubbleAnchor::FromSlot(BubbleAnchorSlot::kTopCenter));
+
+  EXPECT_TRUE(closed);
+  EXPECT_TRUE(dialog_destroyed_);
+  EXPECT_FALSE(fake_bubble_manager.IsShowing());
+  EXPECT_EQ(ModalDialogWrapper::GetDialogForTesting(), nullptr);
+}
+
+TEST_F(ModalDialogWrapperTest, ShowBubble_WorksWithoutModalDialogManager) {
+  fake_dialog_manager_.reset();
+  bool ok_called = false;
+  ScopedFakeBubbleManager fake_bubble_manager(window_->get());
+  auto dialog_model =
+      DialogModelBuilder(&dialog_destroyed_)
+          .WithOkButton(base::BindLambdaForTesting([&]() { ok_called = true; }))
+          .Build();
+
+  ModalDialogWrapper::ShowBubble(
+      std::move(dialog_model), window_->get(),
+      BubbleAnchor::FromSlot(BubbleAnchorSlot::kShareButton));
+
+  EXPECT_TRUE(fake_bubble_manager.IsShowing());
+  fake_bubble_manager.ClickPositiveButton();
+  EXPECT_TRUE(ok_called);
+  EXPECT_TRUE(dialog_destroyed_);
+}
+
+TEST_F(ModalDialogWrapperTest, ShowBubble_MultipleConcurrentBubbles) {
+  bool destroyed_1 = false;
+  bool destroyed_2 = false;
+  bool ok_2_called = false;
+  {
+    ScopedFakeBubbleManager fake_bubble_manager(window_->get());
+    ModalDialogWrapper::ShowBubble(
+        DialogModelBuilder(&destroyed_1).Build(), window_->get(),
+        BubbleAnchor::FromSlot(BubbleAnchorSlot::kShareButton));
+    ModalDialogWrapper::ShowBubble(
+        DialogModelBuilder(&destroyed_2)
+            .WithOkButton(
+                base::BindLambdaForTesting([&]() { ok_2_called = true; }))
+            .Build(),
+        window_->get(), BubbleAnchor::FromSlot(BubbleAnchorSlot::kMenuButton));
+
+    EXPECT_EQ(fake_bubble_manager.GetActiveBubbleCount(), 2);
+    // Positive button click dismisses the topmost (second) bubble.
+    fake_bubble_manager.ClickPositiveButton();
+    EXPECT_TRUE(ok_2_called);
+    EXPECT_TRUE(destroyed_2);
+    EXPECT_FALSE(destroyed_1);
+    EXPECT_EQ(fake_bubble_manager.GetActiveBubbleCount(), 1);
+  }
+  // ScopedFakeBubbleManager destruction dismisses the remaining bubble.
+  EXPECT_TRUE(destroyed_1);
+  EXPECT_EQ(ModalDialogWrapper::GetDialogForTesting(), nullptr);
 }
 
 }  // namespace ui

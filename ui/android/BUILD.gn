@@ -736,6 +736,7 @@ android_library("ui_java_test_support") {
     "javatests/src/org/chromium/ui/test/util/UiRestriction.java",
     "javatests/src/org/chromium/ui/test/util/ViewUtils.java",
     "javatests/src/org/chromium/ui/test/util/WindowInsetsTestUtils.java",
+    "javatests/src/org/chromium/ui/test/util/bubble/FakeBubbleManager.java",
     "javatests/src/org/chromium/ui/test/util/modaldialog/FakeModalDialogManager.java",
     "javatests/src/org/chromium/ui/test/util/modelutil/FakeViewProvider.java",
     "junit/src/org/chromium/ui/base/MotionEventTestUtils.java",
@@ -817,6 +818,7 @@ robolectric_library("ui_android_junit_tests") {
     "junit/src/org/chromium/ui/AsyncViewProviderTest.java",
     "junit/src/org/chromium/ui/AsyncViewStubTest.java",
     "junit/src/org/chromium/ui/DropdownAdapterUnitTest.java",
+    "junit/src/org/chromium/ui/ModalDialogWrapperUnitTest.java",
     "junit/src/org/chromium/ui/OverscrollRefreshHandlerHolderUnitTest.java",
     "junit/src/org/chromium/ui/TextAppearanceFontFeaturesTest.java",
     "junit/src/org/chromium/ui/UiUtilsUnitTest.java",
@@ -1109,6 +1111,7 @@ generate_jni("ui_javatest_jni_headers") {
     "javatests/src/org/chromium/ui/base/ClipboardAndroidTestSupport.java",
     "javatests/src/org/chromium/ui/dragdrop/DropDataAndroidTestSupport.java",
     "javatests/src/org/chromium/ui/test/util/TestViewAndroidDelegate.java",
+    "javatests/src/org/chromium/ui/test/util/bubble/FakeBubbleManager.java",
     "javatests/src/org/chromium/ui/test/util/modaldialog/FakeModalDialogManager.java",
   ]
 }

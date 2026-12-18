@@ -20,6 +20,7 @@
 #include "ui/base/models/dialog_model_host.h"
 
 namespace ui {
+class BubbleAnchor;
 class DialogModel;
 class DialogModelMenuItem;
 class WindowAndroid;
@@ -53,6 +54,17 @@ class UI_ANDROID_EXPORT ModalDialogWrapper : public DialogModelHost,
 
   static void ShowTabModal(std::unique_ptr<ui::DialogModel> dialog_model,
                            ui::WindowAndroid* window);
+
+  // Shows `dialog_model` as a bubble attached to `anchor` when `window` has a
+  // BubbleManager attached; falls back to ShowTabModal otherwise. No-op if
+  // `window` is null. When non-null, `window` must outlive the shown bubble or
+  // dialog because ModalDialogWrapper retains a non-owning pointer to it until
+  // dismissal.
+  static void ShowBubble(std::unique_ptr<ui::DialogModel> dialog_model,
+                         ui::WindowAndroid* window,
+                         const BubbleAnchor& anchor,
+                         bool dismiss_on_narrow_resize = true,
+                         bool tab_scoped = true);
 
   static ModalDialogWrapper* GetDialogForTesting();
 
@@ -106,6 +118,8 @@ class UI_ANDROID_EXPORT ModalDialogWrapper : public DialogModelHost,
                            MenuItem_CallbackDismissesDialog);
   FRIEND_TEST_ALL_PREFIXES(ModalDialogWrapperTest,
                            NoCrashOnJavaDismissAfterNativeDestroy);
+  FRIEND_TEST_ALL_PREFIXES(ModalDialogWrapperTest,
+                           ShowBubble_CloseFromNativeDismissesBubble);
 
   ModalDialogWrapper(std::unique_ptr<ui::DialogModel> dialog_model,
                      ui::WindowAndroid* window_android);
@@ -128,6 +142,7 @@ class UI_ANDROID_EXPORT ModalDialogWrapper : public DialogModelHost,
   std::vector<raw_ptr<DialogModelMenuItem>> menu_items_;
 
   const raw_ptr<WindowAndroid> window_android_;
+  bool is_bubble_ = false;
 
   jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
 };

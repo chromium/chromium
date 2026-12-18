@@ -6,10 +6,13 @@
 
 #include <jni.h>
 
+#include <optional>
+
 #include "base/android/callback_android.h"
 #include "base/functional/bind.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "ui/android/bubble_anchor.h"
 #include "ui/android/modal_dialog_manager_bridge.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -23,6 +26,7 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 #include "ui/gfx/android/java_bitmap.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/strings/grit/ui_strings.h"
@@ -55,6 +59,54 @@ void ModalDialogWrapper::ShowTabModal(
 }
 
 // static:
+void ModalDialogWrapper::ShowBubble(
+    std::unique_ptr<ui::DialogModel> dialog_model,
+    ui::WindowAndroid* window,
+    const BubbleAnchor& anchor,
+    bool dismiss_on_narrow_resize,
+    bool tab_scoped) {
+  if (!window) {
+    return;
+  }
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  if (!Java_ModalDialogWrapper_canShowBubble(env, window->GetJavaObject())) {
+    ShowTabModal(std::move(dialog_model), window);
+    return;
+  }
+
+  ModalDialogWrapper* wrapper =
+      new ModalDialogWrapper(std::move(dialog_model), window);
+  g_dialog_ptr_for_testing = wrapper;
+  wrapper->BuildPropertyModel();
+
+  // Set `is_bubble_` before calling into Java so any synchronous Close() or
+  // Destroy() during showBubble observes the bubble state without UAF.
+  wrapper->is_bubble_ = true;
+  const std::optional<gfx::Rect>& rect_dp = anchor.window_rect_dp();
+  const bool close_on_deactivate = wrapper->dialog_model_->close_on_deactivate(
+      DialogModelHost::GetPassKey());
+  const bool shown_bubble = Java_ModalDialogWrapper_showBubble(
+      env, wrapper->java_obj_, static_cast<int>(anchor.slot()),
+      rect_dp ? rect_dp->x() : 0, rect_dp ? rect_dp->y() : 0,
+      rect_dp ? rect_dp->right() : 0, rect_dp ? rect_dp->bottom() : 0,
+      rect_dp.has_value(), close_on_deactivate, dismiss_on_narrow_resize,
+      tab_scoped);
+  if (shown_bubble) {
+    // `wrapper` will delete itself when the bubble is dismissed.
+    return;
+  }
+
+  wrapper->is_bubble_ = false;
+  auto* dialog_manager = window->GetModalDialogManagerBridge();
+  if (!dialog_manager) {
+    delete wrapper;
+    return;
+  }
+  dialog_manager->ShowDialog(wrapper->java_obj_,
+                             ModalDialogManagerBridge::ModalDialogType::kTab);
+}
+
+// static:
 ModalDialogWrapper* ModalDialogWrapper::GetDialogForTesting() {
   return g_dialog_ptr_for_testing;
 }
@@ -71,6 +123,9 @@ ModalDialogWrapper::ModalDialogWrapper(
 }
 
 ModalDialogWrapper::~ModalDialogWrapper() {
+  if (g_dialog_ptr_for_testing == this) {
+    g_dialog_ptr_for_testing = nullptr;
+  }
   dialog_model_->OnDialogDestroying(DialogModelHost::GetPassKey());
   Java_ModalDialogWrapper_clearNativePtr(jni_zero::AttachCurrentThread(),
                                          java_obj_);
@@ -352,6 +407,11 @@ void ModalDialogWrapper::Destroy() {
 }
 
 void ModalDialogWrapper::Close() {
+  if (is_bubble_) {
+    Java_ModalDialogWrapper_dismissBubble(jni_zero::AttachCurrentThread(),
+                                          java_obj_);
+    return;
+  }
   auto* dialog_manager = window_android_->GetModalDialogManagerBridge();
   CHECK(dialog_manager) << "The destruction of the ModalDialogManager.java "
                            "should also destroy this dialog wrapper.";

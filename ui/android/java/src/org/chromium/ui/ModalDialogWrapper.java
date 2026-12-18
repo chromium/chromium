@@ -8,6 +8,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.SpannableString;
@@ -28,6 +29,11 @@ import org.chromium.base.JniRepeatingCallback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.bubble.BubbleAnchor;
+import org.chromium.ui.bubble.BubbleAnchorSlot;
+import org.chromium.ui.bubble.BubbleManager;
+import org.chromium.ui.bubble.BubbleManagerProvider;
+import org.chromium.ui.bubble.BubbleSpec;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogProperties;
@@ -45,6 +51,10 @@ public class ModalDialogWrapper implements ModalDialogProperties.Controller {
     private @Nullable JniRawPtr<NativeModalDialogWrapper> mNativeDelegatePtr;
 
     private final @Nullable ModalDialogManager mModalDialogManager;
+    private final WindowAndroid mWindow;
+    private boolean mIsBubble;
+    private @Nullable BubbleManager mBubbleManager;
+    private @Nullable PropertyModel mActiveModel;
 
     private final PropertyModel.Builder mPropertyModelBuilder;
 
@@ -53,14 +63,25 @@ public class ModalDialogWrapper implements ModalDialogProperties.Controller {
     private final ArrayList<JniRepeatingCallback> mLinkCallbacks = new ArrayList<>();
 
     @CalledByNative
-    private static ModalDialogWrapper create(
+    static ModalDialogWrapper create(
             JniRawPtr<NativeModalDialogWrapper> nativeDelegatePtr, WindowAndroid window) {
         return new ModalDialogWrapper(nativeDelegatePtr, window);
     }
 
     @CalledByNative
-    private void clearNativePtr() {
+    static boolean canShowBubble(WindowAndroid window) {
+        return BubbleManagerProvider.from(window) != null;
+    }
+
+    @CalledByNative
+    void clearNativePtr() {
         assert mNativeDelegatePtr != null;
+        for (JniRepeatingCallback callback : mLinkCallbacks) {
+            callback.destroy();
+        }
+        mLinkCallbacks.clear();
+        mBubbleManager = null;
+        mActiveModel = null;
         mNativeDelegatePtr.release();
         mNativeDelegatePtr = null;
     }
@@ -68,6 +89,7 @@ public class ModalDialogWrapper implements ModalDialogProperties.Controller {
     private ModalDialogWrapper(
             JniRawPtr<NativeModalDialogWrapper> nativeDelegatePtr, WindowAndroid window) {
         mNativeDelegatePtr = nativeDelegatePtr;
+        mWindow = window;
         mModalDialogManager = window.getModalDialogManager();
         mContext = window.getContext().get();
         mPropertyModelBuilder =
@@ -77,6 +99,46 @@ public class ModalDialogWrapper implements ModalDialogProperties.Controller {
 
     public PropertyModel getPropertyModel() {
         return mPropertyModelBuilder.build();
+    }
+
+    @CalledByNative
+    boolean showBubble(
+            @BubbleAnchorSlot int anchorSlot,
+            int rectLeftDp,
+            int rectTopDp,
+            int rectRightDp,
+            int rectBottomDp,
+            boolean hasRect,
+            boolean cancelOnTouchOutside,
+            boolean dismissOnNarrowResize,
+            boolean tabScoped) {
+        BubbleManager bubbleManager = BubbleManagerProvider.from(mWindow);
+        if (bubbleManager == null) return false;
+
+        BubbleAnchor anchor =
+                hasRect
+                        ? BubbleAnchor.fromWindowRectDp(
+                                new Rect(rectLeftDp, rectTopDp, rectRightDp, rectBottomDp))
+                        : BubbleAnchor.fromSlot(anchorSlot);
+        BubbleSpec spec =
+                new BubbleSpec.Builder(anchor)
+                        .setDismissOnNarrowResize(dismissOnNarrowResize)
+                        .setTabScoped(tabScoped)
+                        .build();
+        mPropertyModelBuilder.with(
+                ModalDialogProperties.CANCEL_ON_TOUCH_OUTSIDE, cancelOnTouchOutside);
+        mIsBubble = true;
+        mBubbleManager = bubbleManager;
+        mActiveModel = getPropertyModel();
+        bubbleManager.showBubble(mActiveModel, spec);
+        return true;
+    }
+
+    @CalledByNative
+    void dismissBubble() {
+        if (mBubbleManager != null && mActiveModel != null) {
+            mBubbleManager.dismissBubble(mActiveModel, DialogDismissalCause.DISMISSED_BY_NATIVE);
+        }
     }
 
     @CalledByNative
@@ -189,17 +251,28 @@ public class ModalDialogWrapper implements ModalDialogProperties.Controller {
 
     @Override
     public void onClick(PropertyModel model, int buttonType) {
-        ModalDialogManager modalDialogManager = assumeNonNull(mModalDialogManager);
-        if (buttonType == ModalDialogProperties.ButtonType.POSITIVE) {
-            modalDialogManager.dismissDialog(model, DialogDismissalCause.POSITIVE_BUTTON_CLICKED);
-        } else {
-            modalDialogManager.dismissDialog(model, DialogDismissalCause.NEGATIVE_BUTTON_CLICKED);
+        @DialogDismissalCause
+        int dismissalCause =
+                buttonType == ModalDialogProperties.ButtonType.POSITIVE
+                        ? DialogDismissalCause.POSITIVE_BUTTON_CLICKED
+                        : DialogDismissalCause.NEGATIVE_BUTTON_CLICKED;
+        if (mIsBubble) {
+            if (mBubbleManager != null) {
+                mBubbleManager.dismissBubble(model, dismissalCause);
+            }
+            return;
+        }
+        if (mModalDialogManager != null) {
+            mModalDialogManager.dismissDialog(model, dismissalCause);
         }
     }
 
     @Override
     public void onDismiss(PropertyModel model, @DialogDismissalCause int dismissalCause) {
         if (mNativeDelegatePtr == null) return;
+
+        mBubbleManager = null;
+        mActiveModel = null;
 
         switch (dismissalCause) {
             case DialogDismissalCause.POSITIVE_BUTTON_CLICKED:
