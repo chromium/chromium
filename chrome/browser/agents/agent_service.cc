@@ -483,6 +483,7 @@ bool AgentService::SetConversations(
                                        replaced_task_ids);
     if (pane_manager_) {
       pane_manager_->PruneStaleConversations(extension_id);
+      pane_manager_->SyncActiveTaskProtection();
     }
 #endif  // !BUILDFLAG(IS_ANDROID)
     if (AgentPermissionsManager* manager =
@@ -580,6 +581,9 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
   SyncDoneTabSubscriptions();
 #if !BUILDFLAG(IS_ANDROID)
   SyncConversationTabGroup(extension_id, conversation_id);
+  if (pane_manager_) {
+    pane_manager_->SyncActiveTaskProtection();
+  }
 #endif  // !BUILDFLAG(IS_ANDROID)
   observers_.Notify(&Observer::OnAgentsChanged);
   return true;
@@ -647,6 +651,9 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
   if (tab_group_coordinator_) {
     tab_group_coordinator_->ClearConversationState(extension_id,
                                                    conversation_id);
+  }
+  if (pane_manager_) {
+    pane_manager_->SyncActiveTaskProtection();
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
   if (AgentPermissionsManager* manager = GetPermissionsManager(extension_id)) {
@@ -999,6 +1006,7 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
     for (const Agent& agent : agents_) {
       pane_manager_->PruneStaleConversations(agent.extension_id);
     }
+    pane_manager_->SyncActiveTaskProtection();
   }
   if (tab_group_coordinator_) {
     tab_group_coordinator_->ClearAllState();

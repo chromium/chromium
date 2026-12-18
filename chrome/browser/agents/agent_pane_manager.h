@@ -403,6 +403,10 @@ class AgentPaneManager : public ProfileObserver {
   // without closing the user's open web tab.
   void RemovePanesForAgent(const extensions::ExtensionId& agent_id);
 
+  // Synchronizes background timer-throttling protection for all panes against
+  // current active-task state.
+  void SyncActiveTaskProtection();
+
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
@@ -572,6 +576,14 @@ class AgentPaneManager : public ProfileObserver {
 
   // Clears `entry`'s `hosted_tab` handle and hosted-tab subscriptions.
   void ClearHostedTab(PaneEntry& entry);
+
+  // Returns true if `entry` is linked to a `conversation_id` with an active
+  // task on its owning agent.
+  bool HasActiveTask(const PaneEntry& entry) const;
+
+  // Acquires or releases `entry.active_task_keep_alive` to match
+  // `HasActiveTask(entry)`.
+  void UpdateActiveTaskKeepAlive(PaneEntry& entry);
 
   // Shared close/untrack helper used by `ClosePane()`,
   // `ClosePaneFromUserAction()`, and `RemovePanesForAgent()`.

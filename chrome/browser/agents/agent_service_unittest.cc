@@ -2961,6 +2961,35 @@ TEST_F(AgentServiceTest,
   service->SetAgentsForTesting({});
   EXPECT_TRUE(pane_manager->GetPanes(PaneFilter()).empty());
 }
+
+TEST_F(AgentServiceTest, StartAndStopTaskSyncPaneCaptureProtection) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"conv-1"});
+  AgentPaneManager* pane_manager = service->GetPaneManager();
+  ASSERT_NE(nullptr, pane_manager);
+
+  CreatePaneOptions opts;
+  opts.url = GURL("chrome-extension://" + id + "/panel.html");
+  opts.mode = AgentPaneMode::kHidden;
+  opts.conversation_id = "conv-1";
+  auto pane = pane_manager->CreatePane(id, std::move(opts));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  content::WebContents* wc = pane_manager->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, wc);
+  EXPECT_FALSE(wc->IsBeingCaptured());
+
+  ASSERT_TRUE(service->StartTask(id, "conv-1", MakeSampleTask()));
+  EXPECT_TRUE(wc->IsBeingCaptured());
+
+  ASSERT_TRUE(service->StopTask(id, "conv-1"));
+  EXPECT_FALSE(wc->IsBeingCaptured());
+
+  // Destroy the pane's WebContents while `rvh_test_enabler` is still alive.
+  ASSERT_TRUE(pane_manager->ClosePane(id, pane->pane_id).has_value());
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace

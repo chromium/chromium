@@ -18,6 +18,7 @@
 #include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/notreached.h"
@@ -52,6 +53,7 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/origin.h"
 
 namespace agents {
@@ -345,10 +347,12 @@ struct AgentPaneManager::PaneEntry {
 
   // Non-null while `AgentPaneManager` owns the `WebContents` (`kCobrowse` or
   // `kHidden`). Null in `kTab` and `kPip` modes, where `TabStripModel` owns
-  // it.
+  // it. Declared before `web_contents`, `active_task_keep_alive`, and
+  // `web_contents_observer` so `owned_web_contents` is destroyed last.
   std::unique_ptr<content::WebContents> owned_web_contents;
   // Raw pointer to the pane's live `WebContents`.
   raw_ptr<content::WebContents> web_contents = nullptr;
+  base::ScopedClosureRunner active_task_keep_alive;
   std::unique_ptr<PaneWebContentsObserver> web_contents_observer;
 
   base::flat_map<tabs::TabHandle, base::CallbackListSubscription>
@@ -401,6 +405,7 @@ void AgentPaneManager::ClearAllPanes() {
     ClearCobrowseWindow(*entry);
     entry->bound_tab_subscriptions.clear();
     ClearHostedTab(*entry);
+    entry->active_task_keep_alive.RunAndReset();
     entry->web_contents_observer.reset();
     if (entry->owned_web_contents) {
       DetachFromHost(cobrowse_window, entry->web_contents);
@@ -547,6 +552,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePane(
 
   entry->web_contents_observer = std::make_unique<PaneWebContentsObserver>(
       *this, pane_id, raw_web_contents);
+  UpdateActiveTaskKeepAlive(*entry);
   AgentPaneInfo info = BuildPaneInfo(*entry);
   web_contents_to_pane_id_.emplace(raw_web_contents, pane_id);
   panes_.emplace(pane_id, std::move(entry));
@@ -641,6 +647,7 @@ base::expected<AgentPaneInfo, std::string> AgentPaneManager::CreatePaneFromTab(
   InstallBoundTabs(*entry, validated_target_tabs);
   MaybeAuthorizeTargetTabs(*entry, validated_target_tabs, gesture_active_tabs);
   affected_windows.insert(target_window);
+  UpdateActiveTaskKeepAlive(*entry);
 
   AgentPaneInfo info = BuildPaneInfo(*entry);
   web_contents_to_pane_id_.emplace(entry->web_contents, pane_id);
@@ -1011,6 +1018,7 @@ AgentPaneManager::SetPaneConversation(
   }
 
   entry.conversation_id = std::move(conversation_id);
+  UpdateActiveTaskKeepAlive(entry);
   SyncHost(entry.cobrowse_window);
 
   AgentPaneInfo info = BuildPaneInfo(entry);
@@ -1042,6 +1050,7 @@ void AgentPaneManager::PruneStaleConversations(
   updated_panes.reserve(stale_entries.size());
   for (PaneEntry* entry : stale_entries) {
     entry->conversation_id.reset();
+    UpdateActiveTaskKeepAlive(*entry);
     if (entry->cobrowse_window) {
       affected_windows.insert(entry->cobrowse_window);
     }
@@ -1244,6 +1253,13 @@ void AgentPaneManager::AddObserver(Observer* observer) {
 void AgentPaneManager::RemoveObserver(Observer* observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   observers_.RemoveObserver(observer);
+}
+
+void AgentPaneManager::SyncActiveTaskProtection() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  for (auto& [pane_id, entry] : panes_) {
+    UpdateActiveTaskKeepAlive(*entry);
+  }
 }
 
 // static
@@ -1726,6 +1742,33 @@ void AgentPaneManager::ClearHostedTab(PaneEntry& entry) {
   entry.hosted_tab_will_discard_subscription = {};
 }
 
+bool AgentPaneManager::HasActiveTask(const PaneEntry& entry) const {
+  if (!entry.conversation_id.has_value()) {
+    return false;
+  }
+  const Agent* agent = agent_lookup_.Run(entry.agent_id);
+  if (!agent) {
+    return false;
+  }
+  for (const Agent::Conversation& conversation : agent->conversations) {
+    if (conversation.id == *entry.conversation_id) {
+      return conversation.active_task.has_value();
+    }
+  }
+  return false;
+}
+
+void AgentPaneManager::UpdateActiveTaskKeepAlive(PaneEntry& entry) {
+  const bool should_protect = entry.web_contents && HasActiveTask(entry);
+  if (should_protect && !entry.active_task_keep_alive) {
+    entry.active_task_keep_alive = entry.web_contents->IncrementCapturerCount(
+        gfx::Size(), /*stay_hidden=*/true, /*stay_awake=*/false,
+        /*is_activity=*/true);
+  } else if (!should_protect && entry.active_task_keep_alive) {
+    entry.active_task_keep_alive.RunAndReset();
+  }
+}
+
 bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
                                          AgentPaneChangeReason reason,
                                          bool close_hosted_tab) {
@@ -1757,6 +1800,7 @@ bool AgentPaneManager::ClosePaneInternal(std::string_view pane_id,
   ClearBoundTabs(*entry);
   ClearCobrowseWindow(*entry);
   ClearHostedTab(*entry);
+  entry->active_task_keep_alive.RunAndReset();
   entry->web_contents_observer.reset();
   web_contents_to_pane_id_.erase(entry->web_contents);
 
@@ -1874,10 +1918,12 @@ void AgentPaneManager::OnHostedTabWillDiscardContents(
   CHECK(it != panes_.end());
   PaneEntry& entry = *it->second;
   CHECK_EQ(entry.web_contents, old_contents);
+  entry.active_task_keep_alive.RunAndReset();
   web_contents_to_pane_id_.erase(old_contents);
   entry.web_contents = new_contents;
   web_contents_to_pane_id_[new_contents] = entry.pane_id;
   entry.web_contents_observer->Reobserve(new_contents);
+  UpdateActiveTaskKeepAlive(entry);
 }
 
 void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
@@ -1892,6 +1938,7 @@ void AgentPaneManager::OnHostedTabClosed(const std::string& pane_id) {
   const AgentPaneMode previous_mode = entry->mode;
   const GURL last_url = ResolveLiveUrl(entry->web_contents, entry->initial_url);
   ClearHostedTab(*entry);
+  entry->active_task_keep_alive.RunAndReset();
   entry->web_contents_observer.reset();
   web_contents_to_pane_id_.erase(entry->web_contents);
   entry->web_contents = nullptr;

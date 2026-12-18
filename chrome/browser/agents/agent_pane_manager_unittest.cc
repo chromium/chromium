@@ -4,7 +4,9 @@
 
 #include "chrome/browser/agents/agent_pane_manager.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -336,6 +338,29 @@ class AgentPaneManagerTest : public testing::Test {
       Agent::Conversation conversation;
       conversation.id = std::move(conversation_id);
       it->second.conversations.push_back(std::move(conversation));
+    }
+  }
+
+  void SetConversationTaskActive(const extensions::ExtensionId& id,
+                                 const std::string& conv_id,
+                                 bool active) {
+    auto it = agents_.find(id);
+    ASSERT_NE(it, agents_.end());
+    Agent& agent = it->second;
+    auto conv_it = std::ranges::find(agent.conversations, conv_id,
+                                     &Agent::Conversation::id);
+    if (conv_it == agent.conversations.end()) {
+      Agent::Conversation conv;
+      conv.id = conv_id;
+      agent.conversations.push_back(std::move(conv));
+      conv_it = std::prev(agent.conversations.end());
+    }
+    if (active) {
+      Agent::Conversation::Task task;
+      task.title = u"Active task";
+      conv_it->active_task = std::move(task);
+    } else {
+      conv_it->active_task.reset();
     }
   }
 
@@ -2431,5 +2456,44 @@ TEST_F(AgentPaneManagerTest, ShowAsPipFromUserActionEmitsUserActionReason) {
   EXPECT_EQ(AgentPaneMode::kPip, observer().changes[0].new_mode);
   EXPECT_EQ(AgentPaneChangeReason::kUserAction, observer().changes[0].reason);
 }
+
+TEST_F(AgentPaneManagerTest, ActiveTaskProtectsPaneFromFreezingAndEviction) {
+  SetAgentConversations(kAgentA, {"conv-1", "conv-2"});
+  CreatePaneOptions opts;
+  opts.url = GURL("https://agent-a.example/chat");
+  opts.mode = AgentPaneMode::kHidden;
+  opts.conversation_id = "conv-1";
+  auto pane = manager()->CreatePane(kAgentA, std::move(opts));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  content::WebContents* wc = manager()->GetWebContents(pane->pane_id);
+  ASSERT_NE(nullptr, wc);
+  wc->WasHidden();
+  EXPECT_FALSE(wc->IsBeingCaptured());
+  EXPECT_EQ(content::Visibility::HIDDEN, wc->GetVisibility());
+
+  // Starting an active task on the linked conversation acquires a hidden
+  // capturer handle (`stay_hidden=true, stay_awake=false`).
+  SetConversationTaskActive(kAgentA, "conv-1", /*active=*/true);
+  manager()->SyncActiveTaskProtection();
+  EXPECT_TRUE(wc->IsBeingCaptured());
+  EXPECT_EQ(content::Visibility::HIDDEN, wc->GetVisibility());
+
+  // Reassigning the pane to an idle conversation releases the capturer handle;
+  // reassigning back to the active conversation re-acquires it.
+  ASSERT_TRUE(manager()
+                  ->SetPaneConversation(kAgentA, pane->pane_id, "conv-2")
+                  .has_value());
+  EXPECT_FALSE(wc->IsBeingCaptured());
+  ASSERT_TRUE(manager()
+                  ->SetPaneConversation(kAgentA, pane->pane_id, "conv-1")
+                  .has_value());
+  EXPECT_TRUE(wc->IsBeingCaptured());
+
+  // Stopping the task releases the capturer handle.
+  SetConversationTaskActive(kAgentA, "conv-1", /*active=*/false);
+  manager()->SyncActiveTaskProtection();
+  EXPECT_FALSE(wc->IsBeingCaptured());
+}
+
 }  // namespace
 }  // namespace agents
