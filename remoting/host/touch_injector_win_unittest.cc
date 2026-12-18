@@ -82,15 +82,14 @@ MATCHER_P(EqualsPointerTouchInfoFlag, id_to_flag_map, "") {
 
 class TouchInjectorWinDelegateMock : public TouchInjectorWinDelegate {
  public:
-  TouchInjectorWinDelegateMock()
-      : TouchInjectorWinDelegate(nullptr, nullptr, nullptr) {}
-  ~TouchInjectorWinDelegateMock() override {}
+  TouchInjectorWinDelegateMock() = default;
+  ~TouchInjectorWinDelegateMock() override = default;
 
   MOCK_METHOD(BOOL,
               InitializeTouchInjection,
               (UINT32 max_count, DWORD dw_mode),
               (override));
-  MOCK_METHOD(DWORD,
+  MOCK_METHOD(BOOL,
               InjectTouchInput,
               (UINT32 count, const POINTER_TOUCH_INFO* contacts),
               (override));
@@ -532,20 +531,20 @@ TEST_F(TouchInjectorWinTest, InjectKeepAliveMoves) {
   id_to_flags[1u] = kStartFlag;
   EXPECT_CALL(*delegate_mock,
               InjectTouchInput(2, EqualsPointerTouchInfoFlag(id_to_flags)))
-      .WillOnce(Return(2));
+      .WillOnce(Return(1));
 
   id_to_flags[0u] = kMoveFlag;
   id_to_flags[1u] = kMoveFlag;
   EXPECT_CALL(*delegate_mock,
               InjectTouchInput(2, EqualsPointerTouchInfoFlag(id_to_flags)))
       .Times(2)
-      .WillRepeatedly(Return(2));
+      .WillRepeatedly(Return(1));
 
   id_to_flags[0u] = kEndFlag;
   id_to_flags[1u] = kEndFlag;
   EXPECT_CALL(*delegate_mock,
               InjectTouchInput(2, EqualsPointerTouchInfoFlag(id_to_flags)))
-      .WillOnce(Return(2));
+      .WillOnce(Return(1));
 
   injector_.SetInjectorDelegateForTest(std::move(delegate_mock));
   EXPECT_TRUE(injector_.Init());
@@ -584,20 +583,20 @@ TEST_F(TouchInjectorWinTest,
   id_to_flags[1u] = kStartFlag;
   EXPECT_CALL(*delegate_mock,
               InjectTouchInput(2, EqualsPointerTouchInfoFlag(id_to_flags)))
-      .WillOnce(Return(2));
+      .WillOnce(Return(1));
 
   id_to_flags[0u] = kMoveFlag;
   id_to_flags[1u] = kMoveFlag;
   EXPECT_CALL(*delegate_mock,
               InjectTouchInput(2, EqualsPointerTouchInfoFlag(id_to_flags)))
       .Times(2)
-      .WillRepeatedly(Return(2));
+      .WillRepeatedly(Return(1));
 
   id_to_flags[0u] = kEndFlag;
   id_to_flags[1u] = kEndFlag;
   EXPECT_CALL(*delegate_mock,
               InjectTouchInput(2, EqualsPointerTouchInfoFlag(id_to_flags)))
-      .WillOnce(Return(2));
+      .WillOnce(Return(1));
 
   injector_.SetInjectorDelegateForTest(std::move(delegate_mock));
   EXPECT_TRUE(injector_.Init());

@@ -11,10 +11,7 @@
 
 #include <iostream>
 
-#include "base/files/file_path.h"
 #include "base/logging.h"
-#include "base/native_library.h"
-#include "base/scoped_native_library.h"
 #include "base/strings/string_util.h"
 #include "remoting/host/base/host_exit_codes.h"
 #include "remoting/host/base/switches.h"
@@ -26,32 +23,11 @@ namespace {
 
 constexpr char k3dDisplayModeEnabled[] = "3D-Display-Mode";
 
-typedef HRESULT(WINAPI* CreateDXGIFactory2Function)(UINT Flags,
-                                                    REFIID riid,
-                                                    void** ppFactory);
-
 }  // namespace
 
 int Evaluate3dDisplayMode() {
-  // We can't directly reference CreateDXGIFactory2 is it does not exist on
-  // earlier Windows builds.  Therefore we need a LoadLibrary / GetProcAddress
-  // dance.
-  base::ScopedNativeLibrary library(base::FilePath(L"dxgi.dll"));
-  if (!library.is_valid()) {
-    PLOG(INFO) << "Failed to get DXGI library module.";
-    return kInitializationFailed;
-  }
-
-  CreateDXGIFactory2Function factory_func =
-      reinterpret_cast<CreateDXGIFactory2Function>(
-          library.GetFunctionPointer("CreateDXGIFactory2"));
-  if (!factory_func) {
-    PLOG(INFO) << "Failed to get CreateDXGIFactory2 function handle.";
-    return kInitializationFailed;
-  }
-
   Microsoft::WRL::ComPtr<IDXGIFactory2> factory;
-  HRESULT hr = factory_func(/*flags=*/0, IID_PPV_ARGS(&factory));
+  HRESULT hr = ::CreateDXGIFactory2(/*flags=*/0, IID_PPV_ARGS(&factory));
   if (hr != S_OK) {
     LOG(WARNING) << "CreateDXGIFactory2 failed: 0x" << std::hex << hr;
     return kInitializationFailed;

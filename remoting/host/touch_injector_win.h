@@ -13,7 +13,6 @@
 #include <memory>
 #include <vector>
 
-#include "base/scoped_native_library.h"
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
@@ -30,34 +29,16 @@ class TouchEvent;
 // The methods are virtual for mocking.
 class TouchInjectorWinDelegate {
  public:
+  TouchInjectorWinDelegate();
   TouchInjectorWinDelegate(const TouchInjectorWinDelegate&) = delete;
   TouchInjectorWinDelegate& operator=(const TouchInjectorWinDelegate&) = delete;
 
   virtual ~TouchInjectorWinDelegate();
 
-  // Determines whether Windows touch injection functions can be used.
-  // Returns a non-null TouchInjectorWinDelegate on success.
-  static std::unique_ptr<TouchInjectorWinDelegate> Create();
-
   // These match the functions in MSDN.
   virtual BOOL InitializeTouchInjection(UINT32 max_count, DWORD dw_mode);
-  virtual DWORD InjectTouchInput(UINT32 count,
-                                 const POINTER_TOUCH_INFO* contacts);
-
- protected:
-  // Ctor in protected scope for mocking.
-  // This object takes ownership of the |library|.
-  TouchInjectorWinDelegate(
-      base::NativeLibrary library,
-      BOOL(NTAPI* initialize_touch_injection_func)(UINT32, DWORD),
-      BOOL(NTAPI* inject_touch_input_func)(UINT32, const POINTER_TOUCH_INFO*));
-
- private:
-  base::ScopedNativeLibrary library_module_;
-
-  // Pointers to Windows touch injection functions.
-  BOOL(NTAPI* initialize_touch_injection_func_)(UINT32, DWORD);
-  BOOL(NTAPI* inject_touch_input_func_)(UINT32, const POINTER_TOUCH_INFO*);
+  virtual BOOL InjectTouchInput(UINT32 count,
+                                const POINTER_TOUCH_INFO* contacts);
 };
 
 // This class converts TouchEvent objects to POINTER_TOUCH_INFO so that it can
@@ -112,7 +93,7 @@ class TouchInjectorWin {
   // Windows doesn't see a touch point within ~1s, it will end the touch point.
   void OnKeepAlive();
 
-  // Set to null if touch injection is not available from the OS.
+  // Set to null if touch injection initialization failed.
   std::unique_ptr<TouchInjectorWinDelegate> delegate_;
 
   // TODO(rkuroiwa): crbug.com/470203

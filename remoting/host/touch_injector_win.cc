@@ -4,13 +4,14 @@
 
 #include "remoting/host/touch_injector_win.h"
 
+#include <windows.h>
+
+#include <memory>
 #include <string>
 #include <utility>
 
 #include "base/compiler_specific.h"
-#include "base/files/file_path.h"
 #include "base/logging.h"
-#include "base/native_library.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/time/time.h"
@@ -27,9 +28,6 @@ using protocol::TouchEventPoint;
 
 namespace {
 
-typedef BOOL(NTAPI* InitializeTouchInjectionFunction)(UINT32, DWORD);
-typedef BOOL(NTAPI* InjectTouchInputFunction)(UINT32,
-                                              const POINTER_TOUCH_INFO*);
 const uint32_t kMaxSimultaneousTouchCount = 10;
 
 // This is used to reinject all points that have not changed as "move"ed points,
@@ -108,53 +106,19 @@ void ConvertToPointerTouchInfo(const TouchEventPoint& touch_point,
 
 }  // namespace
 
-TouchInjectorWinDelegate::~TouchInjectorWinDelegate() {}
+TouchInjectorWinDelegate::TouchInjectorWinDelegate() = default;
 
-// static.
-std::unique_ptr<TouchInjectorWinDelegate> TouchInjectorWinDelegate::Create() {
-  base::ScopedNativeLibrary library(base::FilePath(L"User32.dll"));
-  if (!library.is_valid()) {
-    PLOG(INFO) << "Failed to get library module for touch injection functions.";
-    return nullptr;
-  }
-
-  InitializeTouchInjectionFunction init_func =
-      reinterpret_cast<InitializeTouchInjectionFunction>(
-          library.GetFunctionPointer("InitializeTouchInjection"));
-  if (!init_func) {
-    PLOG(INFO) << "Failed to get InitializeTouchInjection function handle.";
-    return nullptr;
-  }
-
-  InjectTouchInputFunction inject_touch_func =
-      reinterpret_cast<InjectTouchInputFunction>(
-          library.GetFunctionPointer("InjectTouchInput"));
-  if (!inject_touch_func) {
-    PLOG(INFO) << "Failed to get InjectTouchInput.";
-    return nullptr;
-  }
-
-  return std::unique_ptr<TouchInjectorWinDelegate>(new TouchInjectorWinDelegate(
-      library.release(), init_func, inject_touch_func));
-}
-
-TouchInjectorWinDelegate::TouchInjectorWinDelegate(
-    base::NativeLibrary library,
-    InitializeTouchInjectionFunction initialize_touch_injection_func,
-    InjectTouchInputFunction inject_touch_input_func)
-    : library_module_(library),
-      initialize_touch_injection_func_(initialize_touch_injection_func),
-      inject_touch_input_func_(inject_touch_input_func) {}
+TouchInjectorWinDelegate::~TouchInjectorWinDelegate() = default;
 
 BOOL TouchInjectorWinDelegate::InitializeTouchInjection(UINT32 max_count,
                                                         DWORD dw_mode) {
-  return initialize_touch_injection_func_(max_count, dw_mode);
+  return ::InitializeTouchInjection(max_count, dw_mode);
 }
 
-DWORD TouchInjectorWinDelegate::InjectTouchInput(
+BOOL TouchInjectorWinDelegate::InjectTouchInput(
     UINT32 count,
     const POINTER_TOUCH_INFO* contacts) {
-  return inject_touch_input_func_(count, contacts);
+  return ::InjectTouchInput(count, contacts);
 }
 
 TouchInjectorWin::TouchInjectorWin() = default;
@@ -165,19 +129,12 @@ TouchInjectorWin::~TouchInjectorWin() {
   }
 }
 
-// Note that TouchInjectorWinDelegate::Create() is not called in this method
-// so that a mock delegate can be injected in tests and set expectations on the
-// mock and return value of this method.
+// Note that `delegate_` is created lazily here so that tests can inject a mock
+// delegate and set expectations on it before calling Init().
 bool TouchInjectorWin::Init() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!delegate_) {
-    delegate_ = TouchInjectorWinDelegate::Create();
-  }
-
-  // If initializing the delegate failed above, then the platform likely doesn't
-  // support touch (or the libraries failed to load for some reason).
-  if (!delegate_) {
-    return false;
+    delegate_ = std::make_unique<TouchInjectorWinDelegate>();
   }
 
   if (!delegate_->InitializeTouchInjection(kMaxSimultaneousTouchCount,
@@ -199,9 +156,9 @@ void TouchInjectorWin::Deinitialize() {
   if (had_touches) {
     RecordRemoteTouchInjectionActivity(false);
   }
-  // Same reason as TouchInjectorWin::Init(). For injecting mock delegates for
-  // tests, a new delegate is created here.
-  delegate_ = TouchInjectorWinDelegate::Create();
+  // Reset `delegate_` so a fresh instance (or test mock) is used if Init() is
+  // called again.
+  delegate_.reset();
   last_injected_time_ = base::TimeTicks();
   keep_alive_timer_.Stop();
 }
