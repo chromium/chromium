@@ -21,6 +21,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
+#include "third_party/blink/public/common/widget/device_emulation_params.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom-blink.h"
 #include "third_party/blink/public/mojom/page/widget.mojom-shared.h"
 #include "third_party/blink/public/web/web_plugin_params.h"
@@ -799,6 +800,50 @@ TEST_F(WebFrameWidgetPluginHitTestTest, GetFrameSinkIdAtPointPlugin) {
   EXPECT_EQ(WebView().MainFrameViewWidget()->GetFrameSinkId(),
             frame_sink_id_outside);
   EXPECT_EQ(gfx::PointF(250.0f, 150.0f), point);
+}
+
+// Widget points arrive scaled by the device emulation scale; hit testing
+// must remove that scale to find the frame sink under the point.
+// crbug.com/358119252
+TEST_F(WebFrameWidgetPluginHitTestTest,
+       GetFrameSinkIdAtPointWithDeviceEmulationScale) {
+  WebView().GetPage()->GetSettings().SetPluginsEnabled(true);
+
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(
+      R"HTML(
+      <style>
+      html, body {
+        margin: 0px;
+        padding: 0px;
+      }
+      #plugin {
+        position: absolute;
+        left: 100px;
+        top: 100px;
+        width: 200px;
+        height: 100px;
+      }
+      </style>
+      <embed id='plugin' type='application/x-webkit-test-webplugin'></embed>
+      )HTML");
+
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+
+  DeviceEmulationParams params;
+  params.scale = 0.5f;
+  WebView().EnableDeviceEmulation(params);
+
+  // The widget point (60, 60) is (120, 120) in content coordinates, inside
+  // the plugin.
+  gfx::PointF point;
+  viz::FrameSinkId frame_sink_id =
+      WebView().MainFrameViewWidget()->GetFrameSinkIdAtPoint(
+          gfx::PointF(60.0f, 60.0f), &point);
+  EXPECT_EQ(plugin_frame_sink_id_, frame_sink_id);
+  EXPECT_EQ(gfx::PointF(20.0f, 20.0f), point);
 }
 
 #if BUILDFLAG(IS_ANDROID)

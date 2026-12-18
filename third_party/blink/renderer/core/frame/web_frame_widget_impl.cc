@@ -1055,8 +1055,13 @@ void WebFrameWidgetImpl::FrameSinkIdAt(const gfx::PointF& point,
 viz::FrameSinkId WebFrameWidgetImpl::GetFrameSinkIdAtPoint(
     const gfx::PointF& point_in_dips,
     gfx::PointF* local_point_in_dips) {
+  // `point_in_dips` is in the coordinate space of the widget, which device
+  // emulation scales relative to the root frame's content.
+  gfx::PointF scaled_point_in_dips = point_in_dips;
+  scaled_point_in_dips.Scale(
+      1 / GetPage()->GetChromeClient().InputEventsScaleForEmulation());
   HitTestResult result =
-      CoreHitTestResultAt(widget_base_->DIPsToBlinkSpace(point_in_dips));
+      CoreHitTestResultAt(widget_base_->DIPsToBlinkSpace(scaled_point_in_dips));
 
   Node* result_node = result.InnerNode();
   *local_point_in_dips = gfx::PointF(point_in_dips);
