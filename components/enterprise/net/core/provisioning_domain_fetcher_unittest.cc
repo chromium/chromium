@@ -6,8 +6,10 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
@@ -16,6 +18,7 @@
 #include "components/enterprise/browser/identifiers/profile_id_service.h"
 #include "components/enterprise/net/core/auth_scope_metadata.h"
 #include "components/enterprise/net/core/enterprise_network_auth_service.h"
+#include "components/enterprise/net/core/mock_enterprise_network_auth_service.h"
 #include "components/enterprise/net/core/scoped_extra_allowed_domains_for_testing.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
@@ -28,7 +31,9 @@
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace enterprise_net {
 
@@ -87,6 +92,99 @@ class ProvisioningDomainFetcherTest : public testing::Test {
         account_info.GetAccountId(), account_info.GetEmail(),
         account_info.GetGaiaId(), "managed.com", "Full Name", "Given Name",
         "en-US", "picture_url");
+  }
+
+  ProvisioningDomainConfig MakeBearerTokenPolicy() {
+    ProvisioningDomainConfig policy;
+    policy.pvd_id = kTestDomain;
+    policy.auth_config = ProxyAuthConfig{AuthType::kProfileBearerToken,
+                                         AuthScope::kCloudSecureGateway};
+    return policy;
+  }
+
+  void AllowEmptyExtraHeaders(
+      testing::StrictMock<MockEnterpriseNetworkAuthService>&
+          mock_auth_service) {
+    EXPECT_CALL(mock_auth_service, ResolveExtraHeaders(testing::_))
+        .WillRepeatedly(testing::Return(net::HttpRequestHeaders()));
+  }
+
+  void ExpectTokenInvalidationAndRetry(
+      testing::StrictMock<MockEnterpriseNetworkAuthService>& mock_auth_service,
+      const std::string& initial_token,
+      AccessTokenResult retry_result) {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_auth_service,
+                FetchAccessToken(AuthScope::kCloudSecureGateway, GURL(kTestUrl),
+                                 testing::_))
+        .WillOnce([initial_token](
+                      AuthScope, const GURL&,
+                      EnterpriseNetworkAuthService::AccessTokenCallback cb) {
+          std::move(cb).Run(initial_token);
+        });
+    EXPECT_CALL(mock_auth_service,
+                InvalidateAccessToken(AuthScope::kCloudSecureGateway,
+                                      testing::Eq(initial_token)));
+    EXPECT_CALL(mock_auth_service,
+                FetchAccessToken(AuthScope::kCloudSecureGateway, GURL(kTestUrl),
+                                 testing::_))
+        .WillOnce([retry_result = std::move(retry_result)](
+                      AuthScope, const GURL&,
+                      EnterpriseNetworkAuthService::AccessTokenCallback cb) {
+          std::move(cb).Run(retry_result);
+        });
+  }
+
+  std::string GetPendingAuthorizationHeader() {
+    return test_url_loader_factory_.GetPendingRequest(0)
+        ->request.headers.GetHeader(net::HttpRequestHeaders::kAuthorization)
+        .value_or("");
+  }
+
+  void RespondToPendingRequest(std::string_view body,
+                               net::HttpStatusCode status) {
+    ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+    ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+        kTestUrl, std::string(body), status));
+  }
+
+  // Runs a full HTTP 401 -> invalidate -> retry sequence on `fetcher`.
+  // When `retry_http_response` is provided, verifies the retry request carries
+  // the refreshed bearer token and simulates that response; otherwise expects
+  // the fetch to complete before issuing a second HTTP request.
+  ProvisioningDomainFetchResult RunUnauthorizedRetry(
+      ProvisioningDomainFetcher& fetcher,
+      testing::StrictMock<MockEnterpriseNetworkAuthService>& mock_auth_service,
+      const std::string& initial_token,
+      AccessTokenResult retry_token,
+      std::optional<std::pair<net::HttpStatusCode, std::string>>
+          retry_http_response = std::nullopt) {
+    const std::optional<std::string> expected_retry_token =
+        retry_token.has_value() ? std::make_optional(*retry_token)
+                                : std::nullopt;
+    AllowEmptyExtraHeaders(mock_auth_service);
+    ExpectTokenInvalidationAndRetry(mock_auth_service, initial_token,
+                                    std::move(retry_token));
+
+    base::test::TestFuture<ProvisioningDomainFetchResult> future;
+    fetcher.Start(future.GetCallback());
+    EXPECT_EQ("Bearer " + initial_token, GetPendingAuthorizationHeader());
+    RespondToPendingRequest("", net::HTTP_UNAUTHORIZED);
+
+    if (retry_http_response.has_value()) {
+      EXPECT_FALSE(future.IsReady());
+      if (expected_retry_token.has_value()) {
+        EXPECT_EQ("Bearer " + *expected_retry_token,
+                  GetPendingAuthorizationHeader());
+      }
+      RespondToPendingRequest(retry_http_response->second,
+                              retry_http_response->first);
+    }
+
+    EXPECT_TRUE(future.IsReady());
+    EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+    testing::Mock::VerifyAndClearExpectations(&mock_auth_service);
+    return future.Take();
   }
 
   // Synchronously executes fetch when no HTTP network call is expected (e.g.
@@ -564,6 +662,246 @@ TEST_F(ProvisioningDomainFetcherTest, FetchWithOAuth_InapplicableServer) {
             result.error().status);
   EXPECT_EQ(TokenFetchError::kInapplicableServer,
             result.error().token_fetch_error);
+}
+
+TEST_F(ProvisioningDomainFetcherTest,
+       Http401WithOAuthInvalidatesTokenAndRetriesOnceToSuccess) {
+  base::HistogramTester histogram_tester;
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  AllowEmptyExtraHeaders(mock_auth_service);
+  ExpectTokenInvalidationAndRetry(mock_auth_service, "stale_token",
+                                  "fresh_token");
+
+  ProvisioningDomainFetcher fetcher(MakeBearerTokenPolicy(), &mock_auth_service,
+                                    GetURLLoaderFactory());
+  base::test::TestFuture<ProvisioningDomainFetchResult> future;
+  fetcher.Start(future.GetCallback());
+  EXPECT_EQ("Bearer stale_token", GetPendingAuthorizationHeader());
+
+  // Server rejects the locally unexpired cached token with HTTP 401.
+  task_environment_.AdvanceClock(base::Milliseconds(40));
+  RespondToPendingRequest("", net::HTTP_UNAUTHORIZED);
+  EXPECT_FALSE(future.IsReady());
+
+  // Fetcher invalidates the stale token, mints a fresh one, and retries once.
+  EXPECT_EQ("Bearer fresh_token", GetPendingAuthorizationHeader());
+  task_environment_.AdvanceClock(base::Milliseconds(60));
+  RespondToPendingRequest(kValidPvdJson, net::HTTP_OK);
+
+  ASSERT_TRUE(future.IsReady());
+  const ProvisioningDomainFetchResult& result = future.Get();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(kTestDomain, result->pvd_id);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.FetchResult",
+      ProvisioningDomainFetchResultStatus::kSuccess, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kRecovered, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "Enterprise.ProvisioningDomain.FetchLatency.Success",
+      base::Milliseconds(100), 1);
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.ProvisioningDomain.FetchLatency.Failure", 0);
+}
+
+TEST_F(ProvisioningDomainFetcherTest,
+       Http401RepeatedAfterInvalidationFailsWithoutLoopingAndResetsOnComplete) {
+  base::HistogramTester histogram_tester;
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  ProvisioningDomainFetcher fetcher(MakeBearerTokenPolicy(), &mock_auth_service,
+                                    GetURLLoaderFactory());
+
+  // Retry request also gets HTTP 401 -> must fail without invalidating again.
+  ProvisioningDomainFetchResult first_result = RunUnauthorizedRetry(
+      fetcher, mock_auth_service, "stale_token_1", "fresh_token_1",
+      std::make_pair(net::HTTP_UNAUTHORIZED, std::string()));
+  ASSERT_FALSE(first_result.has_value());
+  EXPECT_EQ(ProvisioningDomainFetchResultStatus::kHttpError,
+            first_result.error().status);
+  EXPECT_EQ(net::HTTP_UNAUTHORIZED, first_result.error().response_code);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.FetchResult",
+      ProvisioningDomainFetchResultStatus::kHttpError, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kRejectedUnauthorized, 1);
+
+  // Starting the same fetcher again after `CompleteFetch()` must have a fresh
+  // 401 retry budget.
+  ProvisioningDomainFetchResult second_result = RunUnauthorizedRetry(
+      fetcher, mock_auth_service, "stale_token_2", "fresh_token_2",
+      std::make_pair(net::HTTP_OK, std::string(kValidPvdJson)));
+  ASSERT_TRUE(second_result.has_value());
+  EXPECT_EQ(kTestDomain, second_result->pvd_id);
+  histogram_tester.ExpectBucketCount(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kRejectedUnauthorized, 1);
+  histogram_tester.ExpectBucketCount(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kRecovered, 1);
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome", 2);
+}
+
+TEST_F(
+    ProvisioningDomainFetcherTest,
+    Http401ReturningSameTokenAfterInvalidationFailsWithoutSecondHttpRequest) {
+  base::HistogramTester histogram_tester;
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  ProvisioningDomainFetcher fetcher(MakeBearerTokenPolicy(), &mock_auth_service,
+                                    GetURLLoaderFactory());
+
+  // Must fail immediately with the original 401 without issuing a 2nd HTTP GET.
+  ProvisioningDomainFetchResult result = RunUnauthorizedRetry(
+      fetcher, mock_auth_service, "stuck_token", "stuck_token");
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(ProvisioningDomainFetchResultStatus::kHttpError,
+            result.error().status);
+  EXPECT_EQ(net::HTTP_UNAUTHORIZED, result.error().response_code);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.FetchResult",
+      ProvisioningDomainFetchResultStatus::kHttpError, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kSameTokenReturned, 1);
+}
+
+TEST_F(ProvisioningDomainFetcherTest,
+       Http401WithoutOAuthDoesNotInvalidateAndFailsImmediately) {
+  base::HistogramTester histogram_tester;
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  AllowEmptyExtraHeaders(mock_auth_service);
+
+  ProvisioningDomainConfig policy;
+  policy.pvd_id = kTestDomain;
+  policy.auth_config = ProxyAuthConfig{AuthType::kNone, AuthScope::kNone};
+
+  ProvisioningDomainFetcher fetcher(policy, &mock_auth_service,
+                                    GetURLLoaderFactory());
+  base::test::TestFuture<ProvisioningDomainFetchResult> future;
+  fetcher.Start(future.GetCallback());
+  RespondToPendingRequest("", net::HTTP_UNAUTHORIZED);
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  const ProvisioningDomainFetchResult& result = future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(ProvisioningDomainFetchResultStatus::kHttpError,
+            result.error().status);
+  EXPECT_EQ(net::HTTP_UNAUTHORIZED, result.error().response_code);
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome", 0);
+}
+
+TEST_F(ProvisioningDomainFetcherTest,
+       CancelMid401RetryResetsStateForSubsequentStart) {
+  base::HistogramTester histogram_tester;
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  AllowEmptyExtraHeaders(mock_auth_service);
+
+  EnterpriseNetworkAuthService::AccessTokenCallback canceled_retry_token_cb;
+  {
+    testing::InSequence seq;
+    // First Start(): stale_token_1 -> 401 -> invalidate + pending token fetch.
+    EXPECT_CALL(mock_auth_service,
+                FetchAccessToken(AuthScope::kCloudSecureGateway, GURL(kTestUrl),
+                                 testing::_))
+        .WillOnce([](AuthScope, const GURL&,
+                     EnterpriseNetworkAuthService::AccessTokenCallback cb) {
+          std::move(cb).Run("stale_token_1");
+        });
+    EXPECT_CALL(
+        mock_auth_service,
+        InvalidateAccessToken(AuthScope::kCloudSecureGateway, "stale_token_1"));
+    EXPECT_CALL(mock_auth_service,
+                FetchAccessToken(AuthScope::kCloudSecureGateway, GURL(kTestUrl),
+                                 testing::_))
+        .WillOnce([&](AuthScope, const GURL&,
+                      EnterpriseNetworkAuthService::AccessTokenCallback cb) {
+          canceled_retry_token_cb = std::move(cb);
+        });
+  }
+
+  ProvisioningDomainFetcher fetcher(MakeBearerTokenPolicy(), &mock_auth_service,
+                                    GetURLLoaderFactory());
+  base::test::TestFuture<ProvisioningDomainFetchResult> first_future;
+  fetcher.Start(first_future.GetCallback());
+  RespondToPendingRequest("", net::HTTP_UNAUTHORIZED);
+  ASSERT_TRUE(canceled_retry_token_cb);
+
+  // Cancel mid-401-retry; stale callback completion must be ignored.
+  fetcher.Cancel();
+  EXPECT_FALSE(fetcher.is_fetching());
+  std::move(canceled_retry_token_cb).Run("late_token");
+  EXPECT_FALSE(first_future.IsReady());
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome", 0);
+  testing::Mock::VerifyAndClearExpectations(&mock_auth_service);
+
+  // Subsequent Start() must be able to invalidate and retry once on 401.
+  ProvisioningDomainFetchResult second_result = RunUnauthorizedRetry(
+      fetcher, mock_auth_service, "stale_token_2", "fresh_token_2",
+      std::make_pair(net::HTTP_OK, std::string(kValidPvdJson)));
+  ASSERT_TRUE(second_result.has_value());
+  EXPECT_EQ(kTestDomain, second_result->pvd_id);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kRecovered, 1);
+}
+
+TEST_F(ProvisioningDomainFetcherTest,
+       Http401RetryTokenFetchErrorReportsTokenError) {
+  base::HistogramTester histogram_tester;
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  ProvisioningDomainFetcher fetcher(MakeBearerTokenPolicy(), &mock_auth_service,
+                                    GetURLLoaderFactory());
+
+  ProvisioningDomainFetchResult result =
+      RunUnauthorizedRetry(fetcher, mock_auth_service, "stale_token",
+                           base::unexpected(TokenFetchError::kAuthError));
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(ProvisioningDomainFetchResultStatus::kTokenFetchError,
+            result.error().status);
+  EXPECT_EQ(TokenFetchError::kAuthError, result.error().token_fetch_error);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.FetchResult",
+      ProvisioningDomainFetchResultStatus::kTokenFetchError, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kTokenFetchFailed, 1);
+}
+
+TEST_F(ProvisioningDomainFetcherTest,
+       Http401RetryRecordsNon401HttpAndParseErrors) {
+  base::HistogramTester histogram_tester;
+  testing::StrictMock<MockEnterpriseNetworkAuthService> mock_auth_service;
+  ProvisioningDomainFetcher fetcher(MakeBearerTokenPolicy(), &mock_auth_service,
+                                    GetURLLoaderFactory());
+
+  // Retry fails with a non-401 HTTP status (403 Forbidden).
+  ProvisioningDomainFetchResult http_error_result = RunUnauthorizedRetry(
+      fetcher, mock_auth_service, "stale_token_1", "fresh_token_1",
+      std::make_pair(net::HTTP_FORBIDDEN, std::string()));
+  ASSERT_FALSE(http_error_result.has_value());
+  EXPECT_EQ(net::HTTP_FORBIDDEN, http_error_result.error().response_code);
+  histogram_tester.ExpectBucketCount(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kOtherHttpError, 1);
+
+  // Retry returns HTTP 200 with invalid JSON.
+  ProvisioningDomainFetchResult parse_error_result = RunUnauthorizedRetry(
+      fetcher, mock_auth_service, "stale_token_2", "fresh_token_2",
+      std::make_pair(net::HTTP_OK, std::string(kInvalidJson)));
+  ASSERT_FALSE(parse_error_result.has_value());
+  EXPECT_EQ(ProvisioningDomainFetchResultStatus::kParseError,
+            parse_error_result.error().status);
+  histogram_tester.ExpectBucketCount(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+      ProvisioningDomainUnauthorizedRetryOutcome::kParseError, 1);
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome", 2);
 }
 
 }  // namespace

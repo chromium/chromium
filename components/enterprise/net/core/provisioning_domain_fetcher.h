@@ -21,6 +21,8 @@
 #include "components/enterprise/net/core/types.h"
 #include "net/http/http_request_headers.h"
 
+class GURL;
+
 namespace network {
 class SharedURLLoaderFactory;
 }  // namespace network
@@ -40,6 +42,22 @@ enum class ProvisioningDomainFetchResultStatus {
   kMaxValue = kParseError,
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:EnterpriseProvisioningDomainFetchResult)
+
+// Outcome of the single token-invalidation retry triggered when an
+// OAuth-authenticated PvD fetch receives HTTP 401.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(EnterpriseProvisioningDomainUnauthorizedRetryOutcome)
+enum class ProvisioningDomainUnauthorizedRetryOutcome {
+  kRecovered = 0,
+  kRejectedUnauthorized = 1,
+  kSameTokenReturned = 2,
+  kTokenFetchFailed = 3,
+  kOtherHttpError = 4,
+  kParseError = 5,
+  kMaxValue = kParseError,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseProvisioningDomainUnauthorizedRetryOutcome)
 
 // Detailed error state returned when a Provisioning Domain configuration fetch
 // fails.
@@ -109,9 +127,23 @@ class ProvisioningDomainFetcher : public ProvisioningDomainClient::Delegate {
   }
 
  private:
+  // Builds `https://<pvd_id>/.well-known/pvd`, or an invalid GURL if
+  // `policy_config_.pvd_id` fails validation.
+  GURL GetPvdUrl() const;
+  // Returns true if `policy_config_` requires a profile OAuth bearer token.
+  bool UsesBearerToken() const;
+  // Requests an OAuth access token from `auth_service_` for `url`.
+  void RequestAccessToken(const GURL& url);
+  // Clears per-fetch HTTP 401 retry state and frees `last_access_token_`.
+  void ResetRetryState();
+  // Handles OAuth token acquisition results and dispatches the HTTP fetch.
   void OnAccessTokenFetched(AccessTokenResult access_token_result);
+  // Handles HTTP completion, triggering a single 401 token-refresh retry when
+  // eligible, or parsing the JSON payload on success.
   void OnHttpFetchComplete(ProvisioningDomainClientResult client_result);
-  void CompleteFetch(const ProvisioningDomainFetchResult& result);
+  // Records fetch metrics, clears retry state, and notifies queued callbacks.
+  void CompleteFetch(const ProvisioningDomainFetchResult& result,
+                     bool retry_returned_same_token = false);
 
   const ProvisioningDomainConfig policy_config_;
   const raw_ptr<EnterpriseNetworkAuthService> auth_service_;
@@ -120,6 +152,15 @@ class ProvisioningDomainFetcher : public ProvisioningDomainClient::Delegate {
 
   std::vector<FetchCompleteCallback> pending_callbacks_;
   std::optional<base::TimeTicks> fetch_start_time_;
+  // In-memory copy of the initial attempt's bearer token, needed to pass the
+  // exact token to `InvalidateAccessToken()` on HTTP 401 and detect if the
+  // cache hands back the identical token on retry. Never logged or persisted,
+  // and immediately released once the retry HTTP request starts or the fetch
+  // completes/cancels.
+  std::string last_access_token_;
+  // Original HTTP 401 error saved before the single token-invalidation retry.
+  // Non-empty iff a 401 retry has already been initiated for the active fetch.
+  std::optional<ProvisioningDomainFetchError> last_unauthorized_error_;
 
   base::WeakPtrFactory<ProvisioningDomainFetcher> weak_factory_{this};
 };

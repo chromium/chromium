@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -17,6 +18,7 @@
 #include "components/enterprise/net/core/utils.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
+#include "net/http/http_status_code.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "url/gurl.h"
 
@@ -25,6 +27,31 @@ namespace enterprise_net {
 namespace {
 
 constexpr char kWellKnownPvdPath[] = "/.well-known/pvd";
+
+ProvisioningDomainUnauthorizedRetryOutcome GetUnauthorizedRetryOutcome(
+    const ProvisioningDomainFetchResult& result,
+    bool retry_returned_same_token) {
+  if (retry_returned_same_token) {
+    return ProvisioningDomainUnauthorizedRetryOutcome::kSameTokenReturned;
+  }
+  if (result.has_value()) {
+    return ProvisioningDomainUnauthorizedRetryOutcome::kRecovered;
+  }
+  switch (result.error().status) {
+    case ProvisioningDomainFetchResultStatus::kTokenFetchError:
+      return ProvisioningDomainUnauthorizedRetryOutcome::kTokenFetchFailed;
+    case ProvisioningDomainFetchResultStatus::kHttpError:
+      return result.error().response_code == net::HTTP_UNAUTHORIZED
+                 ? ProvisioningDomainUnauthorizedRetryOutcome::
+                       kRejectedUnauthorized
+                 : ProvisioningDomainUnauthorizedRetryOutcome::kOtherHttpError;
+    case ProvisioningDomainFetchResultStatus::kParseError:
+      return ProvisioningDomainUnauthorizedRetryOutcome::kParseError;
+    case ProvisioningDomainFetchResultStatus::kSuccess:
+    case ProvisioningDomainFetchResultStatus::kInvalidUrl:
+      NOTREACHED();
+  }
+}
 
 }  // namespace
 
@@ -68,11 +95,7 @@ void ProvisioningDomainFetcher::Start(FetchCompleteCallback callback) {
 
   fetch_start_time_ = base::TimeTicks::Now();
 
-  GURL url;
-  if (IsValidProvisioningDomainId(policy_config_.pvd_id)) {
-    GURL base_url(base::StrCat({"https://", policy_config_.pvd_id}));
-    url = base_url.Resolve(kWellKnownPvdPath);
-  }
+  GURL url = GetPvdUrl();
   if (!url.is_valid()) {
     ProvisioningDomainFetchError error(
         ProvisioningDomainFetchResultStatus::kInvalidUrl);
@@ -83,12 +106,8 @@ void ProvisioningDomainFetcher::Start(FetchCompleteCallback callback) {
 
   // Unsupported `AuthType`s are not configurable by the policy, so we don't
   // need to handle it here.
-  if (policy_config_.auth_config.has_value() &&
-      policy_config_.auth_config->type == AuthType::kProfileBearerToken) {
-    auth_service_->FetchAccessToken(
-        policy_config_.auth_config->scope, url,
-        base::BindOnce(&ProvisioningDomainFetcher::OnAccessTokenFetched,
-                       weak_factory_.GetWeakPtr()));
+  if (UsesBearerToken()) {
+    RequestAccessToken(url);
     return;
   }
 
@@ -105,9 +124,36 @@ void ProvisioningDomainFetcher::Cancel() {
   weak_factory_.InvalidateWeakPtrs();
   pending_callbacks_.clear();
   fetch_start_time_.reset();
+  ResetRetryState();
   if (client_) {
     client_->Cancel();
   }
+}
+
+GURL ProvisioningDomainFetcher::GetPvdUrl() const {
+  if (!IsValidProvisioningDomainId(policy_config_.pvd_id)) {
+    return GURL();
+  }
+  return GURL(base::StrCat({"https://", policy_config_.pvd_id}))
+      .Resolve(kWellKnownPvdPath);
+}
+
+bool ProvisioningDomainFetcher::UsesBearerToken() const {
+  return policy_config_.auth_config.has_value() &&
+         policy_config_.auth_config->type == AuthType::kProfileBearerToken;
+}
+
+void ProvisioningDomainFetcher::RequestAccessToken(const GURL& url) {
+  CHECK(UsesBearerToken());
+  auth_service_->FetchAccessToken(
+      policy_config_.auth_config->scope, url,
+      base::BindOnce(&ProvisioningDomainFetcher::OnAccessTokenFetched,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void ProvisioningDomainFetcher::ResetRetryState() {
+  std::string().swap(last_access_token_);
+  last_unauthorized_error_.reset();
 }
 
 void ProvisioningDomainFetcher::OnAccessTokenFetched(
@@ -120,9 +166,25 @@ void ProvisioningDomainFetcher::OnAccessTokenFetched(
     return;
   }
 
-  GURL base_url(base::StrCat({"https://", policy_config_.pvd_id}));
-  GURL url = base_url.Resolve(kWellKnownPvdPath);
-  client_ = std::make_unique<ProvisioningDomainClient>(url, this,
+  if (last_unauthorized_error_.has_value()) {
+    if (*access_token_result == last_access_token_) {
+      // Underlying platform token caches (e.g. Android GMSCore's
+      // fire-and-forget async invalidation in crbug.com/40637583) may
+      // occasionally still return the old token on an immediate retry. Fail
+      // immediately with the original 401 instead of sending a duplicate
+      // request with the same rejected token.
+      CompleteFetch(base::unexpected(*last_unauthorized_error_),
+                    /*retry_returned_same_token=*/true);
+      return;
+    }
+    // The replacement token won't be invalidated again, so release the stale
+    // token immediately instead of retaining the fresh token.
+    std::string().swap(last_access_token_);
+  } else {
+    last_access_token_ = *access_token_result;
+  }
+
+  client_ = std::make_unique<ProvisioningDomainClient>(GetPvdUrl(), this,
                                                        url_loader_factory_);
   client_->Fetch(*access_token_result,
                  base::BindOnce(&ProvisioningDomainFetcher::OnHttpFetchComplete,
@@ -137,6 +199,22 @@ void ProvisioningDomainFetcher::OnHttpFetchComplete(
     error.net_error = client_result.error().net_error;
     if (client_result.error().response_code > 0) {
       error.response_code = client_result.error().response_code;
+    }
+    // Evict a rejected OAuth token and retry once per fetch.
+    //
+    // If the retry also receives HTTP 401, surface `kHttpError` without
+    // invalidating the replacement token: `ProxyProvisioningDomainManager`
+    // keeps 401 as bounded `kFailedTransient`, so leaving the fresh token
+    // cached avoids an extra mint once a transient gateway auth blip clears.
+    if (client_result.error().response_code == net::HTTP_UNAUTHORIZED &&
+        !last_unauthorized_error_.has_value() && !last_access_token_.empty() &&
+        UsesBearerToken()) {
+      last_unauthorized_error_ = std::move(error);
+      client_.reset();
+      auth_service_->InvalidateAccessToken(policy_config_.auth_config->scope,
+                                           last_access_token_);
+      RequestAccessToken(GetPvdUrl());
+      return;
     }
     CompleteFetch(base::unexpected(std::move(error)));
     return;
@@ -155,7 +233,8 @@ void ProvisioningDomainFetcher::OnHttpFetchComplete(
 }
 
 void ProvisioningDomainFetcher::CompleteFetch(
-    const ProvisioningDomainFetchResult& result) {
+    const ProvisioningDomainFetchResult& result,
+    bool retry_returned_same_token) {
   if (!result.has_value()) {
     CHECK_NE(result.error().status,
              ProvisioningDomainFetchResultStatus::kSuccess)
@@ -173,11 +252,18 @@ void ProvisioningDomainFetcher::CompleteFetch(
 
   base::UmaHistogramEnumeration("Enterprise.ProvisioningDomain.FetchResult",
                                 status);
+  if (last_unauthorized_error_.has_value()) {
+    base::UmaHistogramEnumeration(
+        "Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome",
+        GetUnauthorizedRetryOutcome(result, retry_returned_same_token));
+  }
   CHECK(fetch_start_time_.has_value());
   base::UmaHistogramMediumTimes(
       result.has_value() ? "Enterprise.ProvisioningDomain.FetchLatency.Success"
                          : "Enterprise.ProvisioningDomain.FetchLatency.Failure",
       base::TimeTicks::Now() - *std::exchange(fetch_start_time_, std::nullopt));
+
+  ResetRetryState();
 
   std::vector<FetchCompleteCallback> callbacks = std::move(pending_callbacks_);
   for (auto& cb : callbacks) {

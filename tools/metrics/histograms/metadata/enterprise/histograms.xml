@@ -5108,9 +5108,11 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the end-to-end latency of a Provisioning Domain (PvD) configuration
     fetch lifecycle (from token acquisition through HTTP download and JSON
-    parsing) that {Result}. Recorded once per fetch alongside
-    Enterprise.ProvisioningDomain.FetchResult; cancelled fetches are not
-    recorded.
+    parsing) that {Result}. When an OAuth-authenticated fetch receives HTTP 401
+    and retries once after invalidating the cached token, the recorded latency
+    spans both the initial attempt and the token-refresh retry. Recorded once
+    per fetch alongside Enterprise.ProvisioningDomain.FetchResult; cancelled
+    fetches are not recorded.
   </summary>
   <token key="Result">
     <variant name="Failure" summary="failed"/>
@@ -5135,6 +5137,20 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the event that triggered a Provisioning Domain configuration refresh
     attempt in ProxyProvisioningDomainManager.
+  </summary>
+</histogram>
+
+<histogram name="Enterprise.ProvisioningDomain.UnauthorizedRetryOutcome"
+    enum="EnterpriseProvisioningDomainUnauthorizedRetryOutcome"
+    expires_after="2027-11-01">
+  <owner>xzonghan@google.com</owner>
+  <owner>chrome-enterprise-networking-core@google.com</owner>
+  <summary>
+    Records the outcome of the single OAuth token-invalidation retry triggered
+    when an OAuth-authenticated Provisioning Domain (PvD) fetch receives HTTP
+    401. Recorded once per retried fetch when the retry completes alongside
+    Enterprise.ProvisioningDomain.FetchResult; non-retried fetches and cancelled
+    fetches are not recorded.
   </summary>
 </histogram>
 

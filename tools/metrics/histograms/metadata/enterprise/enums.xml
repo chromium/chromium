@@ -2910,6 +2910,19 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/enterprise/net/core/proxy_provisioning_domain_manager.h:EnterpriseProvisioningDomainRefreshTrigger) -->
 
+<!-- LINT.IfChange(EnterpriseProvisioningDomainUnauthorizedRetryOutcome) -->
+
+<enum name="EnterpriseProvisioningDomainUnauthorizedRetryOutcome">
+  <int value="0" label="Recovered"/>
+  <int value="1" label="Rejected with HTTP 401 again"/>
+  <int value="2" label="Same token returned after invalidation"/>
+  <int value="3" label="Token fetch failed"/>
+  <int value="4" label="Other HTTP or network error"/>
+  <int value="5" label="JSON parse error"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/enterprise/net/core/provisioning_domain_fetcher.h:EnterpriseProvisioningDomainUnauthorizedRetryOutcome) -->
+
 <!-- LINT.IfChange(EnterprisePublishedSkillsError) -->
 
 <enum name="EnterprisePublishedSkillsError">
