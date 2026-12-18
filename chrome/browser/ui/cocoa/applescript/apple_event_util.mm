@@ -13,8 +13,11 @@
 #include "base/strings/sys_string_conversions.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 namespace AppleScript {
 
@@ -122,6 +125,21 @@ bool IsJavaScriptEnabledForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M162);
   PrefService* prefs = profile->GetPrefs();
   return prefs->GetBoolean(prefs::kAllowJavascriptAppleEvents);
+}
+
+bool ValidateScriptURL(const GURL& url, Profile* profile) {
+  if (!url.is_valid()) {
+    SetError(Error::kInvalidURL);
+    return false;
+  }
+
+  if (url.SchemeIs(url::kJavaScriptScheme) &&
+      (!profile || !IsJavaScriptEnabledForProfile(profile))) {
+    SetError(Error::kJavaScriptUnsupported);
+    return false;
+  }
+
+  return true;
 }
 
 NSScriptCommand* GetCurrentScriptCommand() {

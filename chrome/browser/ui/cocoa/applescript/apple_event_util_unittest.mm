@@ -5,11 +5,15 @@
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 
 #include <CoreServices/CoreServices.h>
+#import <Foundation/Foundation.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/json/json_reader.h"
 #include "base/mac/scoped_aedesc.h"
@@ -17,8 +21,15 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/test/cocoa_test_helper.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/prefs/pref_service.h"
+#include "content/public/test/browser_task_environment.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "testing/gtest_mac.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -246,6 +257,101 @@ TEST_F(AppleEventUtilTest, ValueToAppleEventDescriptor) {
 
     EXPECT_EQ(typeBoolean, descriptor.descriptorType);
     EXPECT_EQ(b, descriptor.booleanValue);
+  }
+}
+
+TEST_F(AppleEventUtilTest, ValidateScriptURL) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+  PrefService* prefs = profile.GetPrefs();
+
+  struct ValidationResult {
+    bool valid;
+    NSInteger error_number;
+  };
+  auto run_validation = [](const GURL& url, Profile* target_profile) {
+    NSScriptCommand* command = [[NSScriptCommand alloc] init];
+    AppleScript::ScopedCurrentScriptCommand scoped_command(command);
+    bool valid = AppleScript::ValidateScriptURL(url, target_profile);
+    return ValidationResult{valid, command.scriptErrorNumber};
+  };
+
+  // Valid non-javascript: URLs succeed regardless of JS pref or null profile.
+  prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, false);
+  {
+    ValidationResult result =
+        run_validation(GURL("https://example.com/"), &profile);
+    EXPECT_TRUE(result.valid);
+    EXPECT_EQ(0, result.error_number);
+  }
+  {
+    ValidationResult result =
+        run_validation(GURL("https://example.com/"), nullptr);
+    EXPECT_TRUE(result.valid);
+    EXPECT_EQ(0, result.error_number);
+  }
+
+  prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, true);
+  {
+    ValidationResult result =
+        run_validation(GURL("https://example.com/"), &profile);
+    EXPECT_TRUE(result.valid);
+    EXPECT_EQ(0, result.error_number);
+  }
+
+  // Invalid URLs fail with Error::kInvalidURL.
+  {
+    ValidationResult result = run_validation(GURL(), &profile);
+    EXPECT_FALSE(result.valid);
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kInvalidURL),
+              result.error_number);
+  }
+  {
+    ValidationResult result = run_validation(GURL("not-a-valid-url"), &profile);
+    EXPECT_FALSE(result.valid);
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kInvalidURL),
+              result.error_number);
+  }
+  {
+    ValidationResult result = run_validation(GURL("not-a-valid-url"), nullptr);
+    EXPECT_FALSE(result.valid);
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kInvalidURL),
+              result.error_number);
+  }
+
+  // javascript: URLs are rejected when JS Apple Events are disabled.
+  prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, false);
+  {
+    ValidationResult result =
+        run_validation(GURL("javascript:alert('hi');"), &profile);
+    EXPECT_FALSE(result.valid);
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kJavaScriptUnsupported),
+              result.error_number);
+  }
+  {
+    ValidationResult result =
+        run_validation(GURL("JaVaScRiPt:alert('hi');"), &profile);
+    EXPECT_FALSE(result.valid);
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kJavaScriptUnsupported),
+              result.error_number);
+  }
+
+  // javascript: URLs with a null profile fail closed without crashing.
+  {
+    ValidationResult result =
+        run_validation(GURL("javascript:alert('hi');"), nullptr);
+    EXPECT_FALSE(result.valid);
+    EXPECT_EQ(std::to_underlying(AppleScript::Error::kJavaScriptUnsupported),
+              result.error_number);
+  }
+
+  // javascript: URLs are allowed when JS Apple Events are enabled.
+  prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, true);
+  {
+    ValidationResult result =
+        run_validation(GURL("javascript:alert('hi');"), &profile);
+    EXPECT_TRUE(result.valid);
+    EXPECT_EQ(0, result.error_number);
   }
 }
 

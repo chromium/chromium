@@ -11,6 +11,7 @@ namespace base {
 class Value;
 }
 
+class GURL;
 class Profile;
 
 namespace AppleScript {
@@ -21,6 +22,13 @@ NSAppleEventDescriptor* ValueToAppleEventDescriptor(const base::Value& value);
 
 // Returns true if Javascript in Apple Events is enabled for `profile`.
 bool IsJavaScriptEnabledForProfile(Profile* profile);
+
+// Validates `url` for use in AppleScript (e.g., tab navigation or bookmark
+// creation/modification). Sets the appropriate AppleScript error on the current
+// script command and returns false if `url` is invalid, or if `url` has the
+// `javascript:` scheme and JavaScript Apple Events are disabled for `profile`
+// (or `profile` is null).
+bool ValidateScriptURL(const GURL& url, Profile* profile);
 
 // Returns the currently executing script command. If an override is active (set
 // via ScopedCurrentScriptCommand) then that overriding command is returned,

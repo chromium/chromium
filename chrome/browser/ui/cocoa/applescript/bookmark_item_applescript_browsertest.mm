@@ -58,12 +58,14 @@ IN_PROC_BROWSER_TEST_F(BookmarkItemAppleScriptTest, GetAndSetJavascriptURL) {
 
   NSArray* bookmark_items = bookmark_bar_.bookmarkItems;
   BookmarkItemAppleScript* item1 = bookmark_items[0];
+  NSString* original_url = [item1.URL copy];
 
   NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
   ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
   item1.URL = @"javascript:alert('hi');";
   EXPECT_EQ(std::to_underlying(Error::kJavaScriptUnsupported),
             fake_script_command.scriptErrorNumber);
+  EXPECT_NSEQ(original_url, item1.URL);
 
   prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, true);
   item1.URL = @"javascript:alert('hi');";

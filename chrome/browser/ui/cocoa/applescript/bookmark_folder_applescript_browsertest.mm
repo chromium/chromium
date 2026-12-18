@@ -9,11 +9,16 @@
 #include <utility>
 
 #include "base/strings/sys_string_conversions.h"
+#include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/bookmark_applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/bookmark_item_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
+#include "chrome/common/pref_names.h"
+#include "components/bookmarks/browser/bookmark_model.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -194,6 +199,77 @@ IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest, GetAndSetTitle) {
   BookmarkFolderAppleScript* folder1 = bookmark_folders[0];
   folder1.title = @"Foo";
   EXPECT_NSEQ(@"Foo", folder1.title);
+}
+
+// Creating bookmark items with javascript: URLs must enforce
+// `kAllowJavascriptAppleEvents` before adding the node to BookmarkModel.
+IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest,
+                       InsertJavascriptBookmarkItem) {
+  PrefService* prefs = profile()->GetPrefs();
+  bookmarks::BookmarkModel* model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  ASSERT_TRUE(model);
+
+  prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, false);
+
+  // Inserting at end must fail with Error::kJavaScriptUnsupported without
+  // leaving a bookmark behind in BookmarkModel.
+  {
+    NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+
+    BookmarkItemAppleScript* item = [[BookmarkItemAppleScript alloc] init];
+    item.title = @"Evil";
+    item.URL = @"javascript:alert('hi');";
+    [bookmark_bar_ insertInBookmarkItems:item];
+
+    EXPECT_EQ(std::to_underlying(Error::kJavaScriptUnsupported),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(3U, bookmark_bar_.bookmarkItems.count);
+    EXPECT_EQ(nullptr, model->GetNodeByUuid(
+                           item.bookmarkGUID,
+                           bookmarks::BookmarkModel::NodeTypeForUuidLookup::
+                               kLocalOrSyncableNodes));
+  }
+
+  // Inserting at an explicit index must also reject javascript: URLs before
+  // adding to BookmarkModel.
+  {
+    NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+
+    BookmarkItemAppleScript* item = [[BookmarkItemAppleScript alloc] init];
+    item.title = @"EvilAtIndex";
+    item.URL = @"javascript:alert('hi');";
+    [bookmark_bar_ insertInBookmarkItems:item atIndex:1];
+
+    EXPECT_EQ(std::to_underlying(Error::kJavaScriptUnsupported),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(3U, bookmark_bar_.bookmarkItems.count);
+    EXPECT_EQ(nullptr, model->GetNodeByUuid(
+                           item.bookmarkGUID,
+                           bookmarks::BookmarkModel::NodeTypeForUuidLookup::
+                               kLocalOrSyncableNodes));
+  }
+
+  // When enabled, creating a javascript: bookmark succeeds.
+  prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, true);
+  {
+    NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+
+    BookmarkItemAppleScript* item = [[BookmarkItemAppleScript alloc] init];
+    item.title = @"Bookmarklet";
+    item.URL = @"javascript:alert('hi');";
+    [bookmark_bar_ insertInBookmarkItems:item];
+
+    EXPECT_EQ(0, fake_script_command.scriptErrorNumber);
+    ASSERT_EQ(4U, bookmark_bar_.bookmarkItems.count);
+    BookmarkItemAppleScript* added = bookmark_bar_.bookmarkItems[3];
+    EXPECT_NSEQ(@"Bookmarklet", added.title);
+    EXPECT_EQ(GURL("javascript:alert('hi');"),
+              GURL(base::SysNSStringToUTF8(added.URL)));
+  }
 }
 
 }  // namespace

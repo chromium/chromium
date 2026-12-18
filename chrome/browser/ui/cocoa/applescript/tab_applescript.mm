@@ -31,7 +31,6 @@
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
-#include "chrome/common/url_constants.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
@@ -221,15 +220,7 @@ std::optional<TabStripLocation> FindTabStripLocation(
   }
 
   GURL gurl(base::SysNSStringToUTF8(url));
-  if (!self.javaScriptEnabled && gurl.SchemeIs(url::kJavaScriptScheme)) {
-    AppleScript::SetError(AppleScript::Error::kJavaScriptUnsupported);
-    return;
-  }
-
-  // Check if the URL is valid; if not, then attempting to open it will trip
-  // a fatal check in navigation.
-  if (!gurl.is_valid()) {
-    AppleScript::SetError(AppleScript::Error::kInvalidURL);
+  if (!AppleScript::ValidateScriptURL(gurl, self.profile)) {
     return;
   }
 

@@ -4,13 +4,15 @@
 
 #import "chrome/browser/ui/cocoa/applescript/bookmark_item_applescript.h"
 
-#include "base/apple/foundation_util.h"
+#import <Foundation/Foundation.h>
+
 #include "base/strings/sys_string_conversions.h"
 #import "chrome/browser/app_controller_mac.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
-#import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #include "components/bookmarks/browser/bookmark_model.h"
-#import "components/bookmarks/common/bookmark_metrics.h"
+#include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/common/bookmark_metrics.h"
+#include "url/gurl.h"
 
 using bookmarks::BookmarkModel;
 using bookmarks::BookmarkNode;
@@ -58,15 +60,8 @@ using bookmarks::BookmarkNode;
   }
 
   GURL gurl(base::SysNSStringToUTF8(url));
-  if (!gurl.is_valid()) {
-    AppleScript::SetError(AppleScript::Error::kInvalidURL);
-    return;
-  }
-
-  if (!AppleScript::IsJavaScriptEnabledForProfile(
-          AppController.sharedController.lastProfile) &&
-      gurl.SchemeIs(url::kJavaScriptScheme)) {
-    AppleScript::SetError(AppleScript::Error::kJavaScriptUnsupported);
+  if (!AppleScript::ValidateScriptURL(
+          gurl, AppController.sharedController.lastProfile)) {
     return;
   }
 

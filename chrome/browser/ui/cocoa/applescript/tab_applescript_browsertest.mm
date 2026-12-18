@@ -1686,6 +1686,40 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Window) {
   CloseBrowserSynchronously(second_browser);
 }
 
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SetURLValidation) {
+  Profile* profile = browser()->GetProfile();
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  TabAppleScript* tab =
+      [[TabAppleScript alloc] initWithWebContents:web_contents];
+  PrefService* prefs = profile->GetPrefs();
+
+  {
+    NSScriptCommand* command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_command(command);
+    tab.URL = @"invalid-url.org";
+    EXPECT_EQ(std::to_underlying(Error::kInvalidURL),
+              command.scriptErrorNumber);
+  }
+
+  prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, false);
+  {
+    NSScriptCommand* command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_command(command);
+    tab.URL = @"javascript:void(0)";
+    EXPECT_EQ(std::to_underlying(Error::kJavaScriptUnsupported),
+              command.scriptErrorNumber);
+  }
+
+  prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, true);
+  {
+    NSScriptCommand* command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_command(command);
+    tab.URL = @"javascript:void(0)";
+    EXPECT_EQ(0, command.scriptErrorNumber);
+  }
+}
+
 }  // namespace
 
 }  // namespace AppleScript
