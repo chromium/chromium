@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/audio/audio_utilities.h"
 
+#include <array>
+
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace blink::audio_utilities {
@@ -21,11 +23,11 @@ TEST(AudioUtilitiesTest, RoundUpToMultiple) {
 TEST(AudioUtilitiesTest, HasConstantValues) {
   // Empty and single-element spans are always constant.
   EXPECT_TRUE(HasConstantValues({}));
-  const float single_value[] = {42.0f};
-  EXPECT_TRUE(HasConstantValues(single_value));
+  constexpr auto kSingleValue = std::to_array<float>({42.0f});
+  EXPECT_TRUE(HasConstantValues(kSingleValue));
 
   // Non-multiple-of-4 size exercising both SIMD and scalar tail paths.
-  float values[7] = {};
+  std::array<float, 7> values = {};
   EXPECT_TRUE(HasConstantValues(values));
   for (float& value : values) {
     value = 1.0f;
@@ -34,7 +36,7 @@ TEST(AudioUtilitiesTest, HasConstantValues) {
   }
 
   // Partial / unaligned subspan check.
-  float full_buffer[128] = {};
+  std::array<float, 128> full_buffer = {};
   for (float& v : base::span(full_buffer).first(10u)) {
     v = 3.0f;
   }

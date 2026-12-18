@@ -29,6 +29,7 @@
 #include "third_party/blink/renderer/platform/audio/audio_destination.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <utility>
 
@@ -221,8 +222,10 @@ int AudioDestination::Render(base::TimeDelta delay,
         // have both threads waiting on each other. There is, however, no
         // guarantee that the task runner will finish within the real-time
         // budget.
-        base::WaitableEvent* events[] = {&output_buffer_bypass_wait_event_,
-                                         &output_buffer_bypass_stop_event_};
+        auto events = std::to_array<base::WaitableEvent*>({
+            &output_buffer_bypass_wait_event_,
+            &output_buffer_bypass_stop_event_,
+        });
         size_t signaled_index = base::WaitableEvent::WaitMany(events);
         if (signaled_index == 1 ||
             current_session_id !=

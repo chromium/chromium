@@ -396,25 +396,26 @@ struct ThreadPriorityTestParam {
   const base::ThreadType expected_priority;
 };
 
-constexpr ThreadPriorityTestParam kThreadPriorityTestParams[] = {
-    // RT thread enabled by Finch.
-    {true, true, true, base::ThreadType::kRealtimeAudio},
+constexpr auto kThreadPriorityTestParams =
+    std::to_array<ThreadPriorityTestParam>({
+        // RT thread enabled by Finch.
+        {true, true, true, base::ThreadType::kRealtimeAudio},
 
-    // RT thread disabled by Finch.
-    {true, true, false, base::ThreadType::kDefault},
+        // RT thread disabled by Finch.
+        {true, true, false, base::ThreadType::kDefault},
 
-    // Non-main frame, RT thread enabled by Finch.
-    {true, false, true, base::ThreadType::kPresentation},
+        // Non-main frame, RT thread enabled by Finch.
+        {true, false, true, base::ThreadType::kPresentation},
 
-    // Non-main frame, RT thread disabled by Finch.
-    {true, false, false, base::ThreadType::kDefault},
+        // Non-main frame, RT thread disabled by Finch.
+        {true, false, false, base::ThreadType::kDefault},
 
-    // The OfflineAudioContext always uses a NORMAL priority thread.
-    {false, true, true, base::ThreadType::kDefault},
-    {false, true, false, base::ThreadType::kDefault},
-    {false, false, true, base::ThreadType::kDefault},
-    {false, false, false, base::ThreadType::kDefault},
-};
+        // The OfflineAudioContext always uses a NORMAL priority thread.
+        {false, true, true, base::ThreadType::kDefault},
+        {false, true, false, base::ThreadType::kDefault},
+        {false, false, true, base::ThreadType::kDefault},
+        {false, false, false, base::ThreadType::kDefault},
+    });
 
 class AudioWorkletThreadPriorityTest
     : public AudioWorkletThreadTest,

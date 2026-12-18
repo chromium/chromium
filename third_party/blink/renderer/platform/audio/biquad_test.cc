@@ -56,12 +56,12 @@ TEST(BiquadTailFrameTest, AllFiltersSweep) {
 TEST(BiquadTailFrameTest, ExtremeParametersAllFilters) {
   BiquadCoefficients biquad(128);
 
-  double extreme_params[] = {
-      -1000.0, -500.0, -100.0, 100.0,  500.0,  1000.0,
-      1e-300,  1e-150, 1e-100, 1e100,  1e150,  1e300};
+  constexpr auto kExtremeParams =
+      std::to_array<double>({-1000.0, -500.0, -100.0, 100.0, 500.0, 1000.0,
+                             1e-300, 1e-150, 1e-100, 1e100, 1e150, 1e300});
 
   for (double freq : {0.0001, 0.001, 0.1, 0.25, 0.49, 0.4999}) {
-    for (double param : extreme_params) {
+    for (double param : kExtremeParams) {
       biquad.SetLowpassParams(0, freq, param);
       EXPECT_FALSE(std::isnan(biquad.TailFrame(0, 30 * 48000)));
 

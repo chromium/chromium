@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/webaudio/audio_worklet_global_scope.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -1282,7 +1283,8 @@ TEST_F(AudioWorkletGlobalScopeTest, MalformedOptionsDeserializationError) {
   // Wire format version 9 (0xff, 0x09) predates the Blink trailer, so
   // CanDeserializeIn() passes; deserializing invalid tag 0xfe fails and sets
   // HasDeserializationError().
-  static constexpr uint8_t kInvalidWireData[] = {0xff, 0x09, 0xfe, 0x00};
+  static constexpr auto kInvalidWireData =
+      std::to_array<uint8_t>({0xff, 0x09, 0xfe, 0x00});
   scoped_refptr<SerializedScriptValue> options =
       SerializedScriptValue::Create(kInvalidWireData);
   ASSERT_TRUE(options->CanDeserializeIn(GetFrame().DomWindow()));

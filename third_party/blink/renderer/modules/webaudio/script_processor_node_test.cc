@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/webaudio/script_processor_node.h"
 
+#include <array>
 #include <memory>
 
 #include "base/synchronization/lock.h"
@@ -62,8 +63,9 @@ TEST(ScriptProcessorNodeTest, IncompatibleRenderQuantumSize) {
       page->GetFrame().DomWindow(), options, ASSERT_NO_EXCEPTION);
   ASSERT_EQ(context->renderQuantumSize(), 32768u);
 
-  const uint32_t test_sizes[] = {0, 256, 512, 1024, 2048, 4096, 8192, 16384};
-  for (uint32_t size : test_sizes) {
+  constexpr auto kTestSizes =
+      std::to_array<uint32_t>({0, 256, 512, 1024, 2048, 4096, 8192, 16384});
+  for (uint32_t size : kTestSizes) {
     DummyExceptionStateForTesting exception_state;
     ScriptProcessorNode* node =
         context->createScriptProcessor(size, 1, 1, exception_state);

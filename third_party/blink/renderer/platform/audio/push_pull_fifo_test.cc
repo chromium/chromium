@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/audio/push_pull_fifo.h"
 
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -188,187 +189,190 @@ TEST_P(PushPullFIFOFeatureTest, FeatureTests) {
   }
 }
 
-FIFOTestParam g_feature_test_params[] = {
-    // Test cases 0 ~ 3: Regular operation on various channel configuration.
-    //  - Mono, Stereo, Quad, 5.1.
-    //  - FIFO length and pull size are RQ-aligned.
-    {{512, 1, 128, {{"PUSH", 128}, {"PUSH", 128}, {"PULL", 256}}},
-     {256, 256, 0, 0, {{0, 0}}, {{0, 0}, {255, 255}}}},
+const auto g_feature_test_params = std::to_array<FIFOTestParam>(
+    {// Test cases 0 ~ 3: Regular operation on various channel configuration.
+     //  - Mono, Stereo, Quad, 5.1.
+     //  - FIFO length and pull size are RQ-aligned.
+     {{512, 1, 128, {{"PUSH", 128}, {"PUSH", 128}, {"PULL", 256}}},
+      {256, 256, 0, 0, {{0, 0}}, {{0, 0}, {255, 255}}}},
 
-    {{512, 2, 128, {{"PUSH", 128}, {"PUSH", 128}, {"PULL", 256}}},
-     {256, 256, 0, 0, {{0, 0}}, {{0, 0}, {255, 255}}}},
+     {{512, 2, 128, {{"PUSH", 128}, {"PUSH", 128}, {"PULL", 256}}},
+      {256, 256, 0, 0, {{0, 0}}, {{0, 0}, {255, 255}}}},
 
-    {{512, 4, 128, {{"PUSH", 128}, {"PUSH", 128}, {"PULL", 256}}},
-     {256, 256, 0, 0, {{0, 0}}, {{0, 0}, {255, 255}}}},
+     {{512, 4, 128, {{"PUSH", 128}, {"PUSH", 128}, {"PULL", 256}}},
+      {256, 256, 0, 0, {{0, 0}}, {{0, 0}, {255, 255}}}},
 
-    {{512, 6, 128, {{"PUSH", 128}, {"PUSH", 128}, {"PULL", 256}}},
-     {256, 256, 0, 0, {{0, 0}}, {{0, 0}, {255, 255}}}},
+     {{512, 6, 128, {{"PUSH", 128}, {"PUSH", 128}, {"PULL", 256}}},
+      {256, 256, 0, 0, {{0, 0}}, {{0, 0}, {255, 255}}}},
 
-    // Test case 4: Pull size less than or equal to 128.
-    {{128, 2, 128, {{"PUSH", 128}, {"PULL", 128}, {"PUSH", 128}, {"PULL", 64}}},
-     {64, 0, 0, 0, {{64, 192}, {0, 128}}, {{0, 128}, {63, 191}}}},
+     // Test case 4: Pull size less than or equal to 128.
+     {{128,
+       2,
+       128,
+       {{"PUSH", 128}, {"PULL", 128}, {"PUSH", 128}, {"PULL", 64}}},
+      {64, 0, 0, 0, {{64, 192}, {0, 128}}, {{0, 128}, {63, 191}}}},
 
-    // Test case 5: Unusual FIFO and Pull length.
-    //  - FIFO and pull length that are not aligned to render quantum.
-    //  - Check if the indexes are wrapping around correctly.
-    //  - Check if the output bus starts and ends with correct values.
-    {{997,
-      1,
-      128,
-      {
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 449},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 449},
-      }},
-     // - expectedIndexRead = 898, expectedIndexWrite = 27
-     // - overflowCount = 0, underflowCount = 0
-     // - FIFO samples (index, expectedValue) = (898, 898), (27, 27)
-     // - Output bus samples (index, expectedValue) = (0, 499), (448, 897)
-     {898, 27, 0, 0, {{898, 898}, {27, 27}}, {{0, 449}, {448, 897}}}},
+     // Test case 5: Unusual FIFO and Pull length.
+     //  - FIFO and pull length that are not aligned to render quantum.
+     //  - Check if the indexes are wrapping around correctly.
+     //  - Check if the output bus starts and ends with correct values.
+     {{997,
+       1,
+       128,
+       {
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 449},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 449},
+       }},
+      // - expectedIndexRead = 898, expectedIndexWrite = 27
+      // - overflowCount = 0, underflowCount = 0
+      // - FIFO samples (index, expectedValue) = (898, 898), (27, 27)
+      // - Output bus samples (index, expectedValue) = (0, 499), (448, 897)
+      {898, 27, 0, 0, {{898, 898}, {27, 27}}, {{0, 449}, {448, 897}}}},
 
-    // Test case 6: Overflow
-    //  - Check overflow counter.
-    //  - After the overflow occurs, the read index must be moved to the write
-    //    index. Thus pulled frames must not contain overwritten data.
-    {{512,
-      3,
-      128,
-      {
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 256},
-      }},
-     // - expectedIndexRead = 384, expectedIndexWrite = 128
-     // - overflowCount = 1, underflowCount = 0
-     // - FIFO samples (index, expectedValue) = (384, 384), (128, 128)
-     // - Output bus samples (index, expectedValue) = (0, 128), (255, 383)
-     {384, 128, 1, 0, {{384, 384}, {128, 128}}, {{0, 128}, {255, 383}}}},
+     // Test case 6: Overflow
+     //  - Check overflow counter.
+     //  - After the overflow occurs, the read index must be moved to the write
+     //    index. Thus pulled frames must not contain overwritten data.
+     {{512,
+       3,
+       128,
+       {
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 256},
+       }},
+      // - expectedIndexRead = 384, expectedIndexWrite = 128
+      // - overflowCount = 1, underflowCount = 0
+      // - FIFO samples (index, expectedValue) = (384, 384), (128, 128)
+      // - Output bus samples (index, expectedValue) = (0, 128), (255, 383)
+      {384, 128, 1, 0, {{384, 384}, {128, 128}}, {{0, 128}, {255, 383}}}},
 
-    // Test case 7: Overflow in unusual FIFO and pull length.
-    //  - Check overflow counter.
-    //  - After the overflow occurs, the read index must be moved to the write
-    //    index. Thus pulled frames must not contain overwritten data.
-    {{577,
-      5,
-      128,
-      {
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 227},
-      }},
-     // - expectedIndexRead = 290, expectedIndexWrite = 63
-     // - overflowCount = 1, underflowCount = 0
-     // - FIFO samples (index, expectedValue) = (63, 63), (290, 290)
-     // - Output bus samples (index, expectedValue) = (0, 63), (226, 289)
-     {290, 63, 1, 0, {{63, 63}, {290, 290}}, {{0, 63}, {226, 289}}}},
+     // Test case 7: Overflow in unusual FIFO and pull length.
+     //  - Check overflow counter.
+     //  - After the overflow occurs, the read index must be moved to the write
+     //    index. Thus pulled frames must not contain overwritten data.
+     {{577,
+       5,
+       128,
+       {
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 227},
+       }},
+      // - expectedIndexRead = 290, expectedIndexWrite = 63
+      // - overflowCount = 1, underflowCount = 0
+      // - FIFO samples (index, expectedValue) = (63, 63), (290, 290)
+      // - Output bus samples (index, expectedValue) = (0, 63), (226, 289)
+      {290, 63, 1, 0, {{63, 63}, {290, 290}}, {{0, 63}, {226, 289}}}},
 
-    // Test case 8: Underflow
-    //  - Check underflow counter.
-    //  - After the underflow occurs, the write index must be moved to the read
-    //    index. Frames pulled after FIFO underflows must be zeroed.
-    {{512,
-      7,
-      128,
-      {
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 384},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 384},
-      }},
-     // - expectedIndexRead = 128, expectedIndexWrite = 128
-     // - overflowCount = 0, underflowCount = 1
-     // - FIFO samples (index, expectedValue) = (128, 128)
-     // - Output bus samples (index, expectedValue) = (0, 384), (255, 639)
-     //                                               (256, 0), (383, 0)
-     {128,
-      128,
-      0,
-      1,
-      {{128, 128}},
-      {{0, 384}, {255, 639}, {256, 0}, {383, 0}}}},
+     // Test case 8: Underflow
+     //  - Check underflow counter.
+     //  - After the underflow occurs, the write index must be moved to the read
+     //    index. Frames pulled after FIFO underflows must be zeroed.
+     {{512,
+       7,
+       128,
+       {
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 384},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 384},
+       }},
+      // - expectedIndexRead = 128, expectedIndexWrite = 128
+      // - overflowCount = 0, underflowCount = 1
+      // - FIFO samples (index, expectedValue) = (128, 128)
+      // - Output bus samples (index, expectedValue) = (0, 384), (255, 639)
+      //                                               (256, 0), (383, 0)
+      {128,
+       128,
+       0,
+       1,
+       {{128, 128}},
+       {{0, 384}, {255, 639}, {256, 0}, {383, 0}}}},
 
-    // Test case 9: Underflow in unusual FIFO and pull length.
-    //  - Check underflow counter.
-    //  - After the underflow occurs, the write index must be moved to the read
-    //    index. Frames pulled after FIFO underflows must be zeroed.
-    {{523,
-      11,
-      128,
-      {
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 383},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 383},
-      }},
-     // - expectedIndexRead = 117, expectedIndexWrite = 117
-     // - overflowCount = 0, underflowCount = 1
-     // - FIFO samples (index, expectedValue) = (117, 117)
-     // - Output bus samples (index, expectedValue) = (0, 383), (256, 639)
-     //                                               (257, 0), (382, 0)
-     {117,
-      117,
-      0,
-      1,
-      {{117, 117}},
-      {{0, 383}, {256, 639}, {257, 0}, {382, 0}}}},
+     // Test case 9: Underflow in unusual FIFO and pull length.
+     //  - Check underflow counter.
+     //  - After the underflow occurs, the write index must be moved to the read
+     //    index. Frames pulled after FIFO underflows must be zeroed.
+     {{523,
+       11,
+       128,
+       {
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 383},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 383},
+       }},
+      // - expectedIndexRead = 117, expectedIndexWrite = 117
+      // - overflowCount = 0, underflowCount = 1
+      // - FIFO samples (index, expectedValue) = (117, 117)
+      // - Output bus samples (index, expectedValue) = (0, 383), (256, 639)
+      //                                               (257, 0), (382, 0)
+      {117,
+       117,
+       0,
+       1,
+       {{117, 117}},
+       {{0, 383}, {256, 639}, {257, 0}, {382, 0}}}},
 
-    // Test case 10: Multiple pull from an empty FIFO.
-    //  - Check underflow counter.
-    //  - After the underflow occurs, the write index must be moved to the read
-    //    index. Frames pulled after FIFO underflows must be zeroed.
-    {{1024,
-      11,
-      128,
-      {
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL", 440},
-          {"PULL", 440},
-          {"PULL", 440},
-          {"PULL", 440},
-          {"PULL", 440},
-      }},
-     // - expectedIndexRead = 117, expectedIndexWrite = 117
-     // - overflowCount = 0, underflowCount = 1
-     // - FIFO samples (index, expectedValue) = (117, 117)
-     // - Output bus samples (index, expectedValue) = (0, 383), (256, 639)
-     //                                               (257, 0), (382, 0)
-     {256, 256, 0, 5, {{256, 0}}, {{0, 0}, {439, 0}}}},
+     // Test case 10: Multiple pull from an empty FIFO.
+     //  - Check underflow counter.
+     //  - After the underflow occurs, the write index must be moved to the read
+     //    index. Frames pulled after FIFO underflows must be zeroed.
+     {{1024,
+       11,
+       128,
+       {
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL", 440},
+           {"PULL", 440},
+           {"PULL", 440},
+           {"PULL", 440},
+           {"PULL", 440},
+       }},
+      // - expectedIndexRead = 117, expectedIndexWrite = 117
+      // - overflowCount = 0, underflowCount = 1
+      // - FIFO samples (index, expectedValue) = (117, 117)
+      // - Output bus samples (index, expectedValue) = (0, 383), (256, 639)
+      //                                               (257, 0), (382, 0)
+      {256, 256, 0, 5, {{256, 0}}, {{0, 0}, {439, 0}}}},
 
-    // Test case 11: Multiple pull from an empty FIFO. (zero push)
-    {{1024,
-      11,
-      128,
-      {
-          {"PULL", 144},
-          {"PULL", 144},
-          {"PULL", 144},
-          {"PULL", 144},
-      }},
-     // - expectedIndexRead = 0, expectedIndexWrite = 0
-     // - overflowCount = 0, underflowCount = 4
-     // - FIFO samples (index, expectedValue) = (0, 0), (1023, 0)
-     // - Output bus samples (index, expectedValue) = (0, 0), (143, 0)
-     {0, 0, 0, 4, {{0, 0}, {1023, 0}}, {{0, 0}, {143, 0}}}}};
+     // Test case 11: Multiple pull from an empty FIFO. (zero push)
+     {{1024,
+       11,
+       128,
+       {
+           {"PULL", 144},
+           {"PULL", 144},
+           {"PULL", 144},
+           {"PULL", 144},
+       }},
+      // - expectedIndexRead = 0, expectedIndexWrite = 0
+      // - overflowCount = 0, underflowCount = 4
+      // - FIFO samples (index, expectedValue) = (0, 0), (1023, 0)
+      // - Output bus samples (index, expectedValue) = (0, 0), (143, 0)
+      {0, 0, 0, 4, {{0, 0}, {1023, 0}}, {{0, 0}, {143, 0}}}}});
 
 INSTANTIATE_TEST_SUITE_P(PushPullFIFOFeatureTest,
                          PushPullFIFOFeatureTest,
@@ -422,59 +426,59 @@ TEST_P(PushPullFIFOEarmarkFramesTest, FeatureTests) {
   EXPECT_EQ(expected_earmarked_frames, actual_earmarked_frames);
 }
 
-FIFOEarmarkTestParam g_earmark_test_params[] = {
-    // When there's no underrun, the earmark is equal to the callback size.
-    {{8192,
-      2,
-      128,
-      {{"PUSH", 128},
-       {"PUSH", 128},
-       {"PULL_EARMARK", 256},
-       {"PUSH", 128},
-       {"PUSH", 128},
-       {"PULL_EARMARK", 256}}},
-     256,
-     256},
-    // The first underrun increases the earmark by the callback size.
-    {{8192,
-      2,
-      128,
-      {
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL_EARMARK",
-           384},  // udnerrun; updating earmark and skipping pull.
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL_EARMARK", 384}  // OK
-      }},
-     384,
-     768},
-    // Simulating "bursty and irregular" callbacks.
-    {{8192,
-      2,
-      128,
-      {
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL_EARMARK", 480},  // OK
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL_EARMARK",
-           480},  // underrun; updating earmark and skipping pull.
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PUSH", 128},
-          {"PULL_EARMARK", 480},  // OK
-          {"PUSH", 128},
-          {"PULL_EARMARK",
-           480}  // underrun; updating earmark and skipping pull.
-      }},
-     480,
-     1440}};
+const auto g_earmark_test_params = std::to_array<FIFOEarmarkTestParam>(
+    {// When there's no underrun, the earmark is equal to the callback size.
+     {{8192,
+       2,
+       128,
+       {{"PUSH", 128},
+        {"PUSH", 128},
+        {"PULL_EARMARK", 256},
+        {"PUSH", 128},
+        {"PUSH", 128},
+        {"PULL_EARMARK", 256}}},
+      256,
+      256},
+     // The first underrun increases the earmark by the callback size.
+     {{8192,
+       2,
+       128,
+       {
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL_EARMARK",
+            384},  // udnerrun; updating earmark and skipping pull.
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL_EARMARK", 384}  // OK
+       }},
+      384,
+      768},
+     // Simulating "bursty and irregular" callbacks.
+     {{8192,
+       2,
+       128,
+       {
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL_EARMARK", 480},  // OK
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL_EARMARK",
+            480},  // underrun; updating earmark and skipping pull.
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PUSH", 128},
+           {"PULL_EARMARK", 480},  // OK
+           {"PUSH", 128},
+           {"PULL_EARMARK", 480}
+           // underrun; updating earmark and skipping pull.
+       }},
+      480,
+      1440}});
 
 INSTANTIATE_TEST_SUITE_P(PushPullFIFOEarmarkFramesTest,
                          PushPullFIFOEarmarkFramesTest,

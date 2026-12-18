@@ -224,9 +224,9 @@ TEST(AudioBusTest, GetDataResourceInvalidWavReturnsNull) {
 
 TEST(AudioBusTest, CreateBusFromInMemoryAudioFileNativeSampleRate) {
   ScopedTestingPlatformSupport<FakeAudioDecodePlatform> platform;
-  const uint8_t fake_data[] = {1, 2, 3, 4};
+  constexpr auto kFakeData = std::to_array<uint8_t>({1, 2, 3, 4});
   scoped_refptr<AudioBus> bus = AudioBus::CreateBusFromInMemoryAudioFile(
-      fake_data, /*mix_to_mono=*/false, /*sample_rate=*/0.0f);
+      kFakeData, /*mix_to_mono=*/false, /*sample_rate=*/0.0f);
   ASSERT_NE(bus, nullptr);
   EXPECT_EQ(bus->SampleRate(), 44100.0f);
   EXPECT_EQ(bus->NumberOfChannels(), 2u);
@@ -237,9 +237,9 @@ TEST(AudioBusTest, CreateBusFromInMemoryAudioFileNativeSampleRate) {
 
 TEST(AudioBusTest, CreateBusFromInMemoryAudioFileNativeSampleRateMixToMono) {
   ScopedTestingPlatformSupport<FakeAudioDecodePlatform> platform;
-  const uint8_t fake_data[] = {1, 2, 3, 4};
+  constexpr auto kFakeData = std::to_array<uint8_t>({1, 2, 3, 4});
   scoped_refptr<AudioBus> bus = AudioBus::CreateBusFromInMemoryAudioFile(
-      fake_data, /*mix_to_mono=*/true, /*sample_rate=*/0.0f);
+      kFakeData, /*mix_to_mono=*/true, /*sample_rate=*/0.0f);
   ASSERT_NE(bus, nullptr);
   EXPECT_EQ(bus->SampleRate(), 44100.0f);
   EXPECT_EQ(bus->NumberOfChannels(), 1u);
@@ -250,9 +250,9 @@ TEST(AudioBusTest, CreateBusFromInMemoryAudioFileNativeSampleRateMixToMono) {
 TEST(AudioBusTest,
      CreateBusFromInMemoryAudioFileNegativeSampleRateReturnsNull) {
   ScopedTestingPlatformSupport<FakeAudioDecodePlatform> platform;
-  const uint8_t fake_data[] = {1, 2, 3, 4};
+  constexpr auto kFakeData = std::to_array<uint8_t>({1, 2, 3, 4});
   scoped_refptr<AudioBus> bus = AudioBus::CreateBusFromInMemoryAudioFile(
-      fake_data, /*mix_to_mono=*/false, /*sample_rate=*/-44100.0f);
+      kFakeData, /*mix_to_mono=*/false, /*sample_rate=*/-44100.0f);
   EXPECT_EQ(bus, nullptr);
 }
 

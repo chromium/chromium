@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/webaudio/biquad_filter_handler.h"
 
+#include <array>
+
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
@@ -11,7 +13,7 @@ namespace blink {
 
 TEST(HasConstantValuesTest, RegressionTest) {
   test::TaskEnvironment task_environment;
-  float values[7] = {};
+  std::array<float, 7> values = {};
 
   // Test with all same elements
   EXPECT_TRUE(blink::BiquadFilterHandler::HasConstantValuesForTesting(values));
@@ -27,7 +29,7 @@ TEST(HasConstantValuesTest, RegressionTest) {
 
 TEST(HasConstantValuesTest, PartialBuffer) {
   test::TaskEnvironment task_environment;
-  float values[128] = {};
+  std::array<float, 128> values = {};
 
   // Fill the first 10 frames with 1.0
   for (float& v : base::span(values).first(10u)) {

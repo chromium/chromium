@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/webaudio/offline_audio_context.h"
 
+#include <array>
 #include <limits>
 #include <tuple>
 
@@ -326,13 +327,13 @@ TEST_F(OfflineAudioContextTest, SuspendTimeOutOfRange) {
       GetFrame().DomWindow(), options, ASSERT_NO_EXCEPTION);
   ASSERT_TRUE(context);
 
-  constexpr double kOutOfRangeTimes[] = {
+  constexpr auto kOutOfRangeTimes = std::to_array<double>({
       std::numeric_limits<double>::quiet_NaN(),
       std::numeric_limits<double>::infinity(),
       std::numeric_limits<double>::max(),
       static_cast<double>(kSizeMax - kQuantum / 2) / kSampleRate,
       static_cast<double>(kSizeMax - kQuantum) / kSampleRate,
-  };
+  });
   for (double when : kOutOfRangeTimes) {
     SCOPED_TRACE(when);
     DummyExceptionStateForTesting exception_state;
