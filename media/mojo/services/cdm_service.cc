@@ -4,8 +4,10 @@
 
 #include "media/mojo/services/cdm_service.h"
 
+#include <set>
 #include <utility>
 
+#include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -69,10 +71,9 @@ class CdmFactoryImpl final : public DeferredDestroy<mojom::CdmFactory> {
     auto mojo_cdm_service =
         std::make_unique<MojoCdmService>(&cdm_service_context_);
     auto* raw_mojo_cdm_service = mojo_cdm_service.get();
-    CHECK(!pending_mojo_cdm_services_.count(raw_mojo_cdm_service),
-          base::NotFatalUntil::M163);
-    pending_mojo_cdm_services_[raw_mojo_cdm_service] =
-        std::move(mojo_cdm_service);
+    const bool inserted =
+        pending_mojo_cdm_services_.insert(std::move(mojo_cdm_service)).second;
+    CHECK(inserted, base::NotFatalUntil::M163);
     raw_mojo_cdm_service->Initialize(
         cdm_factory, cdm_config,
         base::BindOnce(&CdmFactoryImpl::OnCdmServiceInitialized,
@@ -109,11 +110,10 @@ class CdmFactoryImpl final : public DeferredDestroy<mojom::CdmFactory> {
     CHECK(raw_mojo_cdm_service, base::NotFatalUntil::M163);
 
     // Remove pending MojoCdmService from the mapping in all cases.
-    CHECK(pending_mojo_cdm_services_.count(raw_mojo_cdm_service),
-          base::NotFatalUntil::M163);
-    auto mojo_cdm_service =
-        std::move(pending_mojo_cdm_services_[raw_mojo_cdm_service]);
-    pending_mojo_cdm_services_.erase(raw_mojo_cdm_service);
+    std::unique_ptr<MojoCdmService> mojo_cdm_service =
+        base::TakeUniquePtrOrNull(pending_mojo_cdm_services_,
+                                  raw_mojo_cdm_service);
+    CHECK(mojo_cdm_service, base::NotFatalUntil::M163);
 
     if (!cdm_context) {
       std::move(callback).Run(mojo::NullRemote(), nullptr, status);
@@ -139,7 +139,7 @@ class CdmFactoryImpl final : public DeferredDestroy<mojom::CdmFactory> {
   base::OnceClosure destroy_cb_;
 
   // MojoCdmServices pending initialization.
-  std::map<MojoCdmService*, std::unique_ptr<MojoCdmService>>
+  std::set<std::unique_ptr<MojoCdmService>, base::UniquePtrComparator>
       pending_mojo_cdm_services_;
 
   // NOTE: Weak pointers must be invalidated before all other member variables.

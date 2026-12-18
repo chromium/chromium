@@ -575,7 +575,7 @@ void CameraHalDispatcherImpl::RegisterClientWithTokenOnProxyThread(
       base::Unretained(this), base::Unretained(client_observer.get())));
   AddClientObserverOnProxyThread(client_observer.get(), std::move(callback),
                                  nullptr);
-  mojo_client_observers_[client_observer.get()] = std::move(client_observer);
+  mojo_client_observers_.insert(std::move(client_observer));
 }
 
 void CameraHalDispatcherImpl::AddClientObserverOnProxyThread(
@@ -689,11 +689,7 @@ void CameraHalDispatcherImpl::CleanupClientOnProxyThread(
     opened_camera_id_map_.erase(opened_it);
   }
 
-  if (mojo_client_observers_.find(client_observer) !=
-      mojo_client_observers_.end()) {
-    mojo_client_observers_[client_observer].reset();
-    mojo_client_observers_.erase(client_observer);
-  }
+  mojo_client_observers_.erase(client_observer);
 
   auto it = client_observers_.find(client_observer);
   if (it != client_observers_.end()) {

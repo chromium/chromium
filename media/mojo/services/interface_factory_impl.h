@@ -6,7 +6,9 @@
 #define MEDIA_MOJO_SERVICES_INTERFACE_FACTORY_IMPL_H_
 
 #include <memory>
+#include <set>
 
+#include "base/containers/unique_ptr_adapters.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/unguessable_token.h"
@@ -153,7 +155,7 @@ class InterfaceFactoryImpl final
   mojo::UniqueReceiverSet<mojom::ContentDecryptionModule> cdm_receivers_;
 
   // MojoCdmServices pending initialization.
-  std::map<MojoCdmService*, std::unique_ptr<MojoCdmService>>
+  std::set<std::unique_ptr<MojoCdmService>, base::UniquePtrComparator>
       pending_mojo_cdm_services_;
 #endif  // BUILDFLAG(ENABLE_MOJO_CDM)
 

@@ -87,8 +87,7 @@ void SystemEventMonitorImpl::AddDisplayObserver(
           std::move(observer),
           base::BindOnce(&SystemEventMonitorImpl::RemoveDisplayObserver,
                          weak_factory_.GetWeakPtr()));
-  display_observers_.emplace(display_observer.get(),
-                             std::move(display_observer));
+  display_observers_.insert(std::move(display_observer));
 }
 
 void SystemEventMonitorImpl::AddLidObserver(
@@ -105,7 +104,7 @@ void SystemEventMonitorImpl::AddPowerObserver(
           info, std::move(observer),
           base::BindOnce(&SystemEventMonitorImpl::RemovePowerObserver,
                          weak_factory_.GetWeakPtr()));
-  power_observers_.emplace(power_observer.get(), std::move(power_observer));
+  power_observers_.insert(std::move(power_observer));
 }
 
 void SystemEventMonitorImpl::NotifyDeviceChanged(cros::mojom::DeviceType type) {

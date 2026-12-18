@@ -5,8 +5,8 @@
 #ifndef MEDIA_CAPTURE_VIDEO_CHROMEOS_SYSTEM_EVENT_MONITOR_IMPL_H_
 #define MEDIA_CAPTURE_VIDEO_CHROMEOS_SYSTEM_EVENT_MONITOR_IMPL_H_
 
-#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/unique_ptr_adapters.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chromeos/ash/components/mojo_service_manager/mojom/mojo_service_manager.mojom.h"
 #include "chromeos/dbus/power/power_manager_client.h"
@@ -70,12 +70,12 @@ class CAPTURE_EXPORT SystemEventMonitorImpl final
 
   const scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner_;
 
-  base::flat_map<DisplayObserver*, std::unique_ptr<DisplayObserver>>
+  base::flat_set<std::unique_ptr<DisplayObserver>, base::UniquePtrComparator>
       display_observers_;
 
   mojo::RemoteSet<cros::mojom::CrosLidObserver> lid_observers_;
 
-  base::flat_map<PowerObserver*, std::unique_ptr<PowerObserver>>
+  base::flat_set<std::unique_ptr<PowerObserver>, base::UniquePtrComparator>
       power_observers_;
 
   mojo::ReceiverSet<cros::mojom::CrosSystemEventMonitor> receiver_set_;

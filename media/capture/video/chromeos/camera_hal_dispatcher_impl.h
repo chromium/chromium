@@ -11,6 +11,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/unique_ptr_adapters.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/singleton.h"
@@ -366,7 +367,8 @@ class CAPTURE_EXPORT CameraHalDispatcherImpl final
   scoped_refptr<base::ObserverListThreadSafe<CameraEffectObserver>>
       camera_effect_observers_;
 
-  std::map<CameraClientObserver*, std::unique_ptr<CameraClientObserver>>
+  base::flat_set<std::unique_ptr<CameraClientObserver>,
+                 base::UniquePtrComparator>
       mojo_client_observers_;
 
   // A map from camera id to |VideoCaptureDeviceDescriptor.device_id|, which is
