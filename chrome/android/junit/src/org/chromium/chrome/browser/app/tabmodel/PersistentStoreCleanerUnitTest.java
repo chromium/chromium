@@ -41,6 +41,7 @@ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
 import org.chromium.chrome.browser.tab.TabStateStorageService;
@@ -610,19 +611,21 @@ public class PersistentStoreCleanerUnitTest {
 
         mCleaner.clearState(mOrchestrator);
 
-        verify(mLegacyStoreCleaner, never()).clearState(any(), any());
+        verify(mLegacyStoreCleaner, never()).clearState(any(), any(), any());
         verify(mTabStateStoreCleaner, never()).clearState(any());
     }
 
     @Test
     public void testClearState_NeitherStoreActive() {
+        stubDefaultProfileToken();
         when(mOrchestrator.getTabModelSelector()).thenReturn(mSelector);
         when(mOrchestrator.getAuthoritativeStoreType()).thenReturn(StoreType.INVALID);
         when(mOrchestrator.getShadowStoreType()).thenReturn(StoreType.INVALID);
 
         mCleaner.clearState(mOrchestrator);
 
-        verify(mLegacyStoreCleaner).clearState(any(), any());
+        verify(mLegacyStoreCleaner)
+                .clearState(eq(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN), any(), any());
         verify(mTabStateStoreCleaner).clearState(eq(mProfile));
     }
 
@@ -641,23 +644,27 @@ public class PersistentStoreCleanerUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.TAB_STORAGE_SQLITE_PROTOTYPE)
     public void testClearState_TabStateStoreDisabled() {
+        stubDefaultProfileToken();
         when(mOrchestrator.getAuthoritativeStoreType()).thenReturn(StoreType.INVALID);
         when(mOrchestrator.getShadowStoreType()).thenReturn(StoreType.INVALID);
 
         mCleaner.clearState(mOrchestrator);
 
-        verify(mLegacyStoreCleaner).clearState(any(), any());
+        verify(mLegacyStoreCleaner)
+                .clearState(eq(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN), any(), any());
         verify(mTabStateStoreCleaner, never()).clearState(any());
     }
 
     @Test
     public void testClearState_TabStateStoreOnly() {
+        stubDefaultProfileToken();
         when(mOrchestrator.getAuthoritativeStoreType()).thenReturn(StoreType.TAB_STATE_STORE);
         when(mOrchestrator.getShadowStoreType()).thenReturn(StoreType.INVALID);
 
         mCleaner.clearState(mOrchestrator);
 
-        verify(mLegacyStoreCleaner).clearState(any(), any());
+        verify(mLegacyStoreCleaner)
+                .clearState(eq(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN), any(), any());
         verify(mTabStateStoreCleaner, never()).clearState(any());
     }
 
@@ -906,5 +913,10 @@ public class PersistentStoreCleanerUnitTest {
         assertArrayEquals(
                 new String[] {TabWindowManager.ARCHIVED_WINDOW_TAG, "1", "Custom_2"},
                 mWindowTagsCaptor.getValue().toArray());
+    }
+
+    private void stubDefaultProfileToken() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
     }
 }

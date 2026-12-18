@@ -44,6 +44,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
@@ -183,6 +184,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
     private final Set<Integer> mSeenTabIds = new HashSet<>();
     private final @TabOrchestratorType int mOrchestratorType;
     private final TabPersistencePolicy mPersistencePolicy;
+    private final ProfileToken mProfileToken;
     private final TabModelSelector mTabModelSelector;
     private final TabCreatorManager mTabCreatorManager;
     private final TabWindowManager mTabWindowManager;
@@ -234,6 +236,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
      *
      * @param orchestratorType The orchestrator type used to record metrics.
      * @param policy Abstraction around activity specific behaviors.
+     * @param profileToken The token of the regular profile.
      * @param modelSelector The {@link TabModelSelector} to observe changes in. Regardless of the
      *     mode this store is in, this will be the real selector with real models. This should be
      *     treated as a read only object, no modifications should go through it.
@@ -249,6 +252,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
     public TabPersistentStoreImpl(
             @TabOrchestratorType int orchestratorType,
             TabPersistencePolicy policy,
+            ProfileToken profileToken,
             TabModelSelector modelSelector,
             TabCreatorManager tabCreatorManager,
             TabWindowManager tabWindowManager,
@@ -257,6 +261,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
             boolean recordLegacyTabCountMetrics) {
         mOrchestratorType = orchestratorType;
         mPersistencePolicy = policy;
+        mProfileToken = profileToken;
         mTabModelSelector = modelSelector;
         mTabCreatorManager = tabCreatorManager;
         mTabWindowManager = tabWindowManager;
@@ -1061,7 +1066,8 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
     @Override
     public void clearState() {
         mSeenTabUrlMap = null;
-        new TabPersistentStoreImplCleaner().clearState(mPersistencePolicy, mSequencedTaskRunner);
+        new TabPersistentStoreImplCleaner()
+                .clearState(mProfileToken, mPersistencePolicy, mSequencedTaskRunner);
         onStateLoaded();
     }
 
@@ -2558,11 +2564,14 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         /**
          * Fully clears the persisted state for all windows.
          *
+         * @param profileToken The token of the regular profile.
          * @param persistencePolicy The policy used to manage persistence.
          * @param sequencedTaskRunner The task runner to execute file operations on.
          */
         public void clearState(
-                TabPersistencePolicy persistencePolicy, SequencedTaskRunner sequencedTaskRunner) {
+                ProfileToken profileToken,
+                TabPersistencePolicy persistencePolicy,
+                SequencedTaskRunner sequencedTaskRunner) {
             persistencePolicy.cancelCleanupInProgress();
 
             sequencedTaskRunner.execute(

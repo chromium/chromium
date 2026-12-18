@@ -180,6 +180,7 @@ public class TabPersistentStoreTest {
                                             new TabPersistentStoreImpl(
                                                     TabOrchestratorType.TABBED,
                                                     persistencePolicy,
+                                                    ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                                                     TestTabModelSelector.this,
                                                     getTabCreatorManager(),
                                                     TabWindowManagerSingleton.getInstance(),
@@ -432,6 +433,7 @@ public class TabPersistentStoreTest {
                     return new TabPersistentStoreImpl(
                             TabOrchestratorType.TABBED,
                             persistencePolicy,
+                            ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                             modelSelector,
                             creatorManager,
                             TabWindowManagerSingleton.getInstance(),

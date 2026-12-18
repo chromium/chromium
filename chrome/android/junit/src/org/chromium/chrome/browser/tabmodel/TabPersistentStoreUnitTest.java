@@ -210,6 +210,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -242,6 +243,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -280,6 +282,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -318,6 +321,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -362,6 +366,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -390,6 +395,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -444,6 +450,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -477,6 +484,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -539,6 +547,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -564,6 +573,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -587,6 +597,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -610,6 +621,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -961,6 +973,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1025,6 +1038,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1109,6 +1123,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1165,6 +1180,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1259,6 +1275,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.CUSTOM,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1291,6 +1308,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1325,6 +1343,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1373,6 +1392,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1415,6 +1435,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1497,6 +1518,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1536,6 +1558,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1722,6 +1745,7 @@ public class TabPersistentStoreUnitTest {
                     new TabPersistentStoreImpl(
                             type,
                             mPersistencePolicy,
+                            ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                             mTabModelSelector,
                             mTabCreatorManager,
                             mTabWindowManager,
@@ -1745,6 +1769,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.HEADLESS,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1769,6 +1794,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1791,6 +1817,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         -1,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1819,6 +1846,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1853,6 +1881,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1887,6 +1916,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1925,6 +1955,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.CUSTOM,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1958,6 +1989,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -1995,6 +2027,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2035,6 +2068,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2060,6 +2094,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2154,6 +2189,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2224,6 +2260,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2272,6 +2309,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2316,6 +2354,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2375,6 +2414,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2441,6 +2481,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2474,6 +2515,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2512,6 +2554,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2544,6 +2587,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.ARCHIVED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2578,6 +2622,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.CUSTOM,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2610,6 +2655,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2642,6 +2688,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.ARCHIVED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2701,6 +2748,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2743,6 +2791,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2777,6 +2826,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -2940,6 +2990,7 @@ public class TabPersistentStoreUnitTest {
         return new TabPersistentStoreImpl(
                 TabOrchestratorType.TABBED,
                 mPersistencePolicy,
+                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                 mTabModelSelector,
                 mTabCreatorManager,
                 mTabWindowManager,
@@ -3007,6 +3058,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.ARCHIVED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -3112,6 +3164,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.CUSTOM,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -3192,6 +3245,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.CUSTOM,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -3409,6 +3463,7 @@ public class TabPersistentStoreUnitTest {
         return new TabPersistentStoreImpl(
                 TabOrchestratorType.ARCHIVED,
                 mPersistencePolicy,
+                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                 mTabModelSelector,
                 mTabCreatorManager,
                 mTabWindowManager,
@@ -3441,6 +3496,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -3532,6 +3588,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -3599,6 +3656,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -3634,6 +3692,7 @@ public class TabPersistentStoreUnitTest {
                 new TabPersistentStoreImpl(
                         TabOrchestratorType.TABBED,
                         mPersistencePolicy,
+                        ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                         mTabModelSelector,
                         mTabCreatorManager,
                         mTabWindowManager,
@@ -3740,6 +3799,7 @@ public class TabPersistentStoreUnitTest {
         return new TabPersistentStoreImpl(
                 TabOrchestratorType.TABBED,
                 policy,
+                ProfileTokenProvider.DEFAULT_PROFILE_TOKEN,
                 selector,
                 mTabCreatorManager,
                 mTabWindowManager,

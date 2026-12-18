@@ -82,6 +82,7 @@ public class TabPersistentStoreFactory {
                     new TabPersistentStoreImpl(
                             orchestratorType,
                             tabPersistencePolicy,
+                            originalProfileToken,
                             tabModelSelector,
                             tabCreatorManager,
                             tabWindowManager,
@@ -199,6 +200,7 @@ public class TabPersistentStoreFactory {
                     new TabPersistentStoreImpl(
                             orchestratorType,
                             tabPersistencePolicy,
+                            originalProfileToken,
                             selector,
                             shadowTabCreatorManager,
                             TabWindowManagerSingleton.getInstance(),

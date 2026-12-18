@@ -165,7 +165,10 @@ public class PersistentStoreCleaner implements Destroyable {
      */
     public void clearState(TabModelOrchestrator orchestrator) {
         if (storeDoesNotExist(orchestrator, StoreType.LEGACY)) {
-            mLegacyCleaner.clearState(mPersistencePolicy, mSequencedTaskRunner);
+            mLegacyCleaner.clearState(
+                    ProfileTokenProvider.fromProfile(mProfile),
+                    mPersistencePolicy,
+                    mSequencedTaskRunner);
         }
 
         if (storeDoesNotExist(orchestrator, StoreType.TAB_STATE_STORE)) {
