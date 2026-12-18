@@ -33,7 +33,6 @@ robolectric_library("junit") {
   sources = [ "java/src/org/chromium/components/enterprise/device_attestation/AttestationBlobGeneratorTest.java" ]
 
   deps = [
-    ":device_attestation_java",
     "//base:base_junit_test_support",
     "//third_party/junit",
   ]

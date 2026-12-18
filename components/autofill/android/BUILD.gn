@@ -386,7 +386,6 @@ robolectric_library("payments_autofill_junit_tests") {
   deps = [
     ":autofill_payments_java_resources",
     ":payments_autofill_java",
-    "//base:base_java_test_support",
     "//base:base_junit_test_support",
     "//third_party/android_deps:guava_android_java",
     "//third_party/google-truth:google_truth_java",

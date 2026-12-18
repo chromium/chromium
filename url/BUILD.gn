@@ -325,7 +325,6 @@ if (is_android && !is_cronet_build) {
       ]
       deps = [
         ":url_java",
-        "//base:base_java_test_support",
         "//third_party/jni_zero:jni_zero_java",
       ]
     }
@@ -352,7 +351,6 @@ if (is_android && !is_cronet_build) {
       ]
       deps = [
         ":android_test_helper_java",
-        ":gurl_junit_test_support",
         ":url_java",
         "//base:base_java",
         "//base:base_java_test_support",

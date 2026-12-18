@@ -78,7 +78,6 @@ if (is_android) {
       "//components/collaboration/public:core_java",
       "//components/data_sharing/public:logger_java",
       "//components/data_sharing/public:public_java",
-      "//components/signin/public/android:java",
       "//google_apis/gaia/android:java",
       "//third_party/mockito:mockito_java",
       "//url:gurl_java",

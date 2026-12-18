@@ -47,7 +47,6 @@ robolectric_library("junit") {
   deps = [
     ":enterprise_reporting_java",
     "//base:base_java",
-    "//base:base_java_test_support",
     "//base:base_junit_test_support",
     "//components/background_task_scheduler:background_task_scheduler_task_ids_java",
     "//components/background_task_scheduler:public_java",

@@ -222,10 +222,8 @@ android_library("javatests") {
   deps = [
     ":java",
     ":javatests_manifest_java",
-    "//base:flagged_apis_java",
     "//base:tristate_java",
     "//chrome/android/javatests:chrome_test_java_helper",
-    "//components/thin_webview:java",
     "//third_party/jni_zero:jni_zero_java",
   ]
 }

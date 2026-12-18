@@ -68,7 +68,6 @@ android_library("javatests") {
 
   sources = [ "java/src/org/chromium/components/browser_ui/share/ShareImageFileUtilsTest.java" ]
   deps = [
-    ":constants_java",
     ":java",
     "//base:base_java",
     "//base:base_java_test_support",

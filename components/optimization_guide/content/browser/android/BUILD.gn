@@ -30,11 +30,9 @@ robolectric_library("junit") {
   deps = [
     ":optimization_guide_content_java",
     "//base:base_java",
-    "//base:base_java_test_support",
     "//base:base_junit_test_support",
     "//components/optimization_guide/proto:optimization_guide_proto_java",
     "//content/public/android:content_java",
-    "//content/public/test/android:content_java_test_support",
     "//third_party/android_deps:protobuf_lite_runtime_java",
     "//third_party/jni_zero:jni_zero_java",
     "//third_party/junit",

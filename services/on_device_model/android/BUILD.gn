@@ -125,7 +125,6 @@ android_library("native_java_unittests_java") {
     ":java",
     ":mojom_java",
     "//base:base_java",
-    "//base:base_java_test_support",
     "//base:service_loader_java",
     "//components/optimization_guide/proto:optimization_guide_proto_java",
     "//services/on_device_model/public/mojom:mojom_java",

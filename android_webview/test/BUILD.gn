@@ -641,7 +641,6 @@ android_library("base_webview_instrumentation_test_java") {
   deps = [
     "//android_webview:browser_java",
     "//android_webview:common_java",
-    "//android_webview/proto:aw_variations_seed_proto_java",
     "//android_webview/test:base_webview_instrumentation_java",
     "//base:base_java",
     "//base:base_java_test_support",
@@ -651,7 +650,6 @@ android_library("base_webview_instrumentation_test_java") {
     "//content/public/android:content_java",
     "//content/public/test/android:content_java_test_support",
     "//net/android:net_java_test_support",
-    "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_test_monitor_java",
     "//third_party/blink/public/mojom:android_mojo_bindings_java",
@@ -701,7 +699,6 @@ android_library("base_webview_instrumentation_java") {
     "//third_party/blink/public/mojom:android_mojo_bindings_java",
     "//third_party/junit",
     "//ui/android:ui_java_test_support",
-    "//ui/android:ui_no_recycler_view_java",
     "//url:url_java",
   ]
 

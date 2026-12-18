@@ -439,7 +439,6 @@ if (current_toolchain == default_toolchain) {
       "//third_party/androidx:androidx_core_core_java",
       "//third_party/androidx:androidx_test_runner_java",
       "//third_party/junit",
-      "//ui/android:ui_java",
       "//ui/android:ui_java_resources",
       "//ui/android:ui_java_test_support",
       "//url:gurl_java",

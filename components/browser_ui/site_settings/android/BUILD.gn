@@ -199,7 +199,6 @@ robolectric_library("junit") {
     "//components/browsing_data/content/android:java",
     "//components/content_settings/android:content_settings_enums_java",
     "//components/permissions/android:core_java",
-    "//components/safe_browsing/android:safe_browsing_java",
     "//content/public/android:content_java",
     "//services/device/public/java:device_feature_list_java",
     "//third_party/androidx:androidx_preference_preference_java",

@@ -23,7 +23,6 @@ robolectric_library("ukm_junit_tests") {
   sources = [ "javatests/src/org/chromium/components/ukm/UkmRecorderTest.java" ]
   deps = [
     ":java",
-    "//base:base_java_test_support",
     "//base:base_junit_test_support",
     "//content/public/android:content_java",
     "//third_party/jni_zero:gendeps_java",

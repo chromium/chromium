@@ -1174,7 +1174,6 @@ if (is_android) {
       "//base:base_java",
       "//content/shell/android:content_shell_browsertests_java",
       "//testing/android/native_test:native_browser_test_java",
-      "//ui/android:ui_full_java",
     ]
     sources = [
       "test/android/browsertests_apk/src/org/chromium/components_browsertests_apk/ComponentsBrowserTestsActivity.java",
