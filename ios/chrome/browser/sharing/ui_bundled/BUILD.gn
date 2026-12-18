@@ -12,8 +12,10 @@ source_set("ui_bundled") {
     "sharing_scenario.h",
   ]
   deps = [
+    "//ios/chrome/app/strings",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
     "//ios/chrome/browser/shared/ui/util:url_with_title",
+    "//ui/base",
     "//url",
   ]
 }
@@ -76,13 +78,17 @@ source_set("sharing_metrics") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "sharing_coordinator_unittest.mm" ]
+  sources = [
+    "sharing_coordinator_unittest.mm",
+    "sharing_params_unittest.mm",
+  ]
   deps = [
     ":ui_bundled",
     "//base",
     "//base/test:test_support",
     "//components/bookmarks/browser",
     "//components/bookmarks/test",
+    "//ios/chrome/app/strings",
     "//ios/chrome/browser/bookmarks/model",
     "//ios/chrome/browser/bookmarks/model:test_support",
     "//ios/chrome/browser/download/model",
@@ -92,6 +98,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/ui/table_view",
+    "//ios/chrome/browser/shared/ui/util:url_with_title",
     "//ios/chrome/browser/sharing/model",
     "//ios/chrome/browser/sharing/ui_bundled/activity_services",
     "//ios/chrome/browser/snapshots/model",
@@ -105,6 +112,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/base",
     "//url",
   ]
 }

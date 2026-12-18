@@ -15,6 +15,33 @@ class GURL;
 // Parameter object used to configure the activity service scenario.
 @interface SharingParams : NSObject
 
+// Image to be shared.
+@property(nonatomic, readonly, strong) UIImage* image;
+
+// Title of the content that will be shared. Must be set if `image` is set.
+@property(nonatomic, readonly, copy) NSString* imageTitle;
+
+// URLs, and associated titles, of the page(s) to be shared.
+@property(nonatomic, readonly, copy) NSArray<URLWithTitle*>* URLs;
+
+// Any additional text to be shared along with the page's details. May be nil.
+@property(nonatomic, readonly, copy) NSString* additionalText;
+
+// Current sharing scenario.
+@property(nonatomic, readonly, assign) SharingScenario scenario;
+
+// File to be shared.
+@property(nonatomic, strong) NSURL* filePath;
+
+// Returns an instance configured to share the Chrome app.
++ (instancetype)paramsForSharingChrome;
+
+// Returns an instance configured to share a highlighted text `URL`, along with
+// its `title` and `selectedText`.
++ (instancetype)paramsForHighlightWithURL:(const GURL&)URL
+                                    title:(NSString*)title
+                             selectedText:(NSString*)selectedText;
+
 // Initializes an instance configured to share the current tab's URL for the
 // metrics `scenario`.
 - (instancetype)initWithScenario:(SharingScenario)scenario
@@ -37,32 +64,7 @@ class GURL;
 - (instancetype)initWithURLs:(NSArray<URLWithTitle*>*)URLs
                     scenario:(SharingScenario)scenario;
 
-// Initializes an instance configured to share an `URL`, along
-// with its `title` and `additionalText`, for the metrics `scenario`.
-- (instancetype)initWithURL:(const GURL&)URL
-                      title:(NSString*)title
-             additionalText:(NSString*)additionalText
-                   scenario:(SharingScenario)scenario;
-
 - (instancetype)init NS_UNAVAILABLE;
-
-// Image to be shared.
-@property(nonatomic, readonly, strong) UIImage* image;
-
-// Title of the content that will be shared. Must be set if `image` is set.
-@property(nonatomic, readonly, copy) NSString* imageTitle;
-
-// URLs, and associated titles, of the page(s) to be shared.
-@property(nonatomic, readonly) NSArray<URLWithTitle*>* URLs;
-
-// Any additional text to be shared along with the page's details. May be nil.
-@property(nonatomic, readonly, copy) NSString* additionalText;
-
-// Current sharing scenario.
-@property(nonatomic, readonly, assign) SharingScenario scenario;
-
-// File to be shared.
-@property(nonatomic, strong) NSURL* filePath;
 
 @end
 

@@ -208,15 +208,9 @@
 #import "ios/chrome/browser/webauthn/coordinator/passkey_incognito_interstitial_coordinator.h"
 #import "ios/chrome/browser/webauthn/coordinator/passkey_welcome_screen_coordinator.h"
 #import "ios/chrome/browser/whats_new/coordinator/whats_new_coordinator.h"
-#import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/public/provider/chrome/browser/cobalt/cobalt_api.h"
-#import "ui/base/l10n/l10n_util.h"
 
 namespace {
-
-// TODO(crbug.com/544595243): Move this inside the SharingParams.
-const char kChromeAppStoreUrl[] =
-    "https://apps.apple.com/app/id535886823?pt=9008&ct=iosChromeShare&mt=8";
 
 // Histogram name for the IPH dismissal reason.
 const char kContextPanelDismissedHistogram[] =
@@ -873,17 +867,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 }
 
 - (void)showShareSheetForChromeApp {
-  // TODO(crbug.com/544594466): Move this to a convenience initializer.
-  GURL URL = GURL(kChromeAppStoreUrl);
-  NSString* title =
-      l10n_util::GetNSString(IDS_IOS_OVERFLOW_MENU_SHARE_CHROME_TITLE);
-  NSString* additionalText =
-      l10n_util::GetNSString(IDS_IOS_OVERFLOW_MENU_SHARE_CHROME_DESC);
-  SharingParams* params =
-      [[SharingParams alloc] initWithURL:URL
-                                   title:title
-                          additionalText:additionalText
-                                scenario:SharingScenario::ShareChrome];
+  SharingParams* params = [SharingParams paramsForSharingChrome];
 
   // Exit fullscreen if needed to make sure that share button is visible.
   // TODO(crbug.com/544588871): This should be part of SharingCoordinator's
@@ -903,12 +887,10 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 }
 
 - (void)showShareSheetForHighlight:(ShareHighlightCommand*)command {
-  // TODO(crbug.com/544594466): Move this to a convenience initializer.
   SharingParams* params =
-      [[SharingParams alloc] initWithURL:command.URL
-                                   title:command.title
-                          additionalText:command.selectedText
-                                scenario:SharingScenario::SharedHighlight];
+      [SharingParams paramsForHighlightWithURL:command.URL
+                                         title:command.title
+                                  selectedText:command.selectedText];
 
   [self stopSharingSheet];
   _sharingCoordinator = [[SharingCoordinator alloc]
