@@ -5,12 +5,14 @@
 #ifndef CHROME_BROWSER_ASH_INPUT_METHOD_EDITOR_MEDIATOR_H_
 #define CHROME_BROWSER_ASH_INPUT_METHOD_EDITOR_MEDIATOR_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ash/input_method/editor_announcer.h"
 #include "chrome/browser/ash/input_method/editor_client_connector.h"
@@ -45,6 +47,10 @@ class MantaService;
 namespace display {
 enum class TabletState;
 }  // namespace display
+
+namespace ui {
+class TextInputClient;
+}  // namespace ui
 
 namespace ash {
 namespace input_method {
@@ -108,7 +114,9 @@ class EditorMediator : public EditorContext::Observer,
   void ProcessConsentAction(ConsentAction consent_action) override;
   void ShowUI() override;
   void CloseUI() override;
+  void ContinueEditingAfterConsent() override;
   size_t GetSelectedTextLength() override;
+  base::WeakPtr<ui::TextInputClient> TakeInsertionTarget() override;
 
   // EditorSwitch::Observer overrides
   void OnEditorModeChanged(chromeos::editor_menu::EditorMode mode) override;
@@ -138,6 +146,12 @@ class EditorMediator : public EditorContext::Observer,
 
   MakoBubbleCoordinator& mako_bubble_coordinator_for_testing() {
     return mako_bubble_coordinator_;
+  }
+
+  // Returns the captured target regardless of whether an insertion is
+  // accepted, without consuming it.
+  base::WeakPtr<ui::TextInputClient> insertion_target_for_testing() {
+    return insertion_target_;
   }
 
   bool SetTextQueryProviderResponseForTesting(
@@ -173,6 +187,20 @@ class EditorMediator : public EditorContext::Observer,
   };
 
   void OnTextFieldContextualInfoChanged(const TextFieldContextualInfo& info);
+  // Called when the Mako UI (consent or editor) is closed, whether or not a
+  // result was inserted.
+  void OnMakoUIClosed();
+  // Forgets all state of the current request except `request_id_` (the
+  // insertion target, and the armed, handed-off and consent UI flags), e.g.
+  // when a new request starts.
+  void CancelRequest();
+  // Calls CancelRequest() if `request_id` is still the current request.
+  void CancelRequestIfCurrent(uint64_t request_id);
+  // Opens the UI for the current mode. `user_initiated` is true if the user
+  // started the editing flow in browser UI.
+  void HandleTriggerInternal(std::optional<std::string_view> preset_query_id,
+                             std::optional<std::string_view> freeform_text,
+                             bool user_initiated);
   void OnEditorServiceConnected(bool is_connection_bound);
   bool IsServiceConnected();
   void ResetEditorConnections();
@@ -197,6 +225,26 @@ class EditorMediator : public EditorContext::Observer,
   std::unique_ptr<ServiceConnection> service_connection_;
   EditorLiveRegionAnnouncer announcer_;
   SurroundingText surrounding_text_;
+
+  // The text input client the user started the current editor request from.
+  // Captured in CacheContext(), which runs when browser UI (right-click card,
+  // QuickInsert) is opened, before any editor UI takes focus. Consumed by the
+  // first insertion, and cleared by CancelRequest() (a new request starts, or
+  // the Mako UI of the request is closed).
+  base::WeakPtr<ui::TextInputClient> insertion_target_;
+
+  // Identifies the current user request. Incremented by CacheContext().
+  uint64_t request_id_ = 0;
+  // Whether the current request was handed off to the editor UI or the consent
+  // UI by HandleTrigger().
+  bool request_handed_off_ = false;
+  // Whether the Mako consent UI was shown for the current request.
+  bool consent_ui_shown_for_request_ = false;
+  // Whether an insertion is accepted for the current request, i.e. the editor
+  // UI was opened for a request the user started.
+  bool insertion_armed_ = false;
+  // The request for which the Mako UI (consent or editor) was loaded last.
+  uint64_t mako_ui_request_id_ = 0;
 
   std::optional<chromeos::editor_menu::EditorMode>
       editor_mode_override_for_testing_;

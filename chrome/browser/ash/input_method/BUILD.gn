@@ -301,6 +301,7 @@ source_set("unit_tests") {
     "editor_panel_manager_unittest.cc",
     "editor_switch_unittest.cc",
     "editor_system_actuator_unittest.cc",
+    "editor_text_insertion_unittest.cc",
     "fake_suggestion_handler.cc",
     "fake_suggestion_handler.h",
     "grammar_manager_unittest.cc",
@@ -407,6 +408,7 @@ source_set("unit_tests") {
     "//ui/base:test_support",
     "//ui/base/clipboard",
     "//ui/base/clipboard:clipboard_types",
+    "//ui/base/ime",
     "//ui/base/ime:ime_types",
     "//ui/base/ime:text_input_types",
     "//ui/base/ime/ash",
@@ -435,6 +437,7 @@ source_set("browser_tests") {
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
   sources = [
+    "editor_mediator_browsertest.cc",
     "editor_system_actuator_browsertest.cc",
     "input_method_engine_browsertest.cc",
     "native_input_method_engine_with_ime_service_browsertest.cc",
@@ -467,6 +470,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui/ash/input_method",
     "//chrome/browser/ui/ash/keyboard",
+    "//chrome/browser/ui/webui/ash/mako",
     "//chrome/common",
     "//chrome/common:constants",
     "//chrome/test/base:chrome_test_path_utils",
@@ -475,6 +479,7 @@ source_set("browser_tests") {
     "//chrome/test/base:testing_profile",
     "//chrome/test/base:ui_test_utils",
     "//chromeos/ash/components/browser_context_helper",
+    "//chromeos/ash/components/editor_menu/public/cpp",
     "//chromeos/resources:strings",
     "//components/autofill/core/browser",
     "//components/autofill/core/browser:test_support",

@@ -12,6 +12,7 @@
 #include "ash/test_shell_delegate.h"
 #include "base/auto_reset.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/gmock_move_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
@@ -37,6 +38,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ime/ash/ime_bridge.h"
+#include "ui/base/ime/ash/text_input_target.h"
+#include "ui/base/ime/fake_text_input_client.h"
+#include "ui/base/ime/text_input_client.h"
+#include "ui/base/ime/text_input_type.h"
 
 namespace ash::input_method {
 namespace {
@@ -129,6 +134,57 @@ TEST_F(EditorMediatorTest, CacheContextChangesSelectedTextLength) {
 
   EXPECT_EQ(mediator.GetEditorOpportunityMode(),
             EditorOpportunityMode::kRewrite);
+}
+
+class EditorMediatorInsertionTargetTest : public EditorMediatorTest {
+ public:
+  void SetUp() override {
+    EditorMediatorTest::SetUp();
+    mediator_ = std::make_unique<EditorMediator>(
+        TestingBrowserProcess::GetGlobal()
+            ->GetFeatures()
+            ->application_locale_storage(),
+        &profile(), manta::MantaServiceFactory::GetForProfile(&profile()),
+        std::make_unique<EditorGeolocationMockProvider>("us"));
+    text_input_client_ = std::make_unique<ui::FakeTextInputClient>(
+        IMEBridge::Get()->GetInputContextHandler()->GetInputMethod(),
+        ui::FakeTextInputClient::Options{.type = ui::TEXT_INPUT_TYPE_TEXT});
+    text_input_client_->Focus();
+  }
+
+  void TearDown() override {
+    text_input_client_.reset();
+    mediator_.reset();
+    EditorMediatorTest::TearDown();
+  }
+
+  EditorMediator& mediator() { return *mediator_; }
+  ui::TextInputClient* text_input_client() { return text_input_client_.get(); }
+
+ private:
+  std::unique_ptr<EditorMediator> mediator_;
+  std::unique_ptr<ui::FakeTextInputClient> text_input_client_;
+};
+
+TEST_F(EditorMediatorInsertionTargetTest, NoTargetWithoutCacheContext) {
+  EXPECT_FALSE(mediator().TakeInsertionTarget());
+}
+
+TEST_F(EditorMediatorInsertionTargetTest, CacheContextCapturesFocusedClient) {
+  mediator().CacheContext();
+
+  EXPECT_EQ(mediator().insertion_target_for_testing().get(),
+            text_input_client());
+}
+
+// The target is captured when e.g. the context menu is shown, but no text is
+// accepted until the user opens the editor UI.
+TEST_F(EditorMediatorInsertionTargetTest,
+       InsertionIsNotAcceptedBeforeEditorUIIsOpened) {
+  mediator().CacheContext();
+
+  EXPECT_FALSE(mediator().TakeInsertionTarget());
+  EXPECT_TRUE(mediator().insertion_target_for_testing());
 }
 
 // Uses an in-process Orca service, because unit tests cannot launch the

@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/input_method/editor_system_actuator.h"
 
 #include "base/check_deref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ash/accessibility/accessibility_manager.h"
@@ -26,10 +27,25 @@
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/browsertest_util.h"
 #include "ui/accessibility/accessibility_features.h"
+#include "ui/base/ime/dummy_text_input_client.h"
+#include "ui/base/ime/text_input_client.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace ash::input_method {
 namespace {
+
+// Pretends the user started an editor request, so that InsertText is
+// accepted.
+class EditorMediatorWithTarget : public EditorMediator {
+ public:
+  using EditorMediator::EditorMediator;
+  base::WeakPtr<ui::TextInputClient> TakeInsertionTarget() override {
+    return client_.AsWeakPtr();
+  }
+
+ private:
+  ui::DummyTextInputClient client_;
+};
 
 class EditorSystemActuatorAccessibilityTest
     : public InProcessBrowserTest,
@@ -111,7 +127,7 @@ IN_PROC_BROWSER_TEST_P(EditorSystemActuatorAccessibilityTest,
 
 IN_PROC_BROWSER_TEST_P(EditorSystemActuatorAccessibilityTest,
                        AnnounceTextInsertion) {
-  EditorMediator editor_mediator(
+  EditorMediatorWithTarget editor_mediator(
       g_browser_process->GetFeatures()->application_locale_storage(),
       ash::AccessibilityManager::Get()->profile(),
       manta::MantaServiceFactory::GetForProfile(

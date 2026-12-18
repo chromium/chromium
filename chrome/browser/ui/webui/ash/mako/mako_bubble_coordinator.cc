@@ -5,12 +5,16 @@
 #include "chrome/browser/ui/webui/ash/mako/mako_bubble_coordinator.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "ash/constants/ash_features.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "chrome/browser/profiles/profile.h"
@@ -40,23 +44,32 @@ std::string_view ToOrcaModeParamValue(MakoEditorMode mode) {
 }  // namespace
 
 MakoBubbleCoordinator::MakoBubbleCoordinator(
-    const ApplicationLocaleStorage* application_locale_storage)
-    : application_locale_storage_(CHECK_DEREF(application_locale_storage)) {}
+    const ApplicationLocaleStorage* application_locale_storage,
+    base::RepeatingClosure on_ui_closed)
+    : application_locale_storage_(CHECK_DEREF(application_locale_storage)),
+      on_ui_closed_(std::move(on_ui_closed)) {}
 
 MakoBubbleCoordinator::~MakoBubbleCoordinator() {
+  // Do not notify about UIs closing while `this` is being destroyed.
+  weak_ptr_factory_.InvalidateWeakPtrs();
   CloseUI();
 }
 
 void MakoBubbleCoordinator::LoadConsentUI(Profile* profile) {
+  const uint64_t ui_id = ++current_ui_id_;
+
   GURL url = net::AppendOrReplaceQueryParameter(
       GURL(kChromeUIMakoPrivacyURL), kOrcaHostLanguageParamKey,
       application_locale_storage_->GetTag().tag_string());
 
   contents_wrapper_ = std::make_unique<WebUIContentsWrapperT<MakoUntrustedUI>>(
       url, profile, IDS_ACCNAME_ORCA);
-  views::BubbleDialogDelegateView::CreateBubble(
-      std::make_unique<MakoConsentView>(contents_wrapper_.get(),
-                                        context_caret_bounds_));
+  auto view = std::make_unique<MakoConsentView>(contents_wrapper_.get(),
+                                                context_caret_bounds_);
+  view->RegisterWindowClosingCallback(
+      base::BindOnce(&MakoBubbleCoordinator::OnUIClosing,
+                     weak_ptr_factory_.GetWeakPtr(), ui_id));
+  views::BubbleDialogDelegateView::CreateBubble(std::move(view));
 }
 
 void MakoBubbleCoordinator::LoadEditorUI(
@@ -66,6 +79,10 @@ void MakoBubbleCoordinator::LoadEditorUI(
     bool feedback_enabled,
     std::optional<std::string_view> preset_query_id,
     std::optional<std::string_view> freeform_text) {
+  // Update the ID before closing the previous UI, so that the previous UI
+  // closing is not reported as the new UI closing.
+  const uint64_t ui_id = ++current_ui_id_;
+
   if (IsShowingUI()) {
     contents_wrapper_->CloseUI();
   }
@@ -97,10 +114,15 @@ void MakoBubbleCoordinator::LoadEditorUI(
   contents_wrapper_ = std::make_unique<WebUIContentsWrapperT<MakoUntrustedUI>>(
       url, profile, IDS_ACCNAME_ORCA,
       /*esc_closes_ui=*/false);
-  views::BubbleDialogDelegateView::CreateBubble(
-      std::make_unique<MakoRewriteView>(contents_wrapper_.get(),
-                                        context_caret_bounds_,
-                                        can_fallback_to_center_position));
+  auto view = std::make_unique<MakoRewriteView>(
+      contents_wrapper_.get(), context_caret_bounds_,
+      can_fallback_to_center_position);
+  // The editor UI may be closed in various ways: by the UI itself, by the
+  // system, or by the bubble losing activation. Get notified in all cases.
+  view->RegisterWindowClosingCallback(
+      base::BindOnce(&MakoBubbleCoordinator::OnUIClosing,
+                     weak_ptr_factory_.GetWeakPtr(), ui_id));
+  views::BubbleDialogDelegateView::CreateBubble(std::move(view));
 }
 
 void MakoBubbleCoordinator::ShowUI() {
@@ -130,6 +152,14 @@ void MakoBubbleCoordinator::CacheContextCaretBounds() {
     context_caret_bounds_ =
         input_method->GetTextInputClient()->GetCaretBounds();
   }
+}
+
+void MakoBubbleCoordinator::OnUIClosing(uint64_t ui_id) {
+  // Ignore UIs that were already replaced by another UI.
+  if (ui_id != current_ui_id_) {
+    return;
+  }
+  on_ui_closed_.Run();
 }
 
 }  // namespace ash

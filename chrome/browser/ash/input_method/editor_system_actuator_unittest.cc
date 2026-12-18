@@ -7,11 +7,11 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 
 #include "ash/test/ash_test_helper.h"
 #include "ash/test_shell_delegate.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/mock_callback.h"
 #include "chrome/browser/ash/input_method/editor_consent_enums.h"
 #include "chrome/browser/ash/input_method/editor_metrics_recorder.h"
@@ -22,6 +22,7 @@
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/ime/text_input_client.h"
 
 namespace ash::input_method {
 namespace {
@@ -43,13 +44,13 @@ class MockSystem : public EditorSystemActuator::System {
               (override));
   MOCK_METHOD(void, ShowUI, (), (override));
   MOCK_METHOD(void, CloseUI, (), (override));
-  MOCK_METHOD(void,
-              HandleTrigger,
-              (std::optional<std::string_view> preset_query_id,
-               std::optional<std::string_view> freeform_text),
-              (override));
+  MOCK_METHOD(void, ContinueEditingAfterConsent, (), (override));
   MOCK_METHOD(EditorMetricsRecorder*, GetMetricsRecorder, (), (override));
   MOCK_METHOD(size_t, GetSelectedTextLength, (), (override));
+  MOCK_METHOD(base::WeakPtr<ui::TextInputClient>,
+              TakeInsertionTarget,
+              (),
+              (override));
 };
 
 class EditorSystemActuatorTest : public ChromeAshTestBase {
@@ -84,6 +85,22 @@ TEST_F(EditorSystemActuatorTest, SubmitFeedbackSendsOrcaFeedbackForAccount) {
       .WillOnce(Return(true));
 
   system_actuator.SubmitFeedback("test description");
+}
+
+TEST_F(EditorSystemActuatorTest, InsertTextIgnoredWithoutUserRequest) {
+  NiceMock<MockSystem> system;
+  mojo::PendingAssociatedRemote<orca::mojom::SystemActuator> remote;
+  EditorSystemActuator system_actuator(
+      AccountId::FromUserEmail("user@example.com"),
+      remote.InitWithNewEndpointAndPassReceiver(), &system);
+
+  // The user did not start an editor request, so there is no target.
+  EXPECT_CALL(system, TakeInsertionTarget)
+      .WillOnce(Return(base::WeakPtr<ui::TextInputClient>()));
+  EXPECT_CALL(system, Announce).Times(0);
+  EXPECT_CALL(system, GetMetricsRecorder).Times(0);
+
+  system_actuator.InsertText("injected");
 }
 
 }  // namespace

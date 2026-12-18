@@ -13,12 +13,17 @@
 #include "chromeos/ash/components/editor_menu/public/cpp/editor_mode.h"
 #include "chromeos/ash/components/editor_menu/public/cpp/editor_text_selection_mode.h"
 #include "ui/base/ime/ash/text_input_method.h"
+#include "ui/base/ime/text_input_type.h"
 
 namespace manta {
 class MantaService;
 }  // namespace manta
 
 namespace ash::input_method {
+
+// Returns whether the editor operates on text inputs of `type`. Used both when
+// triggering the editor and when inserting its output.
+bool IsInputTypeAllowedForEditor(ui::TextInputType type);
 
 // EditorSwitch is the centralized switch that decides whether the feature is
 // available for use, and if available, further decides whether the feature

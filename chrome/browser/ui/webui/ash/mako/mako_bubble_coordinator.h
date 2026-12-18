@@ -5,10 +5,13 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_ASH_MAKO_MAKO_BUBBLE_COORDINATOR_H_
 #define CHROME_BROWSER_UI_WEBUI_ASH_MAKO_MAKO_BUBBLE_COORDINATOR_H_
 
+#include <cstdint>
 #include <optional>
 #include <string_view>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "ui/gfx/geometry/rect.h"
 
 class ApplicationLocaleStorage;
@@ -26,8 +29,12 @@ enum class MakoEditorMode {
 class MakoBubbleCoordinator {
  public:
   // `application_locale_storage` must not be null and must outlive `this`.
-  explicit MakoBubbleCoordinator(
-      const ApplicationLocaleStorage* application_locale_storage);
+  // `on_ui_closed` is run whenever the UI (consent or editor) loaded by the
+  // latest LoadConsentUI() or LoadEditorUI() call is closed, for whatever
+  // reason. It is not run after `this` is destroyed.
+  MakoBubbleCoordinator(
+      const ApplicationLocaleStorage* application_locale_storage,
+      base::RepeatingClosure on_ui_closed);
   MakoBubbleCoordinator(const MakoBubbleCoordinator&) = delete;
   MakoBubbleCoordinator& operator=(const MakoBubbleCoordinator&) = delete;
   ~MakoBubbleCoordinator();
@@ -54,7 +61,15 @@ class MakoBubbleCoordinator {
   }
 
  private:
+  void OnUIClosing(uint64_t ui_id);
+
   const raw_ref<const ApplicationLocaleStorage> application_locale_storage_;
+
+  const base::RepeatingClosure on_ui_closed_;
+
+  // Identifies the latest UI loaded. Used to ignore closing notifications from
+  // UIs that were already replaced.
+  uint64_t current_ui_id_ = 0;
 
   // Cached context caret bounds at which to anchor the mako UI. This might not
   // correspond to the most recent active text input client's caret bounds, e.g.
@@ -68,6 +83,8 @@ class MakoBubbleCoordinator {
   // correctly. Figure out how WebUI bubbles work, then implement this properly
   // (maybe using a WebUIBubbleManager).
   std::unique_ptr<WebUIContentsWrapper> contents_wrapper_;
+
+  base::WeakPtrFactory<MakoBubbleCoordinator> weak_ptr_factory_{this};
 };
 
 }  // namespace ash

@@ -72,15 +72,6 @@ manta::FeatureSupportStatus FetchOrcaAccountCapabilityFromMantaService(
                  : manta::FeatureSupportStatus::kUnknown;
 }
 
-bool IsInputTypeAllowed(ui::TextInputType type) {
-  constexpr auto kTextInputTypeAllowlist =
-      base::MakeFixedFlatSet<ui::TextInputType>(
-          {ui::TEXT_INPUT_TYPE_CONTENT_EDITABLE, ui::TEXT_INPUT_TYPE_TEXT,
-           ui::TEXT_INPUT_TYPE_TEXT_AREA});
-
-  return kTextInputTypeAllowlist.contains(type);
-}
-
 bool IsInputMethodEngineAllowed(const std::vector<std::string>& allowlist,
                                 std::string_view engine_id) {
   for (auto& ime : allowlist) {
@@ -137,6 +128,15 @@ std::vector<std::string> GetAllowedInputMethodEngines() {
 }
 
 }  // namespace
+
+bool IsInputTypeAllowedForEditor(ui::TextInputType type) {
+  constexpr auto kTextInputTypeAllowlist =
+      base::MakeFixedFlatSet<ui::TextInputType>(
+          {ui::TEXT_INPUT_TYPE_CONTENT_EDITABLE, ui::TEXT_INPUT_TYPE_TEXT,
+           ui::TEXT_INPUT_TYPE_TEXT_AREA});
+
+  return kTextInputTypeAllowlist.contains(type);
+}
 
 bool IsAllowedForUseInDemoMode(std::string_view country_code) {
   return base::FeatureList::IsEnabled(
@@ -235,7 +235,7 @@ EditorOpportunityMode EditorSwitch::GetEditorOpportunityMode() const {
     return EditorOpportunityMode::kNotAllowedForUse;
   }
 
-  if (IsInputTypeAllowed(context_->input_type())) {
+  if (IsInputTypeAllowedForEditor(context_->input_type())) {
     return context_->selected_text_length() > 0
                ? EditorOpportunityMode::kRewrite
                : EditorOpportunityMode::kWrite;
@@ -303,7 +303,7 @@ std::vector<EditorBlockedReason> EditorSwitch::GetBlockedReasons() const {
     blocked_reasons.push_back(EditorBlockedReason::kBlockedByInputMethod);
   }
 
-  if (!IsInputTypeAllowed(context_->input_type())) {
+  if (!IsInputTypeAllowedForEditor(context_->input_type())) {
     blocked_reasons.push_back(EditorBlockedReason::kBlockedByInputType);
   }
 
@@ -330,7 +330,7 @@ bool EditorSwitch::CanBeTriggered() const {
   return IsAllowedForUse() &&
          IsInputMethodEngineAllowed(ime_allowlist_,
                                     context_->active_engine_id()) &&
-         IsInputTypeAllowed(context_->input_type()) &&
+         IsInputTypeAllowedForEditor(context_->input_type()) &&
          IsAppTypeAllowed(context_->app_type()) &&
          IsTriggerableFromConsentStatus(current_consent_status) &&
          IsAppAllowed(context_->app_id()) &&

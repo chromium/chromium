@@ -6,6 +6,8 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
+#include <utility>
 
 #include "ash/public/cpp/new_window_delegate.h"
 #include "ash/shell.h"
@@ -19,6 +21,7 @@
 #include "chrome/browser/ash/input_method/url_utils.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
 #include "components/feedback/feedback_constants.h"
+#include "ui/base/ime/text_input_client.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/url_constants.h"
 
@@ -63,6 +66,14 @@ EditorSystemActuator::EditorSystemActuator(
 EditorSystemActuator::~EditorSystemActuator() = default;
 
 void EditorSystemActuator::InsertText(const std::string& text) {
+  // Accept at most one insertion per user request, for the target captured
+  // when the user started it. Orca cannot queue text on its own.
+  // TODO(crbug.com/502759154): Record dropped requests in UMA, and
+  // ReportBadMessage once it confirms that there are no legitimate drops.
+  base::WeakPtr<ui::TextInputClient> target = system_->TakeInsertionTarget();
+  if (!target) {
+    return;
+  }
   EditorMetricsRecorder* logger = system_->GetMetricsRecorder();
   logger->LogEditorState(EditorStates::kTextInsertionRequested);
   // After making an announcement there needs to be a small delay to ensure any
@@ -73,7 +84,7 @@ void EditorSystemActuator::InsertText(const std::string& text) {
   announcement_delay_.Start(
       FROM_HERE, kAnnouncementDelay,
       base::BindOnce(&EditorSystemActuator::QueueTextInsertion,
-                     weak_ptr_factory_.GetWeakPtr(), text));
+                     weak_ptr_factory_.GetWeakPtr(), text, std::move(target)));
 }
 
 void EditorSystemActuator::ApproveConsent() {
@@ -81,8 +92,7 @@ void EditorSystemActuator::ApproveConsent() {
 
   switch (notice_transition_action_) {
     case EditorNoticeTransitionAction::kShowEditorPanel:
-      system_->HandleTrigger(/*preset_query_id=*/std::nullopt,
-                             /*freeform_text=*/std::nullopt);
+      system_->ContinueEditingAfterConsent();
       return;
     case EditorNoticeTransitionAction::kDoNothing:
       system_->CloseUI();
@@ -144,28 +154,35 @@ void EditorSystemActuator::OnFocus(int context_id) {
   if (queued_text_insertion_ == nullptr) {
     return;
   }
-  if (queued_text_insertion_->HasTimedOut()) {
-    queued_text_insertion_ = nullptr;
-    return;
-  }
-  if (queued_text_insertion_->Commit()) {
-    EditorMetricsRecorder* logger = system_->GetMetricsRecorder();
-    logger->LogEditorState(EditorStates::kInsert);
-    logger->LogNumberOfCharactersInserted(
-        queued_text_insertion_->GetTextLength());
-    logger->LogNumberOfCharactersSelectedForInsert(
-        system_->GetSelectedTextLength());
-    queued_text_insertion_ = nullptr;
-    return;
+  switch (queued_text_insertion_->Commit()) {
+    case EditorTextInsertion::CommitResult::kCommitted: {
+      EditorMetricsRecorder* logger = system_->GetMetricsRecorder();
+      logger->LogEditorState(EditorStates::kInsert);
+      logger->LogNumberOfCharactersInserted(
+          queued_text_insertion_->GetTextLength());
+      logger->LogNumberOfCharactersSelectedForInsert(
+          system_->GetSelectedTextLength());
+      queued_text_insertion_ = nullptr;
+      return;
+    }
+    case EditorTextInsertion::CommitResult::kPending:
+      return;
+    case EditorTextInsertion::CommitResult::kCancelled:
+    case EditorTextInsertion::CommitResult::kTimedOut:
+      queued_text_insertion_ = nullptr;
+      return;
   }
 }
 
-void EditorSystemActuator::QueueTextInsertion(std::string pending_text) {
+void EditorSystemActuator::QueueTextInsertion(
+    std::string pending_text,
+    base::WeakPtr<ui::TextInputClient> target) {
   // The text cannot be immediately inserted as the target input is not focused
   // at this point, the WebUI is focused. After closing the WebUI focus will
   // return to the original text input.
   queued_text_insertion_ = std::make_unique<EditorTextInsertion>(
-      std::move(pending_text), GetInsertionStrategy(current_url_));
+      std::move(pending_text), GetInsertionStrategy(current_url_),
+      std::move(target));
   EditorMetricsRecorder* logger = system_->GetMetricsRecorder();
   logger->LogEditorState(EditorStates::kTextQueuedForInsertion);
   system_->CloseUI();

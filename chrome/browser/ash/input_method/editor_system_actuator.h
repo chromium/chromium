@@ -6,9 +6,7 @@
 #define CHROME_BROWSER_ASH_INPUT_METHOD_EDITOR_SYSTEM_ACTUATOR_H_
 
 #include <memory>
-#include <optional>
 #include <string>
-#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -23,6 +21,10 @@
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "url/gurl.h"
 
+namespace ui {
+class TextInputClient;
+}  // namespace ui
+
 namespace ash::input_method {
 
 class EditorSystemActuator : public orca::mojom::SystemActuator {
@@ -34,11 +36,18 @@ class EditorSystemActuator : public orca::mojom::SystemActuator {
     virtual void ProcessConsentAction(ConsentAction consent_action) = 0;
     virtual void ShowUI() = 0;
     virtual void CloseUI() = 0;
-    virtual void HandleTrigger(
-        std::optional<std::string_view> preset_query_id,
-        std::optional<std::string_view> freeform_text) = 0;
+    // Opens the editor UI after the user approved the consent in the consent
+    // UI. Unlike the triggers from browser UI, this is requested by the editor
+    // service.
+    virtual void ContinueEditingAfterConsent() = 0;
     virtual EditorMetricsRecorder* GetMetricsRecorder() = 0;
     virtual size_t GetSelectedTextLength() = 0;
+    // Returns the text input client captured when the user started the
+    // current editor request, and clears it. Each user request allows at most
+    // one insertion, and only after the user opened the editor UI for it.
+    // Returns a null WeakPtr if there is no target, or if no insertion is
+    // accepted for the current request.
+    virtual base::WeakPtr<ui::TextInputClient> TakeInsertionTarget() = 0;
   };
 
   // `account_id` is the account of the user that the editor runs for.
@@ -67,7 +76,8 @@ class EditorSystemActuator : public orca::mojom::SystemActuator {
       EditorNoticeTransitionAction transition_action);
 
  private:
-  void QueueTextInsertion(const std::string pending_text);
+  void QueueTextInsertion(std::string pending_text,
+                          base::WeakPtr<ui::TextInputClient> target);
 
   const AccountId account_id_;
   mojo::AssociatedReceiver<orca::mojom::SystemActuator>

@@ -4,14 +4,18 @@
 
 #include "chrome/browser/ash/input_method/editor_mediator.h"
 
+#include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "ash/constants/ash_pref_names.h"
 #include "ash/shell.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/fixed_flat_set.h"
+#include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/utf_offset_string_conversions.h"
 #include "chrome/browser/ash/input_method/editor_consent_enums.h"
 #include "chrome/browser/ash/input_method/editor_geolocation_provider.h"
@@ -32,6 +36,9 @@
 #include "chromeos/ash/components/editor_menu/public/cpp/editor_text_selection_mode.h"
 #include "chromeos/components/magic_boost/public/cpp/magic_boost_state.h"
 #include "ui/base/ime/ash/ime_bridge.h"
+#include "ui/base/ime/ash/text_input_target.h"
+#include "ui/base/ime/input_method.h"
+#include "ui/base/ime/text_input_client.h"
 #include "ui/display/screen.h"
 #include "ui/display/tablet_state.h"
 
@@ -84,7 +91,12 @@ EditorMediator::EditorMediator(
       profile_(profile),
       manta_service_(CHECK_DEREF(manta_service)),
       panel_manager_(this),
-      mako_bubble_coordinator_(&application_locale_storage_.get()),
+      mako_bubble_coordinator_(
+          &application_locale_storage_.get(),
+          // Unretained is safe: `mako_bubble_coordinator_` is owned by `this`
+          // and does not run the callback after it is destroyed.
+          base::BindRepeating(&EditorMediator::OnMakoUIClosed,
+                              base::Unretained(this))),
       editor_context_(this, this, std::move(editor_geolocation_provider)),
       editor_switch_(std::make_unique<EditorSwitch>(this,
                                                     profile,
@@ -224,8 +236,26 @@ void EditorMediator::CloseUI() {
   mako_bubble_coordinator_.CloseUI();
 }
 
+void EditorMediator::ContinueEditingAfterConsent() {
+  // Requested by the editor service, not by browser UI. Do not treat this as
+  // the user starting the editing flow.
+  HandleTriggerInternal(/*preset_query_id=*/std::nullopt,
+                        /*freeform_text=*/std::nullopt,
+                        /*user_initiated=*/false);
+}
+
 size_t EditorMediator::GetSelectedTextLength() {
   return surrounding_text_.selection_range.length();
+}
+
+base::WeakPtr<ui::TextInputClient> EditorMediator::TakeInsertionTarget() {
+  // Text is accepted only after the user opened the editor UI for the current
+  // request. The target may already be captured before that, e.g. while the
+  // context menu or QuickInsert is shown.
+  if (!insertion_armed_) {
+    return nullptr;
+  }
+  return std::exchange(insertion_target_, nullptr);
 }
 
 void EditorMediator::OnEditorModeChanged(
@@ -240,45 +270,8 @@ void EditorMediator::OnPromoCardDeclined() {
 void EditorMediator::HandleTrigger(
     std::optional<std::string_view> preset_query_id,
     std::optional<std::string_view> freeform_text) {
-  metrics_recorder_->SetTone(preset_query_id, freeform_text);
-
-  EditorQueryContext active_query_context =
-      query_context_.has_value()
-          ? EditorQueryContext{query_context_->preset_query_id,
-                               query_context_->freeform_text}
-          : EditorQueryContext{preset_query_id, freeform_text};
-
-  switch (GetEditorMode()) {
-    case chromeos::editor_menu::EditorMode::kRewrite:
-      mako_bubble_coordinator_.LoadEditorUI(
-          profile_, MakoEditorMode::kRewrite,
-          /*can_fallback_to_center_position=*/true,
-          /*feedback_enabled=*/CanAccessFeedback(),
-          active_query_context.preset_query_id,
-          active_query_context.freeform_text);
-      query_context_ = std::nullopt;
-      metrics_recorder_->LogEditorState(EditorStates::kNativeRequest);
-      break;
-    case chromeos::editor_menu::EditorMode::kWrite:
-      mako_bubble_coordinator_.LoadEditorUI(
-          profile_, MakoEditorMode::kWrite,
-          /*can_fallback_to_center_position=*/true,
-          /*feedback_enabled=*/CanAccessFeedback(),
-          active_query_context.preset_query_id,
-          active_query_context.freeform_text);
-      query_context_ = std::nullopt;
-      metrics_recorder_->LogEditorState(EditorStates::kNativeRequest);
-      break;
-    case chromeos::editor_menu::EditorMode::kConsentNeeded:
-      query_context_ = EditorQueryContext(/*preset_query_id=*/preset_query_id,
-                                          /*freeform_text=*/freeform_text);
-      ShowNotice(EditorNoticeTransitionAction::kShowEditorPanel);
-      metrics_recorder_->LogEditorState(EditorStates::kConsentScreenImpression);
-      break;
-    case chromeos::editor_menu::EditorMode::kHardBlocked:
-    case chromeos::editor_menu::EditorMode::kSoftBlocked:
-      mako_bubble_coordinator_.CloseUI();
-  }
+  HandleTriggerInternal(preset_query_id, freeform_text,
+                        /*user_initiated=*/true);
 }
 
 void EditorMediator::ShowNotice(
@@ -296,11 +289,25 @@ void EditorMediator::ShowNotice(
         transition_action);
   }
 
+  mako_ui_request_id_ = request_id_;
+  consent_ui_shown_for_request_ = true;
   mako_bubble_coordinator_.LoadConsentUI(profile_);
 }
 
 void EditorMediator::CacheContext() {
   OnTextFieldContextualInfoChanged(GetTextFieldContextualInfo());
+
+  // A new user request starts. Forget anything left from a previous one.
+  CancelRequest();
+  ++request_id_;
+  if (TextInputTarget* input = IMEBridge::Get()->GetInputContextHandler()) {
+    ui::InputMethod* input_method = input->GetInputMethod();
+    ui::TextInputClient* client =
+        input_method ? input_method->GetTextInputClient() : nullptr;
+    if (client) {
+      insertion_target_ = client->AsWeakPtr();
+    }
+  }
 
   mako_bubble_coordinator_.CacheContextCaretBounds();
 
@@ -389,6 +396,93 @@ void EditorMediator::OnTextFieldContextualInfoChanged(
 
   if (IsServiceConnected()) {
     service_connection_->system_actuator()->OnInputContextUpdated(info.tab_url);
+  }
+}
+
+void EditorMediator::OnMakoUIClosed() {
+  // The UI for the request has gone away. If the user inserted a result, the
+  // target was already taken. Otherwise the user cancelled the request. Ignore
+  // UIs of a previous request, which may be closed after a new request
+  // started.
+  CancelRequestIfCurrent(mako_ui_request_id_);
+}
+
+void EditorMediator::CancelRequest() {
+  insertion_target_ = nullptr;
+  insertion_armed_ = false;
+  request_handed_off_ = false;
+  consent_ui_shown_for_request_ = false;
+}
+
+void EditorMediator::CancelRequestIfCurrent(uint64_t request_id) {
+  if (request_id == request_id_) {
+    CancelRequest();
+  }
+}
+
+void EditorMediator::HandleTriggerInternal(
+    std::optional<std::string_view> preset_query_id,
+    std::optional<std::string_view> freeform_text,
+    bool user_initiated) {
+  metrics_recorder_->SetTone(preset_query_id, freeform_text);
+
+  EditorQueryContext active_query_context =
+      query_context_.has_value()
+          ? EditorQueryContext{query_context_->preset_query_id,
+                               query_context_->freeform_text}
+          : EditorQueryContext{preset_query_id, freeform_text};
+
+  const chromeos::editor_menu::EditorMode mode = GetEditorMode();
+  if (user_initiated &&
+      mode != chromeos::editor_menu::EditorMode::kHardBlocked &&
+      mode != chromeos::editor_menu::EditorMode::kSoftBlocked) {
+    // The user started the editing flow for the current request in browser
+    // UI. It is now handled by the editor UI or the consent UI.
+    request_handed_off_ = true;
+  }
+
+  switch (mode) {
+    case chromeos::editor_menu::EditorMode::kRewrite:
+      mako_ui_request_id_ = request_id_;
+      mako_bubble_coordinator_.LoadEditorUI(
+          profile_, MakoEditorMode::kRewrite,
+          /*can_fallback_to_center_position=*/true,
+          /*feedback_enabled=*/CanAccessFeedback(),
+          active_query_context.preset_query_id,
+          active_query_context.freeform_text);
+      query_context_.reset();
+      metrics_recorder_->LogEditorState(EditorStates::kNativeRequest);
+      // Accept an insertion only if the user started this request. If the
+      // editor service opens the editor UI, the consent UI must have been
+      // shown for this request as well.
+      insertion_armed_ = request_handed_off_ &&
+                         (user_initiated || consent_ui_shown_for_request_);
+      break;
+    case chromeos::editor_menu::EditorMode::kWrite:
+      mako_ui_request_id_ = request_id_;
+      mako_bubble_coordinator_.LoadEditorUI(
+          profile_, MakoEditorMode::kWrite,
+          /*can_fallback_to_center_position=*/true,
+          /*feedback_enabled=*/CanAccessFeedback(),
+          active_query_context.preset_query_id,
+          active_query_context.freeform_text);
+      query_context_.reset();
+      metrics_recorder_->LogEditorState(EditorStates::kNativeRequest);
+      // Accept an insertion only if the user started this request. If the
+      // editor service opens the editor UI, the consent UI must have been
+      // shown for this request as well.
+      insertion_armed_ = request_handed_off_ &&
+                         (user_initiated || consent_ui_shown_for_request_);
+      break;
+    case chromeos::editor_menu::EditorMode::kConsentNeeded:
+      query_context_ = EditorQueryContext(/*preset_query_id=*/preset_query_id,
+                                          /*freeform_text=*/freeform_text);
+      ShowNotice(EditorNoticeTransitionAction::kShowEditorPanel);
+      metrics_recorder_->LogEditorState(EditorStates::kConsentScreenImpression);
+      break;
+    case chromeos::editor_menu::EditorMode::kHardBlocked:
+    case chromeos::editor_menu::EditorMode::kSoftBlocked:
+      mako_bubble_coordinator_.CloseUI();
   }
 }
 
