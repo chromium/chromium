@@ -4,11 +4,19 @@
 
 #import "components/autofill/ios/browser/autofill_client_ios.h"
 
+#import "base/check.h"
+#import "base/check_deref.h"
 #import "base/containers/flat_set.h"
+#import "base/feature_list.h"
 #import "base/memory/weak_ptr.h"
 #import "base/no_destructor.h"
 #import "components/autofill/ios/browser/autofill_driver_ios.h"
+#import "components/autofill/ios/browser/autofill_java_script_feature.h"
+#import "components/autofill/ios/common/features.h"
+#import "ios/web/public/js_messaging/web_frame.h"
+#import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/web_state_user_data.h"
+#import "url/origin.h"
 
 namespace autofill {
 namespace {
@@ -66,6 +74,18 @@ AutofillDriverIOSFactory& AutofillClientIOS::GetAutofillDriverFactory() {
 std::u16string_view AutofillClientIOS::GetPageTitle() const {
   CHECK(web_state());
   return web_state()->GetTitle();
+}
+
+url::Origin AutofillClientIOS::GetLastCommittedPrimaryMainFrameOrigin() const {
+  if (!base::FeatureList::IsEnabled(kAutofillUseMainFrameSecurityOriginIos)) {
+    return url::Origin::Create(GetLastCommittedPrimaryMainFrameURL());
+  }
+  CHECK(web_state());
+  web::WebFramesManager& frames_manager =
+      CHECK_DEREF(AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
+          web_state()));
+  web::WebFrame* main_frame = frames_manager.GetMainWebFrame();
+  return main_frame ? main_frame->GetSecurityOrigin() : url::Origin();
 }
 
 AutofillManager* AutofillClientIOS::GetAutofillManagerForPrimaryMainFrame() {

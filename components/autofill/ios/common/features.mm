@@ -137,3 +137,6 @@ extern const base::FeatureParam<int> kAutofillFilteredDocumentFormScanPeriodMs =
      /*name=*/"period-ms", /*default_value=*/250};
 
 BASE_FEATURE(kAutofillUseInputEventManager, base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE(kAutofillUseMainFrameSecurityOriginIos,
+             base::FEATURE_ENABLED_BY_DEFAULT);

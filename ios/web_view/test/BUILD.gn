@@ -121,6 +121,7 @@ source_set("unittests") {
     "//components/autofill/core/browser:test_support",
     "//components/autofill/ios/browser",
     "//components/autofill/ios/browser:test_support",
+    "//components/autofill/ios/common",
     "//components/autofill/ios/form_util",
     "//components/autofill/ios/form_util:test_support",
     "//components/language_detection/core",
@@ -146,6 +147,7 @@ source_set("unittests") {
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/gfx:test_support",
+    "//url",
   ]
 }
 

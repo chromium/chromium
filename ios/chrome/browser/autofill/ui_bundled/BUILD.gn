@@ -266,9 +266,11 @@ source_set("unit_tests") {
     "//ios/web/public/security",
     "//ios/web/public/test",
     "//ios/web/public/test/fakes",
+    "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//url",
   ]
 }
 

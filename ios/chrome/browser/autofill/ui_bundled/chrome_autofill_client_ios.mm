@@ -498,11 +498,6 @@ const GURL& ChromeAutofillClientIOS::GetLastCommittedPrimaryMainFrameURL()
   return web_state()->GetLastCommittedURL();
 }
 
-url::Origin ChromeAutofillClientIOS::GetLastCommittedPrimaryMainFrameOrigin()
-    const {
-  return url::Origin::Create(GetLastCommittedPrimaryMainFrameURL());
-}
-
 security_state::SecurityLevel
 ChromeAutofillClientIOS::GetSecurityLevelForUmaHistograms() {
   return security_state::GetCommittedSecurityLevelForWebState(web_state());

@@ -212,11 +212,6 @@ const GURL& WebViewAutofillClientIOS::GetLastCommittedPrimaryMainFrameURL()
   return web_state()->GetLastCommittedURL();
 }
 
-url::Origin WebViewAutofillClientIOS::GetLastCommittedPrimaryMainFrameOrigin()
-    const {
-  return url::Origin::Create(GetLastCommittedPrimaryMainFrameURL());
-}
-
 security_state::SecurityLevel
 WebViewAutofillClientIOS::GetSecurityLevelForUmaHistograms() {
   return security_state::GetCommittedSecurityLevelForWebState(web_state());

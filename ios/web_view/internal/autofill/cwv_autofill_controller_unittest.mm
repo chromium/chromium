@@ -44,6 +44,7 @@
 #import "components/autofill/ios/browser/form_suggestion_provider_query.h"
 #import "components/autofill/ios/browser/suggestion_controller_java_script_feature.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
+#import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/autofill/ios/form_util/form_activity_tab_helper.h"
 #import "components/autofill/ios/form_util/form_handlers_java_script_feature.h"
@@ -95,6 +96,7 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 using autofill::FieldRendererId;
 using autofill::FormRendererId;
@@ -2793,6 +2795,84 @@ TEST_F(CWVAutofillControllerTestBase,
   EXPECT_EQ(client->GetSecurityLevelForUmaHistograms(), security_state::NONE);
 
   web_state_.SetNavigationManager(nullptr);
+}
+
+// Holds `ScopedFeatureList` so it is initialized before and destroyed after
+// `web::WebTest`'s `web::WebTaskEnvironment`.
+struct ScopedOriginFeatureList {
+  explicit ScopedOriginFeatureList(bool enabled) {
+    feature_list.InitWithFeatureState(kAutofillUseMainFrameSecurityOriginIos,
+                                      enabled);
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
+class CWVAutofillControllerOriginTest
+    : public testing::WithParamInterface<bool>,
+      private ScopedOriginFeatureList,
+      public CWVAutofillControllerTestBase {
+ public:
+  CWVAutofillControllerOriginTest() : ScopedOriginFeatureList(GetParam()) {}
+
+  bool UseMainFrameSecurityOrigin() const { return GetParam(); }
+};
+
+INSTANTIATE_TEST_SUITE_P(, CWVAutofillControllerOriginTest, testing::Bool());
+
+// Tests that `GetLastCommittedPrimaryMainFrameOrigin()` returns an opaque
+// origin when no main frame is available and the kill switch is enabled, and
+// falls back to the URL-derived origin when disabled.
+TEST_P(CWVAutofillControllerOriginTest,
+       GetLastCommittedPrimaryMainFrameOrigin_NoMainFrame) {
+  autofill::AutofillClientIOS* client =
+      autofill::AutofillClientIOS::FromWebState(&web_state_);
+  ASSERT_TRUE(client);
+
+  if (UseMainFrameSecurityOrigin()) {
+    EXPECT_TRUE(client->GetLastCommittedPrimaryMainFrameOrigin().opaque());
+  } else {
+    EXPECT_EQ(client->GetLastCommittedPrimaryMainFrameOrigin(),
+              url::Origin::Create(GURL(kTestURL)));
+  }
+}
+
+// Tests that `GetLastCommittedPrimaryMainFrameOrigin()` returns the main
+// frame's opaque security origin when the kill switch is enabled, and falls
+// back to the URL-derived origin when disabled.
+TEST_P(CWVAutofillControllerOriginTest,
+       GetLastCommittedPrimaryMainFrameOrigin_OpaqueMainFrameOrigin) {
+  autofill::AutofillClientIOS* client =
+      autofill::AutofillClientIOS::FromWebState(&web_state_);
+  ASSERT_TRUE(client);
+
+  AddWebFrame(web::FakeWebFrame::CreateMainWebFrame(
+      /*security_origin=*/url::Origin()));
+  if (UseMainFrameSecurityOrigin()) {
+    EXPECT_TRUE(client->GetLastCommittedPrimaryMainFrameOrigin().opaque());
+  } else {
+    EXPECT_EQ(client->GetLastCommittedPrimaryMainFrameOrigin(),
+              url::Origin::Create(GURL(kTestURL)));
+  }
+}
+
+// Tests that `GetLastCommittedPrimaryMainFrameOrigin()` returns the main
+// frame's tuple security origin when the kill switch is enabled, and falls
+// back to the URL-derived origin when disabled.
+TEST_P(CWVAutofillControllerOriginTest,
+       GetLastCommittedPrimaryMainFrameOrigin_TupleMainFrameOrigin) {
+  autofill::AutofillClientIOS* client =
+      autofill::AutofillClientIOS::FromWebState(&web_state_);
+  ASSERT_TRUE(client);
+
+  const url::Origin frame_origin =
+      url::Origin::Create(GURL("https://frame.test"));
+  AddWebFrame(web::FakeWebFrame::CreateMainWebFrame(frame_origin));
+  if (UseMainFrameSecurityOrigin()) {
+    EXPECT_EQ(client->GetLastCommittedPrimaryMainFrameOrigin(), frame_origin);
+  } else {
+    EXPECT_EQ(client->GetLastCommittedPrimaryMainFrameOrigin(),
+              url::Origin::Create(GURL(kTestURL)));
+  }
 }
 
 }  // namespace

@@ -9,6 +9,7 @@
 #import "components/autofill/core/browser/foundations/autofill_client.h"
 #import "components/autofill/ios/browser/autofill_driver_ios_factory.h"
 #import "ios/web/public/web_state.h"
+#import "url/origin.h"
 
 namespace autofill {
 
@@ -48,6 +49,7 @@ class AutofillClientIOS : public AutofillClient {
 
   // AutofillClient:
   std::u16string_view GetPageTitle() const override;
+  url::Origin GetLastCommittedPrimaryMainFrameOrigin() const override;
   AutofillManager* GetAutofillManagerForPrimaryMainFrame() override;
 
   base::WeakPtr<AutofillClientIOS> AsWeakPtr();

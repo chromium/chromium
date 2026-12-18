@@ -7,11 +7,13 @@
 #import <memory>
 #import <utility>
 
+#import "base/check_deref.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/gtest_util.h"
+#import "base/test/ios/wait_util.h"
 #import "base/test/mock_callback.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
@@ -89,15 +91,20 @@
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/js_test_util.h"
+#import "ios/web/public/test/navigation_test_util.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/task_observer_util.h"
 #import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "net/test/embedded_test_server/default_handlers.h"
+#import "net/test/embedded_test_server/embedded_test_server.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
+#import "url/origin.h"
 
 using personal_context::MockPersonalContextEligibilityService;
 using personal_context::PersonalContextEligibilityState;
@@ -1307,6 +1314,154 @@ TEST_P(ChromeAutofillClientIOSPrivatePassRecordTypeTest,
       test::GetPassportEntityInstance({.record_type = GetParam()}));
   ASSERT_TRUE(params.has_value());
   EXPECT_FALSE(params->show_explicit_decline_button);
+}
+
+// Holds `ScopedFeatureList` so it is initialized before and destroyed after
+// `ChromeAutofillClientIOSTest`'s `web::WebTaskEnvironment`.
+struct ScopedOriginFeatureList {
+  explicit ScopedOriginFeatureList(bool enabled) {
+    feature_list.InitWithFeatureState(kAutofillUseMainFrameSecurityOriginIos,
+                                      enabled);
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
+class ChromeAutofillClientIOSOriginTest
+    : public testing::WithParamInterface<bool>,
+      private ScopedOriginFeatureList,
+      public ChromeAutofillClientIOSTest {
+ public:
+  ChromeAutofillClientIOSOriginTest() : ScopedOriginFeatureList(GetParam()) {}
+
+  bool UseMainFrameSecurityOrigin() const { return GetParam(); }
+
+ protected:
+  // Configures `fake_web_state` with the test profile, `committed_url`, an
+  // `InfoBarManagerImpl`, and empty `FakeWebFramesManager`s in both content
+  // worlds, returning the Autofill world's `FakeWebFramesManager`.
+  web::FakeWebFramesManager& SetUpFakeWebState(
+      web::FakeWebState& fake_web_state,
+      const GURL& committed_url) {
+    fake_web_state.SetBrowserState(profile());
+    fake_web_state.SetCurrentURL(committed_url);
+    for (auto content_world : {web::ContentWorld::kIsolatedWorld,
+                               web::ContentWorld::kPageContentWorld}) {
+      fake_web_state.SetWebFramesManager(
+          content_world, std::make_unique<web::FakeWebFramesManager>());
+    }
+    InfoBarManagerImpl::CreateForWebState(&fake_web_state);
+    return CHECK_DEREF(static_cast<web::FakeWebFramesManager*>(
+        AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
+            &fake_web_state)));
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(, ChromeAutofillClientIOSOriginTest, testing::Bool());
+
+// Tests that `GetLastCommittedPrimaryMainFrameOrigin()` returns the main
+// frame's opaque security origin when the kill switch is enabled, and falls
+// back to the URL-derived origin when disabled.
+TEST_P(ChromeAutofillClientIOSOriginTest,
+       GetLastCommittedPrimaryMainFrameOrigin_OpaqueMainFrameOrigin) {
+  const GURL committed_url("https://example.test/checkout");
+  web::FakeWebState fake_web_state;
+  web::FakeWebFramesManager& frames_manager =
+      SetUpFakeWebState(fake_web_state, committed_url);
+  frames_manager.AddWebFrame(web::FakeWebFrame::CreateMainWebFrame(
+      /*security_origin=*/url::Origin()));
+
+  WithFakedFromWebState<ChromeAutofillClientIOS> fake_client(
+      profile(), &fake_web_state,
+      InfoBarManagerImpl::FromWebState(&fake_web_state), /*bridge=*/nil);
+
+  const url::Origin origin =
+      fake_client.GetLastCommittedPrimaryMainFrameOrigin();
+  if (UseMainFrameSecurityOrigin()) {
+    EXPECT_TRUE(origin.opaque());
+  } else {
+    EXPECT_EQ(origin, url::Origin::Create(committed_url));
+  }
+}
+
+// Tests that `GetLastCommittedPrimaryMainFrameOrigin()` returns the main
+// frame's tuple security origin when the kill switch is enabled, and falls
+// back to the URL-derived origin when disabled.
+TEST_P(ChromeAutofillClientIOSOriginTest,
+       GetLastCommittedPrimaryMainFrameOrigin_TupleMainFrameOrigin) {
+  const GURL committed_url("https://url.test/checkout");
+  const url::Origin frame_origin =
+      url::Origin::Create(GURL("https://frame.test"));
+  web::FakeWebState fake_web_state;
+  web::FakeWebFramesManager& frames_manager =
+      SetUpFakeWebState(fake_web_state, committed_url);
+  frames_manager.AddWebFrame(
+      web::FakeWebFrame::CreateMainWebFrame(frame_origin));
+
+  WithFakedFromWebState<ChromeAutofillClientIOS> fake_client(
+      profile(), &fake_web_state,
+      InfoBarManagerImpl::FromWebState(&fake_web_state), /*bridge=*/nil);
+
+  const url::Origin origin =
+      fake_client.GetLastCommittedPrimaryMainFrameOrigin();
+  if (UseMainFrameSecurityOrigin()) {
+    EXPECT_EQ(origin, frame_origin);
+  } else {
+    EXPECT_EQ(origin, url::Origin::Create(committed_url));
+  }
+}
+
+// Tests that `GetLastCommittedPrimaryMainFrameOrigin()` returns an opaque
+// origin when no main frame is available and the kill switch is enabled, and
+// falls back to the URL-derived origin when disabled.
+TEST_P(ChromeAutofillClientIOSOriginTest,
+       GetLastCommittedPrimaryMainFrameOrigin_NoMainFrame) {
+  const GURL committed_url("https://example.test/checkout");
+  web::FakeWebState fake_web_state;
+  SetUpFakeWebState(fake_web_state, committed_url);
+
+  WithFakedFromWebState<ChromeAutofillClientIOS> fake_client(
+      profile(), &fake_web_state,
+      InfoBarManagerImpl::FromWebState(&fake_web_state), /*bridge=*/nil);
+
+  const url::Origin origin =
+      fake_client.GetLastCommittedPrimaryMainFrameOrigin();
+  if (UseMainFrameSecurityOrigin()) {
+    EXPECT_TRUE(origin.opaque());
+  } else {
+    EXPECT_EQ(origin, url::Origin::Create(committed_url));
+  }
+}
+
+// Tests that a CSP-sandboxed main frame loaded in WKWebView produces an opaque
+// origin from `GetLastCommittedPrimaryMainFrameOrigin()` when the kill switch
+// is enabled, and falls back to the URL-derived origin when disabled.
+TEST_P(ChromeAutofillClientIOSOriginTest,
+       GetLastCommittedPrimaryMainFrameOrigin_CspSandboxedMainFrame) {
+  net::EmbeddedTestServer test_server;
+  net::test_server::RegisterDefaultHandlers(&test_server);
+  ASSERT_TRUE(test_server.Start());
+
+  const GURL sandboxed_url = test_server.GetURL(
+      "/set-header?Content-Security-Policy:%20sandbox%20allow-scripts");
+  web::test::LoadUrl(web_state(), sandboxed_url);
+  ASSERT_TRUE(web::test::WaitForPageToFinishLoading(web_state()));
+
+  web::WebFramesManager* frames_manager =
+      AutofillJavaScriptFeature::GetInstance()->GetWebFramesManager(
+          web_state());
+  ASSERT_TRUE(frames_manager);
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, ^{
+        return frames_manager->GetMainWebFrame() != nullptr;
+      }));
+
+  ASSERT_EQ(client().GetLastCommittedPrimaryMainFrameURL(), sandboxed_url);
+  const url::Origin origin = client().GetLastCommittedPrimaryMainFrameOrigin();
+  if (UseMainFrameSecurityOrigin()) {
+    EXPECT_TRUE(origin.opaque());
+  } else {
+    EXPECT_EQ(origin, url::Origin::Create(sandboxed_url));
+  }
 }
 
 }  // namespace autofill

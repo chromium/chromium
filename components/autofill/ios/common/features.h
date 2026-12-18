@@ -155,6 +155,12 @@ extern const base::FeatureParam<int> kAutofillFilteredDocumentFormScanPeriodMs;
 // renderer `evt.isTrusted` or tab-global `is_user_interacting()`.
 BASE_DECLARE_FEATURE(kAutofillUseInputEventManager);
 
+// Uses the main `web::WebFrame`'s `GetSecurityOrigin()` (or an opaque origin
+// when no main frame exists) for
+// `AutofillClientIOS::GetLastCommittedPrimaryMainFrameOrigin()` instead of
+// deriving the origin from the last committed URL. Acts as a kill switch.
+BASE_DECLARE_FEATURE(kAutofillUseMainFrameSecurityOriginIos);
+
 // Returns true if Autofill suggestions are routed through
 // `BrowserAutofillManager` and `AutofillSuggestionControllerIOS`.
 inline bool IsAutofillBAMSuggestionFlowEnabled() {
