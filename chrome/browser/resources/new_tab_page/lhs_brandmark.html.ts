@@ -11,6 +11,21 @@ export function getHtml(this: LhsBrandmarkElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 <div id="container">
+  ${this.hoverItem_ ? html`
+    <!-- Search: lhs_panel.sfc.tsx OpenSidebarButton (centered behind
+         #logoButton, revealed on hover/focus while collapsed). -->
+    <button id="hoverButton" type="button" ?inert="${this.expanded}"
+        title="${this.hoverItem_.name || nothing}"
+        @click="${this.onHoverItemClick_}"
+        @pointerenter="${this.onHoverPointerenter_}"
+        @pointerleave="${this.onHoverPointerleave_}"
+        @focusin="${this.onHoverFocusin_}"
+        @focusout="${this.onHoverFocusout_}">
+      <span id="hoverIcon" aria-hidden="true"
+          style="${this.getHoverIconStyle_() || nothing}">
+      </span>
+    </button>
+  ` : nothing}
   <!-- Search: aim_header_brandmark.html .lhs-brandmark-superg /
        #DesktopSuperGLogo (tooltip matches #GoogleSearchTooltip and
        #DoodleAriaLabel).
@@ -19,7 +34,7 @@ export function getHtml(this: LhsBrandmarkElement) {
   <cr-icon-button id="logoButton"
       ?data-is-doodle="${Boolean(this.doodleSuperGUrl_)}"
       style="${this.getSuperGStyle_() || nothing}" suppress-rtl-flip
-      ?inert="${this.expanded}"
+      ?inert="${this.expanded || this.hasHoverToggle_}"
       title="${this.doodleSuperGUrl_ ?
           this.getDoodleLabel_() :
           this.i18n('aimThreadsGoogleSearchLabel')}"

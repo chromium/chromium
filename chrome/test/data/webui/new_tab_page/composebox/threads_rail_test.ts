@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {LhsRailConfig, ThreadsRailElement} from 'chrome://new-tab-page/lazy_load.js';
-import {ComposeboxWindowProxy, LhsClientAction, LhsIconRenderMode, ThreadsRailAction} from 'chrome://new-tab-page/lazy_load.js';
+import {ComposeboxWindowProxy, LhsClientAction, LhsIconRenderMode, LhsItemPlacement, ThreadsRailAction} from 'chrome://new-tab-page/lazy_load.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
@@ -627,5 +627,78 @@ suite('NewTabPageThreadsRailTest', () => {
             `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
                 encodeURIComponent(monoLightSvg)}");`,
             libraryButton.getAttribute('style'));
+      });
+
+  test(
+      'omits only the first BRANDMARK_HOVER item when hideLogo is true',
+      async () => {
+        const secondHoverUrl = 'https://www.google.com/search?udm=50&second=1';
+        await createThreadsRail({
+          items: [
+            {
+              iconSvg: '<svg viewBox="0 0 24 24"><path d="M1 1"/></svg>',
+              name: 'Open sidebar',
+              clientAction: LhsClientAction.EXPAND_RAIL,
+              placement: LhsItemPlacement.BRANDMARK_HOVER,
+            },
+            {
+              iconSvg: '<svg viewBox="0 0 24 24"><path d="M2 2"/></svg>',
+              name: 'Second hover item',
+              clientAction: LhsClientAction.NAVIGATE,
+              targetUrl: secondHoverUrl,
+              placement: LhsItemPlacement.BRANDMARK_HOVER,
+            },
+            {
+              iconSvg: '<svg viewBox="0 0 24 24"><path d="M3 3"/></svg>',
+              name: 'New thread',
+              clientAction: LhsClientAction.FOCUS_REALBOX_AIM,
+              placement: LhsItemPlacement.RAIL,
+            },
+            {
+              iconSvg: '<svg viewBox="0 0 24 24"><path d="M4 4"/></svg>',
+              name: 'Future placement',
+              clientAction: LhsClientAction.NAVIGATE,
+              targetUrl: 'https://www.google.com/search?udm=50&future=1',
+              placement: 99,
+            },
+          ],
+        });
+
+        // When hideLogo is false, all items render in #iconsContainer in order.
+        let railButtons =
+            threadsRailElement.shadowRoot.querySelectorAll<HTMLElement>(
+                '#iconsContainer cr-icon-button');
+        assertEquals(4, railButtons.length);
+        assertEquals('Open sidebar', railButtons[0]!.getAttribute('title'));
+        assertEquals(
+            'Second hover item', railButtons[1]!.getAttribute('title'));
+        assertEquals('New thread', railButtons[2]!.getAttribute('title'));
+        assertEquals('Future placement', railButtons[3]!.getAttribute('title'));
+        threadsRailElement.focusItemWithAction(LhsClientAction.EXPAND_RAIL);
+        assertEquals(
+            railButtons[0], threadsRailElement.shadowRoot.activeElement);
+
+        // When hideLogo is true, only the first BRANDMARK_HOVER item is omitted
+        // so the brandmark overlay owns it; remaining items keep their order.
+        threadsRailElement.hideLogo = true;
+        await microtasksFinished();
+
+        railButtons =
+            threadsRailElement.shadowRoot.querySelectorAll<HTMLElement>(
+                '#iconsContainer cr-icon-button');
+        assertEquals(3, railButtons.length);
+        assertEquals(
+            'Second hover item', railButtons[0]!.getAttribute('title'));
+        assertEquals('New thread', railButtons[1]!.getAttribute('title'));
+        assertEquals('Future placement', railButtons[2]!.getAttribute('title'));
+
+        railButtons[0]!.click();
+        assertEquals(1, windowProxy.getCallCount('navigate'));
+        assertEquals(secondHoverUrl, windowProxy.getArgs('navigate')[0]);
+
+        threadsRailElement.focusItemWithAction(
+            LhsClientAction.FOCUS_REALBOX_AIM);
+        assertEquals(
+            railButtons[1], threadsRailElement.shadowRoot.activeElement);
       });
 });

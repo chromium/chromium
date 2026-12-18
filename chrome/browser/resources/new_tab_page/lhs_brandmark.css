@@ -13,6 +13,7 @@
 :host {
   /* Search: gws.sds.tokens.sys.Motion */
   --brandmark-accelerate-easing: cubic-bezier(0.3, 0.0, 0.8, 0.15);
+  --brandmark-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
   --brandmark-standard-easing: cubic-bezier(0.2, 0.0, 0, 1.0);
   /* Search: aim_header_brandmark.html .lhs-brandmark-superg and
    * .lhs-brandmark-wordmark path */
@@ -22,6 +23,12 @@
   --brandmark-collapse-letter-duration: 80ms;
   --brandmark-collapse-letter-step-delay: 6ms;
   --brandmark-doodle-collapse-duration: 300ms;
+  --brandmark-hover-in-delay: 52ms;
+  --brandmark-hover-in-opacity-duration: 28ms;
+  --brandmark-hover-in-scale-duration: 180ms;
+  --brandmark-hover-out-opacity-delay: 40ms;
+  --brandmark-hover-out-opacity-duration: 25ms;
+  --brandmark-hover-out-scale-duration: 130ms;
   --brandmark-last-letter-index: 5;
   --brandmark-super-g-collapse-delay: 28ms;
   --brandmark-super-g-expand-duration: 140ms;
@@ -42,9 +49,9 @@
 /* Search: aim_header_brandmark.html .lhs-brandmark */
 #container {
   display: grid;
-  /* Explicit folded-rail track lets #logoButton center over the folded rail via
-   * justify-self: center while inline-size: 0 keeps #brandmark from widening
-   * <cr-left-hand-side>'s initial fit-content width. */
+  /* Explicit folded-rail track lets #logoButton and #hoverButton center over
+   * the folded rail via justify-self: center while inline-size: 0 keeps
+   * #brandmark from widening <cr-left-hand-side>'s initial width. */
   grid-template-columns: var(--lhs-folded-rail-width, 64px);
   pointer-events: none;
   /* NTP: Search uses position: fixed; inline-size: 100%; z-index: 1001. */
@@ -54,14 +61,100 @@
   z-index: 1;
 }
 
+/* Shared folded-rail slot placement for #hoverButton and #logoButton. */
+#hoverButton,
+#logoButton {
+  align-items: center;
+  align-self: start;
+  border-radius: 12px;
+  display: flex;
+  grid-area: 1 / 1;
+  justify-content: center;
+  justify-self: center;
+  margin: 0;
+  margin-block-start: 30px;
+  pointer-events: var(--lhs-folded-pointer-events, auto);
+  visibility: visible;
+}
+
+/* Search: lhs_panel.scss &OpenSidebarButton (centered in the folded-rail track
+ * behind the Super G / Doodle Super G). */
+#hoverButton {
+  background-color: transparent;
+  border: none;
+  cursor: pointer;
+  height: 40px;
+  opacity: 0;
+  outline: none;
+  padding: 0;
+  width: 40px;
+}
+
+#hoverButton:focus-visible {
+  box-shadow: inset 0 0 0 2px
+      var(--threads-rail-focus-outline-color, var(--cr-focus-outline-color));
+}
+
+:host([view_=wordmark]) #hoverButton {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#hoverIcon {
+  --hover-icon-size: 20px;
+  -webkit-mask-image: var(--cr-icon-image);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: var(--hover-icon-size);
+  background-color: var(--color-new-tab-page-threads-rail-primary-font);
+  display: block;
+  height: var(--hover-icon-size);
+  pointer-events: none;
+  scale: 0.76;
+  width: var(--hover-icon-size);
+}
+
+/* Use CSS transform for RTL mirroring so it composes cleanly with scale
+ * above. */
+:host-context([dir='rtl']) #hoverIcon {
+  transform: scaleX(-1);
+}
+
+/* Drive #hoverButton reveal from view_=hoverButton so #logoButton and
+ * #hoverButton stay mutually exclusive across hover, focus, and touch. */
+:host([view_=hoverButton]) #hoverButton {
+  opacity: 1;
+}
+
+:host([view_=hoverButton]) #hoverButton:not(:active) #hoverIcon {
+  scale: 1;
+}
+
+@media (hover: hover) {
+  :host([view_=hoverButton]) #hoverButton:hover {
+    background-color: var(--color-new-tab-page-threads-rail-hover-background);
+  }
+}
+
+:host([view_=hoverButton]) #hoverButton:active #hoverIcon {
+  scale: 0.875;
+}
+
+@media (forced-colors: active) {
+  #hoverButton:focus-visible {
+    outline: var(--cr-focus-outline-hcm);
+  }
+
+  #hoverIcon {
+    background-color: ButtonText;
+  }
+}
+
 /* Search: aim_header_brandmark.html .lhs-brandmark-superg and .superg-logo */
 #logoButton {
-  align-self: start;
-  grid-area: 1 / 1;
-  justify-self: center;
   opacity: 1;
   transform: scale(1);
-  visibility: visible;
   /* NTP: matches cr_components/composebox/threads_rail.css #logoButton. */
   --cr-icon-button-fill-color: transparent;
   --cr-icon-button-focus-outline-color: var(
@@ -70,17 +163,10 @@
       var(--color-new-tab-page-threads-rail-hover-background);
   --cr-icon-button-icon-size: 26px;
   --cr-icon-button-size: 40px;
-  align-items: center;
   background-image: var(--brandmark-super-g-url);
   background-position: center;
   background-repeat: no-repeat;
   background-size: 26px;
-  border-radius: 12px;
-  display: flex;
-  justify-content: center;
-  margin: 0;
-  margin-block-start: 30px;
-  pointer-events: var(--lhs-folded-pointer-events, auto);
 }
 
 /* Search: aim_header_brandmark.html .superg-logo.doodle-superg-logo and
@@ -105,9 +191,23 @@
   }
 }
 
+/* Search: aim_header_brandmark.html .lhs-brandmark-superg under
+ * AimLhs__enable_lhs_collapsed_super_g_hover. */
+:host([has-hover-toggle_]) #logoButton {
+  pointer-events: none;
+}
+
+/* Search: aim_header_brandmark.html
+ * .lhs-brandmark[data-hide-logo]:not([data-lhsx]) .lhs-brandmark-superg */
+:host([view_=hoverButton]) #logoButton {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.64);
+}
+
 /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
  * .lhs-brandmark-superg */
-:host([expanded]) #logoButton {
+:host([view_=wordmark]) #logoButton {
   opacity: 0;
   pointer-events: none;
   /* Search exit-motion token: scales the outgoing Super G (standard or Doodle)
@@ -189,28 +289,28 @@
 
 /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
  * .lhs-brandmark-wordmark */
-:host([expanded]) #wordmark {
+:host([view_=wordmark]) #wordmark {
   pointer-events: auto;
   visibility: visible;
 }
 
 /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
  * .lhs-brandmark-wordmark (Doodle branch) */
-:host([expanded]) #wordmark[data-is-doodle] {
+:host([view_=wordmark]) #wordmark[data-is-doodle] {
   opacity: 1;
 }
 
-:host([expanded]) #doodleWordmark {
+:host([view_=wordmark]) #doodleWordmark {
   mask-position: 0% 0;
 }
 
-:host-context([dir='rtl']):host([expanded]) #doodleWordmark {
+:host-context([dir='rtl']):host([view_=wordmark]) #doodleWordmark {
   mask-position: 100% 0;
 }
 
 /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
  * .lhs-brandmark-wordmark path */
-:host([expanded]) #wordmark path {
+:host([view_=wordmark]) #wordmark path {
   opacity: 1;
   transform: none;
 }
@@ -218,7 +318,7 @@
 /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
  * .lhs-brandmark-wordmark path (sds_color.constant_on_dark = #fff).
  * NTP: uses the themed dark-rail brand foreground token. */
-:host([expanded][is-dark]) #wordmark path {
+:host([view_=wordmark][is-dark]) #wordmark path {
   fill: var(--color-new-tab-page-threads-rail-brand-primary-font, #fff);
 }
 
@@ -226,6 +326,35 @@
  * prefers-reduced-motion: reduce (leaving it unset otherwise), so animate
  * whenever it is not 1. */
 @container not style(--cr-animations-disabled: 1) {
+  #hoverButton {
+    transition: opacity var(--brandmark-hover-out-opacity-duration) linear
+        var(--brandmark-hover-out-opacity-delay);
+  }
+
+  #hoverIcon {
+    transition: scale var(--brandmark-hover-out-scale-duration)
+        var(--brandmark-spring-easing);
+  }
+
+  :host([view_=hoverButton]) #hoverButton {
+    transition: opacity var(--brandmark-hover-in-opacity-duration) linear
+        var(--brandmark-hover-in-delay);
+  }
+
+  :host([view_=hoverButton]) #hoverButton:not(:active) #hoverIcon {
+    transition: scale var(--brandmark-hover-in-scale-duration)
+        var(--brandmark-spring-easing) var(--brandmark-hover-in-delay);
+  }
+
+  :host([view_=hoverButton]) #hoverButton:active #hoverIcon {
+    transition: scale 100ms var(--brandmark-emphasized-decelerate);
+  }
+
+  :host([view_=wordmark]) #hoverButton {
+    transition: opacity var(--brandmark-hover-out-opacity-duration) linear,
+        visibility 0s linear var(--brandmark-hover-out-opacity-duration);
+  }
+
   /* Search: aim_header_brandmark.html .lhs-brandmark-superg (non-hover-toggle
    * branch; shared by standard and Doodle Super G). */
   #logoButton {
@@ -235,9 +364,29 @@
         visibility 0s;
   }
 
+  /* Search: aim_header_brandmark.html .lhs-brandmark-superg (hover-toggle
+   * branch: recovery on collapse or hover-off). */
+  :host([has-hover-toggle_]) #logoButton {
+    transition: opacity var(--brandmark-hover-in-opacity-duration) linear
+            var(--brandmark-hover-in-delay),
+        transform var(--brandmark-hover-in-scale-duration)
+            var(--brandmark-spring-easing) var(--brandmark-hover-in-delay),
+        visibility 0s;
+  }
+
+  /* Search: aim_header_brandmark.html
+   * .lhs-brandmark[data-hide-logo]:not([data-lhsx]) .lhs-brandmark-superg */
+  :host([view_=hoverButton]) #logoButton {
+    transition: opacity var(--brandmark-hover-out-opacity-duration) linear
+            var(--brandmark-hover-out-opacity-delay),
+        transform var(--brandmark-hover-out-scale-duration)
+            var(--brandmark-spring-easing),
+        visibility 0s;
+  }
+
   /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
    * .lhs-brandmark-superg (shared by standard and Doodle Super G). */
-  :host([expanded]) #logoButton {
+  :host([view_=wordmark]) #logoButton {
     transition: opacity 50ms linear 34ms,
         transform var(--brandmark-super-g-expand-duration)
             var(--brandmark-spring-easing),
@@ -285,14 +434,14 @@
 
   /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
    * .lhs-brandmark-wordmark */
-  :host([expanded]) #wordmark:not([data-is-doodle]) {
+  :host([view_=wordmark]) #wordmark:not([data-is-doodle]) {
     transition: visibility 0s;
   }
 
   /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
    * .lhs-brandmark-wordmark (Doodle branch: fades in after the wordmark expand
    * delay). */
-  :host([expanded]) #wordmark[data-is-doodle] {
+  :host([view_=wordmark]) #wordmark[data-is-doodle] {
     transition: opacity 50ms linear var(--brandmark-wordmark-expand-delay),
         visibility 0s;
   }
@@ -300,7 +449,7 @@
   /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
    * .lhs-brandmark-wordmark (Doodle branch: wipes in behind its feathered
    * mask). */
-  :host([expanded]) #doodleWordmark {
+  :host([view_=wordmark]) #doodleWordmark {
     transition: mask-position 350ms var(--brandmark-standard-easing)
         var(--brandmark-wordmark-expand-delay);
   }
@@ -308,7 +457,7 @@
   /* Search: aim_header_brandmark.html .lhs-brandmark[data-lhsx]
    * .lhs-brandmark-wordmark path and
    * .gws-output-pages-elements-search_form_logo__letter-1..6. */
-  :host([expanded]) #wordmark path {
+  :host([view_=wordmark]) #wordmark path {
     transition: transform 420ms var(--brandmark-spring-easing),
         opacity 95ms linear,
         fill 280ms var(--brandmark-standard-easing);

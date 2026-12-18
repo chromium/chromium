@@ -16,6 +16,7 @@ ${this.enableThreadsRailBrandmarkOverlay_ ? html`
   <ntp-lhs-brandmark id="brandmark"
       .doodle="${this.isDark !== undefined ? this.doodle : null}"
       ?expanded="${this.isExpanded_}" ?is-dark="${!!this.isDark}"
+      @expand-rail="${this.onExpandRail_}"
       @pointerenter="${this.onFoldedPointerenter_}"
       @pointerleave="${this.onFoldedPointerleave_}"
       @focusin="${this.onFoldedFocusin_}" @focusout="${this.onFoldedFocusout_}">

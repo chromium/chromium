@@ -4,8 +4,10 @@
 
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
-import {recordThreadsRailAction, ThreadsRailAction} from 'chrome://resources/cr_components/composebox/threads_rail.js';
+import type {LhsRailConfig, LhsRailItem} from 'chrome://resources/cr_components/composebox/threads_rail.js';
+import {dispatchLhsRailItemClick, getLhsRailItemIconStyle, LhsItemPlacement, recordThreadsRailAction, ThreadsRailAction} from 'chrome://resources/cr_components/composebox/threads_rail.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import {assert} from 'chrome://resources/js/assert.js';
 import {getUrlForCss} from 'chrome://resources/js/icon.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -19,10 +21,11 @@ import {WindowProxy} from './window_proxy.js';
 
 /**
  * @fileoverview Persistent Google brandmark overlay for <cr-left-hand-side>
- * that transitions between the folded Super G button and the expanded wordmark
- * (Google SVG or Doodle image) across the rail's expand/collapse cross-fade.
- * The wordmark markup, styles, Doodle sizing and motion timings are copied from
- * Search. Keep in sync. Mapping doc: go/ntp-lhs-brandmark.
+ * that transitions between the folded Super G button (with optional hover
+ * expand affordance) and the expanded wordmark (Google SVG or Doodle image)
+ * across the rail's expand/collapse cross-fade. The wordmark markup, styles,
+ * Doodle sizing and motion timings are copied from Search. Keep in sync.
+ * Mapping doc: go/ntp-lhs-brandmark.
  */
 
 // Search: google3/java/com/google/gws/plugins/magi/jslayout/ghosttaco/
@@ -36,6 +39,27 @@ interface DoodleWordmark {
   src: string;
   width: number;
   height: number;
+}
+
+// The element currently shown by <ntp-lhs-brandmark>. All three elements stay
+// mounted so CSS can cross-fade/scale between them (see lhs_brandmark.css).
+enum BrandmarkView {
+  // Folded Super G button (standard or Doodle).
+  SUPER_G = 'superG',
+  // Folded hover/focus expand button revealed in place of Super G.
+  HOVER_BUTTON = 'hoverButton',
+  // Expanded wordmark (Google SVG or Doodle wordmark).
+  WORDMARK = 'wordmark',
+}
+
+function readHoverItem(): LhsRailItem|undefined {
+  if (!loadTimeData.valueExists('lhsRailConfig')) {
+    return undefined;
+  }
+  const config: LhsRailConfig|null|undefined =
+      loadTimeData.getValue('lhsRailConfig');
+  return (config?.items ?? [])
+      .find(item => item.placement === LhsItemPlacement.BRANDMARK_HOVER);
 }
 
 const LhsBrandmarkElementBase = I18nMixinLit(CrLitElement);
@@ -65,35 +89,59 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
       doodle: {type: Object},
       doodleSuperGUrl_: {type: String},
       doodleWordmark_: {type: Object},
-      expanded: {
+      expanded: {type: Boolean},
+      googleBaseUrl_: {type: String},
+      hasHoverToggle_: {
         type: Boolean,
         reflect: true,
       },
-      googleBaseUrl_: {type: String},
       isDark: {
         type: Boolean,
+        reflect: true,
+      },
+      view_: {
+        type: String,
         reflect: true,
       },
     };
   }
 
   accessor doodle: Doodle|null = null;
-  // Mirrors Search's data-lhsx attribute on .lhs-brandmark.
   accessor expanded: boolean = false;
   // Selects the dark-mode wordmark fill and dark Doodle assets.
   accessor isDark: boolean = false;
   protected accessor doodleSuperGUrl_: string = '';
   protected accessor doodleWordmark_: DoodleWordmark|null = null;
+  protected readonly hoverItem_: LhsRailItem|undefined = readHoverItem();
+  // When true, pointer and keyboard interactions pass through the folded Super
+  // G (standard or Doodle) to #hoverButton behind it (mirrors
+  // AimLhs__enable_lhs_collapsed_super_g_hover).
+  protected accessor hasHoverToggle_: boolean = this.hoverItem_ !== undefined;
+  protected accessor view_: BrandmarkView = BrandmarkView.SUPER_G;
   private accessor googleBaseUrl_: string =
       loadTimeData.valueExists('googleBaseUrl') ?
       loadTimeData.getString('googleBaseUrl') :
       '';
+  private isFocused_: boolean = false;
+  private isHovered_: boolean = false;
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.resetHover_();
+  }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
     if (changedProperties.has('doodle') || changedProperties.has('isDark')) {
       this.doodleSuperGUrl_ = this.computeDoodleSuperG_();
       this.doodleWordmark_ = this.computeDoodleWordmark_();
+    }
+    if (changedProperties.has('expanded')) {
+      if (this.expanded) {
+        this.isFocused_ = false;
+        this.isHovered_ = false;
+      }
+      this.updateView_();
     }
   }
 
@@ -107,8 +155,65 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
         '';
   }
 
+  // BRANDMARK_HOVER items are monochrome (e.g. the "Open sidebar" icon) and
+  // render via #hoverIcon's --cr-icon-image mask in lhs_brandmark.css.
+  protected getHoverIconStyle_(): string {
+    assert(this.hoverItem_);
+    return getLhsRailItemIconStyle(this.hoverItem_, this.isDark);
+  }
+
   protected getDoodleLabel_(): string {
     return this.doodle?.description || this.i18n('aimThreadsGoogleSearchLabel');
+  }
+
+  protected onHoverItemClick_(e: MouseEvent): void {
+    assert(this.hoverItem_);
+    e.stopPropagation();
+    dispatchLhsRailItemClick(
+        this, this.hoverItem_, e,
+        url => WindowProxy.getInstance().navigate(url));
+  }
+
+  // Ignore expanded state, touch pointers, and non-hover viewports so Super G
+  // is never hidden when hover is inapplicable.
+  protected onHoverPointerenter_(e: PointerEvent): void {
+    if (this.expanded || e.pointerType === 'touch' ||
+        !WindowProxy.getInstance().matchMedia('(hover: hover)').matches) {
+      return;
+    }
+    this.isHovered_ = true;
+    this.updateView_();
+  }
+
+  protected onHoverPointerleave_(): void {
+    this.isHovered_ = false;
+    this.updateView_();
+  }
+
+  protected onHoverFocusin_(): void {
+    this.isFocused_ = true;
+    this.updateView_();
+  }
+
+  protected onHoverFocusout_(): void {
+    this.isFocused_ = false;
+    this.updateView_();
+  }
+
+  private resetHover_(): void {
+    this.isFocused_ = false;
+    this.isHovered_ = false;
+    this.updateView_();
+  }
+
+  private updateView_(): void {
+    if (this.expanded) {
+      this.view_ = BrandmarkView.WORDMARK;
+    } else {
+      this.view_ = this.isHovered_ || this.isFocused_ ?
+          BrandmarkView.HOVER_BUTTON :
+          BrandmarkView.SUPER_G;
+    }
   }
 
   // NTP: stopPropagation prevents folded logo clicks from bubbling up to expand
