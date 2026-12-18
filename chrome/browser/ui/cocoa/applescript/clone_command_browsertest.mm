@@ -815,6 +815,525 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateWithProperties) {
   }
 }
 
+IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  const GURL url3 = embedded_test_server()->GetURL("/title3.html");
+
+  // window1 = [A(url1), B(url2), C(url3)]
+  content::WebContents* tab_a =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(tab_a, url1));
+  content::WebContents* tab_b =
+      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_b));
+  content::WebContents* tab_c =
+      chrome::AddSelectedTabWithURL(browser(), url3, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(tab_c));
+
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+  content::WebContents* tab_d =
+      second_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(tab_d, url1));
+
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+  WindowAppleScript* window2 =
+      [[WindowAppleScript alloc] initWithBrowser:second_browser];
+
+  NSScriptCommandDescription* clone_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          commandDescriptionWithAppleEventClass:kAECoreSuite
+                              andAppleEventCode:kAEClone];
+  ASSERT_TRUE(clone_desc);
+  NSScriptClassDescription* window_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:'cwin'];
+  ASSERT_TRUE(window_class_desc);
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:kTabClassCode];
+  ASSERT_TRUE(tab_class_desc);
+
+  auto make_range = [&](WindowAppleScript* win, NSInteger start_idx,
+                        NSInteger end_idx) {
+    NSIndexSpecifier* start_spec = [[NSIndexSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kTabsProperty
+                                    index:start_idx];
+    start_spec.containerIsRangeContainerObject = YES;
+    NSIndexSpecifier* end_spec = [[NSIndexSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kTabsProperty
+                                    index:end_idx];
+    end_spec.containerIsRangeContainerObject = YES;
+    return [[NSRangeSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:win.objectSpecifier
+                                      key:AppleScript::kTabsProperty
+                           startSpecifier:start_spec
+                             endSpecifier:end_spec];
+  };
+
+  auto make_url_whose = [&](NSScriptObjectSpecifier* container_spec,
+                            const GURL& target_url) {
+    NSPropertySpecifier* url_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:tab_class_desc
+                       containerSpecifier:nil
+                                      key:kURLProperty];
+    url_spec.containerIsObjectBeingTested = YES;
+    NSSpecifierTest* test = [[NSSpecifierTest alloc]
+        initWithObjectSpecifier:url_spec
+             comparisonOperator:NSEqualToComparison
+                     testObject:base::SysUTF8ToNSString(target_url.spec())];
+    return [[NSWhoseSpecifier alloc]
+        initWithContainerClassDescription:window_class_desc
+                       containerSpecifier:container_spec
+                                      key:AppleScript::kTabsProperty
+                                     test:test];
+  };
+
+  // Test: In-place range `duplicate (tabs 1 thru 2 of window 1)` inserts each
+  // copy immediately after its source: [A, A', B, B', C].
+  {
+    CloneEventResult result =
+        ExecuteCloneEvent(make_range(window1, 0, 1).descriptor);
+    ASSERT_EQ(0, result.error_number);
+    NSArray<TabAppleScript*>* dups =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(2u, dups.count);
+    content::WebContents* tab_a_copy = dups[0].webContents;
+    content::WebContents* tab_b_copy = dups[1].webContents;
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_a_copy, tab_b,
+                                                  tab_b_copy, tab_c}),
+              GetTabWebContentsOrder(browser()));
+    EXPECT_EQ(tab_c, browser()->GetTabStripModel()->GetActiveWebContents());
+  }
+
+  // Test: Cross-window range `duplicate (tabs 1 thru 2 of window 1) to end of
+  // tabs of window 2`.
+  {
+    CloneEventResult result = ExecuteCloneEvent(
+        make_range(window1, 0, 1).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    NSArray<TabAppleScript*>* dups =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(2u, dups.count);
+    EXPECT_EQ((std::vector<content::WebContents*>{tab_d, dups[0].webContents,
+                                                  dups[1].webContents}),
+              GetTabWebContentsOrder(second_browser));
+    EXPECT_EQ(5, browser()->GetTabStripModel()->count());
+  }
+
+  // Test: Explicit reverse-order list `{tab 5, tab 1}` to `before tab 2 of
+  // window 2`, plus repeated entries `{tab 1, tab 1}` both in-place and with
+  // `to`.
+  {
+    NSAppleEventDescriptor* rev_list = [NSAppleEventDescriptor listDescriptor];
+    [rev_list insertDescriptor:MakeTabIndexSpecifier(window1, 4).descriptor
+                       atIndex:1];
+    [rev_list insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
+                       atIndex:2];
+
+    CloneEventResult result = ExecuteCloneEvent(
+        rev_list, MakeInsertionLocationDescriptor(
+                      MakeTabIndexSpecifier(window2, 1).descriptor, kAEBefore));
+    ASSERT_EQ(0, result.error_number);
+    NSArray<TabAppleScript*>* dups =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(2u, dups.count);
+    ASSERT_TRUE(content::WaitForLoadStop(dups[0].webContents));
+    ASSERT_TRUE(content::WaitForLoadStop(dups[1].webContents));
+    EXPECT_EQ(url3, dups[0].webContents->GetLastCommittedURL());
+    EXPECT_EQ(url1, dups[1].webContents->GetLastCommittedURL());
+    EXPECT_EQ(dups[0].webContents,
+              second_browser->GetTabStripModel()->GetWebContentsAt(1));
+    EXPECT_EQ(dups[1].webContents,
+              second_browser->GetTabStripModel()->GetWebContentsAt(2));
+
+    // Repeated entry `{tab 1, tab 1}` in-place creates 2 distinct copies placed
+    // left-to-right right after tab 1: [A, A1, A2, ...].
+    NSAppleEventDescriptor* repeated = [NSAppleEventDescriptor listDescriptor];
+    [repeated insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
+                       atIndex:1];
+    [repeated insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
+                       atIndex:2];
+    CloneEventResult rep_result = ExecuteCloneEvent(repeated);
+    ASSERT_EQ(0, rep_result.error_number);
+    NSArray<TabAppleScript*>* rep_dups =
+        ResolveTabListFromDescriptor(rep_result.descriptor);
+    ASSERT_EQ(2u, rep_dups.count);
+    EXPECT_NE(rep_dups[0].webContents, rep_dups[1].webContents);
+    EXPECT_EQ(rep_dups[0].webContents,
+              browser()->GetTabStripModel()->GetWebContentsAt(1));
+    EXPECT_EQ(rep_dups[1].webContents,
+              browser()->GetTabStripModel()->GetWebContentsAt(2));
+
+    // Repeated entry `{tab 1, tab 1}` with explicit `to end of tabs of window
+    // 2` appends 2 distinct copies at the end of window 2.
+    const int win2_before = second_browser->GetTabStripModel()->count();
+    CloneEventResult rep_to_result = ExecuteCloneEvent(
+        repeated, MakeInsertionLocationDescriptor(
+                      MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, rep_to_result.error_number);
+    NSArray<TabAppleScript*>* rep_to_dups =
+        ResolveTabListFromDescriptor(rep_to_result.descriptor);
+    ASSERT_EQ(2u, rep_to_dups.count);
+    EXPECT_NE(rep_to_dups[0].webContents, rep_to_dups[1].webContents);
+    EXPECT_EQ(
+        rep_to_dups[0].webContents,
+        second_browser->GetTabStripModel()->GetWebContentsAt(win2_before));
+    EXPECT_EQ(
+        rep_to_dups[1].webContents,
+        second_browser->GetTabStripModel()->GetWebContentsAt(win2_before + 1));
+  }
+
+  // Test: Empty list `{}` (both in-place and with `to`) and nested empty list
+  // `@[@[], @[]]` are no-ops returning `@[]`.
+  {
+    const int w1_count = browser()->GetTabStripModel()->count();
+    const int w2_count = second_browser->GetTabStripModel()->count();
+
+    CloneEventResult empty_in_place =
+        ExecuteCloneEvent([NSAppleEventDescriptor listDescriptor]);
+    ASSERT_EQ(0, empty_in_place.error_number);
+    NSArray<TabAppleScript*>* empty_dups =
+        ResolveTabListFromDescriptor(empty_in_place.descriptor);
+    ASSERT_TRUE(empty_dups);
+    EXPECT_EQ(0u, empty_dups.count);
+
+    CloneEventResult empty_to = ExecuteCloneEvent(
+        [NSAppleEventDescriptor listDescriptor],
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    ASSERT_EQ(0, empty_to.error_number);
+    NSArray<TabAppleScript*>* empty_to_dups =
+        ResolveTabListFromDescriptor(empty_to.descriptor);
+    ASSERT_TRUE(empty_to_dups);
+    EXPECT_EQ(0u, empty_to_dups.count);
+
+    NSScriptCommand* nested_empty_cmd = [clone_desc createCommandInstance];
+    nested_empty_cmd.directParameter = @[ @[], @[] ];
+    id nested_result = [nested_empty_cmd executeCommand];
+    EXPECT_EQ(0, nested_empty_cmd.scriptErrorNumber);
+    EXPECT_NSEQ(@[], nested_result);
+
+    EXPECT_EQ(w1_count, browser()->GetTabStripModel()->count());
+    EXPECT_EQ(w2_count, second_browser->GetTabStripModel()->count());
+  }
+
+  // Test: `whose` queries: 0-match returns `@[]`, 1-match returns a 1-item
+  // list, and cross-window `every tab of every window whose ...` works both
+  // with `to` (same profile) and without `to` (even across normal + incognito
+  // windows).
+  {
+    // 0-match `whose` without `to`.
+    NSScriptCommand* zero_cmd = [clone_desc createCommandInstance];
+    zero_cmd.receiversSpecifier =
+        make_url_whose(window1.objectSpecifier, GURL("https://no-match.test/"));
+    id zero_result = [zero_cmd executeCommand];
+    EXPECT_EQ(0, zero_cmd.scriptErrorNumber);
+    EXPECT_NSEQ(@[], zero_result);
+
+    // 1-match `whose` (`url3` in window1 matches only `tab_c`) returns a
+    // 1-element list.
+    NSScriptCommand* one_cmd = [clone_desc createCommandInstance];
+    one_cmd.receiversSpecifier = make_url_whose(window1.objectSpecifier, url3);
+    one_cmd.arguments = @{
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionEnd
+           objectSpecifier:MakeTabsPropertySpecifier(window2)],
+    };
+    id one_result = [one_cmd executeCommand];
+    ASSERT_EQ(0, one_cmd.scriptErrorNumber);
+    NSArray* one_specs = base::apple::ObjCCast<NSArray>(one_result);
+    ASSERT_EQ(1u, one_specs.count);
+
+    // Cross-window in-place `every tab of every window whose URL is url3`
+    // across normal + incognito windows duplicates each matching tab in its own
+    // window without hitting a cross-profile error.
+    BrowserWindowInterface* incog_browser = CreateIncognitoBrowser();
+    ASSERT_TRUE(incog_browser);
+    ASSERT_TRUE(content::NavigateToURL(
+        incog_browser->GetTabStripModel()->GetActiveWebContents(), url3));
+
+    NSScriptClassDescription* app_class_desc =
+        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+            classDescriptionWithAppleEventCode:cApplication];
+    ASSERT_TRUE(app_class_desc);
+    NSPropertySpecifier* all_windows_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:app_class_desc
+                       containerSpecifier:nil
+                                      key:AppleScript::kWindowsProperty];
+
+    const int w1_before = browser()->GetTabStripModel()->count();
+    const int w2_before = second_browser->GetTabStripModel()->count();
+    const int incog_before = incog_browser->GetTabStripModel()->count();
+
+    NSScriptCommand* all_cmd = [clone_desc createCommandInstance];
+    all_cmd.receiversSpecifier = make_url_whose(all_windows_spec, url3);
+    id all_result = [all_cmd executeCommand];
+    ASSERT_EQ(0, all_cmd.scriptErrorNumber);
+    NSArray* all_specs = base::apple::ObjCCast<NSArray>(all_result);
+    EXPECT_EQ(4u, all_specs.count);  // 1 in window1, 2 in window2, 1 in incog.
+    EXPECT_EQ(w1_before + 1, browser()->GetTabStripModel()->count());
+    EXPECT_EQ(w2_before + 2, second_browser->GetTabStripModel()->count());
+    EXPECT_EQ(incog_before + 1, incog_browser->GetTabStripModel()->count());
+
+    CloseBrowserSynchronously(incog_browser);
+  }
+
+  // Test: Array-valued `before`/`after` anchor specifiers use the first/last
+  // matched tab, and an empty anchor fails with `kInvalidTab`.
+  {
+    NSRangeSpecifier* anchor_range = make_range(window2, 1, 2);
+
+    NSScriptCommand* before_cmd = [clone_desc createCommandInstance];
+    before_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
+    before_cmd.arguments = @{
+      kToLocationArgument :
+          [[NSPositionalSpecifier alloc] initWithPosition:NSPositionBefore
+                                          objectSpecifier:anchor_range],
+    };
+    id before_res = [before_cmd executeCommand];
+    ASSERT_EQ(0, before_cmd.scriptErrorNumber);
+    TabAppleScript* before_tab = base::apple::ObjCCast<TabAppleScript>(
+        base::apple::ObjCCast<NSScriptObjectSpecifier>(before_res)
+            .objectsByEvaluatingSpecifier);
+    ASSERT_TRUE(before_tab);
+    EXPECT_EQ(before_tab.webContents,
+              second_browser->GetTabStripModel()->GetWebContentsAt(1));
+
+    NSScriptCommand* after_cmd = [clone_desc createCommandInstance];
+    after_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
+    after_cmd.arguments = @{
+      kToLocationArgument :
+          [[NSPositionalSpecifier alloc] initWithPosition:NSPositionAfter
+                                          objectSpecifier:anchor_range],
+    };
+    id after_res = [after_cmd executeCommand];
+    ASSERT_EQ(0, after_cmd.scriptErrorNumber);
+    TabAppleScript* after_tab = base::apple::ObjCCast<TabAppleScript>(
+        base::apple::ObjCCast<NSScriptObjectSpecifier>(after_res)
+            .objectsByEvaluatingSpecifier);
+    ASSERT_TRUE(after_tab);
+    EXPECT_EQ(after_tab.webContents,
+              second_browser->GetTabStripModel()->GetWebContentsAt(3));
+
+    NSScriptCommand* empty_anchor_cmd = [clone_desc createCommandInstance];
+    empty_anchor_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
+    empty_anchor_cmd.arguments = @{
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
+          initWithPosition:NSPositionBefore
+           objectSpecifier:make_url_whose(window2.objectSpecifier,
+                                          GURL("https://no-match.test/"))],
+    };
+    EXPECT_FALSE([empty_anchor_cmd executeCommand]);
+    EXPECT_EQ(std::to_underlying(Error::kInvalidTab),
+              empty_anchor_cmd.scriptErrorNumber);
+  }
+
+  CloseBrowserSynchronously(second_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
+                       DuplicatePinnedAndGroupedTabs) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+
+  // window1 = [P0(pinned), P1(pinned), G0(group1), G1(group1), U0].
+  content::WebContents* p0 =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(p0, url1));
+  content::WebContents* p1 =
+      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(p1));
+  content::WebContents* g0 =
+      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(g0));
+  content::WebContents* g1 =
+      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(g1));
+  content::WebContents* u0 =
+      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(u0));
+  browser()->GetTabStripModel()->SetTabPinned(0, true);
+  browser()->GetTabStripModel()->SetTabPinned(1, true);
+  tab_groups::TabGroupId group1 =
+      browser()->GetTabStripModel()->AddToNewGroup({2, 3});
+
+  WindowAppleScript* window1 =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+
+  // Test: In-place duplication of pinned tab P0 inserts P0' pinned at index 1.
+  content::WebContents* p0_copy = nullptr;
+  {
+    CloneEventResult result =
+        ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor);
+    ASSERT_EQ(0, result.error_number);
+    TabAppleScript* dup_tab = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(dup_tab);
+    p0_copy = dup_tab.webContents;
+    EXPECT_TRUE(dup_tab.pinned);
+    EXPECT_EQ((std::vector<content::WebContents*>{p0, p0_copy, p1, g0, g1, u0}),
+              GetTabWebContentsOrder(browser()));
+    EXPECT_TRUE(browser()->GetTabStripModel()->IsTabPinned(1));
+  }
+
+  // Test: Explicit `to end of tabs` on pinned tab P0 constrains it to the end
+  // of the pinned section (index 3) and keeps it pinned.
+  content::WebContents* p0_end_copy = nullptr;
+  {
+    CloneEventResult result = ExecuteCloneEvent(
+        MakeTabIndexSpecifier(window1, 0).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    TabAppleScript* dup_tab = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(dup_tab);
+    p0_end_copy = dup_tab.webContents;
+    EXPECT_TRUE(dup_tab.pinned);
+    EXPECT_EQ(
+        3, browser()->GetTabStripModel()->GetIndexOfWebContents(p0_end_copy));
+    EXPECT_TRUE(browser()->GetTabStripModel()->IsTabPinned(3));
+    EXPECT_FALSE(browser()->GetTabStripModel()->IsTabPinned(4));
+  }
+
+  // Test: In-place duplication of last grouped tab G1 keeps the clone inside
+  // `group1` immediately after G1.
+  {
+    const int g1_idx = browser()->GetTabStripModel()->GetIndexOfWebContents(g1);
+    CloneEventResult result =
+        ExecuteCloneEvent(MakeTabIndexSpecifier(window1, g1_idx).descriptor);
+    ASSERT_EQ(0, result.error_number);
+    TabAppleScript* dup_tab = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(dup_tab);
+    EXPECT_EQ(g1_idx + 1, browser()->GetTabStripModel()->GetIndexOfWebContents(
+                              dup_tab.webContents));
+    EXPECT_EQ(group1,
+              browser()->GetTabStripModel()->GetTabGroupForTab(g1_idx + 1));
+  }
+
+  // Test: Explicit `to end of tabs` on grouped tab G0 places the clone at the
+  // end of window1, ungrouped.
+  {
+    const int g0_idx = browser()->GetTabStripModel()->GetIndexOfWebContents(g0);
+    CloneEventResult result = ExecuteCloneEvent(
+        MakeTabIndexSpecifier(window1, g0_idx).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    ASSERT_EQ(0, result.error_number);
+    TabAppleScript* dup_tab = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(dup_tab);
+    const int last_idx = browser()->GetTabStripModel()->count() - 1;
+    EXPECT_EQ(last_idx, browser()->GetTabStripModel()->GetIndexOfWebContents(
+                            dup_tab.webContents));
+    EXPECT_EQ(std::nullopt,
+              browser()->GetTabStripModel()->GetTabGroupForTab(last_idx));
+  }
+
+  // Test: Set up window2 = [P2(pinned), G2_0(group2), G2_1(group2), U2] and
+  // verify cross-window pinned, inside-group, and mixed [unpinned, pinned,
+  // unpinned] duplications.
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+  content::WebContents* p2 =
+      second_browser->GetTabStripModel()->GetActiveWebContents();
+  content::WebContents* g2_0 = chrome::AddSelectedTabWithURL(
+      second_browser, url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(g2_0));
+  content::WebContents* g2_1 = chrome::AddSelectedTabWithURL(
+      second_browser, url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(g2_1));
+  content::WebContents* u2 = chrome::AddSelectedTabWithURL(
+      second_browser, url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(u2));
+  second_browser->GetTabStripModel()->SetTabPinned(0, true);
+  tab_groups::TabGroupId group2 =
+      second_browser->GetTabStripModel()->AddToNewGroup({1, 2});
+
+  WindowAppleScript* window2 =
+      [[WindowAppleScript alloc] initWithBrowser:second_browser];
+
+  // Cross-window unpinned tab U0 duplicated `before G2_1` (index 2) joins
+  // `group2` without violating group contiguity.
+  {
+    const int u0_idx = browser()->GetTabStripModel()->GetIndexOfWebContents(u0);
+    CloneEventResult result = ExecuteCloneEvent(
+        MakeTabIndexSpecifier(window1, u0_idx).descriptor,
+        MakeInsertionLocationDescriptor(
+            MakeTabIndexSpecifier(window2, 2).descriptor, kAEBefore));
+    ASSERT_EQ(0, result.error_number);
+    TabAppleScript* dup_tab = ResolveTabFromDescriptor(result.descriptor);
+    ASSERT_TRUE(dup_tab);
+    EXPECT_EQ((std::vector<content::WebContents*>{p2, g2_0, dup_tab.webContents,
+                                                  g2_1, u2}),
+              GetTabWebContentsOrder(second_browser));
+    EXPECT_EQ(group2, second_browser->GetTabStripModel()->GetTabGroupForTab(2));
+  }
+
+  // Cross-window mixed [U0(unpinned), P0(pinned), G0(unpinned)] to `beginning
+  // of tabs of window 2`: P0' goes to index 0 (pinned), U0' and G0' go in order
+  // at the start of the unpinned section (before G2_0, ungrouped).
+  {
+    const int u0_idx = browser()->GetTabStripModel()->GetIndexOfWebContents(u0);
+    const int g0_idx = browser()->GetTabStripModel()->GetIndexOfWebContents(g0);
+    NSAppleEventDescriptor* mixed_list =
+        [NSAppleEventDescriptor listDescriptor];
+    [mixed_list
+        insertDescriptor:MakeTabIndexSpecifier(window1, u0_idx).descriptor
+                 atIndex:1];
+    [mixed_list insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
+                         atIndex:2];
+    [mixed_list
+        insertDescriptor:MakeTabIndexSpecifier(window1, g0_idx).descriptor
+                 atIndex:3];
+
+    CloneEventResult result = ExecuteCloneEvent(
+        mixed_list,
+        MakeInsertionLocationDescriptor(
+            MakeTabsPropertySpecifier(window2).descriptor, kAEBeginning));
+    ASSERT_EQ(0, result.error_number);
+    NSArray<TabAppleScript*>* dups =
+        ResolveTabListFromDescriptor(result.descriptor);
+    ASSERT_EQ(3u, dups.count);
+
+    // P0' is pinned at index 0; P2 shifts to index 1; U0' and G0' land at
+    // indices 2 and 3 (unpinned, ungrouped) ahead of G2_0.
+    EXPECT_EQ(dups[1].webContents,
+              second_browser->GetTabStripModel()->GetWebContentsAt(0));
+    EXPECT_TRUE(second_browser->GetTabStripModel()->IsTabPinned(0));
+    EXPECT_EQ(p2, second_browser->GetTabStripModel()->GetWebContentsAt(1));
+    EXPECT_TRUE(second_browser->GetTabStripModel()->IsTabPinned(1));
+    EXPECT_EQ(dups[0].webContents,
+              second_browser->GetTabStripModel()->GetWebContentsAt(2));
+    EXPECT_EQ(dups[2].webContents,
+              second_browser->GetTabStripModel()->GetWebContentsAt(3));
+    EXPECT_FALSE(second_browser->GetTabStripModel()->IsTabPinned(2));
+    EXPECT_FALSE(second_browser->GetTabStripModel()->IsTabPinned(3));
+    EXPECT_EQ(std::nullopt,
+              second_browser->GetTabStripModel()->GetTabGroupForTab(2));
+    EXPECT_EQ(std::nullopt,
+              second_browser->GetTabStripModel()->GetTabGroupForTab(3));
+    EXPECT_EQ(g2_0, second_browser->GetTabStripModel()->GetWebContentsAt(4));
+  }
+
+  CloseBrowserSynchronously(second_browser);
+}
+
 }  // namespace
 
 }  // namespace AppleScript
