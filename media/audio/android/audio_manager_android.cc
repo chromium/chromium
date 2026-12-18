@@ -371,6 +371,16 @@ bool UseAAudioInput() {
   return true;
 }
 
+void RecordUsesOpenSLESInput(bool uses_opensles) {
+  base::UmaHistogramBoolean("Media.Audio.Android.UsesOpenSLES.Input",
+                            uses_opensles);
+}
+
+void RecordUsesOpenSLESOutput(bool uses_opensles) {
+  base::UmaHistogramBoolean("Media.Audio.Android.UsesOpenSLES.Output",
+                            uses_opensles);
+}
+
 // `kAAudioPerStreamDeviceSelection` is only enabled on Desktop devices for now.
 bool UseAAudioPerStreamDeviceSelection() {
   return UseAAudioInput() && UseAAudioOutput() &&
@@ -829,6 +839,7 @@ AudioOutputStream* AudioManagerAndroid::MakeLinearOutputStream(
   DCHECK(GetTaskRunner()->BelongsToCurrentThread());
 
   if (UseAAudioOutput()) {
+    RecordUsesOpenSLESOutput(false);
     return new AAudioOutputStream(
         this, params, AudioDevice::Default(), AAUDIO_USAGE_MEDIA,
         base::BindRepeating(&AudioManager::TraceAmplitudePeak,
@@ -837,6 +848,7 @@ AudioOutputStream* AudioManagerAndroid::MakeLinearOutputStream(
   }
 
 #if BUILDFLAG(USE_OPENSLES)
+  RecordUsesOpenSLESOutput(true);
   return new OpenSLESOutputStream(this, params, SL_ANDROID_STREAM_MEDIA);
 #else
   return nullptr;
@@ -871,6 +883,7 @@ AudioOutputStream* AudioManagerAndroid::MakeLowLatencyOutputStream(
     auto peak_detected_cb = base::BindRepeating(
         &AudioManager::TraceAmplitudePeak, base::Unretained(this),
         /*trace_start=*/false);
+    RecordUsesOpenSLESOutput(false);
     if (device->GetAssociatedScoDevice().has_value()) {
       // Use a specialized stream implementation to handle "combined" A2DP/SCO
       // devices.
@@ -893,6 +906,7 @@ AudioOutputStream* AudioManagerAndroid::MakeLowLatencyOutputStream(
                                   ? SL_ANDROID_STREAM_VOICE
                                   : SL_ANDROID_STREAM_MEDIA;
 
+  RecordUsesOpenSLESOutput(true);
   return new OpenSLESOutputStream(this, params, stream_type);
 #else
   return nullptr;
@@ -921,11 +935,13 @@ std::unique_ptr<AudioInputStream> AudioManagerAndroid::MakeLinearInputStream(
     if (!device.has_value()) {
       return nullptr;
     }
+    RecordUsesOpenSLESInput(false);
     return std::make_unique<AAudioInputStream>(this, params,
                                                std::move(device).value());
   }
 
 #if BUILDFLAG(USE_OPENSLES)
+  RecordUsesOpenSLESInput(true);
   return std::make_unique<OpenSLESInputStream>(this, params);
 #else
   return nullptr;
@@ -961,6 +977,7 @@ AudioManagerAndroid::MakeLowLatencyInputStream(
     if (!device.has_value()) {
       return nullptr;
     }
+    RecordUsesOpenSLESInput(false);
     return std::make_unique<AAudioInputStream>(this, params,
                                                std::move(device).value());
   }
@@ -968,6 +985,7 @@ AudioManagerAndroid::MakeLowLatencyInputStream(
   // Create a new audio input stream and enable or disable all audio effects
   // given |params.effects()|.
 #if BUILDFLAG(USE_OPENSLES)
+  RecordUsesOpenSLESInput(true);
   return std::make_unique<OpenSLESInputStream>(this, params);
 #else
   return nullptr;

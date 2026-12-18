@@ -1411,6 +1411,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.Audio.Android.UsesOpenSLES.{Direction}" enum="Boolean"
+    expires_after="2027-12-01">
+  <owner>tguilbert@chromium.org</owner>
+  <owner>media-dev-uma@chromium.org</owner>
+  <summary>
+    Whether OpenSLES (true) or AAudio (false) was selected {Direction}. Logged
+    when `AudioManagerAndroid` successfully creates a stream; not logged for
+    fake or bitstream streams. OpenSLES is used when the AAudio feature is
+    disabled, or for input on Unisoc devices running Android 11 and below.
+  </summary>
+  <token key="Direction" variants="AudioDirection"/>
+</histogram>
+
 <histogram name="Media.Audio.Autoplay" enum="AutoplaySource"
     expires_after="2027-06-06">
   <owner>evliu@google.com</owner>

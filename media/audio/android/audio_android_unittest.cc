@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/android/device_info.h"
@@ -51,6 +52,7 @@
 #include "media/base/seekable_buffer.h"
 #include "media/base/test_data_util.h"
 #include "media/base/test_helpers.h"
+#include "media/media_buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -78,6 +80,10 @@ ACTION_P4(CheckCountAndPostQuitTask, count, limit, task_runner, quit_closure) {
 constexpr float kCallbackTestTimeMs = 2000.0;
 constexpr size_t kBytesPerSample = 2;
 constexpr SampleFormat kSampleFormat = kSampleFormatS16;
+constexpr std::string_view kUsesOpenSLESInputHistogram =
+    "Media.Audio.Android.UsesOpenSLES.Input";
+constexpr std::string_view kUsesOpenSLESOutputHistogram =
+    "Media.Audio.Android.UsesOpenSLES.Output";
 
 constexpr int kAudioDeviceTypeIntUnknown =
     0;  // `android.media.AudioDeviceInfo.TYPE_UNKNOWN`
@@ -1374,8 +1380,12 @@ TEST_F(AudioAndroidOutputTest,
 
 // Ensure that a default input stream can be created and closed.
 TEST_P(AudioAndroidInputTest, CreateAndCloseInputStream) {
+  base::HistogramTester histogram_tester;
   AudioParameters params = GetDefaultInputStreamParametersOnAudioThread();
   MakeAudioInputStreamOnAudioThread(params);
+  // Note: Android CI devices are not Unisoc pre-S, so AAudio params log false.
+  histogram_tester.ExpectUniqueSample(kUsesOpenSLESInputHistogram,
+                                      GetParam() == AudioApi::OpenSLES, 1);
   CloseAudioInputStreamOnAudioThread(audio_input_stream_);
 }
 
@@ -1397,8 +1407,11 @@ TEST_P(AudioAndroidInputTest, CreateAndCloseInputStreamWithDevice) {
 // to communication mode, and calls RegisterHeadsetReceiver, the first time
 // it is called?
 TEST_P(AudioAndroidOutputTest, CreateAndCloseOutputStream) {
+  base::HistogramTester histogram_tester;
   AudioParameters params = GetDefaultOutputStreamParametersOnAudioThread();
   MakeAudioOutputStreamOnAudioThread(params);
+  histogram_tester.ExpectUniqueSample(kUsesOpenSLESOutputHistogram,
+                                      GetParam() == AudioApi::OpenSLES, 1);
   CloseAudioOutputStreamOnAudioThread(audio_output_stream_);
 }
 
