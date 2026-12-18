@@ -24,6 +24,9 @@ BASE_FEATURE(kCastStreamingGradualBandwidthBackoff,
 // packets once the receiver accepts it.
 BASE_FEATURE(kCastStreamingDscp, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// If enabled, HiDPI capture is enabled for Cast Mirroring sessions.
+BASE_FEATURE(kCastStreamingHiDPI, base::FEATURE_DISABLED_BY_DEFAULT);
+
 constexpr auto kCongestionSignalOptions =
     std::to_array<base::FeatureParam<CongestionSignal>::Option>({
         {CongestionSignal::kBeforeOrAfterEncoding, "before_or_after_encoding"},

@@ -37,6 +37,11 @@ BASE_DECLARE_FEATURE(kCastStreamingGradualBandwidthBackoff);
 COMPONENT_EXPORT(MIRRORING_SERVICE)
 BASE_DECLARE_FEATURE(kCastStreamingDscp);
 
+// Enables HiDPI capture during Cast Streaming mirroring sessions.
+// crbug.com/40255351
+COMPONENT_EXPORT(MIRRORING_SERVICE)
+BASE_DECLARE_FEATURE(kCastStreamingHiDPI);
+
 // Which video frame drops count as a congestion signal.
 enum class CongestionSignal {
   // Frames dropped either before or after encoding.
