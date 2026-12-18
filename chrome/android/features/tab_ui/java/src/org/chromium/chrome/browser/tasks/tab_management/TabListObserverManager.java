@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.tasks.tab_management;
 
 import android.util.SparseArray;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -100,11 +99,11 @@ class TabListObserverManager {
      *
      * @param tabGroupId The tab group id to match.
      */
-    List<Tab> getObservedTabsInGroup(Token tabGroupId) {
+    List<Tab> getObservedTabsInGroup(TabGroupId tabGroupId) {
         List<Tab> tabs = new ArrayList<>();
         for (int i = 0; i < mObservedTabs.size(); i++) {
             Tab tab = mObservedTabs.valueAt(i);
-            if (tabGroupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()))) tabs.add(tab);
+            if (tabGroupId.equals(tab.getTabGroupId())) tabs.add(tab);
         }
         return tabs;
     }

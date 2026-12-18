@@ -54,7 +54,7 @@ class FlatLayoutDelegate extends TabListLayoutDelegate {
     // TabGroupObserver implementation.
 
     @Override
-    public void didChangeTabGroupTitle(TabGroupId tabGroupId, String newTitle) {
+    public void didChangeTabGroupTitle(TabGroupId tabGroupId, @Nullable String newTitle) {
         // No update needed. Flat layout does not display tab group headers.
     }
 

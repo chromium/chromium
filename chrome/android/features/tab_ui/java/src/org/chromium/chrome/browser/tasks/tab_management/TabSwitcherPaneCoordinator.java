@@ -1189,7 +1189,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
      * @return The {@link TabGroupId}, or null.
      */
     @Nullable TabGroupId getTabGroupIdForIndex(int viewIndex) {
-        return TabGroupId.fromOptionalToken(mTabListCoordinator.getTabGroupIdForIndex(viewIndex));
+        return mTabListCoordinator.getTabGroupIdForIndex(viewIndex);
     }
 
     private int getIndexFromTabId(@TabId int tabId) {

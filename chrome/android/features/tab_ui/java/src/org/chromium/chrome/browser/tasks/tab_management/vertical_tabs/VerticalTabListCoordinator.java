@@ -2130,7 +2130,7 @@ public class VerticalTabListCoordinator {
                         return;
                     }
 
-                    int index = mModelList.indexFromTabGroupId(tabGroupId);
+                    int index = mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(tabGroupId));
                     if (index == TabModel.INVALID_TAB_INDEX) return;
 
                     mRecyclerView.findOrScrollToViewHolder(
@@ -2176,7 +2176,7 @@ public class VerticalTabListCoordinator {
                             /* reorderFunction= */ (groupId, toPrevious) ->
                                     NestedTabReorderUtils.reorderTabGroup(
                                             mTabModelSelector.getCurrentModel(),
-                                            groupId.getToken(),
+                                            groupId,
                                             toPrevious),
                             TabClosingSource.VERTICAL_TAB_STRIP,
                             TabStripLayoutType.VERTICAL,

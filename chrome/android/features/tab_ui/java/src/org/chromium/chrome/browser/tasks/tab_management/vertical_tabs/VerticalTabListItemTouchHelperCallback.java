@@ -468,8 +468,8 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
             if (NestedTabReorderUtils.tryUngroupChildTab(
                     tabModel,
                     currentTabId,
-                    currentGroupId,
-                    destGroupId,
+                    TabGroupId.fromOptionalToken(currentGroupId),
+                    TabGroupId.fromOptionalToken(destGroupId),
                     isDestGroupHeader,
                     distance)) {
                 return true;
@@ -483,7 +483,7 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
                     tabModel,
                     currentTabId,
                     destinationTabId,
-                    destGroupId,
+                    TabGroupId.fromOptionalToken(destGroupId),
                     isDestGroupHeader,
                     destModel,
                     distance)) {
@@ -498,7 +498,7 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
                         destinationTabId,
                         isGroup,
                         isStandaloneTab,
-                        destGroupId,
+                        TabGroupId.fromOptionalToken(destGroupId),
                         distance);
 
         if (destinationIndex == TabModel.INVALID_TAB_INDEX) return false;
@@ -508,7 +508,11 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
 
         // Perform basic list reordering by updating the TabModel immediately.
         NestedTabReorderUtils.moveTabOrGroup(
-                tabModel, currentTabId, currentGroupId, destinationIndex, isGroup);
+                tabModel,
+                currentTabId,
+                TabGroupId.fromOptionalToken(currentGroupId),
+                destinationIndex,
+                isGroup);
         return true;
     }
 
@@ -856,7 +860,7 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
                 NestedTabReorderUtils.moveTabOrGroup(
                         tabModel,
                         mDragStartTabId,
-                        mDragStartGroupId,
+                        TabGroupId.fromOptionalToken(mDragStartGroupId),
                         mDragStartTabModelIndex,
                         mIsDragStartGroup);
             }
@@ -1580,7 +1584,8 @@ public class VerticalTabListItemTouchHelperCallback extends TabListItemTouchHelp
 
     private @Nullable Token getTabGroupId(RecyclerView.ViewHolder viewHolder) {
         if (viewHolder instanceof ViewHolder simpleViewHolder) {
-            return NestedTabReorderUtils.getTabGroupId(simpleViewHolder.model);
+            return TabGroupId.toOptionalToken(
+                    NestedTabReorderUtils.getTabGroupId(simpleViewHolder.model));
         }
         return null;
     }

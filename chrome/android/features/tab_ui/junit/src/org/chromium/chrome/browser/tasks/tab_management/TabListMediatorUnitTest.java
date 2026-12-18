@@ -1817,7 +1817,8 @@ public class TabListMediatorUnitTest {
                         TabGroupId.fromRawToken(tabGroupId2), DidRemoveTabGroupReason.MERGE);
 
         assertThat(mModelList.size(), equalTo(1));
-        assertThat(mModelList.indexFromTabGroupId(TAB_GROUP_ID), equalTo(0));
+        assertThat(
+                mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)), equalTo(0));
     }
 
     @Test
@@ -3136,8 +3137,9 @@ public class TabListMediatorUnitTest {
                 .didMoveTabOutOfGroup(tab3, TabGroupId.fromRawToken(groupId1));
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab3, /* isDestinationTab= */ true);
         assertThat(mModelList.size(), equalTo(2));
-        assertThat(mModelList.indexFromTabGroupId(groupId1), equalTo(0));
-        assertThat(mModelList.indexFromTabGroupId(TAB_GROUP_ID), equalTo(1));
+        assertThat(mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(groupId1)), equalTo(0));
+        assertThat(
+                mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)), equalTo(1));
 
         // Undo tab 4.
         createTabGroup(List.of(mTab1, mTab2), groupId1);
@@ -3154,8 +3156,9 @@ public class TabListMediatorUnitTest {
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab4, /* isDestinationTab= */ false);
 
         assertThat(mModelList.size(), equalTo(2));
-        assertThat(mModelList.indexFromTabGroupId(groupId1), equalTo(0));
-        assertThat(mModelList.indexFromTabGroupId(TAB_GROUP_ID), equalTo(1));
+        assertThat(mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(groupId1)), equalTo(0));
+        assertThat(
+                mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)), equalTo(1));
         assertThat(mMediator.getIndexFromTabId(TAB1_ID), equalTo(0));
         assertThat(mMediator.getIndexFromTabId(TAB2_ID), equalTo(0));
         assertThat(mMediator.getIndexFromTabId(TAB3_ID), equalTo(1));

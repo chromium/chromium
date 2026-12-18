@@ -953,7 +953,7 @@ public class TabListCoordinator implements PriceWelcomeMessageProvider, DestroyO
     }
 
     /** Returns the tab group ID of the tab group card at the given view index, or null. */
-    @Nullable Token getTabGroupIdForIndex(int index) {
+    @Nullable TabGroupId getTabGroupIdForIndex(int index) {
         return mModelList.getTabGroupIdForIndex(index);
     }
 

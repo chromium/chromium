@@ -32,7 +32,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.tab.Tab;
@@ -59,8 +58,8 @@ import java.util.List;
 public class FlatLayoutDelegateUnitTest {
     private static final int TAB1_ID = 1;
     private static final int TAB2_ID = 2;
-    private static final Token TAB_GROUP_ID = new Token(1L, 2L);
-    private static final Token TAB_GROUP_ID_2 = new Token(3L, 4L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
+    private static final TabGroupId TAB_GROUP_ID_2 = TabGroupId.generateNew();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -113,8 +112,8 @@ public class FlatLayoutDelegateUnitTest {
     @Test
     public void testGetInsertionIndexOfTab() {
         addTabsToModelList(TAB1_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTabModel.getIndexOfTabInGroup(mTab2)).thenReturn(1);
 
@@ -126,8 +125,8 @@ public class FlatLayoutDelegateUnitTest {
     @Test
     public void testGetInsertionIndexOfTab_DifferentGroup() {
         addTabsToModelList(TAB1_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID_2));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID_2);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
 
         int insertionIndex = mDelegate.getInsertionIndexOfTab(mTab2);
@@ -144,8 +143,8 @@ public class FlatLayoutDelegateUnitTest {
     @Test
     public void testOnTabAdded_NewTab() {
         addTabsToModelList(TAB1_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTabModel.getIndexOfTabInGroup(mTab2)).thenReturn(1);
 
@@ -168,8 +167,8 @@ public class FlatLayoutDelegateUnitTest {
     @Test
     public void testDidAddTab() {
         addTabsToModelList(TAB1_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTabModel.getIndexOfTabInGroup(mTab2)).thenReturn(1);
 
@@ -181,8 +180,8 @@ public class FlatLayoutDelegateUnitTest {
     @Test
     public void testTabClosureUndone() {
         addTabsToModelList(TAB1_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTabModel.getIndexOfTabInGroup(mTab2)).thenReturn(1);
 
@@ -456,7 +455,7 @@ public class FlatLayoutDelegateUnitTest {
 
     @Test
     public void testDidChangeTabGroupTitle_NoOp() {
-        mDelegate.didChangeTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), "New Title");
+        mDelegate.didChangeTabGroupTitle(TAB_GROUP_ID, "New Title");
 
         // Flat layout does not display tab group headers, so no updates should occur.
         verifyNoInteractions(mMediator);
@@ -464,7 +463,7 @@ public class FlatLayoutDelegateUnitTest {
 
     @Test
     public void testDidChangeTabGroupColor_NoOp() {
-        mDelegate.didChangeTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID), 1);
+        mDelegate.didChangeTabGroupColor(TAB_GROUP_ID, 1);
 
         // Flat layout does not display tab group headers, so no updates should occur.
         verifyNoInteractions(mMediator);
@@ -472,7 +471,7 @@ public class FlatLayoutDelegateUnitTest {
 
     @Test
     public void testDidChangeTabGroupCollapsed_NoOp() {
-        mDelegate.didChangeTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID), true, false);
+        mDelegate.didChangeTabGroupCollapsed(TAB_GROUP_ID, true, false);
 
         // Flat layout does not display tab group headers, so no updates should occur.
         verifyNoInteractions(mMediator);
@@ -511,7 +510,7 @@ public class FlatLayoutDelegateUnitTest {
         addTabsToModelList(TAB1_ID, TAB2_ID);
 
         // Execute moving mTab1 out.
-        mDelegate.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mDelegate.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
 
         verify(mMediator).removeObserversForTab(mTab1);
         assertModelListTabIds(TAB2_ID);
@@ -522,7 +521,7 @@ public class FlatLayoutDelegateUnitTest {
         addTabsToModelList(TAB1_ID);
 
         // Execute moving mTab1 (last tab) out.
-        mDelegate.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mDelegate.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
 
         verify(mMediator).removeObserversForTab(mTab1);
         assertModelListTabIds();
@@ -532,7 +531,7 @@ public class FlatLayoutDelegateUnitTest {
     public void testDidMoveTabOutOfGroup_NotInModelList() {
         addTabsToModelList(TAB2_ID);
 
-        mDelegate.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mDelegate.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
 
         verify(mMediator, never()).removeObserversForTab(any());
         // Verify no-op when tab is not in model list.
@@ -543,8 +542,8 @@ public class FlatLayoutDelegateUnitTest {
     public void testDidMergeTabToGroup() {
         // Setup mModelList with a tab that belongs to the same group as mTab2.
         addTabsToModelList(TAB1_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTabModel.getIndexOfTabInGroup(mTab2)).thenReturn(1);
 
@@ -559,8 +558,8 @@ public class FlatLayoutDelegateUnitTest {
     public void testDidMergeTabToGroup_DifferentGroup() {
         // Setup mModelList with a tab that belongs to a different group.
         addTabsToModelList(TAB1_ID);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID_2));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID_2);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
 
         // Execute merging mTab2.
@@ -582,9 +581,7 @@ public class FlatLayoutDelegateUnitTest {
     @Test
     public void testOnTabGroupMoved_NoOp() {
         mDelegate.onTabGroupMoved(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                /* tabModelOldIndex= */ 0,
-                /* tabModelNewIndex= */ 1);
+                TAB_GROUP_ID, /* tabModelOldIndex= */ 0, /* tabModelNewIndex= */ 1);
 
         // Flat layout does not display tab group headers, so no updates should occur.
         verifyNoInteractions(mMediator);
@@ -592,9 +589,7 @@ public class FlatLayoutDelegateUnitTest {
 
     @Test
     public void testDidRemoveTabGroup_NoOp() {
-        mDelegate.didRemoveTabGroup(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                TabGroupObserver.DidRemoveTabGroupReason.MERGE);
+        mDelegate.didRemoveTabGroup(TAB_GROUP_ID, TabGroupObserver.DidRemoveTabGroupReason.MERGE);
 
         // Flat layout does not display tab group headers, so no updates should occur.
         verify(mMediator).supportsTabGroups();

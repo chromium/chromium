@@ -20,7 +20,6 @@ import static org.chromium.chrome.browser.tasks.tab_management.TabSwitcherMessag
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -28,6 +27,7 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabGroupItem;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabItem;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListItem;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyListModel;
@@ -141,11 +141,11 @@ public class TabListModel extends ModelList {
      * @param tabGroupId The group ID to search for.
      * @return The index within the model list or {@link TabModel#INVALID_TAB_INDEX}.
      */
-    public int indexFromTabGroupId(Token tabGroupId) {
+    public int indexFromTabGroupId(TabGroupId tabGroupId) {
         for (int i = 0; i < size(); i++) {
             PropertyModel model = get(i).model;
             if (model.get(CARD_TYPE) == TAB_GROUP
-                    && tabGroupId.equals(model.get(TAB_GROUP_HEADER_ID))) {
+                    && tabGroupId.getToken().equals(model.get(TAB_GROUP_HEADER_ID))) {
                 return i;
             }
         }
@@ -328,12 +328,14 @@ public class TabListModel extends ModelList {
      * out of bounds or the card is not a tab group header.
      *
      * @param index The index within the model list.
-     * @return The {@link Token} tab group ID or null.
+     * @return The {@link TabGroupId} or null.
      */
-    public @Nullable Token getTabGroupIdForIndex(int index) {
+    public @Nullable TabGroupId getTabGroupIdForIndex(int index) {
         if (!isValidIndex(index)) return null;
         PropertyModel model = get(index).model;
-        return TabProperties.isTabGroupHeader(model) ? model.get(TAB_GROUP_HEADER_ID) : null;
+        return TabProperties.isTabGroupHeader(model)
+                ? TabGroupId.fromOptionalToken(model.get(TAB_GROUP_HEADER_ID))
+                : null;
     }
 
     /**

@@ -13,7 +13,6 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabListModel.CardProperties;
@@ -40,14 +39,14 @@ public class TabListModelUnitTest {
 
     @Test
     public void testGetTabGroupIdForIndex() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         TabListModel tabListModel = new TabListModel();
         tabListModel.add(listItemWithType(ModelType.MESSAGE));
         tabListModel.add(listItemWithType(ModelType.TAB));
         PropertyModel groupModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId)
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId.getToken())
                         .build();
         tabListModel.add(new ListItem(UiType.TAB_GROUP, groupModel));
 
@@ -129,7 +128,9 @@ public class TabListModelUnitTest {
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB_GROUP)
                         .with(TabProperties.TAB_ID, 1)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, Token.createRandom())
+                        .with(
+                                TabProperties.TAB_GROUP_HEADER_ID,
+                                TabGroupId.generateNew().getToken())
                         .build();
 
         TabItem matchingItem = tabItem(/* tabId= */ 1);
@@ -143,12 +144,12 @@ public class TabListModelUnitTest {
 
     @Test
     public void testMatchesItem_TabGroupItem() {
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         PropertyModel groupModel = tabGroupListItem(groupId).model;
         PropertyModel tabWithHeaderModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId)
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId.getToken())
                         .build();
         PropertyModel tabModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
@@ -156,7 +157,7 @@ public class TabListModelUnitTest {
                         .build();
 
         TabGroupItem matchingItem = tabGroupItem(groupId);
-        TabGroupItem otherItem = tabGroupItem(Token.createRandom());
+        TabGroupItem otherItem = tabGroupItem(TabGroupId.generateNew());
 
         assertTrue(TabListModel.matchesItem(groupModel, matchingItem));
         assertTrue(TabListModel.matchesItem(tabWithHeaderModel, matchingItem));
@@ -215,8 +216,8 @@ public class TabListModelUnitTest {
     @Test
     public void testIndexFromItemAndResolveInsertionIndex_TabGroupItem() {
         TabListModel tabListModel = new TabListModel();
-        Token groupId = Token.createRandom();
-        Token headerGroupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
+        TabGroupId headerGroupId = TabGroupId.generateNew();
         tabListModel.add(tabListItem(/* tabId= */ 1));
         // A TAB_GROUP card.
         tabListModel.add(tabGroupListItem(groupId));
@@ -224,7 +225,7 @@ public class TabListModelUnitTest {
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, headerGroupId)
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, headerGroupId.getToken())
                         .build();
         tabListModel.add(new ListItem(UiType.TAB, headerModel));
 
@@ -245,7 +246,7 @@ public class TabListModelUnitTest {
                 TabModel.INVALID_TAB_INDEX, tabListModel.indexFromItem(tabItem(/* tabId= */ 2)));
         assertEquals(
                 TabModel.INVALID_TAB_INDEX,
-                tabListModel.indexFromItem(tabGroupItem(Token.createRandom())));
+                tabListModel.indexFromItem(tabGroupItem(TabGroupId.generateNew())));
     }
 
     // End TabListDataProvider item lookup tests.
@@ -359,19 +360,16 @@ public class TabListModelUnitTest {
                 /* isInForeground= */ false);
     }
 
-    private ListItem tabGroupListItem(Token groupId) {
+    private ListItem tabGroupListItem(TabGroupId groupId) {
         PropertyModel propertyModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CardProperties.CARD_TYPE, ModelType.TAB_GROUP)
-                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId)
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, groupId.getToken())
                         .build();
         return new ListItem(UiType.TAB_GROUP, propertyModel);
     }
 
-    private TabGroupItem tabGroupItem(Token groupId) {
-        return new TabGroupItem(
-                TabGroupId.fromRawToken(groupId),
-                /* isSelected= */ false,
-                /* isCollapsed= */ false);
+    private TabGroupItem tabGroupItem(TabGroupId groupId) {
+        return new TabGroupItem(groupId, /* isSelected= */ false, /* isCollapsed= */ false);
     }
 }
