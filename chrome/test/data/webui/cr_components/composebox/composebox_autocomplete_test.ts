@@ -5,7 +5,6 @@
 import 'chrome://webui-test/strings.m.js';
 import './test_composebox_mixin.js';
 
-import {VoiceSearchAction} from 'chrome://resources/cr_components/composebox/common.js';
 import {PageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import type {ComposeboxVoiceSearchElement} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
@@ -2314,19 +2313,11 @@ suite('ComposeboxAutocomplete', () => {
           await microtasksFinished();
           searchboxHandler.reset();
 
-          const voiceSearchActionPromise =
-              eventToPromise<CustomEvent<{value: VoiceSearchAction}>>(
-                  'voice-search-action', element);
           const voiceQuery = 'hello';
           const voiceSearchElement = $$<ComposeboxVoiceSearchElement>(
               element, 'cr-composebox-voice-search');
           assertTrue(!!voiceSearchElement);
           voiceSearchElement.fire('voice-search-final-result', voiceQuery);
-
-          const voiceSearchActionEvent = await voiceSearchActionPromise;
-          assertEquals(
-              VoiceSearchAction.QUERY_SUBMITTED,
-              voiceSearchActionEvent.detail.value);
           await microtasksFinished();
 
           assertEquals(searchboxHandler.getCallCount('queryAutocomplete'), 0);

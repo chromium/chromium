@@ -8,7 +8,7 @@ import './left_hand_side.js';
 import '/strings.m.js';
 
 import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
-import {GlifAnimationState, VoiceSearchAction as ComposeVoiceSearchAction} from 'chrome://resources/cr_components/composebox/common.js';
+import {GlifAnimationState} from 'chrome://resources/cr_components/composebox/common.js';
 import type {ComposeboxState} from 'chrome://resources/cr_components/composebox/common.js';
 import type {ComposeboxVoiceSearchElement, VoicePermissionPromptState} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 import {HelpBubbleMixinLit} from 'chrome://resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
@@ -1265,21 +1265,11 @@ export class AppElement extends AppElementBase {
     this.showVoiceSearchOverlay_ = true;
   }
 
-  protected onComposeVoiceSearchAction_(
-      e: CustomEvent<{value: ComposeVoiceSearchAction}>) {
+  protected onComposeVoiceSearchAction_(e: CustomEvent<{value: VoiceAction}>) {
     if (this.voiceSearchCoherenceAnySearchboxExperimentEnabled_) {
       return;
     }
-    switch (e.detail.value) {
-      case ComposeVoiceSearchAction.ACTIVATE:
-        recordVoiceAction(VoiceAction.ACTIVATE);
-        break;
-      case ComposeVoiceSearchAction.QUERY_SUBMITTED:
-        recordVoiceAction(VoiceAction.QUERY_SUBMITTED);
-        break;
-      default:
-        assertNotReachedCase(e.detail.value);
-    }
+    recordVoiceAction(e.detail.value);
   }
 
   protected async onOpenLensSearch_() {

@@ -4,7 +4,7 @@
 
 import type {NtpComposeboxElement} from 'chrome://new-tab-page/lazy_load.js';
 import {AimButtonMode, SubmitButtonIconType} from 'chrome://new-tab-page/lazy_load.js';
-import {$$, InputSource, QueryActionOverride, SearchboxTutorial} from 'chrome://new-tab-page/new_tab_page.js';
+import {$$, InputSource, QueryActionOverride, SearchboxTutorial, VoiceAction} from 'chrome://new-tab-page/new_tab_page.js';
 import {GlifAnimationState} from 'chrome://resources/cr_components/composebox/common.js';
 import type {ComposeboxAimButtonElement} from 'chrome://resources/cr_components/composebox/composebox_aim_button.js';
 import {InputType, ModelMode, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
@@ -784,6 +784,21 @@ suite('NewTabPageComposeboxTest', () => {
       createComposeboxElement(testProxy);
       testProxy.element.showVoiceSearch = true;
       await testProxy.element.updateComplete;
+    });
+
+    test('fires voice-search-action ACTIVATE once on voice start', async () => {
+      const voiceActions: VoiceAction[] = [];
+      testProxy.element.addEventListener('voice-search-action', (e: Event) => {
+        voiceActions.push(
+            (e as CustomEvent<{value: VoiceAction}>).detail.value);
+      });
+
+      await enterVoiceSearchMode();
+      // Clicking again while already in voice search mode should not re-fire.
+      testProxy.element.onVoiceSearchButtonClick();
+      await microtasksFinished();
+
+      assertDeepEquals([VoiceAction.ACTIVATE], voiceActions);
     });
 
     test(

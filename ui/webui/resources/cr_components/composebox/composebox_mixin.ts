@@ -22,7 +22,7 @@ import type {BigBuffer} from '//resources/mojo/mojo/public/mojom/base/big_buffer
 import type {UnguessableToken} from '//resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
 import type {Url} from '//resources/mojo/url/mojom/url.mojom-webui.js';
 
-import {ComposeboxFile, ComposeboxFileValidationError, ComposeboxInputModel, ContextType, ContextualSearchInputStateDeletionType, FILE_VALIDATION_ERRORS_MAP, getFileMimeType, getLoadTimeBoolean, getLoadTimeInteger, hasAllowedInputs, isContextUploadStatusTerminal, isHeifImage, isValidTabId, mapUploadErrorToProcessFilesError, ProcessFilesError, recordBoolean, recordContextAdditionMethod, recordContextualElementClickedMetric, recordEnumerationValue, recordInputTypeShown, recordModelModeSelection, recordModelModeShown, recordRichImageSuggestClicked, recordSingleTabMenuItemAction, recordToolModeSelection, recordToolModeShown, recordUserAction, SingleTabMenuItemAction, SingleTabType, SubmitButtonIconType, TabSuggestionsState, VoiceSearchAction} from './common.js';
+import {ComposeboxFile, ComposeboxFileValidationError, ComposeboxInputModel, ContextType, ContextualSearchInputStateDeletionType, FILE_VALIDATION_ERRORS_MAP, getFileMimeType, getLoadTimeBoolean, getLoadTimeInteger, hasAllowedInputs, isContextUploadStatusTerminal, isHeifImage, isValidTabId, mapUploadErrorToProcessFilesError, ProcessFilesError, recordBoolean, recordContextAdditionMethod, recordContextualElementClickedMetric, recordEnumerationValue, recordInputTypeShown, recordModelModeSelection, recordModelModeShown, recordRichImageSuggestClicked, recordSingleTabMenuItemAction, recordToolModeSelection, recordToolModeShown, recordUserAction, SingleTabMenuItemAction, SingleTabType, SubmitButtonIconType, TabSuggestionsState} from './common.js';
 import type {BrowserFileUpload, ComposeboxFuseboxActionRequest, ComposeboxState, ContextualUpload, DriveUpload, TabUpload} from './common.js';
 import type {PageHandlerRemote} from './composebox.mojom-webui.js';
 import {AimButtonMode} from './composebox_aim_button.js';
@@ -2001,14 +2001,15 @@ export const ComposeboxEmbedderMixin =
           this.inVoiceSearchMode = true;
           this.hasVoiceSearchError = false;
           this.animationState = GlowAnimationState.LISTENING;
-          this.fire('voice-search-action', {value: VoiceSearchAction.ACTIVATE});
-          // For contextual tasks composebox voice metrics.
-          this.fire('composebox-voice-search-start');
+          this.onVoiceSearchStarted();
           this.shadowRoot
               ?.querySelector<ComposeboxVoiceSearchElement>(
                   'cr-composebox-voice-search')
               ?.start();
         }
+
+        // Overridable hook called when voice search starts.
+        onVoiceSearchStarted() {}
 
         onFileChange(e: CustomEvent<{files: FileList}>) {
           this.processFiles(e.detail.files);
@@ -3302,6 +3303,10 @@ export const ComposeboxEmbedderMixin =
           this.clearVoicePermissionPromptState_();
         }
 
+        // Overridable hook called right before a transcribed voice query is
+        // submitted.
+        onVoiceSearchQuerySubmitted() {}
+
         onVoiceSearchFinalResult(e: CustomEvent<string>) {
           e.stopPropagation();
           this.voiceSearchEndCleanup();
@@ -3311,14 +3316,7 @@ export const ComposeboxEmbedderMixin =
             this.input = e.detail;
             return;
           }
-          // For contextual tasks composebox voice metrics.
-          // TODO(crbug.com/466412331): Don't only fire this for composebox,
-          // this should be recorded for all.
-          this.fire('composebox-voice-search-transcription-success');
-          // TODO(crbug.com/466412331): Remove, only recorded for the NTP.
-          this.fire(
-              'voice-search-action',
-              {value: VoiceSearchAction.QUERY_SUBMITTED});
+          this.onVoiceSearchQuerySubmitted();
           this.input = e.detail;
           const metricName = `ContextualSearch.UserAction.SubmitVoiceQuery.${
               this.composeboxSource}`;
@@ -3331,26 +3329,13 @@ export const ComposeboxEmbedderMixin =
           this.submitCleanup();
         }
 
-        onVoiceSearchCancel(e: CustomEvent<boolean>) {
-          // If closing was the user canceling voice search:
-          if (e.detail) {
-            // For contextual tasks composebox voice metrics.
-            this.fire('composebox-voice-search-user-canceled');
-          }
+        onVoiceSearchCancel(_e: CustomEvent<boolean>) {
           this.voiceSearchEndCleanup();
           this.receivedSpeech = false;
         }
 
         onVoiceSearchError(e: CustomEvent<boolean>) {
           this.hasVoiceSearchError = !e.detail;
-          // For contextual tasks composebox voice metrics:
-          if (e.detail) {
-            // An error that canceled voice search.
-            this.fire('composebox-voice-search-error-and-canceled');
-          } else {
-            // An error that did not cancel voice search.
-            this.fire('composebox-voice-search-error');
-          }
           // Do not call `voiceSearchEndCleanup()` here since
           // error scrim should stay open, or close itself based on timer.
           // When scrim does that, it will call `onVoiceSearchCancel` in this
@@ -3650,10 +3635,12 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   onContextMenuOpened(): void;
   onRequestTabSuggestionsLoad(): void;
   onVoiceSearchButtonClick(): void;
+  onVoiceSearchStarted(): void;
   onVoicePermissionChanged(e: CustomEvent<VoicePermissionPromptState>): void;
   onFileContextAdded(file: ComposeboxFile): void;
   addFileContextForTesting(file: ComposeboxFile): void;
   voiceSearchEndCleanup(): void;
+  onVoiceSearchQuerySubmitted(): void;
   onVoiceSearchFinalResult(e: CustomEvent<string>): void;
   onVoiceSearchCancel(e: CustomEvent<boolean>): void;
   onVoiceSearchError(e: CustomEvent<boolean>): void;
