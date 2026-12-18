@@ -3829,9 +3829,9 @@ TEST_F(DisplayLockContextTest, ReattachPropagationBlockedByDisplayLock) {
 
   auto scope = GetScopedForcedUpdate(
       grandchild, DisplayLockContext::ForcedPhase::kStyleAndLayoutTree);
-  // Pretend we styled the children.
+  // Pretend we are about to style the children.
   GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kInStyleRecalc);
-  locked->GetDisplayLockContext()->DidStyleChildren();
+  locked->GetDisplayLockContext()->WillStyleChildren();
   GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kStyleClean);
 
   EXPECT_TRUE(locked->ChildNeedsReattachLayoutTree());
@@ -7748,6 +7748,79 @@ TEST_F(DisplayLockContextTest,
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(span->GetDisplayLockContext()->IsLocked());
   EXPECT_EQ(GetDocument().getAnimations().size(), 1u);
+}
+
+// Verifies that unlocking a display-locked documentElement propagates pending
+// ChildNeedsReattachLayoutTree() bits and updates LayoutTreeRebuildRoot.
+// Regression test for https://crbug.com/595980177.
+TEST_F(DisplayLockContextTest, DocumentElementDisplayLockPropagatesReattach) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <div id="child">child</div>
+    <div id="other">other</div>
+  )HTML");
+  Element* html = GetDocument().documentElement();
+  Element* child = GetDocument().getElementById(AtomicString("child"));
+  Element* other = GetDocument().getElementById(AtomicString("other"));
+  ASSERT_TRUE(html && child && other);
+
+  html->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(html->GetDisplayLockContext()->IsLocked());
+  ASSERT_TRUE(child->GetLayoutObject());
+
+  GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kInStyleRecalc);
+  child->SetNeedsReattachLayoutTree();
+  GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kStyleClean);
+
+  EXPECT_TRUE(html->ChildNeedsReattachLayoutTree());
+  EXPECT_TRUE(child->NeedsReattachLayoutTree());
+  EXPECT_FALSE(GetDocument().GetStyleEngine().NeedsLayoutTreeRebuild());
+
+  html->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(html->ChildNeedsReattachLayoutTree());
+  EXPECT_FALSE(child->NeedsReattachLayoutTree());
+
+  other->SetInlineStyleProperty(CSSPropertyID::kDisplay, "inline");
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(other->GetLayoutObject());
+  EXPECT_TRUE(other->GetLayoutObject()->IsLayoutInline());
+}
+
+// Verifies that unlocking a display-locked documentElement with pending child
+// reattach updates LayoutTreeRebuildRoot before styling descendants that also
+// mark for reattach in the same pass. Regression test for
+// https://crbug.com/595980177.
+TEST_F(DisplayLockContextTest,
+       DocumentElementDisplayLockUnlockWithDescendantReattach) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <div id="child">child</div>
+    <div id="other">other</div>
+  )HTML");
+  Element* html = GetDocument().documentElement();
+  Element* child = GetDocument().getElementById(AtomicString("child"));
+  Element* other = GetDocument().getElementById(AtomicString("other"));
+  ASSERT_TRUE(html && child && other);
+
+  html->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "hidden");
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(html->GetDisplayLockContext()->IsLocked());
+
+  GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kInStyleRecalc);
+  child->SetNeedsReattachLayoutTree();
+  GetDocument().Lifecycle().AdvanceTo(DocumentLifecycle::kStyleClean);
+  ASSERT_TRUE(html->ChildNeedsReattachLayoutTree());
+  ASSERT_TRUE(child->NeedsReattachLayoutTree());
+
+  html->SetInlineStyleProperty(CSSPropertyID::kContentVisibility, "visible");
+  other->SetInlineStyleProperty(CSSPropertyID::kDisplay, "inline");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(html->ChildNeedsReattachLayoutTree());
+  EXPECT_FALSE(child->NeedsReattachLayoutTree());
+  ASSERT_TRUE(other->GetLayoutObject());
+  EXPECT_TRUE(other->GetLayoutObject()->IsLayoutInline());
 }
 
 }  // namespace blink

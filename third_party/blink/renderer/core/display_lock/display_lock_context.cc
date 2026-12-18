@@ -422,12 +422,26 @@ void DisplayLockContext::DidStyleSelf() {
   }
 }
 
-void DisplayLockContext::DidStyleChildren() {
-  if (!element_->ChildNeedsReattachLayoutTree())
+void DisplayLockContext::WillStyleChildren() {
+  if (!element_->ChildNeedsReattachLayoutTree()) {
     return;
-  auto* parent = element_->GetReattachParent();
-  if (!parent || parent->ChildNeedsReattachLayoutTree())
+  }
+  // If a descendant was marked for reattach while this lock blocked child
+  // style, MarkAncestorsWithChildNeedsReattachLayoutTree() stopped here without
+  // marking ancestors or updating LayoutTreeRebuildRoot. Propagate now before
+  // styling children so LayoutTreeRebuildRoot is updated before any descendant
+  // marks reattach in this pass.
+  //
+  // Skip if ancestors are already marked, or for documentElement (which has no
+  // reattach parent) if a layout tree rebuild is already pending.
+  if (auto* parent = element_->GetReattachParent()) {
+    if (parent->ChildNeedsReattachLayoutTree()) {
+      return;
+    }
+  } else if (!element_->IsDocumentElement() ||
+             document_->GetStyleEngine().NeedsLayoutTreeRebuild()) {
     return;
+  }
   element_->MarkAncestorsWithChildNeedsReattachLayoutTree();
 }
 

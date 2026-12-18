@@ -107,7 +107,10 @@ class CORE_EXPORT DisplayLockContext final
   }
 
   void DidStyleSelf();
-  void DidStyleChildren();
+
+  // Propagates pending ChildNeedsReattachLayoutTree() bits above this lock
+  // before styling children.
+  void WillStyleChildren();
   // Returns true if layout is allowed for children, either because the lock
   // allows child layout directly or because a screen reader is active during a
   // container query update.

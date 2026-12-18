@@ -394,13 +394,10 @@ class [[nodiscard]] DisplayLockStyleScope {
   }
 
   ~DisplayLockStyleScope() {
-    if (auto* context = element_->GetDisplayLockContext()) {
-      if (did_update_children_) {
-        context->DidStyleChildren();
-        if (auto* document_rules = DocumentSpeculationRules::FromIfExists(
-                element_->GetDocument())) {
-          document_rules->DidStyleChildren(element_);
-        }
+    if (did_update_children_ && element_->GetDisplayLockContext()) {
+      if (auto* document_rules =
+              DocumentSpeculationRules::FromIfExists(element_->GetDocument())) {
+        document_rules->DidStyleChildren(element_);
       }
     }
   }
@@ -410,6 +407,11 @@ class [[nodiscard]] DisplayLockStyleScope {
     // state may changes after self-style calculation ShouldStyle(children).
     auto* context = element_->GetDisplayLockContext();
     return !context || context->ShouldStyleChildren();
+  }
+  void WillUpdateChildStyle() {
+    if (auto* context = element_->GetDisplayLockContext()) {
+      context->WillStyleChildren();
+    }
   }
   void DidUpdateChildStyle() { did_update_children_ = true; }
   // Returns true if the element was force unlocked due to missing requirements.
@@ -5730,6 +5732,7 @@ void Element::RecalcStyle(const StyleRecalcChange change,
       MarkAncestorsWithChildNeedsReattachLayoutTree();
     }
   }
+  display_lock_style_scope.WillUpdateChildStyle();
   StyleRecalcContext layout_sibling_recalc_context = child_recalc_context;
   if (!IsDocumentElement()) {
     // The ::scroll-marker-group/::scroll-button() box is a sibling of its
