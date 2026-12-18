@@ -19,6 +19,7 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -51,10 +52,15 @@ public class FullscreenActivityLeakTest {
         WebPageStation page = mActivityTestRule.startOnUrl(TEST_PAGE);
         ChromeTabbedActivity activity = page.getActivity();
 
-        FullscreenTestUtils.togglePersistentFullscreen(page.getTab(), true);
+        FullscreenTestUtils.togglePersistentFullscreenAndAssert(page.getTab(), true, activity);
         CriteriaHelper.pollUiThread(
                 () -> activity.getFullscreenManager().getPersistentFullscreenMode(),
                 "The tab should enter persistent fullscreen");
+        CriteriaHelper.pollUiThread(
+                () ->
+                        BrowserControlsUtils.areBrowserControlsOffScreen(
+                                activity.getBrowserControlsManager()),
+                "Browser controls should be off screen");
 
         // The test ends in fullscreen. The rule destroys the activity and @EnableLeakChecks
         // then asserts that it is no longer reachable.
