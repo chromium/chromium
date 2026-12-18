@@ -163,6 +163,7 @@ suite('reimagingDeviceInformationPageTest', function() {
     featureLevelModifiable: true,
     customizedSerialNumberNaming: 'DEFAULT SN NAME',
     hideGoogleSku: false,
+    forceUppercaseSerialNumber: false,
   };
 
   // Helper function to set all modifiability for device info inputs.
@@ -728,5 +729,61 @@ suite('reimagingDeviceInformationPageTest', function() {
         strictQuery(
             complianceStatusStringSelector, component.shadowRoot, HTMLElement)
             .textContent.trim());
+  });
+
+  // Verify the serial number is converted to uppercase when configured.
+  test('ForceUppercaseSerialNumber', async () => {
+    setDeviceInfoProperties({
+      forceUppercaseSerialNumber: true,
+    });
+
+    await initializeReimagingDeviceInformationPage();
+    assert(component);
+
+    const serialNumberInput =
+        strictQuery(serialNumberSelector, component.shadowRoot, CrInputElement);
+    const resetSerialNumberButton = strictQuery(
+        resetSerialNumberSelector, component.shadowRoot, CrButtonElement);
+
+    assertEquals(originalSerialNumber.toUpperCase(), serialNumberInput.value);
+    assertTrue(resetSerialNumberButton.disabled);
+
+    serialNumberInput.value = 'abc1234';
+    await flushTasks();
+    assertEquals('ABC1234', serialNumberInput.value);
+    assertFalse(resetSerialNumberButton.disabled);
+
+    const setDeviceInformationResults = createDefaultDeviceInformationResult();
+    const resolver = new PromiseResolver<{stateResult: StateResult}>();
+    setDeviceInfoResponse(service, resolver, setDeviceInformationResults);
+
+    component.onNextButtonClick();
+    await flushTasks();
+
+    assertEquals(1, setDeviceInformationResults.callCounter);
+    assertEquals('ABC1234', setDeviceInformationResults.serialNumber);
+
+    // Clicking reset reverts to the uppercased original serial number.
+    resetSerialNumberButton.click();
+    await flushTasks();
+    assertEquals(originalSerialNumber.toUpperCase(), serialNumberInput.value);
+    assertTrue(resetSerialNumberButton.disabled);
+  });
+
+  // Verify lowercase serial number is preserved when uppercase is not forced.
+  test('ForceUppercaseSerialNumberDisabled', async () => {
+    setDeviceInfoProperties({
+      forceUppercaseSerialNumber: false,
+    });
+
+    await initializeReimagingDeviceInformationPage();
+    assert(component);
+
+    const serialNumberInput =
+        strictQuery(serialNumberSelector, component.shadowRoot, CrInputElement);
+
+    serialNumberInput.value = 'abc1234';
+    await flushTasks();
+    assertEquals('abc1234', serialNumberInput.value);
   });
 });

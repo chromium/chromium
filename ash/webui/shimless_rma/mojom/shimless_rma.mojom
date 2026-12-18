@@ -486,6 +486,8 @@ struct UpdateDeviceInfoStateProperty {
   string customized_serial_number_naming;
   // True if the Google SKU IDs should be hidden in the dropdown.
   bool hide_google_sku;
+  // True if the serial number should be forced to uppercase.
+  bool force_uppercase_serial_number;
 };
 
 // A union to hold different sets of state-specific properties.

@@ -53,6 +53,7 @@ export class ReimagingDeviceInformationPage extends
       'updateNextButtonDisabledState(serialNumber, skuIndex, regionIndex,' +
           ' customLabelIndex, isChassisBranded, hwComplianceVersion,' +
           ' featureLevel)',
+      'onSerialNumberChanged(serialNumber, forceUppercaseSerialNumber)',
     ];
   }
 
@@ -67,7 +68,7 @@ export class ReimagingDeviceInformationPage extends
       disableResetSerialNumber: {
         type: Boolean,
         computed: 'getDisableResetSerialNumber(originalSerialNumber,' +
-            'serialNumber, allButtonsDisabled)',
+            'serialNumber, forceUppercaseSerialNumber, allButtonsDisabled)',
       },
 
       disableResetRegion: {
@@ -137,6 +138,11 @@ export class ReimagingDeviceInformationPage extends
       serialNumber: {
         type: String,
         value: '',
+      },
+
+      forceUppercaseSerialNumber: {
+        type: Boolean,
+        value: false,
       },
 
       regions: {
@@ -252,6 +258,7 @@ export class ReimagingDeviceInformationPage extends
   declare protected serialNumberLabel: string;
   declare protected originalSerialNumber: string;
   declare protected serialNumber: string;
+  declare protected forceUppercaseSerialNumber: boolean;
 
   override ready() {
     super.ready();
@@ -263,6 +270,7 @@ export class ReimagingDeviceInformationPage extends
     this.getOriginalFeatureLevel();
     this.updateInputFieldModifiabilities();
     this.updateSerialNumberNaming();
+    this.updateForceUppercaseSerialNumber();
 
     focusPageTitle(this);
   }
@@ -401,8 +409,10 @@ export class ReimagingDeviceInformationPage extends
   }
 
   protected getDisableResetSerialNumber(): boolean {
-    return this.originalSerialNumber === this.serialNumber ||
-        this.allButtonsDisabled;
+    const expectedOriginal = this.forceUppercaseSerialNumber ?
+        this.originalSerialNumber.toUpperCase() :
+        this.originalSerialNumber;
+    return expectedOriginal === this.serialNumber || this.allButtonsDisabled;
   }
 
   protected getDisableResetRegion(): boolean {
@@ -574,6 +584,23 @@ export class ReimagingDeviceInformationPage extends
     }
 
     this.serialNumberLabel = properties.customizedSerialNumberNaming;
+  }
+
+  private async updateForceUppercaseSerialNumber(): Promise<void> {
+    const result = await this.shimlessRmaService.getStateProperties();
+    const properties =
+        result?.statePropertyResult.property?.updateDeviceInfoStateProperty;
+    if (properties === undefined) {
+      return;
+    }
+
+    this.forceUppercaseSerialNumber = properties.forceUppercaseSerialNumber;
+  }
+
+  private onSerialNumberChanged(): void {
+    if (this.forceUppercaseSerialNumber && this.serialNumber) {
+      this.serialNumber = this.serialNumber.toUpperCase();
+    }
   }
 
   protected isInputDisabled(inputDisabled: boolean): boolean {

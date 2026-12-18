@@ -159,7 +159,10 @@ ShimlessRmaService::CreateUpdateDeviceInfoStateProperty() {
               state_proto_.update_device_info()
                   .customized_serial_number_naming(),
               /*hide_google_sku=*/
-              state_proto_.update_device_info().hide_google_sku())));
+              state_proto_.update_device_info().hide_google_sku(),
+              /*force_uppercase_serial_number=*/
+              state_proto_.update_device_info()
+                  .force_uppercase_serial_number())));
 }
 
 mojom::StateResultPtr ShimlessRmaService::CreateStateResult(

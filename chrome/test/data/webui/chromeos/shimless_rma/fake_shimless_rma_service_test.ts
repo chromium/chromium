@@ -70,6 +70,7 @@ suite('fakeShimlessRmaServiceTestSuite', function() {
           featureLevelModifiable: false,
           customizedSerialNumberNaming: 'TEST SN NAME',
           hideGoogleSku: false,
+          forceUppercaseSerialNumber: false,
         },
       },
     };
