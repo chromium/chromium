@@ -64,8 +64,9 @@ source_set("unit_tests") {
   deps = [
     ":metrics_internals",
     "//base",
-    "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
+    "//components/account_id",
     "//content/test:test_support",
     "//testing/gtest",
   ]
@@ -75,7 +76,6 @@ source_set("unit_tests") {
       "//chrome/browser/ash/login/users:test_support",
       "//chrome/browser/ash/settings:test_support",
       "//chromeos/ash/components/install_attributes:test_support",
-      "//components/account_id",
       "//components/user_manager",
       "//components/user_manager:test_support",
     ]

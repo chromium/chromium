@@ -36,9 +36,9 @@ if (!is_android) {
       "//chrome/browser/net",
       "//chrome/browser/profiles:profile",
       "//chrome/common",
-      "//chrome/test:test_support",
       "//chrome/test/base:web_ui_mocha_browser_test",
       "//content/public/browser",
+      "//net:test_support",
       "//services/network:test_support",
     ]
   }

@@ -50,7 +50,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser",
     "//chrome/browser/critical_actions",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//components/critical_actions/core/browser",
     "//content/test:test_support",
     "//testing/gmock",
