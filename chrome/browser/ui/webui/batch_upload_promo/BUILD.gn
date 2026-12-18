@@ -34,7 +34,7 @@ source_set("unit_tests") {
     "//chrome/browser/profiles/batch_upload",
     "//chrome/browser/profiles/batch_upload:test_support",
     "//chrome/browser/sync",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//components/sync:test_support",
     "//content/public/browser",
     "//content/test:test_support",

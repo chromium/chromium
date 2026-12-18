@@ -113,15 +113,23 @@ source_set("unit_tests") {
     "//chrome/browser/net",
     "//chrome/browser/prefs",
     "//chrome/browser/profiles:profile",
-    "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
     "//components/enterprise/connectors/core",
     "//components/enterprise/net/core",
     "//components/onc",
+    "//components/policy/core/common:test_support",
+    "//components/prefs:test_support",
     "//components/proxy_config",
+    "//components/sync_preferences:test_support",
     "//content/test:test_support",
+    "//services/network:test_support",
     "//testing/gtest",
   ]
+
+  if (enable_extensions_core) {
+    deps += [ "//extensions:test_support" ]
+  }
 
   if (is_chromeos) {
     deps += [
@@ -130,13 +138,17 @@ source_set("unit_tests") {
       "//chrome/browser/ash/net",
       "//chrome/browser/ash/policy/dlp",
       "//chrome/browser/ash/policy/dlp/test:test_support",
+      "//chrome/browser/ash/policy/enrollment",
       "//chrome/browser/ash/policy/remote_commands/crd:test_support",
       "//chrome/browser/ash/policy/reporting/metrics_reporting",
       "//chrome/browser/ash/policy/skyvault",
       "//chrome/browser/ash/policy/status_collector",
       "//chrome/browser/ash/policy/uploading",
+      "//chrome/browser/ash/settings:test_support",
       "//chromeos/ash/components/dbus/shill",
+      "//chromeos/ash/components/install_attributes:test_support",
       "//chromeos/ash/components/metrics_reporting",
+      "//chromeos/ash/components/network:test_support",
       "//chromeos/ash/components/system",
       "//ui/chromeos",
     ]
@@ -163,11 +175,15 @@ if (!is_android) {
       "//chrome/browser/signin:signin_browser_test_base",
       "//chrome/browser/ui/web_applications:test_support",
       "//chrome/browser/web_applications:web_applications_test_support",
-      "//chrome/test:test_support",
       "//chrome/test/base:chrome_test_utils",
+      "//chrome/test/base:in_process_browser_test",
+      "//chrome/test/base:platform_browser_test",
+      "//chrome/test/base:ui_test_utils",
       "//components/enterprise:test_support",
+      "//components/policy/core/common:test_support",
       "//components/policy/test_support",
       "//content/test:test_support",
+      "//google_apis:test_support",
       "//testing/gtest",
     ]
   }

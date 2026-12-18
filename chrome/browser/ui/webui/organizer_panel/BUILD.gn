@@ -91,7 +91,7 @@ source_set("test_support") {
   public_deps = [
     ":mojo_bindings",
     "//base",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
     "//mojo/public/cpp/bindings",
   ]
   deps = [
@@ -128,10 +128,12 @@ source_set("browser_tests") {
     "//chrome/browser/ui/tabs:tab_group",
     "//chrome/browser/ui/tabs/organizer",
     "//chrome/browser/ui/views/tabs/organizer",
+    "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/browser/ui/webui/top_chrome:test_support",
     "//chrome/common",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:ui_test_utils",
     "//components/metrics:content",
     "//components/prefs",
     "//components/saved_tab_groups/public",
@@ -168,7 +170,7 @@ source_set("interactive_ui_tests") {
     "//chrome/browser/ui/tabs/organizer",
     "//chrome/browser/ui/tabs/saved_tab_groups",
     "//chrome/browser/ui/views/bookmarks/saved_tab_groups",
-    "//chrome/test:test_support",
+    "//chrome/test/base:interactive_test_utils",
     "//components/saved_tab_groups/public",
     "//components/tab_groups",
     "//content/test:test_support",

@@ -40,7 +40,8 @@ if (!is_android) {
     deps = [
       ":location_internals",
       "//chrome/common",
-      "//chrome/test:test_support",
+      "//chrome/test/base:in_process_browser_test",
+      "//chrome/test/base:ui_test_utils",
       "//content/test:test_support",
       "//testing/gtest",
       "//url",

@@ -33,9 +33,10 @@ source_set("unit_tests") {
   deps = [
     ":variations",
     "//base/test:test_support",
+    "//chrome/app:generated_resources",
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/search_engines",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//components/lens:features",
     "//components/omnibox/browser:test_support",
     "//content/test:test_support",

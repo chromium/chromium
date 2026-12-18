@@ -35,8 +35,8 @@ source_set("unit_tests") {
   deps = [
     ":chrome_urls",
     "//base/test:test_support",
-    "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
     "//components/prefs:test_support",
     "//components/webui/chrome_urls",
     "//content/public/common",

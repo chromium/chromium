@@ -57,9 +57,10 @@ if (!is_android) {
       ":ntp_promo",
       "//base/test:test_support",
       "//chrome/common:constants",
-      "//chrome/test:test_support",
       "//chrome/test/base:testing_browser_process",
       "//components/prefs:test_support",
+      "//components/user_education/test",
+      "//content/test:test_support",
     ]
   }
 }
