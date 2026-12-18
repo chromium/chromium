@@ -542,16 +542,14 @@ std::unique_ptr<ActorTask> ActorService::BuildTask(ActorTaskId task_id,
       options.policy_checker->AddCanActOnWebChangedCallback(base::BindRepeating(
           &ActorService::OnTaskCanActOnWebChanged, weak_this_, task_id));
   BrowserList* browser_list = profile_context_resolver_->GetBrowserList();
-  auto task = std::make_unique<ActorTask>(
+  return std::make_unique<ActorTask>(
       task_id, options.title, options.source_info,
       options.allow_incognito_web_states, journal_.get(), tool_factory_.get(),
       profile_context_resolver_.get(), browser_list,
       std::move(options.policy_checker),
       base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id),
+      base::BindOnce(&ActorService::OnTaskRequestedStop, weak_this_, task_id),
       std::move(options.preapproved_sensitive_sites));
-  task->SetStopRequestCallback(base::BindRepeating(
-      &ActorService::OnTaskRequestedStop, weak_this_, task_id));
-  return task;
 }
 
 void ActorService::ActivateTask(ActorTaskEntry& entry,

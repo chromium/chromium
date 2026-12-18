@@ -228,15 +228,24 @@ class ActorEngineTest : public PlatformTest {
     tool_factory_ = CreateToolFactory();
     profile_context_resolver_ =
         std::make_unique<ProfileContextResolver>(profile_.get());
-    task_ = std::make_unique<ActorTask>(
-        ActorTaskId(1), "Test Task", TestSource(),
+    task_ =
+        CreateTask(ActorTaskId(1), "Test Task", policy_checker_.GetWeakPtr());
+    engine_ = std::make_unique<ActorEngine>(&execution_updates_delegate_,
+                                            task_.get());
+  }
+
+  // Creates an `ActorTask` wired with this fixture's dependencies.
+  std::unique_ptr<ActorTask> CreateTask(
+      ActorTaskId task_id,
+      const std::string& title,
+      base::WeakPtr<EnterprisePolicyChecker> policy_checker) {
+    return std::make_unique<ActorTask>(
+        task_id, title, TestSource(),
         /*allow_incognito_web_states=*/false, journal_.get(),
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
-        policy_checker_.GetWeakPtr(), base::DoNothing(),
+        std::move(policy_checker), base::DoNothing(), base::DoNothing(),
         /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
-    engine_ = std::make_unique<ActorEngine>(&execution_updates_delegate_,
-                                            task_.get());
   }
 
   void TearDown() override {
@@ -1769,14 +1778,10 @@ TEST_F(ActorEngineOriginGatingTest, BlocksUrlBlockedByEnterprisePolicy) {
   policy_checker.SetDefaultUrlBlockReason(
       EnterprisePolicyUrlBlockReason::kExplicitlyBlocked);
 
-  ActorTask task(ActorTaskId(2), "Policy Task", TestSource(),
-                 /*allow_incognito_web_states=*/false, journal_.get(),
-                 tool_factory_.get(), profile_context_resolver_.get(),
-                 BrowserListFactory::GetForProfile(profile_.get()),
-                 policy_checker.GetWeakPtr(), base::DoNothing(),
-                 /*preapproved_sensitive_sites=*/{});
+  std::unique_ptr<ActorTask> task =
+      CreateTask(ActorTaskId(2), "Policy Task", policy_checker.GetWeakPtr());
   origin_gating::OriginGatingChecker* checker =
-      task.engine().GetOriginGatingChecker();
+      task->engine().GetOriginGatingChecker();
   ASSERT_NE(checker, nullptr);
 
   base::test::TestFuture<std::unique_ptr<origin_gating::GatingDecisionContext>,
@@ -1811,14 +1816,10 @@ TEST_F(ActorEngineOriginGatingTest,
   policy_checker.SetDefaultUrlBlockReason(
       EnterprisePolicyUrlBlockReason::kExplicitlyAllowed);
 
-  ActorTask task(ActorTaskId(2), "Policy Task", TestSource(),
-                 /*allow_incognito_web_states=*/false, journal_.get(),
-                 tool_factory_.get(), profile_context_resolver_.get(),
-                 BrowserListFactory::GetForProfile(profile_.get()),
-                 policy_checker.GetWeakPtr(), base::DoNothing(),
-                 /*preapproved_sensitive_sites=*/{});
+  std::unique_ptr<ActorTask> task =
+      CreateTask(ActorTaskId(2), "Policy Task", policy_checker.GetWeakPtr());
   origin_gating::OriginGatingChecker* checker =
-      task.engine().GetOriginGatingChecker();
+      task->engine().GetOriginGatingChecker();
   ASSERT_NE(checker, nullptr);
 
   base::test::TestFuture<std::unique_ptr<origin_gating::GatingDecisionContext>,
@@ -2851,14 +2852,10 @@ TEST_F(ActorEngineOriginGatingTest,
   policy_checker.SetDefaultUrlBlockReason(
       EnterprisePolicyUrlBlockReason::kExplicitlyAllowed);
 
-  ActorTask task(ActorTaskId(2), "Policy Task", TestSource(),
-                 /*allow_incognito_web_states=*/false, journal_.get(),
-                 tool_factory_.get(), profile_context_resolver_.get(),
-                 BrowserListFactory::GetForProfile(profile_.get()),
-                 policy_checker.GetWeakPtr(), base::DoNothing(),
-                 /*preapproved_sensitive_sites=*/{});
+  std::unique_ptr<ActorTask> task =
+      CreateTask(ActorTaskId(2), "Policy Task", policy_checker.GetWeakPtr());
   origin_gating::OriginGatingChecker* checker =
-      task.engine().GetOriginGatingChecker();
+      task->engine().GetOriginGatingChecker();
   ASSERT_NE(checker, nullptr);
 
   // Even when the origin is also user-confirmed in the cache, a dangerous MIME

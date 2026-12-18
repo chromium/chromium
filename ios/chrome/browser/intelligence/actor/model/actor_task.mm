@@ -247,6 +247,7 @@ ActorTask::ActorTask(ActorTaskId task_id,
                      BrowserList* browser_list,
                      base::WeakPtr<EnterprisePolicyChecker> policy_checker,
                      base::OnceClosure on_stopped,
+                     StopRequestCallback on_stop_requested,
                      std::vector<HostSuffix> preapproved_sensitive_sites)
     : task_id_(task_id),
       browser_list_(browser_list),
@@ -258,12 +259,14 @@ ActorTask::ActorTask(ActorTaskId task_id,
       profile_context_resolver_(profile_context_resolver),
       policy_checker_(std::move(policy_checker)),
       on_stopped_(std::move(on_stopped)),
+      on_stop_requested_(std::move(on_stop_requested)),
       preapproved_sensitive_sites_(std::move(preapproved_sensitive_sites)) {
   CHECK(journal);
   CHECK(tool_factory);
   CHECK(profile_context_resolver);
   CHECK(browser_list);
   CHECK(on_stopped_);
+  CHECK(on_stop_requested_);
   // TODO(crbug.com/504704411): Allow incognito WebStates.
   CHECK(!allow_incognito_web_states_);
   engine_ = std::make_unique<ActorEngine>(/*execution_updates_delegate=*/this,
@@ -433,10 +436,6 @@ bool ActorTask::RemoveControlledWebState(web::WebState* web_state) {
   background_worker_->OnWebStateRemoved(web_state);
   ReleaseWebState(web_state);
   return true;
-}
-
-void ActorTask::SetStopRequestCallback(StopRequestCallback callback) {
-  stop_request_callback_ = std::move(callback);
 }
 
 void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
@@ -969,6 +968,7 @@ void ActorTask::WebStateDestroyed(web::WebState* web_state) {
 #pragma mark - Private
 
 void ActorTask::ReleaseWebState(web::WebState* web_state) {
+  CHECK(!IsCompleted());
   scoped_web_state_observations_.RemoveObservation(web_state);
   policy_deciders_.erase(web_state->GetUniqueIdentifier());
   if (ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(web_state)) {
@@ -980,14 +980,15 @@ void ActorTask::ReleaseWebState(web::WebState* web_state) {
   // the WebState being destroyed.
   PruneDestroyedWebStates(web_state);
 
-  // A task must control at least one WebState.
-  if (controlled_web_states_.empty() && !IsCompleted() &&
-      stop_request_callback_) {
-    // The pending operation waiting on `web_state` is not completed: the stop
-    // cancels it.
-    ClearPendingPageLoads();
-    // The owner stops the task asynchronously, so `this` stays valid.
-    stop_request_callback_.Run(ActorTaskStoppedReason::kTabDetached);
+  // Cancel async operation work and request stop when no tab remains. Defer
+  // engine cancellation to `Stop()`: cancellation destroys the active tool
+  // synchronously, and `WebStateDestroyed()` runs inline when a tool closes the
+  // last tab during `Execute()`.
+  if (controlled_web_states_.empty()) {
+    InvalidateOperationAsyncWork();
+    if (on_stop_requested_) {
+      std::move(on_stop_requested_).Run(ActorTaskStoppedReason::kTabDetached);
+    }
     return;
   }
   OnWebStateFinishedLoading(web_state);

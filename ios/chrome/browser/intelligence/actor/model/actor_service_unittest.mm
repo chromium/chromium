@@ -301,6 +301,7 @@ class MockActorTask : public ActorTask {
                 const ProfileContextResolver* profile_context_resolver,
                 BrowserList* browser_list,
                 base::OnceClosure on_stopped,
+                StopRequestCallback on_stop_requested,
                 bool* stop_called)
       : ActorTask(task_id,
                   title,
@@ -312,6 +313,7 @@ class MockActorTask : public ActorTask {
                   browser_list,
                   /*policy_checker=*/nullptr,
                   std::move(on_stopped),
+                  std::move(on_stop_requested),
                   /*preapproved_sensitive_sites=*/{}),
         stop_called_(stop_called) {}
 
@@ -596,17 +598,25 @@ class ActorServiceTest : public PlatformTest {
         future.GetCallback());
   }
 
-  void SwapTask(ActorService* service,
-                ActorTaskId task_id,
-                std::unique_ptr<ActorTask> task) {
+  // Replaces `task_id` in `service` with a `MockActorTask` wired with the
+  // service's dependencies and stop hooks, returning the non-owning pointer.
+  MockActorTask* SwapMockTask(ActorService* service,
+                              ActorTaskId task_id,
+                              const std::string& title = "Test Task",
+                              bool* stop_called = nullptr) {
+    auto task = std::make_unique<MockActorTask>(
+        task_id, title, /*allow_incognito_web_states=*/false,
+        service->journal_.get(), service->tool_factory_.get(),
+        service->profile_context_resolver_.get(),
+        BrowserListFactory::GetForProfile(profile_.get()),
+        base::BindOnce(&ActorService::OnTaskStopped, service->GetWeakPtr(),
+                       task_id),
+        base::BindOnce(&ActorService::OnTaskRequestedStop,
+                       service->GetWeakPtr(), task_id),
+        stop_called);
+    MockActorTask* task_ptr = task.get();
     service->tasks_.insert_or_assign(task_id, ActorTaskEntry(std::move(task)));
-  }
-
-  // Returns the hook `ActorService::CreateTask` gives to the task `task_id`.
-  base::OnceClosure MakeOnStoppedCallback(ActorService* service,
-                                          ActorTaskId task_id) {
-    return base::BindOnce(&ActorService::OnTaskStopped, service->GetWeakPtr(),
-                          task_id);
+    return task_ptr;
   }
 
   // Returns whether the service still owns the task, whether active or
@@ -637,15 +647,6 @@ class ActorServiceTest : public PlatformTest {
         /*web_state_exists=*/true));
     service->DeliverTaskReply<PerformActionsResult>(
         task_id, std::move(callback), std::move(result));
-  }
-
-  ActorToolFactory* GetToolFactory(ActorService* service) {
-    return service->tool_factory_.get();
-  }
-
-  const ProfileContextResolver* GetProfileContextResolver(
-      ActorService* service) {
-    return service->profile_context_resolver_.get();
   }
 
   // Returns whether any active task has a tab observation in progress.
@@ -1873,13 +1874,7 @@ TEST_F(ActorServiceTest, StopTask) {
 
   // Swap the task with our MockActorTask.
   bool stop_called = false;
-  SwapTask(service, task_id,
-           std::make_unique<MockActorTask>(
-               task_id, "Test Task",
-               /*allow_incognito_web_states=*/false, GetJournal(service),
-               GetToolFactory(service), GetProfileContextResolver(service),
-               BrowserListFactory::GetForProfile(profile_.get()),
-               MakeOnStoppedCallback(service, task_id), &stop_called));
+  SwapMockTask(service, task_id, "Test Task", &stop_called);
 
   // Stop the task.
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
@@ -1966,19 +1961,8 @@ TEST_F(ActorServiceTest, StopTaskControllingWebState_MultipleTasks) {
   std::optional<ActorTaskStoppedReason> second_stop_reason;
   ActorTaskId first_task_id = CreateTask(service);
   ActorTaskId second_task_id = CreateTask(service);
-  const auto swap_with_recording_task =
-      [&](ActorTaskId task_id,
-          std::optional<ActorTaskStoppedReason>* stop_reason) {
-        auto task = std::make_unique<MockActorTask>(
-            task_id, "Test Task", /*allow_incognito_web_states=*/false,
-            GetJournal(service), GetToolFactory(service),
-            GetProfileContextResolver(service), browser_list,
-            MakeOnStoppedCallback(service, task_id), /*stop_called=*/nullptr);
-        task->RecordStopReason(stop_reason);
-        SwapTask(service, task_id, std::move(task));
-      };
-  swap_with_recording_task(first_task_id, &first_stop_reason);
-  swap_with_recording_task(second_task_id, &second_stop_reason);
+  SwapMockTask(service, first_task_id)->RecordStopReason(&first_stop_reason);
+  SwapMockTask(service, second_task_id)->RecordStopReason(&second_stop_reason);
   AddControlledWebState(service, first_task_id, fake_web_state_ptr);
   AddControlledWebState(service, second_task_id, fake_web_state_ptr);
 
@@ -2816,13 +2800,7 @@ TEST_F(ActorServiceTest, ShutdownDropsQueuedStop) {
 
   ActorTaskId task_id = CreateTask(service);
   bool stop_called = false;
-  SwapTask(service, task_id,
-           std::make_unique<MockActorTask>(
-               task_id, "Test Task",
-               /*allow_incognito_web_states=*/false, GetJournal(service),
-               GetToolFactory(service), GetProfileContextResolver(service),
-               BrowserListFactory::GetForProfile(profile_.get()),
-               MakeOnStoppedCallback(service, task_id), &stop_called));
+  SwapMockTask(service, task_id, "Test Task", &stop_called);
 
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
   service->Shutdown();
@@ -3966,14 +3944,8 @@ TEST_F(ActorServiceTest, PolicyCheckerDisablingStopsOnlyAssociatedTask) {
   ASSERT_FALSE(second_task_id.is_null());
 
   std::optional<ActorTaskStoppedReason> first_stop_reason;
-  auto recording_task = std::make_unique<MockActorTask>(
-      first_task_id, "First Task", /*allow_incognito_web_states=*/false,
-      GetJournal(service), GetToolFactory(service),
-      GetProfileContextResolver(service),
-      BrowserListFactory::GetForProfile(profile_.get()),
-      MakeOnStoppedCallback(service, first_task_id), /*stop_called=*/nullptr);
-  recording_task->RecordStopReason(&first_stop_reason);
-  SwapTask(service, first_task_id, std::move(recording_task));
+  SwapMockTask(service, first_task_id, "First Task")
+      ->RecordStopReason(&first_stop_reason);
 
   first_checker.SetCanActOnWeb(false);
 
@@ -4001,24 +3973,12 @@ TEST_F(ActorServiceTest, SharedPolicyCheckerDisablingStopsAllAssociatedTasks) {
   ASSERT_FALSE(second_task_id.is_null());
 
   std::optional<ActorTaskStoppedReason> first_stop_reason;
-  auto first_recording_task = std::make_unique<MockActorTask>(
-      first_task_id, "First Task", /*allow_incognito_web_states=*/false,
-      GetJournal(service), GetToolFactory(service),
-      GetProfileContextResolver(service),
-      BrowserListFactory::GetForProfile(profile_.get()),
-      MakeOnStoppedCallback(service, first_task_id), /*stop_called=*/nullptr);
-  first_recording_task->RecordStopReason(&first_stop_reason);
-  SwapTask(service, first_task_id, std::move(first_recording_task));
+  SwapMockTask(service, first_task_id, "First Task")
+      ->RecordStopReason(&first_stop_reason);
 
   std::optional<ActorTaskStoppedReason> second_stop_reason;
-  auto second_recording_task = std::make_unique<MockActorTask>(
-      second_task_id, "Second Task", /*allow_incognito_web_states=*/false,
-      GetJournal(service), GetToolFactory(service),
-      GetProfileContextResolver(service),
-      BrowserListFactory::GetForProfile(profile_.get()),
-      MakeOnStoppedCallback(service, second_task_id), /*stop_called=*/nullptr);
-  second_recording_task->RecordStopReason(&second_stop_reason);
-  SwapTask(service, second_task_id, std::move(second_recording_task));
+  SwapMockTask(service, second_task_id, "Second Task")
+      ->RecordStopReason(&second_stop_reason);
 
   shared_checker.SetCanActOnWeb(false);
 

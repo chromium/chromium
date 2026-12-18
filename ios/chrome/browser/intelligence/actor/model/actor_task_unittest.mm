@@ -11,6 +11,7 @@
 #import <utility>
 #import <vector>
 
+#import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/location.h"
 #import "base/memory/raw_ptr.h"
@@ -434,13 +435,30 @@ class ActorTaskTest : public PlatformTest {
     profile_context_resolver_ =
         std::make_unique<ProfileContextResolver>(profile_.get());
 
-    task_ = std::make_unique<ActorTask>(
-        ActorTaskId(1), "Test Task", TestSource(),
+    task_ = CreateTask(ActorTaskId(1), "Test Task", TestSource(),
+                       base::BindOnce(&ActorTaskTest::OnStopRequested,
+                                      base::Unretained(this)));
+  }
+
+  // Creates an `ActorTask` wired with this fixture's dependencies.
+  std::unique_ptr<ActorTask> CreateTask(
+      ActorTaskId task_id,
+      const std::string& title = "Test Task",
+      const TaskSourceInfo& source_info = TestSource(),
+      ActorTask::StopRequestCallback on_stop_requested = base::DoNothing()) {
+    return std::make_unique<ActorTask>(
+        task_id, title, source_info,
         /*allow_incognito_web_states=*/false, journal_.get(),
         tool_factory_.get(), profile_context_resolver_.get(),
         BrowserListFactory::GetForProfile(profile_.get()),
         policy_checker_.GetWeakPtr(), base::DoNothing(),
+        std::move(on_stop_requested),
         /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
+  }
+
+  void OnStopRequested(ActorTaskStoppedReason reason) {
+    ++stop_request_count_;
+    requested_stop_reason_ = reason;
   }
 
   void TearDown() override {
@@ -583,6 +601,8 @@ class ActorTaskTest : public PlatformTest {
   std::unique_ptr<AggregatedJournal> journal_;
   std::unique_ptr<ActorToolFactory> tool_factory_;
   std::unique_ptr<ProfileContextResolver> profile_context_resolver_;
+  int stop_request_count_ = 0;
+  std::optional<ActorTaskStoppedReason> requested_stop_reason_;
   std::unique_ptr<ActorTask> task_;
 };
 
@@ -1185,14 +1205,10 @@ TEST_F(ActorTaskTest, StopSetsTerminalStateForReason) {
   };
   for (const auto& [reason, expected_state] : kCases) {
     SCOPED_TRACE(static_cast<int>(reason));
-    ActorTask task(ActorTaskId(2), "Stopped Task", TestSource(),
-                   /*allow_incognito_web_states=*/false, journal_.get(),
-                   tool_factory_.get(), profile_context_resolver_.get(),
-                   BrowserListFactory::GetForProfile(profile_.get()),
-                   /*policy_checker=*/nullptr, base::DoNothing(),
-                   /*preapproved_sensitive_sites=*/{});
-    task.Stop(reason);
-    EXPECT_EQ(expected_state, task.GetState());
+    std::unique_ptr<ActorTask> task =
+        CreateTask(ActorTaskId(2), "Stopped Task");
+    task->Stop(reason);
+    EXPECT_EQ(expected_state, task->GetState());
   }
 }
 
@@ -1274,8 +1290,10 @@ TEST_F(ActorTaskTest, StopDuringDeferredActCompletionRepliesTaskWentAway) {
 }
 
 // Tests that destroying the only loading WebState while `Act` is deferred on
-// its load replies without observing the destroyed WebState.
-TEST_F(ActorTaskTest, WebStateDestroyedDuringDeferredActSkipsObservation) {
+// its load requests a stop without observing and replies `kTaskWentAway` once
+// stopped.
+TEST_F(ActorTaskTest,
+       WebStateDestroyedDuringDeferredActRequestsStopWithoutObserving) {
   std::optional<web::FakeWebState> web_state(std::in_place);
   web_state->SetLoading(true);
   AddControlledWebState(web_state->GetWeakPtr());
@@ -1291,10 +1309,57 @@ TEST_F(ActorTaskTest, WebStateDestroyedDuringDeferredActSkipsObservation) {
 
   web_state.reset();
 
+  EXPECT_EQ(1, stop_request_count_);
+  EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, requested_stop_reason_);
+  EXPECT_FALSE(HasPendingObservation());
+  // Advance past the page load timeout to verify no reply runs before `Stop()`.
+  task_environment_.FastForwardUntilNoTasksRemain();
+  EXPECT_FALSE(future.IsReady());
+
+  task_->Stop(ActorTaskStoppedReason::kTabDetached);
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            result.action_results[0].tool_result.code());
+  EXPECT_TRUE(result.page_contexts.empty());
+  EXPECT_EQ(ActorTaskState::kCancelled, task_->GetState());
+}
+
+// Tests that destroying one of two loading WebStates during a deferred `Act`
+// keeps the task active and completes once the remaining WebState stops
+// loading.
+TEST_F(ActorTaskTest,
+       DestroyingOneOfTwoLoadingWebStatesSkipsDestroyedObservation) {
+  std::optional<web::FakeWebState> destroyed_web_state(std::in_place);
+  web::FakeWebState kept_web_state;
+  destroyed_web_state->SetLoading(true);
+  kept_web_state.SetLoading(true);
+  AddControlledWebState(destroyed_web_state->GetWeakPtr());
+  AddControlledWebState(kept_web_state.GetWeakPtr());
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Performing actions on loading states",
+             future.GetCallback());
+  // Let the engine complete so the task defers the completion on the loads.
+  FlushCurrentSequence();
+  ASSERT_FALSE(future.IsReady());
+
+  destroyed_web_state.reset();
+  // Drain to verify completion stays deferred while `kept_web_state` loads.
+  FlushCurrentSequence();
+  EXPECT_EQ(0, stop_request_count_);
+  EXPECT_FALSE(future.IsReady());
+
+  kept_web_state.SetLoading(false);
   const PerformActionsResult& result = future.Get();
   ASSERT_EQ(1u, result.action_results.size());
   EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
-  EXPECT_TRUE(result.page_contexts.empty());
+  ASSERT_EQ(1u, result.page_contexts.size());
+  ASSERT_NE(nullptr, result.page_contexts[0]);
+  EXPECT_EQ(kept_web_state.GetUniqueIdentifier(),
+            result.page_contexts[0]->tab_id);
   EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
 }
 
@@ -1587,22 +1652,22 @@ TEST_F(ActorTaskTest, RemoveControlledWebState) {
 // Tests that the task asks to be stopped, with `kTabDetached`, only once its
 // last controlled `WebState` is removed.
 TEST_F(ActorTaskTest, RequestsStopWithoutControlledWebState) {
-  int lost_count = 0;
-  task_->SetStopRequestCallback(
-      base::BindLambdaForTesting([&](ActorTaskStoppedReason reason) {
-        EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, reason);
-        ++lost_count;
-      }));
   auto first_web_state = std::make_unique<web::FakeWebState>();
   auto second_web_state = std::make_unique<web::FakeWebState>();
   AddControlledWebState(first_web_state->GetWeakPtr());
   AddControlledWebState(second_web_state->GetWeakPtr());
 
   EXPECT_TRUE(task_->RemoveControlledWebState(first_web_state.get()));
-  EXPECT_EQ(0, lost_count);
+  EXPECT_EQ(0, stop_request_count_);
 
   EXPECT_TRUE(task_->RemoveControlledWebState(second_web_state.get()));
-  EXPECT_EQ(1, lost_count);
+  EXPECT_EQ(1, stop_request_count_);
+  EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, requested_stop_reason_);
+
+  web::FakeWebState third_web_state;
+  AddControlledWebState(third_web_state.GetWeakPtr());
+  EXPECT_TRUE(task_->RemoveControlledWebState(&third_web_state));
+  EXPECT_EQ(1, stop_request_count_);
 }
 
 // Tests that a stopped task no longer controls its `WebState`s.
@@ -1764,13 +1829,8 @@ TEST_F(ActorTaskTest, KeepRenderProcessAliveFollowsControlState) {
   // Verify that destroying an active task also clears keep-alive.
   auto web_state3 = std::make_unique<TestKeepAliveWebState>();
   ActorTabHelper::CreateForWebState(web_state3.get());
-  auto scoped_task = std::make_unique<ActorTask>(
-      ActorTaskId(42), "Scoped Task", TestSource(),
-      /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
-      profile_context_resolver_.get(),
-      BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
+  std::unique_ptr<ActorTask> scoped_task =
+      CreateTask(ActorTaskId(42), "Scoped Task");
   scoped_task->Act({}, "update", base::DoNothing());
   scoped_task->AddControlledWebState(web_state3.get());
   EXPECT_TRUE(web_state3->keep_render_process_alive());
@@ -2034,13 +2094,7 @@ TEST_F(ActorTaskTest, DestructorFinalizesBackgroundTask) {
   TestBackgroundContinuedProcessingTaskContext* context =
       CreateBackgroundTaskContext();
 
-  auto task = std::make_unique<ActorTask>(
-      ActorTaskId(1), "Test Task", TestSource(),
-      /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
-      profile_context_resolver_.get(),
-      BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
+  std::unique_ptr<ActorTask> task = CreateTask(ActorTaskId(1));
   task->background_worker()->SetContext(context);
   EXPECT_FALSE(context.completed);
 
@@ -2196,13 +2250,7 @@ TEST_F(ActorTaskTest,
   actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(),
                                   mock_rules_json);
 
-  auto task = std::make_unique<ActorTask>(
-      ActorTaskId(1), "Test Task", TestSource(),
-      /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
-      profile_context_resolver_.get(),
-      BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
+  std::unique_ptr<ActorTask> task = CreateTask(ActorTaskId(1));
 
   auto web_state = std::make_unique<web::FakeWebState>();
   task->AddControlledWebState(web_state.get());
@@ -4117,13 +4165,9 @@ TEST_F(ActorTaskTest,
 // Tests that an `ActorTask` with `TaskSourceInfo::Client::kTtc` keeps the
 // controlled `ActorTabHelper` in `ActorControlState::kInactive` during `Act()`.
 TEST_F(ActorTaskTest, TtcTaskSourceKeepsTabHelperInactive) {
-  auto task = std::make_unique<ActorTask>(
-      ActorTaskId(42), "TTC Task", TaskSourceInfo(TaskSourceInfo::Client::kTtc),
-      /*allow_incognito_web_states=*/false, journal_.get(), tool_factory_.get(),
-      profile_context_resolver_.get(),
-      BrowserListFactory::GetForProfile(profile_.get()),
-      policy_checker_.GetWeakPtr(), base::DoNothing(),
-      /*preapproved_sensitive_sites=*/std::vector<HostSuffix>());
+  std::unique_ptr<ActorTask> task =
+      CreateTask(ActorTaskId(42), "TTC Task",
+                 TaskSourceInfo(TaskSourceInfo::Client::kTtc));
 
   auto web_state = std::make_unique<web::FakeWebState>();
   ActorTabHelper::CreateForWebState(web_state.get());
@@ -5396,18 +5440,13 @@ TEST_F(ActorTaskTest, PauseClearsObservedPageContentOnControlledWebStates) {
 // Tests that stopping a `kTtc` task clears cached `AnnotatedPageContent` even
 // though `ActorTabHelper` keeps `ActorControlState::kInactive` for `kTtc`.
 TEST_F(ActorTaskTest, StopClearsObservedPageContentForTtcTask) {
-  ActorTask ttc_task(ActorTaskId(2), "TTC Task",
-                     TaskSourceInfo(TaskSourceInfo::Client::kTtc),
-                     /*allow_incognito_web_states=*/false, journal_.get(),
-                     tool_factory_.get(), profile_context_resolver_.get(),
-                     BrowserListFactory::GetForProfile(profile_.get()),
-                     policy_checker_.GetWeakPtr(), base::DoNothing(),
-                     /*preapproved_sensitive_sites=*/{});
+  std::unique_ptr<ActorTask> ttc_task = CreateTask(
+      ActorTaskId(2), "TTC Task", TaskSourceInfo(TaskSourceInfo::Client::kTtc));
 
   web::FakeWebState web_state;
   ActorTabHelper::CreateForWebState(&web_state);
   ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
-  ttc_task.AddControlledWebState(&web_state);
+  ttc_task->AddControlledWebState(&web_state);
   ASSERT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
 
   tab_helper->DidObserveContent(BuildAnnotatedPageContent(
@@ -5415,7 +5454,7 @@ TEST_F(ActorTaskTest, StopClearsObservedPageContentForTtcTask) {
                      ANNOTATED_PAGE_CONTENT_MODE_ACTIONABLE_ELEMENTS));
   ASSERT_NE(nullptr, tab_helper->GetLastObservedPageContent());
 
-  ttc_task.Stop(ActorTaskStoppedReason::kTaskComplete);
+  ttc_task->Stop(ActorTaskStoppedReason::kTaskComplete);
 
   EXPECT_EQ(nullptr, tab_helper->GetLastObservedPageContent());
 }
@@ -5947,13 +5986,6 @@ TEST_F(ActorTaskTest, NavigationDoesNotNotifyAfterRemoveOrStop) {
 // stop with `kTabDetached`, including while paused, while destroying one of two
 // does not.
 TEST_F(ActorTaskTest, DestroyingOnlyNonLoadingControlledWebStateRequestsStop) {
-  int stop_count = 0;
-  task_->SetStopRequestCallback(
-      base::BindLambdaForTesting([&](ActorTaskStoppedReason reason) {
-        EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, reason);
-        ++stop_count;
-      }));
-
   auto first_web_state = std::make_unique<web::FakeWebState>();
   auto second_web_state = std::make_unique<web::FakeWebState>();
   task_->AddControlledWebState(first_web_state.get());
@@ -5961,11 +5993,12 @@ TEST_F(ActorTaskTest, DestroyingOnlyNonLoadingControlledWebStateRequestsStop) {
   task_->Pause();
 
   first_web_state.reset();
-  EXPECT_EQ(0, stop_count);
+  EXPECT_EQ(0, stop_request_count_);
   EXPECT_TRUE(task_->IsControllingWebState(second_web_state.get()));
 
   second_web_state.reset();
-  EXPECT_EQ(1, stop_count);
+  EXPECT_EQ(1, stop_request_count_);
+  EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, requested_stop_reason_);
 }
 
 // Tests that stopping loading or destroying an untracked non-loading WebState
@@ -5992,6 +6025,64 @@ TEST_F(ActorTaskTest,
 
   loading_web_state->SetLoading(false);
   EXPECT_TRUE(future.Wait());
+}
+
+// Tests that destroying the only controlled WebState while an observation is in
+// flight cancels the observation and keeps the pending callback unanswered
+// until the owner calls `Stop()`.
+TEST_F(ActorTaskTest, DestroyingOnlyWebStateWhileObservingCancelsObservation) {
+  std::unique_ptr<web::FakeWebState> fake_web_state = AttachHangingWebState();
+  base::test::TestFuture<PerformActionsResult> future;
+  ASSERT_NO_FATAL_FAILURE(StartActPendingObservation(future));
+
+  fake_web_state.reset();
+
+  EXPECT_FALSE(HasPendingObservation());
+  EXPECT_EQ(1, stop_request_count_);
+  EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, requested_stop_reason_);
+  EXPECT_FALSE(future.IsReady());
+
+  // Advance past the observation timeout to verify the cancelled observation
+  // does not reply before `Stop()`.
+  task_environment_.FastForwardBy(GetActorTabObservationPageContextTimeout());
+  EXPECT_FALSE(future.IsReady());
+
+  task_->Stop(ActorTaskStoppedReason::kTabDetached);
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            result.action_results[0].tool_result.code());
+  EXPECT_TRUE(result.page_contexts.empty());
+}
+
+// Tests that destroying the only controlled WebState while an interrupt waits
+// on the user drops a late delegate answer until `Stop()` runs.
+TEST_F(ActorTaskTest,
+       DestroyingOnlyWebStateDuringInterruptDropsAnswerBeforeStop) {
+  std::optional<web::FakeWebState> web_state(std::in_place);
+  AddControlledWebState(web_state->GetWeakPtr());
+  FakeActorTaskInterventionDelegate* delegate = SetFakeInterventionDelegate();
+
+  InterruptFuture future;
+  task_->Interrupt(MakeConfirmation("Confirm"), future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.hasPendingUserIntervention; }));
+  ASSERT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  web_state.reset();
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
+  // Drain the sequence to verify the invalidated answer does not resolve.
+  FlushCurrentSequence();
+
+  EXPECT_EQ(1, stop_request_count_);
+  EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, requested_stop_reason_);
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
+
+  task_->Stop(ActorTaskStoppedReason::kTabDetached);
+  const InterventionResult<InterruptTaskResult>& result = future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(InterventionError::kTaskWentAway, result.error());
 }
 
 }  // namespace actor

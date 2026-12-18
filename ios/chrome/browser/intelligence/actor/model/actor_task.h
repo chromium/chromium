@@ -78,8 +78,14 @@ class ActorTask : public web::WebStateObserver,
                   public ActorEngine::ExecutionUpdatesDelegate,
                   public ActorTaskBackgroundWorker::TaskStateDelegate {
  public:
+  using StopRequestCallback = base::OnceCallback<void(ActorTaskStoppedReason)>;
+
   // `on_stopped` runs synchronously when the task stops; the owner must not
-  // destroy the task from it.
+  // destroy the task from it. `on_stop_requested` runs at most once, from
+  // `RemoveControlledWebState()` or `WebStateDestroyed()`, with `kTabDetached`
+  // when no controlled WebState remains. The owner must post `Stop()` and not
+  // destroy the task from inside the callback; until then, any pending
+  // operation gets no reply.
   ActorTask(ActorTaskId task_id,
             const std::string& title,
             const TaskSourceInfo& source_info,
@@ -90,6 +96,7 @@ class ActorTask : public web::WebStateObserver,
             BrowserList* browser_list,
             base::WeakPtr<EnterprisePolicyChecker> policy_checker,
             base::OnceClosure on_stopped,
+            StopRequestCallback on_stop_requested,
             std::vector<HostSuffix> preapproved_sensitive_sites);
   ~ActorTask() override;
 
@@ -172,8 +179,8 @@ class ActorTask : public web::WebStateObserver,
   // Removes a WebState from the set of controlled WebStates: the task stops
   // observing it, gating its navigations, and waiting on its page loads, and
   // its `ActorControlState` returns to `kInactive`. A pending operation waiting
-  // only on its page load completes. Returns whether the task was controlling
-  // `web_state`.
+  // only on its page load completes when another controlled WebState remains.
+  // Returns whether the task was controlling `web_state`.
   bool RemoveControlledWebState(web::WebState* web_state);
 
   // Gives the task a WebState to act on, when it is requested from
@@ -187,15 +194,6 @@ class ActorTask : public web::WebStateObserver,
   web::WebState* CreateActorWebState(web::WebState* initiator_web_state,
                                      bool reuse_initiator,
                                      bool in_background);
-
-  // Callback the task asks its owner to stop it through, with the reason.
-  using StopRequestCallback =
-      base::RepeatingCallback<void(ActorTaskStoppedReason)>;
-
-  // Sets the callback run when the task has to stop itself. The owner stops
-  // the task from it. The task asks for it, with `kTabDetached`, when it is
-  // left without any controlled WebState, be it removed or destroyed.
-  void SetStopRequestCallback(StopRequestCallback callback);
 
   // Stops the task, cancels any pending actions or observations, and runs
   // `on_stopped`. No-op if the task is already stopped.
@@ -617,8 +615,8 @@ class ActorTask : public web::WebStateObserver,
   // Run once by `Stop()`.
   base::OnceClosure on_stopped_;
 
-  // Run when the task has to stop itself.
-  StopRequestCallback stop_request_callback_;
+  // Run at most once when the task must be stopped.
+  StopRequestCallback on_stop_requested_;
 
   // Timer to enforce the page load timeout, bounding how long `ActorTask` waits
   // for loading pages before observing for the pending operation.
@@ -651,8 +649,9 @@ class ActorTask : public web::WebStateObserver,
       pending_navigation_confirmation_callback_;
 
   // Weak pointers scoped to the current operation. Invalidated only via
-  // `InvalidateOperationAsyncWork()` when the operation is paused, stopped or
-  // destroyed, so late callbacks of a cancelled operation are dropped.
+  // `InvalidateOperationAsyncWork()` when the operation is paused, stopped,
+  // or destroyed, or when the last controlled WebState is released, so late
+  // callbacks of a cancelled operation are dropped.
   base::WeakPtrFactory<ActorTask> operation_weak_ptr_factory_{this};
 
   // Weak pointer factory for callbacks registered once for the task's lifetime
