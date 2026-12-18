@@ -833,9 +833,11 @@ public class VerticalTabListCoordinator {
                     @Override
                     public void didChangePinState(Tab tab) {
                         // Scroll the newly unpinned active tab into view.
-                        if (!tab.getIsPinned()
-                                && tab.getId() == mTabModelSelector.getCurrentTabId()) {
-                            mRecyclerView.post(() -> scrollActiveTabIntoView());
+                        if (!tab.getIsPinned()) {
+                            Tab selectedTab = getSelectedTab();
+                            if (selectedTab != null && tab.getId() == selectedTab.getId()) {
+                                mRecyclerView.post(() -> scrollActiveTabIntoView());
+                            }
                         }
                         updatePinnedTabsSeparatorVisibility();
                     }
@@ -1143,15 +1145,10 @@ public class VerticalTabListCoordinator {
     }
 
     private void scrollActiveTabIntoView() {
-        int activeTabId = mTabModelSelector.getCurrentTabId();
-        if (activeTabId == Tab.INVALID_TAB_ID) return;
-
-        TabModel tabModel = mTabModelSelector.getCurrentModel();
-        if (tabModel == null) return;
-        Tab activeTab = tabModel.getTabById(activeTabId);
+        Tab activeTab = getSelectedTab();
         if (activeTab == null || activeTab.getIsPinned()) return;
 
-        int uiIndex = getIndexForTabScroll(activeTabId);
+        int uiIndex = getIndexForTabScroll(activeTab.getId());
 
         if (uiIndex != TabModel.INVALID_TAB_INDEX) {
             mRecyclerView.scrollToPositionIfNotCompletelyVisible(uiIndex);
@@ -1165,7 +1162,7 @@ public class VerticalTabListCoordinator {
      * @param tabId The ID of the tab to find.
      * @return The UI index in mModelList, or {@link TabModel#INVALID_TAB_INDEX} if not found.
      */
-    private int getIndexForTabScroll(int tabId) {
+    private int getIndexForTabScroll(@TabId int tabId) {
         int uiIndex = mModelList.indexFromTabId(tabId);
 
         // If the tab is hidden inside a collapsed group, find the group header's index instead.
@@ -2025,10 +2022,24 @@ public class VerticalTabListCoordinator {
     }
 
     // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
+    private @Nullable TabModel getTabModelForTabGroupId(TabGroupId groupId) {
+        return mDataProvider != null
+                ? mDataProvider.getTabModelForTabGroupId(groupId)
+                : mTabModelSelector.getCurrentModel();
+    }
+
+    // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
     private @Nullable Tab getSelectedTab() {
         return mDataProvider != null
                 ? mDataProvider.getSelectedTab()
                 : TabModelUtils.getCurrentTab(mTabModelSelector.getCurrentModel());
+    }
+
+    // TODO(crbug.com/562590772): Inline once all surfaces use TabListDataProvider.
+    private boolean isIncognitoBranded() {
+        return mDataProvider != null
+                ? mDataProvider.isIncognitoBranded()
+                : mTabModelSelector.getCurrentModel().isIncognitoBranded();
     }
 
     private @RailCollapseState int getRailCollapseState() {
@@ -2120,11 +2131,6 @@ public class VerticalTabListCoordinator {
     private void showTabGroupHeaderContextMenuForGroupId(TabGroupId tabGroupId) {
         mRecyclerView.post(
                 () -> {
-                    TabModel currentModel = mTabModelSelector.getCurrentModel();
-                    if (currentModel == null || !currentModel.containsTabGroup(tabGroupId)) {
-                        return;
-                    }
-
                     int index = mModelList.indexFromTabGroupId(tabGroupId);
                     if (index == TabModel.INVALID_TAB_INDEX) return;
 
@@ -2139,11 +2145,7 @@ public class VerticalTabListCoordinator {
 
     private boolean showTabGroupHeaderContextMenu(
             RectProvider rectProvider, TabGroupId tabGroupId) {
-        TabModel currentModel = mTabModelSelector.getCurrentModel();
-        if (currentModel == null || !currentModel.containsTabGroup(tabGroupId)) {
-            return false;
-        }
-        List<Tab> tabsInGroup = currentModel.getTabsInGroup(tabGroupId);
+        List<Tab> tabsInGroup = getTabsInGroup(tabGroupId);
         if (tabsInGroup.isEmpty()) {
             return false;
         }
@@ -2167,9 +2169,7 @@ public class VerticalTabListCoordinator {
                             mDataSharingTabManager,
                             /* reorderFunction= */ (groupId, toPrevious) ->
                                     NestedTabReorderUtils.reorderTabGroup(
-                                            mTabModelSelector.getCurrentModel(),
-                                            groupId,
-                                            toPrevious),
+                                            getTabModelForTabGroupId(groupId), groupId, toPrevious),
                             TabClosingSource.VERTICAL_TAB_STRIP,
                             TabStripLayoutType.VERTICAL,
                             this::onContextMenuDismissed);
@@ -2181,10 +2181,10 @@ public class VerticalTabListCoordinator {
     }
 
     private boolean showTabItemContextMenu(
-            RectProvider rectProvider, Activity activity, int tabId) {
+            RectProvider rectProvider, Activity activity, @TabId int tabId) {
         if (tabId == Tab.INVALID_TAB_ID) return false;
 
-        TabModel tabModel = mTabModelSelector.getCurrentModel();
+        TabModel tabModel = getTabModelForTabId(tabId);
         if (tabModel == null) return false;
 
         Tab tab = tabModel.getTabById(tabId);
@@ -2220,7 +2220,7 @@ public class VerticalTabListCoordinator {
                             /* tabBookmarkerSupplier= */ null,
                             /* reorderFunction= */ (info, toPrevious) ->
                                     NestedTabReorderUtils.reorderTabById(
-                                            mTabModelSelector.getCurrentModel(),
+                                            getTabModelForTabId(info.getAnchorTabId()),
                                             mPinnedTabsModelList,
                                             mModelList,
                                             info.getAnchorTabId(),
@@ -2254,7 +2254,7 @@ public class VerticalTabListCoordinator {
                             this::onContextMenuDismissed);
         }
 
-        boolean isIncognito = mTabModelSelector.getCurrentModel().isIncognitoBranded();
+        boolean isIncognito = isIncognitoBranded();
         mTabItemHoverController.hideHoverCard();
         dismissActiveContextMenus();
         mTabStripContextMenuCoordinator.showMenu(rectProvider, isIncognito, activity);
@@ -2267,7 +2267,7 @@ public class VerticalTabListCoordinator {
                             activity, mOriginalProfile, this::onContextMenuDismissed);
         }
 
-        boolean isIncognito = mTabModelSelector.getCurrentModel().isIncognitoBranded();
+        boolean isIncognito = isIncognitoBranded();
         mTabItemHoverController.hideHoverCard();
         dismissActiveContextMenus();
         mCollapseButtonContextMenuCoordinator.showMenu(rectProvider, isIncognito);

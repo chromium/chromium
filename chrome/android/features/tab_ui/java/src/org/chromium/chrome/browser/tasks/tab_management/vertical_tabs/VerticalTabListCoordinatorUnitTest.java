@@ -44,6 +44,7 @@ import android.view.ViewGroup;
 import android.view.ViewStub;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ListView;
 
 import androidx.annotation.Px;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -172,6 +173,7 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
 import org.chromium.ui.dragdrop.DragDropMetricUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
+import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
@@ -857,6 +859,37 @@ public class VerticalTabListCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testCollapseButtonContextMenu_IgnoresCurrentModel() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        FeatureOverrides.overrideParam(
+                ChromeFeatureList.ANDROID_VERTICAL_TABS, "expand_on_hover", true);
+        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        createCoordinator();
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        View collapseButton = mCoordinator.getView().findViewById(R.id.collapse_button);
+
+        assertTrue(collapseButton.performContextClick());
+
+        VerticalTabCollapseButtonContextMenuCoordinator menuCoordinator =
+                mCoordinator.getCollapseButtonContextMenuCoordinatorForTesting();
+        assertNotNull(menuCoordinator);
+        assertNotNull(menuCoordinator.getPopupWindowForTesting());
+        ListView listView =
+                menuCoordinator
+                        .getPopupWindowForTesting()
+                        .getContentView()
+                        .findViewById(R.id.tab_group_action_menu_list);
+        assertEquals(1, listView.getAdapter().getCount());
+        PropertyModel itemModel =
+                ((MVCListAdapter.ListItem) listView.getAdapter().getItem(0)).model;
+        assertEquals(
+                R.style.TextAppearance_DensityAdaptive_TextLarge_Primary_Baseline_Light,
+                itemModel.get(ListMenuItemProperties.TEXT_APPEARANCE_ID));
+        verify(mEmptyTabModel, never()).isIncognitoBranded();
+    }
+
+    @Test
     public void testTabItemInteraction_WithTouchPointLaunchesMenuAtPreciseLocation() {
         TabListRecyclerView recyclerViewSpy = setupMockRecyclerViewWithTab(mMockTab1, TAB_ID_1);
 
@@ -974,6 +1007,41 @@ public class VerticalTabListCoordinatorUnitTest {
         if (mCoordinator.getTabGroupContextMenuCoordinatorForTesting() != null) {
             mCoordinator.getTabGroupContextMenuCoordinatorForTesting().destroy();
         }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testShowTabGroupHeaderContextMenuForGroupId_IgnoresCurrentModel() {
+        Tab tab = prepareMockTab(mMockTab1, TAB_ID_1);
+        when(tab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTabModel.getRepresentativeTabList()).thenReturn(List.of(tab));
+        when(mTabModel.iterator()).thenReturn(List.of(tab).iterator());
+        when(mTabModel.getTabById(TAB_ID_1)).thenReturn(tab);
+        when(mTabModel.getCount()).thenReturn(1);
+        when(mTabModel.getTabAt(0)).thenReturn(tab);
+        when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(tab));
+
+        createCoordinator();
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        mActivity.setContentView(mCoordinator.getView());
+        mCoordinator.setTabGroupContextMenuCoordinatorForTesting(mTabGroupContextMenuCoordinator);
+
+        RecyclerView recyclerView =
+                mCoordinator.getView().findViewById(R.id.tab_list_recycler_view);
+        SimpleRecyclerViewAdapter adapter = (SimpleRecyclerViewAdapter) recyclerView.getAdapter();
+        PropertyModel groupPropertyModel = new PropertyModel(TabProperties.ALL_KEYS_VERTICAL_TAB);
+        groupPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
+        groupPropertyModel.set(CardProperties.CARD_TYPE, CardProperties.ModelType.TAB_GROUP);
+        adapter.getModelList()
+                .add(0, new MVCListAdapter.ListItem(UiType.TAB_GROUP, groupPropertyModel));
+        measureAndLayoutContainer();
+
+        mCoordinator.showTabGroupHeaderContextMenuForGroupIdForTesting(TAB_GROUP_ID);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabGroupContextMenuCoordinator).showMenu(any(RectProvider.class), eq(TAB_GROUP_ID));
+        verify(mEmptyTabModel, never()).getTabsInGroup(any());
     }
 
     @Test
@@ -1129,6 +1197,57 @@ public class VerticalTabListCoordinatorUnitTest {
     }
 
     @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_VERTICAL_TABS,
+        ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION
+    })
+    public void testShowTabItemContextMenu_IgnoresCurrentModel() {
+        TabListRecyclerView recyclerViewSpy = setupMockRecyclerViewWithTab(mMockTab1, TAB_ID_1);
+        when(mTabModel.getMultiSelectedTabsCount()).thenReturn(2);
+        when(mTabModel.isTabMultiSelected(TAB_ID_1)).thenReturn(true);
+        List<Integer> multiSelectedIds = List.of(TAB_ID_1, TAB_ID_2);
+        when(mTabModel.getOrderedMultiSelectedTabIds()).thenReturn(multiSelectedIds);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        mCoordinator.setTabContextMenuCoordinatorForTesting(mTabContextMenuCoordinator);
+
+        when(recyclerViewSpy.findChildViewUnder(150f, 250f)).thenReturn(mMockChildView);
+        when(recyclerViewSpy.getChildAdapterPosition(mMockChildView)).thenReturn(0);
+
+        assertTrue(
+                mCoordinator.handleContextMenuInteractionForTesting(
+                        mActivity, recyclerViewSpy, /* localX= */ 150f, /* localY= */ 250f));
+        ArgumentCaptor<AnchorInfo> anchorInfoCaptor = ArgumentCaptor.forClass(AnchorInfo.class);
+        verify(mTabContextMenuCoordinator)
+                .showMenu(any(RectProvider.class), anchorInfoCaptor.capture());
+        assertEquals(multiSelectedIds, anchorInfoCaptor.getValue().getAllTabIds());
+        verify(mEmptyTabModel, never()).getTabById(anyInt());
+        verify(mEmptyTabModel, never()).getMultiSelectedTabsCount();
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_VERTICAL_TABS,
+        ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION
+    })
+    public void testShowTabItemContextMenu_DeletedTab_IgnoresCurrentModel() {
+        TabListRecyclerView recyclerViewSpy = setupMockRecyclerViewWithTab(mMockTab1, TAB_ID_1);
+        when(mTabModel.getTabById(TAB_ID_1)).thenReturn(null);
+        Tab staleTab = prepareMockTab(mMockTab2, TAB_ID_1);
+        when(mEmptyTabModel.getTabById(TAB_ID_1)).thenReturn(staleTab);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        mCoordinator.setTabContextMenuCoordinatorForTesting(mTabContextMenuCoordinator);
+
+        when(recyclerViewSpy.findChildViewUnder(150f, 250f)).thenReturn(mMockChildView);
+        when(recyclerViewSpy.getChildAdapterPosition(mMockChildView)).thenReturn(0);
+
+        assertFalse(
+                mCoordinator.handleContextMenuInteractionForTesting(
+                        mActivity, recyclerViewSpy, /* localX= */ 150f, /* localY= */ 250f));
+        verify(mTabContextMenuCoordinator, never()).showMenu(any(), any());
+        verify(mEmptyTabModel, never()).getTabById(anyInt());
+    }
+
+    @Test
     @EnableFeatures({ChromeFeatureList.ANDROID_VERTICAL_TABS})
     public void testShowTabGroupHeaderContextMenu_NonExistentGroup_ReturnsFalse() {
         TabListRecyclerView recyclerViewSpy = setupMockRecyclerViewWithTab(mMockTab1, TAB_ID_1);
@@ -1138,7 +1257,7 @@ public class VerticalTabListCoordinatorUnitTest {
                 (SimpleRecyclerViewAdapter) recyclerViewSpy.getAdapter();
         PropertyModel groupPropertyModel = adapter.getModelList().get(0).model;
         groupPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
-        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(Collections.emptyList());
 
         when(recyclerViewSpy.findChildViewUnder(200f, 150f)).thenReturn(mMockChildView);
         when(recyclerViewSpy.getChildAdapterPosition(mMockChildView)).thenReturn(0);
@@ -1176,6 +1295,32 @@ public class VerticalTabListCoordinatorUnitTest {
 
         assertFalse("Context interaction on a closing tab group should return false.", handled);
         verify(mTabGroupContextMenuCoordinator, never()).showMenu(any(), any());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_VERTICAL_TABS,
+        ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION
+    })
+    public void testShowTabGroupHeaderContextMenu_IgnoresCurrentModel() {
+        TabListRecyclerView recyclerViewSpy = setupMockRecyclerViewWithTab(mMockTab1, TAB_ID_1);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mMockTab1));
+        mCoordinator.setTabGroupContextMenuCoordinatorForTesting(mTabGroupContextMenuCoordinator);
+
+        SimpleRecyclerViewAdapter adapter =
+                (SimpleRecyclerViewAdapter) recyclerViewSpy.getAdapter();
+        PropertyModel groupPropertyModel = adapter.getModelList().get(0).model;
+        groupPropertyModel.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
+
+        when(recyclerViewSpy.findChildViewUnder(200f, 150f)).thenReturn(mMockChildView);
+        when(recyclerViewSpy.getChildAdapterPosition(mMockChildView)).thenReturn(0);
+
+        assertTrue(
+                mCoordinator.handleContextMenuInteractionForTesting(
+                        mActivity, recyclerViewSpy, /* localX= */ 200f, /* localY= */ 150f));
+        verify(mTabGroupContextMenuCoordinator).showMenu(any(RectProvider.class), eq(TAB_GROUP_ID));
+        verify(mEmptyTabModel, never()).getTabsInGroup(any());
     }
 
     // =============================================================================================
@@ -1755,8 +1900,8 @@ public class VerticalTabListCoordinatorUnitTest {
     public void testScrollActiveTabIntoView_PinnedTab_NoScroll() {
         Tab pinnedTab = prepareMockTab(mMockTab1, PINNED_TAB_ID);
         when(pinnedTab.getIsPinned()).thenReturn(true);
-        when(mTabModel.getTabById(PINNED_TAB_ID)).thenReturn(pinnedTab);
-        when(mTabModelSelector.getCurrentTabId()).thenReturn(PINNED_TAB_ID);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(pinnedTab);
 
         mIsVerticalTabsActiveSupplier.set(false);
         createCoordinator();
@@ -1781,8 +1926,8 @@ public class VerticalTabListCoordinatorUnitTest {
     public void testScrollActiveTabIntoView_RegularTab_Scrolls() {
         Tab regTab = prepareMockTab(mMockTab1, TAB_ID_1);
         when(regTab.getIsPinned()).thenReturn(false);
-        when(mTabModel.getTabById(TAB_ID_1)).thenReturn(regTab);
-        when(mTabModelSelector.getCurrentTabId()).thenReturn(TAB_ID_1);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(regTab);
 
         mIsVerticalTabsActiveSupplier.set(false);
         createCoordinator();
@@ -1817,8 +1962,8 @@ public class VerticalTabListCoordinatorUnitTest {
     public void testScrollActiveTabIntoView_UnpinActiveTab_Scrolls() {
         Tab unpinnedTab = prepareMockTab(mMockTab1, TAB_ID_1);
         when(unpinnedTab.getIsPinned()).thenReturn(false);
-        when(mTabModel.getTabById(TAB_ID_1)).thenReturn(unpinnedTab);
-        when(mTabModelSelector.getCurrentTabId()).thenReturn(TAB_ID_1);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(unpinnedTab);
 
         mIsVerticalTabsActiveSupplier.set(true);
         createCoordinator();
@@ -1850,6 +1995,63 @@ public class VerticalTabListCoordinatorUnitTest {
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
         verify(spyLayoutManager).scrollToPositionWithOffset(eq(0), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testScrollActiveTabIntoView_IgnoresCurrentModel() {
+        Tab regTab = prepareMockTab(mMockTab1, TAB_ID_1);
+        when(regTab.getIsPinned()).thenReturn(false);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(regTab);
+        Tab staleTab = prepareMockTab(mMockTab2, TAB_ID_2);
+        when(mEmptyTabModel.index()).thenReturn(0);
+        when(mEmptyTabModel.getTabAt(0)).thenReturn(staleTab);
+        when(mTabModelSelector.getCurrentTabId()).thenReturn(TAB_ID_2);
+
+        mIsVerticalTabsActiveSupplier.set(false);
+        createCoordinator();
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        LinearLayoutManager spyLayoutManager = addTabCardAndSpyLayoutManager(TAB_ID_1);
+
+        clearInvocations(mTabModelSelector, mEmptyTabModel);
+        mIsVerticalTabsActiveSupplier.set(true);
+
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(spyLayoutManager).scrollToPositionWithOffset(eq(0), anyInt());
+        verify(mTabModelSelector, never()).getCurrentTabId();
+        verify(mEmptyTabModel, never()).getTabAt(anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testScrollActiveTabIntoView_UnpinActiveTab_IgnoresCurrentModel() {
+        Tab unpinnedTab = prepareMockTab(mMockTab1, TAB_ID_1);
+        when(unpinnedTab.getIsPinned()).thenReturn(false);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(unpinnedTab);
+        Tab staleTab = prepareMockTab(mMockTab2, TAB_ID_2);
+        when(mEmptyTabModel.index()).thenReturn(0);
+        when(mEmptyTabModel.getTabAt(0)).thenReturn(staleTab);
+        when(mTabModelSelector.getCurrentTabId()).thenReturn(TAB_ID_2);
+
+        mIsVerticalTabsActiveSupplier.set(true);
+        createCoordinator();
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        LinearLayoutManager spyLayoutManager = addTabCardAndSpyLayoutManager(TAB_ID_1);
+
+        clearInvocations(mTabModelSelector, mEmptyTabModel);
+        assertFalse(mTabModelObservers.isEmpty());
+        for (TabModelObserver observer : mTabModelObservers) {
+            observer.didChangePinState(unpinnedTab);
+        }
+
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(spyLayoutManager).scrollToPositionWithOffset(eq(0), anyInt());
+        verify(mTabModelSelector, never()).getCurrentTabId();
+        verify(mEmptyTabModel, never()).getTabAt(anyInt());
     }
 
     @Test
@@ -4580,6 +4782,30 @@ public class VerticalTabListCoordinatorUnitTest {
         return layout.getPinnedTabsSeparatorView();
     }
 
+    /** Attaches the coordinator view, appends a tab card, and returns its spied layout manager. */
+    private LinearLayoutManager addTabCardAndSpyLayoutManager(int tabId) {
+        mActivity.setContentView(mCoordinator.getView());
+
+        ViewGroup view = (ViewGroup) mCoordinator.getView();
+        TabListRecyclerView recyclerView = view.findViewById(R.id.tab_list_recycler_view);
+        SimpleRecyclerViewAdapter adapter = (SimpleRecyclerViewAdapter) recyclerView.getAdapter();
+        assertNotNull(adapter);
+
+        PropertyModel model =
+                new PropertyModel.Builder(TabProperties.ALL_KEYS_VERTICAL_TAB)
+                        .with(CardProperties.CARD_TYPE, CardProperties.ModelType.TAB)
+                        .with(TabProperties.TAB_ID, tabId)
+                        .build();
+        adapter.getModelList().add(new MVCListAdapter.ListItem(UiType.TAB, model));
+
+        LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
+        recyclerView.setLayoutManager(null);
+        assertNotNull(layoutManager);
+        LinearLayoutManager spyLayoutManager = spy(layoutManager);
+        recyclerView.setLayoutManager(spyLayoutManager);
+        return spyLayoutManager;
+    }
+
     /** Helper method to instantiate {@link VerticalTabListCoordinator} for testing. */
     private void createCoordinator() {
         VerticalTabListCoordinator.setTabSwitcherDragHandlerSupplierForTesting(
@@ -5154,6 +5380,20 @@ public class VerticalTabListCoordinatorUnitTest {
         verify(mTabStripContextMenuCoordinator).dismiss();
         verify(mTabGroupContextMenuCoordinator).dismiss();
         verify(mTabStripContextMenuCoordinator).showMenu(any(), eq(false), eq(mActivity));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testShowEmptySpaceContextMenu_IgnoresCurrentModel() {
+        when(mTabModel.isIncognitoBranded()).thenReturn(true);
+        createCoordinator();
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mEmptyTabModel);
+        mCoordinator.setTabStripContextMenuCoordinatorForTesting(mTabStripContextMenuCoordinator);
+
+        mCoordinator.getView().performContextClick();
+
+        verify(mTabStripContextMenuCoordinator).showMenu(any(), eq(true), eq(mActivity));
+        verify(mEmptyTabModel, never()).isIncognitoBranded();
     }
 
     private void setupMockTabModelWithTabs(List<Tab> tabs, int initialSelectedIndex) {
