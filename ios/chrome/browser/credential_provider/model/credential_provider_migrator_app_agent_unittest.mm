@@ -20,7 +20,6 @@
 #import "base/test/run_until.h"
 #import "base/test/test_future.h"
 #import "base/time/time.h"
-#import "base/timer/timer.h"
 #import "components/infobars/core/confirm_infobar_delegate.h"
 #import "components/infobars/core/infobar.h"
 #import "components/keyed_service/core/service_access_type.h"
@@ -37,6 +36,7 @@
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/application_delegate/fake_startup_information.h"
 #import "ios/chrome/app/profile/profile_state.h"
+#import "ios/chrome/browser/credential_provider/model/credential_provider_migrator.h"
 #import "ios/chrome/browser/credential_provider/model/fake_credential_provider_settings_handler.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_account_password_store_factory.h"
@@ -891,32 +891,38 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   ASSERT_EQ(2u, stored_logins.begin()->second.size());
 
   // Signal `PasskeyModel` initialization failure on `profile_`; `profile_`
-  // unwinds cleanly while preserving `personal_passkey` in `NSUserDefaults`, so
-  // a subsequent foreground pass after `passkey_model_` becomes ready imports
-  // `personal_passkey` and displays the infobar.
+  // unwinds cleanly while preserving `personal_passkey` in `NSUserDefaults`.
+  // Initialization failure is permanent in production, so the test does not
+  // simulate a later recovery.
   passkey_model_->SetReady(false);
+
+  // Drain any in-flight `saveDataWithCompletion:` pass on `profile_` via a
+  // read-only barrier on `TemporalStoreSerializer` so `profile_`'s failure
+  // unwind finishes before the final assertions and `TearDown()`.
+  NSString* new_credentials_key =
+      AppGroupUserDefaultsCredentialProviderNewCredentials();
+  CredentialProviderMigrator* barrier_migrator =
+      [[CredentialProviderMigrator alloc]
+          initWithUserDefaults:app_group::GetGroupUserDefaults()
+                           key:new_credentials_key
+                          gaia:nil
+                 passwordStore:nullptr
+                  passkeyStore:nullptr];
+  base::test::TestFuture<CredentialMigrationResult> barrier_future;
+  [barrier_migrator startMigrationWithCompletion:barrier_future.GetCallback()];
+  ASSERT_TRUE(barrier_future.Get().has_value());
+
+  EXPECT_TRUE(
+      passkey_model_
+          ->GetPasskeys(webauthn::PasskeyModel::AnyRp(),
+                        webauthn::PasskeyModel::ShadowedCredentials::kInclude)
+          .empty());
   EXPECT_TRUE(infobar_manager->infobars().empty());
 
   id<MutableCredentialStore> remaining_store = CreateTemporalStore();
   ASSERT_EQ(1u, remaining_store.credentials.count);
   EXPECT_NSEQ(@"personal_passkey_record",
               remaining_store.credentials[0].recordIdentifier);
-
-  passkey_model_->SetReady(true);
-  [app_agent_ appDidEnterForeground];
-  // If `profile_`'s main-queue GCD save completion from the previous pass had
-  // not yet run when `appDidEnterForeground` fired, retry at a spaced interval
-  // rather than on every RunLoop spin so `saveDataWithCompletion:` is not
-  // continuously re-triggered.
-  base::RepeatingTimer retry_timer;
-  retry_timer.Start(FROM_HERE, base::Milliseconds(20),
-                    base::BindRepeating(
-                        [](CredentialProviderMigratorAppAgent* agent) {
-                          [agent appDidEnterForeground];
-                        },
-                        app_agent_));
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return infobar_manager->infobars().size() == 1u; }));
 }
 
 // Tests that entering the background cancels any deferred `PasskeyModel` wait
