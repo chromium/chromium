@@ -16,7 +16,6 @@
 #include "chrome/browser/password_manager/password_change/features.h"
 #include "chrome/browser/password_manager/password_change_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/extension_control_handler.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/managed_ui_handler.h"
@@ -739,10 +738,6 @@ content::WebUIDataSource* CreateAndAddPasswordsUIHTMLSource(
       "showCompromiseWarningInDetailsCard",
       base::FeatureList::IsEnabled(
           password_manager::features::kPasswordCompromiseWarningInDetailsCard));
-
-  source->AddString("webuiRefresh2026", features::IsWebuiRefresh2026Enabled()
-                                            ? "webui-refresh-2026"
-                                            : "");
 
   content::URLDataSource::Add(
       profile, std::make_unique<FaviconSource>(
