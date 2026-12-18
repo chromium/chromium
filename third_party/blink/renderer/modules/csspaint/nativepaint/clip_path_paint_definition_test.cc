@@ -32,6 +32,8 @@
 #include "third_party/blink/renderer/platform/graphics/bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.h"
 #include "third_party/blink/renderer/platform/graphics/image.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/layer_tree_host_embedder.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
@@ -2602,6 +2604,213 @@ TEST_F(ClipPathPaintDefinitionTest, DuplicateEndpointKeyframeOffsets) {
   EXPECT_EQ(paint_at(0.5f), SkRect::MakeLTRB(20, 20, 80, 80));
   EXPECT_EQ(paint_at(1.0f), SkRect::MakeLTRB(0, 0, 100, 100));
   EXPECT_EQ(paint_at(1.1f), SkRect::MakeLTRB(0, 0, 100, 100));
+}
+
+namespace {
+
+bool HasClipPathMask(const Element* element) {
+  const auto* paint_properties =
+      element->GetLayoutObject()->FirstFragment().PaintProperties();
+  return paint_properties && paint_properties->ClipPathMask();
+}
+
+}  // namespace
+
+// Regression test for crbug.com/595834174.
+// When an SVG clip-path + opacity animation has its compositor state dropped
+// while scrolled off-screen, a subsequent off-screen PrePaint can resolve
+// CompositedClipPathStatus back to kComposited while
+// HasActiveAnimationsOnCompositor() and CompositorPending() are both false.
+// When the animation then finishes off-screen and is garbage-collected,
+// CompositedClipPathStatus and ClipPathMask must be cleared before repainting
+// back on-screen.
+TEST_F(ClipPathPaintDefinitionTest,
+       SVGClipPathAnimationFinishOffscreenAfterCompositorDrop) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      body { margin: 0; }
+      #spacer { height: 10000px; }
+    </style>
+    <svg width="400" height="200">
+      <rect id="target" x="10" y="10" width="300" height="20" fill="steelblue"/>
+    </svg>
+    <div id="spacer"></div>
+  )HTML");
+
+  InitPaintArtifactCompositor();
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAndAdvanceTimeTo(0);
+
+  WeakPersistent<Animation> weak_animation;
+  {
+    Element* element = GetElementById("target");
+    Timing timing;
+    timing.iteration_duration = ANIMATION_TIME_DELTA_FROM_SECONDS(4);
+    timing.fill_mode = Timing::FillMode::BACKWARDS;
+
+    auto* start_keyframe = MakeGarbageCollected<StringKeyframe>();
+    start_keyframe->SetCSSPropertyValue(
+        CSSPropertyID::kClipPath, "inset(0 100% 0 0)",
+        SecureContextMode::kInsecureContext, nullptr);
+    start_keyframe->SetCSSPropertyValue(CSSPropertyID::kOpacity, "0.4",
+                                        SecureContextMode::kInsecureContext,
+                                        nullptr);
+    auto* end_keyframe = MakeGarbageCollected<StringKeyframe>();
+    end_keyframe->SetCSSPropertyValue(
+        CSSPropertyID::kClipPath, "inset(0 0 0 0)",
+        SecureContextMode::kInsecureContext, nullptr);
+    end_keyframe->SetCSSPropertyValue(CSSPropertyID::kOpacity, "1",
+                                      SecureContextMode::kInsecureContext,
+                                      nullptr);
+
+    StringKeyframeVector keyframes;
+    keyframes.push_back(start_keyframe);
+    keyframes.push_back(end_keyframe);
+    auto* model = MakeGarbageCollected<StringKeyframeEffectModel>(keyframes);
+    auto* effect = MakeGarbageCollected<KeyframeEffect>(element, model, timing);
+    auto* animation = Animation::Create(effect, &GetDocument().Timeline());
+    animation->play();
+    weak_animation = animation;
+  }
+
+  UpdateAndAdvanceTimeTo(0);
+  UpdateAllLifecyclePhasesForTest();
+  Element* element = GetElementById("target");
+  ASSERT_TRUE(weak_animation);
+  // On the first frame, UpdateClipPathClip() runs before UpdateEffect() creates
+  // the opacity Effect node, so status starts at kNotComposited while the
+  // Effect node is created and composited in PaintArtifactCompositor.
+  {
+    const auto* paint_properties =
+        element->GetLayoutObject()->FirstFragment().PaintProperties();
+    ASSERT_TRUE(paint_properties);
+    EXPECT_TRUE(paint_properties->Effect());
+  }
+
+  // Scroll the SVG rect far off-screen. PaintArtifactCompositor drops the
+  // culled Effect node, MarkPendingIfCompositorPropertyAnimationChanges resets
+  // status to kNeedsRepaint, and PreCommit keeps kNeedsRepaint due to
+  // kAnimationHasNoVisibleChange.
+  GetDocument().scrollingElement()->setScrollTop(10000);
+  UpdateAndAdvanceTimeTo(500);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(weak_animation);
+  EXPECT_EQ(element->GetElementAnimations()->CompositedClipPathStatus(),
+            CompositedPaintStatus::kNeedsRepaint);
+  EXPECT_FALSE(weak_animation->HasActiveAnimationsOnCompositor());
+  EXPECT_FALSE(weak_animation->CompositorPending());
+
+  // Next off-screen frame runs PrePaint with the Effect node already present,
+  // resolving status to kComposited and creating ClipPathMask while the
+  // animation has neither active compositor state nor a pending commit.
+  UpdateAndAdvanceTimeTo(1000);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(weak_animation);
+  EXPECT_EQ(element->GetElementAnimations()->CompositedClipPathStatus(),
+            CompositedPaintStatus::kComposited);
+  EXPECT_FALSE(weak_animation->HasActiveAnimationsOnCompositor());
+  EXPECT_FALSE(weak_animation->CompositorPending());
+  EXPECT_TRUE(HasClipPathMask(element));
+
+  // Advance past animation end while still off-screen. The finished
+  // non-in-effect animation must clear CompositedClipPathStatus and invalidate
+  // paint properties so ClipPathMask is removed before GC.
+  UpdateAndAdvanceTimeTo(5000);
+  EXPECT_EQ(element->GetElementAnimations()->CompositedClipPathStatus(),
+            CompositedPaintStatus::kNoAnimation);
+  EXPECT_EQ(element->GetElementAnimations()->PaintWorkletClipPathAnimation(),
+            nullptr);
+  EXPECT_TRUE(element->GetLayoutObject()->NeedsPaintPropertyUpdate());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(HasClipPathMask(element));
+
+  // Collect the unreferenced finished animation, then scroll back into view
+  // and repaint cleanly without crashing.
+  element = nullptr;
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_FALSE(weak_animation);
+
+  GetDocument().scrollingElement()->setScrollTop(0);
+  UpdateAllLifecyclePhasesForTest();
+  element = GetElementById("target");
+  EXPECT_EQ(element->GetElementAnimations()->CompositedClipPathStatus(),
+            CompositedPaintStatus::kNoAnimation);
+  EXPECT_FALSE(HasClipPathMask(element));
+}
+
+// Regression test for crbug.com/595834174 and crbug.com/562847604.
+TEST_F(ClipPathPaintDefinitionTest,
+       ClipPathForwardsAnimationFinishOffscreenAfterCompositorDrop) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      body { margin: 0; }
+      @keyframes clippath {
+        0% {
+          clip-path: inset(0 100% 0 0);
+          opacity: 0.4;
+        }
+        100% {
+          clip-path: inset(0 0 0 0);
+          opacity: 1;
+        }
+      }
+      .animation {
+        animation: clippath 4s linear forwards;
+      }
+      #spacer { height: 10000px; }
+    </style>
+    <svg width="400" height="200">
+      <rect id="target" x="10" y="10" width="300" height="20" fill="steelblue"/>
+    </svg>
+    <div id="spacer"></div>
+  )HTML");
+
+  InitPaintArtifactCompositor();
+  Element* element = GetElementById("target");
+  element->setAttribute(html_names::kClassAttr, AtomicString("animation"));
+  UpdateAndAdvanceTimeTo(0);
+  UpdateAllLifecyclePhasesForTest();
+  Animation* animation = GetFirstAnimation(element);
+  ASSERT_TRUE(animation);
+
+  // Scroll off-screen across two frames so compositor state is dropped and
+  // PrePaint resolves CompositedClipPathStatus to kComposited with
+  // ClipPathMask while HasActiveAnimationsOnCompositor() and
+  // CompositorPending() are both false.
+  GetDocument().scrollingElement()->setScrollTop(10000);
+  UpdateAndAdvanceTimeTo(500);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(element->GetElementAnimations()->CompositedClipPathStatus(),
+            CompositedPaintStatus::kNeedsRepaint);
+  EXPECT_FALSE(animation->HasActiveAnimationsOnCompositor());
+  EXPECT_FALSE(animation->CompositorPending());
+
+  UpdateAndAdvanceTimeTo(1000);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(element->GetElementAnimations()->CompositedClipPathStatus(),
+            CompositedPaintStatus::kComposited);
+  EXPECT_FALSE(animation->HasActiveAnimationsOnCompositor());
+  EXPECT_FALSE(animation->CompositorPending());
+  EXPECT_TRUE(HasClipPathMask(element));
+
+  // Finish while off-screen. With fill: forwards the effect remains in effect,
+  // so status must downgrade to kNotComposited and clear ClipPathMask.
+  UpdateAndAdvanceTimeTo(5000);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(element->GetElementAnimations()->CompositedClipPathStatus(),
+            CompositedPaintStatus::kNotComposited);
+  EXPECT_EQ(element->GetElementAnimations()->PaintWorkletClipPathAnimation(),
+            nullptr);
+  EXPECT_FALSE(animation->HasActiveAnimationsOnCompositor());
+  EXPECT_FALSE(HasClipPathMask(element));
+
+  // Scroll back on-screen and repaint cleanly.
+  GetDocument().scrollingElement()->setScrollTop(0);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(element->GetElementAnimations()->CompositedClipPathStatus(),
+            CompositedPaintStatus::kNotComposited);
+  EXPECT_FALSE(HasClipPathMask(element));
 }
 
 }  // namespace blink

@@ -43,6 +43,7 @@
 #include "third_party/blink/renderer/core/style/animated_source_properties_bitset.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_counted_set.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/wtf/hash_counted_set.h"
 
 namespace blink {
@@ -112,7 +113,7 @@ class CORE_EXPORT ElementAnimations final
   bool UpdateBoxSizeAndCheckTransformAxisAlignment(const gfx::SizeF& box_size);
   bool IsIdentityOrTranslation() const;
 
-  bool HasCompositedPaintWorkletAnimation();
+  bool HasCompositedPaintWorkletAnimation() const;
 
   void RecalcCompositedStatusForKeyframeChange(
       Element& element,
@@ -122,43 +123,45 @@ class CORE_EXPORT ElementAnimations final
   void RecalcCompositedStatus(Element* element,
                               Animation::CompositorPendingReason reason);
 
-  // TODO(crbug.com/1301961): Consider converting to an array or flat map of
-  // fields for paint properties that can be composited.
+  using DeferredCompositingDataVector =
+      HeapVector<Member<DeferredCompositingData>>;
+  const DeferredCompositingDataVector& GetDeferredCompositingData() const {
+    return deferred_compositing_data_;
+  }
+  DeferredCompositingData* GetDeferredCompositingData(
+      Animation::DeferredCompositingProperty property) const;
 
   DeferredCompositingData* EnsureBackgroundColorDeferredCompositingData(
       Element* element);
-  DeferredCompositingData* GetBackgroundColorDeferredCompositingData() {
-    return background_color_deferred_compositing_data_;
+  DeferredCompositingData* GetBackgroundColorDeferredCompositingData() const {
+    return GetDeferredCompositingData(Animation::kBackgroundColorPaintWorklet);
   }
 
-  CompositedPaintStatus CompositedBackgroundColorStatus() {
-    return background_color_deferred_compositing_data_
-               ? background_color_deferred_compositing_data_
-                     ->GetCompositedPaintStatus()
-               : CompositedPaintStatus::kNoAnimation;
+  CompositedPaintStatus CompositedBackgroundColorStatus() const {
+    DeferredCompositingData* data = GetBackgroundColorDeferredCompositingData();
+    return data ? data->GetCompositedPaintStatus()
+                : CompositedPaintStatus::kNoAnimation;
   }
 
   bool SetCompositedBackgroundColorStatus(CompositedPaintStatus status);
 
-  Animation* PaintWorkletClipPathAnimation() {
-    return clip_path_deferred_compositing_data_
-               ? clip_path_deferred_compositing_data_->GetAnimation()
-               : nullptr;
+  Animation* PaintWorkletClipPathAnimation() const {
+    DeferredCompositingData* data = GetClipPathDeferredCompositingData();
+    return data ? data->GetAnimation() : nullptr;
   }
 
-  CompositedPaintStatus CompositedClipPathStatus() {
-    return clip_path_deferred_compositing_data_
-               ? clip_path_deferred_compositing_data_
-                     ->GetCompositedPaintStatus()
-               : CompositedPaintStatus::kNoAnimation;
+  CompositedPaintStatus CompositedClipPathStatus() const {
+    DeferredCompositingData* data = GetClipPathDeferredCompositingData();
+    return data ? data->GetCompositedPaintStatus()
+                : CompositedPaintStatus::kNoAnimation;
   }
 
   bool SetCompositedClipPathStatus(CompositedPaintStatus status);
 
   DeferredCompositingData* EnsureClipPathDeferredCompositingData(
       Element* element);
-  DeferredCompositingData* GetClipPathDeferredCompositingData() {
-    return clip_path_deferred_compositing_data_;
+  DeferredCompositingData* GetClipPathDeferredCompositingData() const {
+    return GetDeferredCompositingData(Animation::kClipPathPaintWorklet);
   }
 
   // Properties whose animated value a descendant inherits, which the
@@ -186,17 +189,20 @@ class CORE_EXPORT ElementAnimations final
   void Trace(Visitor*) const override;
 
  protected:
-  bool SetCompositedPaintStatus(Member<DeferredCompositingData>& data,
+  bool SetCompositedPaintStatus(Animation::DeferredCompositingProperty property,
                                 CompositedPaintStatus status);
 
  private:
+  DeferredCompositingData* EnsureDeferredCompositingData(
+      Element* element,
+      Animation::DeferredCompositingProperty property);
+
   EffectStack effect_stack_;
   CSSAnimations css_animations_;
   CSSImageAnimations css_image_animations_;
   AnimationCountedSet animations_;
   WorkletAnimationSet worklet_animations_;
-  Member<DeferredCompositingData> background_color_deferred_compositing_data_;
-  Member<DeferredCompositingData> clip_path_deferred_compositing_data_;
+  DeferredCompositingDataVector deferred_compositing_data_;
   AnimatedSourceBitset unsupported_inherited_properties_;
 
   // When an Element is being animated, its entire style will be dirtied every

@@ -30,6 +30,7 @@
 
 #include "third_party/blink/renderer/core/animation/animation.h"
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -51,6 +52,7 @@
 #include "third_party/blink/renderer/core/animation/css/css_animation.h"
 #include "third_party/blink/renderer/core/animation/css/css_animations.h"
 #include "third_party/blink/renderer/core/animation/css/css_transition.h"
+#include "third_party/blink/renderer/core/animation/deferred_compositing_data.h"
 #include "third_party/blink/renderer/core/animation/document_animations.h"
 #include "third_party/blink/renderer/core/animation/document_timeline.h"
 #include "third_party/blink/renderer/core/animation/element_animations.h"
@@ -907,12 +909,8 @@ bool Animation::PreCommit(
     ElementAnimations* element_animations =
         target ? target->GetElementAnimations() : nullptr;
     if (element_animations) {
-      if (DeferredCompositingData* deferred_compositing_data =
-              element_animations->GetBackgroundColorDeferredCompositingData()) {
-        deferred_compositing_data->NotifyNotComposited(this);
-      }
-      if (DeferredCompositingData* deferred_compositing_data =
-              element_animations->GetClipPathDeferredCompositingData()) {
+      for (DeferredCompositingData* deferred_compositing_data :
+           element_animations->GetDeferredCompositingData()) {
         deferred_compositing_data->NotifyNotComposited(this);
       }
     }
@@ -3383,22 +3381,30 @@ bool Animation::Update(TimingUpdateReason reason) {
     }
   }
 
-  if (idle || CalculateAnimationPlayState() ==
-                  V8AnimationPlayState::Enum::kFinished) {
-    // See crbug.com/420284818. Reset composited paint status to avoid
-    // staleness that can occur during the process of tearing down an
-    // animation. This is known to occur when a retargeted transition is
-    // finished before PreCommit has run the first time and a compositor state
-    // has been created.
-    if (!inactive_ && !HasActiveAnimationsOnCompositor() &&
-        CompositorPending()) {
-      // TODO(kevers): Revisit this special casing for guarding against a stale
-      // compositing decision. The compositing decision should be linked to the
-      // animation and not the element. When the animation changes, we should
-      // reset. Otherwise, a compositor decision on a finished animation should
-      // remain firm.
-      UpdateCompositedPaintStatus(
-          CompositorPendingReason::kPendingEffectChange);
+  if (idle ||
+      CalculateAnimationPlayState() == V8AnimationPlayState::Enum::kFinished) {
+    // See crbug.com/420284818 and crbug.com/595834174. Reset composited paint
+    // status to avoid staleness that can occur during the process of tearing
+    // down an animation. This can happen when a retargeted transition is
+    // finished before PreCommit runs, or when an animation whose compositor
+    // state was dropped while off-screen finishes while still tracked by
+    // DeferredCompositingData.
+    if (!inactive_ && !HasActiveAnimationsOnCompositor()) {
+      if (CompositorPending()) {
+        UpdateCompositedPaintStatus(
+            CompositorPendingReason::kPendingEffectChange);
+      } else if (IsTrackedByDeferredCompositingData()) {
+        if (idle || !content_->IsInEffect()) {
+          UpdateCompositedPaintStatus(
+              CompositorPendingReason::kPendingEffectChange);
+        } else {
+          // The animation finished while still in effect (e.g. fill: forwards)
+          // and is still tracked by DeferredCompositingData. Mark compositor
+          // pending so PreCommit downgrades the status to kNotComposited
+          // without leaving Paint and CC out of sync (see crbug.com/562847604).
+          SetCompositorPending(CompositorPendingReason::kPendingUpdate);
+        }
+      }
     }
 
     // Animations linked to scroll-timelines remain active since a scroll update
@@ -4091,6 +4097,27 @@ void Animation::UpdateCompositedPaintStatus(CompositorPendingReason reason) {
   DCHECK(element_animations);
 
   element_animations->RecalcCompositedStatus(target, reason);
+}
+
+bool Animation::IsTrackedByDeferredCompositingData() const {
+  if (GetDeferredCompositingReasons() == kNoPaintWorklet &&
+      prior_deferred_compositing_reasons_.value_or(kNoPaintWorklet) ==
+          kNoPaintWorklet) {
+    return false;
+  }
+
+  auto* keyframe_effect = DynamicTo<KeyframeEffect>(content_.Get());
+  Element* target = keyframe_effect ? keyframe_effect->EffectTarget() : nullptr;
+  ElementAnimations* element_animations =
+      target ? target->GetElementAnimations() : nullptr;
+  if (!element_animations) {
+    return false;
+  }
+
+  return std::ranges::any_of(element_animations->GetDeferredCompositingData(),
+                             [this](const DeferredCompositingData* data) {
+                               return data->GetAnimation() == this;
+                             });
 }
 
 void Animation::Trace(Visitor* visitor) const {

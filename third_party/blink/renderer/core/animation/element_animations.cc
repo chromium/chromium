@@ -30,6 +30,8 @@
 
 #include "third_party/blink/renderer/core/animation/element_animations.h"
 
+#include <algorithm>
+
 #include "base/debug/dump_without_crashing.h"
 #include "third_party/blink/renderer/core/css/css_property_equality.h"
 #include "third_party/blink/renderer/core/css/properties/css_property.h"
@@ -53,8 +55,7 @@ void ElementAnimations::Trace(Visitor* visitor) const {
   visitor->Trace(effect_stack_);
   visitor->Trace(animations_);
   visitor->Trace(worklet_animations_);
-  visitor->Trace(background_color_deferred_compositing_data_);
-  visitor->Trace(clip_path_deferred_compositing_data_);
+  visitor->Trace(deferred_compositing_data_);
   NodeRareDataField::Trace(visitor);
 }
 
@@ -90,11 +91,12 @@ bool ElementAnimations::IsIdentityOrTranslation() const {
   return true;
 }
 
-bool ElementAnimations::HasCompositedPaintWorkletAnimation() {
-  return CompositedBackgroundColorStatus() ==
-             ElementAnimations::CompositedPaintStatus::kComposited ||
-         CompositedClipPathStatus() ==
-             ElementAnimations::CompositedPaintStatus::kComposited;
+bool ElementAnimations::HasCompositedPaintWorkletAnimation() const {
+  return std::ranges::any_of(deferred_compositing_data_,
+                             [](const DeferredCompositingData* data) {
+                               return data->GetCompositedPaintStatus() ==
+                                      CompositedPaintStatus::kComposited;
+                             });
 }
 
 void ElementAnimations::RecalcCompositedStatusForKeyframeChange(
@@ -120,39 +122,48 @@ void ElementAnimations::RecalcCompositedStatusForKeyframeChange(
     return;
   }
 
-  if (background_color_deferred_compositing_data_ &&
-      (properties & Animation::kBackgroundColorPaintWorklet)) {
-    background_color_deferred_compositing_data_->MaybeSetNeedsKeyframeSnapshot(
-        element, new_style, force_update);
+  for (DeferredCompositingData* data : deferred_compositing_data_) {
+    if (properties & data->GetProperty()) {
+      data->MaybeSetNeedsKeyframeSnapshot(element, new_style, force_update);
+    }
   }
-  if (clip_path_deferred_compositing_data_ &&
-      (properties & Animation::kClipPathPaintWorklet)) {
-    clip_path_deferred_compositing_data_->MaybeSetNeedsKeyframeSnapshot(
-        element, new_style, force_update);
+}
+
+DeferredCompositingData* ElementAnimations::GetDeferredCompositingData(
+    Animation::DeferredCompositingProperty property) const {
+  for (DeferredCompositingData* data : deferred_compositing_data_) {
+    if (data->GetProperty() == property) {
+      return data;
+    }
   }
+  return nullptr;
+}
+
+DeferredCompositingData* ElementAnimations::EnsureDeferredCompositingData(
+    Element* element,
+    Animation::DeferredCompositingProperty property) {
+  if (DeferredCompositingData* data = GetDeferredCompositingData(property)) {
+    return data;
+  }
+  auto* data = MakeGarbageCollected<DeferredCompositingData>(element, property);
+  if (property == Animation::kClipPathPaintWorklet) {
+    data->SetUpdateTriggersPaintPropertyUpdate(true);
+  }
+  deferred_compositing_data_.push_back(data);
+  return data;
 }
 
 DeferredCompositingData*
 ElementAnimations::EnsureBackgroundColorDeferredCompositingData(
     Element* element) {
-  if (!background_color_deferred_compositing_data_) {
-    background_color_deferred_compositing_data_ =
-        MakeGarbageCollected<DeferredCompositingData>(
-            element, Animation::kBackgroundColorPaintWorklet);
-  }
-  return background_color_deferred_compositing_data_;
+  return EnsureDeferredCompositingData(element,
+                                       Animation::kBackgroundColorPaintWorklet);
 }
 
 DeferredCompositingData*
 ElementAnimations::EnsureClipPathDeferredCompositingData(Element* element) {
-  if (!clip_path_deferred_compositing_data_) {
-    clip_path_deferred_compositing_data_ =
-        MakeGarbageCollected<DeferredCompositingData>(
-            element, Animation::kClipPathPaintWorklet);
-    clip_path_deferred_compositing_data_->SetUpdateTriggersPaintPropertyUpdate(
-        true);
-  }
-  return clip_path_deferred_compositing_data_;
+  return EnsureDeferredCompositingData(element,
+                                       Animation::kClipPathPaintWorklet);
 }
 
 void ElementAnimations::RecalcCompositedStatus(
@@ -195,63 +206,65 @@ void ElementAnimations::RecalcCompositedStatus(
     }
   }
 
-  if (background_color_deferred_compositing_data_) {
-    background_color_deferred_compositing_data_->UpdateCompositedPaintStatus(
-        reasons, overlapping_reasons);
-    if (pending_reason ==
-        Animation::CompositorPendingReason::kPendingEffectChange) {
+  for (DeferredCompositingData* data : deferred_compositing_data_) {
+    if (data->GetProperty() == Animation::kClipPathPaintWorklet) {
+      DocumentLifecycle::LifecycleState state =
+          element->GetDocument().Lifecycle().GetState();
+      CompositedPaintStatus status = data->GetCompositedPaintStatus();
+      bool has_compositing_decision =
+          status == CompositedPaintStatus::kComposited ||
+          status == CompositedPaintStatus::kNotComposited;
+      if (state == DocumentLifecycle::kInPrePaint && has_compositing_decision) {
+        DCHECK(false) << "A compositing decision must remain consistent "
+                      << "throughout the pre-paint phase of the document "
+                      << "lifecycle";
+        base::debug::DumpWithoutCrashing();
+      }
+    }
+    data->UpdateCompositedPaintStatus(reasons, overlapping_reasons);
+    if (data->GetProperty() == Animation::kBackgroundColorPaintWorklet &&
+        pending_reason ==
+            Animation::CompositorPendingReason::kPendingEffectChange) {
       // TODO(kevers): We are over invalidating if the effect is invalidated
       // on a different animation from the one animating background color.
       // Recalc compositedStatus could take the animation instead of the
       // element as a parameter to remedy.
-      background_color_deferred_compositing_data_->SetAnimationCurve(nullptr);
+      data->SetAnimationCurve(nullptr);
     }
-  }
-
-  if (clip_path_deferred_compositing_data_) {
-    DocumentLifecycle::LifecycleState state =
-        element->GetDocument().Lifecycle().GetState();
-    CompositedPaintStatus status = CompositedClipPathStatus();
-    bool has_compositing_decision =
-        status == CompositedPaintStatus::kComposited ||
-        status == CompositedPaintStatus::kNotComposited;
-    if (state == DocumentLifecycle::kInPrePaint && has_compositing_decision) {
-      DCHECK(false) << "A compositing decision must remain consistent "
-                    << "throughout the pre-paint phase of the document "
-                    << "lifecycle";
-      base::debug::DumpWithoutCrashing();
-    }
-    clip_path_deferred_compositing_data_->UpdateCompositedPaintStatus(
-        reasons, overlapping_reasons);
   }
 }
 
 bool ElementAnimations::SetCompositedPaintStatus(
-    Member<DeferredCompositingData>& data,
+    Animation::DeferredCompositingProperty property,
     CompositedPaintStatus status) {
-  bool result = false;
+  auto it =
+      std::ranges::find_if(deferred_compositing_data_,
+                           [property](const DeferredCompositingData* data) {
+                             return data->GetProperty() == property;
+                           });
+  if (it != deferred_compositing_data_.end()) {
+    bool result = (*it)->SetStatus(status);
+    if (status == CompositedPaintStatus::kNoAnimation) {
+      deferred_compositing_data_.erase(it);
+    }
+    return result;
+  }
   // ClipPathClipper::Fallback... and possibly other call sites set the paint
   // status to not-composited without checking for an animation. It is safe to
   // interpret this as "if there is an animation, it is not composited".
-  DCHECK(data || status == CompositedPaintStatus::kNotComposited ||
+  DCHECK(status == CompositedPaintStatus::kNotComposited ||
          status == CompositedPaintStatus::kNoAnimation);
-  if (data) {
-    result = data->SetStatus(status);
-  }
-  if (status == CompositedPaintStatus::kNoAnimation) {
-    data = nullptr;
-  }
-  return result;
+  return false;
 }
 
 bool ElementAnimations::SetCompositedClipPathStatus(
     CompositedPaintStatus status) {
-  return SetCompositedPaintStatus(clip_path_deferred_compositing_data_, status);
+  return SetCompositedPaintStatus(Animation::kClipPathPaintWorklet, status);
 }
 
 bool ElementAnimations::SetCompositedBackgroundColorStatus(
     CompositedPaintStatus status) {
-  return SetCompositedPaintStatus(background_color_deferred_compositing_data_,
+  return SetCompositedPaintStatus(Animation::kBackgroundColorPaintWorklet,
                                   status);
 }
 

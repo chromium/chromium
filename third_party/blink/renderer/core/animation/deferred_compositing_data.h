@@ -52,6 +52,10 @@ class CORE_EXPORT DeferredCompositingData
     kNoAnimation = 3
   };
 
+  Animation::DeferredCompositingProperty GetProperty() const {
+    return deferred_compositing_property_;
+  }
+
   CompositedPaintStatus GetCompositedPaintStatus() const {
     return composited_paint_status_;
   }
@@ -73,7 +77,7 @@ class CORE_EXPORT DeferredCompositingData
 
   void SetAnimation(Animation* animation);
 
-  Animation* GetAnimation() { return animation_; }
+  Animation* GetAnimation() const { return animation_; }
 
   scoped_refptr<CompositorAnimationCurve> GetAnimationCurve();
 

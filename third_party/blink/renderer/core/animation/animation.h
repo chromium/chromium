@@ -648,6 +648,11 @@ class CORE_EXPORT Animation : public EventTarget,
   // in PrePaint or Paint to determine eligibility to run on the compositor.
   void UpdateCompositedPaintStatus(CompositorPendingReason reason);
 
+  // Returns true if this animation is currently recorded in any
+  // DeferredCompositingData on its target element (i.e. status is kComposited
+  // or kNeedsRepaint for this animation).
+  bool IsTrackedByDeferredCompositingData() const;
+
   // Updates the start time for a running animation that is linked to a scroll
   // timeline. As the animation is linked to a timeline range, we don't
   // necessarily know the start time when calling play or pause. Instead, we
