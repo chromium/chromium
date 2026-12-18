@@ -1,0 +1,14 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = glob(["**"]),
+    transformations = [
+        core.replace(
+            before = "${check}",
+            after = "ABSL_${check}",
+            regex_groups = {"check": "\\bD?CHECK"},
+            paths = glob(["src/**.c", "src/**.cc", "src/**.h"]),
+        ),
+        patch.apply(patches = ["patches/fix-includes-audio-tools.patch"]),
+    ],
+)

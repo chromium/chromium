@@ -1,0 +1,15 @@
+upstream {
+  commit: "e7d26a79405983039bc84760a202b80d6ab16ca8"
+  artifacts {
+    git {
+      repository: "https://github.com/google/multichannel-audio-tools"
+      commit: "e7d26a79405983039bc84760a202b80d6ab16ca8"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}

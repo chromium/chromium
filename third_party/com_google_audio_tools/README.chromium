@@ -15,15 +15,15 @@ Description:
 Signal processing building blocks for multichannel audio. MediaPipe's audio
 calculators use them, and //third_party/mediapipe/BUILD.gn builds them.
 
-The revision is the one MediaPipe's WORKSPACE pins.
-//third_party/mediapipe/update.sh imports it into src/ and then rewrites
-CHECK and DCHECK to ABSL_CHECK and ABSL_DCHECK.
+copy.bara.sky imports all upstream files.
 
 Local Modifications:
-update.sh rewrites CHECK and DCHECK to ABSL_CHECK and ABSL_DCHECK in all
-files.
-patches/fix-includes-audio-tools.patch adds a missing include to
-audio/dsp/resampler_q.h.
+copy.bara.sky rewrites CHECK and DCHECK to ABSL_CHECK and ABSL_DCHECK in the
+C and C++ files.
+The patches are in patches/. copy.bara.sky applies them in this order.
+- fix-includes-audio-tools.patch: include absl/log/absl_check.h in
+  audio/dsp/resampler_q.h, whose CHECK and DCHECK calls become ABSL_CHECK
+  and ABSL_DCHECK.
 To make a new patch, commit the change to src/ and run:
 
   ```
@@ -31,3 +31,10 @@ To make a new patch, commit the change to src/ and run:
     origin/main -o third_party/com_google_audio_tools/patches \
     -- third_party/com_google_audio_tools/src/
   ```
+
+Update instructions:
+Update commit hashes in crowbar.txtpb, then run from this directory:
+crowbar build --no-dry-run ./
+If the new upstream version adds a file Chromium needs, add it to the
+com_google_audio_tools targets in //third_party/mediapipe/BUILD.gn.
+Test a roll like a MediaPipe roll (see its README.chromium).

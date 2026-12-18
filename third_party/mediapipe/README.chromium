@@ -18,7 +18,9 @@ solutions onto devices with a minimum of code. It supports multiple platforms,
 including Android, Web / JavaScript, Python, and support for iOS is coming soon.
 
 MediaPipe's WORKSPACE pins com_google_audio_tools, which lives in
-//third_party/com_google_audio_tools. update.sh updates it with MediaPipe.
+//third_party/com_google_audio_tools with its own Crowbar workflow. A
+MediaPipe roll does not update it: compare the pin in src/WORKSPACE with
+//third_party/com_google_audio_tools/crowbar.txtpb.
 
 To update this library
 ======================
