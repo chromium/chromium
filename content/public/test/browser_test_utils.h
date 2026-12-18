@@ -1182,6 +1182,12 @@ uint32_t DeleteCookies(BrowserContext* browser_context,
 // problem.
 void FetchHistogramsFromChildProcesses();
 
+// Flushes all bound MediaPlayer Mojo remotes for `web_contents` so that any
+// queued browser-to-renderer MediaPlayer calls (e.g.
+// RequestEnterPictureInPicture) have been processed in the renderer.
+// `web_contents` must be non-null.
+void FlushMediaPlayersForTesting(WebContents* web_contents);
+
 // Registers a request handler which redirects to a different host, based
 // on the request path. The format of the path should be
 // "/cross-site/hostname/rest/of/path" to redirect the request to

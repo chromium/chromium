@@ -188,6 +188,9 @@ class CONTENT_EXPORT MediaWebContentsObserver
   // be suspended.
   void SuspendAllMediaPlayers();
 
+  // Flushes all bound MediaPlayer Mojo remotes for synchronization in tests.
+  void FlushMediaPlayersForTesting();
+
  protected:
   MediaSessionControllersManager* session_controllers_manager() {
     return session_controllers_manager_.get();

@@ -867,6 +867,15 @@ class AutoPictureInPictureTabHelperBrowserTest : public WebRtcTestBase {
     // Open and switch to a new tab.
     OpenNewTab(browser());
 
+    if (!expect_preconditions_unmet) {
+      // Browser-side preconditions were met, so Auto-PiP may have sent an
+      // async MediaPlayer::RequestEnterPictureInPicture IPC to the opener
+      // renderer (e.g. to be blocked by renderer-side size constraints). Flush
+      // the MediaPlayer pipes so the renderer finishes processing the request
+      // (and logging subprocess histograms) before we check assertions.
+      content::FlushMediaPlayersForTesting(opener_web_contents);
+    }
+
     // The tab helper should indicate that we are not in pip.
     EXPECT_FALSE(tab_helper->IsInAutoPictureInPicture());
 
@@ -4192,9 +4201,8 @@ IN_PROC_BROWSER_TEST_F(BrowserInitiatedAutoPictureInPictureBrowserTest,
                                         /*should_document_pip=*/false);
 }
 
-// TODO(crbug.com/577969196): Flaky across multiple platforms/variants.
 IN_PROC_BROWSER_TEST_F(BrowserInitiatedAutoPictureInPictureBrowserTest,
-                       DISABLED_SizeConstraintMetricsBlocked) {
+                       SizeConstraintMetricsBlocked) {
   LoadNotRegisteredPage(browser());
   auto* web_contents = browser()->GetTabStripModel()->GetActiveWebContents();
   PlayVideo(web_contents);

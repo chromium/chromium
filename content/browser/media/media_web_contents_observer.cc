@@ -13,6 +13,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "content/browser/browser_main_loop.h"
@@ -819,6 +820,28 @@ void MediaWebContentsObserver::OnMediaPlayerAdded(
 void MediaWebContentsObserver::SuspendAllMediaPlayers() {
   for (auto& media_player_remote : media_player_remotes_) {
     media_player_remote.second->SuspendForFrameClosed();
+  }
+}
+
+void MediaWebContentsObserver::FlushMediaPlayersForTesting() {
+  // Copy player IDs up front because FlushForTesting() spins a nested RunLoop
+  // during which a player remote may disconnect and mutate
+  // `media_player_remotes_` (or destroy `web_contents()`).
+  std::vector<MediaPlayerId> player_ids;
+  player_ids.reserve(media_player_remotes_.size());
+  for (const auto& [player_id, remote] : media_player_remotes_) {
+    player_ids.push_back(player_id);
+  }
+
+  base::WeakPtr<WebContents> weak_web_contents = web_contents()->GetWeakPtr();
+  for (const auto& player_id : player_ids) {
+    if (!weak_web_contents) {
+      return;
+    }
+    if (auto it = media_player_remotes_.find(player_id);
+        it != media_player_remotes_.end()) {
+      it->second.FlushForTesting();  // IN-TEST
+    }
   }
 }
 
