@@ -236,10 +236,9 @@ public class EdgeToEdgeUtils {
             return false;
         }
 
-        // Not supported on tablet unless the flag is on and it meets the minimum screen size.
+        // Not supported on tablet unless the flag is on.
         if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(activity)
-                && (!isEdgeToEdgeTabletEnabled()
-                        || !isBottomEdgeToEdgeSupportedOnTablet(activity))) {
+                && !isEdgeToEdgeTabletEnabled()) {
             return false;
         }
 
@@ -282,11 +281,6 @@ public class EdgeToEdgeUtils {
     /** Whether the edge-to-edge feature is enabled on tablet. */
     public static boolean isEdgeToEdgeTabletEnabled() {
         return ChromeFeatureList.sEdgeToEdgeTablet.isEnabled();
-    }
-
-    /** Returns whether bottom edge-to-edge is supported on tablet. */
-    public static boolean isBottomEdgeToEdgeSupportedOnTablet(Context context) {
-        return true;
     }
 
     /**
@@ -359,10 +353,9 @@ public class EdgeToEdgeUtils {
                     IneligibilityReason.NUM_TYPES);
         }
 
-        // Not supported on tablet unless the flag is on and it meets the minimum screen size.
+        // Not supported on tablet unless the flag is on.
         if (DeviceFormFactor.isNonMultiDisplayContextOnTablet(activity)
-                && (!isEdgeToEdgeTabletEnabled()
-                        || !isBottomEdgeToEdgeSupportedOnTablet(activity))) {
+                && !isEdgeToEdgeTabletEnabled()) {
             eligible = false;
             RecordHistogram.recordEnumeratedHistogram(
                     ineligibleName, IneligibilityReason.FORM_FACTOR, IneligibilityReason.NUM_TYPES);
