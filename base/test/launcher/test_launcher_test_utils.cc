@@ -34,8 +34,8 @@ const testing::TestSuite* GetTestSuite(const std::string& test_suite_name) {
 }  // namespace
 
 bool ValidateKeyValue(const DictValue& dict,
-                      const std::string& key,
-                      const std::string& expected_value) {
+                      std::string_view key,
+                      std::string_view expected_value) {
   std::string_view actual_value = dict.FindStr(key).value_or("");
   if (actual_value != expected_value) {
     ADD_FAILURE() << key << " expected value: " << expected_value
@@ -46,7 +46,7 @@ bool ValidateKeyValue(const DictValue& dict,
 }
 
 bool ValidateKeyValue(const DictValue& dict,
-                      const std::string& key,
+                      std::string_view key,
                       int64_t expected_value) {
   int actual_value = dict.FindInt(key).value_or(0);
   bool result = (actual_value == expected_value);

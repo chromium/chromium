@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <ostream>
+#include <string_view>
 
 #include "base/check_op.h"
 #include "base/notreached.h"
@@ -39,7 +40,7 @@ bool TestResultPart::TypeFromString(const std::string& str, Type* type) {
   return true;
 }
 
-std::string TestResultPart::TypeAsString() const {
+std::string_view TestResultPart::TypeAsString() const {
   switch (type) {
     case kSuccess:
       return "success";
@@ -76,7 +77,7 @@ TestResult::TestResult(TestResult&& other) = default;
 TestResult& TestResult::operator=(const TestResult& other) = default;
 TestResult& TestResult::operator=(TestResult&& other) = default;
 
-std::string TestResult::StatusAsString() const {
+std::string_view TestResult::StatusAsString() const {
   switch (status) {
     case TEST_UNKNOWN:
       return "UNKNOWN";

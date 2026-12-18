@@ -9,6 +9,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/values.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -21,12 +22,12 @@ namespace test_launcher_utils {
 
 // Validate |dict_value| value in |key| is equal to |expected_value|
 bool ValidateKeyValue(const DictValue& dict,
-                      const std::string& key,
-                      const std::string& expected_value);
+                      std::string_view key,
+                      std::string_view expected_value);
 
 // Validate |dict_value| value in |key| is equal to |expected_value|
 bool ValidateKeyValue(const DictValue& dict,
-                      const std::string& key,
+                      std::string_view key,
                       int64_t expected_value);
 
 // Validate |iteration_data| contains one test result under |test_name|

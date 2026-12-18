@@ -37,7 +37,7 @@ struct TestResultPart {
 
   // Convert type to string and back.
   static bool TypeFromString(const std::string& str, Type* type);
-  std::string TypeAsString() const;
+  std::string_view TypeAsString() const;
 
   // Filename and line of EXPECT/ASSERT.
   std::string file_name;
@@ -103,7 +103,7 @@ struct TestResult {
   TestResult& operator=(TestResult&& other);
 
   // Returns the test status as string (e.g. for display).
-  std::string StatusAsString() const;
+  std::string_view StatusAsString() const;
 
   // Returns the test name (e.g. "B" for "A.B").
   std::string_view GetTestName() const LIFETIME_BOUND;
