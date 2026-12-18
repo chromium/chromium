@@ -9,10 +9,9 @@ runStructuredCloneBatteryOfTests({
     return new Promise((resolve, reject) => {
       const channel = new MessageChannel();
       channel.port2.onmessage = ev => resolve(ev.data.data);
-      channel.port2.onmessageerror = () =>
-          reject(new Error('Relayed messageerror.'));
+      channel.port2.onmessageerror = () => reject(new Error("Relayed messageerror."));
       channel.port1.postMessage({data, transfer}, transfer);
     });
   },
-  hasDocument: self.GLOBAL.isWindow()
+  hasDocument : self.GLOBAL.isWindow()
 });

@@ -1,6 +1,6 @@
 /**
- * Runs a collection of tests that determine if an API implements structured
- * clone correctly.
+ * Runs a collection of tests that determine if an API implements structured clone
+ * correctly.
  *
  * The `runner` parameter has the following properties:
  * - `setup()`: An optional function run once before testing starts
@@ -9,13 +9,13 @@
  * - `postTest()`: An optional, async function run after a test is done
  * - `structuredClone(obj, transferList)`: Required function that somehow
  *                                         structurally clones an object.
- *                                         Must return a promise, which rejects
- * with an Error whose message is "Relayed messageerror." when a messageerror
- * event fires at the destination.
- * - `hasDocument`: When false, disables tests that require a document. True by
- * default.
- * - `usesSingleAgentCluster`: When false, `structuredClone()` clones into
- * another agent cluster. True by default.
+ *                                         Must return a promise, which rejects with
+ *                                         an Error whose message is "Relayed
+ *                                         messageerror." when a messageerror event
+ *                                         fires at the destination.
+ * - `hasDocument`: When false, disables tests that require a document. True by default.
+ * - `usesSingleAgentCluster`: When false, `structuredClone()` clones into another agent
+ *                             cluster. True by default.
  */
 
 function runStructuredCloneBatteryOfTests(runner) {

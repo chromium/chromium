@@ -26,26 +26,22 @@ async function putSliceOfStoredBlob(testCase, blob, makeSlice) {
   return promiseForRequest(testCase, tx.objectStore('store').get('slice'));
 }
 
-promise_test(
-    async testCase => {
-      const storedSlice = await putSliceOfStoredBlob(
-          testCase, new Blob(['abcdef']), blob => blob.slice(1, 3));
+promise_test(async testCase => {
+  const storedSlice = await putSliceOfStoredBlob(
+      testCase, new Blob(['abcdef']), blob => blob.slice(1, 3));
 
-      assert_equals(storedSlice.size, 2, 'size');
-      assert_equals(await storedSlice.text(), 'bc', 'contents');
-    },
-    'A slice of a Blob read from IndexedDB is stored with the contents of the ' +
-        'slice');
+  assert_equals(storedSlice.size, 2, 'size');
+  assert_equals(await storedSlice.text(), 'bc', 'contents');
+}, 'A slice of a Blob read from IndexedDB is stored with the contents of the ' +
+   'slice');
 
-promise_test(
-    async testCase => {
-      const storedSlice = await putSliceOfStoredBlob(
-          testCase, new Blob(['abcdef']),
-          blob => blob.slice(0, blob.size, 'text/plain'));
+promise_test(async testCase => {
+  const storedSlice = await putSliceOfStoredBlob(
+      testCase, new Blob(['abcdef']),
+      blob => blob.slice(0, blob.size, 'text/plain'));
 
-      assert_equals(storedSlice.size, 6, 'size');
-      assert_equals(storedSlice.type, 'text/plain', 'type');
-      assert_equals(await storedSlice.text(), 'abcdef', 'contents');
-    },
-    'A slice covering a whole Blob read from IndexedDB is stored with the ' +
-        'contents of the Blob');
+  assert_equals(storedSlice.size, 6, 'size');
+  assert_equals(storedSlice.type, 'text/plain', 'type');
+  assert_equals(await storedSlice.text(), 'abcdef', 'contents');
+}, 'A slice covering a whole Blob read from IndexedDB is stored with the ' +
+   'contents of the Blob');

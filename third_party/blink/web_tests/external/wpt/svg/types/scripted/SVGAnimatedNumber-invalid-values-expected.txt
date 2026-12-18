@@ -1,0 +1,44 @@
+This is a testharness.js-based test.
+Found 20 FAIL, 0 TIMEOUT, 0 NOTRUN.
+[FAIL] SVGAnimatedNumber, invalid values, SVGComponentTransferFunctionElement.prototype.slope (trailing comma)
+  assert_equals: initial after expected 1 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGComponentTransferFunctionElement.prototype.slope (trailing comma and space)
+  assert_equals: initial after expected 1 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGComponentTransferFunctionElement.prototype.intercept (trailing comma)
+  assert_equals: initial after expected 0 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGComponentTransferFunctionElement.prototype.intercept (trailing comma and space)
+  assert_equals: initial after expected 0 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEDropShadowElement.prototype.dx (trailing comma)
+  assert_equals: initial after expected 2 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEDropShadowElement.prototype.dx (trailing comma and space)
+  assert_equals: initial after expected 2 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEDiffuseLightingElement.prototype.surfaceScale (trailing comma)
+  assert_equals: initial after expected 1 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEDiffuseLightingElement.prototype.surfaceScale (trailing comma and space)
+  assert_equals: initial after expected 1 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGGeometryElement.prototype.pathLength (trailing comma)
+  assert_equals: initial after expected 0 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGGeometryElement.prototype.pathLength (trailing comma and space)
+  assert_equals: initial after expected 0 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGFECompositeElement.prototype.k2 (trailing comma)
+  assert_equals: initial after expected 0 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGFECompositeElement.prototype.k2 (trailing comma and space)
+  assert_equals: initial after expected 0 but got 5
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEGaussianBlurElement.prototype.stdDeviation (both revert, "3,")
+  assert_equals: x reverted expected 0 but got 3
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEGaussianBlurElement.prototype.stdDeviation (both revert, "3,4,")
+  assert_equals: x reverted expected 0 but got 3
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEDropShadowElement.prototype.stdDeviation (both revert, "3,")
+  assert_equals: x reverted expected 2 but got 3
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEDropShadowElement.prototype.stdDeviation (both revert, "3,4,")
+  assert_equals: x reverted expected 2 but got 3
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEMorphologyElement.prototype.radius (both revert, "3,")
+  assert_equals: x reverted expected 0 but got 3
+[FAIL] SVGAnimatedNumber, invalid values, SVGFEMorphologyElement.prototype.radius (both revert, "3,4,")
+  assert_equals: x reverted expected 0 but got 3
+[FAIL] SVGAnimatedNumber, invalid values, SVGFETurbulenceElement.prototype.baseFrequency (both revert, "3,")
+  assert_equals: x reverted expected 0 but got 3
+[FAIL] SVGAnimatedNumber, invalid values, SVGFETurbulenceElement.prototype.baseFrequency (both revert, "3,4,")
+  assert_equals: x reverted expected 0 but got 3
+Harness: the test ran to completion.
+

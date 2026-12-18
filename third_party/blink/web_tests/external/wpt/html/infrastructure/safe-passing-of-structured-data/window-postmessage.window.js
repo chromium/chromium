@@ -13,7 +13,7 @@ runStructuredCloneBatteryOfTests({
       }, {signal: controller.signal});
       window.addEventListener('messageerror', () => {
         controller.abort();
-        reject(new Error('Relayed messageerror.'));
+        reject(new Error("Relayed messageerror."));
       }, {signal: controller.signal});
       window.postMessage({data, transfer}, "/", transfer);
     });

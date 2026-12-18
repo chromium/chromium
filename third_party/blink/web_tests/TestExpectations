@@ -2541,6 +2541,11 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
+external/wpt/css/css-masking/mask-image/mask-clip-no-clip-composited-descendant-moved.html [ Failure ]
+external/wpt/css/css-masking/mask-image/mask-clip-no-clip-in-flow-overflow.html [ Failure ]
+external/wpt/css/css-overflow/line-clamp/webkit-line-clamp-054.html [ Failure ]
+external/wpt/html/rendering/widgets/button-layout/align-content.tentative.html [ Failure ]
+virtual/disable-css-line-clamp-longhands/external/wpt/css/css-overflow/line-clamp/webkit-line-clamp-054.html [ Failure ]
 crbug.com/598294952 external/wpt/css/css-overflow/line-clamp/block-ellipsis-047.html [ Failure ]
 crbug.com/598255962 external/wpt/css/filter-effects/fespecularlighting-specularconstant-zero.html [ Failure ]
 crbug.com/598251903 external/wpt/fetch/api/response/response-consume.html [ Failure ]
