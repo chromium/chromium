@@ -983,17 +983,22 @@ struct MojoCallCase {
   void (*invoke)(mojom::PaymentRequest*);
 };
 
-class PaymentRequestEarlyCallTest
+// Parameterized lifecycle tests for PaymentRequest methods that are only valid
+// after Show() (e.g., UpdateWith, Retry).
+class PaymentRequestCallsRequiringShowTest
     : public PaymentRequestLifecycleTest,
-      public testing::WithParamInterface<MojoCallCase> {};
+      public testing::WithParamInterface<MojoCallCase> {
+ protected:
+  void InvokeCallRequiringShow() { GetParam().invoke(payment_request_.get()); }
+};
 
-TEST_P(PaymentRequestEarlyCallTest, DisconnectsEarlyCallBeforeInit) {
+TEST_P(PaymentRequestCallsRequiringShowTest, DisconnectsEarlyCallBeforeInit) {
   CreatePaymentRequest();
-  GetParam().invoke(payment_request_.get());
+  InvokeCallRequiringShow();
   EXPECT_FALSE(FlushAndIsConnected());
 }
 
-TEST_P(PaymentRequestEarlyCallTest, DisconnectsEarlyCallTo) {
+TEST_P(PaymentRequestCallsRequiringShowTest, DisconnectsEarlyCallTo) {
   testing::StrictMock<MockPaymentRequestClient> client;
   EXPECT_CALL(client, AllowConnectToSource).Times(testing::AnyNumber());
   mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
@@ -1001,15 +1006,15 @@ TEST_P(PaymentRequestEarlyCallTest, DisconnectsEarlyCallTo) {
   InitWithClient(client_receiver.BindNewPipeAndPassRemote());
   ASSERT_TRUE(FlushAndIsConnected());
 
-  GetParam().invoke(payment_request_.get());
+  InvokeCallRequiringShow();
   EXPECT_FALSE(FlushAndIsConnected());
   client_receiver.FlushForTesting();
 }
 
-// Verifies that running the identical .invoke payload after Show() does not
+// Verifies that calling each Show()-requiring method after Show() does not
 // disconnect the pipe, ensuring none of the test inputs (such as Retry's
 // PaymentValidationErrors) trigger a secondary argument-validation rejection.
-TEST_P(PaymentRequestEarlyCallTest, AcceptedAfterShow) {
+TEST_P(PaymentRequestCallsRequiringShowTest, AcceptedAfterShow) {
   testing::NiceMock<MockPaymentRequestClient> client;
   mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
   EXPECT_CALL(client, OnError).Times(0);
@@ -1018,14 +1023,14 @@ TEST_P(PaymentRequestEarlyCallTest, AcceptedAfterShow) {
   Show();
   ASSERT_TRUE(FlushAndIsConnected());
 
-  GetParam().invoke(payment_request_.get());
+  InvokeCallRequiringShow();
   EXPECT_TRUE(FlushAndIsConnected());
   client_receiver.FlushForTesting();
 }
 
-// Ensures that post-Show Mojo calls disconnect after Complete() with
+// Ensures that calls requiring Show() disconnect after Complete() with
 // kPaymentRequestRejectPostCompleteCalls enabled.
-TEST_P(PaymentRequestEarlyCallTest, DisconnectsAfterComplete) {
+TEST_P(PaymentRequestCallsRequiringShowTest, DisconnectsAfterComplete) {
   base::test::ScopedFeatureList scoped_features(
       blink::features::kPaymentRequestRejectPostCompleteCalls);
   CreatePaymentRequest();
@@ -1034,13 +1039,13 @@ TEST_P(PaymentRequestEarlyCallTest, DisconnectsAfterComplete) {
   payment_request_->Complete(mojom::PaymentComplete::FAIL);
   ASSERT_TRUE(FlushAndIsConnected());
 
-  GetParam().invoke(payment_request_.get());
+  InvokeCallRequiringShow();
   EXPECT_FALSE(FlushAndIsConnected());
 }
 
 INSTANTIATE_TEST_SUITE_P(
     All,
-    PaymentRequestEarlyCallTest,
+    PaymentRequestCallsRequiringShowTest,
     testing::Values(
         MojoCallCase{.name = "UpdateWith",
                      .invoke =
@@ -1078,19 +1083,22 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.name;
     });
 
-// Queries (CanMakePayment, HasEnrolledInstrument) require Init() but are valid
-// both before and after Show().
-class PaymentRequestQueryCallTest
+// Parameterized lifecycle tests for PaymentRequest methods that require Init()
+// and are valid both before and after Show() (e.g., CanMakePayment).
+class PaymentRequestCallsRequiringInitTest
     : public PaymentRequestLifecycleTest,
-      public testing::WithParamInterface<MojoCallCase> {};
+      public testing::WithParamInterface<MojoCallCase> {
+ protected:
+  void InvokeCallRequiringInit() { GetParam().invoke(payment_request_.get()); }
+};
 
-TEST_P(PaymentRequestQueryCallTest, DisconnectsBeforeInit) {
+TEST_P(PaymentRequestCallsRequiringInitTest, DisconnectsBeforeInit) {
   CreatePaymentRequest();
-  GetParam().invoke(payment_request_.get());
+  InvokeCallRequiringInit();
   EXPECT_FALSE(FlushAndIsConnected());
 }
 
-TEST_P(PaymentRequestQueryCallTest, AcceptedAfterInit) {
+TEST_P(PaymentRequestCallsRequiringInitTest, AcceptedAfterInit) {
   testing::NiceMock<MockPaymentRequestClient> client;
   mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
   EXPECT_CALL(client, OnError).Times(0);
@@ -1098,12 +1106,12 @@ TEST_P(PaymentRequestQueryCallTest, AcceptedAfterInit) {
   InitWithClient(client_receiver.BindNewPipeAndPassRemote());
   ASSERT_TRUE(FlushAndIsConnected());
 
-  GetParam().invoke(payment_request_.get());
+  InvokeCallRequiringInit();
   EXPECT_TRUE(FlushAndIsConnected());
   client_receiver.FlushForTesting();
 }
 
-TEST_P(PaymentRequestQueryCallTest, AcceptedAfterShow) {
+TEST_P(PaymentRequestCallsRequiringInitTest, AcceptedAfterShow) {
   testing::NiceMock<MockPaymentRequestClient> client;
   mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
   EXPECT_CALL(client, OnError).Times(0);
@@ -1112,14 +1120,14 @@ TEST_P(PaymentRequestQueryCallTest, AcceptedAfterShow) {
   Show();
   ASSERT_TRUE(FlushAndIsConnected());
 
-  GetParam().invoke(payment_request_.get());
+  InvokeCallRequiringInit();
   EXPECT_TRUE(FlushAndIsConnected());
   client_receiver.FlushForTesting();
 }
 
-// Ensures that query Mojo calls disconnect after Complete() with
+// Ensures that calls requiring Init() disconnect after Complete() with
 // kPaymentRequestRejectPostCompleteCalls enabled.
-TEST_P(PaymentRequestQueryCallTest, DisconnectsAfterComplete) {
+TEST_P(PaymentRequestCallsRequiringInitTest, DisconnectsAfterComplete) {
   base::test::ScopedFeatureList scoped_features(
       blink::features::kPaymentRequestRejectPostCompleteCalls);
   CreatePaymentRequest();
@@ -1128,13 +1136,13 @@ TEST_P(PaymentRequestQueryCallTest, DisconnectsAfterComplete) {
   payment_request_->Complete(mojom::PaymentComplete::FAIL);
   ASSERT_TRUE(FlushAndIsConnected());
 
-  GetParam().invoke(payment_request_.get());
+  InvokeCallRequiringInit();
   EXPECT_FALSE(FlushAndIsConnected());
 }
 
 INSTANTIATE_TEST_SUITE_P(
     All,
-    PaymentRequestQueryCallTest,
+    PaymentRequestCallsRequiringInitTest,
     testing::Values(MojoCallCase{.name = "CanMakePayment",
                                  .invoke =
                                      [](mojom::PaymentRequest* request) {
