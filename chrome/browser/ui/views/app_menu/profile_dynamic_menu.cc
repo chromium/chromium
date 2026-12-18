@@ -438,7 +438,9 @@ void ProfileDynamicMenu::BuildOtherProfilesSection(
                 },
                 profile_entry->GetPath()))
             .SetProperty(AppMenuActionItem::kContainerColorKey,
-                         ui::kColorMenuBackground);
+                         ui::kColorMenuBackground)
+            .SetProperty(AppMenuActionItem::kItemHeightKey,
+                         AppMenuActionItem::ItemHeight::kMedium);
 
         auto action_item = std::move(builder).Build();
         action_item->SetProperty(

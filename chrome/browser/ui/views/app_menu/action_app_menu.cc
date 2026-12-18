@@ -1204,7 +1204,8 @@ void ActionAppMenu::ConfigureMenuItem(views::MenuItemView* menu_item,
     content_height = std::max(content_height, menu_item->GetLabelTextHeight());
   }
 
-  const int vertical_padding = (target_item_height - content_height) / 2;
+  const int vertical_padding =
+      std::max(0, (target_item_height - content_height) / 2);
 
   menu_item->set_vertical_margin(vertical_padding);
 

@@ -8,10 +8,15 @@
 #include <string>
 #include <vector>
 
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/profiles/profile_view_utils.h"
 #include "chrome/browser/ui/views/app_menu/action_app_menu_test_base.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_action_item.h"
 #include "chrome/browser/webauthn/passkey_unlock_error_strings.h"
@@ -20,6 +25,7 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/test/test_sync_service.h"
@@ -201,6 +207,8 @@ TEST_F(ProfileDynamicMenuTest, BuildOtherProfiles_MultipleProfiles) {
             l10n_util::GetStringUTF16(IDS_OTHER_CHROME_PROFILES_TITLE));
   EXPECT_EQ(children[2]->GetProperty(AppMenuActionItem::kDisplayTypeKey),
             AppMenuActionItem::DisplayType::kRow);
+  EXPECT_EQ(children[2]->GetProperty(AppMenuActionItem::kItemHeightKey),
+            AppMenuActionItem::ItemHeight::kMedium);
   EXPECT_EQ(children[2]->GetActionItem()->GetText(), u"Profile 2");
   ASSERT_NE(children[2]->GetProperty(AppMenuActionItem::kSearchContextKey),
             nullptr);
@@ -274,4 +282,43 @@ TEST_F(ProfileDynamicMenuTest,
   // escape it a second time.
   EXPECT_EQ(children[2]->GetActionItem()->GetTextWithMnemonic(), u"Jane&&Doe");
   EXPECT_EQ(children[2]->GetActionItem()->GetText(), u"Jane&Doe");
+}
+
+TEST_F(ProfileDynamicMenuTest, BuildOtherProfiles_AiSubscriptionAvatarRing) {
+  base::test::ScopedFeatureList feature_list(
+      switches::kEnableAiSubscriptionAvatarRing);
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+
+  TestingProfile* profile1 = profile_manager.CreateTestingProfile("Profile 1");
+  TestingProfile* profile2 = profile_manager.CreateTestingProfile("Profile 2");
+  ProfileAttributesEntry* profile2_entry =
+      profile_manager.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(profile2->GetPath());
+  ASSERT_NE(profile2_entry, nullptr);
+  profile2_entry->SetAiSubscriptionTier(1);
+
+  ON_CALL(mock_window_interface_, GetProfile())
+      .WillByDefault(testing::Return(profile1));
+
+  ProfileDynamicMenu menu(&mock_window_interface_);
+  auto parent_item = actions::ActionItem::Builder().Build();
+
+  menu.BuildOtherProfiles(parent_item.get());
+
+  const auto& children = parent_item->GetChildren().children();
+  ASSERT_EQ(children.size(), 4u);
+  actions::BaseAction* profile_row = children[2].get();
+  EXPECT_EQ(profile_row->GetProperty(AppMenuActionItem::kItemHeightKey),
+            AppMenuActionItem::ItemHeight::kMedium);
+  const int avatar_size =
+      GetLayoutConstant(LayoutConstant::kAppMenuProfileRowAvatarIconSize);
+  const int expected_ringed_size =
+      avatar_size +
+      2 * (kAvatarRingGapDip + GetAvatarRingThickness(avatar_size));
+  EXPECT_EQ(profile_row->GetActionItem()->GetImage().Size(),
+            gfx::Size(expected_ringed_size, expected_ringed_size));
+  EXPECT_EQ(profile_row->GetActionItem()->GetAccessibleName(),
+            l10n_util::GetStringFUTF16(
+                IDS_PROFILE_AVATAR_NAME_WITH_AI_MEMBERSHIP, u"Profile 2"));
 }
