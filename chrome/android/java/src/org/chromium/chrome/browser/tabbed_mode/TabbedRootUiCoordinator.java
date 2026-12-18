@@ -2774,7 +2774,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         ViewStub sideUiResizeHandleContainerStub =
                 mActivity.findViewById(R.id.side_ui_resize_handle_container_stub);
 
-        if (ChromeFeatureList.sTabSearchForDesktop.isEnabled()) {
+        if (TabUiUtils.isTabSearchForDesktopEligible(mActivity)) {
             mTabSearchOverlayCoordinator =
                     new TabSearchOverlayCoordinator(
                             mActivity,
@@ -3852,11 +3852,13 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
      * container anchored on the left with an embedded search UI as a side panel.
      *
      * @param entryPoint The entry point from which Tab Search is being invoked.
+     * @return Whether the overlay is available in this window. It is not when TabSearchForDesktop
+     *     is disabled or the display is not tablet-sized.
      */
-    public void showTabSearchOverlay(@TabSearchEntryPoint int entryPoint) {
-        if (mTabSearchOverlayCoordinator != null) {
-            mTabSearchOverlayCoordinator.show(entryPoint);
-        }
+    public boolean showTabSearchOverlay(@TabSearchEntryPoint int entryPoint) {
+        if (mTabSearchOverlayCoordinator == null) return false;
+        mTabSearchOverlayCoordinator.show(entryPoint);
+        return true;
     }
 
     /**
