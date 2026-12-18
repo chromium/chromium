@@ -151,19 +151,19 @@
 
 namespace jni_zero {
 template <>
-inline contextual_search::ContextualSearchSessionHandle::DriveUploadParams
-FromJniType<
-    contextual_search::ContextualSearchSessionHandle::DriveUploadParams>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_metadata) {
-  contextual_search::ContextualSearchSessionHandle::DriveUploadParams params;
-  params.drive_id = Java_DriveAttachmentMetadata_getDriveId(env, j_metadata);
-  params.resource_key =
-      Java_DriveAttachmentMetadata_getResourceKey(env, j_metadata);
-  params.file_name = Java_DriveAttachmentMetadata_getTitle(env, j_metadata);
-  params.mime_type = Java_DriveAttachmentMetadata_getMimeType(env, j_metadata);
-  return params;
-}
+struct FromJniTrait<
+    contextual_search::ContextualSearchSessionHandle::DriveUploadParams,
+    JDriveAttachmentMetadata> {
+  static contextual_search::ContextualSearchSessionHandle::DriveUploadParams
+  Convert(JNIEnv* env, JavaRef<JDriveAttachmentMetadata> j_metadata) {
+    contextual_search::ContextualSearchSessionHandle::DriveUploadParams params;
+    params.drive_id = j_metadata->getDriveId(env);
+    params.resource_key = j_metadata->getResourceKey(env);
+    params.file_name = j_metadata->getTitle(env);
+    params.mime_type = j_metadata->getMimeType(env);
+    return params;
+  }
+};
 }  // namespace jni_zero
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -3044,7 +3044,7 @@ void ContextualSearchboxHandler::OnDriveFilesPicked(
   ProcessPickedDriveFiles(
       jni_zero::FromJniType<std::vector<
           contextual_search::ContextualSearchSessionHandle::DriveUploadParams>>(
-          j_files.As<JCollection<jobject>>()));
+          j_files.As<JList<JDriveAttachmentMetadata>>()));
 }
 
 void ContextualSearchboxHandler::ProcessPickedDriveFiles(

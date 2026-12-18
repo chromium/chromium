@@ -13,30 +13,34 @@
 #include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/auxiliary_search/auxiliary_search_donation_service.h"
+#include "chrome/browser/auxiliary_search/jni_headers/AuxiliarySearchDonationServiceBridge_shared_jni.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "third_party/jni_zero/jni_zero.h"
 
-// `ToJniType` specialisation declarations:
+// `ToJniTrait` specialization declarations:
 #include "base/android/jni_string.h"  // IWYU pragma: keep
 
 namespace jni_zero {
 
+// Declared before `AuxiliarySearchDonationServiceBridge_jni.h`, which
+// instantiates it, and defined after it because the implementation calls
+// `AuxiliarySearchDonationServiceBridgeJni::createHistoryDocument()`.
 template <>
-ScopedJavaLocalRef<jobject>
-ToJniType<AuxiliarySearchDonationService::HistoryData>(
-    JNIEnv* env,
-    const AuxiliarySearchDonationService::HistoryData& data);
+struct ToJniTrait<JWebPage, AuxiliarySearchDonationService::HistoryData> {
+  static ScopedJavaLocalRef<JWebPage> Convert(
+      JNIEnv* env,
+      const AuxiliarySearchDonationService::HistoryData& data);
+};
 
 }  // namespace jni_zero
 
-// Must come after all `ToJniType` specialisation declarations.
+// Must come after headers that provide symbols used by @JniType.
 #include "chrome/browser/auxiliary_search/jni_headers/AuxiliarySearchDonationServiceBridge_jni.h"
 
 namespace jni_zero {
 
-template <>
-ScopedJavaLocalRef<jobject>
-ToJniType<AuxiliarySearchDonationService::HistoryData>(
+ScopedJavaLocalRef<JWebPage>
+ToJniTrait<JWebPage, AuxiliarySearchDonationService::HistoryData>::Convert(
     JNIEnv* env,
     const AuxiliarySearchDonationService::HistoryData& data) {
   return AuxiliarySearchDonationServiceBridgeJni::createHistoryDocument(

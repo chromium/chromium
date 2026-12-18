@@ -18,6 +18,7 @@
 #include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/critical_actions/critical_action_ui_utils.h"
 #include "chrome/browser/history/history_service_factory.h"
+#include "chrome/browser/history/jni_headers/BrowsingHistoryBridge_shared_jni.h"
 #include "chrome/browser/history/web_history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
@@ -60,22 +61,15 @@ int64_t TimeToJavaMs(base::Time time) {
 
 namespace jni_zero {
 
-// Declared before `BrowsingHistoryBridge_jni.h`, which instantiates them, and
-// defined after it because the implementations call
-// `Java_BrowsingHistoryBridge_createClientGroup`,
-// `Java_BrowsingHistoryBridge_createTimePeriodOption` and
-// `Java_BrowsingHistoryBridge_createCriticalAction` from that header.
+// Declared before `BrowsingHistoryBridge_jni.h`, which instantiates it in a
+// `@CalledByNative` wrapper, and defined after it because the implementation
+// calls `BrowsingHistoryBridgeJni::createCriticalAction()` from that header.
 template <>
-ScopedJavaLocalRef<jobject> ToJniType<ClientGroup>(JNIEnv* env,
-                                                   const ClientGroup& client);
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<TimePeriodOption>(
-    JNIEnv* env,
-    const TimePeriodOption& option);
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<critical_actions::CriticalActionEntry>(
-    JNIEnv* env,
-    const critical_actions::CriticalActionEntry& action);
+struct ToJniTrait<JCriticalAction, critical_actions::CriticalActionEntry> {
+  static ScopedJavaLocalRef<JCriticalAction> Convert(
+      JNIEnv* env,
+      const critical_actions::CriticalActionEntry& action);
+};
 }  // namespace jni_zero
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -83,26 +77,31 @@ ScopedJavaLocalRef<jobject> ToJniType<critical_actions::CriticalActionEntry>(
 
 namespace jni_zero {
 template <>
-ScopedJavaLocalRef<jobject> ToJniType<ClientGroup>(JNIEnv* env,
-                                                   const ClientGroup& client) {
-  return Java_BrowsingHistoryBridge_createClientGroup(env, client.client_ids,
-                                                      client.name);
-}
+struct ToJniTrait<JHistoryProvider_ClientGroup, ClientGroup> {
+  static ScopedJavaLocalRef<JHistoryProvider_ClientGroup> Convert(
+      JNIEnv* env,
+      const ClientGroup& client) {
+    return BrowsingHistoryBridgeJni::createClientGroup(env, client.client_ids,
+                                                       client.name);
+  }
+};
 
 template <>
-ScopedJavaLocalRef<jobject> ToJniType<TimePeriodOption>(
-    JNIEnv* env,
-    const TimePeriodOption& option) {
-  return Java_BrowsingHistoryBridge_createTimePeriodOption(
-      env, static_cast<int>(option.id), option.label,
-      TimeToJavaMs(option.begin_time), TimeToJavaMs(option.end_time));
-}
+struct ToJniTrait<JHistoryProvider_TimePeriodOption, TimePeriodOption> {
+  static ScopedJavaLocalRef<JHistoryProvider_TimePeriodOption> Convert(
+      JNIEnv* env,
+      const TimePeriodOption& option) {
+    return BrowsingHistoryBridgeJni::createTimePeriodOption(
+        env, static_cast<int>(option.id), option.label,
+        TimeToJavaMs(option.begin_time), TimeToJavaMs(option.end_time));
+  }
+};
 
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<critical_actions::CriticalActionEntry>(
+ScopedJavaLocalRef<JCriticalAction>
+ToJniTrait<JCriticalAction, critical_actions::CriticalActionEntry>::Convert(
     JNIEnv* env,
     const critical_actions::CriticalActionEntry& action) {
-  return Java_BrowsingHistoryBridge_createCriticalAction(
+  return BrowsingHistoryBridgeJni::createCriticalAction(
       env, action.critical_action_id, static_cast<int>(action.action_type),
       action.GetLabel(), action.GetTooltip());
 }

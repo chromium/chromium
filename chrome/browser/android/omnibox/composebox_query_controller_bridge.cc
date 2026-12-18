@@ -80,19 +80,11 @@
 
 namespace jni_zero {
 template <>
-inline omnibox::InputType FromJniType<omnibox::InputType>(
-    JNIEnv* env,
-    const JavaRef<jobject>& val) {
-  return static_cast<omnibox::InputType>(
-      FromJniType<int32_t>(val.As<JInteger>()));
-}
-
-template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<omnibox::InputType>(
-    JNIEnv* env,
-    const omnibox::InputType& val) {
-  return ToJniType<JInteger>(std::to_underlying(val));
-}
+struct ToJniTrait<JInteger, omnibox::InputType> {
+  static ScopedJavaLocalRef<JInteger> Convert(omnibox::InputType val) {
+    return ToJniType<JInteger>(std::to_underlying(val));
+  }
+};
 }  // namespace jni_zero
 
 // Must come after all headers that specialize FromJniType() / ToJniType().

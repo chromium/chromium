@@ -47,11 +47,11 @@ using DisclaimerStatus = DisclaimerController::DisclaimerStatus;
 namespace jni_zero {
 
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<DisclaimerStatus>(
-    JNIEnv* env,
-    const DisclaimerStatus& val) {
-  return ToJniType<JInteger>(std::to_underlying(val));
-}
+struct ToJniTrait<JInteger, DisclaimerStatus> {
+  static ScopedJavaLocalRef<JInteger> Convert(DisclaimerStatus val) {
+    return ToJniType<JInteger>(std::to_underlying(val));
+  }
+};
 
 }  // namespace jni_zero
 
