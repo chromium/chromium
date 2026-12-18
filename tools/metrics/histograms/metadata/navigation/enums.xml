@@ -335,11 +335,6 @@ chromium-metrics-reviews@google.com.
   <int value="1755985492" label="content.mojom.RenderAccessibilityHost"/>
 </enum>
 
-<enum name="NavigationBrowserMappedUrnUuidInIframeOrFencedFrame">
-  <int value="0" label="Browser mapped urn::uuid is rendered in fenced frame"/>
-  <int value="1" label="Browser mapped urn::uuid is rendered in iframe"/>
-</enum>
-
 <!-- LINT.IfChange(NavigationInitiatorType) -->
 
 <enum name="NavigationInitiatorType">

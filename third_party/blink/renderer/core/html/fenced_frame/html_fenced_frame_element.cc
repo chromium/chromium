@@ -4,7 +4,6 @@
 
 #include "third_party/blink/renderer/core/html/fenced_frame/html_fenced_frame_element.h"
 
-#include "base/metrics/histogram_macros.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/pass_key.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
@@ -245,27 +244,19 @@ void HTMLFencedFrameElement::Navigate(
         mojom::blink::ConsoleMessageLevel::kWarning,
         "A fenced frame was not loaded because the page is not in a secure "
         "context."));
-    RecordFencedFrameCreationOutcome(
-        FencedFrameCreationOutcome::kInsecureContext);
     return;
   }
 
-  if (IsValidUrnUuidURL(GURL(url))) {
-    mode_ = blink::FencedFrame::DeprecatedFencedFrameMode::kOpaqueAds;
-  } else if (IsValidFencedFrameURL(GURL(url))) {
-    mode_ = blink::FencedFrame::DeprecatedFencedFrameMode::kDefault;
-  } else {
+  const GURL gurl(url);
+  if (!IsValidUrnUuidURL(gurl) && !IsValidFencedFrameURL(gurl)) {
     GetDocument().AddConsoleMessage(MakeGarbageCollected<ConsoleMessage>(
         mojom::blink::ConsoleMessageSource::kRendering,
         mojom::blink::ConsoleMessageLevel::kWarning,
         "A fenced frame must be navigated to an \"https\" URL, an \"http\" "
         "localhost URL,"
         " \"about:blank\", or a \"urn:uuid\"."));
-    RecordFencedFrameCreationOutcome(
-        FencedFrameCreationOutcome::kIncompatibleURLDefault);
     return;
   }
-
 
   // Cannot perform an embedder-initiated navigation in a fenced frame when the
   // sandbox attribute restricts any of the mandatory unsandboxed features.
@@ -279,20 +270,12 @@ void HTMLFencedFrameElement::Navigate(
         "flags are set: allow-same-origin, allow-forms, allow-scripts, "
         "allow-popups, allow-popups-to-escape-sandbox, and "
         "allow-top-navigation-by-user-activation."));
-    RecordFencedFrameCreationOutcome(
-        FencedFrameCreationOutcome::kSandboxFlagsNotSet);
-    RecordFencedFrameUnsandboxedFlags(GetFramePolicy().sandbox_flags);
     return;
   }
 
   UpdateContainerPolicy();
 
   frame_delegate_->Navigate(url);
-
-  RecordFencedFrameCreationOutcome(
-      mode_ == blink::FencedFrame::DeprecatedFencedFrameMode::kDefault
-          ? FencedFrameCreationOutcome::kSuccessDefault
-          : FencedFrameCreationOutcome::kSuccessOpaque);
 
   // Inherit the container size from the FencedFrameConfig, if one is present.
   if (container_size.has_value()) {
@@ -426,12 +409,6 @@ HTMLFencedFrameElement::FencedFrameDelegate::Create(
             "allow-same-origin, allow-forms, allow-scripts, allow-popups, "
             "allow-popups-to-escape-sandbox and "
             "allow-top-navigation-by-user-activation."));
-    RecordFencedFrameCreationOutcome(
-        FencedFrameCreationOutcome::kSandboxFlagsNotSet);
-    RecordFencedFrameUnsandboxedFlags(
-        outer_element->GetExecutionContext()->GetSandboxFlags());
-    RecordFencedFrameFailedSandboxLoadInTopLevelFrame(
-        outer_element->GetDocument().IsInMainFrame());
     return nullptr;
   }
 

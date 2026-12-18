@@ -348,11 +348,6 @@ SELECT UMAMetrics(
       FROM histogram_samples
       WHERE histogram_name = 'PageLoad.Clients.Ads.Resources.Bytes.Ads2'
     ),
-    'clients_fenced_frames_paint_timing_navigation_to_first_contentful_paint', (
-      SELECT RepeatedField(sample)
-      FROM histogram_samples
-      WHERE histogram_name = 'PageLoad.Clients.FencedFrames.PaintTiming.NavigationToFirstContentfulPaint'
-    ),
     'clients_third_party_frames_navigation_to_first_contentful_paint3', (
       SELECT RepeatedField(sample)
       FROM histogram_samples

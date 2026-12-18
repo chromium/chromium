@@ -7730,19 +7730,6 @@ Called by update_permissions_policy_enum.py.-->
 
 <!-- LINT.ThenChange(//content/browser/webid/metrics.h:VerifyingDialogResult) -->
 
-<enum name="FencedFrameCreationOutcome">
-  <int value="0" label="(Obsolete) Success (default mode)"/>
-  <int value="1" label="Success (opaque ads mode)"/>
-  <int value="2" label="Required sandbox flags not set"/>
-  <int value="3" label="(Obsolete) Mode incompatible with parent's mode"/>
-  <int value="4" label="Load in an insecure context"/>
-  <int value="5" label="(Obsolete) URL is incompatible with mode=default"/>
-  <int value="6" label="URL is incompatible with mode=opaque ads"/>
-  <int value="7"
-      label="Supports-Loading-Mode response header 'fenced-frame' not
-             opted-in"/>
-</enum>
-
 <!-- LINT.IfChange(FirstCookieRequest) -->
 
 <enum name="FirstCookieRequest">
@@ -9590,27 +9577,6 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="3" label="Extended File Format - Animation"/>
   <int value="4" label="Extended File Format - Animation and Alpha"/>
   <int value="5" label="Unknown"/>
-</enum>
-
-<enum name="WebSandboxFlags">
-  <int value="1" label="Navigation"/>
-  <int value="2" label="Plugins"/>
-  <int value="4" label="Origin"/>
-  <int value="8" label="Forms"/>
-  <int value="16" label="Scripts"/>
-  <int value="32" label="Top Navigation"/>
-  <int value="64" label="Popups"/>
-  <int value="128" label="Automatic Features"/>
-  <int value="256" label="Pointer Lock"/>
-  <int value="512" label="Document Domain"/>
-  <int value="1024" label="Orientation Lock"/>
-  <int value="2048" label="Propagates To Auxiliary Browsing Contexts"/>
-  <int value="4096" label="Modals"/>
-  <int value="8192" label="Presentation Controller"/>
-  <int value="16384" label="Top Navigation By User Activation"/>
-  <int value="32768" label="Downloads"/>
-  <int value="65536" label="Storage Access By User Activation"/>
-  <int value="131072" label="Top Navigation To Custom Protocols"/>
 </enum>
 
 </enums>

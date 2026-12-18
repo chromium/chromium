@@ -8,7 +8,6 @@
 #include "base/gtest_prod_util.h"
 #include "base/notreached.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
-#include "third_party/blink/public/common/fenced_frame/fenced_frame_utils.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/dom/events/event_target.h"
 #include "third_party/blink/renderer/core/dom/node.h"
@@ -137,13 +136,6 @@ class CORE_EXPORT HTMLFencedFrameElement : public HTMLFrameOwnerElement {
   Member<FencedFrameDelegate> frame_delegate_;
   Member<FencedFrameConfig> config_;
   bool collapsed_by_client_ = false;
-  // This represents the element's `mode` attribute. We store it here instead of
-  // always reading it off of the element, because after the first navigation it
-  // is effectively frozen. Like the frozen size of the frame, it survives
-  // element reattachments too. We maintain the `freeze_mode_attribute_`
-  // variable below so we can know when to reject updates to `mode_`.
-  blink::FencedFrame::DeprecatedFencedFrameMode mode_ =
-      blink::FencedFrame::DeprecatedFencedFrameMode::kDefault;
   // Attributes that are modeled off of their iframe equivalents
   AtomicString allow_;
   Member<HTMLIFrameElementSandbox> sandbox_;

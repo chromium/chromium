@@ -2746,10 +2746,6 @@ void NavigationRequest::BeginNavigation() {
       }
     }
 
-    UMA_HISTOGRAM_BOOLEAN(
-        "Navigation.BrowserMappedUrnUuidInIframeOrFencedFrame",
-        !is_fenced_frame);
-
     FencedFrameURLMapping& fenced_frame_urls_map = GetFencedFrameURLMap();
 
     // OnFencedFrameURLMappingComplete() and BeginNavigationImpl() will be
@@ -5698,8 +5694,6 @@ void NavigationRequest::OnResponseStarted(
         url.SchemeIs(url::kDataScheme));
   if (should_enforce_fenced_frame_opt_in &&
       !IsOptedInFencedFrame(*response_head_->headers)) {
-    blink::RecordFencedFrameCreationOutcome(
-        blink::FencedFrameCreationOutcome::kResponseHeaderNotOptIn);
     AddDeferredConsoleMessage(
         blink::mojom::ConsoleMessageLevel::kError,
         "Supports-Loading-Mode HTTP response header 'fenced-frame' is required "

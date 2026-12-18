@@ -13,7 +13,6 @@
 #include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/ref_counted.h"
-#include "base/metrics/histogram_functions.h"
 #include "content/browser/fenced_frame/fenced_frame_reporter.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/fenced_frame/fenced_frame_utils.h"
@@ -104,11 +103,6 @@ void FencedFrameURLMapping::ConvertFencedFrameURNToURL(
   auto it = urn_uuid_to_url_map_.find(urn_uuid);
   if (it != urn_uuid_to_url_map_.end()) {
     properties = FencedFrameProperties(it->second);
-  }
-
-  if (properties.has_value() && properties->ad_auction_data().has_value()) {
-    base::UmaHistogramBoolean("Ads.InterestGroup.Auction.AdNavigationStarted",
-                              true);
   }
 
   observer->OnFencedFrameURLMappingComplete(properties);

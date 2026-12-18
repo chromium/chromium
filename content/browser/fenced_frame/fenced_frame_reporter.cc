@@ -24,7 +24,6 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/types/pass_key.h"
@@ -185,11 +184,7 @@ FencedFrameReporter::FencedFrameReporter(
   CHECK(browser_context_, base::NotFatalUntil::M160);
 }
 
-FencedFrameReporter::~FencedFrameReporter() {
-  base::UmaHistogramCustomCounts(blink::kFencedFrameBeaconReportingCountUMA,
-                                 beacons_sent_same_origin_, /*min=*/1,
-                                 /*exclusive_max=*/20, /*buckets=*/20);
-}
+FencedFrameReporter::~FencedFrameReporter() = default;
 
 void FencedFrameReporter::OnUrlMappingReady(
     blink::FencedFrame::ReportingDestination reporting_destination,
@@ -479,20 +474,6 @@ bool FencedFrameReporter::SendReportInternal(
           },
           event_variant, std::move(simple_url_loader),
           initiator_frame_tree_node_id, devtools_request_id));
-
-  // The associated histograms will be sent out in the FencedFrameReporter
-  // destructor.
-  std::visit(
-      [&](const auto& event) {
-        using Event = std::decay_t<decltype(event)>;
-        if constexpr (std::is_same_v<Event, DestinationEnumEvent> ||
-                      std::is_same_v<Event, DestinationURLEvent>) {
-          if (!event.cross_origin_exposed) {
-            beacons_sent_same_origin_++;
-          }
-        }
-      },
-      event_variant);
 
   return true;
 }

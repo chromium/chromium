@@ -48,9 +48,6 @@ std::string PrivacySandboxAdsPageLoadMetricsObserver::GetHistogramName(
     PrivacySandboxAdsApi api) {
   const char* suffix;
   switch (api) {
-    case PrivacySandboxAdsApi::kFencedFrames:
-      suffix = "FencedFrames";
-      break;
     case PrivacySandboxAdsApi::kProtectedAudienceRunAdAuction:
       suffix = "ProtectedAudienceRunAdAuction";
       break;
@@ -128,9 +125,6 @@ void PrivacySandboxAdsPageLoadMetricsObserver::OnFeaturesUsageObserved(
 
     std::optional<PrivacySandboxAdsApi> api;
     switch (static_cast<WebFeature>(feature.value())) {
-      case WebFeature::kHTMLFencedFrameElement:
-        api = PrivacySandboxAdsApi::kFencedFrames;
-        break;
       case WebFeature::kV8Navigator_RunAdAuction_Method:
         api = PrivacySandboxAdsApi::kProtectedAudienceRunAdAuction;
         break;

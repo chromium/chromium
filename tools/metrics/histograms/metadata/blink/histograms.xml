@@ -2541,46 +2541,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Blink.FencedFrame.CreationOrNavigationOutcome"
-    enum="FencedFrameCreationOutcome" expires_after="2027-05-02">
-  <owner>shivanisha@chromium.org</owner>
-  <owner>dom@chromium.org</owner>
-  <owner>averge@chromium.org</owner>
-  <summary>
-    Records creation and navigation outcomes for a fenced frame. This is written
-    either when a fenced frame navigates successfully, or when some issue causes
-    either the creation or navigation of a fenced frame to stop.
-  </summary>
-</histogram>
-
-<histogram name="Blink.FencedFrame.FailedSandboxLoadInTopLevelFrame"
-    enum="BooleanYesNo" expires_after="2026-08-04">
-  <owner>shivanisha@chromium.org</owner>
-  <owner>dom@chromium.org</owner>
-  <owner>lbrady@google.com</owner>
-  <summary>
-    If a fenced frame failed to load due to incorrectly set sandbox flags,
-    records whether or not the fenced frame was attempting to be created in a
-    top-level frame. This is written whenever a fenced frame creation fails due
-    to sandbox flags not being permissive enough.
-  </summary>
-</histogram>
-
-<histogram name="Blink.FencedFrame.MandatoryUnsandboxedFlagsSandboxed"
-    enum="WebSandboxFlags" expires_after="2026-08-04">
-  <owner>shivanisha@chromium.org</owner>
-  <owner>dom@chromium.org</owner>
-  <owner>lbrady@google.com</owner>
-  <summary>
-    If a fenced frame failed to load due to incorrectly set sandbox flags,
-    records which sandbox flags that should be unsandboxed ended up being
-    sandboxed, causing the load to fail. This is written whenever a fenced frame
-    creation fails due to sandbox flags not being permissive enough. If multiple
-    sandbox flags are incorrectly set, it will log every sandbox flag that was
-    not set correctly for each failed load.
-  </summary>
-</histogram>
-
 <histogram name="Blink.Fetch.AbortedReason" enum="FetchAbortedReason"
     expires_after="2027-09-15">
   <owner>sisidovski@chromium.org</owner>

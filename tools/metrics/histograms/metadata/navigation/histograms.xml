@@ -822,18 +822,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Navigation.BrowserMappedUrnUuidInIframeOrFencedFrame"
-    enum="NavigationBrowserMappedUrnUuidInIframeOrFencedFrame"
-    expires_after="2026-07-11">
-  <owner>xiaochenzh@chromium.org</owner>
-  <owner>shivanisha@chromium.org</owner>
-  <summary>
-    For navigation requests with browser-mapped urn:uuid, record whether it is
-    rendered in a fenced frame or iframe. Recorded when navigation requests
-    begin (i.e. during NavigationRequest::BeginNavigation()).
-  </summary>
-</histogram>
-
 <histogram
     name="Navigation.CommitNavigationWithParams.Time.IsStandardLoadType.IsHTTPOrHTTPS"
     units="microseconds" expires_after="2028-01-20">
@@ -1188,20 +1176,6 @@ chromium-metrics-reviews@google.com.
     received by Viz before the surface used for the document gets embedded by
     the browser process. Logged after the first contentful frame has been
     displayed on screen.
-  </summary>
-</histogram>
-
-<histogram name="Navigation.FencedFrameBeaconReportingCountSameOrigin"
-    units="beacons" expires_after="2026-06-30">
-  <owner>xiaochenzh@chromium.org</owner>
-  <owner>shivanisha@chromium.org</owner>
-  <owner>chrome-fenced-frames-core@google.com</owner>
-  <summary>
-    Records how many beacons were sent through window.fence.reportEvent() from a
-    document that is same-origin to the mapped URL of the FencedFrameConfig
-    during the lifetime of the FencedFrameConfig object. This is recorded when
-    the FencedFrameConfig object is destroyed and is recorded once per
-    FencedFrameConfig instance.
   </summary>
 </histogram>
 

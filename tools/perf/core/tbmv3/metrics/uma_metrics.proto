@@ -155,9 +155,9 @@ message UMAMetrics {
         [(unit) = "count_smallerIsBetter"];
     repeated int64 clients_ads_resources_bytes_ads2 = 7
         [(unit) = "sizeInBytes_smallerIsBetter"];
-    repeated int64
-        clients_fenced_frames_paint_timing_navigation_to_first_contentful_paint =
-            8 [(unit) = "ms_smallerIsBetter"];
+    // Deprecated
+    // clients_fenced_frames_paint_timing_navigation_to_first_contentful_paint.
+    reserved 8;
     repeated int64
         clients_third_party_frames_navigation_to_first_contentful_paint3 = 9
         [(unit) = "ms_smallerIsBetter"];

@@ -25,11 +25,10 @@ class PrivacySandboxAdsPageLoadMetricsObserver
   friend class page_load_metrics::PrivacySandboxAdsPageLoadMetricsObserverTest;
 
   enum class PrivacySandboxAdsApi {
-    kFencedFrames,
     kProtectedAudienceRunAdAuction,
     kProtectedAudienceJoinAdInterestGroup,
 
-    kMinValue = kFencedFrames,
+    kMinValue = kProtectedAudienceRunAdAuction,
     kMaxValue = kProtectedAudienceJoinAdInterestGroup,
   };
 

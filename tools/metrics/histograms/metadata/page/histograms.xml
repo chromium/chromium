@@ -781,10 +781,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//tools/metrics/histograms/metadata/navigation/histograms.xml:PagePreloadingTriggerType) -->
 
-<variants name="PrivacySandboxAdsApi">
-  <variant name="FencedFrames"/>
-</variants>
-
 <!-- LINT.IfChange(RequestDestination) -->
 
 <variants name="RequestDestination">
@@ -1990,107 +1986,6 @@ chromium-metrics-reviews@google.com.
     PageLoadMetrics from a page that received preload Link headers via Early
     Hints responses. Recorded only for main frames. Includes samples from
     prerendered pages. {PageLoadClientsEarlyHintsTimingMetric}
-  </summary>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.FencedFrames.InteractiveTiming.FirstInputDelay4"
-    units="ms" expires_after="2026-10-08">
-  <owner>lbrady@google.com</owner>
-  <owner>shivanisha@chromium.org</owner>
-  <owner>dom@chromium.org</owner>
-  <summary>
-    Measures First Input Delay, the duration between the hardware timestamp and
-    the start of event processing on the main thread for the first meaningful
-    input per navigation. Recorded on first FencedFrames' page interaction. See
-    https://goo.gl/tr1oTZ for a detailed explanation. Excludes scrolls.
-  </summary>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.FencedFrames.LayoutInstability.CumulativeShiftScore"
-    units="scorex10" expires_after="2026-10-08">
-  <owner>shivanisha@chromium.org</owner>
-  <owner>mparch-dev@chromium.org</owner>
-  <summary>
-    Measures the cumulative layout shift score (bit.ly/lsm-explainer) that has
-    occurred on the FencedFrames page (including all subframes). Higher values
-    correspond to greater instability, which is bad. Recorded at the end of the
-    page lifetime, such as when the page is being navigated away from or when a
-    tab is being closed. On Android it's done when the browser is backgrounded.
-  </summary>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.FencedFrames.LayoutInstability.CumulativeShiftScore.MainFrame"
-    units="scorex10" expires_after="2026-10-08">
-  <owner>lbrady@google.com</owner>
-  <owner>shivanisha@chromium.org</owner>
-  <owner>dom@chromium.org</owner>
-  <summary>
-    Measures the cumulative layout shift score (bit.ly/lsm-explainer) that has
-    occurred in the FencedFrames page's main frame. Recorded at the end of the
-    page lifetime, such as when the page is being navigated away from or when a
-    tab is being closed. On Android, it's done when the browser is backgrounded.
-  </summary>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.FencedFrames.PaintTiming.NavigationToFirstContentfulPaint"
-    units="ms" expires_after="2026-10-08">
-  <owner>shivanisha@chromium.org</owner>
-  <owner>mparch-dev@chromium.org</owner>
-  <summary>
-    The time from navigation start to first &quot;contentful&quot; paint. This
-    metric does not include all FencedFrames' page loads. Recorded iff the page
-    loads and the event happens in the foreground.
-  </summary>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.FencedFrames.PaintTiming.NavigationToFirstImagePaint"
-    units="ms" expires_after="2026-10-08">
-  <owner>lbrady@google.com</owner>
-  <owner>shivanisha@chromium.org</owner>
-  <owner>dom@chromium.org</owner>
-  <summary>
-    Measures the time from navigation timing's navigation start to the time the
-    first image is painted, for FencedFrames' main frame documents. For images
-    that render progressively, this is recorded as soon as any image pixels have
-    been drawn iff the page loads and the event happens in the foreground.
-  </summary>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.FencedFrames.PaintTiming.NavigationToFirstPaint"
-    units="ms" expires_after="2026-10-08">
-  <owner>shivanisha@chromium.org</owner>
-  <owner>mparch-dev@chromium.org</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Measures the time from navigation timing's navigation start to the time the
-    first paint is performed, for FencedFrames' main frame documents. Recorded
-    iff the page loads and the event happens in the foreground.
-  </summary>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.FencedFrames.PaintTiming.NavigationToLargestContentfulPaint2"
-    units="ms" expires_after="2026-10-08">
-  <owner>shivanisha@chromium.org</owner>
-  <owner>mparch-dev@chromium.org</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Measures the time from navigation timing's navigation start to the time the
-    largest content (text or image) is first painted, across all frames under
-    the FencedFrames root. Excludes any content painted after user input.
-    Includes content that has been removed from the page. See web.dev/lcp for
-    more details.
-
-    The value is recorded at the end of each page load or the latest time when
-    we can reliably record: when the page is navigated away, the browser is
-    closed, or on Android when the browser is backgrounded, iff the page loads
-    and the event happens in the foreground.
   </summary>
 </histogram>
 
@@ -4425,54 +4320,6 @@ chromium-metrics-reviews@google.com.
     PageLoad.PaintTiming.NavigationToLargestContentfulPaint2.
   </summary>
   <token key="PreloadingTriggerType" variants="PagePreloadingTriggerType"/>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.PrivacySandboxAds.InteractiveTiming.FirstInputDelay4.{PrivacySandboxAdsApi}"
-    units="ms" expires_after="2026-06-28">
-  <owner>linnan@chromium.org</owner>
-  <owner>measurement-api-dev+metrics@google.com</owner>
-  <summary>
-    PageLoad.InteractiveTiming.FirstInputDelay4, but recorded iff
-    {PrivacySandboxAdsApi} was used in the page.
-  </summary>
-  <token key="PrivacySandboxAdsApi" variants="PrivacySandboxAdsApi"/>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.PrivacySandboxAds.LayoutInstability.MaxCumulativeShiftScore.SessionWindow.Gap1000ms.Max5000ms2.{PrivacySandboxAdsApi}"
-    units="ms" expires_after="2025-12-02">
-  <owner>linnan@chromium.org</owner>
-  <owner>measurement-api-dev+metrics@google.com</owner>
-  <summary>
-    PageLoad.LayoutInstability.MaxCumulativeShiftScore.SessionWindow.Gap1000ms.Max5000ms2,
-    but recorded iff {PrivacySandboxAdsApi} was used in the page.
-  </summary>
-  <token key="PrivacySandboxAdsApi" variants="PrivacySandboxAdsApi"/>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.PrivacySandboxAds.PaintTiming.NavigationToFirstContentfulPaint.{PrivacySandboxAdsApi}"
-    units="ms" expires_after="2026-02-04">
-  <owner>linnan@chromium.org</owner>
-  <owner>measurement-api-dev+metrics@google.com</owner>
-  <summary>
-    PageLoad.PaintTiming.NavigationToFirstContentfulPaint, but recorded iff
-    {PrivacySandboxAdsApi} was used in the page.
-  </summary>
-  <token key="PrivacySandboxAdsApi" variants="PrivacySandboxAdsApi"/>
-</histogram>
-
-<histogram
-    name="PageLoad.Clients.PrivacySandboxAds.PaintTiming.NavigationToLargestContentfulPaint2.{PrivacySandboxAdsApi}"
-    units="ms" expires_after="2026-02-22">
-  <owner>linnan@chromium.org</owner>
-  <owner>measurement-api-dev+metrics@google.com</owner>
-  <summary>
-    PageLoad.PaintTiming.NavigationToLargestContentfulPaint2, but recorded iff
-    {PrivacySandboxAdsApi} was used in the page.
-  </summary>
-  <token key="PrivacySandboxAdsApi" variants="PrivacySandboxAdsApi"/>
 </histogram>
 
 <histogram

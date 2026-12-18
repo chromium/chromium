@@ -7,11 +7,9 @@
 #include <cstring>
 #include <string_view>
 
-#include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
 #include "base/uuid.h"
 #include "net/base/url_util.h"
-#include "third_party/blink/public/common/frame/fenced_frame_sandbox_flags.h"
 #include "url/gurl.h"
 
 namespace {
@@ -43,30 +41,6 @@ bool IsValidUrnUuidURL(const GURL& url) {
          base::Uuid::ParseCaseInsensitive(
              std::string_view(spec).substr(std::strlen(kUrnUuidPrefix)))
              .is_valid();
-}
-
-void RecordFencedFrameCreationOutcome(
-    const FencedFrameCreationOutcome outcome) {
-  base::UmaHistogramEnumeration(
-      kFencedFrameCreationOrNavigationOutcomeHistogram, outcome);
-}
-
-void RecordFencedFrameUnsandboxedFlags(network::mojom::WebSandboxFlags flags) {
-  using WebSandboxFlags = network::mojom::WebSandboxFlags;
-  for (int32_t i = 1; i <= static_cast<int32_t>(WebSandboxFlags::kMaxValue);
-       i = i << 1) {
-    WebSandboxFlags current_mask = static_cast<WebSandboxFlags>(i);
-    if ((flags & kFencedFrameMandatoryUnsandboxedFlags & current_mask) !=
-        WebSandboxFlags::kNone) {
-      base::UmaHistogramSparse(kFencedFrameMandatoryUnsandboxedFlagsSandboxed,
-                               i);
-    }
-  }
-}
-
-void RecordFencedFrameFailedSandboxLoadInTopLevelFrame(bool is_main_frame) {
-  base::UmaHistogramBoolean(kFencedFrameFailedSandboxLoadInTopLevelFrame,
-                            is_main_frame);
 }
 
 }  // namespace blink
