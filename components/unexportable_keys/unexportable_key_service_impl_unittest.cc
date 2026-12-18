@@ -172,6 +172,7 @@ TEST_F(UnexportableKeyServiceImplTest, IsUnexportableKeyProviderSupported) {
   base::test::TestFuture<ServiceErrorOr<UnexportableSigningKeyId>> future;
   service().GenerateSigningKeySlowlyAsync(kAcceptableAlgorithms, kTaskPriority,
                                           future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kNoKeyProvider));
 }
 
@@ -185,6 +186,7 @@ TEST_F(UnexportableKeyServiceImplTest,
   // error.
   base::test::TestFuture<ServiceErrorOr<size_t>> future;
   service().DeleteAllKeysSlowlyAsync(future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kOperationNotSupported));
 
   SwitchToMockKeyProvider();

@@ -203,6 +203,7 @@ TEST_P(UnexportableKeyTaskManagerTest, GenerateKeyAsyncFailureNoKeyProvider) {
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       supported_algorithm, BackgroundTaskPriority::kBestEffort,
       future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kNoKeyProvider));
@@ -306,6 +307,7 @@ TEST_P(UnexportableKeyTaskManagerTest,
   task_manager().FromWrappedSigningKeySlowlyAsync(
       GetParam().origin, crypto::UnexportableKeyProvider::Config(), wrapped_key,
       BackgroundTaskPriority::kBestEffort, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kNoKeyProvider));
@@ -364,6 +366,7 @@ TEST_P(UnexportableKeyTaskManagerTest, SignAsyncNullKey) {
   task_manager().SignSlowlyAsync(
       BackgroundTaskType::kSign, GetParam().origin, nullptr, data,
       BackgroundTaskPriority::kBestEffort, sign_future.GetCallback());
+  EXPECT_FALSE(sign_future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(sign_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
@@ -426,6 +429,7 @@ TEST_P(UnexportableKeyTaskManagerTest, SignWithAttestationKeyAsyncNullKey) {
   task_manager().SignSlowlyAsync(
       BackgroundTaskType::kSignWithAttestationKey, GetParam().origin, nullptr,
       data, BackgroundTaskPriority::kBestEffort, sign_future.GetCallback());
+  EXPECT_FALSE(sign_future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(sign_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
@@ -698,6 +702,7 @@ TEST_P(UnexportableKeyTaskManagerTest, DeleteKeysAsyncFailureNoKeyProvider) {
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       {MakeRefCountedKey({1, 2, 3})}, BackgroundTaskPriority::kBestEffort,
       delete_keys_future.GetCallback());
+  EXPECT_FALSE(delete_keys_future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(delete_keys_future.Get(), ErrorIs(ServiceError::kNoKeyProvider));
@@ -721,6 +726,7 @@ TEST_P(UnexportableKeyTaskManagerTest,
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       {MakeRefCountedKey({1, 2, 3})}, BackgroundTaskPriority::kBestEffort,
       delete_keys_future.GetCallback());
+  EXPECT_FALSE(delete_keys_future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(delete_keys_future.Get(),
@@ -787,6 +793,7 @@ TEST_P(UnexportableKeyTaskManagerTest, DeleteAllKeysAsyncFailureNoKeyProvider) {
   task_manager().DeleteAllKeysSlowlyAsync(
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       BackgroundTaskPriority::kBestEffort, delete_all_future.GetCallback());
+  EXPECT_FALSE(delete_all_future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(delete_all_future.Get(), ErrorIs(ServiceError::kNoKeyProvider));
@@ -810,6 +817,7 @@ TEST_P(UnexportableKeyTaskManagerTest,
   task_manager().DeleteAllKeysSlowlyAsync(
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       BackgroundTaskPriority::kBestEffort, delete_all_future.GetCallback());
+  EXPECT_FALSE(delete_all_future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(delete_all_future.Get(),
@@ -836,6 +844,7 @@ TEST_P(UnexportableKeyTaskManagerTest,
   task_manager().GetAllKeysForGarbageCollectionSlowlyAsync(
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       BackgroundTaskPriority::kBestEffort, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   RunBackgroundTasks();
 
   ASSERT_OK_AND_ASSIGN(auto keys, future.Get());
@@ -864,6 +873,7 @@ TEST_P(UnexportableKeyTaskManagerTest,
   task_manager().GetAllKeysForGarbageCollectionSlowlyAsync(
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       BackgroundTaskPriority::kBestEffort, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   RunBackgroundTasks();
 
   ASSERT_OK_AND_ASSIGN(auto keys, future.Get());
@@ -883,6 +893,7 @@ TEST_P(UnexportableKeyTaskManagerTest,
   task_manager().GetAllKeysForGarbageCollectionSlowlyAsync(
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       BackgroundTaskPriority::kBestEffort, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kCryptoApiFailed));
@@ -905,6 +916,7 @@ TEST_P(UnexportableKeyTaskManagerTest,
   task_manager().GetAllKeysForGarbageCollectionSlowlyAsync(
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       BackgroundTaskPriority::kBestEffort, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kNoKeyProvider));
@@ -929,6 +941,7 @@ TEST_P(UnexportableKeyTaskManagerTest,
   task_manager().GetAllKeysForGarbageCollectionSlowlyAsync(
       GetParam().origin, crypto::UnexportableKeyProvider::Config(),
       BackgroundTaskPriority::kBestEffort, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
   RunBackgroundTasks();
 
   EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kOperationNotSupported));
@@ -992,6 +1005,31 @@ TEST_P(UnexportableKeyTaskManagerTest,
               ElementsAre(base::Bucket(0, 1)));
 }
 
+TEST_P(UnexportableKeyTaskManagerTest,
+       GenerateAttestationKeyAsyncFailureNoKeyProvider) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<
+      ServiceErrorOr<scoped_refptr<RefCountedUnexportableAttestationKey>>>
+      future;
+  auto supported_algorithm = {crypto::sign::ECDSA_SHA256};
+
+  DisableKeyProvider();
+  task_manager().GenerateAttestationKeySlowlyAsync(
+      GetParam().origin, crypto::UnexportableKeyProvider::Config(),
+      supported_algorithm, BackgroundTaskPriority::kBestEffort,
+      future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  RunBackgroundTasks();
+
+  EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kNoKeyProvider));
+  VerifyResultHistograms(histogram_tester, kGenerateAttestationKeyTaskType,
+                         ServiceError::kNoKeyProvider);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  absl::StrFormat(kTaskRetriesFailureHistogramNameFormat,
+                                  kGenerateAttestationKeyTaskType)),
+              ElementsAre(base::Bucket(0, 1)));
+}
+
 TEST_P(UnexportableKeyTaskManagerTest, FromWrappedAttestationKeyAsync) {
   crypto::ScopedMockUnexportableKeyProvider& scoped_provider =
       SwitchToMockKeyProvider();
@@ -1036,6 +1074,30 @@ TEST_P(UnexportableKeyTaskManagerTest, FromWrappedAttestationKeyAsync) {
               ElementsAre(base::Bucket(0, 1)));
 }
 
+TEST_P(UnexportableKeyTaskManagerTest,
+       FromWrappedAttestationKeyAsyncFailureNoKeyProvider) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<
+      ServiceErrorOr<scoped_refptr<RefCountedUnexportableAttestationKey>>>
+      future;
+
+  DisableKeyProvider();
+  task_manager().FromWrappedAttestationKeySlowlyAsync(
+      GetParam().origin, crypto::UnexportableKeyProvider::Config(),
+      std::vector<uint8_t>{1, 2, 3}, BackgroundTaskPriority::kBestEffort,
+      future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  RunBackgroundTasks();
+
+  EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kNoKeyProvider));
+  VerifyResultHistograms(histogram_tester, kFromWrappedAttestationKeyTaskType,
+                         ServiceError::kNoKeyProvider);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  absl::StrFormat(kTaskRetriesFailureHistogramNameFormat,
+                                  kFromWrappedAttestationKeyTaskType)),
+              ElementsAre(base::Bucket(0, 1)));
+}
+
 TEST_P(UnexportableKeyTaskManagerTest, CertifyAsync) {
   auto mock_signing_key =
       std::make_unique<crypto::MockUnexportableSigningKey>();
@@ -1076,6 +1138,26 @@ TEST_P(UnexportableKeyTaskManagerTest, CertifyAsync) {
                          kNoServiceErrorForMetrics);
   EXPECT_THAT(histogram_tester.GetAllSamples(absl::StrFormat(
                   kTaskRetriesSuccessHistogramNameFormat, kCertifyTaskType)),
+              ElementsAre(base::Bucket(0, 1)));
+}
+
+TEST_P(UnexportableKeyTaskManagerTest, CertifyAsyncNullKey) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<ServiceErrorOr<crypto::AttestationStatement>>
+      certify_future;
+  std::vector<uint8_t> challenge = {1, 2, 3, 4};
+
+  task_manager().CertifySlowlyAsync(
+      GetParam().origin, nullptr, nullptr, challenge,
+      BackgroundTaskPriority::kBestEffort, certify_future.GetCallback());
+  EXPECT_FALSE(certify_future.IsReady());
+  RunBackgroundTasks();
+
+  EXPECT_THAT(certify_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
+  VerifyResultHistograms(histogram_tester, kCertifyTaskType,
+                         ServiceError::kKeyNotFound);
+  EXPECT_THAT(histogram_tester.GetAllSamples(absl::StrFormat(
+                  kTaskRetriesFailureHistogramNameFormat, kCertifyTaskType)),
               ElementsAre(base::Bucket(0, 1)));
 }
 

@@ -6,15 +6,18 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner_thread_mode.h"
 #include "base/task/task_traits.h"
 #include "base/types/expected.h"
@@ -76,6 +79,20 @@ CreateMetricsCallback(BackgroundTaskType task_type,
                         task_origin);
 }
 
+// Records early-failure metrics inline and posts `error` to `callback` on the
+// calling sequence so `*Async()` methods never re-enter callers synchronously.
+template <class CallbackReturnType>
+void PostImmediateError(
+    base::OnceCallback<void(ServiceErrorOr<CallbackReturnType>)> callback,
+    base::OnceCallback<void(const ServiceErrorOr<CallbackReturnType>&, size_t)>
+        metrics_callback,
+    ServiceError error,
+    const base::Location& location = FROM_HERE) {
+  std::move(metrics_callback).Run(base::unexpected(error), /*retry_count=*/0);
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      location, base::BindOnce(std::move(callback), base::unexpected(error)));
+}
+
 }  // namespace
 
 UnexportableKeyTaskManager::UnexportableKeyTaskManager() = default;
@@ -110,19 +127,14 @@ void UnexportableKeyTaskManager::GetAllKeysForGarbageCollectionSlowlyAsync(
       GetUnexportableKeyProvider(std::move(config));
 
   if (!key_provider) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kNoKeyProvider),
-             /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kNoKeyProvider));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kNoKeyProvider);
     return;
   }
 
   if (!key_provider->AsStatefulUnexportableKeyProvider()) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kOperationNotSupported),
-             /*retry_count=*/0);
-    std::move(callback).Run(
-        base::unexpected(ServiceError::kOperationNotSupported));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kOperationNotSupported);
     return;
   }
 
@@ -148,9 +160,8 @@ void UnexportableKeyTaskManager::GenerateSigningKeySlowlyAsync(
       GetUnexportableKeyProvider(std::move(config));
 
   if (!key_provider) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kNoKeyProvider), /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kNoKeyProvider));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kNoKeyProvider);
     return;
   }
 
@@ -176,9 +187,8 @@ void UnexportableKeyTaskManager::FromWrappedSigningKeySlowlyAsync(
       GetUnexportableKeyProvider(std::move(config));
 
   if (!key_provider) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kNoKeyProvider), /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kNoKeyProvider));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kNoKeyProvider);
     return;
   }
 
@@ -202,9 +212,8 @@ void UnexportableKeyTaskManager::SignSlowlyAsync(
 
   // TODO(alexilin): convert this to a CHECK().
   if (!signing_key) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kKeyNotFound), /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kKeyNotFound);
     return;
   }
 
@@ -229,18 +238,14 @@ void UnexportableKeyTaskManager::DeleteKeysSlowlyAsync(
       GetUnexportableKeyProvider(std::move(config));
 
   if (!key_provider) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kNoKeyProvider), /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kNoKeyProvider));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kNoKeyProvider);
     return;
   }
 
   if (!key_provider->AsStatefulUnexportableKeyProvider()) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kOperationNotSupported),
-             /*retry_count=*/0);
-    std::move(callback).Run(
-        base::unexpected(ServiceError::kOperationNotSupported));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kOperationNotSupported);
     return;
   }
 
@@ -262,18 +267,14 @@ void UnexportableKeyTaskManager::DeleteAllKeysSlowlyAsync(
       GetUnexportableKeyProvider(std::move(config));
 
   if (!key_provider) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kNoKeyProvider), /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kNoKeyProvider));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kNoKeyProvider);
     return;
   }
 
   if (!key_provider->AsStatefulUnexportableKeyProvider()) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kOperationNotSupported),
-             /*retry_count=*/0);
-    std::move(callback).Run(
-        base::unexpected(ServiceError::kOperationNotSupported));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kOperationNotSupported);
     return;
   }
 
@@ -299,9 +300,8 @@ void UnexportableKeyTaskManager::GenerateAttestationKeySlowlyAsync(
       GetUnexportableKeyProvider(std::move(config));
 
   if (!key_provider) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kNoKeyProvider), /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kNoKeyProvider));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kNoKeyProvider);
     return;
   }
 
@@ -327,9 +327,8 @@ void UnexportableKeyTaskManager::FromWrappedAttestationKeySlowlyAsync(
       GetUnexportableKeyProvider(std::move(config));
 
   if (!key_provider) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kNoKeyProvider), /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kNoKeyProvider));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kNoKeyProvider);
     return;
   }
 
@@ -351,9 +350,8 @@ void UnexportableKeyTaskManager::CertifySlowlyAsync(
       BackgroundTaskType::kCertify, origin);
 
   if (!attestation_key || !signing_key) {
-    std::move(metrics_callback)
-        .Run(base::unexpected(ServiceError::kKeyNotFound), /*retry_count=*/0);
-    std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+    PostImmediateError(std::move(callback), std::move(metrics_callback),
+                       ServiceError::kKeyNotFound);
     return;
   }
 

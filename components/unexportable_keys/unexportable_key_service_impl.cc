@@ -574,8 +574,7 @@ class UnexportableKeyServiceImpl::SpareKeyPool {
 
   // Preemptively schedules background tasks to generate new spare keys until
   // the pool capacity is reached. Measures existing and pending requests to
-  // avoid over-allocation. Calculates the target number of tasks upfront to
-  // prevent an infinite loop if the key provider fails synchronously.
+  // avoid over-allocation.
   void ReplenishSpareKeyPoolAsync(
       base::span<const crypto::sign::SignatureKind> acceptable_algorithms) {
     if (!inflight_spare_key_pool_requests_.has_value()) {
@@ -588,13 +587,6 @@ class UnexportableKeyServiceImpl::SpareKeyPool {
       return;
     }
 
-    // We must calculate the number of tasks to launch upfront instead of using
-    // a `while (current_pool_size + inflight_spare_key_pool_requests_->size() <
-    // capacity)` loop. If the key provider fails synchronously (e.g., due to an
-    // unsupported algorithm), key generation may invoke its callback
-    // synchronously. This immediately erases the request from
-    // `inflight_spare_key_pool_requests_`. A `while` loop would then evaluate
-    // to true forever, triggering an infinite thread lock.
     for (size_t i = 0; i < kSpareKeyPoolCapacity - total_allocated; ++i) {
       auto [it, inserted] = inflight_spare_key_pool_requests_->insert(
           std::make_unique<SpareKeyPoolRequest<KeyType>>());

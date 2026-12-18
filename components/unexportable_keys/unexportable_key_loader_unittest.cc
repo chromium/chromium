@@ -182,6 +182,12 @@ TEST_F(UnexportableKeyLoaderTest, CreateWithNewKeyFailure) {
   auto key_loader = UnexportableKeyLoader::CreateWithNewKey(
       service(), kAcceptableAlgorithms, kTaskPriority);
   EXPECT_EQ(key_loader->GetStateForTesting(),
+            UnexportableKeyLoader::State::kLoading);
+  EXPECT_THAT(key_loader->GetKeyIdOrError(),
+              ErrorIs(ServiceError::kKeyNotReady));
+
+  RunBackgroundTasks();
+  EXPECT_EQ(key_loader->GetStateForTesting(),
             UnexportableKeyLoader::State::kReady);
   EXPECT_THAT(key_loader->GetKeyIdOrError(),
               ErrorIs(ServiceError::kNoKeyProvider));

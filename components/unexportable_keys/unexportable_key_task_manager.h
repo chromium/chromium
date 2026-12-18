@@ -35,6 +35,10 @@ namespace unexportable_keys {
 // These tasks may take up to several seconds to execute so they never should be
 // run on the main thread.
 //
+// All `...Async()` methods always invoke their `callback` asynchronously on the
+// calling sequence (never synchronously before returning), including on early
+// validation errors.
+//
 // `UnexportableKeyTaskManager` reserves the right to deduplicate calls to
 // `SignSlowlyAsync()` and cache recent results of this operation in order to
 // reduce the number of operations scheduled on hardware.
