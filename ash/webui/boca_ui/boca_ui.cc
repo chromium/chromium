@@ -115,6 +115,8 @@ void PopulateLoadTimeData(
   source->AddString("geminiUrl", features::kBocaGeminiUrl.Get());
   source->AddString("geminiGuidedLearningUrl",
                     features::kBocaGeminiGuidedLearningUrl.Get());
+  source->AddBoolean("useMojomForTabsAndWindows",
+                     features::IsBocaUseMojomForTabsAndWindowsEnabled());
 }
 
 }  // namespace

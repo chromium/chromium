@@ -266,6 +266,9 @@ BASE_FEATURE(kBocaScreenSharingTeacher, base::FEATURE_ENABLED_BY_DEFAULT);
 // Enables or disables sharing student's screen in the Boca app.
 BASE_FEATURE(kBocaScreenSharingStudent, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Enables using Boca mojom APIs instead of chrome.tabs and chrome.windows
+// extension APIs in the Boca student UI.
+BASE_FEATURE(kBocaUseMojomForTabsAndWindows, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enables Camera Cloud Storage for saving photos and videos on Google Drive
 // or OneDrive, controlled by CameraSaveLocation policy.
@@ -1855,6 +1858,10 @@ bool IsBocaScreenSharingTeacherEnabled() {
 
 bool IsBocaScreenSharingStudentEnabled() {
   return base::FeatureList::IsEnabled(kBocaScreenSharingStudent);
+}
+
+bool IsBocaUseMojomForTabsAndWindowsEnabled() {
+  return base::FeatureList::IsEnabled(kBocaUseMojomForTabsAndWindows);
 }
 
 bool IsOnTaskStatusCheckEnabled() {
