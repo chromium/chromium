@@ -20,15 +20,31 @@ if ! snapctl is-connected browser-sandbox; then
   exit 1
 fi
 
-# Move an existing profile directory over to $SNAP_USER_COMMON, which is shared
-# across revisions of the snap. This addresses profile corruption when the snap
-# is refreshed while running, until a proper solution is implemented in snapd.
-# Ref: https://launchpad.net/bugs/1616650
-if [ ! -d "$SNAP_USER_COMMON/$CONFIG_DIR_NAME" ]; then
-  if [ -d "$SNAP_USER_DATA/.config/$CONFIG_DIR_NAME" ]; then
-    mv "$SNAP_USER_DATA/.config/$CONFIG_DIR_NAME" "$SNAP_USER_COMMON/"
+# Don't import a profile for invocations that print and exit or that use a
+# different user data directory.
+WANT_TEMP_PROFILE=0
+SKIP_PROFILE_IMPORT=0
+[ -n "${CHROME_USER_DATA_DIR:-}" ] && SKIP_PROFILE_IMPORT=1
+END_OF_FLAGS=0
+for arg in "$@"; do
+  shift
+  if [ "$END_OF_FLAGS" -eq 0 ]; then
+    case "$arg" in
+      --) END_OF_FLAGS=1 ;;
+      --temp-profile)
+        WANT_TEMP_PROFILE=1
+        SKIP_PROFILE_IMPORT=1
+        continue
+        ;;
+      # Chrome accepts both "--" and "-" switch prefixes.
+      --user-data-dir=*|-user-data-dir=*|-h|--help|-help|--version|-version|\
+      --product-version|-product-version|--credits|-credits)
+        SKIP_PROFILE_IMPORT=1
+        ;;
+    esac
   fi
-fi
+  set -- "$@" "$arg"
+done
 
 # Returns the highest Chrome version recorded across Last Version and every
 # profile's Preferences file in the host user data directory.
@@ -72,7 +88,22 @@ is_host_profile_locked() {
   [[ "$err" != *"No such process"* ]]
 }
 
+STAGE_DIR=""
+cleanup_import() {
+  if [ -n "$STAGE_DIR" ] && [ -e "$STAGE_DIR" ]; then
+    chmod -R u+w "$STAGE_DIR" 2>/dev/null || true
+    rm -rf "$STAGE_DIR"
+    STAGE_DIR=""
+  fi
+}
+
 import_host_profile() {
+  local target_dir="$SNAP_USER_COMMON/$CONFIG_DIR_NAME" stale
+  for stale in "$SNAP_USER_COMMON/.${CONFIG_DIR_NAME}.import.tmp."*; do
+    [ -d "$stale" ] || continue
+    chmod -R u+w "$stale" 2>/dev/null || true
+    rm -rf "$stale"
+  done
   [ -n "${SNAP_REAL_HOME:-}" ] && [ -n "${SNAP_VERSION:-}" ] || return 0
   local host_config="$SNAP_REAL_HOME/.config/$CONFIG_DIR_NAME"
   # A symlinked profile may point outside the paths that the plug grants
@@ -102,26 +133,66 @@ import_host_profile() {
     return 0
   fi
 
-  local size avail_blocks block_size avail_size ts1 ts2 elapsed
-  size=$(du -sb "$host_config" | cut -f 1)
-  avail_blocks=$(stat -f -c %a "$SNAP_USER_COMMON")
-  block_size=$(stat -f -c %s "$SNAP_USER_COMMON")
+  local size stat_out avail_blocks block_size avail_size headroom required_size
+  if ! size=$(du -s -B1 "$host_config/.") ||
+     ! stat_out=$(stat -f -c '%a %S' "$SNAP_USER_COMMON"); then
+    printf 'Not importing existing profile from %s: %s\n' \
+      "$host_config" "failed to check disk space" >&2
+    return 0
+  fi
+  size=${size%%[[:space:]]*}
+  read -r avail_blocks block_size <<< "$stat_out"
+  if [[ ! "$size" =~ ^[0-9]+$ ]] || [[ ! "$avail_blocks" =~ ^[0-9]+$ ]] ||
+     [[ ! "$block_size" =~ ^[0-9]+$ ]]; then
+    return 0
+  fi
   avail_size=$((avail_blocks * block_size))
-  if [ "$avail_size" -le "$size" ]; then
+  # Leave some free space after the copy: 10% of the profile size, clamped to
+  # 100 MiB..512 MiB.
+  local mib=$((1024 * 1024))
+  headroom=$((size / 10))
+  [ "$headroom" -lt $((100 * mib)) ] && headroom=$((100 * mib))
+  [ "$headroom" -gt $((512 * mib)) ] && headroom=$((512 * mib))
+  required_size=$((size + headroom))
+  if [ "$avail_size" -le "$required_size" ]; then
     printf 'Not importing existing profile from %s (version %s): %s\n' \
       "$host_config" "$version" "not enough space in $SNAP_USER_COMMON" >&2
     printf 'Required: %s bytes, available: %s bytes\n' \
-      "$size" "$avail_size" >&2
+      "$required_size" "$avail_size" >&2
     return 0
   fi
 
+  local stage_template="$SNAP_USER_COMMON/.${CONFIG_DIR_NAME}.import.tmp.XXXXXX"
+  if ! STAGE_DIR=$(mktemp -d "$stage_template"); then
+    printf 'Failed to create staging directory in %s\n' "$SNAP_USER_COMMON" >&2
+    return 0
+  fi
   printf 'Importing existing profile from %s (version %s)\n' \
     "$host_config" "$version" >&2
+  local ts1 ts2 elapsed
   ts1=$(date +%s.%3N)
-  cp -R "$host_config" "$SNAP_USER_COMMON/"
-  rm -f "$SNAP_USER_COMMON/$CONFIG_DIR_NAME/SingletonLock" \
-    "$SNAP_USER_COMMON/$CONFIG_DIR_NAME/SingletonSocket" \
-    "$SNAP_USER_COMMON/$CONFIG_DIR_NAME/SingletonCookie"
+  if ! cp -R -P --preserve=mode,timestamps "$host_config/." "$STAGE_DIR/"; then
+    cleanup_import
+    printf 'Failed to import existing profile from %s\n' "$host_config" >&2
+    return 0
+  fi
+  if is_host_profile_locked "$host_config"; then
+    cleanup_import
+    printf 'Not importing existing profile from %s (version %s): %s\n' \
+      "$host_config" "$version" "another instance started during import" >&2
+    printf 'To import it later, quit both browsers, remove %s and relaunch\n' \
+      "$target_dir" >&2
+    return 0
+  fi
+  chmod u+rwx "$STAGE_DIR" 2>/dev/null || true
+  rm -f "$STAGE_DIR/SingletonLock" "$STAGE_DIR/SingletonSocket" \
+    "$STAGE_DIR/SingletonCookie"
+  if ! mv -T "$STAGE_DIR" "$target_dir"; then
+    cleanup_import
+    printf 'Failed to finalize profile import into %s\n' "$target_dir" >&2
+    return 0
+  fi
+  STAGE_DIR=""
   ts2=$(date +%s.%3N)
   elapsed=$(printf '%s %s' "$ts1" "$ts2" | awk '{printf "%.3f",$2-$1}')
   printf 'Import done in %s s\n' "$elapsed" >&2
@@ -133,14 +204,29 @@ import_host_profile() {
   fi
 }
 
-# When running the snap for the first time, try and locate an existing profile
-# in $HOME/.config (e.g. from a deb or rpm installation), and import it if it
-# was created by an older or equal version (the profile data format is not
-# guaranteed to be forward-compatible). This requires the
-# @@snap_config_plug personal-files plug to be connected.
-if [ ! -d "$SNAP_USER_COMMON/$CONFIG_DIR_NAME" ] &&
-  snapctl is-connected @@snap_config_plug; then
-  import_host_profile
+# Move an existing profile from $SNAP_USER_DATA to $SNAP_USER_COMMON (shared
+# across revisions; https://launchpad.net/bugs/1616650), or on first run import
+# a compatible host profile from $HOME/.config via @@snap_config_plug.
+if [ "$SKIP_PROFILE_IMPORT" -eq 0 ] &&
+  [ ! -d "$SNAP_USER_COMMON/$CONFIG_DIR_NAME" ] &&
+  mkdir -p "$SNAP_USER_COMMON" 2>/dev/null; then
+  (
+    trap cleanup_import EXIT
+    trap 'cleanup_import; exit 130' INT
+    trap 'cleanup_import; exit 143' TERM
+    flock 9
+    if [ ! -d "$SNAP_USER_COMMON/$CONFIG_DIR_NAME" ]; then
+      if [ -d "$SNAP_USER_DATA/.config/$CONFIG_DIR_NAME" ]; then
+        mv -T "$SNAP_USER_DATA/.config/$CONFIG_DIR_NAME" \
+          "$SNAP_USER_COMMON/$CONFIG_DIR_NAME" || true
+      elif snapctl is-connected @@snap_config_plug; then
+        import_host_profile
+      fi
+    fi
+  ) 9>"$SNAP_USER_COMMON/.${CONFIG_DIR_NAME}.import.lock" || {
+    rc=$?
+    [ "$rc" -ge 128 ] && exit "$rc"
+  }
 fi
 
 # Specify that no encrypted password store (keyring) should be used when the
@@ -168,16 +254,6 @@ export CHROME_WRAPPER="/snap/bin/$SNAP_INSTANCE_NAME"
 # Use GTK3. Ref: https://launchpad.net/bugs/2106312
 # Ref: https://launchpad.net/bugs/2106342
 CHROME_FLAGS=(--gtk-version=3 "${PASSWORD_STORE_FLAGS[@]}")
-
-WANT_TEMP_PROFILE=0
-for arg in "$@"; do
-  shift
-  if [ "$arg" = "--temp-profile" ]; then
-    WANT_TEMP_PROFILE=1
-    continue
-  fi
-  set -- "$@" "$arg"
-done
 
 # Sanitize std{in,out,err} because they'll be shared with untrusted child
 # processes (http://crbug.com/40079595).

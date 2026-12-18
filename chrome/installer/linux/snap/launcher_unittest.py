@@ -5,6 +5,7 @@
 
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -209,6 +210,135 @@ class SnapLauncherTest(unittest.TestCase):
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.assertFalse(os.path.lexists(common / "google-chrome"))
                 self.assertIn("it is a symlink", res.stderr)
+
+    def test_skips_import_when_singleton_lock_appears_during_copy(self):
+        real_cp = shutil.which("cp")
+        self.assertIsNotNone(real_cp)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            env, host_cfg, common = self._make_env(root)
+            (host_cfg / "Default").mkdir(parents=True)
+            (host_cfg / "Last Version").write_text(
+                "150.0.0.0", encoding="utf-8"
+            )
+            write_script(
+                root / "bin/cp",
+                "#!/bin/sh\n"
+                f'ln -s "host-99999" "{host_cfg}/SingletonLock"\n'
+                f'exec "{real_cp}" "$@"\n',
+            )
+
+            res = self._run(env)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertFalse((common / "google-chrome").exists())
+            self.assertEqual(
+                list(common.glob(".google-chrome.import.tmp.*")), []
+            )
+            self.assertIn("started during import", res.stderr)
+
+    def test_disk_space_headroom_and_atomic_cleanup_on_copy_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            env, host_cfg, common = self._make_env(root)
+            (host_cfg / "Default").mkdir(parents=True)
+            (host_cfg / "Last Version").write_text(
+                "158.0.0.0", encoding="utf-8"
+            )
+            stale = common / ".google-chrome.import.tmp.stale1"
+            stale.mkdir()
+            (stale / "partial").write_text("x", encoding="utf-8")
+            write_script(root / "bin/stat", "#!/bin/sh\necho '12800 4096'\n")
+
+            res = self._run(env)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertFalse(stale.exists())
+            self.assertFalse((common / "google-chrome").exists())
+            self.assertIn("not enough space", res.stderr)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            env, host_cfg, common = self._make_env(root)
+            (host_cfg / "Default").mkdir(parents=True)
+            (host_cfg / "Last Version").write_text(
+                "158.0.0.0", encoding="utf-8"
+            )
+            write_script(
+                root / "bin/cp",
+                "#!/bin/sh\n"
+                'eval dst="\\$$#"\n'
+                'mkdir -p "$dst/ro" && printf x > "$dst/ro/f"\n'
+                'chmod 0444 "$dst/ro/f" && chmod 0555 "$dst/ro"\n'
+                "exit 1\n",
+            )
+
+            res = self._run(env)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertFalse((common / "google-chrome").exists())
+            self.assertEqual(
+                list(common.glob(".google-chrome.import.tmp.*")), []
+            )
+            self.assertIn("Failed to import", res.stderr)
+
+    def test_concurrent_launches_serialize_import(self):
+        real_cp = shutil.which("cp")
+        self.assertIsNotNone(real_cp)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            env, host_cfg, common = self._make_env(root)
+            (host_cfg / "Default").mkdir(parents=True)
+            (host_cfg / "Last Version").write_text(
+                "150.0.0.0", encoding="utf-8"
+            )
+            cp_log = root / "cp_calls.log"
+            write_script(
+                root / "bin/cp",
+                "#!/bin/sh\n"
+                f'echo copy >> "{cp_log}"\n'
+                "sleep 0.2\n"
+                f'exec "{real_cp}" "$@"\n',
+            )
+            p1 = subprocess.Popen(
+                [str(self.launcher)], env=env, stderr=subprocess.PIPE, text=True
+            )
+            p2 = subprocess.Popen(
+                [str(self.launcher)], env=env, stderr=subprocess.PIPE, text=True
+            )
+            _, err1 = p1.communicate(timeout=10)
+            _, err2 = p2.communicate(timeout=10)
+            self.assertEqual(p1.returncode, 0, err1)
+            self.assertEqual(p2.returncode, 0, err2)
+            self.assertTrue((common / "google-chrome/Last Version").is_file())
+            self.assertEqual(cp_log.read_text().splitlines(), ["copy"])
+
+    def test_special_flags_and_env_skip_import(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            env, host_cfg, common = self._make_env(root)
+            host_cfg.mkdir(parents=True)
+            (host_cfg / "Last Version").write_text(
+                "150.0.0.0", encoding="utf-8"
+            )
+
+            for flag in (
+                "--version",
+                "-version",
+                "--product-version",
+                "-h",
+                "--help",
+                "--credits",
+                "--user-data-dir=/tmp/custom",
+                "-user-data-dir=/tmp/custom",
+                "--temp-profile",
+            ):
+                res = self._run(env, flag)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(res.stderr, "")
+                self.assertFalse((common / "google-chrome").exists())
+
+            res = self._run(dict(env, CHROME_USER_DATA_DIR="/tmp/custom"))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stderr, "")
+            self.assertFalse((common / "google-chrome").exists())
 
 
 if __name__ == "__main__":
