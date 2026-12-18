@@ -354,14 +354,12 @@ void StructuredMetricsRecorder::AddMetricsToProto(
 void StructuredMetricsRecorder::HashUnhashedEventsAndPersist() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (IsInitialized()) {
-    LogNumEventsRecordedBeforeInit(unhashed_events_.size());
     while (!unhashed_events_.empty()) {
       OnEventRecord(unhashed_events_.front());
       unhashed_events_.pop_front();
     }
   }
   if (IsProfileInitialized()) {
-    LogNumEventsRecordedBeforeInit(unhashed_profile_events_.size());
     while (!unhashed_profile_events_.empty()) {
       OnEventRecord(unhashed_profile_events_.front());
       unhashed_profile_events_.pop_front();

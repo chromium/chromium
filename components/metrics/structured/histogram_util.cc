@@ -15,11 +15,6 @@ void LogNumEventsInUpload(const int num_events) {
                             num_events);
 }
 
-void LogNumEventsRecordedBeforeInit(int num_events) {
-  UMA_HISTOGRAM_COUNTS_100("UMA.StructuredMetrics.EventsRecordedBeforeInit",
-                           num_events);
-}
-
 void LogNumFilesPerExternalMetricsScan(int num_files) {
   base::UmaHistogramCounts1000(
       "UMA.StructuredMetrics.NumFilesPerExternalMetricsScan", num_files);

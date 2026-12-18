@@ -21,11 +21,6 @@ inline constexpr std::string_view kExternalMetricsDroppedHistogramPrefix =
 // ProvideCurrentSessionData.
 void LogNumEventsInUpload(int num_events);
 
-// Logs the number of events that were recorded before device and user
-// cryptographic keys have been loaded to hash events. These events will be kept
-// in memory.
-void LogNumEventsRecordedBeforeInit(int num_events);
-
 // Logs the number of files processed per external metrics scan.
 void LogNumFilesPerExternalMetricsScan(int num_files);
 
