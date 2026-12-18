@@ -4,8 +4,6 @@
 
 #include "extensions/browser/api/declarative_net_request/rule_counts.h"
 
-#include "base/check_op.h"
-
 namespace extensions::declarative_net_request {
 
 RuleCounts::RuleCounts() = default;
@@ -30,10 +28,6 @@ RuleCounts operator+(const RuleCounts& lhs, const RuleCounts& rhs) {
   return result += rhs;
 }
 
-bool operator==(const RuleCounts& lhs, const RuleCounts& rhs) {
-  return lhs.rule_count == rhs.rule_count &&
-         lhs.unsafe_rule_count == rhs.unsafe_rule_count &&
-         lhs.regex_rule_count == rhs.regex_rule_count;
-}
+bool operator==(const RuleCounts& lhs, const RuleCounts& rhs) = default;
 
 }  // namespace extensions::declarative_net_request

@@ -118,9 +118,7 @@ URLPatternSet::~URLPatternSet() = default;
 
 URLPatternSet& URLPatternSet::operator=(URLPatternSet&& rhs) = default;
 
-bool URLPatternSet::operator==(const URLPatternSet& other) const {
-  return patterns_ == other.patterns_;
-}
+bool URLPatternSet::operator==(const URLPatternSet& other) const = default;
 
 std::ostream& operator<<(std::ostream& out,
                          const URLPatternSet& url_pattern_set) {

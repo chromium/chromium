@@ -67,11 +67,6 @@ std::unique_ptr<StackFrame> StackFrame::CreateFromText(
                                       base::UTF8ToUTF16(function));
 }
 
-bool StackFrame::operator==(const StackFrame& rhs) const {
-  return line_number == rhs.line_number &&
-         column_number == rhs.column_number &&
-         source == rhs.source &&
-         function == rhs.function;
-}
+bool StackFrame::operator==(const StackFrame& rhs) const = default;
 
 }  // namespace extensions

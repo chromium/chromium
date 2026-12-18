@@ -54,13 +54,7 @@ class BaseSetOperators {
       return tmp;
     }
 
-    bool operator==(const const_iterator& rhs) const {
-      return it_ == rhs.it_;
-    }
-
-    bool operator!=(const const_iterator& rhs) const {
-      return it_ != rhs.it_;
-    }
+    bool operator==(const const_iterator& rhs) const = default;
 
     const ElementType* operator*() const {
       return it_->second.get();

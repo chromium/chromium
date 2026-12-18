@@ -29,11 +29,6 @@ CRXFileInfo::CRXFileInfo(const CRXFileInfo& other)
 
 CRXFileInfo::~CRXFileInfo() = default;
 
-bool CRXFileInfo::operator==(const CRXFileInfo& that) const {
-  return path == that.path && required_format == that.required_format &&
-         extension_id == that.extension_id &&
-         expected_hash == that.expected_hash &&
-         expected_version == that.expected_version;
-}
+bool CRXFileInfo::operator==(const CRXFileInfo& that) const = default;
 
 }  // namespace extensions

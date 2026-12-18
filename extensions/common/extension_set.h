@@ -54,12 +54,7 @@ class ExtensionSet {
     const scoped_refptr<const Extension>* operator->() const {
       return &it_->second;
     }
-    bool operator!=(const const_iterator& other) const {
-      return it_ != other.it_;
-    }
-    bool operator==(const const_iterator& other) const {
-      return it_ == other.it_;
-    }
+    bool operator==(const const_iterator& other) const = default;
 
    private:
     ExtensionMap::const_iterator it_;

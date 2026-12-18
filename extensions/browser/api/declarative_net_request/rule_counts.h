@@ -19,6 +19,8 @@ struct RuleCounts {
 
   RuleCounts& operator+=(const RuleCounts& that);
 
+  friend bool operator==(const RuleCounts& lhs, const RuleCounts& rhs);
+
   // Tracks the total rule count of a ruleset.
   size_t rule_count = 0;
   // Tracks the "unsafe" rule count of a ruleset (see `IsRuleSafe` inside
@@ -31,8 +33,6 @@ struct RuleCounts {
 };
 
 RuleCounts operator+(const RuleCounts& lhs, const RuleCounts& rhs);
-
-bool operator==(const RuleCounts& lhs, const RuleCounts& rhs);
 
 }  // namespace extensions::declarative_net_request
 
