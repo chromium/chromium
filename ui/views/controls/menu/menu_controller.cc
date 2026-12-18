@@ -982,6 +982,12 @@ void MenuController::Run(Widget* parent,
   state_ = State();
   UpdateInitialLocation(anchor_bounds, position, menu_type);
 
+  // Lock before showing the menu, which may synchronously delete the button.
+  if (button_controller) {
+    pressed_lock_ = button_controller->TakeLock(
+        false, ui::LocatedEvent::FromIfValid(event));
+  }
+
   if (views::PlatformStyle::kAutoSelectFirstMenuItemFromKeyboard && to_select) {
     // If menu is opened via keyboard, set focus on first selectable menu item,
     // but don't open the submenu automatically to maintain the behavior a
@@ -1011,11 +1017,6 @@ void MenuController::Run(Widget* parent,
   } else {
     // Set the selection, which opens the initial menu.
     SetSelection(root, SELECTION_OPEN_SUBMENU | SELECTION_UPDATE_IMMEDIATELY);
-  }
-
-  if (button_controller) {
-    pressed_lock_ = button_controller->TakeLock(
-        false, ui::LocatedEvent::FromIfValid(event));
   }
 
   if (for_drop_) {
