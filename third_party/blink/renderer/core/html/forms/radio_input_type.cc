@@ -293,8 +293,7 @@ void RadioInputType::RunInputActivationBehavior(
     }
   } else if (state.checked != GetElement().Checked()) {
     // https://crbug.com/488305665
-    if (RuntimeEnabledFeatures::CSSUserValidAndUserInvalidForRadioEnabled() &&
-        event.isTrusted()) {
+    if (event.isTrusted()) {
       // This is needed in order to match :user-valid/:user-invalid
       GetElement().SetUserHasEditedTheField();
     }
