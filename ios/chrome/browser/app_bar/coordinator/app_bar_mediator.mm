@@ -611,7 +611,7 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
       _incognitoState.incognitoContentVisible ? self.incognitoFullscreenHandler
                                               : self.regularFullscreenHandler;
   [fullscreenHandler
-      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kTabGrid
                        animated:YES];
   [self updateConsumer];
 }

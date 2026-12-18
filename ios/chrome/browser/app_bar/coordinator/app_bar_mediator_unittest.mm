@@ -43,6 +43,7 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
+#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
@@ -1120,6 +1121,37 @@ TEST_F(AppBarMediatorTest, TestFullscreenEvent) {
   agent->InvalidateInsetRange();
 
   EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that entering the Tab Grid exits fullscreen with `kTabGrid` on the
+// active (regular or incognito) fullscreen handler.
+TEST_F(AppBarMediatorTest, TestWillEnterTabGridExitsFullscreen) {
+  id mock_regular_fullscreen_handler =
+      OCMStrictProtocolMock(@protocol(FullscreenCommands));
+  id mock_incognito_fullscreen_handler =
+      OCMStrictProtocolMock(@protocol(FullscreenCommands));
+  mediator_.regularFullscreenHandler = mock_regular_fullscreen_handler;
+  mediator_.incognitoFullscreenHandler = mock_incognito_fullscreen_handler;
+
+  // Entering the Tab Grid from a regular tab exits regular fullscreen.
+  incognito_state_.incognitoContentVisible = NO;
+  tab_grid_state_.tabGridVisible = NO;
+  OCMExpect([mock_regular_fullscreen_handler
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kTabGrid
+                       animated:YES]);
+  tab_grid_state_.tabGridVisible = YES;
+  EXPECT_OCMOCK_VERIFY(mock_regular_fullscreen_handler);
+  EXPECT_OCMOCK_VERIFY(mock_incognito_fullscreen_handler);
+
+  // Entering the Tab Grid from an incognito tab exits incognito fullscreen.
+  tab_grid_state_.tabGridVisible = NO;
+  incognito_state_.incognitoContentVisible = YES;
+  OCMExpect([mock_incognito_fullscreen_handler
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kTabGrid
+                       animated:YES]);
+  tab_grid_state_.tabGridVisible = YES;
+  EXPECT_OCMOCK_VERIFY(mock_regular_fullscreen_handler);
+  EXPECT_OCMOCK_VERIFY(mock_incognito_fullscreen_handler);
 }
 
 // Tests that the assistant button state is correctly updated when the Gemini
