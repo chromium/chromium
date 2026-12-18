@@ -2282,7 +2282,7 @@ deps = {
     Var('chromium_git') + '/chromium/web-tests.git' + '@' + Var('crossbench_web_tests_revision'),
 
   'src/third_party/depot_tools':
-    Var('chromium_git') + '/chromium/tools/depot_tools.git' + '@' + 'e7c5f8c4165f140c27b47fca806f83909d2f1630',
+    Var('chromium_git') + '/chromium/tools/depot_tools.git' + '@' + '8222827a5afd6263b7f7596db8d384db3a6e690c',
 
   'src/third_party/devtools-frontend/src':
     Var('chromium_git') + '/devtools/devtools-frontend' + '@' + Var('devtools_frontend_revision'),
