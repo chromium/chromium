@@ -15,6 +15,7 @@
 #include "base/posix/safe_strerror.h"
 #include "base/synchronization/lock.h"
 #include "base/synchronization/lock_metrics_recorder.h"
+#include "base/synchronization/lock_metrics_recorder_tags.h"
 #include "base/synchronization/lock_subtle.h"
 #include "base/synchronization/synchronization_buildflags.h"
 #include "base/system/sys_info.h"
@@ -132,14 +133,14 @@ LockImpl::~LockImpl() {
   DCHECK_EQ(rv, 0) << ". " << SystemErrorCodeToString(rv);
 }
 
-void LockImpl::LockInternal(const LockMetricTagList& tags) {
+void LockImpl::LockInternal(LockMetricTagPtr tag) {
 #if BUILDFLAG(IS_POSIX)
   if (TrySpin()) {
     return;
   }
 #endif  // BUILDFLAG(IS_POSIX)
 
-  LockMetricsRecorder::ScopedLockAcquisitionTimer timer(tags);
+  LockMetricsRecorder::ScopedLockAcquisitionTimer timer(tag);
   int rv = pthread_mutex_lock(&native_handle_);
   DCHECK_EQ(rv, 0) << ". " << SystemErrorCodeToString(rv);
 }

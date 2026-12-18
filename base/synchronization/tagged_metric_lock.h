@@ -12,7 +12,6 @@
 #include "base/synchronization/lock_metrics_recorder_tags.h"
 #include "base/synchronization/lock_subtle.h"
 #include "base/thread_annotations.h"
-#include "base/types/optional_ref.h"
 
 namespace base {
 
@@ -27,19 +26,19 @@ namespace base {
 // type error.
 //
 // Tag Selection:
-// A lock can be tagged with both a `core_tag` and a `custom_tag`, and it will
-// record lock acquisition samples for both tags.
-// - `core_tag`: Identifies the primary subsystem or lock category (for example,
-// "TaskQueue"). Must not be null.
-// - `custom_tag`: An optional tag providing fine-grained categorization for
-// specific lock instances within a broader subsystem (for example,
-// "TaskQueuePostTask").
+// Pass a `LockMetricTagPtr` (for example `&kMojoChannelLockTag`) whose parent
+// chain includes `kBaseLockMetricTag`. When contended, `LockMetricsRecorder`
+// walks the `parent()` chain and records to every ancestor histogram.
 //
 // Example Usage:
+//   inline constexpr base::LockMetricTag kMojoTag("BaseLock.Mojo",
+//                                                 &base::kBaseLockMetricTag);
+//   inline constexpr base::LockMetricTag kMojoChannelLockTag(
+//       "BaseLock.MojoChannel", &kMojoTag);
+//
 //   class MojoChannel {
 //    public:
-//     MojoChannel()
-//         : lock_(GetMojoTag(), GetMojoChannelLockTag()) {}
+//     MojoChannel() : lock_(&kMojoChannelLockTag) {}
 //
 //     void WriteMessage() {
 //       base::TaggedMetricAutoLock auto_lock(lock_);
@@ -51,16 +50,8 @@ namespace base {
 //   };
 class LOCKABLE BASE_EXPORT TaggedMetricLock {
  public:
-  explicit TaggedMetricLock(const LockMetricTag& core_tag)
-      : tag_list_(kBaseLockMetricTag, core_tag) {
-    CHECK(!core_tag.is_none());
-  }
-
-  TaggedMetricLock(const LockMetricTag& core_tag,
-                   const LockMetricTag& custom_tag)
-      : tag_list_(kBaseLockMetricTag, core_tag, custom_tag) {
-    CHECK(!core_tag.is_none());
-    CHECK(!custom_tag.is_none());
+  explicit TaggedMetricLock(LockMetricTagPtr tag) : tag_(tag) {
+    CHECK(*tag == kBaseLockMetricTag || tag->HasAncestor(kBaseLockMetricTag));
   }
 
   TaggedMetricLock(const TaggedMetricLock&) = delete;
@@ -73,19 +64,15 @@ class LOCKABLE BASE_EXPORT TaggedMetricLock {
 
   void Acquire(subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION() {
-    lock_.Acquire(tag_list_, tracking);
+    lock_.Acquire(tag_, tracking);
   }
 
-  // Override custom_tag at acquisition time.
-  void Acquire(const LockMetricTag& custom_tag,
+  // Overrides the tag at acquisition time with a descendant of `tag_`.
+  void Acquire(LockMetricTagPtr override_tag,
                subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION() {
-    // Only allow overriding the custom tag for locks that have no custom tag.
-    CHECK(!this->custom_tag().has_value());
-    CHECK(!custom_tag.is_none());
-    lock_.Acquire(
-        LockMetricTagList(kBaseLockMetricTag, core_tag(), custom_tag),
-        tracking);
+    CHECK(override_tag->HasAncestor(*tag_));
+    lock_.Acquire(override_tag, tracking);
   }
 
   void Release() UNLOCK_FUNCTION() { lock_.Release(); }
@@ -94,12 +81,11 @@ class LOCKABLE BASE_EXPORT TaggedMetricLock {
   }
   void AssertNotHeld() const { lock_.AssertNotHeld(); }
 
-  const LockMetricTag& core_tag() const { return *tag_list_[1]; }
-  optional_ref<const LockMetricTag> custom_tag() const { return tag_list_[2]; }
+  const LockMetricTag& tag() const { return *tag_; }
 
  private:
   Lock lock_;
-  LockMetricTagList tag_list_;
+  LockMetricTagPtr tag_;
 };
 
 // A helper that acquires the given `TaggedMetricLock` while in scope.
@@ -107,14 +93,16 @@ class LOCKABLE BASE_EXPORT TaggedMetricLock {
 // Lock tags can optionally be overridden at acquisition time.
 //
 // Example Usage:
+//   inline constexpr base::LockMetricTag kWriteMessageTag(
+//       "BaseLock.MojoWriteMessage", &kMojoChannelLockTag);
+//
 //   class MojoChannel {
 //    public:
-//     MojoChannel()
-//         : lock_(GetMojoChannelLockTag()) {}
+//     MojoChannel() : lock_(&kMojoChannelLockTag) {}
 //
 //     void WriteMessage() {
-//       // Acquires lock_ and overrides the custom tag for this acquisition.
-//       base::TaggedMetricAutoLock auto_lock(lock_, GetWriteMessageTag());
+//       // Acquires lock_ and overrides the tag with a descendant for this site.
+//       base::TaggedMetricAutoLock auto_lock(lock_, &kWriteMessageTag);
 //       // Critical section...
 //     }
 //
@@ -133,14 +121,15 @@ class [[nodiscard]] SCOPED_LOCKABLE BASE_EXPORT TaggedMetricAutoLock {
     lock_.Acquire(tracking);
   }
 
-  // Override custom_tag at acquisition time.
+  // Overrides the lock's tag at acquisition time with a descendant tag
+  // (`CHECK`-enforced via `override_tag->HasAncestor(lock.tag())`).
   TaggedMetricAutoLock(
       TaggedMetricLock& lock,
-      const LockMetricTag& custom_tag,
+      LockMetricTagPtr override_tag,
       subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION(lock)
       : lock_(lock) {
-    lock_.Acquire(custom_tag, tracking);
+    lock_.Acquire(override_tag, tracking);
   }
 
   TaggedMetricAutoLock(const TaggedMetricAutoLock&) = delete;

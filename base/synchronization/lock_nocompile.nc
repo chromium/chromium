@@ -42,16 +42,36 @@ void AutoLockWithTaggedMetricLock(TaggedMetricLock& lock) {
   AutoLock auto_lock(lock); // expected-error {{no matching constructor for initialization of 'AutoLock'}}
 }
 
-void LockMetricTagFromTemporary() {
-  LockMetricTag tag("BaseLock.Temporary"); // expected-error {{call to deleted constructor of 'LockMetricTag'}}
-}
-
 // expected-error@+2 {{call to consteval function 'base::LockMetricTag::LockMetricTag' is not a constant expression}}
 // expected-error@+1 {{constexpr variable 'kEmptyTag' must be initialized by a constant expression}}
-DEFINE_LOCK_METRIC_TAG(kEmptyTag, "");
+inline constexpr LockMetricTag kEmptyTag("");
 
-void EmptyLockMetricTagList() {
-  constexpr LockMetricTagList kEmptyList{kLockMetricTagNone}; // expected-error {{constexpr variable 'kEmptyList' must be initialized by a constant expression}}
+void LockMetricTagPtrFromStack() {
+  LockMetricTag stack_tag("BaseLock.Stack");
+  LockMetricTagPtr ptr(&stack_tag); // expected-error {{call to consteval function 'base::LockMetricTagPtr::LockMetricTagPtr' is not a constant expression}}
 }
+
+void LockMetricTagPtrFromLocalConstexpr() {
+  constexpr LockMetricTag local_tag("BaseLock.Local");
+  LockMetricTagPtr ptr(&local_tag); // expected-error {{call to consteval function 'base::LockMetricTagPtr::LockMetricTagPtr' is not a constant expression}}
+}
+
+void LockMetricTagPtrFromNull() {
+  LockMetricTagPtr ptr(nullptr); // expected-error {{call to consteval function 'base::LockMetricTagPtr::LockMetricTagPtr' is not a constant expression}}
+}
+
+void LockMetricTagPtrDefaultConstructed() {
+  LockMetricTagPtr ptr; // expected-error {{calling a private constructor of class 'base::LockMetricTagPtr'}}
+}
+
+// expected-error@+2 {{constexpr variable 'kSelfCycleTag' must be initialized by a constant expression}}
+// expected-error@+1 {{call to consteval function 'base::LockMetricTag::LockMetricTag' is not a constant expression}}
+inline constexpr LockMetricTag kSelfCycleTag("BaseLock.SelfCycle",
+                                             &kSelfCycleTag);
+
+// expected-error@+2 {{call to consteval function 'base::LockMetricTag::LockMetricTag' is not a constant expression}}
+// expected-error@+1 {{constexpr variable 'kDuplicateAncestorTag' must be initialized by a constant expression}}
+inline constexpr LockMetricTag kDuplicateAncestorTag("BaseLock",
+                                                     &kBaseLockMetricTag);
 
 }  // namespace base

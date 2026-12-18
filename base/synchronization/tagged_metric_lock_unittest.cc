@@ -21,10 +21,15 @@ namespace base {
 
 namespace {
 
-DEFINE_LOCK_METRIC_TAG(kTestCoreLockMetricTag, "BaseLock.TestCoreLockTag");
-DEFINE_LOCK_METRIC_TAG(kTestCustomLockMetricTag, "BaseLock.TestCustomLockTag");
-DEFINE_LOCK_METRIC_TAG(kTestOverrideCustomLockMetricTag,
-                       "BaseLock.TestOverrideCustomTag");
+inline constexpr LockMetricTag kTestCoreLockMetricTag(
+    "BaseLock.TestCoreLockTag",
+    &kBaseLockMetricTag);
+inline constexpr LockMetricTag kTestCustomLockMetricTag(
+    "BaseLock.TestCustomLockTag",
+    &kTestCoreLockMetricTag);
+inline constexpr LockMetricTag kTestOverrideCustomLockMetricTag(
+    "BaseLock.TestOverrideCustomTag",
+    &kTestCoreLockMetricTag);
 
 // Helper to perform a loop of Acquire/Try/Release operations and track
 // acquisition count.
@@ -102,7 +107,7 @@ class TaggedMetricLockTest : public ::testing::Test {
       TaggedMetricAutoLock auto_lock(*lock_);
     }
 
-    void CreateLockContention(const LockMetricTag& custom_tag) {
+    void CreateLockContention(LockMetricTagPtr custom_tag) {
       lock_acquired_event_.Wait();
       TaggedMetricAutoLock auto_lock(*lock_, custom_tag);
     }
@@ -115,39 +120,20 @@ class TaggedMetricLockTest : public ::testing::Test {
 
   base::test::ScopedFeatureList scoped_feature_list_;
   MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample_;
-
-  const LockMetricTag& base_lock_tag() const { return kBaseLockMetricTag; }
-  const LockMetricTag& test_core_lock_tag() const {
-    return kTestCoreLockMetricTag;
-  }
-  const LockMetricTag& test_custom_lock_tag() const {
-    return kTestCustomLockMetricTag;
-  }
-  const LockMetricTag& test_override_custom_lock_tag() const {
-    return kTestOverrideCustomLockMetricTag;
-  }
-
-  static const LockMetricTag* GetTag(const LockMetricTagList& tags,
-                                     size_t index) {
-    return tags[index];
-  }
 };
 
-// Test TaggedMetricLock getters for core_tag and custom_tag.
+// Test TaggedMetricLock tag getter.
 TEST_F(TaggedMetricLockTest, GettersReturnCorrectTags) {
-  TaggedMetricLock lock_single_tag(test_core_lock_tag());
-  EXPECT_EQ(lock_single_tag.core_tag().hash(), test_core_lock_tag().hash());
-  EXPECT_FALSE(lock_single_tag.custom_tag().has_value());
+  TaggedMetricLock lock_single_tag(&kTestCoreLockMetricTag);
+  EXPECT_EQ(lock_single_tag.tag(), kTestCoreLockMetricTag);
 
-  TaggedMetricLock lock_both_tags(test_core_lock_tag(), test_custom_lock_tag());
-  EXPECT_EQ(lock_both_tags.core_tag().hash(), test_core_lock_tag().hash());
-  EXPECT_TRUE(lock_both_tags.custom_tag().has_value());
-  EXPECT_EQ(lock_both_tags.custom_tag()->hash(), test_custom_lock_tag().hash());
+  TaggedMetricLock lock_both_tags(&kTestCustomLockMetricTag);
+  EXPECT_EQ(lock_both_tags.tag(), kTestCustomLockMetricTag);
 }
 
 // Test TaggedMetricLock direct Try, AssertAcquired, AssertNotHeld, and Release.
 TEST_F(TaggedMetricLockTest, DirectAcquireAndRelease) {
-  TaggedMetricLock tagged_lock(test_core_lock_tag());
+  TaggedMetricLock tagged_lock(&kTestCoreLockMetricTag);
   tagged_lock.AssertNotHeld();
 
   EXPECT_TRUE(tagged_lock.Try());
@@ -159,7 +145,7 @@ TEST_F(TaggedMetricLockTest, DirectAcquireAndRelease) {
 
 // Test TaggedMetricAutoLock acquires on creation and releases on scope exit.
 TEST_F(TaggedMetricLockTest, TaggedMetricAutoLockRAII) {
-  TaggedMetricLock tagged_lock(test_core_lock_tag());
+  TaggedMetricLock tagged_lock(&kTestCoreLockMetricTag);
   tagged_lock.AssertNotHeld();
 
   {
@@ -172,7 +158,7 @@ TEST_F(TaggedMetricLockTest, TaggedMetricAutoLockRAII) {
 
 // Test TaggedMetricLock basic functionality on different threads.
 TEST_F(TaggedMetricLockTest, ConcurrentAcquireAndRelease) {
-  TaggedMetricLock tagged_lock(test_core_lock_tag());
+  TaggedMetricLock tagged_lock(&kTestCoreLockMetricTag);
   BasicTaggedLockTestThread thread(&tagged_lock);
   PlatformThreadHandle handle;
 
@@ -188,9 +174,9 @@ TEST_F(TaggedMetricLockTest, ConcurrentAcquireAndRelease) {
   EXPECT_GE(thread.acquired(), kAcquiredCount);
 }
 
-// Test TaggedMetricLock contention records core_tag and custom_tag.
+// Test TaggedMetricLock contention records the tag and its parent chain.
 TEST_F(TaggedMetricLockTest, ContentionRecordsBothTags) {
-  TaggedMetricLock tagged_lock(test_core_lock_tag(), test_custom_lock_tag());
+  TaggedMetricLock tagged_lock(&kTestCustomLockMetricTag);
 
   TestThread thread(&tagged_lock);
   thread.CreateLockContention();
@@ -203,12 +189,7 @@ TEST_F(TaggedMetricLockTest, ContentionRecordsBothTags) {
   bool did_record_sample = false;
   LockMetricsRecorder::GetForCurrentThread()->ForEachSample(
       [&](const LockMetricsRecorder::LockMetricSample& sample) {
-        if (GetTag(sample.tags, 0) &&
-            GetTag(sample.tags, 0)->hash() == base_lock_tag().hash() &&
-            GetTag(sample.tags, 1) &&
-            GetTag(sample.tags, 1)->hash() == test_core_lock_tag().hash() &&
-            GetTag(sample.tags, 2) &&
-            GetTag(sample.tags, 2)->hash() == test_custom_lock_tag().hash()) {
+        if (sample.tag && *sample.tag == kTestCustomLockMetricTag) {
           did_record_sample = true;
         }
       });
@@ -218,8 +199,8 @@ TEST_F(TaggedMetricLockTest, ContentionRecordsBothTags) {
 
 // Test multiple TaggedMetricLocks log their respective tags.
 TEST_F(TaggedMetricLockTest, MultipleLocksLogDistinctTags) {
-  TaggedMetricLock lock1(test_core_lock_tag());
-  TaggedMetricLock lock2(test_custom_lock_tag());
+  TaggedMetricLock lock1(&kTestCoreLockMetricTag);
+  TaggedMetricLock lock2(&kTestCustomLockMetricTag);
 
   {
     TestThread thread1(&lock1);
@@ -235,12 +216,9 @@ TEST_F(TaggedMetricLockTest, MultipleLocksLogDistinctTags) {
 
   LockMetricsRecorder::GetForCurrentThread()->ForEachSample(
       [&](const LockMetricsRecorder::LockMetricSample& sample) {
-        if (GetTag(sample.tags, 1) &&
-            GetTag(sample.tags, 1)->hash() == test_core_lock_tag().hash()) {
+        if (sample.tag && *sample.tag == kTestCoreLockMetricTag) {
           lock1_logged = true;
-        } else if (GetTag(sample.tags, 1) &&
-                   GetTag(sample.tags, 1)->hash() ==
-                       test_custom_lock_tag().hash()) {
+        } else if (sample.tag && *sample.tag == kTestCustomLockMetricTag) {
           lock2_logged = true;
         }
       });
@@ -251,7 +229,7 @@ TEST_F(TaggedMetricLockTest, MultipleLocksLogDistinctTags) {
 
 // Test uncontended TaggedMetricLock records no samples.
 TEST_F(TaggedMetricLockTest, TaggedMetricLockUncontendedRecordsNoSamples) {
-  TaggedMetricLock tagged_lock(test_core_lock_tag(), test_custom_lock_tag());
+  TaggedMetricLock tagged_lock(&kTestCustomLockMetricTag);
 
   {
     TaggedMetricAutoLock auto_lock(tagged_lock);
@@ -272,7 +250,7 @@ TEST_F(TaggedMetricLockTest, TaggedMetricAutoLockOverloadOverridesCustomTag) {
       "Scheduling.ContendedLockAcquisitionTime.BaseLock.";
   base::HistogramTester histogram_tester;
 
-  TaggedMetricLock tagged_lock(test_core_lock_tag());
+  TaggedMetricLock tagged_lock(&kTestCoreLockMetricTag);
 
   // Standard TaggedMetricAutoLock (uses default core_tag) under contention.
   {
@@ -283,7 +261,7 @@ TEST_F(TaggedMetricLockTest, TaggedMetricAutoLockOverloadOverridesCustomTag) {
   // TaggedMetricAutoLock with custom_tag override under contention.
   {
     TestThread thread(&tagged_lock);
-    thread.CreateLockContention(test_override_custom_lock_tag());
+    thread.CreateLockContention(&kTestOverrideCustomLockMetricTag);
   }
 
   LockMetricsRecorder::GetForCurrentThread()->ReportLockAcquisitionTimes();
@@ -295,6 +273,16 @@ TEST_F(TaggedMetricLockTest, TaggedMetricAutoLockOverloadOverridesCustomTag) {
   // Custom tag histogram should receive only 1 acquisition
   histogram_tester.ExpectTotalCount(
       StrCat({kHistogramPrefix, "TestOverrideCustomTag.TestThread"}), 1);
+}
+
+inline constexpr LockMetricTag kTestOrphanTag("BaseLock.TestOrphanTag");
+
+TEST_F(TaggedMetricLockTest, InvalidTagInvariantsCheckFail) {
+  EXPECT_CHECK_DEATH(TaggedMetricLock orphan_lock(&kTestOrphanTag));
+
+  TaggedMetricLock lock(&kTestCoreLockMetricTag);
+  EXPECT_CHECK_DEATH(
+      TaggedMetricAutoLock auto_lock(lock, &kBaseLockMetricTag));
 }
 
 }  // namespace base

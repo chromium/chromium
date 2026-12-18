@@ -44,7 +44,7 @@ class BASE_EXPORT LockMetricsRecorder {
   // Samples of lock acquisition times and types stored in a ring buffer.
   struct LockMetricSample {
     base::TimeDelta wait_time;
-    LockMetricTagList tags;
+    LockMetricTagPtr tag;
   };
 
   // The internal buffer size is a trade-off between memory usage and the number
@@ -104,9 +104,9 @@ class BASE_EXPORT LockMetricsRecorder {
 
    public:
     // Constructs a timer to measure lock acquisition duration.
-    explicit ScopedLockAcquisitionTimer(const LockMetricTagList& tags)
+    explicit ScopedLockAcquisitionTimer(LockMetricTagPtr tag)
         : ScopedLockAcquisitionTimer(LockMetricsRecorder::GetForCurrentThread(),
-                                     tags) {}
+                                     tag) {}
 
     ScopedLockAcquisitionTimer(const ScopedLockAcquisitionTimer&) = delete;
     ScopedLockAcquisitionTimer& operator=(const ScopedLockAcquisitionTimer&) =
@@ -118,17 +118,17 @@ class BASE_EXPORT LockMetricsRecorder {
       }
 
       lock_metrics_->RecordLockAcquisitionTime(LockMetricSample{
-          subtle::TimeTicksNowIgnoringOverride() - *start_time_, tags_});
+          subtle::TimeTicksNowIgnoringOverride() - *start_time_, tag_});
     }
 
     static ScopedLockAcquisitionTimer CreateForTest(
         LockMetricsRecorder* lock_metrics,
-        const LockMetricTagList& tags);
+        LockMetricTagPtr tag);
 
    private:
     ScopedLockAcquisitionTimer(LockMetricsRecorder* lock_metrics,
-                               const LockMetricTagList& tags)
-        : lock_metrics_(lock_metrics), tags_(tags) {
+                               LockMetricTagPtr tag)
+        : lock_metrics_(lock_metrics), tag_(tag) {
       if (!lock_metrics_ || !lock_metrics_->ShouldRecordLockAcquisitionTime())
           [[likely]] {
         return;
@@ -145,7 +145,7 @@ class BASE_EXPORT LockMetricsRecorder {
     // it points to a thread-local variable.
     const raw_ptr<LockMetricsRecorder> lock_metrics_;
 
-    LockMetricTagList tags_;
+    LockMetricTagPtr tag_;
   };
 
  private:

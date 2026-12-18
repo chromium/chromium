@@ -17,6 +17,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/synchronization/lock.h"
+#include "base/synchronization/lock_metrics_recorder_tags.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/platform_thread_ref.h"
 #include "base/threading/thread_local.h"
@@ -164,13 +165,12 @@ base::HistogramBase* LockMetricsRecorder::GetOrCreateDroppedSamplesHistogram() {
 
 void LockMetricsRecorder::ReportLockHistogram(const LockMetricSample& sample) {
   DCHECK(CalledOnValidThread());
-  DCHECK_LE(sample.tags.size(), LockMetricTagList::kMaxTags);
+  CHECK(sample.tag);
 
-  for (size_t i = 0; i < sample.tags.size(); ++i) {
-    if (const LockMetricTag* lock_tag = sample.tags[i]) {
-      GetOrCreateHistogram(*lock_tag)->AddTimeMicrosecondsGranularity(
-          sample.wait_time);
-    }
+  for (const LockMetricTag* lock_tag = sample.tag.get(); lock_tag != nullptr;
+       lock_tag = lock_tag->parent()) {
+    GetOrCreateHistogram(*lock_tag)->AddTimeMicrosecondsGranularity(
+        sample.wait_time);
   }
 }
 
@@ -273,8 +273,8 @@ LockMetricsRecorder::~LockMetricsRecorder() = default;
 LockMetricsRecorder::ScopedLockAcquisitionTimer
 LockMetricsRecorder::ScopedLockAcquisitionTimer::CreateForTest(
     LockMetricsRecorder* recorder,
-    const LockMetricTagList& tags) {
-  return LockMetricsRecorder::ScopedLockAcquisitionTimer(recorder, tags);
+    LockMetricTagPtr tag) {
+  return LockMetricsRecorder::ScopedLockAcquisitionTimer(recorder, tag);
 }
 
 // static

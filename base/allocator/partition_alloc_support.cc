@@ -146,8 +146,6 @@ BootloaderOverride GetBootloaderOverride() {
 // paste this minute.
 constexpr base::TimeDelta kFirstPAPurgeOrReclaimDelay = base::Minutes(1);
 
-DEFINE_LOCK_METRIC_TAG(kPartitionAllocLockMetricTag, "PartitionAllocLock");
-
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 // Only tolerate up to |total_size_of_committed_pages >>
 // k***MaxEmptySlotSpansDirtyBytesShift| dirty bytes in empty slot
@@ -215,7 +213,7 @@ class LockMetricsRecorderSupport
       recorder->RecordLockAcquisitionTime(
           base::LockMetricsRecorder::LockMetricSample{
               Microseconds(sample.InMicroseconds()),
-              GetPartitionAllocLockMetricTagList()});
+              &kPartitionAllocLockMetricTag});
     }
   }
 };
@@ -308,11 +306,6 @@ void MemoryReclaimerSupport::MaybeScheduleTask(TimeDelta delay) {
   task_runner_->PostDelayedTask(
       FROM_HERE, BindOnce(&MemoryReclaimerSupport::Run, base::Unretained(this)),
       actual_delay);
-}
-
-const LockMetricTagList& GetPartitionAllocLockMetricTagList() {
-  static constexpr LockMetricTagList tags{kPartitionAllocLockMetricTag};
-  return tags;
 }
 
 void StartThreadCachePeriodicPurge() {

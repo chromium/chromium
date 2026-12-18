@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include "base/synchronization/lock_metrics_recorder.h"
+#include "base/synchronization/lock_metrics_recorder_tags.h"
 
 namespace base {
 namespace internal {
@@ -15,8 +16,8 @@ LockImpl::LockImpl() : native_handle_(SRWLOCK_INIT) {}
 
 LockImpl::~LockImpl() = default;
 
-void LockImpl::LockInternal(const LockMetricTagList& tags) {
-  LockMetricsRecorder::ScopedLockAcquisitionTimer timer(tags);
+void LockImpl::LockInternal(LockMetricTagPtr tag) {
+  LockMetricsRecorder::ScopedLockAcquisitionTimer timer(tag);
   ::AcquireSRWLockExclusive(reinterpret_cast<PSRWLOCK>(&native_handle_));
 }
 

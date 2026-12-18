@@ -6,8 +6,10 @@
 #define BASE_SYNCHRONIZATION_LOCK_H_
 
 #include "base/base_export.h"
+#include "base/check.h"
 #include "base/dcheck_is_on.h"
 #include "base/synchronization/lock_impl.h"
+#include "base/synchronization/lock_metrics_recorder_tags.h"
 #include "base/synchronization/lock_subtle.h"
 #include "base/thread_annotations.h"  // IWYU pragma: export
 #include "build/build_config.h"
@@ -20,8 +22,6 @@
 
 namespace base {
 
-class LockMetricTagList;
-
 // A convenient wrapper for an OS specific critical section.  The only real
 // intelligence in this class is in debug mode for the support for the
 // AssertAcquired() method.
@@ -31,8 +31,6 @@ class LockMetricTagList;
 // the `Lock` that it uses.
 class CRUBIT_NEVER_BITWISE_RELOCATABLE LOCKABLE BASE_EXPORT Lock {
  public:
-  static const LockMetricTagList& GetBaseLockMetricTagList();
-
   Lock() = default;
 
   Lock(const Lock&) = delete;
@@ -49,13 +47,14 @@ class CRUBIT_NEVER_BITWISE_RELOCATABLE LOCKABLE BASE_EXPORT Lock {
 
   void Acquire(subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION() {
-    Acquire(GetBaseLockMetricTagList(), tracking);
+    Acquire(&kBaseLockMetricTag, tracking);
   }
 
-  void Acquire(const LockMetricTagList& tags,
+  void Acquire(LockMetricTagPtr tag,
                subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION() {
-    lock_.Lock(tags);
+    DCHECK(*tag == kBaseLockMetricTag || tag->HasAncestor(kBaseLockMetricTag));
+    lock_.Lock(tag);
 #if DCHECK_IS_ON()
     if (tracking == subtle::LockTracking::kEnabled) [[unlikely]] {
       AddToLocksHeldOnCurrentThread();
@@ -96,7 +95,7 @@ class CRUBIT_NEVER_BITWISE_RELOCATABLE LOCKABLE BASE_EXPORT Lock {
   // supported and results in a CHECK() failure.
   void Acquire(subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION();
-  void Acquire(const LockMetricTagList& tags,
+  void Acquire(LockMetricTagPtr tag,
                subtle::LockTracking tracking = subtle::LockTracking::kDisabled)
       EXCLUSIVE_LOCK_FUNCTION();
   void Release() UNLOCK_FUNCTION();
@@ -164,14 +163,6 @@ class CRUBIT_NEVER_BITWISE_RELOCATABLE LOCKABLE BASE_EXPORT Lock {
   // Platform specific underlying lock implementation.
   internal::LockImpl lock_;
 };
-
-// Out-of-line definition for the zero-argument `LockImpl::Lock()`.
-// This is defined here in `lock.h` rather than `lock_impl.h` because it
-// references `Lock::GetBaseLockMetricTagList()`, which requires `class Lock`
-// to be fully defined.
-inline void internal::LockImpl::Lock() {
-  Lock(Lock::GetBaseLockMetricTagList());
-}
 
 // A helper class that acquires the given Lock while the AutoLock is in scope.
 using AutoLock = internal::BasicAutoLock<Lock>;

@@ -17,7 +17,6 @@
 #include "base/synchronization/lock.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/test/bind.h"
-#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/platform_thread.h"
@@ -31,11 +30,6 @@ class LockMetricsRecorderTest : public testing::Test {
   LockMetricsRecorderTest() = default;
 
  protected:
-  static const LockMetricTag* GetTag(const LockMetricTagList& tags,
-                                     size_t index) {
-    return tags[index];
-  }
-
   LockMetricsRecorder lock_metrics_recorder_{
       base::PassKey<LockMetricsRecorderTest>(), "LockMetricsRecorderTest"};
 
@@ -45,8 +39,12 @@ class LockMetricsRecorderTest : public testing::Test {
 
 namespace {
 
-DEFINE_LOCK_METRIC_TAG(kTestCoreLockMetricTag, "BaseLock.TestCoreLockTag");
-DEFINE_LOCK_METRIC_TAG(kTestCustomLockMetricTag, "BaseLock.TestCustomLockTag");
+inline constexpr LockMetricTag kTestCoreLockMetricTag(
+    "BaseLock.TestCoreLockTag",
+    &kBaseLockMetricTag);
+inline constexpr LockMetricTag kTestCustomLockMetricTag(
+    "BaseLock.TestCustomLockTag",
+    &kTestCoreLockMetricTag);
 
 class IsolatedTestThread : public PlatformThread::Delegate {
  public:
@@ -67,8 +65,7 @@ void RecordAndVerifySampleOnCurrentThread(TimeDelta duration) {
   LockMetricsRecorder* recorder = LockMetricsRecorder::GetForCurrentThread();
   ASSERT_NE(recorder, nullptr);
 
-  recorder->RecordLockAcquisitionTime(
-      {duration, Lock::GetBaseLockMetricTagList()});
+  recorder->RecordLockAcquisitionTime({duration, &kBaseLockMetricTag});
 
   size_t num_samples = 0;
   recorder->ForEachSample(
@@ -85,30 +82,23 @@ void RecordAndVerifySampleOnCurrentThread(TimeDelta duration) {
 TEST_F(LockMetricsRecorderTest, SamplesClassifiedByLockType) {
   constexpr size_t kSamplesRecordedPerType = 3;
 
-  const LockMetricTag& base_lock_metric_tag = kBaseLockMetricTag;
-  const LockMetricTag& test_core_lock_tag = kTestCoreLockMetricTag;
-  const LockMetricTag& test_custom_lock_tag = kTestCustomLockMetricTag;
-
   for (size_t i = 0; i < kSamplesRecordedPerType; i++) {
     lock_metrics_recorder_.RecordLockAcquisitionTime(
-        {Microseconds(i),
-         LockMetricTagList{base_lock_metric_tag, test_core_lock_tag}});
+        {Microseconds(i), &kTestCoreLockMetricTag});
 
     lock_metrics_recorder_.RecordLockAcquisitionTime(
-        {Milliseconds(i),
-         LockMetricTagList{base_lock_metric_tag, test_custom_lock_tag}});
+        {Milliseconds(i), &kTestCustomLockMetricTag});
   }
 
   size_t test_core_lock_num_samples = 0;
   size_t test_custom_lock_num_samples = 0;
   lock_metrics_recorder_.ForEachSample(
       [&](const LockMetricsRecorder::LockMetricSample& sample) {
-        if (GetTag(sample.tags, 1) &&
-            GetTag(sample.tags, 1)->hash() == test_core_lock_tag.hash()) {
+        ASSERT_TRUE(sample.tag);
+        if (*sample.tag == kTestCoreLockMetricTag) {
           EXPECT_EQ(Microseconds(test_core_lock_num_samples), sample.wait_time);
           test_core_lock_num_samples++;
-        } else if (GetTag(sample.tags, 1) && GetTag(sample.tags, 1)->hash() ==
-                                                 test_custom_lock_tag.hash()) {
+        } else if (*sample.tag == kTestCustomLockMetricTag) {
           EXPECT_EQ(Milliseconds(test_custom_lock_num_samples),
                     sample.wait_time);
           test_custom_lock_num_samples++;
@@ -124,7 +114,7 @@ TEST_F(LockMetricsRecorderTest, SamplesClassifiedByLockType) {
 TEST_F(LockMetricsRecorderTest, TestRecordingWhileIterating) {
   EXPECT_TRUE(lock_metrics_recorder_.ShouldRecordLockAcquisitionTime());
   lock_metrics_recorder_.RecordLockAcquisitionTime(
-      {Microseconds(1), LockMetricTagList{kTestCoreLockMetricTag}});
+      {Microseconds(1), &kTestCoreLockMetricTag});
   lock_metrics_recorder_.ForEachSample(
       [&](const LockMetricsRecorder::LockMetricSample& sample) {
         EXPECT_FALSE(lock_metrics_recorder_.ShouldRecordLockAcquisitionTime());
@@ -144,7 +134,7 @@ TEST_F(LockMetricsRecorderTest, TestSampleOverwrite) {
   // the sample.
   for (size_t i = 0; i < kBufferSize + kExtraSamples; i++) {
     lock_metrics_recorder_.RecordLockAcquisitionTime(
-        {Microseconds(i), LockMetricTagList{kTestCoreLockMetricTag}});
+        {Microseconds(i), &kTestCoreLockMetricTag});
   }
   size_t num_samples = 0;
   lock_metrics_recorder_.ForEachSample(
@@ -169,8 +159,7 @@ TEST_F(LockMetricsRecorderTest, TestSamplesIteratedOverExactlyOnce) {
     // the sample.
     for (size_t j = 0; j < kSamplesPerIteration; j++) {
       lock_metrics_recorder_.RecordLockAcquisitionTime(
-          {Microseconds(j + num_samples),
-           LockMetricTagList{kTestCoreLockMetricTag}});
+          {Microseconds(j + num_samples), &kTestCoreLockMetricTag});
     }
     lock_metrics_recorder_.ForEachSample(
         [&](const LockMetricsRecorder::LockMetricSample& sample) {
@@ -191,10 +180,8 @@ TEST_F(LockMetricsRecorderTest, ScopedLockAcquisitionTimerRecordsSample) {
   EXPECT_EQ(num_samples, 0);
 
   {
-    const LockMetricTagList tags{kBaseLockMetricTag, kTestCoreLockMetricTag,
-                                 kTestCustomLockMetricTag};
     auto timer = LockMetricsRecorder::ScopedLockAcquisitionTimer::CreateForTest(
-        &lock_metrics_recorder_, tags);
+        &lock_metrics_recorder_, &kTestCustomLockMetricTag);
     PlatformThread::Sleep(Microseconds(500));
   }
   lock_metrics_recorder_.ForEachSample(
@@ -227,8 +214,8 @@ TEST(LockMetricsRecorderFeatureTest, FilterByThreadName) {
   // Instantiating a ScopedLockAcquisitionTimer on a blocked thread should
   // not record anything.
   {
-    const LockMetricTagList tags{kTestCoreLockMetricTag};
-    LockMetricsRecorder::ScopedLockAcquisitionTimer timer(tags);
+    LockMetricsRecorder::ScopedLockAcquisitionTimer timer(
+        &kTestCoreLockMetricTag);
     PlatformThread::Sleep(Microseconds(500));
   }
 
@@ -370,9 +357,9 @@ TEST_F(LockMetricsEnabledTest, ReportLockAcquisitionTimesFlushesToHistograms) {
   constexpr std::string_view kThreadName = "MetricsTestThread";
   base::HistogramTester histogram_tester;
   static const LockMetricsRecorder::LockMetricSample kBaseLockMetricSample = {
-      Microseconds(100), Lock::GetBaseLockMetricTagList()};
+      Microseconds(100), &kBaseLockMetricTag};
   static const LockMetricsRecorder::LockMetricSample kTestLockMetricSample = {
-      Milliseconds(1), LockMetricTagList{kTestCoreLockMetricTag}};
+      Milliseconds(1), &kTestCoreLockMetricTag};
 
   IsolatedTestThread background_thread(
       kThreadName, base::BindLambdaForTesting([]() {
@@ -419,8 +406,8 @@ TEST_F(LockMetricsRecorderTest, ReportsDroppedSamplesOnFlush) {
       "Scheduling.ContendedLockAcquisitionTime.DroppedSamples."
       "LockMetricsRecorderTest";
   base::HistogramTester histogram_tester;
-  const LockMetricsRecorder::LockMetricSample sample{
-      Microseconds(100), Lock::GetBaseLockMetricTagList()};
+  const LockMetricsRecorder::LockMetricSample sample{Microseconds(100),
+                                                     &kBaseLockMetricTag};
 
   // Empty flush should not emit a DroppedSamples sample.
   lock_metrics_recorder_.ReportLockAcquisitionTimes();
@@ -450,9 +437,9 @@ TEST_F(LockMetricsEnabledTest, ThreadLocalBufferIsolation) {
   constexpr TimeDelta kMainThreadSampleValue = Microseconds(3);
 
   static const LockMetricsRecorder::LockMetricSample kBackgroundThreadSample = {
-      kBackgroundThreadSampleValue, LockMetricTagList{kBaseLockMetricTag}};
+      kBackgroundThreadSampleValue, &kBaseLockMetricTag};
   static const LockMetricsRecorder::LockMetricSample kMainThreadSample = {
-      kMainThreadSampleValue, LockMetricTagList{kBaseLockMetricTag}};
+      kMainThreadSampleValue, &kBaseLockMetricTag};
 
   IsolatedTestThread background_thread(
       "BackgroundThread", base::BindLambdaForTesting([]() {
@@ -510,7 +497,7 @@ TEST_F(LockMetricsEnabledTest, ConcurrentReportingStressTest) {
   static constexpr size_t kIterations = 1000;
   constexpr std::string_view kSharedThreadName = "HammerThread";
   static const LockMetricsRecorder::LockMetricSample base_lock_metric_sample = {
-      Microseconds(1), Lock::GetBaseLockMetricTagList()};
+      Microseconds(1), &kBaseLockMetricTag};
   base::HistogramTester histogram_tester;
 
   std::array<std::unique_ptr<IsolatedTestThread>, kNumThreads> delegates;
@@ -556,21 +543,11 @@ class LockMetricTagTest : public testing::Test {
   }
 
  protected:
-  static const LockMetricTag* GetTag(const LockMetricTagList& tags,
-                                     size_t index) {
-    return tags[index];
-  }
-
   static constexpr std::string_view kBaseLockPrefix =
       "Scheduling.ContendedLockAcquisitionTime.BaseLock.";
   static constexpr char kThreadName[] = "MetricTagTestThread";
   base::test::ScopedFeatureList scoped_feature_list_;
   base::HistogramTester histogram_tester_;
-
-  const LockMetricTag base_lock_metric_tag_ = kBaseLockMetricTag;
-  const LockMetricTag test_core_lock_metric_tag_ = kTestCoreLockMetricTag;
-  const LockMetricTag test_custom_lock_metric_tag_ =
-      kTestCustomLockMetricTag;
 
  private:
   MetricsSubSampler::ScopedAlwaysSampleForTesting always_sample_;
@@ -578,23 +555,20 @@ class LockMetricTagTest : public testing::Test {
 
 // Test that LockMetricTag objects have unique indices and names.
 TEST_F(LockMetricTagTest, UniqueIndicesAndNames) {
-  EXPECT_EQ(base_lock_metric_tag_.name(), "BaseLock");
-  EXPECT_EQ(test_core_lock_metric_tag_.name(), "BaseLock.TestCoreLockTag");
-  EXPECT_EQ(test_custom_lock_metric_tag_.name(), "BaseLock.TestCustomLockTag");
+  EXPECT_EQ(kBaseLockMetricTag.name(), "BaseLock");
+  EXPECT_EQ(kTestCoreLockMetricTag.name(), "BaseLock.TestCoreLockTag");
+  EXPECT_EQ(kTestCustomLockMetricTag.name(), "BaseLock.TestCustomLockTag");
 
-  EXPECT_NE(base_lock_metric_tag_.hash(), test_core_lock_metric_tag_.hash());
-  EXPECT_NE(base_lock_metric_tag_.hash(), test_custom_lock_metric_tag_.hash());
-  EXPECT_NE(test_core_lock_metric_tag_.hash(),
-            test_custom_lock_metric_tag_.hash());
+  EXPECT_NE(kBaseLockMetricTag.hash(), kTestCoreLockMetricTag.hash());
+  EXPECT_NE(kBaseLockMetricTag.hash(), kTestCustomLockMetricTag.hash());
+  EXPECT_NE(kTestCoreLockMetricTag.hash(), kTestCustomLockMetricTag.hash());
 }
 
 // Verify that a sample is recorded with both a core tag and a custom tag.
 TEST_F(LockMetricTagTest, ResolvesTaggedLockHistograms) {
-  const LockMetricTagList tags{base_lock_metric_tag_,
-                               test_core_lock_metric_tag_,
-                               test_custom_lock_metric_tag_};
   {
-    LockMetricsRecorder::ScopedLockAcquisitionTimer metrics_timer(tags);
+    LockMetricsRecorder::ScopedLockAcquisitionTimer metrics_timer(
+        &kTestCustomLockMetricTag);
   }
 
   LockMetricsRecorder::GetForCurrentThread()->ReportLockAcquisitionTimes();
@@ -611,22 +585,18 @@ TEST_F(LockMetricTagTest, ResolvesTaggedLockHistograms) {
 TEST_F(LockMetricTagTest, CachesAndAccumulatesHistogramsAcrossFlushes) {
   constexpr size_t kNumBothTagSamples = 3;
   constexpr size_t kNumCoreOnlySamples = 2;
-  const LockMetricTagList both_tags{base_lock_metric_tag_,
-                                    test_core_lock_metric_tag_,
-                                    test_custom_lock_metric_tag_};
-  const LockMetricTagList core_only_tags{base_lock_metric_tag_,
-                                         test_core_lock_metric_tag_};
 
   // Record samples with both core and custom tags.
   for (size_t i = 0; i < kNumBothTagSamples; ++i) {
-    LockMetricsRecorder::ScopedLockAcquisitionTimer metrics_timer(both_tags);
+    LockMetricsRecorder::ScopedLockAcquisitionTimer metrics_timer(
+        &kTestCustomLockMetricTag);
   }
   LockMetricsRecorder::GetForCurrentThread()->ReportLockAcquisitionTimes();
 
   // Record additional samples with core tag only.
   for (size_t i = 0; i < kNumCoreOnlySamples; ++i) {
     LockMetricsRecorder::ScopedLockAcquisitionTimer metrics_timer(
-        core_only_tags);
+        &kTestCoreLockMetricTag);
   }
   LockMetricsRecorder::GetForCurrentThread()->ReportLockAcquisitionTimes();
 
@@ -645,26 +615,16 @@ TEST_F(LockMetricTagTest, CachesAndAccumulatesHistogramsAcrossFlushes) {
       kNumBothTagSamples);
 }
 
-TEST_F(LockMetricTagTest, LockMetricTagListCompactsAndRejectsEmpty) {
-  const LockMetricTagList trailing_none(
-      kBaseLockMetricTag, kTestCoreLockMetricTag, kLockMetricTagNone);
-  ASSERT_EQ(trailing_none.size(), 2u);
-  ASSERT_NE(GetTag(trailing_none, 0), nullptr);
-  ASSERT_NE(GetTag(trailing_none, 1), nullptr);
-  EXPECT_EQ(*GetTag(trailing_none, 0), kBaseLockMetricTag);
-  EXPECT_EQ(*GetTag(trailing_none, 1), kTestCoreLockMetricTag);
-  EXPECT_EQ(GetTag(trailing_none, 2), nullptr);
+TEST_F(LockMetricTagTest, ParentChainAndHasAncestor) {
+  EXPECT_EQ(kBaseLockMetricTag.parent(), nullptr);
+  EXPECT_EQ(kTestCoreLockMetricTag.parent(), &kBaseLockMetricTag);
+  EXPECT_EQ(kTestCustomLockMetricTag.parent(), &kTestCoreLockMetricTag);
 
-  const LockMetricTagList middle_none(kBaseLockMetricTag, kLockMetricTagNone,
-                                      kTestCoreLockMetricTag);
-  ASSERT_EQ(middle_none.size(), 2u);
-  ASSERT_NE(GetTag(middle_none, 0), nullptr);
-  ASSERT_NE(GetTag(middle_none, 1), nullptr);
-  EXPECT_EQ(*GetTag(middle_none, 0), kBaseLockMetricTag);
-  EXPECT_EQ(*GetTag(middle_none, 1), kTestCoreLockMetricTag);
-  EXPECT_EQ(GetTag(middle_none, 2), nullptr);
-
-  EXPECT_CHECK_DEATH(LockMetricTagList{kLockMetricTagNone});
+  EXPECT_TRUE(kTestCoreLockMetricTag.HasAncestor(kBaseLockMetricTag));
+  EXPECT_TRUE(kTestCustomLockMetricTag.HasAncestor(kTestCoreLockMetricTag));
+  EXPECT_TRUE(kTestCustomLockMetricTag.HasAncestor(kBaseLockMetricTag));
+  EXPECT_FALSE(kBaseLockMetricTag.HasAncestor(kTestCoreLockMetricTag));
+  EXPECT_FALSE(kTestCoreLockMetricTag.HasAncestor(kTestCoreLockMetricTag));
 }
 
 }  // namespace base

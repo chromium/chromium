@@ -33,7 +33,7 @@ class Lock;
 class ConditionVariable;
 class LockMetricTag;
 
-DEFINE_LOCK_METRIC_TAG(kBaseLockMetricTag, "BaseLock");
+inline constexpr LockMetricTag kBaseLockMetricTag("BaseLock");
 
 namespace win {
 namespace internal {
@@ -79,8 +79,8 @@ class BASE_EXPORT LockImpl {
   // Default lock acquisition with `BaseLock` tag.
   inline void Lock();
 
-  // Takes `LockMetricTagList` for recording lock acquisition times.
-  inline void Lock(const LockMetricTagList& tags);
+  // Takes `LockMetricTagPtr` for recording lock acquisition times.
+  inline void Lock(LockMetricTagPtr tag);
 
   // Release the lock.  This must only be called by the lock's holder: after
   // a successful call to Try, or a call to Lock.
@@ -104,12 +104,12 @@ class BASE_EXPORT LockImpl {
 #endif
 
   // Must only be called after an initial `Try()` has failed under contention.
-  NOINLINE void LockInternal(const LockMetricTagList& tags);
+  NOINLINE void LockInternal(LockMetricTagPtr tag);
   NativeHandle native_handle_;
 };
 
-// Takes `LockMetricTagList` for recording lock acquisition times.
-inline void LockImpl::Lock(const LockMetricTagList& tags) {
+// Takes `LockMetricTagPtr` for recording lock acquisition times.
+inline void LockImpl::Lock(LockMetricTagPtr tag) {
   // Try the lock first to acquire it cheaply if it's not contended. Try() is
   // cheap on platforms with futex-type locks, as it doesn't call into the
   // kernel. Not marked `[[likely]]`, as:
@@ -120,7 +120,11 @@ inline void LockImpl::Lock(const LockMetricTagList& tags) {
     return;
   }
 
-  LockInternal(tags);
+  LockInternal(tag);
+}
+
+inline void LockImpl::Lock() {
+  Lock(&kBaseLockMetricTag);
 }
 
 #if BUILDFLAG(IS_WIN)

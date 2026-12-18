@@ -28,8 +28,6 @@
 namespace base {
 namespace {
 
-constexpr LockMetricTagList g_base_lock_tag_list{kBaseLockMetricTag};
-
 #if DCHECK_IS_ON()
 // List of locks held by a thread.
 //
@@ -62,23 +60,18 @@ int GetBaseLockSpinCount() {
 
 }  // namespace
 
-// static
-const LockMetricTagList& Lock::GetBaseLockMetricTagList() {
-  return g_base_lock_tag_list;
-}
-
 #if EXPENSIVE_DCHECKS_ARE_ON()
 Lock::~Lock() {
   DCHECK(owning_thread_ref_.is_null());
 }
 
 void Lock::Acquire(subtle::LockTracking tracking) {
-  Acquire(GetBaseLockMetricTagList(), tracking);
+  Acquire(&kBaseLockMetricTag, tracking);
 }
 
-void Lock::Acquire(const LockMetricTagList& tags,
-                   subtle::LockTracking tracking) {
-  lock_.Lock(tags);
+void Lock::Acquire(LockMetricTagPtr tag, subtle::LockTracking tracking) {
+  DCHECK(*tag == kBaseLockMetricTag || tag->HasAncestor(kBaseLockMetricTag));
+  lock_.Lock(tag);
   if (tracking == subtle::LockTracking::kEnabled) {
     AddToLocksHeldOnCurrentThread();
   }

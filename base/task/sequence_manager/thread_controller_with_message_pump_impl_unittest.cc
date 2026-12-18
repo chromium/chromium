@@ -2304,9 +2304,9 @@ TEST_F(ThreadControllerWithMessagePumpTest, LockMetricsReportedOnIdle) {
   HistogramTester histogram_tester;
 
   const LockMetricsRecorder::LockMetricSample base_lock_metric_sample = {
-      test_sample1, Lock::GetBaseLockMetricTagList()};
+      test_sample1, &kBaseLockMetricTag};
   const LockMetricsRecorder::LockMetricSample pa_lock_metric_sample = {
-      test_sample2, allocator::GetPartitionAllocLockMetricTagList()};
+      test_sample2, &allocator::kPartitionAllocLockMetricTag};
 
   base::LockMetricsRecorder::GetForCurrentThread()->RecordLockAcquisitionTime(
       base_lock_metric_sample);
