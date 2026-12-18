@@ -4359,10 +4359,6 @@ targets.bundle(
     name = "gpu_fyi_linux_wayland_release_telemetry_tests",
     targets = [
         "gpu_fyi_linux_release_telemetry_tests",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "webgl2_conformance_gles_passthrough_tests",
         "webgl_conformance_gles_passthrough_tests",
     ],
