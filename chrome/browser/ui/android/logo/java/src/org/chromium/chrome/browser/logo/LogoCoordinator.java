@@ -138,7 +138,6 @@ public class LogoCoordinator {
                     @Override
                     public void onBackgroundColorChanged(
                             @Nullable NtpThemeColorInfo ntpThemeColorInfo,
-                            int backgroundColor,
                             boolean fromInitialization,
                             int oldType,
                             int newType) {

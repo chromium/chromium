@@ -491,7 +491,9 @@ public class FeedSurfaceCoordinator
         }
 
         if (isNtpThemeCustomizationEnabledByPolicy) {
-            mNtpCustomizationConfigManager = NtpCustomizationConfigManager.getInstance();
+            NtpCustomizationConfigManager configManager =
+                    NtpCustomizationConfigManager.getInstance();
+            mNtpCustomizationConfigManager = configManager;
             mHomepageStateListener =
                     new HomepageStateListener() {
                         @Override
@@ -507,11 +509,10 @@ public class FeedSurfaceCoordinator
                         @Override
                         public void onBackgroundColorChanged(
                                 @Nullable NtpThemeColorInfo ntpThemeColorInfo,
-                                @ColorInt int backgroundColor,
                                 boolean fromInitialization,
                                 @NtpBackgroundType int oldType,
                                 @NtpBackgroundType int newType) {
-                            setBackgroundColor(backgroundColor);
+                            setBackgroundColor(configManager.getBackgroundColor(mActivity));
                         }
 
                         @Override
@@ -520,8 +521,7 @@ public class FeedSurfaceCoordinator
                         }
                     };
 
-            mNtpCustomizationConfigManager.addListener(
-                    mHomepageStateListener, activity, /* skipNotify= */ false);
+            configManager.addListener(mHomepageStateListener, activity, /* skipNotify= */ false);
         } else {
             setBackgroundColor(mDefaultBackgroundColor);
         }

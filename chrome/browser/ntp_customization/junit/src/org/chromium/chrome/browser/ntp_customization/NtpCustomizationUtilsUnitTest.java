@@ -616,18 +616,16 @@ public class NtpCustomizationUtilsUnitTest {
 
     @Test
     public void testUpdateBackgroundColor() {
-        @ColorInt int defaultColor = Color.WHITE;
         @ColorInt int color = Color.RED;
 
         SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
         prefsManager.removeKey(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR);
-        assertEquals(
-                defaultColor,
-                NtpCustomizationUtils.getBackgroundColorFromSharedPreference(defaultColor));
+        assertNull(NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
 
         NtpCustomizationUtils.setBackgroundColorToSharedPreference(color);
         assertEquals(
-                color, NtpCustomizationUtils.getBackgroundColorFromSharedPreference(defaultColor));
+                Integer.valueOf(color),
+                NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
 
         NtpCustomizationUtils.removeAllNtpBackgroundDataFromSharedPreference();
         assertFalse(prefsManager.contains(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR));
@@ -635,6 +633,9 @@ public class NtpCustomizationUtilsUnitTest {
 
     @Test
     public void testSaveThemeColorFromHexInfoToSharedPreference() {
+        assertNull(NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
+        assertNull(NtpCustomizationUtils.getBackgroundColorDarkFromSharedPreference());
+
         @ColorInt int primaryColorLight = Color.RED;
         @ColorInt int primaryColorDark = Color.BLUE;
         @ColorInt int backgroundColorLight = Color.GREEN;
@@ -649,7 +650,6 @@ public class NtpCustomizationUtilsUnitTest {
 
         NtpCustomizationUtils.saveThemeColorFromHexInfoToSharedPreference(colorInfo);
 
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
         assertEquals(
                 Integer.valueOf(primaryColorLight),
                 NtpCustomizationUtils.getCustomizedPrimaryColorFromSharedPreference());
@@ -657,15 +657,27 @@ public class NtpCustomizationUtilsUnitTest {
                 Integer.valueOf(primaryColorDark),
                 NtpCustomizationUtils.getCustomizedPrimaryColorDarkFromSharedPreference());
         assertEquals(
-                backgroundColorLight,
-                prefsManager.readInt(
-                        ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR,
-                        Color.TRANSPARENT));
+                Integer.valueOf(backgroundColorLight),
+                NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
         assertEquals(
-                backgroundColorDark,
-                prefsManager.readInt(
-                        ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK,
-                        Color.TRANSPARENT));
+                Integer.valueOf(backgroundColorDark),
+                NtpCustomizationUtils.getBackgroundColorDarkFromSharedPreference());
+
+        // Saving null background colors clears the previously stored background keys.
+        NtpThemeColorFromHexInfo unsetBackgroundColorInfo =
+                new NtpThemeColorFromHexInfo(
+                        /* backgroundColorLight= */ null,
+                        /* backgroundColorDark= */ null,
+                        primaryColorLight,
+                        primaryColorDark);
+        NtpCustomizationUtils.saveThemeColorFromHexInfoToSharedPreference(unsetBackgroundColorInfo);
+        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
+        assertFalse(prefsManager.contains(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR));
+        assertFalse(
+                prefsManager.contains(
+                        ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK));
+        assertNull(NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
+        assertNull(NtpCustomizationUtils.getBackgroundColorDarkFromSharedPreference());
     }
 
     @Test

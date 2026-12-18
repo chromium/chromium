@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.ntp_customization.theme_sync.data;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -98,7 +99,27 @@ public class NtpBackgroundDataCustomizedColorUnitTest {
         assertEquals(NtpBackgroundType.COLOR_FROM_HEX, restored.getBackgroundType());
         assertEquals(lightModeColor, restored.getPrimaryColorLight());
         assertEquals(darkModeColor, restored.getPrimaryColorDark());
-        assertEquals(lightModeBackgroundColor, restored.getNtpBackgroundColorLight());
-        assertEquals(darkModeBackgroundColor, restored.getNtpBackgroundColorDark());
+        assertEquals(
+                Integer.valueOf(lightModeBackgroundColor), restored.getNtpBackgroundColorLight());
+        assertEquals(
+                Integer.valueOf(darkModeBackgroundColor), restored.getNtpBackgroundColorDark());
+    }
+
+    @Test
+    public void testToJsonAndFromJson_nullBackgroundColors() throws JSONException {
+        NtpBackgroundDataCustomizedColor data =
+                new NtpBackgroundDataCustomizedColor(
+                        PlatformType.ANDROID,
+                        Color.RED,
+                        Color.BLUE,
+                        /* ntpBackgroundColorLight= */ null,
+                        /* ntpBackgroundColorDark= */ null);
+
+        NtpBackgroundDataCustomizedColor restored =
+                NtpBackgroundDataCustomizedColor.fromJson(data.toJson());
+
+        assertEquals(data, restored);
+        assertNull(restored.getNtpBackgroundColorLight());
+        assertNull(restored.getNtpBackgroundColorDark());
     }
 }

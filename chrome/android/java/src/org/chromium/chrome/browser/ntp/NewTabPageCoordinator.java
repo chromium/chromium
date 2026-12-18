@@ -19,7 +19,6 @@ import android.view.View.OnLayoutChangeListener;
 import android.view.ViewGroup;
 import android.view.ViewStub;
 
-import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
@@ -410,10 +409,8 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
 
         mSupportsEnableEdgeToEdgeOnTop =
                 NtpCustomizationUtils.supportsEnableEdgeToEdgeOnTop(mWindowAndroid, mIsLff);
-        // Initialize the NTP theme customization listener before setting up top inset observers so
-        // that NtpCustomizationConfigManager is initialized before observers query
-        // supportsEdgeToEdgeOnTop(). The listener to observe custom background changes is added in
-        // all form factors as long as NTP theme customization is enabled by policy.
+        // Add the listener to observe custom background changes in all form factors as long as NTP
+        // theme customization is enabled by policy.
         if (NtpCustomizationUtils.isNtpThemeCustomizationEnabledByPolicy()) {
             initHomepageStateListener();
         }
@@ -2177,7 +2174,6 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
                     @Override
                     public void onBackgroundColorChanged(
                             @Nullable NtpThemeColorInfo ntpThemeColorInfo,
-                            @ColorInt int backgroundColor,
                             boolean fromInitialization,
                             @NtpBackgroundType int oldType,
                             @NtpBackgroundType int newType) {

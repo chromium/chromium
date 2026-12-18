@@ -53,9 +53,11 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType;
+import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorFromHexInfo;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorUtils;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataColor;
+import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataCustomizedColor;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
@@ -317,6 +319,17 @@ public class StatusBarColorControllerUnitTest {
         assertEquals(
                 currentNtpBackground,
                 mStatusBarColorController.getBackgroundColorForNtpForTesting());
+
+        // Verifies subsequent color updates propagate through the listener.
+        @ColorInt int updatedNtpBackground = Color.RED;
+        ntpCustomizationConfigManager.onBackgroundDataChanged(
+                mActivity,
+                new NtpBackgroundDataCustomizedColor(
+                        PlatformType.ANDROID,
+                        new NtpThemeColorFromHexInfo(updatedNtpBackground, Color.BLUE)));
+        assertEquals(
+                updatedNtpBackground,
+                mStatusBarColorController.getBackgroundColorForNtpForTesting());
         ntpCustomizationConfigManager.resetForTesting();
     }
 
@@ -474,7 +487,7 @@ public class StatusBarColorControllerUnitTest {
                         mDesktopWindowStateManager,
                         mOverviewColorSupplier,
                         mBrowserControlsStateProvider);
-        mStatusBarColorController.maybeInitializeForCustomizedNtp(mActivity, supportEdgeToEdge);
+        mStatusBarColorController.maybeInitializeForCustomizedNtp(supportEdgeToEdge);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
     }
 }

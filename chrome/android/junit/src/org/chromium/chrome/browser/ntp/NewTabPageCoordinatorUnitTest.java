@@ -35,7 +35,6 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
-import androidx.annotation.ColorInt;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.IdRes;
 import androidx.annotation.StringRes;
@@ -2775,7 +2774,6 @@ public class NewTabPageCoordinatorUnitTest {
                     @Override
                     public void onBackgroundColorChanged(
                             NtpThemeColorInfo ntpThemeColorInfo,
-                            @ColorInt int backgroundColor,
                             boolean fromInitialization,
                             @NtpBackgroundType int oldType,
                             @NtpBackgroundType int newType) {
@@ -2899,17 +2897,15 @@ public class NewTabPageCoordinatorUnitTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.R)
-    public void testSupportsEdgeToEdgeOnTop_InitializesConfigManagerOnConstruction() {
+    public void testSupportsEdgeToEdgeOnTop_InvalidColorFromHexFallsBackToDefault() {
         mEdgeToEdgeStateProvider = NtpCustomizationTestHelper.setupEdgeToEdge(mWindowAndroid);
 
-        // Persist COLOR_FROM_HEX without primaryColorLight so ensureInitialized() (triggered by
-        // initHomepageStateListener()) falls back to DEFAULT before observers query
-        // supportsEdgeToEdgeOnTop().
+        // Persist COLOR_FROM_HEX without primaryColorLight so initialization falls back to DEFAULT
+        // before observers query supportsEdgeToEdgeOnTop().
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
                 NtpBackgroundType.COLOR_FROM_HEX);
         NtpCustomizationConfigManager configManager = new NtpCustomizationConfigManager();
         NtpCustomizationConfigManager.setInstanceForTesting(configManager);
-        assertEquals(NtpBackgroundType.COLOR_FROM_HEX, configManager.getBackgroundType());
 
         createCoordinator(/* isLff= */ false);
 
@@ -3015,7 +3011,6 @@ public class NewTabPageCoordinatorUnitTest {
 
     private void applyChromeColorTheme() {
         NtpCustomizationConfigManager configManager = NtpCustomizationConfigManager.getInstance();
-        configManager.ensureInitialized(mActivity);
         configManager.onBackgroundDataChanged(
                 mActivity,
                 createBlueChromeColorData(),

@@ -408,7 +408,8 @@ public class NtpChromeColorsCoordinatorUnitTest {
         verify(mBottomSheetDelegate).onNewColorSelected(eq(true));
         verify(mOnChromeColorSelectedCallback).run();
         assertEquals(
-                backgroundColor, NtpCustomizationUtils.getBackgroundColorFromSharedPreference(-1));
+                Integer.valueOf(backgroundColor),
+                NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
         assertEquals(
                 primaryColor,
                 NtpCustomizationUtils.getPrimaryColorFromCustomizedThemeColor(

@@ -796,7 +796,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         mSendToBackground = sendToBackground;
 
         mStatusBarColorController.maybeInitializeForCustomizedNtp(
-                mActivity,
                 NtpCustomizationUtils.supportsEnableEdgeToEdgeOnTop(
                         windowAndroid,
                         DeviceFormFactor.isNonMultiDisplayContextOnTablet(activity)));

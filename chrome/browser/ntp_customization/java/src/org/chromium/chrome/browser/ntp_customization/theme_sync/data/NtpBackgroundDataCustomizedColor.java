@@ -38,15 +38,15 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
      * @param platformType The type of platform where this NTP background data comes from.
      * @param primaryColorLight The primary color in light mode.
      * @param primaryColorDark The primary color in dark mode.
-     * @param ntpBackgroundColorLight The background color in light mode.
-     * @param ntpBackgroundColorDark The background color in dark mode.
+     * @param ntpBackgroundColorLight The background color in light mode, or null if unset.
+     * @param ntpBackgroundColorDark The background color in dark mode, or null if unset.
      */
     public NtpBackgroundDataCustomizedColor(
             @PlatformType int platformType,
             @ColorInt int primaryColorLight,
             @ColorInt int primaryColorDark,
-            @ColorInt int ntpBackgroundColorLight,
-            @ColorInt int ntpBackgroundColorDark) {
+            @ColorInt @Nullable Integer ntpBackgroundColorLight,
+            @ColorInt @Nullable Integer ntpBackgroundColorDark) {
         this(
                 platformType,
                 new NtpThemeColorFromHexInfo(
@@ -77,13 +77,13 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
         return mNtpThemeColorFromHexInfo.primaryColorDark;
     }
 
-    /** Returns the background color in light mode. */
-    public @ColorInt int getNtpBackgroundColorLight() {
+    /** Returns the background color in light mode, or null if unset. */
+    public @ColorInt @Nullable Integer getNtpBackgroundColorLight() {
         return mNtpThemeColorFromHexInfo.backgroundColorLight;
     }
 
-    /** Returns the background color in dark mode. */
-    public @ColorInt int getNtpBackgroundColorDark() {
+    /** Returns the background color in dark mode, or null if unset. */
+    public @ColorInt @Nullable Integer getNtpBackgroundColorDark() {
         return mNtpThemeColorFromHexInfo.backgroundColorDark;
     }
 
@@ -132,11 +132,21 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
 
     /** Returns the NtpBackgroundDataCustomizedColor object from the given JSON. */
     public static NtpBackgroundDataCustomizedColor fromJson(JSONObject json) throws JSONException {
+        @ColorInt
+        Integer backgroundColorLight =
+                !json.isNull(NTP_BACKGROUND_COLOR_LIGHT_MODE_KEY)
+                        ? json.getInt(NTP_BACKGROUND_COLOR_LIGHT_MODE_KEY)
+                        : null;
+        @ColorInt
+        Integer backgroundColorDark =
+                !json.isNull(NTP_BACKGROUND_COLOR_DARK_MODE_KEY)
+                        ? json.getInt(NTP_BACKGROUND_COLOR_DARK_MODE_KEY)
+                        : null;
         return new NtpBackgroundDataCustomizedColor(
                 json.getInt(PLATFORM_TYPE_KEY),
                 json.getInt(PRIMARY_COLOR_LIGHT_MODE_KEY),
                 json.getInt(PRIMARY_COLOR_DARK_MODE_KEY),
-                json.getInt(NTP_BACKGROUND_COLOR_LIGHT_MODE_KEY),
-                json.getInt(NTP_BACKGROUND_COLOR_DARK_MODE_KEY));
+                backgroundColorLight,
+                backgroundColorDark);
     }
 }

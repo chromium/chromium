@@ -996,16 +996,26 @@ public class NtpCustomizationUtils {
         prefs.removeKey(NTP_BACKGROUND_IMAGE_LANDSCAPE_INFO_FOR_DAILY_REFRESH);
     }
 
-    /** Saves the colors of the given NtpThemeColorFromHexInfo to the ShardPreference. */
+    /** Saves the colors of the given NtpThemeColorFromHexInfo to the SharedPreference. */
     public static void saveThemeColorFromHexInfoToSharedPreference(
             NtpThemeColorFromHexInfo colorInfo) {
         SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        prefsManager.writeInt(
-                ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR,
-                colorInfo.backgroundColorLight);
-        prefsManager.writeInt(
-                ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK,
-                colorInfo.backgroundColorDark);
+        // Background colors can be null if a theme loaded without saved background prefs is
+        // re-applied (e.g. via CrossDeviceSettingImporter undo or theme history); clear stale keys.
+        if (colorInfo.backgroundColorLight != null) {
+            prefsManager.writeInt(
+                    ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR,
+                    colorInfo.backgroundColorLight);
+        } else {
+            prefsManager.removeKey(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR);
+        }
+        if (colorInfo.backgroundColorDark != null) {
+            prefsManager.writeInt(
+                    ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK,
+                    colorInfo.backgroundColorDark);
+        } else {
+            prefsManager.removeKey(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK);
+        }
         prefsManager.writeInt(
                 ChromePreferenceKeys.NTP_CUSTOMIZATION_PRIMARY_COLOR, colorInfo.primaryColorLight);
         prefsManager.writeInt(NTP_CUSTOMIZATION_PRIMARY_COLOR_DARK, colorInfo.primaryColorDark);
@@ -1021,19 +1031,16 @@ public class NtpCustomizationUtils {
         prefsManager.writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR, color);
     }
 
-    /** Gets the NTP's background color from the SharedPreference. */
-    public static @ColorInt int getBackgroundColorFromSharedPreference(@ColorInt int defaultColor) {
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        return prefsManager.readInt(
-                ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR, defaultColor);
+    /** Gets the NTP's background color from the SharedPreference, or null if not set. */
+    public static @ColorInt @Nullable Integer getBackgroundColorFromSharedPreference() {
+        return readNullableColorInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR);
     }
 
-    /** Gets the NTP's background color in dark mode from the SharedPreference. */
-    public static @ColorInt int getBackgroundColorDarkFromSharedPreference(
-            @ColorInt int defaultColor) {
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        return prefsManager.readInt(
-                ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK, defaultColor);
+    /**
+     * Gets the NTP's background color in dark mode from the SharedPreference, or null if not set.
+     */
+    public static @ColorInt @Nullable Integer getBackgroundColorDarkFromSharedPreference() {
+        return readNullableColorInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_COLOR_DARK);
     }
 
     /**

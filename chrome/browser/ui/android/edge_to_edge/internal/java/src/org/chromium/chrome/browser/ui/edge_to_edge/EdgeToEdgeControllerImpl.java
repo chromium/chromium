@@ -16,7 +16,6 @@ import android.os.Build.VERSION_CODES;
 import android.view.View;
 
 import androidx.annotation.CallSuper;
-import androidx.annotation.ColorInt;
 import androidx.annotation.IntDef;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
@@ -354,7 +353,6 @@ public class EdgeToEdgeControllerImpl
                         @Override
                         public void onBackgroundColorChanged(
                                 @Nullable NtpThemeColorInfo ntpThemeColorInfo,
-                                @ColorInt int backgroundColor,
                                 boolean fromInitialization,
                                 @NtpBackgroundType int oldType,
                                 @NtpBackgroundType int newType) {

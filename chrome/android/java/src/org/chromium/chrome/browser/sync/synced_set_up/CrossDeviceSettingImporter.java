@@ -352,16 +352,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
         mActivityTabSupplier.addSyncObserverAndPostIfNonNull(mTabChangeCallback);
     }
 
-    private void ensureNtpCustomizationConfigManagerInitialized() {
-        if (!isThemeFeatureEnabled()) return;
-        // NtpCustomizationConfigManager defers initializing CHROME_COLOR and COLOR_FROM_HEX
-        // themes until a Context is provided. Calling ensureInitialized() here when an import or
-        // pending snackbar is active ensures the manager is initialized even on non-NTP pages and
-        // on tablets (where StatusBarColorController does not register a listener), without
-        // loading NTP themes on launches where settings have already been imported.
-        NtpCustomizationConfigManager.getInstance().ensureInitialized(mContext);
-    }
-
     @Override
     public void onTopResumedActivityChanged(boolean isTopResumedActivity) {
         if (!isTopResumedActivity) return;
@@ -444,7 +434,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             return false;
         }
 
-        ensureNtpCustomizationConfigManagerInitialized();
         PendingSnackbar pending = sPendingSnackbar;
         setPendingSnackbar(null);
         SyncedSetupSettings settingsToApply = pending.settingsToApply;
@@ -513,8 +502,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
         if (nonNtp ? hasImportedNonNtpSettings(prefService) : hasImportedAllSettings(prefService)) {
             return;
         }
-
-        ensureNtpCustomizationConfigManagerInitialized();
 
         @Nullable CrossDevicePrefTracker crossDevicePrefTracker =
                 CrossDevicePrefTrackerFactory.getForProfile(profile);
@@ -716,8 +703,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
         if (nonNtp ? hasImportedNonNtpSettings(prefService) : hasImportedAllSettings(prefService)) {
             return;
         }
-
-        ensureNtpCustomizationConfigManagerInitialized();
 
         // Record a single action for checking for remote settings, regardless of whether we're
         // handling NTP settings.
@@ -1136,7 +1121,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             @Nullable NtpBackgroundDataBase incomingTheme) {
         if (!isThemeFeatureEnabled()) return null;
 
-        ensureNtpCustomizationConfigManagerInitialized();
         NtpCustomizationConfigManager configManager = NtpCustomizationConfigManager.getInstance();
 
         // When NtpSyncedThemeManager finishes downloading a wallpaper, it first stages the
@@ -1611,7 +1595,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
                 isThemeImportSnackbarEnabled());
         if (!isThemeImportSnackbarEnabled()) return;
 
-        ensureNtpCustomizationConfigManagerInitialized();
         NtpCustomizationConfigManager configManager = NtpCustomizationConfigManager.getInstance();
         if (themeToApply != null
                 && themeToApply.getPlatformType() == PlatformType.ANDROID
@@ -1741,7 +1724,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
         if (bestMatch == null
                 || bestMatch.osType == OsType.UNKNOWN
                 || bestMatch.osType == OsType.ANDROID) {
-            ensureNtpCustomizationConfigManagerInitialized();
             @Nullable NtpBackgroundDataBase androidTheme =
                     NtpCustomizationConfigManager.getInstance().getSyncedNtpBackgroundData();
             if (androidTheme != null || (bestMatch != null && bestMatch.osType == OsType.ANDROID)) {

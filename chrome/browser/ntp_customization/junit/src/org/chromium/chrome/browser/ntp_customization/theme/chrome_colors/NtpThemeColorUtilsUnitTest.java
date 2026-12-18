@@ -204,6 +204,20 @@ public class NtpThemeColorUtilsUnitTest {
                 backgroundColor,
                 NtpThemeColorUtils.getBackgroundColorFromNtpBackgroundData(
                         mContext, dataCustomizedColor));
+
+        // Null background colors fall back to the Activity's default background in both modes.
+        NtpThemeColorFromHexInfo unsetBgInfo =
+                new NtpThemeColorFromHexInfo(/* backgroundColor= */ null, Color.RED);
+        NtpBackgroundDataCustomizedColor unsetBgData =
+                new NtpBackgroundDataCustomizedColor(PlatformType.ANDROID, unsetBgInfo);
+        ColorUtils.setInNightModeForTesting(false);
+        assertEquals(
+                NtpThemeColorUtils.getDefaultBackgroundColor(mContext),
+                NtpThemeColorUtils.getBackgroundColorFromNtpBackgroundData(mContext, unsetBgData));
+        ColorUtils.setInNightModeForTesting(true);
+        assertEquals(
+                NtpThemeColorUtils.getDefaultBackgroundColor(mContext),
+                NtpThemeColorUtils.getBackgroundColorFromNtpBackgroundData(mContext, unsetBgData));
     }
 
     @Test

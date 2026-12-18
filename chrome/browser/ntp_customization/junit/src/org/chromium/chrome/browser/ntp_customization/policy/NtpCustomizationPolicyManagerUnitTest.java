@@ -302,8 +302,11 @@ public class NtpCustomizationPolicyManagerUnitTest {
         ColorUtils.colorToM3HCT(seedColor, hct);
         assertEquals(ColorUtils.M3HCTToColor(hct[0], 40f, 40f), info.primaryColorLight);
         assertEquals(ColorUtils.M3HCTToColor(hct[0], 40f, 67f), info.primaryColorDark);
-        assertEquals(ColorUtils.M3HCTToColor(hct[0], 6f, 92f), info.backgroundColorLight);
-        assertEquals(ColorUtils.M3HCTToColor(hct[0], 6f, 6f), info.backgroundColorDark);
+        assertEquals(
+                Integer.valueOf(ColorUtils.M3HCTToColor(hct[0], 6f, 92f)),
+                info.backgroundColorLight);
+        assertEquals(
+                Integer.valueOf(ColorUtils.M3HCTToColor(hct[0], 6f, 6f)), info.backgroundColorDark);
 
         NtpThemeColorFromHexInfo whiteInfo =
                 NtpCustomizationPolicyManager.createPolicyThemeColorInfo(Color.WHITE);

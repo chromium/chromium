@@ -957,7 +957,6 @@ public class CrossDeviceSettingImporterUnitTest {
         importer.onTabChangeOrGainFocus(mTab);
 
         verify(mCrossDevicePrefTracker, never()).getServiceStatus();
-        verify(mNtpCustomizationConfigManager, never()).ensureInitialized(any());
         verify(mSnackbarManager, never()).showSnackbar(any());
     }
 

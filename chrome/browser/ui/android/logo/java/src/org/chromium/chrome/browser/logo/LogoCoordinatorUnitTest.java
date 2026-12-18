@@ -23,7 +23,6 @@ import android.view.ViewGroup.MarginLayoutParams;
 import android.view.ViewStub;
 import android.widget.FrameLayout;
 
-import androidx.annotation.ColorInt;
 import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.Before;
@@ -52,8 +51,6 @@ import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThem
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorUtils;
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
-import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataColor;
-import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.content_public.browser.LoadUrlParams;
 
 import java.util.function.Supplier;
@@ -167,14 +164,6 @@ public class LogoCoordinatorUnitTest {
         when(mLogoMediator.isDefaultGoogleLogoShown()).thenReturn(true);
         @NtpThemeColorId int colorInfoId = NtpThemeColorId.NTP_COLORS_BLUE;
         NtpThemeColorInfo colorInfo = NtpThemeColorUtils.createNtpThemeColorInfo(colorInfoId);
-        NtpBackgroundDataColor dataColor =
-                new NtpBackgroundDataColor(
-                        PlatformType.ANDROID,
-                        /* isChromeColorDailyRefreshEnabled= */ false,
-                        colorInfo);
-        @ColorInt
-        int backgroundColor =
-                NtpThemeColorUtils.getBackgroundColorFromNtpBackgroundData(mContext, dataColor);
 
         createLogoCoordinator();
         verify(mNtpCustomizationConfigManager)
@@ -185,7 +174,6 @@ public class LogoCoordinatorUnitTest {
                 .getValue()
                 .onBackgroundColorChanged(
                         colorInfo,
-                        backgroundColor,
                         false,
                         NtpBackgroundType.CHROME_COLOR,
                         NtpBackgroundType.DEFAULT);
@@ -198,7 +186,6 @@ public class LogoCoordinatorUnitTest {
                 .getValue()
                 .onBackgroundColorChanged(
                         colorInfo,
-                        backgroundColor,
                         false,
                         NtpBackgroundType.CHROME_COLOR,
                         NtpBackgroundType.CHROME_COLOR);
@@ -207,13 +194,6 @@ public class LogoCoordinatorUnitTest {
 
         colorInfoId = NtpThemeColorId.NTP_COLORS_VIOLET;
         colorInfo = NtpThemeColorUtils.createNtpThemeColorInfo(colorInfoId);
-        dataColor =
-                new NtpBackgroundDataColor(
-                        PlatformType.ANDROID,
-                        /* isChromeColorDailyRefreshEnabled= */ false,
-                        colorInfo);
-        backgroundColor =
-                NtpThemeColorUtils.getBackgroundColorFromNtpBackgroundData(mContext, dataColor);
 
         // Test case that the newly selected color doesn't match the old logo color.
         clearInvocations(mLogoMediator);
@@ -221,7 +201,6 @@ public class LogoCoordinatorUnitTest {
                 .getValue()
                 .onBackgroundColorChanged(
                         colorInfo,
-                        backgroundColor,
                         false,
                         NtpBackgroundType.CHROME_COLOR,
                         NtpBackgroundType.CHROME_COLOR);

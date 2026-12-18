@@ -17,32 +17,34 @@ import java.util.Objects;
 @NullMarked
 /** A subclass of NtpThemeColorInfo, manually created by the user from a hex string. */
 public class NtpThemeColorFromHexInfo extends NtpThemeColorInfo {
-    public final @ColorInt int backgroundColorLight;
-    public final @ColorInt int backgroundColorDark;
+    public final @ColorInt @Nullable Integer backgroundColorLight;
+    public final @ColorInt @Nullable Integer backgroundColorDark;
     public final @ColorInt int primaryColorLight;
     public final @ColorInt int primaryColorDark;
 
     /**
      * Create a NtpThemeColorFromHexInfo.
      *
-     * @param backgroundColor The background color.
+     * @param backgroundColor The background color, or null if unset (resolved lazily from the
+     *     Activity's default NTP background color).
      * @param primaryColor The primary color.
      */
-    public NtpThemeColorFromHexInfo(@ColorInt int backgroundColor, @ColorInt int primaryColor) {
+    public NtpThemeColorFromHexInfo(
+            @ColorInt @Nullable Integer backgroundColor, @ColorInt int primaryColor) {
         this(backgroundColor, backgroundColor, primaryColor, primaryColor);
     }
 
     /**
      * Create a NtpThemeColorFromHexInfo.
      *
-     * @param backgroundColorLight The background color in light mode.
-     * @param backgroundColorDark The background color in dark mode.
+     * @param backgroundColorLight The background color in light mode, or null if unset.
+     * @param backgroundColorDark The background color in dark mode, or null if unset.
      * @param primaryColorLight The primary color in light mode.
      * @param primaryColorDark The primary color in dark mode.
      */
     public NtpThemeColorFromHexInfo(
-            @ColorInt int backgroundColorLight,
-            @ColorInt int backgroundColorDark,
+            @ColorInt @Nullable Integer backgroundColorLight,
+            @ColorInt @Nullable Integer backgroundColorDark,
             @ColorInt int primaryColorLight,
             @ColorInt int primaryColorDark) {
         super();
@@ -54,9 +56,14 @@ public class NtpThemeColorFromHexInfo extends NtpThemeColorInfo {
 
     @Override
     public Drawable createIconDrawable(Context context) {
+        @ColorInt
+        int backgroundColor =
+                backgroundColorLight != null
+                        ? backgroundColorLight
+                        : NtpThemeColorUtils.getDefaultBackgroundColor(context);
         @ColorInt int highlightColor = calculateHighlightColorForColorPalette(primaryColorLight);
         return NtpThemeColorUtils.createColoredCircle(
-                context, backgroundColorLight, primaryColorLight, highlightColor);
+                context, backgroundColor, primaryColorLight, highlightColor);
     }
 
     @Override
@@ -66,8 +73,8 @@ public class NtpThemeColorFromHexInfo extends NtpThemeColorInfo {
         if (obj instanceof NtpThemeColorFromHexInfo other) {
             return primaryColorLight == other.primaryColorLight
                     && primaryColorDark == other.primaryColorDark
-                    && backgroundColorLight == other.backgroundColorLight
-                    && backgroundColorDark == other.backgroundColorDark;
+                    && Objects.equals(backgroundColorLight, other.backgroundColorLight)
+                    && Objects.equals(backgroundColorDark, other.backgroundColorDark);
         }
         return false;
     }

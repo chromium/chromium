@@ -108,10 +108,10 @@ public class NtpBackgroundDataUtilsUnitTest {
                 Color.BLUE,
                 ((NtpBackgroundDataCustomizedColor) customColorData).getPrimaryColorDark());
         assertEquals(
-                Color.YELLOW,
+                Integer.valueOf(Color.YELLOW),
                 ((NtpBackgroundDataCustomizedColor) customColorData).getNtpBackgroundColorLight());
         assertEquals(
-                Color.BLACK,
+                Integer.valueOf(Color.BLACK),
                 ((NtpBackgroundDataCustomizedColor) customColorData).getNtpBackgroundColorDark());
     }
 

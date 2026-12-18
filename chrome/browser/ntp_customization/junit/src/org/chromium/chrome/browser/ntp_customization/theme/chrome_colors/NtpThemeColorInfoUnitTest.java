@@ -64,9 +64,19 @@ public class NtpThemeColorInfoUnitTest {
         @ColorInt int primaryColor = ContextCompat.getColor(mContext, R.color.default_green);
         NtpThemeColorFromHexInfo info = new NtpThemeColorFromHexInfo(backgroundColor, primaryColor);
 
-        assertEquals(backgroundColor, info.backgroundColorLight);
+        assertEquals(Integer.valueOf(backgroundColor), info.backgroundColorLight);
         assertEquals(primaryColor, info.primaryColorLight);
         assertNull(info.getColorName(mContext));
+        assertNotNull(info.createIconDrawable(mContext));
+    }
+
+    @Test
+    public void testNtpThemeColorFromHexInfo_nullBackgroundColor() {
+        NtpThemeColorFromHexInfo info =
+                new NtpThemeColorFromHexInfo(/* backgroundColor= */ null, Color.GREEN);
+
+        assertNull(info.backgroundColorLight);
+        assertNull(info.backgroundColorDark);
         assertNotNull(info.createIconDrawable(mContext));
     }
 
@@ -83,8 +93,8 @@ public class NtpThemeColorInfoUnitTest {
                         primaryColorLight,
                         primaryColorDark);
 
-        assertEquals(backgroundColorLight, info.backgroundColorLight);
-        assertEquals(backgroundColorDark, info.backgroundColorDark);
+        assertEquals(Integer.valueOf(backgroundColorLight), info.backgroundColorLight);
+        assertEquals(Integer.valueOf(backgroundColorDark), info.backgroundColorDark);
         assertEquals(primaryColorLight, info.primaryColorLight);
         assertEquals(primaryColorDark, info.primaryColorDark);
         assertNotNull(info.createIconDrawable(mContext));

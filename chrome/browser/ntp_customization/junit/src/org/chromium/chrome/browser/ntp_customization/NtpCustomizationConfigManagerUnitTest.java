@@ -37,6 +37,7 @@ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_C
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_THEME_COLOR_ID;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -188,7 +189,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mListener)
                 .onBackgroundColorChanged(
                         eq(colorInfo),
-                        anyInt(),
                         eq(false),
                         eq(NtpBackgroundType.DEFAULT),
                         eq(NtpBackgroundType.CHROME_COLOR));
@@ -322,7 +322,6 @@ public class NtpCustomizationConfigManagerUnitTest {
                 mBackgroundImageInfo,
                 /* fromInitialization= */ true,
                 /* oldType= */ NtpBackgroundType.DEFAULT);
-        mNtpCustomizationConfigManager.setIsInitializedForTesting(true);
 
         mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ true);
 
@@ -343,7 +342,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         // Passes non-null matrices to mNtpCustomizationConfigManager.
         mNtpCustomizationConfigManager.onBackgroundImageChanged(
                 mBitmap, mBackgroundImageInfo, /* oldBackgroundType= */ NtpBackgroundType.DEFAULT);
-        mNtpCustomizationConfigManager.setIsInitializedForTesting(true);
 
         mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
 
@@ -357,14 +355,12 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* oldType= */ eq(NtpBackgroundType.DEFAULT),
                         /* newType= */ eq(NtpBackgroundType.IMAGE_FROM_DISK));
         verify(mListener, never())
-                .onBackgroundColorChanged(any(), anyInt(), anyBoolean(), anyInt(), anyInt());
+                .onBackgroundColorChanged(any(), anyBoolean(), anyInt(), anyInt());
     }
 
     @Test
     public void testAddListener_notifiesImmediatelyWithDefaultType() {
-        final int defaultColor = NtpThemeColorUtils.getDefaultBackgroundColor(mContext);
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.DEFAULT);
-        mNtpCustomizationConfigManager.setIsInitializedForTesting(true);
 
         mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
 
@@ -376,20 +372,18 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     public void testAddListener_notifiesImmediatelyWithColorFromHex() {
-        // Uninitialized COLOR_FROM_HEX without primary color in SharedPreferences resets to
-        // DEFAULT.
-        mNtpCustomizationConfigManager.setBackgroundTypeForTesting(
+        // COLOR_FROM_HEX without primary color in SharedPreferences resets to DEFAULT on startup.
+        NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
                 NtpBackgroundType.COLOR_FROM_HEX);
-        mNtpCustomizationConfigManager.setIsInitializedForTesting(false);
         NtpCustomizationUtils.removeCustomizedPrimaryColorFromSharedPreference();
         clearInvocations(mNtpThemeDailyRefreshManager);
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
-        assertEquals(NtpBackgroundType.DEFAULT, mNtpCustomizationConfigManager.getBackgroundType());
-        verify(mListener, never())
-                .onBackgroundColorChanged(any(), anyInt(), anyBoolean(), anyInt(), anyInt());
-        verify(mListener).onBackgroundReset(NtpBackgroundType.COLOR_FROM_HEX);
+        NtpCustomizationConfigManager invalidManager = createConfigManager();
+        assertEquals(NtpBackgroundType.DEFAULT, invalidManager.getBackgroundType());
         verify(mNtpThemeDailyRefreshManager).discardPendingDailyRefresh();
-        mNtpCustomizationConfigManager.removeListener(mListener);
+        invalidManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        verify(mListener, never())
+                .onBackgroundColorChanged(any(), anyBoolean(), anyInt(), anyInt());
+        verify(mListener).onBackgroundReset(NtpBackgroundType.DEFAULT);
         clearInvocations(mListener);
 
         @ColorInt int primaryColor = Color.RED;
@@ -399,7 +393,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         NtpBackgroundDataCustomizedColor backgroundData =
                 new NtpBackgroundDataCustomizedColor(PlatformType.ANDROID, colorFromHexInfo);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
-        mNtpCustomizationConfigManager.setIsInitializedForTesting(true);
 
         mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
 
@@ -408,14 +401,13 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mListener)
                 .onBackgroundColorChanged(
                         eq(colorFromHexInfo),
-                        eq(backgroundColor),
                         /* fromInitialization= */ eq(true),
                         /* oldType= */ eq(NtpBackgroundType.DEFAULT),
                         /* newType= */ eq(NtpBackgroundType.COLOR_FROM_HEX));
     }
 
     @Test
-    public void testEnsureInitialized_colorFromHex_restoresLightAndDarkColors() {
+    public void testCreate_colorFromHex_restoresLightAndDarkColors() {
         @ColorInt int backgroundColorLight = Color.WHITE;
         @ColorInt int backgroundColorDark = Color.BLACK;
         @ColorInt int primaryColorLight = Color.RED;
@@ -431,7 +423,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         NtpCustomizationUtils.saveThemeColorFromHexInfoToSharedPreference(savedHexInfo);
 
         ColorUtils.setInNightModeForTesting(true);
-        NtpCustomizationConfigManager manager = createUninitializedManager();
+        NtpCustomizationConfigManager manager = createConfigManager();
         manager.addListener(mListener, mContext, /* skipNotify= */ false);
 
         assertEquals(savedHexInfo, manager.getNtpThemeColorInfo());
@@ -439,13 +431,42 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mListener)
                 .onBackgroundColorChanged(
                         eq(savedHexInfo),
-                        eq(backgroundColorDark),
                         /* fromInitialization= */ eq(true),
                         /* oldType= */ eq(NtpBackgroundType.DEFAULT),
                         /* newType= */ eq(NtpBackgroundType.COLOR_FROM_HEX));
 
         ColorUtils.setInNightModeForTesting(false);
         assertEquals(backgroundColorLight, manager.getBackgroundColor(mContext));
+    }
+
+    @Test
+    public void testCreate_colorFromHex_unsetBackgroundTracksLightAndDarkDefaults() {
+        NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
+                NtpBackgroundType.COLOR_FROM_HEX);
+        NtpCustomizationUtils.setCustomizedPrimaryColorToSharedPreference(Color.RED);
+
+        NtpCustomizationConfigManager manager = createConfigManager();
+
+        NtpThemeColorFromHexInfo hexInfo =
+                (NtpThemeColorFromHexInfo) manager.getNtpThemeColorInfo();
+        assertNotNull(hexInfo);
+        assertNull(hexInfo.backgroundColorLight);
+        assertNull(hexInfo.backgroundColorDark);
+
+        Configuration darkConfig = new Configuration(mContext.getResources().getConfiguration());
+        darkConfig.uiMode =
+                (darkConfig.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                        | Configuration.UI_MODE_NIGHT_YES;
+        Context darkContext =
+                new ContextThemeWrapper(
+                        mContext.createConfigurationContext(darkConfig),
+                        R.style.Theme_BrowserUI_DayNight);
+        @ColorInt int lightDefault = NtpThemeColorUtils.getDefaultBackgroundColor(mContext);
+        @ColorInt int darkDefault = NtpThemeColorUtils.getDefaultBackgroundColor(darkContext);
+        assertNotEquals(lightDefault, darkDefault);
+
+        assertEquals(lightDefault, manager.getBackgroundColor(mContext));
+        assertEquals(darkDefault, manager.getBackgroundColor(darkContext));
     }
 
     @Test
@@ -549,11 +570,11 @@ public class NtpCustomizationConfigManagerUnitTest {
 
         // Test case for choosing a new customized color.
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundDataColor);
+        assertEquals(backgroundColor, mNtpCustomizationConfigManager.getBackgroundColor(mContext));
         assertEquals(colorInfoId, NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
         verify(mListener)
                 .onBackgroundColorChanged(
                         eq(colorInfo),
-                        eq(backgroundColor),
                         eq(false),
                         eq(NtpBackgroundType.DEFAULT),
                         eq(NtpBackgroundType.CHROME_COLOR));
@@ -594,15 +615,14 @@ public class NtpCustomizationConfigManagerUnitTest {
                 new NtpBackgroundDataCustomizedColor(PlatformType.ANDROID, colorFromHexInfo);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
         assertEquals(
-                backgroundColor,
-                NtpCustomizationUtils.getBackgroundColorFromSharedPreference(Color.WHITE));
+                Integer.valueOf(backgroundColor),
+                NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
         assertEquals(
                 Integer.valueOf(primaryColor),
                 NtpCustomizationUtils.getCustomizedPrimaryColorFromSharedPreference());
         verify(mListener)
                 .onBackgroundColorChanged(
                         eq(colorFromHexInfo),
-                        eq(backgroundColor),
                         eq(false),
                         eq(NtpBackgroundType.DEFAULT),
                         eq(NtpBackgroundType.COLOR_FROM_HEX));
@@ -933,7 +953,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         // Passes non-null matrices to mNtpCustomizationConfigManager.
         mNtpCustomizationConfigManager.onBackgroundImageChanged(
                 mBitmap, mBackgroundImageInfo, NtpBackgroundType.DEFAULT);
-        mNtpCustomizationConfigManager.setIsInitializedForTesting(true);
 
         mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
 
@@ -947,7 +966,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* oldType= */ eq(NtpBackgroundType.DEFAULT),
                         /* newType= */ eq(NtpBackgroundType.THEME_COLLECTION));
         verify(mListener, never())
-                .onBackgroundColorChanged(any(), anyInt(), anyBoolean(), anyInt(), anyInt());
+                .onBackgroundColorChanged(any(), anyBoolean(), anyInt(), anyInt());
     }
 
     @Test
@@ -1418,7 +1437,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mListener)
                 .onBackgroundColorChanged(
                         eq(colorData.getNtpThemeColorInfo()),
-                        anyInt(),
                         eq(false),
                         eq(NtpBackgroundType.DEFAULT),
                         eq(NtpBackgroundType.CHROME_COLOR));
@@ -1564,10 +1582,10 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
-    public void testOnSyncedChromeColorChanged_beforeInitialized_recreatesActivityWhenNtpShown() {
-        // A Chrome color is persisted, but not initialized yet, e.g. on a tablet before the NTP is
-        // shown. The Activity's dynamic colors were computed from SharedPreferences.
-        NtpCustomizationConfigManager manager = createUninitializedManagerWithChromeColor();
+    public void testOnSyncedChromeColorChanged_beforeNtpShown_recreatesActivityWhenNtpShown() {
+        // A Chrome color is persisted and loaded during initialization, before any NTP is shown.
+        // The Activity's dynamic colors were computed from SharedPreferences.
+        NtpCustomizationConfigManager manager = createConfigManagerWithChromeColor();
         NtpBackgroundDataColor greenColorData =
                 new NtpBackgroundDataColor(
                         PlatformType.ANDROID,
@@ -1575,20 +1593,17 @@ public class NtpCustomizationConfigManagerUnitTest {
                         NtpThemeColorUtils.createNtpThemeColorInfo(
                                 NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_GREEN));
 
-        // The synced color only replaces SharedPreferences; nothing is initialized.
+        // The synced color replaces SharedPreferences while keeping the active in-memory color.
         manager.onSyncedChromeColorChanged(greenColorData);
 
-        assertNull(manager.getNtpBackgroundData());
+        assertEquals(createTestColorData(), manager.getNtpBackgroundData());
         assertEquals(greenColorData, manager.getSyncedNtpBackgroundData());
         assertEquals(
                 NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_GREEN,
                 NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
 
-        // Showing the NTP initializes the color theme from the replaced SharedPreferences, so it
-        // can't tell that the Activity is stale by comparing them. The Activity is recreated
-        // because a synced theme replaced the persisted one.
-        when(mNtpThemeDailyRefreshManager.getNtpThemeColorIdForChromeColorTheme())
-                .thenReturn(NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_GREEN);
+        // Showing the NTP applies the staged synced theme and recreates the Activity so its
+        // dynamic colors follow.
         manager.addListener(mListener, mContext, /* skipNotify= */ false);
         manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
 
@@ -1604,14 +1619,14 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
-    public void testOnSyncedChromeColorChanged_sameColorBeforeInitialized_isIgnored() {
-        // The persisted Chrome color is replayed on startup before it is initialized. It is
-        // compared with SharedPreferences, so nothing is replaced and the Activity isn't recreated.
-        NtpCustomizationConfigManager manager = createUninitializedManagerWithChromeColor();
+    public void testOnSyncedChromeColorChanged_sameColorBeforeNtpShown_isIgnored() {
+        // The persisted Chrome color is replayed on startup before any NTP is shown. It matches
+        // SharedPreferences, so nothing is replaced and the Activity isn't recreated.
+        NtpCustomizationConfigManager manager = createConfigManagerWithChromeColor();
 
         manager.onSyncedChromeColorChanged(createTestColorData());
 
-        assertNull(manager.getNtpBackgroundData());
+        assertEquals(createTestColorData(), manager.getNtpBackgroundData());
         assertNull(manager.getSyncedNtpBackgroundData());
         assertPersistedBackgroundType(NtpBackgroundType.CHROME_COLOR);
         assertEquals(
@@ -1627,21 +1642,19 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
-    public void
-            testOnSyncedDefaultThemeReset_beforeHexColorInitialized_recreatesActivityWhenNtpShown() {
+    public void testOnSyncedDefaultThemeReset_beforeNtpShown_recreatesActivityWhenNtpShown() {
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
                 NtpBackgroundType.COLOR_FROM_HEX);
         NtpCustomizationUtils.saveThemeColorFromHexInfoToSharedPreference(
                 createTestHexColorData().getNtpThemeColorFromHexInfo());
-        NtpCustomizationConfigManager manager = createUninitializedManager();
+        NtpCustomizationConfigManager manager = createConfigManager();
 
         manager.onSyncedDefaultThemeReset();
 
-        assertNull(manager.getNtpBackgroundData());
+        assertEquals(createTestHexColorData(), manager.getNtpBackgroundData());
         assertPersistedBackgroundType(NtpBackgroundType.DEFAULT);
 
-        // Showing the NTP fails to initialize the hex color whose colors are gone and resets the
-        // in-memory type to DEFAULT, then recreates the Activity for the synced reset.
+        // Showing the NTP applies the synced reset and recreates the Activity.
         manager.addListener(mListener, mContext, /* skipNotify= */ false);
         manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
 
@@ -1971,7 +1984,6 @@ public class NtpCustomizationConfigManagerUnitTest {
     /** Creates a manager whose active background image hasn't finished loading from disk. */
     private NtpCustomizationConfigManager createConfigManagerWithLoadingImage() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.setIsInitializedForTesting(true);
         manager.setBackgroundTypeForTesting(NtpBackgroundType.IMAGE_FROM_DISK);
         return manager;
     }
@@ -2135,7 +2147,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.S)
-    public void testEnsureInitialized_PolicyThemeColor() {
+    public void testCreate_PolicyThemeColor() {
         int seedColor = Color.parseColor("#1A73E8");
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
                 NtpBackgroundType.CHROME_COLOR);
@@ -2143,10 +2155,8 @@ public class NtpCustomizationConfigManagerUnitTest {
                 .writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR, seedColor);
         NtpCustomizationPolicyManager.createInstanceForTesting();
 
-        NtpCustomizationConfigManager manager = createUninitializedManager();
+        NtpCustomizationConfigManager manager = createConfigManager();
         assertEquals(NtpBackgroundType.COLOR_FROM_HEX, manager.getBackgroundType());
-
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
 
         assertTrue(manager.getNtpBackgroundData() instanceof NtpBackgroundDataCustomizedColor);
         NtpThemeColorFromHexInfo expectedInfo =
@@ -2172,28 +2182,31 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.R)
-    public void testEnsureInitialized_PolicyThemeColor_withoutDynamicColors() {
+    public void testCreate_PolicyThemeColor_withoutDynamicColors() {
         int seedColor = Color.parseColor("#1A73E8");
         ChromeSharedPreferences.getInstance()
                 .writeInt(ChromePreferenceKeys.NTP_CUSTOMIZATION_POLICY_THEME_COLOR, seedColor);
         NtpCustomizationPolicyManager.createInstanceForTesting();
 
-        NtpCustomizationConfigManager manager = createUninitializedManager();
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
+        NtpCustomizationConfigManager manager = createConfigManager();
 
         NtpThemeColorFromHexInfo expectedInfo =
                 NtpCustomizationPolicyManager.createPolicyThemeColorInfo(seedColor);
         ColorUtils.setInNightModeForTesting(false);
-        assertEquals(expectedInfo.backgroundColorLight, manager.getBackgroundColor(mContext));
+        assertEquals(
+                expectedInfo.backgroundColorLight,
+                Integer.valueOf(manager.getBackgroundColor(mContext)));
         ColorUtils.setInNightModeForTesting(true);
-        assertEquals(expectedInfo.backgroundColorDark, manager.getBackgroundColor(mContext));
+        assertEquals(
+                expectedInfo.backgroundColorDark,
+                Integer.valueOf(manager.getBackgroundColor(mContext)));
         ColorUtils.setInNightModeForTesting(false);
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.USE_WEB_UI_NTP_ANDROID)
     @DisableFeatures(ChromeFeatureList.USE_WEB_UI_NTP_3P_DSE)
-    public void testEnsureInitialized_PolicyThemeColor_WebUiNtpEnabledPreservesUserTheme() {
+    public void testCreate_PolicyThemeColor_WebUiNtpEnabledPreservesUserTheme() {
         DeviceInfo.setIsDesktopForTesting(true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, true);
@@ -2203,9 +2216,8 @@ public class NtpCustomizationConfigManagerUnitTest {
         NtpCustomizationPolicyManager.createInstanceForTesting();
 
         // When no user theme is persisted, WebUI NTP stays DEFAULT instead of applying policy.
-        NtpCustomizationConfigManager defaultManager = createUninitializedManager();
+        NtpCustomizationConfigManager defaultManager = createConfigManager();
         assertEquals(NtpBackgroundType.DEFAULT, defaultManager.getBackgroundType());
-        defaultManager.ensureInitialized(mContext);
         assertNull(defaultManager.getNtpBackgroundData());
 
         // When a user/WebUI-synced theme is persisted, BrowserThemeColor is ignored without
@@ -2219,24 +2231,20 @@ public class NtpCustomizationConfigManagerUnitTest {
         ChromeSharedPreferences.getInstance()
                 .writeInt(NTP_CUSTOMIZATION_BACKGROUND_COLOR, userBackgroundColor);
 
-        NtpCustomizationConfigManager manager = createUninitializedManager();
-        assertEquals(NtpBackgroundType.COLOR_FROM_HEX, manager.getBackgroundType());
-
-        manager.ensureInitialized(mContext);
-
+        NtpCustomizationConfigManager manager = createConfigManager();
         assertEquals(NtpBackgroundType.COLOR_FROM_HEX, manager.getBackgroundType());
         assertTrue(manager.getNtpBackgroundData() instanceof NtpBackgroundDataCustomizedColor);
         NtpThemeColorFromHexInfo actualInfo =
                 ((NtpBackgroundDataCustomizedColor) manager.getNtpBackgroundData())
                         .getNtpThemeColorFromHexInfo();
         assertEquals(userPrimaryColor, actualInfo.primaryColorLight);
-        assertEquals(userBackgroundColor, actualInfo.backgroundColorLight);
+        assertEquals(Integer.valueOf(userBackgroundColor), actualInfo.backgroundColorLight);
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.USE_WEB_UI_NTP_ANDROID)
     @DisableFeatures(ChromeFeatureList.USE_WEB_UI_NTP_3P_DSE)
-    public void testEnsureInitialized_PolicyThemeColor_dseFlipWithNoSavedColorPrefPreservesPrefs() {
+    public void testCreate_PolicyThemeColor_dseFlipWithNoSavedColorPrefPreservesPrefs() {
         DeviceInfo.setIsDesktopForTesting(true);
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, false);
@@ -2251,10 +2259,11 @@ public class NtpCustomizationConfigManagerUnitTest {
                 NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE);
         NtpCustomizationUtils.setIsChromeColorDailyRefreshEnabledToSharedPreference(true);
 
-        NtpCustomizationConfigManager manager = createUninitializedManager();
+        NtpCustomizationConfigManager manager = createConfigManager();
         assertEquals(NtpBackgroundType.COLOR_FROM_HEX, manager.getBackgroundType());
 
-        // Mid-session DSE flip to Google activates WebUI NTP before ensureInitialized().
+        // Defensive regression check: a mid-session DSE flip after construction must keep using
+        // the policy theme initialized in the constructor and preserve persisted user prefs.
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, true);
         manager.addListener(mListener, mContext, /* skipNotify= */ false);
@@ -2266,7 +2275,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mListener)
                 .onBackgroundColorChanged(
                         eq(expectedPolicyInfo),
-                        anyInt(),
                         eq(true),
                         eq(NtpBackgroundType.DEFAULT),
                         eq(NtpBackgroundType.COLOR_FROM_HEX));
@@ -2283,7 +2291,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.USE_WEB_UI_NTP_ANDROID)
     @DisableFeatures(ChromeFeatureList.USE_WEB_UI_NTP_3P_DSE)
-    public void testEnsureInitialized_PolicyThemeColor_dseFlipWithImageThemePreservesPrefs() {
+    public void testCreate_PolicyThemeColor_dseFlipWithImageThemePreservesPrefs() {
         testDseFlipWithImagePrimaryColorImpl(NtpBackgroundType.IMAGE_FROM_DISK);
         tearDownForDseFlipSubcase();
         testDseFlipWithImagePrimaryColorImpl(NtpBackgroundType.THEME_COLLECTION);
@@ -2308,16 +2316,16 @@ public class NtpCustomizationConfigManagerUnitTest {
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(imageType);
         NtpCustomizationUtils.setCustomizedPrimaryColorToSharedPreference(extractedPrimaryColor);
 
-        NtpCustomizationConfigManager manager = createUninitializedManager();
+        NtpCustomizationConfigManager manager = createConfigManager();
         assertEquals(NtpBackgroundType.COLOR_FROM_HEX, manager.getBackgroundType());
 
-        // Mid-session DSE flip to Google activates WebUI NTP before ensureInitialized().
+        // Defensive regression check: a mid-session DSE flip after construction must keep using
+        // the policy color initialized in the constructor rather than misreading the image theme's
+        // extracted primary color as user COLOR_FROM_HEX.
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, true);
         manager.addListener(mListener, mContext, /* skipNotify= */ false);
 
-        // Must use the snapshotted policy color instead of misreading the image theme's extracted
-        // primary color as user COLOR_FROM_HEX.
         NtpThemeColorFromHexInfo expectedPolicyInfo =
                 NtpCustomizationPolicyManager.createPolicyThemeColorInfo(seedColor);
         assertEquals(NtpBackgroundType.COLOR_FROM_HEX, manager.getBackgroundType());
@@ -2325,7 +2333,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mListener)
                 .onBackgroundColorChanged(
                         eq(expectedPolicyInfo),
-                        anyInt(),
                         eq(true),
                         eq(NtpBackgroundType.DEFAULT),
                         eq(NtpBackgroundType.COLOR_FROM_HEX));
@@ -2338,32 +2345,29 @@ public class NtpCustomizationConfigManagerUnitTest {
     }
 
     private NtpCustomizationConfigManager createConfigManagerWithListener() {
-        NtpCustomizationConfigManager manager =
-                ThreadUtils.runOnUiThreadBlocking(NtpCustomizationConfigManager::new);
-        manager.setNtpBackgroundDataManagerForTesting(mNtpBackgroundDataManager);
+        NtpCustomizationConfigManager manager = createConfigManager();
         manager.addListener(mListener, mContext, /* skipNotify= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         return manager;
     }
 
-    /** Creates a manager from the current SharedPreferences, without initializing it. */
-    private NtpCustomizationConfigManager createUninitializedManager() {
+    /** Creates a manager from the current SharedPreferences, without adding a listener. */
+    private NtpCustomizationConfigManager createConfigManager() {
         NtpCustomizationConfigManager manager =
                 ThreadUtils.runOnUiThreadBlocking(NtpCustomizationConfigManager::new);
         manager.setNtpBackgroundDataManagerForTesting(mNtpBackgroundDataManager);
-        assertNull(manager.getNtpBackgroundData());
         return manager;
     }
 
-    /** Persists a blue Chrome color and creates a manager that hasn't initialized it yet. */
-    private NtpCustomizationConfigManager createUninitializedManagerWithChromeColor() {
+    /** Persists a blue Chrome color and creates a manager without adding a listener. */
+    private NtpCustomizationConfigManager createConfigManagerWithChromeColor() {
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
                 NtpBackgroundType.CHROME_COLOR);
         NtpCustomizationUtils.setNtpThemeColorIdToSharedPreference(
                 NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE);
         when(mNtpThemeDailyRefreshManager.getNtpThemeColorIdForChromeColorTheme())
                 .thenReturn(NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE);
-        return createUninitializedManager();
+        return createConfigManager();
     }
 
     private CustomBackgroundInfo createTestCustomBackgroundInfo() {

@@ -164,9 +164,12 @@ public class NtpThemeColorUtils {
 
         if (backgroundData
                 instanceof NtpBackgroundDataCustomizedColor ntpBackgroundDataCustomizedColor) {
-            return ColorUtils.inNightMode(context)
-                    ? ntpBackgroundDataCustomizedColor.getNtpBackgroundColorDark()
-                    : ntpBackgroundDataCustomizedColor.getNtpBackgroundColorLight();
+            @ColorInt
+            Integer color =
+                    ColorUtils.inNightMode(context)
+                            ? ntpBackgroundDataCustomizedColor.getNtpBackgroundColorDark()
+                            : ntpBackgroundDataCustomizedColor.getNtpBackgroundColorLight();
+            return color != null ? color : getDefaultBackgroundColor(context);
         }
 
         if (BottomBarConfigUtils.isBottomBarEnabled(context)) {

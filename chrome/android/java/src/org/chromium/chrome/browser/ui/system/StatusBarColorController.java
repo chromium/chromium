@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.ui.system;
 
 import android.app.Activity;
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
@@ -311,25 +310,24 @@ public class StatusBarColorController
     /**
      * Initializes to support customized NTP's background color if supportEdgeToEdge is true.
      *
-     * @param context The application context.
      * @param supportEdgeToEdgeOnTop Whether to support making NTPs edge-to-edge.
      */
-    public void maybeInitializeForCustomizedNtp(Context context, boolean supportEdgeToEdgeOnTop) {
+    public void maybeInitializeForCustomizedNtp(boolean supportEdgeToEdgeOnTop) {
         if (!supportEdgeToEdgeOnTop) return;
 
         var ntpCustomizationConfigManager = NtpCustomizationConfigManager.getInstance();
-        mBackgroundColorForNtp = ntpCustomizationConfigManager.getBackgroundColor(context);
+        mBackgroundColorForNtp = ntpCustomizationConfigManager.getBackgroundColor(mActivity);
 
         mHomepageStateListener =
                 new HomepageStateListener() {
                     @Override
                     public void onBackgroundColorChanged(
                             @Nullable NtpThemeColorInfo ntpThemeColorInfo,
-                            @ColorInt int backgroundColor,
                             boolean fromInitialization,
                             @NtpBackgroundType int oldType,
                             @NtpBackgroundType int newType) {
-                        updateBackgroundColorForNtp(backgroundColor);
+                        updateBackgroundColorForNtp(
+                                ntpCustomizationConfigManager.getBackgroundColor(mActivity));
                     }
 
                     @Override
@@ -348,7 +346,7 @@ public class StatusBarColorController
                     }
                 };
         ntpCustomizationConfigManager.addListener(
-                mHomepageStateListener, context, /* skipNotify= */ false);
+                mHomepageStateListener, mActivity, /* skipNotify= */ false);
     }
 
     /** Called when the background image of the NTP has changed. */
