@@ -8,6 +8,7 @@
 
 #import "base/notreached.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_constants.h"
+#import "ios/chrome/browser/badges/ui_bundled/badge_type_util.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/highlight_utils.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -91,14 +92,19 @@ const CGFloat kButtonCircularCornerRadiusDivisor = 2.0;
 
 #pragma mark - Private
 
-// Updates the button's foreground style from `accepted` and
-// `onHighlightedBackground`.
+// Updates the button's foreground style from `accepted`,
+// `onHighlightedBackground`, and `badgeType` (blocked permission badges use
+// `kGrey700Color` instead of `kToolbarButtonColor` when unhighlighted for
+// contrast on the neutral pill).
 - (void)updateForegroundStyle {
   if (self.accepted || self.onHighlightedBackground) {
     ConfigureIPHImageStyleForButton(self);
   } else {
     RemoveIPHImageStyleFromButton(self);
-    self.tintColor = [UIColor colorNamed:kToolbarButtonColor];
+    NSString* tintColorName = IsBlockedPermissionsBadgeType(self.badgeType)
+                                  ? kGrey700Color
+                                  : kToolbarButtonColor;
+    self.tintColor = [UIColor colorNamed:tintColorName];
   }
 }
 

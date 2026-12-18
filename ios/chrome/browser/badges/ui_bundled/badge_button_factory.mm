@@ -61,13 +61,13 @@ const CGFloat kInfobarSymbolPointSizeModifier = 4;
     case kBadgeTypePermissionsCameraBlocked:
       return [self
           permissionsBadgeButtonForType:kBadgeTypePermissionsCameraBlocked
-                                 symbol:SymbolCameraSlash
+                                 symbol:SymbolVideoSlashFill
                 accessibilityIdentifier:
                     kBadgeButtonPermissionsCameraBlockedAccessibilityIdentifier];
     case kBadgeTypePermissionsMicrophoneBlocked:
       return [self
           permissionsBadgeButtonForType:kBadgeTypePermissionsMicrophoneBlocked
-                                 symbol:SymbolMicrophoneSlash
+                                 symbol:SymbolMicrophoneSlashFill
                 accessibilityIdentifier:
                     kBadgeButtonPermissionsMicrophoneBlockedAccessibilityIdentifier];
     case kBadgeTypeReaderMode:

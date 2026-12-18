@@ -640,11 +640,10 @@ TEST_F(BadgeViewControllerBlockedPermissionsTest, UpdatesTintForPillHighlight) {
   EXPECT_NSEQ(UIColor.whiteColor, displayed_mic.tintColor);
 
   // When the container switches between neutral and highlighted pill
-  // backgrounds, the blocked icon toggles between toolbar tint and white, and
-  // stays order-independent with `-setAccepted:animated:`.
+  // backgrounds, the blocked icon toggles between `kGrey700Color` and white,
+  // and stays order-independent with `-setAccepted:animated:`.
   [delegate.pillBackgroundObserver badgePillBackgroundDidChangeHighlighted:NO];
-  EXPECT_NSEQ([UIColor colorNamed:kToolbarButtonColor],
-              displayed_mic.tintColor);
+  EXPECT_NSEQ([UIColor colorNamed:kGrey700Color], displayed_mic.tintColor);
   [delegate.pillBackgroundObserver badgePillBackgroundDidChangeHighlighted:YES];
   EXPECT_NSEQ(UIColor.whiteColor, displayed_mic.tintColor);
   [displayed_mic setAccepted:NO animated:NO];
@@ -657,13 +656,19 @@ TEST_F(BadgeViewControllerBlockedPermissionsTest, UpdatesTintForPillHighlight) {
   EXPECT_FALSE(delegate.hidden);
   EXPECT_TRUE(delegate.requiresHighlightedPill);
 
-  // Non-blocked non-accepted badges keep `requiresHighlightedPill = YES`.
+  // Non-blocked non-accepted badges keep `requiresHighlightedPill = YES` and
+  // `kToolbarButtonColor`.
   BadgeTappableItem* translate =
       [[BadgeTappableItem alloc] initWithBadgeType:kBadgeTypeTranslate];
   translate.badgeState = BadgeStateNone;
   [view_controller updateDisplayedBadges:@[ translate ]];
   EXPECT_FALSE(delegate.hidden);
   EXPECT_TRUE(delegate.requiresHighlightedPill);
+  ASSERT_EQ(1U, stack_view.arrangedSubviews.count);
+  BadgeButton* displayed_translate =
+      base::apple::ObjCCastStrict<BadgeButton>(stack_view.arrangedSubviews[0]);
+  EXPECT_NSEQ([UIColor colorNamed:kToolbarButtonColor],
+              displayed_translate.tintColor);
 
   // Under the Page Action Menu, `kBadgeTypeOverflow` renders an always-original
   // white glyph, so it requires a highlighted pill even with `BadgeStateNone`.

@@ -485,6 +485,8 @@ SymbolInfo InfoForSymbol(Symbol symbol) {
       return {@"mic.fill", SymbolType::kSystem};
     case SymbolMicrophoneSlash:
       return {@"mic.slash", SymbolType::kSystem};
+    case SymbolMicrophoneSlashFill:
+      return {@"mic.slash.fill", SymbolType::kSystem};
     case SymbolMinusInCircle:
       return {@"minus.circle", SymbolType::kSystem};
     case SymbolMoon:
@@ -678,6 +680,8 @@ SymbolInfo InfoForSymbol(Symbol symbol) {
       return {@"video", SymbolType::kSystem};
     case SymbolVideoSlash:
       return {@"video.slash", SymbolType::kSystem};
+    case SymbolVideoSlashFill:
+      return {@"video.slash.fill", SymbolType::kSystem};
     case SymbolWalletBifold:
       return {@"wallet.bifold", SymbolType::kSystem};
     case SymbolWarning:
