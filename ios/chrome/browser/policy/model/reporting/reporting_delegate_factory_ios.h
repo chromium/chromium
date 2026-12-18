@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/memory/raw_ptr.h"
 #include "components/enterprise/browser/reporting/browser_report_generator.h"
 #include "components/enterprise/browser/reporting/profile_report_generator.h"
 #include "components/enterprise/browser/reporting/real_time_report_controller.h"
@@ -23,11 +24,13 @@ namespace enterprise_reporting {
 // delegates for the enterprise reporting classes.
 class ReportingDelegateFactoryIOS : public ReportingDelegateFactory {
  public:
-  ReportingDelegateFactoryIOS() = default;
+  // If `profile` is non-null, `GetReportSchedulerDelegate()` creates a
+  // profile-level delegate; otherwise it creates a browser-level delegate.
+  explicit ReportingDelegateFactoryIOS(ProfileIOS* profile = nullptr);
   ReportingDelegateFactoryIOS(const ReportingDelegateFactoryIOS&) = delete;
   ReportingDelegateFactoryIOS& operator=(const ReportingDelegateFactoryIOS&) =
       delete;
-  ~ReportingDelegateFactoryIOS() override = default;
+  ~ReportingDelegateFactoryIOS() override;
 
   std::unique_ptr<BrowserReportGenerator::Delegate>
   GetBrowserReportGeneratorDelegate() const override;
@@ -49,6 +52,10 @@ class ReportingDelegateFactoryIOS : public ReportingDelegateFactory {
 
   std::unique_ptr<RealTimeReportController::Delegate>
   GetRealTimeReportControllerDelegate() const override;
+
+ private:
+  // `profile_` is null for browser-level reporting.
+  raw_ptr<ProfileIOS> profile_ = nullptr;
 };
 
 }  // namespace enterprise_reporting

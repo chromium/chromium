@@ -10,6 +10,11 @@
 
 namespace enterprise_reporting {
 
+ReportingDelegateFactoryIOS::ReportingDelegateFactoryIOS(ProfileIOS* profile)
+    : profile_(profile) {}
+
+ReportingDelegateFactoryIOS::~ReportingDelegateFactoryIOS() = default;
+
 std::unique_ptr<BrowserReportGenerator::Delegate>
 ReportingDelegateFactoryIOS::GetBrowserReportGeneratorDelegate() const {
   return std::make_unique<BrowserReportGeneratorIOS>();
@@ -27,7 +32,7 @@ ReportingDelegateFactoryIOS::GetReportGeneratorDelegate() const {
 
 std::unique_ptr<ReportScheduler::Delegate>
 ReportingDelegateFactoryIOS::GetReportSchedulerDelegate() const {
-  return std::make_unique<ReportSchedulerIOS>();
+  return std::make_unique<ReportSchedulerIOS>(profile_);
 }
 
 std::unique_ptr<ReportScheduler::Delegate>

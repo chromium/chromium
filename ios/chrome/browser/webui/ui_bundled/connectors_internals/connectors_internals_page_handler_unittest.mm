@@ -20,7 +20,9 @@
 #import "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
 #import "components/enterprise/browser/controller/fake_browser_dm_token_storage.h"
 #import "components/enterprise/browser/reporting/common_pref_names.h"
+#import "components/enterprise/browser/reporting/reporting_delegate_factory.h"
 #import "components/enterprise/browser/reporting/reporting_features.h"
+#import "components/enterprise/browser/reporting/saas_usage/saas_usage_reporting_delegate_factory.h"
 #import "components/enterprise/client_certificates/core/certificate_provisioning_service.h"
 #import "components/enterprise/client_certificates/core/features.h"
 #import "components/enterprise/client_certificates/ios/certificate_provisioning_service_ios.h"
@@ -320,10 +322,10 @@ TEST_F(ConnectorsInternalsPageHandlerTest,
             /*profile_id_service=*/nullptr,
             /*url_loader_factory=*/nullptr,
             /*profile_name=*/"",
-            /*report_scheduler_delegate=*/nullptr,
+            /*reporting_delegate_factory=*/nullptr,
             /*signals_aggregator=*/nullptr,
-            /*saas_usage_report_scheduler=*/nullptr,
-            /*user_cloud_policy_manager=*/nullptr);
+            /*saas_usage_reporting_delegate_factory=*/nullptr,
+            /*pref_service=*/nullptr);
       }));
   std::unique_ptr<TestProfileIOS> test_profile = std::move(builder).Build();
 

@@ -10,7 +10,7 @@
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "components/enterprise/browser/reporting/reporting_features.h"
-#import "components/enterprise/browser/reporting/saas_usage/saas_usage_report_scheduler.h"
+#import "components/enterprise/browser/reporting/saas_usage/saas_usage_reporting_delegate_factory.h"
 #import "components/enterprise/device_attestation/device_attestation_service_factory.h"
 #import "ios/chrome/browser/enterprise/connectors/reporting/ios_realtime_reporting_client_factory.h"
 #import "ios/chrome/browser/enterprise/identifiers/profile_id_service_factory_ios.h"
@@ -26,35 +26,24 @@
 
 namespace enterprise_reporting {
 
-namespace {
-
-std::unique_ptr<SaasUsageReportScheduler> CreateSaasUsageReportScheduler(
-    ProfileIOS& profile) {
-  if (!base::FeatureList::IsEnabled(kSaasUsageReporting)) {
-    return nullptr;
-  }
-  auto saas_usage_reporting_delegate_factory =
-      SaasUsageReportingDelegateFactoryIOS::CreateForProfile(&profile);
-  return SaasUsageReportScheduler::Create(
-      "profile", saas_usage_reporting_delegate_factory.get());
-}
-
-}  // namespace
-
 std::unique_ptr<KeyedService>
 CloudProfileReportingServiceFactoryIOS::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
   if (!base::FeatureList::IsEnabled(kCloudProfileReporting)) {
     return nullptr;
   }
-  ReportingDelegateFactoryIOS delegate_factory;
+  std::unique_ptr<SaasUsageReportingDelegateFactory>
+      saas_usage_reporting_delegate_factory;
+  if (base::FeatureList::IsEnabled(kSaasUsageReporting)) {
+    saas_usage_reporting_delegate_factory =
+        SaasUsageReportingDelegateFactoryIOS::CreateForProfile(&profile);
+  }
   return std::make_unique<CloudProfileReportingServiceIOS>(
       enterprise::ProfileIdServiceFactoryIOS::GetForProfile(profile),
       profile.GetSharedURLLoaderFactory(), profile.GetProfileName(),
-      delegate_factory.GetReportSchedulerDelegate(&profile),
+      std::make_unique<ReportingDelegateFactoryIOS>(&profile),
       IOSSignalsAggregatorFactory::GetForProfile(profile),
-      CreateSaasUsageReportScheduler(profile),
-      profile.GetUserCloudPolicyManager());
+      std::move(saas_usage_reporting_delegate_factory), profile.GetPrefs());
 }
 
 CloudProfileReportingServiceFactoryIOS::CloudProfileReportingServiceFactoryIOS(
