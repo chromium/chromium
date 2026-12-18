@@ -74,7 +74,7 @@ class GIN_EXPORT PerIsolateData {
   }
 
  private:
-  typedef std::map<const WrapperInfo*, v8::Eternal<v8::ObjectTemplate>>
+  typedef std::map<raw_ptr<const WrapperInfo>, v8::Eternal<v8::ObjectTemplate>>
       ObjectTemplateMap;
 
   // PerIsolateData doesn't actually own |isolate_|. Instead, the isolate is
