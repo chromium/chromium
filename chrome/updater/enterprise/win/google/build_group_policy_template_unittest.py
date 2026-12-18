@@ -2,35 +2,89 @@
 # Copyright 2024 The Chromium Authors
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
-"""Tests ADM/ADMX/ADML template file generation with reference `gold` files.
+r"""Tests ADM/ADMX/ADML template file generation with reference `gold` files.
 
   Args:
     test_gold_adm_file: path to the reference `gold` adm file.
     test_gold_admx_file: path to the reference `gold` admx file.
     test_gold_adml_file: path to the reference `gold` adml file.
-    output_path: output path for generated files.
+    output_path: optional output path for generated files.
+    --update: regenerate the gold files in place instead of comparing.
 
 For example:
 ```
-python3 chrome/updater/enterprise/win/google/
-            build_group_policy_template_unittest.py
-  --test_gold_adm_file
-      chrome/updater/test/data/enterprise/win/google/test_gold.adm
-  --test_gold_admx_file
-      chrome/updater/test/data/enterprise/win/google/test_gold.admx
-  --test_gold_adml_file
-      chrome/updater/test/data/enterprise/win/google/test_gold.adml
-  --output_path out/Default
-```
+vpython3 \
+chrome/updater/enterprise/win/google/build_group_policy_template_unittest.py
 
+vpython3 \
+chrome/updater/enterprise/win/google/build_group_policy_template_unittest.py \
+  --update
+```
 """
 
 import argparse
 import filecmp
-import generate_group_policy_template_adm
-import generate_group_policy_template_admx
 import os
 import sys
+import tempfile
+
+import generate_group_policy_template_adm
+import generate_group_policy_template_admx
+
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+_DEFAULT_GOLD_DIR = os.path.normpath(
+    os.path.join(
+        _SCRIPT_DIR,
+        '..',
+        '..',
+        '..',
+        'test',
+        'data',
+        'enterprise',
+        'win',
+        'google',
+    )
+)
+_UPDATE_COMMAND = (
+    'vpython3 chrome/updater/enterprise/win/google/'
+    'build_group_policy_template_unittest.py --update'
+)
+
+
+def _CompareTemplateFile(label, gold_path, generated_path):
+    if not os.path.isfile(gold_path):
+        print(f'FAIL: {label} gold file does not exist: {gold_path}')
+        return False
+    if not filecmp.cmp(gold_path, generated_path, shallow=False):
+        print(f'FAIL: {label} files are not equal.')
+        return False
+    return True
+
+
+def UpdateGroupPolicyTemplateGoldFiles(
+    test_gold_adm_file,
+    test_gold_admx_file,
+    test_gold_adml_file,
+    apps,
+):
+    for path in (
+        test_gold_adm_file,
+        test_gold_admx_file,
+        test_gold_adml_file,
+    ):
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+    generate_group_policy_template_adm.WriteGroupPolicyTemplate(
+        test_gold_adm_file, apps
+    )
+    generate_group_policy_template_admx.WriteGroupPolicyTemplateAdmx(
+        test_gold_admx_file, apps
+    )
+    generate_group_policy_template_admx.WriteGroupPolicyTemplateAdml(
+        test_gold_adml_file, apps
+    )
+    print('Updated gold files.')
 
 
 def BuildGroupPolicyTemplateAdmxTest(
@@ -49,33 +103,34 @@ def BuildGroupPolicyTemplateAdmxTest(
     generate_group_policy_template_adm.WriteGroupPolicyTemplate(
         target_adm, apps
     )
-    adm_files_equal = filecmp.cmp(test_gold_adm_file, target_adm, shallow=False)
-    if not adm_files_equal:
-        print('FAIL: ADM files are not equal.')
+    adm_files_equal = _CompareTemplateFile(
+        'ADM', test_gold_adm_file, target_adm
+    )
 
     generate_group_policy_template_admx.WriteGroupPolicyTemplateAdmx(
         target_admx, apps
     )
-    admx_files_equal = filecmp.cmp(
-        test_gold_admx_file, target_admx, shallow=False
+    admx_files_equal = _CompareTemplateFile(
+        'ADMX', test_gold_admx_file, target_admx
     )
-    if not admx_files_equal:
-        print('FAIL: ADMX files are not equal.')
 
     generate_group_policy_template_admx.WriteGroupPolicyTemplateAdml(
         target_adml, apps
     )
-    adml_files_equal = filecmp.cmp(
-        test_gold_adml_file, target_adml, shallow=False
+    adml_files_equal = _CompareTemplateFile(
+        'ADML', test_gold_adml_file, target_adml
     )
-    if not adml_files_equal:
-        print('FAIL: ADML files are not equal.')
 
     if adm_files_equal and admx_files_equal and adml_files_equal:
         print('SUCCESS. contents are equal')
         sys.exit(0)
     else:
-        sys.exit(-1)
+        print(
+            'If the new output is intended, regenerate the gold files by '
+            'running from the Chromium src directory:\n'
+            f'  {_UPDATE_COMMAND}'
+        )
+        sys.exit(1)
 
 
 def main():
@@ -85,23 +140,33 @@ def main():
     )
     parser.add_argument(
         '--test_gold_adm_file',
-        required=True,
+        default=os.path.join(_DEFAULT_GOLD_DIR, 'test_gold.adm'),
         help='path to the reference `gold` adm file',
     )
     parser.add_argument(
         '--test_gold_admx_file',
-        required=True,
+        default=os.path.join(_DEFAULT_GOLD_DIR, 'test_gold.admx'),
         help='path to the reference `gold` admx file',
     )
     parser.add_argument(
         '--test_gold_adml_file',
-        required=True,
+        default=os.path.join(_DEFAULT_GOLD_DIR, 'test_gold.adml'),
         help='path to the reference `gold` adml file',
     )
     parser.add_argument(
-        '--output_path', required=True, help='output path for generated files'
+        '--output_path',
+        default=None,
+        help='output path for generated files; uses a temp dir if omitted',
+    )
+    parser.add_argument(
+        '--update',
+        action='store_true',
+        help='regenerate the gold files in place instead of comparing',
     )
     args = parser.parse_args()
+
+    if args.update and args.output_path is not None:
+        parser.error('--output_path cannot be used with --update')
 
     TEST_APPS = [
         (
@@ -121,13 +186,32 @@ def main():
             True,
         ),
     ]
-    BuildGroupPolicyTemplateAdmxTest(
-        args.test_gold_adm_file,
-        args.test_gold_admx_file,
-        args.test_gold_adml_file,
-        args.output_path,
-        TEST_APPS,
-    )
+    if args.update:
+        UpdateGroupPolicyTemplateGoldFiles(
+            args.test_gold_adm_file,
+            args.test_gold_admx_file,
+            args.test_gold_adml_file,
+            TEST_APPS,
+        )
+        return
+
+    if args.output_path is not None:
+        BuildGroupPolicyTemplateAdmxTest(
+            args.test_gold_adm_file,
+            args.test_gold_admx_file,
+            args.test_gold_adml_file,
+            args.output_path,
+            TEST_APPS,
+        )
+    else:
+        with tempfile.TemporaryDirectory() as output_path:
+            BuildGroupPolicyTemplateAdmxTest(
+                args.test_gold_adm_file,
+                args.test_gold_admx_file,
+                args.test_gold_adml_file,
+                output_path,
+                TEST_APPS,
+            )
 
 
 if __name__ == '__main__':

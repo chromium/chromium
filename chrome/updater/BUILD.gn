@@ -2,7 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/chrome_build.gni")
 import("//build/config/python.gni")
 import("//build/config/sanitizers/sanitizers.gni")
 import("//build/util/process_version.gni")
@@ -1068,6 +1067,7 @@ if (is_win || is_mac || is_linux) {
         "app/server/win/com_classes_legacy_unittest.cc",
         "app/server/win/com_classes_util_unittest.cc",
         "auto_run_on_os_upgrade_task_unittest.cc",
+        "enterprise/win/google/build_group_policy_template_unittest.cc",
         "ipc/ipc_security_win_unittest.cc",
         "ipc/update_service_dialer_win_unittest.cc",
         "policy/win/group_policy_manager_unittest.cc",
@@ -1137,7 +1137,13 @@ if (is_win || is_mac || is_linux) {
       ]
 
       data += [
+        "enterprise/win/google/build_group_policy_template_unittest.py",
+        "enterprise/win/google/generate_group_policy_template_adm.py",
+        "enterprise/win/google/generate_group_policy_template_admx.py",
         "test/data/ProcmonConfiguration.pmc",
+        "test/data/enterprise/win/google/test_gold.adm",
+        "test/data/enterprise/win/google/test_gold.adml",
+        "test/data/enterprise/win/google/test_gold.admx",
         "//chrome/test/data/updater/OfflineManifest.gup",
         "//chrome/test/data/updater/updater_qualification_app_exe.crx",
         "//chrome/test/data/updater/updater_qualification_app_exe.crx.xz",
@@ -1161,19 +1167,6 @@ if (is_win || is_mac || is_linux) {
         data += [
           "//third_party/updater/chrome_win_x86/cipd/UpdaterSetup_test.exe",
           "//third_party/updater/chromium_win_x86/cipd/UpdaterSetup_test.exe",
-        ]
-      }
-
-      if (is_chrome_branded) {
-        sources +=
-            [ "enterprise/win/google/build_group_policy_template_unittest.cc" ]
-        data += [
-          "enterprise/win/google/build_group_policy_template_unittest.py",
-          "enterprise/win/google/generate_group_policy_template_adm.py",
-          "enterprise/win/google/generate_group_policy_template_admx.py",
-          "test/data/enterprise/win/google/test_gold.adm",
-          "test/data/enterprise/win/google/test_gold.admx",
-          "test/data/enterprise/win/google/test_gold.adml",
         ]
       }
 

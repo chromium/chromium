@@ -64,21 +64,13 @@ what is in the
 
 # enterprise directory
 
-The `enterprise` directory contains test ADMX/ADML files that are used in the
-[build_group_policy_template_unittest.py](https://source.chromium.org/chromium/chromium/src/+/main:chrome/updater/enterprise/win/google/build_group_policy_template_unittest.py)
-unit test.
+The `enterprise` directory contains reference ADM/ADMX/ADML gold files used by
+[build_group_policy_template_unittest.py](https://source.chromium.org/chromium/chromium/src/+/main:chrome/updater/enterprise/win/google/build_group_policy_template_unittest.py).
 
-The test files were generated with the following apps as a parameter to the
-[build_group_policy_template.py](https://source.chromium.org/chromium/chromium/src/+/main:chrome/updater/enterprise/win/google/build_group_policy_template.py)
-script.
+To regenerate the gold files after intentional changes to the Windows group
+policy template generators, run from the Chromium `src` directory:
 
 ```
-    TEST_APPS = [
-        ('Google Test Foo', '{D6B08267-B440-4c85-9F79-E195E80D9937}',
-         ' Check http://www.google.com/test_foo/.', 'Disclaimer', True, True),
-        (u'Google User Test Foo\u00a9\u00ae\u2122',
-         '{104844D6-7DDA-460b-89F0-FBF8AFDD0A67}',
-         ' Check http://www.google.com/user_test_foo/.', '', False, True),
-    ]
+vpython3 chrome/updater/enterprise/win/google/build_group_policy_template_unittest.py --update
 ```
 
