@@ -427,6 +427,9 @@ third_party/ced/compact_enc_det
 third_party/chevron
 third_party/closure_compiler/compiler
 third_party/closure_compiler/externs
+third_party/com_google_audio_tools/src
+third_party/com_google_audio_tools/src/audio/dsp/portable
+third_party/com_google_audio_tools/src/third_party
 third_party/crashpad/crashpad
 third_party/crashpad/crashpad/doc
 third_party/crashpad/crashpad/snapshot
@@ -543,9 +546,6 @@ third_party/mediapipe/src/mediapipe/tasks/cc/metadata/utils
 third_party/mediapipe/src/mediapipe/tasks/cc/text/custom_ops/sentencepiece
 third_party/mediapipe/src/mediapipe/util/tflite/operations
 third_party/mediapipe/src/third_party
-third_party/mediapipe/src/third_party/com_google_audio_tools
-third_party/mediapipe/src/third_party/com_google_audio_tools/audio/dsp/portable
-third_party/mediapipe/src/third_party/com_google_audio_tools/external
 third_party/metrics_proto
 third_party/microsoft_webauthn
 third_party/minizip

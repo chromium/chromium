@@ -1,0 +1,26 @@
+Name: Multichannel Audio Tools
+Short Name: com_google_audio_tools
+URL: https://github.com/google/multichannel-audio-tools
+Version: N/A
+Revision: e7d26a79405983039bc84760a202b80d6ab16ca8
+Update Mechanism: Manual
+Date: 2026-05-26
+License: Apache-2.0
+License File: src/LICENSE
+Security Critical: Yes
+Shipped: yes
+CPEPrefix: unknown
+
+Description:
+Signal processing building blocks for multichannel audio. MediaPipe's audio
+calculators use them, and //third_party/mediapipe/BUILD.gn builds them.
+
+The revision is the one MediaPipe's WORKSPACE pins.
+//third_party/mediapipe/update.sh imports it into src/ and then rewrites
+CHECK and DCHECK to ABSL_CHECK and ABSL_DCHECK.
+
+Local Modifications:
+update.sh rewrites CHECK and DCHECK to ABSL_CHECK and ABSL_DCHECK in all
+files.
+//third_party/mediapipe/patches/fix-includes-audio-tools.patch adds a missing
+include to audio/dsp/resampler_q.h.

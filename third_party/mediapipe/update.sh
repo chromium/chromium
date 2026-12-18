@@ -108,8 +108,9 @@ function download_deps() {
         exit 1
       fi
       echo "Downloading ${ARCHIVE}..."
-      mkdir -p ./third_party/${dep}
-      curl -s -L "${ARCHIVE}" | tar xz --strip=1 -C ./third_party/${dep}
+      rm -rf "${SRC_DIR}/third_party/${dep}/src"
+      mkdir -p "${SRC_DIR}/third_party/${dep}/src"
+      curl -s -L "${ARCHIVE}" | tar xz --strip=1 -C "${SRC_DIR}/third_party/${dep}/src"
     done
   )
 }
@@ -128,12 +129,9 @@ function apply_deps_patches() {
 
 function replace_checks() {
   echo "Replacing (D)CHECK with ABSL equivalents..."
-  (
-    cd third_party/mediapipe/src/
-    for dep in "${THIRD_PARTY_DEPS[@]}" ; do
-      find ./third_party/${dep} -type f -exec sed -Ei 's/(DCHECK|CHECK)/ABSL_\0/g' {} \;
-    done
-  )
+  for dep in "${THIRD_PARTY_DEPS[@]}" ; do
+    find "${SRC_DIR}/third_party/${dep}/src" -type f -exec sed -Ei 's/(DCHECK|CHECK)/ABSL_\0/g' {} \;
+  done
 }
 
 function apply_mediapipe_patches() {

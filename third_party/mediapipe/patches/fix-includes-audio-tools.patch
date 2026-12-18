@@ -4,10 +4,10 @@ Date:   Fri Mar 20 21:00:27 2026 +0000
 
     Add missing dependencies to audio/dsp/resampler_q.h
 
-diff --git a/third_party/mediapipe/src/third_party/com_google_audio_tools/audio/dsp/resampler_q.h b/third_party/mediapipe/src/third_party/com_google_audio_tools/audio/dsp/resampler_q.h
+diff --git a/third_party/com_google_audio_tools/src/audio/dsp/resampler_q.h b/third_party/com_google_audio_tools/src/audio/dsp/resampler_q.h
 index f8007ff55531d..914cdbafcd17b 100644
---- a/third_party/mediapipe/src/third_party/com_google_audio_tools/audio/dsp/resampler_q.h
-+++ b/third_party/mediapipe/src/third_party/com_google_audio_tools/audio/dsp/resampler_q.h
+--- a/third_party/com_google_audio_tools/src/audio/dsp/resampler_q.h
++++ b/third_party/com_google_audio_tools/src/audio/dsp/resampler_q.h
 @@ -208,6 +208,7 @@
  #include "audio/dsp/resampler.h"
  #include "audio/dsp/types.h"

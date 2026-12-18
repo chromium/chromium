@@ -17,8 +17,8 @@ Solutions suite, including a set of libraries for deploying innovative ML
 solutions onto devices with a minimum of code. It supports multiple platforms,
 including Android, Web / JavaScript, Python, and support for iOS is coming soon.
 
-Note that this library includes some of its own third-party libraries (e.g.
-com_google_audio_tools).
+MediaPipe's WORKSPACE pins com_google_audio_tools, which lives in
+//third_party/com_google_audio_tools. update.sh updates it with MediaPipe.
 
 To update this library
 ======================
