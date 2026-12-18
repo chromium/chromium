@@ -10446,26 +10446,6 @@
             ]
         }
     ],
-    "GlicAndroidPublicLocales": [
-        {
-            "platforms": [
-                "android"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_Arm4_7dLimits_prefixed",
-                    "params": {
-                        "enabled_countries": "us,in,ca,nz,as,au,bd,bt,bn,kh,cx,cc,ck,fj,pf,gu,hm,hk,id,ki,la,mo,my,mv,mh,fm,mn,mm,nr,np,nc,nu,nf,mp,pw,pg,ph,pk,pn,ws,sg,sb,lk,tw,th,tl,tk,to,tv,vu,vn,wf,kr,ag,ar,bb,bz,bo,br,cl,co,cr,dm,do,ec,sv,gd,gt,gy,ht,hn,jm,mx,ni,pa,py,pe,kn,lc,vc,sr,bs,tt,uy,ve,ae,am,ao,aq,az,ba,bf,bh,bi,bj,bw,cd,cf,cg,ci,cm,cv,dj,dz,eg,eh,er,et,ga,ge,gh,gm,gn,gq,gw,il,iq,jo,ke,kg,km,kw,kz,lb,lr,ls,ly,ma,md,me,mg,mk,ml,mr,mu,mw,mz,na,ne,ng,om,pr,ps,qa,rs,rw,sa,sc,sd,sl,sn,so,ss,st,sz,td,tg,tj,tm,tn,tz,ua,ug,um,uz,vi,xk,ye,za,zm,zw,ai,bm,fk,gb,gg,gi,gs,im,io,je,ky,ms,sh,tc,vg",
-                        "enabled_locales": "af,am,bg,bn,ca,cs,da,de,el,es,es-419,et,fi,fil,fr,gu,hi,hr,hu,id,it,ja,kn,ko,lt,lv,ml,mr,ms,nl,no,pl,pt-BR,pt-PT,ro,ru,sk,sl,sr,sv,sw,ta,te,th,tr,uk,vi,zh-CN,zh-TW,en-GB,en-US,fr-CA,zh-HK,as,az,be,bs,eu,gl,hy,is,ka,kk,km,ky,lo,mk,mn,my,nb,ne,or,pa,si,sq,sr-Latn,uz,zu"
-                    },
-                    "enable_features": [
-                        "GlicCountryFiltering",
-                        "GlicLocaleFiltering"
-                    ]
-                }
-            ]
-        }
-    ],
     "GlicApiBundleResource": [
         {
             "platforms": [
