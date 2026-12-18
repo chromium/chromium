@@ -14,15 +14,18 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/test/test_timeouts.h"
+#include "base/time/time.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
@@ -36,6 +39,8 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/content/browser/no_response_ai_page_content_agent.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
+#include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_controller.h"
@@ -397,6 +402,22 @@ class ActorGetScreenshotToolRedactionBrowserTest
     : public ActorToolsTest,
       public testing::WithParamInterface<float> {
  public:
+  ActorGetScreenshotToolRedactionBrowserTest() {
+    // `EnablePixelOutput()` uses software rendering on headless bots, which can
+    // exceed the default screenshot and APC timeouts on slow builds such as
+    // Windows ASan (crbug.com/598256445).
+    feature_list_.InitWithFeaturesAndParameters(
+        {{page_content_annotations::kGlicTabScreenshotExperiment,
+          {{page_content_annotations::kScreenshotTimeout.name,
+            base::StrCat({base::NumberToString(
+                              TestTimeouts::action_timeout().InMilliseconds()),
+                          "ms"})}}}},
+        /*disabled_features=*/{optimization_guide::features::
+                                   kGetAIPageContentMainFrameTimeoutEnabled,
+                               optimization_guide::features::
+                                   kGetAIPageContentSubframeTimeoutEnabled});
+  }
+
   void SetUp() override {
     // Enable real pixel readback at the parameterized scale factor so black
     // redaction boxes are distinguishable from unredacted content and device
@@ -495,6 +516,9 @@ class ActorGetScreenshotToolRedactionBrowserTest
                     SK_ColorWHITE);
     ExpectPixelNear(bitmap, ElementPixelPoint("#bg"), SK_ColorWHITE);
   }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
 };
 
 INSTANTIATE_TEST_SUITE_P(
@@ -506,28 +530,8 @@ INSTANTIATE_TEST_SUITE_P(
           {base::NumberToString(static_cast<int>(info.param)), "x"});
     });
 
-// TODO(crbug.com/598256445): Screenshot capture times out on Windows ASan.
-#if BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)
-#define MAYBE_RedactsCrossOriginIframe DISABLED_RedactsCrossOriginIframe
-#define MAYBE_RedactsLowOpacityCrossOriginIframe \
-  DISABLED_RedactsLowOpacityCrossOriginIframe
-#define MAYBE_RedactsSandboxedOpaqueIframe DISABLED_RedactsSandboxedOpaqueIframe
-#define MAYBE_RedactsNestedCrossOriginIframeInsideSameOriginIframe \
-  DISABLED_RedactsNestedCrossOriginIframeInsideSameOriginIframe
-#define MAYBE_RedactsSameSiteCrossOriginIframe \
-  DISABLED_RedactsSameSiteCrossOriginIframe
-#else
-#define MAYBE_RedactsCrossOriginIframe RedactsCrossOriginIframe
-#define MAYBE_RedactsLowOpacityCrossOriginIframe \
-  RedactsLowOpacityCrossOriginIframe
-#define MAYBE_RedactsSandboxedOpaqueIframe RedactsSandboxedOpaqueIframe
-#define MAYBE_RedactsNestedCrossOriginIframeInsideSameOriginIframe \
-  RedactsNestedCrossOriginIframeInsideSameOriginIframe
-#define MAYBE_RedactsSameSiteCrossOriginIframe RedactsSameSiteCrossOriginIframe
-#endif
-
 IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       MAYBE_RedactsCrossOriginIframe) {
+                       RedactsCrossOriginIframe) {
   ASSERT_NO_FATAL_FAILURE(NavigateAndWaitForFrames("/cross_origin_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
   ASSERT_FALSE(bitmap.isNull());
@@ -538,7 +542,7 @@ IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
 // Regression test for b/592436054: low-opacity cross-origin iframes must still
 // be redacted in screenshots.
 IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       MAYBE_RedactsLowOpacityCrossOriginIframe) {
+                       RedactsLowOpacityCrossOriginIframe) {
   ASSERT_NO_FATAL_FAILURE(
       NavigateAndWaitForFrames("/low_opacity_cross_origin_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
@@ -557,7 +561,7 @@ IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       MAYBE_RedactsSandboxedOpaqueIframe) {
+                       RedactsSandboxedOpaqueIframe) {
   ASSERT_NO_FATAL_FAILURE(NavigateAndWaitForFrames("/sandboxed_opaque_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
   ASSERT_FALSE(bitmap.isNull());
@@ -565,9 +569,8 @@ IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
   ExpectTargetAndBackground(bitmap, SK_ColorBLACK);
 }
 
-IN_PROC_BROWSER_TEST_P(
-    ActorGetScreenshotToolRedactionBrowserTest,
-    MAYBE_RedactsNestedCrossOriginIframeInsideSameOriginIframe) {
+IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
+                       RedactsNestedCrossOriginIframeInsideSameOriginIframe) {
   ASSERT_NO_FATAL_FAILURE(
       NavigateAndWaitForFrames("/nested_cross_origin_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
@@ -585,7 +588,7 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 IN_PROC_BROWSER_TEST_P(ActorGetScreenshotToolRedactionBrowserTest,
-                       MAYBE_RedactsSameSiteCrossOriginIframe) {
+                       RedactsSameSiteCrossOriginIframe) {
   ASSERT_NO_FATAL_FAILURE(
       NavigateAndWaitForFrames("/same_site_cross_origin_iframe"));
   SkBitmap bitmap = CaptureScreenshotBitmap(actor_task(), *active_tab());
