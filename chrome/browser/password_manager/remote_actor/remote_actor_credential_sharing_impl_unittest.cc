@@ -3081,8 +3081,9 @@ TEST_F(RemoteActorCredentialSharingImplTest,
       features::kRemoteActorManualAuthentication);
   using Result = chrome::mojom::RequestAgentManualAuthenticationResult;
 
-  // 1. Navigating the frame away while `ManualAuthNeverSavedChecker` is
-  //    genuinely in flight must not show the dialog over the new document.
+  // 1. Navigating the frame away while
+  //    `RemoteActorManualAuthFlow::NeverSavedChecker` is genuinely in flight
+  //    must not show the dialog over the new document.
   {
     mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
         SetUpAndBindFlow();
@@ -3098,16 +3099,17 @@ TEST_F(RemoteActorCredentialSharingImplTest,
             gaia, "example.com", "task_nav", /*default_save_to_gpm=*/true),
         result.GetCallback());
     // Keep `old_rfh` alive in pending deletion deterministically regardless of
-    // BackForwardCache settings so `OnManualAuthNeverSavedChecked()` executes.
+    // BackForwardCache settings so
+    // `RemoteActorManualAuthFlow::OnNeverSavedChecked()` executes.
     content::LeaveInPendingDeletionState(old_rfh);
     NavigateAndCommit(GURL("https://other.example/"));
     EXPECT_EQ(result.Get(), Result::kFailed);
     EXPECT_EQ(manual_entry_dialog_shown_count_, 0);
   }
 
-  // 2. Destroying the WebContents while `manual_entry_dialog_controller_` is
-  //    open must tear down cleanly without re-entering
-  //    `OnManualAuthenticationDialogResult()` or invoking the callback.
+  // 2. Destroying the WebContents while `RemoteActorManualAuthFlow`'s dialog is
+  //    open must tear down cleanly without re-entering `OnDialogResult()` or
+  //    invoking the callback.
   {
     mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
         SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
@@ -3496,9 +3498,9 @@ TEST_F(RemoteActorCredentialSharingImplTest,
     EXPECT_FALSE(share_result.IsReady());
   }
 
-  // 4. Renderer disconnect while `ManualAuthNeverSavedChecker` (`GetLogins()`)
-  //    is in flight cancels the pending lookup so no orphaned modal dialog
-  //    opens once `GetLogins()` completes.
+  // 4. Renderer disconnect while `RemoteActorManualAuthFlow::NeverSavedChecker`
+  //    (`GetLogins()`) is in flight cancels the pending lookup so no orphaned
+  //    modal dialog opens once `GetLogins()` completes.
   {
     mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
         lookup_remote =
@@ -3520,6 +3522,65 @@ TEST_F(RemoteActorCredentialSharingImplTest,
     EXPECT_EQ(manual_entry_dialog_shown_count_, shown_before);
     EXPECT_EQ(last_manual_entry_dialog_controller_, nullptr);
     EXPECT_FALSE(lookup_result.IsReady());
+  }
+
+  // 5. Renderer disconnect while the upload is already in flight lets the
+  //    saving controller finish (including the GPM write) and clears the flow
+  //    once `SharePassword()` completes.
+  {
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+        upload_remote =
+            SetUpAndBindFlow(GURL(kGeminiOrigin), /*sign_in=*/false);
+    base::test::TestFuture<Result> upload_result =
+        StartManualAuthAndWaitForDialog(upload_remote, gaia,
+                                        "uploaddisconnect.example",
+                                        "task_upload_disconnect",
+                                        /*default_save_to_gpm=*/true);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+
+    base::OnceCallback<void(bool)> share_callback;
+    EXPECT_CALL(*mock_sharing_service_, SharePassword)
+        .WillOnce([&share_callback](const auto&,
+                                    base::OnceCallback<void(bool)> callback) {
+          share_callback = std::move(callback);
+        });
+    last_manual_entry_dialog_controller_->Submit(u"user", u"pw",
+                                                 /*save_to_gpm=*/true);
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return !share_callback.is_null(); }));
+
+    upload_remote.reset();
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return !RemoteActorCredentialSharingImpl::GetForCurrentDocument(
+                  main_rfh())
+                  ->is_bound_for_testing();
+    }));
+
+    // While the upload is still in flight, a new receiver sees it as active.
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
+        rebound_remote;
+    RemoteActorCredentialSharingImpl::BindReceiver(
+        rebound_remote.BindNewEndpointAndPassDedicatedReceiver(), main_rfh());
+    EXPECT_EQ(RequestManualAuth(rebound_remote, gaia, "afterupload.example",
+                                "task_concurrent",
+                                /*default_save_to_gpm=*/false),
+              Result::kFailed);
+
+    std::move(share_callback).Run(true);
+    // `AddLogin()` is queued synchronously above, so this round-trip waits for
+    // it and drains the completion reply that clears `manual_auth_flow_`.
+    EXPECT_TRUE(GetAllLoginsSync(profile_store_.get())
+                    .contains("https://uploaddisconnect.example/"));
+    EXPECT_FALSE(upload_result.IsReady());
+
+    // Once the upload finishes, the flow is cleared and a new request works.
+    base::test::TestFuture<Result> next_result =
+        StartManualAuthAndWaitForDialog(rebound_remote, gaia,
+                                        "afterupload.example", "task_after",
+                                        /*default_save_to_gpm=*/false);
+    ASSERT_NE(last_manual_entry_dialog_controller_, nullptr);
+    last_manual_entry_dialog_controller_->Cancel();
+    EXPECT_EQ(next_result.Get(), Result::kCancelled);
   }
 }
 

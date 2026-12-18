@@ -10,11 +10,10 @@
 #include <string>
 #include <string_view>
 
-#include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "chrome/browser/password_manager/remote_actor/remote_actor_manual_auth_flow.h"
 #include "chrome/browser/password_manager/remote_actor/remote_actor_sharing_flow.h"
-#include "chrome/browser/ui/passwords/remote_actor_manual_entry_dialog_controller.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_saving_result.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
@@ -24,16 +23,10 @@
 
 namespace content {
 class RenderFrameHost;
-class WebContents;
 }  // namespace content
-
-namespace url {
-class Origin;
-}  // namespace url
 
 namespace password_manager {
 
-class PasswordStoreInterface;
 class RemoteActorCredentialSavingController;
 
 class RemoteActorCredentialSharingImpl
@@ -43,12 +36,7 @@ class RemoteActorCredentialSharingImpl
   // Factory callback type used to create the credential selection dialog.
   using DialogFactory = RemoteActorSharingFlow::DialogFactory;
   // Factory callback type used to create the manual authentication dialog.
-  using ManualEntryDialogFactory = base::RepeatingCallback<
-      std::unique_ptr<RemoteActorManualEntryDialogController>(
-          content::WebContents* web_contents,
-          const url::Origin& target_origin,
-          std::optional<bool> default_save_to_gpm,
-          RemoteActorManualEntryDialogController::OnResultCallback callback)>;
+  using ManualEntryDialogFactory = RemoteActorManualAuthFlow::DialogFactory;
   ~RemoteActorCredentialSharingImpl() override;
   RemoteActorCredentialSharingImpl(const RemoteActorCredentialSharingImpl&) =
       delete;
@@ -62,6 +50,8 @@ class RemoteActorCredentialSharingImpl
 
   void Bind(mojo::PendingAssociatedReceiver<
             chrome::mojom::RemoteActorCredentialSharing> receiver);
+
+  bool is_bound_for_testing() const { return receiver_.is_bound(); }
 
   // chrome::mojom::RemoteActorCredentialSharing:
   void RequestAgentAuthentication(
@@ -77,14 +67,12 @@ class RemoteActorCredentialSharingImpl
       RequestAgentManualAuthenticationCallback callback) override;
 
  private:
-  static ManualEntryDialogFactory CreateDefaultManualEntryFactory();
-
   explicit RemoteActorCredentialSharingImpl(
       content::RenderFrameHost* rfh,
       DialogFactory dialog_factory =
           RemoteActorSharingFlow::CreateDefaultDialogFactory(),
       ManualEntryDialogFactory manual_entry_dialog_factory =
-          CreateDefaultManualEntryFactory());
+          RemoteActorManualAuthFlow::CreateDefaultDialogFactory());
 
   friend class content::DocumentUserData<RemoteActorCredentialSharingImpl>;
   DOCUMENT_USER_DATA_KEY_DECL();
@@ -148,39 +136,10 @@ class RemoteActorCredentialSharingImpl
                        std::string gaia_id,
                        RemoteActorCredentialSavingResult result);
 
-  // In-flight state threaded across async manual-authentication steps.
-  struct ManualAuthRequest;
-
-  // Helper to check whether the target origin is on the user's "Never saved"
-  // list before showing the manual authentication dialog.
-  class ManualAuthNeverSavedChecker;
-
-  // Callback invoked once the pre-dialog "Never saved" lookup completes.
-  void OnManualAuthNeverSavedChecked(
-      ManualAuthRequest request,
-      bool default_save_to_gpm,
-      const PasswordStoreInterface* queried_store,
-      bool is_never_saved);
-
-  // Shows the browser-process manual authentication dialog attached to
-  // `web_contents` with the resolved initial "Save to GPM" toggle state
-  // (`std::nullopt` hides the toggle).
-  void ShowManualAuthenticationDialog(content::WebContents* web_contents,
-                                      ManualAuthRequest request,
-                                      std::optional<bool> initial_save_to_gpm);
-
-  // Callback triggered when the manual authentication dialog submits,
-  // cancels, or fails to show.
-  void OnManualAuthenticationDialogResult(
-      ManualAuthRequest request,
-      RemoteActorManualEntryDialogController::DialogOutcome dialog_result);
-
-  // Callback triggered when the manual authentication saving controller
-  // completes.
-  void OnManualAuthenticationSaveCompleted(
+  // Callback triggered when the manual authentication flow completes.
+  void OnManualAuthenticationCompleted(
       RequestAgentManualAuthenticationCallback callback,
-      std::string gaia_id,
-      RemoteActorCredentialSavingResult result);
+      chrome::mojom::RequestAgentManualAuthenticationResult result);
 
   mojo::AssociatedReceiver<chrome::mojom::RemoteActorCredentialSharing>
       receiver_;
@@ -194,11 +153,7 @@ class RemoteActorCredentialSharingImpl
 
   std::unique_ptr<RemoteActorSharingFlow> sharing_flow_;
   std::unique_ptr<RemoteActorCredentialSavingController> save_controller_;
-  std::unique_ptr<ManualAuthNeverSavedChecker> manual_auth_never_saved_checker_;
-  std::unique_ptr<RemoteActorManualEntryDialogController>
-      manual_entry_dialog_controller_;
-  std::unique_ptr<RemoteActorCredentialSavingController>
-      manual_entry_save_controller_;
+  std::unique_ptr<RemoteActorManualAuthFlow> manual_auth_flow_;
 
   base::WeakPtrFactory<RemoteActorCredentialSharingImpl> weak_ptr_factory_{
       this};
