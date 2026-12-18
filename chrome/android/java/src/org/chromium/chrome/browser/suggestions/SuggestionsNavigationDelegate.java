@@ -44,11 +44,16 @@ public class SuggestionsNavigationDelegate extends NativePageNavigationDelegateI
      * @param windowOpenDisposition How to open (new window, current tab, etc).
      * @param url The url to navigate to.
      * @param inGroup Whether the navigation is in a group.
+     * @param navigationInitiator The {@link ChromeNavigationInitiator} to attach to the navigation.
      */
-    public void navigateToSuggestionUrl(int windowOpenDisposition, String url, boolean inGroup) {
+    public void navigateToSuggestionUrl(
+            int windowOpenDisposition,
+            String url,
+            boolean inGroup,
+            @ChromeNavigationInitiator int navigationInitiator) {
         LoadUrlParams loadUrlParams = new LoadUrlParams(url, PageTransition.AUTO_BOOKMARK);
         ChromeNavigationUiData.getOrCreate(loadUrlParams)
-                .setNavigationInitiator(ChromeNavigationInitiator.NEW_TAB_PAGE);
+                .setNavigationInitiator(navigationInitiator);
         if (inGroup) {
             assert windowOpenDisposition != WindowOpenDisposition.NEW_WINDOW
                     : "Tabs in groups cannot be opened in another window.";

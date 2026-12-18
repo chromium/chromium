@@ -52,6 +52,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils.LayoutType;
 import org.chromium.chrome.browser.omnibox.SearchEngineService;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -162,7 +163,10 @@ public class TileGroupDelegateImplUnitTest {
         verify(mNavigationDelegate, never()).maybeSelectTabWithUrl(any(GURL.class));
         verify(mNavigationDelegate)
                 .navigateToSuggestionUrl(
-                        eq(WindowOpenDisposition.CURRENT_TAB), eq(url.getSpec()), eq(false));
+                        eq(WindowOpenDisposition.CURRENT_TAB),
+                        eq(url.getSpec()),
+                        eq(false),
+                        eq(ChromeNavigationInitiator.NEW_TAB_PAGE));
     }
 
     @Test
@@ -175,7 +179,10 @@ public class TileGroupDelegateImplUnitTest {
         verify(mNavigationDelegate, never()).maybeSelectTabWithUrl(any(GURL.class));
         verify(mNavigationDelegate)
                 .navigateToSuggestionUrl(
-                        eq(WindowOpenDisposition.CURRENT_TAB), eq(url.getSpec()), eq(false));
+                        eq(WindowOpenDisposition.CURRENT_TAB),
+                        eq(url.getSpec()),
+                        eq(false),
+                        eq(ChromeNavigationInitiator.NEW_TAB_PAGE));
     }
 
     @Test
@@ -189,7 +196,10 @@ public class TileGroupDelegateImplUnitTest {
         verify(mNavigationDelegate).maybeSelectTabWithUrl(eq(url));
         verify(mNavigationDelegate)
                 .navigateToSuggestionUrl(
-                        eq(WindowOpenDisposition.CURRENT_TAB), eq(url.getSpec()), eq(false));
+                        eq(WindowOpenDisposition.CURRENT_TAB),
+                        eq(url.getSpec()),
+                        eq(false),
+                        eq(ChromeNavigationInitiator.NEW_TAB_PAGE));
     }
 
     @Test
@@ -202,7 +212,41 @@ public class TileGroupDelegateImplUnitTest {
                 WindowOpenDisposition.CURRENT_TAB, makeTile("Foo", url, 0));
         verify(mNavigationDelegate).maybeSelectTabWithUrl(eq(url));
         verify(mNavigationDelegate, never())
-                .navigateToSuggestionUrl(anyInt(), anyString(), anyBoolean());
+                .navigateToSuggestionUrl(anyInt(), anyString(), anyBoolean(), anyInt());
+    }
+
+    @Test
+    @DisableFeatures({ChromeFeatureList.MOST_VISITED_TILES_RESELECT})
+    public void testOpenMostVisitedItem_AiModeTileUsesAiModeInitiator() {
+        mTileGroupDelegateImpl.openMostVisitedItem(
+                WindowOpenDisposition.CURRENT_TAB, makeAiModeTile(COMPOSEPLATE_URL, 0));
+        verify(mNavigationDelegate)
+                .navigateToSuggestionUrl(
+                        eq(WindowOpenDisposition.CURRENT_TAB),
+                        eq(COMPOSEPLATE_URL.getSpec()),
+                        eq(false),
+                        eq(ChromeNavigationInitiator.NEW_TAB_PAGE_AI_MODE));
+    }
+
+    @Test
+    public void testOpenMostVisitedItemInGroup_PassesExpectedInitiator() {
+        mTileGroupDelegateImpl.openMostVisitedItemInGroup(
+                WindowOpenDisposition.NEW_BACKGROUND_TAB, makeTile("Foo", NON_SEARCH_URL, 0));
+        verify(mNavigationDelegate)
+                .navigateToSuggestionUrl(
+                        eq(WindowOpenDisposition.NEW_BACKGROUND_TAB),
+                        eq(NON_SEARCH_URL.getSpec()),
+                        eq(true),
+                        eq(ChromeNavigationInitiator.NEW_TAB_PAGE));
+
+        mTileGroupDelegateImpl.openMostVisitedItemInGroup(
+                WindowOpenDisposition.NEW_BACKGROUND_TAB, makeAiModeTile(COMPOSEPLATE_URL, 1));
+        verify(mNavigationDelegate)
+                .navigateToSuggestionUrl(
+                        eq(WindowOpenDisposition.NEW_BACKGROUND_TAB),
+                        eq(COMPOSEPLATE_URL.getSpec()),
+                        eq(true),
+                        eq(ChromeNavigationInitiator.NEW_TAB_PAGE_AI_MODE));
     }
 
     @Test
@@ -445,6 +489,17 @@ public class TileGroupDelegateImplUnitTest {
 
     private Tile makeTile(String title, GURL url, int index) {
         return new Tile(makeSiteSuggestion(title, url), index);
+    }
+
+    private Tile makeAiModeTile(GURL url, int index) {
+        return new Tile(
+                new SiteSuggestion(
+                        GOOGLE_AI_MODE_TITLE,
+                        url,
+                        TileTitleSource.TITLE_TAG,
+                        TileSource.AI_MODE,
+                        TileSectionType.UNKNOWN),
+                index);
     }
 
     private static SiteSuggestion makeSiteSuggestion(String title, GURL url) {
