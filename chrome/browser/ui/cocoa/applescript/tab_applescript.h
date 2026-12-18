@@ -40,6 +40,11 @@ class WebContents;
 // when inserting the tab into a window.
 @property(nonatomic, readonly) BOOL pendingPinned;
 
+// Scriptable properties.
+// NOTE: When adding a new writable property, update `ChromeCloneCommand`
+// (`clone_command.mm`) if it should be specifiable via `duplicate ... with
+// properties {...}` or inherited from the source tab on duplication.
+
 // Returns/sets the URL currently visible to the user in the location bar.
 @property(copy) NSString* URL;
 

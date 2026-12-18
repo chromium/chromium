@@ -7,6 +7,7 @@
 #include <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -207,14 +208,28 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
     return nil;
   }
 
-  if (self.arguments[AppleScript::kToLocationArgument] ||
-      self.arguments[AppleScript::kWithPropertiesArgument]) {
+  if (self.arguments[AppleScript::kWithPropertiesArgument]) {
     self.scriptErrorNumber = NSArgumentsWrongScriptError;
     return nil;
   }
 
+  std::optional<AppleScript::TabDestination> destination;
+  if (self.arguments[AppleScript::kToLocationArgument]) {
+    destination = AppleScript::ResolveTabDestination(
+        self, AppleScript::Error::kDuplicateTabNotAllowed);
+    if (!destination) {
+      return nil;
+    }
+    if (!AppleScript::CanMutateNormalBrowser(destination->browser.get())) {
+      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+      return nil;
+    }
+  }
+
   // Validate all source tabs before cloning or mutating any tab strip so that
   // an error on a later tab never leaves the browser partially mutated.
+  Profile* dest_profile =
+      destination ? destination->browser->GetProfile() : nullptr;
   std::vector<base::WeakPtr<content::WebContents>> tabs_to_duplicate;
   tabs_to_duplicate.reserve(source.tabs.count);
 
@@ -233,10 +248,17 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
       return nil;
     }
 
+    if (dest_profile && source_browser->GetProfile() != dest_profile) {
+      AppleScript::SetError(
+          AppleScript::Error::kDuplicateTabIncompatibleProfile);
+      return nil;
+    }
+
     // For in-place duplication, each source tab's own tab strip will be
     // mutated, so reject the command while a drag session is active in its
     // profile.
-    if (!TabListInterface::CanEditTabList(*source_browser->GetProfile())) {
+    if (!destination &&
+        !TabListInterface::CanEditTabList(*source_browser->GetProfile())) {
       AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
       return nil;
     }
@@ -248,9 +270,33 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
     return source.is_multiple ? @[] : nil;
   }
 
-  // Track the most recently inserted clone of each source tab so repeated
-  // entries (e.g. `{tab 1, tab 1}`) place their copies left-to-right in the
-  // same order as the returned list.
+  // Don't mutate the destination tab strip while a drag session is active in
+  // its profile.
+  if (dest_profile && !TabListInterface::CanEditTabList(*dest_profile)) {
+    AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+    return nil;
+  }
+
+  // When an explicit destination is provided, maintain separate insertion gaps
+  // for the pinned and unpinned sections so duplicating multiple tabs
+  // (including mixed pinned/unpinned sets) preserves order while respecting
+  // TabStripModel's pinned-before-unpinned invariant.
+  int pinned_gap = 0;
+  int unpinned_gap = 0;
+  base::WeakPtr<BrowserWindowInterface> dest_browser_weak;
+  if (destination) {
+    dest_browser_weak = destination->browser;
+    TabStripModel* dest_tab_strip = dest_browser_weak->GetTabStripModel();
+    const int initial_pinned_count = dest_tab_strip->IndexOfFirstNonPinnedTab();
+    pinned_gap =
+        std::clamp(destination->insertion_index, 0, initial_pinned_count);
+    unpinned_gap = std::clamp(destination->insertion_index,
+                              initial_pinned_count, dest_tab_strip->count());
+  }
+
+  // When duplicating in place without `to`, track the most recently inserted
+  // clone of each source tab so repeated entries (e.g. `{tab 1, tab 1}`) place
+  // their copies left-to-right in the same order as the returned list.
   std::map<content::WebContents*, base::WeakPtr<content::WebContents>>
       last_clone_of;
 
@@ -271,14 +317,28 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
       continue;
     }
 
-    if (!TabListInterface::CanEditTabList(*source_browser->GetProfile())) {
-      AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
-      return nil;
+    base::WeakPtr<BrowserWindowInterface> target_browser_weak;
+    WindowAppleScript* target_window = nil;
+    if (destination) {
+      if (!AppleScript::CanMutateNormalBrowser(dest_browser_weak.get()) ||
+          !TabListInterface::CanEditTabList(*dest_browser_weak->GetProfile())) {
+        AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+        return nil;
+      }
+      if (source_browser->GetProfile() != dest_browser_weak->GetProfile()) {
+        continue;
+      }
+      target_browser_weak = dest_browser_weak;
+      target_window = destination->window;
+    } else {
+      if (!TabListInterface::CanEditTabList(*source_browser->GetProfile())) {
+        AppleScript::SetError(AppleScript::Error::kDuplicateTabNotAllowed);
+        return nil;
+      }
+      target_browser_weak = source_browser->GetWeakPtr();
+      target_window =
+          [[WindowAppleScript alloc] initWithBrowser:source_browser];
     }
-    base::WeakPtr<BrowserWindowInterface> target_browser_weak =
-        source_browser->GetWeakPtr();
-    WindowAppleScript* target_window =
-        [[WindowAppleScript alloc] initWithBrowser:source_browser];
 
     const bool source_was_pinned =
         source_loc->tab_strip->IsTabPinned(source_loc->index);
@@ -308,43 +368,61 @@ bool CanDuplicateTab(BrowserWindowInterface* browser,
     base::WeakPtr<content::WebContents> cloned_weak =
         cloned_contents->GetWeakPtr();
 
-    // Re-locate `source_weak` in case an observer mutated indices during
-    // `Clone()`.
-    std::optional<AppleScript::TabStripLocation> live_source_loc =
-        AppleScript::FindTabStripLocation(source_weak.get());
-    if (!live_source_loc || &live_source_loc->tab_strip.get() != target_strip) {
-      continue;
-    }
-
-    int desired_index = live_source_loc->index + 1;
-    std::optional<tab_groups::TabGroupId> inherited_group =
-        should_pin ? std::nullopt
-                   : live_source_loc->tab_strip->GetTabGroupForTab(
-                         live_source_loc->index);
-    if (auto it = last_clone_of.find(source_weak.get());
-        it != last_clone_of.end()) {
-      std::optional<AppleScript::TabStripLocation> prev_clone_loc =
-          AppleScript::FindTabStripLocation(it->second.get());
-      if (prev_clone_loc && &prev_clone_loc->tab_strip.get() == target_strip &&
-          target_strip->IsTabPinned(prev_clone_loc->index) == should_pin) {
-        desired_index = prev_clone_loc->index + 1;
+    if (destination) {
+      AppleScript::TabInsertionPlacement placement =
+          AppleScript::ComputeTabInsertionPlacement(
+              target_strip, should_pin ? pinned_gap : unpinned_gap, should_pin);
+      const int actual_index = target_strip->InsertWebContentsAt(
+          placement.index, std::move(cloned_contents), add_types,
+          placement.group);
+      if (should_pin) {
+        pinned_gap = actual_index + 1;
+        // Inserting a pinned tab shifts all unpinned indices right by 1.
+        unpinned_gap += 1;
+      } else {
+        unpinned_gap = actual_index + 1;
       }
-    }
-    live_source_loc.reset();
+    } else {
+      // Re-locate `source_weak` in case an observer mutated indices during
+      // `Clone()`.
+      std::optional<AppleScript::TabStripLocation> live_source_loc =
+          AppleScript::FindTabStripLocation(source_weak.get());
+      if (!live_source_loc ||
+          &live_source_loc->tab_strip.get() != target_strip) {
+        continue;
+      }
 
-    AppleScript::TabInsertionPlacement placement =
-        AppleScript::ComputeTabInsertionPlacement(target_strip, desired_index,
-                                                  should_pin);
-    std::optional<tab_groups::TabGroupId> target_group = placement.group;
-    if (!should_pin && target_strip->SupportsTabGroups() && inherited_group &&
-        target_strip->group_model()->ContainsTabGroup(*inherited_group)) {
-      target_group = inherited_group;
-    }
+      int desired_index = live_source_loc->index + 1;
+      std::optional<tab_groups::TabGroupId> inherited_group =
+          should_pin ? std::nullopt
+                     : live_source_loc->tab_strip->GetTabGroupForTab(
+                           live_source_loc->index);
+      if (auto it = last_clone_of.find(source_weak.get());
+          it != last_clone_of.end()) {
+        std::optional<AppleScript::TabStripLocation> prev_clone_loc =
+            AppleScript::FindTabStripLocation(it->second.get());
+        if (prev_clone_loc &&
+            &prev_clone_loc->tab_strip.get() == target_strip &&
+            target_strip->IsTabPinned(prev_clone_loc->index) == should_pin) {
+          desired_index = prev_clone_loc->index + 1;
+        }
+      }
+      live_source_loc.reset();
 
-    target_strip->InsertWebContentsAt(
-        placement.index, std::move(cloned_contents), add_types, target_group);
-    if (source_weak && cloned_weak) {
-      last_clone_of[source_weak.get()] = cloned_weak;
+      AppleScript::TabInsertionPlacement placement =
+          AppleScript::ComputeTabInsertionPlacement(target_strip, desired_index,
+                                                    should_pin);
+      std::optional<tab_groups::TabGroupId> target_group = placement.group;
+      if (!should_pin && target_strip->SupportsTabGroups() && inherited_group &&
+          target_strip->group_model()->ContainsTabGroup(*inherited_group)) {
+        target_group = inherited_group;
+      }
+
+      target_strip->InsertWebContentsAt(
+          placement.index, std::move(cloned_contents), add_types, target_group);
+      if (source_weak && cloned_weak) {
+        last_clone_of[source_weak.get()] = cloned_weak;
+      }
     }
 
     // Because duplicated tabs are inserted in the background (preserving the
