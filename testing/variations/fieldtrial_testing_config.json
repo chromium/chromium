@@ -7312,6 +7312,21 @@
             ]
         }
     ],
+    "DefaultBrowserPromptSurfacesWin10": [
+        {
+            "platforms": [
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DefaultBrowserPromptSurfacesWin10"
+                    ]
+                }
+            ]
+        }
+    ],
     "DefaultBrowserRound3Phase1": [
         {
             "platforms": [
