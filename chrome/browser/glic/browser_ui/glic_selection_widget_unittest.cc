@@ -7,8 +7,6 @@
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
-#include "base/test/scoped_feature_list.h"
-#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/views/chrome_views_test_base.h"
@@ -105,7 +103,8 @@ TEST_F(GlicSelectionWidgetTest, CopyButtonsHiddenByDefault) {
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text,
-      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/false);
+      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/false,
+      GlicSelectionSmallChipFeatureParams{});
 
   views::View* contents_view = widget_delegate->GetContentsView();
   ASSERT_TRUE(contents_view);
@@ -138,7 +137,7 @@ TEST_F(GlicSelectionWidgetTest, ButtonsTriggerCallbacks) {
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text, feature_params,
-      /*use_small_chip=*/false);
+      /*use_small_chip=*/false, GlicSelectionSmallChipFeatureParams{});
 
   views::View* contents_view = widget_delegate->GetContentsView();
   ASSERT_TRUE(contents_view);
@@ -194,7 +193,8 @@ TEST_F(GlicSelectionWidgetTest, ShowAndCloseWidget) {
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text,
-      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/false);
+      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/false,
+      GlicSelectionSmallChipFeatureParams{});
 
   EXPECT_FALSE(widget_delegate->GetWidget());
 
@@ -228,7 +228,8 @@ TEST_F(GlicSelectionWidgetTest, SmallChip) {
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text,
-      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/true);
+      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/true,
+      GlicSelectionSmallChipFeatureParams{});
 
   EXPECT_EQ(widget_delegate->arrow(), views::BubbleBorder::BOTTOM_LEFT);
 
@@ -282,17 +283,14 @@ TEST_F(GlicSelectionWidgetTest, SmallChip) {
 }
 
 TEST_F(GlicSelectionWidgetTest, SmallChipBottom) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kGlicSelectionSmallChip, {{"on_top", "false"}});
-
   gfx::Rect anchor_rect(10, 10, 100, 100);
   std::u16string selected_text = u"selected text";
 
   auto test_delegate = std::make_unique<TestWidgetActionDelegate>();
   auto widget_delegate = std::make_unique<GlicSelectionWidgetDelegate>(
       *test_delegate, anchor_rect, selected_text,
-      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/true);
+      GlicSelectionInlineCueFeatureParams{}, /*use_small_chip=*/true,
+      GlicSelectionSmallChipFeatureParams{.on_top = false});
 
   EXPECT_EQ(widget_delegate->arrow(), views::BubbleBorder::TOP_LEFT);
 
@@ -320,7 +318,8 @@ class GlicSelectionWidgetBoundsTest : public GlicSelectionWidgetTest {
     test_delegate_.container_bounds = kContainerBounds;
     return std::make_unique<GlicSelectionWidgetDelegate>(
         test_delegate_, selection, u"selected text",
-        GlicSelectionInlineCueFeatureParams{}, use_small_chip);
+        GlicSelectionInlineCueFeatureParams{}, use_small_chip,
+        GlicSelectionSmallChipFeatureParams{});
   }
 
   TestWidgetActionDelegate test_delegate_;

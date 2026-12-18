@@ -295,7 +295,8 @@ GlicSelectionWidgetController::ShowResult GlicSelectionWidgetController::Show(
     widget_delegate_ = std::make_unique<GlicSelectionWidgetDelegate>(
         *this, *bounds, std::u16string(selected_text),
         provider_spec.GetSelectionInlineCueFeatureParams(),
-        provider_spec.SupportsFeature(GlicFeature::kSelectionSmallChip));
+        provider_spec.SupportsFeature(GlicFeature::kSelectionSmallChip),
+        provider_spec.GetSelectionSmallChipFeatureParams());
     widget_delegate_->set_parent_window(platform_util::GetViewForWindow(
         web_contents()->GetTopLevelNativeWindow()));
     dismissal_recorded_ = false;

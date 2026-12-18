@@ -90,7 +90,8 @@ class GlicSelectionContentsView : public views::View {
       GlicSelectionWidgetDelegate* widget_delegate,
       const std::u16string& selected_text,
       const GlicSelectionInlineCueFeatureParams& feature_params,
-      bool use_small_chip)
+      bool use_small_chip,
+      const GlicSelectionSmallChipFeatureParams& small_chip_params)
       : widget_delegate_(widget_delegate), use_small_chip_(use_small_chip) {
     SetNotifyEnterExitOnChild(true);
     SetPaintToLayer();
@@ -101,7 +102,7 @@ class GlicSelectionContentsView : public views::View {
     border1->set_background_color(ui::kColorSysSurface);
     gfx::RoundedCornersF small_chip_corners;
     if (use_small_chip_) {
-      small_chip_corners = features::kGlicSelectionSmallChipOnTop.Get()
+      small_chip_corners = small_chip_params.on_top
                                ? gfx::RoundedCornersF(kSmallChipCornerRadius,
                                                       kSmallChipCornerRadius,
                                                       kSmallChipCornerRadius, 0)
@@ -337,20 +338,21 @@ GlicSelectionWidgetDelegate::GlicSelectionWidgetDelegate(
     const gfx::Rect& anchor_rect,
     const std::u16string& selected_text,
     const GlicSelectionInlineCueFeatureParams& feature_params,
-    bool use_small_chip)
-    : BubbleDialogDelegate(nullptr,
-                           use_small_chip
-                               ? (features::kGlicSelectionSmallChipOnTop.Get()
-                                      ? views::BubbleBorder::BOTTOM_LEFT
-                                      : views::BubbleBorder::TOP_LEFT)
-                               : views::BubbleBorder::BOTTOM_RIGHT,
-                           views::BubbleBorder::STANDARD_SHADOW,
-                           /*autosize=*/true),
+    bool use_small_chip,
+    const GlicSelectionSmallChipFeatureParams& small_chip_params)
+    : BubbleDialogDelegate(
+          nullptr,
+          use_small_chip
+              ? (small_chip_params.on_top ? views::BubbleBorder::BOTTOM_LEFT
+                                          : views::BubbleBorder::TOP_LEFT)
+              : views::BubbleBorder::BOTTOM_RIGHT,
+          views::BubbleBorder::STANDARD_SHADOW,
+          /*autosize=*/true),
       action_delegate_(action_delegate),
       use_small_chip_(use_small_chip),
       original_anchor_rect_(anchor_rect) {
   SetContentsView(std::make_unique<GlicSelectionContentsView>(
-      this, selected_text, feature_params, use_small_chip_));
+      this, selected_text, feature_params, use_small_chip_, small_chip_params));
 
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
   SetShowCloseButton(false);

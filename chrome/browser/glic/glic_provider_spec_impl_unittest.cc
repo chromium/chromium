@@ -606,6 +606,33 @@ TEST(GlicProviderSpecImplTest, SelectionInlineCueFeatureParams) {
   EXPECT_TRUE(geic_params.default_blocked_sites.empty());
 }
 
+TEST(GlicProviderSpecImplTest, SelectionSmallChipFeatureParams) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        features::kGlicSelectionSmallChip,
+        {{features::kGlicSelectionSmallChipOnTopParam, "false"}});
+
+    EXPECT_FALSE(CreateGlicProviderSpec(GlicProvider::kGemini, {})
+                     ->GetSelectionSmallChipFeatureParams()
+                     .on_top);
+    EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
+                    ->GetSelectionSmallChipFeatureParams()
+                    .on_top);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kGlicSelectionSmallChip);
+
+    EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGemini, {})
+                    ->GetSelectionSmallChipFeatureParams()
+                    .on_top);
+    EXPECT_TRUE(CreateGlicProviderSpec(GlicProvider::kGeminiEnterprise, {})
+                    ->GetSelectionSmallChipFeatureParams()
+                    .on_top);
+  }
+}
+
 TEST(GlicProviderSpecImplTest, TextSelectionContextMenuFeatureParams) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(

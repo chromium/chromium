@@ -20,6 +20,7 @@ class Widget;
 namespace glic {
 
 struct GlicSelectionInlineCueFeatureParams;
+struct GlicSelectionSmallChipFeatureParams;
 
 class GlicSelectionWidgetDelegate : public views::BubbleDialogDelegate {
  public:
@@ -45,7 +46,8 @@ class GlicSelectionWidgetDelegate : public views::BubbleDialogDelegate {
       const gfx::Rect& anchor_rect,
       const std::u16string& selected_text,
       const GlicSelectionInlineCueFeatureParams& feature_params,
-      bool use_small_chip);
+      bool use_small_chip,
+      const GlicSelectionSmallChipFeatureParams& small_chip_params);
   ~GlicSelectionWidgetDelegate() override;
 
   void ShowWidget();

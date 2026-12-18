@@ -66,6 +66,11 @@ struct GlicSelectionInlineCueFeatureParams {
   base::flat_set<std::string> default_blocked_sites;
 };
 
+struct GlicSelectionSmallChipFeatureParams {
+  // Whether the small chip appears above the selection rather than below.
+  bool on_top = true;
+};
+
 struct GlicIndigoFeatureParams {
   GlicIndigoFeatureParams();
   GlicIndigoFeatureParams(const GlicIndigoFeatureParams&);
@@ -287,6 +292,8 @@ class GlicProviderSpec {
       const = 0;
   virtual GlicSelectionInlineCueFeatureParams
   GetSelectionInlineCueFeatureParams() const = 0;
+  virtual GlicSelectionSmallChipFeatureParams
+  GetSelectionSmallChipFeatureParams() const = 0;
   virtual GlicIndigoFeatureParams GetIndigoFeatureParams() const = 0;
   virtual GlicMarketingAutoOpenFeatureParams GetMarketingAutoOpenFeatureParams()
       const = 0;

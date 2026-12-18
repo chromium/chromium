@@ -358,6 +358,12 @@ class GeminiGlicProviderSpec final : public GlicProviderSpec {
         features::kGlicSelectionPrompt);
   }
 
+  GlicSelectionSmallChipFeatureParams GetSelectionSmallChipFeatureParams()
+      const override {
+    return features::PopulateSelectionSmallChipFeatureParams(
+        features::kGlicSelectionSmallChip);
+  }
+
   GlicIndigoFeatureParams GetIndigoFeatureParams() const override {
     return features::PopulateIndigoFeatureParams(features::kIndigoOpenGlic);
   }
@@ -651,6 +657,11 @@ class GeminiEnterpriseGlicProviderSpec final : public GlicProviderSpec,
   }
 
   GlicSelectionInlineCueFeatureParams GetSelectionInlineCueFeatureParams()
+      const override {
+    return {};
+  }
+
+  GlicSelectionSmallChipFeatureParams GetSelectionSmallChipFeatureParams()
       const override {
     return {};
   }

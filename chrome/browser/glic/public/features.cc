@@ -42,10 +42,6 @@ BASE_FEATURE_PARAM(std::string,
 BASE_FEATURE(kQuickAnswersSelectionSuggestions,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kGlicSelectionSmallChip, base::FEATURE_DISABLED_BY_DEFAULT);
-const base::FeatureParam<bool> kGlicSelectionSmallChipOnTop{
-    &kGlicSelectionSmallChip, "on_top", true};
-
 BASE_FEATURE(kGlicSuggestionContextMenu, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kSmartSelectionInlineCue, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicSmartSelectionToolbarButton,

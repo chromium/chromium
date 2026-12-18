@@ -51,9 +51,6 @@ BASE_DECLARE_FEATURE(kGlicSelectionSuggestions);
 BASE_DECLARE_FEATURE_PARAM(std::string, kGlicSelectionSuggestionsCapabilities);
 BASE_DECLARE_FEATURE(kQuickAnswersSelectionSuggestions);
 
-BASE_DECLARE_FEATURE(kGlicSelectionSmallChip);
-extern const base::FeatureParam<bool> kGlicSelectionSmallChipOnTop;
-
 BASE_DECLARE_FEATURE(kGlicSuggestionContextMenu);
 BASE_DECLARE_FEATURE(kSmartSelectionInlineCue);
 BASE_DECLARE_FEATURE(kGlicSmartSelectionToolbarButton);

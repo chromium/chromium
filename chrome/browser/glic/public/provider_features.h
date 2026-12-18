@@ -22,6 +22,7 @@ struct GlicMarketingAutoOpenFeatureParams;
 struct GlicNetworkWarmupFeatureParams;
 struct GlicPdfSummarizeFeatureParams;
 struct GlicSelectionInlineCueFeatureParams;
+struct GlicSelectionSmallChipFeatureParams;
 struct GlicTextSelectionContextMenuFeatureParams;
 }  // namespace glic
 
@@ -61,6 +62,13 @@ inline constexpr char kGlicSelectionDefaultBlockedSitesParam[] =
     "GlicSelectionDefaultBlockedSites";
 glic::GlicSelectionInlineCueFeatureParams
 PopulateSelectionInlineCueFeatureParams(const base::Feature& feature);
+
+// The small-chip text selection inline cue. See
+// `GlicFeature::kSelectionSmallChip`.
+BASE_DECLARE_FEATURE(kGlicSelectionSmallChip);
+inline constexpr char kGlicSelectionSmallChipOnTopParam[] = "on_top";
+glic::GlicSelectionSmallChipFeatureParams
+PopulateSelectionSmallChipFeatureParams(const base::Feature& feature);
 
 // The contextual menu entry shown for text selections. See
 // GlicFeature::kTextSelectionContextMenu.

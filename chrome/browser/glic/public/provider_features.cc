@@ -70,6 +70,15 @@ PopulateSelectionInlineCueFeatureParams(const base::Feature& feature) {
   return params;
 }
 
+BASE_FEATURE(kGlicSelectionSmallChip, base::FEATURE_DISABLED_BY_DEFAULT);
+glic::GlicSelectionSmallChipFeatureParams
+PopulateSelectionSmallChipFeatureParams(const base::Feature& feature) {
+  glic::GlicSelectionSmallChipFeatureParams params;
+  params.on_top = base::GetFieldTrialParamByFeatureAsBool(
+      feature, kGlicSelectionSmallChipOnTopParam, params.on_top);
+  return params;
+}
+
 BASE_FEATURE(kGlicTextSelectionContextMenu,
 #if BUILDFLAG(IS_ANDROID)
              base::FEATURE_DISABLED_BY_DEFAULT
