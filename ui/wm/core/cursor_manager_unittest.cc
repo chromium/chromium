@@ -729,4 +729,23 @@ TEST_F(CursorManagerHideOnTypingTest, DoesNotHideWhenSystemSettingDisabled) {
   ui::KeyEvent event = MakeCharKeyPress(ui::VKEY_A, ui::DomCode::US_A, u'a');
   EXPECT_FALSE(cursor_manager_.ShouldHideCursorOnKeyEvent(event));
 }
+
+TEST_F(CursorManagerTest, HidesCursorOnTouchInput) {
+  ui::TouchEvent touch_event(
+      ui::EventType::kTouchPressed, gfx::Point(), ui::EventTimeForNow(),
+      ui::PointerDetails(ui::EventPointerType::kTouch, 0));
+  EXPECT_TRUE(cursor_manager_.ShouldHideCursorOnTouchEvent(touch_event));
+}
+
+TEST_F(CursorManagerTest, DoesNotHideCursorOnPenInput) {
+  ui::TouchEvent pen_event(ui::EventType::kTouchPressed, gfx::Point(),
+                           ui::EventTimeForNow(),
+                           ui::PointerDetails(ui::EventPointerType::kPen, 0));
+  EXPECT_FALSE(cursor_manager_.ShouldHideCursorOnTouchEvent(pen_event));
+
+  ui::TouchEvent eraser_event(
+      ui::EventType::kTouchPressed, gfx::Point(), ui::EventTimeForNow(),
+      ui::PointerDetails(ui::EventPointerType::kEraser, 0));
+  EXPECT_FALSE(cursor_manager_.ShouldHideCursorOnTouchEvent(eraser_event));
+}
 #endif  // BUILDFLAG(IS_WIN)

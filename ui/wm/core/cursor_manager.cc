@@ -315,7 +315,11 @@ bool CursorManager::ShouldHideCursorOnKeyEvent(
 
 bool CursorManager::ShouldHideCursorOnTouchEvent(
     const ui::TouchEvent& event) const {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_WIN)
+  // Pen contact is represented as a TouchEvent, so only hide the cursor for
+  // actual touch input.
+  return event.pointer_details().pointer_type == ui::EventPointerType::kTouch;
+#elif BUILDFLAG(IS_CHROMEOS)
   return true;
 #else
   // Linux Aura does not hide the cursor on touch by default.
