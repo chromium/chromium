@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {ESLintUtils} from '/third_party/node/node_modules/@typescript-eslint/utils/dist/index.js';
+import {AST_NODE_TYPES as Node, ESLintUtils} from '/third_party/node/node_modules/@typescript-eslint/utils/dist/index.js';
 import type {TSESTree} from '/third_party/node/node_modules/@typescript-eslint/utils/dist/index.js';
 import assert from 'node:assert';
 
@@ -10,8 +10,12 @@ import {getOpenTagAtOffset, HTML_COMMENT_REGEX, isIdentifier, LIT_IMPORT_REGEX} 
 import type {OpenTagInfo} from './query_utils.js';
 
 type Options = [];
-type MessageIds = 'unquotedI18nPlaceholder'|'unsafeI18nPlaceholder';
+type MessageIds = 'missingI18nHtmlImport'|'missingMarkersI18nRaw'|
+    'unnecessaryHtmlTemplateMarkers'|'unquotedI18nPlaceholder'|
+    'unsafeI18nPlaceholder'|'unsupportedI18nRaw';
 
+const HTML_TEMPLATE_START_MARKER = '<!--_html_template_start_-->';
+const HTML_TEMPLATE_END_MARKER = '<!--_html_template_end_-->';
 const I18N_PLACEHOLDER_REGEX = /\$i18n\{[^}]*\}/g;
 // Matches an opening or closing tag prefix immediately before `$i18n{...}`
 // (e.g. `<$i18n{...}>`, `</$i18n{...}>`, or `<h$i18n{...}>`).
@@ -36,6 +40,27 @@ function isDangerousI18nAttribute(tagName: string, attrName: string): boolean {
        (attr === 'src' || attr === '.src'));
 }
 
+function getOutermostHtmlTemplate(node: TSESTree.TaggedTemplateExpression):
+    TSESTree.TaggedTemplateExpression {
+  let outermost = node;
+  let current: TSESTree.Node|undefined = node.parent;
+  while (current) {
+    if (current.type === Node.TaggedTemplateExpression &&
+        isIdentifier(current.tag) && current.tag.name === 'html') {
+      outermost = current;
+    }
+    current = current.parent;
+  }
+  return outermost;
+}
+
+function hasHtmlTemplateMarkers(node: TSESTree.TaggedTemplateExpression):
+    boolean {
+  const quasis = node.quasi.quasis;
+  return quasis.some(q => q.value.raw.includes(HTML_TEMPLATE_START_MARKER)) &&
+      quasis.some(q => q.value.raw.includes(HTML_TEMPLATE_END_MARKER));
+}
+
 export const noUnsafeI18nHtml = ESLintUtils.RuleCreator.withoutDocs<
     Options, MessageIds>({
   meta: {
@@ -45,10 +70,26 @@ export const noUnsafeI18nHtml = ESLintUtils.RuleCreator.withoutDocs<
           'Disallows $i18n{} placeholders in unsafe HTML contexts within Lit templates',
     },
     messages: {
+      missingI18nHtmlImport:
+          'Found $i18n{} placeholder in a Lit template without ' +
+          '<!--_html_template_start_--> / <!--_html_template_end_--> ' +
+          'markers. Import `html` from \'//resources/cr_elements/' +
+          'i18n_html.js\' instead.',
+      missingMarkersI18nRaw:
+          'Found $i18nRaw{} placeholder in a Lit template without ' +
+          '<!--_html_template_start_--> / <!--_html_template_end_--> ' +
+          'markers. Use .innerHTML="${this.i18nAdvanced(...)}" instead.',
+      unnecessaryHtmlTemplateMarkers:
+          'Unnecessary <!--_html_template_start_--> / ' +
+          '<!--_html_template_end_--> markers found when using i18n_html.js. ' +
+          'Remove these markers to avoid double i18n replacement by C++.',
       unquotedI18nPlaceholder:
           'Unquoted i18n placeholder \'{{placeholder}}\' inside <{{tagName}}> tag. Wrap attribute values in double quotes (e.g. attr="{{placeholder}}").',
       unsafeI18nPlaceholder:
           'Unsafe i18n placeholder \'{{placeholder}}\' in {{context}}. Use a Lit binding or static markup instead.',
+      unsupportedI18nRaw:
+          '$i18nRaw{} is not supported when using i18n_html.js. Use ' +
+          '.innerHTML="${this.i18nAdvanced(...)}" instead.',
     },
     schema: [],
   },
@@ -68,18 +109,37 @@ export const noUnsafeI18nHtml = ESLintUtils.RuleCreator.withoutDocs<
     // Track whether the file imports Lit's or i18n_html's `html` tag (skips
     // non-Lit files such as Polymer `html_to_wrapper` templates; aliased `html`
     // imports are disallowed by `lit-element-template-structure`).
-    let hasHtmlImport = false;
+    let htmlTagImportType: 'lit_html'|'i18n_html'|null = null;
+    const reportedMissingMarkers = new Set<TSESTree.TaggedTemplateExpression>();
 
     return {
       [`ImportDeclaration[source.value=/${LIT_IMPORT_REGEX}/]` +
           '[importKind=value] > ImportSpecifier[importKind!="type"]' +
-          '[imported.name="html"]']() {
-        hasHtmlImport = true;
+          '[imported.name="html"]'](node: TSESTree.ImportSpecifier) {
+        const source = (node.parent as TSESTree.ImportDeclaration).source.value;
+        htmlTagImportType =
+            source.endsWith('/i18n_html.js') ? 'i18n_html' : 'lit_html';
       },
       TaggedTemplateExpression(node: TSESTree.TaggedTemplateExpression) {
-        if (!hasHtmlImport || !isIdentifier(node.tag) ||
-            node.tag.name !== 'html' ||
-            !node.quasi.quasis.some(q => q.value.raw.includes('$i18n{'))) {
+        if (htmlTagImportType === null || !isIdentifier(node.tag) ||
+            node.tag.name !== 'html') {
+          return;
+        }
+
+        if (htmlTagImportType === 'i18n_html' && node.quasi.quasis.some(q => {
+              return q.value.raw.includes(HTML_TEMPLATE_START_MARKER) ||
+                  q.value.raw.includes(HTML_TEMPLATE_END_MARKER);
+            })) {
+          context.report({
+            node: node.quasi,
+            messageId: 'unnecessaryHtmlTemplateMarkers',
+          });
+        }
+
+        if (!node.quasi.quasis.some(q => {
+              return q.value.raw.includes('$i18n{') ||
+                  q.value.raw.includes('$i18nRaw{');
+            })) {
           return;
         }
 
@@ -89,7 +149,39 @@ export const noUnsafeI18nHtml = ESLintUtils.RuleCreator.withoutDocs<
         const rawQuasis = node.quasi.quasis.map(
             q => q.value.raw.replace(HTML_COMMENT_REGEX, ''));
         const fullHtml = rawQuasis.join('__LIT_EXPR__');
-        if (!fullHtml.includes('$i18n{')) {
+        const hasI18n = fullHtml.includes('$i18n{');
+        const hasI18nRaw = fullHtml.includes('$i18nRaw{');
+        if (!hasI18n && !hasI18nRaw) {
+          return;
+        }
+
+        if (htmlTagImportType === 'i18n_html' && hasI18nRaw) {
+          context.report({
+            node: node.quasi,
+            messageId: 'unsupportedI18nRaw',
+          });
+        }
+
+        if (htmlTagImportType === 'lit_html') {
+          const outermost = getOutermostHtmlTemplate(node);
+          if (!hasHtmlTemplateMarkers(outermost)) {
+            if (hasI18n && !reportedMissingMarkers.has(outermost)) {
+              reportedMissingMarkers.add(outermost);
+              context.report({
+                node: outermost.quasi,
+                messageId: 'missingI18nHtmlImport',
+              });
+            }
+            if (hasI18nRaw) {
+              context.report({
+                node: node.quasi,
+                messageId: 'missingMarkersI18nRaw',
+              });
+            }
+          }
+        }
+
+        if (!hasI18n) {
           return;
         }
 

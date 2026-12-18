@@ -8,11 +8,12 @@ import type {I18nHtmlTemplateViolationsElement} from './with_webui_plugin_i18n_h
 
 export function getHtml(this: I18nHtmlTemplateViolationsElement) {
   if (!this.reactiveStr_) {
-    return html``;
+    return html`<!--_html_template_start_--><!--_html_template_end_-->`;
   }
   return html`
 <div ?hidden="${this.reactiveStr_}">$i18n{greeting}</div>
 <div title=$i18n{unquotedAttr}></div>
 <div style="$i18n{styleAttr}"></div>
+<div>$i18nRaw{rawWithI18nHtml}</div>
 <div>${this.nonReactiveProp_}</div>`;
 }

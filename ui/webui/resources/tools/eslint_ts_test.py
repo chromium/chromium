@@ -2161,6 +2161,18 @@ class EslintTsTest(unittest.TestCase):
       ' Use a Lit binding or static markup instead'
     )
 
+    _MISSING_I18N_HTML_IMPORT_ERROR = (
+      'Found $i18n{} placeholder in a Lit template without '
+      '<!--_html_template_start_--> / <!--_html_template_end_--> markers. '
+      "Import `html` from '//resources/cr_elements/i18n_html.js' instead"
+    )
+
+    _MISSING_MARKERS_I18N_RAW_ERROR = (
+      'Found $i18nRaw{} placeholder in a Lit template without '
+      '<!--_html_template_start_--> / <!--_html_template_end_--> markers. '
+      'Use .innerHTML="${this.i18nAdvanced(...)}" instead'
+    )
+
     errors = [
       _UNQUOTED_I18N_PLACEHOLDER_ERROR
       % {
@@ -2257,6 +2269,12 @@ class EslintTsTest(unittest.TestCase):
       self.assertTrue(
         e in str(context.exception), f'Didn\'t find expected error: {e}'
       )
+    self.assertEqual(
+      2, str(context.exception).count(_MISSING_I18N_HTML_IMPORT_ERROR)
+    )
+    self.assertEqual(
+      1, str(context.exception).count(_MISSING_MARKERS_I18N_RAW_ERROR)
+    )
 
     non_errors = [
       '$i18n{quotedAttr}',
@@ -2333,9 +2351,29 @@ class EslintTsTest(unittest.TestCase):
         "Unsafe i18n placeholder '$i18n{styleAttr}' in attribute 'style' on"
         " <div>. Use a Lit binding or static markup instead"
       ),
+      (
+        'Unnecessary <!--_html_template_start_--> / '
+        '<!--_html_template_end_--> markers found when using i18n_html.js. '
+        'Remove these markers to avoid double i18n replacement by C++'
+      ),
+      (
+        '$i18nRaw{} is not supported when using i18n_html.js. Use '
+        '.innerHTML="${this.i18nAdvanced(...)}" instead'
+      ),
     ]
     for e in expected_errors:
       self.assertTrue(e in output, f"Didn't find expected error: {e}\n{output}")
+    self.assertEqual(
+      1,
+      output.count(
+        'Unnecessary <!--_html_template_start_--> / '
+        '<!--_html_template_end_--> markers found when using i18n_html.js.'
+      ),
+    )
+    self.assertFalse(
+      'Found $i18n{} placeholder in a Lit template without' in output,
+      f'Found unexpected missingI18nHtmlImport error in:\n{output}',
+    )
 
 
 if __name__ == "__main__":
