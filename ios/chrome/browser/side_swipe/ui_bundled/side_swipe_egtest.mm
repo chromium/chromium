@@ -5,10 +5,12 @@
 #import "components/omnibox/browser/omnibox_pref_names.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
+#import "ios/testing/earl_grey/app_launch_configuration.h"
 #import "ios/testing/earl_grey/disabled_test_macros.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "net/test/embedded_test_server/default_handlers.h"
@@ -36,6 +38,20 @@ const CGFloat kEdgeSwipeStartY = 0.5;
 @end
 
 @implementation SideSwipeTestCase
+
+- (AppLaunchConfiguration)appConfigurationForTestCase {
+  AppLaunchConfiguration config = [super appConfigurationForTestCase];
+  if (!IsDuoDevice()) {
+    return config;
+  }
+  if ([self isRunningTest:@selector(
+                              testEdgeSwipeNavigationWithSidebarPageColor)]) {
+    config.features_enabled.push_back(kDuoVerticalSidebarPageColor);
+  } else if ([self isRunningTest:@selector(testEdgeSwipeNavigation)]) {
+    config.features_disabled.push_back(kDuoVerticalSidebarPageColor);
+  }
+  return config;
+}
 
 - (void)setUp {
   [super setUp];
@@ -72,6 +88,24 @@ const CGFloat kEdgeSwipeStartY = 0.5;
 
 // Tests that edge swiping back and forward records the expected user actions.
 - (void)testEdgeSwipeNavigation {
+  [self checkEdgeSwipeNavigation];
+}
+
+// Tests that edge swiping back and forward still works with
+// `kDuoVerticalSidebarPageColor` on a folded iPhone Duo, where the clear
+// sidebar passes touches outside its pills through to the content.
+- (void)testEdgeSwipeNavigationWithSidebarPageColor {
+  if (![ChromeEarlGrey isDuoFoldedLayout]) {
+    EARL_GREY_TEST_SKIPPED(@"Only applies to the folded iPhone Duo layout.");
+  }
+  [self checkEdgeSwipeNavigation];
+}
+
+#pragma mark - Helpers
+
+// Checks that edge swiping back to the NTP and forward to the web page records
+// the expected user actions.
+- (void)checkEdgeSwipeNavigation {
   net::test_server::RegisterDefaultHandlers(self.testServer);
   GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
   chrome_test_util::GREYAssertErrorNil(
@@ -114,8 +148,6 @@ const CGFloat kEdgeSwipeStartY = 0.5;
   chrome_test_util::GREYAssertErrorNil(
       [MetricsAppInterface releaseUserActionTester]);
 }
-
-#pragma mark - Helpers
 
 // Checks that side swipe on `matcher` is working to change tab.
 - (void)checkSideSwipeOnToolbarMatcher:(id<GREYMatcher>)matcher {

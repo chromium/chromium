@@ -3120,6 +3120,10 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kAutofillProcessFramesWhileLoadingDescription,
      flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kAutofillProcessFramesWhileLoadingIos)},
+    {"duo-vertical-sidebar-page-color",
+     flag_descriptions::kDuoVerticalSidebarPageColorName,
+     flag_descriptions::kDuoVerticalSidebarPageColorDescription,
+     flags_ui::kOsIos, FEATURE_VALUE_TYPE(kDuoVerticalSidebarPageColor)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

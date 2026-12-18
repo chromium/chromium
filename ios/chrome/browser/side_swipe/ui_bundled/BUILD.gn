@@ -125,8 +125,10 @@ source_set("eg2_tests") {
     "//components/omnibox/browser:pref_names",
     "//ios/chrome/browser/metrics/model:eg_test_support+eg2",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
+    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/test/earl_grey:eg_test_support+eg2",
     "//ios/testing/earl_grey:eg_test_support+eg2",
+    "//ios/testing/earl_grey:launch_configuration",
     "//net:test_support",
   ]
   frameworks = [ "UIKit.framework" ]

@@ -48,6 +48,7 @@ source_set("ui") {
 
 source_set("vertical_sidebar") {
   sources = [
+    "content_background_color_consumer.h",
     "vertical_sidebar_view_controller.h",
     "vertical_sidebar_view_controller.mm",
   ]
@@ -60,12 +61,15 @@ source_set("vertical_sidebar") {
     "//base",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/intelligence/features",
+    "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/shared/ui/util:util_swift",
     "//ios/chrome/browser/toolbar/ui/buttons",
     "//ios/chrome/browser/toolbar/ui/buttons:actions",
     "//ios/chrome/common/ui/colors",
+    "//skia",
     "//ui/base",
+    "//ui/gfx:color_utils",
   ]
   frameworks = [ "UIKit.framework" ]
 }

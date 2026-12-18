@@ -37,6 +37,9 @@ enum class VerticalSidebarTouchMode {
 // How the column handles touches outside its pills.
 @property(nonatomic, assign, readonly) VerticalSidebarTouchMode touchMode;
 
+// Whether the 1pt separator along the inner edge is hidden. Defaults to NO.
+@property(nonatomic, assign, getter=isSeparatorHidden) BOOL separatorHidden;
+
 - (instancetype)initWithFrame:(CGRect)frame
                     touchMode:(VerticalSidebarTouchMode)touchMode
     NS_DESIGNATED_INITIALIZER;

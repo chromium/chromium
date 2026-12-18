@@ -3238,6 +3238,11 @@
     "expiry_milestone": 160
   },
   {
+    "name": "duo-vertical-sidebar-page-color",
+    "owners": [ "thegreenfrog@google.com", "bling-pandamonium@google.com" ],
+    "expiry_milestone": 166
+  },
+  {
     "name": "dynamic-aim-fulfillment",
     "owners": [
       "shomizoe@google.com",

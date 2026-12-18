@@ -687,6 +687,13 @@ inline constexpr char kDownloadServiceForegroundSessionName[] =
 inline constexpr char kDownloadServiceForegroundSessionDescription[] =
     "Enable download service to download in app foreground only";
 
+inline constexpr char kDuoVerticalSidebarPageColorName[] =
+    "Duo Vertical Sidebar Page Color";
+inline constexpr char kDuoVerticalSidebarPageColorDescription[] =
+    "When enabled, the vertical sidebar on a folded iPhone Duo is clear so "
+    "the page or NTP shows through it, with pills that adapt to the content's "
+    "brightness.";
+
 inline constexpr char kDynamicAimFulfillmentName[] = "Dynamic AIM Fulfillment";
 inline constexpr char kDynamicAimFulfillmentDescription[] =
     "Routes Composebox queries to the Search results page unless active "

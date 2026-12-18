@@ -1153,3 +1153,9 @@ bool IsConsistencySigninFormSheetSwipeToDismissAllowed() {
   return IsConsistencySigninFormSheetEnabled() &&
          kConsistencySigninFormSheetAllowSwipeToDismiss.Get();
 }
+
+BASE_FEATURE(kDuoVerticalSidebarPageColor, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsDuoVerticalSidebarPageColorEnabled() {
+  return base::FeatureList::IsEnabled(kDuoVerticalSidebarPageColor);
+}

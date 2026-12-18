@@ -8,6 +8,7 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
+#import "ios/chrome/browser/toolbar/ui/content_background_color_consumer.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_buttons_consumer.h"
 
 @class LayoutGuideCenter;
@@ -17,10 +18,19 @@
 // Shows the toolbar's control buttons in the system vertical bar column (iPhone
 // Duo folded): back and forward on top, and new tab and tab grid at the bottom.
 // It also shows the assistant button, above new tab, while it's visible. The
-// tools menu stays in the toolbar. It only expects `ToolbarButtonsConsumer`
-// updates while active, as activating it loads its view.
+// tools menu stays in the toolbar. With `kDuoVerticalSidebarPageColor`, the
+// column is clear so the content shows through it, only the pills take touches,
+// and the sidebar's style follows the content's background color so the pills
+// and glyphs stay readable. It only expects `ToolbarButtonsConsumer` updates
+// while active, as activating it loads its view.
+// `ContentBackgroundColorConsumer` updates require
+// `kDuoVerticalSidebarPageColor` (otherwise they hit a non-fatal `CHECK` and
+// return early), may arrive before the view loads (and are applied on load),
+// and set `overrideUserInterfaceStyle` — resetting to
+// `UIUserInterfaceStyleUnspecified` (inheriting the ancestor style) for `nil`,
+// dynamic light/dark, non-opaque (`alpha < 1`), or non-RGB colors.
 @interface VerticalSidebarViewController
-    : UIViewController <ToolbarButtonsConsumer>
+    : UIViewController <ContentBackgroundColorConsumer, ToolbarButtonsConsumer>
 
 // The view, created on first access.
 @property(nonatomic, strong) VerticalSidebarView* view;

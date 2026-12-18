@@ -109,6 +109,19 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
     return nil;
   }
 
+  // Sets a dark content background color, then verifies that applying
+  // `fallback_color` resets `overrideUserInterfaceStyle` back to
+  // `UIUserInterfaceStyleUnspecified`.
+  void ExpectResetsToUnspecified(UIColor* fallback_color) {
+    UIColor* dark_color = [UIColor colorWithRed:0.1 green:0.1 blue:0.2 alpha:1];
+    [view_controller_ setContentBackgroundColor:dark_color];
+    ASSERT_EQ(UIUserInterfaceStyleDark,
+              view_controller_.overrideUserInterfaceStyle);
+    [view_controller_ setContentBackgroundColor:fallback_color];
+    EXPECT_EQ(UIUserInterfaceStyleUnspecified,
+              view_controller_.overrideUserInterfaceStyle);
+  }
+
   id mutator_;
   ToolbarButtonActions* actions_;
   LayoutGuideCenter* layout_guide_center_;
@@ -117,16 +130,11 @@ class VerticalSidebarViewControllerTest : public PlatformTest {
 };
 
 // Tests that the sidebar shows its four buttons, visible whatever the size
-// class, but not the tools menu, which stays in the toolbar, and takes all
-// touches but those along its outer edge, as it covers the browser content.
+// class, but not the tools menu, which stays in the toolbar.
 TEST_F(VerticalSidebarViewControllerTest, ShowsButtons) {
   ShowInCompactHeightWindow();
   EXPECT_NSEQ(kVerticalSidebarIdentifier,
               view_controller_.view.accessibilityIdentifier);
-  EXPECT_EQ(
-      VerticalSidebarTouchMode::kAllButOuterEdge,
-      base::apple::ObjCCastStrict<VerticalSidebarView>(view_controller_.view)
-          .touchMode);
   for (NSString* identifier in @[
          kToolbarBackButtonIdentifier, kToolbarForwardButtonIdentifier,
          kToolbarOpenNewTabButtonIdentifier, kToolbarTabGridButtonIdentifier
@@ -530,4 +538,101 @@ TEST_F(VerticalSidebarViewControllerTest, AssistantButtonOwnsGuideWhileShown) {
   EXPECT_EQ(other_view,
             [layout_guide_center_
                 referencedViewUnderName:kAppBarAssistantButtonGuide]);
+}
+
+// Tests that with `kDuoVerticalSidebarPageColor`, the column is clear, hides
+// its separator, only takes touches on its pills, and updates its style from
+// the content's background color: dark on a dark color, light on a light one,
+// and the inherited style on a color that adapts to the style.
+TEST_F(VerticalSidebarViewControllerTest, StyleFollowsContentBackgroundColor) {
+  base::test::ScopedFeatureList feature_list(kDuoVerticalSidebarPageColor);
+  ShowInCompactHeightWindow();
+  VerticalSidebarView* sidebar =
+      base::apple::ObjCCastStrict<VerticalSidebarView>(view_controller_.view);
+  EXPECT_NSEQ(UIColor.clearColor, sidebar.backgroundColor);
+  EXPECT_TRUE(sidebar.separatorHidden);
+  EXPECT_EQ(VerticalSidebarTouchMode::kPillsOnly, sidebar.touchMode);
+
+  UIColor* dark_color = [UIColor colorWithRed:0.1 green:0.1 blue:0.2 alpha:1];
+  UIColor* light_color = [UIColor colorWithRed:0.91 green:0.96 blue:1 alpha:1];
+  [view_controller_ setContentBackgroundColor:dark_color];
+  EXPECT_NSEQ(UIColor.clearColor, sidebar.backgroundColor);
+  EXPECT_EQ(UIUserInterfaceStyleDark,
+            view_controller_.overrideUserInterfaceStyle);
+
+  [view_controller_ setContentBackgroundColor:light_color];
+  EXPECT_EQ(UIUserInterfaceStyleLight,
+            view_controller_.overrideUserInterfaceStyle);
+
+  // Wide-gamut Display P3 colors return extended sRGB components outside
+  // [0, 1] and must be clamped cleanly rather than overflowing.
+  [view_controller_
+      setContentBackgroundColor:[UIColor colorWithDisplayP3Red:0
+                                                         green:1
+                                                          blue:0
+                                                         alpha:1]];
+  EXPECT_EQ(UIUserInterfaceStyleLight,
+            view_controller_.overrideUserInterfaceStyle);
+  [view_controller_
+      setContentBackgroundColor:[UIColor colorWithDisplayP3Red:0.05
+                                                         green:0
+                                                          blue:0.1
+                                                         alpha:1]];
+  EXPECT_EQ(UIUserInterfaceStyleDark,
+            view_controller_.overrideUserInterfaceStyle);
+
+  // Non-opaque, nil, non-RGB, and dynamic colors reset the override back to
+  // `UIUserInterfaceStyleUnspecified` so the sidebar inherits the ancestor
+  // style.
+  ExpectResetsToUnspecified(UIColor.clearColor);
+  ExpectResetsToUnspecified([UIColor colorWithRed:0 green:0 blue:0 alpha:0.5]);
+  ExpectResetsToUnspecified(nil);
+  UIImage* pattern_image =
+      [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(1, 1)]
+          imageWithActions:^(UIGraphicsImageRendererContext* context) {
+            [dark_color setFill];
+            UIRectFill(CGRectMake(0, 0, 1, 1));
+          }];
+  ExpectResetsToUnspecified([UIColor colorWithPatternImage:pattern_image]);
+
+  // Reset from a light override while the window is dark to verify inheritance.
+  window_.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [window_ updateTraitsIfNeeded];
+  [view_controller_ setContentBackgroundColor:light_color];
+  ASSERT_EQ(UIUserInterfaceStyleLight,
+            view_controller_.overrideUserInterfaceStyle);
+  [view_controller_
+      setContentBackgroundColor:[UIColor colorNamed:kBackgroundColor]];
+  EXPECT_EQ(UIUserInterfaceStyleUnspecified,
+            view_controller_.overrideUserInterfaceStyle);
+  [view_controller_ updateTraitsIfNeeded];
+  EXPECT_EQ(UIUserInterfaceStyleDark,
+            view_controller_.traitCollection.userInterfaceStyle);
+}
+
+// Tests that a content background color set before the view loads sets the
+// sidebar's style when it loads.
+TEST_F(VerticalSidebarViewControllerTest, AppliesContentBackgroundColorOnLoad) {
+  base::test::ScopedFeatureList feature_list(kDuoVerticalSidebarPageColor);
+  [view_controller_ setContentBackgroundColor:[UIColor colorWithRed:0.1
+                                                              green:0.1
+                                                               blue:0.2
+                                                              alpha:1]];
+  [view_controller_ loadViewIfNeeded];
+  EXPECT_NSEQ(UIColor.clearColor, view_controller_.view.backgroundColor);
+  EXPECT_EQ(UIUserInterfaceStyleDark,
+            view_controller_.overrideUserInterfaceStyle);
+}
+
+// Tests that without `kDuoVerticalSidebarPageColor`, the column keeps its
+// default opaque background, separator and outer-edge touch mode.
+TEST_F(VerticalSidebarViewControllerTest, OpaqueBarWithoutPageColor) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDuoVerticalSidebarPageColor);
+  [view_controller_ loadViewIfNeeded];
+  VerticalSidebarView* sidebar =
+      base::apple::ObjCCastStrict<VerticalSidebarView>(view_controller_.view);
+  EXPECT_NSEQ([UIColor colorNamed:kBackgroundColor], sidebar.backgroundColor);
+  EXPECT_FALSE(sidebar.separatorHidden);
+  EXPECT_EQ(VerticalSidebarTouchMode::kAllButOuterEdge, sidebar.touchMode);
 }

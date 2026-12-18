@@ -193,6 +193,14 @@ void SetPillGroups(UIStackView* stack, NSArray<NSArray<UIView*>*>* groups) {
   [self setNeedsLayout];
 }
 
+- (BOOL)isSeparatorHidden {
+  return _separator.hidden;
+}
+
+- (void)setSeparatorHidden:(BOOL)separatorHidden {
+  _separator.hidden = separatorHidden;
+}
+
 #pragma mark - Public
 
 - (void)setTopGroups:(NSArray<NSArray<UIView*>*>*)topGroups

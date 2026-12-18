@@ -4,8 +4,10 @@
 
 #import "ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.h"
 
+#import "base/check.h"
 #import "base/notreached.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_button_style.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -18,7 +20,50 @@
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "third_party/skia/include/core/SkColor.h"
 #import "ui/base/l10n/l10n_util_mac.h"
+#import "ui/gfx/color_utils.h"
+
+namespace {
+
+// Returns the style for content shown on `color`: unspecified for `nil` or for
+// a dynamic, non-opaque (`alpha < 1`), or non-RGB color, otherwise dark for a
+// dark color and light for a light one.
+UIUserInterfaceStyle UserInterfaceStyleForBackgroundColor(UIColor* color) {
+  if (!color) {
+    return UIUserInterfaceStyleUnspecified;
+  }
+  UIColor* light_color = [color
+      resolvedColorWithTraitCollection:
+          [UITraitCollection
+              traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight]];
+  UIColor* dark_color = [color
+      resolvedColorWithTraitCollection:
+          [UITraitCollection
+              traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
+  if (![light_color isEqual:dark_color]) {
+    return UIUserInterfaceStyleUnspecified;
+  }
+  CGFloat red = 0;
+  CGFloat green = 0;
+  CGFloat blue = 0;
+  CGFloat alpha = 0;
+  if (![light_color getRed:&red green:&green blue:&blue alpha:&alpha] ||
+      alpha < 1) {
+    return UIUserInterfaceStyleUnspecified;
+  }
+  // `WKWebView.underPageBackgroundColor` can be wide-gamut (e.g. Display P3),
+  // so `getRed:green:blue:alpha:` may return extended sRGB components outside
+  // [0, 1]. `SkColor4f::toSkColor()` clamps safely to [0, 255].
+  const SkColor sk_color =
+      SkColor4f{static_cast<float>(red), static_cast<float>(green),
+                static_cast<float>(blue), static_cast<float>(alpha)}
+          .toSkColor();
+  return color_utils::IsDark(sk_color) ? UIUserInterfaceStyleDark
+                                       : UIUserInterfaceStyleLight;
+}
+
+}  // namespace
 
 @implementation VerticalSidebarViewController {
   ToolbarButtonFactory* _buttonFactory;
@@ -37,6 +82,9 @@
   BOOL _assistantButtonVisible;
   BOOL _assistantButtonEnabled;
   BOOL _assistantButtonInvoked;
+  // The background color of the content under the column, used to pick a
+  // readable light or dark style for the pills.
+  UIColor* _contentBackgroundColor;
   // Whether the active tab is controlled by the actor.
   BOOL _actorControlled;
   // Recognizer of the taps on the disabled navigation buttons while the active
@@ -72,15 +120,26 @@
 #pragma mark - UIViewController
 
 - (void)loadView {
-  // The browser content spans the column under the sidebar, and mustn't get
-  // touches through it, except edge swipes from the screen edge (back and
-  // forward navigation).
+  const BOOL pageColorEnabled = IsDuoVerticalSidebarPageColorEnabled();
+  // The browser content spans the column under the sidebar. With the clear
+  // column, only the pills take touches so the content underneath receives the
+  // rest; with the opaque bar, the column takes touches except along its outer
+  // edge so edge swipes still start from the screen edge.
   VerticalSidebarView* view = [[VerticalSidebarView alloc]
       initWithFrame:CGRectZero
-          touchMode:VerticalSidebarTouchMode::kAllButOuterEdge];
+          touchMode:pageColorEnabled
+                        ? VerticalSidebarTouchMode::kPillsOnly
+                        : VerticalSidebarTouchMode::kAllButOuterEdge];
   view.accessibilityIdentifier = kVerticalSidebarIdentifier;
-  view.backgroundColor = [UIColor colorNamed:kBackgroundColor];
   self.view = view;
+  if (pageColorEnabled) {
+    view.backgroundColor = UIColor.clearColor;
+    view.separatorHidden = YES;
+    [self applyContentBackgroundColor];
+  } else {
+    view.backgroundColor = [UIColor colorNamed:kBackgroundColor];
+    view.separatorHidden = NO;
+  }
 
   _backButton = [_buttonFactory makeBackButton];
   [self setUpButton:_backButton ofType:ToolbarButtonTypeBack];
@@ -206,7 +265,32 @@
   _disabledNavigationTapRecognizer.enabled = actorControlled;
 }
 
+#pragma mark - ContentBackgroundColorConsumer
+
+- (void)setContentBackgroundColor:(UIColor*)color {
+  CHECK(IsDuoVerticalSidebarPageColorEnabled(), base::NotFatalUntil::M165);
+  if (!IsDuoVerticalSidebarPageColorEnabled()) {
+    return;
+  }
+  if (_contentBackgroundColor == color ||
+      [_contentBackgroundColor isEqual:color]) {
+    return;
+  }
+  _contentBackgroundColor = color;
+  if (self.viewLoaded) {
+    [self applyContentBackgroundColor];
+  }
+}
+
 #pragma mark - Private
+
+// Sets the style of the pills and glyphs so they stay readable over the
+// content showing through the clear column.
+- (void)applyContentBackgroundColor {
+  CHECK(IsDuoVerticalSidebarPageColorEnabled());
+  self.overrideUserInterfaceStyle =
+      UserInterfaceStyleForBackgroundColor(_contentBackgroundColor);
+}
 
 // Wires `button`, the sidebar's button of `type`, to the actions, and makes it
 // look and show as the sidebar needs.

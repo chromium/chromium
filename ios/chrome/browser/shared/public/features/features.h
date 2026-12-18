@@ -959,4 +959,12 @@ bool IsConsistencySigninFormSheetEnabled();
 // `kConsistencySigninFormSheetAllowSwipeToDismissParam` is true.
 bool IsConsistencySigninFormSheetSwipeToDismissAllowed();
 
+// Feature to make the iPhone Duo vertical sidebar clear so the page or NTP
+// shows through it, with pills that adapt to the content's brightness and
+// touches limited to the pills.
+BASE_DECLARE_FEATURE(kDuoVerticalSidebarPageColor);
+
+// Returns true if `kDuoVerticalSidebarPageColor` is enabled.
+bool IsDuoVerticalSidebarPageColorEnabled();
+
 #endif  // IOS_CHROME_BROWSER_SHARED_PUBLIC_FEATURES_FEATURES_H_

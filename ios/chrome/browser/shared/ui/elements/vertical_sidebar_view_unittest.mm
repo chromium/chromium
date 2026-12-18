@@ -172,6 +172,12 @@ TEST_F(VerticalSidebarViewTest, SeparatorOnInnerEdge) {
   EXPECT_DOUBLE_EQ(0, separator.frame.origin.y);
   EXPECT_DOUBLE_EQ(kColumnHeight, separator.frame.size.height);
   EXPECT_DOUBLE_EQ(1, separator.frame.size.width);
+  EXPECT_FALSE(sidebar_.separatorHidden);
+  EXPECT_FALSE(separator.hidden);
+
+  sidebar_.separatorHidden = YES;
+  EXPECT_TRUE(sidebar_.separatorHidden);
+  EXPECT_TRUE(separator.hidden);
 }
 
 // Tests that the separator is black at 8% opacity in light mode, and white at
