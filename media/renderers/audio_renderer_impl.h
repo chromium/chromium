@@ -279,7 +279,7 @@ class MEDIA_EXPORT AudioRendererImpl
   std::unique_ptr<AudioBufferConverter> buffer_converter_;
 
   // Whether or not we expect to handle config changes.
-  bool expecting_config_changes_;
+  bool expecting_config_changes_ = false;
 
   // Stores the last decoder config that was passed to
   // RendererClient::OnAudioConfigChange. Used to prevent signaling config
@@ -299,7 +299,7 @@ class MEDIA_EXPORT AudioRendererImpl
   scoped_refptr<NullAudioSink> null_sink_;
 
   // True if |sink_| has not yet been started.
-  bool real_sink_needs_start_;
+  bool real_sink_needs_start_ = false;
 
   std::unique_ptr<AudioDecoderStream> audio_decoder_stream_;
 
@@ -314,9 +314,9 @@ class MEDIA_EXPORT AudioRendererImpl
   AudioParameters audio_parameters_;
 
   // Passed in during Initialize().
-  raw_ptr<DemuxerStream> demuxer_stream_;
+  raw_ptr<DemuxerStream> demuxer_stream_ = nullptr;
 
-  raw_ptr<RendererClient> client_;
+  raw_ptr<RendererClient> client_ = nullptr;
 
   // Callback provided during Initialize().
   PipelineStatusCallback init_cb_;
@@ -329,11 +329,11 @@ class MEDIA_EXPORT AudioRendererImpl
 
   // Memory usage of |algorithm_| recorded during the last
   // HandleDecodedBuffer_Locked() call.
-  int64_t last_audio_memory_usage_;
+  int64_t last_audio_memory_usage_ = 0;
 
   // Sample rate of the last decoded audio buffer. Allows for detection of
   // sample rate changes due to implicit AAC configuration change.
-  int last_decoded_sample_rate_;
+  int last_decoded_sample_rate_ = 0;
 
   // Channel layout and count of the last decoded audio buffer. Used to detect
   // layout changes and to configure the channel mask given to `algorithm_` for
@@ -341,10 +341,10 @@ class MEDIA_EXPORT AudioRendererImpl
   ChannelLayoutConfig last_decoded_channel_layout_config_;
 
   // Whether the stream is possibly encrypted.
-  bool is_encrypted_;
+  bool is_encrypted_ = false;
 
   // Cached volume provided by SetVolume().
-  float volume_;
+  float volume_ = 1.0f;  // Default unmuted.
 
   // A flag indicating whether the audio stream was ever unmuted.
   bool was_unmuted_ = false;
@@ -354,7 +354,7 @@ class MEDIA_EXPORT AudioRendererImpl
   base::Lock lock_;
 
   // Algorithm for scaling audio.
-  double playback_rate_;
+  double playback_rate_ = 0.0;
   std::unique_ptr<AudioRendererAlgorithm> algorithm_;
 
   // Stored value from last call to SetLatencyHint(). Passed to |algorithm_|
@@ -368,25 +368,25 @@ class MEDIA_EXPORT AudioRendererImpl
   bool was_played_with_user_activation_and_high_media_engagement_ = false;
 
   // Simple state tracking variable.
-  State state_;
+  State state_ = kUninitialized;
 
   // TODO(servolk): Consider using DecoderFactory here instead of the
   // CreateAudioDecodersCB.
   CreateAudioDecodersCB create_audio_decoders_cb_;
 
-  BufferingState buffering_state_;
+  BufferingState buffering_state_ = BUFFERING_HAVE_NOTHING;
 
   // Keep track of whether or not the sink is playing and whether we should be
   // rendering.
-  bool rendering_;
-  bool sink_playing_;
+  bool rendering_ = false;
+  bool sink_playing_ = false;
 
   // Keep track of our outstanding read to |decoder_|.
-  bool pending_read_;
+  bool pending_read_ = false;
 
   // Keeps track of whether we received and rendered the end of stream buffer.
-  bool received_end_of_stream_;
-  bool rendered_end_of_stream_;
+  bool received_end_of_stream_ = false;
+  bool rendered_end_of_stream_ = false;
 
   std::unique_ptr<AudioClock> audio_clock_;
 
@@ -413,10 +413,10 @@ class MEDIA_EXPORT AudioRendererImpl
 
   // Set by OnSuspend() and OnResume() to indicate when the system is about to
   // suspend/is suspended and when it resumes.
-  bool is_suspending_;
+  bool is_suspending_ = false;
 
   // Whether to pass compressed audio bitstream to audio sink directly.
-  bool is_passthrough_;
+  bool is_passthrough_ = false;
 
   // Set and used only in tests to report positive play_delay values in
   // Render().

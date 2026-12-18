@@ -254,32 +254,16 @@ AudioRendererImpl::AudioRendererImpl(
     MediaPlayerLoggingID media_player_id,
     SpeechRecognitionClient* speech_recognition_client)
     : task_runner_(task_runner),
-      expecting_config_changes_(false),
       sink_(std::move(sink)),
       media_log_(media_log),
       player_id_(media_player_id),
-      client_(nullptr),
       tick_clock_(base::DefaultTickClock::GetInstance()),
-      last_audio_memory_usage_(0),
-      last_decoded_sample_rate_(0),
-      is_encrypted_(false),
-      volume_(1.0f),  // Default unmuted.
-      playback_rate_(0.0),
-      state_(kUninitialized),
-      create_audio_decoders_cb_(create_audio_decoders_cb),
-      buffering_state_(BUFFERING_HAVE_NOTHING),
-      rendering_(false),
-      sink_playing_(false),
-      pending_read_(false),
-      received_end_of_stream_(false),
-      rendered_end_of_stream_(false),
-      is_suspending_(false),
-#if BUILDFLAG(IS_ANDROID)
-      is_passthrough_(false) {
-#else
-      is_passthrough_(false),
-      speech_recognition_client_(speech_recognition_client) {
+      create_audio_decoders_cb_(create_audio_decoders_cb)
+#if !BUILDFLAG(IS_ANDROID)
+      ,
+      speech_recognition_client_(speech_recognition_client)
 #endif
+{
   DCHECK(create_audio_decoders_cb_);
   // Initialize `weak_this_` before exposing `this` to PowerMonitor or any
   // callbacks; `weak_factory_` is only invalidated in `~AudioRendererImpl()`
