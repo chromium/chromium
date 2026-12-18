@@ -664,8 +664,13 @@ VideoFrame* VideoFrame::Create(ScriptState* script_state,
     const gfx::Size& coded_size = source_frame->coded_size();
     const gfx::Rect default_visible_rect = source_frame->visible_rect();
     const gfx::Size default_display_size = source_frame->natural_size();
+    const auto combined_transformation =
+        source_frame->metadata()
+            .transformation.value_or(media::kNoTransformation)
+            .add(transformation);
     ParsedVideoFrameInit parsed_init(init, wrapped_format, coded_size,
                                      default_visible_rect, default_display_size,
+                                     combined_transformation.rotation,
                                      exception_state);
     if (exception_state.HadException())
       return nullptr;
@@ -698,10 +703,7 @@ VideoFrame* VideoFrame::Create(ScriptState* script_state,
             base::Microseconds(init->duration());
       }
       if (transformed) {
-        wrapped_frame->metadata().transformation =
-            wrapped_frame->metadata()
-                .transformation.value_or(media::kNoTransformation)
-                .add(transformation);
+        wrapped_frame->metadata().transformation = combined_transformation;
       }
       source_frame = std::move(wrapped_frame);
     }
@@ -770,6 +772,8 @@ VideoFrame* VideoFrame::Create(ScriptState* script_state,
   }
 
   const auto orientation = image->Orientation().Orientation();
+  const auto combined_transformation =
+      ImageOrientationToVideoTransformation(orientation).add(transformation);
   const gfx::Size coded_size(sk_image_info.width(), sk_image_info.height());
   const gfx::Rect default_visible_rect(coded_size);
   const gfx::Size default_display_size(coded_size);
@@ -827,6 +831,7 @@ VideoFrame* VideoFrame::Create(ScriptState* script_state,
 
     ParsedVideoFrameInit parsed_init(init, format.value(), coded_size,
                                      default_visible_rect, default_display_size,
+                                     combined_transformation.rotation,
                                      exception_state);
     if (exception_state.HadException()) {
       return nullptr;
@@ -880,9 +885,9 @@ VideoFrame* VideoFrame::Create(ScriptState* script_state,
 
     const auto format = media::VideoPixelFormatFromSkColorType(
         sk_image->colorType(), sk_image->isOpaque() || force_opaque);
-    ParsedVideoFrameInit parsed_init(init, format, coded_size,
-                                     default_visible_rect, default_display_size,
-                                     exception_state);
+    ParsedVideoFrameInit parsed_init(
+        init, format, coded_size, default_visible_rect, default_display_size,
+        combined_transformation.rotation, exception_state);
     if (exception_state.HadException())
       return nullptr;
 
@@ -912,8 +917,7 @@ VideoFrame* VideoFrame::Create(ScriptState* script_state,
   if (init->hasDuration()) {
     frame->metadata().frame_duration = base::Microseconds(init->duration());
   }
-  frame->metadata().transformation =
-      ImageOrientationToVideoTransformation(orientation).add(transformation);
+  frame->metadata().transformation = combined_transformation;
 
   if (gfx_color_space.IsHDR()) {
     frame->set_hdr_metadata(paint_image.GetHDRMetadata());
@@ -995,11 +999,18 @@ VideoFrame* VideoFrame::Create(ScriptState* script_state,
   }
 
   // Validate display (natural) size.
+  const auto transformation =
+      media::VideoTransformation(init->rotation(), init->flip());
   gfx::Size display_size = src_visible_rect.size();
   if (init->hasDisplayWidth() || init->hasDisplayHeight()) {
     display_size = ParseAndValidateDisplaySize(init, exception_state);
     if (exception_state.HadException())
       return nullptr;
+
+    // The natural size is not rotated. See ParsedVideoFrameInit.
+    if (transformation.IsOrthogonal()) {
+      display_size.Transpose();
+    }
   }
 
   auto [frame_contents, buffer] = TransferArrayBuffers(
@@ -1079,8 +1090,7 @@ VideoFrame* VideoFrame::Create(ScriptState* script_state,
     frame->metadata().frame_duration = base::Microseconds(init->duration());
   }
 
-  frame->metadata().transformation =
-      media::VideoTransformation(init->rotation(), init->flip());
+  frame->metadata().transformation = transformation;
 
   return MakeGarbageCollected<VideoFrame>(std::move(frame),
                                           ExecutionContext::From(script_state));

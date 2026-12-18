@@ -85,6 +85,7 @@ ParsedVideoFrameInit::ParsedVideoFrameInit(
     const gfx::Size& coded_size,
     const gfx::Rect& default_visible_rect,
     const gfx::Size& default_display_size,
+    media::VideoRotation rotation,
     ExceptionState& exception_state) {
   // Defaults shouldn't be empty.
   DCHECK(!default_visible_rect.IsEmpty());
@@ -120,6 +121,13 @@ ParsedVideoFrameInit::ParsedVideoFrameInit(
     display_size = ParseAndValidateDisplaySize(init, exception_state);
     if (exception_state.HadException())
       return;
+
+    // VideoFrame::displayWidth() and displayHeight() swap the natural size for
+    // 90 and 270 degree rotations, so swap the size here too. Then they return
+    // the size from `init` as given.
+    if (media::IsOrthogonal(rotation)) {
+      display_size.Transpose();
+    }
 
     // Override display size with computed size scaled from visible rect.
   } else if (init->hasVisibleRect()) {
