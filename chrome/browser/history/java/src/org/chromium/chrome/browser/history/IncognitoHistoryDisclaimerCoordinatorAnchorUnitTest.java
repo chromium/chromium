@@ -23,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 
@@ -36,7 +37,8 @@ import org.chromium.ui.widget.ViewRectProvider;
 /** Unit tests for how {@link IncognitoHistoryDisclaimerCoordinator} picks its anchor. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class IncognitoHistoryDisclaimerCoordinatorAnchorUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private WindowAndroid mWindowAndroid;
 
@@ -54,7 +56,6 @@ public class IncognitoHistoryDisclaimerCoordinatorAnchorUnitTest {
         mActivity = mActivityController.get();
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
         mActivityController.setup();
-        doReturn(mUserDataHost).when(mWindowAndroid).getUnownedUserDataHost();
 
         mToolbar = new FrameLayout(mActivity);
         mFirstAnchor = new View(mActivity);
@@ -112,6 +113,7 @@ public class IncognitoHistoryDisclaimerCoordinatorAnchorUnitTest {
 
     @Test
     public void testFallsBackToContentTopEndWhenNoAnchorIsShown() {
+        doReturn(mUserDataHost).when(mWindowAndroid).getUnownedUserDataHost();
         mToolbar.setVisibility(View.GONE);
         assertNull(IncognitoHistoryDisclaimerCoordinator.findAnchorView(decorView(), mAnchorIds));
 
@@ -132,6 +134,7 @@ public class IncognitoHistoryDisclaimerCoordinatorAnchorUnitTest {
 
     @Test
     public void testUsesViewRectProviderForShownAnchor() {
+        doReturn(mUserDataHost).when(mWindowAndroid).getUnownedUserDataHost();
         IncognitoHistoryDisclaimerCoordinator coordinator =
                 new IncognitoHistoryDisclaimerCoordinator(mActivity, mWindowAndroid, mAnchorIds);
         RectProvider rectProvider = coordinator.createAnchorRectProvider(decorView());

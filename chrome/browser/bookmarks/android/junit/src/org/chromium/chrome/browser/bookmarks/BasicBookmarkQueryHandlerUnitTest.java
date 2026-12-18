@@ -15,6 +15,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.bookmarks.BookmarkListEntry.ViewType;
@@ -26,7 +27,8 @@ import java.util.List;
 /** Unit tests for {@link BasicBookmarkQueryHandler}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class BasicBookmarkQueryHandlerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private FakeBookmarkModel mBookmarkModel;
     private BasicBookmarkQueryHandler mHandler;

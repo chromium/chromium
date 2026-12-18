@@ -22,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
@@ -43,7 +44,8 @@ import org.chromium.ui.test.util.MockitoHelper;
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures(ChromeFeatureList.APP_SPECIFIC_HISTORY)
 public class AppSpecificHistoryIphControllerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private UserEducationHelper mUserEducationHelper;
     @Mock private Profile mMockProfile;
@@ -54,9 +56,6 @@ public class AppSpecificHistoryIphControllerUnitTest {
 
     @Before
     public void setUp() {
-        when(mTracker.isInitialized()).thenReturn(true);
-        when(mTracker.wouldTriggerHelpUi(FeatureConstants.APP_SPECIFIC_HISTORY_FEATURE))
-                .thenReturn(true);
         TrackerFactory.setTrackerForTests(mTracker);
         mActivity = Robolectric.buildActivity(Activity.class).create().get();
         mController = new AppSpecificHistoryIphController(mActivity, () -> mMockProfile);
@@ -71,6 +70,9 @@ public class AppSpecificHistoryIphControllerUnitTest {
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     public void testShowsIphOnPageLoad() {
+        when(mTracker.isInitialized()).thenReturn(true);
+        when(mTracker.wouldTriggerHelpUi(FeatureConstants.APP_SPECIFIC_HISTORY_FEATURE))
+                .thenReturn(true);
         View anchorView = new View(mActivity);
         anchorView.setId(R.id.search_menu_id);
         mActivity.setContentView(anchorView);
