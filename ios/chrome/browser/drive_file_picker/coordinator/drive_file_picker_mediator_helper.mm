@@ -117,7 +117,9 @@ NSArray<UTType*>* UTTypesAcceptedForEvent(const ChooseFileEvent& event) {
     if (mime_type == kAnyAudioFileMimeType) {
       mime_type_type = UTTypeAudio;
     } else if (mime_type == kAnyVideoFileMimeType) {
-      mime_type_type = UTTypeVideo;
+      // Use `UTTypeMovie` (media that may contain both video and audio, such as
+      // MP4 and QuickTime) rather than `UTTypeVideo` (video without audio).
+      mime_type_type = UTTypeMovie;
     } else if (mime_type == kAnyImageFileMimeType) {
       mime_type_type = UTTypeImage;
     } else {

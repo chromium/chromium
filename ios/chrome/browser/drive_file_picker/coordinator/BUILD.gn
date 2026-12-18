@@ -69,9 +69,11 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "browse_drive_file_picker_coordinator_unittest.mm",
+    "drive_file_picker_mediator_helper_unittest.mm",
     "drive_file_picker_mediator_unittest.mm",
     "root_drive_file_picker_coordinator_unittest.mm",
   ]
+  frameworks = [ "UniformTypeIdentifiers.framework" ]
   deps = [
     ":coordinator",
     ":metrics_constants",
