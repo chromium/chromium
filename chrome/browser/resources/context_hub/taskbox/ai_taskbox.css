@@ -305,6 +305,10 @@
   padding-inline: 16px;
 }
 
+.undo-toast-message {
+  flex: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skel-circle,
   .skel-title,

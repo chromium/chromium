@@ -13,6 +13,7 @@ import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrCollapseElement} from 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNull, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -1762,5 +1763,619 @@ suite('AiTaskboxLaunchpad', () => {
             taskbox.shadowRoot
                 .querySelectorAll('.dismissed-todo-list todo-item')
                 .length);
+      });
+
+  test(
+      'shows undo toast on complete or dismiss and restores previous status',
+      async () => {
+        const task1 = createLaunchpadTask({
+          id: 'task-1',
+          title: 'Task 1',
+          status: TaskStatus.kActive,
+          score: 0.9,
+        });
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [task1],
+          metadata: createMetadata(),
+        }));
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        await createTaskbox();
+
+        const toast = $<CrToastElement>('#undoToast')!;
+        const undoBtn = $<CrButtonElement>('#undoToastButton')!;
+        assertFalse(toast.open);
+
+        // Completing a task opens the undo toast.
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        assertDeepEquals(
+            ['task-1', TaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertTrue(toast.open);
+        assertEquals(
+            '1 to-do marked as done',
+            $('.undo-toast-message')!.textContent.trim());
+
+        // Clicking Undo restores previous status and hides the toast.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        undoBtn.click();
+        assertDeepEquals(
+            ['task-1', TaskStatus.kActive],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // Dismissing a task opens the undo toast with dismiss copy.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#moreButton')!.click();
+        await microtasksFinished();
+        activeItems()[0]!.shadowRoot
+            .querySelector<HTMLButtonElement>('#dismissButton')!.click();
+        assertDeepEquals(
+            ['task-1', TaskStatus.kDismissed],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertTrue(toast.open);
+        assertEquals(
+            '1 to-do dismissed', $('.undo-toast-message')!.textContent.trim());
+
+        // Failed undo keeps toast open and re-enables the button.
+        handler.resetResolver('updateTaskStatus');
+        const resolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', resolver.promise);
+        undoBtn.click();
+        assertDeepEquals(
+            ['task-1', TaskStatus.kActive],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertTrue(undoBtn.disabled);
+
+        resolver.resolve({success: false});
+        await microtasksFinished();
+        assertFalse(undoBtn.disabled);
+        assertTrue(toast.open);
+
+        // Rejected undo also re-enables button and keeps toast open.
+        handler.resetResolver('updateTaskStatus');
+        const rejectResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', rejectResolver.promise);
+        undoBtn.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(undoBtn.disabled);
+
+        rejectResolver.reject(new Error('undo failed'));
+        await microtasksFinished();
+        assertFalse(undoBtn.disabled);
+        assertTrue(toast.open);
+
+        // isGeneratingGmailTodos_ disables #undoToastButton and blocks undo.
+        handler.resetResolver('updateTaskStatus');
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({isGenerating: true}));
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertTrue(undoBtn.disabled);
+        undoBtn.click();
+        await microtasksFinished();
+        assertEquals(0, handler.getCallCount('updateTaskStatus'));
+
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({isGenerating: false}));
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertFalse(undoBtn.disabled);
+
+        // Failed or rejected status update keeps undo toast closed.
+        toast.hide();
+        await microtasksFinished();
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: false}));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.reject(new Error('ipc failed')));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertFalse(toast.open);
+      });
+
+  test(
+      'undo toast handles dismissed completed item, stale undo epoch, and ' +
+          'item unmount mid-IPC',
+      async () => {
+        const task1 = createLaunchpadTask({
+          id: 'task-1',
+          title: 'Task 1',
+          status: TaskStatus.kActive,
+          score: 0.9,
+        });
+        const task2 = createLaunchpadTask({
+          id: 'task-2',
+          title: 'Task 2',
+          status: TaskStatus.kCompleted,
+          score: 0.8,
+        });
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [task1, task2],
+          metadata: createMetadata(),
+        }));
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        await createTaskbox();
+
+        const toast = $<CrToastElement>('#undoToast')!;
+        const undoBtn = $<CrButtonElement>('#undoToastButton')!;
+
+        // 1. Dismissing a completed item and clicking Undo restores kCompleted.
+        const completedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
+            '.completed-todo-list todo-item')!;
+        completedItem.shadowRoot
+            .querySelector<CrIconButtonElement>('#moreButton')!.click();
+        await microtasksFinished();
+        completedItem.shadowRoot
+            .querySelector<HTMLButtonElement>('#dismissButton')!.click();
+        assertDeepEquals(
+            ['task-2', TaskStatus.kDismissed],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertTrue(toast.open);
+        assertEquals(
+            '1 to-do dismissed', $('.undo-toast-message')!.textContent.trim());
+
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        undoBtn.click();
+        assertDeepEquals(
+            ['task-2', TaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 2. Completing task-1 while an earlier undo IPC is in flight: stale
+        // undo resolution must not clear or hide the newer toast.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        handler.resetResolver('updateTaskStatus');
+        const staleUndoResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', staleUndoResolver.promise);
+        undoBtn.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(undoBtn.disabled);
+
+        // Now dismiss task-2 (completed) while stale undo is still pending.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        completedItem.shadowRoot
+            .querySelector<CrIconButtonElement>('#moreButton')!.click();
+        await microtasksFinished();
+        completedItem.shadowRoot
+            .querySelector<HTMLButtonElement>('#dismissButton')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+        assertFalse(undoBtn.disabled);
+        assertEquals(
+            '1 to-do dismissed', $('.undo-toast-message')!.textContent.trim());
+
+        // Resolving stale undo must not hide task-2's toast or clear its undo.
+        staleUndoResolver.resolve({success: true});
+        await microtasksFinished();
+        assertTrue(toast.open);
+        assertEquals(
+            '1 to-do dismissed', $('.undo-toast-message')!.textContent.trim());
+
+        // 3. Item unmounted by onTasksChanged before updateTaskStatus resolves
+        // still opens the undo toast.
+        toast.hide();
+        await microtasksFinished();
+        handler.resetResolver('updateTaskStatus');
+        const detachedResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', detachedResolver.promise);
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+
+        callbackRemote.onTasksChanged([
+          {...task1, status: TaskStatus.kCompleted},
+          task2,
+        ]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(0, activeItems().length);
+
+        detachedResolver.resolve({success: true});
+        await microtasksFinished();
+        assertTrue(toast.open);
+        assertEquals(
+            '1 to-do marked as done',
+            $('.undo-toast-message')!.textContent.trim());
+
+        // 4. Failed status update while an earlier undo is in flight does not
+        // prevent the in-flight undo from clearing/hiding the toast.
+        handler.resetResolver('updateTaskStatus');
+        const inFlightUndo = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', inFlightUndo.promise);
+        undoBtn.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(undoBtn.disabled);
+
+        handler.resetResolver('updateTaskStatus');
+        const failedUpdate = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', failedUpdate.promise);
+        completedItem.shadowRoot
+            .querySelector<CrIconButtonElement>('#moreButton')!.click();
+        await microtasksFinished();
+        completedItem.shadowRoot
+            .querySelector<HTMLButtonElement>('#dismissButton')!.click();
+        await handler.whenCalled('updateTaskStatus');
+
+        inFlightUndo.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        failedUpdate.resolve({success: false});
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 5. Completing a dismissed item via #check-circle and undoing
+        // restores TaskStatus.kDismissed.
+        callbackRemote.onTasksChanged([
+          task1,
+          {...task2, status: TaskStatus.kDismissed},
+        ]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        const dismissedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
+            '.dismissed-todo-list todo-item')!;
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        dismissedItem.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        assertDeepEquals(
+            ['task-2', TaskStatus.kCompleted],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        undoBtn.click();
+        assertDeepEquals(
+            ['task-2', TaskStatus.kDismissed],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 6. Disconnecting AiTaskboxElement mid-IPC hides the toast and cancels
+        // pending toast updates.
+        handler.resetResolver('updateTaskStatus');
+        const disconnectResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', disconnectResolver.promise);
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+
+        taskbox.remove();
+        disconnectResolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(toast.open);
+        assertEquals('', $('.undo-toast-message')!.textContent.trim());
+      });
+
+  test(
+      'undo toast ignores stale overlapping updates and clears when target ' +
+          'is restored or removed',
+      async () => {
+        const task1 = createLaunchpadTask({
+          id: 'task-1',
+          title: 'Task 1',
+          status: TaskStatus.kActive,
+          score: 0.9,
+        });
+        const task2 = createLaunchpadTask({
+          id: 'task-2',
+          title: 'Task 2',
+          status: TaskStatus.kCompleted,
+          score: 0.8,
+        });
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [task1, task2],
+          metadata: createMetadata(),
+        }));
+        await createTaskbox();
+
+        const toast = $<CrToastElement>('#undoToast')!;
+        assertEquals(5000, toast.duration);
+
+        // 1. Overlapping task-status-updating events: older resolution is
+        // ignored by taskStatusUpdateEpoch_.
+        const firstUpdate = new PromiseResolver<{success: boolean}>();
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor('updateTaskStatus', firstUpdate.promise);
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        const completedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
+            '.completed-todo-list todo-item')!;
+        completedItem.shadowRoot
+            .querySelector<CrIconButtonElement>('#moreButton')!.click();
+        await microtasksFinished();
+        completedItem.shadowRoot
+            .querySelector<HTMLButtonElement>('#dismissButton')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+        assertEquals(
+            '1 to-do dismissed', $('.undo-toast-message')!.textContent.trim());
+
+        firstUpdate.resolve({success: true});
+        await microtasksFinished();
+        assertEquals(
+            '1 to-do dismissed', $('.undo-toast-message')!.textContent.trim());
+
+        // 2. Manually restoring the pending undo task to kActive hides toast.
+        callbackRemote.onTasksChanged([
+          task1,
+          {...task2, status: TaskStatus.kDismissed},
+        ]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        const dismissedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
+            '.dismissed-todo-list todo-item')!;
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        dismissedItem.shadowRoot
+            .querySelector<CrIconButtonElement>('#undoButton')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 3. Removing the pending undo task via onTasksChanged hides toast.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        callbackRemote.onTasksChanged([task2]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 3b. Externally restoring the pending undo task to previousStatus via
+        // onTasksChanged hides the toast.
+        callbackRemote.onTasksChanged([task1, task2]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        callbackRemote.onTasksChanged([
+          {...task1, status: TaskStatus.kActive},
+          task2,
+        ]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 3c. Deleting the task via onTasksChanged while updateTaskStatus is in
+        // flight prevents the undo toast from opening when it resolves.
+        handler.resetResolver('updateTaskStatus');
+        const removedResolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('updateTaskStatus', removedResolver.promise);
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+
+        callbackRemote.onTasksChanged([task2]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        removedResolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 4. Removing the pending undo task while an undo IPC is in flight
+        // hides the toast and ignores the stale undo resolution.
+        callbackRemote.onTasksChanged([task1, task2]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        const inFlightUndo = new PromiseResolver<{success: boolean}>();
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor('updateTaskStatus', inFlightUndo.promise);
+        const undoBtn = $<CrButtonElement>('#undoToastButton')!;
+        undoBtn.click();
+        await handler.whenCalled('updateTaskStatus');
+        assertTrue(undoBtn.disabled);
+
+        callbackRemote.onTasksChanged([task2]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertFalse(toast.open);
+        assertFalse(undoBtn.disabled);
+
+        inFlightUndo.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(toast.open);
+        assertFalse(undoBtn.disabled);
+
+        // 5. Disconnecting AiTaskboxElement while an undo IPC is in flight
+        // hides the toast and ignores the stale undo resolution.
+        callbackRemote.onTasksChanged([task1, task2]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        const disconnectUndo = new PromiseResolver<{success: boolean}>();
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor('updateTaskStatus', disconnectUndo.promise);
+        undoBtn.click();
+        await handler.whenCalled('updateTaskStatus');
+        assertTrue(undoBtn.disabled);
+
+        taskbox.remove();
+        disconnectUndo.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(toast.open);
+        assertFalse(undoBtn.disabled);
+      });
+
+  test(
+      'undo toast preserves retry on optimistic onTasksChanged and ignores ' +
+          'stale completion when another tab reverts status',
+      async () => {
+        const task1 = createLaunchpadTask({
+          id: 'task-1',
+          title: 'Task 1',
+          status: TaskStatus.kActive,
+          score: 0.9,
+        });
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [task1],
+          metadata: createMetadata(),
+        }));
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        await createTaskbox();
+
+        const toast = $<CrToastElement>('#undoToast')!;
+        const undoBtn = $<CrButtonElement>('#undoToastButton')!;
+
+        // 1. Complete task-1 and simulate optimistic onTasksChanged to kActive
+        // while Undo IPC is in flight; failed Undo keeps toast open for retry.
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        const undoResolver = new PromiseResolver<{success: boolean}>();
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor('updateTaskStatus', undoResolver.promise);
+        undoBtn.click();
+        await handler.whenCalled('updateTaskStatus');
+        assertTrue(undoBtn.disabled);
+
+        callbackRemote.onTasksChanged([task1]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        undoResolver.resolve({success: false});
+        await microtasksFinished();
+        assertTrue(toast.open);
+        assertFalse(undoBtn.disabled);
+
+        // Retrying Undo succeeds.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        undoBtn.click();
+        assertDeepEquals(
+            ['task-1', TaskStatus.kActive],
+            await handler.whenCalled('updateTaskStatus'));
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 2. External kCompleted -> kDismissed change clears the completion
+        // toast.
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(toast.open);
+
+        callbackRemote.onTasksChanged([
+          {...task1, status: TaskStatus.kDismissed},
+        ]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertFalse(toast.open);
+
+        // 3. If another tab reverts task-1 to kActive via onTasksChanged while
+        // completion IPC is in flight, settling true does not open the toast.
+        callbackRemote.onTasksChanged([task1]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        const completeResolver = new PromiseResolver<{success: boolean}>();
+        handler.resetResolver('updateTaskStatus');
+        handler.setResultFor('updateTaskStatus', completeResolver.promise);
+        activeItems()[0]!.shadowRoot
+            .querySelector<CrIconButtonElement>('#check-circle')!.click();
+        await handler.whenCalled('updateTaskStatus');
+
+        callbackRemote.onTasksChanged([task1]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+
+        completeResolver.resolve({success: true});
+        await microtasksFinished();
+        assertFalse(toast.open);
       });
 });

@@ -482,6 +482,100 @@ suite('TodoItem', () => {
     assertTrue(checkCircle.classList.contains('completed'));
   });
 
+  test(
+      'check circle shows outline check icon on hover when active',
+      async () => {
+        await createItem({id: 'task-hover', status: TaskStatus.kActive});
+        const checkCircle = query<CrIconButtonElement>('#check-circle')!;
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+
+        checkCircle.dispatchEvent(new MouseEvent('mouseenter'));
+        await microtasksFinished();
+        assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
+
+        checkCircle.dispatchEvent(new MouseEvent('mouseleave'));
+        await microtasksFinished();
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+
+        // Hover state resets when model.status changes without a prior
+        // mouseleave.
+        checkCircle.dispatchEvent(new MouseEvent('mouseenter'));
+        await microtasksFinished();
+        assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
+
+        updateModel({status: TaskStatus.kCompleted});
+        await microtasksFinished();
+        assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
+
+        updateModel({status: TaskStatus.kActive});
+        await microtasksFinished();
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+
+        // Hover state resets when disable_state_mgmt becomes true,
+        // isUpdatingStatus_ becomes true and rolls back on failure, or
+        // model.id changes.
+        checkCircle.dispatchEvent(new MouseEvent('mouseenter'));
+        await microtasksFinished();
+        assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
+
+        item.disable_state_mgmt = true;
+        await microtasksFinished();
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+
+        item.disable_state_mgmt = false;
+        await microtasksFinished();
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+        checkCircle.dispatchEvent(new MouseEvent('mouseenter'));
+        await microtasksFinished();
+        assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
+
+        const resolver = new PromiseResolver<{success: boolean}>();
+        launchpadHandler.resetResolver('updateTaskStatus');
+        launchpadHandler.setResultFor('updateTaskStatus', resolver.promise);
+        checkCircle.click();
+        await launchpadHandler.whenCalled('updateTaskStatus');
+        await microtasksFinished();
+        assertTrue(checkCircle.disabled);
+        resolver.resolve({success: false});
+        await microtasksFinished();
+        assertFalse(checkCircle.disabled);
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+
+        checkCircle.dispatchEvent(new MouseEvent('mouseenter'));
+        await microtasksFinished();
+        assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
+
+        updateModel({id: 'task-hover-2'});
+        await microtasksFinished();
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+
+        // Hover state resets when the element disconnects and reconnects.
+        checkCircle.dispatchEvent(new MouseEvent('mouseenter'));
+        await microtasksFinished();
+        assertEquals('cr:check-circle', checkCircle.getAttribute('iron-icon'));
+
+        item.remove();
+        document.body.appendChild(item);
+        await microtasksFinished();
+        assertEquals(
+            'context-hub:radio-button-unchecked',
+            checkCircle.getAttribute('iron-icon'));
+      });
+
   test('does not render sources section on card', async () => {
     await createItem({
       sourceReferences: [
@@ -1422,5 +1516,71 @@ suite('TodoItem', () => {
         } finally {
           window.open = origOpen;
         }
+      });
+
+  test(
+      'fires task-status-updating synchronously for complete or dismiss',
+      async () => {
+        await createItem({id: 'task-toast', status: TaskStatus.kActive});
+        const events: Array<{
+          taskId: string,
+          previousStatus: TaskStatus,
+          newStatus: TaskStatus,
+          promise: Promise<boolean>,
+        }> = [];
+        item.addEventListener('task-status-updating', (e: Event) => {
+          events.push((e as CustomEvent<{
+                         taskId: string,
+                         previousStatus: TaskStatus,
+                         newStatus: TaskStatus,
+                         promise: Promise<boolean>,
+                       }>).detail);
+        });
+
+        // Failure emits task-status-updating whose promise resolves to false.
+        launchpadHandler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: false}));
+        query<CrIconButtonElement>('#check-circle')!.click();
+        assertEquals(1, events.length);
+        assertFalse(await events[0]!.promise);
+        await microtasksFinished();
+
+        // Completing emits task-status-updating whose promise resolves to true.
+        launchpadHandler.resetResolver('updateTaskStatus');
+        launchpadHandler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        query<CrIconButtonElement>('#check-circle')!.click();
+        assertEquals(2, events.length);
+        assertEquals('task-toast', events[1]!.taskId);
+        assertEquals(TaskStatus.kActive, events[1]!.previousStatus);
+        assertEquals(TaskStatus.kCompleted, events[1]!.newStatus);
+        assertTrue(await events[1]!.promise);
+        await microtasksFinished();
+
+        // Dismissing emits task-status-updating.
+        updateModel({status: TaskStatus.kActive});
+        await microtasksFinished();
+        launchpadHandler.resetResolver('updateTaskStatus');
+        launchpadHandler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        query<CrIconButtonElement>('#moreButton')!.click();
+        await microtasksFinished();
+        query<HTMLButtonElement>('#dismissButton')!.click();
+        assertEquals(3, events.length);
+        assertEquals(TaskStatus.kDismissed, events[2]!.newStatus);
+        assertTrue(await events[2]!.promise);
+        await microtasksFinished();
+
+        // Marking active also emits task-status-updating.
+        updateModel({status: TaskStatus.kCompleted});
+        await microtasksFinished();
+        launchpadHandler.resetResolver('updateTaskStatus');
+        launchpadHandler.setResultFor(
+            'updateTaskStatus', Promise.resolve({success: true}));
+        query<CrIconButtonElement>('#undoButton')!.click();
+        assertEquals(4, events.length);
+        assertEquals(TaskStatus.kActive, events[3]!.newStatus);
+        assertTrue(await events[3]!.promise);
+        await microtasksFinished();
       });
 });

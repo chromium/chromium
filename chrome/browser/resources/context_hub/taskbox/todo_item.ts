@@ -107,6 +107,7 @@ export class TodoItemElement extends CrLitElement {
       isRunningTask_: {type: Boolean},
       isUpdatingStatus_: {type: Boolean},
       isUpdatingFeedback_: {type: Boolean},
+      isCheckCircleHovered_: {type: Boolean},
       referenceUrls_: {type: Array},
       openTabAction_: {type: Object},
       browserTaskAction_: {type: Object},
@@ -131,6 +132,7 @@ export class TodoItemElement extends CrLitElement {
   protected accessor isRunningTask_: boolean = false;
   private accessor isUpdatingStatus_: boolean = false;
   private accessor isUpdatingFeedback_: boolean = false;
+  private accessor isCheckCircleHovered_: boolean = false;
   private accessor referenceUrls_: string[] = [];
   protected accessor openTabAction_: OpenTabAction|null = null;
   protected accessor browserTaskAction_: BrowserTaskActionItem|null = null;
@@ -157,6 +159,7 @@ export class TodoItemElement extends CrLitElement {
     super.disconnectedCallback();
     this.feedbackRequestEpoch_++;
     this.isUpdatingFeedback_ = false;
+    this.isCheckCircleHovered_ = false;
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -176,6 +179,11 @@ export class TodoItemElement extends CrLitElement {
     if (idChanged) {
       this.feedbackRequestEpoch_++;
       this.isUpdatingFeedback_ = false;
+    }
+    if (idChanged ||
+        (modelChanged && previousModel?.status !== this.model.status) ||
+        changedProperties.has('disable_state_mgmt')) {
+      this.isCheckCircleHovered_ = false;
     }
   }
 
@@ -197,9 +205,19 @@ export class TodoItemElement extends CrLitElement {
   }
 
   protected getCheckCircleIcon_(): string {
-    return this.model.status === TaskStatus.kCompleted ?
-        'cr:check-circle' :
-        'context-hub:radio-button-unchecked';
+    if (this.model.status === TaskStatus.kCompleted ||
+        (this.isCheckCircleHovered_ && !this.isStateMgmtDisabled_())) {
+      return 'cr:check-circle';
+    }
+    return 'context-hub:radio-button-unchecked';
+  }
+
+  protected onCheckCircleMouseenter_() {
+    this.isCheckCircleHovered_ = true;
+  }
+
+  protected onCheckCircleMouseleave_() {
+    this.isCheckCircleHovered_ = false;
   }
 
   protected getThumbsUpIcon_(): string {
@@ -368,13 +386,27 @@ export class TodoItemElement extends CrLitElement {
         this.isUpdatingStatus_) {
       return;
     }
+    const taskId = this.model.id;
+    const previousStatus = this.model.status;
     this.isUpdatingStatus_ = true;
+    this.isCheckCircleHovered_ = false;
+    const statusPromise =
+        launchpadBrowserProxyFactory.getInstance()
+            .handler.updateTaskStatus(taskId, status)
+            .then(({success}) => {
+              if (!success) {
+                console.error('Failed to update task status.');
+              }
+              return success;
+            });
+    this.fire('task-status-updating', {
+      taskId,
+      previousStatus,
+      newStatus: status,
+      promise: statusPromise,
+    });
     try {
-      const {success} = await launchpadBrowserProxyFactory.getInstance()
-                            .handler.updateTaskStatus(this.model.id, status);
-      if (!success) {
-        console.error('Failed to update task status.');
-      }
+      await statusPromise;
     } catch (err) {
       console.error('Failed to update task status:', err);
     } finally {

@@ -45,12 +45,16 @@
   --cr-icon-button-fill-color: var(--cr-secondary-text-color);
   --cr-icon-button-icon-size: 24px;
   --cr-icon-button-size: 40px;
+  border-radius: 12px;
   flex-shrink: 0;
   margin: 0;
   opacity: 0.72;
 }
 
-#check-circle:hover,
+#check-circle:hover:not([disabled]) {
+  opacity: 1;
+}
+
 #check-circle.completed {
   --cr-icon-button-fill-color: var(--cr-link-color);
   opacity: 1;

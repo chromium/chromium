@@ -7,9 +7,11 @@ import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_collapse/cr_collapse.js';
 import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import '//resources/cr_elements/cr_toast/cr_toast.js';
 import '//resources/cr_elements/icons.html.js';
 import '../icons.html.js';
 
+import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
@@ -54,6 +56,12 @@ interface EmptyCardConfig {
   showRefresh: boolean;
 }
 
+export interface AiTaskboxElement {
+  $: {
+    undoToast: CrToastElement,
+  };
+}
+
 export class AiTaskboxElement extends CrLitElement {
   static get is() {
     return 'ai-taskbox';
@@ -79,6 +87,8 @@ export class AiTaskboxElement extends CrLitElement {
       isDismissedExpanded_: {type: Boolean},
       lastGmailGenerationTime_: {type: Object},
       feedbacks_: {type: Object},
+      undoToastMessage_: {type: String},
+      isUndoingStatus_: {type: Boolean},
     };
   }
 
@@ -93,6 +103,8 @@ export class AiTaskboxElement extends CrLitElement {
   private accessor isCompletedExpanded_: boolean = false;
   private accessor isDismissedExpanded_: boolean = false;
   private accessor lastGmailGenerationTime_: Date|null = null;
+  protected accessor undoToastMessage_: string = '';
+  protected accessor isUndoingStatus_: boolean = false;
 
   protected readonly launchpadEnabled_: boolean =
       loadTimeData.valueExists('kLaunchpad') &&
@@ -124,6 +136,13 @@ export class AiTaskboxElement extends CrLitElement {
       'none';
   private remoteLaunchpadGenerating_: boolean = false;
   private remoteLaunchpadHasError_: boolean = false;
+  private pendingUndo_: {
+    taskId: string,
+    previousStatus: TaskStatus,
+    newStatus: TaskStatus,
+  }|null = null;
+  private undoStatusEpoch_: number = 0;
+  private taskStatusUpdateEpoch_: number = 0;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -153,10 +172,44 @@ export class AiTaskboxElement extends CrLitElement {
     }
   }
 
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.launchpadEnabled_) {
+      this.launchpadLoadEpoch_++;
+      this.launchpadFeedbackEpoch_++;
+      this.feedbackEditSeqByTaskId_.clear();
+      this.launchpadGenerateEpoch_++;
+      this.launchpadGenerationStateEpoch_++;
+      this.launchpadGeneratePhase_ = 'none';
+      this.remoteLaunchpadGenerating_ = false;
+      this.remoteLaunchpadHasError_ = false;
+      this.syncLaunchpadGeneratingState_();
+    }
+    this.taskStatusUpdateEpoch_++;
+    this.clearPendingUndo_(/*clearMessage=*/ true);
+    if (this.updateTimerId_ !== null) {
+      window.clearInterval(this.updateTimerId_);
+      this.updateTimerId_ = null;
+    }
+    if (this.listenerIds_.length > 0) {
+      const {callbackRouter} = browserProxyFactory.getInstance();
+      this.listenerIds_.forEach(id => callbackRouter.removeListener(id));
+      this.listenerIds_ = [];
+    }
+  }
+
   private updateTasks_(tasks: LaunchpadTask[]) {
     this.todos = filterTasks(tasks, TaskStatus.kActive);
     this.completedTodos = filterTasks(tasks, TaskStatus.kCompleted);
     this.dismissedTodos = filterTasks(tasks, TaskStatus.kDismissed);
+    if (this.pendingUndo_) {
+      const {taskId, newStatus} = this.pendingUndo_;
+      const pendingTask = tasks.find(task => task.id === taskId);
+      if (!pendingTask ||
+          (!this.isUndoingStatus_ && pendingTask.status !== newStatus)) {
+        this.clearPendingUndo_();
+      }
+    }
   }
 
   private applyLaunchpadMetadata_(metadata: TasksGenerationMetadata) {
@@ -277,27 +330,95 @@ export class AiTaskboxElement extends CrLitElement {
     this.feedbacks_ = newFeedbackMap;
   }
 
-  override disconnectedCallback() {
-    super.disconnectedCallback();
-    if (this.launchpadEnabled_) {
-      this.launchpadLoadEpoch_++;
-      this.launchpadFeedbackEpoch_++;
-      this.feedbackEditSeqByTaskId_.clear();
-      this.launchpadGenerateEpoch_++;
-      this.launchpadGenerationStateEpoch_++;
-      this.launchpadGeneratePhase_ = 'none';
-      this.remoteLaunchpadGenerating_ = false;
-      this.remoteLaunchpadHasError_ = false;
-      this.syncLaunchpadGeneratingState_();
+  protected async onTaskStatusUpdating_(e: CustomEvent<{
+    taskId: string,
+    previousStatus: TaskStatus,
+    newStatus: TaskStatus,
+    promise: Promise<boolean>,
+  }>) {
+    const {taskId, previousStatus, newStatus, promise} = e.detail;
+    const updateEpoch = ++this.taskStatusUpdateEpoch_;
+    const loadEpoch = this.launchpadLoadEpoch_;
+    let succeeded = false;
+    try {
+      succeeded = await promise;
+    } catch {
+      return;
     }
-    if (this.updateTimerId_ !== null) {
-      window.clearInterval(this.updateTimerId_);
-      this.updateTimerId_ = null;
+    if (!this.isConnected || !succeeded ||
+        updateEpoch !== this.taskStatusUpdateEpoch_) {
+      return;
     }
-    if (this.listenerIds_.length > 0) {
-      const {callbackRouter} = browserProxyFactory.getInstance();
-      this.listenerIds_.forEach(id => callbackRouter.removeListener(id));
-      this.listenerIds_ = [];
+    if (newStatus !== TaskStatus.kCompleted &&
+        newStatus !== TaskStatus.kDismissed) {
+      if (this.pendingUndo_?.taskId === taskId) {
+        this.clearPendingUndo_();
+      }
+      return;
+    }
+    if (this.todos !== null) {
+      const targetList = newStatus === TaskStatus.kCompleted ?
+          this.completedTodos :
+          this.dismissedTodos;
+      const taskExists = loadEpoch !== this.launchpadLoadEpoch_ ?
+          (targetList?.some(task => task.id === taskId) ?? false) :
+          (this.todos.some(task => task.id === taskId) ||
+           (this.completedTodos?.some(task => task.id === taskId) ?? false) ||
+           (this.dismissedTodos?.some(task => task.id === taskId) ?? false));
+      if (!taskExists) {
+        return;
+      }
+    }
+    this.undoStatusEpoch_++;
+    this.isUndoingStatus_ = false;
+    this.pendingUndo_ = {taskId, previousStatus, newStatus};
+    this.undoToastMessage_ = newStatus === TaskStatus.kCompleted ?
+        '1 to-do marked as done' :
+        '1 to-do dismissed';
+    void this.$.undoToast.show();
+  }
+
+  protected async onUndoToastClick_() {
+    if (!this.launchpadEnabled_ || !this.isConnected || !this.pendingUndo_ ||
+        this.isUndoingStatus_ || this.isGeneratingGmailTodos_) {
+      return;
+    }
+    const undoEpoch = ++this.undoStatusEpoch_;
+    const {taskId, previousStatus} = this.pendingUndo_;
+    this.isUndoingStatus_ = true;
+    try {
+      const {success} =
+          await browserProxyFactory.getInstance().handler.updateTaskStatus(
+              taskId, previousStatus);
+      if (!this.isConnected || undoEpoch !== this.undoStatusEpoch_) {
+        return;
+      }
+      if (!success) {
+        console.error('Failed to undo task status.');
+        return;
+      }
+      this.pendingUndo_ = null;
+      this.$.undoToast.hide();
+    } catch (e) {
+      if (this.isConnected && undoEpoch === this.undoStatusEpoch_) {
+        console.error('Failed to undo task status:', e);
+      }
+    } finally {
+      if (undoEpoch === this.undoStatusEpoch_) {
+        this.isUndoingStatus_ = false;
+      }
+    }
+  }
+
+  private clearPendingUndo_(clearMessage = false) {
+    this.undoStatusEpoch_++;
+    this.isUndoingStatus_ = false;
+    this.pendingUndo_ = null;
+    if (clearMessage) {
+      this.undoToastMessage_ = '';
+    }
+    if (this.hasUpdated) {
+      this.$.undoToast.hide();
     }
   }
 

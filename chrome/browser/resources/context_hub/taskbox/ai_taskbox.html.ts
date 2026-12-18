@@ -9,35 +9,45 @@ import type {AiTaskboxElement} from './ai_taskbox.js';
 export function getHtml(this: AiTaskboxElement) {
   // TODO(crbug.com/597373576): Localize UI strings and add i18n support.
   return html`
-<main id="dashboard-view" @feedback-changed="${this.onFeedbackChanged_}">
+<main id="dashboard-view" @feedback-changed="${this.onFeedbackChanged_}"
+    @task-status-updating="${this.onTaskStatusUpdating_}">
   <div class="launchpad-container">
     <section class="page-greeting">
       <h1 class="greeting-title">
-        ${this.getGreetingParts_().prefix}${this.getGreetingParts_().countText ?
-            html`<span class="todo-count">${this.getGreetingParts_().countText}</span>` :
-            ''}${this.getGreetingParts_().suffix ?? ''}
+        ${this.getGreetingParts_().prefix}
+        ${
+      this.getGreetingParts_().countText ?
+          html`
+          <span class="todo-count">${this.getGreetingParts_().countText}</span>
+        ` :
+          ''}${this.getGreetingParts_().suffix ?? ''}
       </h1>
       <div class="refresh-container">
-        ${this.isGeneratingGmailTodos_ ? html`
+        ${
+      this.isGeneratingGmailTodos_ ? html`
           <span class="spinner" aria-hidden="true"></span>
-        ` : ''}
+        ` :
+                                     ''}
         <span class="last-updated-text">
           ${this.getRefreshStatusText_()}
         </span>
         <cr-icon-button id="refreshButton" iron-icon="cr:sync" title="Refresh"
-            aria-label="Refresh Todos"
-            ?hidden="${this.isGeneratingGmailTodos_}"
-            ?disabled="${!this.launchpadEnabled_ ||
-                this.isGeneratingGmailTodos_}"
+            aria-label="Refresh Todos" ?hidden="${this.isGeneratingGmailTodos_}"
+            ?disabled="${
+  !this.launchpadEnabled_ || this.isGeneratingGmailTodos_}"
             @click="${this.onGenerateGmailTodosClick_}">
         </cr-icon-button>
       </div>
     </section>
 
     <section class="todo-column">
-      ${this.isInitialGenerating_() ? html`
+      ${
+      this.isInitialGenerating_() ?
+      html`
         <div class="skeleton-list" role="status" aria-label="Loading to-dos">
-          ${[1, 2, 3].map(() => html`
+          ${
+              [1, 2, 3]
+                  .map(() => html`
             <div class="skeleton-card">
               <div class="skel-circle"></div>
               <div class="skel-lines">
@@ -48,10 +58,14 @@ export function getHtml(this: AiTaskboxElement) {
             </div>
           `)}
         </div>
-      ` : html`
-        ${this.getTodosCount_() > 0 ? html`
+      ` :
+      html`
+        ${
+          this.getTodosCount_() >
+          0 ? html`
           <div class="todo-list">
-            ${repeat(this.todos!, item => item.id, item => html`
+            ${
+                  repeat(this.todos!, item => item.id, item => html`
               <todo-item .model="${item}"
                   .liked="${this.feedbacks_.get(item.id) ?? null}"
                   .feedbackMode="${this.feedbackModeEnabled}"
@@ -61,31 +75,47 @@ export function getHtml(this: AiTaskboxElement) {
               </todo-item>
             `)}
           </div>
-        ` : html`
+        ` :
+              html`
           <div class="empty-card">
-            <div class="empty-icon-circle
-                ${this.getEmptyCardConfig_().circleClass}">
-              <cr-icon icon="${this.getEmptyCardConfig_().icon}"></cr-icon>
+            <div
+                class="empty-icon-circle
+                ${
+                  this.getEmptyCardConfig_()
+                      .circleClass}">
+              <cr-icon icon="${
+                  this.getEmptyCardConfig_()
+                      .icon}"></cr-icon>
             </div>
             <div class="empty-copy">
-              <p class="empty-title">${this.getEmptyCardConfig_().title}</p>
+              <p class="empty-title">${
+                  this.getEmptyCardConfig_()
+                      .title}</p>
               <p class="empty-subtitle">
-                ${this.getEmptyCardConfig_().subtitle}
+                ${
+                  this.getEmptyCardConfig_()
+                      .subtitle}
               </p>
             </div>
-            ${this.getEmptyCardConfig_().showRefresh ? html`
+            ${
+                  this.getEmptyCardConfig_()
+                      .showRefresh ?
+                  html`
               <cr-button class="tonal-button empty-refresh-button"
                   ?disabled="${!this.launchpadEnabled_}"
                   @click="${this.onGenerateGmailTodosClick_}">
                 Refresh
               </cr-button>
-            ` : ''}
+            ` :
+                  ''}
           </div>
         `}
       `}
 
       <div class="history-sections">
-        ${this.getHistorySections_().map(section => html`
+        ${
+      this.getHistorySections_()
+          .map(section => html`
           <div class="history-section ${section.sectionClass}">
             <h2 class="section-heading">
               <button type="button" class="section-header-button"
@@ -97,15 +127,21 @@ export function getHtml(this: AiTaskboxElement) {
                 </cr-icon>
                 <span class="section-label">${section.label}</span>
                 <span class="section-count">
-                  ${section.items?.length || 0}
+                  ${
+              section.items?.length ||
+              0}
                 </span>
               </button>
             </h2>
             <cr-collapse id="${section.collapseId}"
                 ?opened="${section.expanded}">
-              ${section.items && section.items.length > 0 ? html`
+              ${
+              section.items &&
+              section.items.length >
+              0 ? html`
                 <div class="todo-list history-todo-list ${section.listClass}">
-                  ${repeat(section.items, item => item.id, item => html`
+                  ${
+                      repeat(section.items, item => item.id, item => html`
                     <todo-item .model="${item}"
                         .liked="${this.feedbacks_.get(item.id) ?? null}"
                         .feedbackMode="${this.feedbackModeEnabled}"
@@ -115,7 +151,8 @@ export function getHtml(this: AiTaskboxElement) {
                     </todo-item>
                   `)}
                 </div>
-              ` : html`
+              ` :
+                  html`
                 <p class="empty-section-copy">${section.emptyCopy}</p>
               `}
             </cr-collapse>
@@ -124,5 +161,15 @@ export function getHtml(this: AiTaskboxElement) {
       </div>
     </section>
   </div>
+  <cr-toast id="undoToast" .duration="${5000}">
+    <span class="undo-toast-message">${this.undoToastMessage_}</span>
+    <cr-button id="undoToastButton"
+        ?disabled="${
+      this.isUndoingStatus_ ||
+      this.isGeneratingGmailTodos_}"
+        @click="${this.onUndoToastClick_}">
+      Undo
+    </cr-button>
+  </cr-toast>
 </main>`;
 }
