@@ -6994,8 +6994,7 @@ TEST_F(PageContextWrapperTest,
   // Simulate the user clicking a "Show Password" toggle before extraction.
   CallJavascript(
       "let changed_pwd = document.getElementsByName('pwd_changed')[0];"
-      "changed_pwd.type = 'text';"
-      "changed_pwd[Symbol.for('__gCrHasBeenPassword')] = true;");
+      "changed_pwd.type = 'text';");
 
   PageContextWrapperConfig config =
       PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();

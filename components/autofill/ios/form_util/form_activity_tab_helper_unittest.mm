@@ -343,6 +343,77 @@ TEST_F(FormActivityTabHelperTest, TestPasswordSymbolSetOnTypeChange) {
   }));
 }
 
+// Tests that password inputs revealed to text and text inputs switched to
+// password before Autofill scans the page or enables form mutation tracking are
+// marked as having been password fields, while non-input elements and inputs
+// switched to non-text types are not marked (or have the mark cleared).
+TEST_F(FormActivityTabHelperTest,
+       TestPasswordSymbolSetWhenRevealedBeforeAutofillScan) {
+  LoadHtml(@"<input type='password' id='pw' value='secret'/>"
+            "<input type='PASSWORD' id='pw_upper' value='secret'/>"
+            "<input type='password' id='pw_removed' value='secret'/>"
+            "<input type='text' id='text_to_pw' value='secret'/>"
+            "<input type='password' id='pw_to_checkbox' value='secret'/>"
+            "<button type='password' id='non_input'></button>");
+
+  ExecuteJavaScript(
+      @"document.getElementById('pw').type = 'text';"
+       "document.getElementById('pw_upper').type = 'text';"
+       "document.getElementById('pw_removed').removeAttribute('type');"
+       "document.getElementById('text_to_pw').type = 'password';"
+       "document.getElementById('pw_to_checkbox').type = 'checkbox';"
+       "document.getElementById('non_input').setAttribute('type', 'submit');");
+
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^bool {
+    return [GetHasBeenPasswordForElement(@"pw") isEqual:@YES] &&
+           [GetHasBeenPasswordForElement(@"pw_upper") isEqual:@YES] &&
+           [GetHasBeenPasswordForElement(@"pw_removed") isEqual:@YES] &&
+           [GetHasBeenPasswordForElement(@"text_to_pw") isEqual:@YES];
+  }));
+  EXPECT_FALSE([GetHasBeenPasswordForElement(@"pw_to_checkbox") isEqual:@YES]);
+  EXPECT_FALSE([GetHasBeenPasswordForElement(@"non_input") isEqual:@YES]);
+
+  // Switching a previously marked text field to a non-text type clears the
+  // symbol, mirroring Blink's UpdateHasBeenPasswordField.
+  ExecuteJavaScript(@"document.getElementById('pw').type = 'checkbox';");
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^bool {
+    return ![GetHasBeenPasswordForElement(@"pw") isEqual:@YES];
+  }));
+}
+
+// Tests that an input revealed from password to text synchronously during
+// initial page load is still marked as having been a password field.
+TEST_F(FormActivityTabHelperTest,
+       TestPasswordSymbolSetWhenRevealedDuringPageLoad) {
+  LoadHtml(@"<input type='password' id='pw' value='secret'/>"
+            "<script>document.getElementById('pw').type = 'text';</script>");
+
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^bool {
+    return [GetHasBeenPasswordForElement(@"pw") isEqual:@YES];
+  }));
+}
+
+// Tests that password type-change tracking keeps working even after form
+// mutation tracking is stopped.
+TEST_F(FormActivityTabHelperTest,
+       TestPasswordSymbolPersistsAfterStoppingFormMutationTracking) {
+  LoadHtml(@"<input type='password' id='pw' value='secret'/>");
+
+  WebFrame* main_frame = WaitForMainFrame();
+  ASSERT_TRUE(main_frame);
+
+  FormHandlersJavaScriptFeature::GetInstance()->TrackFormMutations(
+      main_frame, /*mutation_tracking_delay=*/200);
+  FormHandlersJavaScriptFeature::GetInstance()->TrackFormMutations(
+      main_frame, /*mutation_tracking_delay=*/0);
+
+  ExecuteJavaScript(@"document.getElementById('pw').type = 'text';");
+
+  EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^bool {
+    return [GetHasBeenPasswordForElement(@"pw") isEqual:@YES];
+  }));
+}
+
 // Tests that observer is called on form submission using submit control.
 TEST_F(FormActivityTabHelperTest, TestObserverDocumentSubmitted) {
   LoadHtml(kTestHTMLForm);

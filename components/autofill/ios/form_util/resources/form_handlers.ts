@@ -39,9 +39,11 @@ interface FormMsgBatchMetadata {
 let formMutationObserver: MutationObserver|null = null;
 
 /**
- * The MutationObserver tracking password type changes.
+ * Symbol stored on `document` to avoid stacking duplicate password type
+ * MutationObservers across `document.open()` script re-injections.
  */
-let passwordTypeObserver: MutationObserver|null = null;
+const HAS_PASSWORD_TYPE_OBSERVER_SYMBOL =
+    Symbol.for('__gCrHasPasswordTypeObserver');
 
 /**
  * Timer handle for the throttled mutation processing.
@@ -577,6 +579,7 @@ function attachListeners(): void {
 
 // Attach the listeners immediately to try to catch early actions of the user.
 attachListeners();
+initializePasswordFieldTypeObserver();
 
 // Initial page loading can remove the listeners. Schedule a reattach after page
 // build. This won't double attach listeners.
@@ -1284,19 +1287,35 @@ function resetTrackedScope(): void {
  * Initializes the password field type observer.
  */
 function initializePasswordFieldTypeObserver(): void {
-  passwordTypeObserver = new MutationObserver(function(mutations) {
+  const trackedDoc = document as unknown as {[key: symbol]: boolean};
+  if (trackedDoc[HAS_PASSWORD_TYPE_OBSERVER_SYMBOL]) {
+    return;
+  }
+  trackedDoc[HAS_PASSWORD_TYPE_OBSERVER_SYMBOL] = true;
+  const observer = new MutationObserver(function(mutations) {
     for (const mutation of mutations) {
-      if (mutation.type === 'attributes') {
-        const target = mutation.target as HTMLInputElement;
-        if (target.type === 'password') {
-          (target as PasswordTrackedElement)[HAS_BEEN_PASSWORD_SYMBOL] = true;
+      if (mutation.type === 'attributes' &&
+          mutation.target instanceof HTMLInputElement) {
+        const target = mutation.target as PasswordTrackedElement;
+        // Mirror Blink's HTMLInputElement::UpdateHasBeenPasswordField: only
+        // text fields retain the password mark, and switching to a non-text
+        // type (such as checkbox) clears it.
+        if (!isTextField(target)) {
+          if (target[HAS_BEEN_PASSWORD_SYMBOL]) {
+            target[HAS_BEEN_PASSWORD_SYMBOL] = false;
+          }
+        } else if (
+            target.type === 'password' ||
+            mutation.oldValue?.toLowerCase() === 'password') {
+          target[HAS_BEEN_PASSWORD_SYMBOL] = true;
         }
       }
     }
   });
-  passwordTypeObserver.observe(document, {
+  observer.observe(document, {
     attributes: true,
     attributeFilter: ['type'],
+    attributeOldValue: true,
     subtree: true,
   });
 }
@@ -1308,10 +1327,6 @@ function cleanUpFormMutationTracking(): void {
   if (formMutationObserver) {
     formMutationObserver.disconnect();
     formMutationObserver = null;
-  }
-  if (passwordTypeObserver) {
-    passwordTypeObserver.disconnect();
-    passwordTypeObserver = null;
   }
   if (mutationProcessTimeout) {
     clearTimeout(mutationProcessTimeout);
@@ -1357,9 +1372,6 @@ function trackFormMutations(delay: number): void {
   if (isAutofillReportHiddenFormsEnabled()) {
     hiddenFieldsCheckDelay = delay;
   }
-
-  // Track password field mutations.
-  initializePasswordFieldTypeObserver();
 
   // Track form mutations.
   if (isAutofillTrackFormMutationsOptimizationEnabled()) {
