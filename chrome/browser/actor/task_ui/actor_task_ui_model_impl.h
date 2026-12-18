@@ -15,9 +15,11 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
+#include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "components/actor/core/task_id.h"
 
@@ -42,13 +44,20 @@ class ActorTask;
 //
 // Observers get `OnTaskUpdated()` when a task's `TaskView` changes, and on
 // every actor surface change, since a surface that moves into a tab keeps its
-// handle. They must not change task state from it synchronously: the
-// notification comes from inside the `ActorTask` change.
+// handle. They also get `OnTaskUpdated()` when the surface behind a task's
+// `actor_surface_handle` is destroyed. Observers must not change task state or
+// destroy surfaces (including closing tabs) synchronously in `OnTaskUpdated()`.
+// `observers_` forbids re-entrancy, and the call runs inside `ActorTask` or
+// `ActorSurfaceRegistry`.
 //
 // Controls run in a posted task and act on the `ActorTask`. Their result
 // arrives as a task state change, like any other.
-class ActorTaskUiModelImpl : public ActorTaskUiModel {
+class ActorTaskUiModelImpl : public ActorTaskUiModel,
+                             public ActorSurfaceRegistry::Observer {
  public:
+  // Disambiguate from `ActorSurfaceRegistry::Observer`.
+  using Observer = ActorTaskUiModel::Observer;
+
   // `service` must outlive this object.
   explicit ActorTaskUiModelImpl(ActorKeyedService& service);
   ActorTaskUiModelImpl(const ActorTaskUiModelImpl&) = delete;
@@ -76,6 +85,10 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
                                  const std::string& step_progress);
   // Called by `ActorKeyedService` when a task's actor surfaces change.
   void OnTaskActorSurfacesChanged(ActorTask& task);
+
+  // ActorSurfaceRegistry::Observer:
+  void OnActorSurfaceDestroyed(
+      ActorSurfaceHandle actor_surface_handle) override;
 
   // Returns the view of the actor task `task_id`, or null if the model doesn't
   // list it.
@@ -135,6 +148,8 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
   // `ActorKeyedService` has one; `AddTaskSurfacesChangedCallback()` is
   // temporary.
   base::CallbackListSubscription task_actor_surfaces_changed_subscription_;
+  base::ScopedObservation<ActorSurfaceRegistry, ActorSurfaceRegistry::Observer>
+      surface_registry_observation_{this};
 
   base::WeakPtrFactory<ActorTaskUiModelImpl> weak_ptr_factory_{this};
 };

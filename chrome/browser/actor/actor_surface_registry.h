@@ -11,6 +11,8 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/observer_list.h"
+#include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/actor/headless_web_contents_manager.h"
@@ -36,11 +38,28 @@ class ActorSurfaceImpl;
 // chrome/browser/actor/README.md.
 class ActorSurfaceRegistry : public HeadlessWebContentsManager::Observer {
  public:
+  class Observer : public base::CheckedObserver {
+   public:
+    // Called right after the registry removes a tab or headless surface, so
+    // `actor_surface_handle.Get()` is already null. Destroying the registry
+    // does not call this for remaining surfaces, and observers must unregister
+    // before the registry is destroyed.
+    //
+    // For a tab, this callback runs during tab teardown. `GetTabHandle()` still
+    // returns the closing tab's handle until the current posted task finishes.
+    // Check `Get()` for liveness instead, and do not touch the tab.
+    virtual void OnActorSurfaceDestroyed(
+        ActorSurfaceHandle actor_surface_handle) {}
+  };
+
   // `headless_manager` must outlive this registry.
   explicit ActorSurfaceRegistry(HeadlessWebContentsManager* headless_manager);
   ActorSurfaceRegistry(const ActorSurfaceRegistry&) = delete;
   ActorSurfaceRegistry& operator=(const ActorSurfaceRegistry&) = delete;
   ~ActorSurfaceRegistry() override;
+
+  void AddObserver(Observer* observer);
+  void RemoveObserver(Observer* observer);
 
   // Profile-scoped lookups: return null if no matching surface is owned by
   // this profile's registry. Contrast with ActorSurfaceHandle::Get(), which is
@@ -101,6 +120,8 @@ class ActorSurfaceRegistry : public HeadlessWebContentsManager::Observer {
 
   // Surface handle for each tab-backed surface's tab.
   std::map<tabs::TabHandle, ActorSurfaceHandle> tab_to_surface_;
+
+  base::ObserverList<Observer, /*check_empty=*/true> observers_;
 
   base::WeakPtrFactory<ActorSurfaceRegistry> weak_factory_{this};
 };

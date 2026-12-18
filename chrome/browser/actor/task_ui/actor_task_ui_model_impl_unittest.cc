@@ -75,10 +75,14 @@ using UserRequest = ActorTaskUiModel::UserRequest;
 
 class RecordingObserver : public ActorTaskUiModel::Observer {
  public:
-  void OnTaskUpdated(const TaskView& task) override { updated.push_back(task); }
+  void OnTaskUpdated(const TaskView& task) override {
+    updated.push_back(task);
+    updated_surface_alive.push_back(task.actor_surface_handle.Get() != nullptr);
+  }
   void OnTaskRemoved(TaskUiId id) override { removed.push_back(id); }
 
   std::vector<TaskView> updated;
+  std::vector<bool> updated_surface_alive;
   std::vector<TaskUiId> removed;
 };
 
@@ -158,6 +162,15 @@ class ActorTaskUiModelImplTest : public testing::Test {
     ActorTask& task = CreateTask();
     task.SetState(State::kReflecting);
     return task;
+  }
+
+  // Creates a browser actuation task bound to `handle`.
+  ActorTask& CreateTaskWithSurface(ActorSurfaceHandle handle) {
+    ActorTaskOptions options;
+    options.webui_task_options = webui::mojom::TaskOptions::New();
+    options.webui_task_options->actuation_tab_id = handle.raw_value();
+    return CreateTask(TaskSourceInfo::Client::kBrowserActuator,
+                      std::move(options));
   }
 
   // Gives `task` a tab, so that it can be taken over.
@@ -488,6 +501,156 @@ TEST_F(ActorTaskUiModelImplTest, KeepsLastSurfaceAfterTaskEnds) {
 
   service().StopTask(id, ActorTask::StoppedReason::kTaskComplete);
   EXPECT_EQ(TaskViewOf(id).actor_surface_handle, handle);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       NotifiesAfterServiceOwnedHeadlessSurfaceIsDestroyedOnStop) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
+
+  ActorTaskOptions options;
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+  const ActorTask& task =
+      CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options));
+  const TaskId id = task.id();
+  const ActorSurfaceHandle handle = task.GetLastActuatedActorSurface();
+  ASSERT_FALSE(handle.is_null());
+
+  ASSERT_FALSE(observer_.updated.empty());
+  EXPECT_TRUE(observer_.updated_surface_alive.back());
+
+  const size_t count_before = observer_.updated.size();
+  service().StopTask(id, ActorTask::StoppedReason::kTaskComplete);
+
+  ASSERT_GT(observer_.updated.size(), count_before);
+  EXPECT_EQ(observer_.updated.back().actor_task_id, id);
+  EXPECT_EQ(observer_.updated.back().lifecycle, Lifecycle::kSucceeded);
+  EXPECT_EQ(observer_.updated.back().actor_surface_handle, handle);
+  EXPECT_FALSE(observer_.updated_surface_alive.back());
+  EXPECT_EQ(TaskViewOf(id).actor_surface_handle, handle);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       NotifiesAfterCallerOwnedHeadlessSurfaceIsDestroyed) {
+  std::optional<ScopedHeadlessActorSurface> surface =
+      service().CreateHeadlessActorSurface();
+  const ActorSurfaceHandle handle = surface->actor_surface_handle();
+  const TaskId id = CreateTaskWithSurface(handle).id();
+
+  ASSERT_EQ(TaskViewOf(id).actor_surface_handle, handle);
+  ASSERT_NE(handle.Get(), nullptr);
+
+  const size_t count_before = observer_.updated.size();
+  surface.reset();
+
+  ASSERT_GT(observer_.updated.size(), count_before);
+  EXPECT_EQ(observer_.updated.back().actor_task_id, id);
+  EXPECT_EQ(observer_.updated.back().lifecycle, Lifecycle::kCancelled);
+  EXPECT_EQ(observer_.updated.back().actor_surface_handle, handle);
+  EXPECT_FALSE(observer_.updated_surface_alive.back());
+  EXPECT_EQ(TaskViewOf(id).actor_surface_handle, handle);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       NotifiesAfterCallerOwnedHeadlessSurfaceDestroyedPostCompletion) {
+  std::optional<ScopedHeadlessActorSurface> surface =
+      service().CreateHeadlessActorSurface();
+  const ActorSurfaceHandle handle = surface->actor_surface_handle();
+  const TaskId id = CreateTaskWithSurface(handle).id();
+
+  service().StopTask(id, ActorTask::StoppedReason::kTaskComplete);
+  RunPostedTasks();
+  ASSERT_NE(handle.Get(), nullptr);
+  const TaskView before = TaskViewOf(id);
+  ASSERT_EQ(before.lifecycle, Lifecycle::kSucceeded);
+  ASSERT_EQ(before.actor_surface_handle, handle);
+
+  const size_t count_before = observer_.updated.size();
+  surface.reset();
+
+  // The view is unchanged; only the surface behind its handle is gone.
+  ASSERT_EQ(observer_.updated.size(), count_before + 1);
+  EXPECT_EQ(observer_.updated.back(), before);
+  EXPECT_FALSE(observer_.updated_surface_alive.back());
+  EXPECT_EQ(TaskViewOf(id), before);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       DoesNotNotifyUnrelatedOrNullHandleTasksOnHeadlessDestroy) {
+  CreateTask();
+
+  ActorTask& tab_task = CreateRunningTask();
+  AddTab(tab_task);
+
+  std::optional<ScopedHeadlessActorSurface> other_surface =
+      service().CreateHeadlessActorSurface();
+  const ActorSurfaceHandle other_handle = other_surface->actor_surface_handle();
+  CreateTaskWithSurface(other_handle);
+
+  std::optional<ScopedHeadlessActorSurface> surface =
+      service().CreateHeadlessActorSurface();
+  const ActorSurfaceHandle handle = surface->actor_surface_handle();
+  const TaskId matching_id = CreateTaskWithSurface(handle).id();
+  service().StopTask(matching_id, ActorTask::StoppedReason::kTaskComplete);
+  RunPostedTasks();
+  ASSERT_NE(handle.Get(), nullptr);
+  ASSERT_NE(other_handle.Get(), nullptr);
+
+  const size_t update_count_before = observer_.updated.size();
+  surface.reset();
+
+  EXPECT_NE(other_handle.Get(), nullptr);
+  ASSERT_EQ(observer_.updated.size(), update_count_before + 1);
+  EXPECT_EQ(observer_.updated.back().actor_task_id, matching_id);
+  EXPECT_EQ(observer_.updated.back().actor_surface_handle, handle);
+  EXPECT_FALSE(observer_.updated_surface_alive.back());
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       NotifiesAllMatchingTasksWhenSharedHeadlessSurfaceIsDestroyed) {
+  std::optional<ScopedHeadlessActorSurface> surface =
+      service().CreateHeadlessActorSurface();
+  const ActorSurfaceHandle handle = surface->actor_surface_handle();
+
+  const TaskId first_id = CreateTaskWithSurface(handle).id();
+  service().StopTask(first_id, ActorTask::StoppedReason::kTaskComplete);
+  const TaskId second_id = CreateTaskWithSurface(handle).id();
+  service().StopTask(second_id, ActorTask::StoppedReason::kTaskComplete);
+  RunPostedTasks();
+  ASSERT_NE(handle.Get(), nullptr);
+
+  const size_t count_before = observer_.updated.size();
+  surface.reset();
+
+  ASSERT_EQ(observer_.updated.size(), count_before + 2);
+  EXPECT_EQ(observer_.updated[count_before].actor_task_id, first_id);
+  EXPECT_EQ(observer_.updated[count_before].lifecycle, Lifecycle::kSucceeded);
+  EXPECT_EQ(observer_.updated[count_before].actor_surface_handle, handle);
+  EXPECT_FALSE(observer_.updated_surface_alive[count_before]);
+  EXPECT_EQ(observer_.updated[count_before + 1].actor_task_id, second_id);
+  EXPECT_EQ(observer_.updated[count_before + 1].lifecycle,
+            Lifecycle::kSucceeded);
+  EXPECT_EQ(observer_.updated[count_before + 1].actor_surface_handle, handle);
+  EXPECT_FALSE(observer_.updated_surface_alive[count_before + 1]);
+}
+
+TEST_F(ActorTaskUiModelImplTest, NotifiesWhenTabClosesAfterTaskEnds) {
+  ActorTask& task = CreateTask();
+  const TaskId id = task.id();
+  tabs::MockTabInterface& tab = AddTab(task);
+  service().StopTask(id, ActorTask::StoppedReason::kTaskComplete);
+  RunPostedTasks();
+  const TaskView before = TaskViewOf(id);
+  ASSERT_EQ(before.actor_surface_handle,
+            ActorSurfaceHandle::From(tab.GetHandle()));
+
+  const size_t count_before = observer_.updated.size();
+  // `ActorSurfaceTabHelper` calls this when the tab is destroyed.
+  service().GetSurfaceRegistry().OnTabWillBeDestroyed(tab.GetHandle());
+
+  // The view is unchanged; only the tab behind its handle is gone.
+  ASSERT_EQ(observer_.updated.size(), count_before + 1);
+  EXPECT_EQ(observer_.updated.back(), before);
+  EXPECT_FALSE(observer_.updated_surface_alive.back());
 }
 
 TEST_F(ActorTaskUiModelImplTest, KeepsFinishedTaskAfterServiceDropsIt) {

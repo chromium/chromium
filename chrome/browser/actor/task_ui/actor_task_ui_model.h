@@ -155,6 +155,9 @@ class ActorTaskUiModel {
     // The surface the task most recently acted in on this device: a tab, or a
     // headless page that isn't in any tab (`GetTabHandle()` is then null). Kept
     // after the task ends. Null when the task has no surface on this device.
+    // `Get()` is null once the surface is destroyed. After a tab closes,
+    // `GetTabHandle()` still returns its handle until the current posted task
+    // finishes.
     ActorSurfaceHandle actor_surface_handle;
 
     // When the task was requested.
@@ -172,7 +175,10 @@ class ActorTaskUiModel {
   class Observer : public base::CheckedObserver {
    public:
     // Called when the model starts listing `task`, and whenever any field of
-    // `task` changes after that, including a new worklog entry.
+    // `task` changes after that, including a new worklog entry. Even when no
+    // `TaskView` field changes, the model calls `OnTaskUpdated()` when the
+    // surface behind `task.actor_surface_handle` is destroyed, or when the
+    // task's surfaces change before the task ends (except moving out of a tab).
     virtual void OnTaskUpdated(const TaskView& task) {}
     // The model no longer lists the task.
     virtual void OnTaskRemoved(TaskUiId id) {}

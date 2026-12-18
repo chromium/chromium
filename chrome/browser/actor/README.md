@@ -59,7 +59,10 @@ page (a `WebContents` with no tab and no window).
   owns the headless `WebContents`.
 * `ActorSurfaceRegistry` (1 per profile, owned by `ActorKeyedService`) owns
   every `ActorSurface`, tab-backed and headless. Its headless create and
-  destroy methods take a `base::PassKey<ActorKeyedService>`.
+  destroy methods take a `base::PassKey<ActorKeyedService>`. Observers get
+  `OnActorSurfaceDestroyed()` right after a tab or headless surface is removed,
+  but not for surfaces destroyed with the registry in
+  `ActorKeyedService::Shutdown()`.
 * `ActorTask` only tracks the surfaces it acts on, by `ActorSurfaceHandle`. It
   never creates or destroys surfaces.
 
@@ -112,7 +115,8 @@ ScopedHeadlessActorSurface destroyed
  └─► ActorKeyedService::DestroyHeadlessActorSurface()
       ├─► for each task using the surface: ActorTask::OnActorSurfaceWillDetach()
       └─► ActorSurfaceRegistry::DestroyHeadlessActorSurface()
-           └─► HeadlessWebContentsManager::Destroy()
+           ├─► HeadlessWebContentsManager::Destroy()
+           └─► ActorSurfaceRegistry::Observer::OnActorSurfaceDestroyed()
 ```
 
 # Flags

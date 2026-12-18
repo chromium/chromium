@@ -513,15 +513,17 @@ class ActorKeyedService : public KeyedService,
   // ActorUiStateManagerInterface* passed in via CreateTaskImpl instead.
   std::unique_ptr<ui::ActorUiStateManager> actor_ui_state_manager_;
 
-  // Lists the profile's browser actuation tasks for UI surfaces outside the
-  // tab, such as a side panel or notifications. See `GetActorTaskUiModel()`.
-  std::unique_ptr<ActorTaskUiModel> actor_task_ui_model_;
-
   // Declared before `surface_registry_` so the manager outlives the registry
   // that uses it, and before `active_tasks_` so tasks are destroyed before
   // surfaces.
   std::unique_ptr<HeadlessWebContentsManager> headless_web_contents_manager_;
   std::unique_ptr<ActorSurfaceRegistry> surface_registry_;
+
+  // Lists the profile's browser actuation tasks for UI surfaces outside the
+  // tab, such as a side panel or notifications. See `GetActorTaskUiModel()`.
+  // Declared after `surface_registry_` so the model is destroyed before the
+  // registry it observes.
+  std::unique_ptr<ActorTaskUiModel> actor_task_ui_model_;
 
   // For avoiding reentrancy. A temporary set of headless surfaces being
   // destroyed.

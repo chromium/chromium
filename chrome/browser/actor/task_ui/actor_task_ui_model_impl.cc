@@ -235,6 +235,7 @@ ActorTaskUiModelImpl::ActorTaskUiModelImpl(ActorKeyedService& service)
       service_->AddTaskSurfacesChangedCallback(
           base::BindRepeating(&ActorTaskUiModelImpl::OnTaskActorSurfacesChanged,
                               weak_ptr_factory_.GetWeakPtr()));
+  surface_registry_observation_.Observe(&service_->GetSurfaceRegistry());
 }
 
 ActorTaskUiModelImpl::~ActorTaskUiModelImpl() {
@@ -341,6 +342,17 @@ void ActorTaskUiModelImpl::OnTaskActorSurfacesChanged(ActorTask& task) {
   // Notify even if the view looks unchanged: a headless actor surface that
   // moves into a tab keeps its handle, but `GetTabHandle()` changes.
   NotifyTaskUpdated(*task_view);
+}
+
+void ActorTaskUiModelImpl::OnActorSurfaceDestroyed(
+    ActorSurfaceHandle actor_surface_handle) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!actor_surface_handle.is_null());
+  for (const auto& [_, task_view] : tasks_) {
+    if (task_view.actor_surface_handle == actor_surface_handle) {
+      NotifyTaskUpdated(task_view);
+    }
+  }
 }
 
 ActorTaskUiModel::TaskView* ActorTaskUiModelImpl::FindTaskView(TaskId task_id) {

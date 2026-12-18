@@ -6,8 +6,10 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
@@ -35,11 +37,25 @@
 namespace actor {
 namespace {
 
+using ::testing::ElementsAre;
 using ::testing::Return;
 
 base::PassKey<ActorKeyedService> TestPassKey() {
   return ActorKeyedService::GetPassKeyForTesting();
 }
+
+// Records destroyed surfaces and checks each handle is already null.
+class DestroyedSurfaceRecorder : public ActorSurfaceRegistry::Observer {
+ public:
+  // ActorSurfaceRegistry::Observer:
+  void OnActorSurfaceDestroyed(
+      ActorSurfaceHandle actor_surface_handle) override {
+    EXPECT_EQ(actor_surface_handle.Get(), nullptr);
+    destroyed.push_back(actor_surface_handle);
+  }
+
+  std::vector<ActorSurfaceHandle> destroyed;
+};
 
 void ObserveContentWithTitle(ActorTabData& tab_data, const std::string& title) {
   optimization_guide::proto::AnnotatedPageContent content;
@@ -372,6 +388,10 @@ TEST_F(ActorSurfaceRegistryTest,
   ActorSurface* surface = registry_->GetForTab(tab_handle());
   ASSERT_TRUE(surface);
   const ActorSurfaceHandle actor_surface_handle = surface->GetHandle();
+  DestroyedSurfaceRecorder recorder;
+  base::ScopedObservation<ActorSurfaceRegistry, ActorSurfaceRegistry::Observer>
+      observation(&recorder);
+  observation.Observe(registry_.get());
 
   registry_->OnSurfaceWillBeDemoted(actor_surface_handle);
   registry_->OnTabWillBeDestroyed(tab_handle());
@@ -380,6 +400,40 @@ TEST_F(ActorSurfaceRegistryTest,
   EXPECT_FALSE(surface->IsTab());
   EXPECT_EQ(registry_->GetForHeadless(web_contents1_.get()), surface);
   EXPECT_EQ(registry_->size(), 1u);
+  EXPECT_TRUE(recorder.destroyed.empty());
+}
+
+TEST_F(ActorSurfaceRegistryTest, NotifiesObserversWhenTabSurfaceIsDestroyed) {
+  registry_->OnTabCreated(mock_tab1_);
+  ActorSurface* surface = registry_->GetForTab(tab_handle());
+  ASSERT_TRUE(surface);
+  const ActorSurfaceHandle actor_surface_handle = surface->GetHandle();
+  DestroyedSurfaceRecorder recorder;
+  base::ScopedObservation<ActorSurfaceRegistry, ActorSurfaceRegistry::Observer>
+      observation(&recorder);
+  observation.Observe(registry_.get());
+
+  registry_->OnTabWillBeDestroyed(tab_handle());
+  // The tab no longer has a surface, so this is a no-op.
+  registry_->OnTabWillBeDestroyed(tab_handle());
+
+  EXPECT_THAT(recorder.destroyed, ElementsAre(actor_surface_handle));
+}
+
+TEST_F(ActorSurfaceRegistryTest,
+       NotifiesObserversWhenHeadlessSurfaceIsDestroyed) {
+  const ActorSurfaceHandle actor_surface_handle =
+      registry_->CreateHeadlessWebContents(TestPassKey())->GetHandle();
+  DestroyedSurfaceRecorder recorder;
+  base::ScopedObservation<ActorSurfaceRegistry, ActorSurfaceRegistry::Observer>
+      observation(&recorder);
+  observation.Observe(registry_.get());
+
+  registry_->DestroyHeadlessActorSurface(actor_surface_handle, TestPassKey());
+  // Destroying it again is a no-op.
+  registry_->DestroyHeadlessActorSurface(actor_surface_handle, TestPassKey());
+
+  EXPECT_THAT(recorder.destroyed, ElementsAre(actor_surface_handle));
 }
 
 TEST_F(ActorSurfaceRegistryTest, FromTabReturnsTabSurfaceHandle) {

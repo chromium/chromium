@@ -221,11 +221,11 @@ ActorSurfaceHandle ScopedHeadlessActorSurface::ReleaseOwnership(
 
 ActorKeyedService::ActorKeyedService(Profile* profile) : profile_(profile) {
   actor_ui_state_manager_ = std::make_unique<ui::ActorUiStateManager>(*this);
-  actor_task_ui_model_ = std::make_unique<ActorTaskUiModelImpl>(*this);
   headless_web_contents_manager_ =
       std::make_unique<HeadlessWebContentsManager>(profile_);
   surface_registry_ = std::make_unique<ActorSurfaceRegistry>(
       headless_web_contents_manager_.get());
+  actor_task_ui_model_ = std::make_unique<ActorTaskUiModelImpl>(*this);
   profile_observation_.Observe(profile_);
   actor::InitActionBlocklist(profile_);
   if (profile_) {

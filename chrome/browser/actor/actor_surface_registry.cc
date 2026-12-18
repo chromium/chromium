@@ -38,6 +38,14 @@ ActorSurfaceRegistry::ActorSurfaceRegistry(
 
 ActorSurfaceRegistry::~ActorSurfaceRegistry() = default;
 
+void ActorSurfaceRegistry::AddObserver(Observer* observer) {
+  observers_.AddObserver(observer);
+}
+
+void ActorSurfaceRegistry::RemoveObserver(Observer* observer) {
+  observers_.RemoveObserver(observer);
+}
+
 ActorSurface* ActorSurfaceRegistry::Get(
     ActorSurfaceHandle actor_surface_handle) const {
   return GetImpl(actor_surface_handle);
@@ -101,6 +109,7 @@ void ActorSurfaceRegistry::OnTabWillBeDestroyed(tabs::TabHandle tab) {
   const ActorSurfaceHandle actor_surface_handle = it->second;
   tab_to_surface_.erase(it);
   owned_surfaces_.erase(actor_surface_handle);
+  observers_.Notify(&Observer::OnActorSurfaceDestroyed, actor_surface_handle);
 }
 
 ActorSurface* ActorSurfaceRegistry::CreateHeadlessWebContents(
@@ -169,6 +178,7 @@ void ActorSurfaceRegistry::DestroyHeadlessActorSurface(
   // Destroy the surface before its WebContents, so it never outlives it.
   owned_surfaces_.erase(actor_surface_handle);
   headless_manager_->Destroy(contents);
+  observers_.Notify(&Observer::OnActorSurfaceDestroyed, actor_surface_handle);
 }
 
 void ActorSurfaceRegistry::OnHeadlessContentsWillBeDestroyed(
