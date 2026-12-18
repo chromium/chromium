@@ -668,10 +668,6 @@ id<GREYMatcher> ContextMenuCopyButton() {
   return [ChromeMatchersAppInterface contextMenuCopyButton];
 }
 
-id<GREYMatcher> NewTabPageOmnibox() {
-  return [ChromeMatchersAppInterface NTPOmnibox];
-}
-
 id<GREYMatcher> FakeOmnibox() {
   return [ChromeMatchersAppInterface fakeOmnibox];
 }

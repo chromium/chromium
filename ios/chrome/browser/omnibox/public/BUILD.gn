@@ -48,11 +48,6 @@ source_set("features") {
     "omnibox_ui_features.h",
   ]
   public_deps = [ "//base" ]
-  deps = [
-    "//components/omnibox/common",
-    "//ios/chrome/browser/shared/public/features",
-    "//ui/base",
-  ]
 }
 
 # This target can also be used on EG2 tests, so it should only contain constants

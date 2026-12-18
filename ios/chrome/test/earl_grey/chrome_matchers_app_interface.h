@@ -249,9 +249,6 @@
 // Returns matcher for the voice search button on the main Settings screen.
 + (id<GREYMatcher>)voiceSearchButton;
 
-// Returns matcher for defocused omnibox on a new tab.
-+ (id<GREYMatcher>)NTPOmnibox;
-
 // Returns matcher for a fake omnibox on a new tab page.
 + (id<GREYMatcher>)fakeOmnibox;
 

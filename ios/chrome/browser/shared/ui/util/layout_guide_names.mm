@@ -26,7 +26,6 @@ GuideName* const kTabGridPageControlTabGroupsGuide =
 GuideName* const kAutofillFirstSuggestionGuide =
     @"kAutofillFirstSuggestionGuide";
 GuideName* const kLensKeyboardButtonGuide = @"kLensKeyboardButtonGuide";
-GuideName* const kMagicStackGuide = @"kMagicStackGuide";
 GuideName* const kContextualPanelLargeEntrypointGuide =
     @"kContextualPanelLargeEntrypointGuide";
 GuideName* const kNTPAIMButtonGuide = @"kNTPAIMButtonGuide";

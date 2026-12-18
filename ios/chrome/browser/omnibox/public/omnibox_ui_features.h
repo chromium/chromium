@@ -12,9 +12,6 @@
 const base::NotFatalUntil kOmniboxRefactoringNotFatalUntil =
     base::NotFatalUntil::M200;
 
-// Returns whether rich autocompletion is enabled.
-bool IsRichAutocompletionEnabled();
-
 // Kill switch for ZPS suggestions on clobber in the composebox.
 BASE_DECLARE_FEATURE(kOmniboxZPSOnClobber);
 

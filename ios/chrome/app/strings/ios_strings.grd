@@ -1924,9 +1924,6 @@
       <message name="IDS_IOS_COMPOSEBOX_MENU_ATTACHMENTS_SECTION_TITLE" desc="The title or the attachments section in the plus button menu.">
        Add to your search
       </message>
-      <message name="IDS_IOS_COMPOSEBOX_MENU_CURRENT_TAB_ACTION" desc="The contextual menu option for attaching the current tab. [iOS only].">
-        Current tab
-      </message>
       <message name="IDS_IOS_COMPOSEBOX_MENU_REMOVE_TAB" desc="Title of the context menu action to stop sharing a tab in the composebox menu. [iOS only].">
         Remove tab
       </message>
@@ -1950,15 +1947,6 @@
       </message>
       <message name="IDS_IOS_COMPOSEBOX_MENU_TOOLS_SECTION_TITLE" desc="Title for the tools section in the composebox section [iOS only].">
         Tools
-      </message>
-      <message name="IDS_IOS_COMPOSEBOX_MODEL_SELECTOR_OPTION_AUTO" desc="Title for the contextual menu option where the system automatically selects the optimal model per query. [iOS only].">
-        Auto
-      </message>
-      <message name="IDS_IOS_COMPOSEBOX_MODEL_SELECTOR_OPTION_FLASH" desc="Title for the contextual menu option for the flash reasoning model. [iOS only].">
-        Flash
-      </message>
-      <message name="IDS_IOS_COMPOSEBOX_MODEL_SELECTOR_OPTION_THINKING" desc="Title for the contextual menu option for the advanced thinking reasoning model. [iOS only].">
-        Thinking
       </message>
       <message name="IDS_IOS_COMPOSEBOX_MODEL_SELECTOR_TITLE" desc="Title for the contextual menu section for selecting the AI model to us. [iOS only].">
         Gemini <ph name="VERSION_NUMBER">$1<ex>3</ex></ph> models
@@ -5660,9 +5648,6 @@ You can restart anytime.
       </message>
       <message name="IDS_IOS_OMNIBOX_POPUP_APPEND" desc="Label for the accessibility action for the address and search bar autocomplete suggestion. It replaces the text in the search bar by the suggestion. [Read by Text-to-Speech]">
         Refine
-      </message>
-      <message name="IDS_IOS_OMNIBOX_POPUP_SEARCH_WITH_AIM" desc="Label for the accessibility action for the address and search bar autocomplete suggestion. Using this will invoke AI Mode with a query corresponding to the suggestion text. [Read by Text-to-Speech]">
-        Search with AI Mode
       </message>
       <message name="IDS_IOS_OMNIBOX_POPUP_SWITCH_TO_OPEN_TAB" desc="Label for the accessibility action for the address and search bar autocomplete suggestion. Using this will switch to the already opened tab corresponding to the suggestion. [Read by Text-to-Speech]">
         Switch to existing tab
