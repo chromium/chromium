@@ -27,6 +27,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -45,7 +46,6 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
 import org.chromium.chrome.browser.user_education.IphCommand;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
-import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
@@ -66,10 +66,6 @@ import java.util.List;
 @Features.DisableFeatures(ChromeFeatureList.BOOKMARKS_BAR_NTP)
 public class BookmarkBarIphControllerTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
-
-    @Rule
-    public OverrideContextWrapperTestRule mOverrideContextRule =
-            new OverrideContextWrapperTestRule();
 
     @Mock private AppMenuHandler mAppMenuHandler;
     @Mock private BookmarkModel mBookmarkModel;
@@ -507,7 +503,7 @@ public class BookmarkBarIphControllerTest {
 
     @Test
     public void testDoesNotShowIphIfShouldUseProfileUserPrefs() {
-        mOverrideContextRule.setIsDesktop(true);
+        DeviceInfo.setIsDesktopForTesting(true);
         mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, false);
 
         mController.showIph();

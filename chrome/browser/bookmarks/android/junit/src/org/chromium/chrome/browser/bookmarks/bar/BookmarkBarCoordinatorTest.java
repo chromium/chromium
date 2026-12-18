@@ -62,11 +62,11 @@ import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpener;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkOpener;
 import org.chromium.chrome.browser.bookmarks.FakeBookmarkModel;
+import org.chromium.chrome.browser.bookmarks.R;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
@@ -74,7 +74,6 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.CompositorModelChangeProcessor;
 import org.chromium.chrome.browser.layouts.LayoutManager;
@@ -134,7 +133,7 @@ public class BookmarkBarCoordinatorTest {
     @Mock private FullscreenManager mFullscreenManager;
     @Mock private ResourceManager mResourceManager;
     @Mock private DynamicResourceLoader mDynamicResourceLoader;
-    @Mock private BrowserControlsManager mBrowserControlsManager;
+    @Mock private BrowserControlsStateProvider mBrowserControlsStateProvider;
     @Mock private FaviconHelperJni mFaviconHelperJni;
     @Mock private Callback<Void> mHeightChangeCallback;
     @Mock private ImageServiceBridgeJni mImageServiceBridgeJni;
@@ -239,7 +238,7 @@ public class BookmarkBarCoordinatorTest {
                         mLayoutManagerRequestUpdate,
                         mFullscreenManager,
                         mResourceManager,
-                        mBrowserControlsManager,
+                        mBrowserControlsStateProvider,
                         mHeightChangeCallback,
                         mProfileSupplier,
                         viewStub,
@@ -305,7 +304,7 @@ public class BookmarkBarCoordinatorTest {
         final int topControlsHeight = 1;
         when(mTopControlsStacker.getHeightFromLayerToTop(TopControlType.BOOKMARK_BAR))
                 .thenReturn(topControlsHeight);
-        when(mBrowserControlsManager.getTopControlOffset()).thenReturn(topControlOffset);
+        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(topControlOffset);
 
         // Invoke constructor.
         onActivity(this::createCoordinator);
@@ -508,13 +507,13 @@ public class BookmarkBarCoordinatorTest {
     public void testOnTopControlsHeightChanged() {
         // Initialize browser controls manager. Bookmark bar start height is 42.
         int topControlsHeight = 43;
-        when(mBrowserControlsManager.getTopControlsHeight()).thenReturn(topControlsHeight);
+        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(topControlsHeight);
         when(mTopControlsStacker.getHeightFromLayerToTop(TopControlType.BOOKMARK_BAR))
                 .thenReturn(0);
 
         mCoordinator.onTopControlLayerHeightChanged(
-                mBrowserControlsManager.getTopControlsHeight(),
-                mBrowserControlsManager.getTopControlsMinHeight());
+                mBrowserControlsStateProvider.getTopControlsHeight(),
+                mBrowserControlsStateProvider.getTopControlsMinHeight());
 
         assertEquals(
                 "Verify view top margin.",
@@ -522,13 +521,13 @@ public class BookmarkBarCoordinatorTest {
                 ((MarginLayoutParams) mView.getLayoutParams()).topMargin);
 
         topControlsHeight = 53;
-        when(mBrowserControlsManager.getTopControlsHeight()).thenReturn(topControlsHeight);
+        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(topControlsHeight);
         when(mTopControlsStacker.getHeightFromLayerToTop(TopControlType.BOOKMARK_BAR))
                 .thenReturn(10);
 
         mCoordinator.onTopControlLayerHeightChanged(
-                mBrowserControlsManager.getTopControlsHeight(),
-                mBrowserControlsManager.getTopControlsMinHeight());
+                mBrowserControlsStateProvider.getTopControlsHeight(),
+                mBrowserControlsStateProvider.getTopControlsMinHeight());
 
         assertEquals(
                 "Verify view top margin.",
@@ -541,19 +540,19 @@ public class BookmarkBarCoordinatorTest {
     public void testOnTopControlsOffsetChanged() {
         // Initialize browser controls manager.
         final var topControlOffset = new AtomicInteger(-1);
-        when(mBrowserControlsManager.getTopControlOffset())
+        when(mBrowserControlsStateProvider.getTopControlOffset())
                 .thenAnswer(invocation -> topControlOffset.get());
 
         // Simulate top controls offset changed to non-zero value.
-        verify(mBrowserControlsManager).addObserver(mBrowserControlsObserverCaptor.capture());
+        verify(mBrowserControlsStateProvider).addObserver(mBrowserControlsObserverCaptor.capture());
         mBrowserControlsObserverCaptor
                 .getValue()
                 .onControlsOffsetChanged(
-                        mBrowserControlsManager.getTopControlOffset(),
-                        mBrowserControlsManager.getTopControlsMinHeightOffset(),
+                        mBrowserControlsStateProvider.getTopControlOffset(),
+                        mBrowserControlsStateProvider.getTopControlsMinHeightOffset(),
                         /* topControlsMinHeightChanged= */ false,
-                        mBrowserControlsManager.getBottomControlOffset(),
-                        mBrowserControlsManager.getBottomControlsMinHeightOffset(),
+                        mBrowserControlsStateProvider.getBottomControlOffset(),
+                        mBrowserControlsStateProvider.getBottomControlsMinHeightOffset(),
                         /* bottomControlsMinHeightChanged= */ false,
                         /* requestNewFrame= */ false,
                         /* isVisibilityForced= */ false);
@@ -568,11 +567,11 @@ public class BookmarkBarCoordinatorTest {
         mBrowserControlsObserverCaptor
                 .getValue()
                 .onControlsOffsetChanged(
-                        mBrowserControlsManager.getTopControlOffset(),
-                        mBrowserControlsManager.getTopControlsMinHeightOffset(),
+                        mBrowserControlsStateProvider.getTopControlOffset(),
+                        mBrowserControlsStateProvider.getTopControlsMinHeightOffset(),
                         /* topControlsMinHeightChanged= */ false,
-                        mBrowserControlsManager.getBottomControlOffset(),
-                        mBrowserControlsManager.getBottomControlsMinHeightOffset(),
+                        mBrowserControlsStateProvider.getBottomControlOffset(),
+                        mBrowserControlsStateProvider.getBottomControlsMinHeightOffset(),
                         /* bottomControlsMinHeightChanged= */ false,
                         /* requestNewFrame= */ false,
                         /* isVisibilityForced= */ false);
@@ -652,7 +651,7 @@ public class BookmarkBarCoordinatorTest {
 
     @Test
     public void testOffsetTags_ControlsAtTop() {
-        doReturn(ControlsPosition.TOP).when(mBrowserControlsManager).getControlsPosition();
+        doReturn(ControlsPosition.TOP).when(mBrowserControlsStateProvider).getControlsPosition();
         mCoordinator.updateOffsetTag(new BrowserControlsOffsetTagsInfo());
         assertNotNull(
                 mCoordinator
@@ -668,7 +667,7 @@ public class BookmarkBarCoordinatorTest {
 
     @Test
     public void testOffsetTags_ControlsAtBottom() {
-        doReturn(ControlsPosition.BOTTOM).when(mBrowserControlsManager).getControlsPosition();
+        doReturn(ControlsPosition.BOTTOM).when(mBrowserControlsStateProvider).getControlsPosition();
         mCoordinator.updateOffsetTag(new BrowserControlsOffsetTagsInfo());
         assertNull(
                 mCoordinator

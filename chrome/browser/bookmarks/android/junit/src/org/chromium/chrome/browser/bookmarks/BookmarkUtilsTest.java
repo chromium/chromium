@@ -60,7 +60,6 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs.BookmarkRowDisplayPref;
 import org.chromium.chrome.browser.commerce.PriceTrackingUtils;
 import org.chromium.chrome.browser.commerce.PriceTrackingUtilsJni;
@@ -1442,11 +1441,7 @@ public class BookmarkUtilsTest {
                 Shadows.shadowOf(RuntimeEnvironment.getApplication()).getLatestPopupWindow();
         assertNotNull(popup);
         assertTrue(popup.isShowing());
-        // popup_title lives in this module's R, which is shadowed by the org.chromium.chrome.R
-        // import.
-        TextView header =
-                popup.getContentView()
-                        .findViewById(org.chromium.chrome.browser.bookmarks.R.id.popup_title);
+        TextView header = popup.getContentView().findViewById(R.id.popup_title);
         assertEquals(mActivity.getString(headerResId), header.getText());
     }
 

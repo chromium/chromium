@@ -21,7 +21,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.R;
 
 /** Unit tests for {@link BookmarkTextInputLayout}. */
 @RunWith(BaseRobolectricTestRunner.class)

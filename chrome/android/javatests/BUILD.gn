@@ -2236,6 +2236,7 @@ android_library(
   deps = [
     ":chrome_test_java_helper",
     "//chrome/browser/bookmarks/android:javatests",
+    "//chrome/browser/bookmarks/android:test_support_java",
   ]
 }
 

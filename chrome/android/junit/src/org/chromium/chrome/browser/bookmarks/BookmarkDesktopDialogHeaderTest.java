@@ -28,7 +28,6 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.R;
 
 /**
  * Layout and touch-target tests for desktop bookmark dialog headers in {@code

@@ -37,6 +37,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -50,7 +51,6 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ConfigurationChangedObserver;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
 import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
 import org.chromium.components.prefs.PrefService;
@@ -66,10 +66,6 @@ import java.util.Set;
 public class BookmarkBarVisibilityProviderTest {
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
-
-    @Rule
-    public OverrideContextWrapperTestRule mOverrideContextRule =
-            new OverrideContextWrapperTestRule();
 
     @Mock private ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     @Mock private Configuration mConfig;
@@ -96,7 +92,7 @@ public class BookmarkBarVisibilityProviderTest {
         mItemMaxWidth =
                 mActivity.getResources().getDimensionPixelSize(R.dimen.bookmark_bar_item_max_width);
         mProfileSupplier.set(mProfile);
-        mOverrideContextRule.setIsDesktop(true);
+        DeviceInfo.setIsDesktopForTesting(true);
 
         // Set up mocks.
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
@@ -367,7 +363,7 @@ public class BookmarkBarVisibilityProviderTest {
     @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_NTP)
     public void testPrefChange_TriState_Tablet() {
         // Set up tablet context.
-        mOverrideContextRule.setIsDesktop(false);
+        DeviceInfo.setIsDesktopForTesting(false);
         ContextUtils.getAppSharedPreferences().edit().clear().apply();
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
 
