@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "sandbox/win/src/crosscall_server.h"
 #include "sandbox/win/src/interception.h"
 #include "sandbox/win/src/ipc_tags.h"
@@ -50,7 +51,7 @@ class TopLevelDispatcher : public Dispatcher {
   std::unique_ptr<Dispatcher> handle_dispatcher_;
   std::unique_ptr<Dispatcher> process_mitigations_win32k_dispatcher_;
   std::unique_ptr<Dispatcher> signed_dispatcher_;
-  base::flat_map<IpcTag, Dispatcher*> ipc_targets_;
+  base::flat_map<IpcTag, raw_ptr<Dispatcher>> ipc_targets_;
 };
 
 }  // namespace sandbox
