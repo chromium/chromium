@@ -45,8 +45,6 @@ DriveFileDownloadID TestDriveFileDownloader::DownloadFile(
     NSURL* file_url,
     DriveFileDownloadProgressCallback progress_callback,
     DriveFileDownloadCompletionCallback completion_callback) {
-  // TODO(crbug.com/344812969): Report progress.
-  // Then report result.
   const auto completion_quit_closure = base::BindRepeating(
       &TestDriveFileDownloader::RunDownloadFileCompletionQuitClosure,
       callbacks_weak_ptr_factory_.GetWeakPtr());
