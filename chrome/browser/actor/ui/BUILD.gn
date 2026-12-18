@@ -252,7 +252,10 @@ if (!skip_android_unmigrated_actor_files) {
     testonly = true
 
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "handoff_button_controller_interactive_uitest.cc" ]
+    sources = [
+      "handoff_button_controller_interactive_uitest.cc",
+      "unload_controller_glic_interactive_uitest.cc",
+    ]
 
     deps = [
       ":actor_ui_interactive_base",
@@ -266,6 +269,7 @@ if (!skip_android_unmigrated_actor_files) {
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/browser_web_contents_delegate",
       "//chrome/browser/ui/side_panel:side_panel_views_dependent",
       "//chrome/browser/ui/views/frame:multi_contents_view",
       "//chrome/common",
