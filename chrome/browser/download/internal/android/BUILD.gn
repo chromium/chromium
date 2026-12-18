@@ -353,6 +353,7 @@ robolectric_library("junit") {
     "//components/feature_engagement:feature_engagement_java",
     "//components/offline_items_collection/core:core_java",
     "//components/url_formatter/android:url_formatter_java",
+    "//third_party/android_deps:guava_java",
     "//third_party/androidx:androidx_activity_activity_java",
     "//third_party/androidx:androidx_core_core_java",
     "//third_party/androidx:androidx_test_core_java",
