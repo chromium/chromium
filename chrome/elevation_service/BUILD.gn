@@ -61,6 +61,7 @@ source_set("lib") {
   deps = [
     "//base/version_info",
     "//chrome/common:non_code_constants",
+    "//chrome/common/win:launch_switches",
     "//chrome/install_static:install_static_util",
     "//chrome/installer/util:constants",
     "//chrome/installer/util:isolation_support",

@@ -87,6 +87,14 @@ class ChromeBrowserMainPartsWin : public ChromeBrowserMainParts {
   static base::CommandLine GetRestartCommandLine(
       const base::CommandLine& command_line);
 
+  // Returns a filtered copy of `command_line` received over ProcessSingleton
+  // rendezvous, retaining only switches in `chrome::kAllowedRendezvousSwitches`
+  // (plus `switches::kSourceSingleArgument` for ShellExecute
+  // `--single-argument` launches) and preserving positional arguments behind
+  // `--`.
+  static base::CommandLine FilterRendezvousCommandLine(
+      const base::CommandLine& command_line);
+
  private:
   void OnModuleEvent(const ModuleWatcher::ModuleEvent& event);
   void SetupModuleDatabase(std::unique_ptr<ModuleWatcher>* module_watcher);

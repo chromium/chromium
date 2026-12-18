@@ -9,9 +9,17 @@
 #include <string>
 #include <utility>
 
+#include "base/command_line.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/strings/strcat.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "base/win/current_module.h"
 #include "base/win/pe_image.h"
@@ -20,14 +28,23 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_main.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/startup/launch_mode_recorder.h"
+#include "chrome/common/chrome_paths_internal.h"
+#include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/browser_child_process_host_iterator.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 
 namespace {
 
@@ -333,4 +350,128 @@ IN_PROC_BROWSER_TEST_P(EagerlyResolveCoreDllsImportsTest,
     // to thunks. This ensures that the enabled case doesn't pass vacuously.
     EXPECT_GT(total_unpatched_thunk_count, 0);
   }
+}
+
+class RendezvousFilterBrowserTest : public InProcessBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    chrome::SetUsingDefaultUserDataDirectoryForTesting(true);
+  }
+
+  void TearDownOnMainThread() override {
+    chrome::SetUsingDefaultUserDataDirectoryForTesting(std::nullopt);
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(RendezvousFilterBrowserTest,
+                       DisallowedSwitchBlockedAllowedKept) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath hist_path = temp_dir.GetPath().Append(L"hist.json");
+
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  command_line.AppendSwitch(switches::kIncognito);
+  command_line.AppendSwitchPath(switches::kDumpBrowserHistograms, hist_path);
+
+  ASSERT_TRUE(ChromeBrowserMainParts::ProcessSingletonNotificationForTesting(
+      command_line));
+  BrowserWindowInterface* const incognito_browser =
+      ui_test_utils::WaitForBrowserToOpen();
+  ASSERT_TRUE(incognito_browser);
+  EXPECT_TRUE(incognito_browser->GetProfile()->IsIncognitoProfile());
+
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  EXPECT_FALSE(base::PathExists(hist_path));
+}
+
+IN_PROC_BROWSER_TEST_F(RendezvousFilterBrowserTest,
+                       SingleArgumentPreservesUrlAndLaunchMode) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath hist_path = temp_dir.GetPath().Append(L"hist.json");
+
+  // Flush startup tasks before creating HistogramTester so only the rendezvous
+  // launch is recorded.
+  content::RunAllTasksUntilIdle();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  content::RunAllTasksUntilIdle();
+
+  base::HistogramTester histogram_tester;
+  const GURL base_url = embedded_test_server()->GetURL("/title1.html");
+  const std::wstring raw_url =
+      base::StrCat({base::UTF8ToWide(base_url.spec()),
+                    L"?q=a b --dump-browser-histograms=", hist_path.value()});
+  const base::CommandLine command_line = base::CommandLine::FromString(
+      base::StrCat({L"chrome.exe --single-argument ", raw_url}));
+
+  ui_test_utils::AllBrowserTabAddedWaiter tab_waiter;
+  ASSERT_TRUE(ChromeBrowserMainParts::ProcessSingletonNotificationForTesting(
+      command_line));
+  content::WebContents* const tab = tab_waiter.Wait();
+  ASSERT_TRUE(tab);
+  EXPECT_TRUE(content::WaitForLoadStop(tab));
+
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_EQ(tab->GetLastCommittedURL(), GURL(base::WideToUTF8(raw_url)));
+  EXPECT_FALSE(base::PathExists(hist_path));
+  histogram_tester.ExpectUniqueSample("Launch.Mode2",
+                                      LaunchMode::kProtocolHandler, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(RendezvousFilterBrowserTest,
+                       NonDefaultUserDataDirSkipsFiltering) {
+  // Revert the test override so the real temporary `--user-data-dir` from
+  // `InProcessBrowserTest` is checked.
+  chrome::SetUsingDefaultUserDataDirectoryForTesting(std::nullopt);
+  ASSERT_FALSE(chrome::IsUsingDefaultOrEnforcedDataDirectory().value_or(true));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath hist_path = temp_dir.GetPath().Append(L"hist.json");
+
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  command_line.AppendSwitchPath(switches::kDumpBrowserHistograms, hist_path);
+
+  ASSERT_TRUE(ChromeBrowserMainParts::ProcessSingletonNotificationForTesting(
+      command_line));
+  content::RunAllTasksUntilIdle();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  EXPECT_TRUE(base::PathExists(hist_path));
+}
+
+class RendezvousFilterDisabledBrowserTest : public RendezvousFilterBrowserTest {
+ public:
+  RendezvousFilterDisabledBrowserTest() {
+    feature_list_.InitFromCommandLine("", "FilterRendezvousCommandLine");
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(RendezvousFilterDisabledBrowserTest,
+                       KillswitchAllowsDisallowedSwitch) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath hist_path = temp_dir.GetPath().Append(L"hist.json");
+
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  command_line.AppendSwitchPath(switches::kDumpBrowserHistograms, hist_path);
+
+  ASSERT_TRUE(ChromeBrowserMainParts::ProcessSingletonNotificationForTesting(
+      command_line));
+  content::RunAllTasksUntilIdle();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  EXPECT_TRUE(base::PathExists(hist_path));
 }

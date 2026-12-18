@@ -1,0 +1,5 @@
+# Changes to allowed Windows launch/rendezvous switches cross a trust boundary
+# and require security review to avoid exposing dangerous capabilities to
+# untrusted local processes.
+per-file launch_switches.h=set noparent
+per-file launch_switches.h=file://ipc/SECURITY_OWNERS

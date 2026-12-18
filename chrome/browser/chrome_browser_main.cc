@@ -260,6 +260,7 @@
 #include "chrome/browser/win/browser_util.h"
 #include "chrome/browser/win/chrome_select_file_dialog_factory.h"
 #include "chrome/browser/win/parental_controls.h"
+#include "chrome/common/chrome_paths_internal.h"
 #include "ui/base/pointer/touch_ui_controller.h"
 
 #if BUILDFLAG(USE_BROWSER_SPELLCHECKER)
@@ -553,6 +554,12 @@ OSStatus KeychainCallback(SecKeychainEvent keychain_event,
 #endif
 
 #if BUILDFLAG(ENABLE_PROCESS_SINGLETON)
+#if BUILDFLAG(IS_WIN)
+// Killswitch to disable filtering command-line switches received over
+// ProcessSingleton rendezvous on Windows.
+BASE_FEATURE(kFilterRendezvousCommandLine, base::FEATURE_ENABLED_BY_DEFAULT);
+#endif
+
 void ProcessSingletonNotificationCallbackImpl(
     base::CommandLine command_line,
     const base::FilePath& current_directory) {
@@ -569,6 +576,12 @@ void ProcessSingletonNotificationCallbackImpl(
   // the user to close running Chrome instances.
   if (command_line.HasSwitch(switches::kUninstall)) {
     return;
+  }
+
+  if (base::FeatureList::IsEnabled(kFilterRendezvousCommandLine) &&
+      chrome::IsUsingDefaultOrEnforcedDataDirectory().value_or(true)) {
+    command_line =
+        ChromeBrowserMainPartsWin::FilterRendezvousCommandLine(command_line);
   }
 #endif
 

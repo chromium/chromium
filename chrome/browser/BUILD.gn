@@ -1786,6 +1786,7 @@ source_set("core") {
       "//chrome/chrome_elf:third_party_shared_defines",
       "//chrome/common:version_header",
       "//chrome/common/win:core_dlls",
+      "//chrome/common/win:launch_switches",
       "//chrome/credential_provider/common:common_constants",
       "//chrome/elevation_service:public_headers",
       "//chrome/install_static:install_static_util",
@@ -5187,6 +5188,7 @@ source_set("core_unit_tests") {
       "//chrome/browser/web_applications",
       "//chrome/browser/win:chrome_process_finder",
       "//chrome/chrome_elf:nt_registry",
+      "//chrome/common/win:launch_switches",
       "//chrome/install_static:install_static_util",
       "//chrome/installer/util:with_no_strings",
       "//components/app_launch_prefetch",
@@ -5432,6 +5434,7 @@ if (!is_android) {
       ]
       deps += [
         ":font_prewarmer_tab_helper",
+        "//chrome/browser/ui/startup",
         "//components/search_engines:test_support",
       ]
     }

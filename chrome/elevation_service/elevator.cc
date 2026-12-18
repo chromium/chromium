@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <userenv.h>
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,7 @@
 #include "base/win/windows_handle_util.h"
 #include "build/branding_buildflags.h"
 #include "chrome/common/chrome_switches.h"
+#include "chrome/common/win/launch_switches.h"
 #include "chrome/elevation_service/caller_validation.h"
 #include "chrome/elevation_service/elevated_recovery_impl.h"
 #include "chrome/install_static/install_util.h"
@@ -412,54 +414,6 @@ std::wstring Elevator::GenerateIsolatedCommandLine(
     const base::CommandLine& untrusted_command_line) {
   base::CommandLine trusted_command_line(program_path);
 
-  const char* const kAllowedSwitches[] = {
-      // Allow selection of profile.
-      ::switches::kProfileDirectory,
-      // Restarting browser.
-      ::switches::kRestart,
-      // Guest and incognito.
-      ::switches::kGuest,
-      ::switches::kIncognito,
-      // Restore last session.
-      ::switches::kRestoreLastSession,
-      // Window control.
-      ::switches::kNoStartupWindow,
-      ::switches::kOpenInNewWindow,
-      // For rendez-vous metrics.
-      ::switches::kSourceShortcut,
-      ::switches::kSourceShortcutLocation,
-      ::switches::kSourceAppId,
-      // Switches for launching apps and PWAs.
-      ::switches::kAppId,
-      ::switches::kApp,
-      ::switches::kPwaLauncherVersion,
-      ::switches::kAppRunOnOsLoginMode,
-      ::switches::kOmniboxEverywhere,
-      // Jumplist action.
-      ::switches::kWinJumplistAction,
-      // Do not de-elevate.
-      ::switches::kDoNotDeElevateOnLaunch,
-      // For notifications from the action center.
-      ::switches::kNotificationLaunchId,
-      ::switches::kNotificationInlineReply,
-      // Launch methods.
-      ::switches::kFromBrowserSwitcher,
-      ::switches::kFromInstaller,
-      // Icon related.
-      ::switches::kShowIcons,
-      ::switches::kHideIcons,
-      // Startup related.
-      ::switches::kStartupForegroundLaunch,
-      ::switches::kIsolatedStubStartQpcUs,
-      // Uninstall related.
-      ::switches::kUninstall,
-      ::switches::kUninstallAppId,
-      // Logging.
-      ::switches::kEnableLogging,
-      ::switches::kLoggingLevel,
-      ::switches::kLogFile,
-  };
-
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kAllowUntrustedSwitchesForTesting)) {
     for (const auto& untrusted_switch : untrusted_command_line.GetSwitches()) {
@@ -467,8 +421,24 @@ std::wstring Elevator::GenerateIsolatedCommandLine(
                                               untrusted_switch.second);
     }
   } else {
+    // Content logging switches live in `content_switches.h` (defined as
+    // `CONTENT_EXPORT extern const char[]` and linked into elevation_service
+    // via `//content/public/common:static_switches`). They cannot live in the
+    // shared `chrome/common/win/launch_switches.h` header because
+    // `static_switches` cannot be linked alongside `//content` in component
+    // builds (and `dllimport` symbols are not valid in `constexpr` arrays).
+    static constexpr auto kAllowedContentLoggingSwitches =
+        std::to_array<const char*>({
+            ::switches::kEnableLogging,
+            ::switches::kLoggingLevel,
+            ::switches::kLogFile,
+        });
     trusted_command_line.CopySwitchesFrom(untrusted_command_line,
-                                          kAllowedSwitches);
+                                          chrome::kAllowedRendezvousSwitches);
+    trusted_command_line.CopySwitchesFrom(untrusted_command_line,
+                                          chrome::kAllowedColdStartSwitches);
+    trusted_command_line.CopySwitchesFrom(untrusted_command_line,
+                                          kAllowedContentLoggingSwitches);
   }
 
   trusted_command_line.AppendSwitch(::switches::kIsolated);
@@ -482,13 +452,14 @@ std::wstring Elevator::GenerateIsolatedCommandLine(
     trusted_command_line.AppendSwitch(::switches::kSourceSingleArgument);
   }
 
-  if (!untrusted_command_line.GetArgs().empty()) {
+  const base::CommandLine::StringVector args = untrusted_command_line.GetArgs();
+  if (!args.empty()) {
     // Additional arguments can come after a `--` to distinguish them from
     // switches. The base::CommandLine argument parser already handles this
     // internally, so ensure this behavior is matched when constructing the
     // command line for the isolated process.
     trusted_command_line.AppendArgNative(L"--");
-    for (const auto& arg : untrusted_command_line.GetArgs()) {
+    for (const auto& arg : args) {
       trusted_command_line.AppendArgNative(arg);
     }
   }

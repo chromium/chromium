@@ -9,6 +9,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/about_flags.h"
 #include "chrome/common/chrome_switches.h"
+#include "chrome/common/win/launch_switches.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/webui/flags/feature_entry_macros.h"
@@ -113,4 +114,163 @@ TEST(ChromeBrowserMainWinTest, RegisterRestart) {
       L"chrome.exe --enable-features=Exp2 --enable-foo -- "
       L"http://www.chromium.org");
   ChromeBrowserMainPartsWin::RegisterApplicationRestart(command_line);
+}
+
+TEST(ChromeBrowserMainWinTest, FilterRendezvousCommandLine_AllowedSwitches) {
+  base::CommandLine input(base::FilePath(L"chrome.exe"));
+  for (const char* switch_name : chrome::kAllowedRendezvousSwitches) {
+    input.AppendSwitchASCII(switch_name, "test-value");
+  }
+
+  const base::CommandLine filtered =
+      ChromeBrowserMainPartsWin::FilterRendezvousCommandLine(input);
+
+  EXPECT_EQ(filtered.GetProgram(), base::FilePath(L"chrome.exe"));
+  for (const char* switch_name : chrome::kAllowedRendezvousSwitches) {
+    EXPECT_TRUE(filtered.HasSwitch(switch_name)) << switch_name;
+    EXPECT_EQ(filtered.GetSwitchValueASCII(switch_name), "test-value")
+        << switch_name;
+  }
+  EXPECT_FALSE(filtered.HasSwitch(switches::kSourceSingleArgument));
+  EXPECT_TRUE(filtered.GetArgs().empty());
+}
+
+TEST(ChromeBrowserMainWinTest,
+     FilterRendezvousCommandLine_DropsDisallowedAndColdStartSwitches) {
+  base::CommandLine input(base::FilePath(L"chrome.exe"));
+  input.AppendSwitchASCII(switches::kProfileDirectory, "Profile 1");
+  input.AppendSwitchASCII(switches::kAppId, "abcdef");
+  input.AppendSwitchASCII(switches::kAppLaunchUrlForShortcutsMenuItem,
+                          "https://app.example.com/action");
+  input.AppendSwitch(switches::kIgnoreProfileDirectoryIfNotExists);
+
+  // Cold-start-only switches must be stripped on rendezvous.
+  for (const char* switch_name : chrome::kAllowedColdStartSwitches) {
+    input.AppendSwitchASCII(switch_name, "cold-start-value");
+  }
+
+  // Disallowed / security-sensitive switches must be stripped.
+  input.AppendSwitchASCII("load-apps", "C:\\evil\\app");
+  input.AppendSwitchASCII("load-and-launch-app", "C:\\evil\\app");
+  input.AppendSwitchASCII(switches::kDumpBrowserHistograms, "C:\\out.json");
+  input.AppendSwitchASCII(switches::kListApps, "C:\\apps.json");
+  input.AppendSwitchASCII(switches::kFocusResultFile, "C:\\focus.json");
+  input.AppendSwitchASCII(switches::kUserDataDir, "C:\\evil\\profile");
+  input.AppendSwitchASCII("remote-debugging-port", "9222");
+  input.AppendSwitchASCII("log-file", "C:\\evil.log");
+  input.AppendSwitch("enable-logging");
+  input.AppendSwitch(switches::kIsolated);
+
+  const base::CommandLine filtered =
+      ChromeBrowserMainPartsWin::FilterRendezvousCommandLine(input);
+
+  EXPECT_EQ(filtered.GetSwitchValueASCII(switches::kProfileDirectory),
+            "Profile 1");
+  EXPECT_EQ(filtered.GetSwitchValueASCII(switches::kAppId), "abcdef");
+  EXPECT_EQ(
+      filtered.GetSwitchValueASCII(switches::kAppLaunchUrlForShortcutsMenuItem),
+      "https://app.example.com/action");
+  EXPECT_TRUE(filtered.HasSwitch(switches::kIgnoreProfileDirectoryIfNotExists));
+
+  for (const char* switch_name : chrome::kAllowedColdStartSwitches) {
+    EXPECT_FALSE(filtered.HasSwitch(switch_name)) << switch_name;
+  }
+
+  EXPECT_FALSE(filtered.HasSwitch("load-apps"));
+  EXPECT_FALSE(filtered.HasSwitch("load-and-launch-app"));
+  EXPECT_FALSE(filtered.HasSwitch(switches::kDumpBrowserHistograms));
+  EXPECT_FALSE(filtered.HasSwitch(switches::kListApps));
+  EXPECT_FALSE(filtered.HasSwitch(switches::kFocusResultFile));
+  EXPECT_FALSE(filtered.HasSwitch(switches::kUserDataDir));
+  EXPECT_FALSE(filtered.HasSwitch("remote-debugging-port"));
+  EXPECT_FALSE(filtered.HasSwitch("log-file"));
+  EXPECT_FALSE(filtered.HasSwitch("enable-logging"));
+  EXPECT_FALSE(filtered.HasSwitch(switches::kIsolated));
+}
+
+TEST(ChromeBrowserMainWinTest,
+     FilterRendezvousCommandLine_SingleArgumentShellLaunch) {
+  // Simulates a ShellExecute launch arriving over fast-notify with spaces,
+  // quotes, and smuggled switches both before and after `--single-argument`.
+  const base::CommandLine input = base::CommandLine::FromString(
+      L"chrome.exe --profile-directory=\"Profile 1\" "
+      L"--load-apps=C:\\evil\\app "
+      L"--single-argument https://example.com/oauth?scope=a b \"quoted\" "
+      L"--load-apps=C:\\smuggled --user-data-dir=C:\\evil");
+  ASSERT_TRUE(input.HasSingleArgumentSwitch());
+
+  const base::CommandLine filtered =
+      ChromeBrowserMainPartsWin::FilterRendezvousCommandLine(input);
+
+  EXPECT_EQ(filtered.GetSwitchValueASCII(switches::kProfileDirectory),
+            "Profile 1");
+  EXPECT_TRUE(filtered.HasSwitch(switches::kSourceSingleArgument));
+  EXPECT_FALSE(filtered.HasSingleArgumentSwitch());
+  EXPECT_FALSE(filtered.HasSwitch("load-apps"));
+  EXPECT_FALSE(filtered.HasSwitch(switches::kUserDataDir));
+
+  const base::CommandLine::StringVector expected_args = {
+      L"https://example.com/oauth?scope=a b \"quoted\" "
+      L"--load-apps=C:\\smuggled --user-data-dir=C:\\evil"};
+  EXPECT_EQ(filtered.GetArgs(), expected_args);
+
+  // Re-parsing the filtered command line must not interpret anything inside
+  // the single argument as a switch.
+  const base::CommandLine reparsed =
+      base::CommandLine::FromString(filtered.GetCommandLineString());
+  EXPECT_FALSE(reparsed.HasSwitch("load-apps"));
+  EXPECT_FALSE(reparsed.HasSwitch(switches::kUserDataDir));
+  EXPECT_TRUE(reparsed.HasSwitch(switches::kSourceSingleArgument));
+  EXPECT_EQ(reparsed.GetArgs(), expected_args);
+}
+
+TEST(ChromeBrowserMainWinTest,
+     FilterRendezvousCommandLine_ForwardedSourceSingleArgument) {
+  // Simulates a command line forwarded from a second process whose cold-start
+  // command-line builder already converted `--single-argument` into
+  // `--source-single-argument` and placed the arg after `--`.
+  const base::CommandLine input = base::CommandLine::FromString(
+      L"chrome.exe --isolated --source-single-argument "
+      L"--profile-directory=\"Profile 2\" -- \"https://example.com/a b\"");
+  ASSERT_FALSE(input.HasSingleArgumentSwitch());
+  ASSERT_TRUE(input.HasSwitch(switches::kSourceSingleArgument));
+
+  const base::CommandLine filtered =
+      ChromeBrowserMainPartsWin::FilterRendezvousCommandLine(input);
+
+  EXPECT_FALSE(filtered.HasSwitch(switches::kIsolated));
+  EXPECT_TRUE(filtered.HasSwitch(switches::kSourceSingleArgument));
+  EXPECT_EQ(filtered.GetSwitchValueASCII(switches::kProfileDirectory),
+            "Profile 2");
+  const base::CommandLine::StringVector expected_args = {
+      L"https://example.com/a b"};
+  EXPECT_EQ(filtered.GetArgs(), expected_args);
+}
+
+TEST(ChromeBrowserMainWinTest,
+     FilterRendezvousCommandLine_PositionalArgsBehindSwitchTerminator) {
+  const base::CommandLine input = base::CommandLine::FromString(
+      L"chrome.exe --load-apps=C:\\evil arg1 \"arg 2\" "
+      L"-- --load-apps=C:\\smuggled /load-apps=C:\\smuggled2 --");
+
+  const base::CommandLine filtered =
+      ChromeBrowserMainPartsWin::FilterRendezvousCommandLine(input);
+
+  EXPECT_FALSE(filtered.HasSwitch("load-apps"));
+  const base::CommandLine::StringVector expected_args = {
+      L"arg1", L"arg 2", L"--load-apps=C:\\smuggled",
+      L"/load-apps=C:\\smuggled2", L"--"};
+  EXPECT_EQ(filtered.GetArgs(), expected_args);
+
+  // Verify neither `AppendArguments()` nor string re-parsing can turn the
+  // switch-like positional args into switches.
+  base::CommandLine appended(base::FilePath(L"chrome.exe"));
+  appended.AppendArguments(filtered, /*include_program=*/false);
+  EXPECT_FALSE(appended.HasSwitch("load-apps"));
+  EXPECT_EQ(appended.GetArgs(), expected_args);
+
+  const base::CommandLine reparsed =
+      base::CommandLine::FromString(filtered.GetCommandLineString());
+  EXPECT_FALSE(reparsed.HasSwitch("load-apps"));
+  EXPECT_EQ(reparsed.GetArgs(), expected_args);
 }

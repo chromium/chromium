@@ -66,6 +66,11 @@ source_set("core_dlls") {
   public_deps = [ "//base" ]
 }
 
+source_set("launch_switches") {
+  public = [ "launch_switches.h" ]
+  public_deps = [ "//chrome/common:non_code_constants" ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
