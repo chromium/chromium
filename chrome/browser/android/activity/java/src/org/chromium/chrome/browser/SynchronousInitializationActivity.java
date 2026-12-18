@@ -21,7 +21,9 @@ import org.chromium.chrome.browser.activity.SynchronousStartupDelegate;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.profiles.ProfileTokenProvider;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.profiles.proto.ProfileTokenProtos.ProfileToken;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
 
@@ -34,8 +36,10 @@ import org.chromium.ui.base.IntentRequestTracker;
  * kin.
  */
 @NullMarked
-public abstract class SynchronousInitializationActivity extends ChromeBaseAppCompatActivity {
+public abstract class SynchronousInitializationActivity extends ChromeBaseAppCompatActivity
+        implements ProfileTokenProvider {
     private final OneshotSupplierImpl<Profile> mProfileSupplier = new OneshotSupplierImpl<>();
+    private @Nullable ProfileToken mProfileToken;
     private ActivityWindowAndroid mWindowAndroid;
 
     @Initializer
@@ -117,25 +121,41 @@ public abstract class SynchronousInitializationActivity extends ChromeBaseAppCom
     private void initProfile() {
         assert ProfileManager.isInitialized();
         if (ProfileTokenUtils.hasProfileToken(getIntent())) {
+            ProfileToken parsed =
+                    ProfileTokenUtils.parseProfileToken(
+                            ProfileTokenUtils.getProfileToken(getIntent()));
+            if (parsed != null) {
+                mProfileToken =
+                        ProfileToken.newBuilder().setRelativePath(parsed.getRelativePath()).build();
+            }
             ProfileTokenUtils.retrieveProfileFromIntent(
                     getIntent(),
                     (profile) -> {
+                        if (isDestroyed()) return;
                         if (profile == null) {
                             finish();
                             return;
                         }
+                        mProfileToken = ProfileTokenProvider.fromProfile(profile);
                         mProfileSupplier.set(profile);
                     });
         } else {
             // TODO(crbug.com/40254448): Remove this fallback path once all activities are started
             // with a Profile reference passed in. Instead of using the last used profile, these
             // should call finish() instead.
-            mProfileSupplier.set(ProfileManager.getLastUsedRegularProfile());
+            Profile profile = ProfileManager.getLastUsedRegularProfile();
+            mProfileToken = ProfileTokenProvider.fromProfile(profile);
+            mProfileSupplier.set(profile);
         }
     }
 
     /** Return the {@link ProfileProvider} for this Activity. */
     public OneshotSupplier<Profile> getProfileSupplier() {
         return mProfileSupplier;
+    }
+
+    @Override
+    public @Nullable ProfileToken getProfileToken() {
+        return mProfileToken;
     }
 }

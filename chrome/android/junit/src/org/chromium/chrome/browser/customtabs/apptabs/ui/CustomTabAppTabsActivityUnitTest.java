@@ -111,6 +111,7 @@ public class CustomTabAppTabsActivityUnitTest {
         ChromeBrowserInitializer.setForTesting(mBrowserInitializer);
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         // The intent carries a profile token; resolve it to the test profile.
         ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
         when(mProfileResolverNatives.tokenizeProfileToBytes(mProfile))
