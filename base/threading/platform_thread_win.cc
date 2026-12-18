@@ -212,16 +212,10 @@ namespace internal {
 
 void AssertMemoryPriority(HANDLE thread, int memory_priority) {
 #if DCHECK_IS_ON()
-  static const auto get_thread_information_fn =
-      reinterpret_cast<decltype(&::GetThreadInformation)>(::GetProcAddress(
-          ::GetModuleHandle(L"Kernel32.dll"), "GetThreadInformation"));
-
-  DCHECK(get_thread_information_fn);
-
   MEMORY_PRIORITY_INFORMATION memory_priority_information = {};
-  DCHECK(get_thread_information_fn(thread, ::ThreadMemoryPriority,
-                                   &memory_priority_information,
-                                   sizeof(memory_priority_information)));
+  DCHECK(::GetThreadInformation(thread, ::ThreadMemoryPriority,
+                                &memory_priority_information,
+                                sizeof(memory_priority_information)));
 
   DCHECK_EQ(memory_priority,
             static_cast<int>(memory_priority_information.MemoryPriority));

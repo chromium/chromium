@@ -30,7 +30,10 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/shlwapi.h"
 
-extern "C" NTSTATUS WINAPI NtDeleteKey(IN HANDLE KeyHandle);
+extern "C" {
+NTSTATUS WINAPI NtDeleteKey(IN HANDLE KeyHandle);
+ULONG WINAPI RtlNtStatusToDosError(NTSTATUS Status);
+}
 
 namespace base::win {
 
@@ -543,15 +546,7 @@ std::optional<LONG> RegKey::DeleteIfLink() {
   if (delete_result == STATUS_SUCCESS) {
     return ERROR_SUCCESS;
   }
-  using RtlNtStatusToDosErrorFunction = ULONG(WINAPI*)(NTSTATUS);
-  static const RtlNtStatusToDosErrorFunction rtl_nt_status_to_dos_error =
-      reinterpret_cast<RtlNtStatusToDosErrorFunction>(::GetProcAddress(
-          ::GetModuleHandle(L"ntdll.dll"), "RtlNtStatusToDosError"));
-  // The most common cause of failure is the presence of subkeys, which is
-  // reported as `STATUS_CANNOT_DELETE` and maps to `ERROR_ACCESS_DENIED`.
-  return rtl_nt_status_to_dos_error
-             ? static_cast<LONG>(rtl_nt_status_to_dos_error(delete_result))
-             : ERROR_ACCESS_DENIED;
+  return static_cast<LONG>(::RtlNtStatusToDosError(delete_result));
 }
 
 // static
