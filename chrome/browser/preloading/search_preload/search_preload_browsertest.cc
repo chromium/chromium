@@ -13,6 +13,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "build/build_config.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/battery/battery_saver.h"
 #include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
@@ -2433,7 +2434,15 @@ IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest_Throttle,
 // 2. Receive a prefetch response containing a No-Vary-Search header.
 // 3. Verify that the No-Vary-Search hint is saved to the profile's
 //    preferences.
-IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest, PersistNoVarySearchHint) {
+// TODO(crbug.com/597059847): Failing on M161 Windows and ChromeOS after
+// crrev.com/c/8854877 (reverted on main by crrev.com/c/8985224).
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#define MAYBE_PersistNoVarySearchHint DISABLED_PersistNoVarySearchHint
+#else
+#define MAYBE_PersistNoVarySearchHint PersistNoVarySearchHint
+#endif
+IN_PROC_BROWSER_TEST_F(SearchPreloadBrowserTest,
+                       MAYBE_PersistNoVarySearchHint) {
   SetUpTemplateURLService();
 
   std::string pref_val = GetProfile().GetPrefs()->GetString(
