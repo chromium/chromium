@@ -252,24 +252,21 @@ static_library("browser") {
     ]
   }
 
-  if (is_win || is_mac || is_linux || is_chromeos) {
-    sources += [
-      "password_manager_blocklist_policy.cc",
-      "password_manager_blocklist_policy.h",
-    ]
-    deps += [ "//components/user_prefs" ]
-    public_deps += [
-      "//components/keyed_service/content",
-      "//components/policy/core/browser",
-    ]
-  }
-
   if (use_blink) {
     sources += [
       "http_credentials_cleaner.cc",
       "http_credentials_cleaner.h",
+      "password_manager_blocklist_policy.cc",
+      "password_manager_blocklist_policy.h",
     ]
-    deps += [ "//content/public/browser" ]
+    deps += [
+      "//components/user_prefs",
+      "//content/public/browser",
+    ]
+    public_deps += [
+      "//components/keyed_service/content",
+      "//components/policy/core/browser",
+    ]
   }
 
   if (!is_chromeos && !is_android) {

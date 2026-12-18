@@ -868,8 +868,6 @@ TEST_F(ChromePasswordManagerClientTest, OnNonPasswordLoginDetectedOpenerCycle) {
       "PasswordManager.FederatedLogin.SavePromptPrevented", false, 1);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
 // Test for the PasswordManagerBlocklist policy.
 TEST_F(ChromePasswordManagerClientTest, PasswordManagerBlocklistPolicy) {
   // Make sure saving passwords is enabled.
@@ -911,8 +909,6 @@ TEST_F(ChromePasswordManagerClientTest, PasswordManagerBlocklistPolicy) {
   EXPECT_TRUE(GetClient()->IsSavingAndFillingEnabled(
       url::Origin::Create(GURL("https://example.com"))));
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(ChromePasswordManagerClientTest,
        PasswordManagerReceivesAutofillPredictions) {

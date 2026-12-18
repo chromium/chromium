@@ -359,13 +359,9 @@ inline constexpr char kProfileStoreBackupPasswordCleaningLastTimestamp[] =
 inline constexpr char kLastNegativePasswordChangeTimestamp[] =
     "password_manager.last_negative_password_change_timestamp";
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_MAC)
 // List of urls for which password manager is disabled/blocked.
 inline constexpr char kPasswordManagerBlocklist[] =
     "password_manager.password_manager_blocklist";
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_CHROMEOS)
 inline constexpr char kPinAuthenticationAvailableOnChromeOS[] =
