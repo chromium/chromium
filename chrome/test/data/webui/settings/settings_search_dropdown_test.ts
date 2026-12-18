@@ -5,8 +5,8 @@
 // clang-format off
 import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import type {Route, SearchResult, SettingsSearchDropdownElement} from 'chrome://settings/settings.js';
-import {loadTimeData, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SettingId, settingsSearchBrowserProxyFactory, SettingsSearchManagerImpl} from 'chrome://settings/settings.js';
+import type {CrA11yAnnouncerMessagesSentEvent, Route, SearchResult, SettingsSearchDropdownElement} from 'chrome://settings/settings.js';
+import {getAnnouncerInstance, loadTimeData, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SettingId, settingsSearchBrowserProxyFactory, SettingsSearchManagerImpl} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -27,6 +27,18 @@ function createDropdown(): SettingsSearchDropdownElement {
   ignoreTrustedPointerEvents(dropdown);
   return dropdown;
 }
+
+const appearance = createSearchResult({
+  id: SettingId.kAppearance,
+  title: 'Appearance',
+  breadcrumbs: [],
+});
+const theme = createSearchResult({title: 'Theme', breadcrumbs: ['Appearance']});
+const fontSize = createSearchResult({
+  id: SettingId.kFontSize,
+  title: 'Font size',
+  breadcrumbs: ['Appearance', 'Customize fonts'],
+});
 
 suite('SettingsSearchDropdown', () => {
   let dropdown: SettingsSearchDropdownElement;
@@ -64,9 +76,9 @@ suite('SettingsSearchDropdown', () => {
   }
 
   setup(() => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
     resetSettingsState();
 
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
     handler = new TestSettingsSearchHandler();
     settingsSearchBrowserProxyFactory.setInstance({handler});
     SettingsSearchManagerImpl.resetInstanceForTesting();
@@ -308,19 +320,6 @@ suite('SettingsSearchDropdownKeyboard', () => {
   let dropdown: SettingsSearchDropdownElement;
   let handler: TestSettingsSearchHandler;
 
-  const appearance = createSearchResult({
-    id: SettingId.kAppearance,
-    title: 'Appearance',
-    breadcrumbs: [],
-  });
-  const theme =
-      createSearchResult({title: 'Theme', breadcrumbs: ['Appearance']});
-  const fontSize = createSearchResult({
-    id: SettingId.kFontSize,
-    title: 'Font size',
-    breadcrumbs: ['Appearance', 'Customize fonts'],
-  });
-
   function getSelectedTitles(): string[] {
     return Array.from(
         dropdown.$.dropdown.querySelectorAll<HTMLElement>(
@@ -334,9 +333,9 @@ suite('SettingsSearchDropdownKeyboard', () => {
   }
 
   setup(async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
     resetSettingsState();
 
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
     handler = new TestSettingsSearchHandler();
     handler.setSearchResults([appearance, theme, fontSize]);
     settingsSearchBrowserProxyFactory.setInstance({handler});
@@ -543,5 +542,257 @@ suite('SettingsSearchDropdownKeyboard', () => {
     assertEquals(
         `settingId=${appearance.id}`,
         Router.getInstance().getQueryParameters().toString());
+  });
+});
+
+suite('SettingsSearchDropdownAnnouncements', () => {
+  let dropdown: SettingsSearchDropdownElement;
+  let handler: TestSettingsSearchHandler;
+
+  function whenAnnounced(): Promise<CrA11yAnnouncerMessagesSentEvent> {
+    return eventToPromise('cr-a11y-announcer-messages-sent', document.body);
+  }
+
+  // Only for queries that run a new search, which is announced.
+  async function simulateSearchQuery(query: string) {
+    const announced = whenAnnounced();
+    dropdown.query = query;
+    await microtasksFinished();
+    await announced;
+  }
+
+  setup(async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    resetSettingsState();
+
+    handler = new TestSettingsSearchHandler();
+    handler.setSearchResults([appearance, theme, fontSize]);
+    settingsSearchBrowserProxyFactory.setInstance({handler});
+    SettingsSearchManagerImpl.resetInstanceForTesting();
+
+    dropdown = createDropdown();
+    await microtasksFinished();
+  });
+
+  test('AnnouncesResultCountPlural', async () => {
+    const announced = whenAnnounced();
+    dropdown.query = 'theme';
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsPlural', 3, 'theme')],
+        (await announced).detail.messages);
+  });
+
+  test('AnnouncesSingleResult', async () => {
+    handler.setSearchResults([theme]);
+    const announced = whenAnnounced();
+    dropdown.query = 'theme';
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsSingular', 'theme')],
+        (await announced).detail.messages);
+  });
+
+  test('AnnouncesNoResults', async () => {
+    handler.setSearchResults([]);
+    const announced = whenAnnounced();
+    dropdown.query = 'xyz';
+    assertDeepEquals(
+        [loadTimeData.getString('searchNoResults')],
+        (await announced).detail.messages);
+  });
+
+  test('DoesNotAnnounceShortQuery', async () => {
+    await simulateSearchQuery('appearance');
+
+    // A short query cancels any pending search without announcing its late
+    // response, and forgets the last announced query so retyping it announces
+    // again.
+    const announced = whenAnnounced();
+    const pending = new PromiseResolver<{results: SearchResult[]}>();
+    handler.setSearchResponsePromise(pending.promise);
+    dropdown.query = 'font';
+    await microtasksFinished();
+
+    dropdown.query = 'a';
+    await microtasksFinished();
+    pending.resolve({results: [fontSize]});
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    handler.setSearchResults([appearance, theme, fontSize]);
+    dropdown.query = 'appearance';
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsPlural', 3, 'appearance')],
+        (await announced).detail.messages);
+  });
+
+  test('DoesNotRepeatCountForSameQuery', async () => {
+    await simulateSearchQuery('appearance');
+
+    // A trailing space doesn't change the trimmed query that was searched.
+    const announced = whenAnnounced();
+    dropdown.query = 'appearance ';
+    await microtasksFinished();
+    dropdown.query = 'theme';
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsPlural', 3, 'theme')],
+        (await announced).detail.messages);
+  });
+
+  test('DoesNotAnnounceCanceledSearch', async () => {
+    const announced = whenAnnounced();
+    handler.setSearchResponsePromise(
+        new PromiseResolver<{results: SearchResult[]}>().promise);
+    dropdown.query = 'font';
+    await microtasksFinished();
+
+    handler.setSearchResults([fontSize]);
+    dropdown.query = 'font size';
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsSingular', 'font size')],
+        (await announced).detail.messages);
+  });
+
+  test('DoesNotAnnounceWhenClosed', async () => {
+    await simulateSearchQuery('theme');
+
+    const announced = whenAnnounced();
+    const response = new PromiseResolver<{results: SearchResult[]}>();
+    handler.setSearchResponsePromise(response.promise);
+    dropdown.query = 'font';
+    await microtasksFinished();
+
+    // The dropdown closes, e.g. on navigation, before the results arrive.
+    Router.getInstance().navigateTo(routes.FONTS);
+    await microtasksFinished();
+    response.resolve({results: [fontSize]});
+    await microtasksFinished();
+
+    // Reopening the dropdown while starting a new search announces the new
+    // query (including repeating the previously announced query) without
+    // announcing the dismissed results.
+    dropdown.show();
+    handler.setSearchResults([appearance, theme, fontSize]);
+    dropdown.query = 'theme';
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsPlural', 3, 'theme')],
+        (await announced).detail.messages);
+  });
+
+  test('AnnouncesResultCountOnReopen', async () => {
+    await simulateSearchQuery('appearance');
+
+    dropdown.hide();
+    await microtasksFinished();
+
+    let announced = whenAnnounced();
+    dropdown.selectNext();
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsPlural', 3, 'appearance')],
+        (await announced).detail.messages);
+
+    // Results that arrived while closed are announced once the dropdown
+    // reopens.
+    dropdown.hide();
+    await microtasksFinished();
+    handler.setSearchResults([fontSize]);
+    dropdown.query = 'font';
+    await microtasksFinished();
+
+    announced = whenAnnounced();
+    dropdown.show();
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsSingular', 'font')],
+        (await announced).detail.messages);
+  });
+
+  test('AnnouncesSelectedResult', async () => {
+    await simulateSearchQuery('appearance');
+
+    let announced = whenAnnounced();
+    dropdown.selectNext();
+    assertDeepEquals(['Appearance'], (await announced).detail.messages);
+
+    announced = whenAnnounced();
+    dropdown.selectPrevious();
+    assertDeepEquals(
+        ['Font size', 'Appearance, Customize fonts'],
+        (await announced).detail.messages);
+  });
+
+  test('AnnouncesOnlyFinalSelectionWhenMovingQuickly', async () => {
+    await simulateSearchQuery('appearance');
+
+    const announced = whenAnnounced();
+    // Select in one task, so that the announcement delay can't expire in
+    // between.
+    dropdown.selectNext();
+    dropdown.selectNext();
+    dropdown.selectNext();
+    assertDeepEquals(
+        ['Font size', 'Appearance, Customize fonts'],
+        (await announced).detail.messages);
+  });
+
+  test('CancelsSelectionAnnouncementOnHide', async () => {
+    await simulateSearchQuery('appearance');
+
+    const announced = whenAnnounced();
+    dropdown.selectNext();
+    dropdown.hide();
+    await microtasksFinished();
+
+    // Reopening schedules a default-timeout (150ms) count announcement without
+    // clearing the selection timeout, so an uncanceled 100ms selection timer
+    // would fire first.
+    dropdown.show();
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsPlural', 3, 'appearance')],
+        (await announced).detail.messages);
+  });
+
+  test('CancelsSelectionAnnouncementOnNewResults', async () => {
+    await simulateSearchQuery('appearance');
+
+    const announced = whenAnnounced();
+    dropdown.selectNext();
+    handler.setSearchResults([fontSize]);
+    dropdown.query = 'font';
+    assertDeepEquals(
+        [loadTimeData.getStringF('searchResultsSingular', 'font')],
+        (await announced).detail.messages);
+  });
+
+  test(
+      'PointerEnterCancelsSelectionAnnouncementAndDoesNotAnnounce',
+      async () => {
+        await simulateSearchQuery('appearance');
+        const rows =
+            dropdown.$.dropdown.querySelectorAll<HTMLElement>('.result');
+        assertEquals(3, rows.length);
+
+        // Queue a default-timeout (150ms) sentinel announcement so any
+        // uncanceled 100ms selection timer or hover announcement would fire
+        // before or be batched with it.
+        let announced = whenAnnounced();
+        dropdown.selectNext();
+        rows[1]!.dispatchEvent(new PointerEvent('pointerenter'));
+        getAnnouncerInstance().announce('sentinel');
+        assertDeepEquals(['sentinel'], (await announced).detail.messages);
+
+        // Hovering without a prior keyboard selection also does not announce.
+        announced = whenAnnounced();
+        rows[2]!.dispatchEvent(new PointerEvent('pointerenter'));
+        getAnnouncerInstance().announce('sentinel');
+        assertDeepEquals(['sentinel'], (await announced).detail.messages);
+      });
+
+  test('PointerLeaveCancelsSelectionAnnouncement', async () => {
+    await simulateSearchQuery('appearance');
+
+    const announced = whenAnnounced();
+    dropdown.selectNext();
+    dropdown.$.dropdown.dispatchEvent(new PointerEvent('pointerleave'));
+    getAnnouncerInstance().announce('sentinel');
+    assertDeepEquals(['sentinel'], (await announced).detail.messages);
   });
 });

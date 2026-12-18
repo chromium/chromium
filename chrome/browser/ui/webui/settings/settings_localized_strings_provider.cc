@@ -2025,8 +2025,6 @@ constexpr webui::LocalizedString kAutofillLocalizedStrings[] = {
 #endif
     {"noAddressesFound", IDS_SETTINGS_ADDRESS_NONE},
     {"noSearchResults", IDS_SEARCH_NO_RESULTS},
-    {"searchResultsPlural", IDS_SEARCH_RESULTS_PLURAL},
-    {"searchResultsSingular", IDS_SEARCH_RESULTS_SINGULAR},
     {"addVirtualCard", IDS_AUTOFILL_ADD_VIRTUAL_CARD},
     {"savedToThisDeviceOnly", IDS_SETTINGS_PAYMENTS_SAVED_TO_THIS_DEVICE_ONLY},
     {"paymentsSavedToGoogleAccount",
@@ -3138,6 +3136,8 @@ void AddSearchInSettingsStrings(content::WebUIDataSource* html_source) {
       {"searchPrompt", IDS_SETTINGS_SEARCH_PROMPT},
       {"searchNoResults", IDS_SEARCH_NO_RESULTS},
       {"searchResults", IDS_SEARCH_RESULTS},
+      {"searchResultsPlural", IDS_SEARCH_RESULTS_PLURAL},
+      {"searchResultsSingular", IDS_SEARCH_RESULTS_SINGULAR},
       {"clearSearch", IDS_CLEAR_SEARCH},
   };
   html_source->AddLocalizedStrings(kLocalizedStrings);

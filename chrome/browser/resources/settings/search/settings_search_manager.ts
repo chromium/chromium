@@ -15,7 +15,7 @@ import {browserProxyFactory} from '../settings_search.mojom-webui.js';
 
 export const MAX_SEARCH_RESULTS = 6;
 
-const MIN_SEARCH_QUERY_LENGTH = 2;
+export const MIN_SEARCH_QUERY_LENGTH = 2;
 
 export interface SettingsSearchRequest {
   query: string;
