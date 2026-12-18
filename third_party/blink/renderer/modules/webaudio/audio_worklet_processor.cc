@@ -5,7 +5,9 @@
 #include "third_party/blink/renderer/modules/webaudio/audio_worklet_processor.h"
 
 #include <memory>
+#include <optional>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/not_fatal_until.h"
@@ -13,7 +15,6 @@
 #include "third_party/blink/renderer/bindings/core/v8/worker_or_worklet_script_controller.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_blink_audio_worklet_process_callback.h"
 #include "third_party/blink/renderer/core/messaging/message_port.h"
-#include "third_party/blink/renderer/core/typed_arrays/array_buffer/array_buffer_contents.h"
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_buffer.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_worklet_global_scope.h"
@@ -214,19 +215,16 @@ void CopyPortToArrayBuffers(v8::Isolate* isolate,
 
   for (uint32_t bus_index = 0; bus_index < audio_port.size(); ++bus_index) {
     const scoped_refptr<AudioBus>& audio_bus = audio_port[bus_index];
-    const size_t bus_length = audio_bus ? audio_bus->length() : 0;
     const unsigned number_of_channels =
         audio_bus ? audio_bus->NumberOfChannels() : 0;
     for (uint32_t channel_index = 0; channel_index < number_of_channels;
          ++channel_index) {
-      auto backing_store = array_buffers[bus_index][channel_index]
-                               .Get(isolate)
-                               ->GetBackingStore();
-      DCHECK_EQ(backing_store->ByteLength(), bus_length * sizeof(float));
-      base::subtle::reinterpret_span<float>(
-          ArrayBufferContents(std::move(backing_store)).ByteSpan())
-          .first(bus_length)
-          .copy_from(audio_bus->Channel(channel_index)->Span());
+      base::span<uint8_t> dst = array_buffers[bus_index][channel_index]
+                                    .Get(isolate)
+                                    ->MutableByteSpan()
+                                    .value();
+      base::subtle::reinterpret_span<float>(dst).copy_from(
+          audio_bus->Channel(channel_index)->Span());
     }
   }
 }
@@ -245,18 +243,16 @@ void CopyArrayBuffersToPort(v8::Isolate* isolate,
     }
     for (uint32_t channel_index = 0;
          channel_index < audio_bus->NumberOfChannels(); ++channel_index) {
-      auto backing_store = array_buffers[bus_index][channel_index]
-                               .Get(isolate)
-                               ->GetBackingStore();
+      base::span<const uint8_t> src =
+          array_buffers[bus_index][channel_index].Get(isolate)->ByteSpan();
       const size_t bus_length = audio_bus->length() * sizeof(float);
 
       // An ArrayBuffer might be transferred. So we need to check the byte
       // length and silence the output buffer if needed.
-      if (backing_store->ByteLength() == bus_length) {
+      if (src.size() == bus_length) {
         audio_bus->Channel(channel_index)
             ->MutableSpan()
-            .copy_from(base::subtle::reinterpret_span<const float>(
-                ArrayBufferContents(std::move(backing_store)).ByteSpan()));
+            .copy_from(base::subtle::reinterpret_span<const float>(src));
       } else {
         audio_bus->Channel(channel_index)->Zero();
       }
@@ -271,10 +267,8 @@ void ZeroArrayBuffers(v8::Isolate* isolate,
     for (uint32_t channel_index = 0; channel_index < array_buffer.size();
          ++channel_index) {
       std::ranges::fill(
-          ArrayBufferContents(
-              array_buffer[channel_index].Get(isolate)->GetBackingStore())
-              .ByteSpan(),
-          0);
+          array_buffer[channel_index].Get(isolate)->MutableByteSpan().value(),
+          uint8_t{0});
     }
   }
 }
@@ -388,18 +382,17 @@ bool CopyParamValueMapToObject(
         param_array_value.As<v8::Float32Array>();
     size_t array_length = float32_array->Length();
 
-    // The `float32_array` length does not match or the array buffer is
-    // transferred/detached, do not proceed.
+    // The `float32_array` length does not match, or the array buffer is
+    // transferred/detached, shared, or immutable, do not proceed.
     v8::Local<v8::ArrayBufferBase> array_buffer = float32_array->GetBuffer();
-    if (array_length != param_values.size() ||
-        array_buffer->ByteLength() == 0) {
+    std::optional<base::span<uint8_t>> dst = array_buffer->MutableByteSpan();
+    if (array_length != param_values.size() || array_buffer->IsShared() ||
+        !dst.has_value() || dst->empty()) {
       return false;
     }
 
     base::subtle::reinterpret_span<float>(
-        ArrayBufferContents(array_buffer->GetBackingStore())
-            .ByteSpan()
-            .subspan(float32_array->ByteOffset(), array_length * sizeof(float)))
+        dst->subspan(float32_array->ByteOffset(), array_length * sizeof(float)))
         .copy_from(param_values);
   }
 

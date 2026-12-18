@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/webaudio/audio_worklet_global_scope.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -211,6 +212,18 @@ class AudioWorkletGlobalScopeTest : public PageTestBase, public ModuleTestBase {
             CrossThreadUnretained(this), CrossThreadUnretained(thread),
             CrossThreadUnretained(&waitable_event)));
     waitable_event.Wait();
+  }
+
+  void RunDetachedOutputArrayBufferTest(WorkerThread* thread) {
+    base::WaitableEvent wait_event;
+    PostCrossThreadTask(
+        *thread->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
+        CrossThreadBindOnce(&AudioWorkletGlobalScopeTest::
+                                RunDetachedOutputArrayBufferTestOnWorkletThread,
+                            CrossThreadUnretained(this),
+                            CrossThreadUnretained(thread),
+                            CrossThreadUnretained(&wait_event)));
+    wait_event.Wait();
   }
 
   void RunAudioParamProcessTest(WorkerThread* thread) {
@@ -711,6 +724,72 @@ class AudioWorkletGlobalScopeTest : public PageTestBase, public ModuleTestBase {
     wait_event->Signal();
   }
 
+  void RunDetachedOutputArrayBufferTestOnWorkletThread(
+      WorkerThread* thread,
+      base::WaitableEvent* wait_event) {
+    EXPECT_TRUE(thread->IsCurrentThread());
+
+    auto* global_scope = To<AudioWorkletGlobalScope>(thread->GlobalScope());
+    ScriptState* script_state =
+        global_scope->ScriptController()->GetScriptState();
+    ScriptState::Scope scope(script_state);
+
+    String source_code =
+        R"JS(
+          class DetachOutputProcessor extends AudioWorkletProcessor {
+            constructor() {
+              super();
+              this.quantum = 0;
+            }
+            process(inputs, outputs) {
+              const output = outputs[0][0];
+              if (this.quantum === 0) {
+                output.fill(0.5);
+                output.buffer.transfer();
+              } else {
+                output.fill(0.25);
+              }
+              this.quantum++;
+              return true;
+            }
+          }
+          registerProcessor('detachOutputProcessor', DetachOutputProcessor);
+        )JS";
+    ExpectEvaluateScriptModule(global_scope, source_code, true);
+
+    auto* channel = MakeGarbageCollected<MessageChannel>(thread->GlobalScope());
+    MessagePortChannel dummy_port_channel = channel->port2()->Disentangle();
+    AudioWorkletProcessor* processor =
+        global_scope
+            ->CreateProcessor("detachOutputProcessor", dummy_port_channel,
+                              SerializedScriptValue::NullValue())
+            .value();
+
+    Vector<scoped_refptr<AudioBus>> input_buses;
+    Vector<scoped_refptr<AudioBus>> output_buses;
+    scoped_refptr<AudioBus> output_bus =
+        AudioBus::Create(1, kRenderQuantumFrames);
+    output_buses.push_back(output_bus.get());
+    HashMap<String, base::span<const float>> param_data_map;
+
+    // Quantum 1: Processor transfers outputs[0][0].buffer.
+    // CopyArrayBuffersToPort should silence the destination bus.
+    std::ranges::fill(output_bus->Channel(0)->MutableSpan(), 1.0f);
+    EXPECT_TRUE(processor->Process(input_buses, output_buses, param_data_map));
+    for (float sample : output_bus->Channel(0)->Span()) {
+      EXPECT_EQ(sample, 0.0f);
+    }
+
+    // Quantum 2: AudioWorkletProcessor should detect the detached buffer,
+    // reallocate outputs, and copy the newly written samples.
+    EXPECT_TRUE(processor->Process(input_buses, output_buses, param_data_map));
+    for (float sample : output_bus->Channel(0)->Span()) {
+      EXPECT_EQ(sample, 0.25f);
+    }
+
+    wait_event->Signal();
+  }
+
   void RunAudioParamProcessTestOnWorkletThread(
       WorkerThread* thread,
       base::WaitableEvent* wait_event) {
@@ -799,6 +878,9 @@ class AudioWorkletGlobalScopeTest : public PageTestBase, public ModuleTestBase {
     EXPECT_EQ(meta_channel->Span()[1], 5.0f);
     EXPECT_EQ(meta_channel->Span()[2], 1.0f);
     EXPECT_EQ(value_channel->Span()[0], 42.0f);
+    for (size_t i = 1; i < kRenderQuantumFrames; ++i) {
+      EXPECT_EQ(value_channel->Span()[i], 0.0f);
+    }
 
     // Quantum 3: Transition aRateParam back from length 1 to 128.
     output_bus->Zero();
@@ -1117,6 +1199,14 @@ TEST_F(AudioWorkletGlobalScopeTest, AudioParamProcessing) {
   std::unique_ptr<OfflineAudioWorkletThread> thread =
       CreateAudioWorkletThread();
   RunAudioParamProcessTest(thread.get());
+  thread->Terminate();
+  thread->WaitForShutdownForTesting();
+}
+
+TEST_F(AudioWorkletGlobalScopeTest, DetachedOutputArrayBuffer) {
+  std::unique_ptr<OfflineAudioWorkletThread> thread =
+      CreateAudioWorkletThread();
+  RunDetachedOutputArrayBufferTest(thread.get());
   thread->Terminate();
   thread->WaitForShutdownForTesting();
 }
