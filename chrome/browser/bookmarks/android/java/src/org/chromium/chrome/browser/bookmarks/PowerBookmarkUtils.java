@@ -190,23 +190,6 @@ public class PowerBookmarkUtils {
                 profile, bookmarkId.getId(), enabled, wrapperCallback);
     }
 
-    /**
-     * Gets the power bookmark associated with the given tab.
-     *
-     * @param bookmarkModel The {@link BookmarkModel} to retrieve bookmark info.
-     * @param tab The current {@link Tab} to check.
-     * @return The {@link PowerBookmarkMeta} associated with the given tab or null.
-     */
-    public static @Nullable PowerBookmarkMeta getBookmarkBookmarkMetaForTab(
-            @Nullable BookmarkModel bookmarkModel, @Nullable Tab tab) {
-        if (bookmarkModel == null || tab == null) return null;
-
-        BookmarkId bookmarkId = bookmarkModel.getUserBookmarkIdForTab(tab);
-        if (bookmarkId == null) return null;
-
-        return bookmarkModel.getPowerBookmarkMeta(bookmarkId);
-    }
-
     /** Sets the price-tracking eligibility to the test value given. */
     public static void setPriceTrackingEligibleForTesting(@Nullable Boolean enabled) {
         sPriceTrackingEligibleForTesting = enabled;

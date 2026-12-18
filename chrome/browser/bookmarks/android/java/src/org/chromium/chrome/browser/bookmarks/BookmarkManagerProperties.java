@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
-import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.bookmarks.ImprovedBookmarkRow.Location;
 import org.chromium.chrome.browser.sync.ui.batch_upload_card.BatchUploadCardCoordinator;
@@ -30,21 +29,14 @@ public class BookmarkManagerProperties {
     // styling.
     public static final WritableIntDefPropertyKey<Location> REORDER_LOCATION =
             new WritableIntDefPropertyKey<>(Location.TOP);
-    public static final WritableBooleanPropertyKey IS_FROM_FILTER_VIEW =
-            new WritableBooleanPropertyKey();
     public static final WritableBooleanPropertyKey IS_HIGHLIGHTED =
             new WritableBooleanPropertyKey();
-    // TODO(https://crbug.com/40256938): Rework this property to not just expose functionality.
-    public static final WritableObjectPropertyKey<Callback<BookmarkId>> OPEN_FOLDER =
-            new WritableObjectPropertyKey<>();
 
     static final PropertyKey[] ALL_KEYS = {
         BATCH_UPLOAD_CARD_COORDINATOR,
         BOOKMARK_LIST_ENTRY,
         BOOKMARK_ID,
         REORDER_LOCATION,
-        IS_FROM_FILTER_VIEW,
-        IS_HIGHLIGHTED,
-        OPEN_FOLDER
+        IS_HIGHLIGHTED
     };
 }

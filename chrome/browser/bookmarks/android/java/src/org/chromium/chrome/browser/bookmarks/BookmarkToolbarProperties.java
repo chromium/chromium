@@ -40,8 +40,6 @@ class BookmarkToolbarProperties {
             new WritableObjectPropertyKey<>(/* skipEquality= */ true);
     static final WritableBooleanPropertyKey IS_DIALOG_UI = new WritableBooleanPropertyKey();
     static final WritableBooleanPropertyKey DRAG_ENABLED = new WritableBooleanPropertyKey();
-    static final WritableBooleanPropertyKey SEARCH_BUTTON_VISIBLE =
-            new WritableBooleanPropertyKey();
     static final WritableBooleanPropertyKey EDIT_BUTTON_VISIBLE = new WritableBooleanPropertyKey();
     static final WritableBooleanPropertyKey NEW_FOLDER_BUTTON_VISIBLE =
             new WritableBooleanPropertyKey();
@@ -92,7 +90,6 @@ class BookmarkToolbarProperties {
         SOFT_KEYBOARD_VISIBLE,
         IS_DIALOG_UI,
         DRAG_ENABLED,
-        SEARCH_BUTTON_VISIBLE,
         EDIT_BUTTON_VISIBLE,
         NEW_FOLDER_BUTTON_VISIBLE,
         NEW_FOLDER_BUTTON_ENABLED,

@@ -20,8 +20,6 @@ import org.chromium.ui.modelutil.PropertyModel;
 /** Responsible for binding views to their properties. */
 @NullMarked
 class BookmarkManagerViewBinder {
-    static void bindLegacyPromoView(PropertyModel model, View view, PropertyKey key) {}
-
     static void bindBatchUploadCardView(PropertyModel model, View view, PropertyKey key) {
         if (key == BookmarkManagerProperties.BATCH_UPLOAD_CARD_COORDINATOR) {
             model.get(BookmarkManagerProperties.BATCH_UPLOAD_CARD_COORDINATOR)
