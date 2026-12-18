@@ -36,7 +36,6 @@ SKIP_GN_ISOLATE_MAP_TARGETS = {
   'mini_installer',
   'previous_version_mini_installer',
   # These are used elsewhere.
-  'media_router_e2e_tests',
   'traffic_annotation_auditor_dependencies',
   'vr_common_perftests',
   'vrcore_fps_test',

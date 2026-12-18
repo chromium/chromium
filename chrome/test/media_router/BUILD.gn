@@ -2,23 +2,12 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-declare_args() {
-  # Many of the targets defined in this file have dependencies that cannot be
-  # satisfied without additional downstream resources. Explicitly guard them
-  # them behind this flag so that we do not attempt to build or isolate targets
-  # in public chromium checkouts.
-  enable_downstream_media_tests = false
-}
-
 source_set("browser_tests") {
   testonly = true
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
   sources = [
     "media_router_cast_ui_for_test.cc",
     "media_router_cast_ui_for_test.h",
-    "media_router_e2e_browsertest.cc",
-    "media_router_e2e_browsertest.h",
-    "media_router_e2e_ui_browsertest.cc",
     "media_router_gmc_ui_for_test.cc",
     "media_router_gmc_ui_for_test.h",
     "media_router_integration_browsertest.cc",
@@ -60,10 +49,7 @@ source_set("browser_tests") {
     "//url",
   ]
 
-  data_deps = [
-    ":browser_test_resources",
-    ":e2e_test_resources",
-  ]
+  data_deps = [ ":browser_test_resources" ]
 
   if (!is_android) {
     deps += [ "//chrome/browser/ui/views/frame:browser_view_header" ]
@@ -92,42 +78,6 @@ copy("browser_test_resources") {
   outputs = [
     "$root_out_dir/media_router/browser_test_resources/{{source_file_part}}",
   ]
-}
-
-# Run separately from the Chromium waterfall. See README.md for details.
-if (enable_downstream_media_tests) {
-  group("media_router_e2e_tests") {
-    testonly = true
-    data_deps = [
-      ":browser_test_resources",
-      ":e2e_test_resources",
-      "//chrome/test:interactive_ui_tests",
-    ]
-    data = [ "internal/" ]
-  }
-}
-
-copy("e2e_test_resources") {
-  testonly = true
-  sources = [
-    "//media/test/data/bear-vp9.webm",
-    "//media/test/data/player.html",
-  ]
-  outputs = [
-    "$root_out_dir/media_router/browser_test_resources/{{source_file_part}}",
-  ]
-}
-
-# Run separately.  TODO: Documentation on how to run
-if (enable_downstream_media_tests) {
-  group("swarming_tests") {
-    testonly = true
-    data_deps = [
-      ":browser_test_resources",
-      "//chrome/test:interactive_ui_tests",
-    ]
-    data = [ "internal/" ]
-  }
 }
 
 source_set("test_support") {
