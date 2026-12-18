@@ -10000,6 +10000,11 @@
     "expiry_milestone": -1
   },
   {
+    "name": "web-authentication-post-quantum",
+    "owners": [ "nsatragno@chromium.org", "chrome-webauthn@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "web-frame-tree",
     "owners": [ "olivierrobin@chromium.org", "michaeldo@chromium.org" ],
     "expiry_milestone": 160

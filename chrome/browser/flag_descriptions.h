@@ -4945,6 +4945,12 @@ inline constexpr char kWebAuthnCrossDeviceFallbackUrlDescription[] =
     "which allows Relying Parties to provide a fallback URL for hybrid "
     "authenticator get requests.";
 
+inline constexpr char kWebAuthnPostQuantumName[] =
+    "Experimental WebAuthn Post-Quantum features";
+inline constexpr char kWebAuthnPostQuantumDescription[] =
+    "Enables experimental post-quantum WebAuthn features, including "
+    "credential backup and restoration support.";
+
 inline constexpr char kWebBluetoothName[] = "Web Bluetooth";
 inline constexpr char kWebBluetoothDescription[] =
     "Enables the Web Bluetooth API on platforms without official support";

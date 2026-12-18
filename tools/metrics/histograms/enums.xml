@@ -10795,6 +10795,7 @@ from previous Chrome versions.
       label="SyncAndroidLimitNTPPromoImpressions:disabled"/>
   <int value="-1272593346" label="NewTabLoadingAnimation:disabled"/>
   <int value="-1271921284" label="WebViewThreadSafeMedia:enabled"/>
+  <int value="-1271706482" label="WebAuthnCredentialCleanUpAllowed:disabled"/>
   <int value="-1271563519" label="enable-appcontainer"/>
   <int value="-1271562638" label="EnableShortcutCustomizationLogging:enabled"/>
   <int value="-1271441871" label="AmbientColor:enabled"/>
@@ -19860,6 +19861,7 @@ from previous Chrome versions.
   <int value="1374413617" label="WebViewSupervisedUserSiteDetection:disabled"/>
   <int value="1374893463" label="EnableSwipeToSwitchPane:disabled"/>
   <int value="1375165388" label="LazyFrameLoading:enabled"/>
+  <int value="1375212602" label="WebAuthnCredentialCleanUpAllowed:enabled"/>
   <int value="1376062044" label="StopAppIndexingReport:enabled"/>
   <int value="1376139800" label="SeaPen:enabled"/>
   <int value="1376279104" label="TrafficCountersEnabled:enabled"/>

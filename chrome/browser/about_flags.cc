@@ -13936,6 +13936,11 @@ const FeatureEntry kFeatureEntries[] = {
                                     "BookmarkHtmlImportExport")},
 #endif
 
+    {"web-authentication-post-quantum",
+     flag_descriptions::kWebAuthnPostQuantumName,
+     flag_descriptions::kWebAuthnPostQuantumDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(device::kWebAuthnCredentialCleanUpAllowed)},
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag
