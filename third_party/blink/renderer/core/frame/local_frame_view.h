@@ -1335,6 +1335,9 @@ class CORE_EXPORT LocalFrameView final
   bool allow_throttling_ = false;
   // Used by ForceThrottlingScope
   bool force_throttling_ = false;
+  // Set on a local root when it becomes render-throttled and needs its prior
+  // painted output cleared on the next lifecycle update.
+  bool needs_clear_paint_artifact_ = false;
   // Used by UpdateLifecyclePhasesForHitTest()
   bool throttle_child_frames_ = false;
   // True if this frame was render-throttled and skipped pre-paint during the

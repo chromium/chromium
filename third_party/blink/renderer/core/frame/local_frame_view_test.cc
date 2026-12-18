@@ -1273,6 +1273,7 @@ TEST_F(LocalFrameViewRemoteParentSimTest, ThrottledLocalRootAnimationUpdate) {
   // When the local root frame is throttled, cc animation update steps should
   // not run.
   document->View()->UpdateRenderThrottlingStatus(true, false, false, true);
+  Compositor().BeginFrame();
 }
 
 class TestLifecycleObserver

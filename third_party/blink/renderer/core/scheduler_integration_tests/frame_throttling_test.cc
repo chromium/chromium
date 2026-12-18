@@ -2111,8 +2111,13 @@ TEST_P(FrameThrottlingTest, ClearPaintArtifactOnThrottlingLocalRoot) {
   div->GetBoundingClientRect();
   // This emulates WebFrameWidgetImpl::UpdateRenderThrottlingStatusForSubFrame.
   view->UpdateRenderThrottlingStatus(true, false, false, true);
-  // UpdateRenderThrottlingStatus should have cleared out previous paint
-  // results.
+  // Clearing the paint artifact is deferred to the next lifecycle update so
+  // throttling never paints synchronously.
+  EXPECT_FALSE(view->GetPaintControllerPersistentDataForTesting()
+                   .GetPaintArtifact()
+                   .IsEmpty());
+  EXPECT_TRUE(Compositor().NeedsBeginFrame());
+  CompositeFrame();
   EXPECT_TRUE(view->GetPaintControllerPersistentDataForTesting()
                   .GetPaintArtifact()
                   .IsEmpty());
@@ -2143,6 +2148,67 @@ TEST_P(FrameThrottlingTest, PrintThrottledFrame) {
   String record_string = RecordAsDebugString(record);
   EXPECT_TRUE(record_string.contains("drawTextBlob")) << record_string.Utf8();
   web_frame->PrintEnd();
+}
+
+// Regression test for crbug.com/593694731: throttling a local root while a
+// lifecycle update is in progress must not synchronously re-enter
+// RunPaintLifecyclePhase(), and must clear the paint artifact on the next
+// scheduled frame (both with and without snapshotting enabled).
+TEST_P(FrameThrottlingTest,
+       ThrottlingLocalRootDuringLifecycleDefersClearingPaintArtifact) {
+  class ThrottleDuringLifecycleObserver final
+      : public GarbageCollected<ThrottleDuringLifecycleObserver>,
+        public LocalFrameView::LifecycleNotificationObserver {
+   public:
+    void WillStartLifecycleUpdate(const LocalFrameView&) override {}
+    void DidFinishLifecycleUpdate(const LocalFrameView& view) override {
+      if (did_throttle_) {
+        return;
+      }
+      did_throttle_ = true;
+      EXPECT_TRUE(view.IsUpdatingLifecycle());
+      const_cast<LocalFrameView&>(view).UpdateRenderThrottlingStatus(
+          /*hidden_for_throttling=*/true, /*subtree_throttled=*/false,
+          /*display_locked=*/false, /*recurse=*/true);
+    }
+
+   private:
+    bool did_throttle_ = false;
+  };
+
+  InitializeRemote();
+  LocalFrameRoot().FrameWidget()->Resize({640, 480});
+  SimRequest local_root_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  local_root_resource.Complete(
+      "<div style='will-change:transform'>Hello, world!</div>");
+  CompositeFrame();
+
+  LocalFrameView* view = LocalFrameRoot().GetFrame()->View();
+  ASSERT_FALSE(view->GetPaintControllerPersistentDataForTesting()
+                   .GetPaintArtifact()
+                   .IsEmpty());
+
+  auto* observer = MakeGarbageCollected<ThrottleDuringLifecycleObserver>();
+  view->RegisterForLifecycleNotifications(observer);
+
+  // Trigger a lifecycle update during which DidFinishLifecycleUpdate()
+  // throttles the local root while IsUpdatingLifecycle() is true.
+  view->ScheduleAnimation();
+  CompositeFrame();
+  view->UnregisterFromLifecycleNotifications(observer);
+
+  EXPECT_TRUE(view->CanThrottleRendering());
+  EXPECT_FALSE(view->GetPaintControllerPersistentDataForTesting()
+                   .GetPaintArtifact()
+                   .IsEmpty());
+  EXPECT_TRUE(Compositor().NeedsBeginFrame());
+
+  // The scheduled frame clears the paint artifact safely.
+  CompositeFrame();
+  EXPECT_TRUE(view->GetPaintControllerPersistentDataForTesting()
+                  .GetPaintArtifact()
+                  .IsEmpty());
 }
 
 }  // namespace blink

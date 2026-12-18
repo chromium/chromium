@@ -2748,12 +2748,30 @@ bool LocalFrameView::UpdateLifecyclePhases(
     SetWasThrottledDuringLastLifecycleRecursive(true);
   }
 
-  // If we're throttling and we aren't required to run the IntersectionObserver
-  // steps, then we don't need to update lifecycle phases. The throttling status
-  // will get updated in RunPostLifecycleSteps().
-  if (ShouldThrottleRendering() &&
-      intersection_observation_state_ < kRequired) {
-    return Lifecycle().GetState() == target_state;
+  if (ShouldThrottleRendering()) {
+    if (target_state == DocumentLifecycle::kPaintClean &&
+        needs_clear_paint_artifact_) {
+      if (GetFrame().IsLocalRoot() && GetLayoutView()) {
+        // RunPaintLifecyclePhase is called solely for the purpose of freeing
+        // the previous PaintArtifact, for memory savings.
+        base::AutoReset<DocumentLifecycle::LifecycleState> target_state_scope(
+            &target_state_, target_state);
+        ForceThrottlingScope force_throttling(*this);
+        // TODO(https://crbug.com/1196853): Switch to ScriptForbiddenScope once
+        // failures are fixed.
+        BlinkLifecycleScopeWillBeScriptForbidden forbid_script;
+        RunPaintLifecyclePhase(PaintBenchmarkMode::kNormal);
+      } else {
+        needs_clear_paint_artifact_ = false;
+      }
+    }
+    // If we're throttling and we aren't required to run the
+    // IntersectionObserver steps, then we don't need to update lifecycle
+    // phases. The throttling status will get updated in
+    // RunPostLifecycleSteps().
+    if (intersection_observation_state_ < kRequired) {
+      return Lifecycle().GetState() == target_state;
+    }
   }
 
   PrepareForLifecycleUpdateRecursive();
@@ -3681,11 +3699,16 @@ void LocalFrameView::PaintTree(
       [](LocalFrameView& frame_view) { frame_view.MarkIneligibleToPaint(); });
 
   bool needs_clear_repaint_flags = false;
+  const bool clear_paint_artifact =
+      needs_clear_paint_artifact_ && ShouldThrottleRendering();
 
   if (benchmark_mode >= PaintBenchmarkMode::kForcePaint ||
       !paint_controller_persistent_data_ ||
       GetLayoutView()->Layer()->SelfOrDescendantNeedsRepaint() ||
-      visual_viewport_or_overlay_needs_repaint_) {
+      visual_viewport_or_overlay_needs_repaint_ || clear_paint_artifact) {
+    if (clear_paint_artifact) {
+      needs_clear_paint_artifact_ = false;
+    }
     const PaintArtifact& previous_artifact =
         EnsurePaintControllerPersistentData().GetPaintArtifact();
     paint_controller.emplace(PaintDebugInfoEnabled(),
@@ -3902,14 +3925,9 @@ void LocalFrameView::UpdateStyleAndLayoutIfNeededRecursive() {
   // FIXME: Calling layout() shouldn't trigger script execution or have any
   // observable effects on the frame tree but we're not quite there yet.
   HeapVector<Member<LocalFrameView>> frame_views;
-  for (Frame* child = frame_->Tree().FirstChild(); child;
-       child = child->Tree().NextSibling()) {
-    auto* child_local_frame = DynamicTo<LocalFrame>(child);
-    if (!child_local_frame)
-      continue;
-    if (LocalFrameView* view = child_local_frame->View())
-      frame_views.push_back(view);
-  }
+  ForAllChildLocalFrameViews([&frame_views](LocalFrameView& child) -> void {
+    frame_views.push_back(&child);
+  });
 
   for (const auto& frame_view : frame_views)
     frame_view->UpdateStyleAndLayoutIfNeededRecursive();
@@ -5441,6 +5459,7 @@ void LocalFrameView::RenderThrottlingStatusChanged() {
 
   SetIntersectionObservationState(kDesired);
   if (!CanThrottleRendering()) {
+    needs_clear_paint_artifact_ = false;
     // Start ticking animation frames again if necessary.
     if (GetPage())
       GetPage()->Animator().ScheduleVisualUpdate(frame_.Get());
@@ -5454,12 +5473,13 @@ void LocalFrameView::RenderThrottlingStatusChanged() {
     }
 
     if (GetFrame().IsLocalRoot()) {
-      DCHECK(!IsUpdatingLifecycle());
-      ForceThrottlingScope force_throttling(*this);
-      // TODO(https://crbug.com/1196853): Switch to ScriptForbiddenScope once
-      // failures are fixed.
-      BlinkLifecycleScopeWillBeScriptForbidden forbid_script;
-      RunPaintLifecyclePhase(PaintBenchmarkMode::kNormal);
+      const bool has_paint_artifact =
+          paint_controller_persistent_data_ &&
+          !paint_controller_persistent_data_->GetPaintArtifact().IsEmpty();
+      if (has_paint_artifact || IsUpdatingLifecycle()) {
+        needs_clear_paint_artifact_ = true;
+        ScheduleAnimation();
+      }
     }
   }
 
