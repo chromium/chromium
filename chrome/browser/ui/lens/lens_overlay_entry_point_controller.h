@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_LENS_LENS_OVERLAY_ENTRY_POINT_CONTROLLER_H_
 
 #include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -91,14 +92,33 @@ class LensOverlayEntryPointController
 
   // Returns true if the Lens overlay is showing on the active tab, or the
   // Contextual Tasks side panel is open on the Lens results page. The toolbar
-  // entrypoint is shown ephemerally while this is the case. Always false unless
+  // entrypoint is shown ephemerally, and the unpinned Contextual Tasks toolbar
+  // button is hidden, while this is the case. Always false unless
   // `kContextualTasksPinningV2LensToolbarButton` is enabled.
   bool IsLensOverlayOrResultsShowing() const;
 
   // Returns true if the Contextual Tasks side panel is open on the Lens
-  // results page for the active tab. Always false unless
+  // results page for the active tab. The Contextual Tasks toolbar button is
+  // not shown as active while this is the case. Always false unless
   // `kContextualTasksPinningV2LensToolbarButton` is enabled.
   bool IsLensResultsShowing() const;
+
+  // The values of `IsLensOverlayOrResultsShowing()` and
+  // `IsLensResultsShowing()` the last time the toolbar entrypoint was updated.
+  // The live values can change before the pending asynchronous update has run,
+  // e.g. while a tab switch is still settling, so callers that follow the
+  // toolbar entrypoint should consult these as well.
+  bool WasLensOverlayOrResultsShowing() const {
+    return lens_overlay_or_results_showing_;
+  }
+  bool WasLensResultsShowing() const { return lens_results_showing_; }
+
+  // Registers a callback that is run every time the toolbar entrypoint has
+  // been updated. Its argument is true if the Lens overlay or the Lens results
+  // started or stopped showing since the previous update. Never run unless
+  // `kContextualTasksPinningV2LensToolbarButton` is enabled.
+  base::CallbackListSubscription RegisterToolbarEntrypointUpdatedCallback(
+      base::RepeatingCallback<void(bool)> callback);
 
   // Invokes the entrypoint action.
   static void InvokeAction(tabs::TabInterface* active_tab,
@@ -162,6 +182,17 @@ class LensOverlayEntryPointController
   // Subscription to be notified when the active tab changes. Only set when
   // `kContextualTasksPinningV2LensToolbarButton` is enabled.
   base::CallbackListSubscription active_tab_subscription_;
+
+  // The value of `IsLensOverlayOrResultsShowing()` the last time the toolbar
+  // entrypoint was updated.
+  bool lens_overlay_or_results_showing_ = false;
+
+  // The value of `IsLensResultsShowing()` the last time the toolbar entrypoint
+  // was updated.
+  bool lens_results_showing_ = false;
+
+  // Run every time the toolbar entrypoint has been updated.
+  base::RepeatingCallbackList<void(bool)> toolbar_entrypoint_updated_callbacks_;
 
   // Observer to check for changes to the users DSE.
   base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>

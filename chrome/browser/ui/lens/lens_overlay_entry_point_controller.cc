@@ -4,9 +4,12 @@
 
 #include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
 
+#include <utility>
+
 #include "base/byte_size.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
@@ -410,21 +413,34 @@ void LensOverlayEntryPointController::UpdateToolbarEntrypointSessionState() {
     return;
   }
 
-  // Show the button while the overlay is covering the page or the side panel
-  // is on the Lens results page, and highlight it while the overlay is
-  // covering the page. UpdateActionState must run first: the WebUI
-  // implementation also toggles ephemeral visibility, so calling
-  // ShowActionEphemerallyInToolbar last gives it the final say. Only update
-  // the highlight when it actually changes; otherwise the WebUI implementation
-  // would remove and re-add the button on every results navigation.
+  // Highlight while the overlay is showing; show while the overlay or Lens
+  // results are showing. On WebUI toolbars UpdateActionState also toggles
+  // visibility, so only call it on change and let
+  // ShowActionEphemerallyInToolbar have the final say.
   const bool should_highlight = IsEnabled() && IsOverlayShowing();
   if (pinned_toolbar_actions->IsActionHighlighted(
           kActionSidePanelShowLensOverlayResults) != should_highlight) {
     pinned_toolbar_actions->UpdateActionState(
         kActionSidePanelShowLensOverlayResults, should_highlight);
   }
+  const bool show = IsLensOverlayOrResultsShowing();
   pinned_toolbar_actions->ShowActionEphemerallyInToolbar(
-      kActionSidePanelShowLensOverlayResults, IsLensOverlayOrResultsShowing());
+      kActionSidePanelShowLensOverlayResults, show);
+
+  // The Contextual Tasks toolbar button depends on both the Lens overlay and
+  // the Lens results, so let it follow every update.
+  const bool results_showing = IsLensResultsShowing();
+  const bool lens_state_changed = show != lens_overlay_or_results_showing_ ||
+                                  results_showing != lens_results_showing_;
+  lens_overlay_or_results_showing_ = show;
+  lens_results_showing_ = results_showing;
+  toolbar_entrypoint_updated_callbacks_.Notify(lens_state_changed);
+}
+
+base::CallbackListSubscription
+LensOverlayEntryPointController::RegisterToolbarEntrypointUpdatedCallback(
+    base::RepeatingCallback<void(bool)> callback) {
+  return toolbar_entrypoint_updated_callbacks_.Add(std::move(callback));
 }
 
 bool LensOverlayEntryPointController::IsLensOverlayOrResultsShowing() const {

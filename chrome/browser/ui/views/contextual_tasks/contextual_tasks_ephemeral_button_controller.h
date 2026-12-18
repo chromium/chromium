@@ -22,6 +22,7 @@
 #include "base/uuid.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
+#include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/sessions/core/session_id.h"
@@ -51,7 +52,8 @@ class ContextualTasksEphemeralButtonController
     : public contextual_tasks::ContextualTasksService::Observer,
       public SidePanelEntryObserver,
       public content::WebContentsObserver,
-      public PinnedToolbarActionsModel::Observer {
+      public PinnedToolbarActionsModel::Observer,
+      public ToolbarActionsModel::Observer {
  public:
   DECLARE_USER_DATA(ContextualTasksEphemeralButtonController);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kRemoveForTaskMenuItem);
@@ -97,6 +99,18 @@ class ContextualTasksEphemeralButtonController
 
   // PinnedToolbarActionsModel::Observer override:
   void OnActionsChanged() override;
+
+  // ToolbarActionsModel::Observer overrides. Only observed when
+  // `kContextualTasksPinningV2LensToolbarButton` is enabled: pinning or
+  // unpinning an extension re-evaluates the active state of the open side
+  // panel's toolbar button, which must keep giving way to Lens.
+  void OnToolbarActionAdded(const ToolbarActionsModel::ActionId& id) override {}
+  void OnToolbarActionRemoved(
+      const ToolbarActionsModel::ActionId& id) override {}
+  void OnToolbarActionUpdated(
+      const ToolbarActionsModel::ActionId& id) override {}
+  void OnToolbarModelInitialized() override {}
+  void OnToolbarPinnedActionsChanged() override;
 
   enum class RemovalReason {
     kContextMenu,
@@ -149,6 +163,29 @@ class ContextualTasksEphemeralButtonController
                               bool closed_by_user);
   void OnActiveTabChange(BrowserWindowInterface* browser_window_interface);
   void MaybeNotifyVisibilityShouldChange();
+  // Asks the Lens toolbar button to refresh, which in turn re-applies the Lens
+  // override to this button via `OnLensToolbarButtonUpdated()`. No-ops unless
+  // `kContextualTasksPinningV2LensToolbarButton` is enabled.
+  void ScheduleLensToolbarButtonUpdate();
+  // Returns true if the unpinned toolbar button should stay out of the toolbar
+  // because the Lens overlay is showing or the side panel is on the Lens
+  // results page, either right now or as of the last Lens toolbar button
+  // update. Always false if the button is pinned, or unless
+  // `kContextualTasksPinningV2LensToolbarButton` is enabled.
+  bool IsSuppressedByLens() const;
+  // Returns true if the toolbar button should not be shown as active because
+  // of Lens: either it is suppressed (see `IsSuppressedByLens()`), or the side
+  // panel is on the Lens results page. Always false unless
+  // `kContextualTasksPinningV2LensToolbarButton` is enabled.
+  bool IsInactiveForLens() const;
+  // Clears the toolbar button's active state while `IsInactiveForLens()` and
+  // the side panel is open, overriding `SidePanelToolbarPinningController`.
+  void UpdateActiveStateForLens();
+  // Run every time the Lens toolbar button has been updated.
+  // `lens_state_changed` is true if the Lens overlay or the Lens results
+  // started or stopped showing since the previous update. Keeps this toolbar
+  // button in line with `IsSuppressedByLens()` and `IsInactiveForLens()`.
+  void OnLensToolbarButtonUpdated(bool lens_state_changed);
   void RecordTaskOpenClickCounts(const OpenSidePanelSessionCounts& counts);
   // Shows the ephemeral button toast if the button is still visible in its
   // collapsed state. Posted from MaybeNotifyVisibilityShouldChange() under the
@@ -208,6 +245,9 @@ class ContextualTasksEphemeralButtonController
   base::CallbackListSubscription tab_change_subscription_;
   base::CallbackListSubscription tab_discard_subscription_;
   base::CallbackListSubscription lens_overlay_will_open_subscription_;
+  // Subscription to updates of the Lens toolbar button. Only set when
+  // `kContextualTasksPinningV2LensToolbarButton` is enabled.
+  base::CallbackListSubscription lens_toolbar_button_updated_subscription_;
   base::CallbackListSubscription aim_eligibility_service_subscription_;
   base::CallbackListSubscription entry_point_eligibility_subscription_;
   ui::ScopedUnownedUserData<ContextualTasksEphemeralButtonController>
@@ -218,6 +258,10 @@ class ContextualTasksEphemeralButtonController
   base::ScopedObservation<PinnedToolbarActionsModel,
                           PinnedToolbarActionsModel::Observer>
       pinned_toolbar_observation_{this};
+  // Only observing when `kContextualTasksPinningV2LensToolbarButton` is
+  // enabled.
+  base::ScopedObservation<ToolbarActionsModel, ToolbarActionsModel::Observer>
+      extensions_toolbar_observation_{this};
   base::WeakPtrFactory<ContextualTasksEphemeralButtonController>
       weak_ptr_factory_{this};
 };
