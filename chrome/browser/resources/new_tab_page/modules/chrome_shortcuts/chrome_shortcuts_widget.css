@@ -8,8 +8,6 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  container-name: chrome-shortcuts-widget;
-  container-type: size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -25,13 +23,9 @@ ntp-module-header {
   flex: 1 1 auto;
   gap: 8px;
   grid-auto-rows: minmax(0, 1fr);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--grid-cols, 2), minmax(0, 1fr));
   margin: 0;
   min-height: 0;
-}
-
-#shortcutsGrid[data-count='1'] {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .shortcut-tile {
@@ -39,7 +33,7 @@ ntp-module-header {
   appearance: none;
   background-color: var(--color-new-tab-page-module-item-background);
   border: none;
-  border-radius: var(--ntp-module-item-border-radius, 12px);
+  border-radius: 12px;
   box-sizing: border-box;
   color: var(--color-new-tab-page-primary-foreground);
   cursor: pointer;
@@ -76,31 +70,31 @@ ntp-module-header {
   align-items: center;
   display: flex;
   flex-shrink: 0;
-  height: 36px;
+  height: 32px;
   justify-content: center;
   position: relative;
-  width: 36px;
+  width: 32px;
 }
 
 .badge-shape {
   --iron-icon-fill-color: var(--color-new-tab-page-module-background);
-  --iron-icon-height: 36px;
-  --iron-icon-width: 36px;
+  --iron-icon-height: 32px;
+  --iron-icon-width: 32px;
   inset: 0;
   position: absolute;
 }
 
 .tile-icon {
   --iron-icon-fill-color: var(--color-new-tab-page-primary-foreground);
-  --iron-icon-height: 18px;
-  --iron-icon-width: 18px;
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
   position: relative;
 }
 
 .tile-count {
   color: var(--color-new-tab-page-secondary-foreground);
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   font-weight: 400;
   line-height: 16px;
@@ -117,9 +111,14 @@ ntp-module-header {
   width: 100%;
 }
 
+/* Match the prototype's 56px footer band below the grid (52px .wc-foot + 4px
+ * card bottom padding) with the 18px link centered at 21px above and 17px
+ * below to the card edge, accounting for the wrapper's 16px bottom padding. */
 #footer {
+  align-items: center;
+  display: flex;
   flex-shrink: 0;
-  padding-block: 8px 0;
+  padding-block: 21px 1px;
 }
 
 #editShortcutsButton {
@@ -177,15 +176,14 @@ ntp-module-header {
 #editDialogTitle {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: 16px;
-  font-weight: 500;
-  line-height: 22px;
-  margin: 0 0 12px;
+  font-weight: 400;
+  line-height: 24px;
+  margin: 0 0 8px;
 }
 
 #editShortcutsList {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
 .edit-row {
@@ -194,9 +192,10 @@ ntp-module-header {
   box-sizing: border-box;
   cursor: pointer;
   display: flex;
-  gap: 12px;
-  min-height: 44px;
-  padding: 4px 6px;
+  gap: 10px;
+  height: 40px;
+  margin-inline: -6px;
+  padding-inline: 6px;
 }
 
 .edit-row:not([disabled]):hover {
@@ -216,21 +215,21 @@ ntp-module-header {
   align-items: center;
   display: flex;
   flex-shrink: 0;
-  height: 32px;
+  height: 28px;
   justify-content: center;
   position: relative;
-  width: 32px;
+  width: 28px;
 }
 
 .edit-icon-badge .badge-shape {
-  --iron-icon-height: 32px;
-  --iron-icon-width: 32px;
+  --iron-icon-height: 28px;
+  --iron-icon-width: 28px;
 }
 
 .edit-row-icon {
   --iron-icon-fill-color: var(--color-new-tab-page-primary-foreground);
-  --iron-icon-height: 18px;
-  --iron-icon-width: 18px;
+  --iron-icon-height: 16px;
+  --iron-icon-width: 16px;
   position: relative;
 }
 
@@ -238,7 +237,7 @@ ntp-module-header {
   color: var(--color-new-tab-page-primary-foreground);
   flex: 1 1 auto;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 20px;
   min-width: 0;
   overflow: hidden;
@@ -254,121 +253,33 @@ ntp-module-header {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
-/* Compact 1x1 layout when 5-6 shortcuts are enabled (2 columns x 3 rows):
- * tighten tile spacing and icon badges so all three rows fit with the footer
- * without clipping. */
-@container chrome-shortcuts-widget (max-width: 459px) and (max-height: 320px) {
-  #shortcutsGrid[data-count='5'],
-  #shortcutsGrid[data-count='6'] {
-    gap: 6px;
-  }
-
-  #shortcutsGrid[data-count='5'] .shortcut-tile,
-  #shortcutsGrid[data-count='6'] .shortcut-tile {
-    padding: 6px 10px;
-  }
-
-  #shortcutsGrid[data-count='5'] .icon-badge,
-  #shortcutsGrid[data-count='6'] .icon-badge {
-    height: 24px;
-    width: 24px;
-  }
-
-  #shortcutsGrid[data-count='5'] .badge-shape,
-  #shortcutsGrid[data-count='6'] .badge-shape {
-    --iron-icon-height: 24px;
-    --iron-icon-width: 24px;
-  }
-
-  #shortcutsGrid[data-count='5'] .tile-icon,
-  #shortcutsGrid[data-count='6'] .tile-icon {
-    --iron-icon-height: 14px;
-    --iron-icon-width: 14px;
-  }
-
-  #shortcutsGrid[data-count='5'] .tile-label,
-  #shortcutsGrid[data-count='6'] .tile-label {
-    font-size: 12px;
-    line-height: 16px;
-  }
+/* Compact tile density toggled when computed tile height is below 76px (e.g.,
+ * 5-6 shortcuts in a 1x1 card when widget-platform row_height is 276px). */
+#shortcutsGrid[compact] .shortcut-tile {
+  padding: 4px 10px;
 }
 
-/* Single-row multi-column widget-platform spans (2+ cols x 1 row: >= 460px
- * inner width, 276px cell / 250px inner height): lay out shortcuts in one
- * horizontal row matching the wide card shape. */
-@container chrome-shortcuts-widget (min-width: 460px) and (max-height: 320px) {
-  #shortcutsGrid {
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    grid-template-columns: none;
-  }
+#shortcutsGrid[compact] .icon-badge {
+  height: 24px;
+  width: 24px;
 }
 
-/* In 2x1 cards with 5-6 shortcuts, use a 3x2 grid so tiles keep comfortable
- * width and avoid aggressive label truncation. */
-@container chrome-shortcuts-widget (min-width: 460px) and (max-width: 759px) and (max-height: 320px) {
-  #shortcutsGrid[data-count='5'],
-  #shortcutsGrid[data-count='6'] {
-    grid-auto-columns: initial;
-    grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+#shortcutsGrid[compact] .badge-shape {
+  --iron-icon-height: 24px;
+  --iron-icon-width: 24px;
 }
 
-/* Narrow multi-row widget-platform spans (1 col x 2+ rows: 312px cell / 280px
- * inner width, >= 560px cell height): stack shortcuts in a single column so
- * tiles stay well-proportioned instead of tall narrow strips. */
-@container chrome-shortcuts-widget (max-width: 459px) and (min-height: 321px) {
-  #shortcutsGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+#shortcutsGrid[compact] .tile-icon {
+  --iron-icon-height: 14px;
+  --iron-icon-width: 14px;
 }
 
-@container chrome-shortcuts-widget (max-width: 459px) and (min-height: 321px) and (max-height: 600px) {
-  #shortcutsGrid[data-count='5'],
-  #shortcutsGrid[data-count='6'] {
-    gap: 6px;
-  }
-
-  #shortcutsGrid[data-count='5'] .shortcut-tile,
-  #shortcutsGrid[data-count='6'] .shortcut-tile {
-    padding: 8px 12px;
-  }
-
-  #shortcutsGrid[data-count='5'] .icon-badge,
-  #shortcutsGrid[data-count='6'] .icon-badge {
-    height: 28px;
-    width: 28px;
-  }
-
-  #shortcutsGrid[data-count='5'] .badge-shape,
-  #shortcutsGrid[data-count='6'] .badge-shape {
-    --iron-icon-height: 28px;
-    --iron-icon-width: 28px;
-  }
-
-  #shortcutsGrid[data-count='5'] .tile-icon,
-  #shortcutsGrid[data-count='6'] .tile-icon {
-    --iron-icon-height: 16px;
-    --iron-icon-width: 16px;
-  }
-}
-
-/* Expanded multi-column, multi-row widget-platform spans (2+ cols x 2+ rows):
- * keep the 2-column grid with roomier tile padding for larger cards. */
-@container chrome-shortcuts-widget (min-width: 460px) and (min-height: 321px) {
-  .shortcut-tile {
-    padding: 16px;
-  }
-}
-
-@container chrome-shortcuts-widget (max-width: 240px) {
-  #shortcutsGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+#shortcutsGrid[compact] .tile-label {
+  font-size: 12px;
+  line-height: 16px;
 }
 
 @media (forced-colors: active) {

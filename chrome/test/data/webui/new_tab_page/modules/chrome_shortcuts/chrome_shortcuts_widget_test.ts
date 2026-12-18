@@ -93,7 +93,7 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
         null;
     if (module) {
       module.style.width = '280px';
-      module.style.height = '250px';
+      module.style.height = '328px';
       document.body.append(module);
       await microtasksFinished();
     }
@@ -299,7 +299,7 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
           parentSawPointerdown = true;
         });
         module.$.editDialog.dispatchEvent(
-            new PointerEvent('pointerdown', {bubbles: true, composed: true}));
+            new PointerEvent('pointerdown', {bubbles : true, composed : true}));
         assertFalse(parentSawPointerdown);
 
         // Close via Done button.
@@ -332,7 +332,7 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
       module.style.left = '80px';
       module.style.top = '300px';
       module.style.width = '500px';
-      module.style.height = '250px';
+      module.style.height = '328px';
       await microtasksFinished();
 
       // LTR: dialog aligns with widget's left (start) edge.
@@ -454,9 +454,10 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
 
   test('fits without clipping and adapts grid across resizes', async () => {
     const host = document.createElement('div');
+    host.setAttribute('widget-platform-enabled', '');
     host.style.boxSizing = 'border-box';
     host.style.display = 'flex';
-    host.style.padding = '16px 16px 10px 16px';
+    host.style.padding = '16px';
     document.body.append(host);
 
     handler.setPromiseResolveFor(
@@ -467,7 +468,6 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     host.append(module);
     await microtasksFinished();
 
-    assertEquals('size', getComputedStyle(module).containerType);
     assertEquals('0px', getComputedStyle(module.$.moduleHeader).marginTop);
 
     const tiles =
@@ -478,6 +478,9 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     const setHostSize = async (width: number, height: number) => {
       host.style.width = `${width}px`;
       host.style.height = `${height}px`;
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
       await microtasksFinished();
     };
 
@@ -498,9 +501,17 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
       }
     };
 
-    // 1x1 (312x276): 2x2 tile grid fitting inside the card with no clipping.
-    await setHostSize(312, 276);
+    // 1x1 (312x360): 2x2 tile grid fitting inside the card with no clipping,
+    // matching the prototype's 256px grid height and 21px/17px footer spacing.
+    await setHostSize(312, 360);
     assertNoClipping();
+    const hostRect = host.getBoundingClientRect();
+    const gridRect = module.$.shortcutsGrid.getBoundingClientRect();
+    const footerButtonRect =
+        module.$.editShortcutsButton.getBoundingClientRect();
+    assertTrue(Math.abs(gridRect.height - 256) <= 2);
+    assertTrue(Math.abs((footerButtonRect.top - gridRect.bottom) - 21) <= 2);
+    assertTrue(Math.abs((hostRect.bottom - footerButtonRect.bottom) - 17) <= 2);
     let rects = tiles.map(t => t.getBoundingClientRect());
     assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
     assertEquals(Math.round(rects[2]!.top), Math.round(rects[3]!.top));
@@ -510,7 +521,7 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
 
     // 2x1, 3x1, 4x1 (wide single row): 4 tiles side-by-side in 1 row.
     for (const width of [632, 952, 1272]) {
-      await setHostSize(width, 276);
+      await setHostSize(width, 360);
       assertNoClipping();
       rects = tiles.map(t => t.getBoundingClientRect());
       for (let i = 1; i < rects.length; i++) {
@@ -523,7 +534,7 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
 
     // 1x2 and 1x3 (narrow multi-row): 4 tiles stacked in 1 column filling
     // the height.
-    for (const height of [560, 844]) {
+    for (const height of [728, 1096]) {
       await setHostSize(312, height);
       assertNoClipping();
       rects = tiles.map(t => t.getBoundingClientRect());
@@ -538,7 +549,7 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     }
 
     // 2x2 and 3x3 (expanded multi-row): 2x2 grid filling the card height.
-    for (const [width, height] of [[632, 560], [952, 844]] as const) {
+    for (const [width, height] of [[632, 728], [952, 1096]] as const) {
       await setHostSize(width, height);
       assertNoClipping();
       rects = tiles.map(t => t.getBoundingClientRect());
@@ -574,6 +585,9 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
         const setHostSize = async (width: number, height: number) => {
           host.style.width = `${width}px`;
           host.style.height = `${height}px`;
+          await new Promise<void>(resolve => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          });
           await microtasksFinished();
         };
 
@@ -596,16 +610,26 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
           return tiles.map(t => t.getBoundingClientRect());
         };
 
-        // 6 shortcuts in 1x1 (312x276): 2 columns x 3 rows with no clipping.
-        await setHostSize(312, 276);
+        // 6 shortcuts in 1x1 (312x360): 2 columns x 3 rows, default density.
+        await setHostSize(312, 360);
         let rects = assertAllTilesFit();
+        assertFalse(module.$.shortcutsGrid.hasAttribute('compact'));
         assertEquals(6, rects.length);
         assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
         assertEquals(Math.round(rects[2]!.top), Math.round(rects[3]!.top));
         assertEquals(Math.round(rects[4]!.top), Math.round(rects[5]!.top));
 
-        // 6 shortcuts in 2x1 (632x276): 3 columns x 2 rows.
-        await setHostSize(632, 276);
+        // 6 shortcuts in 1x1 with shorter row_height flag (312x276): 2x3 grid
+        // switches to compact density and stays unclipped.
+        await setHostSize(312, 276);
+        rects = assertAllTilesFit();
+        assertTrue(module.$.shortcutsGrid.hasAttribute('compact'));
+        assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
+        assertEquals(Math.round(rects[2]!.top), Math.round(rects[3]!.top));
+        assertEquals(Math.round(rects[4]!.top), Math.round(rects[5]!.top));
+
+        // 6 shortcuts in 2x1 (632x360): 3 columns x 2 rows.
+        await setHostSize(632, 360);
         rects = assertAllTilesFit();
         assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
         assertEquals(Math.round(rects[0]!.top), Math.round(rects[2]!.top));
@@ -613,22 +637,37 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
         assertEquals(Math.round(rects[3]!.top), Math.round(rects[5]!.top));
         assertTrue(rects[3]!.top > rects[0]!.bottom);
 
-        // 6 shortcuts in 3x1 (952x276): 1 single horizontal row.
-        await setHostSize(952, 276);
+        // 6 shortcuts in 3x1 (952x360): 1 single horizontal row.
+        await setHostSize(952, 360);
         rects = assertAllTilesFit();
         for (let i = 1; i < rects.length; i++) {
           assertEquals(Math.round(rects[0]!.top), Math.round(rects[i]!.top));
         }
 
-        // 6 shortcuts in 1x2 (312x560) and 2x2 (632x560): no clipping.
-        await setHostSize(312, 560);
-        assertAllTilesFit();
-        await setHostSize(632, 560);
-        assertAllTilesFit();
+        // 6 shortcuts in 1x2 (312x728): 2 columns x 3 rows.
+        await setHostSize(312, 728);
+        rects = assertAllTilesFit();
+        assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
+        assertEquals(Math.round(rects[2]!.top), Math.round(rects[3]!.top));
+        assertEquals(Math.round(rects[4]!.top), Math.round(rects[5]!.top));
 
-        // 1 shortcut in 1x1 (312x276): spans full grid width.
+        // 6 shortcuts in 2x2 (632x728): 2 columns x 3 rows, no clipping.
+        await setHostSize(632, 728);
+        rects = assertAllTilesFit();
+        assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
+        assertTrue(rects[2]!.top > rects[0]!.bottom);
+
+        // 6 shortcuts in 3x2 (952x728): 3 columns x 2 rows.
+        await setHostSize(952, 728);
+        rects = assertAllTilesFit();
+        assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
+        assertEquals(Math.round(rects[0]!.top), Math.round(rects[2]!.top));
+        assertTrue(rects[3]!.top > rects[0]!.bottom);
+
+        // 1 shortcut in 1x1 (312x360): spans full grid width.
         module.shortcuts = createAllShortcuts([ChromeShortcutType.kBookmarks]);
-        await setHostSize(312, 276);
+        await microtasksFinished();
+        await setHostSize(312, 360);
         rects = assertAllTilesFit();
         assertEquals(1, rects.length);
         assertTrue(

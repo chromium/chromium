@@ -13,6 +13,7 @@ import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_
 import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
 import {isRTL} from 'chrome://resources/js/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import type {ChromeShortcut, PageHandlerRemote} from '../../chrome_shortcuts.mojom-webui.js';
 import {ChromeShortcutType} from '../../chrome_shortcuts.mojom-webui.js';
@@ -25,6 +26,11 @@ import {getCss} from './chrome_shortcuts_widget.css.js';
 import {getHtml} from './chrome_shortcuts_widget.html.js';
 
 const DIALOG_VIEWPORT_MARGIN_PX = 8;
+const GRID_GAP_PX = 8;
+// Minimum tile width used to cap columns so labels avoid excessive truncation.
+const MIN_TILE_WIDTH_PX = 120;
+// A default tile needs 12px top + 32px badge + 20px label + 12px bottom = 76px.
+const MIN_NORMAL_TILE_HEIGHT_PX = 76;
 
 const SHORTCUT_ICONS: Record<ChromeShortcutType, string> = {
   [ChromeShortcutType.kBookmarks]: 'chrome_shortcuts:star',
@@ -79,10 +85,36 @@ export class ChromeShortcutsWidgetElement extends
       ChromeShortcutsProxyImpl.getInstance().handler;
   private updateRequestId_: number = 0;
   private onWindowResize_: (() => void)|null = null;
+  private gridResizeObserver_: ResizeObserver|null = null;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this.observeGridResize_();
+      this.updateGridLayout_();
+    }
+  }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.removeWindowResizeListener_();
+    if (this.gridResizeObserver_) {
+      this.gridResizeObserver_.disconnect();
+      this.gridResizeObserver_ = null;
+    }
+  }
+
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    this.observeGridResize_();
+    this.updateGridLayout_();
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+    if (changedProperties.has('shortcuts')) {
+      this.updateGridLayout_();
+    }
   }
 
   protected getMenuItems_(): MenuItem[] {
@@ -247,6 +279,69 @@ export class ChromeShortcutsWidgetElement extends
         Math.min(Math.max(DIALOG_VIEWPORT_MARGIN_PX, preferredTop), maxTop);
     dialog.style.left = `${left}px`;
     dialog.style.top = `${top}px`;
+  }
+
+  private observeGridResize_() {
+    if (this.gridResizeObserver_) {
+      return;
+    }
+    this.gridResizeObserver_ = new ResizeObserver(() => {
+      this.updateGridLayout_();
+    });
+    this.gridResizeObserver_.observe(this.$.shortcutsGrid);
+  }
+
+  private getMaxColumns_(width: number, count: number): number {
+    const raw = getComputedStyle(this).getPropertyValue('--widget-col-span');
+    const colSpan = Number.parseInt(raw, 10);
+    const spanCap =
+        Number.isInteger(colSpan) && colSpan >= 1 ? colSpan * 2 : count;
+    const widthCap = Math.max(
+        1,
+        Math.floor((width + GRID_GAP_PX) / (MIN_TILE_WIDTH_PX + GRID_GAP_PX)));
+    return Math.max(1, Math.min(count, spanCap, widthCap));
+  }
+
+  private updateGridLayout_() {
+    const grid = this.$.shortcutsGrid;
+    const count = this.getEnabledShortcuts_().length;
+    if (count <= 0) {
+      return;
+    }
+    const {width, height} = grid.getBoundingClientRect();
+    if (width <= 0 || height <= 0) {
+      grid.style.setProperty('--grid-cols', `${Math.min(count, 2)}`);
+      grid.removeAttribute('compact');
+      return;
+    }
+
+    // Pick the column count whose tiles are closest to square, allowing at most
+    // one empty slot for odd counts > 2 (matching the prototype's grid helper).
+    const maxCols = this.getMaxColumns_(width, count);
+    const maxWaste = (count === 3 || count === 5) ? 1 : 0;
+    let bestCols = 1;
+    let bestTileHeight = height;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (let cols = 1; cols <= maxCols; cols++) {
+      const rows = Math.ceil(count / cols);
+      if (cols * rows - count > maxWaste) {
+        continue;
+      }
+      const tileWidth = (width - (cols - 1) * GRID_GAP_PX) / cols;
+      const tileHeight = (height - (rows - 1) * GRID_GAP_PX) / rows;
+      if (tileWidth <= 0 || tileHeight <= 0) {
+        continue;
+      }
+      const score = Math.abs(Math.log(tileWidth / tileHeight));
+      if (score < bestScore) {
+        bestScore = score;
+        bestCols = cols;
+        bestTileHeight = tileHeight;
+      }
+    }
+
+    grid.style.setProperty('--grid-cols', `${bestCols}`);
+    grid.toggleAttribute('compact', bestTileHeight < MIN_NORMAL_TILE_HEIGHT_PX);
   }
 
   private async setShortcutEnabled_(

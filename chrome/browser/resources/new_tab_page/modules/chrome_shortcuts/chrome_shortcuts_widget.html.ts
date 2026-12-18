@@ -16,19 +16,16 @@ export function getHtml(this: ChromeShortcutsWidgetElement) {
         '', 'modulesMoreActions', 'modulesChromeShortcutsTitle')}"
     @disable-button-click="${this.onDisableButtonClick_}">
 </ntp-module-header>
-<div id="shortcutsGrid"
-    data-count="${this.getEnabledShortcuts_().length}">
+<div id="shortcutsGrid">
   ${this.getEnabledShortcuts_().map(item => html`
-    <button class="shortcut-tile" type="button"
-        data-type="${item.type}"
+    <button class="shortcut-tile" type="button" data-type="${item.type}"
         aria-label="${this.getTileAriaLabel_(item)}"
         @click="${this.onShortcutClick_}">
       <div class="tile-header">
         <span class="icon-badge" aria-hidden="true">
           <cr-icon class="badge-shape" icon="chrome_shortcuts:badge-shape">
           </cr-icon>
-          <cr-icon class="tile-icon"
-              icon="${this.getShortcutIcon_(item.type)}">
+          <cr-icon class="tile-icon" icon="${this.getShortcutIcon_(item.type)}">
           </cr-icon>
         </span>
         ${this.hasItemCount_(item) ? html`
@@ -40,17 +37,14 @@ export function getHtml(this: ChromeShortcutsWidgetElement) {
   `)}
 </div>
 <div id="footer">
-  <button id="editShortcutsButton" type="button"
-      aria-haspopup="dialog"
+  <button id="editShortcutsButton" type="button" aria-haspopup="dialog"
       aria-expanded="${this.isEditDialogOpen_}"
       @click="${this.onEditShortcutsClick_}">
     ${this.i18n('modulesChromeShortcutsEdit')}
   </button>
 </div>
-<dialog id="editDialog"
-    aria-labelledby="editDialogTitle"
-    @click="${this.onEditDialogClick_}"
-    @close="${this.onEditDialogClose_}"
+<dialog id="editDialog" aria-labelledby="editDialogTitle"
+    @click="${this.onEditDialogClick_}" @close="${this.onEditDialogClose_}"
     @pointerdown="${this.onEditDialogPointerdown_}">
   <div id="editDialogContent">
     <h2 id="editDialogTitle">${this.i18n('modulesChromeShortcutsEdit')}</h2>
@@ -58,8 +52,7 @@ export function getHtml(this: ChromeShortcutsWidgetElement) {
       ${this.shortcuts.map(item => html`
         <div class="edit-row"
             ?disabled="${this.isShortcutToggleDisabled_(item)}"
-            data-type="${item.type}"
-            @click="${this.onEditRowClick_}">
+            data-type="${item.type}" @click="${this.onEditRowClick_}">
           <span class="edit-icon-badge" aria-hidden="true">
             <cr-icon class="badge-shape" icon="chrome_shortcuts:badge-shape">
             </cr-icon>
@@ -68,8 +61,7 @@ export function getHtml(this: ChromeShortcutsWidgetElement) {
             </cr-icon>
           </span>
           <span class="edit-row-label">${item.title}</span>
-          <cr-checkbox class="no-label edit-checkbox"
-              data-type="${item.type}"
+          <cr-checkbox class="no-label edit-checkbox" data-type="${item.type}"
               .checked="${item.enabled}"
               ?disabled="${this.isShortcutToggleDisabled_(item)}"
               aria-label-override="${item.title}"
