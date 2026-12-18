@@ -195,7 +195,8 @@ GlicWayfindingController::GlicWayfindingController(PrefService* pref_service,
 
 GlicWayfindingController::~GlicWayfindingController() = default;
 
-void GlicWayfindingController::OnInvoke(mojom::InvocationSource source) {
+void GlicWayfindingController::OnInvoke(const GlicMetricReporter& reporter,
+                                        mojom::InvocationSource source) {
 #if !BUILDFLAG(IS_ANDROID)
   CancelPendingTip();
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -206,6 +207,19 @@ void GlicWayfindingController::OnInvoke(mojom::InvocationSource source) {
                               std::to_underlying(source));
   }
   if (IsSelfStartedOpen(source)) {
+    // Opens within 10 minutes of the cue, and any from a clock that moved
+    // back, fall into the underflow bucket. 24 days is the most a millisecond
+    // time histogram allows; later opens fall into the overflow bucket.
+    if (!pref_service_->GetBoolean(prefs::kGlicWayfindingUsedSelfStartedOpen) &&
+        pref_service_->GetInteger(prefs::kGlicWayfindingCueCount) > 0) {
+      reporter.RecordCustomTimes(
+          source == mojom::InvocationSource::kOsHotkey
+              ? "Wayfinding.FirstSelfStartedOpen.TimeSinceCue.Hotkey"
+              : "Wayfinding.FirstSelfStartedOpen.TimeSinceCue.Button",
+          base::Time::Now() -
+              pref_service_->GetTime(prefs::kGlicWayfindingLastCueTime),
+          base::Minutes(10), base::Days(24), 100);
+    }
     pref_service_->SetBoolean(prefs::kGlicWayfindingUsedSelfStartedOpen, true);
   }
 }

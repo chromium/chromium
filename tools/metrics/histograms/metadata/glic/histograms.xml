@@ -4515,6 +4515,33 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
+<histogram
+    name="Glic{GlicProvider}.Wayfinding.FirstSelfStartedOpen.TimeSinceCue.{GlicWayfindingSelfStartedEntryPoint}"
+    units="ms" expires_after="2027-06-30">
+  <owner>parkstella@google.com</owner>
+  <owner>andreaxg@google.com</owner>
+  <summary>
+    Recorded on desktop while kGlicAskGeminiWayfinding is enabled, the first
+    time a profile that got at least one Ask Gemini Wayfinding cue opens Glic
+    from {GlicWayfindingSelfStartedEntryPoint}. Records the time since the
+    profile's last cue. Also recorded when kGlicAskGeminiWayfindingShowUi is off
+    and cues are counted but not shown. Recorded at most once per profile,
+    across restarts; not recorded for profiles that never open Glic this way.
+    Opens less than 10 minutes after the cue (or when the clock moved back) land
+    in the underflow bucket; opens 24 days or more after the cue land in the
+    overflow bucket. Toggling Glic closed from the button or hotkey is not an
+    open and isn't recorded, but it stops later opens from being recorded.
+    Scope: {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+  <token key="GlicWayfindingSelfStartedEntryPoint">
+    <variant name="Button"
+        summary="the tab strip or toolbar Ask Gemini button, or a nudge
+                 (which currently includes the text selection chip)"/>
+    <variant name="Hotkey" summary="the keyboard shortcut"/>
+  </token>
+</histogram>
+
 <histogram name="Glic{GlicProvider}.WebContentContextMenu.Enabled"
     enum="Boolean" expires_after="2027-04-11">
   <owner>basiaz@google.com</owner>

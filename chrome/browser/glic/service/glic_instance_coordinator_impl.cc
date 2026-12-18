@@ -291,7 +291,7 @@ GlicInstanceCoordinatorImpl::TakeInvokeHandlers(GlicInstance* instance) {
 
 void GlicInstanceCoordinatorImpl::OnInvoked(mojom::InvocationSource source) {
   if (wayfinding_controller_) {
-    wayfinding_controller_->OnInvoke(source);
+    wayfinding_controller_->OnInvoke(GlicMetricReporter(profile_), source);
   }
 }
 

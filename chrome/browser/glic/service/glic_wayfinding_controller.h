@@ -57,8 +57,11 @@ class GlicWayfindingController {
   GlicWayfindingController& operator=(const GlicWayfindingController&) = delete;
   ~GlicWayfindingController();
 
-  // Called on every Glic open.
-  void OnInvoke(mojom::InvocationSource source);
+  // Called on every Glic open. The first time a cued profile opens Glic from
+  // the button or hotkey, `reporter` records how long after the last cue that
+  // was.
+  void OnInvoke(const GlicMetricReporter& reporter,
+                mojom::InvocationSource source);
 
   // Called when the user toggles Glic from `source` while it's showing, which
   // closes it, or keeps it open if closing isn't allowed. A toggle from the

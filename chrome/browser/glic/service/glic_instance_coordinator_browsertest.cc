@@ -3409,10 +3409,35 @@ class GlicInstanceCoordinatorWayfindingBrowserTest
             [&cued](ui::TrackedElement*) { cued = true; }));
   }
 
+  // Opens Glic in `tab` from right-click and closes it, which cues the
+  // profile. The instance is kept alive for later opens.
+  [[nodiscard]] TestResult<> OpenAndCloseToCue(tabs::TabInterface* tab) {
+    base::HistogramTester histograms;
+    coordinator().Show(tab->GetBrowserWindowInterface(),
+                       mojom::InvocationSource::kWebContentsContextMenuPage);
+    ASSIGN_OR_RETURN(GlicInstanceImpl * instance, WaitForGlicOpen(tab));
+    PreventDeletionOnClose(instance);
+    instance->host().ClosePanel();
+    RETURN_IF_ERROR(WaitForGlicClose(instance));
+    base::RunLoop().RunUntilIdle();
+    if (histograms.GetBucketCount("Glic.Wayfinding.CueResult",
+                                  WayfindingCueResult::kWouldCue) != 1) {
+      return base::unexpected("Closing Glic didn't cue");
+    }
+    return base::ok();
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_{
       features::kGlicAskGeminiWayfinding};
 };
+
+namespace {
+
+constexpr char kWayfindingButtonOpen[] =
+    "Glic.Wayfinding.FirstSelfStartedOpen.TimeSinceCue.Button";
+
+}  // namespace
 
 // Only closes the user caused reach the Wayfinding controller.
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
@@ -3493,6 +3518,58 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
 
   histograms.ExpectUniqueSample("Glic.Wayfinding.CueResult",
                                 WayfindingCueResult::kNotEligible, 1);
+}
+
+// Opening Glic from the button after a cue is recorded.
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
+                       ButtonOpenAfterCueIsRecorded) {
+  base::HistogramTester histograms;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK(OpenAndCloseToCue(tab));
+
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicOpen(tab));
+
+  histograms.ExpectTotalCount(kWayfindingButtonOpen, 1);
+}
+
+// Closing Glic with the button after a cue isn't recorded as an open, and
+// stops a later button open from being recorded.
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
+                       ButtonToggleCloseAfterCueIsNotRecorded) {
+  base::HistogramTester histograms;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK(OpenAndCloseToCue(tab));
+
+  coordinator().Show(tab->GetBrowserWindowInterface(),
+                     mojom::InvocationSource::kWebContentsContextMenuPage);
+  ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen(tab));
+  PreventDeletionOnClose(instance);
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicClose(instance));
+  histograms.ExpectTotalCount(kWayfindingButtonOpen, 0);
+
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicOpen(tab));
+  histograms.ExpectTotalCount(kWayfindingButtonOpen, 0);
+}
+
+// Opening Glic from the hotkey after a cue is recorded.
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
+                       HotkeyOpenAfterCueIsRecorded) {
+  base::HistogramTester histograms;
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK(OpenAndCloseToCue(tab));
+
+  coordinator().Toggle(tab->GetBrowserWindowInterface(),
+                       /*prevent_close=*/false,
+                       mojom::InvocationSource::kOsHotkey);
+  ASSERT_OK(WaitForGlicOpen(tab));
+
+  static constexpr char kWayfindingHotkeyOpen[] =
+      "Glic.Wayfinding.FirstSelfStartedOpen.TimeSinceCue.Hotkey";
+  histograms.ExpectTotalCount(kWayfindingHotkeyOpen, 1);
+  histograms.ExpectTotalCount(kWayfindingButtonOpen, 0);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorWayfindingBrowserTest,
