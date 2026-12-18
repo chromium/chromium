@@ -13,6 +13,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -115,7 +116,7 @@ class CrossDevicePrefTrackerImpl : public CrossDevicePrefTracker,
   // synchronizing each pref. The associated PrefService is derived from the
   // `registrar`.
   void StartTrackingPrefs(
-      const base::flat_set<std::string_view>& pref_names,
+      base::span<const std::string_view> pref_names,
       PrefChangeRegistrar& registrar,
       const PrefChangeRegistrar::NamedChangeAsViewCallback& callback);
 
@@ -123,7 +124,7 @@ class CrossDevicePrefTrackerImpl : public CrossDevicePrefTracker,
   // storage. This is used for initial synchronization and is NOT considered
   // an observed change.
   void SyncOnDevicePrefsToCrossDevice(
-      const base::flat_set<std::string_view>& pref_names,
+      base::span<const std::string_view> pref_names,
       PrefService* tracked_pref_service);
 
   // Handles notifications from the `PrefChangeRegistrar` when a tracked profile

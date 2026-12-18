@@ -7,7 +7,7 @@
 
 #include <string_view>
 
-#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "components/sync_preferences/cross_device_pref_tracker/cross_device_pref_provider.h"
 
 namespace sync_preferences {
@@ -19,8 +19,8 @@ class CommonCrossDevicePrefProvider : public CrossDevicePrefProvider {
   ~CommonCrossDevicePrefProvider() override;
 
   // `CrossDevicePrefProvider` overrides:
-  const base::flat_set<std::string_view>& GetProfilePrefs() const override;
-  const base::flat_set<std::string_view>& GetLocalStatePrefs() const override;
+  base::span<const std::string_view> GetProfilePrefs() const override;
+  base::span<const std::string_view> GetLocalStatePrefs() const override;
 };
 
 }  // namespace sync_preferences

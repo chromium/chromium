@@ -4,7 +4,10 @@
 
 #include "components/sync_preferences/cross_device_pref_tracker/common_cross_device_pref_provider.h"
 
-#include "base/no_destructor.h"
+#include <string_view>
+
+#include "base/containers/fixed_flat_set.h"
+#include "base/containers/span.h"
 #include "components/commerce/core/pref_names.h"
 #include "components/ntp_tiles/pref_names.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
@@ -15,10 +18,10 @@ namespace sync_preferences {
 CommonCrossDevicePrefProvider::CommonCrossDevicePrefProvider() = default;
 CommonCrossDevicePrefProvider::~CommonCrossDevicePrefProvider() = default;
 
-const base::flat_set<std::string_view>&
+base::span<const std::string_view>
 CommonCrossDevicePrefProvider::GetProfilePrefs() const {
-  static const base::NoDestructor<base::flat_set<std::string_view>>
-      kProfilePrefs({
+  static constexpr auto kProfilePrefs =
+      base::MakeFixedFlatSet<std::string_view>({
           // go/keep-sorted start
           commerce::kPriceTrackingHomeModuleEnabled,
           ntp_tiles::prefs::kMagicStackHomeModuleEnabled,
@@ -28,16 +31,17 @@ CommonCrossDevicePrefProvider::GetProfilePrefs() const {
           safety_check::prefs::kSafetyCheckHomeModuleEnabled,
           // go/keep-sorted end
       });
-  return *kProfilePrefs;
+  return kProfilePrefs;
 }
 
 // These prefs should be the tracked prefs, not the ones prefixed with
 // `cross_device.`
-const base::flat_set<std::string_view>&
+base::span<const std::string_view>
 CommonCrossDevicePrefProvider::GetLocalStatePrefs() const {
-  static const base::NoDestructor<base::flat_set<std::string_view>>
-      kLocalStatePrefs({omnibox::kIsOmniboxInBottomPosition});
-  return *kLocalStatePrefs;
+  static constexpr auto kLocalStatePrefs =
+      base::MakeFixedFlatSet<std::string_view>(
+          {omnibox::kIsOmniboxInBottomPosition});
+  return kLocalStatePrefs;
 }
 
 }  // namespace sync_preferences

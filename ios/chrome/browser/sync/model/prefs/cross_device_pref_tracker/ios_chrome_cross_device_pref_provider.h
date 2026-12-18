@@ -5,7 +5,9 @@
 #ifndef IOS_CHROME_BROWSER_SYNC_MODEL_PREFS_CROSS_DEVICE_PREF_TRACKER_IOS_CHROME_CROSS_DEVICE_PREF_PROVIDER_H_
 #define IOS_CHROME_BROWSER_SYNC_MODEL_PREFS_CROSS_DEVICE_PREF_TRACKER_IOS_CHROME_CROSS_DEVICE_PREF_PROVIDER_H_
 
-#import "base/containers/flat_set.h"
+#import <string_view>
+
+#import "base/containers/span.h"
 #import "components/sync_preferences/cross_device_pref_tracker/common_cross_device_pref_provider.h"
 #import "components/sync_preferences/cross_device_pref_tracker/cross_device_pref_provider.h"
 
@@ -17,8 +19,8 @@ class IOSChromeCrossDevicePrefProvider
   ~IOSChromeCrossDevicePrefProvider() override;
 
   // `CrossDevicePrefProvider` overrides:
-  const base::flat_set<std::string_view>& GetProfilePrefs() const override;
-  const base::flat_set<std::string_view>& GetLocalStatePrefs() const override;
+  base::span<const std::string_view> GetProfilePrefs() const override;
+  base::span<const std::string_view> GetLocalStatePrefs() const override;
 
  private:
   // This defines the list of prefs that are tracked across all platforms.

@@ -6,22 +6,22 @@
 
 #include <string_view>
 
-#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 
 ChromeCrossDevicePrefProvider::ChromeCrossDevicePrefProvider() = default;
 
 ChromeCrossDevicePrefProvider::~ChromeCrossDevicePrefProvider() = default;
 
-const base::flat_set<std::string_view>&
+base::span<const std::string_view>
 ChromeCrossDevicePrefProvider::GetProfilePrefs() const {
-  // If needing to add any Chrome-specific prefs, a flat_set can be created here
-  // containing the union of common and Chrome-specific prefs and wrapped in
-  // base::NoDestructor.
+  // If needing to add any Chrome-specific prefs, a std::vector can be created
+  // here containing the union of common and Chrome-specific prefs and wrapped
+  // in base::NoDestructor.
 
   return common_cross_device_pref_provider_.GetProfilePrefs();
 }
 
-const base::flat_set<std::string_view>&
+base::span<const std::string_view>
 ChromeCrossDevicePrefProvider::GetLocalStatePrefs() const {
   return common_cross_device_pref_provider_.GetLocalStatePrefs();
 }

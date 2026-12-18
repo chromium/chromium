@@ -7,7 +7,7 @@
 
 #include <string_view>
 
-#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 
 namespace sync_preferences {
 
@@ -25,16 +25,21 @@ class CrossDevicePrefProvider {
  public:
   virtual ~CrossDevicePrefProvider() = default;
 
-  // Returns a set of profile-based prefs to be tracked. These should be the
-  // prefs that are tracked by the cross-device pref tracker, not the ones the
-  // cross-device pref tracker updates (prefixed with `cross_device.`).
-  virtual const base::flat_set<std::string_view>& GetProfilePrefs() const = 0;
+  // Returns a set of unique profile-based prefs to be tracked. These should be
+  // the prefs that are tracked by the cross-device pref tracker, not the ones
+  // the cross-device pref tracker updates (prefixed with `cross_device.`), and
+  // must not overlap with `GetLocalStatePrefs()`. The returned span's backing
+  // storage and `std::string_view` elements must remain valid for at least the
+  // lifetime of this provider.
+  virtual base::span<const std::string_view> GetProfilePrefs() const = 0;
 
-  // Returns a set of local-state prefs to be tracked. These should be the prefs
-  // that are tracked by the cross-device pref tracker, not the ones the
-  // cross-device pref tracker updates (prefixed with `cross_device.`).
-  virtual const base::flat_set<std::string_view>& GetLocalStatePrefs()
-      const = 0;
+  // Returns a set of unique local-state prefs to be tracked. These should be
+  // the prefs that are tracked by the cross-device pref tracker, not the ones
+  // the cross-device pref tracker updates (prefixed with `cross_device.`), and
+  // must not overlap with `GetProfilePrefs()`. The returned span's backing
+  // storage and `std::string_view` elements must remain valid for at least the
+  // lifetime of this provider.
+  virtual base::span<const std::string_view> GetLocalStatePrefs() const = 0;
 
  protected:
   CrossDevicePrefProvider() = default;

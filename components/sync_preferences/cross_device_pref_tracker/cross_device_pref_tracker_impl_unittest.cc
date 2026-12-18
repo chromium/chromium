@@ -4,12 +4,13 @@
 
 #include "components/sync_preferences/cross_device_pref_tracker/cross_device_pref_tracker_impl.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
-#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/json/values_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
@@ -118,23 +119,20 @@ MATCHER_P(HasGuid, expected_guid, "") {
 // A fake `CrossDevicePrefProvider` for controlling which prefs are tracked.
 class FakeCrossDevicePrefProvider : public CrossDevicePrefProvider {
  public:
-  FakeCrossDevicePrefProvider() {
-    profile_prefs_.insert(kTrackedProfilePref);
-    local_state_prefs_.insert(kTrackedLocalStatePref);
-  }
+  FakeCrossDevicePrefProvider() = default;
   ~FakeCrossDevicePrefProvider() override = default;
 
-  const base::flat_set<std::string_view>& GetProfilePrefs() const override {
+  base::span<const std::string_view> GetProfilePrefs() const override {
     return profile_prefs_;
   }
 
-  const base::flat_set<std::string_view>& GetLocalStatePrefs() const override {
+  base::span<const std::string_view> GetLocalStatePrefs() const override {
     return local_state_prefs_;
   }
 
  private:
-  base::flat_set<std::string_view> profile_prefs_;
-  base::flat_set<std::string_view> local_state_prefs_;
+  std::array<std::string_view, 1> profile_prefs_{kTrackedProfilePref};
+  std::array<std::string_view, 1> local_state_prefs_{kTrackedLocalStatePref};
 };
 
 // A mock observer to verify remote pref change notifications.
