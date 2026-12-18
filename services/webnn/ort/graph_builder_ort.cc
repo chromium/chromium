@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/notreached.h"
+#include "base/numerics/checked_math.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/types/expected_macros.h"
@@ -396,6 +397,13 @@ const base::cstring_view GetRecurrentNetworkDirection(
     default:
       NOTREACHED() << "Unsupported recurrent network activation direction.";
   }
+}
+
+// Calculate the effective (dilated) kernel size along one spatial axis.
+uint64_t CalculateEffectiveFilterSize(uint32_t filter_size, uint32_t dilation) {
+  CHECK_GE(filter_size, 1u);
+  return ((base::CheckedNumeric<uint64_t>(filter_size) - 1u) * dilation + 1u)
+      .ValueOrDie();
 }
 
 }  // namespace
@@ -1198,24 +1206,61 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderOrt::AddConv2dOperation(
   const std::string filter = GetOperandNameById(conv2d.filter_operand_id);
   const std::string output = GetOperandNameById(conv2d.output_operand_id);
 
+  const OperandDescriptor& input_descriptor =
+      GetOperand(conv2d.input_operand_id).descriptor;
+  const OperandDescriptor& filter_descriptor =
+      GetOperand(conv2d.filter_operand_id).descriptor;
   const DataTypeLimits& data_type_limits = context_properties_.data_type_limits;
-  CHECK(data_type_limits.conv2d_input.Supports(
-      GetOperand(conv2d.input_operand_id).descriptor));
-  CHECK(data_type_limits.conv2d_input.Supports(
-      GetOperand(conv2d.filter_operand_id).descriptor));
+  CHECK(data_type_limits.conv2d_input.Supports(input_descriptor));
+  CHECK(data_type_limits.conv2d_input.Supports(filter_descriptor));
+
+  // The ORT context uses nchw input layout, and the filter layout is oihw for
+  // conv2d and iohw for convTranspose2d.
+  CHECK_EQ(context_properties_.input_operand_layout, InputOperandLayout::kNchw);
+  const std::vector<uint32_t>& input_shape = input_descriptor.shape();
+  const std::vector<uint32_t>& filter_shape = filter_descriptor.shape();
+  CHECK_EQ(input_shape.size(), 4u);
+  CHECK_EQ(filter_shape.size(), 4u);
+  const uint32_t input_channels = input_shape[1];
+  const uint32_t input_height = input_shape[2];
+  const uint32_t input_width = input_shape[3];
+  const uint32_t filter_height = filter_shape[2];
+  const uint32_t filter_width = filter_shape[3];
+
+  if (ep_workarounds_.conv2d_max_single_channel_1d_kernel_size.has_value()) {
+    const uint64_t max_kernel_size =
+        *ep_workarounds_.conv2d_max_single_channel_1d_kernel_size;
+    // With the oihw filter layout, `filter_shape[1]` is the input channels per
+    // group for conv2d.
+    const uint32_t input_channels_per_group =
+        conv2d.kind == mojom::Conv2d::Kind::kTransposed
+            ? input_channels / conv2d.groups
+            : filter_shape[1];
+    // TODO(crbug.com/595873077): Remove once the OpenVINO NPU compiler fix
+    // ships.
+    if (input_channels_per_group == 1 &&
+        ((filter_height == 1 &&
+          CalculateEffectiveFilterSize(filter_width, conv2d.dilations->width) >
+              max_kernel_size) ||
+         (filter_width == 1 &&
+          CalculateEffectiveFilterSize(
+              filter_height, conv2d.dilations->height) > max_kernel_size))) {
+      return base::unexpected(mojom::Error::New(
+          mojom::Error::Code::kNotSupportedError,
+          ErrorWithLabel(conv2d.label,
+                         conv2d.kind == mojom::Conv2d::Kind::kTransposed
+                             ? "Unsupported convTranspose2d filter kernel size."
+                             : "Unsupported conv2d filter kernel size.")));
+    }
+  }
 
   if (conv2d.kind == mojom::Conv2d::Kind::kTransposed &&
       ep_workarounds_.conv_transpose2d_depthwise_multiplier_unsupported) {
-    // The ORT context uses kNchw input layout and WebNN passes convTranspose2d
-    // filters as iohw, so the input channels are `input_shape[1]` and the
-    // output channels per group are `filter_shape[1]`.
-    const std::vector<uint32_t>& input_shape =
-        GetOperand(conv2d.input_operand_id).descriptor.shape();
-    const std::vector<uint32_t>& filter_shape =
-        GetOperand(conv2d.filter_operand_id).descriptor.shape();
+    // With the iohw filter layout, `filter_shape[1]` is the output channels per
+    // group for convTranspose2d.
     // TODO(crbug.com/595280269): Remove once the OpenVINO NPU compiler fix
     // ships.
-    if (conv2d.groups > 1 && input_shape[1] == conv2d.groups &&
+    if (conv2d.groups > 1 && input_channels == conv2d.groups &&
         filter_shape[1] > 1) {
       return base::unexpected(mojom::Error::New(
           mojom::Error::Code::kNotSupportedError,
@@ -1272,22 +1317,14 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderOrt::AddConv2dOperation(
       // information is not missing. Since the `pads` attribute has already been
       // set, there is no need to set `output_size` attribute.
       // https://onnx.ai/onnx/operators/onnx__ConvTranspose.html#attributes
-      const std::vector<uint32_t>& input_shape =
-          GetOperand(conv2d.input_operand_id).descriptor.shape();
-      const std::vector<uint32_t>& filter_shape =
-          GetOperand(conv2d.filter_operand_id).descriptor.shape();
       const std::vector<uint32_t>& output_shape =
           GetOperand(conv2d.output_operand_id).descriptor.shape();
-      // Since ONNX Runtime uses nchw input layout and oihw filter layout，
-      // input/filter/output_shape[2] and input/filter/output_shape[3] are used
-      // here to access the height and width dimensions of the
-      // input/filter/output_shape tensor shape.
       std::array<int64_t, 2> input_size = {
-          base::checked_cast<int64_t>(input_shape[2]),
-          base::checked_cast<int64_t>(input_shape[3])};
+          base::checked_cast<int64_t>(input_height),
+          base::checked_cast<int64_t>(input_width)};
       std::array<int64_t, 2> filter_size = {
-          base::checked_cast<int64_t>(filter_shape[2]),
-          base::checked_cast<int64_t>(filter_shape[3])};
+          base::checked_cast<int64_t>(filter_height),
+          base::checked_cast<int64_t>(filter_width)};
       std::array<int64_t, 2> output_size = {
           base::checked_cast<int64_t>(output_shape[2]),
           base::checked_cast<int64_t>(output_shape[3])};
