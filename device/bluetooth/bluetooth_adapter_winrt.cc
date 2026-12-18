@@ -22,7 +22,6 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notimplemented.h"
-#include "base/scoped_native_library.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -731,16 +730,8 @@ BluetoothAdapterWinrt::GetAgileReferencesForStatics(
     ComPtr<IBluetoothAdapterStatics> adapter_statics,
     ComPtr<IDeviceInformationStatics> device_information_statics,
     ComPtr<IRadioStatics> radio_statics) {
-  base::ScopedNativeLibrary ole32_library(base::FilePath(L"Ole32.dll"));
-  CHECK(ole32_library.is_valid());
-
-  auto ro_get_agile_reference =
-      reinterpret_cast<decltype(&::RoGetAgileReference)>(
-          ole32_library.GetFunctionPointer("RoGetAgileReference"));
-  CHECK(ro_get_agile_reference);
-
   ComPtr<IAgileReference> adapter_statics_agileref;
-  HRESULT hr = ro_get_agile_reference(
+  HRESULT hr = ::RoGetAgileReference(
       AGILEREFERENCE_DEFAULT,
       ABI::Windows::Devices::Bluetooth::IID_IBluetoothAdapterStatics,
       adapter_statics.Get(), &adapter_statics_agileref);
@@ -748,7 +739,7 @@ BluetoothAdapterWinrt::GetAgileReferencesForStatics(
     return StaticsInterfaces();
 
   ComPtr<IAgileReference> device_information_statics_agileref;
-  hr = ro_get_agile_reference(
+  hr = ::RoGetAgileReference(
       AGILEREFERENCE_DEFAULT,
       ABI::Windows::Devices::Enumeration::IID_IDeviceInformationStatics,
       device_information_statics.Get(), &device_information_statics_agileref);
@@ -756,9 +747,9 @@ BluetoothAdapterWinrt::GetAgileReferencesForStatics(
     return StaticsInterfaces();
 
   ComPtr<IAgileReference> radio_statics_agileref;
-  hr = ro_get_agile_reference(AGILEREFERENCE_DEFAULT,
-                              ABI::Windows::Devices::Radios::IID_IRadioStatics,
-                              radio_statics.Get(), &radio_statics_agileref);
+  hr = ::RoGetAgileReference(AGILEREFERENCE_DEFAULT,
+                             ABI::Windows::Devices::Radios::IID_IRadioStatics,
+                             radio_statics.Get(), &radio_statics_agileref);
   if (FAILED(hr))
     return StaticsInterfaces();
 
