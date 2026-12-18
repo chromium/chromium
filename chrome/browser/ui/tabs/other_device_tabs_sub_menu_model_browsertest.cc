@@ -1274,6 +1274,71 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   }
 }
 
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
+                       DisablesMnemonicsForDeviceAndTabTitlesWithAmpersands) {
+  SetUpSignedInWithTabSync();
+
+  const base::Time now = base::Time::Now();
+  recent_tabs_builder_.AddSession();
+  recent_tabs_builder_.SetSessionName(0, "Work & Home");
+  recent_tabs_builder_.AddWindow(0);
+  // Create 12 tabs (> kMaxInlineTabsSingleDevice) so the device has both inline
+  // tabs and a "More tabs" overflow submenu.
+  const std::vector<std::u16string> titles = {
+      u"Q&A Notes", u"Tab 2", u"Tab 3", u"Tab 4",  u"Tab 5",  u"Tab 6",
+      u"Tab 7",     u"Tab 8", u"Tab 9", u"Tab 10", u"Tab 11", u"Tom & Jerry"};
+  for (size_t i = 0; i < titles.size(); ++i) {
+    recent_tabs_builder_.AddTabWithInfo(
+        0, 0, now - base::Minutes(static_cast<int>(titles.size() - i)),
+        titles[i]);
+  }
+  recent_tabs_builder_.ExportToSessionSync(sync_processor_.get());
+
+  std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
+  // 1 device header, 10 inline tabs, and 1 "More tabs" overflow submenu.
+  ASSERT_EQ(12u, model->GetItemCount());
+
+  // Device header preserves '&' literally and in its accessible name.
+  EXPECT_EQ(ui::MenuModel::TYPE_TITLE, model->GetTypeAt(0));
+  EXPECT_EQ(u"Work & Home", model->GetLabelAt(0));
+  EXPECT_FALSE(model->MayHaveMnemonicsAt(0));
+  EXPECT_EQ(u"Work & Home", model->GetAccessibleNameAt(0));
+
+  // Inline tabs disable mnemonics and preserve '&' in their accessible names;
+  // the localized "More tabs" submenu row keeps mnemonics enabled.
+  bool found_inline_ampersand_tab = false;
+  ui::MenuModel* more_tabs_model = nullptr;
+  for (size_t i = 1; i < model->GetItemCount(); ++i) {
+    SCOPED_TRACE(i);
+    if (model->GetTypeAt(i) == ui::MenuModel::TYPE_SUBMENU) {
+      EXPECT_TRUE(model->MayHaveMnemonicsAt(i));
+      EXPECT_TRUE(model->GetAccessibleNameAt(i).empty());
+      more_tabs_model = model->GetSubmenuModelAt(i);
+      continue;
+    }
+    EXPECT_FALSE(model->MayHaveMnemonicsAt(i));
+    EXPECT_EQ(model->GetLabelAt(i), model->GetAccessibleNameAt(i));
+    if (model->GetLabelAt(i) == u"Tom & Jerry") {
+      found_inline_ampersand_tab = true;
+    }
+  }
+  EXPECT_TRUE(found_inline_ampersand_tab);
+  ASSERT_NE(more_tabs_model, nullptr);
+
+  // Overflow tabs inside "More tabs" also disable mnemonics and preserve '&'.
+  bool found_overflow_ampersand_tab = false;
+  for (size_t i = 0; i < more_tabs_model->GetItemCount(); ++i) {
+    SCOPED_TRACE(i);
+    EXPECT_FALSE(more_tabs_model->MayHaveMnemonicsAt(i));
+    EXPECT_EQ(more_tabs_model->GetLabelAt(i),
+              more_tabs_model->GetAccessibleNameAt(i));
+    if (more_tabs_model->GetLabelAt(i) == u"Q&A Notes") {
+      found_overflow_ampersand_tab = true;
+    }
+  }
+  EXPECT_TRUE(found_overflow_ampersand_tab);
+}
+
 // --- Active: interaction ---------------------------------------------------
 
 IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, OpenTab) {

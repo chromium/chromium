@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/tabs/other_device_tabs_sub_menu_model.h"
 
+#include <cstddef>
 #include <memory>
 #include <utility>
 
@@ -64,11 +65,13 @@ void OtherDeviceTabsSubMenuModel::Build() {
   auto add_tab = [this](ui::SimpleMenuModel& model, const RecentTabItem& tab) {
     const int command_id = GetAndIncrementNextMenuID();
     model.AddItem(command_id, tab.title());
+    const size_t index = model.GetItemCount() - 1;
+    model.SetMayHaveMnemonicsAt(index, false);
+    model.SetAccessibleNameAt(index, tab.title());
     model.SetExecuteCallbackAt(
-        model.GetItemCount() - 1,
-        base::BindRepeating(&OtherDeviceTabsSubMenuModel::OpenTab,
-                            base::Unretained(this), tab.session_tag(),
-                            tab.session_id()));
+        index, base::BindRepeating(&OtherDeviceTabsSubMenuModel::OpenTab,
+                                   base::Unretained(this), tab.session_tag(),
+                                   tab.session_id()));
     remote_tabs_menu_util::AddRemoteTabFavicon(
         browser_->GetProfile(), favicon_weak_ptr_factory_.GetWeakPtr(), &model,
         command_id, tab.url());
@@ -82,10 +85,14 @@ void OtherDeviceTabsSubMenuModel::Build() {
         // Separator between consecutive devices.
         AddSeparator(ui::NORMAL_SEPARATOR);
         break;
-      case RecentTabItem::Type::kHeader:
+      case RecentTabItem::Type::kHeader: {
         // Non-interactive device name header.
         AddTitle(item.title());
+        const size_t index = GetItemCount() - 1;
+        SetMayHaveMnemonicsAt(index, false);
+        SetAccessibleNameAt(index, item.title());
         break;
+      }
       case RecentTabItem::Type::kCommand:
         // History sync opt-in prompt.
         CHECK(item.action_id() == kActionOtherDeviceTabsSyncHistory);
