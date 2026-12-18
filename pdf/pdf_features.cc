@@ -33,8 +33,6 @@ BASE_FEATURE(kPdfIcuWordBreak, base::FEATURE_ENABLED_BY_DEFAULT);
 // TODO(crbug.com/40123601): Remove this once incremental loading is fixed.
 BASE_FEATURE(kPdfIncrementalLoading, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kPdfOopif, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // "Partial loading" refers to loading only specific parts of the PDF.
 // TODO(crbug.com/40123601): Remove this once partial loading is fixed.
 BASE_FEATURE(kPdfPartialLoading, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -104,9 +102,5 @@ const base::FeatureParam<std::string> kPdfSaveToDriveSurveyConsumerTriggerId{
 const base::FeatureParam<std::string> kPdfSaveToDriveSurveyEnterpriseTriggerId{
     &kPdfSaveToDriveSurvey, "enterprise-trigger-id", ""};
 #endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-
-bool IsOopifPdfEnabled() {
-  return base::FeatureList::IsEnabled(kPdfOopif);
-}
 
 }  // namespace chrome_pdf::features

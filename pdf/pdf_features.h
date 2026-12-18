@@ -25,7 +25,6 @@ BASE_DECLARE_FEATURE(kPdfExactPageToPixelTransform);
 BASE_DECLARE_FEATURE(kPdfGetSaveDataInBlocks);
 BASE_DECLARE_FEATURE(kPdfIcuWordBreak);
 BASE_DECLARE_FEATURE(kPdfIncrementalLoading);
-BASE_DECLARE_FEATURE(kPdfOopif);
 BASE_DECLARE_FEATURE(kPdfPartialLoading);
 BASE_DECLARE_FEATURE(kPdfPortfolio);
 BASE_DECLARE_FEATURE(kPdfSearchifySave);
@@ -55,10 +54,6 @@ extern const base::FeatureParam<std::string>
 extern const base::FeatureParam<std::string>
     kPdfSaveToDriveSurveyEnterpriseTriggerId;
 #endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-
-// Returns whether the OOPIF PDF viewer should be used, otherwise the GuestView
-// PDF viewer should be used.
-bool IsOopifPdfEnabled();
 
 }  // namespace chrome_pdf::features
 
