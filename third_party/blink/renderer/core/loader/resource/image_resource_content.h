@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LOADER_RESOURCE_IMAGE_RESOURCE_CONTENT_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 
 #include "base/auto_reset.h"
@@ -149,6 +150,8 @@ class CORE_EXPORT ImageResourceContent final
   base::TimeTicks DiscoveryTime() const override;
   base::TimeTicks LoadStart() const override;
   base::TimeTicks LoadEnd() const override;
+  // Returns the backing Resource's inspector ID, or 0 if none.
+  uint64_t InspectorId() const;
   AtomicString MediaType() const override;
   bool IsCorsSameOrigin() const override;
   const ResourceResponse& GetResponse() const;

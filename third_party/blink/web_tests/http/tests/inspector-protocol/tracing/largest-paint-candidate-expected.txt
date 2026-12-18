@@ -17,6 +17,7 @@ Object: {
 			nodeId: number
 			nodeName: string
 			performanceTimelineNavigationId: number
+			requestId: string
 			size: number
 			type: string
 		}

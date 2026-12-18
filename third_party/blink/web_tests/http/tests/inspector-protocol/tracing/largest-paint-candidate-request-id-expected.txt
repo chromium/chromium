@@ -1,0 +1,12 @@
+Tests that image largestContentfulPaint::Candidate events emit the backing network requestId.
+Case 1: Reused preload
+Recording started
+Tracing complete
+Image requests (isLinkPreload): [true]
+LCP matched requests (isLinkPreload): [true]
+Case 2: Mismatched preload
+Recording started
+Tracing complete
+Image requests (isLinkPreload): [true,false]
+LCP matched requests (isLinkPreload): [false]
+

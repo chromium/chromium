@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LOADER_RESOURCE_IMAGE_RESOURCE_INFO_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LOADER_RESOURCE_IMAGE_RESOURCE_INFO_H_
 
+#include <cstdint>
 #include <optional>
 
 #include "third_party/blink/renderer/core/core_export.h"
@@ -36,6 +37,8 @@ class CORE_EXPORT ImageResourceInfo : public GarbageCollectedMixin {
   virtual base::TimeTicks LoadStart() const = 0;
   virtual base::TimeTicks LoadEnd() const = 0;
   virtual base::TimeTicks DiscoveryTime() const = 0;
+  // Returns the backing Resource's inspector ID, or 0 if none.
+  virtual uint64_t InspectorId() const = 0;
   virtual const ResourceResponse& GetResponse() const = 0;
   virtual bool IsCacheValidator() const = 0;
   enum DoesCurrentFrameHaveSingleSecurityOrigin {

@@ -207,6 +207,8 @@ class ImageResource::ImageResourceInfoImpl final
     return base::TimeTicks();
   }
 
+  uint64_t InspectorId() const override { return resource_->InspectorId(); }
+
   const ResourceResponse& GetResponse() const override {
     return resource_->GetResponse();
   }

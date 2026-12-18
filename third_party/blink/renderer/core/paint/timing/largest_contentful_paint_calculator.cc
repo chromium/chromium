@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/paint/timing/largest_contentful_paint_calculator.h"
 
+#include <cstdint>
 #include <optional>
 #include <utility>
 
@@ -20,6 +21,7 @@
 #include "third_party/blink/renderer/core/html/loading_attribute.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
+#include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 #include "third_party/blink/renderer/core/paint/timing/element_timing_utils.h"
 #include "third_party/blink/renderer/core/paint/timing/image_paint_timing_detector.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
@@ -476,6 +478,15 @@ LargestContentfulPaintCalculator::CreateWebExposedLcpCandidateTraceData(
     value->SetDouble("imageLoadEnd",
                      window_performance_->MonotonicTimeToDOMHighResTimeStamp(
                          media_timing->LoadEnd()));
+    if (const auto* image_content =
+            DynamicTo<ImageResourceContent>(media_timing)) {
+      const uint64_t inspector_id = image_content->InspectorId();
+      if (inspector_id != 0) {
+        value->SetString("requestId",
+                         IdentifiersFactory::RequestId(
+                             window->document()->Loader(), inspector_id));
+      }
+    }
     if (auto* html_image_element =
             DynamicTo<HTMLImageElement>(image_record->GetNode())) {
       const AtomicString& loading_attr =

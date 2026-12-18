@@ -4,7 +4,9 @@
 
 #include "third_party/blink/renderer/core/paint/timing/largest_contentful_paint_calculator.h"
 
+#include <cstdint>
 #include <optional>
+#include <string_view>
 
 #include "base/test/scoped_feature_list.h"
 #include "base/test/tracing/trace_event_analyzer.h"
@@ -13,6 +15,8 @@
 #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
+#include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
+#include "third_party/blink/renderer/core/loader/resource/image_resource.h"
 #include "third_party/blink/renderer/core/loader/resource/image_resource_info.h"
 #include "third_party/blink/renderer/core/page/drag_image.h"
 #include "third_party/blink/renderer/core/paint/paint_flags.h"
@@ -60,6 +64,7 @@ class CrossOriginNullImageResourceInfo final
   base::TimeTicks LoadStart() const override { return base::TimeTicks(); }
   base::TimeTicks LoadEnd() const override { return base::TimeTicks(); }
   base::TimeTicks DiscoveryTime() const override { return base::TimeTicks(); }
+  uint64_t InspectorId() const override { return 0; }
   const ResourceResponse& GetResponse() const override { return response_; }
   bool IsCacheValidator() const override { return false; }
   bool IsCorsSameOrigin(
@@ -136,11 +141,39 @@ TEST_F(LargestContentfulPaintCalculatorTest, SingleImage) {
   EXPECT_TRUE(arg_dict.FindDouble("imageLoadStart").has_value());
   EXPECT_TRUE(arg_dict.FindDouble("imageLoadEnd").has_value());
   EXPECT_TRUE(arg_dict.FindDouble("imageDiscoveryTime").has_value());
+  EXPECT_FALSE(arg_dict.FindStr("requestId").has_value());
 
   EXPECT_EQ(LcpCandidateCount(), 1u);
   EXPECT_EQ(CurrentLcpCandidate()->element(), GetElementById("target"));
   EXPECT_EQ(CurrentLcpCandidate()->size(), 15000u);
   EXPECT_FLOAT_EQ(LcpDetailsForReporting().image_bpp, 0.8f);
+}
+
+TEST_F(LargestContentfulPaintCalculatorTest, SingleImageWithInspectorId) {
+  SetMainFrameBodyContent(R"HTML(
+    <!DOCTYPE html>
+    <img id='target'/>
+  )HTML");
+  ImageResourceContent* content = SetImageContent("target", 100, 150, 1500);
+  ResourceRequest request(KURL("https://example.com/target.png"));
+  request.SetInspectorId(12345u);
+  MakeGarbageCollected<ImageResource>(
+      request, ResourceLoaderOptions(/*world_for_csp=*/nullptr), content);
+  SimulateRenderingAndPresentationTime();
+
+  auto analyzer = trace_analyzer::Stop();
+  trace_analyzer::TraceEventVector events;
+  analyzer->FindEvents(trace_analyzer::Query::EventNameIs(kLCPCandidate),
+                       &events);
+  ASSERT_EQ(1u, events.size());
+
+  ASSERT_TRUE(events[0]->HasDictArg("data"));
+  base::DictValue arg_dict = events[0]->GetKnownArgAsDict("data");
+  std::optional<std::string_view> request_id = arg_dict.FindStr("requestId");
+  ASSERT_TRUE(request_id.has_value());
+  EXPECT_EQ(
+      *request_id,
+      IdentifiersFactory::RequestId(GetDocument().Loader(), 12345u).Utf8());
 }
 
 TEST_F(LargestContentfulPaintCalculatorTest, SingleText) {

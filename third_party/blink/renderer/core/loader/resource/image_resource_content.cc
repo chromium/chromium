@@ -57,6 +57,7 @@ class NullImageResourceInfo final
   base::TimeTicks LoadStart() const override { return base::TimeTicks(); }
   base::TimeTicks LoadEnd() const override { return base::TimeTicks(); }
   base::TimeTicks DiscoveryTime() const override { return base::TimeTicks(); }
+  uint64_t InspectorId() const override { return 0; }
   const ResourceResponse& GetResponse() const override { return response_; }
   bool IsCacheValidator() const override { return false; }
   bool IsCorsSameOrigin(
@@ -769,6 +770,10 @@ base::TimeTicks ImageResourceContent::LoadStart() const {
 
 base::TimeTicks ImageResourceContent::LoadEnd() const {
   return info_->LoadEnd();
+}
+
+uint64_t ImageResourceContent::InspectorId() const {
+  return info_->InspectorId();
 }
 
 base::TimeTicks ImageResourceContent::LoadResponseEnd() const {
