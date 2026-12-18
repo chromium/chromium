@@ -36,6 +36,7 @@
 #include "components/signin/core/browser/account_preview_data_test_util.h"
 #include "components/signin/core/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
@@ -1338,6 +1339,9 @@ TEST_F(AccountPreviewDataServiceTest,
           switches::kEnableAccountPreviewPreferredAccountFRE,
 #endif
           switches::kEnableAccountPreviewSwitchingAccount,
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+          switches::kMeasureGoogleWebAccountAlignment,
+#endif
       });
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -2246,8 +2250,14 @@ TEST_F(AccountPreviewDataServiceTest,
   base::HistogramTester histogram_tester;
 
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(
-      switches::kEnableAccountPreviewSwitchingAccount);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{switches::kEnableAccountPreviewSwitchingAccount
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+                             ,
+                             switches::kMeasureGoogleWebAccountAlignment
+#endif
+      });
 
   signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
 
@@ -5417,6 +5427,9 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_THAT(future.Take(),
               testing::Optional(testing::Field(
                   &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
+  EXPECT_THAT(service_->GetPreferredAccountForSwitching(),
+              testing::Optional(testing::Field(
+                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
 }
 
 TEST_F(AccountPreviewDataServiceTest,
@@ -5487,8 +5500,14 @@ TEST_F(AccountPreviewDataServiceTest,
   // Feature disabled resolves asynchronously with nullopt even while fetching.
   {
     base::test::ScopedFeatureList disabled_feature;
-    disabled_feature.InitAndDisableFeature(
-        switches::kEnableAccountPreviewSwitchingAccount);
+    disabled_feature.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{switches::kEnableAccountPreviewSwitchingAccount
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+                               ,
+                               switches::kMeasureGoogleWebAccountAlignment
+#endif
+        });
     base::test::TestFuture<std::optional<AccountPreviewPreference>> future;
     service_->GetPreferredAccountForSwitchingWhenReady(future.GetCallback(),
                                                        base::Seconds(5));
@@ -5507,5 +5526,49 @@ TEST_F(AccountPreviewDataServiceTest,
   EXPECT_FALSE(pending_future.IsReady());
   EXPECT_EQ(pending_future.Take(), std::nullopt);
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+TEST_F(AccountPreviewDataServiceTest,
+       GetPreferredAccountForSwitchingWhenReadyEnabledByAlignmentFlag) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{switches::kMeasureGoogleWebAccountAlignment},
+      /*disabled_features=*/{switches::kEnableAccountPreviewSwitchingAccount});
+
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
+
+  network_delay_helper_->SetNetworkCallsDelayed(true);
+  AccountInfo primary = MakeRegularPrimaryAccountAvailable(
+      "primary@gmail.com", ConsentLevel::kSignin);
+  AccountInfo secondary = MakeRegularAccountAvailable("secondary@gmail.com");
+  identity_test_env_.SetCookieAccounts(
+      {{std::string(primary.GetEmail()), primary.GetGaiaId()},
+       {std::string(secondary.GetEmail()), secondary.GetGaiaId()}});
+
+  base::test::TestFuture<std::optional<AccountPreviewPreference>> future;
+  service_->GetPreferredAccountForSwitchingWhenReady(future.GetCallback(),
+                                                     base::Seconds(10));
+  EXPECT_FALSE(future.IsReady());
+
+  network_delay_helper_->SetNetworkCallsDelayed(false);
+  SimulateSuccessfulFetch(&test_url_loader_factory_);
+  SimulateSuccessfulFetch(
+      &test_url_loader_factory_, {.password_count = 50},
+      {DevicePreview{
+          .cache_guid = "other_device",
+          .last_updated = base::Time::Now(),
+          .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+          .form_factor =
+              sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+
+  ASSERT_TRUE(future.Wait());
+  EXPECT_THAT(future.Take(),
+              testing::Optional(testing::Field(
+                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
+  EXPECT_THAT(service_->GetPreferredAccountForSwitching(),
+              testing::Optional(testing::Field(
+                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 }  // namespace signin
