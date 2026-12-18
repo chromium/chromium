@@ -143,16 +143,24 @@ source_set("inactive_tabs_button_ui") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "inactive_tabs_mediator_unittest.mm" ]
+  sources = [
+    "inactive_tabs_coordinator_unittest.mm",
+    "inactive_tabs_mediator_unittest.mm",
+  ]
   deps = [
     ":inactive_tabs",
+    ":inactive_tabs_constants",
+    ":inactive_tabs_delegate",
     "//base",
     "//base/test:test_support",
     "//ios/chrome/browser/favicon/model",
     "//ios/chrome/browser/favicon/model:test_support",
+    "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
+    "//ios/chrome/browser/shared/coordinator/scene/state",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/snapshots/model",
     "//ios/chrome/browser/snapshots/model:model_common",

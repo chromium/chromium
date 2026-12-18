@@ -158,6 +158,10 @@ const base::TimeDelta kPopUIDelay = base::Seconds(0.3);
   SettingsNavigationController* _settingsController;
 
   ActionSheetCoordinator* _actionSheetCoordinator;
+
+  // Whether `-stop` was called. Animation completions can run after `-stop`,
+  // once the Browser may already be destroyed, so they must bail out early.
+  BOOL _stopped;
 }
 
 #pragma mark - Public
@@ -292,6 +296,7 @@ const base::TimeDelta kPopUIDelay = base::Seconds(0.3);
 
 - (void)stop {
   [super stop];
+  _stopped = YES;
 
   [self.userEducationCoordinator stop];
   self.userEducationCoordinator = nil;
@@ -300,6 +305,7 @@ const base::TimeDelta kPopUIDelay = base::Seconds(0.3);
   [self.mediator disconnect];
   self.mediator = nil;
   self.showing = NO;
+  [self removeFromViewHierarchy];
   self.viewController.layoutState = nil;
   self.viewController = nil;
 }
@@ -593,6 +599,7 @@ const base::TimeDelta kPopUIDelay = base::Seconds(0.3);
   [baseView layoutIfNeeded];
 
   // Animate.
+  __weak __typeof(self) weakSelf = self;
   [UIView animateWithDuration:kDuration
       delay:0
       usingSpringWithDamping:kSpringDamping
@@ -613,15 +620,24 @@ const base::TimeDelta kPopUIDelay = base::Seconds(0.3);
         [baseView layoutIfNeeded];
       }
       completion:^(BOOL finished) {
-        // Hide the snapshot. The snapshot is supposed to be overlaid by the
-        // Inactive Tabs view controller, but it happened sometimes that the
-        // animation of the Inactive Tabs view controller left it just 1 pixel
-        // off of the edge, letting the snapshot visible underneath.
-        self.baseViewSnapshot.hidden = YES;
-
-        // Once appeared, potentially display the user education screen.
-        [self startUserEducationIfNeeded];
+        [weakSelf animateInDidComplete];
       }];
+}
+
+// Called when the animation started in `-animateIn` completes.
+- (void)animateInDidComplete {
+  if (_stopped) {
+    return;
+  }
+
+  // Hide the snapshot. The snapshot is supposed to be overlaid by the
+  // Inactive Tabs view controller, but it happened sometimes that the
+  // animation of the Inactive Tabs view controller left it just 1 pixel
+  // off of the edge, letting the snapshot visible underneath.
+  self.baseViewSnapshot.hidden = YES;
+
+  // Once appeared, potentially display the user education screen.
+  [self startUserEducationIfNeeded];
 }
 
 // Called to make the Inactive Tabs grid disappear in an animation.
@@ -633,6 +649,7 @@ const base::TimeDelta kPopUIDelay = base::Seconds(0.3);
   [baseView layoutIfNeeded];
 
   // Animate.
+  __weak __typeof(self) weakSelf = self;
   [UIView animateWithDuration:kDuration
       delay:0
       usingSpringWithDamping:kSpringDamping
@@ -651,17 +668,36 @@ const base::TimeDelta kPopUIDelay = base::Seconds(0.3);
         [baseView layoutIfNeeded];
       }
       completion:^(BOOL success) {
-        [self.viewController willMoveToParentViewController:nil];
-        [self.viewController.view removeFromSuperview];
-        [self.viewController removeFromParentViewController];
-        self.horizontalPosition = nil;
-        [self.baseViewSnapshot removeFromSuperview];
-        self.baseViewSnapshot = nil;
-        self.showing = NO;
-        self.mediator.consumer = nil;
-        self.mediator.delegate = nil;
-        self.viewController = nil;
+        [weakSelf animateOutDidComplete];
       }];
+}
+
+// Called when the animation started in `-animateOut` completes.
+- (void)animateOutDidComplete {
+  // `-stop` already tore everything down, and the Browser may be destroyed.
+  if (_stopped) {
+    return;
+  }
+
+  [self removeFromViewHierarchy];
+  self.showing = NO;
+  InactiveTabsMediator* mediator = self.mediator;
+  mediator.consumer = nil;
+  mediator.delegate = nil;
+  self.viewController = nil;
+}
+
+// Removes the Inactive Tabs view controller and the base view snapshot from
+// the view hierarchy.
+- (void)removeFromViewHierarchy {
+  InactiveTabsViewController* viewController = self.viewController;
+  [viewController willMoveToParentViewController:nil];
+  [viewController.view removeFromSuperview];
+  [viewController removeFromParentViewController];
+  self.horizontalPosition = nil;
+  [self.baseViewSnapshot removeFromSuperview];
+  self.baseViewSnapshot = nil;
+  self.baseViewSnapshotHorizontalPosition = nil;
 }
 
 // Called when the Inactive Tabs grid is shown, to start the user education
@@ -701,6 +737,11 @@ const base::TimeDelta kPopUIDelay = base::Seconds(0.3);
 // Presents the Inactive Tabs settings modally in their own navigation
 // controller.
 - (void)presentSettings {
+  // Can be called from the user education dismissal completion, after `-stop`
+  // or after the Inactive Tabs grid was hidden.
+  if (_stopped || !self.viewController) {
+    return;
+  }
   if (self.presentingSettings || _settingsController ||
       self.viewController.presentedViewController ||
       self.baseViewController.presentedViewController) {
