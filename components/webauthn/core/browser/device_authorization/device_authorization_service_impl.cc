@@ -13,11 +13,15 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/webauthn/core/browser/device_authorization/device_authorization_features.h"
 #include "components/webauthn/core/browser/passkey_model.h"
+#include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace webauthn {
@@ -52,6 +56,7 @@ DeviceAuthorizationServiceImpl::DeviceAuthorizationServiceImpl(
   CHECK(client_);
   CHECK(fetcher_);
   identity_manager_observation_.Observe(identity_manager_);
+  UpdateAccountsInCookieJar(identity_manager_->GetAccountsInCookieJar());
 }
 
 DeviceAuthorizationServiceImpl::~DeviceAuthorizationServiceImpl() {
@@ -86,11 +91,34 @@ void DeviceAuthorizationServiceImpl::FetchKeysWithReAuthToken(
 void DeviceAuthorizationServiceImpl::OnPrimaryAccountChanged(
     const signin::PrimaryAccountChangeEvent& event_details) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (pending_gaia_id_.has_value() &&
-      *pending_gaia_id_ !=
-          event_details.GetCurrentState().primary_account.gaia) {
+  const GaiaId& previous_gaia_id =
+      event_details.GetPreviousState().primary_account.gaia;
+  const GaiaId& current_gaia_id =
+      event_details.GetCurrentState().primary_account.gaia;
+  if (pending_gaia_id_.has_value() && *pending_gaia_id_ != current_gaia_id) {
     CancelPendingFetch();
   }
+
+  if (identity_manager_ && !previous_gaia_id.empty() &&
+      previous_gaia_id != current_gaia_id) {
+    UpdateAccountsInCookieJar(identity_manager_->GetAccountsInCookieJar());
+  }
+}
+
+void DeviceAuthorizationServiceImpl::OnAccountsInCookieUpdated(
+    const signin::AccountsInCookieJarInfo& accounts_in_cookie_jar_info,
+    const GoogleServiceAuthError& error) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (error != GoogleServiceAuthError::AuthErrorNone()) {
+    return;
+  }
+  UpdateAccountsInCookieJar(accounts_in_cookie_jar_info);
+}
+
+void DeviceAuthorizationServiceImpl::OnAccountsCookieDeletedByUserAction() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  UpdateAccountsInCookieJar(signin::AccountsInCookieJarInfo(
+      /*accounts_are_fresh=*/true, /*accounts=*/{}));
 }
 
 void DeviceAuthorizationServiceImpl::OnIdentityManagerShutdown(
@@ -255,6 +283,30 @@ void DeviceAuthorizationServiceImpl::NotifyPendingCallbacks(
   for (FetchDeviceAuthKeysCallback& callback : callbacks) {
     std::move(callback).Run(result);
   }
+}
+
+void DeviceAuthorizationServiceImpl::UpdateAccountsInCookieJar(
+    const signin::AccountsInCookieJarInfo& accounts_in_cookie_jar_info) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!identity_manager_ || !client_ ||
+      !accounts_in_cookie_jar_info.AreAccountsFresh()) {
+    return;
+  }
+
+  base::flat_set<GaiaId> active_gaia_ids;
+  for (const gaia::ListedAccount& account :
+       accounts_in_cookie_jar_info.GetAllAccounts()) {
+    if (!account.gaia_id.empty()) {
+      active_gaia_ids.insert(account.gaia_id);
+    }
+  }
+  const CoreAccountInfo primary_account =
+      identity_manager_->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  if (!primary_account.gaia.empty()) {
+    active_gaia_ids.insert(primary_account.gaia);
+  }
+
+  client_->RetainKeysForAccounts(active_gaia_ids);
 }
 
 }  // namespace webauthn

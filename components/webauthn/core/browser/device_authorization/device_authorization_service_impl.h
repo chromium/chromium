@@ -22,9 +22,15 @@
 #include "components/webauthn/core/browser/device_authorization/device_authorization_service.h"
 #include "google_apis/gaia/gaia_id.h"
 
+class GoogleServiceAuthError;
+
 namespace network {
 class SharedURLLoaderFactory;
 }  // namespace network
+
+namespace signin {
+class AccountsInCookieJarInfo;
+}  // namespace signin
 
 namespace sync_pb {
 class GetDeviceAuthorizationKeyRequest;
@@ -64,6 +70,10 @@ class DeviceAuthorizationServiceImpl
   // signin::IdentityManager::Observer:
   void OnPrimaryAccountChanged(
       const signin::PrimaryAccountChangeEvent& event_details) override;
+  void OnAccountsInCookieUpdated(
+      const signin::AccountsInCookieJarInfo& accounts_in_cookie_jar_info,
+      const GoogleServiceAuthError& error) override;
+  void OnAccountsCookieDeletedByUserAction() override;
   void OnIdentityManagerShutdown(
       signin::IdentityManager* identity_manager) override;
 
@@ -95,6 +105,11 @@ class DeviceAuthorizationServiceImpl
 
   // Invokes all pending callbacks with `result` and clears them.
   void NotifyPendingCallbacks(const DeviceAuthFetchResult& result);
+
+  // Retains cached keys only for accounts present in
+  // `accounts_in_cookie_jar_info` or signed in as the primary account.
+  void UpdateAccountsInCookieJar(
+      const signin::AccountsInCookieJarInfo& accounts_in_cookie_jar_info);
 
   // Used to obtain the primary account and authenticate requests.
   raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;

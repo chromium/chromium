@@ -13,6 +13,7 @@
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/containers/flat_map.h"
+#import "base/containers/flat_set.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/rand_util.h"
@@ -90,6 +91,14 @@ void IOSDeviceAuthorizationClient::PopulatePlatformData(
       base::BindOnce(&IOSDeviceAuthorizationClient::OnPasskeyKeysFetched,
                      weak_ptr_factory_.GetWeakPtr(), std::move(request),
                      std::move(callback)));
+}
+
+void IOSDeviceAuthorizationClient::RetainKeysForAccounts(
+    const base::flat_set<GaiaId>& active_gaia_ids) {
+  // No-op: on iOS, device authorization keys are stored in the iOS Keychain
+  // keyed only by Gaia ID rather than per profile. Pruning based on a single
+  // profile's active accounts could delete keys belonging to accounts signed
+  // into other profiles.
 }
 
 void IOSDeviceAuthorizationClient::OnPasskeyKeysFetched(

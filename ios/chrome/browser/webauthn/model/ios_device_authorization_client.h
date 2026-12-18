@@ -8,6 +8,7 @@
 #import <memory>
 #import <vector>
 
+#import "base/containers/flat_set.h"
 #import "base/memory/weak_ptr.h"
 #import "components/trusted_vault/trusted_vault_key_and_version.h"
 #import "components/webauthn/core/browser/device_authorization/device_authorization_client.h"
@@ -38,6 +39,8 @@ class IOSDeviceAuthorizationClient
       const GaiaId& gaia_id,
       sync_pb::GetDeviceAuthorizationKeyRequest request,
       webauthn::PopulatePlatformDataCallback callback) override;
+  void RetainKeysForAccounts(
+      const base::flat_set<GaiaId>& active_gaia_ids) override;
 
  private:
   // Invoked when passkey trusted vault keys have been fetched.

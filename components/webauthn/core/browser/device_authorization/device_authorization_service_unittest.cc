@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
@@ -16,6 +17,7 @@
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/version_info/channel.h"
@@ -24,6 +26,7 @@
 #include "components/webauthn/core/browser/device_authorization/device_authorization_switches.h"
 #include "components/webauthn/core/browser/test_passkey_model.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
@@ -104,6 +107,13 @@ class TestDeviceAuthorizationClient : public DeviceAuthorizationClient {
                             PopulatePlatformDataCallback callback) override {
     request.MergeFrom(request_);
     std::move(callback).Run(std::move(request));
+  }
+
+  void RetainKeysForAccounts(
+      const base::flat_set<GaiaId>& active_gaia_ids) override {
+    std::erase_if(storage_, [&](const auto& entry) {
+      return !active_gaia_ids.contains(entry.first);
+    });
   }
 
   void set_request(sync_pb::GetDeviceAuthorizationKeyRequest request) {
@@ -716,6 +726,81 @@ TEST_F(DeviceAuthorizationServiceImplTest,
   EXPECT_FALSE(HasCachedKeys(gaia_id));
 }
 
+TEST_F(DeviceAuthorizationServiceImplTest,
+       ShouldRemoveKeysForFormerPrimaryAccountNotInCookieJar) {
+  const GaiaId primary_gaia_id = SignInPrimaryAccount();
+  StoreCachedKeys(primary_gaia_id,
+                  CreateCachedKeys(/*cache_version=*/1, kKeyBytes));
+  identity_test_env_.SetCookieAccounts({});
+  EXPECT_TRUE(HasCachedKeys(primary_gaia_id));
+
+  identity_test_env_.ClearPrimaryAccount();
+  EXPECT_FALSE(HasCachedKeys(primary_gaia_id));
+}
+
 #endif  // !BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(DeviceAuthorizationServiceImplTest,
+       ShouldRetainKeysOnlyForAccountsInCookieJarAndPrimaryAccount) {
+  const GaiaId primary_gaia_id = SignInPrimaryAccount();
+  const GaiaId cookie_gaia_id("cookie_gaia_id");
+  const GaiaId stale_gaia_id("stale_gaia_id");
+
+  StoreCachedKeys(primary_gaia_id,
+                  CreateCachedKeys(/*cache_version=*/1, kKeyBytes));
+  StoreCachedKeys(cookie_gaia_id,
+                  CreateCachedKeys(/*cache_version=*/1, kKeyBytes));
+  StoreCachedKeys(stale_gaia_id,
+                  CreateCachedKeys(/*cache_version=*/1, kKeyBytes));
+
+  identity_test_env_.SetCookieAccounts({{"cookie@gmail.com", cookie_gaia_id}});
+
+  EXPECT_TRUE(HasCachedKeys(primary_gaia_id));
+  EXPECT_TRUE(HasCachedKeys(cookie_gaia_id));
+  EXPECT_FALSE(HasCachedKeys(stale_gaia_id));
+}
+
+TEST_F(DeviceAuthorizationServiceImplTest,
+       ShouldNotRemoveKeysWhenAccountsInCookieJarAreNotFresh) {
+  const GaiaId stale_gaia_id("stale_gaia_id");
+  StoreCachedKeys(stale_gaia_id,
+                  CreateCachedKeys(/*cache_version=*/1, kKeyBytes));
+
+  service_->OnAccountsInCookieUpdated(
+      signin::AccountsInCookieJarInfo(/*accounts_are_fresh=*/false,
+                                      /*accounts=*/{}),
+      GoogleServiceAuthError::AuthErrorNone());
+
+  EXPECT_TRUE(HasCachedKeys(stale_gaia_id));
+}
+
+TEST_F(DeviceAuthorizationServiceImplTest,
+       ShouldNotRemoveKeysWhenAccountsInCookieUpdateFails) {
+  const GaiaId stale_gaia_id("stale_gaia_id");
+  StoreCachedKeys(stale_gaia_id,
+                  CreateCachedKeys(/*cache_version=*/1, kKeyBytes));
+
+  service_->OnAccountsInCookieUpdated(
+      signin::AccountsInCookieJarInfo(/*accounts_are_fresh=*/true,
+                                      /*accounts=*/{}),
+      GoogleServiceAuthError::FromServiceError("error"));
+
+  EXPECT_TRUE(HasCachedKeys(stale_gaia_id));
+}
+
+TEST_F(DeviceAuthorizationServiceImplTest,
+       ShouldRemoveNonPrimaryAccountKeysWhenCookiesDeletedByUserAction) {
+  const GaiaId primary_gaia_id = SignInPrimaryAccount();
+  const GaiaId cookie_gaia_id("cookie_gaia_id");
+  StoreCachedKeys(primary_gaia_id,
+                  CreateCachedKeys(/*cache_version=*/1, kKeyBytes));
+  StoreCachedKeys(cookie_gaia_id,
+                  CreateCachedKeys(/*cache_version=*/1, kKeyBytes));
+
+  service_->OnAccountsCookieDeletedByUserAction();
+
+  EXPECT_TRUE(HasCachedKeys(primary_gaia_id));
+  EXPECT_FALSE(HasCachedKeys(cookie_gaia_id));
+}
 
 }  // namespace webauthn

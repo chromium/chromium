@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "components/webauthn/core/browser/device_authorization/device_authorization_types.h"
 
@@ -37,6 +38,10 @@ class DeviceAuthorizationClient {
       const GaiaId& gaia_id,
       sync_pb::GetDeviceAuthorizationKeyRequest request,
       PopulatePlatformDataCallback callback) = 0;
+
+  // Removes cached keys for any account not in `active_gaia_ids`.
+  virtual void RetainKeysForAccounts(
+      const base::flat_set<GaiaId>& active_gaia_ids) = 0;
 };
 
 }  // namespace webauthn
