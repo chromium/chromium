@@ -2663,7 +2663,8 @@
         'filepath': 'chrome/browser/actor/tools/.*script_tool' \
                     '|chrome/browser/glic/host/.*script_tool' \
                     '|chrome/renderer/actor/.*script_tool' \
-                    '|chrome/test/data/actor/.*script_tool',
+                    '|chrome/test/data/actor/.*script_tool' \
+                    '|content/browser/renderer_host/script_tools/',
     },
     'webnn': {
         'filepath': 'third_party/blink/renderer/modules/ml/webnn/'\
