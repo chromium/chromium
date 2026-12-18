@@ -95,18 +95,15 @@ Our team strongly prefers small, easily reviewable CLs (Changelists).
     one large CL or if they prefer you to manage a chain of smaller, focused CLs
     to make the work easier to review later.
 
-## Automated Review via MAGI Protocol
+## Pre-Upload Review & Verification
 
-Before finalizing any task or uploading a CL in `//remoting`, you **MUST**
-invoke the MAGI multi-agent engineering workflow skill (defined in
-`//agents/skills/multi-agent-engineering-workflow/SKILL.md`) to run a
-multi-agent verification loop.
+Before finalizing a task or uploading a CL in `//remoting`, run a code review
+and verification pass using the maintained Chromium review skills (for example,
+`code-review`, `security-review`, and `pre-mail-check`; or `chromium-cl-workflow`
+when available in an internal checkout).
 
-*   **Execution:** Activate the `multi-agent-engineering-workflow` skill. The
-    protocol handles review and verification via its specialized sub-agents.
-*   **Domain-Specific Review Criteria:** When initiating the review, you MUST
-    instruct the MAGI agents to include the following `//remoting`-specific
-    review criteria in their checklist/context:
+*   **Domain-Specific Review Criteria:** Include the following
+    `//remoting`-specific criteria in every review:
     1.  **Memory safety in high-privilege processes:** Check for potential
         Use-After-Free (UAF) and out-of-bounds errors, especially in host
         components running as `SYSTEM` or `root`.
@@ -116,12 +113,8 @@ multi-agent verification loop.
         minimal and focused. Suggest split points if the CL is large.
     4.  **GEMINI.md compliance:** Confirm all changes adhere strictly to the
         rules defined in `//remoting/GEMINI.md`.
-*   **Path Selection:** The protocol automatically selects `FAST_PATH` for
-    low-ambiguity tasks or `RIGOR_PATH` for complex, high-stakes, or
-    security-sensitive changes.
-*   **Checks Integrated:** The verification loop automatically runs and
-    integrates the required repository checks, including presubmits
-    (`git cl presubmit -u --force`), dependency checks
+*   **Required Checks:** Confirm repository checks pass before review/upload,
+    including presubmits (`git cl presubmit --upload`), dependency checks
     (`gn check {OUT_DIR} //remoting/*`), and unit tests
     (`remoting_unittests`).
 
@@ -132,11 +125,10 @@ just the fastest individual command execution. Every shell command requires
 human approval via the CLI, which causes expensive context switches for the
 developer.
 
-*   **MAGI Design Debates:** For highly complex, high-stakes, or ambiguous
-    architectural problems, invoke the `magi-mode` skill *before* starting
-    implementation. This triggers a multi-agent scoping debate (Stage 1 & 2)
-    to explore security, performance, and maintainability trade-offs and
-    establish design consensus.
+*   **Upfront Design Alignment:** For complex, high-stakes, or ambiguous
+    architectural changes, pause to explore security, performance, and
+    maintainability trade-offs and establish design consensus *before* starting
+    implementation.
 *   **Batch Commands:** Combine related shell commands using `&&` whenever
     logical. For example, instead of running a build and then asking to run a
     test, combine them:
