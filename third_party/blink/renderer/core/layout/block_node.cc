@@ -505,7 +505,6 @@ const LayoutResult* BlockNode::Layout(
     bool clear_trailing_results =
         new_fragment.GetBreakToken() && new_fragment.HasItems();
     StoreResultInLayoutBox(layout_result, break_token, clear_trailing_results);
-    box_->ClearHasBrokenSpine();
   }
 
   if (cache_status == LayoutCacheStatus::kHit) {

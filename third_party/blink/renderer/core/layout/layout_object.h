@@ -4208,6 +4208,7 @@ inline void LayoutObject::ClearNeedsLayoutWithoutPaintInvalidation() {
   if (!ChildLayoutBlockedByDisplayLock()) {
     SetChildNeedsFullLayout(false);
     SetNeedsSimplifiedLayout(false);
+    ClearHasBrokenSpine();
   } else if (!ChildNeedsFullLayout()) {
     // We aren't clearing the child dirty bits because the node is locked and
     // layout for children was skipped. If ChildNeedsFullLayout() is already

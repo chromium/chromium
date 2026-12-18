@@ -287,6 +287,16 @@ FragmentItemsBuilder::AddPreviousItems(const PhysicalBoxFragment& container,
   LayoutUnit used_block_size;
   wtf_size_t line_count = 0;
 
+#if DCHECK_IS_ON()
+  // |RebuildFragmentTreeSpine| does not rebuild the spine if |NeedsLayout|,
+  // and instead marks the container with |HasBrokenSpine|. Such a container
+  // needs to pick PostLayout fragments when reusing previous items.
+  std::optional<PhysicalBoxFragment::AllowPostLayoutScope> allow_post_layout;
+  if (node_.GetLayoutBlockFlow()->HasBrokenSpine()) {
+    allow_post_layout.emplace();
+  }
+#endif
+
   for (InlineCursor cursor(container, items); cursor;
        cursor.MoveToNextSkippingChildren()) {
     DCHECK(cursor.Current().Item());
@@ -341,16 +351,6 @@ FragmentItemsBuilder::AddPreviousItems(const PhysicalBoxFragment& container,
         // |EndOfReusableItems|. All children should be safe to reuse.
         DCHECK(line_child.CanReuse());
       }
-#if DCHECK_IS_ON()
-      // |RebuildFragmentTreeSpine| does not rebuild spine if |NeedsLayout|.
-      // Such block needs to copy PostLayout fragment while running simplified
-      // layout.
-      std::optional<PhysicalBoxFragment::AllowPostLayoutScope>
-          allow_post_layout;
-      if (line_child.IsRelayoutBoundary()) {
-        allow_post_layout.emplace();
-      }
-#endif
       items_.emplace_back(
           line_converter.ToLogical(
               line_child.OffsetInContainerFragment() - line_box_bounds.offset,
