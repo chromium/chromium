@@ -43,18 +43,24 @@ std::unique_ptr<KeyedService> BuildMockAimServiceEligibilityServiceInstance(
 
 }  // namespace
 
-class NewTabPageFocusTest : public WebUIMochaFocusTest {
+class NewTabPageMochaFocusTest : public WebUIMochaFocusTest {
+ protected:
+  NewTabPageMochaFocusTest() {
+    set_test_loader_host(chrome::kChromeUINewTabPageHost);
+  }
+};
+
+class NewTabPageFocusTest : public NewTabPageMochaFocusTest {
  public:
   void SetUpBrowserContextKeyedServices(
       content::BrowserContext* context) override {
-    WebUIMochaFocusTest::SetUpBrowserContextKeyedServices(context);
+    NewTabPageMochaFocusTest::SetUpBrowserContextKeyedServices(context);
     AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindOnce(BuildMockAimServiceEligibilityServiceInstance));
   }
 
  protected:
   NewTabPageFocusTest() {
-    set_test_loader_host(chrome::kChromeUINewTabPageHost);
     std::vector<base::test::FeatureRef> enabled_features = {
         ntp_composebox::kNtpComposebox, ntp_realbox::kNtpRealboxNext};
 #if BUILDFLAG(IS_ANDROID)
@@ -79,4 +85,12 @@ IN_PROC_BROWSER_TEST_F(NewTabPageFocusTest, AppFocus) {
 
 IN_PROC_BROWSER_TEST_F(NewTabPageFocusTest, SearchboxFocus) {
   RunTest("new_tab_page/searchbox_focus_test.js", "mocha.run()");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageMochaFocusTest, LeftHandSideFocus) {
+  RunTest("new_tab_page/left_hand_side_focus_test.js", "mocha.run()");
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageMochaFocusTest, LhsBrandmarkFocus) {
+  RunTest("new_tab_page/lhs_brandmark_focus_test.js", "mocha.run()");
 }

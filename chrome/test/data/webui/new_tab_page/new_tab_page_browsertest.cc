@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <memory>
 #include <tuple>
 
 #include "base/strings/stringprintf.h"
@@ -15,7 +14,6 @@
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/search/ntp_features.h"
 #include "content/public/test/browser_test.h"
-#include "content/public/test/scoped_page_focus_override.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/command_line.h"
@@ -63,29 +61,7 @@ class NewTabPageBrowserTest : public NewTabPageMochaBrowserTest {
                                contextual_tasks::kContextualTasksContext});
   }
 
-  void set_emulate_page_focus(bool emulate_page_focus) {
-    emulate_page_focus_ = emulate_page_focus;
-  }
-
-  void OnWebContentsAvailable(content::WebContents* web_contents) override {
-    NewTabPageMochaBrowserTest::OnWebContentsAvailable(web_contents);
-    if (emulate_page_focus_) {
-      // Emulates page focus so that focus-dependent checks (e.g.
-      // `:focus-visible`) don't flake when another test window steals
-      // activation.
-      focus_override_ =
-          std::make_unique<content::ScopedPageFocusOverride>(web_contents);
-    }
-  }
-
-  void TearDownOnMainThread() override {
-    focus_override_.reset();
-    NewTabPageMochaBrowserTest::TearDownOnMainThread();
-  }
-
  private:
-  bool emulate_page_focus_ = false;
-  std::unique_ptr<content::ScopedPageFocusOverride> focus_override_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
@@ -225,12 +201,10 @@ IN_PROC_BROWSER_TEST_F(NewTabPageTest, ActionChips) {
 }
 
 IN_PROC_BROWSER_TEST_F(NewTabPageTest, LeftHandSide) {
-  set_emulate_page_focus(true);
   RunTest("new_tab_page/left_hand_side_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(NewTabPageTest, LhsBrandmark) {
-  set_emulate_page_focus(true);
   RunTest("new_tab_page/lhs_brandmark_test.js", "mocha.run()");
 }
 
