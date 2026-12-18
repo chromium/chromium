@@ -1042,41 +1042,6 @@ TEST_F(AllocatorShimTest, MallocSizeOnFreedDirectMapDoesNotCrash) {
 
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && PA_BUILDFLAG(IS_APPLE)
 
-#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) || PA_BUILDFLAG(IS_APPLE)
-TEST_F(AllocatorShimTest, GoodSize) {
-  using partition_alloc::BucketIndexLookup;
-  using partition_alloc::internal::kSuperPageSize;
-  using partition_alloc::internal::SystemPageSize;
-  const auto test_sizes = std::to_array<size_t>({
-      1,
-      // Just past the smallest bucket (typically 16 B) to exercise rounding
-      // into the next small bucket.
-      BucketIndexLookup::kMinBucketSize + 1,
-      // Exercises multiple-(system-)page buckets.
-      SystemPageSize() + 1,
-      // Exercises the transition from bucketed to direct-mapped allocations.
-      BucketIndexLookup::kMaxBucketSize + 1,
-      // Definitely direct-mapped.
-      kSuperPageSize + 1,
-  });
-  for (size_t size : test_sizes) {
-    SCOPED_TRACE(testing::Message() << "size=" << size);
-    const size_t good_size = allocator_shim::GoodSize(size);
-    EXPECT_GE(good_size, size);
-    EXPECT_EQ(allocator_shim::GoodSize(good_size), good_size);
-  }
-
-  // Verify GoodSize() routes through the dispatch chain.
-  AllocatorDispatch custom_dispatch{nullptr};
-  custom_dispatch.good_size_function = [](size_t size, void*) {
-    return size + 42;
-  };
-  InsertAllocatorDispatch(&custom_dispatch);
-  EXPECT_EQ(allocator_shim::GoodSize(100), 142u);
-  RemoveAllocatorDispatchForTesting(&custom_dispatch);
-}
-#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) || PA_BUILDFLAG(IS_APPLE)
-
 TEST_F(AllocatorShimTest, OptimizeAllocatorDispatchTable) {
   const AllocatorDispatch* prev = GetAllocatorDispatchChainHeadForTesting();
 

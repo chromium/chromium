@@ -111,14 +111,6 @@ void UncheckedAlignedFree(void* ptr) {
   return chain_head->aligned_free_function(ptr, nullptr);
 }
 
-// See top-level header for comments on portability.
-#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) || PA_BUILDFLAG(IS_APPLE)
-size_t GoodSize(size_t size) {
-  const AllocatorDispatch* const chain_head = internal::GetChainHead();
-  return chain_head->good_size_function(size, nullptr);
-}
-#endif
-
 void InsertAllocatorDispatch(AllocatorDispatch* dispatch) {
   // Loop in case of (an unlikely) race on setting the list head.
   constexpr size_t kMaxRetries = 7;
