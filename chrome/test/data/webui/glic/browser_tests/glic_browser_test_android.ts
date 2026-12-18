@@ -2,16 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {GlicBrowserHost, GlicWebClient, InvokeOptions, OpenPanelInfo, PanelOpeningData, PanelState, TabData, WebClientMode} from '/glic/glic_api/glic_api.js';
+import type {GlicBrowserHost, GlicWebClient, InvokeOptions, TabData} from '/glic/glic_api/glic_api.js';
 
 import {createGlicHostRegistryOnLoad} from '../api_boot.js';
-
-const kWebClientModeText = 0 as WebClientMode;
-
-interface InvocationRecord {
-  invocationSource: InvokeOptions['invocationSource'];
-  prompts: string[];
-}
 
 declare global {
   interface Window {
@@ -23,71 +16,20 @@ export class GlicTestWebClient implements GlicWebClient {
   browserHost: GlicBrowserHost|null = null;
   lastPrompt: string = '';
   focusedTabUrl: string = '';
-  private invocationCount: number = 0;
-  private lastInvocation: InvocationRecord|null = null;
-  private lastPanelOpenInvocationSource: number|null = null;
   private promptResolve?: (prompt: string) => void;
   private promptPromise: Promise<string> = new Promise((resolve) => {
     this.promptResolve = resolve;
-  });
-  private invocationResolve?: (invocation: InvocationRecord) => void;
-  private invocationPromise: Promise<InvocationRecord> =
-      new Promise((resolve) => {
-        this.invocationResolve = resolve;
-      });
-  private panelOpenResolve?: (invocationSource: number) => void;
-  private panelOpenPromise: Promise<number> = new Promise((resolve) => {
-    this.panelOpenResolve = resolve;
   });
 
   async initialize(browser: GlicBrowserHost): Promise<void> {
     this.browserHost = browser;
   }
 
-  async notifyPanelWillOpen(panelOpeningData: PanelOpeningData&PanelState):
-      Promise<OpenPanelInfo> {
-    if (panelOpeningData.invocationSource !== undefined) {
-      const source = panelOpeningData.invocationSource as number;
-      this.lastPanelOpenInvocationSource = source;
-      if (this.panelOpenResolve) {
-        this.panelOpenResolve(source);
-      }
-    }
-    return {startingMode: kWebClientModeText};
-  }
-
   async invoke(options: InvokeOptions): Promise<void> {
-    this.invocationCount += 1;
-    const prompts = options.prompts ? [...options.prompts] : [];
-    this.lastPrompt = prompts[0] || '';
-    this.lastInvocation = {
-      invocationSource: options.invocationSource,
-      prompts,
-    };
+    this.lastPrompt = options.prompts?.[0] || '';
     if (this.promptResolve) {
       this.promptResolve(this.lastPrompt);
     }
-    if (this.invocationResolve) {
-      this.invocationResolve(this.lastInvocation);
-    }
-  }
-
-  getInvocationCount(): number {
-    return this.invocationCount;
-  }
-
-  async waitForPanelOpenInvocationSource(): Promise<number> {
-    if (this.lastPanelOpenInvocationSource !== null) {
-      return this.lastPanelOpenInvocationSource;
-    }
-    return this.panelOpenPromise;
-  }
-
-  async waitForInvocation(): Promise<InvocationRecord> {
-    if (this.lastInvocation) {
-      return this.lastInvocation;
-    }
-    return this.invocationPromise;
   }
 
   async waitForPrompt(): Promise<string> {

@@ -11,16 +11,14 @@
 #include "base/command_line.h"
 #include "base/test/test_support_android.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/common/chrome_switches.h"
-#include "components/glic/glic_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
@@ -78,15 +76,6 @@ class GlicTestEnvironmentAndroid {
     }
 
     return instance->host().web_client_contents();
-  }
-
-  void SetFreCompletedForNewProfiles(bool completed) {
-    env_.SetFreStatusForNewProfiles(completed ? prefs::FreStatus::kCompleted
-                                              : prefs::FreStatus::kNotStarted);
-  }
-
-  bool IsProfileFreCompleted(Profile* profile) const {
-    return GlicEnabling::HasConsentedForProfile(profile);
   }
 
   void Destroy() {

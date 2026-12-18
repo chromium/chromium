@@ -19,7 +19,6 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -93,21 +92,6 @@ public class GlicTestEnvironmentAndroid {
                 .getGuestWebContents(mNativeGlicTestEnvironmentAndroid);
     }
 
-    /**
-     * Sets whether newly created profiles have completed the Glic FRE. Must be called before
-     * initializing the profile.
-     */
-    public void setFreCompletedForNewProfiles(boolean completed) {
-        GlicTestEnvironmentAndroidJni.get()
-                .setFreCompletedForNewProfiles(mNativeGlicTestEnvironmentAndroid, completed);
-    }
-
-    /** Returns whether the given profile has completed the Glic FRE. */
-    public boolean isProfileFreCompleted(Profile profile) {
-        return GlicTestEnvironmentAndroidJni.get()
-                .isProfileFreCompleted(mNativeGlicTestEnvironmentAndroid, profile);
-    }
-
     @JniType("::glic::GlicTestEnvironmentAndroid")
     interface NativeGlicTestEnvironmentAndroid extends JniTypeToken {}
 
@@ -125,12 +109,5 @@ public class GlicTestEnvironmentAndroid {
 
         @JniType("content::WebContents*")
         @Nullable WebContents getGuestWebContents(JniPtr<NativeGlicTestEnvironmentAndroid> self);
-
-        void setFreCompletedForNewProfiles(
-                JniPtr<NativeGlicTestEnvironmentAndroid> self, boolean completed);
-
-        boolean isProfileFreCompleted(
-                JniPtr<NativeGlicTestEnvironmentAndroid> self,
-                @JniType("Profile*") Profile profile);
     }
 }
