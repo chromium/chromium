@@ -214,16 +214,20 @@ void MemoryConsumerRegistry::ReclaimMemory(
     base::MemoryConsumerTraits::MemoryType memory_type,
     base::MemoryLimit memory_limit) {
   CHECK_NE(memory_type, base::MemoryConsumerTraits::MemoryType::kUnmanaged);
-  if (reclaim_memory_callback_) {
-    reclaim_memory_callback_.Run(memory_type, memory_limit);
+  if (auto& callback =
+          reclaim_memory_callbacks_[std::to_underlying(memory_type)]) {
+    callback.Run(memory_limit);
   }
 }
 
 void MemoryConsumerRegistry::SetReclaimMemoryCallback(
+    base::MemoryConsumerTraits::MemoryType memory_type,
     ReclaimMemoryCallback callback) {
+  CHECK_NE(memory_type, base::MemoryConsumerTraits::MemoryType::kUnmanaged);
   CHECK(callback);
-  CHECK(!reclaim_memory_callback_);
-  reclaim_memory_callback_ = std::move(callback);
+  auto& slot = reclaim_memory_callbacks_[std::to_underlying(memory_type)];
+  CHECK(!slot);
+  slot = std::move(callback);
 }
 
 }  // namespace content

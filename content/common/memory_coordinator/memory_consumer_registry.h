@@ -5,9 +5,11 @@
 #ifndef CONTENT_COMMON_MEMORY_COORDINATOR_MEMORY_CONSUMER_REGISTRY_H_
 #define CONTENT_COMMON_MEMORY_COORDINATOR_MEMORY_CONSUMER_REGISTRY_H_
 
+#include <array>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -43,16 +45,18 @@ class CONTENT_EXPORT MemoryConsumerRegistry
   void ReclaimMemory(base::MemoryConsumerTraits::MemoryType memory_type,
                      base::MemoryLimit memory_limit) override;
 
-  // Callback that returns to the OS the memory of `memory_type` released by
-  // consumers (e.g. a V8 garbage collection for the V8 heap, a PartitionAlloc
-  // purge for the native heap). Only runs when a policy calls ReclaimMemory().
+  // Callback that returns to the OS the memory released by consumers (e.g. a
+  // V8 garbage collection for the V8 heap, a PartitionAlloc purge for the
+  // native heap). Only runs when a policy calls ReclaimMemory().
   using ReclaimMemoryCallback =
-      base::RepeatingCallback<void(base::MemoryConsumerTraits::MemoryType,
-                                   base::MemoryLimit)>;
+      base::RepeatingCallback<void(base::MemoryLimit)>;
 
-  // Sets the callback that reclaims memory in this process. Must be called at
-  // most once, by the code that initializes the process.
-  void SetReclaimMemoryCallback(ReclaimMemoryCallback callback);
+  // Sets the callback that reclaims memory of `memory_type` in this process.
+  // `memory_type` must not be `kUnmanaged`. Must be called at most once per
+  // `memory_type`, by the code that initializes the process.
+  void SetReclaimMemoryCallback(
+      base::MemoryConsumerTraits::MemoryType memory_type,
+      ReclaimMemoryCallback callback);
 
   // Returns the number of consumers with different IDs.
   size_t size() const { return consumer_groups_.size(); }
@@ -117,7 +121,10 @@ class CONTENT_EXPORT MemoryConsumerRegistry
   // may be iterated over) and must not be updated re-entrantly.
   std::vector<std::vector<MemoryConsumerUpdate>> in_flight_updates_;
 
-  ReclaimMemoryCallback reclaim_memory_callback_;
+  std::array<
+      ReclaimMemoryCallback,
+      std::to_underlying(base::MemoryConsumerTraits::MemoryType::kMaxValue) + 1>
+      reclaim_memory_callbacks_;
 };
 
 }  // namespace content

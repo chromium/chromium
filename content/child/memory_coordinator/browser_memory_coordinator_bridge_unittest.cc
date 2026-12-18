@@ -271,19 +271,17 @@ TEST_F(BrowserMemoryCoordinatorBridgeTest, BrowserNotification) {
 TEST_F(BrowserMemoryCoordinatorBridgeTest, ReclaimMemory) {
   auto registry_host = CreateRegistryHost();
 
-  base::test::TestFuture<base::MemoryConsumerTraits::MemoryType,
-                         base::MemoryLimit>
-      future;
-  registry().SetReclaimMemoryCallback(future.GetRepeatingCallback());
+  base::test::TestFuture<base::MemoryLimit> future;
+  registry().SetReclaimMemoryCallback(
+      base::MemoryConsumerTraits::MemoryType::kNativeHeap,
+      future.GetRepeatingCallback());
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return registry_host->IsCoordinatorBound(); }));
 
   constexpr base::MemoryLimit kLimit = base::MemoryLimit::FromPercent(20);
   registry_host->coordinator()->ReclaimMemory(
       base::MemoryConsumerTraits::MemoryType::kNativeHeap, kLimit);
-  EXPECT_EQ(future.Get<0>(),
-            base::MemoryConsumerTraits::MemoryType::kNativeHeap);
-  EXPECT_EQ(future.Get<1>(), kLimit);
+  EXPECT_EQ(future.Get(), kLimit);
 }
 
 // Tests that setting an override limit from the browser bypasses any

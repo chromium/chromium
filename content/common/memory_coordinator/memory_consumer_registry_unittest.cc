@@ -504,14 +504,25 @@ constexpr base::MemoryConsumerTraits MakeTraits(MemoryType memory_type) {
 
 }  // namespace
 
-// ReclaimMemory() runs the callback with the given type of memory and limit.
+// ReclaimMemory() runs the callback registered for the given type of memory
+// with the provided limit.
 TEST_F(MemoryConsumerRegistryTest, ReclaimMemory) {
-  base::MockCallback<MemoryConsumerRegistry::ReclaimMemoryCallback> callback;
-  registry().SetReclaimMemoryCallback(callback.Get());
+  base::MockCallback<MemoryConsumerRegistry::ReclaimMemoryCallback>
+      native_callback;
+  base::MockCallback<MemoryConsumerRegistry::ReclaimMemoryCallback> v8_callback;
+  registry().SetReclaimMemoryCallback(MemoryType::kNativeHeap,
+                                      native_callback.Get());
+  registry().SetReclaimMemoryCallback(MemoryType::kV8Heap, v8_callback.Get());
 
-  constexpr base::MemoryLimit kLimit = base::MemoryLimit::FromPercent(20);
-  EXPECT_CALL(callback, Run(MemoryType::kNativeHeap, kLimit));
-  registry().ReclaimMemory(MemoryType::kNativeHeap, kLimit);
+  constexpr base::MemoryLimit kNativeLimit = base::MemoryLimit::FromPercent(20);
+  EXPECT_CALL(native_callback, Run(kNativeLimit));
+  EXPECT_CALL(v8_callback, Run).Times(0);
+  registry().ReclaimMemory(MemoryType::kNativeHeap, kNativeLimit);
+
+  constexpr base::MemoryLimit kV8Limit = base::MemoryLimit::FromPercent(50);
+  EXPECT_CALL(native_callback, Run).Times(0);
+  EXPECT_CALL(v8_callback, Run(kV8Limit));
+  registry().ReclaimMemory(MemoryType::kV8Heap, kV8Limit);
 }
 
 // Reclaiming memory without a callback is a no-op.
@@ -523,7 +534,7 @@ TEST_F(MemoryConsumerRegistryTest, ReclaimMemoryWithoutCallback) {
 // Releasing memory doesn't reclaim it automatically.
 TEST_F(MemoryConsumerRegistryTest, ReleaseDoesNotReclaim) {
   base::MockCallback<MemoryConsumerRegistry::ReclaimMemoryCallback> callback;
-  registry().SetReclaimMemoryCallback(callback.Get());
+  registry().SetReclaimMemoryCallback(MemoryType::kNativeHeap, callback.Get());
 
   const std::string kConsumerName = "consumer";
   testing::NiceMock<base::MockMemoryConsumer> consumer;
