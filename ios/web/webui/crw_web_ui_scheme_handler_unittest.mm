@@ -406,4 +406,60 @@ TEST_F(CRWWebUISchemeManagerTest, StartTaskWithNilRequestURL) {
   web::ClearAssociatedWebViewForWebState(web_view, &web_state);
 }
 
+// Tests that subdomains of `resources` (e.g., `evil.resources`) are not treated
+// as shared WebUI resources.
+TEST_F(CRWWebUISchemeManagerTest, RejectsSubdomainOfResourcesHost) {
+  CRWWebUISchemeHandler* scheme_handler = CreateSchemeHandler();
+  WKWebView* web_view = OCMClassMock([WKWebView class]);
+  OCMStub([web_view URL]).andReturn(GetWebUIURL());
+
+  web::FakeWebState web_state;
+  web_state.SetCurrentURL(net::GURLWithNSURL(GetWebUIURL()));
+  web::SetAssociatedWebViewForWebState(web_view, &web_state);
+
+  FakeSchemeTask* task = [[FakeSchemeTask alloc] init];
+  NSString* spoofed_url = base::SysUTF8ToNSString(
+      std::string(kTestWebUIScheme) + "://evil.resources/x.js");
+  NSMutableURLRequest* request =
+      [NSMutableURLRequest requestWithURL:[NSURL URLWithString:spoofed_url]];
+  request.mainDocumentURL = GetWebUIURL();
+  task.request = request;
+
+  [scheme_handler webView:web_view startURLSchemeTask:task];
+
+  EXPECT_FALSE(task.receivedData);
+  EXPECT_TRUE(task.receivedError);
+  EXPECT_EQ(NSURLErrorNoPermissionsToReadFile, task.error.code);
+
+  web::ClearAssociatedWebViewForWebState(web_view, &web_state);
+}
+
+// Tests that an exact `resources` host request from a committed WebUI page is
+// allowed and delivers data.
+TEST_F(CRWWebUISchemeManagerTest, AllowsExactResourcesHost) {
+  CRWWebUISchemeHandler* scheme_handler = CreateSchemeHandler();
+  WKWebView* web_view = OCMClassMock([WKWebView class]);
+  OCMStub([web_view URL]).andReturn(GetWebUIURL());
+
+  web::FakeWebState web_state;
+  web_state.SetCurrentURL(net::GURLWithNSURL(GetWebUIURL()));
+  web::SetAssociatedWebViewForWebState(web_view, &web_state);
+
+  FakeSchemeTask* task = [[FakeSchemeTask alloc] init];
+  NSString* resources_url = base::SysUTF8ToNSString(
+      std::string(kTestWebUIScheme) + "://resources/x.js");
+  NSMutableURLRequest* request =
+      [NSMutableURLRequest requestWithURL:[NSURL URLWithString:resources_url]];
+  request.mainDocumentURL = GetWebUIURL();
+  task.request = request;
+
+  [scheme_handler webView:web_view startURLSchemeTask:task];
+  RespondWithData(net::GURLWithNSURL(request.URL), "{}");
+
+  EXPECT_TRUE(task.receivedData);
+  EXPECT_FALSE(task.receivedError);
+
+  web::ClearAssociatedWebViewForWebState(web_view, &web_state);
+}
+
 }  // namespace web

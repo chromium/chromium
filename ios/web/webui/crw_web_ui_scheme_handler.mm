@@ -90,7 +90,7 @@ NSInteger GetErrorCodeForRequest(NSURLRequest* request,
   web::WebState* web_state = web::GetWebStateForWebView(web_view);
   GURL committed_url = web_state ? web_state->GetLastCommittedURL() : GURL();
   bool is_main_document_request = url.EqualsIgnoringRef(web_view_url);
-  bool is_shared_resource_request = url.DomainIs(web::kWebUIResourcesHost) &&
+  bool is_shared_resource_request = url.host() == web::kWebUIResourcesHost &&
                                     GetErrorCodeForUrl(committed_url) == 0;
   if (!web_state || !web_view_url.is_valid() ||
       (!is_main_document_request && !is_shared_resource_request &&
