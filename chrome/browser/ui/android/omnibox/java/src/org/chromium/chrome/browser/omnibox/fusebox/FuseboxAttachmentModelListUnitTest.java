@@ -588,7 +588,7 @@ public class FuseboxAttachmentModelListUnitTest {
         doReturn(1).when(mTab).getId();
         doReturn(true).when(mTab).isInitialized();
         doReturn(false).when(mTab).isFrozen();
-        doReturn(true).when(mTab).isIncognitoBranded();
+        doReturn(true).when(mTab).isOffTheRecord();
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mRenderWidgetHostView).when(mWebContents).getRenderWidgetHostView();
         when(mComposeboxQueryControllerBridge.addTabContext(mTab, /* isSuggestedTab= */ false))

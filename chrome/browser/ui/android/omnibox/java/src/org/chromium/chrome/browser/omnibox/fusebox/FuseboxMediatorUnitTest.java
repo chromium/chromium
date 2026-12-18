@@ -102,8 +102,10 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.utilities.TabLoadingService;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
+import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.util.ChromeItemPickerExtras;
 import org.chromium.components.browser_ui.util.ChromeItemPickerUtils;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
@@ -2772,6 +2774,40 @@ public class FuseboxMediatorUnitTest {
     public void testAttachmentLimitReached() {
         mMediator.onAttachmentLimitReached();
         verify(mSnackbarManager).showSnackbar(any());
+    }
+
+    @Test
+    public void testSnackbarStyling_usesIsIncognitoBranded() {
+        doReturn(false).when(mProfile).isIncognitoBranded();
+        mMediator.beginInput(mSession);
+        mMediator.onAttachmentUploadFailed();
+
+        Snackbar expectedRegular =
+                Snackbar.make(
+                                mContext.getText(R.string.fusebox_upload_failed),
+                                /* controller= */ null,
+                                Snackbar.TYPE_NOTIFICATION,
+                                Snackbar.UMA_FUSEBOX_UPLOAD_FAILED)
+                        .setBackgroundColor(
+                                ChromeColors.getInverseBgColor(mContext, /* isIncognito= */ false))
+                        .setTextAppearance(R.style.TextAppearance_TextMedium_OnInverseSurface);
+        verify(mSnackbarManager).showSnackbar(expectedRegular);
+        clearInvocations(mSnackbarManager);
+
+        doReturn(true).when(mProfile).isIncognitoBranded();
+        mMediator.beginInput(mSession);
+        mMediator.onAttachmentUploadFailed();
+
+        Snackbar expectedIncognito =
+                Snackbar.make(
+                                mContext.getText(R.string.fusebox_upload_failed),
+                                /* controller= */ null,
+                                Snackbar.TYPE_NOTIFICATION,
+                                Snackbar.UMA_FUSEBOX_UPLOAD_FAILED)
+                        .setBackgroundColor(
+                                ChromeColors.getInverseBgColor(mContext, /* isIncognito= */ true))
+                        .setTextAppearance(R.style.TextAppearance_TextMedium_Primary_Baseline_Dark);
+        verify(mSnackbarManager).showSnackbar(expectedIncognito);
     }
 
     @Test

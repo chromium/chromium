@@ -1265,7 +1265,7 @@ class AutocompleteMediator
         }
 
         if (ToolModeUtils.isAimRequest(mAutocompleteInput.getRequestType())
-                && mDataProvider.isIncognitoBranded()) {
+                && mDataProvider.isOffTheRecord()) {
             stopAutocomplete(AutocompleteStopReason.CLOBBERED);
 
             // Since we are not querying native autocomplete, onSuggestionsReceived() will not be

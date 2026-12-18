@@ -176,7 +176,7 @@ public class FuseboxAttachmentUnitTest {
     @Test
     public void uploadToBackend_incognitoTab_forcesFreshFetch() {
         setTabActive(true);
-        when(mTab.isIncognitoBranded()).thenReturn(true);
+        when(mTab.isOffTheRecord()).thenReturn(true);
         FuseboxAttachment attachment =
                 FuseboxAttachment.forTab(
                         mTab,

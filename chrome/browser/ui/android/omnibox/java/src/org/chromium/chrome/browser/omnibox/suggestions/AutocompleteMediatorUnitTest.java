@@ -4134,7 +4134,9 @@ public class AutocompleteMediatorUnitTest {
 
     @Test
     public void onInputChanged_aimInIncognito_cancelsRequestsAndRendersEmpty() {
-        doReturn(true).when(mLocationBarDataProvider).isIncognitoBranded();
+        // Non-Incognito OTR (isIncognitoBranded() defaults to false) also suppresses AIM
+        // autocomplete.
+        doReturn(true).when(mLocationBarDataProvider).isOffTheRecord();
         FuseboxSessionState session = createSession(AutocompleteRequestType.AI_MODE, SAMPLE_QUERY);
         mMediator.beginInput(session);
 
@@ -4151,7 +4153,7 @@ public class AutocompleteMediatorUnitTest {
 
     @Test
     public void beginInput_aimInIncognito_doesNotTriggerZeroSuggest() {
-        doReturn(true).when(mLocationBarDataProvider).isIncognitoBranded();
+        doReturn(true).when(mLocationBarDataProvider).isOffTheRecord();
         FuseboxSessionState session = createSession(AutocompleteRequestType.AI_MODE, "");
         mMediator.beginInput(session);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
@@ -4163,7 +4165,7 @@ public class AutocompleteMediatorUnitTest {
 
     @Test
     public void requestTypeChange_toAimInIncognito_clearsSuggestions() {
-        doReturn(true).when(mLocationBarDataProvider).isIncognitoBranded();
+        doReturn(true).when(mLocationBarDataProvider).isOffTheRecord();
         FuseboxSessionState session = createSession(AutocompleteRequestType.SEARCH, SAMPLE_QUERY);
         mMediator.beginInput(session);
 
@@ -4180,7 +4182,7 @@ public class AutocompleteMediatorUnitTest {
 
     @Test
     public void onInputChanged_aimNonIncognito_triggersAutocomplete() {
-        doReturn(false).when(mLocationBarDataProvider).isIncognitoBranded();
+        doReturn(false).when(mLocationBarDataProvider).isOffTheRecord();
         FuseboxSessionState session = createSession(AutocompleteRequestType.AI_MODE, SAMPLE_QUERY);
         mMediator.beginInput(session);
 
@@ -4194,7 +4196,7 @@ public class AutocompleteMediatorUnitTest {
 
     @Test
     public void beginInput_aimNonIncognito_triggersZeroSuggest() {
-        doReturn(false).when(mLocationBarDataProvider).isIncognitoBranded();
+        doReturn(false).when(mLocationBarDataProvider).isOffTheRecord();
         FuseboxSessionState session = createSession(AutocompleteRequestType.AI_MODE, "");
         mMediator.beginInput(session);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();

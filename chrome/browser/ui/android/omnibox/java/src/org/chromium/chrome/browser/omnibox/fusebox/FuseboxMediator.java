@@ -513,7 +513,7 @@ class FuseboxMediator implements BackPressHandler {
     }
 
     private void updateSnackbarStyling() {
-        boolean isIncognito = mProfile != null && mProfile.isOffTheRecord();
+        boolean isIncognito = mProfile != null && mProfile.isIncognitoBranded();
         @ColorInt int inverseBgColor = ChromeColors.getInverseBgColor(mContext, isIncognito);
         @StyleRes
         int textAppearanceResId =

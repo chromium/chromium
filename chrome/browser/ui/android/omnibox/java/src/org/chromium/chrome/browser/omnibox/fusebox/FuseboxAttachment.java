@@ -295,12 +295,10 @@ public final class FuseboxAttachment extends ListItem {
         boolean isRetry = hasToken();
         mIsFetchingTabDataFromCache = false;
 
-        // We must fetch fresh tab content for the active tab, incognito tabs (not in cache), or
-        // if it is forced.
+        // We must fetch fresh tab content for the active tab, off-the-record tabs (not in cache),
+        // or if it is forced.
         boolean mustFetchFreshTabContent =
-                (bypassTabCache
-                        || assumeNonNull(tab).isIncognitoBranded()
-                        || bypassTabCacheThisTime);
+                (bypassTabCache || assumeNonNull(tab).isOffTheRecord() || bypassTabCacheThisTime);
 
         // We can fetch fresh tab content for active tabs.
         boolean canFetchFreshTabContent = FuseboxTabUtils.isTabActive(tab);
