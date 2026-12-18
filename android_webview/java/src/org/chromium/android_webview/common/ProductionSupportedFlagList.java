@@ -1042,6 +1042,10 @@ public final class ProductionSupportedFlagList {
                 ContentFeatures.PREVIEW_HANDWRITING_GESTURE,
                 "When enabled, it allows users to see a preview of their handwriting gestures"),
         Flag.baseFeature(
+                "PrioritizeCompositorDuringEarlyLoading",
+                "Prioritize compositor tasks during early page loading before First Contentful"
+                        + " Paint."),
+        Flag.baseFeature(
                 ContentFeatures.PRIORITIZE_MAIN_FRAME_NAVIGATION_NETWORK_RESPONSE,
                 "Schedules tasks related to the primary main frame navigation network responses"
                         + " on a highest priority task queue."),
