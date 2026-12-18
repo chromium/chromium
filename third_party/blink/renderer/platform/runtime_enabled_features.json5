@@ -7467,10 +7467,6 @@
       status: "stable",
     },
     {
-      name: "SvgAvoidResettingFilterQualityForTiledPattern",
-      status: "stable",
-    },
-    {
       // Apply CSS 3D transforms (perspective(), rotateX/Y, translateZ, ...)
       // to SVG child elements when painting instead of flattening them to a
       // 2D affine matrix.
