@@ -183,8 +183,8 @@ TEST_F(WidgetStationarityMonitorTest, IgnoresBubbleBoundsChangesAndDestroying) {
   top_level->SetBounds(gfx::Rect(100, 100, 400, 300));
   top_level->Show();
 
-  auto bubble_delegate = std::make_unique<BubbleDialogDelegate>(
-      top_level->GetContentsView(), BubbleBorder::Arrow::TOP_LEFT);
+  auto bubble_delegate =
+      std::make_unique<BubbleDialogDelegate>(top_level->GetContentsView());
   std::unique_ptr<Widget> bubble_widget =
       BubbleDialogDelegate::CreateBubble(bubble_delegate.get());
   bubble_widget->SetBounds(gfx::Rect(50, 50, 200, 150));

@@ -22,7 +22,7 @@ namespace views::test {
 class TestBubbleDialogDelegate : public BubbleDialogDelegate {
  public:
   explicit TestBubbleDialogDelegate(View* anchor_view)
-      : BubbleDialogDelegate(anchor_view, BubbleBorder::TOP_LEFT) {
+      : BubbleDialogDelegate(anchor_view) {
     set_close_on_deactivate(false);
   }
 };

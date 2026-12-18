@@ -569,8 +569,7 @@ ui::InteractionSequence::StepBuilder InputProtectionTestApi::ShowBubbleDialog(
       anchor_element_id,
       [this, button_id, on_button_clicked = std::move(on_button_clicked),
        factories = std::move(policy_factories)](View* anchor_view) {
-        bubble_delegate_ = std::make_unique<BubbleDialogDelegate>(
-            anchor_view, BubbleBorder::TOP_LEFT);
+        bubble_delegate_ = std::make_unique<BubbleDialogDelegate>(anchor_view);
         bubble_delegate_->set_close_on_deactivate(false);
         auto button =
             std::make_unique<LabelButton>(on_button_clicked, u"Bubble Button");

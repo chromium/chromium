@@ -34,14 +34,6 @@ namespace views::test {
 
 namespace {
 
-class TestBubbleDelegate : public BubbleDialogDelegate {
- public:
-  explicit TestBubbleDelegate(View* anchor)
-      : BubbleDialogDelegate(anchor, BubbleBorder::TOP_LEFT) {
-    SetContentsView(std::make_unique<View>());
-  }
-};
-
 class TestInputProtectedView : public View {
   METADATA_HEADER(TestInputProtectedView, View)
 
@@ -1150,8 +1142,9 @@ TEST_F(OccludedWidgetInputProtectorTest, ShouldBlockEvent_AnchoredWidget) {
 
   // Create a bubble anchored to the AOT widget. This establishes a logical
   // anchoring relationship which is resolved via `GetPrimaryWindowWidget`.
-  auto bubble_delegate =
-      std::make_unique<TestBubbleDelegate>(aot_widget->GetClientContentsView());
+  auto bubble_delegate = std::make_unique<BubbleDialogDelegate>(
+      aot_widget->GetClientContentsView());
+  bubble_delegate->SetContentsView(std::make_unique<View>());
   auto bubble_widget =
       base::WrapUnique(BubbleDialogDelegate::CreateBubbleDeprecated(
           bubble_delegate.get(), Widget::InitParams::CLIENT_OWNS_WIDGET));
