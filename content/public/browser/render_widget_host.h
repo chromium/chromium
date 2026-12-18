@@ -123,6 +123,14 @@ class CONTENT_EXPORT RenderWidgetHost {
   // `actor::`).
   virtual void SimulateUserInteraction(const blink::WebInputEvent& event) = 0;
 
+  // Records one expected user activation notification from the renderer when
+  // `TrustedUserActivationTriggers` is enabled. Call this once per
+  // activation-triggering input event just before instructing the renderer to
+  // inject it directly, bypassing the normal input stack (e.g. tools in
+  // `actor::`). Unlike `SimulateUserInteraction()`, this does not notify user
+  // interaction observers.
+  virtual void AddExpectedUserActivationNotification() = 0;
+
   // Returns the viz::FrameSinkId that this object uses to put things on screen.
   // This value is constant throughout the lifetime of this object. Note that
   // until a RenderWidgetHostView is created, initialized, and assigned to this

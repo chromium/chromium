@@ -127,6 +127,13 @@ void ClickToolRequest::WillSendToRenderer(
 
   // Trigger user interaction notification.
   render_widget_host->SimulateUserInteraction(event);
+
+  // `kLeftOnOccludedTarget` uses `WebElement::SimulateAccessibilityClick()`,
+  // which does not grant user activation. Both single and double coordinate
+  // clicks dispatch a single `kMouseDown` event (with `click_count` 1 or 2).
+  if (click_type_ != mojom::ClickType::kLeftOnOccludedTarget) {
+    render_widget_host->AddExpectedUserActivationNotification();
+  }
 }
 
 }  // namespace actor

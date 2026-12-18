@@ -1871,7 +1871,7 @@ void WebTestControlHost::AddExpectedUserActivationNotification(
     return;
   }
   if (auto* rwh = rfh->GetRenderWidgetHost()) {
-    rwh->AddExpectedUserActivationNotificationForTesting();
+    rwh->AddExpectedUserActivationNotification();
   }
 }
 

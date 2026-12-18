@@ -4970,10 +4970,30 @@ TEST_F(RenderWidgetHostTest, ExpectedUserActivationNotification) {
   EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
   EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
 
+  // Explicit AddExpectedUserActivationNotification() allows one activation
+  // notification, while SimulateUserInteraction() does not.
+  static_cast<RenderWidgetHost*>(host_.get())
+      ->AddExpectedUserActivationNotification();
+  EXPECT_TRUE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+  host_->SimulateUserInteraction(blink::SyntheticWebMouseEventBuilder::Build(
+      blink::WebInputEvent::Type::kMouseDown));
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+
   // Navigation clears expected activation notifications.
   SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
   SimulateMouseEvent(blink::WebInputEvent::Type::kMouseDown);
   host_->DidNavigate();
+  EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
+}
+
+TEST_F(RenderWidgetHostTest, ExpectedUserActivationNotificationDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      blink::features::kTrustedUserActivationTriggers);
+
+  static_cast<RenderWidgetHost*>(host_.get())
+      ->AddExpectedUserActivationNotification();
   EXPECT_FALSE(host_->RemoveExpectedUserActivationNotificationIfAvailable());
 }
 

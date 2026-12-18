@@ -3331,7 +3331,7 @@ void RenderWidgetHostImpl::NotifyObserversOfInputEventWithSource(
   }
 
   // This call includes non-dispatched events, see the header file comment.
-  AddExpectedUserActivationNotification(event);
+  MaybeAddExpectedUserActivationNotification(event);
 
   if (dispatched_to_renderer) {
     delegate_->DidReceiveInputEvent(this, event);
@@ -5332,21 +5332,17 @@ bool RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::
   return available;
 }
 
-void RenderWidgetHostImpl::AddExpectedUserActivationNotification(
+void RenderWidgetHostImpl::MaybeAddExpectedUserActivationNotification(
     const blink::WebInputEvent& event) {
   if (event.GetType() == blink::WebInputEvent::Type::kMouseDown ||
       event.GetType() == blink::WebInputEvent::Type::kKeyDown ||
       event.GetType() == blink::WebInputEvent::Type::kRawKeyDown ||
       event.GetType() == blink::WebInputEvent::Type::kTouchStart) {
-    AddExpectedUserActivationNotificationInternal();
+    AddExpectedUserActivationNotification();
   }
 }
 
-void RenderWidgetHostImpl::AddExpectedUserActivationNotificationForTesting() {
-  AddExpectedUserActivationNotificationInternal();
-}
-
-void RenderWidgetHostImpl::AddExpectedUserActivationNotificationInternal() {
+void RenderWidgetHostImpl::AddExpectedUserActivationNotification() {
   if (!base::FeatureList::IsEnabled(
           blink::features::kTrustedUserActivationTriggers)) {
     return;
@@ -5358,7 +5354,7 @@ void RenderWidgetHostImpl::AddExpectedUserActivationNotificationInternal() {
     if (auto* creator_rfh =
             RenderFrameHostImpl::FromID(*popup_creator_frame_id_)) {
       if (auto* creator_rwh = creator_rfh->GetRenderWidgetHost()) {
-        creator_rwh->AddExpectedUserActivationNotificationInternal();
+        creator_rwh->AddExpectedUserActivationNotification();
       }
     }
     return;

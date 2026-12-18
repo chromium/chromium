@@ -246,6 +246,7 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   VisibleTimeRequestTrigger& GetVisibleTimeRequestTrigger();
 
   // RenderWidgetHost implementation.
+  void AddExpectedUserActivationNotification() override;
   const viz::FrameSinkId& GetFrameSinkId() override;
   std::optional<GlobalRenderFrameHostId> GetPopupCreatorFrameId()
       const override;
@@ -986,13 +987,8 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   // Validates a renderer's attempt to notify user activation in a frame. It
   // removes one expected user activation notification if available and returns
   // true; otherwise, it returns false. See
-  // `AddExpectedUserActivationNotification()`.
+  // `MaybeAddExpectedUserActivationNotification()`.
   bool RemoveExpectedUserActivationNotificationIfAvailable();
-
-  // Adds an expected user activation notification for tests that inject
-  // synthetic input directly into the renderer, bypassing browser-side input
-  // routing (e.g., `EventSender` in web tests).
-  void AddExpectedUserActivationNotificationForTesting();
 
   const mojo::AssociatedRemote<blink::mojom::FrameWidget>&
   GetAssociatedFrameWidget();
@@ -1463,8 +1459,8 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   // tracker into RenderWidgetHostImpl. Not sure why gesture scroll begin events
   // are included there, this is incompatible with the web exposed user
   // activation state here.
-  void AddExpectedUserActivationNotification(const blink::WebInputEvent& event);
-  void AddExpectedUserActivationNotificationInternal();
+  void MaybeAddExpectedUserActivationNotification(
+      const blink::WebInputEvent& event);
 
   // Clears `expected_user_activation_notifications_`. This is called after
   // navigations.
