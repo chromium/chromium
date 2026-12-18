@@ -94,9 +94,11 @@ ScriptToolDocumentUserData::~ScriptToolDocumentUserData() {
   // This only reaches observers when the document is replaced in the same
   // RenderFrameHost (e.g. the initial empty document by the first navigation):
   // the observer's token still resolves to the frame, whose current document
-  // is now the new one. When the RenderFrameHost itself is destroyed, its
-  // token no longer resolves by the time this runs, and observers learn about
-  // the change from the renderer (frame swap or detach) instead.
+  // is now the new one. When the RenderFrameHost itself is replaced, this
+  // document is no longer current by the time this runs: observers holding a
+  // proxy's token are notified by `RenderFrameHostManager::CommitPending()`,
+  // and observers holding this RenderFrameHost's token learn about the change
+  // from the renderer (frame swap or detach).
   tool_observation_manager_.reset();
   if (auto* service = ScriptToolChangeService::ForIfExists(rfh_impl)) {
     service->NotifyToolsChanged(rfh_impl);

@@ -106,10 +106,8 @@ interface ModelContext {
   // tools, if it has a current document in this document's browsing context
   // group; a token without one is kept, and only notified once its document's
   // tools change. Then sent whenever a tool of that document is registered or
-  // unregistered, or the document is replaced in the same RenderFrameHost.
-  // TODO(crbug.com/581478899): Also send when the document behind a
-  // RenderFrameProxyHost is replaced by one in another RenderFrameHost; until
-  // then the old document's tools are kept.
+  // unregistered, or the frame's current document is replaced, whether in the
+  // same RenderFrameHost or by one in another RenderFrameHost.
   NotifyObservedScriptToolsChanged(blink.mojom.FrameToken observed_frame_token,
                                    array<ExposedScriptTool> tools);
 

@@ -65,6 +65,7 @@
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 #include "content/browser/renderer_host/render_widget_host_view_child_frame.h"
+#include "content/browser/renderer_host/script_tools/script_tool_change_service.h"
 #include "content/browser/renderer_host/spare_render_process_host_manager_impl.h"
 #include "content/browser/security/coop/cross_origin_opener_policy_reporter.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
@@ -6216,6 +6217,19 @@ void RenderFrameHostManager::CommitPending(
   // same SiteInstanceGroup as the current RenderFrameHost.
   CHECK(!render_frame_host_->browsing_context_state()->GetRenderFrameProxyHost(
       render_frame_host_->GetSiteInstance()->group()));
+
+  // Tell ScriptToolChangeService that `render_frame_host_` is now the current
+  // document of this frame, so that observers holding the RemoteFrameToken of
+  // one of its proxies get its tools. The old document's notification can't
+  // do this since it's no longer current. This must run after the proxies are
+  // updated, so that a proxy deleted above no longer resolves (that observer
+  // re-observes the swapped-in local frame instead). For a new navigation the
+  // document hasn't committed browser-side yet, so this sends no tools; its
+  // tools are sent when it registers them.
+  if (auto* service =
+          ScriptToolChangeService::ForIfExists(*render_frame_host_)) {
+    service->NotifyToolsChanged(*render_frame_host_);
+  }
 }
 
 namespace {

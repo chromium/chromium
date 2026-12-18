@@ -49,8 +49,10 @@ class CONTENT_EXPORT ToolObservationManager final
 
   // Called when the tools of `rfh` change, including when its document is
   // replaced by another in the same RenderFrameHost (see
-  // `~ScriptToolDocumentUserData()`). Only provides notifications for a
-  // RenderFrameHost in `observer_document_`'s BrowsingInstance. Runs while
+  // `~ScriptToolDocumentUserData()`), and when `rfh` becomes the current
+  // RenderFrameHost of its frame (see
+  // `RenderFrameHostManager::CommitPending()`). Only provides notifications for
+  // a RenderFrameHost in `observer_document_`'s BrowsingInstance. Runs while
   // `ScriptToolChangeService` iterates its observers, so it must only post
   // IPCs: it must not run script, or create or destroy documents.
   void OnToolsChanged(RenderFrameHostImpl& rfh);
