@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tab_bottom_sheet;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -28,10 +29,13 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.JniRepeatingRunnable;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -40,6 +44,8 @@ import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.chrome.browser.context_sharing.R;
+import org.chromium.chrome.browser.ui.side_panel.SidePanelContent;
+import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.EventForwarder;
 
@@ -56,6 +62,7 @@ public class CoBrowseViewsUnitTest {
     @Mock private WebContents mWebContents;
     @Mock private EventForwarder mEventForwarder;
     @Mock private CoBrowseComponentProvider mMockContentProvider;
+    @Captor private ArgumentCaptor<Callback<Boolean>> mFocusListenerCaptor;
 
     private final View mWebUiView = new View(ApplicationProvider.getApplicationContext());
     private final View mPeekView = new View(ApplicationProvider.getApplicationContext());
@@ -504,5 +511,102 @@ public class CoBrowseViewsUnitTest {
         assertEquals(loadingContainer, loadingPlaceholder.getParent());
         assertEquals(0, ((MarginLayoutParams) loadingContainer.getLayoutParams()).topMargin);
         coBrowseViews.destroy();
+    }
+
+    private CoBrowseViews createGlicViews(
+            @CoBrowseContainerType int containerType, RenderFrameHost focusedFrame) {
+        when(mWebContents.getFocusedFrame()).thenReturn(focusedFrame);
+        when(mWebUi.getWebContents()).thenReturn(mWebContents);
+        View rootView = LayoutInflater.from(mContext).inflate(R.layout.tab_bottom_sheet, null);
+        return new CoBrowseViews(
+                rootView,
+                TabBottomSheetClientType.GLIC,
+                containerType,
+                mWebUi,
+                Color.WHITE,
+                /* placeholderElemColor= */ 0,
+                null,
+                SupplierUtils.ofNull(),
+                CallbackUtils.emptyRunnable());
+    }
+
+    @Test
+    public void testCloseWatcher_NotGlic() {
+        assertFalse(mCoBrowseViews.getCloseWatcherBackPressStateSupplier().get());
+        // Do nothing without a handler.
+        mCoBrowseViews.didChangeCloseSignalInterceptStatus();
+        assertFalse(mCoBrowseViews.handleCloseWatcherBackPress());
+        assertNull(mCoBrowseViews.getSidePanelBackPressDelegate());
+        verify(mWebUi, never()).setFocusChangeListener(any());
+    }
+
+    @Test
+    public void testCloseWatcher_BottomSheetTracksVisibility() {
+        RenderFrameHost focusedFrame = mock(RenderFrameHost.class);
+        when(focusedFrame.isCloseWatcherActive()).thenReturn(true);
+        CoBrowseViews coBrowseViews =
+                createGlicViews(CoBrowseContainerType.BOTTOM_SHEET, focusedFrame);
+        TabBottomSheetWebUiContainer webUiContainer =
+                coBrowseViews.getView().findViewById(R.id.web_ui_container);
+        // The container isn't shown yet.
+        assertFalse(coBrowseViews.getCloseWatcherBackPressStateSupplier().get());
+        verify(mWebUi, never()).setFocusChangeListener(any());
+        // Only the side panel has a side panel back press delegate.
+        assertNull(coBrowseViews.getSidePanelBackPressDelegate());
+
+        webUiContainer.onVisibilityAggregated(true);
+        assertTrue(coBrowseViews.getCloseWatcherBackPressStateSupplier().get());
+        assertTrue(coBrowseViews.handleCloseWatcherBackPress());
+        verify(focusedFrame).signalCloseWatcherIfActive();
+
+        when(focusedFrame.isCloseWatcherActive()).thenReturn(false);
+        coBrowseViews.didChangeCloseSignalInterceptStatus();
+        assertFalse(coBrowseViews.getCloseWatcherBackPressStateSupplier().get());
+
+        when(focusedFrame.isCloseWatcherActive()).thenReturn(true);
+        coBrowseViews.didChangeCloseSignalInterceptStatus();
+        webUiContainer.onVisibilityAggregated(false);
+        assertFalse(coBrowseViews.getCloseWatcherBackPressStateSupplier().get());
+
+        webUiContainer.onVisibilityAggregated(true);
+        coBrowseViews.destroy();
+        assertFalse(coBrowseViews.getCloseWatcherBackPressStateSupplier().get());
+        webUiContainer.onVisibilityAggregated(true);
+        assertFalse(coBrowseViews.getCloseWatcherBackPressStateSupplier().get());
+    }
+
+    @Test
+    public void testCloseWatcher_SidePanelTracksFocus() {
+        RenderFrameHost focusedFrame = mock(RenderFrameHost.class);
+        when(focusedFrame.isCloseWatcherActive()).thenReturn(true);
+        CoBrowseViews coBrowseViews =
+                createGlicViews(CoBrowseContainerType.SIDE_PANEL, focusedFrame);
+        verify(mWebUi).setFocusChangeListener(mFocusListenerCaptor.capture());
+        // The side panel container asks this delegate.
+        SidePanelContent.BackPressDelegate delegate = coBrowseViews.getSidePanelBackPressDelegate();
+        assertNotNull(delegate);
+        assertEquals(
+                coBrowseViews.getCloseWatcherBackPressStateSupplier(),
+                delegate.getBackPressStateSupplier());
+        assertFalse(delegate.getBackPressStateSupplier().get());
+
+        mFocusListenerCaptor.getValue().onResult(true);
+        assertTrue(delegate.getBackPressStateSupplier().get());
+        assertTrue(delegate.onBackPressed());
+        verify(focusedFrame).signalCloseWatcherIfActive();
+
+        // The CloseWatcher went away without a status update.
+        when(focusedFrame.isCloseWatcherActive()).thenReturn(false);
+        assertFalse(delegate.onBackPressed());
+        assertFalse(delegate.getBackPressStateSupplier().get());
+        when(focusedFrame.isCloseWatcherActive()).thenReturn(true);
+        coBrowseViews.didChangeCloseSignalInterceptStatus();
+        assertTrue(delegate.getBackPressStateSupplier().get());
+
+        mFocusListenerCaptor.getValue().onResult(false);
+        assertFalse(coBrowseViews.getCloseWatcherBackPressStateSupplier().get());
+
+        coBrowseViews.destroy();
+        verify(mWebUi).setFocusChangeListener(null);
     }
 }

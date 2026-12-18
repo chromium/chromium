@@ -11,6 +11,7 @@ import androidx.annotation.IdRes;
 import androidx.annotation.Px;
 import androidx.annotation.StringRes;
 
+import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab_bottom_sheet.TabBottomSheetContent;
@@ -29,6 +30,9 @@ public class ContextualTaskBottomSheetContent extends TabBottomSheetContent {
      * @param peekViewHeight The height of the peek view in pixels.
      * @param peekViewContainerId The resource ID for the peek view container.
      * @param onBackPressed Callback run when the back button/swipe is triggered.
+     * @param closeWatcherBackPressStateSupplier Whether back should go to an active CloseWatcher in
+     *     the sheet's WebContents instead of collapsing the sheet.
+     * @param onCloseWatcherBackPressed Sends back to the CloseWatcher.
      */
     public ContextualTaskBottomSheetContent(
             View contentView,
@@ -37,7 +41,9 @@ public class ContextualTaskBottomSheetContent extends TabBottomSheetContent {
             @ColorInt int backgroundColor,
             @Px int peekViewHeight,
             @IdRes int peekViewContainerId,
-            Runnable onBackPressed) {
+            Runnable onBackPressed,
+            NonNullObservableSupplier<Boolean> closeWatcherBackPressStateSupplier,
+            Runnable onCloseWatcherBackPressed) {
         super(
                 contentView,
                 defaultHeightRatio,
@@ -45,7 +51,9 @@ public class ContextualTaskBottomSheetContent extends TabBottomSheetContent {
                 backgroundColor,
                 peekViewHeight,
                 peekViewContainerId,
-                onBackPressed);
+                onBackPressed,
+                closeWatcherBackPressStateSupplier,
+                onCloseWatcherBackPressed);
     }
 
     @Override

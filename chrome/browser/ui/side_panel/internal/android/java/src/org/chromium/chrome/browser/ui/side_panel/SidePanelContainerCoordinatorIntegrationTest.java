@@ -8,6 +8,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -33,6 +34,9 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.transit.ViewFinder;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -62,6 +66,8 @@ import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
+import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
+import org.chromium.components.browser_ui.widget.gesture.BackPressHandler.BackPressResult;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.ViewUtils;
@@ -1090,6 +1096,103 @@ public class SidePanelContainerCoordinatorIntegrationTest {
 
         // Assert: The side panel ignores the persisted width, and uses its automatic width.
         waitForContainerWidth(coordinator, automaticWidthDp);
+    }
+
+    @Test
+    @MediumTest
+    public void backPress_routesToContentThatHandlesBack() {
+        // Arrange.
+        var coordinator = getSidePanelContainerCoordinator();
+        ChromeTabbedActivity activity = mFreshCtaTransitTestRule.getActivity();
+        Tab tab = mResponsivePageStation.getTab();
+        // Suppliers can't be created on the instrumentation thread.
+        SettableNonNullObservableSupplier<Boolean> backPressStateSupplier =
+                ThreadUtils.runOnUiThreadBlocking(() -> ObservableSuppliers.createNonNull(false));
+        TestBackPressDelegate delegate = new TestBackPressDelegate(backPressStateSupplier);
+        SidePanelContainerCoordinatorIntegrationTestSupport.setTestEntryBackPressDelegate(delegate);
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        assertTrue(
+                                activity.getBackPressManagerForTesting()
+                                        .has(BackPressHandler.Type.SIDE_PANEL));
+                        // No content yet.
+                        assertFalse(coordinator.getHandleBackPressChangedSupplier().get());
+                        assertEquals(BackPressResult.FAILURE, coordinator.handleBackPress());
+                    });
+
+            // Act: Show content that handles back.
+            showTestEntryPanel(tab);
+            waitForContainerViewOpen(coordinator);
+
+            // Assert: The container follows the content and BackPressManager dispatches to it.
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        assertFalse(coordinator.getHandleBackPressChangedSupplier().get());
+                        backPressStateSupplier.set(true);
+                        assertTrue(coordinator.getHandleBackPressChangedSupplier().get());
+                        activity.getOnBackPressedDispatcher().onBackPressed();
+                        assertEquals(1, delegate.mBackPressCount);
+
+                        // If the content turns out not to handle back, the rest of the browser
+                        // handles it.
+                        delegate.mHandlesBack = false;
+                        assertEquals(BackPressResult.FAILURE, coordinator.handleBackPress());
+                        assertEquals(2, delegate.mBackPressCount);
+                    });
+
+            // Replacing the content with content that doesn't handle back stops following it.
+            showDevPanel(tab);
+            CriteriaHelper.pollUiThread(
+                    () -> !coordinator.getHandleBackPressChangedSupplier().get(),
+                    "The container should stop following the replaced content.");
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        backPressStateSupplier.set(false);
+                        backPressStateSupplier.set(true);
+                        assertFalse(coordinator.getHandleBackPressChangedSupplier().get());
+                    });
+
+            // Re-showing the test entry while its supplier is true, then closing the panel,
+            // stops intercepting back and detaches the observer.
+            showTestEntryPanel(tab);
+            CriteriaHelper.pollUiThread(
+                    () -> coordinator.getHandleBackPressChangedSupplier().get(),
+                    "The container should follow the re-shown content.");
+            closePanel(tab);
+            waitForContainerViewClose(coordinator);
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        assertFalse(coordinator.getHandleBackPressChangedSupplier().get());
+                        backPressStateSupplier.set(false);
+                        backPressStateSupplier.set(true);
+                        assertFalse(coordinator.getHandleBackPressChangedSupplier().get());
+                    });
+        } finally {
+            SidePanelContainerCoordinatorIntegrationTestSupport.setTestEntryBackPressDelegate(null);
+        }
+    }
+
+    /** Side panel content back handling for tests. Only used on the UI thread. */
+    private static class TestBackPressDelegate implements SidePanelContent.BackPressDelegate {
+        private final NonNullObservableSupplier<Boolean> mBackPressStateSupplier;
+        private boolean mHandlesBack = true;
+        private int mBackPressCount;
+
+        TestBackPressDelegate(NonNullObservableSupplier<Boolean> backPressStateSupplier) {
+            mBackPressStateSupplier = backPressStateSupplier;
+        }
+
+        @Override
+        public NonNullObservableSupplier<Boolean> getBackPressStateSupplier() {
+            return mBackPressStateSupplier;
+        }
+
+        @Override
+        public boolean onBackPressed() {
+            mBackPressCount++;
+            return mHandlesBack;
+        }
     }
 
     private SidePanelContainerCoordinatorImpl getSidePanelContainerCoordinator() {

@@ -25,6 +25,7 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/android/tab_model/tab_model.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/android/side_panel_native_view_android.h"
 #include "chrome/browser/ui/side_panel/internal/android/side_panel_tab_model_observer.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
@@ -805,7 +806,8 @@ void SidePanelCoordinatorAndroid::StartOpeningPanel(
   JNIEnv* env = AttachCurrentThread();
   Java_SidePanelCoordinatorAndroidBridge_startOpeningPanel(
       env, java_coordinator(), browser()->GetProfile(), native_view->view(),
-      title, GetHeaderIconBitmap(entry, browser()), entry->should_show_header(),
+      native_view->back_press_delegate(), title,
+      GetHeaderIconBitmap(entry, browser()), entry->should_show_header(),
       GetPersistedPanelWidthDp(*entry), suppress_animations);
   entry->CacheView(std::move(native_view));
 }
@@ -951,7 +953,8 @@ void SidePanelCoordinatorAndroid::StartReplacingPanelContent(
   JNIEnv* env = AttachCurrentThread();
   Java_SidePanelCoordinatorAndroidBridge_startReplacingPanelContent(
       env, java_coordinator(), browser()->GetProfile(), native_view->view(),
-      title, GetHeaderIconBitmap(new_entry, browser()),
+      native_view->back_press_delegate(), title,
+      GetHeaderIconBitmap(new_entry, browser()),
       new_entry->should_show_header(), GetPersistedPanelWidthDp(*new_entry));
   new_entry->CacheView(std::move(native_view));
 }

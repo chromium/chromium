@@ -91,11 +91,18 @@ class GlicCoBrowseViews {
   // Called from JNI when the user accepts the native FRE.
   void OnNativeFreAccepted();
 
+  // Forwards a change in whether the WebContents intercepts close signals
+  // (e.g. has an active CloseWatcher) to the Java views.
+  void DidChangeCloseSignalInterceptStatus();
+
   // Testing helpers.
   content::WebContents* web_contents_for_testing() const {
     return web_contents_.get();
   }
   bool is_loading_for_testing() const { return is_loading_; }
+  int close_signal_intercept_status_change_count_for_testing() const {
+    return close_signal_intercept_status_change_count_for_testing_;
+  }
   bool HasViewsBridgeForTesting() const { return views_bridge_ != nullptr; }
   bool HasJavaWebContentsForTesting() const;
   bool HasJavaNativeFreForTesting() const;
@@ -131,6 +138,8 @@ class GlicCoBrowseViews {
   base::WeakPtr<content::WebContents> web_contents_;
   bool is_loading_ = false;
   bool showing_native_fre_ = false;
+  // Only read by tests.
+  int close_signal_intercept_status_change_count_for_testing_ = 0;
 
   base::RepeatingClosure close_callback_;
   base::RepeatingClosure on_native_fre_accepted_;

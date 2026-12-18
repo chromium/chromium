@@ -191,6 +191,13 @@ void GlicCoBrowseViews::OnNativeFreAccepted() {
   }
 }
 
+void GlicCoBrowseViews::DidChangeCloseSignalInterceptStatus() {
+  ++close_signal_intercept_status_change_count_for_testing_;
+  if (views_bridge_) {
+    views_bridge_->DidChangeCloseSignalInterceptStatus();
+  }
+}
+
 bool GlicCoBrowseViews::HasJavaWebContentsForTesting() const {
   return views_bridge_ &&
          views_bridge_->HasJavaWebContentsForTesting();  // IN-TEST

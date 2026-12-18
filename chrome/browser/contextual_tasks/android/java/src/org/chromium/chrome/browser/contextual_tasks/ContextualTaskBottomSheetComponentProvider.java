@@ -15,6 +15,7 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 
 import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -56,7 +57,9 @@ public class ContextualTaskBottomSheetComponentProvider implements CoBrowseCompo
             @ColorInt int backgroundColor,
             @Px int peekViewHeight,
             @IdRes int peekViewContainerId,
-            Runnable onBackPressed) {
+            Runnable onBackPressed,
+            NonNullObservableSupplier<Boolean> closeWatcherBackPressStateSupplier,
+            Runnable onCloseWatcherBackPressed) {
         return new ContextualTaskBottomSheetContent(
                 contentView,
                 defaultHeightRatio,
@@ -64,7 +67,9 @@ public class ContextualTaskBottomSheetComponentProvider implements CoBrowseCompo
                 backgroundColor,
                 peekViewHeight,
                 peekViewContainerId,
-                onBackPressed);
+                onBackPressed,
+                closeWatcherBackPressStateSupplier,
+                onCloseWatcherBackPressed);
     }
 
     @Override

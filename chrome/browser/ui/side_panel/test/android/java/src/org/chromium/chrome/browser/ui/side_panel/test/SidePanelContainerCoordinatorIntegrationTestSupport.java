@@ -14,9 +14,11 @@ import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.side_panel.AndroidSidePanelEnabledFn;
+import org.chromium.chrome.browser.ui.side_panel.SidePanelContent;
 
 /**
  * Test support for {@code SidePanelContainerCoordinatorIntegrationTest}.
@@ -32,7 +34,18 @@ import org.chromium.chrome.browser.ui.side_panel.AndroidSidePanelEnabledFn;
  */
 @NullMarked
 public final class SidePanelContainerCoordinatorIntegrationTestSupport {
+    private static SidePanelContent.@Nullable BackPressDelegate sTestEntryBackPressDelegate;
+
     private SidePanelContainerCoordinatorIntegrationTestSupport() {}
+
+    /**
+     * Sets how the test entry's content handles back, or null if it doesn't. Applies to test entry
+     * content created after this call.
+     */
+    public static void setTestEntryBackPressDelegate(
+            SidePanelContent.@Nullable BackPressDelegate delegate) {
+        sTestEntryBackPressDelegate = delegate;
+    }
 
     /**
      * Shows the dev feature's side panel entry.
@@ -103,6 +116,11 @@ public final class SidePanelContainerCoordinatorIntegrationTestSupport {
                 new ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return view;
+    }
+
+    @CalledByNative
+    private static SidePanelContent.@Nullable BackPressDelegate getTestEntryBackPressDelegate() {
+        return sTestEntryBackPressDelegate;
     }
 
     private static void assertDevFeatureEnabled() {

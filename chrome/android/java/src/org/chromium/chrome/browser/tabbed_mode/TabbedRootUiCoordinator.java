@@ -308,6 +308,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.widget.CoordinatorLayoutForPointer;
 import org.chromium.components.browser_ui.widget.MenuOrKeyboardActionController;
 import org.chromium.components.browser_ui.widget.TouchEventObserver;
+import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.browser_ui.widget.loading.LoadingFullscreenCoordinator;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager.ScrimClient;
@@ -2853,6 +2854,8 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                         mIncognitoStateProvider);
         if (mSidePanelContainerCoordinator != null) {
             mSidePanelContainerCoordinator.init();
+            mBackPressManager.addHandler(
+                    mSidePanelContainerCoordinator, BackPressHandler.Type.SIDE_PANEL);
 
             var chromeAndroidTask = mChromeAndroidTaskSupplier.get();
             assert chromeAndroidTask != null
@@ -3223,6 +3226,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         mSidePanelDevFeature = null;
 
         if (mSidePanelContainerCoordinator != null) {
+            mBackPressManager.removeHandler(mSidePanelContainerCoordinator);
             mSidePanelContainerCoordinator.destroy();
             mSidePanelContainerCoordinator = null;
         }

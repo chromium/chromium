@@ -260,7 +260,9 @@ public class TabBottomSheetCoordinator {
                                 .getResources()
                                 .getDimensionPixelSize(R.dimen.tab_bottom_sheet_peek_height_total),
                         R.id.peek_view_container,
-                        mOnBackPressed);
+                        mOnBackPressed,
+                        mCoBrowseViews.getCloseWatcherBackPressStateSupplier(),
+                        mCoBrowseViews::handleCloseWatcherBackPress);
         WebViewResizingHelper helper = mCoBrowseViews.getWebViewResizingHelper();
         TabBottomSheetContent content = mSheetContent;
         if (content != null) {

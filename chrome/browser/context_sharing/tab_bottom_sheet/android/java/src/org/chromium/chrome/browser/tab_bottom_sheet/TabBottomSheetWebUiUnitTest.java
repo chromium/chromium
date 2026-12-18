@@ -335,6 +335,38 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
+    public void testSetFocusChangeListener() {
+        List<Boolean> focusChanges = new ArrayList<>();
+        // Runs right away with the current state.
+        mWebUi.setFocusChangeListener(focusChanges::add);
+        assertEquals(List.of(false), focusChanges);
+
+        mWebUi.setWebContents(mWebContents, true);
+        attachToActivityWithFocusableSibling(mContentView);
+        assertTrue(mContentView.requestFocus());
+        assertEquals(List.of(false, true), focusChanges);
+
+        mContentView.clearFocus();
+        assertEquals(List.of(false, true, false), focusChanges);
+
+        // Releasing a focused ContentView reports losing focus, and its later focus changes are
+        // ignored.
+        assertTrue(mContentView.requestFocus());
+        focusChanges.clear();
+        mWebUi.setWebContents(null, false);
+        assertEquals(List.of(false), focusChanges);
+        focusChanges.clear();
+        mContentView.clearFocus();
+        assertTrue(mContentView.requestFocus());
+        assertEquals(List.of(), focusChanges);
+
+        mWebUi.setFocusChangeListener(null);
+        mWebUi.setWebContents(mWebContents, true);
+        assertTrue(mContentView.requestFocus());
+        assertEquals(List.of(), focusChanges);
+    }
+
+    @Test
     public void testSetWebContents_Null_ResetsThinWebView() {
         WebContents nonNullWebContents = mock(WebContents.class);
         EventForwarder mockEventForwarder = mock(EventForwarder.class);

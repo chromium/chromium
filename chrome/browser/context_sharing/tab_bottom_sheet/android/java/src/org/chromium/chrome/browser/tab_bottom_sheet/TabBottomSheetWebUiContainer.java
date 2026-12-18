@@ -12,6 +12,7 @@ import android.view.DragEvent;
 import android.view.MotionEvent;
 import android.widget.FrameLayout;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -42,6 +43,7 @@ public class TabBottomSheetWebUiContainer extends FrameLayout {
     private boolean mIsDispatchingToHandler;
     private @Nullable DragAndDropPermissions mDragAndDropPermissions;
     private @Nullable Supplier<@Nullable WebContents> mWebContentsSupplier;
+    private @Nullable Callback<Boolean> mVisibilityAggregatedListener;
 
     public TabBottomSheetWebUiContainer(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -50,6 +52,22 @@ public class TabBottomSheetWebUiContainer extends FrameLayout {
     /** Sets the supplier of the WebContents shown in this container. */
     public void setWebContentsSupplier(Supplier<@Nullable WebContents> webContentsSupplier) {
         mWebContentsSupplier = webContentsSupplier;
+    }
+
+    /**
+     * Sets a listener for {@link #onVisibilityAggregated}, which runs when this view or an ancestor
+     * changes visibility, or when this view is attached to or detached from a window.
+     */
+    public void setVisibilityAggregatedListener(@Nullable Callback<Boolean> listener) {
+        mVisibilityAggregatedListener = listener;
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (mVisibilityAggregatedListener != null) {
+            mVisibilityAggregatedListener.onResult(isVisible);
+        }
     }
 
     /** Sets the touch handler for this container. */

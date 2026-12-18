@@ -199,6 +199,7 @@ final class SidePanelCoordinatorAndroidBridge implements ChromeAndroidTaskFeatur
     private void startOpeningPanel(
             @JniType("Profile*") Profile profile,
             View sidePanelNativeView,
+            SidePanelContent.@Nullable BackPressDelegate backPressDelegate,
             @JniType("std::u16string_view") String title,
             @JniType("std::optional<SkBitmap>") @Nullable Bitmap icon,
             boolean shouldShowHeader,
@@ -207,7 +208,8 @@ final class SidePanelCoordinatorAndroidBridge implements ChromeAndroidTaskFeatur
         log(TAG, "startOpeningPanel", profile, sidePanelNativeView, title, persistedPanelWidthDp);
         mNativeBridgeSelector.startOpeningPanel(
                 profile,
-                createSidePanelContent(sidePanelNativeView, shouldShowHeader, icon, title),
+                createSidePanelContent(
+                        sidePanelNativeView, backPressDelegate, shouldShowHeader, icon, title),
                 persistedPanelWidthDp,
                 suppressAnimations || mDisableAnimationsForTesting);
     }
@@ -224,6 +226,7 @@ final class SidePanelCoordinatorAndroidBridge implements ChromeAndroidTaskFeatur
     private void startReplacingPanelContent(
             @JniType("Profile*") Profile profile,
             View sidePanelNativeView,
+            SidePanelContent.@Nullable BackPressDelegate backPressDelegate,
             @JniType("std::u16string_view") @Nullable String title,
             @JniType("std::optional<SkBitmap>") @Nullable Bitmap icon,
             boolean shouldShowHeader,
@@ -237,18 +240,21 @@ final class SidePanelCoordinatorAndroidBridge implements ChromeAndroidTaskFeatur
                 persistedPanelWidthDp);
         mNativeBridgeSelector.startReplacingPanelContent(
                 profile,
-                createSidePanelContent(sidePanelNativeView, shouldShowHeader, icon, title),
+                createSidePanelContent(
+                        sidePanelNativeView, backPressDelegate, shouldShowHeader, icon, title),
                 persistedPanelWidthDp);
     }
 
     private static SidePanelContent createSidePanelContent(
             View sidePanelNativeView,
+            SidePanelContent.@Nullable BackPressDelegate backPressDelegate,
             boolean shouldShowHeader,
             @Nullable Bitmap icon,
             @Nullable String title) {
         Drawable iconDrawable =
                 icon != null ? new BitmapDrawable(sidePanelNativeView.getResources(), icon) : null;
-        return new SidePanelContent(sidePanelNativeView, shouldShowHeader, iconDrawable, title);
+        return new SidePanelContent(
+                sidePanelNativeView, shouldShowHeader, iconDrawable, title, backPressDelegate);
     }
 
     @CalledByNative

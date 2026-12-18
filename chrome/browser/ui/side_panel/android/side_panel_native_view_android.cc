@@ -8,4 +8,9 @@ SidePanelNativeViewAndroid::SidePanelNativeViewAndroid(
     jni_zero::JavaRef<jobject> view)
     : view_(view) {}
 
+SidePanelNativeViewAndroid::SidePanelNativeViewAndroid(
+    jni_zero::JavaRef<jobject> view,
+    jni_zero::JavaRef<jobject> back_press_delegate)
+    : view_(view), back_press_delegate_(back_press_delegate) {}
+
 SidePanelNativeViewAndroid::~SidePanelNativeViewAndroid() = default;

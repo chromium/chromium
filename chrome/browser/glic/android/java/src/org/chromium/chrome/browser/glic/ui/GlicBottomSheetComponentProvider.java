@@ -22,6 +22,7 @@ import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -136,7 +137,9 @@ public class GlicBottomSheetComponentProvider implements CoBrowseComponentProvid
             @ColorInt int backgroundColor,
             @Px int peekViewHeight,
             @IdRes int peekViewContainerId,
-            Runnable onBackPressed) {
+            Runnable onBackPressed,
+            NonNullObservableSupplier<Boolean> closeWatcherBackPressStateSupplier,
+            Runnable onCloseWatcherBackPressed) {
         GlicBottomSheetContent content =
                 new GlicBottomSheetContent(
                         contentView,
@@ -146,6 +149,8 @@ public class GlicBottomSheetComponentProvider implements CoBrowseComponentProvid
                         peekViewHeight,
                         peekViewContainerId,
                         onBackPressed,
+                        closeWatcherBackPressStateSupplier,
+                        onCloseWatcherBackPressed,
                         mProfile);
         if (mActiveContent != null) {
             mActiveContent.teardownNativeFre();

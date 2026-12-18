@@ -15,6 +15,7 @@ import org.jni_zero.CalledByNative;
 
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -95,7 +96,9 @@ public class TestCoBrowseComponentProvider implements CoBrowseComponentProvider 
             @ColorInt int backgroundColor,
             @Px int peekViewHeight,
             @IdRes int peekViewContainerId,
-            Runnable onBackPressed) {
+            Runnable onBackPressed,
+            NonNullObservableSupplier<Boolean> closeWatcherBackPressStateSupplier,
+            Runnable onCloseWatcherBackPressed) {
         return new TestTabBottomSheetContent(
                 contentView,
                 defaultHeightRatio,
@@ -103,7 +106,9 @@ public class TestCoBrowseComponentProvider implements CoBrowseComponentProvider 
                 backgroundColor,
                 peekViewHeight,
                 peekViewContainerId,
-                onBackPressed);
+                onBackPressed,
+                closeWatcherBackPressStateSupplier,
+                onCloseWatcherBackPressed);
     }
 
     @Override

@@ -45,6 +45,17 @@ CoBrowseViewsBridge::GetViewFromCoBrowseViews(
   return Java_CoBrowseViews_getView(env, java_co_browse_views);
 }
 
+// static
+jni_zero::ScopedJavaLocalRef<jobject>
+CoBrowseViewsBridge::GetSidePanelBackPressDelegateFromCoBrowseViews(
+    jni_zero::JavaRef<jobject> java_co_browse_views) {
+  if (!java_co_browse_views) {
+    return nullptr;
+  }
+  return Java_CoBrowseViews_getSidePanelBackPressDelegate(AttachCurrentThread(),
+                                                          java_co_browse_views);
+}
+
 CoBrowseViewsBridge::CoBrowseViewsBridge(
     tabs::TabInterface& tab,
     context_sharing::TabBottomSheetClientType client_type,
@@ -222,6 +233,14 @@ void CoBrowseViewsBridge::WebContentsDestroyed() {
     JNIEnv* env = AttachCurrentThread();
     Java_CoBrowseViews_setWebContents(env, java_co_browse_views_, nullptr,
                                       /*requestFocus=*/false);
+  }
+}
+
+void CoBrowseViewsBridge::DidChangeCloseSignalInterceptStatus() {
+  if (java_co_browse_views_) {
+    JNIEnv* env = AttachCurrentThread();
+    Java_CoBrowseViews_didChangeCloseSignalInterceptStatus(
+        env, java_co_browse_views_);
   }
 }
 

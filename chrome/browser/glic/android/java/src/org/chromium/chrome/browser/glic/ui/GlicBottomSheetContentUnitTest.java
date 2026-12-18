@@ -118,6 +118,8 @@ public class GlicBottomSheetContentUnitTest {
                         /* peekViewHeight= */ 100,
                         /* peekViewContainerId= */ 12345,
                         /* onBackPressed= */ () -> {},
+                        ObservableSuppliers.alwaysFalse(),
+                        /* onCloseWatcherBackPressed= */ () -> {},
                         mProfile);
         mProvider = new GlicBottomSheetComponentProvider(mProfile, null);
     }
@@ -248,6 +250,8 @@ public class GlicBottomSheetContentUnitTest {
                         Color.WHITE,
                         /* peekViewHeight= */ 100,
                         /* peekViewContainerId= */ 12345,
+                        () -> {},
+                        ObservableSuppliers.alwaysFalse(),
                         () -> {});
         assertTrue(createdContent instanceof GlicBottomSheetContent);
     }
@@ -288,6 +292,8 @@ public class GlicBottomSheetContentUnitTest {
                 /* peekViewHeight= */ 100,
                 /* peekViewContainerId= */ 12345,
                 onBackPressed,
+                ObservableSuppliers.alwaysFalse(),
+                /* onCloseWatcherBackPressed= */ () -> {},
                 mProfile);
     }
 

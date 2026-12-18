@@ -37,6 +37,7 @@ public interface BackPressHandler {
         Type.TAB_MODAL_HANDLER,
         Type.FULLSCREEN,
         Type.HUB,
+        Type.SIDE_PANEL,
         Type.CLOSE_WATCHER,
         Type.FIND_TOOLBAR,
         Type.LOCATION_BAR,
@@ -76,16 +77,19 @@ public interface BackPressHandler {
         int ACTOR_OVERLAY = 14;
         int TAB_MODAL_HANDLER = 15;
         int TAB_SEARCH_OVERLAY = 16;
-        int CLOSE_WATCHER = 17;
-        int FIND_TOOLBAR = 18;
-        int BOTTOM_CONTROLS = 19;
-        int TAB_HISTORY = 20;
-        int NATIVE_PAGE = 21;
-        int SHOW_READING_LIST = 22;
+        // Content in the side panel, e.g. a CloseWatcher in Glic. After tab modals, the Hub,
+        // fullscreen and the location bar, like the tab's own CloseWatchers.
+        int SIDE_PANEL = 17;
+        int CLOSE_WATCHER = 18;
+        int FIND_TOOLBAR = 19;
+        int BOTTOM_CONTROLS = 20;
+        int TAB_HISTORY = 21;
+        int NATIVE_PAGE = 22;
+        int SHOW_READING_LIST = 23;
         // Send tab to self must take precedence over minimize app and close tab
         // to switch back to the parent tab instead of closing or minimizing.
-        int SEND_TAB_TO_SELF = 23;
-        int MINIMIZE_APP_AND_CLOSE_TAB = 24;
+        int SEND_TAB_TO_SELF = 24;
+        int MINIMIZE_APP_AND_CLOSE_TAB = 25;
         int NUM_TYPES = MINIMIZE_APP_AND_CLOSE_TAB + 1;
     }
 

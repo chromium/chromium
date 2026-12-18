@@ -109,6 +109,7 @@ class GlicSidePanelUi
   // web_contents_delegate_android::WebContentsDelegateAndroid and
   // pwc::PrivilegedWebContents::EmbedderDelegate:
   void ContentsZoomChange(bool zoom_in) override;
+  void DidChangeCloseSignalInterceptStatus() override;
   content::KeyboardEventProcessingResult PreHandleKeyboardEvent(
       content::WebContents* source,
       const input::NativeWebKeyboardEvent& event) override;

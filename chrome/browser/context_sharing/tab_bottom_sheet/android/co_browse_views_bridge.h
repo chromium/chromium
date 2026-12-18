@@ -38,6 +38,12 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
   static jni_zero::ScopedJavaLocalRef<jobject> GetViewFromCoBrowseViews(
       jni_zero::JavaRef<jobject> java_co_browse_views);
 
+  // Returns the Java `SidePanelContent.BackPressDelegate` of a CoBrowseViews
+  // object, or null if it has none.
+  static jni_zero::ScopedJavaLocalRef<jobject>
+  GetSidePanelBackPressDelegateFromCoBrowseViews(
+      jni_zero::JavaRef<jobject> java_co_browse_views);
+
   CoBrowseViewsBridge(tabs::TabInterface& tab,
                       context_sharing::TabBottomSheetClientType client_type,
                       context_sharing::CoBrowseContainerType container_type,
@@ -58,6 +64,7 @@ class CoBrowseViewsBridge : public content::WebContentsObserver {
 
   // Sets the web contents for the view.
   void SetWebContents(content::WebContents* web_contents, bool request_focus);
+  void DidChangeCloseSignalInterceptStatus();
 
   // Updates whether the native loading placeholder is shown. While loading, the
   // placeholder covers the web UI even if a `WebContents` is attached.

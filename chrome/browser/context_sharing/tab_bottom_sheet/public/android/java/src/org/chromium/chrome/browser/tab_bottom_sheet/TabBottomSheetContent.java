@@ -12,6 +12,7 @@ import androidx.annotation.IdRes;
 import androidx.annotation.Px;
 import androidx.annotation.StringRes;
 
+import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.build.NullUtil;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -44,6 +45,8 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
     private final @Px int mPeekViewHeight;
     private final Runnable mOnBackPressed;
     private BooleanSupplier mCanCoverBottomControlsSupplier = () -> true;
+    private final NonNullObservableSupplier<Boolean> mCloseWatcherBackPressStateSupplier;
+    private final Runnable mOnCloseWatcherBackPressed;
 
     /**
      * Constructor.
@@ -55,6 +58,9 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
      * @param peekViewHeight The height of the peek view in pixels.
      * @param peekViewContainerId The resource ID for the peek view container.
      * @param onBackPressed Callback run when the back button/swipe is triggered.
+     * @param closeWatcherBackPressStateSupplier Whether back should go to an active CloseWatcher in
+     *     the sheet's WebContents instead of collapsing the sheet.
+     * @param onCloseWatcherBackPressed Sends back to the CloseWatcher.
      */
     public TabBottomSheetContent(
             View contentView,
@@ -63,13 +69,17 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
             @ColorInt int backgroundColor,
             @Px int peekViewHeight,
             @IdRes int peekViewContainerId,
-            Runnable onBackPressed) {
+            Runnable onBackPressed,
+            NonNullObservableSupplier<Boolean> closeWatcherBackPressStateSupplier,
+            Runnable onCloseWatcherBackPressed) {
         mContentView = contentView;
         mDefaultHeightRatio = defaultHeightRatio;
         mFullHeightRatio = fullHeightRatio;
         mBackgroundColor = backgroundColor;
         mPeekViewHeight = peekViewHeight;
         mOnBackPressed = onBackPressed;
+        mCloseWatcherBackPressStateSupplier = closeWatcherBackPressStateSupplier;
+        mOnCloseWatcherBackPressed = onCloseWatcherBackPressed;
 
         View view = mContentView.findViewById(peekViewContainerId);
         View peekContainer = NullUtil.assertNonNull(view);
@@ -125,8 +135,14 @@ public abstract class TabBottomSheetContent implements BottomSheetContent {
     }
 
     @Override
+    public NonNullObservableSupplier<Boolean> getBackPressStateChangedSupplier() {
+        return mCloseWatcherBackPressStateSupplier;
+    }
+
+    @Override
     public void onBackPressed() {
-        handleBackPress();
+        // Only called while getBackPressStateChangedSupplier() is true.
+        mOnCloseWatcherBackPressed.run();
     }
 
     @Override

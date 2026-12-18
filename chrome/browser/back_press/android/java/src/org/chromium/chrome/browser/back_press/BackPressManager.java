@@ -54,8 +54,8 @@ public class BackPressManager implements Destroyable, BackPressHandlerRegistry {
     private static final int sMetricsMaxValue;
 
     static {
-        // Values [0-30], including obsolete ones. 31 is the histogram boundary.
-        SparseIntArray map = new SparseIntArray(31);
+        // Values [0-31], including obsolete ones. 32 is the histogram boundary.
+        SparseIntArray map = new SparseIntArray(32);
         map.put(Type.TEXT_BUBBLE, 0);
         // map.put(Type.VR_DELEGATE, 1);
         // map.put(Type.AR_DELEGATE, 2);
@@ -86,9 +86,10 @@ public class BackPressManager implements Destroyable, BackPressHandlerRegistry {
         map.put(Type.REALBOX, 28);
         map.put(Type.TAB_SEARCH_OVERLAY, 29);
         map.put(Type.SEND_TAB_TO_SELF, 30);
+        map.put(Type.SIDE_PANEL, 31);
 
         // Add new one here and update array size.
-        sMetricsMaxValue = 31;
+        sMetricsMaxValue = 32;
         sMetricsMap = map;
     }
 

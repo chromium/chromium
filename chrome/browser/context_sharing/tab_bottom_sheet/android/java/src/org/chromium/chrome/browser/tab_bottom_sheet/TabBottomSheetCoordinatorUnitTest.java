@@ -62,6 +62,8 @@ import org.chromium.base.ActivityState;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.supplier.NullableObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -283,6 +285,8 @@ public class TabBottomSheetCoordinatorUnitTest {
                         anyInt(),
                         anyInt(),
                         anyInt(),
+                        any(Runnable.class),
+                        any(),
                         any(Runnable.class));
     }
 
@@ -1605,6 +1609,46 @@ public class TabBottomSheetCoordinatorUnitTest {
         assertTrue(backPressedCalled[0]);
     }
 
+    @Test
+    public void testSheetContent_NoCloseWatcher() {
+        simulateShowSuccessAndGetObserver();
+        TabBottomSheetContent content = mCoordinator.getSheetContentForTesting();
+        assertNotNull(content);
+        assertFalse(content.getBackPressStateChangedSupplier().get());
+    }
+
+    @Test
+    public void testSheetContent_RoutesBackToCloseWatcher() {
+        SettableNonNullObservableSupplier<Boolean> backPressStateSupplier =
+                ObservableSuppliers.createNonNull(false);
+        doReturn(backPressStateSupplier)
+                .when(mCoBrowseViews)
+                .getCloseWatcherBackPressStateSupplier();
+        boolean[] backPressedCalled = new boolean[1];
+        mCoordinator =
+                new TabBottomSheetCoordinator(
+                        mContext,
+                        mWindowAndroid,
+                        mMockBottomSheetController,
+                        () -> mCanCoverBottomControls,
+                        mMockTouchEventProvider,
+                        mCoBrowseViews,
+                        mMockSheetEventsCallback,
+                        () -> backPressedCalled[0] = true);
+        simulateShowSuccessAndGetObserver();
+        TabBottomSheetContent content = mCoordinator.getSheetContentForTesting();
+        assertNotNull(content);
+
+        assertEquals(backPressStateSupplier, content.getBackPressStateChangedSupplier());
+        backPressStateSupplier.set(true);
+        clearInvocations(mMockBottomSheetController);
+        content.onBackPressed();
+        verify(mCoBrowseViews).handleCloseWatcherBackPress();
+        // The CloseWatcher, not the sheet, handles the back press.
+        assertFalse(backPressedCalled[0]);
+        verify(mMockBottomSheetController, never()).collapseSheet(anyBoolean());
+    }
+
     private void setupMockContentProvider() {
         doAnswer(
                         (InvocationOnMock invocation) ->
@@ -1615,7 +1659,9 @@ public class TabBottomSheetCoordinatorUnitTest {
                                         invocation.getArgument(3),
                                         invocation.getArgument(4),
                                         invocation.getArgument(5),
-                                        invocation.getArgument(6)))
+                                        invocation.getArgument(6),
+                                        invocation.getArgument(7),
+                                        invocation.getArgument(8)))
                 .when(mMockContentProvider)
                 .createContent(
                         any(View.class),
@@ -1624,6 +1670,8 @@ public class TabBottomSheetCoordinatorUnitTest {
                         anyInt(),
                         anyInt(),
                         anyInt(),
+                        any(Runnable.class),
+                        any(),
                         any(Runnable.class));
     }
 
@@ -1821,6 +1869,8 @@ public class TabBottomSheetCoordinatorUnitTest {
                         anyInt(),
                         anyInt(),
                         anyInt(),
+                        any(Runnable.class),
+                        any(),
                         any(Runnable.class));
 
         BottomSheetObserver observer = simulateShowSuccessAndGetObserver();
@@ -1846,6 +1896,8 @@ public class TabBottomSheetCoordinatorUnitTest {
                         anyInt(),
                         anyInt(),
                         anyInt(),
+                        any(Runnable.class),
+                        any(),
                         any(Runnable.class));
         when(mMockBottomSheetController.getContainerBottomMargin()).thenReturn(56);
         when(mMockBottomSheetController.requestShowContentWithResult(
@@ -1882,6 +1934,8 @@ public class TabBottomSheetCoordinatorUnitTest {
                         anyInt(),
                         anyInt(),
                         anyInt(),
+                        any(Runnable.class),
+                        any(),
                         any(Runnable.class));
         when(mMockBottomSheetController.requestShowContentWithResult(
                         any(BottomSheetContent.class), eq(true)))

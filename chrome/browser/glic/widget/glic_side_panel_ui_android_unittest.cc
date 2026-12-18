@@ -34,6 +34,8 @@
 #include "chrome/browser/glic/widget/glic_inactive_side_panel_ui_android.h"
 #include "chrome/browser/glic/widget/glic_media_permission_helper_android.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/pwc/privileged_web_contents.h"
+#include "chrome/browser/pwc/pwc_component_policy.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -47,6 +49,7 @@
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/drop_data.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
@@ -856,6 +859,62 @@ TEST_F(GlicSidePanelUiAndroidTest, RoutesNativeFreAccept) {
     coordinator.GetCoBrowseViews()->OnNativeFreAccepted();
   }
   EXPECT_EQ(delegate().accept_count(), 1);
+}
+
+// <webview> mode: the WebContents delegate is `GlicSidePanelUi` itself.
+TEST_F(GlicSidePanelUiAndroidTest,
+       ForwardsCloseSignalInterceptStatusToCoBrowseViews_Webview) {
+  AttachBrowserWindowToTab();
+  FakeGlicSidePanelCoordinator coordinator(tab().get());
+  auto side_panel_ui = std::make_unique<GlicSidePanelUi>(
+      profile(), tab(), delegate(), instance_metrics());
+  GlicCoBrowseViews* views = coordinator.GetCoBrowseViews();
+  ASSERT_TRUE(views);
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  side_panel_ui->ActiveWebContentsChanged(web_contents.get());
+  ASSERT_TRUE(web_contents->GetDelegate());
+  EXPECT_EQ(views->close_signal_intercept_status_change_count_for_testing(), 0);
+
+  web_contents->GetDelegate()->DidChangeCloseSignalInterceptStatus();
+  EXPECT_EQ(views->close_signal_intercept_status_change_count_for_testing(), 1);
+
+  // Destroy the WebContents before its delegate.
+  web_contents.reset();
+}
+
+// NoWebview mode: `PrivilegedWebContents` owns the WebContents delegate and
+// forwards to `GlicSidePanelUi` as its embedder delegate.
+TEST_F(GlicSidePanelUiAndroidTest,
+       ForwardsCloseSignalInterceptStatusToCoBrowseViews_NoWebview) {
+  AttachBrowserWindowToTab();
+  FakeGlicSidePanelCoordinator coordinator(tab().get());
+  auto side_panel_ui = std::make_unique<GlicSidePanelUi>(
+      profile(), tab(), delegate(), instance_metrics());
+  GlicCoBrowseViews* views = coordinator.GetCoBrowseViews();
+  ASSERT_TRUE(views);
+
+  const url::Origin origin =
+      url::Origin::Create(GURL("https://pwc-test.example.com"));
+  std::unique_ptr<pwc::PrivilegedWebContents> privileged_web_contents =
+      pwc::PrivilegedWebContents::Create(
+          pwc::PrivilegedComponent::kGlic, profile(),
+          std::make_unique<pwc::FixedPwcPolicyDelegate>(
+              std::vector<url::Origin>{origin},
+              std::vector<url::Origin>{origin}));
+  side_panel_ui->ActiveWebContentsChanged(
+      privileged_web_contents->web_contents());
+  ASSERT_EQ(privileged_web_contents->embedder_delegate(), side_panel_ui.get());
+  EXPECT_EQ(views->close_signal_intercept_status_change_count_for_testing(), 0);
+
+  privileged_web_contents->web_contents()
+      ->GetDelegate()
+      ->DidChangeCloseSignalInterceptStatus();
+  EXPECT_EQ(views->close_signal_intercept_status_change_count_for_testing(), 1);
+
+  // Destroy the PrivilegedWebContents before its embedder delegate.
+  privileged_web_contents.reset();
 }
 
 TEST_F(GlicSidePanelUiAndroidTest,

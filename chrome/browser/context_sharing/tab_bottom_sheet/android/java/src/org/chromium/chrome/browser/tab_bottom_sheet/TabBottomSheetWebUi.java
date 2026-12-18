@@ -21,6 +21,7 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ActivityState;
+import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -76,6 +77,7 @@ public class TabBottomSheetWebUi {
     private @Nullable ThinWebView mThinWebView;
     private @Nullable WebContents mWebContents;
     private @Nullable ContentView mContentView;
+    private @Nullable Callback<Boolean> mFocusChangeListener;
 
     // When the user highlights text and shows the dropdown menu, the dropdown window captures
     // focus, causing the activity window to temporarily lose focus. We ignore clearing focus
@@ -137,6 +139,15 @@ public class TabBottomSheetWebUi {
                         componentProvider);
     }
 
+    /**
+     * Sets a listener for whether the WebContents' view has focus. It is also run right away with
+     * the current state.
+     */
+    void setFocusChangeListener(@Nullable Callback<Boolean> listener) {
+        mFocusChangeListener = listener;
+        if (listener != null) listener.onResult(mContentView != null && mContentView.hasFocus());
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     void setWebContents(@Nullable WebContents webContents, boolean requestFocus) {
         if (mWebContents == webContents) {
@@ -168,7 +179,13 @@ public class TabBottomSheetWebUi {
 
         setupContentViewAttachListener(contentView);
         contentView.setOnFocusChangeListener(
-                (v, hasFocus) -> mWebViewResizingHelper.onFocusChanged());
+                (v, hasFocus) -> {
+                    mWebViewResizingHelper.onFocusChanged();
+                    // Ignore a ContentView that was already released.
+                    if (mFocusChangeListener != null && v == mContentView) {
+                        mFocusChangeListener.onResult(hasFocus);
+                    }
+                });
         setupViewAndroidDelegate(contentView);
         setupContextMenuPopulator();
         attachToThinWebView(contentView);
@@ -348,6 +365,10 @@ public class TabBottomSheetWebUi {
             }
         }
         mWebContents = null;
+        // The released ContentView may not report losing focus, e.g. while it ignores clearFocus.
+        if (mContentView != null && mFocusChangeListener != null) {
+            mFocusChangeListener.onResult(false);
+        }
         mContentView = null;
     }
 

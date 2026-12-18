@@ -20,12 +20,14 @@ import org.jni_zero.JniType;
 
 import org.chromium.base.Callback;
 import org.chromium.base.lifetime.Destroyable;
+import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.context_sharing.R;
+import org.chromium.chrome.browser.ui.side_panel.SidePanelContent;
 import org.chromium.components.browser_ui.widget.text.TextViewWithCompoundDrawables;
 import org.chromium.content_public.browser.WebContents;
 
@@ -66,6 +68,7 @@ public class CoBrowseViews {
     private @Nullable View mPlaceholderView;
     private @Nullable View mLoadingPlaceholderView;
     private @Nullable NullableObservableSupplier<Boolean> mPlaceholderAllowedSupplier;
+    private final @Nullable CoBrowseCloseWatcherBackPressHandler mCloseWatcherHandler;
 
     /**
      * Constructor for CoBrowseViews.
@@ -112,6 +115,21 @@ public class CoBrowseViews {
         populateViewHierarchy();
         updateForContainerType();
         setupPlaceholder();
+        // Only Glic forwards CloseWatcher status changes from native.
+        mCloseWatcherHandler =
+                clientType == TabBottomSheetClientType.GLIC
+                        ? new CoBrowseCloseWatcherBackPressHandler(mWebContentsSupplier)
+                        : null;
+        if (mCloseWatcherHandler != null) {
+            if (containerType == CoBrowseContainerType.SIDE_PANEL) {
+                // The tab next to the side panel is also shown, so track focus.
+                if (mWebUi != null) mWebUi.setFocusChangeListener(mCloseWatcherHandler::setActive);
+            } else {
+                // Peek and the loading placeholder hide the WebContents, so track visibility.
+                mWebUiContainer.setVisibilityAggregatedListener(mCloseWatcherHandler::setActive);
+                mCloseWatcherHandler.setActive(mWebUiContainer.isShown());
+            }
+        }
     }
 
     /** Returns the peek view manager if one was specified, null otherwise. */
@@ -255,6 +273,11 @@ public class CoBrowseViews {
     @VisibleForTesting
     void destroy() {
         mWebContentsSupplier.removeObserver(mWebContentsObserver);
+        if (mCloseWatcherHandler != null) {
+            mWebUiContainer.setVisibilityAggregatedListener(null);
+            if (mWebUi != null) mWebUi.setFocusChangeListener(null);
+            mCloseWatcherHandler.destroy();
+        }
         if (mPlaceholderAllowedSupplier != null) {
             mPlaceholderAllowedSupplier.removeObserver(mPlaceholderAllowedCallback);
         }
@@ -314,6 +337,38 @@ public class CoBrowseViews {
     @CalledByNative
     @Nullable WebContents getWebContents() {
         return mWebUi != null ? mWebUi.getWebContents() : null;
+    }
+
+    /** Returns whether back should go to an active CloseWatcher in the WebContents. */
+    NonNullObservableSupplier<Boolean> getCloseWatcherBackPressStateSupplier() {
+        return mCloseWatcherHandler != null
+                ? mCloseWatcherHandler.getBackPressStateSupplier()
+                : ObservableSuppliers.alwaysFalse();
+    }
+
+    /**
+     * Sends back to an active CloseWatcher in the WebContents.
+     *
+     * @return Whether the CloseWatcher handled it.
+     */
+    boolean handleCloseWatcherBackPress() {
+        return mCloseWatcherHandler != null && mCloseWatcherHandler.onBackPressed();
+    }
+
+    /**
+     * Returns what lets the side panel container send back to an active CloseWatcher, or null if
+     * these views aren't in a side panel or don't support it.
+     */
+    @CalledByNative
+    SidePanelContent.@Nullable BackPressDelegate getSidePanelBackPressDelegate() {
+        return mContainerType == CoBrowseContainerType.SIDE_PANEL ? mCloseWatcherHandler : null;
+    }
+
+    @CalledByNative
+    void didChangeCloseSignalInterceptStatus() {
+        if (mCloseWatcherHandler != null) {
+            mCloseWatcherHandler.didChangeCloseSignalInterceptStatus();
+        }
     }
 
     @Nullable WebViewResizingHelper getWebViewResizingHelper() {

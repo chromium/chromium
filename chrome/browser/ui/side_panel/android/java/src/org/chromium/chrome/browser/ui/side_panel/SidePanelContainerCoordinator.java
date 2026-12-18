@@ -8,10 +8,14 @@ import android.view.View;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 
-/** Coordinator of the side panel container UI. */
+/**
+ * Coordinator of the side panel container UI. As a {@link BackPressHandler}, it lets the current
+ * {@link SidePanelContent} handle back.
+ */
 @NullMarked
-public interface SidePanelContainerCoordinator {
+public interface SidePanelContainerCoordinator extends BackPressHandler {
 
     /** Minimum window width for the side panel to have {@link #WIDE_SIDE_PANEL_WIDTH_DP}. */
     int MIN_WINDOW_WIDTH_DP_FOR_WIDE_SIDE_PANEL = 1200;

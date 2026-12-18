@@ -28,8 +28,12 @@ import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.ViewCompat;
 
+import org.chromium.base.Callback;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -70,6 +74,11 @@ final class SidePanelContainerCoordinatorImpl
     private final SidePanelResizeManager mResizeManager;
 
     private @Nullable SidePanelContent mCurrentContent;
+    private final SettableNonNullObservableSupplier<Boolean> mBackPressChangedSupplier =
+            ObservableSuppliers.createNonNull(false);
+    private final Callback<Boolean> mOnContentBackPressStateChanged =
+            mBackPressChangedSupplier::set;
+    private @Nullable NonNullObservableSupplier<Boolean> mContentBackPressStateSupplier;
 
     /** {@link Runnable} for {@link #startReplacingPanelContent} to remove the old content View. */
     private @Nullable Runnable mPendingReplaceRunnable;
@@ -177,7 +186,7 @@ final class SidePanelContainerCoordinatorImpl
         // TODO(crbug.com/513302000): assert the side panel is currently closed.
 
         mResizeManager.clearLiveResizeState();
-        mCurrentContent = content;
+        setCurrentContent(content);
         mResizeManager.restoreFromPersistedWidth(persistedPanelWidthDp);
         ViewGroup contentContainer = getContentContainer();
         contentContainer.removeAllViews();
@@ -201,6 +210,8 @@ final class SidePanelContainerCoordinatorImpl
     void startClosingPanel(boolean suppressAnimations) {
         log(TAG, "startClosingPanel", suppressAnimations);
         ThreadUtils.assertOnUiThread();
+
+        detachContentBackPressStateSupplier();
 
         assert !mIsPreparingForAutoRestore;
         if (!mIsPreparingForAutoClose) {
@@ -234,7 +245,7 @@ final class SidePanelContainerCoordinatorImpl
         assert mCurrentContent != null : "no content to replace";
         mResizeManager.clearLiveResizeState();
         View oldContentView = mCurrentContent.mView;
-        mCurrentContent = newContent;
+        setCurrentContent(newContent);
 
         configureHeader(newContent);
         ViewGroup contentContainer = getContentContainer();
@@ -353,7 +364,7 @@ final class SidePanelContainerCoordinatorImpl
         // For the same reason, restore its layout if a drag left it pinned.
         mResizeManager.clearLiveResizeState();
         getContentContainer().removeAllViews();
-        mCurrentContent = null;
+        setCurrentContent(null);
         mNativeBridgeSelector.destroy();
     }
 
@@ -432,6 +443,25 @@ final class SidePanelContainerCoordinatorImpl
         mSideUiCoordinator.updateUi(
                 UiUpdateRequest.getTopControlsHeightChangeRequestForTesting( // IN-TEST
                         /* suppressAnimations= */ true));
+    }
+
+    @Override
+    public @BackPressResult int handleBackPress() {
+        SidePanelContent content = mCurrentContent;
+        if (content == null
+                || content.mBackPressDelegate == null
+                || mContentBackPressStateSupplier == null
+                || !mBackPressChangedSupplier.get()) {
+            return BackPressResult.FAILURE;
+        }
+        return content.mBackPressDelegate.onBackPressed()
+                ? BackPressResult.SUCCESS
+                : BackPressResult.FAILURE;
+    }
+
+    @Override
+    public NonNullObservableSupplier<Boolean> getHandleBackPressChangedSupplier() {
+        return mBackPressChangedSupplier;
     }
 
     ///////////////////////////////////////////////////////////////////////////////////////////////
@@ -530,7 +560,7 @@ final class SidePanelContainerCoordinatorImpl
         // Remove the content if setting the width the 0 (i.e. hiding the panel).
         if (renderedWidth == 0) {
             getContentContainer().removeAllViews();
-            mCurrentContent = null;
+            setCurrentContent(null);
             // Hiding the panel removes the resize handle, which ends any drag without committing
             // it.
             mResizeManager.clearLiveResizeState();
@@ -886,5 +916,28 @@ final class SidePanelContainerCoordinatorImpl
 
     private ViewGroup getContentContainer() {
         return (ViewGroup) mContainerView.findViewById(R.id.side_panel_content_container);
+    }
+
+    /** Sets the current content, and follows whether it wants to handle back. */
+    private void setCurrentContent(@Nullable SidePanelContent content) {
+        mCurrentContent = content;
+        NonNullObservableSupplier<Boolean> backPressStateSupplier =
+                content != null && content.mBackPressDelegate != null
+                        ? content.mBackPressDelegate.getBackPressStateSupplier()
+                        : null;
+        if (mContentBackPressStateSupplier == backPressStateSupplier) return;
+        detachContentBackPressStateSupplier();
+        mContentBackPressStateSupplier = backPressStateSupplier;
+        if (backPressStateSupplier != null) {
+            backPressStateSupplier.addSyncObserverAndCallIfNonNull(mOnContentBackPressStateChanged);
+        }
+    }
+
+    private void detachContentBackPressStateSupplier() {
+        if (mContentBackPressStateSupplier != null) {
+            mContentBackPressStateSupplier.removeObserver(mOnContentBackPressStateChanged);
+            mContentBackPressStateSupplier = null;
+        }
+        mBackPressChangedSupplier.set(false);
     }
 }

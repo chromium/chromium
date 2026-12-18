@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <jni.h>
+
 #include <memory>
 #include <string>
 
@@ -28,9 +30,12 @@ namespace {
 std::unique_ptr<SidePanelNativeViewAndroid> CreateTestEntryView(
     TabAndroid* tab,
     SidePanelEntryScope& scope) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   return std::make_unique<SidePanelNativeViewAndroid>(
       Java_SidePanelContainerCoordinatorIntegrationTestSupport_createTestView(
-          jni_zero::AttachCurrentThread(), tab->GetJavaObject()));
+          env, tab->GetJavaObject()),
+      Java_SidePanelContainerCoordinatorIntegrationTestSupport_getTestEntryBackPressDelegate(
+          env));
 }
 
 }  // namespace

@@ -273,7 +273,9 @@ SidePanelNativeView GlicSidePanelCoordinatorDesktopAndroid::CreateView(
   if (!view) {
     return nullptr;
   }
-  return std::make_unique<SidePanelNativeViewAndroid>(view);
+  return std::make_unique<SidePanelNativeViewAndroid>(
+      view, context_sharing::CoBrowseViewsBridge::
+                GetSidePanelBackPressDelegateFromCoBrowseViews(java_views));
 }
 
 base::CallbackListSubscription

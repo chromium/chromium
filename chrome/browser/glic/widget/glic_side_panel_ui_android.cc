@@ -135,6 +135,12 @@ GlicSidePanelUi::~GlicSidePanelUi() {
                          /*expected_delegate=*/this);
 }
 
+void GlicSidePanelUi::DidChangeCloseSignalInterceptStatus() {
+  if (co_browse_views_) {
+    co_browse_views_->DidChangeCloseSignalInterceptStatus();
+  }
+}
+
 Host::EmbedderDelegate* GlicSidePanelUi::GetHostEmbedderDelegate() {
   return this;
 }
