@@ -290,17 +290,22 @@ std::unique_ptr<Network::CookiePartitionKey> BuildCookiePartitionKey(
 std::unique_ptr<Network::Cookie> BuildCookie(
     const net::CanonicalCookie& cookie) {
   // Max-Age <= 0 produces Time::Min(), including in blocked response cookies.
-  // CDP serializes this negative infinity as null, as documented for expires.
+  // Map it to 0 (Unix epoch) rather than passing -inf, which cannot be
+  // represented in JSON.
   DCHECK(!cookie.ExpiryDate().is_max());
+  double expires = -1;
+  if (!cookie.ExpiryDate().is_null()) {
+    expires = cookie.ExpiryDate().is_min()
+                  ? 0
+                  : cookie.ExpiryDate().InSecondsFSinceUnixEpoch();
+  }
   std::unique_ptr<Network::Cookie> devtools_cookie =
       Network::Cookie::Create()
           .SetName(cookie.Name())
           .SetValue(cookie.Value())
           .SetDomain(cookie.Domain())
           .SetPath(cookie.Path())
-          .SetExpires(cookie.ExpiryDate().is_null()
-                          ? -1
-                          : cookie.ExpiryDate().InSecondsFSinceUnixEpoch())
+          .SetExpires(expires)
           .SetSize(net::cookie_util::NameValueSizeBytes(cookie))
           .SetHttpOnly(cookie.IsHttpOnly())
           .SetSecure(cookie.SecureAttribute())

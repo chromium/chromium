@@ -14,7 +14,7 @@ Blocked reasons: [
 ]
 Cookie name: expiry_probe
 Session: false
-Expiry is null: true
+Expiry: 0
 Max-Age=-1:
 Blocked cookie count: 1
 Blocked reasons: [
@@ -22,6 +22,6 @@ Blocked reasons: [
 ]
 Cookie name: expiry_probe
 Session: false
-Expiry is null: true
+Expiry: 0
 Stored test cookie count: 0
 

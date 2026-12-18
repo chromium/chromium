@@ -29,7 +29,7 @@
       const validExpiry = Number.isFinite(cookie.expires) && cookie.expires > 0;
       testRunner.log(`Positive finite expiry: ${validExpiry}`);
     } else {
-      testRunner.log(`Expiry is null: ${cookie.expires === null}`);
+      testRunner.log(`Expiry: ${cookie.expires}`);
     }
   }
 
