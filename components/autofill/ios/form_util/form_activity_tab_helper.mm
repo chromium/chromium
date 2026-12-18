@@ -100,7 +100,7 @@ enum class FormSubmissionReportSource {
   kUnloadPage = 2,
   kMaxValue = kUnloadPage,
 };
-// LINT.ThenChange(//components/autofill/ios/form_util/resources/form.ts:autofill_count_form_submission_in_renderer)
+// LINT.ThenChange(//components/autofill/ios/form_util/resources/form_utils.ts:autofill_count_form_submission_in_renderer)
 
 // Returns the suffix describing the `source`.
 std::string FormSubmissionReportSourceToSuffix(
