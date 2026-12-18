@@ -4,9 +4,9 @@
 
 #import "chrome/browser/ui/cocoa/applescript/element_applescript.h"
 
-#include <Foundation/Foundation.h>
+#import <Foundation/Foundation.h>
 
-#include "base/apple/foundation_util.h"
+#import "base/apple/foundation_util.h"
 
 @implementation ElementAppleScript
 

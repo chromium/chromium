@@ -9,7 +9,7 @@
 
 #include <vector>
 
-#include "base/apple/foundation_util.h"
+#import "base/apple/foundation_util.h"
 #import "base/apple/scoped_objc_class_swizzler.h"
 #include "base/base_paths.h"
 #include "base/files/file_path.h"

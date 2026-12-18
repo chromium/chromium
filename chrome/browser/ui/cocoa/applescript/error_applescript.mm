@@ -2,16 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "chrome/browser/ui/cocoa/applescript/error_applescript.h"
+#include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 
 #import <Foundation/Foundation.h>
 
 #include <utility>
 
 #include "base/check.h"
-#include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
+#import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "chrome/grit/generated_resources.h"
-#include "ui/base/l10n/l10n_util_mac.h"
+#import "ui/base/l10n/l10n_util_mac.h"
 
 namespace AppleScript {
 

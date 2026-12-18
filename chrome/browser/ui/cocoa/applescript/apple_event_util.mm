@@ -9,6 +9,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/values.h"

@@ -4,27 +4,31 @@
 
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 
+#include <Carbon/Carbon.h>
+#import <Foundation/Foundation.h>
+
 #include <optional>
 #include <string>
+#include <utility>
 
-#include "base/apple/foundation_util.h"
+#import "base/apple/foundation_util.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/notreached.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/values.h"
 #include "chrome/browser/devtools/devtools_window.h"
-#include "chrome/browser/devtools/features.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/printing/print_view_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
+#import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -36,9 +40,9 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_view_host.h"
 #include "content/public/browser/save_page_type.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
@@ -49,10 +53,6 @@
 using content::NavigationController;
 using content::NavigationEntry;
 using content::OpenURLParams;
-using content::Referrer;
-using content::RenderFrameHost;
-using content::RenderViewHost;
-using content::WebContents;
 
 namespace AppleScript {
 

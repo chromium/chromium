@@ -8,6 +8,8 @@
 #import "chrome/browser/ui/cocoa/applescript/bookmark_folder_applescript.h"
 #include "chrome/test/base/in_process_browser_test.h"
 
+class Profile;
+
 // The base class for all our bookmark related unit tests.
 class BookmarkAppleScriptTest : public InProcessBrowserTest {
  public:

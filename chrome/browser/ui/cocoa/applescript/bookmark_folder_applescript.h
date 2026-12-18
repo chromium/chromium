@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+#include <cstddef>
+
 #import "chrome/browser/ui/cocoa/applescript/bookmark_node_applescript.h"
 
 @class BookmarkItemAppleScript;

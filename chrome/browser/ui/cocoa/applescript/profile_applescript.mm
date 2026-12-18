@@ -4,10 +4,17 @@
 
 #import "chrome/browser/ui/cocoa/applescript/profile_applescript.h"
 
+#import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
+
+#include <string>
+#include <vector>
+
 #include "base/base64.h"
+#include "base/check.h"
+#include "base/files/file_path.h"
 #include "base/strings/sys_string_conversions.h"
 #include "chrome/browser/browser_process.h"
-#import "chrome/browser/chrome_browser_application_mac.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"

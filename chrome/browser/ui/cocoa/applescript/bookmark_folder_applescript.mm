@@ -4,6 +4,13 @@
 
 #import "chrome/browser/ui/cocoa/applescript/bookmark_folder_applescript.h"
 
+#import <Foundation/Foundation.h>
+
+#include <cstddef>
+#include <optional>
+#include <string>
+
+#include "base/location.h"
 #include "base/strings/sys_string_conversions.h"
 #import "chrome/browser/app_controller_mac.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
