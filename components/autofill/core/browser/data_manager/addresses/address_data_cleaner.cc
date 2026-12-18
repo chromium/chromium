@@ -263,10 +263,15 @@ void MarkDisusedProfilesForDeletion(
   if (profiles_with_action.empty()) {
     return;
   }
-  // Don't call `ADM::RemoveByGUID()` directly, since this can invalidate the
-  // pointers in `profiles`.
   size_t disused_profiles_count = 0;
   for (auto& [profile, action] : profiles_with_action) {
+    if (profile.record_type() ==
+        AutofillProfile::RecordType::kAccountNameEmail) {
+      // `kAccountNameEmail` profiles are excluded because their `use_date` is
+      // not synced across devices and unused profiles are already removed by
+      // the not-selected counter in `AccountNameEmailStore`.
+      continue;
+    }
     if (IsAutofillEntryWithUseDateDeletable(
             profile.usage_history().use_date())) {
       action = ProfileAction::kRemove;

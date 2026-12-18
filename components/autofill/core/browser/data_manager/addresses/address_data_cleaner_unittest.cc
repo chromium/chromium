@@ -505,6 +505,32 @@ TEST_F(AddressDataCleanerTest, DeleteDisusedAddresses) {
       UnorderedElementsAre(Pointee(local_profile2), Pointee(account_profile2)));
 }
 
+// Tests that disused `kAccountNameEmail` profiles are not deleted for disuse,
+// while other disused profiles are still deleted.
+TEST_F(AddressDataCleanerTest,
+       DeleteDisusedAddresses_ExcludesAccountNameEmail) {
+  test_api(data_cleaner_).SetAreCleanupsPending(false);
+  const base::Time disused_date =
+      base::Time::Now() - kDisusedDataModelDeletionTimeDelta - base::Days(1);
+
+  AutofillProfile account_name_email_profile = test::AccountNameEmailProfile();
+  account_name_email_profile.usage_history().set_use_date(disused_date);
+  test_adm_.AddProfile(account_name_email_profile);
+
+  AutofillProfile disused_local_profile = test::GetFullProfile();
+  disused_local_profile.usage_history().set_use_date(disused_date);
+  test_adm_.AddProfile(disused_local_profile);
+
+  base::HistogramTester histogram_tester;
+  test_api(data_cleaner_).SetAreCleanupsPending(true);
+  MaybeCleanupAddressData();
+
+  EXPECT_THAT(test_adm_.GetProfiles(),
+              UnorderedElementsAre(Pointee(account_name_email_profile)));
+  histogram_tester.ExpectUniqueSample("Autofill.AddressesDeletedForDisuse", 1,
+                                      1);
+}
+
 TEST_F(AddressDataCleanerTest, CalculateMinimalIncompatibleTypeSets) {
   const AutofillProfileComparator comparator(
       base::i18n::GetKnownLanguageTag("en-US"));
