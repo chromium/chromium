@@ -127,7 +127,7 @@ public class BottomBarEducationDialogCoordinator
         // Record session state and the kept default at request time even if ModalDialogManager
         // queues the dialog, since Feature Engagement already counts the education as shown.
         BottomBarEducationCoordinator.setEducationShownThisSession(profile);
-        BottomBarConfigUtils.recordEducationShown(mProfile);
+        BottomBarConfigUtils.recordEducationShown(profile);
         return true;
     }
 
