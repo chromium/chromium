@@ -8,6 +8,7 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/version.h"
 #include "components/update_client/update_client.h"
@@ -51,6 +52,11 @@ std::vector<std::string> TaskSendPing::ids() const {
 std::string TaskSendPing::name() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return "send ping";
+}
+
+bool TaskSendPing::IsForeground() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return false;
 }
 
 void TaskSendPing::TaskComplete(Error error) {

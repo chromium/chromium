@@ -29,8 +29,10 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted.h"
 #include "base/run_loop.h"
+#include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -50,6 +52,7 @@
 #include "components/services/unzip/in_process_unzipper.h"
 #include "components/update_client/activity_data_service.h"
 #include "components/update_client/cancellation.h"
+#include "components/update_client/configurator.h"
 #include "components/update_client/crx_downloader.h"
 #include "components/update_client/crx_downloader_factory.h"
 #include "components/update_client/crx_update_item.h"
@@ -59,6 +62,7 @@
 #include "components/update_client/ping_manager.h"
 #include "components/update_client/protocol_definition.h"
 #include "components/update_client/protocol_handler.h"
+#include "components/update_client/protocol_parser.h"
 #include "components/update_client/protocol_parser_json.h"
 #include "components/update_client/test_configurator.h"
 #include "components/update_client/test_installer.h"
@@ -920,14 +924,14 @@ TEST_F(UpdateClientTest, CancelQueuedUpdate) {
   update_client->Update({"jebgalgnebhfojomionfpkfelancnnkf"},
                         base::BindOnce(&DataCallbackMock::Callback),
                         /*crx_state_change_callback=*/{},
-                        /*is_foreground=*/true,
+                        /*is_foreground=*/false,
                         ExpectErrorThenQuit(first_loop, Error::NONE));
   base::RunLoop second_loop;
   update_client->Update(
       {"abagagagagagagagagagagagagagagag", "ihfokbkgjpifnbbojhneepfflplebdkc"},
       base::BindOnce(&DataCallbackMock::Callback),
       base::BindRepeating(&MockCrxStateChangeReceiver::Receive, receiver),
-      /*is_foreground=*/true, ExpectErrorThenQuit(second_loop, Error::NONE));
+      /*is_foreground=*/false, ExpectErrorThenQuit(second_loop, Error::NONE));
 
   EXPECT_TRUE(update_client->Cancel("abagagagagagagagagagagagagagagag",
                                     CancelMode::kDeletePartialDownload));
@@ -1126,7 +1130,7 @@ TEST_F(UpdateClientTest, CancelWithQueuedPingAndCheckTasks) {
       "abagagagagagagagagagagagagagagag",
       base::BindOnce(&DataCallbackMock::Callback),
       base::BindRepeating(&MockCrxStateChangeReceiver::Receive, receiver),
-      /*is_foreground=*/true, ExpectErrorThenQuit(check_loop, Error::NONE));
+      /*is_foreground=*/false, ExpectErrorThenQuit(check_loop, Error::NONE));
 
   EXPECT_TRUE(update_client->Cancel("jebgalgnebhfojomionfpkfelancnnkf",
                                     CancelMode::kDeletePartialDownload));
@@ -3182,6 +3186,579 @@ TEST_F(UpdateClientTest, OneCrxNoUpdateQueuedCall) {
   EXPECT_EQ("jebgalgnebhfojomionfpkfelancnnkf", items2[0].id);
   EXPECT_EQ(ComponentState::kUpToDate, items2[1].state);
   EXPECT_EQ("jebgalgnebhfojomionfpkfelancnnkf", items2[1].id);
+}
+
+namespace {
+
+// Test CRX IDs matching `jebg_hash`, `ihfo_hash`, and `abag_hash` above.
+constexpr char kJebgId[] = "jebgalgnebhfojomionfpkfelancnnkf";
+constexpr char kIhfoId[] = "ihfokbkgjpifnbbojhneepfflplebdkc";
+constexpr char kAbagId[] = "abagagagagagagagagagagagagagagag";
+
+void ResolveTestCrxComponents(
+    const std::vector<std::string>& ids,
+    base::OnceCallback<void(const std::vector<std::optional<CrxComponent>>&)>
+        callback) {
+  std::vector<std::optional<CrxComponent>> components;
+  for (const auto& id : ids) {
+    CrxComponent crx = {
+        .installer = base::MakeRefCounted<TestInstaller>(),
+        .app_id = id,
+        .version = base::Version("0.9"),
+        .name = "test_" + id.substr(0, 4),
+        .crx_format_requirement = crx_file::VerifierFormat::CRX3};
+    if (base::EqualsCaseInsensitiveASCII(id, kJebgId)) {
+      crx.pk_hash = base::ToVector(jebg_hash);
+    } else if (base::EqualsCaseInsensitiveASCII(id, kIhfoId)) {
+      crx.pk_hash = base::ToVector(ihfo_hash);
+    } else {
+      crx.pk_hash = base::ToVector(abag_hash);
+    }
+    components.push_back(std::move(crx));
+  }
+  std::move(callback).Run(components);
+}
+
+UpdateClient::CrxDataCallback MakeTestCrxDataCallback() {
+  return base::BindOnce(&ResolveTestCrxComponents);
+}
+
+ProtocolParser::Results MakeNoUpdateResults(
+    const std::vector<std::string>& ids) {
+  ProtocolParser::Results results;
+  for (const auto& id : ids) {
+    results.apps.push_back({.app_id = id, .status = "noupdate"});
+  }
+  return results;
+}
+
+void CompleteWithNoUpdate(UpdateChecker::UpdateCheckCallback callback,
+                          const std::vector<std::string>& ids) {
+  std::move(callback).Run(MakeNoUpdateResults(ids), ErrorCategory::kNone,
+                          /*error=*/0, /*retry_after_sec=*/0);
+}
+
+class NoDownloadCrxDownloader : public CrxDownloader {
+ public:
+  NoDownloadCrxDownloader() = default;
+  NoDownloadCrxDownloader(const NoDownloadCrxDownloader&) = delete;
+  NoDownloadCrxDownloader& operator=(const NoDownloadCrxDownloader&) = delete;
+
+ private:
+  ~NoDownloadCrxDownloader() override = default;
+
+  // CrxDownloader:
+  CancelCallback DoStartDownload(const GURL& url) override {
+    ADD_FAILURE();
+    return base::DoNothing();
+  }
+};
+
+struct SchedulingCheckRecord {
+  std::vector<std::string> ids;
+  bool is_foreground = false;
+};
+
+class CallbackUpdateChecker : public UpdateChecker {
+ public:
+  // Invoked for each `CheckForUpdates()` call. Returning true takes ownership
+  // of completing `callback`; returning false posts a default no-update result.
+  using OnCheckCallback =
+      base::RepeatingCallback<bool(const SchedulingCheckRecord&,
+                                   UpdateChecker::UpdateCheckCallback&)>;
+
+  // `records` must be non-null and outlive `this`.
+  CallbackUpdateChecker(std::vector<SchedulingCheckRecord>* records,
+                        OnCheckCallback on_check)
+      : records_(CHECK_DEREF(records)), on_check_(std::move(on_check)) {}
+
+  CallbackUpdateChecker(const CallbackUpdateChecker&) = delete;
+  CallbackUpdateChecker& operator=(const CallbackUpdateChecker&) = delete;
+
+  // UpdateChecker:
+  void CheckForUpdates(
+      scoped_refptr<UpdateContext> context,
+      const base::flat_map<std::string, std::string>& additional_attributes,
+      UpdateCheckCallback update_check_callback) override {
+    const std::vector<std::string>& ids =
+        context->components_to_check_for_updates;
+    ASSERT_FALSE(ids.empty());
+    records_->push_back({ids, context->is_foreground});
+    if (on_check_ && on_check_.Run(records_->back(), update_check_callback)) {
+      return;
+    }
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&CompleteWithNoUpdate,
+                                  std::move(update_check_callback), ids));
+  }
+
+ private:
+  const raw_ref<std::vector<SchedulingCheckRecord>> records_;
+  OnCheckCallback on_check_;
+};
+
+// Builds an `UpdateClientImpl` wired with a `CallbackUpdateChecker` factory.
+// `records` must be non-null and outlive the returned client.
+scoped_refptr<UpdateClient> MakeSchedulingUpdateClient(
+    scoped_refptr<Configurator> config,
+    std::vector<SchedulingCheckRecord>* records,
+    CallbackUpdateChecker::OnCheckCallback on_check) {
+  return base::MakeRefCounted<UpdateClientImpl>(
+      config, base::MakeRefCounted<MockPingManagerImpl>(config),
+      base::BindRepeating(
+          [](std::vector<SchedulingCheckRecord>* records,
+             CallbackUpdateChecker::OnCheckCallback on_check,
+             scoped_refptr<Configurator>) -> std::unique_ptr<UpdateChecker> {
+            return std::make_unique<CallbackUpdateChecker>(records, on_check);
+          },
+          records, std::move(on_check)));
+}
+
+}  // namespace
+
+// Tests that a foreground `Update()` call for a non-overlapping component runs
+// concurrently instead of waiting in the queue behind a stalled background
+// `Update()` call.
+TEST_F(UpdateClientTest, ForegroundUpdateRunsConcurrentlyWithBackgroundUpdate) {
+  SetMockCrxDownloader<NoDownloadCrxDownloader>();
+  std::vector<SchedulingCheckRecord> checker_calls;
+  UpdateChecker::UpdateCheckCallback paused_background_callback;
+  scoped_refptr<UpdateClient> update_client = MakeSchedulingUpdateClient(
+      config(), &checker_calls,
+      base::BindLambdaForTesting(
+          [&paused_background_callback](
+              const SchedulingCheckRecord& record,
+              UpdateChecker::UpdateCheckCallback& callback) {
+            if (!record.is_foreground) {
+              paused_background_callback = std::move(callback);
+              return true;
+            }
+            return false;
+          }));
+
+  bool background_completed = false;
+  base::RunLoop background_loop;
+  update_client->Update(
+      {kJebgId}, MakeTestCrxDataCallback(),
+      /*crx_state_change_callback=*/{},
+      /*is_foreground=*/false,
+      base::BindLambdaForTesting(
+          [&background_completed, &background_loop](Error error) {
+            EXPECT_EQ(Error::NONE, error);
+            background_completed = true;
+            background_loop.Quit();
+          }));
+
+  base::RunLoop foreground_loop;
+  update_client->Update({kIhfoId}, MakeTestCrxDataCallback(),
+                        /*crx_state_change_callback=*/{},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(foreground_loop, Error::NONE));
+
+  foreground_loop.Run();
+  EXPECT_FALSE(background_completed);
+  ASSERT_TRUE(paused_background_callback);
+
+  CompleteWithNoUpdate(std::move(paused_background_callback), {kJebgId});
+  background_loop.Run();
+  EXPECT_TRUE(background_completed);
+}
+
+// Tests that a foreground `Update()` targeting an ID already active in a
+// running background task waits for that task to finish, but runs ahead of
+// other queued background tasks.
+TEST_F(UpdateClientTest,
+       ForegroundUpdateSameIdWaitsAndPrioritizesOverBackground) {
+  SetMockCrxDownloader<NoDownloadCrxDownloader>();
+  std::vector<SchedulingCheckRecord> checker_calls;
+  UpdateChecker::UpdateCheckCallback paused_background_callback;
+  base::RunLoop first_check_started_loop;
+  scoped_refptr<UpdateClient> update_client = MakeSchedulingUpdateClient(
+      config(), &checker_calls,
+      base::BindLambdaForTesting(
+          [&checker_calls, &paused_background_callback,
+           &first_check_started_loop](
+              const SchedulingCheckRecord&,
+              UpdateChecker::UpdateCheckCallback& callback) {
+            if (checker_calls.size() == 1) {
+              paused_background_callback = std::move(callback);
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, first_check_started_loop.QuitClosure());
+              return true;
+            }
+            return false;
+          }));
+
+  base::RepeatingClosure barrier_quit =
+      base::BarrierClosure(3, runloop_.QuitClosure());
+  update_client->Update({kJebgId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/false,
+                        ExpectErrorThenQuit(barrier_quit, Error::NONE));
+  update_client->Update({kAbagId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/false,
+                        ExpectErrorThenQuit(barrier_quit, Error::NONE));
+  update_client->Update({kJebgId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(barrier_quit, Error::NONE));
+
+  first_check_started_loop.Run();
+  ASSERT_EQ(1u, checker_calls.size());
+  EXPECT_EQ(std::vector<std::string>{kJebgId}, checker_calls[0].ids);
+  EXPECT_FALSE(checker_calls[0].is_foreground);
+  ASSERT_TRUE(paused_background_callback);
+
+  CompleteWithNoUpdate(std::move(paused_background_callback), {kJebgId});
+  runloop_.Run();
+
+  ASSERT_EQ(3u, checker_calls.size());
+  EXPECT_EQ(std::vector<std::string>{kJebgId}, checker_calls[1].ids);
+  EXPECT_TRUE(checker_calls[1].is_foreground);
+  EXPECT_EQ(std::vector<std::string>{kAbagId}, checker_calls[2].ids);
+  EXPECT_FALSE(checker_calls[2].is_foreground);
+}
+
+// Tests that a foreground `CheckForUpdate()` for a non-overlapping ID runs
+// concurrently with a stalled background `Update()`, while a foreground
+// `CheckForUpdate()` matching the active ID case-insensitively waits and runs
+// ahead of queued background tasks.
+TEST_F(UpdateClientTest,
+       ForegroundCheckForUpdateRunsConcurrentlyAndPrioritizesOverBackground) {
+  SetMockCrxDownloader<NoDownloadCrxDownloader>();
+  constexpr char kUpperJebgId[] = "JEBGALGNEBHFOJOMIONFPKFELANCNNKF";
+  std::vector<SchedulingCheckRecord> checker_calls;
+  UpdateChecker::UpdateCheckCallback paused_background_callback;
+  base::RunLoop first_check_started_loop;
+  scoped_refptr<UpdateClient> update_client = MakeSchedulingUpdateClient(
+      config(), &checker_calls,
+      base::BindLambdaForTesting(
+          [&checker_calls, &paused_background_callback,
+           &first_check_started_loop](
+              const SchedulingCheckRecord&,
+              UpdateChecker::UpdateCheckCallback& callback) {
+            if (checker_calls.size() == 1) {
+              paused_background_callback = std::move(callback);
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, first_check_started_loop.QuitClosure());
+              return true;
+            }
+            return false;
+          }));
+
+  base::RunLoop remaining_loop;
+  base::RepeatingClosure remaining_barrier =
+      base::BarrierClosure(3, remaining_loop.QuitClosure());
+  update_client->Update({kJebgId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/false,
+                        ExpectErrorThenQuit(remaining_barrier, Error::NONE));
+  first_check_started_loop.Run();
+
+  update_client->Update({kAbagId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/false,
+                        ExpectErrorThenQuit(remaining_barrier, Error::NONE));
+
+  base::RunLoop foreground_disjoint_loop;
+  update_client->CheckForUpdate(
+      kIhfoId, MakeTestCrxDataCallback(), {}, /*is_foreground=*/true,
+      ExpectErrorThenQuit(foreground_disjoint_loop, Error::NONE));
+  foreground_disjoint_loop.Run();
+
+  update_client->CheckForUpdate(
+      kUpperJebgId, MakeTestCrxDataCallback(), {}, /*is_foreground=*/true,
+      ExpectErrorThenQuit(remaining_barrier, Error::NONE));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(2u, checker_calls.size());
+  ASSERT_TRUE(paused_background_callback);
+
+  CompleteWithNoUpdate(std::move(paused_background_callback), {kJebgId});
+  remaining_loop.Run();
+
+  ASSERT_EQ(4u, checker_calls.size());
+  EXPECT_EQ(std::vector<std::string>{kJebgId}, checker_calls[0].ids);
+  EXPECT_FALSE(checker_calls[0].is_foreground);
+  EXPECT_EQ(std::vector<std::string>{kIhfoId}, checker_calls[1].ids);
+  EXPECT_TRUE(checker_calls[1].is_foreground);
+  EXPECT_EQ(std::vector<std::string>{kUpperJebgId}, checker_calls[2].ids);
+  EXPECT_TRUE(checker_calls[2].is_foreground);
+  EXPECT_EQ(std::vector<std::string>{kAbagId}, checker_calls[3].ids);
+  EXPECT_FALSE(checker_calls[3].is_foreground);
+}
+
+// Tests that a queued foreground task blocks later overlapping foreground
+// tasks (while allowing truly disjoint foreground tasks to run concurrently).
+TEST_F(UpdateClientTest,
+       ForegroundTaskWaitsBehindEarlierQueuedForegroundTaskForOverlappingId) {
+  SetMockCrxDownloader<NoDownloadCrxDownloader>();
+  std::vector<SchedulingCheckRecord> checker_calls;
+  UpdateChecker::UpdateCheckCallback paused_background_callback;
+  UpdateChecker::UpdateCheckCallback paused_multi_foreground_callback;
+  base::RunLoop background_started_loop;
+  base::RunLoop multi_foreground_started_loop;
+  scoped_refptr<UpdateClient> update_client = MakeSchedulingUpdateClient(
+      config(), &checker_calls,
+      base::BindLambdaForTesting(
+          [&paused_background_callback, &paused_multi_foreground_callback,
+           &background_started_loop, &multi_foreground_started_loop](
+              const SchedulingCheckRecord& record,
+              UpdateChecker::UpdateCheckCallback& callback) {
+            if (record.ids.size() == 1 && record.ids[0] == kJebgId &&
+                !paused_background_callback) {
+              paused_background_callback = std::move(callback);
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, background_started_loop.QuitClosure());
+              return true;
+            }
+            if (record.ids.size() == 2) {
+              paused_multi_foreground_callback = std::move(callback);
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, multi_foreground_started_loop.QuitClosure());
+              return true;
+            }
+            return false;
+          }));
+
+  base::RunLoop remaining_loop;
+  base::RepeatingClosure remaining_barrier =
+      base::BarrierClosure(3, remaining_loop.QuitClosure());
+  update_client->Update({kJebgId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/false,
+                        ExpectErrorThenQuit(remaining_barrier, Error::NONE));
+  background_started_loop.Run();
+
+  // Queued behind active `{kJebgId}`; later overlaps `{kIhfoId}`.
+  update_client->Update({kJebgId, kIhfoId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(remaining_barrier, Error::NONE));
+  update_client->Update({kIhfoId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(remaining_barrier, Error::NONE));
+
+  base::RunLoop abag_loop;
+  update_client->Update({kAbagId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(abag_loop, Error::NONE));
+  abag_loop.Run();
+
+  ASSERT_EQ(2u, checker_calls.size());
+  EXPECT_EQ(std::vector<std::string>{kJebgId}, checker_calls[0].ids);
+  EXPECT_EQ(std::vector<std::string>{kAbagId}, checker_calls[1].ids);
+  ASSERT_TRUE(paused_background_callback);
+
+  CompleteWithNoUpdate(std::move(paused_background_callback), {kJebgId});
+  multi_foreground_started_loop.Run();
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(3u, checker_calls.size());
+  EXPECT_EQ((std::vector<std::string>{kJebgId, kIhfoId}), checker_calls[2].ids);
+  ASSERT_TRUE(paused_multi_foreground_callback);
+
+  CompleteWithNoUpdate(std::move(paused_multi_foreground_callback),
+                       {kJebgId, kIhfoId});
+  remaining_loop.Run();
+
+  ASSERT_EQ(4u, checker_calls.size());
+  EXPECT_EQ(std::vector<std::string>{kIhfoId}, checker_calls[3].ids);
+}
+
+// Tests that when two foreground tasks are queued and the first remains blocked
+// on an active ID, `StartPendingTasks()` skips it and starts a later disjoint
+// foreground task.
+TEST_F(UpdateClientTest,
+       StartPendingTasksSkipsBlockedForegroundTaskToStartDisjointOne) {
+  SetMockCrxDownloader<NoDownloadCrxDownloader>();
+  std::vector<SchedulingCheckRecord> checker_calls;
+  UpdateChecker::UpdateCheckCallback paused_a;
+  UpdateChecker::UpdateCheckCallback paused_b;
+  base::RunLoop initial_both_started_loop;
+  base::RepeatingClosure initial_both_started_barrier =
+      base::BarrierClosure(2, initial_both_started_loop.QuitClosure());
+  scoped_refptr<UpdateClient> update_client = MakeSchedulingUpdateClient(
+      config(), &checker_calls,
+      base::BindLambdaForTesting(
+          [&checker_calls, &paused_a, &paused_b, &initial_both_started_barrier](
+              const SchedulingCheckRecord&,
+              UpdateChecker::UpdateCheckCallback& callback) {
+            if (checker_calls.size() == 1) {
+              paused_a = std::move(callback);
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, initial_both_started_barrier);
+              return true;
+            }
+            if (checker_calls.size() == 2) {
+              paused_b = std::move(callback);
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, initial_both_started_barrier);
+              return true;
+            }
+            return false;
+          }));
+
+  base::RunLoop a_tasks_loop;
+  base::RepeatingClosure a_tasks_barrier =
+      base::BarrierClosure(2, a_tasks_loop.QuitClosure());
+  update_client->Update({kJebgId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(a_tasks_barrier, Error::NONE));
+  update_client->Update({kIhfoId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true, base::DoNothing());
+  initial_both_started_loop.Run();
+
+  bool queued_a_completed = false;
+  update_client->Update(
+      {kJebgId}, MakeTestCrxDataCallback(), {},
+      /*is_foreground=*/true,
+      base::BindLambdaForTesting(
+          [&queued_a_completed, &a_tasks_barrier](Error error) {
+            EXPECT_EQ(Error::NONE, error);
+            queued_a_completed = true;
+            a_tasks_barrier.Run();
+          }));
+
+  base::RunLoop queued_b_loop;
+  update_client->Update({kIhfoId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(queued_b_loop, Error::NONE));
+
+  ASSERT_TRUE(paused_b);
+  CompleteWithNoUpdate(std::move(paused_b), {kIhfoId});
+  queued_b_loop.Run();
+
+  EXPECT_FALSE(queued_a_completed);
+  ASSERT_EQ(3u, checker_calls.size());
+  EXPECT_EQ(std::vector<std::string>{kJebgId}, checker_calls[0].ids);
+  EXPECT_EQ(std::vector<std::string>{kIhfoId}, checker_calls[1].ids);
+  EXPECT_EQ(std::vector<std::string>{kIhfoId}, checker_calls[2].ids);
+  ASSERT_TRUE(paused_a);
+
+  CompleteWithNoUpdate(std::move(paused_a), {kJebgId});
+  a_tasks_loop.Run();
+
+  EXPECT_TRUE(queued_a_completed);
+  ASSERT_EQ(4u, checker_calls.size());
+  EXPECT_EQ(std::vector<std::string>{kJebgId}, checker_calls[3].ids);
+}
+
+// Tests that `Cancel()` and `GetCrxUpdateState()` match active and queued
+// foreground tasks case-insensitively.
+TEST_F(UpdateClientTest, CancelQueuedForegroundUpdateCaseInsensitively) {
+  SetMockCrxDownloader<NoDownloadCrxDownloader>();
+  constexpr char kUpperJebgId[] = "JEBGALGNEBHFOJOMIONFPKFELANCNNKF";
+  constexpr char kUpperIhfoId[] = "IHFOKBKGJPIFNBBOJHNEEPFFLPLEBDKC";
+  std::vector<SchedulingCheckRecord> checker_calls;
+  UpdateChecker::UpdateCheckCallback paused_background_callback;
+  base::RunLoop started_loop;
+  scoped_refptr<UpdateClient> update_client = MakeSchedulingUpdateClient(
+      config(), &checker_calls,
+      base::BindLambdaForTesting(
+          [&paused_background_callback, &started_loop](
+              const SchedulingCheckRecord& record,
+              UpdateChecker::UpdateCheckCallback& callback) {
+            if (!record.is_foreground) {
+              paused_background_callback = std::move(callback);
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, started_loop.QuitClosure());
+              return true;
+            }
+            return false;
+          }));
+
+  std::vector<CrxUpdateItem> items;
+  auto receiver = base::MakeRefCounted<MockCrxStateChangeReceiver>();
+  EXPECT_CALL(*receiver, Receive(_))
+      .WillRepeatedly(
+          [&items](const CrxUpdateItem& item) { items.push_back(item); });
+
+  base::RunLoop first_loop;
+  update_client->Update({kJebgId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/false,
+                        ExpectErrorThenQuit(first_loop, Error::NONE));
+  started_loop.Run();
+
+  CrxUpdateItem active_item;
+  EXPECT_TRUE(update_client->GetCrxUpdateState(kUpperJebgId, &active_item));
+
+  base::RunLoop second_loop;
+  update_client->Update(
+      {kUpperJebgId, kUpperIhfoId}, MakeTestCrxDataCallback(),
+      base::BindRepeating(&MockCrxStateChangeReceiver::Receive, receiver),
+      /*is_foreground=*/true, ExpectErrorThenQuit(second_loop, Error::NONE));
+
+  EXPECT_TRUE(
+      update_client->Cancel(kIhfoId, CancelMode::kDeletePartialDownload));
+  ASSERT_TRUE(paused_background_callback);
+  CompleteWithNoUpdate(std::move(paused_background_callback), {kJebgId});
+
+  first_loop.Run();
+  second_loop.Run();
+
+  std::optional<CrxUpdateItem> cancelled_item;
+  std::optional<CrxUpdateItem> updated_item;
+  for (const auto& item : items) {
+    if (item.id == kUpperIhfoId) {
+      cancelled_item = item;
+    } else if (item.id == kUpperJebgId) {
+      updated_item = item;
+    }
+  }
+  ASSERT_TRUE(cancelled_item);
+  EXPECT_EQ(ComponentState::kUpdateError, cancelled_item->state);
+  EXPECT_EQ(ErrorCategory::kService, cancelled_item->error_category);
+  EXPECT_EQ(static_cast<int>(ServiceError::CANCELLED),
+            cancelled_item->error_code);
+  ASSERT_TRUE(updated_item);
+  EXPECT_EQ(ComponentState::kUpToDate, updated_item->state);
+}
+
+// Tests that `Install()` rejects mixed-case overlapping active and queued
+// foreground updates with `Error::UPDATE_IN_PROGRESS`.
+TEST_F(UpdateClientTest,
+       InstallRejectsOverlappingForegroundUpdateCaseInsensitively) {
+  SetMockCrxDownloader<NoDownloadCrxDownloader>();
+  constexpr char kUpperJebgId[] = "JEBGALGNEBHFOJOMIONFPKFELANCNNKF";
+  constexpr char kUpperIhfoId[] = "IHFOKBKGJPIFNBBOJHNEEPFFLPLEBDKC";
+  std::vector<SchedulingCheckRecord> checker_calls;
+  UpdateChecker::UpdateCheckCallback paused_first_callback;
+  base::RunLoop started_loop;
+  scoped_refptr<UpdateClient> update_client = MakeSchedulingUpdateClient(
+      config(), &checker_calls,
+      base::BindLambdaForTesting(
+          [&checker_calls, &paused_first_callback, &started_loop](
+              const SchedulingCheckRecord&,
+              UpdateChecker::UpdateCheckCallback& callback) {
+            if (checker_calls.size() == 1) {
+              paused_first_callback = std::move(callback);
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, started_loop.QuitClosure());
+              return true;
+            }
+            return false;
+          }));
+
+  base::RunLoop updates_loop;
+  base::RepeatingClosure updates_barrier =
+      base::BarrierClosure(2, updates_loop.QuitClosure());
+  update_client->Update({kJebgId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(updates_barrier, Error::NONE));
+  started_loop.Run();
+
+  base::RunLoop active_install_loop;
+  update_client->Install(
+      kUpperJebgId, MakeTestCrxDataCallback(), {},
+      ExpectErrorThenQuit(active_install_loop, Error::UPDATE_IN_PROGRESS));
+  active_install_loop.Run();
+
+  update_client->Update({kJebgId, kIhfoId}, MakeTestCrxDataCallback(), {},
+                        /*is_foreground=*/true,
+                        ExpectErrorThenQuit(updates_barrier, Error::NONE));
+
+  base::RunLoop queued_install_loop;
+  update_client->Install(
+      kUpperIhfoId, MakeTestCrxDataCallback(), {},
+      ExpectErrorThenQuit(queued_install_loop, Error::UPDATE_IN_PROGRESS));
+  queued_install_loop.Run();
+
+  ASSERT_TRUE(paused_first_callback);
+  CompleteWithNoUpdate(std::move(paused_first_callback), {kJebgId});
+  updates_loop.Run();
 }
 
 // Tests the install of one CRX. Tests the installer is invoked with the
@@ -6980,6 +7557,94 @@ TEST_F(UpdateClientCleanupTest, DefersInstallAndUpdateWhileCleanupInProgress) {
   EXPECT_FALSE(base::PathExists(expired_part));
 }
 
+TEST_F(UpdateClientCleanupTest, DefersForegroundUpdateWhileCleanupInProgress) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  config()->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  const base::FilePath expired_part =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "app1")
+          .AppendUTF8("expired")
+          .Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(expired_part.DirName()));
+  ASSERT_TRUE(base::WriteFile(expired_part, "expired"));
+  const base::Time expired_time = base::Time::Now() - base::Days(8);
+  ASSERT_TRUE(base::TouchFile(expired_part, expired_time, expired_time));
+
+  scoped_refptr<UpdateClient> client = UpdateClientFactory(config());
+  bool cleanup_done = false;
+  bool install_saw_cleanup_done = false;
+  bool foreground_update_saw_cleanup_done = false;
+
+  base::RunLoop cleanup_loop;
+  client->CleanupStaleDownloads(
+      base::Time::Now(),
+      base::BindLambdaForTesting([&cleanup_done, &cleanup_loop]() {
+        cleanup_done = true;
+        cleanup_loop.Quit();
+      }));
+
+  base::RunLoop install_loop;
+  client->Install(
+      "jebgalgnebhfojomionfpkfelancnnkf",
+      base::BindLambdaForTesting(
+          [&cleanup_done, &install_saw_cleanup_done, &expired_part](
+              const std::vector<std::string>&,
+              base::OnceCallback<void(
+                  const std::vector<std::optional<CrxComponent>>&)> callback) {
+            install_saw_cleanup_done =
+                cleanup_done && !base::PathExists(expired_part);
+            std::move(callback).Run({std::nullopt});
+          }),
+      base::DoNothing(), base::IgnoreArgs<Error>(install_loop.QuitClosure()));
+
+  base::RunLoop foreground_update_loop;
+  client->Update(
+      {"ihfokbkgjpifnbbojhneepfflplebdkc"},
+      base::BindLambdaForTesting(
+          [&cleanup_done, &foreground_update_saw_cleanup_done, &expired_part](
+              const std::vector<std::string>&,
+              base::OnceCallback<void(
+                  const std::vector<std::optional<CrxComponent>>&)> callback) {
+            foreground_update_saw_cleanup_done =
+                cleanup_done && !base::PathExists(expired_part);
+            std::move(callback).Run({std::nullopt});
+          }),
+      base::DoNothing(), /*is_foreground=*/true,
+      base::IgnoreArgs<Error>(foreground_update_loop.QuitClosure()));
+  EXPECT_TRUE(client->IsUpdating("ihfokbkgjpifnbbojhneepfflplebdkc"));
+  EXPECT_TRUE(client->IsUpdating("IHFOKBKGJPIFNBBOJHNEEPFFLPLEBDKC"));
+
+  base::RunLoop overlapping_install_loop;
+  Error overlapping_install_error = Error::NONE;
+  client->Install(
+      "IHFOKBKGJPIFNBBOJHNEEPFFLPLEBDKC",
+      base::BindOnce(
+          [](const std::vector<std::string>&,
+             base::OnceCallback<void(
+                 const std::vector<std::optional<CrxComponent>>&)> callback) {
+            ADD_FAILURE();
+            std::move(callback).Run({std::nullopt});
+          }),
+      base::DoNothing(),
+      base::BindLambdaForTesting(
+          [&overlapping_install_error, &overlapping_install_loop](Error error) {
+            overlapping_install_error = error;
+            overlapping_install_loop.Quit();
+          }));
+
+  cleanup_loop.Run();
+  install_loop.Run();
+  foreground_update_loop.Run();
+  overlapping_install_loop.Run();
+  client->Stop();
+
+  EXPECT_EQ(overlapping_install_error, Error::UPDATE_IN_PROGRESS);
+  EXPECT_TRUE(install_saw_cleanup_done);
+  EXPECT_TRUE(foreground_update_saw_cleanup_done);
+  EXPECT_FALSE(base::PathExists(expired_part));
+}
+
 TEST_F(UpdateClientCleanupTest, IgnoresEmptyDownloadCacheRoot) {
   config()->SetDownloadCacheRoot(base::FilePath());
   base::RunLoop run_loop;
@@ -7024,6 +7689,51 @@ TEST_F(UpdateClientCleanupTest,
   cleanup_loop.Run();
   install_loop.Run();
   EXPECT_EQ(install_error, Error::UPDATE_CANCELED);
+}
+
+TEST_F(UpdateClientCleanupTest,
+       StopDuringCleanupRejectsSubsequentOperationsWithCanceled) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  config()->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  scoped_refptr<UpdateClient> client = UpdateClientFactory(config());
+  base::RunLoop cleanup_loop;
+  client->CleanupStaleDownloads(base::Time::Now(), cleanup_loop.QuitClosure());
+  client->Stop();
+
+  auto fail_if_called = []() {
+    return base::BindOnce(
+        [](const std::vector<std::string>&,
+           base::OnceCallback<void(
+               const std::vector<std::optional<CrxComponent>>&)> callback) {
+          ADD_FAILURE();
+          std::move(callback).Run({std::nullopt});
+        });
+  };
+
+  base::RunLoop operations_loop;
+  base::RepeatingClosure operations_barrier =
+      base::BarrierClosure(4, operations_loop.QuitClosure());
+  client->Install(
+      "jebgalgnebhfojomionfpkfelancnnkf", fail_if_called(), base::DoNothing(),
+      ExpectErrorThenQuit(operations_barrier, Error::UPDATE_CANCELED));
+  client->Update(
+      {"jebgalgnebhfojomionfpkfelancnnkf"}, fail_if_called(), base::DoNothing(),
+      /*is_foreground=*/true,
+      ExpectErrorThenQuit(operations_barrier, Error::UPDATE_CANCELED));
+  client->Update(
+      {"ihfokbkgjpifnbbojhneepfflplebdkc"}, fail_if_called(), base::DoNothing(),
+      /*is_foreground=*/false,
+      ExpectErrorThenQuit(operations_barrier, Error::UPDATE_CANCELED));
+  client->CheckForUpdate(
+      "abagagagagagagagagagagagagagagag", fail_if_called(), base::DoNothing(),
+      /*is_foreground=*/true,
+      ExpectErrorThenQuit(operations_barrier, Error::UPDATE_CANCELED));
+
+  cleanup_loop.Run();
+  operations_loop.Run();
+  client.reset();
 }
 
 TEST_F(UpdateClientTest,

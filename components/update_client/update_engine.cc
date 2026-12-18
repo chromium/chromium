@@ -23,6 +23,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/uuid.h"
 #include "base/values.h"
@@ -194,9 +195,10 @@ base::RepeatingClosure UpdateEngine::InvokeOperation(
 void UpdateEngine::Cancel(const std::string& id, CancelMode mode) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   for (const auto& [session_id, context] : update_contexts_) {
-    auto it = context->components.find(id);
-    if (it != context->components.end()) {
-      it->second->Cancel(mode);
+    for (const auto& [component_id, component] : context->components) {
+      if (base::EqualsCaseInsensitiveASCII(component_id, id)) {
+        component->Cancel(mode);
+      }
     }
   }
 }
@@ -477,12 +479,12 @@ void UpdateEngine::UpdateComplete(scoped_refptr<UpdateContext> update_context,
 bool UpdateEngine::GetUpdateState(const std::string& id,
                                   CrxUpdateItem* update_item) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  for (const auto& context : update_contexts_) {
-    const auto& components = context.second->components;
-    const auto it = components.find(id);
-    if (it != components.end()) {
-      *update_item = it->second->GetCrxUpdateItem();
-      return true;
+  for (const auto& [session_id, context] : update_contexts_) {
+    for (const auto& [component_id, component] : context->components) {
+      if (base::EqualsCaseInsensitiveASCII(component_id, id)) {
+        *update_item = component->GetCrxUpdateItem();
+        return true;
+      }
     }
   }
   return false;

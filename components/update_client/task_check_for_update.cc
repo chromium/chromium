@@ -67,4 +67,9 @@ std::string TaskCheckForUpdate::name() const {
   return "update check";
 }
 
+bool TaskCheckForUpdate::IsForeground() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return is_foreground_;
+}
+
 }  // namespace update_client

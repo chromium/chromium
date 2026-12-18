@@ -75,7 +75,20 @@ class UpdateClientImpl : public UpdateClient {
   void RunTask(scoped_refptr<Task> task);
   void OnTaskComplete(Callback callback, scoped_refptr<Task> task, Error error);
   void NotifyObservers(const CrxUpdateItem& item);
+
+  // Returns true if any active task in `tasks_` or any foreground task in
+  // `[task_queue_.begin(), queued_end)` includes an ID from `ids`
+  // (case-insensitively).
+  bool HasConflictingTask(
+      const std::vector<std::string>& ids,
+      base::circular_deque<scoped_refptr<Task>>::const_iterator queued_end)
+      const;
   void RunOrEnqueueTask(scoped_refptr<Task> task);
+
+  // Starts queued foreground tasks whose IDs do not overlap active or earlier
+  // queued foreground tasks, or the next queued background task when no tasks
+  // are running. Does nothing while stopped or during cleanup.
+  void StartPendingTasks();
   void StartTask(scoped_refptr<Task> task);
   void OnCleanupStaleDownloadsComplete();
 
@@ -93,17 +106,17 @@ class UpdateClientImpl : public UpdateClient {
   // `CleanupStaleDownloads()` sweep completes.
   base::circular_deque<scoped_refptr<Task>> deferred_install_tasks_;
 
-  // Contains the tasks that are pending. In the current implementation,
-  // only update tasks (background tasks) are queued up. These tasks are
-  // pending while they are in this queue. They have not been picked up yet
-  // by the update engine.
+  // Tasks pending execution (not yet picked up by the update engine).
+  // Foreground tasks sit ahead of background tasks and wait while cleanup is in
+  // progress or an active or earlier queued foreground task has an overlapping
+  // CRX ID; background tasks start only when cleanup is not in progress, no
+  // tasks are active, and no foreground tasks are queued.
   base::circular_deque<scoped_refptr<Task>> task_queue_;
 
-  // Contains all tasks in progress. These are the tasks that the update engine
-  // is executing at one moment. Install tasks are run concurrently, update
-  // tasks are always serialized, and update tasks are queued up if install
-  // tasks are running. In addition, concurrent install tasks for the same id
-  // are not allowed.
+  // Tasks currently executing in the update engine. Install, foreground, and
+  // ping tasks can run concurrently (install and foreground tasks do not start
+  // while an active task overlaps on CRX ID); background update and check tasks
+  // start only when `tasks_` is empty.
   std::set<scoped_refptr<Task>> tasks_;
 
   // The ids that `Cancel()` was called for (with the first requested mode),

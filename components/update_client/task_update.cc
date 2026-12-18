@@ -7,6 +7,7 @@
 
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_engine.h"
@@ -64,6 +65,11 @@ std::vector<std::string> TaskUpdate::ids() const {
 std::string TaskUpdate::name() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return "update";
+}
+
+bool TaskUpdate::IsForeground() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return is_foreground_;
 }
 
 void TaskUpdate::TaskComplete(Error error) {

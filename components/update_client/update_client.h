@@ -71,14 +71,20 @@
 // for the update must be provided right before the update is handled.
 // Otherwise, the version of the CRX set in the CrxComponent may not be correct.
 //
-// The UpdateClient public interface includes two functions: Install and
-// Update. The primary distinction between them relates to concurrency and
-// queuing. Calls to Update result in a queuing behavior, where the execution of
-// each call is serialized for the purpose of conserving local resources such
-// as CPU, network, and I/O. On the other hand, calls to Install are never
-// queued up but run concurrently. While Install is used for immediate
-// foreground installation of a single item, Update supports both background
-// and foreground operations for a set of items.
+// The `UpdateClient` public interface includes `Install()`, `Update()`, and
+// `CheckForUpdate()`. The primary distinction among them relates to
+// concurrency and queuing (all three wait for an in-flight
+// `CleanupStaleDownloads()`). Background calls to `Update()` and
+// `CheckForUpdate()` are queued and serialized to conserve local resources
+// such as CPU, network, and I/O. Foreground calls to `Update()` and
+// `CheckForUpdate()` run concurrently with active tasks when their CRX IDs
+// do not overlap active or earlier queued foreground tasks, and otherwise
+// wait ahead of queued background tasks until those overlapping tasks finish.
+// Calls to `Install()` are never queued behind other tasks and run
+// concurrently, failing immediately if an operation for the same CRX is
+// already active, deferred, or queued. While `Install()` is used for
+// immediate foreground installation of a single item, `Update()` supports
+// both background and foreground operations for a set of items.
 //
 // The update client introduces a runtime constraint regarding interleaving
 // updates and installs. If installs or updates for a given CRX are in progress,
@@ -435,23 +441,26 @@ class UpdateClient : public base::RefCountedThreadSafe<UpdateClient> {
       Callback callback) = 0;
 
   // Does an update check with the server, gets an update response, but it does
-  // not continue further with downloading, nor installing the payload.
+  // not continue further with downloading, nor installing the payload. Uses the
+  // same foreground concurrency and background queuing rules as `Update()`.
   virtual void CheckForUpdate(const std::string& id,
                               CrxDataCallback crx_data_callback,
                               CrxStateChangeCallback crx_state_change_callback,
                               bool is_foreground,
                               Callback callback) = 0;
 
-  // Updates the specified CRXs. Calls back on |crx_data_callback| before the
+  // Updates the specified CRXs. Calls back on `crx_data_callback` before the
   // update is attempted to give the caller the opportunity to provide the
   // instances of CrxComponent to be used for this update. Provides state change
   // notifications through invocations of the optional
-  // |crx_state_change_callback| callback.
-  // The |Update| function updates the specified CRXs. Overlapping calls to
-  // this function result in a queuing behavior, and the execution of each call
-  // is serialized. In addition, updates are always queued up when installs are
-  // running. The |is_foreground| parameter must be set to true if the
-  // invocation of this function is a result of a user initiated update.
+  // `crx_state_change_callback` callback.
+  // Background calls (`is_foreground == false`) are queued and serialized
+  // behind active and pending tasks. Foreground calls (`is_foreground == true`)
+  // run concurrently with active tasks when their CRX IDs do not overlap active
+  // or earlier queued foreground tasks, and otherwise queue ahead of background
+  // tasks until those overlapping tasks complete. All calls wait for an
+  // in-flight `CleanupStaleDownloads()`. `is_foreground` must be true for
+  // user-initiated updates.
   virtual void Update(const std::vector<std::string>& ids,
                       CrxDataCallback crx_data_callback,
                       CrxStateChangeCallback crx_state_change_callback,
@@ -476,9 +485,9 @@ class UpdateClient : public base::RefCountedThreadSafe<UpdateClient> {
 
   // Cancels the queued updates and makes a best effort to stop updates in
   // progress as soon as possible. Some updates may not be stopped, in which
-  // case, the updates will run to completion. Calling this function has no
-  // effect if updates are not currently executed or queued up. Cancels active
-  // downloads with `CancelMode::kKeepPartialDownload`.
+  // case, the updates will run to completion. Cancels active downloads with
+  // `CancelMode::kKeepPartialDownload`. Subsequent `Install()`, `Update()`,
+  // and `CheckForUpdate()` calls complete with `Error::UPDATE_CANCELED`.
   virtual void Stop() = 0;
 
   // Cancels the update of the CRX associated with `id`, whether that update is

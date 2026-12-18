@@ -38,6 +38,7 @@ class TaskCheckForUpdate : public Task {
   void Cancel() override;
   std::vector<std::string> ids() const override;
   std::string name() const override;
+  bool IsForeground() const override;
 
  private:
   ~TaskCheckForUpdate() override;

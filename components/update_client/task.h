@@ -34,6 +34,9 @@ class Task : public base::RefCountedThreadSafe<Task> {
 
   virtual std::string name() const = 0;
 
+  // Returns true if this task has foreground scheduling priority.
+  virtual bool IsForeground() const = 0;
+
  protected:
   friend class base::RefCountedThreadSafe<Task>;
   virtual ~Task() = default;
