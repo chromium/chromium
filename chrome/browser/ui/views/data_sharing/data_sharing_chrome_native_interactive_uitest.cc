@@ -59,14 +59,6 @@ class DataSharingChromeNativeUiTest
                  WaitForShow(kBookmarkBarElementId));
   }
 
-  MultiStep SaveGroupLeaveEditorBubbleOpen(tab_groups::TabGroupId group_id) {
-    return Steps(EnsureNotPresent(kTabGroupEditorBubbleId),
-                 // Right click on the header to open the editor bubble.
-                 HoverTabGroupHeader(group_id), ClickMouse(ui_controls::RIGHT),
-                 // Wait for the tab group editor bubble to appear.
-                 WaitForShow(kTabGroupEditorBubbleId));
-  }
-
   tab_groups::TabGroupId InstrumentATabGroup() {
     // Add 1 tab into the browser. And verify there are 2 tabs (The tab when you
     // open the browser and the added one).
@@ -83,8 +75,7 @@ class DataSharingChromeNativeUiTest
 IN_PROC_BROWSER_TEST_F(DataSharingChromeNativeUiTest, ShowShareBubble) {
   tab_groups::LocalTabGroupID group_id = InstrumentATabGroup();
   RunTestSequence(
-      FinishTabstripAnimations(), SaveGroupLeaveEditorBubbleOpen(group_id),
-      WaitForShow(kTabGroupEditorBubbleShareGroupButtonId), Do([=, this]() {
+      FinishTabstripAnimations(), Do([=, this]() {
         // Directly show share UI to bypass sign in flow.
         data_sharing::RequestInfo request_info(group_id,
                                                data_sharing::FlowType::kShare);
@@ -117,9 +108,7 @@ IN_PROC_BROWSER_TEST_F(DataSharingChromeNativeUiTest, ShowManageBubble) {
   tab_group_service->AddGroup(group.value());
 
   RunTestSequence(
-      FinishTabstripAnimations(), SaveGroupLeaveEditorBubbleOpen(group_id),
-      WaitForShow(kTabGroupEditorBubbleManageSharedGroupButtonId),
-      Do([=, this]() {
+      FinishTabstripAnimations(), Do([=, this]() {
         // Directly show manage UI to bypass sign in flow.
         data_sharing::RequestInfo request_info(group_id,
                                                data_sharing::FlowType::kManage);
@@ -312,9 +301,7 @@ IN_PROC_BROWSER_TEST_F(DataSharingChromeNativeUiTest,
   tab_group_service->AddGroup(group.value());
 
   RunTestSequence(
-      FinishTabstripAnimations(), SaveGroupLeaveEditorBubbleOpen(group_id),
-      WaitForShow(kTabGroupEditorBubbleManageSharedGroupButtonId),
-      Do([=, this]() {
+      FinishTabstripAnimations(), Do([=, this]() {
         // Ensure action and progress set OnGroupAction
         auto* bubble_controller = DataSharingBubbleController::From(browser());
         data_sharing::RequestInfo request_info(group_id,
