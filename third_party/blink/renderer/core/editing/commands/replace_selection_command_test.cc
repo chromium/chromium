@@ -1351,4 +1351,48 @@ TEST_F(ReplaceSelectionCommandTest,
   EXPECT_EQ("areplacement text\tb", target_text->data());
 }
 
+// https://crbug.com/593140829
+TEST_F(ReplaceSelectionCommandTest,
+       FragmentNodesDoNotEnterTextControlUserAgentShadowTree) {
+  SetBodyContent("<textarea></textarea><input>");
+  auto* textarea = ToTextControl(QuerySelector("textarea"));
+  auto* input = ToTextControl(QuerySelector("input"));
+
+  // Non-plain-text fragment must not connect caller-supplied nodes into
+  // <textarea>'s shadow tree during test rendering.
+  textarea->Focus();
+  DocumentFragment& html_fragment = *GetDocument().createDocumentFragment();
+  Element* span = GetDocument().CreateRawElement(html_names::kSpanTag);
+  span->appendChild(Text::Create(GetDocument(), "hello"));
+  Element* hidden = GetDocument().CreateRawElement(html_names::kSpanTag);
+  hidden->setAttribute(html_names::kStyleAttr, AtomicString("display:none"));
+  hidden->appendChild(Text::Create(GetDocument(), "omitted"));
+  html_fragment.appendChild(span);
+  html_fragment.appendChild(hidden);
+
+  auto& textarea_cmd = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), &html_fragment, /*options=*/0,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho);
+  EXPECT_TRUE(textarea_cmd.Apply());
+  EXPECT_EQ("hello", textarea->InnerEditorValue());
+  EXPECT_FALSE(span->IsInShadowTree());
+  EXPECT_EQ(&html_fragment, &span->TreeRoot());
+
+  // Multi-Text-node plain-text fragment must not insert caller-retained Text
+  // nodes into <input>'s UA shadow root.
+  input->Focus();
+  DocumentFragment& text_fragment = *GetDocument().createDocumentFragment();
+  Text* retained_text = Text::Create(GetDocument(), "x");
+  text_fragment.appendChild(retained_text);
+  text_fragment.appendChild(Text::Create(GetDocument(), "y"));
+
+  auto& input_cmd = *MakeGarbageCollected<ReplaceSelectionCommand>(
+      GetDocument(), &text_fragment, /*options=*/0,
+      EditCommand::PasswordEchoBehavior::kDoNotEcho);
+  EXPECT_TRUE(input_cmd.Apply());
+  EXPECT_EQ("xy", input->InnerEditorValue());
+  EXPECT_FALSE(retained_text->IsInShadowTree());
+  EXPECT_FALSE(retained_text->isConnected());
+}
+
 }  // namespace blink
