@@ -7644,7 +7644,7 @@
   {
       "name": "omnibox-site-search",
       "owners": ["ender@google.com", "chrome-mobile-search@google.com"],
-      "expiry_milestone": 160
+      "expiry_milestone": 168
   },
   {
     "name": "omnibox-skip-duplicate-zps-prefetch",
@@ -9201,7 +9201,7 @@
   {
     "name": "sync-search-engines-android-lff",
     "owners": ["ender@google.com", "kaiyilin@google.com", "oka@google.com"],
-    "expiry_milestone": 160
+    "expiry_milestone": 168
   },
   {
     "name": "sync-themes-ios",
