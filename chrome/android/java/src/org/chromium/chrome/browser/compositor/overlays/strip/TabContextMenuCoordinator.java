@@ -1263,7 +1263,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
             TabStripMenuMetricsUtils.recordTabMenuUserAction(
                     TabMenuAction.DUPLICATE_TAB, isMultipleTabs, tabStripLayout);
         } else if (menuId == R.id.copy_links_menu_id) {
-            // TODO(crbug.com/563067141): Add a `TabMenuAction` for "Copy link(s)".
+            TabStripMenuMetricsUtils.recordTabMenuUserAction(
+                    TabMenuAction.COPY_LINKS, isMultipleTabs, tabStripLayout);
         } else if (menuId == R.id.close_other_tabs_menu_id) {
             TabStripMenuMetricsUtils.recordTabMenuUserAction(
                     TabMenuAction.CLOSE_OTHER_TABS, isMultipleTabs, tabStripLayout);

@@ -35,6 +35,7 @@ public class TabStripMenuMetricsUtils {
         TabMenuAction.MUTE_SITE,
         TabMenuAction.UNMUTE_SITE,
         TabMenuAction.DUPLICATE_TAB,
+        TabMenuAction.COPY_LINKS,
         TabMenuAction.CLOSE_OTHER_TABS,
         TabMenuAction.CLOSE_TABS_BELOW,
         TabMenuAction.CLOSE_TABS_TO_THE_RIGHT,
@@ -65,6 +66,7 @@ public class TabStripMenuMetricsUtils {
         String MUTE_SITE = "MuteSite";
         String UNMUTE_SITE = "UnmuteSite";
         String DUPLICATE_TAB = "DuplicateTab";
+        String COPY_LINKS = "CopyLinks";
         String CLOSE_OTHER_TABS = "CloseOtherTabs";
         String CLOSE_TABS_BELOW = "CloseTabsBelow";
         String CLOSE_TABS_TO_THE_RIGHT = "CloseTabsToTheRight";
@@ -96,6 +98,7 @@ public class TabStripMenuMetricsUtils {
         GroupMenuAction.COLOR_CHANGED,
         GroupMenuAction.TITLE_RESET,
         GroupMenuAction.TITLE_CHANGED,
+        GroupMenuAction.COPY_LINKS,
     })
     public @interface GroupMenuAction {
         String UNGROUP = "Ungroup";
@@ -113,6 +116,7 @@ public class TabStripMenuMetricsUtils {
         String COLOR_CHANGED = "ColorChanged";
         String TITLE_RESET = "TitleReset";
         String TITLE_CHANGED = "TitleChanged";
+        String COPY_LINKS = "CopyLinks";
     }
 
     @Retention(RetentionPolicy.SOURCE)
@@ -122,6 +126,7 @@ public class TabStripMenuMetricsUtils {
         StripMenuAction.PIN_GLIC,
         StripMenuAction.UNPIN_GLIC,
         StripMenuAction.TASK_MANAGER,
+        StripMenuAction.SHOWN,
     })
     public @interface StripMenuAction {
         String REOPEN_CLOSED_ENTRY = "ReopenClosedEntry";
@@ -129,6 +134,7 @@ public class TabStripMenuMetricsUtils {
         String PIN_GLIC = "PinGlic";
         String UNPIN_GLIC = "UnpinGlic";
         String TASK_MANAGER = "TaskManager";
+        String SHOWN = "Shown";
     }
 
     private TabStripMenuMetricsUtils() {}
@@ -241,6 +247,13 @@ public class TabStripMenuMetricsUtils {
                             isMultipleTabs
                                     ? "Android.VerticalTabs.TabMenu.DuplicateTab.MultiTab"
                                     : "Android.VerticalTabs.TabMenu.DuplicateTab");
+                    break;
+                case TabMenuAction.COPY_LINKS:
+                    if (isMultipleTabs) {
+                        RecordUserAction.record("Android.VerticalTabs.TabMenu.CopyLinks.MultiTab");
+                    } else {
+                        RecordUserAction.record("Android.VerticalTabs.TabMenu.CopyLinks");
+                    }
                     break;
                 case TabMenuAction.CLOSE_OTHER_TABS:
                     RecordUserAction.record(
@@ -397,6 +410,13 @@ public class TabStripMenuMetricsUtils {
                                     ? "MobileToolbarTabMenu.DuplicateTab.MultiTab"
                                     : "MobileToolbarTabMenu.DuplicateTab");
                     break;
+                case TabMenuAction.COPY_LINKS:
+                    if (isMultipleTabs) {
+                        RecordUserAction.record("MobileToolbarTabMenu.CopyLinks.MultiTab");
+                    } else {
+                        RecordUserAction.record("MobileToolbarTabMenu.CopyLinks");
+                    }
+                    break;
                 case TabMenuAction.CLOSE_OTHER_TABS:
                     RecordUserAction.record(
                             isMultipleTabs
@@ -510,6 +530,9 @@ public class TabStripMenuMetricsUtils {
                 case GroupMenuAction.TITLE_CHANGED:
                     RecordUserAction.record("Android.VerticalTabs.GroupMenu.TitleChanged");
                     break;
+                case GroupMenuAction.COPY_LINKS:
+                    RecordUserAction.record("Android.VerticalTabs.GroupMenu.CopyLinks");
+                    break;
                 default:
                     assert false : "Unknown group menu action: " + action;
             }
@@ -560,6 +583,9 @@ public class TabStripMenuMetricsUtils {
                 case GroupMenuAction.TITLE_CHANGED:
                     RecordUserAction.record("MobileToolbarTabGroupMenu.TitleChanged");
                     break;
+                case GroupMenuAction.COPY_LINKS:
+                    RecordUserAction.record("MobileToolbarTabGroupMenu.CopyLinks");
+                    break;
                 default:
                     assert false : "Unknown group menu action: " + action;
             }
@@ -591,6 +617,9 @@ public class TabStripMenuMetricsUtils {
                 case StripMenuAction.TASK_MANAGER:
                     RecordUserAction.record("Android.VerticalTabs.StripMenu.TaskManager");
                     break;
+                case StripMenuAction.SHOWN:
+                    RecordUserAction.record("Android.VerticalTabs.StripMenu.Shown");
+                    break;
                 default:
                     assert false : "Unknown strip menu action: " + action;
             }
@@ -610,6 +639,9 @@ public class TabStripMenuMetricsUtils {
                     break;
                 case StripMenuAction.TASK_MANAGER:
                     RecordUserAction.record("Android.TabStripMenu.TaskManager");
+                    break;
+                case StripMenuAction.SHOWN:
+                    RecordUserAction.record("Android.TabStripMenu.Shown");
                     break;
                 default:
                     assert false : "Unknown strip menu action: " + action;

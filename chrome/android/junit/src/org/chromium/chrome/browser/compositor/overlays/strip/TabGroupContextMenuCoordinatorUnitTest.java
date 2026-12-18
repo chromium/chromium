@@ -60,6 +60,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
@@ -225,9 +226,11 @@ public class TabGroupContextMenuCoordinatorUnitTest {
     @Mock private BiConsumer<TabGroupId, Boolean> mReorderFunction;
     private Activity mActivity;
     private List<Tab> mTabsInGroup;
+    private UserActionTester mUserActionTester;
 
     @Before
     public void setUp() {
+        mUserActionTester = new UserActionTester();
         TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
         CollaborationServiceFactory.setForTesting(mCollaborationService);
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
@@ -255,6 +258,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
 
     @After
     public void tearDown() {
+        mUserActionTester.tearDown();
         mTabGroupContextMenuCoordinator.destroyMenuForTesting();
     }
 
@@ -1002,6 +1006,7 @@ public class TabGroupContextMenuCoordinatorUnitTest {
         mOnItemClickedCallback.onClick(R.id.copy_links_menu_id, TAB_GROUP_ID, null, null);
         verify(mClipboard)
                 .copyUrlsToClipboard(List.of(EXAMPLE_URL), /* isSensitive= */ false, "Link copied");
+        assertEquals(1, mUserActionTester.getActionCount("MobileToolbarTabGroupMenu.CopyLinks"));
     }
 
     @Test
@@ -1074,6 +1079,20 @@ public class TabGroupContextMenuCoordinatorUnitTest {
                                 .getQuantityString(R.plurals.tab_cxmenu_copy_links, 1));
         assertNotNull(copyLinksItem);
         assertFalse(copyLinksItem.model.get(ListMenuItemProperties.ENABLED));
+    }
+
+    @Test
+    @Feature("Tab Strip Group Context Menu")
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testCopyLinks_verticalTabs_recordsUserAction() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(eq(TAB_GROUP_ID))).thenReturn(mTabsInGroup);
+        initializeCoordinatorForTesting(TabStripLayoutType.VERTICAL);
+
+        mOnItemClickedCallback.onClick(R.id.copy_links_menu_id, TAB_GROUP_ID, null, null);
+        assertEquals(
+                1, mUserActionTester.getActionCount("Android.VerticalTabs.GroupMenu.CopyLinks"));
     }
 
     private List<Tab> setUpTabsInGroup() {

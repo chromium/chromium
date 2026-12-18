@@ -41,6 +41,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.ChromeCommandIds;
 import org.chromium.chrome.browser.KeyboardShortcuts;
 import org.chromium.chrome.browser.KeyboardShortcutsJni;
@@ -114,9 +115,11 @@ public class TabStripContextMenuCoordinatorUnitTest {
     private AnchoredPopupWindow mMenuWindow;
     private View mContentView;
     private ListView mListView;
+    private UserActionTester mUserActionTester;
 
     @Before
     public void setUp() {
+        mUserActionTester = new UserActionTester();
         DeviceInput.setSupportsPrecisionPointerForTesting(true);
         TrackerFactory.setTrackerForTests(mTracker);
         GlicEnabling.setEnabledForTesting(ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC));
@@ -154,6 +157,7 @@ public class TabStripContextMenuCoordinatorUnitTest {
 
     @After
     public void tearDown() {
+        mUserActionTester.tearDown();
         ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                 .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
         DeviceInfo.resetIsDesktopForTesting();
@@ -790,6 +794,21 @@ public class TabStripContextMenuCoordinatorUnitTest {
                         >= mActivity
                                 .getResources()
                                 .getDimensionPixelSize(R.dimen.tab_strip_context_menu_min_width));
+    }
+
+    @Test
+    public void showMenu_recordsShownUserAction_horizontal() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        mCoordinator.showMenu(mRectProvider, false, mActivity);
+        assertEquals(1, mUserActionTester.getActionCount("Android.TabStripMenu.Shown"));
+    }
+
+    @Test
+    public void showMenu_recordsShownUserAction_vertical() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        initializeCoordinatorForTesting(TabStripLayoutType.VERTICAL);
+        mCoordinator.showMenu(mRectProvider, false, mActivity);
+        assertEquals(1, mUserActionTester.getActionCount("Android.VerticalTabs.StripMenu.Shown"));
     }
 
     private PropertyModel getItemModelAtPosition(int position) {

@@ -154,6 +154,7 @@ public class TabStripContextMenuCoordinator {
                     }
                 });
         mMenuWindow.show();
+        TabStripMenuMetricsUtils.recordStripMenuUserAction(StripMenuAction.SHOWN, mTabStripLayout);
     }
 
     private void configureMenuItems(ModelList itemList, boolean isIncognito) {

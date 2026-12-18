@@ -4669,6 +4669,14 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Android.TabStripMenu.Shown">
+  <owner>eleanorlee@google.com</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <description>
+    Recorded when the tab strip empty space context menu is shown on Android.
+  </description>
+</action>
+
 <action name="Android.TabStripMenu.TaskManager">
   <owner>mwoj@google.com</owner>
   <owner>cros-ui-foundations@google.com</owner>
@@ -4737,6 +4745,9 @@ should be able to be added at any place in this file.
         summary="User closed a group from the Vertical Tabs group menu."/>
     <variant name=".ColorChanged"
         summary="User changed group color from the Vertical Tabs group menu."/>
+    <variant name=".CopyLinks"
+        summary="User copied links from a group via the Vertical Tabs group
+                 menu."/>
     <variant name=".DeleteGroup"
         summary="User deleted a group from the Vertical Tabs group menu."/>
     <variant name=".DeleteSharedGroup"
@@ -4797,6 +4808,8 @@ should be able to be added at any place in this file.
                  menu."/>
     <variant name=".SendFeedback"
         summary="User sent feedback from the Vertical Tabs strip menu."/>
+    <variant name=".Shown"
+        summary="Vertical Tabs strip context menu was shown."/>
     <variant name=".TaskManager"
         summary="User opened task manager from the Vertical Tabs strip menu."/>
     <variant name=".ToggleTabLayout"
@@ -4850,6 +4863,12 @@ should be able to be added at any place in this file.
     <variant name=".CloseTabsBelow.MultiTab"
         summary="User closed tabs below via the tab context menu on Vertical
                  Tabs while having multiple tabs selected."/>
+    <variant name=".CopyLinks"
+        summary="User copied a link via the tab context menu on Vertical
+                 Tabs."/>
+    <variant name=".CopyLinks.MultiTab"
+        summary="User copied links from multiple tabs via the tab context
+                 menu on Vertical Tabs."/>
     <variant name=".DuplicateTab"
         summary="User duplicated a tab via the tab context menu on Vertical
                  Tabs."/>
@@ -26436,6 +26455,17 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="MobileToolbarTabGroupMenu.CopyLinks">
+  <owner>zheliooo@google.com</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>jackgeng@google.com</owner>
+  <description>
+    User copied links from a tab group via tab group menu on tab strip on
+    Android.
+  </description>
+</action>
+
 <action name="MobileToolbarTabGroupMenu.DeleteGroup">
   <owner>zheliooo@google.com</owner>
   <owner>clank-large-form-factors@google.com</owner>
@@ -26596,6 +26626,12 @@ should be able to be added at any place in this file.
         summary="User closed tabs to the right via the tab context menu on
                  tab strip on Android while having more than one tab
                  selected."/>
+    <variant name=".CopyLinks"
+        summary="User copied a link via the tab context menu on tab strip on
+                 Android."/>
+    <variant name=".CopyLinks.MultiTab"
+        summary="User copied links from multiple tabs via the tab context
+                 menu on tab strip on Android."/>
     <variant name=".DuplicateTab"
         summary="User duplicated a tab via the tab context menu on tab strip
                  on Android."/>

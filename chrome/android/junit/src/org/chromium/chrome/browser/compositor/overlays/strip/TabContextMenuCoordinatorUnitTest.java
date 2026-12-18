@@ -79,6 +79,7 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeCommandIds;
@@ -321,6 +322,7 @@ public class TabContextMenuCoordinatorUnitTest {
     private TabContextMenuCoordinator mTabContextMenuCoordinator;
     private OnItemClickedCallback<AnchorInfo> mOnItemClickedCallback;
     private MockTabModel mTabModel;
+    private UserActionTester mUserActionTester;
     private final LocalTabGroupId mLocalId = new LocalTabGroupId(TAB_GROUP_ID);
     private final SavedTabGroup mSavedTabGroup = new SavedTabGroup();
     private final SavedTabGroupTab mSavedTabGroupTab = new SavedTabGroupTab();
@@ -373,6 +375,7 @@ public class TabContextMenuCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        mUserActionTester = new UserActionTester();
         TrackerFactory.setTrackerForTests(mTracker);
         SendTabToSelfAndroidBridgeJni.setInstanceForTesting(mSendTabToSelfAndroidBridgeNatives);
         ExtensionTabContextMenuBridgeJni.setInstanceForTesting(
@@ -470,6 +473,7 @@ public class TabContextMenuCoordinatorUnitTest {
 
     @After
     public void tearDown() {
+        mUserActionTester.tearDown();
         ProfileSharedPreferences.getForProfileToken(ProfileTokenProvider.DEFAULT_PROFILE_TOKEN)
                 .removeKey(ProfilePreferenceKeys.VERTICAL_TABS_ENABLED);
         DeviceInfo.resetIsDesktopForTesting();
@@ -3070,6 +3074,7 @@ public class TabContextMenuCoordinatorUnitTest {
                 R.id.copy_links_menu_id, new AnchorInfo(TAB_ID, List.of(TAB_ID)), null, null);
         verify(mClipboard)
                 .copyUrlsToClipboard(List.of(EXAMPLE_URL), /* isSensitive= */ false, "Link copied");
+        assertEquals(1, mUserActionTester.getActionCount("MobileToolbarTabMenu.CopyLinks"));
     }
 
     @Test
@@ -3106,6 +3111,8 @@ public class TabContextMenuCoordinatorUnitTest {
         verify(mClipboard)
                 .copyUrlsToClipboard(
                         List.of(EXAMPLE_URL, otherUrl), /* isSensitive= */ false, "Links copied");
+        assertEquals(
+                1, mUserActionTester.getActionCount("MobileToolbarTabMenu.CopyLinks.MultiTab"));
     }
 
     @Test
@@ -3167,6 +3174,28 @@ public class TabContextMenuCoordinatorUnitTest {
                 R.id.copy_links_menu_id, new AnchorInfo(TAB_ID, List.of(TAB_ID)), null, null);
         verify(mClipboard)
                 .copyUrlsToClipboard(List.of(EXAMPLE_URL), /* isSensitive= */ false, "Link copied");
+        assertEquals(1, mUserActionTester.getActionCount("MobileToolbarTabMenu.CopyLinks"));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_COPY_LINKS)
+    public void testCopyLinks_verticalTabs_recordsUserActions() {
+        Clipboard.setInstanceForTesting(mClipboard);
+        initializeCoordinatorForTesting(TabStripLayoutType.VERTICAL);
+
+        mOnItemClickedCallback.onClick(
+                R.id.copy_links_menu_id, new AnchorInfo(TAB_ID, List.of(TAB_ID)), null, null);
+        assertEquals(1, mUserActionTester.getActionCount("Android.VerticalTabs.TabMenu.CopyLinks"));
+
+        mOnItemClickedCallback.onClick(
+                R.id.copy_links_menu_id,
+                new AnchorInfo(TAB_ID, List.of(TAB_ID, TAB_ID_2)),
+                null,
+                null);
+        assertEquals(
+                1,
+                mUserActionTester.getActionCount(
+                        "Android.VerticalTabs.TabMenu.CopyLinks.MultiTab"));
     }
 
     @Test
