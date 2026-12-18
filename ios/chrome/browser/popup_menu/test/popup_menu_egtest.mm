@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/earl_grey/chrome_coordinator_app_interface.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
@@ -44,6 +45,15 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   }
   return response;
 }
+
+// Starts the popup menu coordinator in isolation and displays the tools menu.
+void OpenIsolatedToolsMenu() {
+  [ChromeCoordinatorAppInterface startPopupMenuCoordinator];
+  [ChromeCoordinatorAppInterface dispatchSelector:@"showToolsMenuPopup"];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      chrome_test_util::ToolsMenuView()];
+}
+
 }  // namespace
 
 // Tests for the popup menus.
@@ -52,6 +62,11 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 
 @implementation PopupMenuTestCase
 
+- (BOOL)loadMinimalAppUI {
+  return [self isRunningTest:@selector(testOpenAndCloseToolsMenu)] ||
+         [self isRunningTest:@selector(testNewWindowFromToolsMenu)];
+}
+
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config = [super appConfigurationForTestCase];
   return config;
@@ -59,14 +74,20 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 
 - (void)setUp {
   [super setUp];
-  self.testServer->RegisterRequestHandler(base::BindRepeating(&HandleRequest));
-  GREYAssertTrue(self.testServer->Start(),
-                 @"EmbeddedTestServer failed to start.");
+  if (![self loadMinimalAppUI]) {
+    self.testServer->RegisterRequestHandler(
+        base::BindRepeating(&HandleRequest));
+    GREYAssertTrue(self.testServer->Start(),
+                   @"EmbeddedTestServer failed to start.");
+  }
 }
 
 // Rotate the device back to portrait if needed, since some tests attempt to run
 // in landscape.
 - (void)tearDownHelper {
+  if ([self loadMinimalAppUI]) {
+    [ChromeCoordinatorAppInterface reset];
+  }
   [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
                                    error:nil];
   [ChromeEarlGrey
@@ -174,7 +195,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 // Tests that the menu is opened and closed correctly, whatever the current
 // device type is.
 - (void)testOpenAndCloseToolsMenu {
-  [ChromeEarlGreyUI openToolsMenu];
+  OpenIsolatedToolsMenu();
 
   // If using the new overflow menu, swipe up to expand the menu to the full
   // height to make sure that `closeToolsMenu` still closes it.
@@ -189,18 +210,22 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       assertWithMatcher:grey_notVisible()];
 }
 
+// Tests that tapping "Open New Window" in the tools menu dismisses the menu
+// and dispatches `openNewWindowWithActivity:`.
 - (void)testNewWindowFromToolsMenu {
   if (![ChromeEarlGrey areMultipleWindowsSupported]) {
     EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
   }
 
-  [ChromeEarlGreyUI openToolsMenu];
+  OpenIsolatedToolsMenu();
   [ChromeEarlGreyUI
       tapToolsMenuButton:chrome_test_util::OpenNewWindowMenuButton()];
-  [ChromeEarlGrey waitUntilReadyWindowWithNumber:1];
 
-  // Verify the second window.
-  [ChromeEarlGrey waitForForegroundWindowCount:2];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:chrome_test_util::ToolsMenuView()];
+  GREYAssert([ChromeCoordinatorAppInterface
+                 selectorWasDispatched:@"openNewWindowWithActivity:"],
+             @"openNewWindowWithActivity: was not dispatched.");
 }
 
 // Open tools menu and verify elements are accessible.

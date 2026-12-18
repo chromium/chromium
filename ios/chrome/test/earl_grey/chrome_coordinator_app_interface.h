@@ -78,6 +78,9 @@
 // Starts the Password Suggestion coordinator in isolation.
 + (void)startPasswordSuggestionCoordinator;
 
+// Starts the Popup Menu coordinator in isolation.
++ (void)startPopupMenuCoordinator;
+
 // Starts the Privacy Safe Browsing coordinator in isolation.
 + (void)startPrivacySafeBrowsingCoordinator;
 

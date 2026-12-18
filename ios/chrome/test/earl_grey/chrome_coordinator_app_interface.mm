@@ -7,6 +7,9 @@
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 
+#import <utility>
+
+#import "base/check.h"
 #import "components/language/ios/browser/ios_language_detection_tab_helper.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/autocomplete/model/autocomplete_browser_agent.h"
@@ -22,6 +25,7 @@
 #import "ios/chrome/browser/ntp/coordinator/new_tab_page_coordinator.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/omnibox/eg_tests/inttest/omnibox_inttest_coordinator.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
 #import "ios/chrome/browser/passwords/password_suggestion/coordinator/password_suggestion_coordinator.h"
 #import "ios/chrome/browser/popup_menu/coordinator/popup_menu_coordinator.h"
 #import "ios/chrome/browser/qr_scanner/coordinator/qr_scanner_legacy_coordinator.h"
@@ -32,6 +36,7 @@
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -46,10 +51,12 @@
 #import "ios/chrome/browser/tips_notifications/coordinator/enhanced_safe_browsing_promo_coordinator.h"
 #import "ios/chrome/browser/tips_notifications/coordinator/lens_promo_coordinator.h"
 #import "ios/chrome/browser/tips_notifications/coordinator/search_what_you_see_promo_coordinator.h"
+#import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/test/app/chrome_test_util.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_app_interface.h"
 #import "ios/chrome/test/earl_grey/recording_command_dispatcher.h"
@@ -58,11 +65,50 @@
 #import "net/base/apple/url_conversions.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 
+#pragma mark - IsolatedCoordinatorSceneState
+
+// A `SceneState` subclass for isolated coordinator tests that supplies a
+// custom `BrowserProviderInterface` without modifying the active scene.
+@interface IsolatedCoordinatorSceneState : SceneState
+
+// Initializes a scene state that returns `browserProviderInterface` from
+// `-browserProviderInterface`.
+- (instancetype)initWithBrowserProviderInterface:
+    (id<BrowserProviderInterface>)browserProviderInterface
+    NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)init NS_UNAVAILABLE;
+
+@end
+
+@implementation IsolatedCoordinatorSceneState {
+  // Weak reference to the provider interface supplied by this scene state.
+  __weak id<BrowserProviderInterface> _browserProviderInterface;
+}
+
+- (instancetype)initWithBrowserProviderInterface:
+    (id<BrowserProviderInterface>)browserProviderInterface {
+  self = [super init];
+  if (self) {
+    _browserProviderInterface = browserProviderInterface;
+  }
+  return self;
+}
+
+#pragma mark - SceneState
+
+- (id<BrowserProviderInterface>)browserProviderInterface {
+  return _browserProviderInterface;
+}
+
+@end
+
 #pragma mark - ChromeCoordinatorAppInterfaceHelper
 
 // An object that owns an instance of a ChromeCoordinator, and all the related
 // dependencies (Browser, CommandDispatcher, etc).
-@interface ChromeCoordinatorAppInterfaceHelper : NSObject
+@interface ChromeCoordinatorAppInterfaceHelper
+    : NSObject <BrowserProviderInterface>
 
 @property(class, readonly) ChromeCoordinatorAppInterfaceHelper* sharedInstance;
 
@@ -92,6 +138,9 @@
 @end
 
 @implementation ChromeCoordinatorAppInterfaceHelper {
+  // Isolated scene state for `_browser`. Must outlive `_browser` because
+  // `Browser` holds its `SceneState` weakly.
+  SceneState* _sceneState;
   std::unique_ptr<Browser> _browser;
   UIViewController* _rootViewController;
 }
@@ -121,7 +170,9 @@
                          }];
   _rootViewController = nil;
   _mockObject = nil;
+  // Reset `_browser` before clearing `_sceneState` (weak `SceneState` ref).
   _browser.reset();
+  _sceneState = nil;
   _dispatcher = [[RecordingCommandDispatcher alloc] init];
 }
 
@@ -150,9 +201,9 @@
 }
 
 - (void)useNonTestBrowser {
-  SceneState* sceneState = chrome_test_util::GetForegroundActiveScene();
+  [self resetBrowserAndCreateSceneState];
   _browser = std::make_unique<BrowserImpl>(
-      chrome_test_util::GetOriginalProfile(), sceneState, _dispatcher,
+      chrome_test_util::GetOriginalProfile(), _sceneState, _dispatcher,
       /*active_browser=*/nullptr,
       BrowserImpl::InsertionPolicy::kAttachTabHelpers,
       BrowserImpl::ActivationPolicy::kForceRealization,
@@ -160,31 +211,19 @@
   UrlLoadingBrowserAgent::RemoveFromBrowser(_browser.get());
   FakeUrlLoadingBrowserAgent::InjectForBrowser(_browser.get());
 
-  if (![LayoutGuideSceneAgent agentFromScene:sceneState]) {
-    LayoutGuideSceneAgent* layoutGuideSceneAgent =
-        [[LayoutGuideSceneAgent alloc] init];
-    [sceneState addAgent:layoutGuideSceneAgent];
-  }
-
   [self insertInitialWebstate];
   chrome_test_util::SetMainBrowserOverride(self.browser);
 }
 
 - (void)useTestBrowser {
-  SceneState* sceneState = chrome_test_util::GetForegroundActiveScene();
+  [self resetBrowserAndCreateSceneState];
 
   std::unique_ptr<TestBrowser> testBrowser = std::make_unique<TestBrowser>(
-      chrome_test_util::GetOriginalProfile(), sceneState);
+      chrome_test_util::GetOriginalProfile(), _sceneState);
   testBrowser->SetCommandDispatcher(_dispatcher);
   _browser = std::move(testBrowser);
   UrlLoadingNotifierBrowserAgent::CreateForBrowser(_browser.get());
   FakeUrlLoadingBrowserAgent::InjectForBrowser(_browser.get());
-
-  if (![LayoutGuideSceneAgent agentFromScene:sceneState]) {
-    LayoutGuideSceneAgent* layoutGuideSceneAgent =
-        [[LayoutGuideSceneAgent alloc] init];
-    [sceneState addAgent:layoutGuideSceneAgent];
-  }
 
   [self insertInitialWebstate];
   chrome_test_util::SetMainBrowserOverride(self.browser);
@@ -199,6 +238,27 @@
 
 #pragma mark - ChromeCoordinatorAppInterfaceHelper private methods
 
+// Resets any prior browser and creates an isolated `SceneState` from a
+// one-time snapshot of the active scene (later transitions do not propagate).
+- (void)resetBrowserAndCreateSceneState {
+  // Clear the override and destroy `_browser` before replacing `_sceneState`.
+  chrome_test_util::SetMainBrowserOverride(nullptr);
+  _browser.reset();
+  SceneState* activeScene = chrome_test_util::GetForegroundActiveScene();
+  IsolatedCoordinatorSceneState* sceneState =
+      [[IsolatedCoordinatorSceneState alloc]
+          initWithBrowserProviderInterface:self];
+  sceneState.window = activeScene.window;
+  sceneState.scene = activeScene.scene;
+  sceneState.controller = activeScene.controller;
+  sceneState.profileState = activeScene.profileState;
+  sceneState.activationLevel = activeScene.activationLevel;
+  sceneState.multipleScenesAvailable = activeScene.multipleScenesAvailable;
+  sceneState.UIEnabled = activeScene.UIEnabled;
+  [sceneState addAgent:[[LayoutGuideSceneAgent alloc] init]];
+  _sceneState = sceneState;
+}
+
 // Inserts a webstate into the browser since many coordinators do not expect
 // an empty WebStateList.
 - (void)insertInitialWebstate {
@@ -207,6 +267,24 @@
   _browser->GetWebStateList()->InsertWebState(
       std::move(webState),
       WebStateList::InsertionParams::Automatic().Activate());
+}
+
+#pragma mark - BrowserProviderInterface
+
+- (Browser*)currentBrowser {
+  return _browser.get();
+}
+
+- (Browser*)mainBrowser {
+  return _browser.get();
+}
+
+- (Browser*)incognitoBrowser {
+  return nullptr;
+}
+
+- (BOOL)hasIncognitoBrowser {
+  return NO;
 }
 
 @end
@@ -392,6 +470,48 @@
 
   self.helper.coordinator = coordinator;
   [self.helper.coordinator start];
+}
+
++ (void)startPopupMenuCoordinator {
+  ChromeCoordinatorAppInterfaceHelper* helper = self.helper;
+  Browser* browser = helper.browser;
+  web::WebState* webState = browser->GetWebStateList()->GetActiveWebState();
+  CHECK(webState);
+  // `PopupMenuCoordinator` and its mediators expect these `WebState` helpers.
+  PrefService* prefs = browser->GetProfile()->GetPrefs();
+  language::IOSLanguageDetectionTabHelper::CreateForWebState(
+      webState, /*url_language_histogram=*/nullptr,
+      /*language_detection_model=*/nullptr, prefs);
+  OverlayRequestQueue::CreateForWebState(webState);
+
+  UIViewController* rootViewController = helper.rootViewController;
+  LayoutGuideCenter* layoutGuideCenter = LayoutGuideCenterForBrowser(browser);
+  if (![layoutGuideCenter referencedViewUnderName:kToolsMenuGuide]) {
+    // Create a dummy tools menu button at the top-trailing corner to anchor
+    // the iPad popover and provide a dismissal target outside popover bounds.
+    UIView* rootView = rootViewController.view;
+    constexpr CGFloat kButtonSize = 44.0;
+    constexpr CGFloat kButtonInset = 16.0;
+    UIView* dummyToolsMenuButton = [[UIView alloc] init];
+    dummyToolsMenuButton.translatesAutoresizingMaskIntoConstraints = NO;
+    dummyToolsMenuButton.accessibilityIdentifier =
+        kToolbarToolsMenuButtonIdentifier;
+    [rootView addSubview:dummyToolsMenuButton];
+    AddSameConstraintsToSidesWithInsets(
+        dummyToolsMenuButton, rootView.safeAreaLayoutGuide,
+        LayoutSides::kTop | LayoutSides::kTrailing,
+        NSDirectionalEdgeInsetsMake(kButtonInset, 0, 0, kButtonInset));
+    AddSquareConstraints(dummyToolsMenuButton, kButtonSize);
+    [rootView layoutIfNeeded];
+    [layoutGuideCenter referenceView:dummyToolsMenuButton
+                           underName:kToolsMenuGuide];
+  }
+
+  PopupMenuCoordinator* coordinator =
+      [[PopupMenuCoordinator alloc] initWithBrowser:browser];
+  coordinator.baseViewController = rootViewController;
+  helper.coordinator = coordinator;
+  [coordinator start];
 }
 
 + (void)startPrivacySafeBrowsingCoordinator {
