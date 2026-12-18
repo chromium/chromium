@@ -484,6 +484,7 @@
 <translation id="2434405374328098816"><ph name="USERNAME" />님의 <ph name="WEBSITE" /> 비밀번호는 이미 저장되어 있습니다.</translation>
 <translation id="2434918313224755415">왼쪽으로 스크롤하여 시크릿 모드에서 탐색할 수 있습니다.</translation>
 <translation id="2435457462613246316">비밀번호 표시</translation>
+<translation id="245307875355990880">할 일 재개</translation>
 <translation id="2458827363789845126">{count,plural, =1{방문 기록 항목 {count}개}other{방문 기록 항목 {count}개}}</translation>
 <translation id="2461070143328828326">비밀번호 설정</translation>
 <translation id="2462736546165239215">여기에서 모든 방문 기록을 확인할 수 있습니다.</translation>

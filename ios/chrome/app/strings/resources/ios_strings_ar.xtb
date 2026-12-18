@@ -484,6 +484,7 @@
 <translation id="2434405374328098816">سبق أن حفظت كلمة مرور لاسم المستخدم "<ph name="USERNAME" />" على <ph name="WEBSITE" />.</translation>
 <translation id="2434918313224755415">يمكنك الانتقال لليمين للتصفُّح في "وضع التصفّح المتخفي".</translation>
 <translation id="2435457462613246316">عرض كلمة المرور</translation>
+<translation id="245307875355990880">استئناف المَهمّة</translation>
 <translation id="2458827363789845126">{count,plural, =1{عنصر واحد ({count}) من السجلّ}zero{‫{count} عنصر من السجلّ}two{عنصران ({count}) من السجلّ}few{‫{count} عناصر من السجلّ}many{‫{count} عنصرًا من السجلّ}other{‫{count} عنصر من السجلّ}}</translation>
 <translation id="2461070143328828326">إعدادات كلمات المرور</translation>
 <translation id="2462736546165239215">يمكنك العثور على سجلّ التصفُّح كاملاً هنا.</translation>

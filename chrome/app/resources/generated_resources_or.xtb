@@ -417,7 +417,6 @@
 <translation id="1450484535522155181">ଅତିଥି ପ୍ରୋଫାଇଲ ଖୋଲନ୍ତୁ</translation>
 <translation id="1450831951450934841">Gemini Enterprise ସ୍ୱତଃ ବ୍ରାଉଜ ବିଷୟରେ ଅଧିକ ଜାଣନ୍ତୁ</translation>
 <translation id="1451375123200651445">ୱେବ୍‍ପୃଷ୍ଠା, ଗୋଟିଏ ଫାଇଲ୍</translation>
-<translation id="1451820830020478570">Chrome ସର୍ଟକଟ</translation>
 <translation id="1452651021404174820">ଏକ ଡିଭାଇସ ବାଛନ୍ତୁ</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
     ଡିବଗ୍ ଲଗ୍<ph name="END_LINK" /> ପଠାନ୍ତୁ (ସୁପାରିଶ କରାଯାଇଛି)</translation>
@@ -1313,6 +1312,7 @@
 <translation id="2435670725585845785">ଟାବ ସର୍ଚ୍ଚକୁ ପିନ କରନ୍ତୁ</translation>
 <translation id="2436385001956947090">&amp;ଲିଙ୍କ କପି କରନ୍ତୁ</translation>
 <translation id="2437561292559037753">ଡାଟା ସେୟାରିଂ</translation>
+<translation id="243878895369688216">ଗତକାଲି ଖୋଲାଯାଇଛି</translation>
 <translation id="2438853563451647815">ପ୍ରିଣ୍ଟର ସହ କନେକ୍ଟ କରାଯାଇନାହିଁ</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> ଲୋଡ ହେଉଛି</translation>
 <translation id="2440604414813129000">ଉ&amp;ତ୍ସ ଦର୍ଶନ୍ କରନ୍ତୁ</translation>
@@ -2600,6 +2600,7 @@
 <translation id="3763549179847864476">ଗୋପନୀୟତା ଗାଇଡ ପଛକୁ ଫେରନ୍ତୁ ବଟନ</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{ଏକ USB ଡିଭାଇସ୍ ସହିତ ଯୋଗାଯୋଗ କରନ୍ତୁ}other{#ଟି USB ଡିଭାଇସ୍ ସହିତ ଯୋଗାଯୋଗ କରନ୍ତୁ}}</translation>
 <translation id="3765055238058255342">ଏହି ପ୍ରକାରର କାର୍ଡ</translation>
+<translation id="3765841986579723851">ଆଜି ଏଡିଟ କରାଯାଇଛି</translation>
 <translation id="3767835232661747729">ବର୍ତ୍ତମାନ ପାଇଁ, ଆପଣ କେବଳ ପରିବାର ସଦସ୍ୟଙ୍କ ସହିତ ପାସୱାର୍ଡ ସେୟାର କରିପାରିବେ। ଆପଣଙ୍କ ଗୋଷ୍ଠୀରେ ଯୋଗ ଦେବା ପାଇଁ <ph name="BEGIN_LINK" />ପରିବାରର ସଦସ୍ୟମାନଙ୍କୁ ନିମନ୍ତ୍ରଣ କରନ୍ତୁ<ph name="END_LINK" /> ଏବଂ ସମଗ୍ର Googleରେ ଆପଣଙ୍କ ପ୍ରଡକ୍ଟ ଓ ସଦସ୍ୟତାଗୁଡ଼ିକରୁ ଅଧିକ ଲାଭ ପାଆନ୍ତୁ।</translation>
 <translation id="377050016711188788">ଆଇସ୍‌କ୍ରିମ୍</translation>
 <translation id="3771290962915251154">ବାପାମା ନିୟନ୍ତ୍ରଣଗୁଡ଼ିକ ଚାଲୁ ଥିବା ଯୋଗୁଁ ଏହି ସେଟିଂସକୁ ଅକ୍ଷମ କରାଯାଇଛି</translation>
@@ -2729,6 +2730,7 @@
 <translation id="3875815154304214043">ଏକ ନୂଆ ବ୍ରାଉଜର୍ ଟାବରେ ଖୋଲିବା ପାଇଁ <ph name="APP_NAME" />କୁ ସେଟ୍ କରାଯାଇଛି, ସମର୍ଥିତ ଲିଙ୍କଗୁଡ଼ିକ ମଧ୍ୟ ବ୍ରାଉଜରରେ ଖୋଲିବ। <ph name="BEGIN_LINK_LEARN_MORE" />ଅଧିକ ଜାଣନ୍ତୁ<ph name="END_LINK_LEARN_MORE" /></translation>
 <translation id="3877209288227498506">ଟାବ ହୋଭର ପ୍ରିଭ୍ୟୁ କାର୍ଡରେ ମେମୋରୀର ବ୍ୟବହାର ଏବଂ ଇମେଜଗୁଡ଼ିକ ଦେଖାଇବାକୁ ବାଛନ୍ତୁ</translation>
 <translation id="3880513902716032002">ଆପଣ ଭିଜିଟ କରୁଥିବା କିଛି ପୃଷ୍ଠାକୁ ପ୍ରିଲୋଡ କରାଯାଇଛି</translation>
+<translation id="3886872229787704059">ଆଜି ଖୋଲାଯାଇଛି</translation>
 <translation id="3893268973182382220">ବର୍ତ୍ତମାନ ଏହି ପେନେଲ ଲୋଡ କରାଯାଇପାରିବ ନାହିଁ</translation>
 <translation id="3893536212201235195">ଆପଣଙ୍କର ଆକ୍ସେସିବିଲିଟୀ ସେଟିଂସ୍ ପଢ଼ନ୍ତୁ ଏବଂ ପରିବର୍ତ୍ତନ କରନ୍ତୁ</translation>
 <translation id="3893858854379998374">ଆପଣଙ୍କ ଆକାଉଣ୍ଟରେ ବୁକମାର୍କଗୁଡ଼ିକୁ ସେଭ କରିବା ପାଇଁ ଆପଣଙ୍କର ଅବ୍ୟବହୃତ ବୁକମାର୍କଗୁଡ଼ିକୁ ଡିଲିଟ କରନ୍ତୁ</translation>
@@ -5684,7 +5686,6 @@
 <translation id="7160835047878907171">ସ୍ପ୍ଲିଟ ଭ୍ୟୁକୁ ବ୍ୟବସ୍ଥିତ କରନ୍ତୁ - ବଟମ ଭ୍ୟୁ ସକ୍ରିୟ ଅଛି</translation>
 <translation id="716210145227921528">ଡିଲିଟ କରାଯାଇଥିବା ପାସକୀ</translation>
 <translation id="7165263843655074092">ଏହି ଡିଭାଇସରେ ଆପଣ ଷ୍ଟାଣ୍ଡାର୍ଡ ସୁରକ୍ଷା ପାଉଛନ୍ତି</translation>
-<translation id="7166017546802325772">ଏହି ଗ୍ରୁପ ପାଇଁ କୌଣସି ଅପଡେଟ ନାହିଁ</translation>
 <translation id="7167486101654761064">&amp;ସର୍ବଦା ଏହି ପ୍ରକାରର ଫାଇଲଗୁଡିକୁ ଖୋଲନ୍ତୁ</translation>
 <translation id="7167492035723448423"><ph name="USER_EMAIL" />କୁ ପୁଣି ପରିବର୍ତ୍ତନ କରନ୍ତୁ</translation>
 <translation id="7168109975831002660">ସର୍ବନିମ୍ନ ଫଣ୍ଟ ଆକାର</translation>
@@ -5783,6 +5784,7 @@
 <translation id="725758059478686223">ପ୍ରିଣ୍ଟିଂ ସେବା</translation>
 <translation id="7257666756905341374">ଆପଣ କପି ଏବଂ ପେଷ୍ଟ କରୁଥିବା ଡାଟା ପଢ଼ନ୍ତୁ</translation>
 <translation id="7258192266780953209">ରୂପାନ୍ତରଣଗୁଡ଼ିକ</translation>
+<translation id="7258828758145722155">ଗତକାଲି ଏଡିଟ କରାଯାଇଛି</translation>
 <translation id="7262162806583378242">AI ବ୍ୟବହାର କରି କିଣିବା, ଅନୁବାଦ କରିବା ଏବଂ ସର୍ଚ୍ଚ କରିବାକୁ ଆପଣ ବ୍ରାଉଜ କରିବା ସମୟରେ ଆପଣଙ୍କ ସ୍କ୍ରିନରେ ଥିବା ଯେ କୌଣସି ଜିନିଷକୁ ଚୟନ କରନ୍ତୁ</translation>
 <translation id="7262564444061174264">ନାଭିଗେସନ ସର୍ଟକଟ ବିଷୟରେ ଅଧିକ ଜାଣନ୍ତୁ</translation>
 <translation id="7264695323040866038">ସମର୍ଥିତ ୱେବ ଲିଙ୍କଗୁଡ଼ିକୁ ଖୋଲିବା ପାଇଁ ସର୍ବଦା <ph name="APP" /> ଆପ ବ୍ୟବହାର କରିବେ?</translation>
@@ -5981,7 +5983,6 @@
 <translation id="7461924472993315131">ପିନ୍‍</translation>
 <translation id="7462644385455960321">ଟାବକୁ ହରିଜୋଣ୍ଟାଲ ଭାବେ ଦେଖାଇବା ପାଇଁ ପୂର୍ଣ୍ଣ ସ୍କ୍ରିନରୁ ବାହାରି ଯାଆନ୍ତୁ</translation>
 <translation id="7463985990119325874">ଏହି ଫିଚରଗୁଡ଼ିକ ଦ୍ୱାରା ସଂଗ୍ରହ କରାଯାଇଥିବା ଡାଟାକୁ କିପରି ପରିଚାଳନା କରାଯାଇପାରେ, ତାହା ଆପଣଙ୍କ ସଂସ୍ଥା ନିୟନ୍ତ୍ରଣ କରେ।</translation>
-<translation id="7464645554245611385">ଏହି ଟାବରେ ଗତ ଅପଡେଟ</translation>
 <translation id="7465778193084373987">Netscape ସାର୍ଟିଫିକେଟ୍ ପ୍ରତ୍ୟାହାର URL</translation>
 <translation id="7466431077154602932">କମ୍ପାକ୍ଟ ଭ୍ୟୁ</translation>
 <translation id="7467547999067230412">ଟାବ, ଫାଇଲଗୁଡ଼ିକ କିମ୍ବା ଏକ AI ଟୁଲ ମାଧ୍ୟମରେ ଆପଣଙ୍କ ସର୍ଚ୍ଚକୁ ଉନ୍ନତ କରନ୍ତୁ</translation>
@@ -6437,7 +6438,6 @@
 <translation id="7980066177668669492">Base64-encoded ASCII, ଏକାଧିକ ସାର୍ଟିଫିକେଟ</translation>
 <translation id="7981410461060625406"><ph name="APP_NAME" /> ପାଇଁ ସେଭ କରାଯାଇଥିବା ଏକ ପାସକୀ ବ୍ୟବହାର କରନ୍ତୁ</translation>
 <translation id="7981445433812028278">ଆପଣଙ୍କ ଇମେଲକୁ ଯାଞ୍ଚ କରାଯାଇପାରିଲା ନାହିଁ</translation>
-<translation id="7982578888426609524">ଏହି ଗୋଷ୍ଠୀରେ ନବୀନତମ ଅପଡେଟ</translation>
 <translation id="7982789257301363584">ନେଟୱାର୍କ</translation>
 <translation id="7986295104073916105">ସେଭ୍ ଥିବା ପାସ୍‌ୱର୍ଡ ସେଟିଂସ୍‌କୁ ପଢ଼ନ୍ତୁ ଓ ବଦଳାନ୍ତୁ</translation>
 <translation id="798779949890829624">ଏହି ସେଟିଂ ଆପଣଙ୍କ ଆଡମିନିଷ୍ଟ୍ରେଟରଙ୍କ ଦ୍ୱାରା ପରିଚାଳିତ ହୁଏ</translation>
@@ -6757,7 +6757,6 @@
 <translation id="8315018673856831477">ମେମୋରୀ ସେଭର ବିକଳ୍ପଗୁଡ଼ିକ</translation>
 <translation id="8317291727028594010">ଏହି ଡିଭାଇସରେ ଅନ୍ୟ ଆପ୍ସ ଏବଂ ସର୍ଭିସକୁ ଆକ୍ସେସ କରିବାକୁ ଅନୁମତି ଦିଆଯାଇନାହିଁ</translation>
 <translation id="8317965619823678157">ପାସୱାର୍ଡଗୁଡ଼ିକୁ କପି କରନ୍ତୁ</translation>
-<translation id="8320212361750431956">ବର୍ତ୍ତମାନର କାର୍ଯ୍ୟକଳାପ</translation>
 <translation id="8322000044173139239">ଏହି ଡିଭାଇସରେ ଆପଣଙ୍କର ପାସକୀ’ଗୁଡ଼ିକ ପାଇବାକୁ ଏହା ଆପଣ ବୋଲି ଯାଞ୍ଚ କରନ୍ତୁ</translation>
 <translation id="8322814362483282060">ଏହି ପୃଷ୍ଠାକୁ ଆପଣଙ୍କ ମାଇକ୍ରୋଫୋନ୍ ଆକ୍ସେସ୍ କରିବାରୁ ବ୍ଲକ୍ କରାଯାଇଛି।</translation>
 <translation id="8323167517179506834">URL ଟାଇପ୍ କରନ୍ତୁ</translation>

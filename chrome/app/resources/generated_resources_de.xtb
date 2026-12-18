@@ -417,7 +417,6 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="1450484535522155181">Gastprofil öffnen</translation>
 <translation id="1450831951450934841">Weitere Informationen zum automatischen Browsen in Gemini Enterprise</translation>
 <translation id="1451375123200651445">Webseite, Einzeldatei</translation>
-<translation id="1451820830020478570">Tastenkombinationen für Chrome</translation>
 <translation id="1452651021404174820">Gerät auswählen</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />Fehlerbehebungsprotokolle<ph name="END_LINK" /> senden (empfohlen)</translation>
 <translation id="1454223536435069390">Screenshot &amp;erstellen</translation>
@@ -1311,6 +1310,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="2435670725585845785">Tab-Suche anpinnen</translation>
 <translation id="2436385001956947090">&amp;Link kopieren</translation>
 <translation id="2437561292559037753">Weitergabe von Daten</translation>
+<translation id="243878895369688216">Gestern geöffnet</translation>
 <translation id="2438853563451647815">Nicht mit dem Drucker verbunden</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> wird geladen</translation>
 <translation id="2440604414813129000">Quelltext an&amp;zeigen</translation>
@@ -2596,6 +2596,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="3763549179847864476">Button „Zurück“ im Datenschutz-Leitfaden</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{Kommunikation mit einem USB-Gerät}other{Kommunikation mit # USB-Geräten}}</translation>
 <translation id="3765055238058255342">diesen Kartentyp</translation>
+<translation id="3765841986579723851">Heute bearbeitet</translation>
 <translation id="3767835232661747729">Derzeit kannst du Passwörter nur mit Familienmitgliedern teilen. <ph name="BEGIN_LINK" />Lade Familienmitglieder in deine Gruppe ein<ph name="END_LINK" />, damit ihr eure Google-Produkte und ‑Abos gemeinsam nutzen könnt.</translation>
 <translation id="377050016711188788">Eiscreme</translation>
 <translation id="3771290962915251154">Diese Einstellung ist deaktiviert, weil die Jugendschutzeinstellungen aktiviert sind</translation>
@@ -2725,6 +2726,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="3875815154304214043"><ph name="APP_NAME" /> wird in einem neuen Browsertab geöffnet. Unterstützte Links werden ebenfalls im Browser geöffnet. <ph name="BEGIN_LINK_LEARN_MORE" />Weitere Informationen<ph name="END_LINK_LEARN_MORE" /></translation>
 <translation id="3877209288227498506">Du kannst auf der Vorschaukarte, die beim Bewegen des Mauszeigers auf einen Tab erscheint, die Arbeitsspeichernutzung und Bilder anzeigen lassen</translation>
 <translation id="3880513902716032002">Einige der besuchten Seiten werden vorab geladen</translation>
+<translation id="3886872229787704059">Heute geöffnet</translation>
 <translation id="3893268973182382220">Fehler beim Abrufen des Bereichs</translation>
 <translation id="3893536212201235195">Einstellungen für Bedienungshilfen lesen und ändern</translation>
 <translation id="3893858854379998374">Wenn du neue Lesezeichen in deinem Konto speichern möchtest, lösche deine nicht verwendeten Lesezeichen</translation>
@@ -5681,7 +5683,6 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7160835047878907171">Geteilte Ansicht anordnen – untere Ansicht aktiv</translation>
 <translation id="716210145227921528">Passkey gelöscht</translation>
 <translation id="7165263843655074092">Dieses Gerät wird durch die standardmäßigen Sicherheitsfunktionen geschützt</translation>
-<translation id="7166017546802325772">Keine Änderungen an dieser Gruppe</translation>
 <translation id="7167486101654761064">Dateien dieses Typs &amp;immer öffnen</translation>
 <translation id="7167492035723448423">Wieder zu <ph name="USER_EMAIL" /> wechseln</translation>
 <translation id="7168109975831002660">Mindestgröße</translation>
@@ -5780,6 +5781,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="725758059478686223">Druckdienst</translation>
 <translation id="7257666756905341374">Daten lesen, die du kopierst und einfügst</translation>
 <translation id="7258192266780953209">Transformationen</translation>
+<translation id="7258828758145722155">Gestern bearbeitet</translation>
 <translation id="7262162806583378242">Du kannst beim Surfen alle Inhalte auf dem Bildschirm auswählen, um mit KI einzukaufen, zu übersetzen und zu suchen</translation>
 <translation id="7262564444061174264">Weitere Informationen zur Tastenkombination</translation>
 <translation id="7264695323040866038">Immer die <ph name="APP" /> App verwenden, um unterstützte Weblinks zu öffnen?</translation>
@@ -5978,7 +5980,6 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7461924472993315131">Anpinnen</translation>
 <translation id="7462644385455960321">Vollbildmodus beenden, um Tabs horizontal anzuzeigen</translation>
 <translation id="7463985990119325874">Deine Organisation legt fest, wie die von diesen Funktionen erhobenen Daten verwendet werden dürfen.</translation>
-<translation id="7464645554245611385">Letzte Aktualisierung dieses Tabs</translation>
 <translation id="7465778193084373987">URL zum Zurückrufen von Netscape-Zertifikaten</translation>
 <translation id="7466431077154602932">Kompaktansicht</translation>
 <translation id="7467547999067230412">Suche mit Tabs, Dateien oder einem KI-Tool optimieren</translation>
@@ -6412,7 +6413,6 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7955672267519272700">„<ph name="TAB_TITLE" />“ schließen</translation>
 <translation id="7956918070009672177">Auf deinem Gerät sind keine Stimmen für <ph name="LANGUAGE" /> vorhanden. Stell eine Internetverbindung her und versuch es noch einmal.</translation>
 <translation id="7957074856830851026">Geräteinformationen wie Seriennummer oder Asset-ID abrufen</translation>
-<translation id="7957681074232350541">Tastenkombinationen bearbeiten</translation>
 <translation id="7958157896921135832">Schrift vergrößern</translation>
 <translation id="7961015016161918242">Nie</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 Passwort}other{{COUNT} Passwörter}}</translation>
@@ -6435,7 +6435,6 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7980066177668669492">Base64-verschlüsselter ASCII-Code, mehrere Zertifikate</translation>
 <translation id="7981410461060625406">Gespeicherten Passkey für <ph name="APP_NAME" /> verwenden</translation>
 <translation id="7981445433812028278">E-Mail-Adresse konnte nicht bestätigt werden</translation>
-<translation id="7982578888426609524">Letzte Aktualisierungen dieser Gruppe</translation>
 <translation id="7982789257301363584">Netzwerk</translation>
 <translation id="7986295104073916105">Einstellungen für gespeicherte Passwörter aufrufen und ändern</translation>
 <translation id="798779949890829624">Diese Einstellung wird von deinem Administrator verwaltet</translation>
@@ -6756,7 +6755,6 @@ Speichere deine Schlüsseldatei an einem sicheren Ort. Du benötigst die Datei, 
 <translation id="8315018673856831477">Optionen des Arbeitsspeicher-Sparmodus</translation>
 <translation id="8317291727028594010">Darf nicht auf andere Apps und Dienste auf diesem Gerät zugreifen</translation>
 <translation id="8317965619823678157">Passwörter kopieren</translation>
-<translation id="8320212361750431956">Letzte Aktivität</translation>
 <translation id="8322000044173139239">Bestätige deine Identität, um deine Passkeys auf diesem Gerät verwenden zu können</translation>
 <translation id="8322814362483282060">Diese Seite darf nicht auf dein Mikrofon zugreifen.</translation>
 <translation id="8323167517179506834">URL eingeben</translation>

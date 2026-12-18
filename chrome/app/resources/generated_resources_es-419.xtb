@@ -344,6 +344,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1343920184519992513">Continuar la sesión desde donde la dejaste y abrir un conjunto específico de páginas</translation>
 <translation id="1344216785734288669">Contraseñas de Apple</translation>
 <translation id="1346748346194534595">Derecha</translation>
+<translation id="1348450173527248695">Para volver a usar Gemini en Chrome, haz clic aquí</translation>
 <translation id="1352834119074414157">Es posible que este paquete esté roto o comprometido. Cierra esta ventana y vuelve a descargarla.</translation>
 <translation id="1354045473509304750">Seguir permitiendo que <ph name="HOST" /> use y mueva la cámara</translation>
 <translation id="1354148503392558902">Cambiando la contraseña…</translation>
@@ -417,7 +418,6 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1450484535522155181">Abrir el perfil de invitado</translation>
 <translation id="1450831951450934841">Más información sobre la navegación automática de Gemini Enterprise</translation>
 <translation id="1451375123200651445">Página web (un único archivo)</translation>
-<translation id="1451820830020478570">Accesos directos de Chrome</translation>
 <translation id="1452651021404174820">Elige un dispositivo</translation>
 <translation id="1453561711872398978">Enviar <ph name="BEGIN_LINK" />registros de depuración<ph name="END_LINK" /> (recomendado)</translation>
 <translation id="1454223536435069390">Tomar captura de pantalla</translation>
@@ -892,6 +892,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1949980990364952348">Nombre de la app</translation>
 <translation id="1950875465199125152">Para volver a mover las pestañas al costado, haz clic con el botón derecho en la barra de pestañas y selecciona “Mostrar las pestañas verticalmente”</translation>
 <translation id="1951823516285577843">Buscar una alternativa</translation>
+<translation id="1953584308438464864">Ventanas abiertas</translation>
 <translation id="1953626242273481999">¿Deseas permitir la depuración remota?</translation>
 <translation id="1953796913175502363">Configura tu perfil de trabajo</translation>
 <translation id="1954597385941141174">Permitir que los sitios soliciten permiso para conectarse con dispositivos USB</translation>
@@ -1311,6 +1312,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2435670725585845785">Fijar la búsqueda de pestañas</translation>
 <translation id="2436385001956947090">Copiar &amp;vínculo</translation>
 <translation id="2437561292559037753">Uso compartido de datos</translation>
+<translation id="243878895369688216">Se abrió ayer</translation>
 <translation id="2438853563451647815">No se conectó a la impresora</translation>
 <translation id="2439626940657133600">Cargando <ph name="WINDOW_TITLE" /></translation>
 <translation id="2440604414813129000">Ver códig&amp;o fuente</translation>
@@ -1539,6 +1541,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2671451824761031126">Tus marcadores y opciones de configuración están listos</translation>
 <translation id="267276224968585180">Chrome está cargando marcas desde un archivo de línea de comandos. Es posible que se vean afectadas la estabilidad y la seguridad.</translation>
 <translation id="2673135533890720193">Leer el historial de navegación</translation>
+<translation id="2673647146397140906">Para volver a usar Gemini en Chrome, selecciona el botón de Gemini en la parte superior de la ventana o presiona <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Pausar efectos</translation>
 <translation id="2675160405921703214">Conoce Gemini en Chrome</translation>
 <translation id="2676084251379299915">La política empresarial inhabilitó esta extensión porque ya no está disponible en Chrome Web Store.</translation>
@@ -2218,6 +2221,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3389326266972418853">Más información sobre el cambio automatizado de contraseña</translation>
 <translation id="3390442085511866400">Guar&amp;dar fotograma como…</translation>
 <translation id="3390530051434634135">Nota: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Vuelve a abrir Gemini en Chrome en cualquier momento con el botón de Gemini en la parte superior de la ventana</translation>
 <translation id="3393554941209044235">Análisis de documentos de Chrome</translation>
 <translation id="3394072120086516913">La PC está conectada por cable y el dispositivo de transmisión está conectado a Wi-Fi</translation>
 <translation id="3394850431319394743">Puede usar identificadores para reproducir contenido protegido.</translation>
@@ -2598,6 +2602,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3763549179847864476">Botón Atrás de la Guía de privacidad</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{Comunicarse con un dispositivo USB}other{Comunicarse con # dispositivos USB}}</translation>
 <translation id="3765055238058255342">este tipo de tarjeta</translation>
+<translation id="3765841986579723851">Se editó hoy</translation>
 <translation id="3767835232661747729">Por el momento, solo puedes compartir contraseñas con miembros de la familia. <ph name="BEGIN_LINK" />Invita a miembros de la familia<ph name="END_LINK" /> a unirse a tu grupo y aprovecha al máximo tus productos y suscripciones en Google.</translation>
 <translation id="377050016711188788">Helado</translation>
 <translation id="3771290962915251154">Se inhabilitó esta configuración porque los controles parentales están activados</translation>
@@ -2727,6 +2732,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3875815154304214043">La app de <ph name="APP_NAME" /> está configurada para abrirse en una nueva pestaña del navegador. Los vínculos compatibles también se abrirán en el navegador. <ph name="BEGIN_LINK_LEARN_MORE" />Más información<ph name="END_LINK_LEARN_MORE" /></translation>
 <translation id="3877209288227498506">Elegir mostrar el uso de memoria y las imágenes en la tarjeta de vista previa al colocar el cursor sobre una pestaña</translation>
 <translation id="3880513902716032002">Se precargan algunas de las páginas que visitas</translation>
+<translation id="3886872229787704059">Se abrió hoy</translation>
 <translation id="3893268973182382220">No se puede cargar este panel ahora mismo</translation>
 <translation id="3893536212201235195">Leer y cambiar la configuración de accesibilidad</translation>
 <translation id="3893858854379998374">Para guardar favoritos en tu cuenta, borra los que no uses</translation>
@@ -5516,6 +5522,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="6970861306198150268">Asegúrate de guardar la contraseña actual para este sitio</translation>
 <translation id="6971184043765343932">La imagen que subiste</translation>
 <translation id="6971570759801670426">Editar <ph name="CREDENTIAL_TYPE" /> para el nombre de usuario: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">No se puede mover una pestaña entre ventanas con diferentes perfiles o modos.</translation>
 <translation id="697312151395002334">Puede enviar ventanas emergentes y usar redireccionamientos</translation>
 <translation id="69739764870135975">Si Google también es tu motor de búsqueda predeterminado, verás mejores sugerencias, relacionadas con el contexto</translation>
 <translation id="6975703659587052829">actualización de seguridad importante</translation>
@@ -5532,6 +5539,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="698428203349952091">Agregar el sitio a la lista de entidades no permitidas</translation>
 <translation id="6985235333261347343">Agente de recuperación de claves de Microsoft</translation>
 <translation id="698524779381350301">Permite el acceso automáticamente en los siguientes sitios</translation>
+<translation id="6985734337846842170">No se puede mover la pestaña.</translation>
 <translation id="6986887242592019603">Contrae la barra de pestañas para obtener más espacio</translation>
 <translation id="6988403677482707277">Se movió la pestaña al inicio de la barra de pestañas</translation>
 <translation id="6988572888918530647">Administrar tu Cuenta de Google</translation>
@@ -5691,7 +5699,6 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7160835047878907171">Organizar la vista dividida: vista inferior activa</translation>
 <translation id="716210145227921528">Se borró la llave de acceso</translation>
 <translation id="7165263843655074092">Recibes protección de seguridad estándar en este dispositivo</translation>
-<translation id="7166017546802325772">No hay actualizaciones en este grupo</translation>
 <translation id="7167486101654761064">&amp;Abrir siempre archivos de este tipo</translation>
 <translation id="7167492035723448423">Volver a <ph name="USER_EMAIL" /></translation>
 <translation id="7168109975831002660">Tamaño de fuente mínimo</translation>
@@ -5790,6 +5797,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="725758059478686223">Servicio de impresión</translation>
 <translation id="7257666756905341374">Leer los datos que copias y pegas</translation>
 <translation id="7258192266780953209">Transformaciones</translation>
+<translation id="7258828758145722155">Se editó ayer</translation>
 <translation id="7262162806583378242">Selecciona cualquier elemento de la pantalla mientras navegas para comprar, traducir y buscar con IA</translation>
 <translation id="7262564444061174264">Más información sobre el acceso directo a la navegación</translation>
 <translation id="7264695323040866038">¿Deseas usar siempre la app de <ph name="APP" /> para abrir vínculos web compatibles?</translation>
@@ -5822,6 +5830,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - Se solicitó un permiso; para responder, presiona F6</translation>
 <translation id="7290005709287747471">Desactivar</translation>
 <translation id="7290139233643258082">Aplicar tema</translation>
+<translation id="7290439797519280788">Vuelve a abrir Gemini en Chrome en cualquier momento</translation>
 <translation id="7292067737327289208">Tu organización <ph name="BEGIN_LINK" />administra el navegador<ph name="END_LINK" /> y <ph name="PROFILE_DOMAIN" /> <ph name="BEGIN_LINK" />administra tu perfil<ph name="END_LINK" /></translation>
 <translation id="7293774463163321848">El historial de búsqueda, el historial de Gemini y las contraseñas se pueden borrar en su configuración de administración</translation>
 <translation id="7296503797589217366">Seleccionar la carpeta <ph name="FOLDER_TITLE" /></translation>
@@ -5988,7 +5997,6 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7461924472993315131">Fijar</translation>
 <translation id="7462644385455960321">Sal de la pantalla completa para mostrar las pestañas horizontalmente</translation>
 <translation id="7463985990119325874">Tu organización administra cómo se pueden usar los datos recopilados por estas funciones.</translation>
-<translation id="7464645554245611385">Última actualización de esta pestaña</translation>
 <translation id="7465778193084373987">URL de revocación del certificado de Netscape</translation>
 <translation id="7466431077154602932">Vista compacta</translation>
 <translation id="7467547999067230412">Mejora tu búsqueda con pestañas, archivos o una herramienta de IA</translation>
@@ -6098,6 +6106,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7586498138629385861">Chrome se seguirá ejecutando mientras haya aplicaciones de Chrome abiertas.</translation>
 <translation id="7587297195142686341">Gemini puede acceder por ti</translation>
 <translation id="7589448773774086276">Nueva vista dividida con la pestaña actual</translation>
+<translation id="7590653189062281777">Para volver a usar Gemini en Chrome, haz clic aquí o presiona <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">No hay widgets</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (código de error <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Abrir desde la barra de menú de Mac</translation>
@@ -6167,6 +6176,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7664442418269614729">Usa esta tarjeta en tu iPhone</translation>
 <translation id="7665445336029073980">Historial de descargas completo</translation>
 <translation id="766635563210446220">No se pudieron importar las contraseñas. Revisa <ph name="FILENAME" /> y asegúrate de que tenga el formato correcto. <ph name="BEGIN_LINK" />Más información<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Para volver a usar Gemini en Chrome, selecciona el botón de Gemini en la parte superior de la ventana</translation>
 <translation id="7668423670802040666">En el Administrador de contraseñas de Google de <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{El PIN es incorrecto. Te queda un intento.}other{El PIN es incorrecto. Te quedan # intentos.}}</translation>
 <translation id="7671130400130574146">Usar la barra de título y los bordes del sistema</translation>
@@ -6422,7 +6432,6 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7955672267519272700">Cerrar <ph name="TAB_TITLE" /></translation>
 <translation id="7956918070009672177">No hay voces en <ph name="LANGUAGE" /> en tu dispositivo. Conéctate a Internet y vuelve a intentarlo.</translation>
 <translation id="7957074856830851026">Ver información del dispositivo, como el número de serie o la ID del activo</translation>
-<translation id="7957681074232350541">Editar accesos directos</translation>
 <translation id="7958157896921135832">Aumentar el tamaño de la fuente</translation>
 <translation id="7961015016161918242">Nunca</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 contraseña}other{{COUNT} contraseñas}}</translation>
@@ -6445,7 +6454,6 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7980066177668669492">Varios certificados ASCII con codificación Base64</translation>
 <translation id="7981410461060625406">Usa una llave de acceso guardada para <ph name="APP_NAME" /></translation>
 <translation id="7981445433812028278">No se pudo verificar tu correo electrónico</translation>
-<translation id="7982578888426609524">Novedades más recientes de este grupo</translation>
 <translation id="7982789257301363584">Red</translation>
 <translation id="7986295104073916105">Leer y cambiar la configuración guardada de la contraseña</translation>
 <translation id="798779949890829624">El administrador controla este parámetro de configuración.</translation>
@@ -6766,7 +6774,6 @@ Mantén el archivo de clave en un lugar seguro. Debes crear las nuevas versiones
 <translation id="8315018673856831477">Opciones de Ahorro de memoria</translation>
 <translation id="8317291727028594010">No pueden acceder a otros servicios y apps en este dispositivo</translation>
 <translation id="8317965619823678157">copiar contraseñas</translation>
-<translation id="8320212361750431956">Actividad reciente</translation>
 <translation id="8322000044173139239">Verifica tu identidad para obtener tus llaves de acceso en este dispositivo</translation>
 <translation id="8322814362483282060">Esta página no tiene permiso para acceder al micrófono.</translation>
 <translation id="8323167517179506834">Ingresar URL</translation>

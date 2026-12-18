@@ -417,7 +417,6 @@
 <translation id="1450484535522155181">मेहमान प्रोफ़ाइल खोलें</translation>
 <translation id="1450831951450934841">Gemini Enterprise की 'ऑटो ब्राउज़' सुविधा के बारे में ज़्यादा जानें</translation>
 <translation id="1451375123200651445">वेबपेज, एकल फ़ाइल</translation>
-<translation id="1451820830020478570">Chrome के शॉर्टकट</translation>
 <translation id="1452651021404174820">डिवाइस चुनें</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
     डीबग लॉग<ph name="END_LINK" /> भेजें (सुझाया गया)</translation>
@@ -1324,6 +1323,7 @@
 <translation id="2435670725585845785">टैब सर्च को पिन करें</translation>
 <translation id="2436385001956947090">&amp;लिंक कॉपी करें</translation>
 <translation id="2437561292559037753">डेटा शेयर करने के लिए</translation>
+<translation id="243878895369688216">इसे कल खोला गया था</translation>
 <translation id="2438853563451647815">प्रिंटर से कनेक्ट नहीं है</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> लोड हो रहा है</translation>
 <translation id="2440604414813129000">स्रोत देखें</translation>
@@ -2611,6 +2611,7 @@
 <translation id="3763549179847864476">निजता गाइड वाले पेज से, सेटिंग पर ले जाने वाला बटन</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{किसी USB डिवाइस से संचार करें}one{# USB डिवाइस से संचार करें}other{# USB डिवाइस से संचार करें}}</translation>
 <translation id="3765055238058255342">इस तरह का कार्ड</translation>
+<translation id="3765841986579723851">इसमें, आज बदलाव किया गया था</translation>
 <translation id="3767835232661747729">फ़िलहाल, सिर्फ़ फ़ैमिली ग्रुप के सदस्यों के साथ पासवर्ड शेयर किए जा सकते हैं. अपने ग्रुप में शामिल करने के लिए, <ph name="BEGIN_LINK" />फ़ैमिली ग्रुप के सदस्यों को न्योता भेजें<ph name="END_LINK" />. इससे आपको Google के सभी प्लैटफ़ॉर्म पर ली गई सदस्यताओं और प्रॉडक्ट का ज़्यादा से ज़्यादा फ़ायदा मिलेगा.</translation>
 <translation id="377050016711188788">आइसक्रीम</translation>
 <translation id="3771290962915251154">यह सेटिंग बंद है, क्योंकि 'माता-पिता के नियंत्रण में' सुविधा चालू है</translation>
@@ -2740,6 +2741,7 @@
 <translation id="3875815154304214043"><ph name="APP_NAME" /> नए ब्राउज़र टैब में खोले जाने के लिए तैयार है. साथ में काम करने वाले लिंक भी ब्राउज़र में खुलेंगे. <ph name="BEGIN_LINK_LEARN_MORE" />ज़्यादा जानें<ph name="END_LINK_LEARN_MORE" /></translation>
 <translation id="3877209288227498506">टैब पर कर्सर घुमाने पर झलक दिखाने वाले कार्ड में मेमोरी का इस्तेमाल और इमेज दिखाने का विकल्प चुनें</translation>
 <translation id="3880513902716032002">आपके विज़िट किए गए पेजों में से, कुछ पेज पहले से ही लोड होते हैं</translation>
+<translation id="3886872229787704059">इसे आज खोला गया था</translation>
 <translation id="3893268973182382220">यह पैनल अभी लोड नहीं किया जा सकता</translation>
 <translation id="3893536212201235195">अपनी सुलभता सेटिंग पढ़ें और उसमें बदलाव करें</translation>
 <translation id="3893858854379998374">अपने खाते में बुकमार्क सेव करने के लिए, इस्तेमाल न किए जा रहे बुकमार्क मिटाएं</translation>
@@ -5700,7 +5702,6 @@
 <translation id="7160835047878907171">स्प्लिट व्यू को व्यवस्थित करें - बॉटम व्यू चालू है</translation>
 <translation id="716210145227921528">पासकी मिटाई गई</translation>
 <translation id="7165263843655074092">आपको इस डिवाइस पर मानक सुरक्षा दी जा रही है</translation>
-<translation id="7166017546802325772">इस ग्रुप के लिए कोई अपडेट उपलब्ध नहीं है</translation>
 <translation id="7167486101654761064">इस प्रकार की फ़ाइलें &amp;हमेशा खोलें</translation>
 <translation id="7167492035723448423">वापस <ph name="USER_EMAIL" /> पर स्विच करें</translation>
 <translation id="7168109975831002660">फ़ॉन्ट का छोटे से छोटा साइज़</translation>
@@ -5799,6 +5800,7 @@
 <translation id="725758059478686223">प्रिंटिंग सेवा</translation>
 <translation id="7257666756905341374">कॉपी बनाया और चिपकाया जाने वाला डेटा पढ़ें</translation>
 <translation id="7258192266780953209">ट्रांसफ़र्मेशन</translation>
+<translation id="7258828758145722155">इसमें, कल बदलाव किया गया था</translation>
 <translation id="7262162806583378242">एआई की मदद से कुछ खरीदने, अनुवाद करने, और खोजने के लिए, ब्राउज़ करते समय अपनी स्क्रीन पर मौजूद कोई भी कॉन्टेंट चुनें</translation>
 <translation id="7262564444061174264">नेविगेशन शॉर्टकट के बारे में ज़्यादा जानें</translation>
 <translation id="7264695323040866038">क्या इसके साथ काम करने वाले वेब लिंक खोलने के लिए, हमेशा <ph name="APP" /> ऐप्लिकेशन का इस्तेमाल करना है?</translation>
@@ -5997,7 +5999,6 @@
 <translation id="7461924472993315131">पिन करें</translation>
 <translation id="7462644385455960321">टैब हॉरिज़ॉन्टल तरीके से दिखाने के लिए, फ़ुल स्क्रीन मोड से बाहर निकलें</translation>
 <translation id="7463985990119325874">आपका संगठन यह मैनेज करता है कि इन सुविधाओं से इकट्ठा किया गया डेटा कैसे इस्तेमाल किया जा सकता है.</translation>
-<translation id="7464645554245611385">इस टैब से जुड़ा पिछला अपडेट</translation>
 <translation id="7465778193084373987">Netscape प्रमाणपत्र रद्द करने संबंधी URL</translation>
 <translation id="7466431077154602932">कॉम्पैक्ट व्यू</translation>
 <translation id="7467547999067230412">टैब, फ़ाइलों या एआई टूल की मदद से, अपनी खोज को बेहतर बनाएं</translation>
@@ -6431,7 +6432,6 @@
 <translation id="7955672267519272700"><ph name="TAB_TITLE" /> को बंद करें</translation>
 <translation id="7956918070009672177">आपके डिवाइस पर <ph name="LANGUAGE" /> में आवाज़ें इंस्टॉल नहीं है. इंटरनेट से कनेक्ट करें और फिर से कोशिश करें.</translation>
 <translation id="7957074856830851026">डिवाइस की जानकारी देखें, जैसे कि सीरियल नंबर या एसेट आईडी</translation>
-<translation id="7957681074232350541">शार्टकट संपादित करें</translation>
 <translation id="7958157896921135832">फ़ॉन्ट का आकार बढ़ाएं</translation>
 <translation id="7961015016161918242">कभी नहीं</translation>
 <translation id="7963408577288987423">{COUNT,plural, =1{1 पासवर्ड}one{{COUNT} पासवर्ड}other{{COUNT} पासवर्ड}}</translation>
@@ -6454,7 +6454,6 @@
 <translation id="7980066177668669492">ASCII में Base64 में एन्कोड किए गए, एक से ज़्यादा सर्टिफ़िकेट</translation>
 <translation id="7981410461060625406"><ph name="APP_NAME" /> के लिए सेव की गई पासकी का इस्तेमाल करें</translation>
 <translation id="7981445433812028278">आपके ईमेल पते की पुष्टि नहीं की जा सकी</translation>
-<translation id="7982578888426609524">इस ग्रुप से जुड़े हाल ही के अपडेट</translation>
 <translation id="7982789257301363584">नेटवर्क</translation>
 <translation id="7986295104073916105">सहेजे गए पासवर्ड सेटिंग को पढ़ें और बदलें</translation>
 <translation id="798779949890829624">इस सेटिंग को आपका एडमिन मैनेज करता है</translation>
@@ -6775,7 +6774,6 @@
 <translation id="8315018673856831477">मेमोरी सेवर के विकल्प</translation>
 <translation id="8317291727028594010">इस डिवाइस पर अन्य ऐप्लिकेशन और सेवाएं ऐक्सेस करने की अनुमति नहीं है</translation>
 <translation id="8317965619823678157">पासवर्ड कॉपी करना</translation>
-<translation id="8320212361750431956">हाल की गतिविधि</translation>
 <translation id="8322000044173139239">इस डिवाइस पर पासकी पाने के लिए, अपनी पहचान की पुष्टि करें</translation>
 <translation id="8322814362483282060">इस पेज को आपके कैमरे और माइक्रोफ़ोन को ऐक्सेस करने से अवरोधित कर दिया गया है.</translation>
 <translation id="8323167517179506834">URL लिखें</translation>

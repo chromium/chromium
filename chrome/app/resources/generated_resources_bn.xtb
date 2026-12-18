@@ -417,7 +417,6 @@
 <translation id="1450484535522155181">অতিথি প্রোফাইল খুলুন</translation>
 <translation id="1450831951450934841">Gemini Enterprise-এর অটো ব্রাউজ সম্পর্কে আরও জানুন</translation>
 <translation id="1451375123200651445">Webpage, Single File</translation>
-<translation id="1451820830020478570">Chrome শর্টকাট</translation>
 <translation id="1452651021404174820">একটি ডিভাইস বেছে নিন</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
     ডিবাগ লগ<ph name="END_LINK" /> পাঠান (সাজেস্ট করা হয়)</translation>
@@ -1324,6 +1323,7 @@
 <translation id="2435670725585845785">ট্যাব সার্চ করার বিকল্প পিন করুন</translation>
 <translation id="2436385001956947090">&amp;লিঙ্ক কপি করুন</translation>
 <translation id="2437561292559037753">ডেটা শেয়ারিং</translation>
+<translation id="243878895369688216">গতকাল খোলা হয়েছে</translation>
 <translation id="2438853563451647815">প্রিন্টারের সাথে কানেক্ট করা নেই</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> লোড করা হচ্ছে</translation>
 <translation id="2440604414813129000">উ&amp;ত্স দেখুন</translation>
@@ -2611,6 +2611,7 @@
 <translation id="3763549179847864476">গোপনীয়তা সংক্রান্ত গাইডে ফিরে যাওয়ার বোতাম</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{একটি USB ডিভাইসের সাথে যোগাযোগ করুন}one{# USB ডিভাইসের সাথে যোগাযোগ করুন}other{# USB ডিভাইসের সাথে যোগাযোগ করুন}}</translation>
 <translation id="3765055238058255342">কার্ডের এই ধরন</translation>
+<translation id="3765841986579723851">আজ এডিট করা হয়েছে</translation>
 <translation id="3767835232661747729">এখনকার মতো, আপনি শুধুমাত্র পরিবারের সদস্যদের সাথে পাসওয়ার্ড শেয়ার করতে পারবেন। আপনার গ্রুপে যোগ দিতে আপনার <ph name="BEGIN_LINK" />পরিবারের সদস্যদের আমন্ত্রণ জানান<ph name="END_LINK" /> এবং Google প্ল্যাটফর্ম জুড়ে আপনার প্রোডাক্ট ও সাবস্ক্রিপশনের আরও অনেক সুবিধা পান।</translation>
 <translation id="377050016711188788">আইসক্রিম</translation>
 <translation id="3771290962915251154">অভিভাবকীয় নিয়ন্ত্রণ চালু থাকায় এই সেটিং বন্ধ আছে</translation>
@@ -2740,6 +2741,7 @@
 <translation id="3875815154304214043"><ph name="APP_NAME" /> নতুন ব্রাউজার ট্যাবে খোলার জন্য তৈরি, কাজ করে এমন লিঙ্কও ব্রাউজারে খুলবে। <ph name="BEGIN_LINK_LEARN_MORE" />আরও জানুন<ph name="END_LINK_LEARN_MORE" /></translation>
 <translation id="3877209288227498506">ট্যাবের উপরে কার্সার নিয়ে গিয়ে প্রিভিউ দেখা যায় এমন কার্ডের মেমরির ব্যবহার এবং ছবি দেখানোর বিকল্প বেছে নিন</translation>
 <translation id="3880513902716032002">আপনি যেসব পৃষ্ঠা দেখেন তার মধ্যে কিছু প্রিলোড করা আছে</translation>
+<translation id="3886872229787704059">আজ খোলা হয়েছে</translation>
 <translation id="3893268973182382220">এই মুহূর্তে প্যানেলটি লোড করা যাচ্ছে না</translation>
 <translation id="3893536212201235195">আপনার অ্যাক্সেসিবিলিটি সেটিংস পড়ুন ও পরিবর্তন করুন</translation>
 <translation id="3893858854379998374">আপনার অ্যাকাউন্টে বুকমার্ক সেভ করতে, আপনার অব্যবহৃত বুকমার্ক মুছে দিন</translation>
@@ -5704,7 +5706,6 @@
 <translation id="7160835047878907171">স্প্লিট ভিউ সাজান - বটম ভিউ অ্যাক্টিভ আছে</translation>
 <translation id="716210145227921528">মুছে দেওয়া পাসকী</translation>
 <translation id="7165263843655074092">এই ডিভাইসে আপনি স্টান্ডার্ড নিরাপত্তামূলক সুরক্ষা পাচ্ছেন</translation>
-<translation id="7166017546802325772">এই গ্রুপে কোনও আপডেট নেই</translation>
 <translation id="7167486101654761064">&amp;সবসময় এই ধরনের ফাইল খুলুন</translation>
 <translation id="7167492035723448423">পরিবর্তন করে <ph name="USER_EMAIL" />-এ ফিরে আসুন</translation>
 <translation id="7168109975831002660">ন্যূনতম হরফ আকার</translation>
@@ -5803,6 +5804,7 @@
 <translation id="725758059478686223">প্রিন্টিং পরিষেবা</translation>
 <translation id="7257666756905341374">আপনি যে ডেটা কপি ও পেস্ট করেন তা পড়ুন</translation>
 <translation id="7258192266780953209">পরিবর্তন</translation>
+<translation id="7258828758145722155">গতকাল এডিট করা হয়েছে</translation>
 <translation id="7262162806583378242">AI ব্যবহার করে কেনাকাটা, অনুবাদ ও সার্চ করার জন্য ব্রাউজ করার সময় স্ক্রিনে থাকা যেকোনও কিছু বেছে নিন</translation>
 <translation id="7262564444061174264">নেভিগেশন শর্টকাট সম্পর্কে আরও জানুন</translation>
 <translation id="7264695323040866038">সমর্থিত ওয়েব লিঙ্ক খোলার জন্য সবসময় <ph name="APP" /> অ্যাপ ব্যবহার করেন?</translation>
@@ -6001,7 +6003,6 @@
 <translation id="7461924472993315131">পিন</translation>
 <translation id="7462644385455960321">ট্যাব হরাইজন্টালি দেখতে ফুল-স্ক্রিন মোড থেকে বেরিয়ে আসুন</translation>
 <translation id="7463985990119325874">এইসব ফিচারের মাধ্যমে সংগ্রহ করা ডেটা কীভাবে ব্যবহার করা হতে পারে তা আপনার প্রতিষ্ঠান ম্যানেজ করে।</translation>
-<translation id="7464645554245611385">এই ট্যাবে শেষ আপডেট</translation>
 <translation id="7465778193084373987">Netscape সার্টিফিকেট রদকরণ ইউআরএল</translation>
 <translation id="7466431077154602932">কমপ্যাক্ট ভিউ</translation>
 <translation id="7467547999067230412">ট্যাব, ফাইল বা AI টুলের সাহায্যে আপনার সার্চের কোয়ালিটি আরও ভালো করুন</translation>
@@ -6457,7 +6458,6 @@
 <translation id="7980066177668669492">Base64-এনকোড করা ASCII, একাধিক সার্টিফিকেট</translation>
 <translation id="7981410461060625406"><ph name="APP_NAME" />-এর জন্য সেভ করা পাসকী ব্যবহার করুন</translation>
 <translation id="7981445433812028278">আপনার ইমেল যাচাই করা যায়নি</translation>
-<translation id="7982578888426609524">এই গ্রুপে লেটেস্ট আপডেট</translation>
 <translation id="7982789257301363584">নেটওয়ার্ক</translation>
 <translation id="7986295104073916105">সংরক্ষিত পাসওয়ার্ড সেটিংস পড়ুন ও পরিবর্তন করুন</translation>
 <translation id="798779949890829624">এই সেটিং আপনার অ্যাডমিনিস্ট্রেটর ম্যানেজ করে থাকে</translation>
@@ -6778,7 +6778,6 @@
 <translation id="8315018673856831477">মেমরি সেভার সম্পর্কিত বিকল্প</translation>
 <translation id="8317291727028594010">এই ডিভাইসে অন্যান্য অ্যাপ ও পরিষেবা অ্যাক্সেস করার অনুমতি নেই</translation>
 <translation id="8317965619823678157">পাসওয়ার্ড কপি করুন</translation>
-<translation id="8320212361750431956">সাম্প্রতিক অ্যাক্টিভিটি</translation>
 <translation id="8322000044173139239">এই ডিভাইসে পাসকী ব্যবহার করতে নিজের পরিচয় যাচাই করুন</translation>
 <translation id="8322814362483282060">এই পৃষ্ঠাটিকে আপনার মাইক্রোফোন অ্যাক্সেস করা থেকে অবরুদ্ধ করা হয়েছে৷</translation>
 <translation id="8323167517179506834">URL লিখুন</translation>

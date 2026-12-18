@@ -484,6 +484,7 @@
 <translation id="2434405374328098816">Ви вже зберегли пароль для користувача <ph name="USERNAME" /> на веб-сайті <ph name="WEBSITE" /></translation>
 <translation id="2434918313224755415">Щоб переглядати вебсторінки в анонімному режимі, прокрутіть екран уліво.</translation>
 <translation id="2435457462613246316">Показати пароль</translation>
+<translation id="245307875355990880">Відновити завдання</translation>
 <translation id="2458827363789845126">{count,plural, =1{{count} запис історії}one{{count} запис історії}few{{count} записи історії}many{{count} записів історії}other{{count} запису історії}}</translation>
 <translation id="2461070143328828326">Налаштування паролю</translation>
 <translation id="2462736546165239215">Тут ви можете переглянути всю історію веб-перегляду.</translation>

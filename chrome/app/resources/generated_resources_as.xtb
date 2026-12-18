@@ -417,7 +417,6 @@
 <translation id="1450484535522155181">অতিথিৰ প্ৰ’ফাইল খোলক</translation>
 <translation id="1450831951450934841">Gemini Enterpriseৰ স্বয়ংক্ৰিয় ব্ৰাউজৰ বিষয়ে অধিক জানক</translation>
 <translation id="1451375123200651445">ৱেবপৃষ্ঠা, একক ফাইল</translation>
-<translation id="1451820830020478570">Chromeৰ শ্বৰ্টকাট</translation>
 <translation id="1452651021404174820">এটা ডিভাইচ বাছনি কৰক</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />
     ডিবাগ লগ<ph name="END_LINK" /> পঠিয়াওক (চুপাৰিছ কৰা)</translation>
@@ -1324,6 +1323,7 @@
 <translation id="2435670725585845785">টেবত কৰা সন্ধান পিন কৰক</translation>
 <translation id="2436385001956947090">লিংক প্ৰতিলিপি কৰক</translation>
 <translation id="2437561292559037753">ডেটা শ্বেয়াৰিং</translation>
+<translation id="243878895369688216">কালি খুলিছিল</translation>
 <translation id="2438853563451647815">প্ৰিণ্টাৰৰ সৈতে সংযুক্ত হৈ থকা নাই</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> ল’ড কৰি থকা হৈছে</translation>
 <translation id="2440604414813129000">উ&amp;ৎস চাওক</translation>
@@ -2611,6 +2611,7 @@
 <translation id="3763549179847864476">গোপনীয়তা সম্পৰ্কীয় নিৰ্দেশনাৰ পৰা পিছলৈ যোৱাৰ বুটাম</translation>
 <translation id="3764583730281406327">{NUM_DEVICES,plural, =1{USB ডিভাইচটোৰ সৈতে যোগাযোগ কৰক}one{#টা USB ডিভাইচৰ সৈতে যোগাযোগ কৰক}other{#টা USB ডিভাইচৰ সৈতে যোগাযোগ কৰক}}</translation>
 <translation id="3765055238058255342">এই ধৰণৰ কাৰ্ড</translation>
+<translation id="3765841986579723851">আজি সম্পাদনা কৰিছে</translation>
 <translation id="3767835232661747729">এতিয়াৰ বাবে, আপুনি পাছৱৰ্ডসমূহ কেৱল পৰিয়ালৰ সদস্যৰ সৈতেহে শ্বেয়াৰ কৰিব পাৰে। আপোনাৰ গোটত যোগদান কৰি সমগ্ৰ Googleত আপোনাৰ প্ৰ’ডাক্ট আৰু ছাবস্ক্ৰিপশ্বনৰ পৰা অধিক লাভ কৰিবলৈ <ph name="BEGIN_LINK" />পৰিয়ালৰ সদস্যসকলক আমন্ত্ৰণ জনাওক<ph name="END_LINK" />।</translation>
 <translation id="377050016711188788">আইচক্ৰীম</translation>
 <translation id="3771290962915251154">অভিভাৱকীয় নিয়ন্ত্ৰণসমূহ অন হৈ থকাৰ বাবে এই ছেটিংটো অক্ষম কৰা হৈছে</translation>
@@ -2740,6 +2741,7 @@
 <translation id="3875815154304214043">এটা নতুন ব্ৰাউজাৰৰ টেবত খুলিবলৈ <ph name="APP_NAME" /> ছেট কৰা আছে, সমৰ্থিত লিংকসমূহো ব্ৰাউজাৰটোত খুলিব। <ph name="BEGIN_LINK_LEARN_MORE" />অধিক জানক<ph name="END_LINK_LEARN_MORE" /></translation>
 <translation id="3877209288227498506">এটা টেবৰ ওপৰত কাৰ্ছৰডাল লৰচৰ কৰোঁতে পূৰ্বদৰ্শন দেখুওৱা কাৰ্ডত প্ৰদৰ্শন কৰিবলৈ মেম’ৰীৰ ব্যৱহাৰ আৰু প্ৰতিচ্ছবি বাছনি কৰক</translation>
 <translation id="3880513902716032002">আপুনি চোৱা কিছুমান পৃষ্ঠা আগতীয়াকৈ ল’ড কৰা হয়</translation>
+<translation id="3886872229787704059">আজি খুলিছে</translation>
 <translation id="3893268973182382220">এই মুহূৰ্তত এই পেনেলটো ল’ড কৰিব নোৱাৰি</translation>
 <translation id="3893536212201235195">আপোনাৰ সাধ্য সুবিধাৰ ছেটিংসমূহ পঢ়ক আৰু সলনি কৰক</translation>
 <translation id="3893858854379998374">আপোনাৰ একাউণ্টত বুকমাৰ্ক ছেভ কৰিবলৈ, আপোনাৰ অব্যৱহৃত বুকমাৰ্কসমূহ মচক</translation>
@@ -5701,7 +5703,6 @@
 <translation id="7160835047878907171">স্প্লিট ভিউ শৃংখলাবদ্ধ কৰক - তলৰ ভিউ সক্ৰিয় হৈ আছে</translation>
 <translation id="716210145227921528">মচা পাছকী</translation>
 <translation id="7165263843655074092">আপুনি এই ডিভাইচটোত মান্য সুৰক্ষা লাভ কৰি আছে</translation>
-<translation id="7166017546802325772">এই গোটটোত কোনো আপডে’ট নাই</translation>
 <translation id="7167486101654761064">এই ধৰণৰ ফাইলসমূহ &amp;সদায় খোলক</translation>
 <translation id="7167492035723448423"><ph name="USER_EMAIL" />লৈ পুনৰ সলনি কৰক</translation>
 <translation id="7168109975831002660">ফ’ণ্টৰ সর্বনিম্ন আকাৰ</translation>
@@ -5800,6 +5801,7 @@
 <translation id="725758059478686223">প্ৰিণ্টিং সেৱা</translation>
 <translation id="7257666756905341374">আপুনি প্ৰতিলিপি আৰু পে’ষ্ট কৰা ডেটা পঢ়ক</translation>
 <translation id="7258192266780953209">ৰূপান্তৰণ</translation>
+<translation id="7258828758145722155">কালি সম্পাদনা কৰিছিল</translation>
 <translation id="7262162806583378242">AI ব্যৱহাৰ কৰি বজাৰ, অনুবাদ আৰু সন্ধান কৰিবলৈ আপুনি ব্ৰাউজ কৰাৰ সময়ত আপোনাৰ স্ক্ৰীনত যিকোনো বস্তু বাছনি কৰক</translation>
 <translation id="7262564444061174264">নেভিগেশ্বন শ্বৰ্টকাটৰ বিষয়ে অধিক জানক</translation>
 <translation id="7264695323040866038">সমৰ্থিত ৱেব লিংকসমূহ খুলিবলৈ সদায় <ph name="APP" /> এপ্‌টো ব্যৱহাৰ কৰিবনে?</translation>
@@ -5998,7 +6000,6 @@
 <translation id="7461924472993315131">পিন</translation>
 <translation id="7462644385455960321">টেবসমূহ আনুভূমিকভাৱে দেখুৱাবলৈ পূৰ্ণ স্ক্ৰীনৰ পৰা বাহিৰ ওলাওক</translation>
 <translation id="7463985990119325874">আপোনাৰ প্ৰতিষ্ঠানে এই সুবিধাসমূহৰ দ্বাৰা সংগ্ৰহ কৰা ডেটা কেনেদৰে ব্যৱহাৰ কৰিব পাৰি সেইটো পৰিচালনা কৰে।</translation>
-<translation id="7464645554245611385">এই টেবটোৰ অন্তিম আপডে’ট</translation>
 <translation id="7465778193084373987">নেটস্কেপৰ প্ৰমাণপত্ৰ প্ৰত্যাহাৰ কৰা URL</translation>
 <translation id="7466431077154602932">সংক্ষিপ্ত ভিউ</translation>
 <translation id="7467547999067230412">টেব, ফাইল বা এটা এআই সঁজুলিৰ জৰিয়তে আপোনাৰ সন্ধান উন্নত কৰক</translation>
@@ -6454,7 +6455,6 @@
 <translation id="7980066177668669492">Base64-এনক’ড কৰা ASCII, একাধিক প্ৰমাণপত্ৰ</translation>
 <translation id="7981410461060625406"><ph name="APP_NAME" />ৰ বাবে এটা ছেভ কৰি থোৱা পাছকী ব্যৱহাৰ কৰক</translation>
 <translation id="7981445433812028278">আপোনাৰ ইমেইল সত্যাপন কৰিব পৰা নগ’ল</translation>
-<translation id="7982578888426609524">এই গোটটোৰ শেহতীয়া আপডে’ট</translation>
 <translation id="7982789257301363584">নেটৱৰ্ক</translation>
 <translation id="7986295104073916105">ছেভ কৰি থোৱা পাছৱৰ্ডৰ ছেটিংসমূহ পঢ়ি সলনি কৰক</translation>
 <translation id="798779949890829624">এই ছেটিংটো আপোনাৰ প্ৰশাসকে পৰিচালনা কৰে</translation>
@@ -6775,7 +6775,6 @@
 <translation id="8315018673856831477">মেম’ৰী সঞ্চয়কাৰীৰ বিকল্প</translation>
 <translation id="8317291727028594010">এই ডিভাইচটোত অন্য এপ্‌ আৰু সেৱা এক্সেছ কৰাৰ অনুমতি নাই</translation>
 <translation id="8317965619823678157">পাছৱৰ্ড প্ৰতিলিপি কৰক</translation>
-<translation id="8320212361750431956">শেহতীয়া কাৰ্যকলাপ</translation>
 <translation id="8322000044173139239">এই ডিভাইচটোত আপোনাৰ পাছকী লাভ কৰিবলৈ এয়া আপুনিয়েই বুলি সত্যাপন কৰক</translation>
 <translation id="8322814362483282060">এই পৃষ্ঠাটোৰ আপোনাৰ মাইক্ৰফ’নৰ এক্সেছ অৱৰোধ কৰি ৰখা হৈছিল।</translation>
 <translation id="8323167517179506834">URL টাইপ কৰক</translation>

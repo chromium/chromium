@@ -3251,7 +3251,6 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="6366710531182496394">Kaksi niittiä vasemmalla</translation>
 <translation id="6367196786591004737">Poista merkintä</translation>
 <translation id="6370022303958842211">Laitteen pääsytoiminnot, kuten kirjautumiset (myös epäonnistuneiden kirjautumisten syyt), uloskirjautumiset, lukitukset ja lukituksen avaukset</translation>
-<translation id="6374469231428023295">Yritä uudelleen</translation>
 <translation id="6374865374745447009">ikkunoiden hallinnointi</translation>
 <translation id="6376881782310775282">Tämän sovelluksen kehityspalvelimeen ei saada yhteyttä</translation>
 <translation id="6377268785556383139">1 tulos: <ph name="SEARCH_TEXT" /></translation>
@@ -3382,7 +3381,6 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="6595495738567740002">Jos haluat poistaa Google-evästeet tältä laitteelta, <ph name="BEGIN_LINK" />kirjaudu ulos Chromesta<ph name="END_LINK" />.</translation>
 <translation id="6596816719288285829">IP-osoite</translation>
 <translation id="6597665340361269064">90 astetta</translation>
-<translation id="6599642189720630047">Seuratut tuotteet</translation>
 <translation id="6613742613135780554">käsien seuranta</translation>
 <translation id="6613866251791999074">Lue lisää hakukoneesta Chromessa</translation>
 <translation id="6615297766614333076">Pinoaja 2</translation>
@@ -4636,7 +4634,6 @@ Lisätietoja:
 <translation id="8719528812645237045">Useita reikiä yläreunassa</translation>
 <translation id="8722929331701811374">Kirjepaperi (kirjelomake)</translation>
 <translation id="8724824364712796726">Kirjekuori B6</translation>
-<translation id="8725066075913043281">Yritä uudelleen</translation>
 <translation id="8726549941689275341">Sivun koko:</translation>
 <translation id="8730621377337864115">Valmis</translation>
 <translation id="8731268612289859741">Turvakoodi</translation>

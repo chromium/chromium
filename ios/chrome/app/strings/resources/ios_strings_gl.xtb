@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Alcume</translation>
 <translation id="169048873465870056">Queres quitar a pestana e eliminar o grupo?</translation>
 <translation id="1692115862433274081">Utilizar outra conta</translation>
+<translation id="1692775886887472370">Revisar o plan de navegación automática</translation>
 <translation id="1698090540708020240">Importar contrasinais…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> seleccionados</translation>
 <translation id="1702583479431863204">Deixouse de fixar o sitio</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Eliminar dentro dun mes</translation>
 <translation id="2161446265348023004">Cambiar á ventá aberta</translation>
 <translation id="2164946989711475905">Iniciar sesión…</translation>
+<translation id="2169879829959363619">Gemini escolle os sitios que usa para completar a tarefa e pode compartir a túa información persoal. Es responsable das accións de Gemini durante as tarefas.</translation>
 <translation id="2175927920773552910">Código QR</translation>
 <translation id="2180338296831857171">Eliminar enderezos</translation>
 <translation id="218350106843433823">Autocompletar os contrasinais e claves de acceso</translation>
@@ -482,6 +484,7 @@
 <translation id="2434405374328098816">Xa gardaches un contrasinal de <ph name="USERNAME" /> para <ph name="WEBSITE" /></translation>
 <translation id="2434918313224755415">Podes desprazarte cara á esquerda para navegar no modo de incógnito.</translation>
 <translation id="2435457462613246316">Mostrar contrasinal</translation>
+<translation id="245307875355990880">Retomar tarefa</translation>
 <translation id="2458827363789845126">{count,plural, =1{{count} elemento do historial}other{{count} elementos do historial}}</translation>
 <translation id="2461070143328828326">Configuración dos contrasinais</translation>
 <translation id="2462736546165239215">Aquí podes atopar o historial de navegación.</translation>
@@ -735,6 +738,7 @@
 <translation id="3254806613790954367">Última pestana que abriches en todos os teus dispositivos</translation>
 <translation id="325717987950204592">Toca Privacidade e seguranza</translation>
 <translation id="3259451381796379533">Esta conta non funciona con Gemini. Inicia sesión con outra Conta de Google.</translation>
+<translation id="3265340268770723962">Aprobar plan</translation>
 <translation id="3265736395246760288">Inicia sesión máis rápido desde calquera dos teus dispositivos sincronizados.</translation>
 <translation id="3268166994745151153">Perderás o progreso actual</translation>
 <translation id="3272527697863656322">Cancelar</translation>
@@ -1499,6 +1503,7 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Xestionar aplicacións conectadas</translation>
 <translation id="567881659373499783">Versión <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Usa Gemini con coidado e <ph name="BEGIN_LINK" />seguranza<ph name="END_LINK" />. Es responsable das accións de Gemini durante unha tarefa, incluídos os erros e os <ph name="BEGIN_LINK" />resultados inesperados<ph name="END_LINK" />, como as compras.</translation>
 <translation id="5683499062697987550">Para gardar os contrasinais na túa Conta de Google e poder usalos, verifica a túa identidade.</translation>
 <translation id="5684761169742812828">Este contrasinal quedou exposto debido a unha violación da seguranza dos datos en Internet. Se non tes tempo agora mesmo para cambialo, Google recoméndache gardar esta advertencia para lembralo máis tarde.</translation>
 <translation id="5691020463738411542">Sincroniza as preferencias de navegación segura en todos os dispositivos</translation>
@@ -2573,6 +2578,7 @@ Podes reinicialo cando queiras.</translation>
 <translation id="8900845556227858314">Aplicación do navegador</translation>
 <translation id="8903042868629070803">Se tes 18 anos ou máis, Google tamén utiliza o teu historial para <ph name="BEGIN_LINK" />adestrar modelos de IA xenerativa<ph name="END_LINK" />. Podes <ph name="BEGIN_LINK" />desactivar esta opción<ph name="END_LINK" /> para os chats futuros cando queiras.</translation>
 <translation id="890565330728586731">Atrás</translation>
+<translation id="8907218563710492903">Sempre</translation>
 <translation id="8907722425137681851">Buscar na páxina…</translation>
 <translation id="8909135823018751308">Compartir...</translation>
 <translation id="8909459547399237818">Selecciona o xestor de contrasinais e, a continuación, toca Engadir widget</translation>
