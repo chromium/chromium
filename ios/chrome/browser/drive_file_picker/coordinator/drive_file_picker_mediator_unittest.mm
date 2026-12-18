@@ -134,11 +134,12 @@ class MockDriveFilePickerImageFetcher : public DriveFilePickerImageFetcher {
 @end
 
 // Fake drive file picker commands for `DriveFilePickerMediator`.
-@interface FakeDriveFilePickerCommands : NSObject <DriveFilePickerCommands>
+@interface FakeComposeboxMenuDriveFilePickerCommands
+    : NSObject <DriveFilePickerCommands>
 @property(nonatomic, assign) BOOL hideDriveFilePickerCalled;
 @end
 
-@implementation FakeDriveFilePickerCommands
+@implementation FakeComposeboxMenuDriveFilePickerCommands
 - (void)showDriveFilePicker {
 }
 - (void)hideDriveFilePicker {
@@ -331,7 +332,7 @@ class DriveFilePickerMediatorTest : public PlatformTest {
     fake_delegate_ = [[FakeDriveFilePickerMediatorDelegate alloc] init];
     fake_consumer_ = [[FakeDriveFilePickerConsumer alloc] init];
     fake_drive_file_picker_handler_ =
-        [[FakeDriveFilePickerCommands alloc] init];
+        [[FakeComposeboxMenuDriveFilePickerCommands alloc] init];
     std::unique_ptr<TestDriveList> drive_list =
         std::make_unique<TestDriveList>([FakeSystemIdentity fakeIdentity1]);
     drive_list_ = drive_list.get();
@@ -451,7 +452,7 @@ class DriveFilePickerMediatorTest : public PlatformTest {
   std::unique_ptr<DriveFilePickerImageFetcher> owned_image_fetcher_;
   FakeDriveFilePickerMediatorDelegate* fake_delegate_;
   FakeDriveFilePickerConsumer* fake_consumer_;
-  FakeDriveFilePickerCommands* fake_drive_file_picker_handler_;
+  FakeComposeboxMenuDriveFilePickerCommands* fake_drive_file_picker_handler_;
   raw_ptr<TestDriveList> drive_list_;
   raw_ptr<TestDriveFileDownloader> file_downloader_;
   DriveFilePickerMetricsHelper* metrics_helper_;

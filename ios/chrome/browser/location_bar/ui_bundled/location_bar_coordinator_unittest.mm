@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_iph_commands.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_sheet_commands.h"
+#import "ios/chrome/browser/shared/public/commands/drive_file_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_commands.h"
@@ -156,6 +157,10 @@ class LocationBarCoordinatorTest : public PlatformTest {
         OCMProtocolMock(@protocol(TabPickerCommands));
     [dispatcher startDispatchingToTarget:tab_picker_commands_handler
                              forProtocol:@protocol(TabPickerCommands)];
+    id<DriveFilePickerCommands> mock_drive_file_picker_handler =
+        OCMProtocolMock(@protocol(DriveFilePickerCommands));
+    [dispatcher startDispatchingToTarget:mock_drive_file_picker_handler
+                             forProtocol:@protocol(DriveFilePickerCommands)];
 
     // Set up application and settings handler mocks.
     id mock_application_handler = OCMProtocolMock(@protocol(SceneCommands));

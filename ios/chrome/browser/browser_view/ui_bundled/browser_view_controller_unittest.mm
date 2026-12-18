@@ -73,6 +73,7 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_iph_commands.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_sheet_commands.h"
+#import "ios/chrome/browser/shared/public/commands/drive_file_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -282,6 +283,10 @@ class BrowserViewControllerTest : public BlockCleanupTest {
         OCMProtocolMock(@protocol(TabPickerCommands));
     [dispatcher startDispatchingToTarget:tab_picker_commands_handler
                              forProtocol:@protocol(TabPickerCommands)];
+    id<DriveFilePickerCommands> mock_drive_file_picker_handler =
+        OCMProtocolMock(@protocol(DriveFilePickerCommands));
+    [dispatcher startDispatchingToTarget:mock_drive_file_picker_handler
+                             forProtocol:@protocol(DriveFilePickerCommands)];
     id mock_fullscreen_commands_handler =
         OCMProtocolMock(@protocol(FullscreenCommands));
     [dispatcher startDispatchingToTarget:mock_fullscreen_commands_handler

@@ -150,6 +150,7 @@ class FakeFpopService : public contextual_search::FpopService {
     : NSObject <DriveFilePickerCommands>
 
 @property(nonatomic, assign) BOOL drivePickerShown;
+@property(nonatomic, assign) BOOL drivePickerHidden;
 @property(nonatomic, weak) id<DriveFilePickerResponseCommands> responseHandler;
 @property(nonatomic, assign) NSUInteger maxAttachmentCount;
 @property(nonatomic, weak) ComposeboxSnackbarPresenter* snackbarPresenter;
@@ -162,6 +163,7 @@ class FakeFpopService : public contextual_search::FpopService {
 }
 
 - (void)hideDriveFilePicker {
+  self.drivePickerHidden = YES;
 }
 
 - (void)setDriveFilePickerSelectedIdentity:
@@ -188,6 +190,7 @@ class FakeFpopService : public contextual_search::FpopService {
 @interface FakePresenterTabPickerHandler : NSObject <TabPickerCommands>
 
 @property(nonatomic, assign) BOOL tabPickerShown;
+@property(nonatomic, assign) BOOL tabPickerHidden;
 @property(nonatomic, strong) TabPickerParams* lastParams;
 @property(nonatomic, copy) TabPickerCompletionBlock lastCompletionBlock;
 
@@ -203,6 +206,7 @@ class FakeFpopService : public contextual_search::FpopService {
 }
 
 - (void)hideTabPicker {
+  self.tabPickerHidden = YES;
 }
 
 @end
@@ -1040,4 +1044,35 @@ TEST_F(ComposeboxPickerPresenterTest,
   histogram_tester.ExpectUniqueSample(
       "Omnibox.MobileFusebox.PickerOutcome",
       static_cast<int>(MobileFuseboxPickerOutcome::kManualUserExit), 1);
+}
+
+// Tests that dismissing when no UIKit picker view controller is presented
+// hides both command-based pickers and runs the completion block.
+TEST_F(ComposeboxPickerPresenterTest,
+       TestDismissPicker_WhenNoPickerPresented_HidesPickersAndCompletes) {
+  __block BOOL completion_called = NO;
+
+  [presenter_ dismissPickerWithCompletion:^{
+    completion_called = YES;
+  }];
+
+  EXPECT_TRUE(tab_picker_handler_.tabPickerHidden);
+  EXPECT_TRUE(handler_.drivePickerHidden);
+  EXPECT_TRUE(completion_called);
+}
+
+// Tests that dismissing after the browser has been destroyed skips command
+// dispatching and still runs the completion block.
+TEST_F(ComposeboxPickerPresenterTest,
+       TestDismissPicker_AfterBrowserDestroyed_InvokesCompletion) {
+  browser_.reset();
+  __block BOOL completion_called = NO;
+
+  [presenter_ dismissPickerWithCompletion:^{
+    completion_called = YES;
+  }];
+
+  EXPECT_FALSE(tab_picker_handler_.tabPickerHidden);
+  EXPECT_FALSE(handler_.drivePickerHidden);
+  EXPECT_TRUE(completion_called);
 }

@@ -23,6 +23,7 @@
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/drive_file_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/scoped_key_window.h"
@@ -42,6 +43,32 @@
 }
 
 - (void)hideTabPicker {
+}
+
+@end
+
+@interface FakeDriveFilePickerCommands : NSObject <DriveFilePickerCommands>
+@end
+
+@implementation FakeDriveFilePickerCommands
+
+- (void)showDriveFilePicker {
+}
+
+- (void)hideDriveFilePicker {
+}
+
+- (void)setDriveFilePickerSelectedIdentity:
+    (id<SystemIdentity>)selectedIdentity {
+}
+
+- (void)
+    showDriveFilePickerWithResponseHandler:
+        (id<DriveFilePickerResponseCommands>)responseHandler
+                        baseViewController:(UIViewController*)baseViewController
+                        maxAttachmentCount:(NSUInteger)maxAttachmentCount
+                         snackbarPresenter:
+                             (ComposeboxSnackbarPresenter*)snackbarPresenter {
 }
 
 @end
@@ -106,6 +133,10 @@ class ComposeboxMenuCoordinatorTest : public PlatformTest {
     [browser_->GetCommandDispatcher()
         startDispatchingToTarget:tab_picker_handler_
                      forProtocol:@protocol(TabPickerCommands)];
+    drive_file_picker_handler_ = [[FakeDriveFilePickerCommands alloc] init];
+    [browser_->GetCommandDispatcher()
+        startDispatchingToTarget:drive_file_picker_handler_
+                     forProtocol:@protocol(DriveFilePickerCommands)];
   }
 
   void TearDown() override {
@@ -113,6 +144,8 @@ class ComposeboxMenuCoordinatorTest : public PlatformTest {
     coordinator_ = nil;
     [browser_->GetCommandDispatcher()
         stopDispatchingForProtocol:@protocol(TabPickerCommands)];
+    [browser_->GetCommandDispatcher()
+        stopDispatchingForProtocol:@protocol(DriveFilePickerCommands)];
     [UIView setAnimationsEnabled:animations_were_enabled_];
     PlatformTest::TearDown();
   }
@@ -150,6 +183,7 @@ class ComposeboxMenuCoordinatorTest : public PlatformTest {
   FakeComposeboxMenuCoordinatorDelegate* delegate_;
   FakeComposeboxMenuCoordinatorInputPlateDelegate* input_plate_delegate_;
   FakeTabPickerCommands* tab_picker_handler_;
+  FakeDriveFilePickerCommands* drive_file_picker_handler_;
   ComposeboxMetricsRecorder* metrics_recorder_;
   ComposeboxMenuCoordinator* coordinator_;
   BOOL animations_were_enabled_ = YES;

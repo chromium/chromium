@@ -610,9 +610,17 @@ constexpr int kChromeIOSProductId = 71720513;
 - (void)dismissPickerWithCompletion:(ProceduralBlock)completion {
   UIViewController* presentingVC = _picker.presentingViewController;
   if (!presentingVC) {
-    id<TabPickerCommands> tabPickerHandler =
-        HandlerForProtocol(_browser->GetCommandDispatcher(), TabPickerCommands);
-    [tabPickerHandler hideTabPicker];
+    if (_browser) {
+      CommandDispatcher* dispatcher = _browser->GetCommandDispatcher();
+      id<TabPickerCommands> tabPickerHandler =
+          HandlerForProtocol(dispatcher, TabPickerCommands);
+      [tabPickerHandler hideTabPicker];
+
+      id<DriveFilePickerCommands> drivePickerHandler =
+          HandlerForProtocol(dispatcher, DriveFilePickerCommands);
+      [drivePickerHandler hideDriveFilePicker];
+    }
+
     if (completion) {
       completion();
     }

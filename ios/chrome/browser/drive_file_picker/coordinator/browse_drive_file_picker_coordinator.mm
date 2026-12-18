@@ -133,6 +133,7 @@
   [self stopChildBrowseCoordinator];
   [_mediator disconnect];
   _mediator = nil;
+  _imageFetcher = nullptr;
   DriveFilePickerTableViewController* viewController = _viewController;
   _viewController = nil;
   viewController.delegate = nil;
