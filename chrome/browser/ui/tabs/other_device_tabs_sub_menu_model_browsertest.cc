@@ -99,6 +99,12 @@
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/menus/simple_menu_model.h"
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "base/command_line.h"
+#include "chrome/browser/signin/account_consistency_mode_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
 using ::testing::ElementsAre;
 
 namespace {
@@ -643,6 +649,12 @@ IN_PROC_BROWSER_TEST_F(
                 browser()->GetProfile()));
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
   EXPECT_EQ(2u, CreateModel()->GetItemCount());
+#else
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
@@ -692,21 +704,34 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, EmptyWhenNotEligible) {
   ASSERT_EQ(4u, CreateModel()->GetItemCount());
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
 
-  // User-disabled tab or history sync keeps the top-level row eligible, and on
-  // DICE platforms shows the history sync prompt inside the submenu.
+  // User-disabled tab or history sync keeps the top-level row eligible and
+  // shows the history sync prompt inside the submenu on DICE platforms, and
+  // hides the row on non-DICE platforms (e.g. ChromeOS).
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  constexpr remote_tabs_menu_util::OtherDeviceTabsMenuState kTypeOffState =
+      remote_tabs_menu_util::OtherDeviceTabsMenuState::kHistorySyncOff;
+  constexpr bool kTypeOffRowVisible = true;
   constexpr size_t kTypeOffItemCount = 2u;
 #else
-  constexpr size_t kTypeOffItemCount = 4u;
+  constexpr remote_tabs_menu_util::OtherDeviceTabsMenuState kTypeOffState =
+      remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden;
+  constexpr bool kTypeOffRowVisible = false;
+  constexpr size_t kTypeOffItemCount = 0u;
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   SetTabSyncSelected(false);
-  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  EXPECT_EQ(kTypeOffState, remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                               browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(),
+                                      /*expected_visible=*/kTypeOffRowVisible));
   EXPECT_EQ(kTypeOffItemCount, CreateModel()->GetItemCount());
   SetTabSyncSelected(true);
   ASSERT_EQ(4u, CreateModel()->GetItemCount());
 
   SetHistorySyncSelected(false);
-  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  EXPECT_EQ(kTypeOffState, remote_tabs_menu_util::GetOtherDeviceTabsMenuState(
+                               browser()->GetProfile()));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(),
+                                      /*expected_visible=*/kTypeOffRowVisible));
   EXPECT_EQ(kTypeOffItemCount, CreateModel()->GetItemCount());
   SetHistorySyncSelected(true);
   ASSERT_EQ(4u, CreateModel()->GetItemCount());
@@ -1091,6 +1116,8 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelPolicyTest,
   EXPECT_EQ(0u, CreateModel()->GetItemCount());
 
   update_disabled_types(std::nullopt);
+  // SyncPrefsPolicyHandler persists the disabled state in account prefs.
+  SetTabSyncSelected(true);
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
   EXPECT_EQ(2u, CreateModel()->GetItemCount());
 
@@ -1098,6 +1125,12 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelPolicyTest,
   update_disabled_types("typedUrls");
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
   EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+  update_disabled_types(std::nullopt);
+  // SyncPrefsPolicyHandler persists the disabled state in account prefs.
+  SetHistorySyncSelected(true);
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  EXPECT_EQ(2u, CreateModel()->GetItemCount());
 
   policy::PolicyMap sync_disabled_policies;
   sync_disabled_policies.Set(
@@ -1790,5 +1823,42 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
                       /*create_if_needed=*/true))
                   .empty());
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+class OtherDeviceTabsSubMenuModelDiceDisabledTest
+    : public OtherDeviceTabsSubMenuModelTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    OtherDeviceTabsSubMenuModelTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitchASCII("allow-browser-signin", "false");
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDiceDisabledTest,
+                       AppMenuRowHiddenWhenHistoryOrTabSyncOff) {
+  Profile* profile = browser()->GetProfile();
+  ASSERT_FALSE(AccountConsistencyModeManager::IsDiceEnabledForProfile(profile));
+  SignIn();
+  ASSERT_EQ(
+      signin::SignedInState::kSignedIn,
+      signin::GetSignedInState(IdentityManagerFactory::GetForProfile(profile)));
+
+  SetTabSyncSelected(false);
+  SetHistorySyncSelected(false);
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(profile));
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+  SetTabSyncSelected(true);
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(profile));
+
+  SetTabSyncSelected(false);
+  SetHistorySyncSelected(true);
+  EXPECT_EQ(remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden,
+            remote_tabs_menu_util::GetOtherDeviceTabsMenuState(profile));
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 }  // namespace

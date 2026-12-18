@@ -651,13 +651,17 @@ class ActionAppMenuWithOtherDeviceTabsBrowserTest
     feature_list_.InitAndEnableFeature(syncer::kCrossDeviceTabsInAppMenu);
   }
 
-  std::unique_ptr<syncer::DataTypeProcessor> StartSessionSync() {
+  void SignInWithTabAndHistorySync() {
     SignIn();
     syncer::SyncUserSettings* user_settings =
         SyncServiceFactory::GetForProfile(browser()->GetProfile())
             ->GetUserSettings();
     user_settings->SetSelectedType(syncer::UserSelectableType::kTabs, true);
     user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, true);
+  }
+
+  std::unique_ptr<syncer::DataTypeProcessor> StartSessionSync() {
+    SignInWithTabAndHistorySync();
     sync_sessions::SessionSyncService* session_sync_service =
         SessionSyncServiceFactory::GetForProfile(browser()->GetProfile());
     syncer::DataTypeActivationRequest activation_request;
@@ -1105,7 +1109,7 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
                          kActionOtherDeviceTabsSubmenu));
   menu_control->CloseMenu();
 
-  SignIn();
+  SignInWithTabAndHistorySync();
   menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
   action_menu = menu_control->GetActionAppMenuForTesting();
   ASSERT_TRUE(action_menu);
@@ -1116,7 +1120,7 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
                        OtherDeviceTabsSubmenuHiddenWhenNotEligible) {
-  SignIn();
+  SignInWithTabAndHistorySync();
   AppMenuControl* menu_control = GetMenuControl();
   ASSERT_TRUE(menu_control);
 

@@ -46,6 +46,7 @@
 #include "components/send_tab_to_self/features.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/skills/features.h"
@@ -71,6 +72,12 @@
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "components/signin/public/base/signin_switches.h"
+#endif
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "base/test/scoped_command_line.h"
+#include "chrome/browser/signin/account_consistency_mode_manager.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
 #endif
 
 namespace {
@@ -1356,7 +1363,7 @@ TEST_F(ActionAppMenuManagerTest,
 }
 
 TEST_F(ActionAppMenuManagerTest,
-       OtherDeviceTabsSubmenuShownWhenUserDisablesTabOrHistorySync) {
+       OtherDeviceTabsSubmenuVisibilityWhenUserDisablesTabOrHistorySync) {
   base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
   SignIn();
   auto* sync_service = static_cast<syncer::TestSyncService*>(
@@ -1377,8 +1384,12 @@ TEST_F(ActionAppMenuManagerTest,
   ASSERT_NE(your_chrome_section, nullptr);
   actions::BaseAction* other_device_tabs =
       FindBaseAction(your_chrome_section, kActionOtherDeviceTabsSubmenu);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
   ASSERT_NE(other_device_tabs, nullptr);
   EXPECT_TRUE(other_device_tabs->GetActionItem()->GetVisible());
+#else
+  EXPECT_EQ(other_device_tabs, nullptr);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
 TEST_F(ActionAppMenuManagerTest,
@@ -1521,9 +1532,61 @@ TEST_F(ActionAppMenuManagerTest,
   ASSERT_TRUE(
       sync_service->GetUserSettings()->SetDecryptionPassphrase("passphrase"));
   actions::BaseAction* other_device_tabs = rebuild_and_find();
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
   ASSERT_NE(other_device_tabs, nullptr);
   EXPECT_TRUE(other_device_tabs->GetActionItem()->GetVisible());
+#else
+  EXPECT_EQ(other_device_tabs, nullptr);
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+TEST_F(ActionAppMenuManagerTest,
+       OtherDeviceTabsSubmenuHiddenWhenDiceDisabledAndHistorySyncOff) {
+  base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
+  base::test::ScopedCommandLine command_line;
+  command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      "allow-browser-signin", "false");
+
+  TestingProfile dice_disabled_profile;
+  ASSERT_FALSE(AccountConsistencyModeManager::IsDiceEnabledForProfile(
+      &dice_disabled_profile));
+  SafetyHubMenuNotificationServiceFactory::GetInstance()->SetTestingFactory(
+      &dice_disabled_profile,
+      BrowserContextKeyedServiceFactory::TestingFactory());
+  SyncServiceFactory::GetInstance()->SetTestingFactory(
+      &dice_disabled_profile,
+      base::BindRepeating(
+          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            return std::make_unique<syncer::TestSyncService>();
+          }));
+  ON_CALL(mock_window_interface_, GetProfile())
+      .WillByDefault(testing::Return(&dice_disabled_profile));
+
+  signin::IdentityManager* identity_manager =
+      SignIn(signin::ConsentLevel::kSignin, &dice_disabled_profile);
+  ASSERT_EQ(signin::SignedInState::kSignedIn,
+            signin::GetSignedInState(identity_manager));
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(&dice_disabled_profile));
+  ASSERT_NE(sync_service, nullptr);
+  sync_service->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kTabs, false);
+  sync_service->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kHistory, false);
+
+  ActionAppMenuManager menu_manager(&mock_window_interface_,
+                                    &mock_drag_and_drop_host_);
+  menu_manager.CreateMenuHierarchy();
+
+  actions::ActionItem* root = menu_manager.GetAppMenuRoot();
+  ASSERT_NE(root, nullptr);
+  actions::ActionItem* your_chrome_section = GetYourChromeSection(root);
+  ASSERT_NE(your_chrome_section, nullptr);
+  EXPECT_EQ(FindBaseAction(your_chrome_section, kActionOtherDeviceTabsSubmenu),
+            nullptr);
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 TEST_F(ActionAppMenuManagerTest,
        OtherDeviceTabsSubmenuHiddenWhenSyncingUserHasPassphraseRequired) {

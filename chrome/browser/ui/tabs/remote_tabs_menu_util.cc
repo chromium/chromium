@@ -13,6 +13,7 @@
 #include "chrome/browser/favicon/history_ui_favicon_request_handler_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
+#include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
@@ -26,7 +27,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_types.h"
 #include "components/signin/public/base/consent_level.h"
-#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
@@ -152,12 +152,11 @@ OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
   if (!sync_service->GetUserSettings()->GetSelectedTypes().HasAll(
           {syncer::UserSelectableType::kHistory,
            syncer::UserSelectableType::kTabs})) {
-    if (signed_in_state == signin::SignedInState::kSyncing) {
-      return OtherDeviceTabsMenuState::kHidden;
+    if (signed_in_state != signin::SignedInState::kSyncing &&
+        AccountConsistencyModeManager::IsDiceEnabledForProfile(profile)) {
+      return OtherDeviceTabsMenuState::kHistorySyncOff;
     }
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-    return OtherDeviceTabsMenuState::kHistorySyncOff;
-#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+    return OtherDeviceTabsMenuState::kHidden;
   }
 
   return OtherDeviceTabsMenuState::kShowingTabs;
