@@ -60,11 +60,6 @@ export class WebuiBrowserSearchboxElement extends
     return false;
   }
 
-  override get virtualFocusEnabled(): boolean {
-    return loadTimeData.valueExists('webuiBrowserVirtualFocusNavigation') &&
-        loadTimeData.getBoolean('webuiBrowserVirtualFocusNavigation');
-  }
-
   static get is() {
     return 'webui-browser-searchbox';
   }
