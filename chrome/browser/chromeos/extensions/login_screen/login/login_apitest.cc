@@ -5,11 +5,16 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "ash/constants/ash_pref_names.h"
+#include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
+#include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/ash/login/existing_user_controller.h"
 #include "chrome/browser/ash/login/lock/screen_locker_tester.h"
@@ -18,6 +23,7 @@
 #include "chrome/browser/ash/policy/test_support/embedded_policy_test_server_mixin.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chromeos/extensions/login_screen/login/login_api.h"
+#include "chrome/browser/chromeos/extensions/login_screen/login/shared_session_handler.h"
 #include "chrome/browser/chromeos/extensions/login_screen/login_screen_apitest_base.h"
 #include "chrome/browser/lifetime/termination_notification.h"
 #include "chrome/browser/policy/extension_force_install_mixin.h"
@@ -53,6 +59,10 @@
 #include "extensions/test/result_catcher.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
+#include "ui/base/clipboard/scoped_clipboard_writer.h"
+#include "ui/base/clipboard/test/clipboard_test_util.h"
 
 namespace {
 
@@ -463,6 +473,154 @@ IN_PROC_BROWSER_TEST_F(LoginApitest, ExternalLogoutNotifyExternalLogoutDone) {
   // Notify and listener trigger succeeded.
   ASSERT_TRUE(catcher.GetNextResult());
   ASSERT_TRUE(catcher.GetNextResult());
+}
+
+class LoginSharedSessionClipboardApitest : public LoginApitest {
+ public:
+  LoginSharedSessionClipboardApitest() {
+    // `EndSharedSession()` closes all browser windows of the departing user.
+    // Keep the browser process alive without windows, matching ChromeOS.
+    set_exit_when_last_browser_closes(false);
+  }
+
+  LoginSharedSessionClipboardApitest(
+      const LoginSharedSessionClipboardApitest&) = delete;
+  LoginSharedSessionClipboardApitest& operator=(
+      const LoginSharedSessionClipboardApitest&) = delete;
+  ~LoginSharedSessionClipboardApitest() override = default;
+
+ protected:
+  void LaunchSharedSession(const std::string& password) {
+    device_policy()
+        ->payload()
+        .mutable_device_restricted_managed_guest_session_enabled()
+        ->set_enabled(true);
+    SetUpDeviceLocalAccountPolicy();
+    // Wait for the force-installed login screen extension so device policy has
+    // propagated and `UserManager` knows about the public-account user. Use a
+    // local `kWontReply` listener instead of `SetUpTestListeners()`, which
+    // expects `RunTest()` to send a reply before teardown.
+    ExtensionTestMessageListener listener(listener_message(),
+                                          ReplyBehavior::kWontReply);
+    listener.set_extension_id(extension_id());
+    AddExtensionForForceInstallation(extension_id_,
+                                     extension_update_manifest_path_);
+    ASSERT_TRUE(listener.WaitUntilSatisfied());
+
+    ash::SessionStateWaiter waiter(session_manager::SessionState::ACTIVE);
+    ASSERT_EQ(
+        std::nullopt,
+        SharedSessionHandler::Get()->LaunchSharedManagedGuestSession(password));
+    waiter.Wait();
+  }
+
+  void WriteClipboardText(std::string_view text) {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteText(base::UTF8ToUTF16(text));
+  }
+
+  std::string ReadClipboardText() {
+    return base::UTF16ToUTF8(ui::clipboard_test_util::ReadText(
+        ui::Clipboard::GetForCurrentThread(), ui::ClipboardBuffer::kCopyPaste,
+        /*data_dst=*/nullptr));
+  }
+
+  void EndSharedSession() {
+    base::test::TestFuture<std::optional<std::string>> future;
+    SharedSessionHandler::Get()->EndSharedSession(
+        future.GetCallback<const std::optional<std::string>&>());
+    ASSERT_EQ(std::nullopt, future.Get());
+  }
+
+  void EnterSharedSession(const std::string& password) {
+    base::test::TestFuture<std::optional<std::string>> future;
+    SharedSessionHandler::Get()->EnterSharedSession(
+        password, future.GetCallback<const std::optional<std::string>&>());
+    ASSERT_EQ(std::nullopt, future.Get());
+    ash::ScreenLockerTester().WaitForUnlock();
+  }
+
+  void UnlockSharedSession(const std::string& password) {
+    base::test::TestFuture<std::optional<std::string>> future;
+    SharedSessionHandler::Get()->UnlockSharedSession(
+        password, future.GetCallback<const std::optional<std::string>&>());
+    ASSERT_EQ(std::nullopt, future.Get());
+    ash::ScreenLockerTester().WaitForUnlock();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(LoginSharedSessionClipboardApitest,
+                       EndSharedSessionWhileLockedClearsClipboard) {
+  ASSERT_NO_FATAL_FAILURE(LaunchSharedSession("user1-password"));
+  WriteClipboardText("user1-secret");
+  ASSERT_EQ("user1-secret", ReadClipboardText());
+
+  LockScreen();
+  ASSERT_EQ("", ReadClipboardText());
+  WriteClipboardText("lock-screen-text");
+  ASSERT_EQ("lock-screen-text", ReadClipboardText());
+
+  ASSERT_NO_FATAL_FAILURE(EndSharedSession());
+  EXPECT_EQ("", ReadClipboardText());
+
+  ASSERT_NO_FATAL_FAILURE(EnterSharedSession("user2-password"));
+  EXPECT_EQ("", ReadClipboardText());
+}
+
+IN_PROC_BROWSER_TEST_F(LoginSharedSessionClipboardApitest,
+                       EndSharedSessionWhileActiveClearsLateClipboardWrite) {
+  ASSERT_NO_FATAL_FAILURE(LaunchSharedSession("user1-password"));
+  WriteClipboardText("user1-initial-secret");
+  ASSERT_EQ("user1-initial-secret", ReadClipboardText());
+
+  // Defer locking to simulate an async `RequestLockScreen()` round-trip so we
+  // can write to the active clipboard before `LockScreen` detaches it.
+  bool lock_requested = false;
+  ash::FakeSessionManagerClient* fake_session_manager_client =
+      ash::FakeSessionManagerClient::Get();
+  base::ScopedClosureRunner reset_lock_callback(
+      base::BindLambdaForTesting([fake_session_manager_client] {
+        fake_session_manager_client->set_on_request_lock_screen_callback(
+            base::NullCallback());
+      }));
+  fake_session_manager_client->set_on_request_lock_screen_callback(
+      base::BindLambdaForTesting([&] { lock_requested = true; }));
+
+  base::test::TestFuture<std::optional<std::string>> end_future;
+  SharedSessionHandler::Get()->EndSharedSession(
+      end_future.GetCallback<const std::optional<std::string>&>());
+  reset_lock_callback.RunAndReset();
+
+  ASSERT_TRUE(lock_requested);
+  ASSERT_EQ(session_manager::SessionState::ACTIVE,
+            session_manager::SessionManager::Get()->session_state());
+  EXPECT_FALSE(end_future.IsReady());
+  EXPECT_EQ("user1-initial-secret", ReadClipboardText());
+
+  // A write landing before `LockScreen` detaches the session clipboard must be
+  // cleared once locking finishes and cleanup runs.
+  WriteClipboardText("user1-late-secret");
+  ASSERT_EQ("user1-late-secret", ReadClipboardText());
+
+  LockScreen();
+  ASSERT_EQ(std::nullopt, end_future.Get());
+  EXPECT_EQ("", ReadClipboardText());
+
+  ASSERT_NO_FATAL_FAILURE(EnterSharedSession("user2-password"));
+  EXPECT_EQ("", ReadClipboardText());
+}
+
+IN_PROC_BROWSER_TEST_F(LoginSharedSessionClipboardApitest,
+                       UnlockSharedSessionPreservesClipboard) {
+  ASSERT_NO_FATAL_FAILURE(LaunchSharedSession("user1-password"));
+  WriteClipboardText("user1-secret");
+  ASSERT_EQ("user1-secret", ReadClipboardText());
+
+  LockScreen();
+  ASSERT_EQ("", ReadClipboardText());
+
+  ASSERT_NO_FATAL_FAILURE(UnlockSharedSession("user1-password"));
+  EXPECT_EQ("user1-secret", ReadClipboardText());
 }
 
 class LoginApitestWithEnterpriseUser : public LoginApitest {

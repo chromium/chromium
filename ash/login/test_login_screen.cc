@@ -69,3 +69,5 @@ void TestLoginScreen::ClearSecurityTokenPinRequest() {}
 views::Widget* TestLoginScreen::GetLoginWindowWidget() {
   return nullptr;
 }
+
+void TestLoginScreen::ClearClipboard() {}

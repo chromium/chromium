@@ -38,6 +38,10 @@ LoginApiLockHandler::LoginApiLockHandler() = default;
 
 LoginApiLockHandler::~LoginApiLockHandler() = default;
 
+bool LoginApiLockHandler::CanLockScreen() const {
+  return SessionControllerClientImpl::CanLockScreen();
+}
+
 void LoginApiLockHandler::RequestLockScreen() {
   SessionControllerClientImpl::Get()->RequestLockScreen();
 }

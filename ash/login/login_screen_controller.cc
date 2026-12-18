@@ -36,6 +36,8 @@
 #include "components/account_id/account_id.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/session_manager/session_manager_types.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
 
 namespace ash {
 
@@ -420,6 +422,14 @@ void LoginScreenController::ClearSecurityTokenPinRequest() {
 
 views::Widget* LoginScreenController::GetLoginWindowWidget() {
   return client_ ? client_->GetLoginWindowWidget() : nullptr;
+}
+
+void LoginScreenController::ClearClipboard() {
+  if (LockScreen::HasInstance()) {
+    LockScreen::Get()->ClearClipboard();
+    return;
+  }
+  ui::Clipboard::GetForCurrentThread()->Clear(ui::ClipboardBuffer::kCopyPaste);
 }
 
 void LoginScreenController::ShowLockScreen() {

@@ -33,6 +33,8 @@ class LoginApiLockHandler {
 
   virtual ~LoginApiLockHandler();
 
+  virtual bool CanLockScreen() const;
+
   virtual void RequestLockScreen();
 
   virtual void Authenticate(const ash::UserContext& user_context,

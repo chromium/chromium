@@ -50,6 +50,7 @@ class ASH_EXPORT TestLoginScreen : public ash::LoginScreen {
   views::Widget* GetLoginWindowWidget() override;
   void SetManagementDisclosureClient(
       ash::ManagementDisclosureClient* client) override;
+  void ClearClipboard() override;
 
  private:
   TestLoginScreenModel test_screen_model_;

@@ -127,6 +127,7 @@ class ASH_EXPORT LoginScreenController : public LoginScreen,
   void RequestSecurityTokenPin(SecurityTokenPinRequest request) override;
   void ClearSecurityTokenPinRequest() override;
   views::Widget* GetLoginWindowWidget() override;
+  void ClearClipboard() override;
 
   // KioskAppMenu:
   void SetKioskApps(const std::vector<KioskAppMenuEntry>& kiosk_apps) override;

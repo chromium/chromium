@@ -4,6 +4,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -14,6 +15,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/ash/login/existing_user_controller.h"
 #include "chrome/browser/ash/login/signin_specifics.h"
@@ -118,6 +120,7 @@ class MockLoginApiLockHandler : public chromeos::LoginApiLockHandler {
     chromeos::LoginApiLockHandler::SetInstanceForTesting(nullptr);
   }
 
+  MOCK_METHOD(bool, CanLockScreen, (), (const, override));
   MOCK_METHOD0(RequestLockScreen, void());
   MOCK_METHOD2(Authenticate,
                void(const ash::UserContext& user_context,
@@ -908,6 +911,12 @@ class LoginApiSharedSessionUnittest : public LoginApiUnittest {
     chromeos::CleanupManagerAsh::Get()->SetCleanupHandlersForTesting({});
 
     LoginApiUnittest::SetUp();
+
+    ON_CALL(*mock_lock_handler_, CanLockScreen()).WillByDefault(Return(true));
+    ON_CALL(*mock_lock_handler_, RequestLockScreen()).WillByDefault([] {
+      session_manager::SessionManager::Get()->SetSessionState(
+          session_manager::SessionState::LOCKED);
+    });
   }
 
   void TearDown() override {
@@ -1136,7 +1145,7 @@ TEST_F(LoginApiSharedSessionUnittest, UnlockSharedSessionNoSharedMGS) {
 TEST_F(LoginApiSharedSessionUnittest, UnlockSharedSessionNoSharedSession) {
   SetUpCleanupHandlerMocks();
   LaunchSharedManagedGuestSession("foo");
-  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).WillOnce(Return());
+  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).Times(1);
   RunFunction(base::MakeRefCounted<LoginEndSharedSessionFunction>(), "[]");
   session_manager::SessionManager::Get()->SetSessionState(
       session_manager::SessionState::LOCKED);
@@ -1213,7 +1222,7 @@ TEST_F(LoginApiSharedSessionUnittest, EndSharedSession) {
   SetUpCleanupHandlerMocks();
   LaunchSharedManagedGuestSession("foo");
 
-  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).WillOnce(Return());
+  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).Times(1);
 
   RunFunction(new LoginEndSharedSessionFunction(), "[]");
 
@@ -1250,11 +1259,87 @@ TEST_F(LoginApiSharedSessionUnittest, EndSharedSessionCleanupError) {
   SetUpCleanupHandlerMocks(error1, error2);
   LaunchSharedManagedGuestSession("foo");
 
-  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).WillOnce(Return());
+  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).Times(1);
 
   ASSERT_EQ(
       "Handler1: " + error1 + "\nHandler2: " + error2,
       RunFunctionAndReturnError(new LoginEndSharedSessionFunction(), "[]"));
+}
+
+// Test that `EndSharedSession()` waits for `SessionState::LOCKED` before
+// running cleanup handlers and rejects concurrent calls while waiting or
+// cleaning up.
+TEST_F(LoginApiSharedSessionUnittest,
+       EndSharedSessionWaitsForLockBeforeCleanup) {
+  const AccountId expected_account_id = AccountId::FromUserEmail(kEmail);
+  chromeos::CleanupHandler::CleanupHandlerCallback cleanup_callback;
+  auto mock_cleanup_handler =
+      std::make_unique<StrictMock<chromeos::MockCleanupHandler>>();
+  EXPECT_CALL(*mock_cleanup_handler, Cleanup(expected_account_id, _))
+      .WillOnce(WithArg<1>(
+          [&cleanup_callback](
+              chromeos::CleanupHandler::CleanupHandlerCallback callback) {
+            cleanup_callback = std::move(callback);
+          }));
+  std::map<std::string, std::unique_ptr<chromeos::CleanupHandler>>
+      cleanup_handlers;
+  cleanup_handlers.insert({"Handler", std::move(mock_cleanup_handler)});
+  chromeos::CleanupManagerAsh::Get()->SetCleanupHandlersForTesting(
+      std::move(cleanup_handlers));
+
+  LaunchSharedManagedGuestSession("foo");
+
+  // Leave the session ACTIVE to simulate an asynchronous lock request.
+  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).WillOnce(Return());
+
+  chromeos::SharedSessionHandler* handler =
+      chromeos::SharedSessionHandler::Get();
+  base::test::TestFuture<std::optional<std::string>> end_future;
+  handler->EndSharedSession(
+      end_future.GetCallback<const std::optional<std::string>&>());
+
+  EXPECT_FALSE(cleanup_callback);
+  EXPECT_FALSE(end_future.IsReady());
+  EXPECT_EQ("", handler->GetUserSecretHashForTesting());
+  EXPECT_EQ("", handler->GetUserSecretSaltForTesting());
+
+  base::test::TestFuture<std::optional<std::string>> concurrent_end_future;
+  handler->EndSharedSession(
+      concurrent_end_future.GetCallback<const std::optional<std::string>&>());
+  EXPECT_EQ(login_api_errors::kCleanupInProgress, concurrent_end_future.Get());
+
+  session_manager::SessionManager::Get()->SetSessionState(
+      session_manager::SessionState::LOCKED);
+
+  ASSERT_TRUE(cleanup_callback);
+  EXPECT_FALSE(end_future.IsReady());
+
+  base::test::TestFuture<std::optional<std::string>> unlock_future;
+  handler->UnlockSharedSession(
+      "foo", unlock_future.GetCallback<const std::optional<std::string>&>());
+  EXPECT_EQ(login_api_errors::kCleanupInProgress, unlock_future.Get());
+
+  std::move(cleanup_callback).Run(std::nullopt);
+  EXPECT_EQ(std::nullopt, end_future.Get());
+}
+
+// Test that `EndSharedSession()` fails without clearing session state or
+// running cleanup when an active session can no longer be locked.
+TEST_F(LoginApiSharedSessionUnittest, EndSharedSessionCannotLockScreen) {
+  SetUpCleanupHandlerMockNotCalled();
+  LaunchSharedManagedGuestSession("foo");
+
+  EXPECT_CALL(*mock_lock_handler_, CanLockScreen()).WillOnce(Return(false));
+  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).Times(0);
+
+  ASSERT_EQ(
+      login_api_errors::kNoLockableSession,
+      RunFunctionAndReturnError(new LoginEndSharedSessionFunction(), "[]"));
+
+  chromeos::SharedSessionHandler* handler =
+      chromeos::SharedSessionHandler::Get();
+  EXPECT_NE("", handler->GetUserSecretHashForTesting());
+  EXPECT_NE("", handler->GetUserSecretSaltForTesting());
 }
 
 // Test that calling `login.endSharedSession()` returns an error when no shared
@@ -1413,7 +1498,7 @@ TEST_F(LoginApiSharedSessionUnittest, SharedSessionFlow) {
   session_manager::SessionManager::Get()->SetSessionState(
       session_manager::SessionState::ACTIVE);
 
-  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).WillOnce(Return());
+  EXPECT_CALL(*mock_lock_handler_, RequestLockScreen()).Times(1);
 
   RunFunction(new LoginEndSharedSessionFunction(), "[]");
 

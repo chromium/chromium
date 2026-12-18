@@ -10,12 +10,18 @@
 
 #include "base/functional/callback.h"
 #include "base/no_destructor.h"
+#include "base/scoped_observation.h"
+#include "components/session_manager/core/session_manager_observer.h"
+
+namespace session_manager {
+class SessionManager;
+}  // namespace session_manager
 
 namespace chromeos {
 
 // Singleton which manages the logic for the shared session methods of the
 // Login API.
-class SharedSessionHandler {
+class SharedSessionHandler : public session_manager::SessionManagerObserver {
  public:
   // Gets the global instance of `SharedSessionHandler`, and creates one if
   // there is none.
@@ -46,9 +52,13 @@ class SharedSessionHandler {
   void UnlockSharedSession(const std::string& password,
                            CallbackWithOptionalError callback);
 
-  // Ends an existing shared session. The session will be locked if it is not
-  // already on the lock screen.
+  // Ends an existing shared session. If the session is not already locked,
+  // requests locking and waits for `SessionState::LOCKED` before running
+  // cleanup so no session updates land between cleanup and locking.
   void EndSharedSession(CallbackWithOptionalError callback);
+
+  // session_manager::SessionManagerObserver:
+  void OnSessionStateChanged() override;
 
   const std::string& GetSessionSecretForTesting() const;
 
@@ -62,7 +72,11 @@ class SharedSessionHandler {
   friend class base::NoDestructor<SharedSessionHandler>;
 
   SharedSessionHandler();
-  ~SharedSessionHandler();
+  ~SharedSessionHandler() override;
+
+  bool IsCleanupOrLockPending() const;
+
+  void StartCleanup(CallbackWithOptionalError callback);
 
   std::string GetHashFromScrypt(const std::string& password,
                                 const std::string& salt);
@@ -82,6 +96,10 @@ class SharedSessionHandler {
   std::string session_secret_;
   std::string user_secret_hash_;
   std::string user_secret_salt_;
+  CallbackWithOptionalError pending_end_session_callback_;
+  base::ScopedObservation<session_manager::SessionManager,
+                          session_manager::SessionManagerObserver>
+      session_manager_observation_{this};
 };
 
 }  // namespace chromeos

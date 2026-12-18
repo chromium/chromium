@@ -7,7 +7,9 @@
 #include <optional>
 #include <utility>
 
+#include "ash/public/cpp/login_screen.h"
 #include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
 
 namespace chromeos {
 
@@ -17,8 +19,14 @@ ClipboardCleanupHandler::~ClipboardCleanupHandler() = default;
 
 void ClipboardCleanupHandler::Cleanup(const AccountId& account_id,
                                       CleanupHandlerCallback callback) {
-  // ChromeOS only has 1 copy/paste clipboard used on all threads.
-  ui::Clipboard::GetForCurrentThread()->Clear(ui::ClipboardBuffer::kCopyPaste);
+  // ChromeOS has one copy/paste clipboard per UI thread, except while
+  // `ash::LockScreen` temporarily detaches the session clipboard while locked.
+  if (auto* login_screen = ash::LoginScreen::Get()) {
+    login_screen->ClearClipboard();
+  } else {
+    ui::Clipboard::GetForCurrentThread()->Clear(
+        ui::ClipboardBuffer::kCopyPaste);
+  }
   std::move(callback).Run(std::nullopt);
 }
 

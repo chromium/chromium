@@ -26,6 +26,8 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "chromeos/ash/components/login/auth/auth_events_recorder.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/wm/core/capture_controller.h"
@@ -217,6 +219,16 @@ void LockScreen::ShowManagementDisclosureDialog() {
 
 void LockScreen::SetHasKioskApp(bool has_kiosk_apps) {
   contents_view_->SetHasKioskApp(has_kiosk_apps);
+}
+
+void LockScreen::ClearClipboard() {
+  // Clear the active (lock-screen) clipboard before `saved_clipboard_` so
+  // `ClipboardMonitor` observers reading `GetForCurrentThread()` during
+  // notification do not inspect stale lock-screen data.
+  ui::Clipboard::GetForCurrentThread()->Clear(ui::ClipboardBuffer::kCopyPaste);
+  if (saved_clipboard_) {
+    saved_clipboard_->Clear(ui::ClipboardBuffer::kCopyPaste);
+  }
 }
 
 void LockScreen::OnSessionStateChanged(session_manager::SessionState state) {

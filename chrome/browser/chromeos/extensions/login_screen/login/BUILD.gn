@@ -23,6 +23,7 @@ static_library("login") {
 
   public_deps = [
     "//base",
+    "//components/session_manager/core",
     "//extensions/browser",
   ]
 
@@ -42,7 +43,6 @@ static_library("login") {
     "//components/pref_registry",
     "//components/prefs",
     "//components/session_manager:base",
-    "//components/session_manager/core",
     "//components/user_manager",
     "//crypto",
     "//third_party/boringssl",
@@ -59,6 +59,7 @@ source_set("browser_tests") {
   deps = [
     ":login",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser",
     "//chrome/browser:browser_process",
     "//chrome/browser/ash/login",
@@ -91,6 +92,8 @@ source_set("browser_tests") {
     "//extensions/browser/api/test",
     "//extensions/common",
     "//testing/gtest",
+    "//ui/base/clipboard",
+    "//ui/base/clipboard:clipboard_test_support",
   ]
 }
 
@@ -103,6 +106,7 @@ source_set("unit_tests") {
     ":login",
     "//ash/constants",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser:browser_process",
     "//chrome/browser:global_features",
     "//chrome/browser/ash/login",

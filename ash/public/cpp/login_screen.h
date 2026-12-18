@@ -92,6 +92,11 @@ class ASH_PUBLIC_EXPORT LoginScreen {
   virtual void SetManagementDisclosureClient(
       ManagementDisclosureClient* client) = 0;
 
+  // Clears the current thread's copy/paste clipboard and any session clipboard
+  // saved by an active login/lock screen instance so it is not restored when
+  // the screen is dismissed.
+  virtual void ClearClipboard() = 0;
+
  protected:
   LoginScreen();
   virtual ~LoginScreen();

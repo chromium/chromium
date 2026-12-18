@@ -139,7 +139,7 @@ void SharedSessionHandler::EnterSharedSession(
 
   CHECK(user_secret_salt_.empty());
 
-  if (chromeos::CleanupManagerAsh::Get()->is_cleanup_in_progress()) {
+  if (IsCleanupOrLockPending()) {
     std::move(callback).Run(extensions::login_api_errors::kCleanupInProgress);
     return;
   }
@@ -171,6 +171,11 @@ void SharedSessionHandler::UnlockSharedSession(
     return;
   }
 
+  if (IsCleanupOrLockPending()) {
+    std::move(callback).Run(extensions::login_api_errors::kCleanupInProgress);
+    return;
+  }
+
   if (user_secret_hash_.empty()) {
     std::move(callback).Run(
         extensions::login_api_errors::kSharedSessionIsNotActive);
@@ -178,11 +183,6 @@ void SharedSessionHandler::UnlockSharedSession(
   }
 
   CHECK(!user_secret_salt_.empty());
-
-  if (chromeos::CleanupManagerAsh::Get()->is_cleanup_in_progress()) {
-    std::move(callback).Run(extensions::login_api_errors::kCleanupInProgress);
-    return;
-  }
 
   if (LoginApiLockHandler::Get()->IsUnlockInProgress()) {
     std::move(callback).Run(
@@ -211,35 +211,53 @@ void SharedSessionHandler::EndSharedSession(
     return;
   }
 
+  if (IsCleanupOrLockPending()) {
+    std::move(callback).Run(extensions::login_api_errors::kCleanupInProgress);
+    return;
+  }
+
   if (user_secret_hash_.empty()) {
     std::move(callback).Run(
         extensions::login_api_errors::kSharedSessionIsNotActive);
     return;
   }
 
-  chromeos::CleanupManagerAsh* cleanup_manager =
-      chromeos::CleanupManagerAsh::Get();
-  if (cleanup_manager->is_cleanup_in_progress()) {
-    std::move(callback).Run(extensions::login_api_errors::kCleanupInProgress);
-    return;
-  }
-
+  session_manager::SessionManager* session_manager =
+      session_manager::SessionManager::Get();
   session_manager::SessionState session_state =
-      session_manager::SessionManager::Get()->session_state();
+      session_manager->session_state();
   CHECK(session_state == session_manager::SessionState::LOCKED ||
             session_state == session_manager::SessionState::ACTIVE,
         base::NotFatalUntil::M161);
 
-  user_secret_hash_.clear();
-  user_secret_salt_.clear();
-
-  if (session_state != session_manager::SessionState::LOCKED) {
-    LoginApiLockHandler::Get()->RequestLockScreen();
+  if (session_state == session_manager::SessionState::LOCKED) {
+    user_secret_hash_.clear();
+    user_secret_salt_.clear();
+    StartCleanup(std::move(callback));
+    return;
   }
 
-  cleanup_manager->Cleanup(base::BindOnce(&SharedSessionHandler::OnCleanupDone,
-                                          base::Unretained(this),
-                                          std::move(callback)));
+  if (!LoginApiLockHandler::Get()->CanLockScreen()) {
+    std::move(callback).Run(extensions::login_api_errors::kNoLockableSession);
+    return;
+  }
+
+  user_secret_hash_.clear();
+  user_secret_salt_.clear();
+  pending_end_session_callback_ = std::move(callback);
+  session_manager_observation_.Observe(session_manager);
+  LoginApiLockHandler::Get()->RequestLockScreen();
+}
+
+void SharedSessionHandler::OnSessionStateChanged() {
+  if (session_manager::SessionManager::Get()->session_state() !=
+      session_manager::SessionState::LOCKED) {
+    return;
+  }
+
+  session_manager_observation_.Reset();
+  CallbackWithOptionalError callback = std::move(pending_end_session_callback_);
+  StartCleanup(std::move(callback));
 }
 
 const std::string& SharedSessionHandler::GetSessionSecretForTesting() const {
@@ -258,6 +276,20 @@ void SharedSessionHandler::ResetStateForTesting() {
   session_secret_.clear();
   user_secret_hash_.clear();
   user_secret_salt_.clear();
+  pending_end_session_callback_.Reset();
+  session_manager_observation_.Reset();
+}
+
+bool SharedSessionHandler::IsCleanupOrLockPending() const {
+  return !pending_end_session_callback_.is_null() ||
+         CleanupManagerAsh::Get()->is_cleanup_in_progress();
+}
+
+void SharedSessionHandler::StartCleanup(CallbackWithOptionalError callback) {
+  CHECK(callback);
+  CleanupManagerAsh::Get()->Cleanup(
+      base::BindOnce(&SharedSessionHandler::OnCleanupDone,
+                     base::Unretained(this), std::move(callback)));
 }
 
 std::string SharedSessionHandler::GetHashFromScrypt(const std::string& password,

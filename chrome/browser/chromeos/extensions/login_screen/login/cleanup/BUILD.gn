@@ -31,6 +31,7 @@ static_library("cleanup") {
 
   deps = [
     "//ash/constants",
+    "//ash/public/cpp",
     "//base",
     "//chrome/browser/ash/printing/print_management",
     "//chrome/browser/browsing_data:constants",

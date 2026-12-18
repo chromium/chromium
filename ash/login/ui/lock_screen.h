@@ -74,6 +74,11 @@ class ASH_EXPORT LockScreen : public SessionObserver {
   void ShowManagementDisclosureDialog();
   void SetHasKioskApp(bool has_kiosk_apps);
 
+  // Clears the current thread's copy/paste clipboard and the user session's
+  // copy/paste clipboard parked in `saved_clipboard_` while the lock screen is
+  // instantiated, so that it is not restored when the screen is dismissed.
+  void ClearClipboard();
+
   // SessionObserver:
   void OnSessionStateChanged(session_manager::SessionState state) override;
   void OnLockStateChanged(bool locked) override;
