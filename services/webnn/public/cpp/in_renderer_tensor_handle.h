@@ -32,11 +32,13 @@ namespace webnn {
 class COMPONENT_EXPORT(WEBNN_PUBLIC_CPP) InRendererTensorHandle
     : public base::RefCountedDeleteOnSequence<InRendererTensorHandle> {
  public:
-  // Invoked on the caller's sequence once the tensor data has been read on the
-  // backend's owning sequence. `src` views a buffer kept alive by
-  // `read_complete` and is only valid until `read_complete` is run. The caller
-  // must copy out of `src` and then run `read_complete` (or let it be
-  // destroyed) to release the backing buffer.
+  // Invoked on the backend's owning sequence once the tensor data has been
+  // read. Callers that need to handle the result on a specific task runner
+  // (such as Blink's `TaskType::kMachineLearning` task runner) must bind
+  // `ready_to_copy` to that task runner (e.g., via `base::BindPostTask`).
+  // `src` views a buffer kept alive by `read_complete` and is only valid until
+  // `read_complete` is run. The caller must copy out of `src` and then run
+  // `read_complete` (or let it be destroyed) to release the backing buffer.
   using ReadCallback =
       base::OnceCallback<void(base::span<const uint8_t> src,
                               base::OnceClosure read_complete)>;
@@ -46,7 +48,7 @@ class COMPONENT_EXPORT(WEBNN_PUBLIC_CPP) InRendererTensorHandle
   virtual void WriteTensor(base::span<const uint8_t> src) = 0;
 
   // Schedules a read on the backend's owning task runner, then invokes
-  // `ready_to_copy` on the caller's sequence with a snapshot of the tensor's
+  // `ready_to_copy` on that task runner with a snapshot of the tensor's
   // contents. See `ReadCallback` above.
   virtual void BeginReadTensor(ReadCallback ready_to_copy) = 0;
 

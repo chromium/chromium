@@ -7,6 +7,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/rand_util.h"
+#include "base/task/bind_post_task.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
@@ -16,6 +17,7 @@
 #include "services/webnn/public/cpp/ml_tensor_usage.h"
 #include "services/webnn/public/cpp/operand_descriptor.h"
 #include "services/webnn/public/mojom/webnn_tensor.mojom-blink.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_arraybufferallowshared_arraybufferviewallowshared.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_ml_tensor_descriptor.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -26,6 +28,8 @@
 #include "third_party/blink/renderer/modules/webgpu/gpu_buffer.h"
 #include "third_party/blink/renderer/modules/webgpu/gpu_device.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_buffer.h"
+#include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
+#include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 
 namespace blink {
 
@@ -179,10 +183,13 @@ ScriptPromise<DOMArrayBuffer> MLTensor::ReadTensorImpl(
   const perfetto::Track track = scoped_trace.track();
   base::ElapsedTimer read_tensor_timer;
   if (in_renderer_handle_) {
-    in_renderer_handle_->BeginReadTensor(blink::BindOnce(
-        &MLTensor::OnReadyToReadTensorFast, WrapPersistent(this),
-        std::move(scoped_trace), WrapPersistent(resolver),
-        std::move(read_tensor_timer)));
+    in_renderer_handle_->BeginReadTensor(base::BindPostTask(
+        ml_context_->task_runner(),
+        ConvertToBaseOnceCallback(CrossThreadBindOnce(
+            &MLTensor::OnReadyToReadTensorFast,
+            MakeUnwrappingCrossThreadHandle(this), std::move(scoped_trace),
+            MakeUnwrappingCrossThreadHandle(resolver),
+            std::move(read_tensor_timer)))));
   } else {
     scoped_trace.AddStep("post mojo message: ReadTensor");
     remote_tensor_->ReadTensor(
@@ -235,10 +242,14 @@ ScriptPromise<IDLUndefined> MLTensor::ReadTensorImpl(
 
   base::ElapsedTimer read_tensor_timer;
   if (in_renderer_handle_) {
-    in_renderer_handle_->BeginReadTensor(blink::BindOnce(
-        &MLTensor::OnReadyToReadTensorByobFast, WrapPersistent(this),
-        std::move(scoped_trace), WrapPersistent(resolver),
-        WrapPersistent(dst_data), std::move(read_tensor_timer)));
+    in_renderer_handle_->BeginReadTensor(base::BindPostTask(
+        ml_context_->task_runner(),
+        ConvertToBaseOnceCallback(CrossThreadBindOnce(
+            &MLTensor::OnReadyToReadTensorByobFast,
+            MakeUnwrappingCrossThreadHandle(this), std::move(scoped_trace),
+            MakeUnwrappingCrossThreadHandle(resolver),
+            MakeUnwrappingCrossThreadHandle(dst_data),
+            std::move(read_tensor_timer)))));
   } else {
     remote_tensor_->ReadTensor(blink::BindOnce(
         &MLTensor::OnDidReadTensorByob, WrapPersistent(this),
@@ -368,6 +379,8 @@ void MLTensor::OnReadyToReadTensorFast(
     base::ElapsedTimer read_tensor_timer,
     base::span<const uint8_t> src,
     base::OnceClosure read_complete) {
+  CHECK(ml_context_->task_runner()->RunsTasksInCurrentSequence());
+
   // Releases the tensor's read lock on every exit path.
   base::ScopedClosureRunner read_complete_runner(std::move(read_complete));
 
@@ -377,6 +390,13 @@ void MLTensor::OnReadyToReadTensorFast(
     return;
   }
   ArrayBufferContents contents = TakeReadResultBuffer(resolver);
+
+  ExecutionContext* execution_context = resolver->GetExecutionContext();
+  if (!IsInParallelAlgorithmRunnable(execution_context,
+                                     resolver->GetScriptState())) {
+    return;
+  }
+  CHECK(!execution_context->IsContextFrozenOrPaused());
 
   if (src.size() != descriptor_.PackedByteLength()) {
     resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
@@ -401,6 +421,8 @@ void MLTensor::OnReadyToReadTensorByobFast(
     base::ElapsedTimer read_tensor_timer,
     base::span<const uint8_t> src,
     base::OnceClosure read_complete) {
+  CHECK(ml_context_->task_runner()->RunsTasksInCurrentSequence());
+
   // Releases the tensor's read lock on every exit path.
   base::ScopedClosureRunner read_complete_runner(std::move(read_complete));
 
@@ -409,6 +431,13 @@ void MLTensor::OnReadyToReadTensorByobFast(
     return;
   }
   pending_byob_resolvers_.erase(resolver);
+
+  ExecutionContext* execution_context = resolver->GetExecutionContext();
+  if (!IsInParallelAlgorithmRunnable(execution_context,
+                                     resolver->GetScriptState())) {
+    return;
+  }
+  CHECK(!execution_context->IsContextFrozenOrPaused());
 
   if (src.size() != descriptor_.PackedByteLength()) {
     resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,

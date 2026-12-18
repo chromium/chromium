@@ -147,6 +147,10 @@ class MODULES_EXPORT MLContext : public ScriptWrappable {
     return read_tensor_consumer_;
   }
 
+  const scoped_refptr<base::SingleThreadTaskRunner>& task_runner() const {
+    return task_runner_;
+  }
+
  private:
   using LostProperty = ScriptPromiseProperty<MLContextLostInfo, IDLUndefined>;
 

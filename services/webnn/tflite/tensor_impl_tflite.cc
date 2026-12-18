@@ -18,7 +18,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notimplemented.h"
-#include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "services/webnn/public/cpp/in_renderer_tensor_handle.h"
 #include "services/webnn/public/cpp/webgpu_context_properties.h"
@@ -76,13 +75,10 @@ class TfliteInRendererTensorHandle final : public InRendererTensorHandle {
   }
 
   void BeginReadTensor(ReadCallback ready_to_copy) override {
-    // Bind the reply back to the caller's sequence.
-    ReadCallback bound_ready_to_copy =
-        base::BindPostTaskToCurrentDefault(std::move(ready_to_copy), FROM_HERE);
     owning_task_runner()->PostTask(
         FROM_HERE,
         base::BindOnce(&TfliteInRendererTensorHandle::ReadOnOwningSequence,
-                       this, std::move(bound_ready_to_copy)));
+                       this, std::move(ready_to_copy)));
   }
 
   void Destroy() override {

@@ -609,8 +609,8 @@ TEST_F(WebNNTensorImplBackendInRendererTest,
       read1_future;
   base::test::TestFuture<base::span<const uint8_t>, base::OnceClosure>
       read2_future;
-  handle->BeginReadTensor(read1_future.GetCallback());
-  handle->BeginReadTensor(read2_future.GetCallback());
+  handle->BeginReadTensor(read1_future.GetSequenceBoundCallback());
+  handle->BeginReadTensor(read2_future.GetSequenceBoundCallback());
   handle->WriteTensor(updated_data);
 
   auto [read1_span, read1_complete] = read1_future.Take();
@@ -624,7 +624,7 @@ TEST_F(WebNNTensorImplBackendInRendererTest,
   // still held prior to running `read2_complete`.
   base::test::TestFuture<base::span<const uint8_t>, base::OnceClosure>
       read3_future;
-  handle->BeginReadTensor(read3_future.GetCallback());
+  handle->BeginReadTensor(read3_future.GetSequenceBoundCallback());
   auto [read3_span, read3_complete] = read3_future.Take();
   EXPECT_EQ(read3_span, base::span(updated_data));
   std::move(read3_complete).Run();
@@ -681,10 +681,10 @@ TEST_F(WebNNTensorImplBackendInRendererTest,
   base::test::TestFuture<base::span<const uint8_t>, base::OnceClosure>
       read3_future;
   handle->WriteTensor(base::as_byte_span(data_a));
-  handle->BeginReadTensor(read1_future.GetCallback());
-  handle->BeginReadTensor(read2_future.GetCallback());
+  handle->BeginReadTensor(read1_future.GetSequenceBoundCallback());
+  handle->BeginReadTensor(read2_future.GetSequenceBoundCallback());
   handle->WriteTensor(base::as_byte_span(data_b));
-  handle->BeginReadTensor(read3_future.GetCallback());
+  handle->BeginReadTensor(read3_future.GetSequenceBoundCallback());
 
   auto [read1_span, read1_complete] = read1_future.Take();
   EXPECT_EQ(read1_span, base::as_byte_span(data_a));
