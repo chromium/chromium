@@ -86,11 +86,6 @@ public class ThemeSettingsFragment extends ChromeBaseSettingsFragment
         return AnimationType.PROPERTY;
     }
 
-    @Override
-    public @Nullable String getMainMenuKey() {
-        return "ui_theme";
-    }
-
     public static final ChromeBaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
             new ChromeBaseSearchIndexProvider(ThemeSettingsFragment.class.getName(), 0) {
                 @Override

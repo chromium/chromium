@@ -100,6 +100,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.native_page.NativePageAssassin;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.night_mode.GlobalNightModeStateProviderHolder;
+import org.chromium.chrome.browser.night_mode.settings.ThemeSettingsFragment;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -793,6 +794,19 @@ public class SettingsPageTest {
         assertUrlHighlightsAutofillAndPasswords("/addresses", AutofillProfilesFragment.class);
         assertUrlHighlightsAutofillAndPasswords(
                 "/autofill/settings", AutofillOptionsFragment.class);
+    }
+
+    /**
+     * Regression test for https://crbug.com/597636728. Theme is a row of Appearance, not of the
+     * main menu, so its page highlights Appearance.
+     */
+    @Test
+    @MediumTest
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    public void testThemeUrlHighlightsAppearance_urlNav() {
+        FeatureOverrides.enable(ChromeFeatureList.SETTINGS_IN_TAB_URL_NAV);
+        assertUrlHighlightsMainMenuRow(
+                "/theme", ThemeSettingsFragment.class, R.string.appearance_settings);
     }
 
     /**
