@@ -145,6 +145,7 @@ source_set("browser_tests") {
     "//chrome/test/user_education",
     "//components/collaboration/public:features",
     "//components/commerce/core:shopping_service_test_support",
+    "//components/data_sharing/public:features",
     "//components/saved_tab_groups/test_support",
     "//components/user_education/views",
     "//ui/base/clipboard:clipboard_test_support",
@@ -157,10 +158,7 @@ if (!is_chromeos_device) {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
-    sources = [
-      "saved_tab_group_interactive_uitest.cc",
-      "shared_tab_group_interactive_uitest.cc",
-    ]
+    sources = [ "saved_tab_group_interactive_uitest.cc" ]
 
     deps = [
       ":saved_tab_groups",
@@ -169,7 +167,6 @@ if (!is_chromeos_device) {
       "//chrome/browser/apps/app_service/publishers",
       "//chrome/browser/bookmarks",
       "//chrome/browser/bookmarks:test_support",
-      "//chrome/browser/data_sharing",
       "//chrome/browser/favicon",
       "//chrome/browser/gcm",
       "//chrome/browser/profiles:profile",
@@ -194,6 +191,7 @@ if (!is_chromeos_device) {
       "//chrome/test/interaction",
       "//chrome/test/user_education",
       "//components/commerce/core:shopping_service_test_support",
+      "//components/data_sharing/public:features",
       "//components/favicon/content",
       "//ui/base:ozone_buildflags",
       "//ui/base:test_support",

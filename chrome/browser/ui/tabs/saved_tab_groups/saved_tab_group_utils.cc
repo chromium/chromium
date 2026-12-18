@@ -18,10 +18,7 @@
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
-#include "chrome/browser/collaboration/collaboration_service_factory.h"
-#include "chrome/browser/data_sharing/data_sharing_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_utils.h"
@@ -44,13 +41,8 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/views/data_sharing/collaboration_controller_delegate_desktop.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/collaboration/public/collaboration_service.h"
-#include "components/data_sharing/public/data_sharing_service.h"
-#include "components/data_sharing/public/features.h"
-#include "components/data_sharing/public/group_data.h"
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/features.h"
 #include "components/saved_tab_groups/public/pref_names.h"
@@ -58,7 +50,6 @@
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/saved_tab_groups/public/types.h"
 #include "components/saved_tab_groups/public/utils.h"
-#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
@@ -75,25 +66,6 @@
 #include "url/gurl.h"
 
 namespace {
-
-tab_groups::saved_tab_groups::metrics::SharedTabGroupRecallTypeDesktop
-GetSharedTabGroupRecallTypeMetric(
-    const tab_groups::TabGroupMenuContext& context) {
-  switch (context) {
-    case tab_groups::TabGroupMenuContext::SAVED_TAB_GROUP_BUTTON_CONTEXT_MENU:
-      return tab_groups::saved_tab_groups::metrics::
-          SharedTabGroupRecallTypeDesktop::kOpenedFromSubmenuFromBookmarksBar;
-    case tab_groups::TabGroupMenuContext::SAVED_TAB_GROUP_EVERYTHING_MENU:
-      return tab_groups::saved_tab_groups::metrics::
-          SharedTabGroupRecallTypeDesktop::kOpenedFromEverythingMenu;
-    case tab_groups::TabGroupMenuContext::APP_MENU:
-      return tab_groups::saved_tab_groups::metrics::
-          SharedTabGroupRecallTypeDesktop::kOpenedFromSubmenuFromAppMenu;
-    case tab_groups::TabGroupMenuContext::ORGANIZER_PANEL:
-      return tab_groups::saved_tab_groups::metrics::
-          SharedTabGroupRecallTypeDesktop::kOpenedFromSubmenuFromOrganizerPanel;
-  }
-}
 
 tab_groups::saved_tab_groups::metrics::SavedTabGroupOpenedSubmenuDesktop
 GetSavedTabGroupSubmenuOpenedMetric(
@@ -369,21 +341,6 @@ void SavedTabGroupUtils::DeleteSavedGroup(BrowserWindowInterface* browser,
     return;
   }
 
-  if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() &&
-      group->is_shared_tab_group()) {
-    // Shared groups must go through the CollaborationService to be removed
-    // properly.
-    collaboration::CollaborationService* collaboration_service =
-        collaboration::CollaborationServiceFactory::GetForProfile(
-            browser->GetProfile());
-    auto delegate = std::make_unique<CollaborationControllerDelegateDesktop>(
-        browser, data_sharing::FlowType::kDelete);
-    collaboration_service->StartLeaveOrDeleteFlow(
-        std::move(delegate), group->saved_guid(),
-        collaboration::CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown);
-    return;
-  }
-
   base::OnceCallback<void()> close_callback = base::BindOnce(
       [](BrowserWindowInterface* browser, const base::Uuid& saved_group_guid) {
         TabGroupSyncService* tab_group_service =
@@ -396,13 +353,6 @@ void SavedTabGroupUtils::DeleteSavedGroup(BrowserWindowInterface* browser,
         const std::optional<SavedTabGroup> group =
             tab_group_service->GetGroup(saved_group_guid);
         if (!group.has_value()) {
-          return;
-        }
-
-        if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() &&
-            group->is_shared_tab_group()) {
-          // Shared groups must go through the CollaborationService to be
-          // removed properly.
           return;
         }
 
@@ -423,51 +373,10 @@ void SavedTabGroupUtils::DeleteSavedGroup(BrowserWindowInterface* browser,
       /*closing_group_count=*/1,
       /*closing_multiple_tabs=*/group->saved_tabs().size() > 1);
 
-  DeletionDialogController::DialogMetadata shared_dialog_metadata(
-      DeletionDialogController::DialogType::DeleteSingleShared,
-      /*closing_group_count=*/1,
-      /*closing_multiple_tabs=*/group->saved_tabs().size() > 1);
-  shared_dialog_metadata.title_of_closing_group = group->title();
-
-  const bool is_group_shared = group.value().collaboration_id().has_value();
   tab_groups::DeletionDialogController::From(browser)->MaybeShowDialog(
-      is_group_shared ? shared_dialog_metadata : saved_dialog_metadata,
+      saved_dialog_metadata,
       base::IgnoreArgs<DeletionDialogController::DeletionDialogTiming>(
           std::move(close_callback)));
-}
-
-// static
-void SavedTabGroupUtils::LeaveSharedGroup(BrowserWindowInterface* browser,
-                                          const base::Uuid& saved_group_guid) {
-  if (!tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups()) {
-    return;
-  }
-
-  TabGroupSyncService* tab_group_service =
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(
-          browser->GetProfile());
-  if (!tab_group_service) {
-    return;
-  }
-
-  const std::optional<SavedTabGroup> saved_group =
-      tab_group_service->GetGroup(saved_group_guid);
-  if (!saved_group) {
-    return;
-  }
-
-  if (!saved_group->collaboration_id()) {
-    return;
-  }
-
-  collaboration::CollaborationService* collaboration_service =
-      collaboration::CollaborationServiceFactory::GetForProfile(
-          browser->GetProfile());
-  auto delegate = std::make_unique<CollaborationControllerDelegateDesktop>(
-      browser, data_sharing::FlowType::kLeave);
-  collaboration_service->StartLeaveOrDeleteFlow(
-      std::move(delegate), saved_group->saved_guid(),
-      collaboration::CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown);
 }
 
 // static
@@ -522,39 +431,15 @@ void SavedTabGroupUtils::MaybeShowSavedTabGroupDeletionDialog(
     return;
   }
 
-  // TODO(tbergquist): If multiple types of groups are being closed, queue
-  // multiple dialogs. For now, just act as if they are all the kind of the
-  // first group.
-  const auto saved_group_opt = tab_group_service->GetGroup(group_ids[0]);
-  const tab_groups::SavedTabGroup& saved_group = saved_group_opt.value();
-
   DeletionDialogController::DialogType dialog_type =
       reason == GroupDeletionReason::ClosedLastTab
           ? DeletionDialogController::DialogType::CloseTabAndDelete
           : DeletionDialogController::DialogType::RemoveTabAndDelete;
-  std::optional<base::OnceCallback<void()>> keep_callback;
-
-  if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() &&
-      saved_group.collaboration_id()) {
-    if (reason == GroupDeletionReason::ClosedLastTab) {
-      tab_group_service->OnLastTabClosed(saved_group);
-    }
-    collaboration::CollaborationService* collaboration_service =
-        collaboration::CollaborationServiceFactory::GetForProfile(
-            browser->GetProfile());
-    auto delegate = std::make_unique<CollaborationControllerDelegateDesktop>(
-        browser, data_sharing::FlowType::kClose);
-    collaboration_service->StartLeaveOrDeleteFlow(
-        std::move(delegate), saved_group.saved_guid(),
-        collaboration::CollaborationServiceLeaveOrDeleteEntryPoint::kUnknown);
-    return;
-  }
 
   DeletionDialogController::DialogMetadata dialog_metadata(
       dialog_type, closing_group_count,
       /*closing_multiple_tabs=*/num_saved_tabs > 1);
-  dialog_controller->MaybeShowDialog(dialog_metadata, std::move(callback),
-                                     std::move(keep_callback));
+  dialog_controller->MaybeShowDialog(dialog_metadata, std::move(callback));
 }
 
 // static
@@ -825,98 +710,6 @@ bool SavedTabGroupUtils::AreSavedTabGroupsSyncedForProfile(Profile* profile) {
              syncer::UserSelectableType::kSavedTabGroups);
 }
 
-// static
-bool SavedTabGroupUtils::SupportsSharedTabGroups() {
-  return data_sharing::features::IsDataSharingFunctionalityEnabled();
-}
-
-// static
-bool SavedTabGroupUtils::IsOwnerOfSharedTabGroup(Profile* profile,
-                                                 const base::Uuid& sync_id) {
-  TabGroupSyncService* tab_group_service =
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile);
-  if (!tab_group_service) {
-    return true;
-  }
-
-  const std::optional<SavedTabGroup> saved_group =
-      tab_group_service->GetGroup(sync_id);
-  if (!saved_group) {
-    return true;
-  }
-
-  std::optional<syncer::CollaborationId> collaboration_id =
-      saved_group->collaboration_id();
-  if (!collaboration_id) {
-    return true;
-  }
-
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile);
-  CHECK(identity_manager);
-  CoreAccountInfo account =
-      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-  if (account.IsEmpty()) {
-    return true;
-  }
-
-  collaboration::CollaborationService* collaboration_service =
-      collaboration::CollaborationServiceFactory::GetForProfile(profile);
-  if (!collaboration_service) {
-    return true;
-  }
-
-  data_sharing::MemberRole member_role =
-      collaboration_service->GetCurrentUserRoleForGroup(
-          data_sharing::GroupId(collaboration_id.value().value()));
-
-  return data_sharing::MemberRole::kOwner == member_role;
-}
-
-// static
-std::vector<data_sharing::GroupMember>
-SavedTabGroupUtils::GetMembersOfSharedTabGroup(
-    Profile* profile,
-    const syncer::CollaborationId& collaboration_id) {
-  collaboration::CollaborationService* collaboration_service =
-      collaboration::CollaborationServiceFactory::GetForProfile(profile);
-  if (!collaboration_service) {
-    return {};
-  }
-
-  const std::optional<data_sharing::GroupData> group_data =
-      collaboration_service->GetGroupData(
-          data_sharing::GroupId(collaboration_id.value()));
-
-  if (!group_data.has_value()) {
-    return {};
-  }
-
-  return group_data->members;
-}
-
-// static
-tabs::TabInterface* SavedTabGroupUtils::GetGroupedTab(LocalTabGroupID group_id,
-                                                      LocalTabID tab_id) {
-  BrowserWindowInterface* const browser =
-      SavedTabGroupUtils::GetBrowserWithTabGroupId(group_id);
-  if (!browser) {
-    return nullptr;
-  }
-
-  TabStripModel* tab_strip_model = browser->GetTabStripModel();
-  const gfx::Range tab_indices =
-      tab_strip_model->group_model()->GetTabGroup(group_id)->ListTabs();
-  for (tabs::TabInterface* tab : browser->GetTabStripModel()->GetTabsAtIndices(
-           tab_indices.ToIntVector())) {
-    if (tab->GetHandle().raw_value() == tab_id) {
-      return tab;
-    }
-  }
-
-  return nullptr;
-}
-
 void SavedTabGroupUtils::PerformTabGroupMenuAction(
     const TabGroupMenuAction& action,
     const TabGroupMenuContext& context,
@@ -952,18 +745,7 @@ void SavedTabGroupUtils::PerformTabGroupMenuAction(
 
       RecordSavedTabGroupSubmenuMetric(context);
 
-      bool will_open_shared_group = false;
-      if (std::optional<tab_groups::SavedTabGroup> saved_group =
-              tab_group_service->GetGroup(uuid)) {
-        will_open_shared_group = !saved_group->local_group_id().has_value() &&
-                                 saved_group->is_shared_tab_group();
-      }
-
       OpenSavedTabGroup(browser, uuid, OpeningSource::kOpenedFromRevisitUi);
-
-      if (will_open_shared_group) {
-        RecordOpenSharedGroupMetrics(context);
-      }
       break;
     }
     case TabGroupMenuAction::Type::CLOSE_GROUP: {
@@ -971,15 +753,6 @@ void SavedTabGroupUtils::PerformTabGroupMenuAction(
           ResolveOpenLocalTabGroup(group_id, tab_group_service);
       if (!resolved) {
         break;
-      }
-      if (const auto* uuid = std::get_if<base::Uuid>(&group_id)) {
-        std::optional<tab_groups::SavedTabGroup> saved_group =
-            tab_group_service->GetGroup(*uuid);
-        if (saved_group && saved_group->is_shared_tab_group()) {
-          saved_tab_groups::metrics::RecordSharedTabGroupRecallType(
-              saved_tab_groups::metrics::SharedTabGroupRecallTypeDesktop::
-                  kClosed);
-        }
       }
 
       base::RecordAction(base::UserMetricsAction(
@@ -1056,12 +829,6 @@ void SavedTabGroupUtils::PerformTabGroupMenuAction(
     case TabGroupMenuAction::Type::DEFAULT:
       break;
   }
-}
-
-void SavedTabGroupUtils::RecordOpenSharedGroupMetrics(
-    const TabGroupMenuContext& context) {
-  saved_tab_groups::metrics::RecordSharedTabGroupRecallType(
-      GetSharedTabGroupRecallTypeMetric(context));
 }
 
 void SavedTabGroupUtils::RecordSavedTabGroupSubmenuMetric(

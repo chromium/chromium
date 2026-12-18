@@ -18,7 +18,6 @@
 #include "base/test/test_future.h"
 #include "base/uuid.h"
 #include "base/values.h"
-#include "chrome/browser/collaboration/collaboration_service_factory.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
@@ -28,13 +27,9 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
-#include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
-#include "components/collaboration/test_support/mock_collaboration_service.h"
-#include "components/data_sharing/public/features.h"
-#include "components/data_sharing/public/group_data.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/saved_tab_groups/public/types.h"
@@ -269,19 +264,6 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
         static_cast<syncer::FakeDeviceInfoSyncService*>(
             device_info_sync_service_factory->GetForProfile(profile()));
 
-    // Setup mock CollaborationService.
-    auto* collaboration_service_factory =
-        collaboration::CollaborationServiceFactory::GetInstance();
-    collaboration_service_factory->SetTestingFactory(
-        profile(), base::BindRepeating([](content::BrowserContext* context)
-                                           -> std::unique_ptr<KeyedService> {
-          return std::make_unique<
-              testing::NiceMock<collaboration::MockCollaborationService>>();
-        }));
-    mock_collaboration_service_ =
-        static_cast<collaboration::MockCollaborationService*>(
-            collaboration_service_factory->GetForProfile(profile()));
-
     webui::SetBrowserWindowInterface(web_contents(),
                                      &mock_browser_window_interface_);
     test_tab_strip_model_delegate_.SetBrowserWindowInterface(
@@ -313,7 +295,6 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
     tab_strip_model_->CloseAllTabs();
     tab_strip_model_.reset();
     mock_service_ = nullptr;
-    mock_collaboration_service_ = nullptr;
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
@@ -398,9 +379,6 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
   }
 
   tab_groups::MockTabGroupSyncService* service() { return mock_service_; }
-  collaboration::MockCollaborationService* collaboration_service() {
-    return mock_collaboration_service_;
-  }
   TabGroupsPageHandler* handler() { return handler_.get(); }
   std::vector<const tab_groups::SavedTabGroup*> saved_tab_groups() {
     return base::ToVector(saved_tab_groups_,
@@ -487,7 +465,6 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
 
  private:
   raw_ptr<tab_groups::MockTabGroupSyncService> mock_service_;
-  raw_ptr<collaboration::MockCollaborationService> mock_collaboration_service_;
   testing::NiceMock<MockBrowserWindowInterface> mock_browser_window_interface_;
   EditableTestTabStripModelDelegate test_tab_strip_model_delegate_;
   const tabs::TabModel::PreventFeatureInitializationForTesting
@@ -1011,53 +988,6 @@ TEST_F(TabGroupsPageHandlerTest,
   EXPECT_TRUE(result.value()[0]->tab_titles.empty());
 }
 
-// Tests that, on the widget platform, only shared groups which the user is a
-// non-owner member of are reported as not being owned.
-TEST_F(TabGroupsPageHandlerTest, GetSavedTabGroups_WidgetPlatformIsOwner) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
-       data_sharing::features::kDataSharingFeature},
-      {});
-
-  // The groups are returned most recently updated first.
-  std::vector<tab_groups::SavedTabGroup> groups;
-  groups.push_back(MakeSavedGroup(u"Saved", base::Uuid::GenerateRandomV4()));
-  groups.back().SetUpdateTime(base::Time::Now() - base::Days(1));
-  groups.push_back(MakeSavedGroup(u"Owner", base::Uuid::GenerateRandomV4()));
-  groups.back().SetCollaborationId(syncer::CollaborationId("owner_id"));
-  groups.back().SetUpdateTime(base::Time::Now() - base::Days(2));
-  groups.push_back(MakeSavedGroup(u"Member", base::Uuid::GenerateRandomV4()));
-  groups.back().SetCollaborationId(syncer::CollaborationId("member_id"));
-  groups.back().SetUpdateTime(base::Time::Now() - base::Days(3));
-  groups.push_back(MakeSavedGroup(u"Unknown", base::Uuid::GenerateRandomV4()));
-  groups.back().SetCollaborationId(syncer::CollaborationId("unknown_id"));
-  groups.back().SetUpdateTime(base::Time::Now() - base::Days(4));
-  SetSavedGroups({&groups[0], &groups[1], &groups[2], &groups[3]});
-
-  EXPECT_CALL(*collaboration_service(),
-              GetCurrentUserRoleForGroup(data_sharing::GroupId("owner_id")))
-      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kOwner));
-  EXPECT_CALL(*collaboration_service(),
-              GetCurrentUserRoleForGroup(data_sharing::GroupId("member_id")))
-      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kMember));
-  EXPECT_CALL(*collaboration_service(),
-              GetCurrentUserRoleForGroup(data_sharing::GroupId("unknown_id")))
-      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kUnknown));
-
-  auto result = RunGetTabGroups();
-  ASSERT_TRUE(result.has_value());
-  ASSERT_EQ(4u, result->size());
-  EXPECT_EQ("Saved", result.value()[0]->title);
-  EXPECT_TRUE(result.value()[0]->is_owner);
-  EXPECT_EQ("Owner", result.value()[1]->title);
-  EXPECT_TRUE(result.value()[1]->is_owner);
-  EXPECT_EQ("Member", result.value()[2]->title);
-  EXPECT_FALSE(result.value()[2]->is_owner);
-  EXPECT_EQ("Unknown", result.value()[3]->title);
-  EXPECT_TRUE(result.value()[3]->is_owner);
-}
-
 // Tests that the zero state is shown on the widget platform when the only
 // saved group is filtered out for being the active tab's group.
 TEST_F(TabGroupsPageHandlerTest,
@@ -1506,165 +1436,6 @@ TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_IgnoresUnknownIdOrNoDialog) {
   ASSERT_FALSE(
       tab_groups::DeletionDialogController::From(browser_window_interface()));
   handler()->DeleteTabGroup(group_uuid);
-}
-
-// Tests that deleting a shared group which the user owns starts the leave or
-// delete flow of the `CollaborationService` rather than showing the deletion
-// dialog.
-TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_SharedGroupOwner) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
-       data_sharing::features::kDataSharingFeature},
-      {});
-
-  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
-  tab_groups::DeletionDialogController dialog_controller(
-      browser_window_interface(), profile(), tab_strip_model(),
-      CaptureDialog(&dialog_host));
-  DataSharingBubbleController bubble_controller(browser_window_interface(),
-                                                profile(), tab_strip_model());
-
-  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
-  tab_groups::SavedTabGroup shared_group =
-      MakeSavedGroup(u"Shared Group", group_uuid);
-  shared_group.SetCollaborationId(syncer::CollaborationId("collaboration_id"));
-  SetSavedGroups({&shared_group});
-
-  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
-      .Times(0);
-  EXPECT_CALL(
-      *collaboration_service(),
-      GetCurrentUserRoleForGroup(data_sharing::GroupId("collaboration_id")))
-      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kOwner));
-  EXPECT_CALL(
-      *collaboration_service(),
-      StartLeaveOrDeleteFlow(testing::NotNull(),
-                             testing::Eq(tab_groups::EitherGroupID(group_uuid)),
-                             testing::_));
-
-  handler()->DeleteTabGroup(group_uuid);
-  EXPECT_FALSE(dialog_controller.IsShowingDialog());
-  EXPECT_FALSE(dialog_host);
-}
-
-// Tests that deleting a shared group which the user is a member of, but does
-// not own, starts the leave or delete flow of the `CollaborationService` rather
-// than showing the deletion dialog.
-TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_SharedGroupMember) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
-       data_sharing::features::kDataSharingFeature},
-      {});
-
-  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
-  tab_groups::DeletionDialogController dialog_controller(
-      browser_window_interface(), profile(), tab_strip_model(),
-      CaptureDialog(&dialog_host));
-  DataSharingBubbleController bubble_controller(browser_window_interface(),
-                                                profile(), tab_strip_model());
-
-  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
-  tab_groups::SavedTabGroup shared_group =
-      MakeSavedGroup(u"Shared Group", group_uuid);
-  shared_group.SetCollaborationId(syncer::CollaborationId("collaboration_id"));
-  SetSavedGroups({&shared_group});
-
-  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
-      .Times(0);
-  EXPECT_CALL(
-      *collaboration_service(),
-      GetCurrentUserRoleForGroup(data_sharing::GroupId("collaboration_id")))
-      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kMember));
-  EXPECT_CALL(
-      *collaboration_service(),
-      StartLeaveOrDeleteFlow(testing::NotNull(),
-                             testing::Eq(tab_groups::EitherGroupID(group_uuid)),
-                             testing::_));
-
-  handler()->DeleteTabGroup(group_uuid);
-  EXPECT_FALSE(dialog_controller.IsShowingDialog());
-  EXPECT_FALSE(dialog_host);
-}
-
-// Tests that deleting a shared group is ignored while the user's role in it is
-// not that of an owner or a member, e.g. because it has not been loaded yet.
-TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_SharedGroupUnknownRoleIgnored) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
-       data_sharing::features::kDataSharingFeature},
-      {});
-
-  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
-  tab_groups::DeletionDialogController dialog_controller(
-      browser_window_interface(), profile(), tab_strip_model(),
-      CaptureDialog(&dialog_host));
-  DataSharingBubbleController bubble_controller(browser_window_interface(),
-                                                profile(), tab_strip_model());
-
-  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
-  tab_groups::SavedTabGroup shared_group =
-      MakeSavedGroup(u"Shared Group", group_uuid);
-  shared_group.SetCollaborationId(syncer::CollaborationId("collaboration_id"));
-  SetSavedGroups({&shared_group});
-
-  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
-      .Times(0);
-  EXPECT_CALL(*collaboration_service(),
-              StartLeaveOrDeleteFlow(testing::_, testing::_, testing::_))
-      .Times(0);
-
-  for (const data_sharing::MemberRole role :
-       {data_sharing::MemberRole::kUnknown, data_sharing::MemberRole::kInvitee,
-        data_sharing::MemberRole::kFormerMember}) {
-    EXPECT_CALL(
-        *collaboration_service(),
-        GetCurrentUserRoleForGroup(data_sharing::GroupId("collaboration_id")))
-        .WillRepeatedly(testing::Return(role));
-
-    handler()->DeleteTabGroup(group_uuid);
-    EXPECT_FALSE(dialog_controller.IsShowingDialog());
-    EXPECT_FALSE(dialog_host);
-  }
-}
-
-// Tests that deleting a shared group is ignored for a window which cannot show
-// the data sharing UI.
-TEST_F(TabGroupsPageHandlerTest, DeleteTabGroup_SharedGroupIgnoredWithoutUi) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform,
-       data_sharing::features::kDataSharingFeature},
-      {});
-
-  std::unique_ptr<ui::TestDialogModelHost> dialog_host;
-  tab_groups::DeletionDialogController dialog_controller(
-      browser_window_interface(), profile(), tab_strip_model(),
-      CaptureDialog(&dialog_host));
-
-  const base::Uuid group_uuid = base::Uuid::GenerateRandomV4();
-  tab_groups::SavedTabGroup shared_group =
-      MakeSavedGroup(u"Shared Group", group_uuid);
-  shared_group.SetCollaborationId(syncer::CollaborationId("collaboration_id"));
-  SetSavedGroups({&shared_group});
-
-  EXPECT_CALL(*service(), RemoveGroup(testing::An<const base::Uuid&>()))
-      .Times(0);
-  EXPECT_CALL(
-      *collaboration_service(),
-      GetCurrentUserRoleForGroup(data_sharing::GroupId("collaboration_id")))
-      .WillRepeatedly(testing::Return(data_sharing::MemberRole::kOwner));
-  EXPECT_CALL(*collaboration_service(),
-              StartLeaveOrDeleteFlow(testing::_, testing::_, testing::_))
-      .Times(0);
-
-  // There is no `DataSharingBubbleController` for the browser window.
-  ASSERT_FALSE(DataSharingBubbleController::From(browser_window_interface()));
-  handler()->DeleteTabGroup(group_uuid);
-  EXPECT_FALSE(dialog_controller.IsShowingDialog());
-  EXPECT_FALSE(dialog_host);
 }
 
 // Tests that closing an open group removes it from the tab strip.

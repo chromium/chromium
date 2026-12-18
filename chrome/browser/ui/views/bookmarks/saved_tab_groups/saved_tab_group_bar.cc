@@ -20,7 +20,6 @@
 #include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
@@ -529,20 +528,10 @@ void SavedTabGroupBar::OnTabGroupButtonPressed(const base::Uuid& id,
 
   if (left_mouse_button_pressed || space_pressed) {
     // Open the tab group on click or space.
-
-    const bool will_open_shared_group =
-        group->is_shared_tab_group() && !group->local_group_id().has_value();
-
     base::RecordAction(
         base::UserMetricsAction("TabGroups_SavedTabGroups_Opened"));
     tab_groups::SavedTabGroupUtils::OpenSavedTabGroup(
         browser_, group->saved_guid(), OpeningSource::kOpenedFromRevisitUi);
-
-    if (will_open_shared_group) {
-      saved_tab_groups::metrics::RecordSharedTabGroupRecallType(
-          saved_tab_groups::metrics::SharedTabGroupRecallTypeDesktop::
-              kOpenedFromBookmarksBar);
-    }
   }
 }
 

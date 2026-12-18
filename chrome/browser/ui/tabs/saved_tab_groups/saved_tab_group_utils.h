@@ -12,10 +12,8 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_menu_utils.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
-#include "components/data_sharing/public/group_data.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/types.h"
-#include "components/sync/base/collaboration_id.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/user_education/common/help_bubble/help_bubble_params.h"
 #include "ui/base/interaction/element_tracker.h"
@@ -55,8 +53,6 @@ class SavedTabGroupUtils {
   static void UngroupSavedGroup(BrowserWindowInterface* browser,
                                 const base::Uuid& saved_group_guid);
   static void DeleteSavedGroup(BrowserWindowInterface* browser,
-                               const base::Uuid& saved_group_guid);
-  static void LeaveSharedGroup(BrowserWindowInterface* browser,
                                const base::Uuid& saved_group_guid);
 
   // Open the `url` to the end of `browser` tab strip as a new ungrouped tab.
@@ -145,31 +141,10 @@ class SavedTabGroupUtils {
   // Returns true if the sync setting is on for saved tab groups.
   static bool AreSavedTabGroupsSyncedForProfile(Profile* profile);
 
-  // Returns true if shared tab groups are supported.
-  static bool SupportsSharedTabGroups();
-
-  // Returns true if the user is the owner of the shared tab group.
-  static bool IsOwnerOfSharedTabGroup(Profile* profile,
-                                      const base::Uuid& sync_id);
-
-  // Returns a list of the members of the group if the group data exists in the
-  // collaboration service in that profile. returns empty in any case where data
-  // is missing or not accessible.
-  static std::vector<data_sharing::GroupMember> GetMembersOfSharedTabGroup(
-      Profile* profile,
-      const syncer::CollaborationId& collaboration_id);
-
-  // Returns the tab with this id if contained in this group. The group
-  // must exist.
-  static tabs::TabInterface* GetGroupedTab(LocalTabGroupID group_id,
-                                           LocalTabID tab_id);
-
   static void PerformTabGroupMenuAction(const TabGroupMenuAction& action,
                                         const TabGroupMenuContext& context,
                                         BrowserWindowInterface* browser,
                                         TabGroupSyncService* tab_group_service);
-
-  static void RecordOpenSharedGroupMetrics(const TabGroupMenuContext& context);
 
   static void RecordSavedTabGroupSubmenuMetric(
       const TabGroupMenuContext& context);

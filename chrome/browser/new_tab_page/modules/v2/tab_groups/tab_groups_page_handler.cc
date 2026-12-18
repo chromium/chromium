@@ -18,7 +18,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/collaboration/collaboration_service_factory.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
@@ -30,11 +29,8 @@
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
-#include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/collaboration/public/collaboration_service.h"
-#include "components/data_sharing/public/group_data.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
@@ -125,21 +121,6 @@ std::optional<tab_groups::SavedTabGroup> GetGroupForWidgetAction(
   return std::nullopt;
 }
 
-// Returns false if the current user is a member of the shared `group` without
-// being its owner, and true otherwise.
-bool IsOwnerOfGroup(Profile* profile, const tab_groups::SavedTabGroup& group) {
-  if (!tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() ||
-      !group.is_shared_tab_group() || !group.collaboration_id().has_value()) {
-    return true;
-  }
-  collaboration::CollaborationService* collaboration_service =
-      collaboration::CollaborationServiceFactory::GetForProfile(profile);
-  return !collaboration_service ||
-         collaboration_service->GetCurrentUserRoleForGroup(
-             data_sharing::GroupId(group.collaboration_id()->value())) !=
-             data_sharing::MemberRole::kMember;
-}
-
 ntp::tab_groups::mojom::TabGroupPtr MakeTabGroup(
     const std::string& id,
     const std::string& title,
@@ -151,7 +132,6 @@ ntp::tab_groups::mojom::TabGroupPtr MakeTabGroup(
     bool is_shared_tab_group,
     bool is_open,
     bool is_open_in_current_window,
-    bool is_owner,
     std::vector<std::string> tab_titles) {
   auto group = ntp::tab_groups::mojom::TabGroup::New();
   group->id = id;
@@ -167,7 +147,7 @@ ntp::tab_groups::mojom::TabGroupPtr MakeTabGroup(
   group->is_shared_tab_group = is_shared_tab_group;
   group->is_open = is_open;
   group->is_open_in_current_window = is_open && is_open_in_current_window;
-  group->is_owner = is_owner;
+  group->is_owner = true;
   group->tab_titles = std::move(tab_titles);
   return group;
 }
@@ -407,15 +387,12 @@ TabGroupsPageHandler::GetSavedTabGroups() {
         widget_platform_enabled && group->local_group_id().has_value();
     const bool is_open_in_current_window =
         is_open && IsGroupOpenInCurrentWindow(*group, current_browser);
-    // Ownership is only consumed by the widget platform.
-    const bool is_owner =
-        !widget_platform_enabled || IsOwnerOfGroup(profile_, *group);
 
-    tab_groups_mojom.push_back(MakeTabGroup(
-        group->saved_guid().AsLowercaseString(), title, update_time,
-        device_name, favicon_urls, tabs.size(), group->color(),
-        group->is_shared_tab_group(), is_open, is_open_in_current_window,
-        is_owner, std::move(tab_titles)));
+    tab_groups_mojom.push_back(
+        MakeTabGroup(group->saved_guid().AsLowercaseString(), title,
+                     update_time, device_name, favicon_urls, tabs.size(),
+                     group->color(), group->is_shared_tab_group(), is_open,
+                     is_open_in_current_window, std::move(tab_titles)));
   }
 
   return tab_groups_mojom;
@@ -453,7 +430,6 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
           3, tab_groups::TabGroupColorId::kBlue, false,
           /*is_open=*/widget_platform_enabled,
           /*is_open_in_current_window=*/widget_platform_enabled,
-          /*is_owner=*/true,
           widget_platform_enabled
               ? std::vector<std::string>{"Google", "Docs", "Calendar"}
               : std::vector<std::string>{}));
@@ -466,7 +442,7 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
               GURL("https://www.google.com"), GURL("https://www.google.com")},
           4, tab_groups::TabGroupColorId::kPurple, true,
           /*is_open=*/widget_platform_enabled,
-          /*is_open_in_current_window=*/false, /*is_owner=*/true,
+          /*is_open_in_current_window=*/false,
           widget_platform_enabled
               ? std::vector<std::string>{"Mail", "Chat", "Drive"}
               : std::vector<std::string>{}));
@@ -478,7 +454,7 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
               GURL("https://www.google.com"), GURL("https://www.google.com"),
               GURL("https://www.google.com"), GURL("https://www.google.com")},
           8, tab_groups::TabGroupColorId::kYellow, false, /*is_open=*/false,
-          /*is_open_in_current_window=*/false, /*is_owner=*/true,
+          /*is_open_in_current_window=*/false,
           widget_platform_enabled
               ? std::vector<std::string>{"Travel", "Flights", "Hotels"}
               : std::vector<std::string>{}));
@@ -490,7 +466,7 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
               GURL("https://www.google.com"), GURL("https://www.google.com"),
               GURL("https://www.google.com"), GURL("https://www.google.com")},
           199, tab_groups::TabGroupColorId::kGreen, true, /*is_open=*/false,
-          /*is_open_in_current_window=*/false, /*is_owner=*/true,
+          /*is_open_in_current_window=*/false,
           widget_platform_enabled
               ? std::vector<std::string>{"Specs", "Design", "Notes"}
               : std::vector<std::string>{}));
@@ -614,37 +590,6 @@ void TabGroupsPageHandler::DeleteTabGroup(const base::Uuid& id) {
     if (!group_browser || !GetEditableTabStripModel(group_browser)) {
       return;
     }
-  }
-
-  if (tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() &&
-      group->is_shared_tab_group()) {
-    // Shared groups are deleted or left through the `CollaborationService`,
-    // whose flow shows its UI through the `DataSharingBubbleController`.
-    collaboration::CollaborationService* collaboration_service =
-        collaboration::CollaborationServiceFactory::GetForProfile(profile_);
-    if (!collaboration_service || !DataSharingBubbleController::From(browser) ||
-        !group->collaboration_id().has_value()) {
-      return;
-    }
-    // Only the owner can delete a shared group; other members leave it. The
-    // role is unknown until the group data has loaded, in which case nothing
-    // is done rather than starting a flow which may not match the user's role.
-    switch (collaboration_service->GetCurrentUserRoleForGroup(
-        data_sharing::GroupId(group->collaboration_id()->value()))) {
-      case data_sharing::MemberRole::kOwner:
-        tab_groups::SavedTabGroupUtils::DeleteSavedGroup(browser,
-                                                         group->saved_guid());
-        break;
-      case data_sharing::MemberRole::kMember:
-        tab_groups::SavedTabGroupUtils::LeaveSharedGroup(browser,
-                                                         group->saved_guid());
-        break;
-      case data_sharing::MemberRole::kUnknown:
-      case data_sharing::MemberRole::kInvitee:
-      case data_sharing::MemberRole::kFormerMember:
-        break;
-    }
-    return;
   }
 
   if (!tab_groups::DeletionDialogController::From(browser)) {
