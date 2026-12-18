@@ -210,7 +210,8 @@ void BuildCredentialRows(views::View* parent_view,
   username_row->AddChildView(std::move(username_label));
   username_field->SetProperty(
       views::kFlexBehaviorKey,
-      views::FlexSpecification(views::MinimumFlexSizeRule::kPreferred,
+      views::FlexSpecification(views::LayoutOrientation::kHorizontal,
+                               views::MinimumFlexSizeRule::kPreferred,
                                views::MaximumFlexSizeRule::kUnbounded));
   username_row->AddChildView(std::move(username_field));
 
@@ -221,7 +222,8 @@ void BuildCredentialRows(views::View* parent_view,
   password_row->AddChildView(std::move(password_label));
   password_field->SetProperty(
       views::kFlexBehaviorKey,
-      views::FlexSpecification(views::MinimumFlexSizeRule::kPreferred,
+      views::FlexSpecification(views::LayoutOrientation::kHorizontal,
+                               views::MinimumFlexSizeRule::kPreferred,
                                views::MaximumFlexSizeRule::kUnbounded));
   password_row->AddChildView(std::move(password_field));
 

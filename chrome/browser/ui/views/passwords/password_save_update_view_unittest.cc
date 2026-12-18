@@ -35,13 +35,19 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/combobox/combobox.h"
+#include "ui/views/controls/editable_combobox/editable_combobox.h"
 #include "ui/views/controls/editable_combobox/editable_password_combobox.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/interaction/interaction_test_util_views.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 using ::testing::Return;
 using ::testing::ReturnRef;
@@ -834,3 +840,47 @@ INSTANTIATE_TEST_SUITE_P(
           return "DropdownExperiment";
       }
     });
+
+// Regression test for crbug.com/589857579: an oversized initial layout pass
+// (such as on Windows mixed-DPI multi-monitor setups) must not latch an
+// oversized height in AnimatingLayoutManager and stretch the username field.
+TEST_F(PasswordSaveUpdateViewFixtureBase,
+       OversizedInitialLayoutDoesNotStretchUsernameField) {
+  auto animation_mode_reset = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+
+  ON_CALL(*model_delegate_mock(), GetState)
+      .WillByDefault(
+          Return(password_manager::ui::PENDING_PASSWORD_UPDATE_STATE));
+  pending_password_.username_value = u"user@example.com";
+  pending_password_.password_value = password_manager::PasswordString(u"123");
+
+  CreateViewAndShow();
+
+  views::Widget* widget = view()->GetWidget();
+  ASSERT_TRUE(widget);
+  views::EditableCombobox* username_field =
+      view()->username_dropdown_for_testing();
+  views::EditablePasswordCombobox* password_field =
+      view()->password_dropdown_for_testing();
+  ASSERT_TRUE(username_field);
+  ASSERT_TRUE(password_field);
+
+  const gfx::Size normal_bubble_size = widget->GetWindowBoundsInScreen().size();
+  const gfx::Size normal_username_size = username_field->size();
+  const gfx::Size normal_password_size = password_field->size();
+  EXPECT_EQ(normal_password_size.height(), normal_username_size.height());
+  EXPECT_GT(normal_username_size.width(), 0);
+
+  // Simulate an oversized initial layout pass followed by SizeToContents().
+  for (const int oversized_height : {600, 900, 1200}) {
+    widget->SetSize(gfx::Size(640, oversized_height));
+    views::test::RunScheduledLayout(widget);
+    view()->SizeToContents();
+    views::test::RunScheduledLayout(widget);
+
+    EXPECT_EQ(widget->GetWindowBoundsInScreen().size(), normal_bubble_size);
+    EXPECT_EQ(username_field->size(), normal_username_size);
+    EXPECT_EQ(password_field->size(), normal_password_size);
+  }
+}
