@@ -110,9 +110,6 @@ class CORE_EXPORT FragmentBuilder {
 
   bool HasBlockSize() const { return size_.block_size != kIndefiniteSize; }
 
-  // Return true when the final size of the fragment has been calculated.
-  bool HasFinalSize() const { return has_final_size_; }
-
   void SetIsHiddenDueToLayout(bool value) { is_hidden_due_to_layout_ = value; }
   void SetIsOpaque() { is_opaque_ = true; }
 
@@ -183,11 +180,6 @@ class CORE_EXPORT FragmentBuilder {
   void ReplaceChild(wtf_size_t index,
                     const PhysicalFragment& new_child,
                     const LogicalOffset offset);
-
-  void SetChildOffset(wtf_size_t index, const LogicalOffset offset) {
-    DCHECK_LT(index, children_.size());
-    children_[index].offset = offset;
-  }
 
   const ChildrenVector& Children() const { return children_; }
 

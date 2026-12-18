@@ -281,7 +281,7 @@ const LayoutResult* SimplifiedLayoutAlgorithm::Layout() {
   // Some layout types (grid) manually calculate their inflow-bounds rather
   // than use the value determined inside the builder. Just explicitly set this
   // from the previous fragment for all types.
-  if (previous_fragment.InflowBounds()) {
+  if (previous_fragment.HasInflowBounds()) {
     LogicalRect inflow_bounds =
         WritingModeConverter(writing_direction_,
                              previous_physical_container_size_)
