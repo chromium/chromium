@@ -638,7 +638,6 @@ crbug.com/588430151 [ iPad Device ] TabGroupsTestCase/testUpdateGroupByTappingTi
 crbug.com/591756664 [ iPhone ] PrivacySafeBrowsingTestCase/testEachSafeBrowsingOption [ Pass Failure ]
 
 # Gardening suppression 2026-12-02
-crbug.com/592673095 [ iPhone Simulator ] AdaptiveToolbarBottomOmniboxTestCase/testNavigationButtons [ Pass Failure ]
 crbug.com/592652013 [ Device ] PageInfoSecurityTestCase/testSecurity [ Pass Failure ]
 
 # Skipped on Simulator while fixing duplicate force request ping timeout (2026-12-07)
