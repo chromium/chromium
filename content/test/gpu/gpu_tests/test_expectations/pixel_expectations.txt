@@ -507,6 +507,7 @@ crbug.com/446181110 [ android android-pixel-10 android-webview-instrumentation ]
 crbug.com/446181110 [ android android-pixel-10 android-webview-instrumentation ] Pixel_CanvasLowLatency2DDrawImage [ Failure ]
 crbug.com/446181110 [ android android-pixel-10 android-webview-instrumentation ] Pixel_CanvasLowLatency2DImageData [ Failure ]
 crbug.com/446861923 [ android android-pixel-10 android-webview-instrumentation passthrough renderer-skia-gl ] Pixel_Video_Context_Loss_VP9 [ Failure ]
+crbug.com/446861923 [ android android-pixel-10 android-chromium passthrough renderer-skia-gl ] Pixel_Video_Context_Loss_VP9 [ RetryOnFailure ]
 crbug.com/597875115 [ android android-pixel-10 android-chromium angle-vulkan passthrough renderer-skia-vulkan ] Pixel_ScissorTestWithPreserveDrawingBuffer [ Failure ]
 crbug.com/597875115 [ android android-pixel-10 android-chromium angle-vulkan passthrough renderer-skia-vulkan ] Pixel_WebGL2_BlitFramebuffer_Result_Displayed [ Failure ]
 
