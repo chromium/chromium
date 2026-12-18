@@ -9,10 +9,12 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gtest_util.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/origin_gating/core/decision.h"
@@ -126,6 +128,12 @@ class MockDelegate : public OriginGatingChecker::Delegate {
 
  private:
   base::WeakPtrFactory<MockDelegate> weak_ptr_factory_{this};
+};
+
+struct LifetimeContext : public GatingDecisionContext {
+  explicit LifetimeContext(bool* alive) : alive(alive) { *alive = true; }
+  ~LifetimeContext() override { *alive = false; }
+  raw_ptr<bool> alive;
 };
 
 class OriginGatingCheckerTest : public ::testing::Test {
@@ -1882,6 +1890,158 @@ TEST_F(OriginGatingCheckerTest, DelegateDestroyedBeforeEvaluation) {
       future.GetCallback());
 
   // If the delegate was destroyed, the callback is not executed.
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest, SyncCustomPredicate_DestroysChecker) {
+  std::unique_ptr<OriginGatingChecker> checker;
+  bool custom1_called = false;
+  bool custom2_called = false;
+  CustomPredicate custom1(base::BindLambdaForTesting([&](GatingDecisionContext*,
+                                                         const GateableEvent&) {
+                            custom1_called = true;
+                            checker.reset();
+                            return Decision::kNoDecision;
+                          }),
+                          TestCustomPredicate::kCustom1);
+  CustomPredicate custom2(base::BindLambdaForTesting([&](GatingDecisionContext*,
+                                                         const GateableEvent&) {
+                            custom2_called = true;
+                            return Decision::kAllowed;
+                          }),
+                          TestCustomPredicate::kCustom2);
+  checker = OriginGatingChecker::CreateForTesting(
+      delegate_.GetWeakPtr(),
+      OriginGatingConfiguration(
+          {
+              {custom1, GateableEventSet::All()},
+              {custom2, GateableEventSet::All()},
+          },
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  EXPECT_CALL(delegate_, DoesOriginRequireUserConfirmation(_, _, _)).Times(0);
+  EXPECT_CALL(delegate_, OnNoVerdict(_, _, _, _)).Times(0);
+
+  bool context_alive = false;
+  base::test::TestFuture<std::unique_ptr<GatingDecisionContext>, GatingDecision>
+      future;
+  checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive),
+      GateableEvent(NavigationResponseEvent{
+          .source = GURL("https://example.com"),
+          .destination = GURL("https://destination.com")}),
+      future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !context_alive || future.IsReady(); }));
+  EXPECT_TRUE(custom1_called);
+  EXPECT_FALSE(custom2_called);
+  EXPECT_FALSE(context_alive);
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest,
+       SyncCustomPredicate_DestroysCheckerAfterDecision) {
+  std::unique_ptr<OriginGatingChecker> checker;
+  bool custom1_called = false;
+  CustomPredicate custom1(base::BindLambdaForTesting([&](GatingDecisionContext*,
+                                                         const GateableEvent&) {
+                            custom1_called = true;
+                            checker.reset();
+                            return Decision::kAllowed;
+                          }),
+                          TestCustomPredicate::kCustom1);
+  checker = OriginGatingChecker::CreateForTesting(
+      delegate_.GetWeakPtr(),
+      OriginGatingConfiguration(
+          {{custom1, GateableEventSet::All()}},
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  bool context_alive = false;
+  base::test::TestFuture<std::unique_ptr<GatingDecisionContext>, GatingDecision>
+      future;
+  checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive),
+      GateableEvent(NavigationResponseEvent{
+          .source = GURL("https://example.com"),
+          .destination = GURL("https://destination.com")}),
+      future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !context_alive || future.IsReady(); }));
+  EXPECT_TRUE(custom1_called);
+  EXPECT_FALSE(context_alive);
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest,
+       SyncCustomPredicate_DestroysDelegateBeforeEnterprisePolicy) {
+  auto delegate = std::make_unique<NiceMock<MockDelegate>>();
+  bool custom1_called = false;
+  CustomPredicate custom1(base::BindLambdaForTesting([&](GatingDecisionContext*,
+                                                         const GateableEvent&) {
+                            custom1_called = true;
+                            delegate.reset();
+                            return Decision::kNoDecision;
+                          }),
+                          TestCustomPredicate::kCustom1);
+  auto checker = OriginGatingChecker::CreateForTesting(
+      delegate->GetWeakPtr(),
+      OriginGatingConfiguration(
+          {
+              {custom1, GateableEventSet::All()},
+              {DecisionSource::kEnterprisePolicy, GateableEventSet::All()},
+          },
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  bool context_alive = false;
+  base::test::TestFuture<std::unique_ptr<GatingDecisionContext>, GatingDecision>
+      future;
+  checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive),
+      GateableEvent(NavigationResponseEvent{
+          .source = GURL("https://example.com"),
+          .destination = GURL("https://destination.com")}),
+      future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !context_alive || future.IsReady(); }));
+  EXPECT_TRUE(custom1_called);
+  EXPECT_FALSE(context_alive);
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST_F(OriginGatingCheckerTest,
+       SyncCustomPredicate_DestroysDelegateAfterDecision) {
+  auto delegate = std::make_unique<NiceMock<MockDelegate>>();
+  bool custom1_called = false;
+  CustomPredicate custom1(base::BindLambdaForTesting([&](GatingDecisionContext*,
+                                                         const GateableEvent&) {
+                            custom1_called = true;
+                            delegate.reset();
+                            return Decision::kAllowed;
+                          }),
+                          TestCustomPredicate::kCustom1);
+  auto checker = OriginGatingChecker::CreateForTesting(
+      delegate->GetWeakPtr(),
+      OriginGatingConfiguration(
+          {{custom1, GateableEventSet::All()}},
+          OriginGatingConfiguration::CacheScope::kOrigin));
+
+  bool context_alive = false;
+  base::test::TestFuture<std::unique_ptr<GatingDecisionContext>, GatingDecision>
+      future;
+  checker->ComputeGatingDecision(
+      std::make_unique<LifetimeContext>(&context_alive),
+      GateableEvent(NavigationResponseEvent{
+          .source = GURL("https://example.com"),
+          .destination = GURL("https://destination.com")}),
+      future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !context_alive || future.IsReady(); }));
+  EXPECT_TRUE(custom1_called);
+  EXPECT_FALSE(context_alive);
   EXPECT_FALSE(future.IsReady());
 }
 

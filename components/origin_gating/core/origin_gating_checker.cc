@@ -8,6 +8,7 @@
 #include <utility>
 #include <variant>
 
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
@@ -201,6 +202,7 @@ void OriginGatingChecker::EvaluatePredicates(
     return;
   }
 
+  base::WeakPtr<OriginGatingChecker> weak_this = weak_ptr_factory_.GetWeakPtr();
   for (size_t i = 0; i < pending_predicates.size(); ++i) {
     const PredicateConfiguration& predicate_config = pending_predicates[i];
     if (!predicate_config.AppliesTo(state.event.type())) {
@@ -217,6 +219,12 @@ void OriginGatingChecker::EvaluatePredicates(
             },
             predicate_config.predicate()),
         [] {});
+
+    // A synchronous predicate may destroy this checker (invalidating
+    // `pending_predicates`) or invalidate `delegate_`.
+    if (!weak_this || !delegate_) {
+      return;
+    }
 
     DecisionAttribution attribution =
         std::visit([](auto&& predicate) { return MakeAttribution(predicate); },
@@ -276,6 +284,7 @@ std::optional<Decision> OriginGatingChecker::EvaluateSinglePredicate(
       return decision;
     }
     case DecisionSource::kEnterprisePolicy: {
+      CHECK(delegate_);
       GURL destination = state.event.destination();
       delegate_->EvaluateEnterprisePolicy(
           destination,
