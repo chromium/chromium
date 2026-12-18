@@ -78,20 +78,47 @@ std::optional<PageRestrictionReason> EvaluatePageContextEligibility(
   NOTREACHED();
 }
 
+enum class SyncRestrictionState {
+  kRestricted,
+  kExplicitlyAllowed,
+  kNeedsAsyncCheck,
+};
+
+struct SyncRestrictionResult {
+  SyncRestrictionState state;
+  std::optional<PageRestrictionReason> reason;
+};
+
+SyncRestrictionResult EvaluateSyncRestriction(
+    const GURL& url,
+    const actor::EnterprisePolicyChecker* enterprise_policy_checker) {
+  if (!IsSchemeAndHostSupported(url)) {
+    return {SyncRestrictionState::kRestricted,
+            PageRestrictionReason::kUnsupportedScheme};
+  }
+  if (enterprise_policy_checker) {
+    switch (enterprise_policy_checker->Evaluate(url)) {
+      case actor::EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked:
+        return {SyncRestrictionState::kRestricted,
+                PageRestrictionReason::kEnterprisePolicy};
+      case actor::EnterprisePolicyChecker::UrlBlockReason::kExplicitlyAllowed:
+        // Enterprise allowlist takes precedence over actor safety lists.
+        return {SyncRestrictionState::kExplicitlyAllowed, std::nullopt};
+      case actor::EnterprisePolicyChecker::UrlBlockReason::kNotBlocked:
+        break;
+    }
+  }
+  return {SyncRestrictionState::kNeedsAsyncCheck, std::nullopt};
+}
 }  // namespace
 
 std::optional<PageRestrictionReason> GetPageRestrictionForUrlSync(
     const GURL& url,
     const actor::EnterprisePolicyChecker* enterprise_policy_checker) {
-  if (!IsSchemeAndHostSupported(url)) {
-    return PageRestrictionReason::kUnsupportedScheme;
-  }
-  if (enterprise_policy_checker &&
-      enterprise_policy_checker->Evaluate(url) ==
-          actor::EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked) {
-    return PageRestrictionReason::kEnterprisePolicy;
-  }
-  return std::nullopt;
+  SyncRestrictionResult result =
+      EvaluateSyncRestriction(url, enterprise_policy_checker);
+  return result.state == SyncRestrictionState::kRestricted ? result.reason
+                                                           : std::nullopt;
 }
 
 void GetPageRestrictionForUrl(
@@ -99,11 +126,24 @@ void GetPageRestrictionForUrl(
     const actor::EnterprisePolicyChecker* enterprise_policy_checker,
     blink::mojom::PageMetadataPtr page_metadata,
     base::OnceCallback<void(std::optional<PageRestrictionReason>)> callback) {
-  if (std::optional<PageRestrictionReason> sync_restriction =
-          GetPageRestrictionForUrlSync(url, enterprise_policy_checker)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), *sync_restriction));
-    return;
+  SyncRestrictionResult sync_result =
+      EvaluateSyncRestriction(url, enterprise_policy_checker);
+  switch (sync_result.state) {
+    case SyncRestrictionState::kRestricted:
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(callback), *sync_result.reason));
+      return;
+    case SyncRestrictionState::kExplicitlyAllowed:
+      // Enterprise allowlist overrides actor safety lists, not
+      // `PageContextEligibility`. `GetAsync()` always invokes its callback
+      // asynchronously.
+      optimization_guide::PageContextEligibility::GetAsync(
+          base::BindOnce(&EvaluatePageContextEligibility, url,
+                         std::move(page_metadata))
+              .Then(std::move(callback)));
+      return;
+    case SyncRestrictionState::kNeedsAsyncCheck:
+      break;
   }
 
   // Ask the actor safety lists whether a navigation from `url` to itself is
@@ -130,6 +170,40 @@ void GetPageRestrictionForUrl(
                     .Then(std::move(callback)));
           },
           url, std::move(page_metadata), std::move(callback)));
+}
+
+void GetPageRestrictionForNavigation(
+    const GURL& source_url,
+    const GURL& destination_url,
+    const actor::EnterprisePolicyChecker* enterprise_policy_checker,
+    base::OnceCallback<void(std::optional<PageRestrictionReason>)> callback) {
+  SyncRestrictionResult sync_result =
+      EvaluateSyncRestriction(destination_url, enterprise_policy_checker);
+  switch (sync_result.state) {
+    case SyncRestrictionState::kRestricted:
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(callback), *sync_result.reason));
+      return;
+    case SyncRestrictionState::kExplicitlyAllowed:
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(callback), std::nullopt));
+      return;
+    case SyncRestrictionState::kNeedsAsyncCheck:
+      break;
+  }
+
+  // Ask the actor safety lists whether a navigation from `source_url` to
+  // `destination_url` is blocked. A lack of decision (e.g. because the lists
+  // have not been loaded) does not block.
+  actor::SafetyListManager::GetInstance()->Find(
+      source_url, destination_url,
+      base::BindOnce([](actor::SafetyListManager::Decision decision)
+                         -> std::optional<PageRestrictionReason> {
+        if (decision == actor::SafetyListManager::Decision::kBlock) {
+          return PageRestrictionReason::kSafetyPolicy;
+        }
+        return std::nullopt;
+      }).Then(std::move(callback)));
 }
 
 blink::mojom::AIPageContentOptionsPtr CreateActionablePageContentOptions() {

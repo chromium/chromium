@@ -97,6 +97,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/safety_list_manager.h"
+#include "components/actor/core/shared_types.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/tool_declaration.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -138,6 +139,7 @@
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
@@ -211,6 +213,42 @@ ToolRequest MakeOpenUrlRequest(const GURL& url) {
   return tool_request;
 }
 
+ToolRequest MakeClickElementRequest(std::string_view document_id,
+                                    int dom_node_id,
+                                    std::optional<bool> new_tab = false) {
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::ClickToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", document_id)
+                                 .Set("dom_node_id", dom_node_id));
+  if (new_tab.has_value()) {
+    tool_request.arguments.Set("new_tab", *new_tab);
+  }
+  return tool_request;
+}
+
+ToolResponse RunClickElement(SessionController* session_controller,
+                             std::string_view document_id,
+                             int dom_node_id,
+                             std::optional<bool> new_tab = false) {
+  // Start a fresh model turn so prior tool errors do not cancel this call.
+  session_controller->OnModelTurnStarted();
+  base::test::TestFuture<ToolResponse> future;
+  TtcCoreBrowserTestBase::ProcessToolCall(
+      session_controller,
+      MakeClickElementRequest(document_id, dom_node_id, new_tab),
+      future.GetCallback());
+  return future.Take();
+}
+
+ToolResponse RunClickElement(SessionController* session_controller,
+                             const actor::DomNode& node,
+                             std::optional<bool> new_tab = false) {
+  return RunClickElement(session_controller, node.document_identifier,
+                         node.node_id, new_tab);
+}
+
 class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
  public:
   ToolControllerBrowserTest() = default;
@@ -240,6 +278,68 @@ class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
         CHECK_DEREF(actor::ActorKeyedService::Get(profile()));
     return CHECK_DEREF(
         actor_service.GetTask(session_controller_impl.GetActorTaskId()));
+  }
+
+  content::WebContents* FindNewTabContents(
+      content::WebContents* source_contents) {
+    for (int i = 0; i < tab_list()->GetTabCount(); ++i) {
+      if (tab_list()->GetTab(i)->GetContents() != source_contents) {
+        return tab_list()->GetTab(i)->GetContents();
+      }
+    }
+    return nullptr;
+  }
+
+  void ExpectBackgroundTabOpened(content::WebContents* source_contents,
+                                 int initial_tab_count,
+                                 const GURL& expected_url) {
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return tab_list()->GetTabCount() == initial_tab_count + 1; }));
+    ASSERT_TRUE(tab_list()->GetActiveTab());
+    EXPECT_EQ(tab_list()->GetActiveTab()->GetContents(), source_contents);
+    content::WebContents* new_contents = FindNewTabContents(source_contents);
+    ASSERT_NE(new_contents, nullptr);
+    ASSERT_TRUE(content::WaitForLoadStop(new_contents));
+    EXPECT_EQ(new_contents->GetLastCommittedURL(), expected_url);
+  }
+
+  void ExpectNewTabBlockedBeforeOpening(
+      const GURL& blocked_url,
+      actor::mojom::ActionResultCode expected_code,
+      std::string_view expected_reason) {
+    ttc_service().StartSession();
+    auto* session_controller = ttc_service().session_controller();
+    ASSERT_TRUE(session_controller);
+
+    const GURL start_url =
+        embedded_https_test_server().GetURL("example.com", "/actor/link.html");
+    ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+    ASSERT_TRUE(content::ExecJs(
+        web_contents(), content::JsReplace("setLink($1);", blocked_url)));
+    RefreshPageContext();
+
+    auto* actor_service = actor::ActorKeyedService::Get(profile());
+    ASSERT_TRUE(actor_service);
+    actor::ActorJournalRecorder recorder(actor_service->GetJournal());
+
+    const int initial_tab_count = tab_list()->GetTabCount();
+    std::optional<actor::DomNode> link = actor::GetDomNodeOnPage(
+        *web_contents()->GetPrimaryMainFrame(), "#link");
+    ASSERT_TRUE(link);
+
+    ToolResponse response =
+        RunClickElement(session_controller, *link, /*new_tab=*/true);
+    EXPECT_TOOL_ERROR(response, expected_code);
+    ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+    EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
+
+    std::vector<actor::ActorJournalRecorder::Entry> blocked_entries =
+        recorder.GetEntries("TtcClickElementNewTabBlocked");
+    ASSERT_EQ(blocked_entries.size(), 1u);
+    EXPECT_FALSE(blocked_entries[0].details.contains("url"));
+    EXPECT_EQ(blocked_entries[0].details["origin"],
+              url::Origin::Create(blocked_url).Serialize());
+    EXPECT_EQ(blocked_entries[0].details["reason"], expected_reason);
   }
 };
 
@@ -1808,6 +1908,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, Click) {
                              base::DictValue()
                                  .Set("document_id", document_id)
                                  .Set("dom_node_id", *button_id));
+  tool_request.arguments.Set("new_tab", false);
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
@@ -1853,6 +1954,7 @@ class ToolControllerBatchBrowserTest : public ToolControllerBrowserTest {
                                base::DictValue()
                                    .Set("document_id", document_id_)
                                    .Set("dom_node_id", button_id_));
+    tool_request.arguments.Set("new_tab", false);
     return tool_request;
   }
 
@@ -2224,6 +2326,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerSkipObservationDelayBrowserTest,
                              base::DictValue()
                                  .Set("document_id", document_id)
                                  .Set("dom_node_id", *button_id));
+  tool_request.arguments.Set("new_tab", false);
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
@@ -2271,6 +2374,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, ClickMissingNodeId) {
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
   tool_request.name = std::string(actor::ClickToolRequest::kModelFacingName);
+  tool_request.arguments.Set("new_tab", false);
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
@@ -2323,11 +2427,390 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
                              base::DictValue()
                                  .Set("document_id", old_document_id)
                                  .Set("dom_node_id", *button_id));
+  tool_request.arguments.Set("new_tab", false);
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
   EXPECT_FALSE(future.Take().Ok());
   EXPECT_EQ(false, content::EvalJs(web_contents(), "button_clicked"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       ClickElementNewTabOpensVerifiedLinkInNewBackgroundTab) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/link.html");
+  const GURL dest_url = embedded_https_test_server().GetURL(
+      "foo.com", "/actor/blank.html?secret=token#frag");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              content::JsReplace("setLink($1);", dest_url)));
+  RefreshPageContext();
+
+  const int initial_tab_count = tab_list()->GetTabCount();
+  content::WebContents* source_contents = web_contents();
+  std::optional<actor::DomNode> link =
+      actor::GetDomNodeOnPage(*source_contents->GetPrimaryMainFrame(), "#link");
+  ASSERT_TRUE(link);
+
+  ASSERT_TRUE(
+      RunClickElement(session_controller, *link, /*new_tab=*/true).Ok());
+  EXPECT_EQ(source_contents->GetLastCommittedURL(), start_url);
+  ExpectBackgroundTabOpened(source_contents, initial_tab_count, dest_url);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       ClickElementNewTabRejectsMissingAndNonBooleanArgument) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  ToolResponse missing_response =
+      RunClickElement(session_controller, "doc", 1, std::nullopt);
+  EXPECT_TOOL_ERROR(missing_response,
+                    actor::mojom::ActionResultCode::kArgumentsInvalid);
+
+  session_controller->OnModelTurnStarted();
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request = MakeClickElementRequest("doc", 1, std::nullopt);
+  tool_request.arguments.Set("new_tab", "true");
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kArgumentsInvalid);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       ClickElementNewTabRejectsNonLinksAndDisguisedAnchors) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  ASSERT_TRUE(content::ExecJs(web_contents(), R"js(
+    document.body.innerHTML = `
+      <button id="btn">Button</button>
+      <a id="role_btn" href="/dest" role="button">Role Button</a>
+      <a id="role_chk" href="/dest" role="checkbox">Role Checkbox</a>
+      <a id="js_link" href="javascript:void(0)">JS Link</a>
+    `;
+  )js"));
+  RefreshPageContext();
+
+  const int initial_tab_count = tab_list()->GetTabCount();
+  for (const std::string_view selector :
+       {"#btn", "#role_btn", "#role_chk", "#js_link"}) {
+    SCOPED_TRACE(selector);
+    std::optional<actor::DomNode> node = actor::GetDomNodeOnPage(
+        *web_contents()->GetPrimaryMainFrame(), selector);
+    ASSERT_TRUE(node);
+
+    ToolResponse response =
+        RunClickElement(session_controller, *node, /*new_tab=*/true);
+    EXPECT_TOOL_ERROR(response,
+                      actor::mojom::ActionResultCode::kArgumentsInvalid);
+    EXPECT_EQ(response.error().message,
+              "new_tab is only supported for enabled HTTP(S) links.");
+  }
+
+  ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       ClickElementNewTabRejectsDisabledAnchor) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+  const GURL dest_url =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  ASSERT_TRUE(content::ExecJs(web_contents(), content::JsReplace(
+                                                  R"js(
+            const link = document.createElement('a');
+            link.id = 'disabled_link';
+            link.href = $1;
+            link.textContent = 'Disabled Link';
+            link.setAttribute('aria-disabled', 'true');
+            document.body.appendChild(link);
+          )js",
+                                                  dest_url)));
+  RefreshPageContext();
+
+  auto* actor_service = actor::ActorKeyedService::Get(profile());
+  ASSERT_TRUE(actor_service);
+  actor::ActorJournalRecorder recorder(actor_service->GetJournal());
+
+  const int initial_tab_count = tab_list()->GetTabCount();
+  std::optional<actor::DomNode> link = actor::GetDomNodeOnPage(
+      *web_contents()->GetPrimaryMainFrame(), "#disabled_link");
+  ASSERT_TRUE(link);
+
+  ToolResponse response =
+      RunClickElement(session_controller, *link, /*new_tab=*/true);
+  EXPECT_TOOL_ERROR(response, actor::mojom::ActionResultCode::kElementDisabled);
+  ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
+
+  std::vector<actor::ActorJournalRecorder::Entry> disqualified_entries =
+      recorder.GetEntries("TtcClickElementNewTabDisqualified");
+  ASSERT_EQ(disqualified_entries.size(), 1u);
+  EXPECT_EQ(disqualified_entries[0].details["reason"], "interaction_disabled");
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ToolControllerBrowserTest,
+    ClickElementNewTabBlocksEnterpriseBlockedDestinationBeforeOpeningTab) {
+  class HostBlockingPolicyChecker : public actor::NullEnterprisePolicyChecker {
+   public:
+    explicit HostBlockingPolicyChecker(std::string blocked_host)
+        : blocked_host_(std::move(blocked_host)) {}
+    UrlBlockReason Evaluate(const GURL& url) const override {
+      return url.GetHost() == blocked_host_ ? UrlBlockReason::kExplicitlyBlocked
+                                            : UrlBlockReason::kNotBlocked;
+    }
+
+   private:
+    std::string blocked_host_;
+  };
+
+  ttc_service().SetEnterprisePolicyCheckerForTesting(
+      std::make_unique<HostBlockingPolicyChecker>(
+          "enterprise-blocked.foo.com"));
+  ExpectNewTabBlockedBeforeOpening(
+      embedded_https_test_server().GetURL("enterprise-blocked.foo.com",
+                                          "/actor/blank.html?secret=1"),
+      actor::mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy,
+      "EnterprisePolicy");
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       ClickElementExplicitNewTabFalseNavigatesInCurrentTab) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/link.html");
+  const GURL dest_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              content::JsReplace("setLink($1);", dest_url)));
+
+  const int initial_tab_count = tab_list()->GetTabCount();
+  std::optional<actor::DomNode> link =
+      actor::GetDomNodeOnPage(*web_contents()->GetPrimaryMainFrame(), "#link");
+  ASSERT_TRUE(link);
+
+  ASSERT_TRUE(
+      RunClickElement(session_controller, *link, /*new_tab=*/false).Ok());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return web_contents()->GetLastCommittedURL() == dest_url; }));
+  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ToolControllerBrowserTest,
+    ClickElementNewTabBlocksSafetyListDestinationBeforeOpeningTab) {
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(), R"({
+    "navigation_blocked": [
+      { "from": "*", "to": "[*.]blocked.example.com" }
+    ]
+  })");
+  ExpectNewTabBlockedBeforeOpening(
+      embedded_https_test_server().GetURL("blocked.example.com",
+                                          "/actor/blank.html?secret=1"),
+      actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk,
+      "SafetyPolicy");
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       ClickElementNewTabEnforcesPairScopedSafetyListRules) {
+  // Use distinct cross-site eTLD+1 hosts (`foo.com`, `bar.com`) so pair-scoped
+  // `from: "[*.]example.com"` rules are genuinely exercised across sites.
+  actor::SetSafetyListsForTesting(actor::SafetyListManager::GetInstance(), R"({
+    "navigation_allowed": [
+      { "from": "[*.]example.com", "to": "[*.]wildcard-blocked.foo.com" }
+    ],
+    "navigation_blocked": [
+      { "from": "[*.]example.com", "to": "[*.]pair-blocked.bar.com" },
+      { "from": "*", "to": "[*.]wildcard-blocked.foo.com" }
+    ]
+  })");
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/link.html");
+  const GURL pair_blocked_url = embedded_https_test_server().GetURL(
+      "pair-blocked.bar.com", "/actor/blank.html");
+  const GURL pair_allowed_url = embedded_https_test_server().GetURL(
+      "wildcard-blocked.foo.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  const int initial_tab_count = tab_list()->GetTabCount();
+  content::WebContents* source_contents = web_contents();
+
+  ASSERT_TRUE(content::ExecJs(
+      source_contents, content::JsReplace("setLink($1);", pair_blocked_url)));
+  RefreshPageContext();
+  std::optional<actor::DomNode> link =
+      actor::GetDomNodeOnPage(*source_contents->GetPrimaryMainFrame(), "#link");
+  ASSERT_TRUE(link);
+  ToolResponse blocked_response =
+      RunClickElement(session_controller, *link, /*new_tab=*/true);
+  EXPECT_TOOL_ERROR(blocked_response,
+                    actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk);
+  ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+
+  ASSERT_TRUE(content::ExecJs(
+      source_contents, content::JsReplace("setLink($1);", pair_allowed_url)));
+  RefreshPageContext();
+  ASSERT_TRUE(
+      RunClickElement(session_controller, *link, /*new_tab=*/true).Ok());
+  ExpectBackgroundTabOpened(source_contents, initial_tab_count,
+                            pair_allowed_url);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       ClickElementNewTabEnforcesCurrentTabUrlCheck) {
+  net::EmbeddedTestServer http_server;
+  http_server.ServeFilesFromSourceDirectory("components/test/data");
+  ASSERT_TRUE(http_server.Start());
+
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL insecure_source_url =
+      http_server.GetURL("example.com", "/actor/link.html");
+  const GURL dest_url =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), insecure_source_url));
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              content::JsReplace("setLink($1);", dest_url)));
+  RefreshPageContext();
+
+  const int initial_tab_count = tab_list()->GetTabCount();
+  std::optional<actor::DomNode> link =
+      actor::GetDomNodeOnPage(*web_contents()->GetPrimaryMainFrame(), "#link");
+  ASSERT_TRUE(link);
+
+  ToolResponse response =
+      RunClickElement(session_controller, *link, /*new_tab=*/true);
+  EXPECT_TOOL_ERROR(response,
+                    actor::mojom::ActionResultCode::kActionsBlockedForScheme);
+  ASSERT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), insecure_source_url);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       ClickElementNewTabSucceedsInSameOriginIframe) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL top_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+  const GURL iframe_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/link.html");
+  const GURL dest_url =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), top_url));
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      content::JsReplace("new Promise(resolve => {"
+                         "  const f = document.createElement('iframe');"
+                         "  f.id = 'same-origin-frame';"
+                         "  f.style.width = '500px';"
+                         "  f.style.height = '400px';"
+                         "  f.src = $1;"
+                         "  f.onload = resolve;"
+                         "  document.body.appendChild(f);"
+                         "});",
+                         iframe_url)));
+  content::RenderFrameHost* subframe =
+      content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(subframe);
+  ASSERT_TRUE(
+      content::ExecJs(subframe, content::JsReplace("setLink($1);", dest_url)));
+  RefreshPageContext();
+
+  const int initial_tab_count = tab_list()->GetTabCount();
+  content::WebContents* source_contents = web_contents();
+  std::optional<int> link_id = content::GetDOMNodeIdFromLocalSubframe(
+      *source_contents->GetPrimaryMainFrame(), "iframe#same-origin-frame",
+      "#link");
+  ASSERT_TRUE(link_id);
+  const std::string subframe_doc_id =
+      optimization_guide::DocumentIdentifierUserData::
+          GetOrCreateForCurrentDocument(subframe)
+              ->serialized_token();
+
+  ASSERT_TRUE(RunClickElement(session_controller, subframe_doc_id, *link_id,
+                              /*new_tab=*/true)
+                  .Ok());
+  EXPECT_EQ(source_contents->GetLastCommittedURL(), top_url);
+  ExpectBackgroundTabOpened(source_contents, initial_tab_count, dest_url);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ToolControllerBrowserTest,
+    ClickElementNewTabEndsCleanlyWhenSessionEndsDuringUrlCheck) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL start_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/link.html");
+  const GURL dest_url =
+      embedded_https_test_server().GetURL("foo.com", "/actor/blank.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              content::JsReplace("setLink($1);", dest_url)));
+  RefreshPageContext();
+
+  const int initial_tab_count = tab_list()->GetTabCount();
+  std::optional<actor::DomNode> link =
+      actor::GetDomNodeOnPage(*web_contents()->GetPrimaryMainFrame(), "#link");
+  ASSERT_TRUE(link);
+
+  base::WaitableEvent allow_safety_check;
+  base::test::TestFuture<void> safety_check_started;
+  BlockSafetyListLoad(allow_safety_check, safety_check_started);
+
+  base::test::TestFuture<ToolResponse> future;
+  ProcessToolCall(session_controller,
+                  MakeClickElementRequest(link->document_identifier,
+                                          link->node_id, /*new_tab=*/true),
+                  future.GetCallback());
+  ASSERT_TRUE(safety_check_started.Wait());
+
+  // Destroying the session while `GetPageRestrictionForNavigation()` is in
+  // flight must drop `pending_click_callback_` before `AggregatedJournal`
+  // tears down and must not open a new tab once the load completes.
+  ttc_service().EndSession();
+  allow_safety_check.Signal();
+
+  base::test::TestFuture<actor::SafetyListManager::Decision> flush_future;
+  actor::SafetyListManager::GetInstance()->Find(start_url, dest_url,
+                                                flush_future.GetCallback());
+  ASSERT_TRUE(flush_future.Wait());
+  EXPECT_EQ(tab_list()->GetTabCount(), initial_tab_count);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
 }
 
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SetText) {
@@ -3248,8 +3731,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       actor::ToolId::kEnterFullscreen,  actor::ToolId::kExitFullscreen,
       actor::ToolId::kOpenKnownPage,    actor::ToolId::kPromptGeminiPanel,
       actor::ToolId::kCloseGeminiPanel, actor::ToolId::kSiteBasedSearch,
-      actor::ToolId::kUndoCloseTab,     actor::ToolId::kClick,
-      actor::ToolId::kScrollPage,
+      actor::ToolId::kUndoCloseTab,     actor::ToolId::kScrollPage,
   };
   actor::ToolIdSet expected_tool_ids = kExpectedToolIds;
   if (window_tools_supported) {
@@ -3260,9 +3742,9 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       actor_service->tool_registry().GetToolsByIds(expected_tool_ids);
   ASSERT_EQ(expected_tools.size(), expected_tool_ids.size());
 
-  // perform_search, set_text, select_option, close_voice_interface, and
+  // perform_search, click, set_text, select_option, close_voice_interface, and
   // close_window where window tools are supported.
-  const size_t num_local_tools = window_tools_supported ? 5 : 4;
+  const size_t num_local_tools = window_tools_supported ? 6 : 5;
   std::vector<ToolDefinition> tools = session_controller->GetToolDefinitions();
   ASSERT_EQ(tools.size(), expected_tools.size() + num_local_tools);
 
@@ -3310,7 +3792,41 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   ASSERT_TRUE(perform_search_required);
   EXPECT_EQ(*perform_search_required, base::ListValue().Append("query"));
 
-  const ToolDefinition& set_text = tools[expected_tools.size() + 1];
+  const ToolDefinition& click = tools[expected_tools.size() + 1];
+  EXPECT_EQ(click.declaration.name, actor::ClickToolRequest::kModelFacingName);
+  EXPECT_FALSE(click.declaration.description.empty());
+  EXPECT_EQ(click.behavior, ToolDefinition::Behavior::kBlocking);
+  EXPECT_EQ(click.verbalization, ToolDefinition::Verbalization::kSilentAction);
+  EXPECT_THAT(click.declaration.resolved_arguments,
+              testing::UnorderedElementsAre(testing::Pair(
+                  std::string(actor::ClickToolRequest::kDomNodeIdParam),
+                  actor::ArgumentResolution::kDomNode)));
+
+  const base::DictValue& click_schema =
+      click.declaration.parameters_json_schema;
+  const std::string* click_schema_type = click_schema.FindString("type");
+  ASSERT_TRUE(click_schema_type);
+  EXPECT_EQ(*click_schema_type, "object");
+
+  const std::string* dom_node_id_type =
+      click_schema.FindStringByDottedPath(base::StrCat(
+          {"properties.", actor::ClickToolRequest::kDomNodeIdParam, ".type"}));
+  ASSERT_TRUE(dom_node_id_type);
+  EXPECT_EQ(*dom_node_id_type, "integer");
+
+  const std::string* new_tab_type =
+      click_schema.FindStringByDottedPath("properties.new_tab.type");
+  ASSERT_TRUE(new_tab_type);
+  EXPECT_EQ(*new_tab_type, "boolean");
+
+  const base::ListValue* click_required = click_schema.FindList("required");
+  ASSERT_TRUE(click_required);
+  EXPECT_EQ(*click_required,
+            base::ListValue()
+                .Append(actor::ClickToolRequest::kDomNodeIdParam)
+                .Append("new_tab"));
+
+  const ToolDefinition& set_text = tools[expected_tools.size() + 2];
   EXPECT_EQ(set_text.declaration.name, "set_text");
   EXPECT_FALSE(set_text.declaration.description.empty());
   EXPECT_EQ(set_text.behavior, ToolDefinition::Behavior::kBlocking);
@@ -3342,7 +3858,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_EQ(*set_text_required,
             base::ListValue().Append("node_id").Append("text"));
 
-  const ToolDefinition& select_option = tools[expected_tools.size() + 2];
+  const ToolDefinition& select_option = tools[expected_tools.size() + 3];
   EXPECT_EQ(select_option.declaration.name, "select_option");
   EXPECT_FALSE(select_option.declaration.description.empty());
   EXPECT_EQ(select_option.behavior, ToolDefinition::Behavior::kBlocking);
@@ -3374,7 +3890,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
             base::ListValue().Append("node_id").Append("text"));
 
   const ToolDefinition& close_voice_interface =
-      tools[expected_tools.size() + 3];
+      tools[expected_tools.size() + 4];
   EXPECT_EQ(close_voice_interface.declaration.name, "close_voice_interface");
   EXPECT_FALSE(close_voice_interface.declaration.description.empty());
   EXPECT_EQ(close_voice_interface.behavior,
@@ -3385,7 +3901,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_TRUE(close_voice_interface.declaration.resolved_arguments.empty());
 
   if (window_tools_supported) {
-    const ToolDefinition& close_window = tools[expected_tools.size() + 4];
+    const ToolDefinition& close_window = tools[expected_tools.size() + 5];
     EXPECT_EQ(close_window.declaration.name,
               actor::CloseWindowToolRequest::kModelFacingName);
     EXPECT_FALSE(close_window.declaration.description.empty());

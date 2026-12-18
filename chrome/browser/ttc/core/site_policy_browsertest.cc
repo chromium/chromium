@@ -265,6 +265,7 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicyNavigationGatingBrowserTest,
                              base::DictValue()
                                  .Set("document_id", document_id)
                                  .Set("dom_node_id", *link_id));
+  tool_request.arguments.Set("new_tab", false);
 
   content::TestNavigationObserver navigation_observer(new_origin_url);
   navigation_observer.WatchExistingWebContents();
@@ -434,6 +435,7 @@ IN_PROC_BROWSER_TEST_F(TtcSitePolicySensitiveSiteBrowserTest,
                              base::DictValue()
                                  .Set("document_id", document_id)
                                  .Set("dom_node_id", *button_id));
+  tool_request.arguments.Set("new_tab", false);
   ProcessToolCall(&session_controller, std::move(tool_request),
                   future.GetCallback());
 

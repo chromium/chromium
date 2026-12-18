@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/check.h"
@@ -24,6 +25,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_writer.h"
 #include "base/location.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -33,6 +35,7 @@
 #include "base/types/expected.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
@@ -67,13 +70,18 @@
 #include "chrome/browser/lookalikes/lookalike_url_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ttc/core/apc_node_resolver.h"
 #include "chrome/browser/ttc/core/buildflags.h"
+#include "chrome/browser/ttc/core/click_link_policy.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/get_pointer_tool.h"
 #include "chrome/browser/ttc/core/open_url_policy.h"
+#include "chrome/browser/ttc/core/page_context_util.h"
 #include "chrome/browser/ttc/core/pointer_snapshot_cache.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
+#include "chrome/browser/ttc/core/states.h"
+#include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
@@ -84,14 +92,21 @@
 #include "components/actor/core/shared_types.h"
 #include "components/actor/core/tool_declaration.h"
 #include "components/lookalikes/core/lookalike_url_util.h"
+#include "components/optimization_guide/content/browser/page_content_proto_util.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/ttc/app/public/page_context_types.h"
 #include "content/public/browser/media_session.h"
+#include "content/public/browser/page.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "url/gurl.h"
+#include "url/origin.h"
+#include "url/scheme_host_port.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -325,6 +340,40 @@ base::expected<actor::PageTarget, std::string> ParseNodeIdArgument(
 
   return actor::PageTarget(actor::DomNode{.node_id = *dom_node_id,
                                           .document_identifier = *document_id});
+}
+
+ToolResponse DestinationRestrictionToToolError(PageRestrictionReason reason) {
+  switch (reason) {
+    case PageRestrictionReason::kEnterprisePolicy:
+      return ToolResponse::Error(
+          actor::mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy,
+          "Destination URL is blocked by enterprise policy.");
+    case PageRestrictionReason::kSafetyPolicy:
+      return ToolResponse::Error(
+          actor::mojom::ActionResultCode::kActionsBlockedForSiteRisk,
+          "Destination URL is blocked by safety policy.");
+    case PageRestrictionReason::kUnsupportedScheme:
+    case PageRestrictionReason::kRendererUnavailable:
+    case PageRestrictionReason::kOther:
+      NOTREACHED();
+  }
+}
+
+ToolResponse DisqualificationReasonToToolError(
+    LinkDisqualificationReason reason) {
+  switch (reason) {
+    case LinkDisqualificationReason::kInteractionDisabled:
+      return ToolResponse::Error(
+          actor::mojom::ActionResultCode::kElementDisabled,
+          "Target element is disabled.");
+    case LinkDisqualificationReason::kNotAnchor:
+    case LinkDisqualificationReason::kInteractiveAriaRole:
+    case LinkDisqualificationReason::kMissingOrInvalidUrl:
+    case LinkDisqualificationReason::kDisallowedScheme:
+      return ToolResponse::Error(
+          actor::mojom::ActionResultCode::kArgumentsInvalid,
+          "new_tab is only supported for enabled HTTP(S) links.");
+  }
 }
 
 std::optional<actor::ScrollPageToolRequest::Granularity> ParseScrollGranularity(
@@ -673,7 +722,6 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
       actor::ToolId::kOpenKnownPage,
       actor::ToolId::kSiteBasedSearch,
       actor::ToolId::kUndoCloseTab,
-      actor::ToolId::kClick,
       actor::ToolId::kScrollPage,
   };
 
@@ -690,10 +738,11 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
   std::vector<const actor::ToolDefinition*> actor_tools =
       actor_service->tool_registry().GetToolsByIds(supported_tool_ids);
 
-  // Tools defined below rather than taken from the registry: select_option and
+  // Tools defined below rather than taken from the registry: perform_search,
+  // click (exposes required new_tab), set_text, select_option, and
   // close_voice_interface; close_window where window tools are supported;
   // delegate_task when enabled and an agent extension is installed.
-  constexpr size_t kNumLocalTools = 4;
+  constexpr size_t kNumLocalTools = 7;
   std::vector<ToolDefinition> tools;
   tools.reserve(actor_tools.size() + kNumLocalTools);
   for (const actor::ToolDefinition* actor_tool : actor_tools) {
@@ -720,6 +769,38 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
                      ToolDefinition::Behavior::kBlocking,
                      ToolDefinition::Verbalization::kSilentAction);
 
+  // Defined here rather than taken from the registry: TTC's click tool exposes
+  // a required `new_tab` boolean parameter for opening links in a new
+  // background tab.
+  actor::ToolDeclaration click(
+      std::string(actor::ClickToolRequest::kModelFacingName),
+      "Click or toggle an interactive element (such as a link, button, radio "
+      "button, or checkbox) on the active webpage. Set new_tab to true to open "
+      "a link in a new background tab while keeping the current tab open.",
+      base::DictValue()
+          .Set("type", "object")
+          .Set("properties",
+               base::DictValue()
+                   .Set(actor::ClickToolRequest::kDomNodeIdParam,
+                        base::DictValue()
+                            .Set("type", "integer")
+                            .Set("description",
+                                 "The numeric DOM node ID of the target "
+                                 "element (e.g. 101)."))
+                   .Set("new_tab",
+                        base::DictValue()
+                            .Set("type", "boolean")
+                            .Set("description",
+                                 "If true, open the target link in a new "
+                                 "background tab while keeping the current tab "
+                                 "open. Only valid for links.")))
+          .Set("required", base::ListValue()
+                               .Append(actor::ClickToolRequest::kDomNodeIdParam)
+                               .Append("new_tab")),
+      {{std::string(actor::ClickToolRequest::kDomNodeIdParam),
+        actor::ArgumentResolution::kDomNode}});
+  tools.emplace_back(std::move(click), ToolDefinition::Behavior::kBlocking,
+                     ToolDefinition::Verbalization::kSilentAction);
   // Defined here rather than taken from the registry: the registry's type tool
   // exposes a follow_by_enter parameter that TTC omits, and server prompts
   // reference set_text by name.
@@ -831,12 +912,134 @@ void ToolController::Click(const base::DictValue& arguments,
     return;
   }
 
+  std::optional<bool> open_in_new_tab = arguments.FindBool("new_tab");
+  if (!open_in_new_tab) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
+                            "Missing or invalid new_tab argument"));
+    return;
+  }
+
+  // Regular clicks can target any interactive element, and
+  // `ActorNavigationThrottle` gates same-tab navigations without opening a
+  // stray tab. Only `new_tab = true` needs link qualification and pre-flight
+  // URL checks.
+  if (!*open_in_new_tab) {
+    PerformActionOnTrackedContents(
+        [&page_target](actor::ActorSurfaceHandle actor_surface_handle)
+            -> std::unique_ptr<actor::ToolRequest> {
+          return std::make_unique<actor::ClickToolRequest>(
+              actor_surface_handle, *page_target,
+              actor::mojom::ClickType::kLeft,
+              actor::mojom::ClickCount::kSingle);
+        },
+        std::move(callback));
+    return;
+  }
+
+  content::WebContents* contents =
+      session_controller_->GetVoiceFocusedWebContents();
+  if (!contents || !tabs::TabInterface::MaybeGetFromContents(contents)) {
+    std::move(callback).Run(ToolResponse::Error(
+        actor::mojom::ActionResultCode::kTabWentAway, "No active tab"));
+    return;
+  }
+
+  actor::DomNode dom_node = std::get<actor::DomNode>(std::move(*page_target));
+  content::Page& page = contents->GetPrimaryPage();
+  const SessionControllerImpl::CachedPageContext* cached_page_context =
+      session_controller_->cached_page_context();
+  const optimization_guide::proto::AnnotatedPageContent* apc =
+      cached_page_context && cached_page_context->page.get() == &page
+          ? &cached_page_context->apc
+          : nullptr;
+  std::optional<ResolvedApcNode> resolved_node =
+      apc ? FindTargetNodeInApc(*apc, dom_node.document_identifier,
+                                dom_node.node_id)
+          : std::nullopt;
+  if (!resolved_node.has_value()) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kInvalidDomNodeId,
+                            "Target element not found on current page."));
+    return;
+  }
+
+  base::expected<GURL, LinkDisqualificationReason> qualified_url =
+      QualifySafeLink(*resolved_node);
+  // Release `raw_ref` into `cached_page_context_->apc` before invoking
+  // `callback` synchronously below.
+  resolved_node.reset();
+  if (!qualified_url.has_value()) {
+    const LinkDisqualificationReason reason = qualified_url.error();
+    session_controller_->GetJournal().Log(
+        "TtcClickElementNewTabDisqualified",
+        actor::JournalDetailsBuilder()
+            .Add("reason", ToStringView(reason))
+            .Build());
+    std::move(callback).Run(DisqualificationReasonToToolError(reason));
+    return;
+  }
+
+  content::RenderFrameHost* target_frame =
+      optimization_guide::GetRenderFrameForDocumentIdentifier(
+          *contents, dom_node.document_identifier);
+  if (!target_frame || !target_frame->IsRenderFrameLive() ||
+      target_frame->IsErrorDocument()) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kFrameWentAway,
+                            "Target frame is no longer active."));
+    return;
+  }
+
+  // Pre-flight check the initial href before middle-clicking so blocked
+  // destinations do not open a stray background tab.
+  const GURL source_url = target_frame->GetLastCommittedOrigin()
+                              .GetTupleOrPrecursorTupleIfOpaque()
+                              .GetURL();
+  const GURL destination_url = std::move(*qualified_url);
+  const TtcKeyedService& ttc_service =
+      CHECK_DEREF(TtcKeyedService::Get(GetProfile()));
+  CHECK(!pending_click_callback_);
+  pending_click_callback_ = std::move(callback);
+  GetPageRestrictionForNavigation(
+      source_url, destination_url, ttc_service.enterprise_policy_checker(),
+      base::BindOnce(&ToolController::OnClickDestinationUrlChecked,
+                     weak_factory_.GetWeakPtr(), std::move(dom_node),
+                     destination_url));
+}
+
+void ToolController::OnClickDestinationUrlChecked(
+    actor::DomNode dom_node,
+    GURL destination_url,
+    std::optional<PageRestrictionReason> restriction) {
+  ToolResponseCallback callback = std::move(pending_click_callback_);
+  CHECK(callback);
+  if (session_controller_->GetSessionLifecycle() ==
+      SessionLifecycle::kFinished) {
+    std::move(callback).Run(ToolResponse::Error(
+        actor::mojom::ActionResultCode::kActionsCancelled, "Session ended."));
+    return;
+  }
+
+  if (restriction.has_value()) {
+    session_controller_->GetJournal().Log(
+        "TtcClickElementNewTabBlocked",
+        actor::JournalDetailsBuilder()
+            .Add("origin", url::Origin::Create(destination_url).Serialize())
+            .Add("reason", *restriction)
+            .Build());
+    std::move(callback).Run(DestinationRestrictionToToolError(*restriction));
+    return;
+  }
+
+  session_controller_->EnsureActorTaskCreated();
   PerformActionOnTrackedContents(
-      [&page_target](actor::ActorSurfaceHandle actor_surface_handle)
+      [&dom_node](actor::ActorSurfaceHandle actor_surface_handle)
           -> std::unique_ptr<actor::ToolRequest> {
         return std::make_unique<actor::ClickToolRequest>(
-            actor_surface_handle, *page_target, actor::mojom::ClickType::kLeft,
-            actor::mojom::ClickCount::kSingle);
+            actor_surface_handle, actor::PageTarget(std::move(dom_node)),
+            actor::mojom::ClickType::kMiddle, actor::mojom::ClickCount::kSingle,
+            /*requires_opening_web_contents=*/true);
       },
       std::move(callback));
 }

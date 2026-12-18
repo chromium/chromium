@@ -35,6 +35,9 @@ std::optional<PageRestrictionReason> GetPageRestrictionForUrlSync(
 // Unlike `GetPageRestrictionForUrlSync()`, this also checks the actor safety
 // lists (`actor::SafetyListManager`, evaluated as a navigation from `url` to
 // itself) and `optimization_guide::PageContextEligibility` asynchronously.
+// `enterprise_policy_checker` may be null, in which case enterprise policy
+// checks are skipped; when non-null, `kExplicitlyAllowed` overrides the actor
+// safety lists while still evaluating `PageContextEligibility`.
 // When `page_metadata` is non-null, `IsPageContextEligible()` evaluates the
 // main frame, subframes, and any meta tags present in `page_metadata`. When
 // `page_metadata` is null (e.g. PDFs, failed APC fetches, or
@@ -46,6 +49,23 @@ void GetPageRestrictionForUrl(
     const GURL& url,
     const actor::EnterprisePolicyChecker* enterprise_policy_checker,
     blink::mojom::PageMetadataPtr page_metadata,
+    base::OnceCallback<void(std::optional<PageRestrictionReason>)> callback);
+
+// Evaluates whether navigating from `source_url` to `destination_url` is
+// restricted, and invokes `callback` asynchronously with the
+// `PageRestrictionReason`, or `std::nullopt` when allowed.
+//
+// Checks scheme/host support on `destination_url`, then
+// `enterprise_policy_checker` if non-null (`kExplicitlyBlocked` returns
+// `kEnterprisePolicy`, and `kExplicitlyAllowed` short-circuits and overrides
+// actor safety lists; enterprise policy checks are skipped when null), then
+// `actor::SafetyListManager::Find(source_url, destination_url)`
+// asynchronously. The safety list check fails open: if the lists have not been
+// loaded (or failed to parse), the URL is not blocked by them.
+void GetPageRestrictionForNavigation(
+    const GURL& source_url,
+    const GURL& destination_url,
+    const actor::EnterprisePolicyChecker* enterprise_policy_checker,
     base::OnceCallback<void(std::optional<PageRestrictionReason>)> callback);
 
 // Builds TTC's canonical actionable `AIPageContentOptions` with

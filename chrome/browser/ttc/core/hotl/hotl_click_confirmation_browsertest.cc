@@ -141,6 +141,7 @@ class HotlClickConfirmationBrowserTest : public TtcCoreBrowserTestBase {
                           base::DictValue()
                               .Set("document_id", document_id)
                               .Set("dom_node_id", *dom_node_id));
+    request.arguments.Set("new_tab", false);
     return request;
   }
 

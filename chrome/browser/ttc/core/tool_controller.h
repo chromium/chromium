@@ -55,6 +55,7 @@ namespace ttc {
 
 struct OpenUrlPolicyDecision;
 enum class OpenUrlPolicyReason;
+enum class PageRestrictionReason;
 class SessionControllerImpl;
 
 // Executes the session's tool calls in an actor task.
@@ -102,6 +103,10 @@ class ToolController {
   // Tool implementations. Please keep sorted, with a tool's completion
   // callbacks directly after it.
   void Click(const base::DictValue& arguments, ToolResponseCallback callback);
+  void OnClickDestinationUrlChecked(
+      actor::DomNode dom_node,
+      GURL destination_url,
+      std::optional<PageRestrictionReason> restriction);
   void CloseCurrentTab(ToolResponseCallback callback);
   void CloseCurrentWindow(ToolResponseCallback callback);
   void CloseGeminiPanel(ToolResponseCallback callback);
@@ -211,6 +216,11 @@ class ToolController {
   // Whether any tool call in `current_turn_` has failed. Remaining or
   // subsequent calls from a failed turn are cancelled without running.
   bool current_turn_failed_ = false;
+
+  // Held while an async `GetPageRestrictionForNavigation()` check for
+  // `Click(new_tab=true)` is in flight so the callback's `PendingAsyncEvent`
+  // is destroyed with `ToolController` before `AggregatedJournal` shuts down.
+  ToolResponseCallback pending_click_callback_;
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   // Unused unless `extensions_features::kApiAgentProvider` is enabled.
