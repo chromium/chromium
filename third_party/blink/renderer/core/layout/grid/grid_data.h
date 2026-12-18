@@ -396,10 +396,10 @@ class GridLayoutTree : public GarbageCollected<GridLayoutTree> {
       wtf_size_t subtree_root,
       GridLayoutData* updated_root_layout_data) const {
     const auto* old_root = LayoutData(subtree_root);
-    CHECK(old_root->HasSingleTrackCollection());
-    CHECK(updated_root_layout_data->HasSingleTrackCollection());
-    CHECK(old_root->HasTrackCollection(kForColumns) ==
-          updated_root_layout_data->HasTrackCollection(kForColumns));
+    CHECK_EQ(old_root->HasTrackCollection(kForColumns),
+             updated_root_layout_data->HasTrackCollection(kForColumns));
+    CHECK_EQ(old_root->HasTrackCollection(kForRows),
+             updated_root_layout_data->HasTrackCollection(kForRows));
     const auto subtree_size = SubtreeSize(subtree_root);
     HeapVector<Member<GridTreeNode>, 16> tree_data;
     tree_data.ReserveInitialCapacity(subtree_size);

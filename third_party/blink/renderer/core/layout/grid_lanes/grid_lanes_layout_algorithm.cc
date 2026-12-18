@@ -745,8 +745,16 @@ const LayoutResult* GridLanesLayoutAlgorithm::LayoutFragmented(
   intrinsic_block_size_ =
       ClampIntrinsicBlockSize(GetConstraintSpace(), Node(), token, padding,
                               intrinsic_block_size_ + padding.block_end);
-  const LayoutUnit block_size = SetFinalFragmentGeometry(
-      state.layout_data, state.total_intrinsic_block_size);
+  LayoutUnit total_intrinsic_for_fragment = state.total_intrinsic_block_size;
+  if (!GetConstraintSpace().HasKnownFragmentainerBlockSize() &&
+      container_builder_.HasInflowChildBreakInside()) {
+    total_intrinsic_for_fragment = intrinsic_block_size_;
+    if (IsBreakInside(token)) {
+      total_intrinsic_for_fragment += token->ConsumedBlockSize();
+    }
+  }
+  const LayoutUnit block_size =
+      SetFinalFragmentGeometry(state.layout_data, total_intrinsic_for_fragment);
   const BreakStatus break_status = FinishFragmentation(&container_builder_);
   if (break_status == BreakStatus::kDisableFragmentation) {
     return FinishLayout(
@@ -1539,6 +1547,63 @@ LayoutUnit GridLanesLayoutAlgorithm::OffsetInStitchedContainer() const {
   return offset_in_stitched_container;
 }
 
+namespace {
+
+const GridLayoutSubtree* UpdateRowSubgridLayoutSubtreeForFragmentation(
+    const GridItemData& item,
+    const GridLanesDataVector& grid_lanes,
+    const GridLayoutSubtree& subgrid_subtree) {
+  const GridTrackSizingDirection inherited_direction =
+      item.RelativeDirectionInSubgrid(kForRows);
+  const GridLayoutData* layout_data = subgrid_subtree.LayoutData();
+  if (!layout_data->HasSubgriddedAxis(inherited_direction)) {
+    return &subgrid_subtree;
+  }
+
+  const GridSpan& span = item.Span(kForRows);
+  const LayoutUnit start_offset =
+      grid_lanes[span.StartLine()].item_offset_adjustment;
+  // Subgrid track offsets are relative to the subgrid's start line. A uniform
+  // shift from earlier rows expanding leaves internal track geometry unchanged;
+  // we only need to clone and update the subtree if a row within this subgrid's
+  // span grew or shifted relative to `start_offset`.
+  bool needs_update = false;
+  for (wtf_size_t row = span.StartLine(); row < span.EndLine(); ++row) {
+    if (grid_lanes[row].row_block_size_adjustment != LayoutUnit() ||
+        grid_lanes[row].item_offset_adjustment != start_offset) {
+      needs_update = true;
+      break;
+    }
+  }
+  if (!needs_update) {
+    return &subgrid_subtree;
+  }
+
+  auto* updated_data = MakeGarbageCollected<GridLayoutData>(*layout_data);
+  auto* inherited_tracks = MakeGarbageCollected<GridLayoutTrackCollection>(
+      inherited_direction == kForColumns ? updated_data->Columns()
+                                         : updated_data->Rows());
+  updated_data->SetTrackCollection(inherited_tracks);
+  const wtf_size_t set_count = inherited_tracks->GetSetCount();
+  wtf_size_t parent_row = span.StartLine();
+  for (wtf_size_t set_index = 0; set_index < set_count; ++set_index) {
+    if (parent_row < span.EndLine()) {
+      const LayoutUnit delta =
+          grid_lanes[parent_row].item_offset_adjustment - start_offset;
+      inherited_tracks->AdjustSingleSetOffset(set_index, delta);
+    }
+    parent_row += inherited_tracks->GetSetTrackCount(set_index);
+  }
+  const GridLaneData& last_row_state = grid_lanes[span.EndLine() - 1];
+  const LayoutUnit end_delta = last_row_state.item_offset_adjustment +
+                               last_row_state.row_block_size_adjustment -
+                               start_offset;
+  inherited_tracks->AdjustSingleSetOffset(set_count, end_delta);
+  return subgrid_subtree.CopyWithUpdatedRoot(updated_data);
+}
+
+}  // namespace
+
 GridLanesFragmentationItem GridLanesLayoutAlgorithm::LayoutItemForFragmentation(
     const GridLanesItemData& grid_lanes_item,
     const BlockBreakToken* item_break_token,
@@ -1596,11 +1661,16 @@ GridLanesFragmentationItem GridLanesLayoutAlgorithm::LayoutItemForFragmentation(
     (is_columns ? fixed_available_size.block_size
                 : fixed_available_size.inline_size) = *stretch_size;
   }
+  const GridLayoutSubtree* child_subgrid_subtree =
+      grid_lanes_item.grid_lanes_placement_data->subgrid_layout_subtree.Get();
+  if (!is_columns && child_subgrid_subtree) {
+    child_subgrid_subtree = UpdateRowSubgridLayoutSubtreeForFragmentation(
+        item, grid_lanes, *child_subgrid_subtree);
+  }
   item_fragment.offset = item_offset;
   const ConstraintSpace child_space = CreateConstraintSpaceForLayout(
       SubgriddedItemData(item, &layout_data, container_writing_mode),
-      grid_lanes_item.grid_lanes_placement_data->subgrid_layout_subtree.Get(),
-      &containing_grid_area, unavailable_block_size,
+      child_subgrid_subtree, &containing_grid_area, unavailable_block_size,
       item_fragment.min_block_size_should_encompass_intrinsic_size,
       item_offset.block_offset,
       /*opt_fixed_inline_size=*/std::nullopt, fixed_available_size);
@@ -2311,6 +2381,12 @@ LayoutResult::EStatus GridLanesLayoutAlgorithm::FinishRowFragmentation(
   if (fragmentainer_space != kIndefiniteSize) {
     intrinsic_block_size_ =
         std::min(intrinsic_block_size_, fragmentainer_space);
+  } else if (breakpoint) {
+    // During an initial column-balancing pass (indefinite fragmentainer space)
+    // with a forced break, clamp the fragment's intrinsic size to the break
+    // point so rows after the forced break are not counted in this column.
+    intrinsic_block_size_ =
+        std::min(intrinsic_block_size_, breakpoint->row_offset);
   }
   // Encompass monolithic overflow so resumed children can compensate for the
   // container having consumed more block size than they have.
@@ -3032,12 +3108,8 @@ void GridLanesLayoutAlgorithm::RunGridLanesPlacementPhase(
           grid_lanes_placement_data->total_block_size = fragment.BlockSize();
           grid_lanes_placement_data->builder_child_index =
               next_fragmentation_item_idx++;
-          // TODO(kschmi): Update inherited row geometry when fragmentation
-          // expands or shifts rows before passing it to a subgrid.
-          if (is_for_columns) {
-            grid_lanes_placement_data->subgrid_layout_subtree =
-                child_layout_subtree;
-          }
+          grid_lanes_placement_data->subgrid_layout_subtree =
+              child_layout_subtree;
         } else {
           // Save the child index before appending to `out_placed_items`.
           // Self-alignment and post-layout consumers use this index.
