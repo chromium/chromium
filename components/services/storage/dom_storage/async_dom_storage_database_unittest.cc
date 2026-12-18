@@ -121,6 +121,29 @@ AsyncDomStorageDatabaseTest::AsyncDomStorageDatabaseTest()
   }
 }
 
+TEST_P(AsyncDomStorageDatabaseTest, OpenLocalStorageWhenDirectoryDoesNotExist) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const base::FilePath database_directory = temp_dir.GetPath()
+                                                .AppendASCII("profile")
+                                                .AppendASCII("domstorage")
+                                                .AppendASCII("database");
+  ASSERT_FALSE(base::PathExists(database_directory));
+
+  std::unique_ptr<AsyncDomStorageDatabase> database;
+  ASSERT_NO_FATAL_FAILURE(OpenOnDiskDatabaseSync(
+      StorageType::kLocalStorage, database_directory, &database));
+  EXPECT_EQ(database->is_sqlite(), IsSqliteEnabled());
+
+  base::FilePath database_path =
+      IsSqliteEnabled() ? DomStorageDatabase::GetSqlitePath(
+                              StorageType::kLocalStorage, database_directory)
+                        : DomStorageDatabase::GetLevelDbPath(
+                              StorageType::kLocalStorage, database_directory);
+  EXPECT_TRUE(base::PathExists(database_path));
+}
+
 TEST_P(AsyncDomStorageDatabaseTest,
        WriteAndReadThenDeleteLocalStorageMetadata) {
   // Define test values to write to the database.

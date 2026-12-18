@@ -4,6 +4,8 @@
 
 #include "components/services/storage/dom_storage/sqlite/sqlite_database_utils.h"
 
+#include "base/files/file.h"
+#include "components/services/storage/filesystem_proxy_factory.h"
 #include "sql/database.h"
 #include "sql/meta_table.h"
 #include "sql/transaction.h"
@@ -31,17 +33,23 @@ OpenDatabase(const base::FilePath& database_path,
              sql::Database::ErrorCallback error_callback) {
   std::unique_ptr<sql::Database> database = std::make_unique<sql::Database>(
       GetDatabaseOptions(), std::move(database_tag));
+  database->set_error_callback(std::move(error_callback));
 
-  if (!error_callback.is_null()) {
-    database->set_error_callback(std::move(error_callback));
-  }
-  // Open the database.
   bool is_opened = false;
   const bool is_in_memory = database_path.empty();
   if (is_in_memory) {
     is_opened = database->OpenInMemory();
   } else {
     CHECK(database_path.IsAbsolute());
+
+    // Ensure the database directory exists.
+    const base::File::Error error =
+        CreateFilesystemProxy()->CreateDirectory(database_path.DirName());
+    if (error != base::File::FILE_OK) {
+      return base::unexpected(
+          DbStatus::IOError(base::File::ErrorToString(error)));
+    }
+
     is_opened = database->Open(database_path);
   }
 
