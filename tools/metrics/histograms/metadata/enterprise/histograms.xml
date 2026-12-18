@@ -102,7 +102,7 @@ chromium-metrics-reviews@google.com.
                account"/>
 </variants>
 
-<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.cc:ContentAreaAccountComparison) -->
+<!-- LINT.ThenChange(//components/enterprise/connectors/core/content_area_account_metrics.cc:ContentAreaAccountComparison) -->
 
 <!-- LINT.IfChange(ContentAreaAccountSite) -->
 

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h"
+#include "components/enterprise/connectors/core/content_area_account_metrics.h"
 
 #include <string>
 #include <string_view>

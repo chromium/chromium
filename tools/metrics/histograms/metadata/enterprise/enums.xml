@@ -719,7 +719,7 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="No live page to read the tag from"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h:ContentAreaAccountFallbackReason) -->
+<!-- LINT.ThenChange(//components/enterprise/connectors/core/content_area_account_metrics.h:ContentAreaAccountFallbackReason) -->
 
 <!-- LINT.IfChange(EnterpriseContentAreaAccountResult) -->
 
@@ -733,7 +733,7 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="URL heuristic used: tag not usable"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h:ContentAreaAccountResult) -->
+<!-- LINT.ThenChange(//components/enterprise/connectors/core/content_area_account_metrics.h:ContentAreaAccountResult) -->
 
 <!-- LINT.IfChange(EnterpriseContentAreaAccountUrlHeuristicStep) -->
 
