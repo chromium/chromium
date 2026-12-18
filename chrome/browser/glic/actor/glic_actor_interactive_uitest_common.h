@@ -63,6 +63,8 @@ class GlicActorUiTest : public GlicBrowserInteractiveTest {
   GlicActorUiTest();
   ~GlicActorUiTest() override;
 
+  void SetUp() override;
+  void TearDown() override;
   void SetUpOnMainThread() override;
 
   const actor::ActorTask* GetActorTask();
@@ -290,6 +292,7 @@ class GlicActorUiTest : public GlicBrowserInteractiveTest {
  private:
   GlicInstanceImpl* GetActorGlicInstance();
 
+  bool old_ignore_native_platform_events_ = false;
   bool include_screenshot_ = false;
   std::optional<InstanceId> glic_instance_id_;
   std::optional<optimization_guide::proto::ActionsResult>

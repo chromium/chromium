@@ -45,6 +45,7 @@
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/events/platform/platform_event_source.h"
 
 namespace glic::test {
 
@@ -106,6 +107,22 @@ GlicActorUiTest::GlicActorUiTest() {
   SetGlicPagePath("/glic/test_client/index.html");
 }
 GlicActorUiTest::~GlicActorUiTest() = default;
+
+void GlicActorUiTest::SetUp() {
+  // Prevent native and Aura-synthesized OS mouse events from interfering with
+  // page mouse event logs (e.g., if the idle OS cursor rests over a target
+  // element). Actor tools inject input directly into Blink.
+  old_ignore_native_platform_events_ =
+      ui::PlatformEventSource::ShouldIgnoreNativePlatformEvents();
+  ui::PlatformEventSource::SetIgnoreNativePlatformEvents(true);
+  GlicBrowserInteractiveTest::SetUp();
+}
+
+void GlicActorUiTest::TearDown() {
+  GlicBrowserInteractiveTest::TearDown();
+  ui::PlatformEventSource::SetIgnoreNativePlatformEvents(
+      old_ignore_native_platform_events_);
+}
 
 void GlicActorUiTest::SetUpOnMainThread() {
   embedded_test_server()->ServeFilesFromSourceDirectory("components/test/data");
