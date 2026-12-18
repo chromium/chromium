@@ -41,9 +41,10 @@ class FakeWebview extends EventTarget {
 
 function getAttestationListeners(webview) {
   const findEntry = (event, url) => {
-    const match = event.listeners.find(
-        entry => entry.filter && entry.filter.urls &&
-            entry.filter.urls.length === 1 && entry.filter.urls[0] === url);
+    const match = event.listeners.find(entry => {
+      return entry.filter && entry.filter.urls &&
+          entry.filter.urls.length === 1 && entry.filter.urls[0] === url;
+    });
     assertTrue(!!match);
     return match;
   };

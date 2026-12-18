@@ -1106,9 +1106,10 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       await microtasksFinished();
       let rows = module.shadowRoot.querySelectorAll<HTMLElement>('.widget-row');
       assertEquals(2, rows.length);
-      const isClosedRing = (row: HTMLElement) =>
-          row.querySelector('.widget-color-dot')!.classList.contains(
-              'closed-ring');
+      const isClosedRing = (row: HTMLElement) => {
+        return row.querySelector('.widget-color-dot')!.classList.contains(
+            'closed-ring');
+      };
       assertTrue(isClosedRing(rows[0]!));
       assertTrue(!!module.shadowRoot.querySelector('#undoBanner'));
 
@@ -1306,9 +1307,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
 
           // Expanding container height allows all 6 rows to render.
           wrapper.style.height = '480px';
-          await new Promise<void>(
-              r => requestAnimationFrame(
-                  () => requestAnimationFrame(() => r())));
+          await new Promise<void>(r => {
+            requestAnimationFrame(() => requestAnimationFrame(() => r()));
+          });
           await microtasksFinished();
           assertEquals(
               6, module.shadowRoot.querySelectorAll('.widget-row').length);
@@ -1361,9 +1362,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
 
           // Resizing after reconnect still updates the visible rows.
           wrapper.style.height = '480px';
-          await new Promise<void>(
-              r => requestAnimationFrame(
-                  () => requestAnimationFrame(() => r())));
+          await new Promise<void>(r => {
+            requestAnimationFrame(() => requestAnimationFrame(() => r()));
+          });
           await microtasksFinished();
           assertEquals(
               6, module.shadowRoot.querySelectorAll('.widget-row').length);

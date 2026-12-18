@@ -692,14 +692,15 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
   private updateGroupOpenState_(
       id: string, isOpen: boolean, isOpenInCurrentWindow: boolean,
       updateTime: string, moveToTopOfClosed: boolean = false) {
-    const updated = this.tabGroups.map(
-        item => item.id === id ? {
-          ...item,
-          isOpen,
-          isOpenInCurrentWindow,
-          updateTime,
-        } :
-                                 item);
+    const updated = this.tabGroups.map(item => {
+      return item.id === id ? {
+        ...item,
+        isOpen,
+        isOpenInCurrentWindow,
+        updateTime,
+      } :
+                              item;
+    });
 
     let openHere = updated.filter(item => item.isOpenInCurrentWindow);
     const openOther =

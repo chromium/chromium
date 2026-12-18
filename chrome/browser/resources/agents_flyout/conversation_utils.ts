@@ -48,9 +48,10 @@ function compareConversations(
 // Returns the shown conversations of `agents`, most recently updated first.
 export function getFlyoutConversations(agents: Agent[]): FlyoutConversation[] {
   return agents
-      .flatMap(
-          agent => agent.conversations.map(
-              conversation => ({extensionId: agent.extensionId, conversation})))
+      .flatMap(agent => {
+        return agent.conversations.map(
+            conversation => ({extensionId: agent.extensionId, conversation}));
+      })
       .filter(item => isShown(item.conversation))
       .sort(compareConversations);
 }
