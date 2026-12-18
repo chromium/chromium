@@ -983,7 +983,8 @@ void FormFiller::FillOrPreviewField(mojom::ActionPersistence action_persistence,
                                     std::optional<FieldType> field_type_used) {
   CHECK(!field || field->global_id() == field_id);
   if ((filling_product == FillingProduct::kCreditCard ||
-       filling_product == FillingProduct::kIban) &&
+       filling_product == FillingProduct::kIban ||
+       filling_product == FillingProduct::kOneTimePassword) &&
       !manager_->client().IsContextSecure()) {
     return;
   }
@@ -1021,8 +1022,9 @@ void FormFiller::FillOrPreviewForm(
     FillId fill_id,
     const std::map<FieldGlobalId, FillingValueAndType>& forced_fill_values,
     RefillOptions refill_options) {
-  if (filling_product == FillingProduct::kCreditCard &&
-      trigger_source != AutofillTriggerSource::kDevtools &&
+  if (((filling_product == FillingProduct::kCreditCard &&
+        trigger_source != AutofillTriggerSource::kDevtools) ||
+       filling_product == FillingProduct::kOneTimePassword) &&
       !manager_->client().IsContextSecure()) {
     return;
   }

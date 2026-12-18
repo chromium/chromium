@@ -12,6 +12,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -170,14 +171,19 @@ void OtpSuggestionGenerator::GenerateSuggestions(
   otp_manager_->GetOtpSuggestions(
       *form_structure, trigger_field,
       base::BindOnce(&OtpSuggestionGenerator::OnOtpReturned,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(callback),
-                     trigger_field));
+                     weak_ptr_factory_.GetWeakPtr(), client.GetWeakPtr(),
+                     std::move(callback), trigger_field));
 }
 
 void OtpSuggestionGenerator::OnOtpReturned(
+    base::WeakPtr<AutofillClient> client,
     base::OnceCallback<void(ReturnedSuggestions)> callback,
     const FormFieldData& trigger_field,
     std::vector<one_time_tokens::OneTimeToken> one_time_tokens) {
+  if (!client || !client->IsContextSecure()) {
+    std::move(callback).Run({SuggestionDataSource::kOneTimePassword, {}});
+    return;
+  }
   std::move(callback).Run({SuggestionDataSource::kOneTimePassword,
                            BuildOtpSuggestions(GetOtpsToSuggest(
                                std::move(one_time_tokens), trigger_field))});

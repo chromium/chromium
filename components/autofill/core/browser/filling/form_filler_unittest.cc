@@ -735,6 +735,14 @@ TEST_F(FormFillerTest,
       mojom::ActionPersistence::kPreview, mojom::FieldActionType::kReplaceAll,
       field->global_id(), field, u"CH93 0076 2011 6238 5295 7",
       FillingProduct::kIban, IBAN_VALUE);
+  form_filler().FillOrPreviewField(
+      mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
+      field->global_id(), field, u"123456", FillingProduct::kOneTimePassword,
+      ONE_TIME_CODE);
+  form_filler().FillOrPreviewField(
+      mojom::ActionPersistence::kPreview, mojom::FieldActionType::kReplaceAll,
+      field->global_id(), field, u"123456", FillingProduct::kOneTimePassword,
+      ONE_TIME_CODE);
 
   // Non-sensitive address fields can still be filled on an insecure context.
   EXPECT_CALL(autofill_driver(), ApplyFieldAction);
@@ -792,6 +800,39 @@ TEST_F(FormFillerTest, FillOrPreviewForm_BlocksCreditCardOnInsecureContext) {
   form_filler().FillOrPreviewForm(
       mojom::ActionPersistence::kFill, FillingProduct::kAddress, &profile,
       *form_structure, *trigger_field, AutofillTriggerSource::kPopup,
+      /*blocked_fields=*/{}, FillId::Create(), /*forced_fill_values=*/{},
+      FormFiller::RefillOptions::NotRefill());
+}
+
+// Tests that OTP form filling and previewing are blocked on an insecure
+// context.
+TEST_F(FormFillerTest, FillOrPreviewForm_BlocksOtpOnInsecureContext) {
+  const FormData form = test::GetFormData(
+      {.fields = {{.role = ONE_TIME_CODE,
+                   .autocomplete_attribute = "one-time-code"}}});
+  FormsSeen({form});
+  FormStructure* const form_structure = GetFormStructure(form);
+  AutofillField* const trigger_field =
+      GetAutofillField(form.global_id(), form.fields().front().global_id());
+  ASSERT_NE(form_structure, nullptr);
+  ASSERT_NE(trigger_field, nullptr);
+
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://insecure.test"));
+  ASSERT_FALSE(autofill_client().IsContextSecure());
+
+  const OtpFillData otp_fill_data = {{trigger_field->global_id(), u"123456"}};
+  EXPECT_CALL(autofill_driver(), ApplyFormAction).Times(0);
+  form_filler().FillOrPreviewForm(
+      mojom::ActionPersistence::kFill, FillingProduct::kOneTimePassword,
+      &otp_fill_data, *form_structure, *trigger_field,
+      AutofillTriggerSource::kPopup,
+      /*blocked_fields=*/{}, FillId::Create(), /*forced_fill_values=*/{},
+      FormFiller::RefillOptions::NotRefill());
+  form_filler().FillOrPreviewForm(
+      mojom::ActionPersistence::kPreview, FillingProduct::kOneTimePassword,
+      &otp_fill_data, *form_structure, *trigger_field,
+      AutofillTriggerSource::kPopup,
       /*blocked_fields=*/{}, FillId::Create(), /*forced_fill_values=*/{},
       FormFiller::RefillOptions::NotRefill());
 }

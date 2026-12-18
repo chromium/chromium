@@ -10,6 +10,7 @@
 
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -253,6 +254,40 @@ TEST_F(OtpSuggestionGeneratorTest, GenerateOtpSuggestions_InsecureContext) {
   generator().GenerateSuggestions(form, form.fields()[0], &form_structure,
                                   form_structure.field(0), client(),
                                   suggestions_generated_callback.Get());
+}
+
+// Tests that OTP suggestions are suppressed if the context becomes insecure
+// while waiting for an asynchronous OTP callback.
+TEST_F(OtpSuggestionGeneratorTest,
+       GenerateOtpSuggestions_ContextBecomesInsecureWhilePending) {
+  FormData form = test::GetFormData({.fields = {{.role = ONE_TIME_CODE}}});
+  FormStructure form_structure(form);
+  form_structure.field(0)->SetTypeTo(AutofillType(ONE_TIME_CODE), std::nullopt);
+
+  OtpManager::GetOtpSuggestionsCallback otp_callback;
+  EXPECT_CALL(otp_manager(), GetOtpSuggestions)
+      .WillOnce(MoveArg<2>(&otp_callback));
+
+  base::MockCallback<
+      base::OnceCallback<void(SuggestionGenerator::ReturnedSuggestions)>>
+      suggestions_generated_callback;
+  EXPECT_CALL(
+      suggestions_generated_callback,
+      Run(Pair(SuggestionGenerator::SuggestionDataSource::kOneTimePassword,
+               IsEmpty())));
+
+  generator().GenerateSuggestions(form, form.fields()[0], &form_structure,
+                                  form_structure.field(0), client(),
+                                  suggestions_generated_callback.Get());
+  ASSERT_TRUE(otp_callback);
+
+  client().set_last_committed_primary_main_frame_url(
+      GURL("http://example.com"));
+  ASSERT_FALSE(client().IsContextSecure());
+
+  std::move(otp_callback)
+      .Run(std::vector<OneTimeToken>{OneTimeToken(
+          OneTimeTokenType::kSmsOtp, "123456", base::TimeTicks::Now())});
 }
 
 // Tests that an OTP that completes the value the user has typed into the

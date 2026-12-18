@@ -71,6 +71,7 @@ class OtpSuggestionGenerator : public SuggestionGenerator {
 
  private:
   void OnOtpReturned(
+      base::WeakPtr<AutofillClient> client,
       base::OnceCallback<void(ReturnedSuggestions)> callback,
       const FormFieldData& trigger_field,
       std::vector<one_time_tokens::OneTimeToken> one_time_tokens);
