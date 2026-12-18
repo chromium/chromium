@@ -19,6 +19,7 @@ import {loadTimeData} from './i18n_setup.js';
 import type {IframeElement} from './iframe.js';
 import {getCss} from './left_hand_side.css.js';
 import {getHtml} from './left_hand_side.html.js';
+import type {LhsBrandmarkElement} from './lhs_brandmark.js';
 import {recordBoolean, recordDuration, recordEnumeration, recordThreadsRailExpandedAction, ThreadsRailExpandedAction} from './metrics_utils.js';
 import type {Doodle} from './new_tab_page.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
@@ -363,6 +364,10 @@ export class LeftHandSideElement extends CrLitElement {
     return this.isExpandedReady_ ? LhsView.EXPANDED : LhsView.GHOST_LOADER;
   }
 
+  private getBrandmark_(): LhsBrandmarkElement|null {
+    return this.shadowRoot.querySelector<LhsBrandmarkElement>('#brandmark');
+  }
+
   // Returns the expanded LHS iframe, or null while it is not in the DOM. It is
   // only stamped once the folded rail is hovered, focused, or expanded (see
   // getHtml()), so that the embedded page is not loaded until the user
@@ -374,7 +379,9 @@ export class LeftHandSideElement extends CrLitElement {
   private focusView_() {
     switch (this.view_) {
       case LhsView.FOLDED:
-        this.$.folded.focusItemWithAction(LhsClientAction.EXPAND_RAIL);
+        if (!this.getBrandmark_()?.focusHoverItem(this.focusCloseOnExpand_)) {
+          this.$.folded.focusItemWithAction(LhsClientAction.EXPAND_RAIL);
+        }
         break;
       case LhsView.GHOST_LOADER: {
         const selector =
@@ -444,7 +451,7 @@ export class LeftHandSideElement extends CrLitElement {
     if (!(target instanceof Node)) {
       return false;
     }
-    const brandmark = this.shadowRoot.querySelector('#brandmark');
+    const brandmark = this.getBrandmark_();
     return this.$.folded.contains(target) ||
         (!!brandmark && brandmark.contains(target));
   }

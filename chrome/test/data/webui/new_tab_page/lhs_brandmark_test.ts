@@ -575,7 +575,8 @@ suite('NewTabPageLhsBrandmarkTest', () => {
       });
 
   test(
-      'toggles hover button and Super G on pointer, focus, and expand',
+      'toggles hover button and Super G on pointer, focus, expand, and ' +
+          'visibility',
       async () => {
         const hoverButton = await createHoverBrandmark();
         const logoButton = brandmark.$.logoButton;
@@ -642,6 +643,33 @@ suite('NewTabPageLhsBrandmarkTest', () => {
         assertEquals('0', getComputedStyle(hoverButton).opacity);
         assertEquals('1', getComputedStyle(logoButton).opacity);
 
+        // Window blur and document.hidden reset active hover.
+        hoverButton.dispatchEvent(
+            new PointerEvent('pointerenter', {pointerType: 'mouse'}));
+        await microtasksFinished();
+        assertEquals('1', getComputedStyle(hoverButton).opacity);
+        assertEquals('0', getComputedStyle(logoButton).opacity);
+        window.dispatchEvent(new Event('blur'));
+        await microtasksFinished();
+        assertEquals('0', getComputedStyle(hoverButton).opacity);
+        assertEquals('1', getComputedStyle(logoButton).opacity);
+
+        hoverButton.dispatchEvent(
+            new PointerEvent('pointerenter', {pointerType: 'mouse'}));
+        await microtasksFinished();
+        assertEquals('1', getComputedStyle(hoverButton).opacity);
+        assertEquals('0', getComputedStyle(logoButton).opacity);
+        Object.defineProperty(
+            document, 'hidden', {value: true, configurable: true});
+        try {
+          document.dispatchEvent(new Event('visibilitychange'));
+          await microtasksFinished();
+          assertEquals('0', getComputedStyle(hoverButton).opacity);
+          assertEquals('1', getComputedStyle(logoButton).opacity);
+        } finally {
+          Reflect.deleteProperty(document, 'hidden');
+        }
+
         // Expanding while hovered resets hover, cuts out #hoverButton, ignores
         // pointerenter while expanded, and uses expand timings on #logoButton;
         // collapsing restores Super G.
@@ -670,6 +698,67 @@ suite('NewTabPageLhsBrandmarkTest', () => {
         assertTrue(logoButton.inert);
         assertEquals('0', getComputedStyle(hoverButton).opacity);
         assertEquals('1', getComputedStyle(logoButton).opacity);
+      });
+
+  test(
+      'restores focus to #hoverButton based on focusVisible across tab switch',
+      async () => {
+        assertFalse(brandmark.focusHoverItem());
+        const hoverButton = await createHoverBrandmark();
+        const logoButton = brandmark.$.logoButton;
+
+        brandmark.expanded = true;
+        await microtasksFinished();
+
+        // Flipping expanded back to false synchronously flushes inert before
+        // focusing #hoverButton; focusVisible=false (pointer close) keeps
+        // Super G visible while restoring DOM focus to #hoverButton.
+        brandmark.expanded = false;
+        assertTrue(brandmark.focusHoverItem());
+        await microtasksFinished();
+        assertEquals(hoverButton, brandmark.shadowRoot.activeElement);
+        assertFalse(hoverButton.matches(':focus-visible'));
+        assertEquals('0', getComputedStyle(hoverButton).opacity);
+        assertEquals('1', getComputedStyle(logoButton).opacity);
+
+        // Keeps Super G visible across a tab/window switch while #hoverButton
+        // holds non-visible restored focus.
+        hoverButton.dispatchEvent(
+            new FocusEvent('focusout', {bubbles: true, relatedTarget: null}));
+        window.dispatchEvent(new FocusEvent('blur'));
+        window.dispatchEvent(new FocusEvent('focus'));
+        hoverButton.dispatchEvent(
+            new FocusEvent('focusin', {bubbles: true, relatedTarget: null}));
+        await microtasksFinished();
+        assertFalse(hoverButton.matches(':focus-visible'));
+        assertEquals('0', getComputedStyle(hoverButton).opacity);
+        assertEquals('1', getComputedStyle(logoButton).opacity);
+
+        // focusVisible=true (keyboard close) reveals #hoverButton and its focus
+        // ring even when #hoverButton already holds focus.
+        assertTrue(brandmark.focusHoverItem(/*focusVisible=*/ true));
+        await microtasksFinished();
+        assertEquals(hoverButton, brandmark.shadowRoot.activeElement);
+        assertTrue(hoverButton.matches(':focus-visible'));
+        assertEquals('1', getComputedStyle(hoverButton).opacity);
+        assertEquals('0', getComputedStyle(logoButton).opacity);
+
+        // Switching back to focusVisible=false while already focused hides
+        // #hoverButton again and restores Super G.
+        assertTrue(brandmark.focusHoverItem(/*focusVisible=*/ false));
+        await microtasksFinished();
+        assertFalse(hoverButton.matches(':focus-visible'));
+        assertEquals('0', getComputedStyle(hoverButton).opacity);
+        assertEquals('1', getComputedStyle(logoButton).opacity);
+
+        // Real blur followed by keyboard/script focus reveals #hoverButton.
+        hoverButton.blur();
+        await microtasksFinished();
+        hoverButton.focus();
+        await microtasksFinished();
+        assertTrue(hoverButton.matches(':focus-visible'));
+        assertEquals('1', getComputedStyle(hoverButton).opacity);
+        assertEquals('0', getComputedStyle(logoButton).opacity);
       });
 
   test(

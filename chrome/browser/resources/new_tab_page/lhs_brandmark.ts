@@ -8,6 +8,7 @@ import type {LhsRailConfig, LhsRailItem} from 'chrome://resources/cr_components/
 import {dispatchLhsRailItemClick, getLhsRailItemIconStyle, LhsItemPlacement, recordThreadsRailAction, ThreadsRailAction} from 'chrome://resources/cr_components/composebox/threads_rail.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {assert} from 'chrome://resources/js/assert.js';
+import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {getUrlForCss} from 'chrome://resources/js/icon.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -122,11 +123,22 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
       loadTimeData.valueExists('googleBaseUrl') ?
       loadTimeData.getString('googleBaseUrl') :
       '';
+  private eventTracker_: EventTracker = new EventTracker();
   private isFocused_: boolean = false;
   private isHovered_: boolean = false;
 
+  override connectedCallback() {
+    super.connectedCallback();
+    if (this.hasHoverToggle_) {
+      this.eventTracker_.add(window, 'blur', this.resetHover_);
+      this.eventTracker_.add(
+          document, 'visibilitychange', this.onVisibilityChange_);
+    }
+  }
+
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.eventTracker_.removeAll();
     this.resetHover_();
   }
 
@@ -143,6 +155,36 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
       }
       this.updateView_();
     }
+  }
+
+  // Focuses #hoverButton if present and returns true. Passes `focusVisible` to
+  // Element.focus() so keyboard-triggered closes reveal #hoverButton with its
+  // focus ring while pointer-triggered closes keep Super G shown without
+  // revealing #hoverButton.
+  focusHoverItem(focusVisible: boolean = false): boolean {
+    if (!this.hoverItem_) {
+      return false;
+    }
+    // Flush synchronously so #hoverButton is no longer inert before focusing.
+    if (this.isUpdatePending) {
+      this.performUpdate();
+    }
+    const button =
+        this.shadowRoot.querySelector<HTMLButtonElement>('#hoverButton');
+    if (!button) {
+      return false;
+    }
+    // Element.focus() early-returns when already focused, skipping the new
+    // focusVisible option; blur first if the visibility state needs to flip.
+    if (this.shadowRoot.activeElement === button &&
+        button.matches(':focus-visible') !== focusVisible) {
+      button.blur();
+    }
+    button.focus({preventScroll: true, focusVisible});
+    this.isFocused_ = this.shadowRoot.activeElement === button &&
+        button.matches(':focus-visible');
+    this.updateView_();
+    return true;
   }
 
   protected getGoogleBaseUrl_(): string {
@@ -190,8 +232,9 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
     this.updateView_();
   }
 
-  protected onHoverFocusin_(): void {
-    this.isFocused_ = true;
+  protected onHoverFocusin_(e: FocusEvent): void {
+    this.isFocused_ =
+        (e.currentTarget as HTMLElement).matches(':focus-visible');
     this.updateView_();
   }
 
@@ -200,11 +243,20 @@ export class LhsBrandmarkElement extends LhsBrandmarkElementBase {
     this.updateView_();
   }
 
-  private resetHover_(): void {
+  private resetHover_ = () => {
     this.isFocused_ = false;
     this.isHovered_ = false;
     this.updateView_();
-  }
+  };
+
+  private onVisibilityChange_ = () => {
+    if (document.hidden) {
+      // Only clear hover; `focusin` does not re-fire on visibility restore
+      // without a window blur/focus cycle, so keep `isFocused_` intact.
+      this.isHovered_ = false;
+      this.updateView_();
+    }
+  };
 
   private updateView_(): void {
     if (this.expanded) {
