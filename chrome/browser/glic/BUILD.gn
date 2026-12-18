@@ -1520,8 +1520,11 @@ source_set("browser_tests") {
       "glic_net_log_browsertest.cc",
       "glic_policy_browsertest.cc",
       "glic_profile_manager_browsertest.cc",
+      "glic_selection_observer_browsertest.cc",
       "glic_settings_page_browsertest.cc",
+      "glic_settings_util_browsertest.cc",
       "glic_user_status_browsertest.cc",
+      "glic_user_status_ui_browsertest.cc",
       "host/context/glic_tab_data_browsertest.cc",
       "host/glic_annotation_manager_browsertest.cc",
       "host/glic_api_drive_picker_browsertest.cc",
@@ -1564,6 +1567,7 @@ source_set("browser_tests") {
       "//chrome/browser/actor/ui:test_support",
       "//chrome/browser/autocomplete:aim_eligibility_service",
       "//chrome/browser/background/glic:browser_tests",
+      "//chrome/browser/compose",
       "//chrome/browser/devtools",
       "//chrome/browser/devtools:test_support",
       "//chrome/browser/enterprise/connectors/test:test_support",
@@ -1590,6 +1594,7 @@ source_set("browser_tests") {
       "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui:chrome_pages",
       "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/interaction",
       "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/side_panel:side_panel_views_dependent",
@@ -1703,12 +1708,7 @@ if (!is_android) {
   source_set("interactive_ui_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [
-      "glic_selection_observer_interactive_uitest.cc",
-      "glic_settings_util_interactive_uitest.cc",
-      "glic_user_status_interactive_uitest.cc",
-      "widget/glic_instance_coordinator_interactive_uitest.cc",
-    ]
+    sources = [ "widget/glic_instance_coordinator_interactive_uitest.cc" ]
 
     deps = [
       ":glic",
@@ -1720,7 +1720,6 @@ if (!is_android) {
       "//chrome/browser/actor:tools_test_support",
       "//chrome/browser/autofill",
       "//chrome/browser/background/glic",
-      "//chrome/browser/compose",
       "//chrome/browser/contextual_tasks:ui",
       "//chrome/browser/devtools:test_support",
       "//chrome/browser/download:test_support",

@@ -8,7 +8,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/compose/compose_enabling.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
@@ -65,19 +65,28 @@ auto ElementIsHiddenStateChange(
 }
 }  // namespace
 
-class GlicSettingsUtilUiTest : public glic::GlicBrowserFeaturePromoTest {
+class GlicSettingsUtilBrowserTest
+    : public glic::GlicBrowserTestMixin<InteractiveFeaturePromoTest> {
  public:
-  GlicSettingsUtilUiTest() {
+  GlicSettingsUtilBrowserTest() {
     SetGlicPagePath("/glic/test_client/index.html");
     scoped_feature_list_.InitAndEnableFeature(
         features::kGlicKeyboardShortcutNewBadge);
   }
-  ~GlicSettingsUtilUiTest() override = default;
+  ~GlicSettingsUtilBrowserTest() override = default;
 
   void SetUpOnMainThread() override {
-    glic::GlicBrowserFeaturePromoTest::SetUpOnMainThread();
+    glic::GlicBrowserTestMixin<
+        InteractiveFeaturePromoTest>::SetUpOnMainThread();
     g_browser_process->local_state()->SetBoolean(
         glic::prefs::kGlicLauncherEnabled, true);
+  }
+
+  void TearDownOnMainThread() override {
+    g_browser_process->local_state()->SetBoolean(
+        glic::prefs::kGlicLauncherEnabled, false);
+    glic::GlicBrowserTestMixin<
+        InteractiveFeaturePromoTest>::TearDownOnMainThread();
   }
 
   // Navigates the initial tab to the glic settings page using
@@ -138,11 +147,12 @@ class GlicSettingsUtilUiTest : public glic::GlicBrowserFeaturePromoTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, OpenSettings) {
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest, OpenSettings) {
   RunTestSequence(VerifyOpensGlicSettings(glic::OpenGlicSettingsPage));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, RejectsIneligiblePromoWindow) {
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest,
+                       RejectsIneligiblePromoWindow) {
   Profile* profile = GetProfile();
   BrowserWindowInterface* incognito_browser =
       InteractiveFeaturePromoTest::CreateIncognitoBrowser(profile);
@@ -163,14 +173,14 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, RejectsIneligiblePromoWindow) {
       UserEducationService::MaybeShowNewBadge(profile, features::kGlic));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, OpenOsToggleSetting) {
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest, OpenOsToggleSetting) {
   RunTestSequence(VerifyOpensGlicSettings(glic::OpenGlicOsToggleSetting),
                   WaitForStateChange(kFirstTab, ElementIsVisibleStateChange(
                                                     kBubbleIsVisible,
                                                     kOsToggleHelpBubbleQuery)));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, OpenLocationSetting) {
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest, OpenLocationSetting) {
   RunTestSequence(VerifyOpensGlicSettings(glic::OpenGlicLocationSetting));
 }
 
@@ -180,7 +190,7 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, OpenLocationSetting) {
 #else
 #define MAYBE_OpenKeyboardShortcutSetting OpenKeyboardShortcutSetting
 #endif
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest,
                        MAYBE_OpenKeyboardShortcutSetting) {
   RunTestSequence(
       VerifyOpensGlicSettings(glic::OpenGlicKeyboardShortcutSetting),
@@ -189,7 +199,8 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
                          kBubbleIsVisible, kKeyboardShortcutHelpBubbleQuery)));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, ThrottleOpenOsToggleSetting) {
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest,
+                       ThrottleOpenOsToggleSetting) {
   for (int i = 0; i < user_education::features::GetNewBadgeFeatureUsedCount();
        i++) {
     UserEducationService::MaybeNotifyNewBadgeFeatureUsed(GetProfile(),
@@ -208,7 +219,7 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, ThrottleOpenOsToggleSetting) {
                                                     kOsToggleHelpBubbleQuery)));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest,
                        ThrottleOpenKeyboardShortcutSetting) {
   for (int i = 0; i < user_education::features::GetNewBadgeFeatureUsedCount();
        i++) {
@@ -229,7 +240,7 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
 }
 
 // TODO(b/453696965): Broken in multi-instance.
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest,
                        DISABLED_OpenSettingsFromGlicUi) {
   ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
@@ -245,7 +256,7 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
           kSettingsTab, chrome::GetSettingsUrl(chrome::kGlicSettingsSubpage)));
 }
 
-IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
+IN_PROC_BROWSER_TEST_F(GlicSettingsUtilBrowserTest,
                        RefreshSettingsAfterAcceptingFRE) {
   auto scoped_compose_enabled =
       ComposeEnabling::ScopedEnableComposeForTesting();
