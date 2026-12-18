@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/composebox/public/features.h"
 #import "ios/chrome/browser/composebox/shared/metrics/composebox_metrics_constants.h"
 #import "ios/chrome/browser/composebox/shared/ui/composebox_ui_constants.h"
+#import "ios/chrome/browser/content_suggestions/public/ntp_home_constants.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -32,7 +33,9 @@
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
+#import "ios/chrome/test/earl_grey/chrome_multitasking_test_util.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
+#import "ios/chrome/test/earl_grey/chrome_xcui_actions.h"
 #import "ios/testing/earl_grey/app_launch_manager.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
@@ -58,6 +61,76 @@ id<GREYMatcher> ComposeboxClearButtonMatcher() {
   return grey_allOf(
       grey_accessibilityID(kOmniboxClearButtonAccessibilityIdentifier),
       grey_sufficientlyVisible(), nil);
+}
+
+// Closes any extra windows and restores Window 0 to fullscreen mode on iOS 26+
+// so subsequent tests start in a clean state.
+void RestoreFullscreenMode() {
+  [EarlGrey setRootMatcherForSubsequentInteractions:nil];
+  [ChromeEarlGrey closeAllExtraWindows];
+  if (@available(iOS 26.0, *)) {
+    if ([ChromeEarlGrey isWindowedMode]) {
+      // Dismiss any open menu or presented modal (such as Composebox if
+      // Window 1 was kept) and exit the Tab Grid to a New Tab Page so the top
+      // title bar is unobstructed if the fullscreen drag fallback is needed.
+      [ChromeEarlGreyUI dismissContextMenuIfPresent];
+      [ChromeTestCase removeAnyOpenMenusAndInfoBars];
+      [ChromeEarlGrey openNewTab];
+      [ChromeMultitaskingTestUtil moveToFullscreenMode];
+    }
+  }
+}
+
+// Opens a second window, positions it on the upper-right half on iOS 26+ so
+// Window 0 and Window 1 sit side-by-side without overlapping, and opens the
+// Composebox in Window 1.
+void OpenSecondWindowWithComposebox() {
+  [ChromeEarlGrey openNewWindow];
+  [ChromeEarlGrey waitUntilReadyWindowWithNumber:1];
+  [ChromeEarlGrey waitForForegroundWindowCount:2];
+
+  if (@available(iOS 26.0, *)) {
+    [ChromeMultitaskingTestUtil
+        positionWindowWithNumber:1
+                          onSide:ChromeMultitaskingWindowSide::kRight];
+  }
+
+  [EarlGrey setRootMatcherForSubsequentInteractions:chrome_test_util::
+                                                        WindowWithNumber(1)];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:chrome_test_util::FakeOmnibox()];
+  // Use XCUI tap instead of `grey_tap()` because EarlGrey orders windows of
+  // different scenes arbitrarily during visibility checks.
+  GREYAssertTrue(
+      chrome_test_util::TapAtOffsetOf(ntp_home::FakeOmniboxAccessibilityID(), 1,
+                                      CGVectorMake(0.5, 0.5)),
+      @"Failed to tap fake omnibox in window 1.");
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:ComposeboxMatcher()];
+}
+
+// Loads page 1 from `test_server` in the active tab of Window 0, opens the Tab
+// Switcher, and returns the page title.
+NSString* LoadPageAndShowTabSwitcher(
+    net::test_server::EmbeddedTestServer* test_server) {
+  const GURL url = test_server->GetURL(base::StringPrintf(kPageURL, 1));
+  [ChromeEarlGrey loadURL:url];
+  [ChromeEarlGrey
+      waitForWebStateContainingText:base::StringPrintf(kPageContent, 1)];
+  [ChromeEarlGrey showTabSwitcher];
+  return base::SysUTF8ToNSString(base::StringPrintf(kPageTitle, 1));
+}
+
+// Drags the first tab cell from Window 0's Tab Grid into the Composebox in
+// Window 1.
+void DragFirstTabFromWindowZeroToComposeboxInWindowOne() {
+  GREYWaitForAppToIdle(@"App failed to idle");
+  NSString* first_grid_cell_id =
+      [NSString stringWithFormat:@"%@0", kGridCellIdentifierPrefix];
+  GREYAssertTrue(chrome_test_util::LongPressCellAndDragToView(
+                     first_grid_cell_id, 0, kComposeboxAccessibilityIdentifier,
+                     1, CGVectorMake(0.5, 0.5)),
+                 @"Failed to drag tab from tab grid to composebox");
+  GREYWaitForAppToIdle(@"App failed to idle");
 }
 
 // A short prefix that completes autocomplete synchronously to populate the
@@ -1325,6 +1398,117 @@ void NavigateToAboutBlankFromPage() {
   GREYAssertTrue(result.is_string(), @"Unexpected result type.");
   GREYAssertEqualObjects(@"", base::SysUTF8ToNSString(result.GetString()),
                          @"The `javascript:` URL ran on the new page.");
+}
+
+// Tests that dragging a tab from another window's Tab Grid into the Composebox
+// attaches it to the Composebox carousel.
+- (void)testTabDragAndDropMultiWindowAttachesTab {
+  if (![ChromeEarlGrey areMultipleWindowsSupported]) {
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
+  }
+
+  [self setUpMultiWindow];
+  [ComposeboxAppInterface setTabUploadAutoSucceed:YES];
+
+  // Load an eligible URL for the Composebox context (New Tab Page is not
+  // eligible).
+  NSString* pageTitle = LoadPageAndShowTabSwitcher(self.testServer);
+
+  OpenSecondWindowWithComposebox();
+  DragFirstTabFromWindowZeroToComposeboxInWindowOne();
+
+  // Verify that the dropped tab appears in the Composebox carousel.
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:TabCellAttachmentMatcherWithTitle(
+                                              pageTitle)];
+  VerifyTabIsAttachedWithTitle(pageTitle);
+}
+
+// Tests that dragging an incognito tab from another window's Tab Grid into a
+// regular Composebox does not attach it.
+- (void)testDragAndDropForbiddenBetweenRegularAndIncognito {
+  if (![ChromeEarlGrey areMultipleWindowsSupported]) {
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
+  }
+
+  [self setUpMultiWindow];
+
+  // Load an eligible URL in an incognito tab (close normal tabs so GridCell0 in
+  // Window 0 unambiguously matches the incognito tab).
+  [ChromeEarlGrey closeAllNormalTabs];
+  [ChromeEarlGrey openNewIncognitoTab];
+  NSString* pageTitle = LoadPageAndShowTabSwitcher(self.testServer);
+
+  OpenSecondWindowWithComposebox();
+  DragFirstTabFromWindowZeroToComposeboxInWindowOne();
+
+  // Verify that the dropped tab does not appear in the Composebox carousel.
+  [[EarlGrey
+      selectElementWithMatcher:TabCellAttachmentMatcherWithTitle(pageTitle)]
+      assertWithMatcher:grey_nil()];
+}
+
+// Tests that dragging a tab from another window's Tab Grid into the Composebox
+// does not attach it when image generation mode is active.
+- (void)testTabDragAndDropRejectedInImageGenerationMode {
+  if (![ChromeEarlGrey areMultipleWindowsSupported]) {
+    EARL_GREY_TEST_SKIPPED(@"Multiple windows can't be opened.");
+  }
+
+  [self setUpMultiWindow];
+  [self addTeardownBlock:^{
+    [ComposeboxAppInterface resetDefaultTools];
+  }];
+  [ComposeboxAppInterface
+      setToolEnabled:YES
+         forToolMode:omnibox::ToolMode::TOOL_MODE_IMAGE_GEN];
+
+  NSString* pageTitle = LoadPageAndShowTabSwitcher(self.testServer);
+
+  OpenSecondWindowWithComposebox();
+
+  // Use XCUI tap for the plus button in Window 1 because EarlGrey orders
+  // windows of different scenes arbitrarily during visibility checks.
+  GREYAssertTrue(chrome_test_util::TapAtOffsetOf(
+                     kComposeboxPlusButtonAccessibilityIdentifier, 1,
+                     CGVectorMake(0.5, 0.5)),
+                 @"Failed to tap plus button in window 1.");
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:
+          grey_accessibilityID(
+              kComposeboxImageGenerationActionAccessibilityIdentifier)];
+  [[EarlGrey selectElementWithMatcher:
+                 grey_accessibilityID(
+                     kComposeboxImageGenerationActionAccessibilityIdentifier)]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:
+          grey_accessibilityID(
+              kComposeboxImageGenerationButtonAccessibilityIdentifier)];
+
+  DragFirstTabFromWindowZeroToComposeboxInWindowOne();
+
+  // Verify that the dropped tab does not appear in the Composebox carousel.
+  [[EarlGrey
+      selectElementWithMatcher:TabCellAttachmentMatcherWithTitle(pageTitle)]
+      assertWithMatcher:grey_nil()];
+}
+
+#pragma mark - Private
+
+// Registers fullscreen teardown, positions Window 0 on the left on iOS 26+ so a
+// second window can sit beside it without overlapping, and enables Composebox
+// eligibility. Call while Window 0 is on the New Tab Page.
+- (void)setUpMultiWindow {
+  [self addTeardownBlock:^{
+    RestoreFullscreenMode();
+  }];
+  if (@available(iOS 26.0, *)) {
+    [ChromeMultitaskingTestUtil
+        positionWindowWithNumber:0
+                          onSide:ChromeMultitaskingWindowSide::kLeft];
+  }
+  [ComposeboxAppInterface setFuseboxEligible:YES];
 }
 
 @end

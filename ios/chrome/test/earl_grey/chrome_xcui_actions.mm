@@ -87,6 +87,26 @@ BOOL LongPressAndDragBetweenElements(XCUIElement* src_element,
   return YES;
 }
 
+// Long presses on the element with `src_accessibility_identifier` of `src_type`
+// in `src_window_number` and drags to `dst_normalized_offset` of the element
+// with `dst_accessibility_identifier` of `dst_type` in `dst_window_number`.
+// Returns NO if either element is not found, YES otherwise.
+BOOL LongPressElementAndDragToElement(NSString* src_accessibility_identifier,
+                                      int src_window_number,
+                                      XCUIElementType src_type,
+                                      NSString* dst_accessibility_identifier,
+                                      int dst_window_number,
+                                      XCUIElementType dst_type,
+                                      CGVector dst_normalized_offset) {
+  XCUIApplication* app = [[XCUIApplication alloc] init];
+  XCUIElement* src_element = GetElementMatchingIdentifierInWindow(
+      app, src_accessibility_identifier, src_window_number, src_type);
+  XCUIElement* dst_element = GetElementMatchingIdentifierInWindow(
+      app, dst_accessibility_identifier, dst_window_number, dst_type);
+  return LongPressAndDragBetweenElements(src_element, dst_element,
+                                         dst_normalized_offset);
+}
+
 }  // namespace
 
 namespace chrome_test_util {
@@ -108,17 +128,21 @@ BOOL LongPressCellAndDragToOffsetOf(NSString* src_accessibility_identifier,
                                     NSString* dst_accessibility_identifier,
                                     int dst_window_number,
                                     CGVector dst_normalized_offset) {
-  XCUIApplication* app = [[XCUIApplication alloc] init];
-  XCUIElement* src_element = GetElementMatchingIdentifierInWindow(
-      app, src_accessibility_identifier, src_window_number,
-      XCUIElementTypeCell);
+  return LongPressElementAndDragToElement(
+      src_accessibility_identifier, src_window_number, XCUIElementTypeCell,
+      dst_accessibility_identifier, dst_window_number, XCUIElementTypeCell,
+      dst_normalized_offset);
+}
 
-  XCUIElement* dst_element = GetElementMatchingIdentifierInWindow(
-      app, dst_accessibility_identifier, dst_window_number,
-      XCUIElementTypeCell);
-
-  return LongPressAndDragBetweenElements(src_element, dst_element,
-                                         dst_normalized_offset);
+BOOL LongPressCellAndDragToView(NSString* src_accessibility_identifier,
+                                int src_window_number,
+                                NSString* dst_accessibility_identifier,
+                                int dst_window_number,
+                                CGVector dst_normalized_offset) {
+  return LongPressElementAndDragToElement(
+      src_accessibility_identifier, src_window_number, XCUIElementTypeCell,
+      dst_accessibility_identifier, dst_window_number, XCUIElementTypeAny,
+      dst_normalized_offset);
 }
 
 BOOL LongPressLinkAndDragToView(NSString* src_accessibility_identifier,
@@ -126,16 +150,10 @@ BOOL LongPressLinkAndDragToView(NSString* src_accessibility_identifier,
                                 NSString* dst_accessibility_identifier,
                                 int dst_window_number,
                                 CGVector dst_normalized_offset) {
-  XCUIApplication* app = [[XCUIApplication alloc] init];
-  XCUIElement* src_element = GetElementMatchingIdentifierInWindow(
-      app, src_accessibility_identifier, src_window_number,
-      XCUIElementTypeLink);
-
-  XCUIElement* dst_element = GetElementMatchingIdentifierInWindow(
-      app, dst_accessibility_identifier, dst_window_number, XCUIElementTypeAny);
-
-  return LongPressAndDragBetweenElements(src_element, dst_element,
-                                         dst_normalized_offset);
+  return LongPressElementAndDragToElement(
+      src_accessibility_identifier, src_window_number, XCUIElementTypeLink,
+      dst_accessibility_identifier, dst_window_number, XCUIElementTypeAny,
+      dst_normalized_offset);
 }
 
 BOOL LongPressLinkAndDragToView(NSString* src_accessibility_identifier,

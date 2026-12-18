@@ -31,6 +31,17 @@ BOOL LongPressCellAndDragToOffsetOf(NSString* src_accessibility_identifier,
                                     int dst_window_number,
                                     CGVector dst_normalized_offset);
 
+// Action (XCUI, hence local) to long press a cell item with
+// `src_accessibility_identifier` in `src_window_number` and drag it to the
+// given normalized offset of the view with `dst_accessibility_identifier` in
+// `dst_window_number` before dropping it. To target a window, pass nil as
+// `dst_accessibility_identifier`. Returns YES on success (finding both items).
+BOOL LongPressCellAndDragToView(NSString* src_accessibility_identifier,
+                                int src_window_number,
+                                NSString* dst_accessibility_identifier,
+                                int dst_window_number,
+                                CGVector dst_normalized_offset);
+
 // Action (XCUI, hence local) to long press a link element in a webview with
 // `src_accessibility_identifier` in `src_window_number` and drag it to the
 // given normalized offset of the view with  `dst_accessibility_identifier` in

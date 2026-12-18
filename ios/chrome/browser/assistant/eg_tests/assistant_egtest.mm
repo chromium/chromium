@@ -210,64 +210,65 @@ void OpenAssistantFromOmnibox() {
   if (![ChromeEarlGrey isIPadIdiom]) {
     EARL_GREY_TEST_SKIPPED(@"Assistant side panel is only supported on iPad.");
   }
-  if (!@available(iOS 26.0, *)) {
-    EARL_GREY_TEST_SKIPPED(
-        @"Windowed mode multitasking is only supported on iOS 26+.");
-  }
+  if (@available(iOS 26.0, *)) {
+    [ChromeEarlGrey loadURL:self.testServer->GetURL("/")];
 
-  [ChromeEarlGrey loadURL:self.testServer->GetURL("/")];
+    OpenAssistantFromOmnibox();
 
-  OpenAssistantFromOmnibox();
+    [ChromeEarlGrey
+        waitForUIElementToAppearWithMatcher:
+            grey_accessibilityID(kAssistantContainerAccessibilityIdentifier)];
 
-  [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:
-          grey_accessibilityID(kAssistantContainerAccessibilityIdentifier)];
+    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                            kAppContentAccessibilityIdentifier)]
+        assertWithMatcher:grey_layout(
+                              @[ RightOf() ],
+                              grey_accessibilityID(
+                                  kAssistantContainerAccessibilityIdentifier))];
 
-  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                          kAppContentAccessibilityIdentifier)]
-      assertWithMatcher:grey_layout(
-                            @[ RightOf() ],
-                            grey_accessibilityID(
-                                kAssistantContainerAccessibilityIdentifier))];
+    // Transition to Windowed Mode (Stage Manager).
+    [ChromeMultitaskingTestUtil moveToWindowedMode];
 
-  // Transition to Windowed Mode (Stage Manager).
-  [ChromeMultitaskingTestUtil moveToWindowedMode];
+    // Resize window to compact width to trigger the sheet layout.
+    [ChromeMultitaskingTestUtil resizeWindowToCompact];
 
-  // Resize window to compact width to trigger the sheet layout.
-  [ChromeMultitaskingTestUtil resizeWindowToCompact];
+    [[EarlGrey
+        selectElementWithMatcher:
+            grey_accessibilityID(kAssistantContainerAccessibilityIdentifier)]
+        assertWithMatcher:grey_sufficientlyVisible()];
 
-  [[EarlGrey
-      selectElementWithMatcher:grey_accessibilityID(
-                                   kAssistantContainerAccessibilityIdentifier)]
-      assertWithMatcher:grey_sufficientlyVisible()];
-
-  // Verify that the app content and assistant container overlap.
-  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                          kAppContentAccessibilityIdentifier)]
-      assertWithMatcher:grey_not(grey_layout(
-                            @[ RightOf() ],
+    // Verify that the app content and assistant container overlap.
+    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                            kAppContentAccessibilityIdentifier)]
+        assertWithMatcher:
+            grey_not(
+                grey_layout(@[ RightOf() ],
                             grey_accessibilityID(
                                 kAssistantContainerAccessibilityIdentifier)))];
 
-  // Resize window back to regular width to restore the side panel layout.
-  [ChromeMultitaskingTestUtil resizeWindowToRegular];
+    // Resize window back to regular width to restore the side panel layout.
+    [ChromeMultitaskingTestUtil resizeWindowToRegular];
 
-  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                          kAppContentAccessibilityIdentifier)]
-      assertWithMatcher:grey_layout(
-                            @[ RightOf() ],
-                            grey_accessibilityID(
-                                kAssistantContainerAccessibilityIdentifier))];
+    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                            kAppContentAccessibilityIdentifier)]
+        assertWithMatcher:grey_layout(
+                              @[ RightOf() ],
+                              grey_accessibilityID(
+                                  kAssistantContainerAccessibilityIdentifier))];
 
-  // Restore fullscreen mode.
-  [ChromeMultitaskingTestUtil moveToFullscreenMode];
+    // Restore fullscreen mode.
+    [ChromeMultitaskingTestUtil moveToFullscreenMode];
 
-  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                          kAppContentAccessibilityIdentifier)]
-      assertWithMatcher:grey_layout(
-                            @[ RightOf() ],
-                            grey_accessibilityID(
-                                kAssistantContainerAccessibilityIdentifier))];
+    [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                            kAppContentAccessibilityIdentifier)]
+        assertWithMatcher:grey_layout(
+                              @[ RightOf() ],
+                              grey_accessibilityID(
+                                  kAssistantContainerAccessibilityIdentifier))];
+  } else {
+    EARL_GREY_TEST_SKIPPED(
+        @"Windowed mode multitasking is only supported on iOS 26+.");
+  }
 }
 
 @end
