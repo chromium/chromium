@@ -31,6 +31,7 @@
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/themes/theme_service_factory.h"
+#include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/search/ntp_user_data_logger.h"
 #include "chrome/browser/ui/webui/browser_command/browser_command_handler.h"
 #include "chrome/browser/ui/webui/cr_components/composebox/composebox_handler.h"
@@ -500,7 +501,11 @@ void NewTabPageMojoHandlers::CreatePageHandler(
     mojo::PendingReceiver<ntp::open_windows::mojom::PageHandler>
         pending_page_handler) {
   open_windows_handler_ = std::make_unique<OpenWindowPageHandler>(
-      std::move(pending_page_handler), profile_);
+      std::move(pending_page_handler),
+      ProfileBrowserCollection::GetForProfile(profile_),
+      base::BindRepeating(&webui::GetBrowserWindowInterface,
+                          base::Unretained(web_contents_)),
+      profile_);
 }
 
 void NewTabPageMojoHandlers::CreatePageHandler(

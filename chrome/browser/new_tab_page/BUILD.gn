@@ -47,6 +47,7 @@ source_set("new_tab_page") {
     "//chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed:mojo_bindings",
     "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/webui/ntp_microsoft_auth:untrusted",
     "//chrome/common:constants",
     "//components/ntp_tiles",
@@ -130,6 +131,7 @@ source_set("impl") {
     "//chrome/browser/segmentation_platform",
     "//chrome/browser/signin",
     "//chrome/browser/sync",
+    "//chrome/browser/tab_list",
     "//chrome/browser/themes",
     "//chrome/browser/ui/actions:actions_headers",
     "//chrome/browser/ui/browser_window",
@@ -151,6 +153,7 @@ source_set("impl") {
     "//components/signin/core/browser",
     "//components/signin/public/base",
     "//components/signin/public/identity_manager",
+    "//components/tabs:public",
     "//components/variations/service",
     "//content/public/browser",
     "//ui/base",
@@ -172,7 +175,6 @@ source_set("impl") {
       "modules/v2/tab_groups/tab_groups_page_handler.cc",
     ]
     deps += [
-      "//chrome/app:generated_resources",
       "//chrome/browser/bookmarks",
       "//chrome/browser/collaboration",
       "//chrome/browser/reading_list",
@@ -186,15 +188,14 @@ source_set("impl") {
       "//chrome/browser/ui/tabs/saved_tab_groups",
       "//chrome/browser/ui/user_education",
       "//chrome/browser/ui/views/data_sharing",
+      "//chrome/browser/ui/window_metadata",
       "//chrome/browser/user_education",
       "//components/bookmarks/browser",
       "//components/collaboration/public",
       "//components/data_sharing/public:group_data",
       "//components/download/public/common:public",
       "//components/reading_list/core",
-      "//components/sessions",
       "//components/tab_groups",
-      "//components/tabs:public",
     ]
   }
 }
@@ -223,6 +224,7 @@ source_set("unit_tests") {
     "modules/v2/calendar/google_calendar_page_handler_unittest.cc",
     "modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption_page_handler_unittest.cc",
     "modules/widget_platform/widget_platform_page_handler_unittest.cc",
+    "modules/widget_platform/widgets/open_windows/open_windows_page_handler_unittest.cc",
     "modules/widget_platform/widgets/recently_closed/recently_closed_page_handler_unittest.cc",
     "new_tab_page_util_modules_unittest.cc",
     "new_tab_page_util_unittest.cc",
@@ -236,6 +238,7 @@ source_set("unit_tests") {
     "//base",
     "//base/i18n:language_tag",
     "//base/test:test_support",
+    "//chrome/app:generated_resources",
     "//chrome/browser/launchpad",
     "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/optimization_guide",
@@ -246,6 +249,9 @@ source_set("unit_tests") {
     "//chrome/browser/signin:identity_test_support",
     "//chrome/browser/signin:test_support",
     "//chrome/browser/sync",
+    "//chrome/browser/tab_list",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/visited_url_ranking",
     "//chrome/test:test_support",
@@ -274,6 +280,7 @@ source_set("unit_tests") {
     "//components/signin/public/identity_manager:test_support",
     "//components/sync:test_support",
     "//components/sync_device_info:test_support",
+    "//components/tab_groups",
     "//components/variations:test_support",
     "//components/visited_url_ranking/public:test_support",
     "//content/test:test_support",
@@ -283,12 +290,18 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//ui/base",
+    "//ui/base/unowned_user_data",
     "//url",
   ]
 
-  # The Microsoft modules are not available on Android, and the tab groups
-  # module is not built for Android (see :impl above).
-  if (!is_android) {
+  if (is_android) {
+    deps += [
+      "//chrome/browser/tab_list:test_support",
+      "//components/tabs:test_support",
+    ]
+  } else {
+    # The Microsoft modules are not available on Android, and the tab groups
+    # module is not built for Android (see :impl above).
     sources += [
       "feature_promo_helper/new_tab_page_feature_promo_helper_unittest.cc",
       "microsoft_auth/microsoft_auth_service_unittest.cc",
@@ -298,20 +311,19 @@ source_set("unit_tests") {
       "modules/v2/tab_groups/tab_groups_page_handler_unittest.cc",
     ]
     deps += [
-      "//chrome/app:generated_resources",
       "//chrome/browser/bookmarks",
       "//chrome/browser/collaboration",
       "//chrome/browser/reading_list",
       "//chrome/browser/sessions",
       "//chrome/browser/tab_group_sync:factories",
       "//chrome/browser/ui/actions:actions_headers",
-      "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/side_panel:test_support",
+      "//chrome/browser/ui/tabs:tab_list_bridge",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs:test_support",
       "//chrome/browser/ui/views/data_sharing",
       "//chrome/browser/ui/views/user_education",
+      "//chrome/browser/ui/window_metadata",
       "//chrome/browser/user_education",
       "//chrome/test/user_education:impl",
       "//components/bookmarks/browser",
@@ -324,13 +336,10 @@ source_set("unit_tests") {
       "//components/reading_list/core",
       "//components/reading_list/core:test_support",
       "//components/sessions",
-      "//components/sessions:test_support",
       "//components/sync",
       "//components/tabs:public",
       "//mojo/public/cpp/bindings",
       "//ui/base:test_support",
-      "//ui/base/unowned_user_data",
-      "//url",
     ]
   }
 }
