@@ -459,6 +459,15 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
       grey_interactable(), nil);
 }
 
+// Returns the matcher for the collapsed button of the bottom toolbar. It is
+// only unhidden while the bottom omnibox is collapsed above the keyboard, and
+// it then intercepts taps on the location bar.
+id<GREYMatcher> CollapsedBottomToolbarButton() {
+  return grey_allOf(grey_accessibilityLabel(l10n_util::GetNSString(
+                        IDS_IOS_COLLAPSED_PRIMARY_TOOLBAR_BUTTON)),
+                    grey_ancestor(SecondaryToolbar()), grey_hidden(NO), nil);
+}
+
 }  // namespace
 
 #pragma mark - TestCase
@@ -821,18 +830,34 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
   [ChromeEarlGrey waitForWebStateContainingText:"hello!"];
 
   // Opening the keyboard from a webview blocks EarlGrey's synchronization.
+  // As synchronization is disabled, EarlGrey doesn't wait for the keyboard and
+  // toolbar animations (`GREYWaitForAppToIdleWithTimeout` returns immediately),
+  // so the expected UI state is explicitly waited for before each tap.
   {
     ScopedSynchronizationDisabler disabler;
 
     // Brings up the keyboard by tapping on one of the form's field.
     [[EarlGrey selectElementWithMatcher:WebViewMatcher()]
         performAction:TapWebElementWithId("username")];
-    GREYWaitForAppToIdleWithTimeout(5.0, @"App failed to idle");
+    [ChromeEarlGrey waitForKeyboardToAppear];
+
+    // Until the location bar is fully collapsed above the keyboard, tapping it
+    // focuses the omnibox instead of dismissing the keyboard.
+    [ChromeEarlGrey
+        waitForUIElementToAppearWithMatcher:CollapsedBottomToolbarButton()];
+    [ChromeEarlGrey
+        waitForUIElementToAppearWithMatcher:matcherForOmniboxAboveKeyboard];
 
     // Taping the location bar above the keyboard should dismiss the keyboard.
     [[EarlGrey selectElementWithMatcher:matcherForOmniboxAboveKeyboard]
         performAction:grey_tap()];
-    GREYWaitForAppToIdleWithTimeout(5.0, @"App failed to idle");
+    [ChromeEarlGrey waitForKeyboardToDisappear];
+
+    // While the toolbar is still collapsed, a tap on the location bar is
+    // intercepted by the collapsed toolbar button and doesn't focus the
+    // omnibox.
+    [ChromeEarlGrey
+        waitForUIElementToDisappearWithMatcher:CollapsedBottomToolbarButton()];
 
     // Taping the location bar again should focus the omnibox.
     FocusOmnibox();
