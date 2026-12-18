@@ -2,7 +2,7 @@ Name: libcxx
 Short Name: libc++
 URL: https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxx.git
 Version: N/A
-Revision: 2be29ad5ade36a71ad604e71ffd277ca3ea85c6a
+Revision: 9d61d4df9fcc9813873a6ee2a4a578cce037ca0e
 Update Mechanism: Autoroll
 License: NCSA, Apache-with-LLVM-Exception, MIT
 License File: src/LICENSE.TXT
