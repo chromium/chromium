@@ -31,6 +31,7 @@ build_webui("build") {
     "content/line_focus_model.ts",
     "content/line_focus_move_mode.ts",
     "content/line_focus_style_mode.ts",
+    "content/line_focus_text_bounds_tracker.ts",
     "content/node_store.ts",
     "content/read_anything_types.ts",
     "content/selection_controller.ts",

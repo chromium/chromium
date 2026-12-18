@@ -44,6 +44,7 @@ build_webui_tests("build") {
     "line_focus_style_mode_test.ts",
     "line_focus_move_mode_test.ts",
     "line_focus_menu_test.ts",
+    "line_focus_text_bounds_tracker_test.ts",
     "line_spacing_test.ts",
     "media_menu_test.ts",
     "movement_test.ts",

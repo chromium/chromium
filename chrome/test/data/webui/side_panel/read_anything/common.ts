@@ -390,6 +390,22 @@ export function createShortContainer(): HTMLElement {
   return container;
 }
 
+// Adds a styled 3-line container inside a `.sp-scroller` wrapper with a
+// writable `scrollTop` for line focus tests.
+export function createScrolledContainer():
+    {scroller: HTMLElement, container: HTMLElement} {
+  const scroller = document.createElement('div');
+  scroller.className = 'sp-scroller';
+  Object.defineProperty(scroller, 'scrollTop', {
+    value: 0,
+    writable: true,
+  });
+  const container = createShortContainer();
+  scroller.appendChild(container);
+  document.body.appendChild(scroller);
+  return {scroller, container};
+}
+
 // Builds a single-word Segment[] at the word's location in `line`.
 export function createWordSegment(
     node: ReadAloudNode, line: string, word: string): Segment[] {

@@ -11,10 +11,11 @@ import {SpeechController} from '../read_aloud/speech_controller.js';
 import {getRectsForSegments} from '../shared/dom_queries.js';
 import type {MetricsBrowserProxy} from '../shared/metrics_browser_proxy.js';
 import {MetricsBrowserProxyImpl} from '../shared/metrics_browser_proxy.js';
-import {calculateTextBounds, getLineForRect, getRectIndexAtY} from '../shared/rect_calculations.js';
+import {getLineForRect, getRectIndexAtY} from '../shared/rect_calculations.js';
 
 import type {LineFocusModel} from './line_focus_model.js';
 import type {LineFocusStyleMode} from './line_focus_style_mode.js';
+import type {LineFocusTextBoundsTracker} from './line_focus_text_bounds_tracker.js';
 import {LineFocusMovement, LineFocusNotificationType} from './read_anything_types.js';
 
 // Used to prevent microadjustments of the line focus window when adjusting to
@@ -51,29 +52,17 @@ export interface MoveModeDelegate {
 // Base class for line focus movement strategies.
 export abstract class LineFocusMoveMode {
   protected movementThreshold: number = BASE_MOVEMENT_THRESHOLD;
-  // Scroller scrollTop when model_.getTextBounds() was last computed or
-  // shifted.
-  protected boundsScrollTop_: number = 0;
-  // Cached container, scroller, and viewport height to enable syncing or
-  // recalculating text bounds when repositioning the focal point.
-  protected textContentContainer_: HTMLElement|null = null;
-  protected scroller_: Element|null = null;
-  protected viewportHeight_: number = 0;
   protected speechController_ = SpeechController.getInstance();
   protected metricsBrowserProxy_: MetricsBrowserProxy =
       MetricsBrowserProxyImpl.getInstance();
   protected visualBrowserProxy_: VisualBrowserProxy =
       VisualBrowserProxyImpl.getInstance();
-  // Cached container dimensions when model_.getTextBounds() was last
-  // computed, so scrollend can skip full remeasurement when layout is
-  // unchanged.
-  private containerOffsetHeight_: number = 0;
-  private containerOffsetWidth_: number = 0;
 
   constructor(
       protected model_: LineFocusModel,
       protected styleMode_: LineFocusStyleMode,
-      protected delegate_: MoveModeDelegate) {}
+      protected delegate_: MoveModeDelegate,
+      protected textBoundsTracker_: LineFocusTextBoundsTracker) {}
 
   // Returns the movement type of this movement strategy.
   abstract getMovement(): LineFocusMovement;
@@ -123,7 +112,7 @@ export abstract class LineFocusMoveMode {
   // moves also moves the focus by one line.
   moveToCaret(caretRect: DOMRect): void {
     // The browser may have scrolled the cursor into view.
-    this.syncBoundsWithScroll();
+    this.textBoundsTracker_.syncWithScroll();
     const lines = this.model_.getTextBounds();
     const line = getLineForRect(caretRect, lines);
     if (!line) {
@@ -146,19 +135,14 @@ export abstract class LineFocusMoveMode {
     if (rects.length === 0) {
       return;
     }
-    if (this.model_.getTextBounds().length === 0) {
-      this.remeasurePositions();
-    } else {
-      // Speech may have scrolled since the last scroll event.
-      this.syncBoundsWithScroll();
-    }
+    this.textBoundsTracker_.syncOrRemeasure();
     const rect = rects[0]!;
     const targetRect =
         getLineForRect(rect, this.model_.getTextBounds()) ?? rect;
     // Compute the line's document-space Y before moveToRect() so synchronous
     // instant scrolls (e.g. in cursor mode) do not shift scroller_.scrollTop
     // first.
-    const lineDocumentY = (this.scroller_?.scrollTop ?? 0) +
+    const lineDocumentY = this.textBoundsTracker_.getScrollTop() +
         this.styleMode_.getFocalPointForRect(targetRect);
     const scrollingLineY = this.model_.getScrollingLineY();
     const isScrollingToTargetLine = scrollingLineY !== null &&
@@ -260,15 +244,7 @@ export abstract class LineFocusMoveMode {
     }
 
     this.model_.setInitiatedScroll(false);
-
-    // Content can reflow without onTextLocationsChange() (e.g. when an image
-    // or font finishes loading), so re-measure on scrollend when container
-    // dimensions changed; otherwise shift cached bounds with the scroll.
-    if (this.haveContainerDimensionsChanged_()) {
-      this.remeasurePositions();
-    } else {
-      this.syncBoundsWithScroll();
-    }
+    this.textBoundsTracker_.syncOrRemeasure();
     return didScroll;
   }
 
@@ -281,45 +257,9 @@ export abstract class LineFocusMoveMode {
   }
 
   protected updatePositions(container: HTMLElement, height: number): void {
-    this.textContentContainer_ = container;
-    this.scroller_ = container.closest('.sp-scroller');
-    this.viewportHeight_ = height;
-    this.boundsScrollTop_ = this.scroller_?.scrollTop ?? 0;
-    this.containerOffsetHeight_ = container.offsetHeight;
-    this.containerOffsetWidth_ = container.offsetWidth;
-    const {minY, maxY, bounds} = calculateTextBounds(container, height);
-    this.model_.setMinY(minY);
-    this.model_.setMaxY(maxY);
-    this.model_.setTextBounds(bounds);
-    this.model_.setScrollingLineY(null);
+    this.textBoundsTracker_.measure(container, height);
     this.movementThreshold =
         BASE_MOVEMENT_THRESHOLD * this.visualBrowserProxy_.getFontSize();
-  }
-
-  // Re-measures text bounds using the cached container and viewport height.
-  protected remeasurePositions(): void {
-    if (this.textContentContainer_) {
-      this.updatePositions(this.textContentContainer_, this.viewportHeight_);
-    }
-  }
-
-  // Scrolling doesn't change line layout, so shift cached text bounds by the
-  // scroll difference instead of re-measuring the DOM. Returns the scroll
-  // difference applied.
-  protected syncBoundsWithScroll(): number {
-    if (!this.scroller_) {
-      return 0;
-    }
-    const scrollDiff = this.scroller_.scrollTop - this.boundsScrollTop_;
-    if (scrollDiff !== 0) {
-      // Create new rects so previously returned rects are not mutated.
-      this.model_.setTextBounds(this.model_.getTextBounds().map(rect => {
-        return new DOMRect(
-            rect.x, rect.y - scrollDiff, rect.width, rect.height);
-      }));
-      this.boundsScrollTop_ = this.scroller_.scrollTop;
-    }
-    return scrollDiff;
   }
 
   // Common setup logic for when a movement mode that enables line focus is
@@ -333,11 +273,11 @@ export abstract class LineFocusMoveMode {
     // Update the scroll buffer first so bounds reflect any padding change.
     this.updateScrollBuffer(container);
     this.updatePositions(container, height);
-    this.model_.setLastScrollTop(this.boundsScrollTop_);
+    this.model_.setLastScrollTop(this.textBoundsTracker_.getScrollTop());
   }
 
   protected updateScrollBuffer(container?: HTMLElement): void {
-    const scroller = container?.closest('.sp-scroller') ?? this.scroller_;
+    const scroller = container?.closest('.sp-scroller');
     const prevScrollTop = scroller?.scrollTop ?? 0;
     this.delegate_.notifyScrollBuffer(this.needsScrollBuffer());
     const scrollDelta = (scroller?.scrollTop ?? 0) - prevScrollTop;
@@ -378,13 +318,6 @@ export abstract class LineFocusMoveMode {
       this.notifyScrollToTop();
     }
   }
-
-  private haveContainerDimensionsChanged_(): boolean {
-    return !!this.textContentContainer_ &&
-        (this.textContentContainer_.offsetHeight !==
-             this.containerOffsetHeight_ ||
-         this.textContentContainer_.offsetWidth !== this.containerOffsetWidth_);
-  }
 }
 
 // Movement strategy where the focus element stays centered in the view,
@@ -418,7 +351,7 @@ export class LineFocusStaticMoveMode extends LineFocusMoveMode {
   onMouseMoveInToolbar(_y: number): void {}
 
   onScroll(): void {
-    this.syncBoundsWithScroll();
+    this.textBoundsTracker_.syncWithScroll();
   }
 
   onScrollEnd(newScrollTop: number): void {
@@ -505,12 +438,14 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
         LineFocusNotificationType.VISUAL :
         LineFocusNotificationType.CONTENT;
     const currentIndex = wasEnabled ? this.model_.getCurrentLineIndex() : null;
-    // Measured before setupEnabledMode() re-measures to get the content shift.
+    // Read before setupEnabledMode() re-measures to get the content shift.
     // Only runs on unsnapped mode/style switches, not on scroll or layout
     // changes.
-    const firstLineTopBefore = wasEnabled && currentIndex === null ?
-        calculateTextBounds(container, height).bounds[0]?.top :
-        undefined;
+    let firstLineTopBefore: number|undefined;
+    if (wasEnabled && currentIndex === null) {
+      this.textBoundsTracker_.syncOrRemeasure();
+      firstLineTopBefore = this.model_.getTextBounds()[0]?.top;
+    }
     this.setupEnabledMode(container, height);
     this.model_.setAdaptMultiLineWindow(true);
     let focalPoint = this.model_.getFocalPoint();
@@ -570,7 +505,7 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
   }
 
   onScroll(): void {
-    const scrollDiff = this.syncBoundsWithScroll();
+    const scrollDiff = this.textBoundsTracker_.syncWithScroll();
     if (scrollDiff === 0) {
       return;
     }
@@ -616,7 +551,7 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
     if (this.model_.getCurrentLineIndex() !== null &&
         !this.model_.getInitiatedScroll()) {
       if (this.recenterCurrentTextLineIfNeeded(/*instant=*/ true)) {
-        this.syncBoundsWithScroll();
+        this.textBoundsTracker_.syncWithScroll();
       }
     }
 
@@ -658,7 +593,7 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
     const scrolledAfterRecentering = this.recenterCurrentTextLineIfNeeded(
         /*instant=*/ this.speechController_.isSpeechActive());
     if (scrolledAfterRecentering) {
-      const scrollDiff = this.syncBoundsWithScroll();
+      const scrollDiff = this.textBoundsTracker_.syncWithScroll();
       if (scrollDiff !== 0) {
         this.setFocalPoint(
             newFocalPoint - scrollDiff, LineFocusNotificationType.NONE);
@@ -712,8 +647,9 @@ export class LineFocusCursorMoveMode extends LineFocusMoveMode {
 export class LineFocusNoneMoveMode extends LineFocusMoveMode {
   constructor(
       model: LineFocusModel, styleMode: LineFocusStyleMode,
-      delegate: MoveModeDelegate, private movement_: LineFocusMovement) {
-    super(model, styleMode, delegate);
+      delegate: MoveModeDelegate, textBoundsTracker: LineFocusTextBoundsTracker,
+      private movement_: LineFocusMovement) {
+    super(model, styleMode, delegate, textBoundsTracker);
   }
 
   getMovement(): LineFocusMovement {

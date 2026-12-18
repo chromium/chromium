@@ -13,6 +13,7 @@ import {LineFocusModel} from './line_focus_model.js';
 import {LineFocusCursorMoveMode, LineFocusNoneMoveMode, LineFocusStaticMoveMode} from './line_focus_move_mode.js';
 import type {MoveModeDelegate} from './line_focus_move_mode.js';
 import {LineFocusLineStyleMode, LineFocusNoneStyleMode, LineFocusWindowStyleMode} from './line_focus_style_mode.js';
+import {LineFocusTextBoundsTracker} from './line_focus_text_bounds_tracker.js';
 import {LINE_FOCUS_VALUES, LineFocusMovement, LineFocusStyle, LineFocusType} from './read_anything_types.js';
 
 export interface LineFocusListener {
@@ -42,12 +43,16 @@ export class LineFocusController implements MoveModeDelegate {
   private visualBrowserProxy_: VisualBrowserProxy =
       VisualBrowserProxyImpl.getInstance();
 
+  private textBoundsTracker_: LineFocusTextBoundsTracker;
+
   constructor(private model_: LineFocusModel = new LineFocusModel()) {
+    this.textBoundsTracker_ = new LineFocusTextBoundsTracker(this.model_);
     const styleMode =
         new LineFocusNoneStyleMode(LineFocusStyle.defaultValue(), this.model_);
     this.model_.setCurrentStyleMode(styleMode);
     this.model_.setCurrentMoveMode(new LineFocusNoneMoveMode(
-        this.model_, styleMode, this, LineFocusMovement.STATIC));
+        this.model_, styleMode, this, this.textBoundsTracker_,
+        LineFocusMovement.STATIC));
   }
 
   getCurrentLineFocusType(): LineFocusType {
@@ -178,8 +183,8 @@ export class LineFocusController implements MoveModeDelegate {
     if (!isOn) {
       const styleMode = new LineFocusNoneStyleMode(style, this.model_);
       this.model_.setCurrentStyleMode(styleMode);
-      this.model_.setCurrentMoveMode(
-          new LineFocusNoneMoveMode(this.model_, styleMode, this, movement));
+      this.model_.setCurrentMoveMode(new LineFocusNoneMoveMode(
+          this.model_, styleMode, this, this.textBoundsTracker_, movement));
       return;
     }
 
@@ -189,8 +194,10 @@ export class LineFocusController implements MoveModeDelegate {
     this.model_.setCurrentStyleMode(styleMode);
 
     const moveMode = movement === LineFocusMovement.STATIC ?
-        new LineFocusStaticMoveMode(this.model_, styleMode, this) :
-        new LineFocusCursorMoveMode(this.model_, styleMode, this);
+        new LineFocusStaticMoveMode(
+            this.model_, styleMode, this, this.textBoundsTracker_) :
+        new LineFocusCursorMoveMode(
+            this.model_, styleMode, this, this.textBoundsTracker_);
     this.model_.setCurrentMoveMode(moveMode);
   }
 

@@ -28,6 +28,7 @@ export {LineFocusModel} from './content/line_focus_model.js';
 export {LineFocusCursorMoveMode, LineFocusMoveMode, LineFocusNoneMoveMode, LineFocusStaticMoveMode} from './content/line_focus_move_mode.js';
 export type {MoveModeDelegate} from './content/line_focus_move_mode.js';
 export {LineFocusLineStyleMode, LineFocusNoneStyleMode, LineFocusStyleMode, LineFocusWindowStyleMode} from './content/line_focus_style_mode.js';
+export {LineFocusTextBoundsTracker} from './content/line_focus_text_bounds_tracker.js';
 export type {BlockRange} from './content/node_store.js';
 export {ESTIMATED_WORDS_PER_MS, MIN_MS_TO_READ, NodeStore} from './content/node_store.js';
 export type {ContentPosition, ReadingModeSelection, SelectionWithIds} from './content/read_anything_types.js';
