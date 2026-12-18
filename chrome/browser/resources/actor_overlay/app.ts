@@ -4,6 +4,7 @@
 
 import '/strings.m.js';
 
+import {assert} from 'chrome://resources/js/assert.js';
 import {skColorToRgba} from 'chrome://resources/js/color_utils.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -18,9 +19,9 @@ import {getHtml} from './app.html.js';
 // Matches the 3px #border-stroke inset (calc(100% - 6px) in app.css).
 const BORDER_STROKE_WIDTH_PX = 3;
 const CURSOR_CHIP_EDGE_MARGIN_PX = 6;
-// Matches the 200px #cursorChip max-width in app.css. The narrow-overlay
+// Matches the 240px #cursorChip max-width in app.css. The narrow-overlay
 // cap runs in JS (instead of CSS 100vw) so tests can mock window.innerWidth.
-const CURSOR_CHIP_MAX_WIDTH_PX = 200;
+const CURSOR_CHIP_MAX_WIDTH_PX = 240;
 
 export interface ActorOverlayAppElement {
   $: {magicCursor: HTMLDivElement, cursorImage: HTMLDivElement};
@@ -151,7 +152,7 @@ export class ActorOverlayAppElement extends CrLitElement {
 
   private onWindowResize_() {
     if (!this.isCursorInitialized_) {
-      this.updateDockedChipClipped_();
+      this.updateDockedChipLayout_();
       return;
     }
     // currentX_/currentY_ hold the glide target, so a mid-glide resize checks
@@ -185,7 +186,7 @@ export class ActorOverlayAppElement extends CrLitElement {
       this.shadowRoot.querySelector('#cursorChip')?.classList.add('fade-in');
     }
     this.updateCursorChipPosition_(this.currentX_, this.currentY_);
-    this.updateDockedChipClipped_();
+    this.updateDockedChipLayout_();
   }
 
   // Shows #dockedChip until the first onMoveCursorTo_() call, while
@@ -193,6 +194,18 @@ export class ActorOverlayAppElement extends CrLitElement {
   protected shouldShowDockedChip_(): boolean {
     return this.shouldShowCursor_ && !this.isCursorInitialized_ &&
         !!this.cursorChipText_;
+  }
+
+  private updateChipMultiline_(chip: HTMLElement) {
+    const chipText = chip.querySelector<HTMLElement>('.chip-text');
+    assert(chipText);
+    // Clear .multiline before measuring. Otherwise borderline 1-line text stays
+    // wrapped after a 2-line label or widening a narrow overlay.
+    chip.classList.remove('multiline');
+    const lineHeight = parseFloat(getComputedStyle(chipText).lineHeight);
+    assert(lineHeight > 0);
+    chip.classList.toggle(
+        'multiline', chipText.offsetHeight > lineHeight * 1.5);
   }
 
   private updateChipClipped_(
@@ -204,12 +217,14 @@ export class ActorOverlayAppElement extends CrLitElement {
             chip.offsetWidth, chip.offsetHeight));
   }
 
-  private updateDockedChipClipped_() {
+  private updateDockedChipLayout_() {
     const dockedChip =
         this.shadowRoot.querySelector<HTMLElement>('#dockedChip');
-    if (dockedChip) {
-      this.updateChipClipped_(dockedChip, 0, 0);
+    if (!dockedChip) {
+      return;
     }
+    this.updateChipMultiline_(dockedChip);
+    this.updateChipClipped_(dockedChip, 0, 0);
   }
 
   private tryPlaceChipAboveOrBelow_(
@@ -250,6 +265,7 @@ export class ActorOverlayAppElement extends CrLitElement {
         Math.max(0, window.innerWidth - 2 * CURSOR_CHIP_EDGE_MARGIN_PX));
     chip.style.maxWidth =
         maxChipWidth < CURSOR_CHIP_MAX_WIDTH_PX ? `${maxChipWidth}px` : '';
+    this.updateChipMultiline_(chip);
 
     const rightLimit = window.innerWidth - CURSOR_CHIP_EDGE_MARGIN_PX;
     const bottomLimit = window.innerHeight - CURSOR_CHIP_EDGE_MARGIN_PX;

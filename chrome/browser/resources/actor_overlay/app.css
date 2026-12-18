@@ -109,8 +109,9 @@
 
 #cursorChip,
 #dockedChip {
-  /* A 2-line chip is 44px tall, so the 999px border-radius resolves to 22px
-   * and stays clear of the text inside the 10px inline padding. */
+  /* A 1-line chip is 26px tall (13px radius). A 2-line chip uses .multiline
+   * (52px tall, 26px radius) for wider padding that clears the curved ends. */
+  --chip-max-width: 240px;
   background: var(--actor-chip-background-color, #0b57d0);
   border-radius: 999px;
   box-shadow:
@@ -121,13 +122,18 @@
   font-family: 'Google Sans Text', Roboto, system-ui, sans-serif;
   font-size: 12px;
   line-height: 18px;
-  max-width: 200px;
-  padding: 4px 10px;
+  max-width: var(--chip-max-width);
+  padding: 4px 12px;
   width: max-content;
 }
 
+#cursorChip.multiline,
+#dockedChip.multiline {
+  padding: 8px 20px;
+}
+
 .chip-text {
-  /* Clamp on an unpadded span so line 3 cannot bleed into the chip's 4px
+  /* Clamp on an unpadded span so line 3 cannot bleed into the chip's
    * bottom padding while capping text at 2 lines with an ellipsis. */
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -187,7 +193,7 @@
 #dockedChip {
   inset-block-start: 16px;
   inset-inline-end: 16px;
-  max-width: min(calc(100% - 32px), 200px);
+  max-width: min(calc(100% - 32px), var(--chip-max-width));
   pointer-events: none;
   position: fixed;
   z-index: 9999;
