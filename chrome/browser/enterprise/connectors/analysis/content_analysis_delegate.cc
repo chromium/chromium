@@ -19,7 +19,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
-#include "base/notimplemented.h"
 #include "base/notreached.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
@@ -27,6 +26,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_controller.h"
 #include "chrome/browser/enterprise/connectors/analysis/files_request_handler.h"
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
@@ -74,7 +74,6 @@
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_controller.h"
 #include "chrome/browser/enterprise/connectors/analysis/copy_warning_delegate_tracker.h"
 #include "chrome/browser/enterprise/connectors/analysis/page_print_analysis_request.h"
 #include "chrome/browser/enterprise/connectors/analysis/page_print_request_handler.h"
@@ -502,23 +501,24 @@ void ContentAnalysisDelegate::CreateForWebContents(
   // toasts. UI toast elements are handled separately since the copy trigger is
   // the only DLP rule showing toasts in the context of Chrome Enterprise
   // Premium (CEP).
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, only clipboard paste dialog UX is implemented so far; other
+  // access points (e.g. file attach) continue scanning without UI.
+  const bool can_show_dialog = access_point == DeepScanAccessPoint::PASTE;
+#else
+  const bool can_show_dialog = access_point != DeepScanAccessPoint::COPY;
+#endif  // BUILDFLAG(IS_ANDROID)
   bool show_in_progress_ui =
       upload_data_status == UploadDataStatus::kInProgress && wait_for_verdict &&
-      (*UIEnabledStorage()) && access_point != DeepScanAccessPoint::COPY;
+      (*UIEnabledStorage()) && can_show_dialog;
   bool show_fail_closed_ui =
       delegate->IsFailClosed(upload_data_status, should_allow_by_default) &&
-      (*UIEnabledStorage()) && access_point != DeepScanAccessPoint::COPY;
+      (*UIEnabledStorage()) && can_show_dialog;
 
   DVLOG(1) << __func__ << ": show_fail_closed_ui=" << show_fail_closed_ui;
 
   // If the UI is enabled, create the modal dialog.
   if (show_in_progress_ui || show_fail_closed_ui) {
-#if BUILDFLAG(IS_ANDROID)
-    // TODO(crbug.com/428696170): Implement ContentAnalysisDialogController on
-    // Android, then remove this branch. Until then, the analysis continues
-    // without UI.
-    NOTIMPLEMENTED();
-#else
     ContentAnalysisDelegate* delegate_ptr = delegate.get();
     int files_count = delegate_ptr->data_.paths.size();
 
@@ -539,7 +539,6 @@ void ContentAnalysisDelegate::CreateForWebContents(
         /*download_item=*/nullptr,
         delegate_ptr->data_.allow_input_until_dialog_shown);
     return;
-#endif  // BUILDFLAG(IS_ANDROID)
   }
 
   // If local client cannot be found, fail open on all the OS except on Windows
@@ -750,9 +749,6 @@ bool ContentAnalysisDelegate::ShowFinalResultInDialog() {
     return false;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   if (access_point_ == DeepScanAccessPoint::ACTOR && web_contents_ &&
       !web_contents_->IsBeingDestroyed() &&
       final_result_ != FinalContentAnalysisResult::SUCCESS) {
@@ -764,7 +760,6 @@ bool ContentAnalysisDelegate::ShowFinalResultInDialog() {
 
   dialog_->ShowResult(final_result_);
   return true;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool ContentAnalysisDelegate::ShowFinalResultInToast() {
@@ -928,12 +923,8 @@ bool ContentAnalysisDelegate::CancelDialog() {
     return false;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   dialog_->CancelDialogAndDelete();
   return true;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 #if !BUILDFLAG(IS_ANDROID)

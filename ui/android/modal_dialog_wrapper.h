@@ -5,6 +5,8 @@
 #ifndef UI_ANDROID_MODAL_DIALOG_WRAPPER_H_
 #define UI_ANDROID_MODAL_DIALOG_WRAPPER_H_
 
+#include <jni.h>
+
 #include <optional>
 #include <vector>
 
@@ -12,6 +14,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/ui_android_export.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/models/dialog_model_field.h"
@@ -131,5 +134,16 @@ class UI_ANDROID_EXPORT ModalDialogWrapper : public DialogModelHost,
 };
 
 }  // namespace ui
+
+namespace jni_zero {
+template <>
+inline ui::ModalDialogWrapper::DismissalCause
+FromJniType<ui::ModalDialogWrapper::DismissalCause>(
+    JNIEnv* env,
+    const JavaRef<jobject>& val) {
+  return static_cast<ui::ModalDialogWrapper::DismissalCause>(
+      FromJniType<int32_t>(val.As<JInteger>()));
+}
+}  // namespace jni_zero
 
 #endif  // UI_ANDROID_MODAL_DIALOG_WRAPPER_H_

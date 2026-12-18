@@ -10,17 +10,22 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/enterprise/connectors/core/content_analysis_delegate_base.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/navigation_simulator.h"
+#include "net/base/net_errors.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/android/fake_modal_dialog_manager_bridge.h"
+#include "ui/android/modal_dialog_wrapper.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
 
 namespace enterprise_connectors {
 
@@ -78,7 +83,7 @@ class FakeContentAnalysisDelegate : public ContentAnalysisDelegateBase {
   bool requires_justification_ = false;
 };
 
-// Exposes the protected getters computing what is pushed to the Java dialog.
+// Exposes protected methods for unit testing.
 class TestDialogDelegate : public ContentAnalysisDialogDelegateAndroid {
  public:
   using ContentAnalysisDialogDelegateAndroid::
@@ -86,6 +91,20 @@ class TestDialogDelegate : public ContentAnalysisDialogDelegateAndroid {
   using ContentAnalysisDialogDelegateAndroid::GetAndroidDialogMessage;
   using ContentAnalysisDialogDelegateAndroid::GetDialogButtons;
   using ContentAnalysisDialogDelegateAndroid::GetDialogTitle;
+  using ContentAnalysisDialogDelegateAndroid::OnDismissed;
+};
+
+class CountingDialogDelegate : public TestDialogDelegate {
+ public:
+  using TestDialogDelegate::TestDialogDelegate;
+  void MaybeReshowDialog() override {
+    ++reshow_calls_;
+    TestDialogDelegate::MaybeReshowDialog();
+  }
+  int reshow_calls() const { return reshow_calls_; }
+
+ private:
+  int reshow_calls_ = 0;
 };
 
 }  // namespace
@@ -121,6 +140,156 @@ TEST_F(ContentAnalysisDialogDelegateAndroidTest,
   dialog_delegate.UpdateStateFromFinalResult(
       FinalContentAnalysisResult::FAILURE);
   EXPECT_EQ(dialog_delegate.GetJustification(), std::nullopt);
+}
+
+TEST_F(ContentAnalysisDialogDelegateAndroidTest,
+       OnDismissedRoutesDismissalCauses) {
+  using CloseReason = ContentAnalysisDialogDelegateBase::CloseReason;
+  using DismissalCause = ui::ModalDialogWrapper::DismissalCause;
+
+  struct TestCase {
+    std::optional<FinalContentAnalysisResult> result;
+    DismissalCause cause;
+    std::optional<CloseReason> expected_reason;
+    // Whether the dialog is closed from a posted task instead of synchronously.
+    bool posted = false;
+  };
+
+  const TestCase kCases[] = {
+      {FinalContentAnalysisResult::WARNING,
+       DismissalCause::POSITIVE_BUTTON_CLICKED, CloseReason::kAccepted},
+      {FinalContentAnalysisResult::FORCE_SAVE_TO_CLOUD,
+       DismissalCause::POSITIVE_BUTTON_CLICKED, CloseReason::kAccepted},
+      {std::nullopt, DismissalCause::POSITIVE_BUTTON_CLICKED,
+       CloseReason::kCancelled},
+      {FinalContentAnalysisResult::SUCCESS,
+       DismissalCause::POSITIVE_BUTTON_CLICKED, CloseReason::kCancelled},
+      {FinalContentAnalysisResult::FAILURE,
+       DismissalCause::POSITIVE_BUTTON_CLICKED, CloseReason::kCancelled},
+      {FinalContentAnalysisResult::WARNING,
+       DismissalCause::NEGATIVE_BUTTON_CLICKED, CloseReason::kCancelled},
+      {FinalContentAnalysisResult::WARNING, DismissalCause::DISMISSED_BY_NATIVE,
+       CloseReason::kCancelled},
+      {FinalContentAnalysisResult::WARNING, DismissalCause::NAVIGATE_BACK,
+       CloseReason::kCancelled},
+      {FinalContentAnalysisResult::WARNING, DismissalCause::TAB_SWITCHED,
+       std::nullopt},
+      {FinalContentAnalysisResult::WARNING, DismissalCause::ACTIVITY_DESTROYED,
+       std::nullopt},
+      {FinalContentAnalysisResult::WARNING,
+       DismissalCause::NOT_ATTACHED_TO_WINDOW, CloseReason::kCancelled,
+       /*posted=*/true},
+      {FinalContentAnalysisResult::WARNING, DismissalCause::NAVIGATE,
+       std::nullopt},
+      {FinalContentAnalysisResult::WARNING, DismissalCause::TAB_DESTROYED,
+       CloseReason::kOther},
+      {FinalContentAnalysisResult::WARNING,
+       DismissalCause::WEB_CONTENTS_DESTROYED, CloseReason::kOther},
+  };
+
+  for (const auto& tc : kCases) {
+    FakeContentAnalysisDelegate delegate;
+    TestDialogDelegate dialog_delegate(
+        &delegate,
+        base::BindRepeating(
+            &ContentAnalysisDialogDelegateAndroidTest::web_contents,
+            base::Unretained(this)),
+        /*is_cloud=*/true, DeepScanAccessPoint::PASTE, /*files_count=*/0,
+        tc.result.value_or(FinalContentAnalysisResult::SUCCESS));
+    if (tc.result.has_value()) {
+      dialog_delegate.UpdateStateFromFinalResult(*tc.result);
+    }
+
+    std::optional<CloseReason> close_reason;
+    dialog_delegate.ShowDialog(
+        base::BindOnce([](std::optional<CloseReason>* out,
+                          CloseReason reason) { *out = reason; },
+                       &close_reason));
+    dialog_delegate.OnDismissed(tc.cause);
+
+    if (tc.posted) {
+      // The dialog isn't closed synchronously, since this dismissal can be
+      // reported while the dialog is still being shown.
+      EXPECT_EQ(close_reason, std::nullopt) << static_cast<int>(tc.cause);
+    }
+    task_environment()->RunUntilIdle();
+
+    EXPECT_EQ(close_reason, tc.expected_reason) << static_cast<int>(tc.cause);
+    EXPECT_EQ(dialog_delegate.IsDialogShowing(),
+              !tc.expected_reason.has_value())
+        << static_cast<int>(tc.cause);
+  }
+}
+
+TEST_F(ContentAnalysisDialogDelegateAndroidTest,
+       NotAttachedToWindowBlocksQueuedReshow) {
+  using CloseReason = ContentAnalysisDialogDelegateBase::CloseReason;
+  using DismissalCause = ui::ModalDialogWrapper::DismissalCause;
+
+  FakeContentAnalysisDelegate delegate;
+  CountingDialogDelegate dialog_delegate(
+      &delegate,
+      base::BindRepeating(
+          &ContentAnalysisDialogDelegateAndroidTest::web_contents,
+          base::Unretained(this)),
+      /*is_cloud=*/true, DeepScanAccessPoint::PASTE, /*files_count=*/0,
+      FinalContentAnalysisResult::WARNING);
+
+  std::optional<CloseReason> close_reason;
+  dialog_delegate.ShowDialog(
+      base::BindOnce([](std::optional<CloseReason>* out,
+                        CloseReason reason) { *out = reason; },
+                     &close_reason));
+  ASSERT_EQ(dialog_delegate.reshow_calls(), 1);
+
+  // Confirm that becoming visible reshows the hidden dialog.
+  web_contents()->WasHidden();
+  web_contents()->WasShown();
+  task_environment()->RunUntilIdle();
+  ASSERT_EQ(dialog_delegate.reshow_calls(), 2);
+
+  // Queue a reshow before `NOT_ATTACHED_TO_WINDOW` posts a close, and verify
+  // subsequent visibility changes do not queue another reshow either.
+  web_contents()->WasHidden();
+  web_contents()->WasShown();
+  dialog_delegate.OnDismissed(DismissalCause::NOT_ATTACHED_TO_WINDOW);
+  EXPECT_EQ(close_reason, std::nullopt);
+  web_contents()->WasHidden();
+  web_contents()->WasShown();
+
+  task_environment()->RunUntilIdle();
+  EXPECT_EQ(dialog_delegate.reshow_calls(), 2);
+  EXPECT_EQ(close_reason, CloseReason::kCancelled);
+  EXPECT_FALSE(dialog_delegate.IsDialogShowing());
+}
+
+TEST_F(ContentAnalysisDialogDelegateAndroidTest,
+       NavigateStaysHiddenUntilUncommittedNavigationFinishes) {
+  FakeContentAnalysisDelegate delegate;
+  CountingDialogDelegate dialog_delegate(
+      &delegate,
+      base::BindRepeating(
+          &ContentAnalysisDialogDelegateAndroidTest::web_contents,
+          base::Unretained(this)),
+      /*is_cloud=*/true, DeepScanAccessPoint::PASTE, /*files_count=*/0,
+      FinalContentAnalysisResult::WARNING);
+  dialog_delegate.ShowDialog(base::DoNothing());
+  ASSERT_EQ(dialog_delegate.reshow_calls(), 1);
+
+  // `NAVIGATE` keeps the dialog hidden; a committed navigation does not reshow.
+  dialog_delegate.OnDismissed(ui::ModalDialogWrapper::DismissalCause::NAVIGATE);
+  task_environment()->RunUntilIdle();
+  EXPECT_EQ(dialog_delegate.reshow_calls(), 1);
+
+  NavigateAndCommit(GURL("https://committed.example/"));
+  task_environment()->RunUntilIdle();
+  EXPECT_EQ(dialog_delegate.reshow_calls(), 1);
+
+  // An uncommitted navigation triggers a reshow.
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), GURL("https://uncommitted.example/"), net::ERR_ABORTED);
+  task_environment()->RunUntilIdle();
+  EXPECT_EQ(dialog_delegate.reshow_calls(), 2);
 }
 
 TEST_P(ContentAnalysisDialogDelegateAndroidPasteTest,

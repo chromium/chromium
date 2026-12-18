@@ -17,7 +17,12 @@
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "ui/android/modal_dialog_wrapper.h"
 #include "url/gurl.h"
+
+namespace content {
+class NavigationHandle;
+}  // namespace content
 
 namespace enterprise_connectors {
 
@@ -80,14 +85,19 @@ class ContentAnalysisDialogDelegateAndroid
   std::u16string GetAndroidDialogMessage() const;
   DialogButtons GetDialogButtons() const;
 
-  // Called from Java when the dialog has been dismissed. `dismissal_cause` is
-  // a Java `DialogDismissalCause`, see
-  // `ui::ModalDialogWrapper::DismissalCause`. This may delete `this`.
-  void OnDismissed(int32_t dismissal_cause);
+  // Called from Java when the dialog has been dismissed. This may delete
+  // `this`.
+  void OnDismissed(ui::ModalDialogWrapper::DismissalCause dismissal_cause);
+
+  // Shows the dialog if it is hidden (including from the start, see
+  // `ShowDialog()`) and its tab is visible. Virtual for testing.
+  virtual void MaybeReshowDialog();
 
  private:
   // content::WebContentsObserver:
   void OnVisibilityChanged(content::Visibility visibility) override;
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override;
 
   // Called from Java whenever the bypass justification text changes.
   void OnJustificationChanged(std::u16string justification);
@@ -105,9 +115,9 @@ class ContentAnalysisDialogDelegateAndroid
   // Lays out the Java dialog for the current `dialog_state()`.
   void Layout();
 
-  // Shows the dialog if it is hidden (including from the start, see
-  // `ShowDialog()`) and its tab is visible.
-  void MaybeReshowDialog();
+  // Posts `MaybeReshowDialog()` to the UI thread if the logical dialog is open
+  // and currently has no Java dialog.
+  void PostMaybeReshowDialog();
 
   // Runs `on_closed_` with `reason`. This may delete `this`.
   void RunCloseCallback(CloseReason reason);

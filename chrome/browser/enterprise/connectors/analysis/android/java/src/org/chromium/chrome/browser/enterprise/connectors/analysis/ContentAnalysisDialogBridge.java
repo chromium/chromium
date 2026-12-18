@@ -78,7 +78,8 @@ public class ContentAnalysisDialogBridge {
     ContentAnalysisDialogBridge(
             WindowAndroid window,
             Context context,
-            @JniType("base::OnceCallback<void(int32_t)>&&") JniOnceCallback<Integer> onDismissed,
+            @JniType("base::OnceCallback<void(ui::ModalDialogWrapper::DismissalCause)>&&")
+                    JniOnceCallback<Integer> onDismissed,
             @JniType("base::RepeatingCallback<void(std::u16string)>")
                     JniRepeatingCallback<String> onJustificationChanged,
             @JniType("base::RepeatingCallback<void(int32_t)>")

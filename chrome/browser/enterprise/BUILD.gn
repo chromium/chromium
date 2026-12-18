@@ -139,6 +139,7 @@ source_set("enterprise") {
       "reporting/reporting_delegate_factory_android.h",
       "util/management_acceptance_observer_android.h",
     ]
+    public_deps += [ "//ui/android" ]
   } else {
     public_deps += [
       "//chrome/browser/enterprise/connectors/device_trust/signals/decorators/common",
@@ -597,6 +598,7 @@ source_set("impl") {
     deps += [
       "//chrome/android:chrome_jni_headers",
       "//chrome/browser/android:tabs_public",
+      "//chrome/browser/enterprise/connectors/analysis/android:jni_headers",
       "//chrome/browser/enterprise/util:jni_headers",
       "//chrome/browser/flags:flags_android",
       "//chrome/browser/ui/android/tab_model",

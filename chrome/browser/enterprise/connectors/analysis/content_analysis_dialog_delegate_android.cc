@@ -6,25 +6,33 @@
 
 #include <utility>
 
+#include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
+#include "base/android/jni_string.h"
 #include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
-#include "base/notimplemented.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/enterprise/connectors/core/content_analysis_delegate_base.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
+#include "ui/android/modal_dialog_wrapper.h"
 #include "ui/android/window_android.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/range/range.h"
+
+// Must come after all headers that specialize FromJniType() / ToJniType().
+#include "chrome/browser/enterprise/connectors/analysis/android/jni_headers/ContentAnalysisDialogBridge_jni.h"
 
 namespace enterprise_connectors {
 
@@ -58,7 +66,10 @@ ContentAnalysisDialogDelegateAndroid::ContentAnalysisDialogDelegateAndroid(
 
 ContentAnalysisDialogDelegateAndroid::~ContentAnalysisDialogDelegateAndroid() {
   if (java_bridge_) {
-    NOTIMPLEMENTED();
+    // Releases the Java side's native callbacks before dismissing the dialog,
+    // so no callback reaches `this` during destruction.
+    Java_ContentAnalysisDialogBridge_destroy(
+        base::android::AttachCurrentThread(), java_bridge_);
   }
 }
 
@@ -96,12 +107,31 @@ void ContentAnalysisDialogDelegateAndroid::CreateAndShowJavaDialog(
     return;
   }
 
-  NOTIMPLEMENTED();
-  if (!java_bridge_) {
-    return;
-  }
+  JNIEnv* env = base::android::AttachCurrentThread();
+  java_bridge_ = Java_ContentAnalysisDialogBridge_Constructor(
+      env, window->GetJavaObject(), context,
+      base::BindOnce(&ContentAnalysisDialogDelegateAndroid::OnDismissed,
+                     weak_ptr_factory_.GetWeakPtr()),
+      base::BindRepeating(
+          &ContentAnalysisDialogDelegateAndroid::OnJustificationChanged,
+          weak_ptr_factory_.GetWeakPtr()),
+      base::BindRepeating(
+          &ContentAnalysisDialogDelegateAndroid::OnMessageLinkClicked,
+          weak_ptr_factory_.GetWeakPtr()),
+      base::BindRepeating(
+          &ContentAnalysisDialogDelegateAndroid::OnLearnMoreLinkClicked,
+          weak_ptr_factory_.GetWeakPtr()));
+  CHECK(java_bridge_);
 
   Layout();
+  if (!justification_.empty()) {
+    // Restore the text the user typed in a previous Java dialog. This goes
+    // through Java's `TextWatcher`, which re-pushes the length label and
+    // buttons for the restored text.
+    Java_ContentAnalysisDialogBridge_setJustificationText(env, java_bridge_,
+                                                          justification_);
+  }
+  Java_ContentAnalysisDialogBridge_show(env, java_bridge_);
 }
 
 bool ContentAnalysisDialogDelegateAndroid::IsDialogShowing() const {
@@ -119,14 +149,30 @@ void ContentAnalysisDialogDelegateAndroid::UpdateDialogAppearance() {
 
 void ContentAnalysisDialogDelegateAndroid::OnVisibilityChanged(
     content::Visibility visibility) {
-  if (visibility != content::Visibility::VISIBLE || !IsDialogShowing() ||
-      java_bridge_) {
+  if (visibility != content::Visibility::VISIBLE) {
     return;
   }
   // The tab is shown before `TabModalLifetimeHandler` learns about the tab
   // switch and dismisses all tab-modal dialogs with `TAB_SWITCHED`, so showing
   // the dialog synchronously here would get it dismissed right away. Post the
   // task so it runs once the Java tab switching logic is done.
+  PostMaybeReshowDialog();
+}
+
+void ContentAnalysisDialogDelegateAndroid::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  if (!navigation_handle->IsInPrimaryMainFrame() ||
+      navigation_handle->IsSameDocument() ||
+      navigation_handle->HasCommitted()) {
+    return;
+  }
+  PostMaybeReshowDialog();
+}
+
+void ContentAnalysisDialogDelegateAndroid::PostMaybeReshowDialog() {
+  if (!IsDialogShowing() || java_bridge_) {
+    return;
+  }
   content::GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(&ContentAnalysisDialogDelegateAndroid::MaybeReshowDialog,
@@ -222,6 +268,10 @@ ContentAnalysisDialogDelegateAndroid::GetDialogButtons() const {
 
 void ContentAnalysisDialogDelegateAndroid::Layout() {
   CHECK(java_bridge_);
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_ContentAnalysisDialogBridge_setTitle(env, java_bridge_,
+                                            GetDialogTitle());
+  Java_ContentAnalysisDialogBridge_setState(env, java_bridge_, dialog_state());
 
   message_link_urls_.clear();
   std::vector<int32_t> link_starts;
@@ -243,7 +293,44 @@ void ContentAnalysisDialogDelegateAndroid::Layout() {
     }
   }
 
-  NOTIMPLEMENTED();
+  Java_ContentAnalysisDialogBridge_setMessage(
+      env, java_bridge_, GetAndroidDialogMessage(), link_starts, link_ends);
+
+  switch (dialog_state()) {
+    case State::PENDING:
+    case State::SUCCESS:
+      break;
+    case State::FAILURE:
+    case State::FORCE_SAVE_TO_CLOUD:
+      if (has_learn_more_url()) {
+        Java_ContentAnalysisDialogBridge_setLearnMoreLink(
+            env, java_bridge_,
+            l10n_util::GetStringUTF16(
+                IDS_DEEP_SCANNING_DIALOG_CUSTOM_MESSAGE_LEARN_MORE_LINK));
+      }
+      break;
+    case State::WARNING:
+      if (has_learn_more_url()) {
+        Java_ContentAnalysisDialogBridge_setLearnMoreLink(
+            env, java_bridge_,
+            l10n_util::GetStringUTF16(
+                IDS_DEEP_SCANNING_DIALOG_CUSTOM_MESSAGE_LEARN_MORE_LINK));
+      }
+      if (ShouldShowJustification()) {
+        Java_ContentAnalysisDialogBridge_setJustification(
+            env, java_bridge_, delegate_base()->GetBypassJustificationLabel());
+        Java_ContentAnalysisDialogBridge_setJustificationLength(
+            env, java_bridge_,
+            GetBypassJustificationLengthLabel(justification_.size()),
+            IsBypassJustificationLengthValid(justification_.size()));
+      }
+      break;
+  }
+
+  const DialogButtons buttons = GetDialogButtons();
+  Java_ContentAnalysisDialogBridge_setButtons(
+      env, java_bridge_, buttons.cancel_text, buttons.accept_text,
+      buttons.accept_enabled);
 }
 
 void ContentAnalysisDialogDelegateAndroid::CancelDialogForTesting() {
@@ -254,7 +341,10 @@ void ContentAnalysisDialogDelegateAndroid::CancelDialogForTesting() {
     RunCloseCallback(CloseReason::kCancelled);
     return;
   }
-  NOTIMPLEMENTED();
+  // Dismissing the Java dialog synchronously calls `OnDismissed()`, which may
+  // delete `this`, so nothing should be done after.
+  Java_ContentAnalysisDialogBridge_dismiss(base::android::AttachCurrentThread(),
+                                           java_bridge_);
 }
 
 void ContentAnalysisDialogDelegateAndroid::AcceptDialogForTesting() {
@@ -266,7 +356,10 @@ void ContentAnalysisDialogDelegateAndroid::AcceptDialogForTesting() {
                          : CloseReason::kCancelled);
     return;
   }
-  NOTIMPLEMENTED();
+  // Accepting the Java dialog synchronously calls `OnDismissed()`, which may
+  // delete `this`, so nothing should be done after.
+  Java_ContentAnalysisDialogBridge_acceptForTesting(  // IN-TEST
+      base::android::AttachCurrentThread(), java_bridge_);
 }
 
 void ContentAnalysisDialogDelegateAndroid::
@@ -278,7 +371,8 @@ void ContentAnalysisDialogDelegateAndroid::
     justification_ = text;
     return;
   }
-  NOTIMPLEMENTED();
+  Java_ContentAnalysisDialogBridge_setJustificationText(
+      base::android::AttachCurrentThread(), java_bridge_, text);
 }
 
 std::optional<std::u16string>
@@ -290,14 +384,102 @@ ContentAnalysisDialogDelegateAndroid::GetJustification() {
 }
 
 void ContentAnalysisDialogDelegateAndroid::OnDismissed(
-    int32_t dismissal_cause) {
-  NOTIMPLEMENTED();
+    ui::ModalDialogWrapper::DismissalCause dismissal_cause) {
+  // The Java bridge already destroyed its repeating callbacks and detached
+  // `onDismissed` before invoking this; drop our reference since a new bridge
+  // is created if the dialog needs to be shown again.
+  java_bridge_.Reset();
+
+  using DismissalCause = ui::ModalDialogWrapper::DismissalCause;
+  switch (dismissal_cause) {
+    case DismissalCause::POSITIVE_BUTTON_CLICKED:
+      // The positive button is the accept button, which only exists in the
+      // states below, see `GetDialogButtons()`. Never accept in another state.
+      RunCloseCallback(is_warning() || is_force_save_to_cloud()
+                           ? CloseReason::kAccepted
+                           : CloseReason::kCancelled);
+      return;
+
+    case DismissalCause::NEGATIVE_BUTTON_CLICKED:
+      // The negative button is the cancel button in every state.
+      RunCloseCallback(CloseReason::kCancelled);
+      return;
+
+    case DismissalCause::TAB_SWITCHED:
+    case DismissalCause::ACTIVITY_DESTROYED:
+      // The activity-scoped `ModalDialogManager` dismissed the dialog because
+      // its tab is no longer in front of the user, not because the user made a
+      // decision. Keep the scan going and show the dialog again when the tab
+      // is visible, like the desktop web-modal dialog which is merely hidden.
+      return;
+
+    case DismissalCause::NOT_ATTACHED_TO_WINDOW:
+      // No guarantee the dialog will be shown again, so cancel rather than
+      // leave it possibly dangling.  Post the task since this is reported from
+      // inside the call that shows the dialog, and closing it may delete `this`
+      // and the controller that is still in the middle of showing it.
+      // Stop observing and invalidate existing weak pointers so neither
+      // already-queued nor subsequent `MaybeReshowDialog()` tasks can recreate
+      // the dialog before the posted close runs.
+      Observe(nullptr);
+      weak_ptr_factory_.InvalidateWeakPtrs();
+      content::GetUIThreadTaskRunner({})->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              &ContentAnalysisDialogDelegateAndroid::RunCloseCallback,
+              weak_ptr_factory_.GetWeakPtr(), CloseReason::kCancelled));
+      return;
+
+    case DismissalCause::NAVIGATE:
+      // `TabModalLifetimeHandler` dismisses the dialog as soon as a
+      // cross-document navigation starts. Keep it hidden rather than re-showing
+      // immediately so it does not briefly recreate (and request focus) before
+      // `PrimaryPageChanged()` closes it on commit; if the navigation finishes
+      // without committing (ex: a download), `DidFinishNavigation()` shows it
+      // again.
+      return;
+
+    case DismissalCause::TAB_DESTROYED:
+    case DismissalCause::WEB_CONTENTS_DESTROYED:
+      // The tab is going away, so the user didn't make a decision. Like the
+      // controller's `WebContentsDestroyed()` on desktop, close the dialog
+      // without accepting or cancelling through the delegate.
+      RunCloseCallback(CloseReason::kOther);
+      return;
+
+    case DismissalCause::UNKNOWN:
+    case DismissalCause::ACTION_ON_CONTENT:
+    case DismissalCause::DISMISSED_BY_NATIVE:
+    case DismissalCause::NAVIGATE_BACK:
+    case DismissalCause::TOUCH_OUTSIDE:
+    case DismissalCause::NAVIGATE_BACK_OR_TOUCH_OUTSIDE:
+    case DismissalCause::DIALOG_INTERACTION_DEFERRED:
+    case DismissalCause::ACTION_ON_DIALOG_COMPLETED:
+    case DismissalCause::ACTION_ON_DIALOG_NOT_POSSIBLE:
+    case DismissalCause::CLIENT_TIMEOUT:
+      break;
+  }
+
+  // Every other dismissal (back press, dismissal from native, etc.) is treated
+  // as a cancellation, matching the desktop dialog where Esc and
+  // `CancelDialogForTesting()` both cancel.
+  RunCloseCallback(CloseReason::kCancelled);
 }
 
 void ContentAnalysisDialogDelegateAndroid::OnJustificationChanged(
     std::u16string justification) {
   justification_ = std::move(justification);
-  NOTIMPLEMENTED();
+  if (!java_bridge_) {
+    return;
+  }
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_ContentAnalysisDialogBridge_setJustificationLength(
+      env, java_bridge_,
+      GetBypassJustificationLengthLabel(justification_.size()),
+      IsBypassJustificationLengthValid(justification_.size()));
+  Java_ContentAnalysisDialogBridge_setAcceptButtonEnabled(
+      env, java_bridge_,
+      IsBypassJustificationLengthValid(justification_.size()));
 }
 
 void ContentAnalysisDialogDelegateAndroid::OnMessageLinkClicked(int32_t index) {
@@ -326,3 +508,5 @@ bool ContentAnalysisDialogDelegateAndroid::ShouldShowJustification() const {
 }
 
 }  // namespace enterprise_connectors
+
+DEFINE_JNI(ContentAnalysisDialogBridge)
