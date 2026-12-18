@@ -5153,12 +5153,34 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="IOS.LevelUpPromo.Action" enum="PromoStyleSheetAction"
+<histogram name="IOS.LevelUpPromo.Action{EntryPoint}"
+    enum="PromoStyleSheetAction" expires_after="2027-09-01">
+  <owner>zijingl@google.com</owner>
+  <owner>bling-mony-pod@google.com</owner>
+  <summary>
+    Logs user button and swipe actions on the Level Up promo onboarding screen
+    opened from {EntryPoint}. Recorded when the user taps the primary button,
+    taps the secondary or dismiss button, or swipes down to dismiss the promo
+    sheet. For each entry point, every action is logged to both the base
+    IOS.LevelUpPromo.Action histogram and the corresponding entry-point variant
+    (.MagicStack, .OverflowMenu, .Promo, or .Snackbar).
+  </summary>
+  <token key="EntryPoint">
+    <variant name="" summary="any entry point"/>
+    <variant name=".MagicStack" summary="the Magic Stack card"/>
+    <variant name=".OverflowMenu" summary="the overflow menu"/>
+    <variant name=".Promo" summary="the Promos Manager"/>
+    <variant name=".Snackbar" summary="the task completion snackbar"/>
+  </token>
+</histogram>
+
+<histogram name="IOS.LevelUpPromo.EntryPoint" enum="LevelUpPromoEntryPoint"
     expires_after="2027-09-01">
   <owner>zijingl@google.com</owner>
   <owner>bling-mony-pod@google.com</owner>
   <summary>
-    Logs user button actions on the Level Up promo onboarding screen.
+    Logs the entry point used to open the Level Up promo onboarding screen.
+    Logged when the Level Up promo screen is displayed.
   </summary>
 </histogram>
 

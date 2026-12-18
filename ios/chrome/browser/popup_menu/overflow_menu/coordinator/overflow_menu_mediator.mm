@@ -66,6 +66,7 @@
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability_utils.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_entrypoint.h"
+#import "ios/chrome/browser/level_up/public/level_up_entry_point.h"
 #import "ios/chrome/browser/ntp/shared/metrics/feed_metrics_recorder.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter_observer_bridge.h"
@@ -3029,7 +3030,8 @@ OverflowMenuFooter* CreateOverflowMenuManagedFooter(
 // Dismisses the menu and opens Level Up.
 - (void)openLevelUp {
   [self dismissMenu];
-  [self.levelUpHandler showLevelUp];
+  [self.levelUpHandler
+      showLevelUpFromEntryPoint:LevelUpEntryPoint::kOverflowMenu];
 }
 
 // Dismisses the menu and opens share sheet to share Chrome's app store link

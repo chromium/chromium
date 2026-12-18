@@ -7,6 +7,7 @@
 #import "base/check.h"
 #import "base/metrics/user_metrics.h"
 #import "components/feature_engagement/public/feature_constants.h"
+#import "ios/chrome/browser/level_up/public/level_up_entry_point.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
 #import "ios/chrome/browser/shared/public/commands/level_up_commands.h"
 
@@ -28,7 +29,7 @@
 - (void)handleDisplay {
   CHECK(_levelUpCommandsHandler);
   base::RecordAction(base::UserMetricsAction("LevelUp.Promo.Displayed"));
-  [_levelUpCommandsHandler showLevelUp];
+  [_levelUpCommandsHandler showLevelUpFromEntryPoint:LevelUpEntryPoint::kPromo];
 }
 
 #pragma mark - PromoProtocol

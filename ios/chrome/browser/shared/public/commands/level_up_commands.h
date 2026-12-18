@@ -7,11 +7,13 @@
 
 #import <Foundation/Foundation.h>
 
+enum class LevelUpEntryPoint;
+
 // Commands related to the Level Up feature.
 @protocol LevelUpCommands
 
-// Shows the Level Up experience.
-- (void)showLevelUp;
+// Shows the Level Up experience from `entryPoint`.
+- (void)showLevelUpFromEntryPoint:(LevelUpEntryPoint)entryPoint;
 
 // Dismisses the Level Up experience.
 - (void)dismissLevelUp;

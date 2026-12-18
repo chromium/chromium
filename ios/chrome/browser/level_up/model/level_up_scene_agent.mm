@@ -20,6 +20,7 @@
 #import "ios/chrome/browser/level_up/model/level_up_metrics.h"
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
+#import "ios/chrome/browser/level_up/public/level_up_entry_point.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
@@ -318,7 +319,7 @@ int g_listening_agent_count = 0;
 
   id<LevelUpCommands> levelUpHandler =
       HandlerForProtocol(browser->GetCommandDispatcher(), LevelUpCommands);
-  [levelUpHandler showLevelUp];
+  [levelUpHandler showLevelUpFromEntryPoint:LevelUpEntryPoint::kSnackbar];
 }
 
 #pragma mark - UIGestureRecognizerDelegate

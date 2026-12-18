@@ -6,6 +6,8 @@
 
 #import "base/metrics/histogram_functions.h"
 #import "ios/chrome/browser/level_up/model/task_types.h"
+#import "ios/chrome/browser/level_up/public/level_up_entry_point.h"
+#import "ios/chrome/common/ui/promo_style/constants.h"
 
 namespace {
 
@@ -46,4 +48,45 @@ void RecordLevelUpCurrentLevel(int level) {
 
 void RecordLevelUpOptInStateChanged(bool opted_in) {
   base::UmaHistogramBoolean(kLevelUpOptInStateChangedHistogram, opted_in);
+}
+
+void RecordLevelUpPromoEntryPoint(LevelUpEntryPoint entry_point) {
+  LevelUpPromoEntryPoint promo_entry_point;
+  switch (entry_point) {
+    case LevelUpEntryPoint::kPromo:
+      promo_entry_point = LevelUpPromoEntryPoint::kPromo;
+      break;
+    case LevelUpEntryPoint::kOverflowMenu:
+      promo_entry_point = LevelUpPromoEntryPoint::kOverflowMenu;
+      break;
+    case LevelUpEntryPoint::kMagicStack:
+      promo_entry_point = LevelUpPromoEntryPoint::kMagicStack;
+      break;
+    case LevelUpEntryPoint::kSnackbar:
+      promo_entry_point = LevelUpPromoEntryPoint::kSnackbar;
+      break;
+  }
+  base::UmaHistogramEnumeration(kLevelUpPromoEntryPointHistogram,
+                                promo_entry_point);
+}
+
+void RecordLevelUpPromoAction(LevelUpEntryPoint entry_point,
+                              PromoStyleSheetAction action) {
+  base::UmaHistogramEnumeration(kLevelUpPromoActionHistogram, action);
+  const char* variant_histogram = nullptr;
+  switch (entry_point) {
+    case LevelUpEntryPoint::kPromo:
+      variant_histogram = kLevelUpPromoActionPromoHistogram;
+      break;
+    case LevelUpEntryPoint::kOverflowMenu:
+      variant_histogram = kLevelUpPromoActionOverflowMenuHistogram;
+      break;
+    case LevelUpEntryPoint::kMagicStack:
+      variant_histogram = kLevelUpPromoActionMagicStackHistogram;
+      break;
+    case LevelUpEntryPoint::kSnackbar:
+      variant_histogram = kLevelUpPromoActionSnackbarHistogram;
+      break;
+  }
+  base::UmaHistogramEnumeration(variant_histogram, action);
 }

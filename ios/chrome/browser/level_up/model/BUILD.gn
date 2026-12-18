@@ -23,6 +23,8 @@ source_set("metrics") {
   deps = [
     ":task_info",
     "//base",
+    "//ios/chrome/browser/level_up/public",
+    "//ios/chrome/common/ui/promo_style:constants",
   ]
 }
 
@@ -49,6 +51,7 @@ source_set("model") {
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/level_up/model/tasks",
+    "//ios/chrome/browser/level_up/public",
     "//ios/chrome/browser/ntp/model:util",
     "//ios/chrome/browser/passwords/model:password_check_manager",
     "//ios/chrome/browser/sessions/model:restoration_observer",
@@ -71,12 +74,14 @@ source_set("model") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "level_up_promo_display_handler_unittest.mm",
     "level_up_scene_agent_unittest.mm",
     "level_up_service_unittest.mm",
   ]
   deps = [
     ":metrics",
     ":model",
+    ":promo",
     ":task_info",
     "//base",
     "//base/test:test_support",
@@ -89,6 +94,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/content_suggestions/tips/model",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/lens_overlay/model:metrics_recorder",
+    "//ios/chrome/browser/level_up/public",
     "//ios/chrome/browser/passwords/model",
     "//ios/chrome/browser/shared/coordinator/scene",
     "//ios/chrome/browser/shared/coordinator/scene/state",
@@ -124,6 +130,7 @@ source_set("promo") {
     "//components/feature_engagement/public:feature_constants",
     "//components/prefs",
     "//ios/chrome/app/profile",
+    "//ios/chrome/browser/level_up/public",
     "//ios/chrome/browser/promos_manager/model",
     "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:factory",

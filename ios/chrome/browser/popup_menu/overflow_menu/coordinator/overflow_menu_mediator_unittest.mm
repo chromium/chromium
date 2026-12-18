@@ -61,6 +61,7 @@
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
+#import "ios/chrome/browser/level_up/public/level_up_entry_point.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
@@ -89,6 +90,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
+#import "ios/chrome/browser/shared/public/commands/level_up_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -1329,6 +1331,35 @@ TEST_F(OverflowMenuMediatorTest, HasSettingsLevelUpDestination) {
   CreateMediator(/*incognito=*/NO);
   mediator_.model = model_;
   EXPECT_NE(GetDestination(kToolsMenuSettingsId), nil);
+}
+
+// Tests that tapping the Level Up destination dismisses the menu and opens
+// Level Up with `LevelUpEntryPoint::kOverflowMenu`.
+TEST_F(OverflowMenuMediatorTest, TestOpenLevelUpUsesOverflowMenuEntryPoint) {
+  base::test::ScopedFeatureList scoped_feature_list(kIOSLevelUp);
+  CreateMediator(/*incognito=*/NO);
+
+  id<PopupMenuCommands> mock_popup_menu_handler =
+      OCMStrictProtocolMock(@protocol(PopupMenuCommands));
+  id<LevelUpCommands> mock_level_up_handler =
+      OCMStrictProtocolMock(@protocol(LevelUpCommands));
+  mediator_.popupMenuHandler = mock_popup_menu_handler;
+  mediator_.levelUpHandler = mock_level_up_handler;
+  mediator_.model = model_;
+
+  OverflowMenuDestination* level_up_destination =
+      GetDestination(kToolsMenuLevelUpId);
+  ASSERT_NE(nil, level_up_destination);
+
+  OCMExpect([mock_popup_menu_handler dismissPopupMenuAnimated:YES
+                                                   completion:nil]);
+  OCMExpect([mock_level_up_handler
+      showLevelUpFromEntryPoint:LevelUpEntryPoint::kOverflowMenu]);
+
+  level_up_destination.handler();
+
+  EXPECT_OCMOCK_VERIFY((id)mock_popup_menu_handler);
+  EXPECT_OCMOCK_VERIFY((id)mock_level_up_handler);
 }
 
 // Tests that there is an error badge on the Settings destination when there is

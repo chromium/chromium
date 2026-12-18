@@ -79,6 +79,7 @@
 #import "ios/chrome/browser/intelligence/enhanced_calendar/model/enhanced_calendar_configuration.h"
 #import "ios/chrome/browser/intelligence/page_action_menu/coordinator/page_action_menu_coordinator.h"
 #import "ios/chrome/browser/level_up/coordinator/level_up_coordinator.h"
+#import "ios/chrome/browser/level_up/public/level_up_entry_point.h"
 #import "ios/chrome/browser/mini_map/coordinator/mini_map_coordinator.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_focus_browser_agent.h"
 #import "ios/chrome/browser/page_info/coordinator/page_info_coordinator.h"
@@ -1949,11 +1950,12 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 #pragma mark - LevelUpCommands
 
-- (void)showLevelUp {
+- (void)showLevelUpFromEntryPoint:(LevelUpEntryPoint)entryPoint {
   [_levelUpCoordinator stop];
   _levelUpCoordinator =
       [[LevelUpCoordinator alloc] initWithBaseViewController:_baseViewController
-                                                     browser:_browser];
+                                                     browser:_browser
+                                                  entryPoint:entryPoint];
   [_levelUpCoordinator start];
 }
 

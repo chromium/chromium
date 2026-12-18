@@ -6,6 +6,7 @@
 
 #import "ios/chrome/browser/content_suggestions/level_up/ui/level_up_config.h"
 #import "ios/chrome/browser/content_suggestions/magic_stack/public/magic_stack_constants.h"
+#import "ios/chrome/browser/level_up/public/level_up_entry_point.h"
 #import "ios/chrome/browser/level_up/ui/level_up_progress_bar.h"
 #import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette.h"
 #import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_updating.h"
@@ -111,7 +112,8 @@ constexpr CGFloat kArrowIconPointSize = 16.0;
 // Handles tap gestures on the Level Up card.
 - (void)handleTap:(UITapGestureRecognizer*)sender {
   if (sender.state == UIGestureRecognizerStateEnded) {
-    [_config.commandHandler showLevelUp];
+    [_config.commandHandler
+        showLevelUpFromEntryPoint:LevelUpEntryPoint::kMagicStack];
   }
 }
 

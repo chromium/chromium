@@ -202,6 +202,7 @@ source_set("ui_bundled") {
     "//ios/chrome/browser/lens_overlay/model",
     "//ios/chrome/browser/lens_overlay/public:lens_overlay_availability",
     "//ios/chrome/browser/level_up/coordinator",
+    "//ios/chrome/browser/level_up/public",
     "//ios/chrome/browser/link_to_text/model",
     "//ios/chrome/browser/location_bar/ui_bundled",
     "//ios/chrome/browser/main/coordinator",

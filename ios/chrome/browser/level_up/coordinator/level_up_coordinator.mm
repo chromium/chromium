@@ -8,7 +8,6 @@
 #import <string>
 #import <utility>
 
-#import "base/metrics/histogram_functions.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
@@ -24,6 +23,7 @@
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/level_up/model/task_info.h"
+#import "ios/chrome/browser/level_up/public/level_up_entry_point.h"
 #import "ios/chrome/browser/level_up/ui/level_up_all_tasks_view_controller.h"
 #import "ios/chrome/browser/level_up/ui/level_up_promo_view_controller.h"
 #import "ios/chrome/browser/level_up/ui/level_up_view_controller.h"
@@ -99,6 +99,7 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
 @end
 
 @implementation LevelUpCoordinator {
+  LevelUpEntryPoint _entryPoint;
   TaskInfo::NavigationAction _pendingNavigationAction;
   ConfirmationAlertViewController* _optOutConfirmationViewController;
   raw_ptr<PrefService> _prefService;
@@ -107,6 +108,16 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
   PrefChangeRegistrar _prefChangeRegistrar;
   // Bridge to listen to PrefService changes.
   std::unique_ptr<PrefObserverBridge> _prefObserverBridge;
+}
+
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser
+                                entryPoint:(LevelUpEntryPoint)entryPoint {
+  self = [super initWithBaseViewController:viewController browser:browser];
+  if (self) {
+    _entryPoint = entryPoint;
+  }
+  return self;
 }
 
 - (void)start {
@@ -306,8 +317,8 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
     (UIPresentationController*)presentationController {
   // Logs the dismiss the promo sheet via swipe down.
   if ([self.viewController isKindOfClass:[LevelUpPromoViewController class]]) {
-    base::UmaHistogramEnumeration("IOS.LevelUpPromo.Action",
-                                  PromoStyleSheetAction::kDismissViaSwipe);
+    RecordLevelUpPromoAction(_entryPoint,
+                             PromoStyleSheetAction::kDismissViaSwipe);
   }
   [HandlerForProtocol(self.browser->GetCommandDispatcher(), LevelUpCommands)
       dismissLevelUp];
@@ -316,8 +327,8 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
 #pragma mark - PromoStyleViewControllerDelegate
 
 - (void)didTapPrimaryActionButton {
-  base::UmaHistogramEnumeration("IOS.LevelUpPromo.Action",
-                                PromoStyleSheetAction::kPrimaryButtonTapped);
+  RecordLevelUpPromoAction(_entryPoint,
+                           PromoStyleSheetAction::kPrimaryButtonTapped);
 
   // `kLevelUpOptIn` is account-scoped pref; signed-out users opt in via
   // `handleSignInResult:` instead.
@@ -334,8 +345,8 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
 }
 
 - (void)didTapDismissButton {
-  base::UmaHistogramEnumeration("IOS.LevelUpPromo.Action",
-                                PromoStyleSheetAction::kDismissButtonTapped);
+  RecordLevelUpPromoAction(_entryPoint,
+                           PromoStyleSheetAction::kDismissButtonTapped);
   id<LevelUpCommands> handler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), LevelUpCommands);
   [handler dismissLevelUp];
@@ -422,6 +433,7 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
 
 // Displays the Level Up Promo Screen.
 - (void)showLevelUpPromo {
+  RecordLevelUpPromoEntryPoint(_entryPoint);
   LevelUpPromoViewController* promoViewController =
       [[LevelUpPromoViewController alloc] init];
   promoViewController.delegate = self;
@@ -466,6 +478,8 @@ void RunPendingAction(TaskInfo::NavigationAction pending_action,
     RecordLevelUpOptInStateChanged(true);
     [self showLevelUp];
   } else {
+    // TODO(crbug.com/598335273): Dismiss via `LevelUpCommands` directly so
+    // failed or cancelled sign-in does not record `kDismissButtonTapped`.
     [self didTapDismissButton];
   }
 }

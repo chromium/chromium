@@ -2818,6 +2818,17 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="CLD3 (TFLite model run but is ignored) (deprecated)"/>
 </enum>
 
+<!-- LINT.IfChange(LevelUpPromoEntryPoint) -->
+
+<enum name="LevelUpPromoEntryPoint">
+  <int value="0" label="Promo"/>
+  <int value="1" label="OverflowMenu"/>
+  <int value="2" label="MagicStack"/>
+  <int value="3" label="Snackbar"/>
+</enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/level_up/model/level_up_metrics.h:LevelUpPromoEntryPoint) -->
+
 <!-- LINT.IfChange(LevelUpTaskType) -->
 
 <enum name="LevelUpTaskType">
