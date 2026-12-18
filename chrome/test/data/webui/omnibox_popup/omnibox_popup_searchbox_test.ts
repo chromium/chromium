@@ -190,6 +190,31 @@ suite('OmniboxPopupSearchboxTest', function() {
     await microtasksFinished();
   });
 
+  // Accepts the inline autocompletion by collapsing the selection to the end,
+  // like ArrowRight's or End's default action.
+  async function acceptInlineAutocompletion(
+      inputEl: HTMLInputElement|HTMLTextAreaElement) {
+    inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+    document.dispatchEvent(new Event('selectionchange'));
+    await microtasksFinished();
+  }
+
+  // Types `text` into the input (appending when `append` is true), which
+  // queries autocomplete for it.
+  async function typeIntoInput(text: string, {append = false} = {}) {
+    const inputEl = searchbox.getInputElement().inputElement;
+    inputEl.value = append ? inputEl.value + text : text;
+    inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+    inputEl.dispatchEvent(
+        new InputEvent('input', {bubbles: true, composed: true}));
+    await microtasksFinished();
+  }
+
+  function getLastQueriedText(): string {
+    const calls = testProxy.handler.getArgs('queryAutocomplete');
+    return calls[calls.length - 1][2];
+  }
+
   // Like the Views omnibox's.
   test('InputHasAccessibleNameAndPlaceholder', () => {
     const input = searchbox.$.input.inputElement;
@@ -301,8 +326,7 @@ suite('OmniboxPopupSearchboxTest', function() {
 
     // Verify autocomplete query was dispatched for the merged text.
     assertEquals(1, testProxy.handler.getCallCount('queryAutocomplete'));
-    const [, , queryText] = testProxy.handler.getArgs('queryAutocomplete')[0];
-    assertEquals('he', queryText);
+    assertEquals('he', getLastQueriedText());
   });
 
   test(
@@ -4914,8 +4938,7 @@ suite('OmniboxPopupSearchboxTest', function() {
      assertEquals(0, inputEl.selectionStart);
      assertEquals('google.com flowers'.length, inputEl.selectionEnd);
      assertEquals(1, testProxy.handler.getCallCount('queryAutocomplete'));
-     const [, , queryText] = testProxy.handler.getArgs('queryAutocomplete')[0];
-     assertEquals('google.com flowers', queryText);
+     assertEquals('google.com flowers', getLastQueriedText());
    });
 
    test(
@@ -5907,9 +5930,7 @@ suite('OmniboxPopupSearchboxTest', function() {
    assertEquals('123 title', inputEl.value);
 
    // Collapse the selection to the end, like ArrowRight's default action.
-   inputEl.setSelectionRange(9, 9);
-   document.dispatchEvent(new Event('selectionchange'));
-   await microtasksFinished();
+   await acceptInlineAutocompletion(inputEl);
    assertEquals('123 title', inputEl.value);
    const lastInput = searchbox.getInputElement().lastInput();
    assertEquals('123 title', lastInput.text);
@@ -6066,6 +6087,178 @@ suite('OmniboxPopupSearchboxTest', function() {
        assertTrue(!!additionalText);
        assertEquals(' - ' + kAdditionalTextUrl, additionalText.textContent);
      });
+
+ // Types `typed` and shows results whose default match inline autocompletes
+ // `inlineAutocompletion`, e.g. the rest of a page title, and goes to
+ // `destinationUrl`, and fills `fillIntoEdit`, or `destinationUrl` by default.
+ async function showJavascriptResults({
+   typed = 'jav',
+   inlineAutocompletion = '',
+   destinationUrl = 'https://example.com/',
+   fillIntoEdit = '',
+ } = {}): Promise<HTMLInputElement|HTMLTextAreaElement> {
+   // Edits only query autocomplete after the initial input state.
+   callbackRouter.setInputState(
+       createDefaultOmniboxInputState({text: '', isFocused: true}));
+   await microtasksFinished();
+   searchbox.$.input.focus();
+   await typeIntoInput(typed);
+   testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+     queryId: searchbox.activeQueryId,
+     input: typed,
+     matches: [createSearchMatch({
+       allowedToBeDefaultMatch: true,
+       isSearchType: false,
+       destinationUrl,
+       fillIntoEdit: fillIntoEdit || destinationUrl,
+       inlineAutocompletion,
+     })],
+   }));
+   await microtasksFinished();
+   assertTrue(searchbox.dropdownIsVisible);
+   testProxy.handler.reset();
+   return searchbox.getInputElement().inputElement;
+ }
+
+ // Accepting an inline autocompletion, e.g. of a page title, that adds a
+ // "javascript:" scheme doesn't change it, but editing it strips the scheme,
+ // so that it doesn't run as a URL in the current page.
+ test('EditingAcceptedJavascriptInlineAutocompletionStripsScheme', async () => {
+   const inputEl =
+       await showJavascriptResults({inlineAutocompletion: 'ascript:alert(1)'});
+   assertEquals('javascript:alert(1)', inputEl.value);
+
+   await acceptInlineAutocompletion(inputEl);
+   assertEquals('javascript:alert(1)', inputEl.value);
+   assertEquals(0, testProxy.handler.getCallCount('queryAutocomplete'));
+
+   await typeIntoInput(';', {append: true});
+   assertEquals('alert(1);', inputEl.value);
+   assertEquals('alert(1);'.length, inputEl.selectionStart);
+   assertEquals('alert(1);', getLastQueriedText());
+ });
+
+ // Stripping keeps the caret where the user edits, e.g. in the middle of the
+ // text.
+ test(
+     'EditingMiddleOfAcceptedJavascriptInlineAutocompletionKeepsCaret',
+     async () => {
+       const inputEl = await showJavascriptResults(
+           {inlineAutocompletion: 'ascript:alert(1)'});
+       await acceptInlineAutocompletion(inputEl);
+
+       // Type '2' between '(' and '1'.
+       inputEl.value = 'javascript:alert(21)';
+       inputEl.setSelectionRange(18, 18);
+       inputEl.dispatchEvent(
+           new InputEvent('input', {bubbles: true, composed: true}));
+       await microtasksFinished();
+       assertEquals('alert(21)', inputEl.value);
+       assertEquals('alert(2'.length, inputEl.selectionStart);
+       assertEquals('alert(2'.length, inputEl.selectionEnd);
+     });
+
+ // Stripping keeps the edit history consistent: later edits apply where the
+ // user makes them, and undo goes back to the text before accepting the inline
+ // autocompletion rather than to the "javascript:" text.
+ test('StrippingJavascriptSchemeKeepsEditHistory', async () => {
+   const inputEl =
+       await showJavascriptResults({inlineAutocompletion: 'ascript:alert(1)'});
+   await acceptInlineAutocompletion(inputEl);
+
+   await typeIntoInput(';', {append: true});
+   assertEquals('alert(1);', inputEl.value);
+   await typeIntoInput('2', {append: true});
+   assertEquals('alert(1);2', inputEl.value);
+
+   async function undo() {
+     inputEl.dispatchEvent(new InputEvent('beforeinput', {
+       inputType: 'historyUndo',
+       bubbles: true,
+       composed: true,
+       cancelable: true,
+     }));
+     await microtasksFinished();
+   }
+   await undo();
+   assertEquals('alert(1);', inputEl.value);
+   await undo();
+   assertEquals('jav', inputEl.value);
+ });
+
+ // ...but stripped if only the match's text is "javascript:", not its URL,
+ // e.g. a search query's.
+ test(
+     'EditingAcceptedJavascriptQueryInlineAutocompletionStripsScheme',
+     async () => {
+       const inputEl = await showJavascriptResults({
+         inlineAutocompletion: 'ascript:alert(1)',
+         destinationUrl: 'https://example.com/search?q=javascript',
+         fillIntoEdit: 'javascript:alert(1)',
+       });
+       await acceptInlineAutocompletion(inputEl);
+       await typeIntoInput(';', {append: true});
+       assertEquals('alert(1);', inputEl.value);
+     });
+
+ // Deleting when stripping still counts as deleting, so the deleted text isn't
+ // inline autocompleted right back.
+ test(
+     'DeletingAcceptedJavascriptInlineAutocompletionPreventsInlining',
+     async () => {
+       const inputEl = await showJavascriptResults(
+           {inlineAutocompletion: 'ascript:example.com'});
+       await acceptInlineAutocompletion(inputEl);
+
+       // Backspace the last character.
+       inputEl.value = 'javascript:example.co';
+       inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+       inputEl.dispatchEvent(new InputEvent('input', {
+         bubbles: true,
+         composed: true,
+         inputType: 'deleteContentBackward',
+       }));
+       await microtasksFinished();
+       assertEquals('example.co', inputEl.value);
+       const calls = testProxy.handler.getArgs('queryAutocomplete');
+       const [, , queryText, preventInlineAutocomplete] =
+           calls[calls.length - 1];
+       assertEquals('example.co', queryText);
+       assertTrue(preventInlineAutocomplete);
+     });
+
+ // A "javascript:" scheme is kept if the text is the match's own javascript:
+ // URL, e.g. a bookmarklet's.
+ test('EditingAcceptedBookmarkletInlineAutocompletionKeepsScheme', async () => {
+   const inputEl = await showJavascriptResults({
+     inlineAutocompletion: 'ascript:alert(1)',
+     destinationUrl: 'javascript:alert(1)',
+   });
+   await acceptInlineAutocompletion(inputEl);
+   await typeIntoInput(';', {append: true});
+   assertEquals('javascript:alert(1);', inputEl.value);
+   assertEquals('javascript:alert(1);', getLastQueriedText());
+ });
+
+ // A "javascript:" scheme the user typed is kept.
+ test(
+     'EditingAcceptedInlineAutocompletionKeepsTypedJavascriptScheme',
+     async () => {
+       const inputEl = await showJavascriptResults(
+           {typed: 'javascript: xyz', inlineAutocompletion: ' abc'});
+       await acceptInlineAutocompletion(inputEl);
+       await typeIntoInput(';', {append: true});
+       assertEquals('javascript: xyz abc;', inputEl.value);
+       assertEquals('javascript: xyz abc;', getLastQueriedText());
+     });
+
+ // Typing a "javascript:" URL keeps it.
+ test('TypingJavascriptUrlKeepsScheme', async () => {
+   const inputEl = await showJavascriptResults({typed: 'javascript'});
+   await typeIntoInput(':', {append: true});
+   assertEquals('javascript:', inputEl.value);
+   assertEquals('javascript:', getLastQueriedText());
+ });
 
  suite('ContextEntrypoint', () => {
    test('CurrentTabChipShown', async () => {
@@ -6964,16 +7157,6 @@ suite('OmniboxPopupSearchboxTest', function() {
        createDefaultOmniboxInputState({text: '', isFocused: true}));
    await microtasksFinished();
    testProxy.page.setAimButtonVisible(aimButtonVisible);
-   await microtasksFinished();
- }
-
- // Types `text` into the input, which queries autocomplete for it.
- async function typeIntoInput(text: string) {
-   const inputEl = searchbox.getInputElement().inputElement;
-   inputEl.value = text;
-   inputEl.setSelectionRange(text.length, text.length);
-   inputEl.dispatchEvent(
-       new InputEvent('input', {bubbles: true, composed: true}));
    await microtasksFinished();
  }
 

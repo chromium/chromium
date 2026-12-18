@@ -401,6 +401,11 @@ export class SearchboxInputElement extends SearchboxInputElementBase {
     return this.lastInput_;
   }
 
+  /** Returns whether the last input update deleted text. */
+  isDeletingInput(): boolean {
+    return this.isDeletingInput_;
+  }
+
   /** Returns the additional text (see `InputUpdate.additionalText`). */
   additionalText(): string {
     return this.additionalText_;

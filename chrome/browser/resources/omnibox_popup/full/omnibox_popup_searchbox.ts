@@ -2729,6 +2729,38 @@ export class OmniboxPopupSearchboxElement extends
 
   protected onSearchboxInputTextUpdated_(
       e: CustomEvent<{value: string, isComposing: boolean, event?: Event}>) {
+    let javascriptStripped = false;
+    if (!e.detail.isComposing && this.shouldStripJavascriptScheme_()) {
+      const stripped = stripJavascriptSchemas(e.detail.value);
+      // Check `stripJavascriptSchemas()` actually did something; it may not
+      // have if e.g. the user clobbered the 'javascript:' prefix itself.
+      if (stripped !== e.detail.value) {
+        // Adjust cursor. Necessary if e.g. the cursor moved to somewhere other
+        // than the end of the input before making the 1st edit after accepting
+        // inline autocompletion.
+        const input = this.getInputElement().inputElement;
+        const removed = e.detail.value.length - stripped.length;
+        const start = Math.max(0, (input.selectionStart ?? 0) - removed);
+        const end = Math.max(0, (input.selectionEnd ?? 0) - removed);
+
+        this.getInputElement().setInput({
+          text: stripped,
+          inline: '',
+          isDeletingInput: this.getInputElement().isDeletingInput(),
+        });
+        this.getInputElement().setSelectionRange(start, end);
+        e.detail.value = stripped;
+
+        // Record the edit and the strip together, so undo goes back to the text
+        // before accepting. `updateTextfieldModel_()` can't record it; it
+        // infers the edit from the old and new text lengths.
+        this.textfieldModel_.replaceAllText(stripped, end);
+        this.lastInputSelection_ = this.textfieldModel_.selection;
+        this.updateEditHistoryState_();
+        javascriptStripped = true;
+      }
+    }
+
     const wasUserInputInProgress = this.userInputInProgress_;
     this.selectAllOnMouseRelease_ = false;
     this.queryZpsOnMouseRelease_ = false;
@@ -2737,7 +2769,7 @@ export class OmniboxPopupSearchboxElement extends
     this.hasDirectUserDomInput_ = true;
 
     // The end of a composition is recorded by `recordComposition_()`.
-    if (!(e.detail.event instanceof CompositionEvent)) {
+    if (!(e.detail.event instanceof CompositionEvent) && !javascriptStripped) {
       this.updateTextfieldModel_(e.detail.value, e.detail.isComposing);
     }
     this.lastInputText_ = e.detail.value;
@@ -2903,6 +2935,37 @@ export class OmniboxPopupSearchboxElement extends
    */
   private get hasSelection_(): boolean {
     return !selectionsEqual(this.selection, kDefaultSelection);
+  }
+
+  /**
+   * Returns whether to strip a "javascript:" scheme from the input text when
+   * it's edited. Sometimes, the omnibox auto-populates 'javascript:'. Executing
+   * javascript code unintentionally is unsafe, so catch these cases.
+   */
+  private shouldStripJavascriptScheme_(): boolean {
+    // E.g., if the user typed 'jav'; then right arrowed to accept inline
+    // autocompletion "javascript:alert('hi')"; then typed ';'.
+    // - `typed` will hold 'jav'; that's what the user typed before accepting
+    //   inline autocompletion.
+    // - `prev` will hold "javascript:alert('hi')"; that's what the previous
+    //   input text was.
+    const typed = this.lastQueriedInput;
+    const prev = this.lastInputText_;
+
+    // Return false if there was no auto-populated 'javascript:'.
+    const hasJavascriptScheme = (text: string) =>
+        stripJavascriptSchemas(text) !== text;
+    if (typed === null || !hasJavascriptScheme(prev) ||
+        hasJavascriptScheme(typed)) {
+      return false;
+    }
+
+    // Check if the auto-populated 'javascript:' is allowed; i.e. if it's from
+    // the actual URL, not from a search query or page title.
+    const match = this.selectedMatch;
+    return !(
+        match && prev === match.fillIntoEdit &&
+        match.destinationUrl.startsWith('javascript:'));
   }
 
   override async handleKeyNavigation(e: KeyboardEvent) {
