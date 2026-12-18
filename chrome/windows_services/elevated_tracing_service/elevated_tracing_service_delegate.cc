@@ -20,6 +20,7 @@
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/thread_annotations.h"
+#include "base/time/time.h"
 #include "chrome/common/win/eventlog_messages.h"
 #include "chrome/install_static/install_util.h"
 #include "chrome/windows_services/elevated_tracing_service/session_registry.h"
@@ -194,7 +195,10 @@ HRESULT Delegate::Run(
       FAILED(hr)) {
     return hr;
   }
-  session_registry_->WaitForShutdown();
+  // Maximum time the service waits after registering its class objects for a
+  // client to activate a session via AcceptInvitation() before shutting down.
+  constexpr base::TimeDelta kActivationTimeout = base::Seconds(30);
+  session_registry_->WaitForShutdown(kActivationTimeout);
   return S_OK;
 }
 

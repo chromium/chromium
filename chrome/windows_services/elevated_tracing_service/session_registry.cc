@@ -6,15 +6,38 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/synchronization/lock.h"
+#include "base/time/time.h"
 
 namespace elevated_tracing_service {
+
+namespace {
+
+DWORD ToWin32Timeout(base::TimeDelta timeout) {
+  CHECK(!timeout.is_negative());
+  if (timeout.is_max()) {
+    return INFINITE;
+  }
+  if (timeout.is_zero()) {
+    return 0;
+  }
+  // Clamp finite positive durations below INFINITE (0xFFFFFFFF) so a large
+  // finite timeout never turns into an infinite wait.
+  return std::min<DWORD>(
+      base::saturated_cast<DWORD>(timeout.InMillisecondsRoundedUp()),
+      INFINITE - 1);
+}
+
+}  // namespace
 
 // SessionRegistry::ScopedSession ----------------------------------------------
 
@@ -36,6 +59,7 @@ base::expected<std::unique_ptr<SessionRegistry::ScopedSession>,
                SessionRegistry::RegisterError>
 SessionRegistry::RegisterActiveSession(base::Process client_process) {
   CHECK(client_process.IsValid());
+  CHECK(!client_process.is_current());
   {
     base::AutoLock lock(lock_);
     switch (state_) {
@@ -68,25 +92,42 @@ void SessionRegistry::RequestShutdown() {
   shutdown_event_.Signal();
 }
 
-void SessionRegistry::WaitForShutdown() {
+void SessionRegistry::WaitForShutdown(base::TimeDelta activation_timeout) {
   CHECK(!wait_started_.test_and_set());
   // Wait for the shutdown event or the session registration event (in that
   // order) during service startup so that if both are already signaled,
-  // shutdown wins immediately.
+  // shutdown wins immediately. Give up after `activation_timeout` if no client
+  // activates a session.
   std::array<HANDLE, 2> startup_handles = {shutdown_event_.handle(),
                                            session_registered_event_.handle()};
   DWORD result = ::WaitForMultipleObjects(
       static_cast<DWORD>(startup_handles.size()), startup_handles.data(),
-      /*bWaitAll=*/FALSE, /*dwMilliseconds=*/INFINITE);
+      /*bWaitAll=*/FALSE, ToWin32Timeout(activation_timeout));
   PCHECK(result != WAIT_FAILED);
-  if (result == WAIT_OBJECT_0 + 1) {
+  if (result == WAIT_OBJECT_0 + 1 ||
+      result == static_cast<DWORD>(WAIT_TIMEOUT)) {
     // Take ownership of `client_process_` on the stack so the handle remains
     // valid throughout the wait below even if `RequestShutdown()` runs
-    // concurrently.
+    // concurrently. Checking `state_` under `lock_` makes the
+    // timeout/registration boundary atomic: if `RegisterActiveSession()` won
+    // the lock before the timeout took effect, honor the active session;
+    // otherwise transition `kIdle` -> `kStopping` so any subsequent
+    // `RegisterActiveSession()` fails with `kStopping`.
     base::Process client_process;
     {
       base::AutoLock lock(lock_);
-      client_process = std::move(client_process_);
+      switch (state_) {
+        case State::kIdle:
+          CHECK_EQ(result, static_cast<DWORD>(WAIT_TIMEOUT));
+          state_ = State::kStopping;
+          shutdown_event_.Signal();
+          break;
+        case State::kActive:
+          client_process = std::move(client_process_);
+          break;
+        case State::kStopping:
+          break;
+      }
     }
     if (client_process.IsValid()) {
       // Wait for the shutdown event or client process termination once a

@@ -14,6 +14,7 @@
 #include "base/synchronization/lock.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/thread_annotations.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 
 namespace elevated_tracing_service {
@@ -45,10 +46,11 @@ class SessionRegistry : public base::RefCountedThreadSafe<SessionRegistry> {
   SessionRegistry(const SessionRegistry&) = delete;
   SessionRegistry& operator=(const SessionRegistry&) = delete;
 
-  // Registers `client_process` (which must be valid and have SYNCHRONIZE
-  // rights) as the single active session. Returns a scoper to be destroyed
-  // along with the session, or an error if a session is already active or
-  // shutdown has begun. May be called on any thread.
+  // Registers `client_process` (which must hold a valid, non-pseudo handle
+  // with SYNCHRONIZE rights; i.e., not `base::Process::Current()`) as the
+  // single active session. Returns a scoper to be destroyed along with the
+  // session, or an error if a session is already active or shutdown has begun.
+  // May be called on any thread.
   base::expected<std::unique_ptr<ScopedSession>, RegisterError>
   RegisterActiveSession(base::Process client_process);
 
@@ -62,10 +64,11 @@ class SessionRegistry : public base::RefCountedThreadSafe<SessionRegistry> {
   void RequestShutdown();
 
   // Blocks until `RequestShutdown()` is called, the active `ScopedSession` is
-  // destroyed, or the active session's client process terminates. Transitions
+  // destroyed, the active session's client process terminates, or
+  // `activation_timeout` elapses before any session is registered. Transitions
   // the registry to the stopping state before returning. Must be called at most
   // once.
-  void WaitForShutdown();
+  void WaitForShutdown(base::TimeDelta activation_timeout);
 
  private:
   enum class State {

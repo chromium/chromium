@@ -51,11 +51,12 @@ instance over the lifetime of a service process (refusing additional activations
 with `kErrorSessionInProgress`, even before `AcceptInvitation()` is called), and
 at most one session may be activated on it; once shutdown begins, further class
 activations and invitations return `CO_E_SERVER_STOPPING`. The service
-terminates when the active session is destroyed (on account of its client
-releasing all references), the last COM reference to the process is released,
-the client process terminates, or the service receives `SERVICE_CONTROL_STOP`.
-Chrome is expected to hold a reference to the session instance for as long as
-ETW trace events are desired.
+terminates when no session is activated within 30 seconds of class registration,
+the active session is destroyed (on account of its client releasing all
+references), the last COM reference to the process is released, the client
+process terminates, or the service receives `SERVICE_CONTROL_STOP`. Chrome is
+expected to hold a reference to the session instance for as long as ETW trace
+events are desired.
 
 ## Session activation
 
