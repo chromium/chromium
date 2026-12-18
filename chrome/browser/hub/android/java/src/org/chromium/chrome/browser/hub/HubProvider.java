@@ -77,6 +77,15 @@ public class HubProvider {
         mPaneListBuilder = new PaneListBuilder(orderController);
         mTabModelSelectorSupplier = tabModelSelectorSupplier;
         mHubShowPaneHelper = new HubShowPaneHelper(defaultPaneId);
+        mOnPaneFocused =
+                pane -> {
+                    boolean isIncognito = pane.getPaneId() == PaneId.INCOGNITO_TAB_SWITCHER;
+                    TabModelSelector selector = tabModelSelectorSupplier.get();
+                    if (selector.isIncognitoSelected() == isIncognito) return;
+
+                    selector.commitAllTabClosures();
+                    selector.selectModel(isIncognito);
+                };
         mHubManagerSupplier =
                 LazyOneshotSupplier.fromSupplier(
                         () -> {
@@ -92,33 +101,29 @@ public class HubProvider {
                             BottomSheetController bottomSheetController =
                                     bottomSheetControllerSupplier.get();
                             assert bottomSheetController != null;
-                            return HubManagerFactory.createHubManager(
-                                    activity,
-                                    profileProviderSupplier,
-                                    mPaneListBuilder,
-                                    backPressManager,
-                                    menuOrKeyboardActionController,
-                                    snackbarManager,
-                                    bottomSheetController,
-                                    bottomBarHostManager,
-                                    tabSupplier,
-                                    menuButtonCoordinator,
-                                    mHubShowPaneHelper,
-                                    edgeToEdgeSupplier,
-                                    searchActivityClient,
-                                    xrSpaceModeObservableSupplier,
-                                    defaultPaneId);
+                            HubManager hubManager =
+                                    HubManagerFactory.createHubManager(
+                                            activity,
+                                            profileProviderSupplier,
+                                            mPaneListBuilder,
+                                            backPressManager,
+                                            menuOrKeyboardActionController,
+                                            snackbarManager,
+                                            bottomSheetController,
+                                            bottomBarHostManager,
+                                            tabSupplier,
+                                            menuButtonCoordinator,
+                                            mHubShowPaneHelper,
+                                            edgeToEdgeSupplier,
+                                            searchActivityClient,
+                                            xrSpaceModeObservableSupplier,
+                                            defaultPaneId);
+                            hubManager
+                                    .getPaneManager()
+                                    .getFocusedPaneSupplier()
+                                    .addSyncObserver(mOnPaneFocused);
+                            return hubManager;
                         });
-
-        mOnPaneFocused =
-                pane -> {
-                    boolean isIncognito = pane.getPaneId() == PaneId.INCOGNITO_TAB_SWITCHER;
-                    TabModelSelector selector = tabModelSelectorSupplier.get();
-                    if (selector.isIncognitoSelected() == isIncognito) return;
-
-                    selector.commitAllTabClosures();
-                    selector.selectModel(isIncognito);
-                };
         assumeNonNull(mCallbackController);
         mHubManagerSupplier.onAvailable(
                 mCallbackController.makeCancelable(this::onHubManagerAvailable));
@@ -167,7 +172,6 @@ public class HubProvider {
 
     private void onHubManagerAvailable(HubManager hubManager) {
         var focusedPaneSupplier = hubManager.getPaneManager().getFocusedPaneSupplier();
-        focusedPaneSupplier.addSyncObserverAndPostIfNonNull(mOnPaneFocused);
         mHubTabSwitcherMetricsRecorder =
                 new HubTabSwitcherMetricsRecorder(
                         mTabModelSelectorSupplier.get(),

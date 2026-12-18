@@ -189,6 +189,26 @@ public class HubProviderUnitTest {
     }
 
     @Test
+    public void testFocusPaneImmediatelyAfterGetSyncsModel() {
+        PaneListBuilder builder = mHubProvider.getPaneListBuilder();
+        builder.registerPane(
+                PaneId.TAB_SWITCHER, LazyOneshotSupplier.fromValue(mMockTabSwitcherPane));
+        builder.registerPane(
+                PaneId.INCOGNITO_TAB_SWITCHER,
+                LazyOneshotSupplier.fromValue(mMockIncognitoTabSwitcherPane));
+
+        HubManager hubManager = mHubProvider.getHubManagerSupplier().get();
+        assertNotNull(hubManager);
+        when(mTabModelSelector.isIncognitoSelected()).thenReturn(false);
+
+        hubManager.getPaneManager().focusPane(PaneId.INCOGNITO_TAB_SWITCHER);
+
+        verify(mTabModelSelector).commitAllTabClosures();
+        verify(mTabModelSelector).selectModel(true);
+        mHubProvider.destroy();
+    }
+
+    @Test
     public void testHubProviderDestroyBeforeOnAvailable() {
         PaneListBuilder builder = mHubProvider.getPaneListBuilder();
 
