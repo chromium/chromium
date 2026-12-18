@@ -132,6 +132,18 @@
   color: transparent;
 }
 
+/* Blink paints the default IME composition underline in the input's text color
+ * (-webkit-text-fill-color), so the transparent text hides it. While
+ * composing, the input paints its own text, in the color of the #mirror's
+ * undimmed text, instead of the #mirror. */
+:host([url-emphasis-enabled][composing]) :is(input, textarea) {
+  color: var(--color-omnibox-text);
+}
+
+:host([url-emphasis-enabled][composing]) #mirror {
+  visibility: hidden;
+}
+
 /* Explicitly set selection colors so that selected text does not inherit the
  * input's transparent text color. Embedders may override these via
  * ::part(searchbox-input)::selection. */
