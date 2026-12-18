@@ -30,6 +30,109 @@ if [ ! -d "$SNAP_USER_COMMON/$CONFIG_DIR_NAME" ]; then
   fi
 fi
 
+# Returns the highest Chrome version recorded across Last Version and every
+# profile's Preferences file in the host user data directory.
+get_host_profile_version() {
+  local host_config="$1" versions=() ver pref
+  if [ -r "$host_config/Last Version" ]; then
+    ver=$(tr -d '[:space:]' < "$host_config/Last Version")
+    [[ "$ver" =~ ^[0-9]+(\.[0-9]+)*$ ]] && versions+=("$ver")
+  fi
+  for pref in "$host_config"/*/Preferences; do
+    [ -r "$pref" ] || continue
+    while IFS= read -r ver; do
+      [[ "$ver" =~ ^[0-9]+(\.[0-9]+)*$ ]] && versions+=("$ver")
+    done < <(
+      LC_ALL=C grep -aoE \
+        '"last_chrome_version"[[:space:]]*:[[:space:]]*"[0-9]+(\.[0-9]+)*"' \
+        "$pref" 2>/dev/null | sed -n 's/.*"\([0-9][0-9.]*\)"$/\1/p'
+    )
+  done
+  if [ "${#versions[@]}" -gt 0 ]; then
+    printf '%s\n' "${versions[@]}" | sort -V | tail -n 1
+  fi
+}
+
+# Returns success unless SingletonLock is absent or provably stale: a
+# "<hostname>-<pid>" symlink for this host whose process no longer exists.
+# /proc/<pid> is readable under strict confinement, so a live host browser is
+# detected without signaling it (which AppArmor would deny and log). kill -0 is
+# only reached when /proc/<pid> is absent; any error except ESRCH counts as
+# locked.
+is_host_profile_locked() {
+  [ -L "$1/SingletonLock" ] || [ -e "$1/SingletonLock" ] || return 1
+  local lock pid err
+  lock=$(readlink "$1/SingletonLock") || return 0
+  [[ "$lock" == *-* ]] || return 0
+  [ "${lock%-*}" = "$(uname -n)" ] || return 0
+  pid=${lock##*-}
+  [[ "$pid" =~ ^[1-9][0-9]*$ ]] || return 0
+  [ -d "/proc/$pid" ] && return 0
+  err=$(LC_ALL=C; kill -0 "$pid" 2>&1) && return 0
+  [[ "$err" != *"No such process"* ]]
+}
+
+import_host_profile() {
+  [ -n "${SNAP_REAL_HOME:-}" ] && [ -n "${SNAP_VERSION:-}" ] || return 0
+  local host_config="$SNAP_REAL_HOME/.config/$CONFIG_DIR_NAME"
+  # A symlinked profile may point outside the paths that the plug grants
+  # access to, so it isn't imported. This is checked before `[ -d ]`, which
+  # follows the link.
+  if [ -L "$host_config" ]; then
+    printf 'Not importing existing profile from %s: it is a symlink\n' \
+      "$host_config" >&2
+    return 0
+  fi
+  [ -d "$host_config" ] || return 0
+
+  local version old
+  version=$(get_host_profile_version "$host_config")
+  [ -n "$version" ] || return 0
+  old=$(printf '%s\n%s\n' "$version" "$SNAP_VERSION" | sort -V | head -n 1)
+  if [ "$old" != "$version" ]; then
+    printf 'Not importing existing profile from %s (version %s > %s)\n' \
+      "$host_config" "$version" "$SNAP_VERSION" >&2
+    return 0
+  fi
+  if is_host_profile_locked "$host_config"; then
+    printf 'Not importing existing profile from %s (version %s): %s\n' \
+      "$host_config" "$version" "it is in use by another browser instance" >&2
+    printf 'To import it later, quit both browsers, remove %s and relaunch\n' \
+      "$SNAP_USER_COMMON/$CONFIG_DIR_NAME" >&2
+    return 0
+  fi
+
+  local size avail_blocks block_size avail_size ts1 ts2 elapsed
+  size=$(du -sb "$host_config" | cut -f 1)
+  avail_blocks=$(stat -f -c %a "$SNAP_USER_COMMON")
+  block_size=$(stat -f -c %s "$SNAP_USER_COMMON")
+  avail_size=$((avail_blocks * block_size))
+  if [ "$avail_size" -le "$size" ]; then
+    printf 'Not importing existing profile from %s (version %s): %s\n' \
+      "$host_config" "$version" "not enough space in $SNAP_USER_COMMON" >&2
+    printf 'Required: %s bytes, available: %s bytes\n' \
+      "$size" "$avail_size" >&2
+    return 0
+  fi
+
+  printf 'Importing existing profile from %s (version %s)\n' \
+    "$host_config" "$version" >&2
+  ts1=$(date +%s.%3N)
+  cp -R "$host_config" "$SNAP_USER_COMMON/"
+  rm -f "$SNAP_USER_COMMON/$CONFIG_DIR_NAME/SingletonLock" \
+    "$SNAP_USER_COMMON/$CONFIG_DIR_NAME/SingletonSocket" \
+    "$SNAP_USER_COMMON/$CONFIG_DIR_NAME/SingletonCookie"
+  ts2=$(date +%s.%3N)
+  elapsed=$(printf '%s %s' "$ts1" "$ts2" | awk '{printf "%.3f",$2-$1}')
+  printf 'Import done in %s s\n' "$elapsed" >&2
+  if ! snapctl is-connected password-manager-service; then
+    printf '%s\n' \
+      "Warning: password-manager-service is not connected. Encrypted data in" \
+      "the imported profile requires:" \
+      "  sudo snap connect $SNAP_INSTANCE_NAME:password-manager-service" >&2
+  fi
+}
+
 # When running the snap for the first time, try and locate an existing profile
 # in $HOME/.config (e.g. from a deb or rpm installation), and import it if it
 # was created by an older or equal version (the profile data format is not
@@ -37,37 +140,7 @@ fi
 # @@snap_config_plug personal-files plug to be connected.
 if [ ! -d "$SNAP_USER_COMMON/$CONFIG_DIR_NAME" ] &&
   snapctl is-connected @@snap_config_plug; then
-  HOST_CONFIG="$SNAP_REAL_HOME/.config/$CONFIG_DIR_NAME"
-  PREF_FILE="$HOST_CONFIG/Default/Preferences"
-  if [ -d "$HOST_CONFIG" ] && [ -r "$PREF_FILE" ]; then
-    VERSION=$(sed -n -e 's/.*"last_chrome_version":"\([0-9.]\+\)".*/\1/p' \
-      "$PREF_FILE")
-    if [ -n "$VERSION" ]; then
-      OLD=$(printf '%s\n%s\n' "$VERSION" "$SNAP_VERSION" | sort -V | head -1)
-      if [ "$OLD" = "$VERSION" ]; then
-        SIZE=$(du -sb "$HOST_CONFIG" | cut -f 1)
-        AVAILABLE_BLOCKS=$(stat -f -c %a "$SNAP_USER_COMMON")
-        BLOCK_SIZE=$(stat -f -c %s "$SNAP_USER_COMMON")
-        AVAILABLE_SIZE=$((AVAILABLE_BLOCKS * BLOCK_SIZE))
-        if [ "$AVAILABLE_SIZE" -gt "$SIZE" ]; then
-          printf 'Importing existing profile from %s (version %s)\n' \
-            "$HOST_CONFIG" "$VERSION"
-          TS1=$(date +%s.%3N)
-          cp -R "$HOST_CONFIG" "$SNAP_USER_COMMON/"
-          TS2=$(date +%s.%3N)
-          T=$(printf '%s %s' "$TS1" "$TS2" | awk '{printf "%.3f",$2-$1}')
-          printf 'Import done in %s s\n' "$T"
-        else
-          printf 'Not importing existing profile from %s (version %s) ' \
-            "$HOST_CONFIG" "$VERSION"
-          printf 'because there is not enough available space in %s ' \
-            "$SNAP_USER_COMMON"
-          printf '(required: %s bytes / available: %s bytes)\n' \
-            "$SIZE" "$AVAILABLE_SIZE"
-        fi
-      fi
-    fi
-  fi
+  import_host_profile
 fi
 
 # Specify that no encrypted password store (keyring) should be used when the

@@ -15,7 +15,7 @@ def CheckSnapBuildUnittests(input_api, output_api):
         input_api,
         output_api,
         input_api.PresubmitLocalPath(),
-        [r"^build_unittest\.py$"],
+        [r"^.+_unittest\.py$"],
         run_on_python2=False,
         skip_shebang_check=True,
     )
