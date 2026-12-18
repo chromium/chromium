@@ -129,6 +129,7 @@ public class FindTest {
                     if (visible) {
                         Criteria.checkThat(findToolbar, Matchers.notNullValue());
                         Criteria.checkThat(findToolbar.isShown(), Matchers.is(true));
+                        Criteria.checkThat(findToolbar.isLaidOut(), Matchers.is(true));
                     } else {
                         if (findToolbar == null) return;
                         Criteria.checkThat(findToolbar.isShown(), Matchers.is(false));
