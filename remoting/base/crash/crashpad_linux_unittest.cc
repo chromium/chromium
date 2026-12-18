@@ -373,7 +373,7 @@ TEST(CrashpadLinuxTest, EndToEndClientCrashAndUploadViaConfigOverride) {
       get_early_supervisor_exit_reason, 2 * TestTimeouts::action_timeout()));
 
   ASSERT_NO_FATAL_FAILURE(ExpectValidCrashpadUploadRequest(
-      upload_server.GetCapturedRequest(), "Chromoting_Linux"));
+      upload_server.GetCapturedRequest(), "Chromoting_Linux", "Linux"));
 
   const base::FilePath expected_db_path =
       xdg_runtime_dir.Append("crd_crashpad");

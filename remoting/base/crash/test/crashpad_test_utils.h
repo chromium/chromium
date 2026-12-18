@@ -66,9 +66,10 @@ class MockCrashpadUploadServer {
 
 // Asserts that `request` is a valid Crashpad minidump upload POST for
 // `expected_product` (and optional `expected_platform`), decompressing a
-// gzip-encoded payload if present. Set `expect_crashpad_user_agent_prefix` to
-// false on platforms whose HTTP transport uses a native User-Agent (e.g.
-// CFNetwork on macOS).
+// gzip-encoded payload if present. Verifies exact query `product` and parsed
+// `multipart/form-data` `prod`, optional `plat`, and `upload_file_minidump`
+// (`MDMP`) parts. Set `expect_crashpad_user_agent_prefix` to false on platforms
+// whose HTTP transport uses a native User-Agent (e.g. CFNetwork on macOS).
 void ExpectValidCrashpadUploadRequest(
     const net::test_server::HttpRequest& request,
     std::string_view expected_product,

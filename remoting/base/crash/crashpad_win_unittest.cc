@@ -47,6 +47,7 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
 #include "base/win/sid.h"
+#include "build/build_config.h"
 #include "remoting/base/branding.h"
 #include "remoting/base/crash/crash_reporting_crashpad.h"
 #include "remoting/base/crash/crashpad_database_manager.h"
@@ -704,8 +705,16 @@ TEST(CrashpadWinTest, EndToEndClientCrashAndUploadViaRegistryOverride) {
   ASSERT_NO_FATAL_FAILURE(upload_server.WaitForUpload(
       get_early_supervisor_exit_reason, 2 * TestTimeouts::action_timeout()));
 
+  // Matches CrashpadWin::Initialize(), which only sets "plat" on x86/x64
+  // (leaving it unset on other architectures such as ARM64).
+  std::optional<std::string_view> expected_platform;
+#if defined(ARCH_CPU_X86)
+  expected_platform = "Win32";
+#elif defined(ARCH_CPU_X86_64)
+  expected_platform = "Win64";
+#endif
   ASSERT_NO_FATAL_FAILURE(ExpectValidCrashpadUploadRequest(
-      upload_server.GetCapturedRequest(), "Chromoting"));
+      upload_server.GetCapturedRequest(), "Chromoting", expected_platform));
 
   // Compute the expected Crashpad database path inside temp_local_app_data and
   // wait briefly for remoting_crashpad_handler.exe to finish recording the

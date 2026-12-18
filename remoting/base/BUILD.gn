@@ -618,6 +618,7 @@ source_set("unit_tests") {
       "crash/crashpad_database_manager_unittest.cc",
       "crash/test/crashpad_test_utils.cc",
       "crash/test/crashpad_test_utils.h",
+      "crash/test/crashpad_test_utils_unittest.cc",
     ]
     deps += [
       "//remoting/base/crash",
