@@ -716,6 +716,20 @@ Node& TreeScope::Retarget(const Node& target) const {
   if (!target_scope.RootNode().IsShadowRoot())
     return const_cast<Node&>(target);
 
+  if (GetDocument() != target.GetDocument()) {
+    // When `target` is in another document, escape all enclosing shadow roots
+    // and return the outermost shadow host.
+    const TreeScope* outermost_shadow_scope = &target_scope;
+    while (const TreeScope* parent =
+               outermost_shadow_scope->ParentTreeScope()) {
+      if (!parent->RootNode().IsShadowRoot()) {
+        break;
+      }
+      outermost_shadow_scope = parent;
+    }
+    return To<ShadowRoot>(outermost_shadow_scope->RootNode()).host();
+  }
+
   HeapVector<Member<const TreeScope>> target_ancestor_scopes;
   HeapVector<Member<const TreeScope>> context_ancestor_scopes;
   for (const TreeScope* tree_scope = &target_scope; tree_scope;
