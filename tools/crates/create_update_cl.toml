@@ -21,3 +21,10 @@
 # bug = "https://crbug.com/..."
 
 [blocked_updates]
+
+# zip 9.x pulls in `nix`, which is currently `testonly` and has not had an
+# `unsafe` review for production use.
+[[blocked_updates.zip]]
+from = "v8"
+to = "v9"
+bug = "https://crbug.com/597535887"
