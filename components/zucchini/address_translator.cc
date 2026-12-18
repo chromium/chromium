@@ -102,7 +102,7 @@ AddressTranslator::Status AddressTranslator::Initialize(
     return std::tie(a.rva_begin, a.rva_size) <
            std::tie(b.rva_begin, b.rva_size);
   });
-  units.erase(std::unique(units.begin(), units.end()), units.end());
+  units.erase(std::ranges::unique(units).begin(), units.end());
 
   // Scan for RVA range overlaps, validate, and merge wherever possible.
   if (units.size() > 1) {

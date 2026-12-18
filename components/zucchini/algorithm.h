@@ -72,8 +72,7 @@ inline int IncrementForAlignCeil4(T pos) {
 template <class T>
 void SortAndUniquify(std::deque<T>* container) {
   std::ranges::sort(*container);
-  container->erase(std::unique(container->begin(), container->end()),
-                   container->end());
+  container->erase(std::ranges::unique(*container).begin(), container->end());
   container->shrink_to_fit();
 }
 

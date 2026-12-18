@@ -78,7 +78,7 @@ status::Code ReadReferences(ConstBufferView image,
 
     size_t num_locations = targets.size();
     std::ranges::sort(targets);
-    targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
+    targets.erase(std::ranges::unique(targets).begin(), targets.end());
     size_t num_targets = targets.size();
 
     out << "Type " << int{group.type_tag().value()}

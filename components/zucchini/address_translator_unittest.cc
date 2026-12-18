@@ -4,6 +4,8 @@
 
 #include "components/zucchini/address_translator.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -366,7 +368,7 @@ TEST(AddressTranslatorTest, OverlapFromComment) {
   };
 
   auto to_period = [](std::string s, char ch) {  // |s| passed by value.
-    std::replace(s.begin(), s.end(), ch, '.');
+    std::ranges::replace(s, ch, '.');
     return s;
   };
 

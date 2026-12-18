@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <string>
@@ -48,9 +49,8 @@ constexpr double kMinLabelAffinity = 64.0;
 std::vector<offset_t> FindExtraTargets(const TargetPool& projected_old_targets,
                                        const TargetPool& new_targets) {
   std::vector<offset_t> extra_targets;
-  std::set_difference(
-      new_targets.begin(), new_targets.end(), projected_old_targets.begin(),
-      projected_old_targets.end(), std::back_inserter(extra_targets));
+  std::ranges::set_difference(new_targets, projected_old_targets,
+                              std::back_inserter(extra_targets));
   return extra_targets;
 }
 

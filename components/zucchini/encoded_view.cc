@@ -4,6 +4,7 @@
 
 #include "components/zucchini/encoded_view.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <algorithm>
@@ -70,7 +71,7 @@ void EncodedView::SetLabels(PoolTag pool,
                             std::vector<uint32_t> labels,
                             size_t bound) {
   DCHECK_EQ(labels.size(), image_index_->pool(pool).size());
-  DCHECK(labels.empty() || *max_element(labels.begin(), labels.end()) < bound);
+  DCHECK(labels.empty() || *std::ranges::max_element(labels) < bound);
   pool_infos_[pool.value()].labels = std::move(labels);
   pool_infos_[pool.value()].bound = bound;
 }
