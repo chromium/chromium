@@ -124,8 +124,6 @@ class CONTENT_EXPORT RenderAccessibilityImpl : public RenderAccessibility,
       std::vector<ui::AXEventIntent> event_intents = {},
       ax::mojom::Event event_type = ax::mojom::Event::kNone);
 
-  void NotifyWebAXObjectMarkedDirty(const blink::WebAXObject& obj,
-    ax::mojom::Event event_type = ax::mojom::Event::kNone);
   // Called when it is safe to begin a serialization.
   // Returns true if a serialization occurs.
   bool SendAccessibilitySerialization(
@@ -190,10 +188,6 @@ class CONTENT_EXPORT RenderAccessibilityImpl : public RenderAccessibility,
   // If the document is loaded, fire a load complete event.
   void FireLoadCompleteIfLoaded();
 
-  // Marks all AXObjects with the given role in the current tree dirty.
-  void MarkAllAXObjectsDirty(ax::mojom::Role role,
-                             ax::mojom::Action event_from_action);
-
   // Returns the document for the active popup if any.
   blink::WebDocument GetPopupDocument();
 
@@ -208,11 +202,6 @@ class CONTENT_EXPORT RenderAccessibilityImpl : public RenderAccessibility,
   // or after navigating to a new page when any previous data will no
   // longer be valid.
   void ResetUKMData();
-
-  bool SerializeUpdatesAndEvents(blink::WebDocument document,
-                                 blink::WebAXObject root,
-                                 std::vector<ui::AXEvent>& events,
-                                 std::vector<ui::AXTreeUpdate>& updates);
 
   // The RenderAccessibilityManager that owns us.
   raw_ptr<RenderAccessibilityManager> render_accessibility_manager_;

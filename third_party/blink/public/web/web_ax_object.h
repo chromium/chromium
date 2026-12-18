@@ -82,7 +82,6 @@ class BLINK_EXPORT WebAXObject {
   }
 
   bool operator==(const WebAXObject& other) const;
-  bool operator!=(const WebAXObject& other) const;
   // Returns the WebAXObject for |node|. When |update_layout| is false, returns
   // the existing object without updating layout or the accessibility tree, so
   // the result may be stale or null.
@@ -148,7 +147,6 @@ class BLINK_EXPORT WebAXObject {
   WebAXObject AriaActiveDescendant() const;
   WebString AutoComplete() const;
   ax::mojom::AriaCurrentState AriaCurrentState() const;
-  bool AriaOwns(std::vector<WebAXObject>& owns_elements) const;
   bool CanvasHasFallbackContent() const;
   // Returns true when Blink has requested renderer-side visual annotation for
   // this canvas; cleared by the annotator once dispatched or no longer needed.

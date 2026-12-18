@@ -305,16 +305,6 @@ WebString WebAXObject::LiveRegionStatus() const {
   return private_->LiveRegionStatus();
 }
 
-bool WebAXObject::AriaOwns(std::vector<WebAXObject>& owns_elements) const {
-  // aria-owns rearranges the accessibility tree rather than just
-  // exposing an attribute.
-
-  // FIXME(dmazzoni): remove this function after we stop calling it
-  // from Chromium.  http://crbug.com/489590
-
-  return false;
-}
-
 bool WebAXObject::CanvasHasFallbackContent() const {
   if (IsDetached())
     return false;
@@ -1011,12 +1001,6 @@ bool WebAXObject::operator==(const WebAXObject& other) const {
   if (IsDetached() || other.IsDetached())
     return false;
   return *private_ == *other.private_;
-}
-
-bool WebAXObject::operator!=(const WebAXObject& other) const {
-  if (IsDetached() || other.IsDetached())
-    return false;
-  return *private_ != *other.private_;
 }
 
 WebAXObject::operator AXObject*() const {

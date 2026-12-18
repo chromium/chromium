@@ -33,39 +33,6 @@
 
 namespace blink {
 
-// Expanded State.
-// These values must match blink::AccessibilityExpanded values.
-// Enforced in AssertMatchingEnums.cpp.
-enum WebAXExpanded {
-  kWebAXExpandedUndefined = 0,
-  kWebAXExpandedCollapsed,
-  kWebAXExpandedExpanded
-};
-
-// Grabbed State.
-// These values must match blink::AccessibilityGrabbedState values.
-enum WebAXGrabbedState {
-  kWebAXGrabbedStateUndefined = 0,
-  kWebAXGrabbedStateFalse,
-  kWebAXGrabbedStateTrue
-};
-
-// Selected State.
-// These values must match blink::AccessibilitySelectedState values.
-enum WebAXSelectedState {
-  kWebAXSelectedStateUndefined = 0,
-  kWebAXSelectedStateFalse,
-  kWebAXSelectedStateTrue
-};
-
-// These values must match blink::AccessibilityOrientation values.
-// Enforced in AssertMatchingEnums.cpp.
-enum WebAXOrientation {
-  kWebAXOrientationUndefined = 0,
-  kWebAXOrientationVertical,
-  kWebAXOrientationHorizontal,
-};
-
 // State of a form control or editors
 enum WebAXRestriction {
   kWebAXRestrictionNone = 0,  // Enabled control or other object not disabled
@@ -78,65 +45,6 @@ enum class WebAXAutofillSuggestionAvailability {
   kNoSuggestions = 0,
   kAutofillAvailable,
   kAutocompleteAvailable,
-};
-
-//
-// Sparse accessibility attributes
-//
-// The following enums represent accessibility attributes that apply
-// to only a small fraction of WebAXObjects. Rather than the client
-// asking each WebAXObject for the value of each accessibility
-// attribute, it can call a single function to query for all
-// sparse attributes at the same time. Any sparse attributes that
-// are present are returned via a callback consisting of an attribute
-// key enum and an attribute value.
-//
-
-// Sparse attributes of a WebAXObject whose value is either true or
-// false. In order for it to be a sparse attribute the default value
-// must be false.
-enum class WebAXBoolAttribute {
-  kAriaBusy,
-};
-
-enum class WebAXIntAttribute {
-  kAriaColumnCount,
-  kAriaRowCount,
-};
-
-enum class WebAXUIntAttribute {
-  kAriaColumnIndex,
-  kAriaColumnSpan,
-  kAriaRowIndex,
-  kAriaRowSpan,
-};
-
-// Sparse attributes of a WebAXObject whose value is a string.
-// In order for it to be a sparse attribute the default value
-// must be "".
-enum class WebAXStringAttribute {
-  kAriaBrailleLabel,
-  kAriaBrailleRoleDescription,
-  kAriaKeyShortcuts,
-  kAriaRoleDescription,
-};
-
-// Sparse attributes of a WebAXObject whose value is a reference to
-// another WebAXObject within the same frame. In order for it to be a
-// sparse attribute the default value must be the null WebAXObject.
-enum class WebAXObjectAttribute {
-  kAriaActiveDescendant,
-  kAriaErrorMessage,
-};
-
-// Sparse attributes of a WebAXObject whose value is a vector of
-// references to other WebAXObjects within the same frame. In order
-// for it to be a sparse attribute the default value must be the
-// empty vector.
-enum class WebAXObjectVectorAttribute {
-  kAriaControls,
-  kAriaDetails,
-  kAriaFlowTo,
 };
 
 }  // namespace blink

@@ -1371,16 +1371,8 @@ v8::Local<v8::Object> WebAXObjectProxy::AriaFlowToElementAtIndex(
 }
 
 v8::Local<v8::Object> WebAXObjectProxy::AriaOwnsElementAtIndex(unsigned index) {
-  if (!UpdateLayout()) {
-    return v8::Local<v8::Object>();
-  }
-  std::vector<blink::WebAXObject> elements;
-  accessibility_object_.AriaOwns(elements);
-  size_t element_count = elements.size();
-  if (index >= element_count)
-    return v8::Local<v8::Object>();
-
-  return factory_->GetOrCreate(elements[index]);
+  UpdateLayout();
+  return v8::Local<v8::Object>();
 }
 
 std::string WebAXObjectProxy::AllAttributes() {

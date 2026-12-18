@@ -6,8 +6,6 @@
 
 #include <ostream>
 
-#include "third_party/blink/public/web/web_ax_enums.h"
-
 namespace blink {
 
 std::ostream& operator<<(std::ostream& ostream, TextAffinity affinity) {
