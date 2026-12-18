@@ -30,6 +30,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.bookmarks.BookmarkDelegate;
 import org.chromium.chrome.browser.bookmarks.BookmarkManagerCoordinator;
@@ -55,6 +56,7 @@ import org.chromium.ui.base.DeviceFormFactor;
 
 /** Tests for the bookmark manager which include partner bookmarks. */
 @RunWith(ChromeJUnit4ClassRunner.class)
+@DoNotBatch(reason = "Uses FreshCtaTransitTestRule and loads fake partner bookmarks.")
 @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // crbug.com/462590301
 public class PartnerBookmarkTest {
     @Rule
