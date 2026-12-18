@@ -39,6 +39,7 @@ source_set("pasteboard") {
   ]
   frameworks = [
     "Foundation.framework",
+    "UIKit.framework",
     "UniformTypeIdentifiers.framework",
   ]
 }
@@ -100,6 +101,7 @@ source_set("unit_tests") {
     "//ios/web/public/test",
     "//net",
     "//testing/gtest",
+    "//ui/base:test_support",
     "//url",
   ]
   frameworks = [

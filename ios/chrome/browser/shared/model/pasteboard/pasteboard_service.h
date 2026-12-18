@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_write_options.h"
 
 class GURL;
+@class UIImage;
 
 // Expiration applied to off-the-record and sensitive pasteboard writes.
 inline constexpr base::TimeDelta kRestrictedPasteboardExpiration =
@@ -63,6 +64,14 @@ class PasteboardService final : public KeyedService {
   void StoreTextAndURL(NSString* text,
                        const GURL& url,
                        base::OnceClosure completion = base::DoNothing());
+
+  // Encodes `image` as PNG synchronously on the calling thread and stores it
+  // in the pasteboard, then runs `completion`. Callers with large or
+  // pre-encoded image data should prefer `StoreItem`. Does not modify the
+  // pasteboard if `image` is nil or cannot be PNG-encoded, but still runs
+  // `completion`.
+  void StoreImage(UIImage* image,
+                  base::OnceClosure completion = base::DoNothing());
 
   // Stores `text` in the pasteboard (or clears it when `text` is nil) and runs
   // `completion`.

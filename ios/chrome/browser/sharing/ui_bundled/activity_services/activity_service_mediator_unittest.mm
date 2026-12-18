@@ -347,9 +347,23 @@ TEST_F(ActivityServiceMediatorTest, ActivitiesForImageData) {
 
   NSArray* activities = [mediator_ applicationActivitiesForImageData:data];
 
-  // For now, we only customize the print activity.
-  EXPECT_EQ(1U, [activities count]);
-  VerifyTypes(activities, @[ [PrintActivity class] ]);
+  VerifyTypes(activities, @[ [CopyActivity class], [PrintActivity class] ]);
+}
+
+// Tests that `-disconnect` disables the copy activity created for image data.
+TEST_F(ActivityServiceMediatorTest,
+       DisconnectDisablesCopyActivityForImageData) {
+  UIImage* image = [[UIImage alloc] init];
+  ShareImageData* data = [[ShareImageData alloc] initWithImage:image
+                                                         title:@"some title"];
+
+  NSArray* activities = [mediator_ applicationActivitiesForImageData:data];
+
+  ASSERT_EQ(2U, activities.count);
+  UIActivity* copy_activity = activities.firstObject;
+  EXPECT_TRUE([copy_activity canPerformWithActivityItems:@[]]);
+  [mediator_ disconnect];
+  EXPECT_FALSE([copy_activity canPerformWithActivityItems:@[]]);
 }
 
 // Tests that computing the list of excluded activities works for one URL.
@@ -376,6 +390,7 @@ TEST_F(ActivityServiceMediatorTest, ExcludedActivityTypes_SingleItemImage) {
                                                  title:@"something"];
   NSSet* expectedSet = [NSSet setWithArray:@[
     UIActivityTypeAssignToContact,
+    UIActivityTypeCopyToPasteboard,
     UIActivityTypePrint,
   ]];
 

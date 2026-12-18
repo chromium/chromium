@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 
+#import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import <string>
@@ -107,6 +108,18 @@ void PasteboardService::StoreTextAndURL(NSString* text,
     UTTypeUTF8PlainText.identifier : text_plain_text,
   };
   writer_.Run(@[ copied_url, copied_text ], WriteOptions(),
+              std::move(completion));
+}
+
+void PasteboardService::StoreImage(UIImage* image,
+                                   base::OnceClosure completion) {
+  NSData* png_data = image ? UIImagePNGRepresentation(image) : nil;
+  if (!png_data) {
+    std::move(completion).Run();
+    return;
+  }
+
+  writer_.Run(@[ @{UTTypePNG.identifier : png_data} ], WriteOptions(),
               std::move(completion));
 }
 

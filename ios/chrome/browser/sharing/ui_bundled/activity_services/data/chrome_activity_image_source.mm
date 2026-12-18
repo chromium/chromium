@@ -34,8 +34,10 @@
 #pragma mark - ChromeActivityItemSource
 
 - (NSSet*)excludedActivityTypes {
-  return [NSSet
-      setWithArray:@[ UIActivityTypeAssignToContact, UIActivityTypePrint ]];
+  return [NSSet setWithArray:@[
+    UIActivityTypeAssignToContact, UIActivityTypeCopyToPasteboard,
+    UIActivityTypePrint
+  ]];
 }
 
 #pragma mark - UIActivityItemSource

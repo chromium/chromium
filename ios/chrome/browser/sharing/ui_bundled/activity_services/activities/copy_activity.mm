@@ -9,6 +9,7 @@
 #import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
+#import "ios/chrome/browser/sharing/ui_bundled/activity_services/data/share_image_data.h"
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/data/share_to_data.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
@@ -27,6 +28,8 @@ NSString* const kCopyActivityType = @"com.google.chrome.copyActivity";
 @end
 
 @implementation CopyActivity {
+  // Image data to copy when the activity is initialized for an image share.
+  ShareImageData* _imageData;
   // Service used to write copied items to the pasteboard.
   raw_ptr<PasteboardService> _pasteboardService;
 }
@@ -41,6 +44,18 @@ NSString* const kCopyActivityType = @"com.google.chrome.copyActivity";
   self = [super init];
   if (self) {
     _dataItems = [dataItems copy];
+    _pasteboardService = pasteboardService;
+  }
+  return self;
+}
+
+- (instancetype)initWithImageData:(ShareImageData*)imageData
+                pasteboardService:(PasteboardService*)pasteboardService {
+  CHECK(imageData);
+  CHECK(pasteboardService);
+  self = [super init];
+  if (self) {
+    _imageData = imageData;
     _pasteboardService = pasteboardService;
   }
   return self;
@@ -61,7 +76,13 @@ NSString* const kCopyActivityType = @"com.google.chrome.copyActivity";
 }
 
 - (BOOL)canPerformWithActivityItems:(NSArray*)activityItems {
-  return _pasteboardService && self.dataItems.count > 0;
+  if (!_pasteboardService) {
+    return NO;
+  }
+  if (_imageData) {
+    return _imageData.image != nil;
+  }
+  return self.dataItems.count > 0;
 }
 
 - (void)prepareWithActivityItems:(NSArray*)activityItems {
@@ -76,6 +97,37 @@ NSString* const kCopyActivityType = @"com.google.chrome.copyActivity";
     [self activityDidFinish:NO];
     return;
   }
+  if (_imageData) {
+    [self copyImage];
+    return;
+  }
+  [self copyDataItems];
+}
+
+#pragma mark - ChromeActivity
+
+- (void)disconnect {
+  _pasteboardService = nullptr;
+}
+
+#pragma mark - Private
+
+// Copies `_imageData.image` to the pasteboard.
+- (void)copyImage {
+  UIImage* image = _imageData.image;
+  if (!image) {
+    [self activityDidFinish:NO];
+    return;
+  }
+  __weak __typeof(self) weakSelf = self;
+  _pasteboardService->StoreImage(image, base::BindOnce(^{
+                                   [weakSelf activityDidFinish:YES];
+                                 }));
+}
+
+// Copies `self.dataItems` URLs (and `additionalText` when single) to the
+// pasteboard.
+- (void)copyDataItems {
   __weak __typeof(self) weakSelf = self;
   NSArray<ShareToData*>* dataItems = self.dataItems;
   if (dataItems.count == 1) {
@@ -95,12 +147,6 @@ NSString* const kCopyActivityType = @"com.google.chrome.copyActivity";
   _pasteboardService->StoreURLs(urls, base::BindOnce(^{
                                   [weakSelf activityDidFinish:YES];
                                 }));
-}
-
-#pragma mark - ChromeActivity
-
-- (void)disconnect {
-  _pasteboardService = nullptr;
 }
 
 @end

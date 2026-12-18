@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/shared/model/pasteboard/pasteboard_service.h"
 
+#import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #import <array>
@@ -18,6 +19,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "ui/base/test/ios/ui_image_test_utils.h"
 #import "url/gurl.h"
 
 namespace {
@@ -275,6 +277,68 @@ TEST_F(PasteboardServiceTest,
 
   regular_service_.StoreTextAndURL(@"Hello", url,
                                    MakeCompletion(&completion_called));
+
+  EXPECT_TRUE(completion_called);
+  ExpectExistingContentUnchanged();
+}
+
+// Tests that `StoreImage` on a regular profile writes PNG data without
+// restrictions.
+TEST_F(PasteboardServiceTest, StoreImageRegularStoresPNGUnrestricted) {
+  UIImage* image = ui::test::uiimage_utils::UIImageWithSizeAndSolidColor(
+      CGSizeMake(1, 1), UIColor.blackColor);
+  NSData* expected_png = UIImagePNGRepresentation(image);
+  ASSERT_TRUE(expected_png);
+  bool completion_called = false;
+
+  regular_service_.StoreImage(image, MakeCompletion(&completion_called));
+
+  EXPECT_TRUE(completion_called);
+  ExpectUnrestricted(fake_pasteboard_.last_options());
+  ASSERT_EQ(1u, fake_pasteboard_.items().count);
+  EXPECT_NSEQ(@{UTTypePNG.identifier : expected_png},
+              fake_pasteboard_.items()[0]);
+}
+
+// Tests that `StoreImage` on an off-the-record profile writes PNG data with
+// local-only and expiration options.
+TEST_F(PasteboardServiceTest, StoreImageOffTheRecordIsLocalOnlyAndExpires) {
+  UIImage* image = ui::test::uiimage_utils::UIImageWithSizeAndSolidColor(
+      CGSizeMake(1, 1), UIColor.blackColor);
+  NSData* expected_png = UIImagePNGRepresentation(image);
+  ASSERT_TRUE(expected_png);
+  bool completion_called = false;
+
+  otr_service_.StoreImage(image, MakeCompletion(&completion_called));
+
+  EXPECT_TRUE(completion_called);
+  ExpectRestricted(fake_pasteboard_.last_options());
+  ASSERT_EQ(1u, fake_pasteboard_.items().count);
+  EXPECT_NSEQ(@{UTTypePNG.identifier : expected_png},
+              fake_pasteboard_.items()[0]);
+}
+
+// Tests that `StoreImage` with nil leaves existing pasteboard content unchanged
+// while running completion.
+TEST_F(PasteboardServiceTest, StoreImageWithNilLeavesPasteboardUnchanged) {
+  SeedExistingContent();
+  bool completion_called = false;
+
+  regular_service_.StoreImage(nil, MakeCompletion(&completion_called));
+
+  EXPECT_TRUE(completion_called);
+  ExpectExistingContentUnchanged();
+}
+
+// Tests that `StoreImage` with an unencodable image leaves existing pasteboard
+// content unchanged while running completion.
+TEST_F(PasteboardServiceTest,
+       StoreImageWithUnencodableImageLeavesPasteboardUnchanged) {
+  SeedExistingContent();
+  bool completion_called = false;
+
+  regular_service_.StoreImage([[UIImage alloc] init],
+                              MakeCompletion(&completion_called));
 
   EXPECT_TRUE(completion_called);
   ExpectExistingContentUnchanged();

@@ -233,15 +233,18 @@
 }
 
 - (NSArray*)applicationActivitiesForImageData:(ShareImageData*)data {
-  // For images, we only customize the print activity. Other activities use
-  // the native ones.
+  CopyActivity* copyActivity =
+      [[CopyActivity alloc] initWithImageData:data
+                            pasteboardService:_pasteboardService];
+  [_activities addObject:copyActivity];
+
   PrintActivity* printActivity =
       [[PrintActivity alloc] initWithImageData:data
                                        handler:self.browserHandler
                             baseViewController:self.baseViewController];
-
   [_activities addObject:printActivity];
-  return @[ printActivity ];
+
+  return @[ copyActivity, printActivity ];
 }
 
 - (NSSet*)excludedActivityTypesForItems:
