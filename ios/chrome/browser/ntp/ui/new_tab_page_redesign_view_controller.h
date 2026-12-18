@@ -98,6 +98,9 @@
 // Returns YES if the bottom sheet is scrolled to the top.
 - (BOOL)isScrolledToTop;
 
+// Sets the contextual menu to be shown by the plus button.
+- (void)setPlusButtonMenu:(UIMenu*)menu;
+
 // Clears state and delegates.
 - (void)invalidate;
 

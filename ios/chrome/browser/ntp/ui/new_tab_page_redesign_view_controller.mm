@@ -164,6 +164,8 @@ constexpr CGFloat kPadFormSheetMinHeight = 300.0;
   // Fake omnibox subviews and state
   NTPRedesignTouchAreaOverflowStackView* _buttonStack;
   ExtendedTouchTargetButton* _plusButton;
+  // The contextual menu displayed by the plus button.
+  UIMenu* _plusButtonMenu;
   UIImageView* _logoView;
   ExtendedTouchTargetButton* _voiceSearchButton;
   UIView* _voiceAndLensDivider;
@@ -259,8 +261,9 @@ constexpr CGFloat kPadFormSheetMinHeight = 300.0;
   [_plusButton setImage:SymbolWithPointSize(SymbolPlus, kSymbolActionPointSize)
                forState:UIControlStateNormal];
   [_plusButton addTarget:self
-                  action:@selector(openMultimodalActionsMenu:)
-        forControlEvents:UIControlEventTouchUpInside];
+                  action:@selector(didOpenContextualMultimodalActionsMenu)
+        forControlEvents:UIControlEventMenuActionTriggered];
+  [self applyPlusButtonMenu];
   [_fakeLocationBar addSubview:_plusButton];
   AddSquareConstraints(_plusButton, kFakeboxImageSize);
 
@@ -702,7 +705,9 @@ constexpr CGFloat kPadFormSheetMinHeight = 300.0;
   _avatarImage = nil;
   _avatarName = nil;
   _avatarEmail = nil;
+  _plusButton.menu = nil;
   _plusButton = nil;
+  _plusButtonMenu = nil;
   _logoView = nil;
   _voiceSearchButton = nil;
   _lensButton = nil;
@@ -713,6 +718,14 @@ constexpr CGFloat kPadFormSheetMinHeight = 300.0;
 }
 
 #pragma mark - Public
+
+- (void)setPlusButtonMenu:(UIMenu*)menu {
+  if (_plusButtonMenu == menu) {
+    return;
+  }
+  _plusButtonMenu = menu;
+  [self applyPlusButtonMenu];
+}
 
 - (ExtendedTouchTargetButton*)customizationMenuButton {
   if (!_customizationMenuButton) {
@@ -1640,8 +1653,35 @@ constexpr CGFloat kPadFormSheetMinHeight = 300.0;
   }
 }
 
+// Applies `_plusButtonMenu` to `_plusButton` when loaded and non-empty, and
+// toggles its `UIControlEventTouchUpInside` fallback target accordingly.
+- (void)applyPlusButtonMenu {
+  if (!_plusButton) {
+    return;
+  }
+  UIMenu* activeMenu =
+      _plusButtonMenu.children.count > 0 ? _plusButtonMenu : nil;
+  _plusButton.menu = activeMenu;
+  _plusButton.showsMenuAsPrimaryAction = (activeMenu != nil);
+  if (activeMenu) {
+    _plusButton.preferredMenuElementOrder =
+        UIContextMenuConfigurationElementOrderFixed;
+    [_plusButton removeTarget:self
+                       action:@selector(openMultimodalActionsMenu:)
+             forControlEvents:UIControlEventTouchUpInside];
+  } else {
+    [_plusButton addTarget:self
+                    action:@selector(openMultimodalActionsMenu:)
+          forControlEvents:UIControlEventTouchUpInside];
+  }
+}
+
 - (void)openMultimodalActionsMenu:(id)sender {
   [self.NTPShortcutsHandler openMultimodalActionsMenu];
+}
+
+- (void)didOpenContextualMultimodalActionsMenu {
+  [self.NTPShortcutsHandler didOpenContextualMultimodalActionsMenu];
 }
 
 - (void)loadVoiceSearch:(id)sender {

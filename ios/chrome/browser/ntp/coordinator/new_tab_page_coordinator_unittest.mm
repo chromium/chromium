@@ -101,6 +101,7 @@
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -857,6 +858,34 @@ TEST_F(NewTabPageCoordinatorTest, NTPShortcutsMetricLogging) {
   EXPECT_EQ(2,
             user_action_tester.GetActionCount(kNTPAIMPlusButtonTappedAction));
 
+  [coordinator_ stop];
+}
+
+// Tests that starting the coordinator with NTP redesign and the fakebox plus
+// menu enabled assigns a populated contextual menu to the redesign plus button.
+TEST_F(NewTabPageCoordinatorTest,
+       StartWithNTPRedesignConfiguresPlusButtonContextualMenu) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kNewTabPageRedesign, kPlusButtonInFakebox, kPlusButtonMenuInFakebox},
+      {kComposeboxPlusButtonBottomSheet});
+
+  MockIOSChromeAimEligibilityService* aim_service =
+      static_cast<MockIOSChromeAimEligibilityService*>(
+          IOSChromeAimEligibilityServiceFactory::GetForProfile(GetProfile()));
+  ON_CALL(*aim_service, IsFuseboxEligible())
+      .WillByDefault(testing::Return(true));
+
+  CreateCoordinator(/*off_the_record=*/false);
+  SetupCommandHandlerMocks();
+
+  [coordinator_ start];
+
+  UIButton* plus_button = chrome_test_util::FindViewById<UIButton>(
+      coordinator_.viewController.view, kNTPPlusButtonAccessibilityIdentifier);
+  ASSERT_NE(nil, plus_button);
+  EXPECT_GT(plus_button.menu.children.count, 0u);
+  EXPECT_TRUE(plus_button.showsMenuAsPrimaryAction);
   [coordinator_ stop];
 }
 

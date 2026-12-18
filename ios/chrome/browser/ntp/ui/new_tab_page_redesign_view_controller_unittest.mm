@@ -57,6 +57,16 @@ T* FindChildViewController(UIViewController* parent) {
   return nil;
 }
 
+// Creates a minimal non-empty `UIMenu` for fakebox plus button tests.
+UIMenu* MakeTestPlusButtonMenu() {
+  UIAction* action = [UIAction actionWithTitle:@"Action"
+                                         image:nil
+                                    identifier:nil
+                                       handler:^(UIAction*){
+                                       }];
+  return [UIMenu menuWithChildren:@[ action ]];
+}
+
 }  // namespace
 
 @interface NewTabPageRedesignViewController (Testing) <
@@ -81,6 +91,19 @@ class NewTabPageRedesignViewControllerTest : public PlatformTest {
   }
 
  protected:
+  // Loads the view with AIM and fusebox enabled and returns the fakebox plus
+  // button.
+  UIButton* LoadFakeboxPlusButton() {
+    [view_controller_ loadViewIfNeeded];
+    [view_controller_ setAIMAllowed:YES];
+    [view_controller_ setFuseboxEligible:YES];
+    UIView* fake_location_bar = FindViewById(
+        view_controller_.view, kNTPFakeOmniboxAccessibilityIdentifier);
+    EXPECT_NE(nil, fake_location_bar);
+    return FindViewById<UIButton>(fake_location_bar,
+                                  kNTPPlusButtonAccessibilityIdentifier);
+  }
+
   NewTabPageRedesignViewController* view_controller_;
 };
 
@@ -498,6 +521,65 @@ TEST_F(NewTabPageRedesignViewControllerTest, TestPlusButtonAction) {
   OCMExpect([mock_shortcuts_handler openMultimodalActionsMenu]);
   [plus_button sendActionsForControlEvents:UIControlEventTouchUpInside];
   EXPECT_OCMOCK_VERIFY(mock_shortcuts_handler);
+}
+
+// Tests that a contextual menu configured via `setPlusButtonMenu:` before the
+// view loads is applied to `plusButton` once the view loads.
+TEST_F(NewTabPageRedesignViewControllerTest,
+       SetPlusButtonMenuBeforeViewLoadAppliesMenuOnLoad) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+  UIMenu* menu = MakeTestPlusButtonMenu();
+  [view_controller_ setPlusButtonMenu:menu];
+
+  UIButton* plus_button = LoadFakeboxPlusButton();
+
+  ASSERT_NE(nil, plus_button);
+  EXPECT_NSEQ(menu, plus_button.menu);
+  EXPECT_TRUE(plus_button.showsMenuAsPrimaryAction);
+}
+
+// Tests that setting a contextual menu suppresses `UIControlEventTouchUpInside`
+// forwarding to `NTPShortcutsHandler`.
+TEST_F(NewTabPageRedesignViewControllerTest,
+       PlusButtonContextualMenuSuppressesTouchUpInsideFallback) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+  id<NewTabPageShortcutsHandler> shortcuts_handler =
+      OCMProtocolMock(@protocol(NewTabPageShortcutsHandler));
+  view_controller_.NTPShortcutsHandler = shortcuts_handler;
+  [view_controller_ setPlusButtonMenu:MakeTestPlusButtonMenu()];
+  UIButton* plus_button = LoadFakeboxPlusButton();
+  ASSERT_NE(nil, plus_button);
+  OCMReject([shortcuts_handler openMultimodalActionsMenu]);
+
+  [plus_button sendActionsForControlEvents:UIControlEventTouchUpInside];
+
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(shortcuts_handler));
+}
+
+// Tests that replacing a contextual menu with an empty `UIMenu` (zero children)
+// clears the primary-action menu and restores the `UIControlEventTouchUpInside`
+// fallback to `NTPShortcutsHandler`.
+TEST_F(NewTabPageRedesignViewControllerTest,
+       EmptyPlusButtonMenuRestoresTouchUpInsideFallback) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+  id<NewTabPageShortcutsHandler> shortcuts_handler =
+      OCMProtocolMock(@protocol(NewTabPageShortcutsHandler));
+  view_controller_.NTPShortcutsHandler = shortcuts_handler;
+  [view_controller_ setPlusButtonMenu:MakeTestPlusButtonMenu()];
+  UIButton* plus_button = LoadFakeboxPlusButton();
+  ASSERT_NE(nil, plus_button);
+  ASSERT_TRUE(plus_button.showsMenuAsPrimaryAction);
+  [view_controller_ setPlusButtonMenu:[UIMenu menuWithTitle:@"" children:@[]]];
+  OCMExpect([shortcuts_handler openMultimodalActionsMenu]);
+
+  [plus_button sendActionsForControlEvents:UIControlEventTouchUpInside];
+
+  EXPECT_EQ(nil, plus_button.menu);
+  EXPECT_FALSE(plus_button.showsMenuAsPrimaryAction);
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(shortcuts_handler));
 }
 
 // Tests that tapping the voice search button invokes loadVoiceSearchFromView on

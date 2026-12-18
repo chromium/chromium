@@ -947,7 +947,11 @@
   if (!IsComposeboxPlusButtonBottomSheet() &&
       IsPlusButtonMenuInFakeboxEnabled()) {
     UIMenu* menu = [_composeboxMenuCoordinator createMenu];
-    [headerView setPlusButtonMenu:menu];
+    if (IsNTPRedesignEnabled()) {
+      [self.NTPRedesignViewController setPlusButtonMenu:menu];
+    } else {
+      [headerView setPlusButtonMenu:menu];
+    }
   }
 }
 
