@@ -205,7 +205,8 @@ public class RecentlyClosedBridge implements RecentlyClosedTabManager {
      * @param indices The index at which each tab should be restored in the tab model.
      * @param pinned The pinned state to restore for each tab.
      * @return The new tab id per placement index (-1 if not restored), or an empty array if the
-     *     entry does not exist or there is no service.
+     *     entry does not exist, there is no service, or {@code tabModel} has no native model or
+     *     belongs to a different profile.
      */
     public int[] restoreForUndo(
             TabModel tabModel,

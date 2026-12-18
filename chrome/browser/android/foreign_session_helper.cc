@@ -92,6 +92,22 @@ int32_t GetAndroidTabId(content::WebContents* web_contents) {
   return tab ? tab->GetAndroidId() : TabAndroid::kInvalidTabId;
 }
 
+// Returns the WebContents for `tab_android` if its TabModel belongs to
+// `profile`, or nullptr otherwise.
+content::WebContents* GetWebContentsForProfile(TabAndroid* tab_android,
+                                               const Profile* profile) {
+  content::WebContents* web_contents =
+      tab_android ? tab_android->web_contents() : nullptr;
+  if (!web_contents) {
+    return nullptr;
+  }
+  TabModel* tab_model = TabModelList::GetTabModelForWebContents(web_contents);
+  if (!tab_model || tab_model->GetProfile() != profile) {
+    return nullptr;
+  }
+  return web_contents;
+}
+
 static void JNI_ForeignSessionHelper_CopyTabToJava(
     JNIEnv* env,
     const sessions::SessionTab& tab,
@@ -363,10 +379,8 @@ bool ForeignSessionHelper::OpenForeignSessionTab(TabAndroid* tab_android,
     return false;
   }
 
-  if (!tab_android) {
-    return false;
-  }
-  content::WebContents* web_contents = tab_android->web_contents();
+  content::WebContents* web_contents =
+      GetWebContentsForProfile(tab_android, profile_);
   if (!web_contents) {
     return false;
   }
@@ -403,14 +417,9 @@ ForeignSessionHelper::OpenForeignSessionTabsAsBackgroundTabs(
     const std::string& session_tag) {
   std::vector<int32_t> restored_tab_ids(session_tab_ids.size(),
                                         TabAndroid::kInvalidTabId);
-  if (session_tab_ids.empty() || !tab_android) {
-    return restored_tab_ids;
-  }
-
   // Restore only into a tab model that belongs to this helper's profile.
-  TabModel* tab_model =
-      TabModelList::GetTabModelForWebContents(tab_android->web_contents());
-  if (!tab_model || tab_model->GetProfile() != profile_) {
+  if (session_tab_ids.empty() ||
+      !GetWebContentsForProfile(tab_android, profile_)) {
     return restored_tab_ids;
   }
 

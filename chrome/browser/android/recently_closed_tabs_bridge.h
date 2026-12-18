@@ -87,7 +87,8 @@ class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
                                int32_t session_id);
   // Restores a previously saved entry of closed tabs for an undo operation.
   // Returns the new tab id per placement index (-1 if not restored), or an
-  // empty vector if the entry does not exist or there is no service.
+  // empty vector if the entry does not exist, there is no service, or `model`
+  // is null or belongs to a different profile.
   std::vector<int32_t> RestoreForUndo(JNIEnv* env,
                                       TabModel* model,
                                       int32_t entry_id,
@@ -110,6 +111,10 @@ class RecentlyClosedTabsBridge : public sessions::TabRestoreServiceObserver {
   // Constructs and initializes tab_restore_service_ if it is null.
   // tab_restore_service_ may still be NULL, however, in incognito mode.
   void EnsureTabRestoreService();
+
+  // Returns true if `model` belongs to `profile_` and `tab_restore_service_`
+  // is available (initializing it if needed).
+  bool EnsureTabRestoreServiceForModel(TabModel* model);
 
   void RestoreAndroidTabGroups(
       JNIEnv* env,

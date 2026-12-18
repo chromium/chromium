@@ -4,12 +4,17 @@
 
 #include "chrome/browser/android/recently_closed_tabs_bridge.h"
 
+#include <cstdint>
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "chrome/browser/android/recently_closed_tabs_bridge.h"
 #include "chrome/browser/sessions/chrome_tab_restore_service_client.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
+#include "chrome/browser/ui/android/tab_model/tab_model_test_helper.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/sessions/content/content_live_tab.h"
@@ -19,6 +24,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 
 namespace recent_tabs {
 namespace {
@@ -347,7 +353,10 @@ TEST_F(RecentlyClosedTabsBridgeTest, TabRestoreServiceResetWhileProfileAlive) {
   // Reset the service while keeping the Profile alive.
   tab_restore_service_ = nullptr;
   TabRestoreServiceFactory::ResetForProfile(profile());
-  EXPECT_FALSE(bridge_->OpenRecentlyClosedTab(nullptr, 1, 0));
+  TabRestoreServiceFactory::GetInstance()->SetTestingFactory(
+      profile(), TabRestoreServiceFactory::TestingFactory());
+  OwningTestTabModel tab_model(profile());
+  EXPECT_FALSE(bridge_->OpenRecentlyClosedTab(&tab_model, 1, 0));
 
   // Re-install the testing factory (ResetForProfile clears the mapping) and
   // verify the next call re-acquires the new service.
@@ -363,6 +372,71 @@ TEST_F(RecentlyClosedTabsBridgeTest, TabRestoreServiceResetWhileProfileAlive) {
   ASSERT_EQ(tab_restore_service_->entries().size(), 1U);
   bridge_->ClearRecentlyClosedEntries();
   EXPECT_EQ(tab_restore_service_->entries().size(), 0U);
+}
+
+// Verify OpenRecentlyClosedTab and OpenRecentlyClosedEntry re-acquire
+// TabRestoreService after TabRestoreServiceFactory::ResetForProfile().
+TEST_F(RecentlyClosedTabsBridgeTest,
+       OpenTabAndEntryReacquireServiceAfterReset) {
+  NavigateToNonEmptyPage();
+  bridge_->ClearRecentlyClosedEntries();
+
+  auto reset_and_add_entry = [&]() -> std::optional<SessionID> {
+    tab_restore_service_ = nullptr;
+    TabRestoreServiceFactory::ResetForProfile(profile());
+    SetTabRestoreServiceFactory(profile());
+    tab_restore_service_ = TabRestoreServiceFactory::GetForProfile(profile());
+    if (!tab_restore_service_) {
+      return std::nullopt;
+    }
+    return AddHistoricalEntries(0);
+  };
+
+  OwningTestTabModel tab_model(profile());
+
+  std::optional<SessionID> first_id = reset_and_add_entry();
+  ASSERT_TRUE(first_id.has_value());
+  EXPECT_TRUE(bridge_->OpenRecentlyClosedTab(
+      &tab_model, first_id->id(),
+      static_cast<int32_t>(
+          ui::mojom::WindowOpenDisposition::kNewBackgroundTab)));
+  EXPECT_EQ(1, tab_model.GetTabCount());
+  EXPECT_TRUE(tab_restore_service_->entries().empty());
+
+  std::optional<SessionID> second_id = reset_and_add_entry();
+  ASSERT_TRUE(second_id.has_value());
+  EXPECT_TRUE(
+      bridge_->OpenRecentlyClosedEntry(nullptr, &tab_model, second_id->id()));
+  EXPECT_EQ(2, tab_model.GetTabCount());
+  EXPECT_TRUE(tab_restore_service_->entries().empty());
+}
+
+// Verify TabModel entrypoints reject a TabModel from another Profile without
+// restoring or consuming the entry.
+TEST_F(RecentlyClosedTabsBridgeTest, RejectsMismatchedProfileTabModel) {
+  NavigateToNonEmptyPage();
+  std::optional<SessionID> session_id = AddHistoricalEntries(0);
+  ASSERT_TRUE(session_id.has_value());
+  ASSERT_EQ(1U, tab_restore_service_->entries().size());
+
+  OwningTestTabModel otr_model(
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+
+  EXPECT_FALSE(bridge_->OpenRecentlyClosedTab(
+      &otr_model, session_id->id(),
+      static_cast<int32_t>(
+          ui::mojom::WindowOpenDisposition::kNewBackgroundTab)));
+  EXPECT_FALSE(
+      bridge_->OpenRecentlyClosedEntry(nullptr, &otr_model, session_id->id()));
+  EXPECT_TRUE(bridge_
+                  ->RestoreForUndo(nullptr, &otr_model, session_id->id(),
+                                   /*tab_ids=*/{1}, /*indices=*/{0},
+                                   /*pinned=*/{false})
+                  .empty());
+  EXPECT_FALSE(bridge_->OpenMostRecentlyClosedEntry(nullptr, &otr_model));
+
+  EXPECT_EQ(0, otr_model.GetTabCount());
+  EXPECT_EQ(1U, tab_restore_service_->entries().size());
 }
 
 }  // namespace

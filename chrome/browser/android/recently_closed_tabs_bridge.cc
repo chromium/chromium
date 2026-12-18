@@ -312,17 +312,13 @@ bool RecentlyClosedTabsBridge::GetRecentlyClosedEntries(
 bool RecentlyClosedTabsBridge::OpenRecentlyClosedTab(TabModel* model,
                                                      int32_t tab_session_id,
                                                      int32_t j_disposition) {
-  if (!tab_restore_service_) {
+  if (!EnsureTabRestoreServiceForModel(model)) {
     return false;
   }
 
   SessionID entry_id = SessionID::FromSerializedValue(tab_session_id);
   // Ensure the corresponding tab entry from TabRestoreService is a tab.
   if (!TabEntryWithIdExists(tab_restore_service_->entries(), entry_id)) {
-    return false;
-  }
-
-  if (model == nullptr) {
     return false;
   }
 
@@ -340,11 +336,7 @@ bool RecentlyClosedTabsBridge::OpenRecentlyClosedEntry(
     int32_t entry_session_id) {
   // This should only be called when in bulk restore mode otherwise per-tab
   // restore should always be used.
-  if (!tab_restore_service_) {
-    return false;
-  }
-
-  if (model == nullptr) {
+  if (!EnsureTabRestoreServiceForModel(model)) {
     return false;
   }
 
@@ -364,9 +356,7 @@ std::vector<int32_t> RecentlyClosedTabsBridge::RestoreForUndo(
     const std::vector<int32_t>& tab_ids,
     const std::vector<int32_t>& indices,
     const std::vector<bool>& pinned) {
-  EnsureTabRestoreService();
-  if (!tab_restore_service_ || !model) {
-    // Return an empty vector if there is no service or model.
+  if (!EnsureTabRestoreServiceForModel(model)) {
     return {};
   }
 
@@ -395,12 +385,8 @@ std::vector<int32_t> RecentlyClosedTabsBridge::RestoreForUndo(
 
 bool RecentlyClosedTabsBridge::OpenMostRecentlyClosedEntry(JNIEnv* env,
                                                            TabModel* model) {
-  EnsureTabRestoreService();
-  if (!tab_restore_service_ || tab_restore_service_->entries().empty()) {
-    return false;
-  }
-
-  if (model == nullptr) {
+  if (!EnsureTabRestoreServiceForModel(model) ||
+      tab_restore_service_->entries().empty()) {
     return false;
   }
 
@@ -466,6 +452,15 @@ void RecentlyClosedTabsBridge::EnsureTabRestoreService() {
     tab_restore_service_->LoadTabsFromLastSession();
     tab_restore_service_observation_.Observe(tab_restore_service_.get());
   }
+}
+
+bool RecentlyClosedTabsBridge::EnsureTabRestoreServiceForModel(
+    TabModel* model) {
+  if (!model || model->GetProfile() != profile_) {
+    return false;
+  }
+  EnsureTabRestoreService();
+  return tab_restore_service_ != nullptr;
 }
 
 void RecentlyClosedTabsBridge::RestoreAndroidTabGroups(

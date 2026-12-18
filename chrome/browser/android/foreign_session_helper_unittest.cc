@@ -27,6 +27,7 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
 
 namespace {
@@ -418,6 +419,43 @@ TEST_F(ForeignSessionHelperRestoreTest,
   EXPECT_THAT(RestoreInBackground(&headless, {tab_id}),
               ElementsAre(TabAndroid::kInvalidTabId));
   EXPECT_EQ(0, headless.GetTabCount());
+}
+
+TEST_F(ForeignSessionHelperRestoreTest,
+       OpenForeignSessionTabInvalidTabModelReturnsFalse) {
+  int32_t tab_id = AddForeignTab(kUrl1);
+  ForeignSessionHelper helper(profile());
+  constexpr int32_t kDisposition =
+      static_cast<int32_t>(ui::mojom::WindowOpenDisposition::kCurrentTab);
+
+  std::unique_ptr<TabAndroid> detached_tab = TabAndroid::CreateForTesting(
+      profile(), kAnchorTabId, CreateTestWebContents());
+  EXPECT_FALSE(helper.OpenForeignSessionTab(detached_tab.get(), kSessionTag,
+                                            tab_id, kDisposition));
+
+  OwningTestTabModel otr_model(
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/true));
+  TabAndroid* otr_tab = otr_model.AddEmptyTab(0);
+  EXPECT_FALSE(
+      helper.OpenForeignSessionTab(otr_tab, kSessionTag, tab_id, kDisposition));
+  ASSERT_EQ(1, otr_model.GetTabCount());
+  EXPECT_EQ(otr_tab, otr_model.GetTabAt(0));
+}
+
+TEST_F(ForeignSessionHelperRestoreTest,
+       OpenForeignSessionTabSameProfileSucceeds) {
+  int32_t tab_id = AddForeignTab(kUrl1);
+  OwningTestTabModel tab_model(profile());
+  TabAndroid* current_tab = tab_model.AddEmptyTab(0, /*select=*/true);
+
+  ForeignSessionHelper helper(profile());
+  EXPECT_TRUE(helper.OpenForeignSessionTab(
+      current_tab, kSessionTag, tab_id,
+      static_cast<int32_t>(ui::mojom::WindowOpenDisposition::kCurrentTab)));
+  ASSERT_EQ(1, tab_model.GetTabCount());
+  EXPECT_NE(current_tab, tab_model.GetTabAt(0));
+  EXPECT_EQ(GURL(kUrl1),
+            tab_model.GetTabAt(0)->web_contents()->GetLastCommittedURL());
 }
 
 }  // namespace
