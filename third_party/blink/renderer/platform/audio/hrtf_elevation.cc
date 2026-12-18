@@ -36,6 +36,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/check_is_test.h"
 #include "base/compiler_specific.h"
 #include "base/memory/ptr_util.h"
 #include "base/no_destructor.h"
@@ -114,15 +115,28 @@ constexpr auto kMaxElevations = std::to_array<int>({
     45,  // 345
 });
 
+scoped_refptr<AudioBus>& GetAudioBusOverride() {
+  static base::NoDestructor<scoped_refptr<AudioBus>> audio_bus;
+  return *audio_bus;
+}
+
+base::Lock& GetAudioBusMapLock() {
+  static base::NoDestructor<base::Lock> lock;
+  return *lock;
+}
+
 // Lazily load a concatenated HRTF database for given subject and store it in a
 // local hash table to ensure quick efficient future retrievals.
 scoped_refptr<AudioBus> GetConcatenatedImpulseResponsesForSubject(
     int subject_resource_id) {
   using AudioBusMap = HashMap<int, scoped_refptr<AudioBus>>;
   static base::NoDestructor<AudioBusMap> audio_bus_map;
-  static base::NoDestructor<base::Lock> lock;
 
-  base::AutoLock locker(*lock);
+  base::AutoLock locker(GetAudioBusMapLock());
+  if (GetAudioBusOverride()) {
+    CHECK_IS_TEST();
+    return GetAudioBusOverride();
+  }
   scoped_refptr<AudioBus> bus;
   AudioBusMap::iterator iterator = audio_bus_map->find(subject_resource_id);
   if (iterator == audio_bus_map->end()) {
@@ -255,6 +269,12 @@ bool CalculateKernelsForAzimuthElevation(
 }
 
 }  // namespace
+
+// static
+void HRTFElevation::SetAudioBusForTesting(scoped_refptr<AudioBus> bus) {
+  base::AutoLock locker(GetAudioBusMapLock());
+  GetAudioBusOverride() = std::move(bus);
+}
 
 std::unique_ptr<HRTFElevation> HRTFElevation::CreateForSubject(
     int subject_resource_id,

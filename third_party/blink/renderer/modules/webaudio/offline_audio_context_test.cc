@@ -16,12 +16,16 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_offline_audio_context_options.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_panning_model_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextrendersizecategory_unsignedlong.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_buffer.h"
+#include "third_party/blink/renderer/modules/webaudio/panner_node.h"
+#include "third_party/blink/renderer/platform/audio/audio_bus.h"
+#include "third_party/blink/renderer/platform/audio/hrtf_elevation.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
@@ -865,6 +869,48 @@ TEST_F(OfflineAudioContextTest, CloseInThenableGetterDuringChunkResolution) {
   EXPECT_TRUE(close_tester.IsFulfilled());
   EXPECT_TRUE(second_tester.IsRejected());
   EXPECT_EQ(context->ContextState(), V8AudioContextState::Enum::kClosed);
+}
+
+namespace {
+
+class ScopedHRTFAudioBusForTesting {
+ public:
+  ScopedHRTFAudioBusForTesting() {
+    constexpr uint32_t kResponses = 240;
+    constexpr uint32_t kResponseFrames = 256;
+    constexpr uint32_t kTotalFrames = kResponses * kResponseFrames;
+    scoped_refptr<AudioBus> bus = AudioBus::Create(2, kTotalFrames);
+    bus->SetSampleRate(44100);
+    for (unsigned ch = 0; ch < 2; ++ch) {
+      base::span<float> channel_span = bus->Channel(ch)->MutableSpan();
+      for (uint32_t i = 0; i < kResponses; ++i) {
+        channel_span[i * kResponseFrames] = 1.0f;
+      }
+    }
+    HRTFElevation::SetAudioBusForTesting(std::move(bus));
+  }
+
+  ~ScopedHRTFAudioBusForTesting() {
+    HRTFElevation::SetAudioBusForTesting(nullptr);
+  }
+};
+
+}  // namespace
+
+TEST_F(OfflineAudioContextTest, CollectWithHRTFPannerBeforeRendering) {
+  ScopedHRTFAudioBusForTesting hrtf_audio_bus;
+  V8TestingScope scope;
+  WeakPersistent<OfflineAudioContext> weak_context;
+  {
+    OfflineAudioContext* audio_context = OfflineAudioContext::Create(
+        GetFrame().DomWindow(), 2, 128, 44100, ASSERT_NO_EXCEPTION);
+    weak_context = audio_context;
+    PannerNode* panner = audio_context->createPanner(ASSERT_NO_EXCEPTION);
+    panner->setPanningModel(
+        V8PanningModelType(V8PanningModelType::Enum::kHRTF));
+  }
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  EXPECT_EQ(weak_context.Get(), nullptr);
 }
 
 }  // namespace blink

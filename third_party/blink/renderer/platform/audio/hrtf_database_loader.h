@@ -82,11 +82,13 @@ class PLATFORM_EXPORT HRTFDatabaseLoader final
   void LoadTask();
   void CleanupTask(base::WaitableEvent*);
 
-  // `lock_` MUST be held when accessing `hrtf_database_` or `thread_` because
-  // it can be accessed by multiple threads (e.g multiple AudioContexts).
-  base::Lock lock_;
-  std::unique_ptr<HRTFDatabase> hrtf_database_ GUARDED_BY(lock_);
-  std::unique_ptr<NonMainThread> thread_ GUARDED_BY(lock_);
+  // `hrtf_database_lock_` guards `hrtf_database_` and `thread_lock_` guards
+  // `thread_` so `WaitForLoaderThreadCompletion()` can wait for the loader
+  // thread without blocking `LoadTask()` from publishing `hrtf_database_`.
+  base::Lock hrtf_database_lock_;
+  std::unique_ptr<HRTFDatabase> hrtf_database_ GUARDED_BY(hrtf_database_lock_);
+  base::Lock thread_lock_;
+  std::unique_ptr<NonMainThread> thread_ GUARDED_BY(thread_lock_);
 
   const float database_sample_rate_;
 };

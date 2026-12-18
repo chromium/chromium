@@ -26,6 +26,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_WEBAUDIO_PANNER_NODE_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_WEBAUDIO_PANNER_NODE_H_
 
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/modules/webaudio/audio_node.h"
 
 namespace blink {
@@ -46,7 +47,7 @@ class V8PanningModelType;
 // listener.  A cone effect will attenuate the gain as the orientation moves
 // away from the listener.  All of these effects follow the OpenAL specification
 // very closely.
-class PannerNode final : public AudioNode {
+class MODULES_EXPORT PannerNode final : public AudioNode {
   DEFINE_WRAPPERTYPEINFO();
 
  public:

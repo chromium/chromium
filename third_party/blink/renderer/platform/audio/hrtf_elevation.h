@@ -32,14 +32,17 @@
 #include <memory>
 
 #include "third_party/blink/renderer/platform/audio/hrtf_kernel.h"
+#include "third_party/blink/renderer/platform/platform_export.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
 
+class AudioBus;
+
 // HRTFElevation contains all of the HRTFKernels (one left ear and one right ear
 // per azimuth angle) for a particular elevation.
 
-class HRTFElevation final {
+class PLATFORM_EXPORT HRTFElevation final {
   USING_FAST_MALLOC(HRTFElevation);
 
  public:
@@ -51,6 +54,8 @@ class HRTFElevation final {
   // Valid values for elevation are -45 -> +90 in 15 degree increments.
   static std::unique_ptr<HRTFElevation>
   CreateForSubject(int subject_resource_id, int elevation, float sample_rate);
+
+  static void SetAudioBusForTesting(scoped_refptr<AudioBus> bus);
 
   // Given two HRTFElevations, and an interpolation factor x: 0 -> 1, returns an
   // interpolated HRTFElevation.
