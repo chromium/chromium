@@ -676,6 +676,12 @@ TAG_SMOKE_TEST(RecentTabsTestCase, testOpenCloseTabFromRegularWithHistory);
       performAction:grey_scrollToContentEdge(kGREYContentEdgeBottom)];
 
   [SigninEarlGreyUI verifySigninPromoNotVisible];
+  [[EarlGrey
+      selectElementWithMatcher:
+          grey_allOf(grey_accessibilityID(
+                         kRecentTabsTabSyncOffButtonAccessibilityIdentifier),
+                     grey_accessibilityTrait(UIAccessibilityTraitButton), nil)]
+      assertWithMatcher:grey_nil()];
 }
 
 // Tests that the sign-in promo can be reloaded correctly.
