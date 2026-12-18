@@ -20,9 +20,9 @@ found in the LICENSE file.
     <dimen name="readaloud_expanded_player_bottom_row_margin_horizontal">12dp</dimen>
     <dimen name="readaloud_expanded_player_margin_bottom">12dp</dimen>
     <dimen name="readaloud_expanded_player_margin_horizontal">24dp</dimen>
+    <dimen name="readaloud_expanded_player_padding_top">8dp</dimen>
 
     <!-- Header -->
-    <dimen name="readaloud_sheet_drag_bar_margin">8dp</dimen>
     <dimen name="readaloud_now_playing_spacing_portrait">20dp</dimen>
     <dimen name="readaloud_now_playing_spacing_landscape">12dp</dimen>
 

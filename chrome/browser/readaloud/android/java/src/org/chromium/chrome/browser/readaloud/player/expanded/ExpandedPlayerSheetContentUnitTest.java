@@ -6,12 +6,17 @@ package org.chromium.chrome.browser.readaloud.player.expanded;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import static org.chromium.ui.base.ViewUtils.dpToPx;
 
 import android.app.Activity;
 import android.content.Context;
@@ -379,5 +384,55 @@ public class ExpandedPlayerSheetContentUnitTest {
         assertEquals("0 seconds", ExpandedPlayerSheetContent.formatDuration(0));
         assertEquals("1 second", ExpandedPlayerSheetContent.formatDuration(1));
         assertEquals("53 seconds", ExpandedPlayerSheetContent.formatDuration(53));
+    }
+
+    @Test
+    public void testBuiltInHandlebar_defaultLayout() {
+        ExpandedPlayerSheetContent content =
+                new ExpandedPlayerSheetContent(
+                        mActivity, mBottomSheetController, mModel, mPlaybackModeIphController);
+        verifyBuiltInHandlebarLayout(content, dpToPx(mActivity, 8));
+        assertNull(content.getContentView().findViewById(R.id.readaloud_previous_button));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.FEED_AUDIO_OVERVIEWS})
+    public void testBuiltInHandlebar_withNavigationLayout() {
+        ExpandedPlayerSheetContent content =
+                new ExpandedPlayerSheetContent(
+                        mActivity, mBottomSheetController, mModel, mPlaybackModeIphController);
+        verifyBuiltInHandlebarLayout(content, dpToPx(mActivity, 8));
+        assertNotNull(content.getContentView().findViewById(R.id.readaloud_previous_button));
+    }
+
+    @Test
+    public void testBuiltInHandlebar_largeFormFactor() {
+        when(mBottomSheetController.isLargeFormFactorUiEnabled(any())).thenReturn(true);
+        ExpandedPlayerSheetContent content =
+                new ExpandedPlayerSheetContent(
+                        mActivity, mBottomSheetController, mModel, mPlaybackModeIphController);
+        verifyBuiltInHandlebarLayout(content, /* expectedPaddingTopPx= */ 0);
+        assertNull(content.getContentView().findViewById(R.id.readaloud_previous_button));
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.FEED_AUDIO_OVERVIEWS})
+    public void testBuiltInHandlebar_withNavigationLayout_largeFormFactor() {
+        when(mBottomSheetController.isLargeFormFactorUiEnabled(any())).thenReturn(true);
+        ExpandedPlayerSheetContent content =
+                new ExpandedPlayerSheetContent(
+                        mActivity, mBottomSheetController, mModel, mPlaybackModeIphController);
+        verifyBuiltInHandlebarLayout(content, /* expectedPaddingTopPx= */ 0);
+        assertNotNull(content.getContentView().findViewById(R.id.readaloud_previous_button));
+    }
+
+    private void verifyBuiltInHandlebarLayout(
+            ExpandedPlayerSheetContent content, int expectedPaddingTopPx) {
+        assertTrue(content.showHandlebar());
+        verify(mBottomSheetController).isLargeFormFactorUiEnabled(content);
+        View contentView = content.getContentView();
+        assertTrue(contentView instanceof ScrollView);
+        assertEquals(R.id.scroll_view, contentView.getId());
+        assertEquals(expectedPaddingTopPx, contentView.getPaddingTop());
     }
 }
