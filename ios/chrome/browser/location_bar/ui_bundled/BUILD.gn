@@ -173,15 +173,6 @@ source_set("content_size_delegate") {
   sources = [ "location_bar_content_size_delegate.h" ]
 }
 
-source_set("protocols") {
-  sources = [ "location_bar_url_loader.h" ]
-  deps = [
-    "//components/search_engines",
-    "//ui/base",
-    "//ui/base:types",
-  ]
-}
-
 source_set("location_bar_model_delegate") {
   sources = [
     "location_bar_model_delegate_ios.h",

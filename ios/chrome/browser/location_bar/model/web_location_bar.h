@@ -5,13 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_LOCATION_BAR_MODEL_WEB_LOCATION_BAR_H_
 #define IOS_CHROME_BROWSER_LOCATION_BAR_MODEL_WEB_LOCATION_BAR_H_
 
-#import "components/search_engines/template_url.h"
-#import "ui/base/mojom/window_open_disposition.mojom-forward.h"
-#import "ui/base/page_transition_types.h"
-
-class GURL;
 class LocationBarModel;
-struct AutocompleteMatch;
 
 namespace web {
 class WebState;
@@ -26,13 +20,6 @@ class WebLocationBar {
 
   // Returns the WebState of the currently active tab.
   virtual web::WebState* GetWebState() = 0;
-
-  virtual void OnNavigate(const GURL& destination_url,
-                          TemplateURLRef::PostContent* post_content,
-                          ui::mojom::WindowOpenDisposition disposition,
-                          ui::PageTransition transition,
-                          bool destination_url_entered_without_scheme,
-                          const AutocompleteMatch& match) = 0;
 
   virtual LocationBarModel* GetLocationBarModel() = 0;
 

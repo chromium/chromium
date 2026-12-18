@@ -57,7 +57,6 @@
 #import "ios/chrome/browser/location_bar/model/web_location_bar_delegate.h"
 #import "ios/chrome/browser/location_bar/model/web_location_bar_impl.h"
 #import "ios/chrome/browser/location_bar/ui_bundled/location_bar_model_delegate_ios.h"
-#import "ios/chrome/browser/location_bar/ui_bundled/location_bar_url_loader.h"
 #import "ios/chrome/browser/ntp/public/new_tab_page_feature.h"
 #import "ios/chrome/browser/omnibox/coordinator/omnibox_coordinator.h"
 #import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
@@ -82,13 +81,9 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_utils.h"
-#import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
-#import "ios/chrome/browser/url_loading/model/url_loading_params.h"
-#import "ios/chrome/browser/url_loading/model/url_loading_util.h"
 #import "ios/chrome/browser/variations/model/client/variations_client_service.h"
 #import "ios/chrome/browser/variations/model/client/variations_client_service_factory.h"
 #import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
-#import "ios/chrome/browser/web/model/web_navigation_util.h"
 #import "ios/chrome/common/channel_info.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_api.h"
 #import "ios/public/provider/chrome/browser/voice_search/voice_search_coordinator_delegate.h"
@@ -97,7 +92,6 @@
 #import "services/network/public/cpp/shared_url_loader_factory.h"
 #import "third_party/omnibox_proto/searchbox_config.pb.h"
 #import "third_party/omnibox_proto/tool_mode.pb.h"
-#import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace {
 const size_t kMaxURLDisplayChars = 32 * 1024;
@@ -153,7 +147,6 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
     ComposeboxPickerPresenterDataSource,
     ComposeboxPickerPresenterDelegate,
     LocationBarModelDelegateWebStateProvider,
-    LocationBarURLLoader,
     OmniboxFocusDelegate,
     UINavigationControllerDelegate,
     UIViewControllerTransitioningDelegate,
@@ -362,7 +355,6 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   }
 
   _locationBar = std::make_unique<WebLocationBarImpl>(self);
-  _locationBar->SetURLLoader(self);
   _locationBarModelDelegate.reset(
       new LocationBarModelDelegateIOS(self, self.profile));
   _locationBarModel = std::make_unique<LocationBarModelImpl>(
@@ -660,44 +652,6 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   }
   ComposeboxUIInputState* state = [_mediator currentUIInputState];
   [self createMenuCoordinatorForInputState:state];
-}
-
-#pragma mark - LocationBarURLLoader
-
-- (void)loadGURLFromLocationBar:(const GURL&)url
-                               postContent:
-                                   (TemplateURLRef::PostContent*)postContent
-                                transition:(ui::PageTransition)transition
-                               disposition:
-                                   (ui::mojom::WindowOpenDisposition)disposition
-    destination_url_entered_without_scheme:
-        (bool)destination_url_entered_without_scheme {
-  if (url.SchemeIs(url::kJavaScriptScheme)) {
-    // Not managed in the proto.
-    return;
-  } else {
-    web::NavigationManager::WebLoadParams web_params =
-        web_navigation_util::CreateWebLoadParams(url, transition, postContent);
-    if (destination_url_entered_without_scheme) {
-      web_params.https_upgrade_type = web::HttpsUpgradeType::kOmnibox;
-    }
-    bool isIncognito = self.profile->IsOffTheRecord();
-
-    NSMutableDictionary<NSString*, NSString*>* combinedExtraHeaders =
-        [web_navigation_util::VariationHeadersForURL(url, isIncognito)
-            mutableCopy];
-    [combinedExtraHeaders addEntriesFromDictionary:web_params.extra_headers];
-    web_params.extra_headers = [combinedExtraHeaders copy];
-    UrlLoadParams params = UrlLoadParams::InNewTab(web_params);
-    params.disposition = disposition;
-    params.in_incognito = isIncognito;
-    if (params.disposition == ui::mojom::WindowOpenDisposition::kCurrentTab) {
-      params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
-    }
-    UrlLoadingBrowserAgent::FromBrowser(self.browser)->Load(params);
-  }
-
-  [self dismissComposebox];
 }
 
 #pragma mark - LocationBarModelDelegateWebStateProvider

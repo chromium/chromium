@@ -10,15 +10,4 @@ source_set("model") {
     "web_location_bar_impl.h",
     "web_location_bar_impl.mm",
   ]
-  deps = [
-    "//components/omnibox/browser:location_bar",
-    "//components/search_engines",
-    "//ios/chrome/browser/location_bar/ui_bundled:protocols",
-    "//ios/chrome/browser/ntp/model",
-    "//ios/chrome/browser/ntp/model:util",
-    "//ios/chrome/browser/ntp/shared/metrics:home_metrics",
-    "//ui/base",
-    "//ui/base:types",
-    "//url",
-  ]
 }
