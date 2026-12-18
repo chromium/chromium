@@ -778,13 +778,22 @@ bool FrameSelection::SelectionHasFocus() const {
   }
 
   // A selection inside a text control belongs to that control and loses
-  // focus with it. Disabled controls are excluded: they can never hold
-  // focus, so their selection is an ordinary document selection.
+  // focus with it. Only apply this to a selection the control actually
+  // owns, i.e. one cached into the control by a prior focused interaction.
+  // A selection dropped into the shadow tree while the control was never
+  // focused -- e.g. because `pointer-events: none` blocked mouse focusing --
+  // stays visible as an ordinary document selection. Disabled controls are
+  // excluded: they can never hold focus.
+  // TODO(crbug.com/598310902): Replace the cached-range heuristic with real
+  // tracking of whether the control owns the live selection, so an unrelated
+  // setSelectionRange(0, 1) before focus does not suppress a document
+  // selection, and setSelectionRange(0, 0) after blur does not revive one.
   if (RuntimeEnabledFeatures::
           HideUnfocusedReadonlyTextControlSelectionEnabled() &&
       !IsEditable(*current)) {
     const TextControlElement* text_control = EnclosingTextControl(current);
-    if (text_control && !text_control->IsDisabledFormControl()) {
+    if (text_control && !text_control->IsDisabledFormControl() &&
+        text_control->selectionStart() != text_control->selectionEnd()) {
       return false;
     }
   }

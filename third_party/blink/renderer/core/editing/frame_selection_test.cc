@@ -819,6 +819,30 @@ TEST_F(FrameSelectionTest, SelectionInReadonlyTextControl) {
   EXPECT_TRUE(Selection().IsHidden());
 }
 
+TEST_F(FrameSelectionTest, SelectionInUnfocusedReadonlyTextControl) {
+  // Mimics a double-click landing inside a `pointer-events: none` readonly
+  // input: the selection is placed inside the control's inner editor without
+  // the control ever being focused. The control does not own the selection
+  // (its cached range is empty), so the selection stays visible.
+  SetBodyContent(
+      "<input id='field' readonly value='hello world' "
+      "style='pointer-events:none'>");
+  auto* const field = To<HTMLInputElement>(GetElementById("field"));
+  Element* const inner = field->InnerEditorElement();
+  ASSERT_TRUE(inner);
+
+  Selection().SetSelection(
+      SelectionInDomTree::Builder().SelectAllChildren(*inner).Build(),
+      SetSelectionOptions());
+
+  EXPECT_TRUE(Selection().GetSelectionInDomTree().IsRange());
+  EXPECT_EQ(nullptr, GetDocument().FocusedElement());
+  EXPECT_EQ(0u, field->selectionStart());
+  EXPECT_EQ(0u, field->selectionEnd());
+  EXPECT_TRUE(Selection().SelectionHasFocus());
+  EXPECT_FALSE(Selection().IsHidden());
+}
+
 TEST_F(FrameSelectionTest, SelectionOutsideTextControlKeepsFocus) {
   SetBodyContent("<div id='text'>hello</div><input id='field' readonly>");
   Element* const text = GetElementById("text");
