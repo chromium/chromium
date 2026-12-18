@@ -102,7 +102,6 @@ import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link BrowserControlsManager}. */
 @RunWith(BaseRobolectricTestRunner.class)
-@DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
 public class BrowserControlsManagerUnitTest {
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);

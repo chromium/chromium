@@ -48,7 +48,6 @@ import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsOffsetTagsInfo;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
@@ -216,7 +215,6 @@ public class StaticLayoutUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testOnControlsOffsetChanged() {
         final int offset = 10;
         final int height = 150;

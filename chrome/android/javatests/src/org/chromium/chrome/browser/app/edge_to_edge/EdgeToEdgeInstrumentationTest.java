@@ -430,9 +430,7 @@ public class EdgeToEdgeInstrumentationTest {
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    // With Controls in Browser, the bottom chin is drawn by its Android view, so it would be in the
-    // rendered view hierarchy and not match the golden.
-    @DisableFeatures({ChromeFeatureList.HOME_BUTTON_REMOVAL, ChromeFeatureList.CONTROLS_IN_BROWSER})
+    @DisableFeatures(ChromeFeatureList.HOME_BUTTON_REMOVAL)
     @CommandLineFlags.Add(UiSwitches.ENABLE_EDGE_TO_EDGE_DEBUG_LAYERS)
     public void testPadWithEdgeToEdgeLayout() throws IOException {
         testPadWithEdgeToEdgeLayoutImpl("e2e-everywhere-no-bottom-padding_v1");
