@@ -3548,7 +3548,7 @@ void RenderWidgetHostViewAura::CreateDelegatedFrameHostClient() {
 
 aura::Window* RenderWidgetHostViewAura::GetUnboundedSurfaceNativeWindow()
     const {
-  UnboundedSurfaceWindow* surface = GetUnboundedSurfaceWindow();
+  UnboundedSurfaceWindow* surface = unbounded_surface_controller().GetWindow();
   return surface ? surface->GetNativeWindow() : nullptr;
 }
 
@@ -4436,11 +4436,12 @@ void RenderWidgetHostViewAura::DidNavigate() {
   has_pre_navigation_content_ = true;
 }
 
-void RenderWidgetHostViewAura::CreateUnboundedSurface(
+std::unique_ptr<UnboundedSurfaceWindow>
+RenderWidgetHostViewAura::CreateUnboundedSurfaceWindow(
     const gfx::Rect& bounds_in_screen,
     base::WeakPtr<RenderWidgetHostViewBase> subframe_view) {
-  unbounded_surface_window_ = UnboundedSurfaceWindowAura::Create(
-      this, bounds_in_screen, std::move(subframe_view));
+  return UnboundedSurfaceWindowAura::Create(this, bounds_in_screen,
+                                            std::move(subframe_view));
 }
 
 MouseWheelPhaseHandler* RenderWidgetHostViewAura::GetMouseWheelPhaseHandler() {

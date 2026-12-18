@@ -86,6 +86,7 @@ public class UnboundedSurfacePopupWindow {
         return mWindowAndroid;
     }
 
+    @CalledByNative
     private void updatePosition(int x, int y) {
         if (mSurfaceControl == null) {
             return;
@@ -97,11 +98,6 @@ public class UnboundedSurfacePopupWindow {
                 mSurfaceControl, x + viewOriginInSurface[0], y + viewOriginInSurface[1]);
         transaction.apply();
         transaction.close();
-    }
-
-    @CalledByNative
-    private void resize(int x, int y) {
-        updatePosition(x, y);
     }
 
     @CalledByNative

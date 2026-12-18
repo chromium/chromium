@@ -42,19 +42,14 @@ UnboundedSurfaceHostImpl::UnboundedSurfaceHostImpl(
       &UnboundedSurfaceHostImpl::DestroySoon, base::Unretained(this)));
   client_.Bind(std::move(client));
 
-  // Only one surface may be active per root view. The previous surface's
-  // host is notified through OnWindowDestroyed(), and tells its renderer, so
-  // that both agree the previous element is dismissed (crbug.com/567605448).
-  if (root_view.HasActiveUnboundedSurface()) {
-    root_view.DestroyUnboundedSurface(
-        root_view.GetUnboundedSurfaceWindow()->GetWeakPtr());
-  }
-  CHECK(!root_view.HasActiveUnboundedSurface());
-
   bounds_in_dips_ = bounds_in_dips;
   bounds_in_screen_ = ConstrainBounds(bounds_in_dips_);
-  root_view.CreateUnboundedSurface(bounds_in_screen_, frame_view_);
-  UnboundedSurfaceWindow* window = root_view.GetUnboundedSurfaceWindow();
+  // Only one surface may be active per root view. Create() destroys any
+  // previous surface first, notifying its host through OnWindowDestroyed() so
+  // its renderer dismisses the previous element (crbug.com/567605448).
+  UnboundedSurfaceWindow* window =
+      root_view.unbounded_surface_controller().Create(bounds_in_screen_,
+                                                      frame_view_);
   if (!window) {
     DestroySoon();
     return;
@@ -70,7 +65,7 @@ UnboundedSurfaceHostImpl::~UnboundedSurfaceHostImpl() {
   }
   // No-op if the surface is already gone.
   if (root_view_) {
-    root_view_->DestroyUnboundedSurface(window_);
+    root_view_->unbounded_surface_controller().Destroy(window_);
   }
 }
 

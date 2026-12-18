@@ -224,7 +224,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void OnFocusedWidgetChanged() override;
   void DestroyImpl() override;
   void OnDestroyOrDefer() override;
-  void CreateUnboundedSurface(
+  std::unique_ptr<UnboundedSurfaceWindow> CreateUnboundedSurfaceWindow(
       const gfx::Rect& bounds_in_screen,
       base::WeakPtr<RenderWidgetHostViewBase> subframe_view) override;
   void UpdateTooltipUnderCursor(const std::u16string& tooltip_text) override;

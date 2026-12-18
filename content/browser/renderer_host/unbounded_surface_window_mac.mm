@@ -795,7 +795,7 @@ void UnboundedSurfaceWindowMac::RouteKeyboardEvent(NSEvent* ns_event) {
 
 void UnboundedSurfaceWindowMac::TeardownAndDestroy() {
   if (parent_view_) {
-    parent_view_->DestroyUnboundedSurface(GetWeakPtr());
+    parent_view_->unbounded_surface_controller().Destroy(GetWeakPtr());
   }
 }
 

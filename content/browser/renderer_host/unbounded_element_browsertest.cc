@@ -1936,7 +1936,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                        gfx::Point(195, 195));
   RunUntilInputProcessed(iframe->GetRenderWidgetHost());
   EXPECT_TRUE(EvalJs(iframe, "window.__clicked").ExtractBool());
-  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      root_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
 
   // Clicking on the exact top-left boundary of the unbounded surface must not
@@ -1944,7 +1945,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   SimulateMouseClickAt(web_contents(), 0, blink::WebMouseEvent::Button::kLeft,
                        gfx::Point(170, 170));
   RunUntilInputProcessed(iframe->GetRenderWidgetHost());
-  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      root_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
 
   // Clicking outside the unbounded surface dismisses it.
@@ -2008,7 +2010,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_TRUE(EvalJs(iframe, "window.__touched").ExtractBool());
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return EvalJs(iframe, "window.__clicked").ExtractBool(); }));
-  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      root_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
 
   // A secondary finger landing outside while finger 0 is active inside must not
@@ -2022,7 +2025,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                                 base::TimeTicks::Now());
   RunUntilInputProcessed(root_host);
   RunUntilInputProcessed(iframe->GetRenderWidgetHost());
-  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      root_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
 
   pointer_driver->Cancel(1, SyntheticPointerActionParams::Button::LEFT);
@@ -2030,7 +2034,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   pointer_driver->DispatchEvent(synthetic_gesture_target.get(),
                                 base::TimeTicks::Now());
   RunUntilInputProcessed(root_host);
-  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      root_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
 
   // Tap outside the unbounded surface to dismiss it.
@@ -2140,7 +2145,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
 
   EXPECT_TRUE(
       EvalJs(primary_main_frame_host(), "window.__mousedown").ExtractBool());
-  EXPECT_FALSE(root_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      root_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
 
   // Clicking outside the unbounded element still dismisses even with offset
@@ -3054,7 +3060,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   key_up_event.windows_key_code = ui::VKEY_T;
   primary_main_frame_host()->GetRenderWidgetHost()->ForwardKeyboardEvent(
       key_up_event);
-  EXPECT_FALSE(main_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      main_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
   EXPECT_EQ("visible", EvalJs(primary_main_frame_host(), get_style));
 
@@ -3064,7 +3071,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   key_down_event.windows_key_code = ui::VKEY_T;
   primary_main_frame_host()->GetRenderWidgetHost()->ForwardKeyboardEvent(
       key_down_event);
-  EXPECT_TRUE(main_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      main_view->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   web_contents()->SetDelegate(original_delegate);
 
@@ -3170,7 +3178,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   primary_main_frame_host()->GetRenderWidgetHost()->ForwardKeyboardEvent(
       normal_key_down_event);
   RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
-  EXPECT_FALSE(main_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      main_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
   EXPECT_EQ("visible", EvalJs(primary_main_frame_host(), get_style));
 
@@ -3182,7 +3191,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   primary_main_frame_host()->GetRenderWidgetHost()->ForwardKeyboardEvent(
       key_up_event);
   RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
-  EXPECT_FALSE(main_view->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      main_view->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(weak_window);
   EXPECT_EQ("visible", EvalJs(primary_main_frame_host(), get_style));
 

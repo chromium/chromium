@@ -427,7 +427,8 @@ bool IsEscapeKeyDown(const input::NativeWebKeyboardEvent& key_event) {
 bool HasActiveUnboundedSurface(RenderWidgetHostImpl& host) {
   RenderWidgetHostViewBase* view = host.GetView();
   RenderWidgetHostViewBase* root_view = view ? view->GetRootView() : nullptr;
-  return root_view && root_view->HasActiveUnboundedSurface();
+  return root_view &&
+         root_view->unbounded_surface_controller().HasActiveSurface();
 }
 
 // TODO(crbug.com/567606684): Mirrors Chrome's zoom accelerators in
@@ -470,7 +471,7 @@ bool DismissUnboundedSurfaceOnKeyDown(
       IsZoomShortcut(key_event)) {
     return false;
   }
-  host->GetView()->GetRootView()->DismissUnboundedSurface();
+  host->GetView()->GetRootView()->unbounded_surface_controller().Dismiss();
   return true;
 }
 
@@ -1064,7 +1065,7 @@ void RenderWidgetHostImpl::WasHidden() {
   if (view_) {
     // Synchronously tear down the floating window since a hidden widget will
     // not present a post-dismissal frame.
-    view_->DestroyUnboundedSurfaceForThisView();
+    view_->unbounded_surface_controller().DestroyForThisView();
   }
 
   if (view_) {
@@ -1754,8 +1755,9 @@ void RenderWidgetHostImpl::SetPageFocus(bool focused) {
 
   if (!focused && view_) {
     auto* root_view = view_->GetRootView();
-    if (root_view && root_view->HasActiveUnboundedSurface()) {
-      root_view->DismissUnboundedSurface();
+    if (root_view &&
+        root_view->unbounded_surface_controller().HasActiveSurface()) {
+      root_view->unbounded_surface_controller().Dismiss();
     }
   }
 }
@@ -1959,8 +1961,8 @@ void RenderWidgetHostImpl::ForwardMouseEventWithLatencyInfo(
   // its window bounds.
   if (mouse_event.GetType() == WebInputEvent::Type::kMouseDown && GetView()) {
     const gfx::PointF point = mouse_event.PositionInWidget();
-    GetView()->MaybeDismissUnboundedSurfaceForPoints(base::span_from_ref(point),
-                                                     /*is_touch=*/false);
+    GetView()->unbounded_surface_controller().MaybeDismissForPoints(
+        base::span_from_ref(point), /*is_touch=*/false);
   }
 
   // Protect against delegate handling possibly destroying `this`.
@@ -2242,7 +2244,7 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
     // rather than waiting for another hang monitor cycle.
     if (IsEscapeKeyDown(key_event) && HasActiveUnboundedSurface(*this)) {
       if (is_unresponsive_) {
-        GetView()->GetRootView()->DismissUnboundedSurface();
+        GetView()->GetRootView()->unbounded_surface_controller().Dismiss();
       } else {
         unbounded_surface_escape_ack_pending_ = true;
       }
@@ -3088,7 +3090,7 @@ void RenderWidgetHostImpl::RendererIsUnresponsive(
   // even if the renderer doesn't respond to the dismissal either.
   if (std::exchange(unbounded_surface_escape_ack_pending_, false) &&
       HasActiveUnboundedSurface(*this)) {
-    GetView()->GetRootView()->DismissUnboundedSurface();
+    GetView()->GetRootView()->unbounded_surface_controller().Dismiss();
   }
 
   base::UmaHistogramEnumeration("Renderer.Unresponsive.Reason", reason);

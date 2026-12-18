@@ -4438,8 +4438,9 @@ TEST_F(RenderWidgetHostViewAuraTest, UpdateCursorOverUnboundedSurface) {
   // Place the surface entirely outside the view.
   constexpr gfx::Rect kSurfaceBounds(200, 200, 50, 50);
   constexpr gfx::Point kPointOverSurface(220, 220);
-  view_->CreateUnboundedSurface(kSurfaceBounds, nullptr);
-  UnboundedSurfaceWindow* surface = view_->GetUnboundedSurfaceWindow();
+  view_->unbounded_surface_controller().Create(kSurfaceBounds, nullptr);
+  UnboundedSurfaceWindow* surface =
+      view_->unbounded_surface_controller().GetWindow();
   ASSERT_TRUE(surface);
   aura::Window* surface_window = surface->GetNativeWindow();
   ASSERT_TRUE(surface_window);
@@ -4508,9 +4509,10 @@ TEST_F(RenderWidgetHostViewAuraTest, UpdateCursorOverUnboundedSurface) {
   cursor_client.reset_calls_to_set_cursor();
   view_->DisplayCursor(ui::Cursor(ui::mojom::CursorType::kHand));
   EXPECT_EQ(1, cursor_client.calls_to_set_cursor());
-  ASSERT_TRUE(base::test::RunUntil(
-      [&] { return !view_->HasActiveUnboundedSurface(); }));
-  ASSERT_FALSE(view_->GetUnboundedSurfaceWindow());
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !view_->unbounded_surface_controller().HasActiveSurface();
+  }));
+  ASSERT_FALSE(view_->unbounded_surface_controller().GetWindow());
   cursor_client.reset_calls_to_set_cursor();
   view_->DisplayCursor(ui::Cursor(ui::mojom::CursorType::kHand));
   EXPECT_EQ(0, cursor_client.calls_to_set_cursor());
@@ -4554,12 +4556,13 @@ TEST_F(RenderWidgetHostViewAuraTest,
   {
     aura::test::TestWindowParentingClient parenting_client(root_window);
     parenting_client.set_default_parent(surface_root);
-    view_->CreateUnboundedSurface(kSurfaceBounds, nullptr);
+    view_->unbounded_surface_controller().Create(kSurfaceBounds, nullptr);
   }
   aura::client::SetWindowParentingClient(root_window,
                                          original_parenting_client);
 
-  UnboundedSurfaceWindow* surface = view_->GetUnboundedSurfaceWindow();
+  UnboundedSurfaceWindow* surface =
+      view_->unbounded_surface_controller().GetWindow();
   ASSERT_TRUE(surface);
   aura::Window* surface_window = surface->GetNativeWindow();
   ASSERT_TRUE(surface_window);
@@ -4600,13 +4603,14 @@ TEST_F(RenderWidgetHostViewAuraTest,
   // updates over its former bounds are dropped rather than crashing.
   aura::Env::GetInstance()->SetLastMouseLocation(point_over_surface);
   delete surface_window;
-  ASSERT_TRUE(view_->HasActiveUnboundedSurface());
+  ASSERT_TRUE(view_->unbounded_surface_controller().HasActiveSurface());
   ASSERT_FALSE(surface->GetNativeWindow());
   cursor_client.reset_calls_to_set_cursor();
   view_->DisplayCursor(ui::Cursor(ui::mojom::CursorType::kHand));
   EXPECT_EQ(0, cursor_client.calls_to_set_cursor());
-  ASSERT_TRUE(base::test::RunUntil(
-      [&] { return !view_->HasActiveUnboundedSurface(); }));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !view_->unbounded_surface_controller().HasActiveSurface();
+  }));
 }
 
 namespace {
@@ -4718,12 +4722,13 @@ TEST_F(RenderWidgetHostViewAuraTest,
   {
     aura::test::TestWindowParentingClient parenting_client(root_window);
     parenting_client.set_default_parent(surface_root);
-    view_->CreateUnboundedSurface(kSurfaceBounds, nullptr);
+    view_->unbounded_surface_controller().Create(kSurfaceBounds, nullptr);
   }
   aura::client::SetWindowParentingClient(root_window,
                                          original_parenting_client);
 
-  UnboundedSurfaceWindow* surface = view_->GetUnboundedSurfaceWindow();
+  UnboundedSurfaceWindow* surface =
+      view_->unbounded_surface_controller().GetWindow();
   ASSERT_TRUE(surface);
   aura::Window* surface_window = surface->GetNativeWindow();
   ASSERT_TRUE(surface_window);
@@ -4776,8 +4781,9 @@ TEST_F(RenderWidgetHostViewAuraTest,
 #else
   EXPECT_TRUE(view_->ShouldSkipCursorUpdate());
 #endif
-  ASSERT_TRUE(base::test::RunUntil(
-      [&] { return !view_->HasActiveUnboundedSurface(); }));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !view_->unbounded_surface_controller().HasActiveSurface();
+  }));
 }
 
 TEST_F(RenderWidgetHostViewAuraTest,
@@ -4793,16 +4799,18 @@ TEST_F(RenderWidgetHostViewAuraTest,
     scoped_feature_list.InitWithFeatures(
         {blink::features::kUnboundedElement},
         {features::kOmitNativeFrameOnShadowlessMenus});
-    view_->CreateUnboundedSurface(kSurfaceBounds, nullptr);
-    UnboundedSurfaceWindow* surface = view_->GetUnboundedSurfaceWindow();
+    view_->unbounded_surface_controller().Create(kSurfaceBounds, nullptr);
+    UnboundedSurfaceWindow* surface =
+        view_->unbounded_surface_controller().GetWindow();
     ASSERT_TRUE(surface);
     EXPECT_TRUE(surface->GetNativeWindow()->GetProperty(
         aura::client::kAnimationsDisabledKey));
     EXPECT_EQ(wm::kShadowElevationDefault,
               surface->GetNativeWindow()->GetProperty(wm::kShadowElevationKey));
     surface->Dismiss();
-    ASSERT_TRUE(base::test::RunUntil(
-        [&] { return !view_->HasActiveUnboundedSurface(); }));
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return !view_->unbounded_surface_controller().HasActiveSurface();
+    }));
   }
 
   {
@@ -4811,8 +4819,9 @@ TEST_F(RenderWidgetHostViewAuraTest,
         {blink::features::kUnboundedElement,
          features::kOmitNativeFrameOnShadowlessMenus},
         {});
-    view_->CreateUnboundedSurface(kSurfaceBounds, nullptr);
-    UnboundedSurfaceWindow* surface = view_->GetUnboundedSurfaceWindow();
+    view_->unbounded_surface_controller().Create(kSurfaceBounds, nullptr);
+    UnboundedSurfaceWindow* surface =
+        view_->unbounded_surface_controller().GetWindow();
     ASSERT_TRUE(surface);
     EXPECT_EQ(wm::kShadowElevationNone,
               surface->GetNativeWindow()->GetProperty(wm::kShadowElevationKey));

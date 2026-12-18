@@ -118,7 +118,6 @@ class UI_ANDROID_EXPORT ViewAndroid {
   void UpdateFrameInfo(const FrameInfo& frame_info);
   // content_offset is in dip.
   float content_offset() const { return frame_info_.content_offset; }
-  float content_offset_x() const { return content_offset_x_; }
   // Returns the accumulated horizontal content offset in device pixels from
   // this view and all of its ancestors.
   float GetTotalContentOffsetX() const;

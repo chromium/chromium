@@ -307,12 +307,6 @@ class TestView : public TestRenderWidgetHostView {
     return std::move(copy_from_surface_callbacks_);
   }
 
-  void set_has_active_unbounded_surface(bool has_active_unbounded_surface) {
-    has_active_unbounded_surface_ = has_active_unbounded_surface;
-  }
-  bool HasActiveUnboundedSurface() const override {
-    return has_active_unbounded_surface_;
-  }
   void UpdateTooltipFromKeyboard(const std::u16string& tooltip_text,
                                  const gfx::Rect& bounds) override {
     ++keyboard_tooltip_update_count_;
@@ -334,7 +328,6 @@ class TestView : public TestRenderWidgetHostView {
   const gfx::Rect& last_keyboard_tooltip_bounds() const {
     return last_keyboard_tooltip_bounds_;
   }
-
  protected:
   WebMouseWheelEvent unhandled_wheel_event_;
   int unhandled_wheel_event_count_;
@@ -350,7 +343,6 @@ class TestView : public TestRenderWidgetHostView {
   gfx::Insets insets_;
   std::vector<base::OnceCallback<void(const CopyFromSurfaceResult&)>>
       copy_from_surface_callbacks_;
-  bool has_active_unbounded_surface_ = false;
   int keyboard_tooltip_update_count_ = 0;
   int keyboard_tooltip_clear_count_ = 0;
   std::u16string last_keyboard_tooltip_text_;
@@ -2305,28 +2297,33 @@ TEST_F(RenderWidgetHostTest, UnhandledKeyboardEventIgnoredWhenPageNotVisible) {
 
 TEST_F(RenderWidgetHostTest,
        DismissUnboundedSurfaceOnHandledKeyboardShortcuts) {
-  view_->set_has_active_unbounded_surface(true);
+  view_->unbounded_surface_controller().SetHasActiveSurfaceForTesting(true);
 
   // Pre-handled kRawKeyDown and kKeyDown dismiss; kKeyUp does not.
   delegate_->set_prehandle_keyboard_event(true);
   SimulateKeyboardEvent(WebInputEvent::Type::kKeyUp);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   SimulateKeyboardEvent(WebInputEvent::Type::kKeyDown);
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
 #if defined(USE_AURA)
   // Pre-handled HANDLED_DONT_UPDATE_EVENT also dismisses on key-down only.
   delegate_->set_prehandle_keyboard_event_result(
       KeyboardEventProcessingResult::HANDLED_DONT_UPDATE_EVENT);
   SimulateKeyboardEvent(WebInputEvent::Type::kKeyUp);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   delegate_->set_prehandle_keyboard_event_result(std::nullopt);
 #endif
 
@@ -2341,7 +2338,8 @@ TEST_F(RenderWidgetHostTest,
   ASSERT_EQ(1u, dispatched_events.size());
   dispatched_events[0]->ToEvent()->CallCallback(
       blink::mojom::InputEventResultState::kNotConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   delegate_->set_handle_keyboard_event_result(true);
   SimulateKeyboardEvent(WebInputEvent::Type::kChar);
@@ -2353,7 +2351,8 @@ TEST_F(RenderWidgetHostTest,
       blink::mojom::InputEventResultState::kNotConsumed);
   dispatched_events[1]->ToEvent()->CallCallback(
       blink::mojom::InputEventResultState::kNotConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
   dispatched_events =
@@ -2361,7 +2360,8 @@ TEST_F(RenderWidgetHostTest,
   ASSERT_EQ(1u, dispatched_events.size());
   dispatched_events[0]->ToEvent()->CallCallback(
       blink::mojom::InputEventResultState::kNotConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   // Non-reserved browser shortcuts (e.g. Ctrl+S, Ctrl+P) marked
   // NOT_HANDLED_IS_SHORTCUT in PreHandleKeyboardEvent set
@@ -2379,7 +2379,8 @@ TEST_F(RenderWidgetHostTest,
   ASSERT_EQ(1u, dispatched_events.size());
   dispatched_events[0]->ToEvent()->CallCallback(
       blink::mojom::InputEventResultState::kNotConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   // Consumed kRawKeyDown must not dismiss.
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
@@ -2388,7 +2389,8 @@ TEST_F(RenderWidgetHostTest,
   ASSERT_EQ(1u, dispatched_events.size());
   dispatched_events[0]->ToEvent()->CallCallback(
       blink::mojom::InputEventResultState::kConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   // Unconsumed kRawKeyDown handled by delegate must dismiss.
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
@@ -2397,7 +2399,8 @@ TEST_F(RenderWidgetHostTest,
   ASSERT_EQ(1u, dispatched_events.size());
   dispatched_events[0]->ToEvent()->CallCallback(
       blink::mojom::InputEventResultState::kNotConsumed);
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   // Unconsumed kKeyDown handled by delegate must dismiss.
   SimulateKeyboardEvent(WebInputEvent::Type::kKeyDown);
@@ -2406,7 +2409,8 @@ TEST_F(RenderWidgetHostTest,
   ASSERT_EQ(1u, dispatched_events.size());
   dispatched_events[0]->ToEvent()->CallCallback(
       blink::mojom::InputEventResultState::kNotConsumed);
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   // Handled browser zoom shortcuts (Cmd/Ctrl + -, +, 0) must not dismiss,
   // while adding Alt/Option still dismisses.
@@ -2424,21 +2428,24 @@ TEST_F(RenderWidgetHostTest,
         WebInputEvent::Type::kRawKeyDown, key_code);
     zoom_event.SetModifiers(kPrimaryModifier);
     host_->ForwardKeyboardEvent(zoom_event);
-    EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+    EXPECT_FALSE(
+        view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   }
   {
     auto shift_plus_event = CreateNativeWebKeyboardEvent(
         WebInputEvent::Type::kRawKeyDown, ui::VKEY_OEM_PLUS);
     shift_plus_event.SetModifiers(kPrimaryModifier | WebInputEvent::kShiftKey);
     host_->ForwardKeyboardEvent(shift_plus_event);
-    EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+    EXPECT_FALSE(
+        view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   }
   {
     auto alt_minus_event = CreateNativeWebKeyboardEvent(
         WebInputEvent::Type::kRawKeyDown, ui::VKEY_OEM_MINUS);
     alt_minus_event.SetModifiers(kPrimaryModifier | WebInputEvent::kAltKey);
     host_->ForwardKeyboardEvent(alt_minus_event);
-    EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+    EXPECT_TRUE(
+        view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   }
 
   delegate_->set_prehandle_keyboard_event_result(std::nullopt);
@@ -2465,7 +2472,8 @@ TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnUnconsumedEscapeKeyDown) {
              blink::mojom::InputEventResultState ack_result) {
         delegate_->reset_unhandled_keyboard_event_called();
         SimulateKeyboardEvent(type, key_code);
-        EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+        EXPECT_FALSE(view_->unbounded_surface_controller()
+                         .TakeDismissCalledForTesting());
         MockWidgetInputHandler::MessageVector dispatched_events =
             host_->mock_render_input_router()->GetAndResetDispatchedMessages();
         ASSERT_EQ(1u, dispatched_events.size());
@@ -2476,40 +2484,46 @@ TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnUnconsumedEscapeKeyDown) {
       blink::mojom::InputEventResultState::kNotConsumed;
   constexpr auto kConsumed = blink::mojom::InputEventResultState::kConsumed;
 
-  view_->set_has_active_unbounded_surface(true);
+  view_->unbounded_surface_controller().SetHasActiveSurfaceForTesting(true);
 
   // An unconsumed Escape kRawKeyDown or kKeyDown dismisses the surface without
   // reaching the delegate.
   forward_and_ack(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE,
                   kNotConsumed);
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
 
   forward_and_ack(WebInputEvent::Type::kKeyDown, ui::VKEY_ESCAPE, kNotConsumed);
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
 
   // A consumed Escape keydown doesn't dismiss.
   forward_and_ack(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE, kConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
 
   // An unconsumed Escape kKeyUp doesn't dismiss, and reaches the delegate.
   forward_and_ack(WebInputEvent::Type::kKeyUp, ui::VKEY_ESCAPE, kNotConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(delegate_->unhandled_keyboard_event_called());
 
   // Neither does an unconsumed keydown of another key.
   forward_and_ack(WebInputEvent::Type::kRawKeyDown, ui::VKEY_A, kNotConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(delegate_->unhandled_keyboard_event_called());
 
   // Without an active surface, an unconsumed Escape keydown reaches the
   // delegate as usual.
-  view_->set_has_active_unbounded_surface(false);
+  view_->unbounded_surface_controller().SetHasActiveSurfaceForTesting(false);
   forward_and_ack(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE,
                   kNotConsumed);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   EXPECT_TRUE(delegate_->unhandled_keyboard_event_called());
 }
 
@@ -2518,14 +2532,15 @@ TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnUnconsumedEscapeKeyDown) {
 // page, so it dismisses the active unbounded surface right away.
 TEST_F(RenderWidgetHostTest,
        DismissUnboundedSurfaceOnUnforwardedEscapeKeyDown) {
-  view_->set_has_active_unbounded_surface(true);
+  view_->unbounded_surface_controller().SetHasActiveSurfaceForTesting(true);
   base::ScopedClosureRunner blocked_handle = process_->CreateBlockedHandle();
 
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE);
   EXPECT_TRUE(host_->mock_render_input_router()
                   ->GetAndResetDispatchedMessages()
                   .empty());
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   // Other keys and Escape keyups don't.
   SimulateKeyboardEvent(WebInputEvent::Type::kKeyUp, ui::VKEY_ESCAPE);
@@ -2533,19 +2548,21 @@ TEST_F(RenderWidgetHostTest,
   EXPECT_TRUE(host_->mock_render_input_router()
                   ->GetAndResetDispatchedMessages()
                   .empty());
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 }
 
 // If the renderer becomes unresponsive before it acks an Escape keydown sent
 // with an active unbounded surface, the surface is dismissed then.
 TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnHangWithPendingEscape) {
-  view_->set_has_active_unbounded_surface(true);
+  view_->unbounded_surface_controller().SetHasActiveSurfaceForTesting(true);
 
   // A pending keydown of another key doesn't dismiss on a hang.
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_A);
   WaitForHang();
   ASSERT_TRUE(delegate_->unresponsive_timer_fired());
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   MockWidgetInputHandler::MessageVector dispatched_events =
       host_->mock_render_input_router()->GetAndResetDispatchedMessages();
   ASSERT_EQ(1u, dispatched_events.size());
@@ -2555,16 +2572,19 @@ TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnHangWithPendingEscape) {
 
   // A pending Escape keydown does, before its ack arrives.
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE);
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
   WaitForHang();
   ASSERT_TRUE(delegate_->unresponsive_timer_fired());
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   // While the renderer is unresponsive, another Escape keydown dismisses right
   // away, without waiting for another hang monitor cycle.
   ASSERT_TRUE(host_->IsCurrentlyUnresponsive());
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE);
-  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 
   // Late acks for them still don't reach the delegate.
   delegate_->reset_unhandled_keyboard_event_called();
@@ -2579,11 +2599,12 @@ TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnHangWithPendingEscape) {
 
   // Once acked, the hang monitor doesn't dismiss again.
   delegate_->reset_unresponsive_timer_fired();
-  view_->TakeDismissUnboundedSurfaceCalledForTesting();
+  view_->unbounded_surface_controller().TakeDismissCalledForTesting();
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_A);
   WaitForHang();
   ASSERT_TRUE(delegate_->unresponsive_timer_fired());
-  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(
+      view_->unbounded_surface_controller().TakeDismissCalledForTesting());
 }
 
 TEST_F(RenderWidgetHostTest, RawKeyDownShortcutEvent) {

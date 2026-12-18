@@ -11770,7 +11770,7 @@ UnboundedSurfaceWindow* RenderFrameHostImpl::GetUnboundedSurfaceWindow() {
   UnboundedSurfaceWindow* window = nullptr;
   if (RenderWidgetHostViewBase* view = GetUnboundedSurfaceRootView()) {
     CHECK(base::FeatureList::IsEnabled(blink::features::kUnboundedElement));
-    window = view->GetUnboundedSurfaceWindow();
+    window = view->unbounded_surface_controller().GetWindow();
   }
   return window;
 }

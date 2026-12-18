@@ -4,8 +4,6 @@
 
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
 
-#include <algorithm>
-#include <array>
 #include <optional>
 #include <utility>
 
@@ -51,9 +49,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/page_visibility_state.h"
 #include "third_party/blink/public/common/features.h"
-#include "third_party/blink/public/common/input/web_touch_event.h"
 #include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom.h"
-#include "third_party/blink/public/mojom/unbounded_element/unbounded_element.mojom.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/display/display_util.h"
@@ -65,7 +61,6 @@
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/geometry/size_f.h"
-#include "ui/gfx/geometry/vector2d_f.h"
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
@@ -250,9 +245,8 @@ void RenderWidgetHostViewBase::CopyMainAndPopupFromSurface(
       main_host ? static_cast<RenderWidgetHostViewBase*>(main_host->GetView())
                 : nullptr;
   UnboundedSurfaceWindow* unbounded_window =
-      main_view && main_view->HasActiveUnboundedSurface()
-          ? main_view->GetUnboundedSurfaceWindow()
-          : nullptr;
+      main_view ? main_view->unbounded_surface_controller().GetWindow()
+                : nullptr;
   const bool has_popup = popup_host && popup_frame_host;
   CHECK(!has_popup || !unbounded_window);
 
@@ -299,9 +293,8 @@ void RenderWidgetHostViewBase::CopyMainAndPopupFromSurface(
                 ? static_cast<RenderWidgetHostViewBase*>(main_host->GetView())
                 : nullptr;
         UnboundedSurfaceWindow* unbounded_window =
-            main_view && main_view->HasActiveUnboundedSurface()
-                ? main_view->GetUnboundedSurfaceWindow()
-                : nullptr;
+            main_view ? main_view->unbounded_surface_controller().GetWindow()
+                      : nullptr;
 
         const bool has_popup = popup_host && popup_frame_host;
         const bool secondary_surface_available =
@@ -924,18 +917,7 @@ void RenderWidgetHostViewBase::ProcessTouchEvent(
     NOTREACHED();
   }
 
-  // Dismiss any active unbounded surface if a new touch sequence begins
-  // completely outside its bounds (ignoring secondary fingers landing
-  // mid-sequence).
-  if (event.IsTouchSequenceStart()) {
-    std::array<gfx::PointF, blink::WebTouchEvent::kTouchesLengthCap> points;
-    const size_t count = std::min<size_t>(event.touches_length, points.size());
-    for (size_t i = 0; i < count; ++i) {
-      points[i] = event.touches[i].PositionInWidget();
-    }
-    MaybeDismissUnboundedSurfaceForPoints(base::span(points).first(count),
-                                          /*is_touch=*/true);
-  }
+  unbounded_surface_controller_.MaybeDismissForTouchEvent(event);
 
   PreProcessTouchEvent(event);
   host()->GetRenderInputRouter()->ForwardTouchEventWithLatencyInfo(event,
@@ -1013,7 +995,7 @@ void RenderWidgetHostViewBase::DestroyOrDefer() {
     NotifyObserversAboutShutdown();
     // Must run before `CleanUpHostObservers()`, which clears `frame_connector_`
     // on `RenderWidgetHostViewChildFrame` so `GetRootView()` returns null.
-    DestroyUnboundedSurfaceForThisView();
+    unbounded_surface_controller_.DestroyForThisView();
     CleanUpHostObservers();
     if (text_input_manager_) {
       text_input_manager_->Unregister(this);
@@ -1135,9 +1117,12 @@ void RenderWidgetHostViewBase::DidNavigate() {
     host()->SynchronizeVisualProperties();
 }
 
-void RenderWidgetHostViewBase::CreateUnboundedSurface(
+std::unique_ptr<UnboundedSurfaceWindow>
+RenderWidgetHostViewBase::CreateUnboundedSurfaceWindow(
     const gfx::Rect& bounds_in_screen,
-    base::WeakPtr<RenderWidgetHostViewBase> subframe_view) {}
+    base::WeakPtr<RenderWidgetHostViewBase> subframe_view) {
+  return nullptr;
+}
 
 gfx::Rect
 RenderWidgetHostViewBase::ConvertSubframeBoundsToScreenWithoutConstraints(
@@ -1157,147 +1142,12 @@ RenderWidgetHostViewBase::ConvertSubframeBoundsToScreenWithoutConstraints(
   return bounds_in_screen;
 }
 
-void RenderWidgetHostViewBase::DismissUnboundedSurface() {
-  dismiss_unbounded_surface_called_for_testing_ = true;
-  if (unbounded_surface_window_) {
-    unbounded_surface_window_->Dismiss();
-  } else if (RenderWidgetHostViewBase* root_view = GetRootView();
-             root_view && root_view != this) {
-    root_view->DismissUnboundedSurface();
-  }
-}
-
-bool RenderWidgetHostViewBase::IsPointInUnboundedSurface(
-    const gfx::PointF& point_in_view) {
-  RenderWidgetHostViewBase* root_view = GetRootView();
-  if (!root_view || !root_view->HasActiveUnboundedSurface()) {
-    return false;
-  }
-  UnboundedSurfaceWindow* unbounded_window =
-      root_view->GetUnboundedSurfaceWindow();
-  if (!unbounded_window || !unbounded_window->IsValid()) {
-    return false;
-  }
-  gfx::PointF point_in_root = point_in_view;
-  float tolerance = 0.0f;
-  if (this != root_view) {
-    // Allow a small float tolerance to absorb precision loss from
-    // round-tripping coordinates root -> child -> root under non-unit DSF or
-    // CSS transforms.
-    constexpr float kRoundTripTolerance = 1e-2f;
-    tolerance = kRoundTripTolerance;
-    if (!TransformPointToCoordSpaceForView(point_in_view, root_view,
-                                           &point_in_root)) {
-      point_in_root =
-          point_in_view +
-          gfx::Vector2dF(GetViewBounds().OffsetFromOrigin() -
-                         root_view->GetViewBounds().OffsetFromOrigin());
-    }
-  }
-  return unbounded_window->ContainsRootPoint(point_in_root, tolerance);
-}
-
-void RenderWidgetHostViewBase::MaybeDismissUnboundedSurfaceForPoints(
-    base::span<const gfx::PointF> points_in_view,
-    bool is_touch) {
-  if (points_in_view.empty()) {
-    return;
-  }
-  RenderWidgetHostViewBase* root_view = GetRootView();
-  UnboundedSurfaceWindow* unbounded_window =
-      root_view ? root_view->GetUnboundedSurfaceWindow() : nullptr;
-  if (!unbounded_window || !unbounded_window->IsValid()) {
-    return;
-  }
-  if (is_touch && unbounded_window->HasActiveTouch()) {
-    return;
-  }
-  for (const gfx::PointF& point : points_in_view) {
-    if (IsPointInUnboundedSurface(point)) {
-      return;
-    }
-  }
-  root_view->DismissUnboundedSurface();
-}
-
 input::RenderWidgetHostViewInput*
 RenderWidgetHostViewBase::GetUnboundedSurfaceTargetAtPoint(
     const gfx::PointF& point_in_root,
     gfx::PointF* transformed_point) {
-  if (!unbounded_surface_window_ ||
-      !unbounded_surface_window_->ContainsRootPoint(point_in_root)) {
-    return nullptr;
-  }
-  RenderWidgetHostViewBase* target_view =
-      unbounded_surface_window_->GetTargetView();
-  if (!target_view) {
-    return nullptr;
-  }
-  if (!TransformPointToCoordSpaceForView(point_in_root, target_view,
-                                         transformed_point)) {
-    return nullptr;
-  }
-  return target_view;
-}
-
-bool RenderWidgetHostViewBase::TakeDismissUnboundedSurfaceCalledForTesting() {
-  return std::exchange(dismiss_unbounded_surface_called_for_testing_, false);
-}
-
-void RenderWidgetHostViewBase::DestroyUnboundedSurfaceForThisView() {
-  if (unbounded_surface_window_) {
-    DestroyUnboundedSurface(unbounded_surface_window_->GetWeakPtr());
-  } else if (RenderWidgetHostViewBase* root_view = GetRootView()) {
-    if (UnboundedSurfaceWindow* window = root_view->GetUnboundedSurfaceWindow();
-        window && window->GetTargetView() == this) {
-      root_view->DestroyUnboundedSurface(window->GetWeakPtr());
-    }
-  }
-}
-
-void RenderWidgetHostViewBase::DestroyUnboundedSurface(
-    base::WeakPtr<UnboundedSurfaceWindow> window) {
-  // Only destroy the window if it matches the active window to prevent
-  // asynchronous destruction tasks from destroying a newly created window.
-  // If the weak pointer is null, it means the window was already destroyed,
-  // so we do nothing.
-  if (window && unbounded_surface_window_.get() == window.get()) {
-    unbounded_surface_window_.reset();
-  }
-}
-
-bool RenderWidgetHostViewBase::HasActiveUnboundedSurface() const {
-  return !!unbounded_surface_window_;
-}
-
-viz::FrameSinkId RenderWidgetHostViewBase::GetUnboundedSurfaceFrameSinkId()
-    const {
-  return unbounded_surface_window_ ? unbounded_surface_window_->GetFrameSinkId()
-                                   : viz::FrameSinkId();
-}
-
-viz::LocalSurfaceId
-RenderWidgetHostViewBase::GetUnboundedSurfaceLocalSurfaceId() const {
-  return unbounded_surface_window_
-             ? unbounded_surface_window_->GetLocalSurfaceId()
-             : viz::LocalSurfaceId();
-}
-
-void RenderWidgetHostViewBase::GetUnboundedSurfaceCompositorFrameSink(
-    mojo::PendingReceiver<viz::mojom::CompositorFrameSink> sink,
-    mojo::PendingRemote<viz::mojom::CompositorFrameSinkClient> client) {
-  if (unbounded_surface_window_) {
-    unbounded_surface_window_->GetCompositorFrameSink(std::move(sink),
-                                                      std::move(client));
-  }
-}
-
-UnboundedSurfaceWindow* RenderWidgetHostViewBase::GetUnboundedSurfaceWindow()
-    const {
-  CHECK(!unbounded_surface_window_ ||
-            base::FeatureList::IsEnabled(blink::features::kUnboundedElement),
-        base::NotFatalUntil::M158);
-  return unbounded_surface_window_.get();
+  return unbounded_surface_controller_.GetTargetAtPoint(point_in_root,
+                                                        transformed_point);
 }
 
 WebContentsAccessibility*

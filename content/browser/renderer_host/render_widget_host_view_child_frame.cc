@@ -130,7 +130,7 @@ void RenderWidgetHostViewChildFrame::SetFrameConnector(
     return;
 
   if (frame_connector_) {
-    DestroyUnboundedSurfaceForThisView();
+    unbounded_surface_controller().DestroyForThisView();
     SetParentFrameSinkId(viz::FrameSinkId());
 
     // Unlocks the mouse if this RenderWidgetHostView holds the lock.
@@ -967,7 +967,8 @@ void RenderWidgetHostViewChildFrame::NotifyHitTestRegionUpdated(
   // Unbounded surfaces requested from this view are positioned with this
   // view's transform to the root view, which comes from the hit test data.
   if (RenderWidgetHostViewBase* root_view = GetRootView()) {
-    if (UnboundedSurfaceWindow* window = root_view->GetUnboundedSurfaceWindow();
+    if (UnboundedSurfaceWindow* window =
+            root_view->unbounded_surface_controller().GetWindow();
         window && window->GetTargetView() == this) {
       window->NotifyTargetViewMoved();
     }

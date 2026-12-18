@@ -31,6 +31,7 @@
 #include "components/viz/common/surfaces/scoped_surface_id_allocator.h"
 #include "components/viz/common/surfaces/surface_id.h"
 #include "content/browser/renderer_host/display_feature.h"
+#include "content/browser/renderer_host/unbounded_surface_controller.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_frame_metadata_provider.h"
@@ -44,7 +45,6 @@
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
 #include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom-forward.h"
 #include "third_party/blink/public/mojom/input/input_event_result.mojom-shared.h"
-#include "third_party/blink/public/mojom/unbounded_element/unbounded_element.mojom-forward.h"
 #include "third_party/skia/include/core/SkImageInfo.h"
 #include "ui/accessibility/ax_action_handler_registry.h"
 #include "ui/base/ime/mojom/text_input_state.mojom-forward.h"
@@ -74,18 +74,6 @@ class Cursor;
 class LatencyInfo;
 enum class DomCode : uint32_t;
 }  // namespace ui
-
-namespace mojo {
-template <typename T>
-class PendingReceiver;
-template <typename T>
-class PendingRemote;
-}  // namespace mojo
-
-namespace viz::mojom {
-class CompositorFrameSink;
-class CompositorFrameSinkClient;
-}  // namespace viz::mojom
 
 namespace content {
 
@@ -466,39 +454,15 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
 
   bool destroy_pending() const { return destroy_pending_; }
 
-  // Unbounded element API methods.
-  // Creates the native window of an unbounded element. Called by
-  // UnboundedSurfaceHostImpl, which owns the policy and Mojo endpoints.
-  virtual void CreateUnboundedSurface(
-      const gfx::Rect& bounds_in_screen,
-      base::WeakPtr<RenderWidgetHostViewBase> subframe_view);
   gfx::Rect ConvertSubframeBoundsToScreenWithoutConstraints(
       const gfx::Rect& bounds_in_dips,
       RenderWidgetHostViewBase* subframe_view);
-  // Dismisses any active unbounded surface associated with this view or its
-  // root view.
-  void DismissUnboundedSurface();
-  // Dismisses any active unbounded surface on the root view if none of
-  // `points_in_view` (in this view's DIP coordinates) fall inside the surface's
-  // bounds. When `is_touch` is true, also skips dismissal if the surface window
-  // already has an active touch point (e.g. a secondary finger landing on the
-  // parent view while finger 0 is active on the surface window).
-  void MaybeDismissUnboundedSurfaceForPoints(
-      base::span<const gfx::PointF> points_in_view,
-      bool is_touch);
-  bool TakeDismissUnboundedSurfaceCalledForTesting();
-  // Destroys the active unbounded surface if `this` is either the root view
-  // hosting it or the subframe view (`GetTargetView()`) that owns it.
-  void DestroyUnboundedSurfaceForThisView();
-  virtual void DestroyUnboundedSurface(
-      base::WeakPtr<UnboundedSurfaceWindow> window);
-  virtual bool HasActiveUnboundedSurface() const;
-  virtual viz::FrameSinkId GetUnboundedSurfaceFrameSinkId() const;
-  virtual viz::LocalSurfaceId GetUnboundedSurfaceLocalSurfaceId() const;
-  virtual void GetUnboundedSurfaceCompositorFrameSink(
-      mojo::PendingReceiver<viz::mojom::CompositorFrameSink> sink,
-      mojo::PendingRemote<viz::mojom::CompositorFrameSinkClient> client);
-  virtual UnboundedSurfaceWindow* GetUnboundedSurfaceWindow() const;
+  UnboundedSurfaceController& unbounded_surface_controller() {
+    return unbounded_surface_controller_;
+  }
+  const UnboundedSurfaceController& unbounded_surface_controller() const {
+    return unbounded_surface_controller_;
+  }
 
   // Updates the tooltip text and its position and displays the requested
   // tooltip on the screen. The |bounds| parameter corresponds to the bounds of
@@ -753,7 +717,11 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   // and platform-specific bookkeeping needed.
   virtual void CancelSuccessfulPresentationTimeRequestForHostAndDelegate() = 0;
 
-  std::unique_ptr<UnboundedSurfaceWindow> unbounded_surface_window_;
+  // Creates the platform native window for an unbounded element hosted by this
+  // view. Called by `UnboundedSurfaceController::Create()`.
+  virtual std::unique_ptr<UnboundedSurfaceWindow> CreateUnboundedSurfaceWindow(
+      const gfx::Rect& bounds_in_screen,
+      base::WeakPtr<RenderWidgetHostViewBase> subframe_view);
 
   // Whether this view is a frame or a popup.
   WidgetType widget_type_ = WidgetType::kFrame;
@@ -796,6 +764,7 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   gfx::Size system_cursor_size_;
 
  private:
+  friend class UnboundedSurfaceController;
   FRIEND_TEST_ALL_PREFIXES(
       BrowserSideFlingBrowserTest,
       EarlyTouchscreenFlingCancelationOnInertialGSUAckNotConsumed);
@@ -829,10 +798,6 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   // Helper function to return whether the current background color is fully
   // opaque.
   bool IsBackgroundColorOpaque();
-
-  // Returns true if the root view hosts an active unbounded surface containing
-  // `point_in_view` (in this view's DIP coordinates).
-  bool IsPointInUnboundedSurface(const gfx::PointF& point_in_view);
 
   // This is only ever assigned in the constructor and cleared in
   // `DestroyOrDefer()`. RenderWidgetHostImpl::Destroy() always routes through
@@ -868,7 +833,8 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   // executing, otherwise `this` would be deleted out from under it, and then
   // deleted a second time when `DestroyOrDefer` completes.
   bool in_destroy_or_defer_ = false;
-  bool dismiss_unbounded_surface_called_for_testing_ = false;
+
+  UnboundedSurfaceController unbounded_surface_controller_{*this};
 
   base::WeakPtrFactory<RenderWidgetHostViewBase> weak_factory_{this};
 };

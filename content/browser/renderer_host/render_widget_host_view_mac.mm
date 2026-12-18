@@ -358,7 +358,7 @@ void RenderWidgetHostViewMac::MigrateNSViewBridge(
   }
 
   // Unbounded surfaces are not supported for remote NSViews (e.g. PWAs).
-  DCHECK(!unbounded_surface_window_);
+  DCHECK(!unbounded_surface_controller().HasActiveSurface());
 
   mojo::PendingAssociatedRemote<remote_cocoa::mojom::RenderWidgetHostNSViewHost>
       client = remote_ns_view_client_receiver_.BindNewEndpointAndPassRemote();
@@ -743,8 +743,8 @@ void RenderWidgetHostViewMac::DisplayCursor(const ui::Cursor& cursor) {
   ns_view_->DisplayCursor(cursor);
   // The surface window shows the cursor itself while the pointer is over it;
   // see UnboundedSurfaceWindowMac::DisplayCursor().
-  if (unbounded_surface_window_) {
-    unbounded_surface_window_->DisplayCursor(cursor);
+  if (auto* window = unbounded_surface_controller().GetWindow()) {
+    window->DisplayCursor(cursor);
   }
 }
 
@@ -2173,7 +2173,7 @@ void RenderWidgetHostViewMac::OnWindowIsKeyChanged(bool is_key) {
   is_window_key_ = is_key;
   accessibility_focus_overrider_.SetWindowIsKey(is_window_key_);
   if (!is_window_key_) {
-    DismissUnboundedSurface();
+    unbounded_surface_controller().Dismiss();
     SetTooltipText(std::u16string());
   }
   if (is_first_responder_)
@@ -2972,17 +2972,19 @@ RenderWidgetHostViewMac::MaybeUpdateScreenInfosForHiDPI() {
   return {false, false};
 }
 
-void RenderWidgetHostViewMac::CreateUnboundedSurface(
+std::unique_ptr<UnboundedSurfaceWindow>
+RenderWidgetHostViewMac::CreateUnboundedSurfaceWindow(
     const gfx::Rect& bounds_in_screen,
     base::WeakPtr<RenderWidgetHostViewBase> subframe_view) {
   // Unbounded surfaces are not supported for remote NSViews (e.g. PWAs).
   DCHECK(!remote_ns_view_);
-  unbounded_surface_window_ = std::make_unique<UnboundedSurfaceWindowMac>(
+  auto window = std::make_unique<UnboundedSurfaceWindowMac>(
       this, bounds_in_screen, std::move(subframe_view));
   // Blink only sends cursor changes, so seed the new window with the cursor
   // currently displayed; otherwise it would show the arrow until the cursor
   // next changes. The window applies it once the pointer enters.
-  unbounded_surface_window_->DisplayCursor(last_displayed_cursor_);
+  window->DisplayCursor(last_displayed_cursor_);
+  return window;
 }
 
 bool RenderWidgetHostViewMac::IsHeadless() const {

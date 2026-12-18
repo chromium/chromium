@@ -586,7 +586,7 @@ void RenderWidgetHostViewEventHandler::OnTouchEvent(ui::TouchEvent* event) {
 
   if (had_no_pointer && (handled || !ShouldRouteEvents())) {
     const gfx::PointF point = event->location_f();
-    host_view_->MaybeDismissUnboundedSurfaceForPoints(
+    host_view_->unbounded_surface_controller().MaybeDismissForPoints(
         base::span_from_ref(point), /*is_touch=*/true);
   }
   if (handled) {

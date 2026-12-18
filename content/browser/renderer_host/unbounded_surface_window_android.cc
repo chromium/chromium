@@ -113,8 +113,8 @@ void UnboundedSurfaceWindowAndroid::UpdatePosition() {
   float dsf = parent_view_->GetDeviceScaleFactor();
   gfx::Point origin_pixels = ComputeOriginInParentViewPixels(
       parent_view_->GetNativeView(), bounds_in_dips_.origin(), dsf);
-  Java_UnboundedSurfacePopupWindow_resize(env, j_popup_window_,
-                                          origin_pixels.x(), origin_pixels.y());
+  Java_UnboundedSurfacePopupWindow_updatePosition(
+      env, j_popup_window_, origin_pixels.x(), origin_pixels.y());
 }
 
 void UnboundedSurfaceWindowAndroid::SetBounds(const gfx::Rect& bounds_in_dips) {
@@ -250,7 +250,7 @@ void UnboundedSurfaceWindowAndroid::TeardownAndDestroy() {
     j_popup_window_.Reset();
   }
   if (parent_view_) {
-    parent_view_->DestroyUnboundedSurface(GetWeakPtr());
+    parent_view_->unbounded_surface_controller().Destroy(GetWeakPtr());
   }
 }
 

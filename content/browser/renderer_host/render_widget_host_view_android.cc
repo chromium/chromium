@@ -1020,9 +1020,10 @@ void RenderWidgetHostViewAndroid::OnRenderFrameMetadataChangedBeforeActivation(
   view_.UpdateFrameInfo({scrollable_viewport_size_dip, top_content_offset_dip});
   bool controls_changed =
       UpdateControls(metadata.browser_controls_metadata, controls);
-  if (unbounded_surface_window_ &&
-      previous_content_offset_dip != top_content_offset_dip) {
-    unbounded_surface_window_->UpdateContentOffsets();
+  if (previous_content_offset_dip != top_content_offset_dip) {
+    if (auto* window = unbounded_surface_controller().GetWindow()) {
+      window->UpdateContentOffsets();
+    }
   }
 
   // TODO(crbug.com/40219248): Remove toSkColor and make all SkColor4f.
@@ -1552,7 +1553,7 @@ bool RenderWidgetHostViewAndroid::IsMojoRIRDelegateConnectionSetup() {
 }
 
 bool RenderWidgetHostViewAndroid::HasActiveUnboundedSurface() const {
-  return RenderWidgetHostViewBase::HasActiveUnboundedSurface();
+  return unbounded_surface_controller().HasActiveSurface();
 }
 
 viz::FrameSinkId RenderWidgetHostViewAndroid::GetRootFrameSinkId() {
@@ -1949,11 +1950,12 @@ void RenderWidgetHostViewAndroid::DestroyImpl() {
   delete this;
 }
 
-void RenderWidgetHostViewAndroid::CreateUnboundedSurface(
+std::unique_ptr<UnboundedSurfaceWindow>
+RenderWidgetHostViewAndroid::CreateUnboundedSurfaceWindow(
     const gfx::Rect& bounds_in_screen,
     base::WeakPtr<RenderWidgetHostViewBase> subframe_view) {
-  unbounded_surface_window_ = UnboundedSurfaceWindowAndroid::Create(
-      this, bounds_in_screen, std::move(subframe_view));
+  return UnboundedSurfaceWindowAndroid::Create(this, bounds_in_screen,
+                                               std::move(subframe_view));
 }
 
 void RenderWidgetHostViewAndroid::OnDestroyOrDefer() {
@@ -3517,8 +3519,8 @@ void RenderWidgetHostViewAndroid::OnDetachedFromWindow() {
 }
 
 void RenderWidgetHostViewAndroid::OnContentOffsetXChanged() {
-  if (unbounded_surface_window_) {
-    unbounded_surface_window_->UpdateContentOffsets();
+  if (auto* window = unbounded_surface_controller().GetWindow()) {
+    window->UpdateContentOffsets();
   }
 }
 

@@ -553,7 +553,7 @@ void UnboundedSurfaceWindowAura::UpdateHitTestArea() {
 
 void UnboundedSurfaceWindowAura::TeardownAndDestroy() {
   if (parent_view_) {
-    parent_view_->DestroyUnboundedSurface(GetWeakPtr());
+    parent_view_->unbounded_surface_controller().Destroy(GetWeakPtr());
   }
 }
 

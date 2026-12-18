@@ -257,7 +257,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAura
   void DidNavigate() override;
 
   // Unbounded element API overrides:
-  void CreateUnboundedSurface(
+  std::unique_ptr<UnboundedSurfaceWindow> CreateUnboundedSurfaceWindow(
       const gfx::Rect& bounds_in_screen,
       base::WeakPtr<RenderWidgetHostViewBase> subframe_view) override;
 

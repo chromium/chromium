@@ -207,7 +207,7 @@ class CONTENT_EXPORT RenderWidgetHostViewMac
       const cc::RenderFrameMetadata& metadata) override;
   void DidNavigate() override;
 
-  void CreateUnboundedSurface(
+  std::unique_ptr<UnboundedSurfaceWindow> CreateUnboundedSurfaceWindow(
       const gfx::Rect& bounds_in_screen,
       base::WeakPtr<RenderWidgetHostViewBase> subframe_view) override;
 

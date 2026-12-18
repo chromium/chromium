@@ -873,7 +873,7 @@ TEST(ViewAndroidTest, FrameInfoDefaultsToZero) {
   ViewAndroid view;
   EXPECT_EQ(gfx::SizeF(), view.viewport_size());
   EXPECT_EQ(0.f, view.content_offset());
-  EXPECT_EQ(0.f, view.content_offset_x());
+  EXPECT_EQ(0.f, view.GetTotalContentOffsetX());
 
   view.UpdateFrameInfo({gfx::SizeF(100.f, 200.f), 50.f});
   EXPECT_EQ(gfx::SizeF(100.f, 200.f), view.viewport_size());

@@ -768,7 +768,7 @@ class RenderWidgetHostViewMacUnboundedCursorTest
   // turns run between setting up the cursor state and checking the teardown
   // handoff.
   void HideSurface() {
-    rwhv_mac()->DestroyUnboundedSurface(
+    rwhv_mac()->unbounded_surface_controller().Destroy(
         rfhi_->GetUnboundedSurfaceWindow()->GetWeakPtr());
     ASSERT_EQ(nullptr, rfhi_->GetUnboundedSurfaceWindow());
     surface_window_ = nil;
@@ -912,7 +912,8 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacUnboundedCursorTest,
 // Exercises the ordering between -[UnboundedNSView trackCursorForMouseEvent:]
 // and UnboundedSurfaceWindow::RouteMouseEvent when CursorManager switches
 // between another view under the cursor and the surface's target view, as well
-// as replacing an open surface in CreateUnboundedSurface while inside.
+// as replacing an open surface in UnboundedSurfaceController::Create() while
+// inside.
 IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacUnboundedCursorTest,
                        SubframeSurfaceCursorAndReplacement) {
   ASSERT_NO_FATAL_FAILURE(ShowSurface());
@@ -940,13 +941,13 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacUnboundedCursorTest,
   EXPECT_EQ(NSCursor.arrowCursor, [NSCursor currentCursor]);
 
   // Re-enter so the override is active and _pointerInside is YES, then replace
-  // the surface via CreateUnboundedSurface: destroying the old surface first
-  // resets arrowCursor and restores other_view's kHand cursor so the new
-  // surface is seeded with pointingHandCursor.
+  // the surface via UnboundedSurfaceController::Create(): destroying the old
+  // surface first resets arrowCursor and restores other_view's kHand cursor so
+  // the new surface is seeded with pointingHandCursor.
   SendToSurfaceView(NSEventTypeMouseMoved);
   ASSERT_EQ(NSCursor.crosshairCursor, [NSCursor currentCursor]);
-  rwhv_mac()->CreateUnboundedSurface(gfx::Rect(0, 0, 100, 100),
-                                     other_view->GetWeakPtr());
+  rwhv_mac()->unbounded_surface_controller().Create(gfx::Rect(0, 0, 100, 100),
+                                                    other_view->GetWeakPtr());
   EXPECT_EQ(NSCursor.arrowCursor, [NSCursor currentCursor]);
 
   surface_window_ =
