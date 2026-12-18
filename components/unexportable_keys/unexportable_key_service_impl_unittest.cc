@@ -367,8 +367,9 @@ TEST_F(UnexportableKeyServiceImplTest,
       from_wrapped_future;
   service().FromWrappedSigningKeySlowlyAsync(wrapped_key, kTaskPriority,
                                              from_wrapped_future.GetCallback());
-  // `service()` should return the result immediately.
-  EXPECT_TRUE(from_wrapped_future.IsReady());
+  // Even for cached keys, `service()` posts the result asynchronously without
+  // scheduling a background task.
+  EXPECT_FALSE(from_wrapped_future.IsReady());
   // Key IDs should be the same.
   EXPECT_EQ(key_id, from_wrapped_future.Get());
 }
@@ -392,8 +393,9 @@ TEST_F(UnexportableKeyServiceImplTest,
       from_wrapped_future;
   service().FromWrappedSigningKeySlowlyAsync(wrapped_key, kTaskPriority,
                                              from_wrapped_future.GetCallback());
-  // `service()` should return the result immediately.
-  EXPECT_TRUE(from_wrapped_future.IsReady());
+  // Even for cached keys, `service()` posts the result asynchronously without
+  // scheduling a background task.
+  EXPECT_FALSE(from_wrapped_future.IsReady());
   // Key IDs should be the same.
   EXPECT_EQ(key_id, from_wrapped_future.Get());
 }
@@ -419,9 +421,10 @@ TEST_F(
                                              from_wrapped_future.GetCallback());
 
   DestroyService();
-  RunBackgroundTasks();
+  EXPECT_FALSE(from_wrapped_future.IsReady());
   EXPECT_THAT(from_wrapped_future.Get(),
               ErrorIs(ServiceError::kOperationCancelled));
+  RunBackgroundTasks();
 }
 
 TEST_F(UnexportableKeyServiceImplTest,
@@ -834,12 +837,12 @@ TEST_F(UnexportableKeyServiceImplTest, NonExistingKeyId) {
   EXPECT_THAT(service().GetWrappedKey(fake_key_id),
               ErrorIs(ServiceError::kKeyNotFound));
 
-  // `SignSlowlyAsync()` should fail.
+  // `SignSlowlyAsync()` should fail asynchronously.
   base::test::TestFuture<ServiceErrorOr<std::vector<uint8_t>>> sign_future;
   std::vector<uint8_t> data = {1, 2, 3};
   service().SignSlowlyAsync(fake_key_id, data, kTaskPriority,
                             sign_future.GetCallback());
-  EXPECT_TRUE(sign_future.IsReady());
+  EXPECT_FALSE(sign_future.IsReady());
   EXPECT_THAT(sign_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
 }
 
@@ -1008,7 +1011,7 @@ TEST_F(UnexportableKeyServiceImplTest, CertifyAttestationKeyNotFound) {
   service().CertifySlowlyAsync(fake_attestation_key_id, signing_key_id,
                                challenge, kTaskPriority,
                                certify_future.GetCallback());
-  EXPECT_TRUE(certify_future.IsReady());
+  EXPECT_FALSE(certify_future.IsReady());
   EXPECT_THAT(certify_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
 }
 
@@ -1032,7 +1035,7 @@ TEST_F(UnexportableKeyServiceImplTest, CertifySigningKeyNotFound) {
   service().CertifySlowlyAsync(attestation_key_id, fake_signing_key_id,
                                challenge, kTaskPriority,
                                certify_future.GetCallback());
-  EXPECT_TRUE(certify_future.IsReady());
+  EXPECT_FALSE(certify_future.IsReady());
   EXPECT_THAT(certify_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
 }
 
@@ -1064,7 +1067,7 @@ TEST_F(UnexportableKeyServiceImplTest, CertifyTypeMismatch) {
   service().CertifySlowlyAsync(swapped_attestation_key_id,
                                swapped_signing_key_id, challenge, kTaskPriority,
                                certify_future.GetCallback());
-  EXPECT_TRUE(certify_future.IsReady());
+  EXPECT_FALSE(certify_future.IsReady());
   EXPECT_THAT(certify_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
 }
 
@@ -1327,8 +1330,8 @@ TEST_F(UnexportableKeyServiceImplTest, DeleteKeysOnlyNonExistingKeys) {
   base::test::TestFuture<ServiceErrorOr<size_t>> delete_future;
   service().DeleteKeysSlowlyAsync(key_ids_to_delete, kTaskPriority,
                                   delete_future.GetCallback());
-  // The operation is synchronous.
-  EXPECT_TRUE(delete_future.IsReady());
+  // The callback is posted asynchronously without scheduling a background task.
+  EXPECT_FALSE(delete_future.IsReady());
   EXPECT_THAT(delete_future.Get(), ErrorIs(ServiceError::kKeyNotFound));
 }
 
@@ -1497,13 +1500,17 @@ TEST_F(UnexportableKeyServiceImplTest, DeleteAllKeysWithPendingFromWrappedKey) {
       from_wrapped_future;
   service().FromWrappedSigningKeySlowlyAsync(wrapped_key, kTaskPriority,
                                              from_wrapped_future.GetCallback());
+  EXPECT_FALSE(from_wrapped_future.IsReady());
 
   base::test::TestFuture<ServiceErrorOr<size_t>> delete_all_future;
   service().DeleteAllKeysSlowlyAsync(delete_all_future.GetCallback());
-
-  RunBackgroundTasks();
+  // Cancellation of pending `FromWrapped*` callbacks must not re-enter
+  // synchronously during `DeleteAllKeysSlowlyAsync()`.
+  EXPECT_FALSE(from_wrapped_future.IsReady());
   EXPECT_THAT(from_wrapped_future.Get(),
               ErrorIs(ServiceError::kOperationCancelled));
+
+  RunBackgroundTasks();
 }
 
 TEST_F(UnexportableKeyServiceImplTest, DeleteAllKeysWithPendingGenerateKey) {
@@ -1578,13 +1585,13 @@ TEST_F(UnexportableKeyServiceImplTest, DeleteAllKeysWithPendingSign) {
 
   service().DeleteAllKeysSlowlyAsync(base::DoNothing());
 
-  // After deletion, signing with the same key ID should fail synchronously.
+  // After deletion, signing with the same key ID should fail asynchronously.
   base::test::TestFuture<ServiceErrorOr<std::vector<uint8_t>>>
       sign_after_delete_future;
   service().SignSlowlyAsync(key_id, data, kTaskPriority,
                             sign_after_delete_future.GetCallback());
 
-  EXPECT_TRUE(sign_after_delete_future.IsReady());
+  EXPECT_FALSE(sign_after_delete_future.IsReady());
   EXPECT_THAT(sign_after_delete_future.Get(),
               ErrorIs(ServiceError::kKeyNotFound));
 
@@ -1592,6 +1599,77 @@ TEST_F(UnexportableKeyServiceImplTest, DeleteAllKeysWithPendingSign) {
   // pending tasks.
   RunBackgroundTasks();
   EXPECT_THAT(sign_future.Get(), ErrorIs(ServiceError::kOperationCancelled));
+}
+
+TEST_F(UnexportableKeyServiceImplTest, SignUnknownKeyCancelledByDeleteAllKeys) {
+  UnexportableSigningKeyId unknown_key_id;
+  base::test::TestFuture<ServiceErrorOr<std::vector<uint8_t>>> sign_future;
+  service().SignSlowlyAsync(unknown_key_id, std::vector<uint8_t>{1, 2, 3},
+                            kTaskPriority, sign_future.GetCallback());
+  EXPECT_FALSE(sign_future.IsReady());
+
+  service().DeleteAllKeysSlowlyAsync(base::DoNothing());
+  EXPECT_THAT(sign_future.Get(), ErrorIs(ServiceError::kOperationCancelled));
+  RunBackgroundTasks();
+}
+
+TEST_F(UnexportableKeyServiceImplTest,
+       SignUnknownKeyCancelledOnServiceDestruction) {
+  UnexportableSigningKeyId unknown_key_id;
+  base::test::TestFuture<ServiceErrorOr<std::vector<uint8_t>>> sign_future;
+  service().SignSlowlyAsync(unknown_key_id, std::vector<uint8_t>{1, 2, 3},
+                            kTaskPriority, sign_future.GetCallback());
+  EXPECT_FALSE(sign_future.IsReady());
+
+  DestroyService();
+  EXPECT_THAT(sign_future.Get(), ErrorIs(ServiceError::kOperationCancelled));
+}
+
+TEST_F(UnexportableKeyServiceImplTest,
+       FromWrappedKeyCacheHitDeletedBeforeDelivery) {
+  base::test::TestFuture<ServiceErrorOr<UnexportableSigningKeyId>>
+      generate_future;
+  service().GenerateSigningKeySlowlyAsync(kAcceptableAlgorithms, kTaskPriority,
+                                          generate_future.GetCallback());
+  RunBackgroundTasks();
+  ASSERT_OK_AND_ASSIGN(UnexportableSigningKeyId key_id, generate_future.Get());
+  ASSERT_OK_AND_ASSIGN(std::vector<uint8_t> wrapped_key,
+                       service().GetWrappedKey(key_id));
+
+  base::test::TestFuture<ServiceErrorOr<UnexportableSigningKeyId>>
+      from_wrapped_future;
+  service().FromWrappedSigningKeySlowlyAsync(wrapped_key, kTaskPriority,
+                                             from_wrapped_future.GetCallback());
+  EXPECT_FALSE(from_wrapped_future.IsReady());
+
+  // Delete the key before the posted cache-hit callback runs. The callback must
+  // receive `kOperationCancelled` rather than a deleted key ID.
+  service().DeleteKeysSlowlyAsync({key_id}, kTaskPriority, base::DoNothing());
+  EXPECT_THAT(from_wrapped_future.Get(),
+              ErrorIs(ServiceError::kOperationCancelled));
+  RunBackgroundTasks();
+}
+
+TEST_F(UnexportableKeyServiceImplTest,
+       FromWrappedKeyCacheHitCancelledOnServiceDestruction) {
+  base::test::TestFuture<ServiceErrorOr<UnexportableSigningKeyId>>
+      generate_future;
+  service().GenerateSigningKeySlowlyAsync(kAcceptableAlgorithms, kTaskPriority,
+                                          generate_future.GetCallback());
+  RunBackgroundTasks();
+  ASSERT_OK_AND_ASSIGN(UnexportableSigningKeyId key_id, generate_future.Get());
+  ASSERT_OK_AND_ASSIGN(std::vector<uint8_t> wrapped_key,
+                       service().GetWrappedKey(key_id));
+
+  base::test::TestFuture<ServiceErrorOr<UnexportableSigningKeyId>>
+      from_wrapped_future;
+  service().FromWrappedSigningKeySlowlyAsync(wrapped_key, kTaskPriority,
+                                             from_wrapped_future.GetCallback());
+  EXPECT_FALSE(from_wrapped_future.IsReady());
+
+  DestroyService();
+  EXPECT_THAT(from_wrapped_future.Get(),
+              ErrorIs(ServiceError::kOperationCancelled));
 }
 
 TEST_F(UnexportableKeyServiceImplTest, GetCreationTimeWithStatefulKey) {
@@ -1637,11 +1715,13 @@ class SpareKeyPoolTest : public UnexportableKeyServiceImplTest {
     return future;
   }
 
-  // Sets up the mock provider to generate keys for the correct type.
-  void SetupMockKeyGenerator(
-      crypto::MockUnexportableKeyProvider& mock_provider) {
+  // Sets up the mock provider to generate keys for the correct type, expecting
+  // `expected_calls` provider calls.
+  void ExpectKeyGenerations(crypto::MockUnexportableKeyProvider& mock_provider,
+                            int expected_calls) {
     if constexpr (std::same_as<KeyIdType, UnexportableAttestationKeyId>) {
       EXPECT_CALL(mock_provider, GenerateAttestationKeySlowly)
+          .Times(expected_calls)
           .WillRepeatedly(
               [](base::span<const crypto::sign::SignatureKind>
                      acceptable_algorithms) {
@@ -1656,6 +1736,7 @@ class SpareKeyPoolTest : public UnexportableKeyServiceImplTest {
               });
     } else {
       EXPECT_CALL(mock_provider, GenerateSigningKeySlowly)
+          .Times(expected_calls)
           .WillRepeatedly(
               [](base::span<const crypto::sign::SignatureKind>
                      acceptable_algorithms) {
@@ -1704,28 +1785,39 @@ TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolCapacityLimits) {
       kEnableUnexportableKeysSpareKeyPool);
 
   this->ResetService();
+  crypto::MockUnexportableKeyProvider& mock_provider =
+      this->SwitchToMockKeyProvider().mock();
 
   // The spare key pool has a strict capacity limit of 2 keys.
   // Fast forward by kSpareKeyPoolDelay to let the pool replenish.
+  this->ExpectKeyGenerations(mock_provider, 2);
   this->FastForwardBy(kSpareKeyPoolDelay);
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Request the first key. Since the pool was replenished to capacity 2,
-  // this should be an instant cache hit and resolve synchronously.
+  // Request the first two keys. Since the pool was replenished to capacity 2,
+  // both should be cache hits that resolve asynchronously on the calling
+  // sequence without invoking the provider.
+  this->ExpectKeyGenerations(mock_provider, 0);
   auto f1 = this->GenerateKey();
+  EXPECT_FALSE(f1.IsReady());
   EXPECT_OK(f1.Get());
 
-  // Request the second key. This should also be an instant cache hit.
   auto f2 = this->GenerateKey();
+  EXPECT_FALSE(f2.IsReady());
   EXPECT_OK(f2.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Request the third key. Because the pool capacity was strictly 2,
-  // the cache is now completely empty and it will fall back to a background
-  // task.
+  // Request the third key. Because the pool capacity was strictly 2, the cache
+  // is now empty and `f3` falls back to a background task. Running background
+  // tasks executes 3 provider calls: 1 for `f3` plus the 2 replenishments
+  // queued by `f1` and `f2`.
+  this->ExpectKeyGenerations(mock_provider, 3);
   auto f3 = this->GenerateKey();
   EXPECT_FALSE(f3.IsReady());
   this->RunBackgroundTasks();
   EXPECT_OK(f3.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
   // Verify UMA histograms.
   // Chronological trace of the pool size at each request:
@@ -1784,17 +1876,18 @@ TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolMiss) {
       kEnableUnexportableKeysSpareKeyPool);
 
   this->ResetService();
+  crypto::MockUnexportableKeyProvider& mock_provider =
+      this->SwitchToMockKeyProvider().mock();
 
+  // Because the cache is empty, the generation falls back to the provider
+  // without spawning background replenishment.
+  this->ExpectKeyGenerations(mock_provider, 1);
   auto future = this->GenerateKey();
-
-  // Because the cache is empty, the generation falls back to the ThreadPool.
-  // Since the ThreadPool is paused in our test environment, the future must
-  // strictly remain pending. This mathematically proves the cache miss.
   EXPECT_FALSE(future.IsReady());
 
   this->RunBackgroundTasks();
-
   EXPECT_OK(future.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
   this->histogram_tester().ExpectUniqueSample(
       GetSpareKeyPoolHistogramName(this->pool_type(),
                                    kSpareKeyPoolUmaRetrievalResultSuffix),
@@ -1839,63 +1932,83 @@ TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolReplenishesOnlyOnCacheHit) {
       kEnableUnexportableKeysSpareKeyPool);
 
   this->ResetService();
+  crypto::MockUnexportableKeyProvider& mock_provider =
+      this->SwitchToMockKeyProvider().mock();
 
-  // 1. Initial Generation triggers Cache Miss.
+  // 1. Initial generation triggers a cache miss: 1 provider call and no
+  // background replenishment.
+  this->ExpectKeyGenerations(mock_provider, 1);
   auto future_miss1 = this->GenerateKey();
-  // Proves cache miss.
   EXPECT_FALSE(future_miss1.IsReady());
   this->RunBackgroundTasks();
   EXPECT_OK(future_miss1.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
   this->histogram_tester().ExpectUniqueSample(
       GetSpareKeyPoolHistogramName(this->pool_type(),
                                    kSpareKeyPoolUmaPoolSizeSuffix),
       0, 1);
 
-  // 2. Assert it did NOT replenish because it was a cache miss.
-  // If a rogue async replenishment was mistakenly spawned on a cache miss, it
-  // would race with the main thread. Flushing tasks forces rogue tasks to
-  // resolve, preventing false positive test passes.
-  this->RunBackgroundTasks();
+  // 2. Assert it did NOT replenish because it was a cache miss: a second
+  // request still invokes the provider once and does not replenish.
+  this->ExpectKeyGenerations(mock_provider, 1);
   auto future_miss2 = this->GenerateKey();
-  // Still a miss, proving no replenishment.
   EXPECT_FALSE(future_miss2.IsReady());
   this->RunBackgroundTasks();
   EXPECT_OK(future_miss2.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // 3. Fast-forward past the initial 2-min startup delay to fill the pool.
+  this->histogram_tester().ExpectUniqueSample(
+      GetSpareKeyPoolHistogramName(this->pool_type(),
+                                   kSpareKeyPoolUmaPoolSizeSuffix),
+      0, 2);
+
+  // 3. Fast-forward past the initial 2-min startup delay to fill the pool
+  // (2 keys).
+  this->ExpectKeyGenerations(mock_provider, 2);
   this->FastForwardBy(kSpareKeyPoolDelay);
-  // Replenishes the pool up to capacity (2 keys).
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // 4. Now the cache is full. Generate triggers Cache Hit.
+  // 4. Now the cache is full. Generate triggers a cache hit without invoking
+  // the provider, then queues 1 background replenishment task.
+  this->ExpectKeyGenerations(mock_provider, 0);
   auto future_hit1 = this->GenerateKey();
-  // Cache HIT!
+  EXPECT_FALSE(future_hit1.IsReady());
   EXPECT_OK(future_hit1.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Because it was a hit, it replenished asynchronously.
-  // Let it finish doing so.
+  this->ExpectKeyGenerations(mock_provider, 1);
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // 5. We should now have 2 keys in the pool again.
+  // 5. We should now have 2 keys in the pool again. Both hits resolve without
+  // invoking the provider, then queue 2 background replenishment tasks.
+  this->ExpectKeyGenerations(mock_provider, 0);
   auto future_hit2 = this->GenerateKey();
+  EXPECT_FALSE(future_hit2.IsReady());
   EXPECT_OK(future_hit2.Get());
 
   auto future_hit3 = this->GenerateKey();
+  EXPECT_FALSE(future_hit3.IsReady());
   EXPECT_OK(future_hit3.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Both cache hits above dispatched background replenishment tasks.
-  // Wait for them to finish.
+  this->ExpectKeyGenerations(mock_provider, 2);
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // 6. Verify the replenishments succeeded: the pool should be full again.
+  // 6. Verify the replenishments succeeded: another cache hit without invoking
+  // the provider, followed by 1 replenishment task.
+  this->ExpectKeyGenerations(mock_provider, 0);
   auto future_hit4 = this->GenerateKey();
-  // Cache HIT!
+  EXPECT_FALSE(future_hit4.IsReady());
   EXPECT_OK(future_hit4.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Wait for hit4's replenishment task to prevent pending task teardown
-  // crashes.
+  this->ExpectKeyGenerations(mock_provider, 1);
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 }
 
 TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolMissNoKeyForAlgorithm) {
@@ -1945,22 +2058,23 @@ TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolMissNoKeyForAlgorithmButPoolNotEmpty) {
   // Use Mock provider to force replenishment to only generate ECDSA keys.
   crypto::MockUnexportableKeyProvider& mock_provider =
       this->SwitchToMockKeyProvider().mock();
-  this->SetupMockKeyGenerator(mock_provider);
 
-  // Trigger replenishment to fill the pool with ECDSA keys.
+  // Trigger replenishment to fill the pool with 2 ECDSA keys.
+  this->ExpectKeyGenerations(mock_provider, 2);
   this->FastForwardBy(kSpareKeyPoolDelay);
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
   // Request an RSA key.
   // The provider supports both, so SelectAlgorithm will succeed, but the pool
-  // has no RSA keys.
+  // has no RSA keys and falls back to the provider (1 call).
+  this->ExpectKeyGenerations(mock_provider, 1);
   auto future = this->GenerateKey({crypto::sign::RSA_PKCS1_SHA256});
-
-  // Since it's a miss, it falls back to slow path.
   EXPECT_FALSE(future.IsReady());
 
   this->RunBackgroundTasks();
   EXPECT_OK(future.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
   // Verify telemetry:
   // We should see a miss due to kMissNoKeyForAlgorithm because the pool was
@@ -1976,37 +2090,51 @@ TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolHit) {
       kEnableUnexportableKeysSpareKeyPool);
 
   this->ResetService();
+  crypto::MockUnexportableKeyProvider& mock_provider =
+      this->SwitchToMockKeyProvider().mock();
 
   // Fast forward by kSpareKeyPoolDelay to trigger the initial pool
-  // replenishment and populate the cache.
+  // replenishment and populate the cache (2 keys).
+  this->ExpectKeyGenerations(mock_provider, 2);
   this->FastForwardBy(kSpareKeyPoolDelay);
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Request first key. It should hit the cache and succeed synchronously.
+  // Request first two keys. Both should hit the cache and resolve
+  // asynchronously on the calling sequence without invoking the provider.
+  this->ExpectKeyGenerations(mock_provider, 0);
   auto f1 = this->GenerateKey();
+  EXPECT_FALSE(f1.IsReady());
   EXPECT_OK(f1.Get());
 
-  // Request second key. It should also hit the cache since capacity is 2.
   auto f2 = this->GenerateKey();
+  EXPECT_FALSE(f2.IsReady());
   EXPECT_OK(f2.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Request third key. Cache is exhausted (size 2). Should fallback to slow
-  // path.
+  // Request third key. Cache is exhausted (size 2), so it falls back to the
+  // slow path. Running background tasks executes 3 provider calls: 1 for `f3`
+  // plus the 2 replenishment tasks queued by `f1` and `f2`.
+  this->ExpectKeyGenerations(mock_provider, 3);
   auto f3 = this->GenerateKey();
-
-  // Run background tasks. This will allow the third key generation to complete
-  // and will also allow the background replenishment tasks to run.
+  EXPECT_FALSE(f3.IsReady());
   this->RunBackgroundTasks();
-
   EXPECT_OK(f3.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Request fourth key. It should hit the replenished cache synchronously.
+  // Request fourth key. It should hit the replenished cache asynchronously
+  // without invoking the provider.
+  this->ExpectKeyGenerations(mock_provider, 0);
   auto f4 = this->GenerateKey();
+  EXPECT_FALSE(f4.IsReady());
   EXPECT_OK(f4.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Run pending background replenishment tasks to avoid a dangling pointer
-  // crash during TaskEnvironment teardown.
+  // Run the pending replenishment task queued by `f4` to avoid a dangling
+  // pointer crash during TaskEnvironment teardown.
+  this->ExpectKeyGenerations(mock_provider, 1);
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
   // Verify retrieval results.
   this->histogram_tester().ExpectBucketCount(
@@ -2079,23 +2207,26 @@ TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolReplenishmentFailsAndRemainsEmpty) {
   // The generation tasks will fail.
   this->FastForwardBy(kSpareKeyPoolDelay);
   this->RunBackgroundTasks();
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
   // Restore the provider to a working state.
-  this->SetupMockKeyGenerator(mock_provider);
-
-  // Now request a key.
-  // Because the pool is empty, it misses the cache and falls back to slow path.
-  // The slow path will succeed BUT NO LONGER triggers background replenishment.
+  // Request a key: because the pool is empty, it misses the cache and falls
+  // back to the provider (1 call) without triggering background replenishment.
+  this->ExpectKeyGenerations(mock_provider, 1);
   auto f1 = this->GenerateKey();
-  EXPECT_FALSE(f1.IsReady());  // Proves it's a miss
+  EXPECT_FALSE(f1.IsReady());
   this->RunBackgroundTasks();
   EXPECT_OK(f1.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
-  // Subsequent requests will ALSO miss because the cache was NOT replenished.
+  // Subsequent requests also miss (1 provider call) because the cache was NOT
+  // replenished.
+  this->ExpectKeyGenerations(mock_provider, 1);
   auto f2 = this->GenerateKey();
-  EXPECT_FALSE(f2.IsReady());  // Proves it's a miss again
+  EXPECT_FALSE(f2.IsReady());
   this->RunBackgroundTasks();
   EXPECT_OK(f2.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_provider);
 
   // Verify retrieval results.
   this->histogram_tester().ExpectBucketCount(
@@ -2187,6 +2318,31 @@ TYPED_TEST(SpareKeyPoolTest,
       GetSpareKeyPoolHistogramName(this->pool_type(),
                                    kSpareKeyPoolUmaGenerateErrorSuffix),
       0);
+}
+
+TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolHitCancelledOnServiceDestruction) {
+  base::test::ScopedFeatureList feature_list(
+      kEnableUnexportableKeysSpareKeyPool);
+
+  this->ResetService();
+  this->FastForwardBy(kSpareKeyPoolDelay);
+  this->RunBackgroundTasks();
+
+  auto future = this->GenerateKey();
+  EXPECT_FALSE(future.IsReady());
+
+  this->DestroyService();
+  EXPECT_THAT(future.Get(), ErrorIs(ServiceError::kOperationCancelled));
+  this->RunBackgroundTasks();
+
+  this->histogram_tester().ExpectUniqueSample(
+      GetSpareKeyPoolHistogramName(this->pool_type(),
+                                   kSpareKeyPoolUmaRetrievalResultSuffix),
+      SpareKeyPoolRetrievalResult::kHit, 1);
+  this->histogram_tester().ExpectTotalCount(
+      GetSpareKeyPoolHistogramName(this->pool_type(),
+                                   kSpareKeyPoolUmaRequestLatencySuffix),
+      1);
 }
 
 TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolBypassedForNonDbscOrigin) {

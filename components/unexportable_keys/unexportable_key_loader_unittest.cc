@@ -85,13 +85,19 @@ class UnexportableKeyLoaderTest : public testing::Test {
       crypto::UnexportableKeyProvider::Config()};
 };
 
-TEST_F(UnexportableKeyLoaderTest, CreateFromWrappedKeySync) {
+TEST_F(UnexportableKeyLoaderTest, CreateFromWrappedKeyCached) {
   std::vector<uint8_t> wrapped_key = GenerateNewKeyAndReturnWrappedKey();
 
-  // `wrapped_key` is already registered in the service. The loader should
-  // return a key immediately.
+  // `wrapped_key` is already registered in the service, but loading still
+  // completes asynchronously on the calling sequence.
   auto key_loader = UnexportableKeyLoader::CreateFromWrappedKey(
       service(), wrapped_key, kTaskPriority);
+  EXPECT_EQ(key_loader->GetStateForTesting(),
+            UnexportableKeyLoader::State::kLoading);
+  EXPECT_THAT(key_loader->GetKeyIdOrError(),
+              ErrorIs(ServiceError::kKeyNotReady));
+
+  RunBackgroundTasks();
   EXPECT_EQ(key_loader->GetStateForTesting(),
             UnexportableKeyLoader::State::kReady);
   EXPECT_OK(key_loader->GetKeyIdOrError());

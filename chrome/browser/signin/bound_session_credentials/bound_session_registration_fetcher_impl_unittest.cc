@@ -280,7 +280,7 @@ TEST_F(BoundSessionRegistrationFetcherImplTest, ValidInput) {
       base::as_byte_span(wrapped_key),
       unexportable_keys::BackgroundTaskPriority::kBestEffort,
       wrapped_key_to_key_id.GetCallback());
-  EXPECT_TRUE(wrapped_key_to_key_id.IsReady());
+  EXPECT_FALSE(wrapped_key_to_key_id.IsReady());
   EXPECT_TRUE(wrapped_key_to_key_id.Get().has_value());
 
   // Verify that the request body contains a valid registration token.

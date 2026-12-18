@@ -13,9 +13,11 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/unexportable_keys/background_task_origin.h"
@@ -232,6 +234,19 @@ class COMPONENT_EXPORT(UNEXPORTABLE_KEYS) UnexportableKeyServiceImpl
                        : base::unexpected(ServiceError::kOperationCancelled));
         },
         weak_ptr_factory_.GetWeakPtr(), std::move(callback), std::move(proj));
+  }
+
+  // Posts `error` to `callback` on the calling sequence, converting it to
+  // `ServiceError::kOperationCancelled` if `this` is destroyed or
+  // `DeleteAllKeysSlowlyAsync()` is called before the posted task runs.
+  template <typename T>
+  void PostImmediateError(base::OnceCallback<void(ServiceErrorOr<T>)> callback,
+                          ServiceError error,
+                          const base::Location& location = FROM_HERE) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        location,
+        base::BindOnce(WrapCallbackWithErrorIfCancelled(std::move(callback)),
+                       base::unexpected(error)));
   }
 
   const raw_ref<UnexportableKeyTaskManager, DanglingUntriaged> task_manager_;

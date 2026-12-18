@@ -20,6 +20,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -27,6 +28,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
 #include "build/build_config.h"
@@ -233,7 +235,19 @@ class MaybePendingKeyId {
 
   ~MaybePendingKeyId() {
     if (!HasKeyId()) {
-      RunCallbacksWithFailure(ServiceError::kOperationCancelled);
+      PendingCallbacks callbacks =
+          std::exchange(GetCallbacks(), PendingCallbacks());
+      if (callbacks.empty()) {
+        return;
+      }
+      const scoped_refptr<base::SequencedTaskRunner>& task_runner =
+          base::SequencedTaskRunner::GetCurrentDefault();
+      for (auto& callback : callbacks) {
+        task_runner->PostTask(
+            FROM_HERE, base::BindOnce(std::move(callback),
+                                      base::unexpected(
+                                          ServiceError::kOperationCancelled)));
+      }
     }
   }
 
@@ -346,7 +360,7 @@ class SpareKeyPoolRequest {
 //    the first call to indicate that a new background task should be
 //    scheduled.
 // 3. Destruction Safety: If a `MaybePendingKeyId` or the repository is
-//    destroyed, any queued callbacks are immediately cancelled and notified.
+//    destroyed, any queued callbacks are cancelled and notified asynchronously.
 template <typename RefCountedKeyType>
 class UnexportableKeyServiceImpl::KeyRepository {
  public:
@@ -388,10 +402,12 @@ class UnexportableKeyServiceImpl::KeyRepository {
     return key_by_key_id_.contains(key_id);
   }
 
-  // Registers `callback` for the key. If the key is already loaded, runs the
-  // callback immediately. Otherwise, queues the callback and returns the number
-  // of callbacks currently queued for this key (returning 1 if this is the
-  // first callback queued, meaning the caller must schedule a load).
+  // Registers `callback` for the key. If the key is already loaded, posts
+  // `callback` to the calling sequence (cancelling it if the repository is
+  // cleared/destroyed or the key is deleted before delivery). Otherwise, queues
+  // the callback and returns the number of callbacks currently queued for this
+  // key (returning 1 if this is the first callback queued, meaning the caller
+  // must schedule a load).
   //
   // NOTE: In case the key does not exist in the map yet and we ask the backend
   // for the matching signing key, the application tag returned by the platform
@@ -408,7 +424,18 @@ class UnexportableKeyServiceImpl::KeyRepository {
             });
 
     if (maybe_pending_key_id.HasKeyId()) {
-      std::move(callback).Run(maybe_pending_key_id.GetKeyId());
+      KeyIdType key_id = maybe_pending_key_id.GetKeyId();
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              [](base::WeakPtr<KeyRepository> repo, KeyIdType key_id,
+                 base::OnceCallback<void(ServiceErrorOr<KeyIdType>)> cb) {
+                std::move(cb).Run(
+                    repo && repo->Contains(key_id)
+                        ? ServiceErrorOr<KeyIdType>(key_id)
+                        : base::unexpected(ServiceError::kOperationCancelled));
+              },
+              weak_ptr_factory_.GetWeakPtr(), key_id, std::move(callback)));
       return 0;
     }
 
@@ -708,8 +735,14 @@ void UnexportableKeyServiceImpl::GenerateSigningKeySlowlyAsync(
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<UnexportableSigningKeyId>)>
         callback) {
-  auto wrapped_callback = WrapCallbackWithSpareKeyLatencyHistogram(
-      std::move(callback), task_origin_);
+  auto on_key_generated = WrapCallbackWithErrorIfCancelled(
+      WrapCallbackWithSpareKeyLatencyHistogram(std::move(callback),
+                                               task_origin_),
+      // SAFETY: `signing_keys_` is owned by `this` and is guaranteed to be
+      // alive if the projection callback is invoked (which only happens if
+      // the service is still alive).
+      base::BindOnce(&SigningKeyRepository::OnKeyGenerated,
+                     base::Unretained(signing_keys_.get())));
 
   if (spare_signing_key_pool_) {
     if (scoped_refptr<RefCountedUnexportableSigningKey> spare_key =
@@ -719,21 +752,19 @@ void UnexportableKeyServiceImpl::GenerateSigningKeySlowlyAsync(
       // are expected to be sticky.
       spare_signing_key_pool_->ReplenishSpareKeyPoolAsync(
           acceptable_algorithms);
-      std::move(wrapped_callback)
-          .Run(signing_keys_->OnKeyGenerated(std::move(spare_key)));
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              std::move(on_key_generated),
+              ServiceErrorOr<scoped_refptr<RefCountedUnexportableSigningKey>>(
+                  std::move(spare_key))));
       return;
     }
   }
 
-  task_manager_->GenerateSigningKeySlowlyAsync(
-      task_origin_, config_, acceptable_algorithms, priority,
-      WrapCallbackWithErrorIfCancelled(
-          std::move(wrapped_callback),
-          // SAFETY: `signing_keys_` is owned by `this` and is guaranteed to be
-          // alive if the projection callback is invoked (which only happens if
-          // the service is still alive).
-          base::BindOnce(&SigningKeyRepository::OnKeyGenerated,
-                         base::Unretained(signing_keys_.get()))));
+  task_manager_->GenerateSigningKeySlowlyAsync(task_origin_, config_,
+                                               acceptable_algorithms, priority,
+                                               std::move(on_key_generated));
 }
 
 void UnexportableKeyServiceImpl::FromWrappedSigningKeySlowlyAsync(
@@ -759,8 +790,14 @@ void UnexportableKeyServiceImpl::GenerateAttestationKeySlowlyAsync(
     BackgroundTaskPriority priority,
     base::OnceCallback<void(ServiceErrorOr<UnexportableAttestationKeyId>)>
         callback) {
-  auto wrapped_callback = WrapCallbackWithSpareKeyLatencyHistogram(
-      std::move(callback), task_origin_);
+  auto on_key_generated = WrapCallbackWithErrorIfCancelled(
+      WrapCallbackWithSpareKeyLatencyHistogram(std::move(callback),
+                                               task_origin_),
+      // SAFETY: `attestation_keys_` is owned by `this` and is guaranteed to be
+      // alive if the projection callback is invoked (which only happens if
+      // the service is still alive).
+      base::BindOnce(&AttestationKeyRepository::OnKeyGenerated,
+                     base::Unretained(attestation_keys_.get())));
 
   if (spare_attestation_key_pool_) {
     if (scoped_refptr<RefCountedUnexportableAttestationKey> spare_key =
@@ -770,21 +807,20 @@ void UnexportableKeyServiceImpl::GenerateAttestationKeySlowlyAsync(
       // are expected to be sticky.
       spare_attestation_key_pool_->ReplenishSpareKeyPoolAsync(
           acceptable_algorithms);
-      std::move(wrapped_callback)
-          .Run(attestation_keys_->OnKeyGenerated(std::move(spare_key)));
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(
+              std::move(on_key_generated),
+              ServiceErrorOr<
+                  scoped_refptr<RefCountedUnexportableAttestationKey>>(
+                  std::move(spare_key))));
       return;
     }
   }
 
   task_manager_->GenerateAttestationKeySlowlyAsync(
       task_origin_, config_, acceptable_algorithms, priority,
-      WrapCallbackWithErrorIfCancelled(
-          std::move(wrapped_callback),
-          // SAFETY: `attestation_keys_` is owned by `this` and is guaranteed to
-          // be alive if the projection callback is invoked (which only happens
-          // if the service is still alive).
-          base::BindOnce(&AttestationKeyRepository::OnKeyGenerated,
-                         base::Unretained(attestation_keys_.get()))));
+      std::move(on_key_generated));
 }
 
 void UnexportableKeyServiceImpl::FromWrappedAttestationKeySlowlyAsync(
@@ -840,7 +876,7 @@ void UnexportableKeyServiceImpl::SignSlowlyAsync(
     return;
   }
 
-  std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+  PostImmediateError(std::move(callback), ServiceError::kKeyNotFound);
 }
 
 void UnexportableKeyServiceImpl::CertifySlowlyAsync(
@@ -852,13 +888,13 @@ void UnexportableKeyServiceImpl::CertifySlowlyAsync(
         callback) {
   auto* attestation_key = attestation_keys_->GetKey(attestation_key_id);
   if (!attestation_key) {
-    std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+    PostImmediateError(std::move(callback), ServiceError::kKeyNotFound);
     return;
   }
 
   auto* signing_key = GetKey(kSigningAndAttestationKeyMaps, signing_key_id);
   if (!signing_key) {
-    std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+    PostImmediateError(std::move(callback), ServiceError::kKeyNotFound);
     return;
   }
 
@@ -886,7 +922,7 @@ void UnexportableKeyServiceImpl::DeleteKeysSlowlyAsync(
 
   // If no keys were deleted, return an error.
   if (keys_to_delete.empty()) {
-    std::move(callback).Run(base::unexpected(ServiceError::kKeyNotFound));
+    PostImmediateError(std::move(callback), ServiceError::kKeyNotFound);
     return;
   }
 
