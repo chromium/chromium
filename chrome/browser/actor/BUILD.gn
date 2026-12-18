@@ -984,8 +984,10 @@ source_set("browser_tests") {
     sources += [
       "actor_keyed_service_browsertest_desktop.cc",
       "actor_surface_tab_helper_browsertest.cc",
+      "tools/password_manager/attempt_login/attempt_login_tool_glic_browsertest.cc",
       "transport/yield_screenshot_browsertest.cc",
     ]
+    data_deps = [ "//chrome/test/data/webui/glic:generate_test_files" ]
   }
 
   if (is_linux) {
@@ -1083,7 +1085,6 @@ if (!skip_android_unmigrated_actor_files) {
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
     sources = [
       "tools/click_tool_interactive_ui_test.cc",
-      "tools/password_manager/attempt_login/attempt_login_tool_interactive_ui_test.cc",
       "tools/select_tool_interactive_ui_test.cc",
     ]
     deps = [
@@ -1091,23 +1092,15 @@ if (!skip_android_unmigrated_actor_files) {
       ":impl",
       ":test_support",
       ":tools_test_support",
-      "//chrome/browser/glic",
-      "//chrome/browser/glic/test_support",
       "//chrome/browser/optimization_guide:test_support",
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui:view_ids",
       "//chrome/browser/ui/views/toolbar:test_support",
       "//chrome/test/base:interactive_test_utils",
-      "//components/favicon/core/test:test_support",
-      "//components/password_manager/core/browser/features:password_features",
       "//content/test:browsertest_support",
       "//content/test:test_support",
       "//testing/gtest",
-      "//ui/base/interaction:test_support",
     ]
-    if (is_linux) {
-      deps += [ "//ui/ozone" ]
-    }
   }
 }

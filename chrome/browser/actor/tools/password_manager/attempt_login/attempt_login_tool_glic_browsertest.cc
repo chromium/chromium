@@ -4,7 +4,6 @@
 
 #include <utility>
 
-#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/run_until.h"
@@ -12,23 +11,15 @@
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/tools_test_util.h"
-#include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
-#include "chrome/browser/ui/browser_commands.h"
-#include "chrome/browser/ui/browser_element_identifiers.h"
-#include "components/actor/core/actor_features.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/favicon/core/test/mock_favicon_service.h"
 #include "components/password_manager/core/browser/features/password_features.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
-#include "content/public/test/content_browser_test_utils.h"
 #include "ui/compositor/compositor_switches.h"
-
-#if BUILDFLAG(IS_LINUX)
-#include "ui/ozone/public/ozone_platform.h"
-#endif
 
 namespace actor {
 namespace {
@@ -139,10 +130,10 @@ class MockExecutionEngine : public ExecutionEngine {
   MOCK_METHOD(favicon::FaviconService*, GetFaviconService, (), (override));
 };
 
-class AttemptLoginToolInteractiveUiTestBase
+class AttemptLoginToolGlicBrowserTestBase
     : public InteractiveBrowserTestMixin<ActorToolsTest> {
  public:
-  AttemptLoginToolInteractiveUiTestBase() {
+  AttemptLoginToolGlicBrowserTestBase() {
     scoped_feature_list_.InitWithFeatures(
         {features::kGlicActor, features::kGlicActorPolicyControlExemption}, {});
   }
@@ -153,19 +144,11 @@ class AttemptLoginToolInteractiveUiTestBase
 
 // TODO(crbug.com/441533831): We should migrate the Javascript tests to
 // typescript.
-class AttemptLoginToolInteractiveUiTest
+class AttemptLoginToolGlicBrowserTest
     : public glic::GlicBrowserInteractiveTestMixin<
-          AttemptLoginToolInteractiveUiTestBase>,
+          AttemptLoginToolGlicBrowserTestBase>,
       public testing::WithParamInterface<bool> {
  public:
-  static constexpr char kActivateSurfaceIncompatibilityNotice[] =
-      "Programmatic window activation does not work on the Weston reference "
-      "implementation of Wayland used on Linux testbots. It also doesn't work "
-      "reliably on Linux in general. For this reason, some of these tests "
-      "which "
-      "use ActivateSurface() may be skipped on machine configurations which do "
-      "not reliably support them.";
-
   static std::string DescribeParams(
       const testing::TestParamInfo<ParamType>& info) {
     const bool federation = info.param;
@@ -173,7 +156,7 @@ class AttemptLoginToolInteractiveUiTest
         "%s", federation ? "FederationEnabled" : "FederationDisabled");
   }
 
-  AttemptLoginToolInteractiveUiTest() {
+  AttemptLoginToolGlicBrowserTest() {
     SetGlicPagePath("/glic/test_client/index.html");
     std::vector<base::test::FeatureRef> enabled_features = {
         password_manager::features::kActorLogin};
@@ -186,13 +169,13 @@ class AttemptLoginToolInteractiveUiTest
 
     scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
-  ~AttemptLoginToolInteractiveUiTest() override = default;
+  ~AttemptLoginToolGlicBrowserTest() override = default;
 
   bool federation_enabled() const { return GetParam(); }
 
   void SetUpOnMainThread() override {
     glic::GlicBrowserInteractiveTestMixin<
-        AttemptLoginToolInteractiveUiTestBase>::SetUpOnMainThread();
+        AttemptLoginToolGlicBrowserTestBase>::SetUpOnMainThread();
 
     ASSERT_TRUE(RunTestSequence(OpenGlicSidePanel()));
 
@@ -239,7 +222,7 @@ class AttemptLoginToolInteractiveUiTest
     // rendered.
     command_line->AppendSwitch(::switches::kEnablePixelOutputInTests);
     glic::GlicBrowserInteractiveTestMixin<
-        AttemptLoginToolInteractiveUiTestBase>::SetUpCommandLine(command_line);
+        AttemptLoginToolGlicBrowserTestBase>::SetUpCommandLine(command_line);
   }
 
   static std::unique_ptr<ExecutionEngine> CreateExecutionEngine(
@@ -304,19 +287,19 @@ class AttemptLoginToolInteractiveUiTest
   actor_login::Credential::Id::Generator credential_id_generator_;
   ScopedExecutionEngineFactory mock_execution_engine_factory_{
       base::BindRepeating(
-          AttemptLoginToolInteractiveUiTest::CreateExecutionEngine)};
+          AttemptLoginToolGlicBrowserTest::CreateExecutionEngine)};
 };
 
 }  // namespace
 
 // TODO(https://crbug.com/456675144):
-// AttemptLoginToolInteractiveUiTest.SmokeTest is flaky on asan.
+// AttemptLoginToolGlicBrowserTest.SmokeTest is flaky on asan.
 #if defined(ADDRESS_SANITIZER)
 #define MAYBE_SmokeTest DISABLED_SmokeTest
 #else
 #define MAYBE_SmokeTest SmokeTest
 #endif
-IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest, MAYBE_SmokeTest) {
+IN_PROC_BROWSER_TEST_P(AttemptLoginToolGlicBrowserTest, MAYBE_SmokeTest) {
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
@@ -396,18 +379,8 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest, MAYBE_SmokeTest) {
 #else
 #define MAYBE_HandleReauth HandleReauth
 #endif
-IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest, MAYBE_HandleReauth) {
-#if BUILDFLAG(IS_LINUX)
-  // This test does not work on Wayland, but setting SetOnIncompatibleAction
-  // does not seem to skip the test.
-  if (::ui::OzonePlatform::RunningOnWaylandForTest()) {
-    GTEST_SKIP();
-  }
-#endif
-
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTargetTabId);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOtherTabId);
-
+IN_PROC_BROWSER_TEST_P(AttemptLoginToolGlicBrowserTest, MAYBE_HandleReauth) {
+  BrowserWindowInterface* const target_browser = GetBrowser();
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
 
@@ -424,12 +397,7 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest, MAYBE_HandleReauth) {
       MakeAttemptLoginRequest(*active_tab());
 
   ActResultFuture nav_result;
-
-  RunTestSequence(InstrumentTab(kTargetTabId), Do([&]() {
-                    actor_task().Act(ToRequestList(navigate_action),
-                                     nav_result.GetCallback());
-                  }));
-
+  actor_task().Act(ToRequestList(navigate_action), nav_result.GetCallback());
   ExpectOkResult(nav_result);
 
   ActResultFuture login_result;
@@ -437,19 +405,8 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest, MAYBE_HandleReauth) {
   // Create a new browser, and when the target tab is in the background, trigger
   // the login. As the target is in the background, the login needing reauth is
   // blocked on user attention.
-  RunTestSequence(
-      // clang-format off
-      SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
-                              kActivateSurfaceIncompatibilityNotice),
-      InstrumentNextTab(kOtherTabId, AnyBrowser()),
-      Do([&]() { chrome::NewWindow(browser()); }),
-      InAnyContext(WaitForWebContentsReady(kOtherTabId)),
-      Do([&]() {
-        actor_task().Act(ToRequestList(login_action),
-                         login_result.GetCallback());
-      })
-      // clang-format on
-  );
+  (void)CreateAdditionalBrowserWindow();
+  actor_task().Act(ToRequestList(login_action), login_result.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return mock_login_service().last_credential_used().has_value();
@@ -461,10 +418,7 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest, MAYBE_HandleReauth) {
       actor_login::LoginStatusResult::kSuccessUsernameAndPasswordFilled);
 
   // Foreground the target tab, which will retry the login.
-  RunTestSequence(
-      SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
-                              kActivateSurfaceIncompatibilityNotice),
-      ActivateSurface(kTargetTabId));
+  ASSERT_OK(glic::ActivateWindow(target_browser));
 
   ExpectOkResult(login_result);
 }
@@ -475,7 +429,7 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest, MAYBE_HandleReauth) {
 #else
 #define MAYBE_MixedCredentialTypes MixedCredentialTypes
 #endif
-IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(AttemptLoginToolGlicBrowserTest,
                        MAYBE_MixedCredentialTypes) {
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
@@ -575,7 +529,7 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest,
 #else
 #define MAYBE_FederatedAccountPicture FederatedAccountPicture
 #endif
-IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest,
+IN_PROC_BROWSER_TEST_P(AttemptLoginToolGlicBrowserTest,
                        MAYBE_FederatedAccountPicture) {
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
@@ -663,8 +617,7 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest,
 #else
 #define MAYBE_PopupNavigation PopupNavigation
 #endif
-IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest,
-                       MAYBE_PopupNavigation) {
+IN_PROC_BROWSER_TEST_P(AttemptLoginToolGlicBrowserTest, MAYBE_PopupNavigation) {
   const GURL url =
       embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
   const GURL popup_url =
@@ -740,14 +693,14 @@ IN_PROC_BROWSER_TEST_P(AttemptLoginToolInteractiveUiTest,
 // FederationEnabled tests are flaky on ChromeOS.
 // TODO(b/495445228): Fix flaky tests.
 INSTANTIATE_TEST_SUITE_P(All,
-                         AttemptLoginToolInteractiveUiTest,
+                         AttemptLoginToolGlicBrowserTest,
                          testing::Values(false),
-                         AttemptLoginToolInteractiveUiTest::DescribeParams);
+                         AttemptLoginToolGlicBrowserTest::DescribeParams);
 #else
 INSTANTIATE_TEST_SUITE_P(All,
-                         AttemptLoginToolInteractiveUiTest,
+                         AttemptLoginToolGlicBrowserTest,
                          testing::Bool(),
-                         AttemptLoginToolInteractiveUiTest::DescribeParams);
+                         AttemptLoginToolGlicBrowserTest::DescribeParams);
 #endif
 
 }  // namespace actor
