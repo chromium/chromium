@@ -67,7 +67,7 @@ public class IncognitoTabbedSnapshotControllerIntegrationTest {
                 "Window should be secure when incognito tab is showing",
                 isWindowSecure(incognitoNtp.getActivity()));
 
-        regularPage = incognitoNtp.selectTabFast(regularTab, WebPageStation::newBuilder);
+        regularPage = incognitoNtp.selectTabFast(regularTab, WebPageStation.newBuilder());
 
         assertFalse(
                 "Window should not be secure after switching back to regular",

@@ -485,7 +485,7 @@ public class PermissionClapperQuietTest {
 
         histogramWatcher.assertExpected();
 
-        mPage = ntp.selectTabFast(tab0, WebPageStation::newBuilder);
+        mPage = ntp.selectTabFast(tab0, WebPageStation.newBuilder());
 
         // The icon should reappear when switching back.
         waitForQuietIcon();

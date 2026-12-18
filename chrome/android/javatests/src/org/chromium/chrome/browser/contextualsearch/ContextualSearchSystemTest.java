@@ -144,7 +144,7 @@ public class ContextualSearchSystemTest extends ContextualSearchInstrumentationB
         Tab tab1 = mPage.getTab();
         RegularNewTabPageStation ntp = mPage.openNewTabFast();
         final Tab tab2 = ntp.getTab();
-        ntp.selectTabFast(tab1, WebPageStation::newBuilder);
+        ntp.selectTabFast(tab1, WebPageStation.newBuilder());
 
         triggerResolve(SEARCH_NODE);
         Assert.assertEquals(SEARCH_NODE_TERM, getSelectedText());

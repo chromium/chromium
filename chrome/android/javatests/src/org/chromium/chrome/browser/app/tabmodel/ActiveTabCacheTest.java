@@ -324,7 +324,7 @@ public class ActiveTabCacheTest {
         Tab tab2 = ntp.getTab();
         clearActiveTabAndWait(/* incognito= */ false);
 
-        page = ntp.selectTabFast(tab1, WebPageStation::newBuilder);
+        page = ntp.selectTabFast(tab1, WebPageStation.newBuilder());
         waitForActiveTabFileCreation(/* incognito= */ false);
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -337,7 +337,7 @@ public class ActiveTabCacheTest {
                 });
         clearActiveTabAndWait(/* incognito= */ false);
 
-        page.selectTabFast(tab2, RegularNewTabPageStation::newBuilder);
+        page.selectTabFast(tab2, RegularNewTabPageStation.newBuilder());
         waitForActiveTabFileCreation(/* incognito= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -381,7 +381,7 @@ public class ActiveTabCacheTest {
         Tab tab2 = ntp.getTab();
         clearActiveTabAndWait(/* incognito= */ true);
 
-        page = ntp.selectTabFast(tab1, WebPageStation::newBuilder);
+        page = ntp.selectTabFast(tab1, WebPageStation.newBuilder());
         waitForActiveTabFileCreation(/* incognito= */ true);
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -394,7 +394,7 @@ public class ActiveTabCacheTest {
                 });
         clearActiveTabAndWait(/* incognito= */ true);
 
-        ntp = page.selectTabFast(tab2, IncognitoNewTabPageStation::newBuilder);
+        ntp = page.selectTabFast(tab2, IncognitoNewTabPageStation.newBuilder());
         waitForActiveTabFileCreation(/* incognito= */ true);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {

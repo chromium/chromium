@@ -989,7 +989,7 @@ public class ContextualSearchManagerTest extends ContextualSearchInstrumentation
 
         // Create a new tab so |ca| isn't destroyed.
         Tab testTab = mPage.getTab();
-        mPage.openNewTabFast().selectTabFast(testTab, WebPageStation::newBuilder);
+        mPage.openNewTabFast().selectTabFast(testTab, WebPageStation.newBuilder());
 
         int testTabId = testTab.getId();
         ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, ca);

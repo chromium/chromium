@@ -70,7 +70,6 @@ import org.chromium.components.signin.SigninFeatures;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 /**
  * The screen that shows a web or native page with the toolbar within a tab.
@@ -365,9 +364,8 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
 
     /** Shortcut to select a different tab programmatically. */
     public <T extends CtaPageStation> T selectTabFast(
-            Tab tabToSelect, Supplier<Builder<T>> pageStationFactory) {
-        return pageStationFactory
-                .get()
+            Tab tabToSelect, Builder<T> pageStationBuilder) {
+        return pageStationBuilder
                 .withIncognito(tabToSelect.isIncognitoBranded())
                 .inSelectedTab()
                 .after(

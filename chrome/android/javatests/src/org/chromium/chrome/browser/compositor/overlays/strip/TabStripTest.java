@@ -263,7 +263,7 @@ public class TabStripTest {
         CtaPageStation firstTab =
                 lastTab.selectTabFast(
                         ThreadUtils.runOnUiThreadBlocking(() -> lastTab.getTabModel().getTabAt(0)),
-                        WebPageStation::newBuilder);
+                        WebPageStation.newBuilder());
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         Assert.assertEquals(
                 "Expected original tab to be selected",
@@ -854,7 +854,7 @@ public class TabStripTest {
         CtaPageStation page =
                 incognitoNtp
                         .openNewIncognitoTabFast()
-                        .selectTabFast(firstIncognitoTab, IncognitoNewTabPageStation::newBuilder);
+                        .selectTabFast(firstIncognitoTab, IncognitoNewTabPageStation.newBuilder());
 
         page = page.expectTabStrip().switchModel(WebPageStation.newBuilder());
 
@@ -963,7 +963,7 @@ public class TabStripTest {
 
         // Select the first tab by setting the index directly. It may not be visible, so don't
         // try to tap on it.
-        CtaPageStation page = lastTab.selectTabFast(firstModelTab, WebPageStation::newBuilder);
+        CtaPageStation page = lastTab.selectTabFast(firstModelTab, WebPageStation.newBuilder());
 
         // Check scrolling tab strip
         var stripFacility = page.expectTabStrip();
@@ -1027,7 +1027,7 @@ public class TabStripTest {
 
         // Select a middle tab by setting the index directly. It is off-screen, so don't
         // try to tap on it.
-        CtaPageStation page = lastTab.selectTabFast(middleModelTab, WebPageStation::newBuilder);
+        CtaPageStation page = lastTab.selectTabFast(middleModelTab, WebPageStation.newBuilder());
 
         // Check scrolling tab strip
         checkTabStrips(page.expectTabStrip());
@@ -1124,7 +1124,7 @@ public class TabStripTest {
         ThreadUtils.runOnUiThreadBlocking(() -> tab.addObserver(observer));
         try {
             // Select tab 0.
-            lastTab.selectTabFast(tab0, WebPageStation::newBuilder);
+            lastTab.selectTabFast(tab0, WebPageStation.newBuilder());
 
             // Tab should now be visible.
             helper.waitForCallback(0);
@@ -1178,7 +1178,8 @@ public class TabStripTest {
             ThreadUtils.runOnUiThreadBlocking(() -> tabs[0].addObserver(observer));
 
             // Switch to the first tab and wait until it's visible.
-            CtaPageStation firstTab = page.selectTabFast(firstModelTab, WebPageStation::newBuilder);
+            CtaPageStation firstTab =
+                    page.selectTabFast(firstModelTab, WebPageStation.newBuilder());
             visibleHelper.waitForCallback(0);
 
             // Check initial model validity.

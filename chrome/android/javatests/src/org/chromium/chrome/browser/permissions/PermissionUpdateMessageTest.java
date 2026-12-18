@@ -245,7 +245,7 @@ public class PermissionUpdateMessageTest {
                 Tab permissionTab = mPage.getTab();
                 mPage =
                         mPage.openWebPageInNewTab("about:blank")
-                                .selectTabFast(permissionTab, WebPageStation::newBuilder);
+                                .selectTabFast(permissionTab, WebPageStation.newBuilder());
                 expectMessagesCount(windowAndroid, 1);
             }
 

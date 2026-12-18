@@ -60,7 +60,7 @@ public class JavaScriptEvalChromeTest {
         Tab tab1 = mPage.getTab();
         mPage = mPage.openWebPageInNewTab(JSTEST_URL);
         Tab tab2 = mPage.getTab();
-        mPage = mPage.selectTabFast(tab1, WebPageStation::newBuilder);
+        mPage = mPage.selectTabFast(tab1, WebPageStation.newBuilder());
 
         Assert.assertFalse("Tab didn't open", tab1 == tab2);
 

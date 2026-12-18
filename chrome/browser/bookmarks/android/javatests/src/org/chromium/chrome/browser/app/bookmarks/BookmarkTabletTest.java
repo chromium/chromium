@@ -123,7 +123,7 @@ public class BookmarkTabletTest {
                                 .withTabAlreadySelected(currentTab)
                                 .withIncognito(currentTab.isIncognitoBranded())
                                 .build());
-        return page.selectTabFast(tab, CtaPageStation::newGenericBuilder);
+        return page.selectTabFast(tab, CtaPageStation.newGenericBuilder());
     }
 
     @Test

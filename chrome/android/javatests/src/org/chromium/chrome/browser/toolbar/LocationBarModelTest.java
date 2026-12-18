@@ -465,7 +465,7 @@ public class LocationBarModelTest {
         Tab tabA = mPage.getTab();
         WebPageStation pageB = mPage.openNewTabFast().loadWebPageProgrammatically(urlB);
         Tab tabB = pageB.getTab();
-        WebPageStation pageA = pageB.selectTabFast(tabA, WebPageStation::newBuilder);
+        WebPageStation pageA = pageB.selectTabFast(tabA, WebPageStation.newBuilder());
 
         assertEquals(
                 urlA,
@@ -482,7 +482,7 @@ public class LocationBarModelTest {
                     locationBarModel.notifySecurityStateChanged();
                 });
 
-        pageA.selectTabFast(tabB, WebPageStation::newBuilder);
+        pageA.selectTabFast(tabB, WebPageStation.newBuilder());
 
         CriteriaHelper.pollUiThread(
                 () -> urlB.equals(locationBarModel.getCurrentGurl().getSpec()),

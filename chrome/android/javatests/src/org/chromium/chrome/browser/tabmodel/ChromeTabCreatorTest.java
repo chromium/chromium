@@ -336,8 +336,7 @@ public class ChromeTabCreatorTest {
         // Switch tabs and verify that the tab is loaded as it gets foregrounded.
         mPage =
                 mPage.selectTabFast(
-                        bgTab,
-                        () -> WebPageStation.newBuilder().withExpectedUrlSubstring(targetUrl));
+                        bgTab, WebPageStation.newBuilder().withExpectedUrlSubstring(targetUrl));
         assertSame(bgTab, mPage.getTab());
         assertNotNull(bgTab.getView());
 

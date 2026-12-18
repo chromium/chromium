@@ -210,7 +210,7 @@ public class ToolbarSwipeTest {
         if (useTwoTabs) {
             pageStation = pageStation.openFakeLinkToWebPage(generateSolidColorUrl("#0000ff"));
             if (selectFirstTab) {
-                pageStation = pageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+                pageStation = pageStation.selectTabFast(tab1, WebPageStation.newBuilder());
             }
         }
         return pageStation;

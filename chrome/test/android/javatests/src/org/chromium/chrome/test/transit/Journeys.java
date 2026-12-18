@@ -448,8 +448,9 @@ public class Journeys {
 
                 Tab tabToComeBackTo = currentPage.loadedTabElement.value();
                 CtaPageStation previousPageAgain =
-                        currentPage.selectTabFast(previousTab, CtaPageStation::newGenericBuilder);
-                currentPage = previousPageAgain.selectTabFast(tabToComeBackTo, pageStationFactory);
+                        currentPage.selectTabFast(previousTab, CtaPageStation.newGenericBuilder());
+                currentPage =
+                        previousPageAgain.selectTabFast(tabToComeBackTo, pageStationFactory.get());
 
                 noopTo().waitFor(
                                 TabThumbnailCondition.etc1(tabModelSelector, previousTab),

@@ -74,10 +74,10 @@ public class HistoryPageOnLffTest {
         Tab historyTab = historyWebPage.getTab();
 
         // 5. Switch back to the first tab (tab1Page).
-        tab1Page = historyWebPage.selectTabFast(tab1, WebPageStation::newBuilder);
+        tab1Page = historyWebPage.selectTabFast(tab1, WebPageStation.newBuilder());
 
         // 6. Switch back to the history tab (historyPage).
-        historyWebPage = tab1Page.selectTabFast(historyTab, WebPageStation::newBuilder);
+        historyWebPage = tab1Page.selectTabFast(historyTab, WebPageStation.newBuilder());
     }
 
     @Test

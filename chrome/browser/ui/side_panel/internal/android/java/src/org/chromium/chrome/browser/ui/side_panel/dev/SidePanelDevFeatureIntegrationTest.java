@@ -80,7 +80,7 @@ public class SidePanelDevFeatureIntegrationTest {
         waitForSidePanelOpen();
 
         // Act: Switch tabs.
-        mInitialWebPageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mInitialWebPageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
 
         // Assert: Side panel is still open.
         waitForSidePanelOpen();
@@ -92,7 +92,7 @@ public class SidePanelDevFeatureIntegrationTest {
         waitForSidePanelClose();
 
         // Act: Switch tabs again.
-        mInitialWebPageStation.selectTabFast(tab2, RegularNewTabPageStation::newBuilder);
+        mInitialWebPageStation.selectTabFast(tab2, RegularNewTabPageStation.newBuilder());
 
         // Assert: Side panel is still closed.
         waitForSidePanelClose();
@@ -116,14 +116,14 @@ public class SidePanelDevFeatureIntegrationTest {
         waitForSidePanelOpen();
 
         // Act: Switch tabs.
-        mInitialWebPageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mInitialWebPageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
 
         // Assert: Side panel is closed.
         waitForSidePanelClose();
 
         // Act: Switch tabs again.
         newTabPageStation =
-                mInitialWebPageStation.selectTabFast(tab2, RegularNewTabPageStation::newBuilder);
+                mInitialWebPageStation.selectTabFast(tab2, RegularNewTabPageStation.newBuilder());
 
         // Assert: Side panel is open.
         waitForSidePanelOpen();

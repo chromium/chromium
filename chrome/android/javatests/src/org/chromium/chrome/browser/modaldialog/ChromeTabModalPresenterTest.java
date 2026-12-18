@@ -426,7 +426,7 @@ public class ChromeTabModalPresenterTest {
         Tab firstTab = mPage.getTab();
         WebPageStation blankPage = mPage.openNewTabFast().loadAboutBlank();
         Tab newTab = blankPage.getTab();
-        WebPageStation page = blankPage.selectTabFast(firstTab, WebPageStation::newBuilder);
+        WebPageStation page = blankPage.selectTabFast(firstTab, WebPageStation.newBuilder());
 
         // Initially there are no dialogs in the pending list.
         checkPendingSize(mManager, ModalDialogType.TAB, 0);
@@ -439,7 +439,7 @@ public class ChromeTabModalPresenterTest {
 
         // Dialog should be dismissed after switching to a different tab.
         // Exiting |page| also exits the dialog Facility, expecting the restrictions to be lifted.
-        page = page.selectTabFast(newTab, WebPageStation::newBuilder);
+        page = page.selectTabFast(newTab, WebPageStation.newBuilder());
         checkPendingSize(mManager, ModalDialogType.TAB, 0);
 
         // Open a tab modal dialog in the current tab. The dialog should be shown.
@@ -603,12 +603,12 @@ public class ChromeTabModalPresenterTest {
         Tab firstTab = mPage.getTab();
         WebPageStation blankPage = mPage.openNewTabFast().loadAboutBlank();
         Tab newTab = blankPage.getTab();
-        WebPageStation page = blankPage.selectTabFast(firstTab, WebPageStation::newBuilder);
+        WebPageStation page = blankPage.selectTabFast(firstTab, WebPageStation.newBuilder());
 
         // Show a tab modal dialog and then switch tab.
         page.runOnUiThreadTo(() -> mManager.showDialog(dialog1, ModalDialogType.TAB))
                 .enterFacility(newTestDialogFacility("1"));
-        page.selectTabFast(newTab, WebPageStation::newBuilder);
+        page.selectTabFast(newTab, WebPageStation.newBuilder());
         mTestObserver.onDialogDismissedCallback.waitForCallback(callCount);
 
         mExpectedDismissalCause = null;

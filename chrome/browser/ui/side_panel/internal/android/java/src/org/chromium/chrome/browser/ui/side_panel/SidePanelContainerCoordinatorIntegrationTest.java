@@ -160,7 +160,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         assertNotEquals(contentView1, contentView2);
 
         // Act: Switch back to the first tab.
-        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
         waitForContainerViewOpen(coordinator);
 
         // Assert.
@@ -206,7 +206,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
                 () -> ViewCompat.setAccessibilityPaneTitle(containerView, "Test Custom Title"));
 
         // Act: Switch back to the first tab, natively replacing the panel content.
-        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
         waitForContainerViewOpen(coordinator);
 
         // Assert: The accessibility title matches the native testing feature's title.
@@ -526,7 +526,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         var coordinator = getSidePanelContainerCoordinator();
         showDevPanel(tab2);
         waitForContainerViewOpen(coordinator);
-        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
         showDevPanel(tab1);
         waitForContainerViewOpen(coordinator);
 
@@ -586,7 +586,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         var coordinator = getSidePanelContainerCoordinator();
         showDevPanel(tab2);
         waitForContainerViewOpen(coordinator);
-        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
         showDevPanel(tab1);
         waitForContainerViewOpen(coordinator);
 
@@ -617,7 +617,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         waitForContainerViewOpen(coordinator);
 
         // Act: Select the restored tab 2.
-        mResponsivePageStation.selectTabFast(tab2, RegularNewTabPageStation::newBuilder);
+        mResponsivePageStation.selectTabFast(tab2, RegularNewTabPageStation.newBuilder());
 
         // Assert: The side panel for tab 2 is automatically restored and reopened.
         waitForContainerViewOpen(coordinator);
@@ -713,7 +713,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         Tab tab2 = newTabPageStation.getTab();
 
         SidePanelContainerCoordinatorImpl coordinator = getSidePanelContainerCoordinator();
-        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
         showDevPanel(tab1);
         waitForContainerViewOpen(coordinator);
 
@@ -722,13 +722,13 @@ public class SidePanelContainerCoordinatorIntegrationTest {
 
         // Switch to tab2 mid-animation.
         newTabPageStation =
-                mResponsivePageStation.selectTabFast(tab2, RegularNewTabPageStation::newBuilder);
+                mResponsivePageStation.selectTabFast(tab2, RegularNewTabPageStation.newBuilder());
 
         // Wait for the closing animation to complete.
         waitForContainerViewClose(coordinator);
 
         // Act 3: Switch back to tab1.
-        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
 
         // Assert: The panel remains closed on tab1 and does not reopen.
         waitForContainerViewClose(coordinator);
@@ -808,7 +808,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         waitForContainerViewOpen(coordinator);
 
         // Act: Switch back to the regular pane.
-        incognitoTabPageStation.selectTabFast(regularTab, WebPageStation::newBuilder);
+        incognitoTabPageStation.selectTabFast(regularTab, WebPageStation.newBuilder());
 
         // Assert:
         waitForContainerViewClose(coordinator);
@@ -831,7 +831,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
 
         // Act: Switch back to the regular pane.
         mResponsivePageStation =
-                incognitoTabPageStation.selectTabFast(regularTab, WebPageStation::newBuilder);
+                incognitoTabPageStation.selectTabFast(regularTab, WebPageStation.newBuilder());
 
         // Assert: The side panel is restored.
         waitForContainerViewOpen(coordinator);
@@ -855,7 +855,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         waitForContainerViewClose(coordinator);
 
         // Act: Switch back to the incognito pane.
-        regularTabStation.selectTabFast(incognitoTab, WebPageStation::newBuilder);
+        regularTabStation.selectTabFast(incognitoTab, WebPageStation.newBuilder());
 
         // Assert: The side panel is restored.
         waitForContainerViewOpen(coordinator);
@@ -871,7 +871,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         var tab1 = mResponsivePageStation.getTab();
         var newTabPageStation = mResponsivePageStation.openNewTabFast();
         var tab2 = newTabPageStation.getTab();
-        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
         showDevPanel(tab1);
         waitForContainerViewOpen(coordinator);
 
@@ -880,7 +880,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         waitForContainerViewClose(coordinator);
 
         // Act: Switch back to the regular pane, selecting tab2.
-        incognitoTabPageStation.selectTabFast(tab2, RegularNewTabPageStation::newBuilder);
+        incognitoTabPageStation.selectTabFast(tab2, RegularNewTabPageStation.newBuilder());
 
         // Assert: The side panel is not restored.
         waitForContainerViewClose(coordinator);
@@ -898,7 +898,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         var incognitoPageStation2 = incognitoPageStation1.openNewIncognitoTabFast();
         var incognitoTab2 = incognitoPageStation2.getTab();
         incognitoPageStation1 =
-                incognitoPageStation2.selectTabFast(incognitoTab1, WebPageStation::newBuilder);
+                incognitoPageStation2.selectTabFast(incognitoTab1, WebPageStation.newBuilder());
         var coordinator = getSidePanelContainerCoordinator();
         showDevPanel(incognitoTab1);
         waitForContainerViewOpen(coordinator);
@@ -908,7 +908,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         waitForContainerViewClose(coordinator);
 
         // Act: Switch back to the incognito pane, selecting tab2.
-        regularTabStation.selectTabFast(incognitoTab2, IncognitoNewTabPageStation::newBuilder);
+        regularTabStation.selectTabFast(incognitoTab2, IncognitoNewTabPageStation.newBuilder());
 
         // Assert: The side panel is not restored.
         waitForContainerViewClose(coordinator);
@@ -924,7 +924,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         var tab1 = mResponsivePageStation.getTab();
         var newTabPageStation = mResponsivePageStation.openNewTabFast();
         var tab2 = newTabPageStation.getTab();
-        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+        mResponsivePageStation = newTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
         showDevPanel(tab1);
         waitForContainerViewOpen(coordinator);
 
@@ -934,12 +934,12 @@ public class SidePanelContainerCoordinatorIntegrationTest {
 
         // Act: Switch back to the regular pane, selecting tab2.
         var regularNewTabPageStation =
-                incognitoTabPageStation.selectTabFast(tab2, RegularNewTabPageStation::newBuilder);
+                incognitoTabPageStation.selectTabFast(tab2, RegularNewTabPageStation.newBuilder());
         waitForContainerViewClose(coordinator);
 
         // Act: Switch back to tab1.
         mResponsivePageStation =
-                regularNewTabPageStation.selectTabFast(tab1, WebPageStation::newBuilder);
+                regularNewTabPageStation.selectTabFast(tab1, WebPageStation.newBuilder());
 
         // Assert: The side panel is restored.
         waitForContainerViewOpen(coordinator);
@@ -957,7 +957,7 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         var incognitoPageStation2 = incognitoPageStation1.openNewIncognitoTabFast();
         var incognitoTab2 = incognitoPageStation2.getTab();
         incognitoPageStation1 =
-                incognitoPageStation2.selectTabFast(incognitoTab1, WebPageStation::newBuilder);
+                incognitoPageStation2.selectTabFast(incognitoTab1, WebPageStation.newBuilder());
         var coordinator = getSidePanelContainerCoordinator();
         showDevPanel(incognitoTab1);
         waitForContainerViewOpen(coordinator);
@@ -969,11 +969,11 @@ public class SidePanelContainerCoordinatorIntegrationTest {
         // Act: Switch back to the incognito pane, selecting tab2.
         incognitoPageStation2 =
                 regularTabStation.selectTabFast(
-                        incognitoTab2, IncognitoNewTabPageStation::newBuilder);
+                        incognitoTab2, IncognitoNewTabPageStation.newBuilder());
         waitForContainerViewClose(coordinator);
 
         // Act: Switch back to tab1.
-        incognitoPageStation2.selectTabFast(incognitoTab1, WebPageStation::newBuilder);
+        incognitoPageStation2.selectTabFast(incognitoTab1, WebPageStation.newBuilder());
 
         // Assert: The side panel is restored.
         waitForContainerViewOpen(coordinator);
@@ -1001,14 +1001,14 @@ public class SidePanelContainerCoordinatorIntegrationTest {
 
         // Act: Switch to the regular pane.
         mResponsivePageStation =
-                incognitoTabPageStation.selectTabFast(regularTab, WebPageStation::newBuilder);
+                incognitoTabPageStation.selectTabFast(regularTab, WebPageStation.newBuilder());
 
         // Assert: The side panel remains open.
         waitForContainerViewOpen(coordinator);
         assertEquals(regularPanelTitle, getTabTitleInContentView(coordinator));
 
         // Act: Switch back to the incognito pane.
-        mResponsivePageStation.selectTabFast(incognitoTab, IncognitoNewTabPageStation::newBuilder);
+        mResponsivePageStation.selectTabFast(incognitoTab, IncognitoNewTabPageStation.newBuilder());
 
         // Assert: The side panel remains open.
         waitForContainerViewOpen(coordinator);

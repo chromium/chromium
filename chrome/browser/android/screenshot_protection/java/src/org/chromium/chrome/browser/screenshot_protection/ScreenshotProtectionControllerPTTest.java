@@ -105,7 +105,7 @@ public class ScreenshotProtectionControllerPTTest {
                 isWindowSecure(mActivityTestRule.getActivity()));
 
         WebPageStation restrictedPageAgain =
-                unrestrictedPage.selectTabFast(restrictedTab, WebPageStation::newBuilder);
+                unrestrictedPage.selectTabFast(restrictedTab, WebPageStation.newBuilder());
         assertTrue(
                 "Restricted page should be secure again",
                 isWindowSecure(mActivityTestRule.getActivity()));
