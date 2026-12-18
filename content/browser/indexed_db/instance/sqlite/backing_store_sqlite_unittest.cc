@@ -180,73 +180,36 @@ class BackingStoreSqliteTest : public BackingStoreTestBase {
                    destination));
   }
 
-  // Rewrites blobs that are inlined in the SQLite db to instead be stored as
-  // standalone files, as if they had been migrated from a LevelDB store.
-  std::vector<base::FilePath> ConvertInlinedBlobsToLegacyFileBlobs(
-      std::u16string_view name) {
-    base::FilePath db_path = GetDatabasePath(name);
-    AcquireDatabaseLocks(std::u16string(name));
+  // Creates a SQLite store by migrating from a stock LevelDB store which
+  // contains blobs. Returns paths to blob files.
+  std::vector<base::FilePath> MigrateFromLevelDbWithBlobs() {
+    base::ScopedTempDir leveldb_dir;
+    EXPECT_TRUE(leveldb_dir.CreateUniqueTempDir());
+    const base::FilePath zip_path =
+        base::PathService::CheckedGet(content::DIR_TEST_DATA)
+            .AppendASCII("indexeddb")
+            .AppendASCII("leveldb_with_blobs.zip");
+    EXPECT_TRUE(zip::Unzip(zip_path, leveldb_dir.GetPath()));
 
-    int64_t size_before;
-    BackingStoreImpl* backing_store_impl =
-        reinterpret_cast<BackingStoreImpl*>(backing_store());
+    std::unique_ptr<BucketContext> leveldb_bucket_context =
+        CreateBucketContext(/*use_sqlite=*/false, leveldb_dir.GetPath());
+    EXPECT_TRUE(static_cast<BackingStoreImpl*>(backing_store())
+                    ->MigrateFrom(*leveldb_bucket_context->backing_store(),
+                                  /*verify=*/true)
+                    .ok());
+    leveldb_bucket_context.reset();
+    // Ensure the `DatabaseConnection` opened during migration finishes closing.
+    task_environment_.FastForwardBy(
+        DatabaseConnection::GetDestructionGracePeriodForTesting());
+    AcquireDatabaseLocks(u"name");
 
-    {
-      std::unique_ptr<DatabaseConnection> connection =
-          DatabaseConnection::Open(name, db_path, *backing_store_impl).value();
-      size_before = connection->GetSize();
-      std::move(*connection).GetCleanupTask().Run(/*is_force_closing=*/true);
-      connection.reset();
-      AcquireDatabaseLocks(std::u16string(name));
-    }
-
-    sql::Database db(
-        sql::DatabaseOptions().set_wal_mode(true).set_enable_triggers(true),
-        sql::test::kTestTag);
-
-    EXPECT_TRUE(db.Open(db_path));
-
-    base::FilePath blob_dir = db_path.InsertBeforeExtensionASCII("_");
-    base::CreateDirectory(blob_dir);
-
+    base::FilePath blob_dir =
+        DatabaseConnection::GetLegacyBlobDirectory(GetDatabasePath(u"name"));
     std::vector<base::FilePath> blob_files;
-    {
-      sql::Statement statement(
-          db.GetUniqueStatement("SELECT row_id, bytes FROM blobs"));
-      while (statement.Step()) {
-        int64_t row_id = statement.ColumnInt64(0);
-        base::span<const uint8_t> bytes = statement.ColumnBlob(1);
-
-        base::FilePath path =
-            blob_dir.AppendASCII(absl::StrFormat("%" PRIx64, row_id));
-        EXPECT_TRUE(base::WriteFile(path, bytes));
-        blob_files.push_back(path);
-      }
-    }
-    {
-      sql::Statement statement(
-          db.GetUniqueStatement("UPDATE blobs SET bytes = NULL "));
-      EXPECT_TRUE(statement.Run());
-    }
-    {
-      sql::MetaTable meta_table;
-      EXPECT_TRUE(
-          meta_table.Init(&db, /*version=*/1, /*compatible_version=*/1));
-      EXPECT_TRUE(
-          meta_table.SetValue(DatabaseConnection::kHasLegacyBlobsKey, 1));
-    }
-    db.Close();
-
-    {
-      std::unique_ptr<DatabaseConnection> connection =
-          DatabaseConnection::Open(name, db_path, *backing_store_impl).value();
-      // Pulling the legacy blobs out into separate files increases the size of
-      // the database since the legacy files are included, and the space in the
-      // database is not reclaimed (vacuumed) due to `is_force_closing`.
-      EXPECT_GT(connection->GetSize(), size_before);
-      std::move(*connection).GetCleanupTask().Run(/*is_force_closing=*/true);
-      connection.reset();
-      AcquireDatabaseLocks(std::u16string(name));
+    for (int64_t i = 1; i <= 3; ++i) {
+      blob_files.push_back(
+          blob_dir.AppendASCII(absl::StrFormat("%" PRIx64, i)));
+      EXPECT_TRUE(base::PathExists(blob_files.back()));
     }
 
     return blob_files;
@@ -322,43 +285,9 @@ TEST_F(BackingStoreSqliteTest, LegacyBlobBasics) {
   const IndexedDBKey key2(u"key2");
   const IndexedDBKey key3(u"key3");
 
-  // Setup: write two blobs into a database.
-  {
-    ASSERT_OK_AND_ASSIGN(std::unique_ptr<BackingStore::Database> db,
-                         backing_store()->CreateOrOpenDatabase(db_name));
-
-    std::unique_ptr<BackingStore::Transaction> transaction =
-        CreateAndBeginTransaction(
-            *db, blink::mojom::IDBTransactionMode::VersionChange);
-
-    EXPECT_TRUE(transaction
-                    ->CreateObjectStore(object_store_id, u"object_store_name",
-                                        IndexedDBKeyPath(u"object_store_key"),
-                                        /*auto_increment=*/true)
-                    .ok());
-    EXPECT_TRUE(transaction->SetDatabaseVersion(1).ok());
-
-    IndexedDBValue value("non_blob_payload",
-                         {CreateBlobInfo(u"type", payload)});
-    EXPECT_TRUE(transaction->PutRecord(object_store_id, key1, value.Clone())
-                    .has_value());
-    EXPECT_TRUE(transaction->PutRecord(object_store_id, key2, value.Clone())
-                    .has_value());
-    EXPECT_TRUE(transaction->PutRecord(object_store_id, key3, value.Clone())
-                    .has_value());
-    CommitTransactionAndVerify(std::move(transaction));
-
-    DropDbAndDestructDatabaseConnection(std::move(db));
-  }
-
-  // Test hack: convert these blobs to standalone files, as if they'd been
-  // migrated from a LevelDB store.
-  std::vector<base::FilePath> blob_files =
-      ConvertInlinedBlobsToLegacyFileBlobs(db_name);
+  // Migrate a freeze-dried LevelDB store with three blobs into SQLite.
+  std::vector<base::FilePath> blob_files = MigrateFromLevelDbWithBlobs();
   ASSERT_EQ(blob_files.size(), 3U);
-  EXPECT_TRUE(base::PathExists(blob_files[0]));
-  EXPECT_TRUE(base::PathExists(blob_files[1]));
-  EXPECT_TRUE(base::PathExists(blob_files[2]));
 
   {
     // Necessary to reset the "preclose" period, which would normally happen via
@@ -393,11 +322,14 @@ TEST_F(BackingStoreSqliteTest, LegacyBlobBasics) {
     EXPECT_TRUE(base::test::RunUntil(
         [&blob_files]() { return !base::PathExists(blob_files[1]); }));
 
-    // And finally, the blob that was not overwritten is still there.
-    EXPECT_TRUE(base::PathExists(blob_files[2]));
-
-    DropDbAndDestructDatabaseConnection(std::move(db));
+    // The blob that was not overwritten is still readable.
+    EXPECT_EQ(ReadBlobContents(*db, object_store_id, key3), payload);
   }
+
+  // Recreate the whole backing store to make sure CreateOrOpenDatabase doesn't
+  // reuse the last DatabaseConnection and that no blob mojo remote stays open.
+  DestroyFactoryAndBackingStore();
+  CreateFactoryAndBackingStore();
 
   // Re-create a blob file, as if it had failed to be deleted at some point.
   // It will be cleaned up when the database is opened then closed again.
@@ -418,46 +350,28 @@ TEST_F(BackingStoreSqliteTest, LegacyBlobBasics) {
     // The existing blob is unaffected.
     EXPECT_TRUE(base::PathExists(blob_files[2]));
   }
+
+  // Overwrite the last legacy blob. The file for it should be deleted. This
+  // verifies that `has_legacy_blobs_` keeps working across multiple DB
+  // open/close cycles.
+  {
+    auto scoper = SimulateFactoryRequest();
+
+    ASSERT_OK_AND_ASSIGN(std::unique_ptr<BackingStore::Database> db,
+                         backing_store()->CreateOrOpenDatabase(db_name));
+    IndexedDBValue value_without_blob("non_blob_payload", {});
+    PutRecord(*db, object_store_id, key3, value_without_blob);
+    EXPECT_FALSE(base::PathExists(blob_files[2]));
+    DropDbAndDestructDatabaseConnection(std::move(db));
+  }
 }
 
 // Tests that legacy blob files are cleaned up when the database is deleted.
 TEST_F(BackingStoreSqliteTest, DeleteDatabaseCleansUpLegacyBlobs) {
   const std::u16string db_name(u"name");
-  const int64_t object_store_id = 1;
-  const std::string payload("payload");
-  const IndexedDBKey key(u"key");
 
-  // Setup: write a blob into a database.
-  {
-    ASSERT_OK_AND_ASSIGN(std::unique_ptr<BackingStore::Database> db,
-                         backing_store()->CreateOrOpenDatabase(db_name));
-
-    std::unique_ptr<BackingStore::Transaction> transaction =
-        CreateAndBeginTransaction(
-            *db, blink::mojom::IDBTransactionMode::VersionChange);
-
-    EXPECT_TRUE(transaction
-                    ->CreateObjectStore(object_store_id, u"object_store_name",
-                                        IndexedDBKeyPath(u"object_store_key"),
-                                        /*auto_increment=*/true)
-                    .ok());
-    EXPECT_TRUE(transaction->SetDatabaseVersion(1).ok());
-
-    IndexedDBValue value("non_blob_payload",
-                         {CreateBlobInfo(u"type", payload)});
-    EXPECT_TRUE(transaction->PutRecord(object_store_id, key, value.Clone())
-                    .has_value());
-    CommitTransactionAndVerify(std::move(transaction));
-
-    DropDbAndDestructDatabaseConnection(std::move(db));
-  }
-
-  // Convert this blob to a standalone file, as if it had been migrated from a
-  // LevelDB store.
-  std::vector<base::FilePath> blob_files =
-      ConvertInlinedBlobsToLegacyFileBlobs(db_name);
-  ASSERT_EQ(blob_files.size(), 1U);
-  EXPECT_TRUE(base::PathExists(blob_files[0]));
+  // Migrate a freeze-dried LevelDB store with blobs into SQLite.
+  std::vector<base::FilePath> blob_files = MigrateFromLevelDbWithBlobs();
 
   // Delete the database.
   {
@@ -471,8 +385,10 @@ TEST_F(BackingStoreSqliteTest, DeleteDatabaseCleansUpLegacyBlobs) {
     AcquireDatabaseLocks(db_name);
   }
 
-  // The legacy blob file should be deleted.
-  EXPECT_FALSE(base::PathExists(blob_files[0]));
+  // All legacy blob files should be deleted.
+  for (const base::FilePath& blob_file : blob_files) {
+    EXPECT_FALSE(base::PathExists(blob_file));
+  }
 }
 
 // Regression test for https://crbug.com/454824963. Tests that blob IDs are not
