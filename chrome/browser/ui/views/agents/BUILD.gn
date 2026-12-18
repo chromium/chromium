@@ -71,6 +71,8 @@ source_set("agents") {
   sources = [
     "agent_button_base.cc",
     "agent_button_base.h",
+    "agent_conversation_summary.cc",
+    "agent_conversation_summary.h",
     "agent_flyout_bubble_controller.cc",
     "agent_flyout_bubble_controller.h",
     "agent_install_dialog.cc",
@@ -175,6 +177,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "agent_actuation_overlay_view_unittest.cc",
+    "agent_conversation_summary_unittest.cc",
     "agent_install_dialog_unittest.cc",
     "agent_task_permission_dialog_unittest.cc",
     "agent_toolbar_buttons_container_unittest.cc",
