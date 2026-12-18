@@ -387,16 +387,10 @@ TestRenderViewHost::TestRenderViewHost(
                          std::move(main_browsing_context_state),
                          create_case),
       delete_counter_(nullptr) {
-  if (frame_tree->is_fenced_frame()) {
-    // TestRenderWidgetHostViewChildFrame deletes itself in
-    // RenderWidgetHostViewChildFrame::Destroy.
-    new TestRenderWidgetHostViewChildFrame(GetWidget());
-  } else {
-    // TestRenderWidgetHostView installs itself into this->view_ in
-    // its constructor, and deletes itself when
-    // TestRenderWidgetHostView::Destroy() is called.
-    new TestRenderWidgetHostView(GetWidget());
-  }
+  // TestRenderWidgetHostView installs itself into this->view_ in
+  // its constructor, and deletes itself when
+  // TestRenderWidgetHostView::Destroy() is called.
+  new TestRenderWidgetHostView(GetWidget());
 }
 
 TestRenderViewHost::~TestRenderViewHost() {

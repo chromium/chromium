@@ -2585,8 +2585,7 @@ RenderFrameHostImpl::RenderFrameHostImpl(
     LifecycleStateImpl lifecycle_state,
     scoped_refptr<BrowsingContextState> browsing_context_state,
     blink::FrameOwnerElementType frame_owner_element_type,
-    RenderFrameHostImpl* parent,
-    FencedFrameStatus fenced_frame_status)
+    RenderFrameHostImpl* parent)
     : render_view_host_(std::move(render_view_host)),
       delegate_(delegate),
       site_instance_(static_cast<SiteInstanceImpl*>(site_instance)),
@@ -2622,7 +2621,6 @@ RenderFrameHostImpl::RenderFrameHostImpl(
       current_initiator_state_token_(initiator_state_token),
       code_cache_host_receivers_(
           GetProcess()->GetStoragePartition()->GetGeneratedCodeCacheContext()),
-      fenced_frame_status_(fenced_frame_status),
       devtools_frame_token_(devtools_frame_token),
       tracing_track_(GetLocalFrameTracingTrack(
           frame_token_,

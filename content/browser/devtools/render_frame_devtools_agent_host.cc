@@ -1158,7 +1158,6 @@ namespace {
 
 constexpr char kSubtypeDisconnected[] = "disconnected";
 constexpr char kSubtypePrerender[] = "prerender";
-constexpr char kSubtypeFenced[] = "fenced";
 
 }  // namespace
 
@@ -1175,8 +1174,6 @@ std::string RenderFrameDevToolsAgentHost::GetSubtype() {
       return "";
     case FrameType::kPrerenderMainFrame:
       return kSubtypePrerender;
-    case FrameType::kFencedFrameRoot:
-      return kSubtypeFenced;
   }
 }
 

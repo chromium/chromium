@@ -3075,12 +3075,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // caller pass it or through `owner_`.
   bool is_initial_empty_document() const;
 
-  enum class FencedFrameStatus {
-    kNotNestedInFencedFrame,
-    kFencedFrameRoot,
-    kIframeNestedWithinFencedFrame
-  };
-
   // See comment on the member declaration.
   const base::UnguessableToken& devtools_frame_token() const {
     return devtools_frame_token_;
@@ -3310,8 +3304,7 @@ class CONTENT_EXPORT RenderFrameHostImpl
       LifecycleStateImpl lifecycle_state,
       scoped_refptr<BrowsingContextState> browsing_context_state,
       blink::FrameOwnerElementType frame_owner_element_type,
-      RenderFrameHostImpl* parent,
-      FencedFrameStatus fenced_frame_status);
+      RenderFrameHostImpl* parent);
 
   // The SendCommit* functions below are wrappers for commit calls
   // made to mojom::NavigationClient.
@@ -5485,11 +5478,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // CodeCacheHost processes requests to fetch / write generated code for
   // JavaScript / WebAssembly resources.
   CodeCacheHostImpl::ReceiverSet code_cache_host_receivers_;
-
-  // This indicates whether `this` is not nested in a fenced frame, or `this` is
-  // associated with a fenced frame root, or `this` is associated with an iframe
-  // nested within a fenced frame.
-  const FencedFrameStatus fenced_frame_status_;
 
   // Manages a transient affordance for this frame or subframes to open a popup.
   TransientAllowPopup transient_allow_popup_;

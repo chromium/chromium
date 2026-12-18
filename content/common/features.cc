@@ -536,29 +536,6 @@ BASE_FEATURE(kLocalNetworkAccessForSubframeNavigations,
 BASE_FEATURE(kLocalNetworkAccessForSubframeNavigationsWarningOnly,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables Local Network Access checks for subframe navigations.
-//
-// The same checks are run as for other document subresources, and depends on
-// the state of the main Local Network Access feature flags
-//`kLocalNetworkAccessChecks`, however when enabled these navigations are
-// blocked without triggering a permission prompt.
-//
-// See crbug.com/409303581 for more discussion of Fenced Frames and LNA.
-BASE_FEATURE(kLocalNetworkAccessForFencedFrameNavigations,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables Local Network Access checks in warning mode for fenced frame
-// navigations.
-//
-// Does nothing if `kLocalNetworkAccessForFencedFrameNavigations`
-// is disabled.
-//
-// If both this and `kLocalNetworkAccessChecksForFencedFrameNavigations` are
-// enabled, then fenced frame navigations that qualify as LNA requests are not
-// blocked, but simply display a warning in DevTools.
-BASE_FEATURE(kLocalNetworkAccessForFencedFrameNavigationsWarningOnly,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Schedules worker GPU streams (kGpuStreamIdWorker) at
 // gpu::SchedulingPriority::kLow instead of kGpuStreamPriorityWorker (kNormal).
 BASE_FEATURE(kLowPriorityGpuWorkerStream, base::FEATURE_DISABLED_BY_DEFAULT);

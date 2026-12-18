@@ -147,40 +147,6 @@ TEST_F(NavigationPolicyThrottleTest, WillStartRequest_SubFrame) {
   EXPECT_EQ(content::NavigationThrottle::PROCEED, result);
 }
 
-// Fenced-frame roots have IsInMainFrame() == true, but must be treated as
-// subframes rather than primary main frames.
-TEST_F(NavigationPolicyThrottleTest, FencedFrameRootTreatedAsSubframe) {
-  MockNavigationPolicyHandle navigation_handle((GURL(kUrl2)));
-  navigation_handle.set_frame_type(content::FrameType::kFencedFrameRoot);
-  navigation_handle.set_is_same_document(false);
-  ASSERT_TRUE(navigation_handle.IsInMainFrame());
-  ASSERT_FALSE(navigation_handle.IsInPrimaryMainFrame());
-
-  policy_provider()->set_should_abort_navigation(false);
-  content::MockNavigationThrottleRegistry registry(
-      &navigation_handle,
-      content::MockNavigationThrottleRegistry::RegistrationMode::kHold);
-  NavigationPolicyThrottle throttle(registry, policy_handler_.get());
-
-  // START is only enabled for main frames, so a fenced-frame root proceeds
-  // without evaluation.
-  EXPECT_EQ(content::NavigationThrottle::PROCEED, throttle.WillStartRequest());
-  EXPECT_EQ(policy_provider()->num_evaluated_navigations(), 0);
-
-  // FAIL is enabled for subframes, so a fenced-frame root is evaluated with
-  // `is_main_frame == false`.
-  EXPECT_EQ(content::NavigationThrottle::DEFER, throttle.WillFailRequest());
-
-  base::RunLoop run_loop;
-  throttle.set_resume_callback_for_testing(run_loop.QuitClosure());
-  run_loop.Run();
-
-  CheckRequestedNavigationFieldsEqual(policy_provider()->requested_navigation(),
-                                      kUrl2, /* is_main_frame = */ false,
-                                      /* is_same_document = */ false);
-  EXPECT_EQ(policy_provider()->num_evaluated_navigations(), 1);
-}
-
 // Prerendered main-frame navigations must be cancelled without consulting the
 // NavigationPolicyProvider so speculative loads cannot trigger provider side
 // effects or bypass policy upon activation.

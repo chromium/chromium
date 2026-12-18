@@ -59,8 +59,6 @@ std::string_view RequestContextToStringPiece(RequestContext request_context) {
       return "main-frame-navigation";
     case RequestContext::kSubframeNavigation:
       return "subframe-navigation";
-    case RequestContext::kFencedFrameNavigation:
-      return "fenced-frame-navigation";
     case RequestContext::kNoStatePrefetch:
       return "no-state-prefetch";
     case RequestContext::kNavigationalPreloading:
@@ -436,49 +434,6 @@ std::vector<std::pair<DerivePolicyInput, Policy>> LNAPolicyMap() {
       {
           {kSecure, AddressSpace::kLoopback,
            RequestContext::kSubframeNavigation},
-          Policy::kPermissionBlock,
-      },
-      //
-      // `RequestContext::kFencedFrameNavigation`
-      //
-      {
-          {kNonSecure, AddressSpace::kUnknown,
-           RequestContext::kFencedFrameNavigation},
-          Policy::kBlock,
-      },
-      {
-          {kNonSecure, AddressSpace::kPublic,
-           RequestContext::kFencedFrameNavigation},
-          Policy::kBlock,
-      },
-      {
-          {kNonSecure, AddressSpace::kLocal,
-           RequestContext::kFencedFrameNavigation},
-          Policy::kBlock,
-      },
-      {
-          {kNonSecure, AddressSpace::kLoopback,
-           RequestContext::kFencedFrameNavigation},
-          Policy::kBlock,
-      },
-      {
-          {kSecure, AddressSpace::kUnknown,
-           RequestContext::kFencedFrameNavigation},
-          Policy::kPermissionBlock,
-      },
-      {
-          {kSecure, AddressSpace::kPublic,
-           RequestContext::kFencedFrameNavigation},
-          Policy::kPermissionBlock,
-      },
-      {
-          {kSecure, AddressSpace::kLocal,
-           RequestContext::kFencedFrameNavigation},
-          Policy::kPermissionBlock,
-      },
-      {
-          {kSecure, AddressSpace::kLoopback,
-           RequestContext::kFencedFrameNavigation},
           Policy::kPermissionBlock,
       },
       //

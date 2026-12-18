@@ -5,10 +5,8 @@
 #include "components/subresource_filter/content/browser/navigation_console_logger.h"
 
 #include "base/check.h"
-#include "base/check_op.h"
 #include "base/memory/ptr_util.h"
 #include "components/subresource_filter/content/browser/utils.h"
-#include "content/public/browser/frame_type.h"
 #include "content/public/browser/navigation_handle.h"
 
 namespace subresource_filter {
@@ -19,8 +17,6 @@ void NavigationConsoleLogger::LogMessageOnCommit(
     blink::mojom::ConsoleMessageLevel level,
     const std::string& message) {
   CHECK(IsInSubresourceFilterRoot(handle));
-  CHECK_NE(handle->GetNavigatingFrameType(),
-           content::FrameType::kFencedFrameRoot);
 
   if (handle->HasCommitted() && !handle->IsErrorPage()) {
     handle->GetRenderFrameHost()->AddMessageToConsole(level, message);
@@ -34,8 +30,6 @@ void NavigationConsoleLogger::LogMessageOnCommit(
 NavigationConsoleLogger* NavigationConsoleLogger::CreateIfNeededForNavigation(
     content::NavigationHandle* handle) {
   CHECK(IsInSubresourceFilterRoot(handle));
-  CHECK_NE(handle->GetNavigatingFrameType(),
-           content::FrameType::kFencedFrameRoot);
   return GetOrCreateForNavigationHandle(*handle);
 }
 

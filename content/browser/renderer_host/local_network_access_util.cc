@@ -63,18 +63,6 @@ FeatureState FeatureStateForContext(RequestContext request_context) {
         }
         return FeatureState::kEnabled;
 
-      case RequestContext::kFencedFrameNavigation:
-        if (!base::FeatureList::IsEnabled(
-                features::kLocalNetworkAccessForFencedFrameNavigations)) {
-          return FeatureState::kDisabled;
-        }
-        if (base::FeatureList::IsEnabled(
-                features::
-                    kLocalNetworkAccessForFencedFrameNavigationsWarningOnly)) {
-          return FeatureState::kWarningOnly;
-        }
-        return FeatureState::kEnabled;
-
       case RequestContext::kMainFrameNavigation:
         if (!base::FeatureList::IsEnabled(
                 features::kLocalNetworkAccessForNavigations)) {
@@ -105,7 +93,6 @@ FeatureState FeatureStateForContext(RequestContext request_context) {
         return FeatureState::kEnabled;
       case RequestContext::kMainFrameNavigation:
       case RequestContext::kSubframeNavigation:
-      case RequestContext::kFencedFrameNavigation:
       case RequestContext::kNoStatePrefetch:
       case RequestContext::kNavigationalPreloading:
         return FeatureState::kDisabled;

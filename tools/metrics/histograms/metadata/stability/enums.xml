@@ -414,7 +414,7 @@ Called by update_bad_message_reasons.py.-->
   <int value="253" label="RFH_INTERECEPT_DOWNLOAD_WHILE_INACTIVE"/>
   <int value="254" label="RFH_CREATE_CHILD_FRAME_SANDBOX_FLAGS"/>
   <int value="255" label="RFPH_FOCUSED_FENCED_FRAME"/>
-  <int value="256" label="WCI_REQUEST_LOCK_MOUSE_FENCED_FRAME"/>
+  <int value="256" label="OBSOLETE_WCI_REQUEST_LOCK_MOUSE_FENCED_FRAME"/>
   <int value="257" label="BFSI_CREATE_FOR_FRAME_FENCED_FRAME"/>
   <int value="258" label="OBSOLETE_RFH_FENCED_FRAME_MOJO_WHEN_DISABLED"/>
   <int value="259" label="PMM_SUBSCRIBE_INVALID_ORIGIN"/>

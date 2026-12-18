@@ -33,9 +33,6 @@ ViewTransitionCommitDeferringCondition::MaybeCreate(
       return nullptr;
     case FrameTree::Type::kPrimary:
       break;
-    case FrameTree::Type::kFencedFrame:
-      // TODO(khushalsagar): Enable for fenced frames with a WPT.
-      return nullptr;
     case FrameTree::Type::kGuest:
       // TODO(crbug.com/40202416): Enable for MPArch based guests.
       return nullptr;

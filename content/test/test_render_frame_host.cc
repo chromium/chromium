@@ -104,8 +104,7 @@ TestRenderFrameHost::TestRenderFrameHost(
                           lifecycle_state,
                           browsing_context_state,
                           frame_tree_node->frame_owner_element_type(),
-                          frame_tree_node->parent(),
-                          frame_tree_node->fenced_frame_status()),
+                          frame_tree_node->parent()),
       child_creation_observer_(
           WebContents::FromRenderViewHost(render_view_host.get())),
       simulate_history_list_was_cleared_(false),

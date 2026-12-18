@@ -999,12 +999,10 @@ LocalNetworkAccessResolution ResolveLocalNetworkAccess(
     //  - Primary main frame: default-allow.
     //  - Guest view main frame: default-allow.
     //  - Prerender: default-block.
-    //  - Fenced frame: default-block. (See crbug.com/409303581.)
     switch (request->GetNavigatingFrameType()) {
       case FrameType::kPrimaryMainFrame:
       case FrameType::kGuestMainFrame:
         return {LocalNetworkAccessDecision::kAllow};
-      case FrameType::kFencedFrameRoot:
       case FrameType::kPrerenderMainFrame:
         return {LocalNetworkAccessDecision::kBlock};
       case FrameType::kSubframe: {

@@ -325,8 +325,6 @@ api::extension_types::FrameType ExtensionApiFrameIdMap::GetFrameType(
   switch (navigation_handle->GetNavigatingFrameType()) {
     case content::FrameType::kSubframe:
       return api::extension_types::FrameType::kSubFrame;
-    case content::FrameType::kFencedFrameRoot:
-      return api::extension_types::FrameType::kFencedFrame;
     case content::FrameType::kPrimaryMainFrame:
     case content::FrameType::kPrerenderMainFrame:
     case content::FrameType::kGuestMainFrame:

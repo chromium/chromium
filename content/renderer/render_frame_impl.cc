@@ -1488,7 +1488,6 @@ RenderFrameImpl* RenderFrameImpl::CreateMainFrame(
     blink::WebView* web_view,
     blink::WebFrame* opener,
     bool is_for_nested_main_frame,
-    bool is_for_scalable_page,
     blink::mojom::FrameReplicationStatePtr replication_state,
     const base::UnguessableToken& devtools_frame_token,
     mojom::CreateLocalMainFrameParamsPtr params,
@@ -1529,7 +1528,7 @@ RenderFrameImpl* RenderFrameImpl::CreateMainFrame(
       std::move(params->widget_params->widget),
       viz::FrameSinkId(RenderThread::Get()->GetClientId(),
                        params->widget_params->routing_id),
-      is_for_nested_main_frame, is_for_scalable_page,
+      is_for_nested_main_frame, /*is_for_scalable_page=*/true,
       /*hidden=*/true);
   mojo::PendingRemote<viz::mojom::CompositorFrameSink> initial_frame_sink;
   mojo::PendingReceiver<viz::mojom::CompositorFrameSinkClient>

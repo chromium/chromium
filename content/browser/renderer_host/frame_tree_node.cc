@@ -122,13 +122,6 @@ FrameTreeNode* FrameTreeNode::From(RenderFrameHost* rfh) {
   return static_cast<RenderFrameHostImpl*>(rfh)->frame_tree_node();
 }
 
-FrameTreeNode::FencedFrameStatus ComputeFencedFrameStatus(
-    const FrameTree& frame_tree,
-    RenderFrameHostImpl* parent,
-    const blink::FramePolicy& frame_policy) {
-  return FrameTreeNode::FencedFrameStatus::kNotNestedInFencedFrame;
-}
-
 FrameTreeNode::FrameTreeNode(
     FrameTree& frame_tree,
     RenderFrameHostImpl* parent,
@@ -146,8 +139,6 @@ FrameTreeNode::FrameTreeNode(
       is_created_by_script_(is_created_by_script),
       frame_owner_properties_(frame_owner_properties),
       attributes_(blink::mojom::IframeAttributes::New()),
-      fenced_frame_status_(
-          ComputeFencedFrameStatus(frame_tree, parent_, frame_policy)),
       render_manager_(this, frame_tree.manager_delegate()) {
   TRACE_EVENT_BEGIN("navigation.debug", "FrameTreeNode",
                     perfetto::NamedTrack::FromPointer("FrameTreeNode", this),
@@ -171,10 +162,8 @@ void FrameTreeNode::DestroyInnerFrameTreeIfExists() {
     return;
   }
 
-  // If `this` is an dummy outer delegate node, then we really are representing
-  // an inner FrameTree for one of the following consumers:
-  //   - `FencedFrame`
-  //   - `GuestView`
+  // If `this` is a dummy outer delegate node, then we really are representing
+  // an inner FrameTree for `GuestView`.
   switch (inner_tree_main_frame_tree_node->GetFrameType()) {
     case FrameType::kSubframe:
     case FrameType::kPrerenderMainFrame:
@@ -184,8 +173,6 @@ void FrameTreeNode::DestroyInnerFrameTreeIfExists() {
       // of inner WebContents are dealt with separately.
       // TODO(crbug.com/40202416): Once inner WebContents are removed, this can
       // be NOTREACHED.
-      break;
-    case FrameType::kFencedFrameRoot:
       break;
     case FrameType::kGuestMainFrame:
       parent()->DestroyGuestPage(this);
@@ -377,8 +364,6 @@ FrameType FrameTreeNode::GetFrameType() const {
       return FrameType::kPrimaryMainFrame;
     case FrameTree::Type::kPrerender:
       return FrameType::kPrerenderMainFrame;
-    case FrameTree::Type::kFencedFrame:
-      return FrameType::kFencedFrameRoot;
     case FrameTree::Type::kGuest:
       return FrameType::kGuestMainFrame;
   }
@@ -1117,11 +1102,6 @@ void FrameTreeNode::SetFencedFramePropertiesIfNeeded() {
   // The fenced frame properties are set only on the fenced frame root.
   // In the future, they will be set on the FrameTree instead.
   fenced_frame_properties_ = FencedFrameProperties();
-}
-
-blink::FencedFrame::DeprecatedFencedFrameMode
-FrameTreeNode::GetDeprecatedFencedFrameMode() {
-  return blink::FencedFrame::DeprecatedFencedFrameMode::kDefault;
 }
 
 bool FrameTreeNode::IsErrorPageIsolationEnabled() const {

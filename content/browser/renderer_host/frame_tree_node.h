@@ -439,11 +439,6 @@ class CONTENT_EXPORT FrameTreeNode : public RenderFrameHostOwner {
   // will never be reused - this saves memory.
   void PruneChildFrameNavigationEntries(NavigationEntryImpl* entry);
 
-  using FencedFrameStatus = RenderFrameHostImpl::FencedFrameStatus;
-  FencedFrameStatus fenced_frame_status() const {
-    return FencedFrameStatus::kNotNestedInFencedFrame;
-  }
-
   blink::FrameOwnerElementType frame_owner_element_type() const {
     return frame_owner_element_type_;
   }
@@ -553,10 +548,6 @@ class CONTENT_EXPORT FrameTreeNode : public RenderFrameHostOwner {
     }
   }
 
-  // Returns the mode attribute from the `FencedFrameProperties` if this frame
-  // is in a fenced frame tree, otherwise returns `kDefault`.
-  blink::FencedFrame::DeprecatedFencedFrameMode GetDeprecatedFencedFrameMode();
-
   // Helper for GetParentOrOuterDocument/GetParentOrOuterDocumentOrEmbedder.
   // Do not use directly.
   // `escape_guest_view` determines whether to iterate out of guest views and is
@@ -592,10 +583,6 @@ class CONTENT_EXPORT FrameTreeNode : public RenderFrameHostOwner {
 
   void set_fenced_frame_properties(
       const std::optional<FencedFrameProperties>& fenced_frame_properties) {
-    // TODO(crbug.com/40202462): Reenable this DCHECK once ShadowDOM and
-    // loading urns in iframes (for FLEDGE OT) are gone.
-    // DCHECK_EQ(fenced_frame_status_,
-    //          RenderFrameHostImpl::FencedFrameStatus::kFencedFrameRoot);
     fenced_frame_properties_ = fenced_frame_properties;
   }
 
@@ -919,9 +906,6 @@ class CONTENT_EXPORT FrameTreeNode : public RenderFrameHostOwner {
   base::TimeTicks last_focus_time_;
 
   bool was_discarded_ = false;
-
-  const FencedFrameStatus fenced_frame_status_ =
-      FencedFrameStatus::kNotNestedInFencedFrame;
 
   // If this is a fenced frame resulting from a urn:uuid navigation, this
   // contains all the metadata specifying the resulting context.

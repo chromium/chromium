@@ -28,7 +28,6 @@ import "third_party/blink/public/mojom/blob/blob_url_store.mojom";
 import "third_party/blink/public/mojom/browser_interface_broker.mojom";
 import "third_party/blink/public/mojom/commit_result/commit_result.mojom";
 import "third_party/blink/public/mojom/devtools/console_message.mojom";
-import "third_party/blink/public/mojom/fenced_frame/fenced_frame_config.mojom";
 import "third_party/blink/public/mojom/frame/frame_owner_properties.mojom";
 import "third_party/blink/public/mojom/frame/frame_policy.mojom";
 import "third_party/blink/public/mojom/frame/frame_replication_state.mojom";
@@ -68,15 +67,12 @@ enum ViewWidgetType {
   kTopLevel,
   // A GuestView used to render contents inside a <webview> element.
   kGuestView,
-  // A view used to render contents inside a <fencedframe> element.
-  kFencedFrame
 };
 
 // The type of the frame owner element for a child frame. In cross-process
 // frames, this would be the type of the HTMLFrameOwnerElement for the remote
 // child frame in the parent process. Note that only HTMLFrameOwnerElements for
 // which CreateChildFrame is used are included here. Other
-// HTMLFrameOwnerElements such as fenced frames do not use this.
 enum ChildFrameOwnerElementType {
   kIframe,
   kObject,
@@ -134,14 +130,6 @@ struct CreateViewParams {
   // Indicates whether the view is a regular top-level widget or some other
   // nested "main frame" widget type.
   ViewWidgetType type;
-
-  // If the frame being created is a fenced frame, stores the mode the fenced
-  // frame is set to. For all other frame types (type != kFencedFrame), this
-  // value will always be set to kDefault. Frames embedded in fenced frames
-  // will also have this value set to kDefault.
-  // Used by fenced frames to determine various security restrictions such as
-  // top-level navigation/popups.
-  blink.mojom.DeprecatedFencedFrameMode fenced_frame_mode;
 
   // If the view is created embedded inside an extension, what the outermost
   // origin is. This is not set for non-extensions to avoid leaking

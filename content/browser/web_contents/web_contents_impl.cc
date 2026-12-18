@@ -5707,14 +5707,6 @@ void WebContentsImpl::RequestToLockPointer(
     bool last_unlocked_by_target) {
   OPTIONAL_TRACE_EVENT1("content", "WebContentsImpl::RequestPointerLock",
                         "render_widget_host", render_widget_host);
-  if (render_widget_host->frame_tree()->is_fenced_frame()) {
-    // The renderer should have checked and disallowed the request for fenced
-    // frames in PointerLockController and dispatched pointerlockerror. Ignore
-    // the request and mark it as bad if it didn't happen for some reason.
-    ReceivedBadMessage(render_widget_host->GetProcess(),
-                       bad_message::WCI_REQUEST_LOCK_MOUSE_FENCED_FRAME);
-    return;
-  }
   if (HasPointerLockWidgetInParentChain()) {
     render_widget_host->GotResponseToPointerLockRequest(
         blink::mojom::PointerLockResult::kAlreadyLocked);
@@ -12281,7 +12273,6 @@ void WebContentsImpl::CreateRenderWidgetHostViewForRenderManager(
       case FrameTree::Type::kPrimary:
       case FrameTree::Type::kPrerender:
         return false;
-      case FrameTree::Type::kFencedFrame:
       case FrameTree::Type::kGuest:
         return true;
     }

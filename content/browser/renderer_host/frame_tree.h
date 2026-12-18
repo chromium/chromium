@@ -253,15 +253,6 @@ class CONTENT_EXPORT FrameTree {
     // invisible to the user.
     kPrerender,
 
-    // This FrameTree is used to host the contents of a <fencedframe> element.
-    //
-    // Note that the FrameTree's Type should not be confused for
-    // `RenderFrameHost::LifecycleState`. For example, when a <fencedframe> is
-    // nested in a page in the bfcache, the FrameTree associated with the fenced
-    // frame will be kFencedFrame, but the RenderFrameHosts inside of it will
-    // have their lifecycle state indicate that they are bfcached.
-    kFencedFrame,
-
     // This FrameTree is used to host the contents of a guest page. Guests are
     // kinds of embedded pages, but their semantics are mostly delegated outside
     // of the content/ layer. See components/guest_view/README.md.
@@ -312,7 +303,6 @@ class CONTENT_EXPORT FrameTree {
 
   bool is_primary() const { return type_ == Type::kPrimary; }
   bool is_prerendering() const { return type_ == Type::kPrerender; }
-  bool is_fenced_frame() const { return false; }
   bool is_guest() const { return type_ == Type::kGuest; }
 
   Delegate* delegate() { return delegate_; }
@@ -644,8 +634,7 @@ class CONTENT_EXPORT FrameTree {
   // loading related events. Please see FrameTree::Delegate::LoadingTree for
   // more comments.
   // - For prerender frame tree -> returns the frame tree itself.
-  // - For fenced frame and primary frame tree -> returns
-  // the delegate's primary frame tree.
+  // - For primary frame tree -> returns the delegate's primary frame tree.
   FrameTree* LoadingTree();
 
   // Stops all ongoing navigations in each of the nodes of this FrameTree.
@@ -672,7 +661,6 @@ class CONTENT_EXPORT FrameTree {
  private:
   friend class FrameTreeTest;
   FRIEND_TEST_ALL_PREFIXES(RenderFrameHostImplBrowserTest, RemoveFocusedFrame);
-  FRIEND_TEST_ALL_PREFIXES(FencedFrameMPArchBrowserTest, NodesForIsLoading);
   FRIEND_TEST_ALL_PREFIXES(RenderFrameHostManagerTest,
                            CreateRenderViewAfterProcessKillAndClosedProxy);
 

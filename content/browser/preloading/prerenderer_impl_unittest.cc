@@ -486,8 +486,8 @@ TEST_F(PrerendererTest, IgnoredForGuestMainFrame) {
       guest_delegate.GetWeakPtr());
   // Hide the owning `WebContents` while committing the guest navigation so
   // `UpdateViewVisibilityAfterCommit()` does not hit its ChildFrame view CHECK.
-  // `TestRenderViewHost` only constructs `TestRenderWidgetHostViewChildFrame`
-  // for fenced frames, not guest `FrameTree`s.
+  // `TestRenderViewHost` constructs `TestRenderWidgetHostView` rather than
+  // `TestRenderWidgetHostViewChildFrame` for guest `FrameTree`s.
   wc->WasHidden();
   auto guest_nav = NavigationSimulator::CreateRendererInitiated(
       GetSameOriginUrl("/guest"), guest_page->GetGuestMainFrame());

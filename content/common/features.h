@@ -171,10 +171,6 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kLocalNetworkAccessForSubframeNavigations);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kLocalNetworkAccessForSubframeNavigationsWarningOnly);
-CONTENT_EXPORT BASE_DECLARE_FEATURE(
-    kLocalNetworkAccessForFencedFrameNavigations);
-CONTENT_EXPORT BASE_DECLARE_FEATURE(
-    kLocalNetworkAccessForFencedFrameNavigationsWarningOnly);
 
 CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kMainFrameProcessReuseAllowDevToolsAttached);

@@ -426,23 +426,7 @@ bool SSLManager::UpdateEntry(NavigationEntryImpl* entry,
 
 void SSLManager::UpdateLastCommittedEntry(int add_content_status_flags,
                                           int remove_content_status_flags) {
-  NavigationEntryImpl* entry;
-  if (controller_->frame_tree().is_fenced_frame()) {
-    // Only the primary frame tree's NavigationEntries are exposed outside of
-    // content, so the primary frame tree's NavigationController needs to
-    // represent an aggregate view of the security state of its inner frame
-    // trees.
-    RenderFrameHostImpl* rfh =
-        controller_->frame_tree().root()->current_frame_host();
-    CHECK(rfh, base::NotFatalUntil::M160);
-    CHECK_NE(RenderFrameHostLifecycleStateImpl::kPrerendering,
-             rfh->GetOutermostMainFrame()->lifecycle_state());
-    WebContentsImpl* contents =
-        WebContentsImpl::FromRenderFrameHostImpl(rfh->GetOutermostMainFrame());
-    entry = contents->GetController().GetLastCommittedEntry();
-  } else {
-    entry = controller_->GetLastCommittedEntry();
-  }
+  NavigationEntryImpl* entry = controller_->GetLastCommittedEntry();
 
   if (!entry)
     return;

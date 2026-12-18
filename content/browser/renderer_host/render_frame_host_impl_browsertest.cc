@@ -904,8 +904,8 @@ class RenderFrameHostFactoryForBeforeUnloadInterceptor
         document_token, devtools_frame_token, initiator_state_token,
         devtools_navigation_token, renderer_initiated_creation, lifecycle_state,
         std::move(browsing_context_state),
-        frame_tree_node->frame_owner_element_type(), frame_tree_node->parent(),
-        frame_tree_node->fenced_frame_status()));
+        frame_tree_node->frame_owner_element_type(),
+        frame_tree_node->parent()));
   }
 };
 

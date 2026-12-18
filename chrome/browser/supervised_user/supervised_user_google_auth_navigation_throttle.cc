@@ -202,7 +202,6 @@ SupervisedUserGoogleAuthNavigationThrottle::ShouldProceed() {
     case content::FrameType::kSubframe:
     case content::FrameType::kPrimaryMainFrame:
       break;
-    case content::FrameType::kFencedFrameRoot:
     case content::FrameType::kPrerenderMainFrame:
       return content::NavigationThrottle::PROCEED;
     default:

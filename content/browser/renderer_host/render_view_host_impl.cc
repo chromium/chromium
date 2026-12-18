@@ -606,10 +606,6 @@ bool RenderViewHostImpl::CreateRenderView(
   }
 
   params->type = ViewWidgetType();
-  if (params->type == mojom::ViewWidgetType::kFencedFrame) {
-    params->fenced_frame_mode =
-        frame_tree_->root()->GetDeprecatedFencedFrameMode();
-  }
 
   // Send the current page's browsing context group to the renderer. It is
   // guaranteed to be consistent for the entire FrameTree, main frame and
@@ -1107,11 +1103,8 @@ mojom::ViewWidgetType RenderViewHostImpl::ViewWidgetType() {
   }
 
   bool is_guest_view = frame_tree_->is_guest() || delegate_->IsGuest();
-  bool is_fenced_frame = frame_tree_->is_fenced_frame();
 
-  if (is_fenced_frame) {
-    view_widget_type_ = mojom::ViewWidgetType::kFencedFrame;
-  } else if (is_guest_view) {
+  if (is_guest_view) {
     view_widget_type_ = mojom::ViewWidgetType::kGuestView;
   } else {
     view_widget_type_ = mojom::ViewWidgetType::kTopLevel;

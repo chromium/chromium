@@ -20,10 +20,9 @@ struct PolicyContainerPolicies;
 enum class LocalNetworkAccessRequestContext {
   kSubresource,  // Subresource fetches initiated by documents.
   kWorker,  // Worker script fetches/updates or fetches within worker scripts.
-  kMainFrameNavigation,    // Main frame navigation fetches.
-  kSubframeNavigation,     // Subframe navigation fetches (e.g., iframe).
-  kFencedFrameNavigation,  // Navigation of a fenced frame.
-  kNoStatePrefetch,        // Fetches on behalf of a no-state prefetch.
+  kMainFrameNavigation,  // Main frame navigation fetches.
+  kSubframeNavigation,   // Subframe navigation fetches (e.g., iframe).
+  kNoStatePrefetch,      // Fetches on behalf of a no-state prefetch.
   // Fetches on behalf of navigational preloading, e.g. Speculation Rules
   // prefetch, for a document that the user has not navigated to yet.
   kNavigationalPreloading,

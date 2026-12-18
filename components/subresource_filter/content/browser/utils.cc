@@ -58,7 +58,6 @@ bool IsInSubresourceFilterRoot(content::NavigationHandle* navigation_handle) {
     case content::FrameType::kGuestMainFrame:
       return true;
     case content::FrameType::kSubframe:
-    case content::FrameType::kFencedFrameRoot:
       return false;
   }
 }

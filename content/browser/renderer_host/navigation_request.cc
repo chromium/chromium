@@ -10586,20 +10586,6 @@ void NavigationRequest::ReadyToCommitNavigation(bool is_error) {
         fenced_frame_properties_->mapped_url().has_value()) {
       fenced_frame_properties_->UpdateMappedURL(GetURL());
     }
-
-    // For fenced frames with flexible permissions, pass in information needed
-    // to build a replica of the embedder's permissions policies. This does not
-    // happen for URN iframes as they can get their embedder's permissions
-    // policies directly in the renderer.
-    if (base::FeatureList::IsEnabled(
-            blink::features::kFencedFramesLocalUnpartitionedDataAccess) &&
-        GetNavigatingFrameType() == FrameType::kFencedFrameRoot &&
-        fenced_frame_properties_->effective_enabled_permissions().size() ==
-            0u) {
-      fenced_frame_properties_->UpdateParentParsedPermissionsPolicy(
-          GetParentFrameOrOuterDocument()->GetPermissionsPolicy(),
-          GetParentFrameOrOuterDocument()->GetLastCommittedOrigin());
-    }
   }
 
   if (ready_to_commit_callback_for_testing_) {
@@ -11203,7 +11189,6 @@ bool NavigationRequest::IsInOutermostMainFrame() const {
     case FrameType::kGuestMainFrame:
       return true;
     case FrameType::kSubframe:
-    case FrameType::kFencedFrameRoot:
       return false;
   }
 }
@@ -11762,18 +11747,13 @@ void NavigationRequest::ForceEnableOriginTrials(
 network::CrossOriginEmbedderPolicy
 NavigationRequest::ComputeCrossOriginEmbedderPolicy() {
   const auto& url = common_params_->url;
-  // Fenced Frames should respect the outer frame's COEP.
   RenderFrameHostImpl* const parent = GetParentFrameOrOuterDocument();
-  bool is_fenced_frame_from_local_scheme =
-      GetNavigatingFrameType() == FrameType::kFencedFrameRoot &&
-      (url.SchemeIsBlob() || url.SchemeIs(url::kDataScheme));
 
   // Some special URLs not loaded using the network inherit the
   // Cross-Origin-Embedder-Policy header from their parent.
-  if (parent && (GetContentClient()
-                     ->browser()
-                     ->ShouldInheritCrossOriginEmbedderPolicyImplicitly(url) ||
-                 is_fenced_frame_from_local_scheme)) {
+  if (parent && GetContentClient()
+                    ->browser()
+                    ->ShouldInheritCrossOriginEmbedderPolicyImplicitly(url)) {
     return parent->cross_origin_embedder_policy();
   }
 
@@ -11789,10 +11769,9 @@ NavigationRequest::ComputeCrossOriginEmbedderPolicy() {
   //        URL.
   //
   // TODO(arthursonzogni): It would be good to clarify what
-  // |topLevelCreationURL| means when loading FencedFrame//GuestView, and how it
+  // |topLevelCreationURL| means when loading GuestView, and how it
   // should affect COEP.
   // Tracking bug:
-  // - FencedFrame: https://crbug.com/1277430
   // - GuestView: XXX or slightly related https://crbug.com/1260747
   const GURL& top_level_creation_url = GetParentFrameOrOuterDocument()
                                            ? GetParentFrameOrOuterDocument()
@@ -12103,39 +12082,6 @@ NavigationRequest::BuildClientSecurityStateForNavigationFetch() {
       }
 
       return state;
-    }
-
-    // Fenced frames can only be navigated in two ways:
-    //
-    // 1. By the embedder document, via the fencedframe.config attribute.
-    //    The implementation uses the parent policies directly, because
-    //    initiator policies are not currently plumbed in this case. This is
-    //    correct anyway because the initiator is the parent.
-    //    Note: contrary to an iframe, the navigation can never happens at
-    //    distance, using e.g. `window.open(url, target)` or `<a target>`.
-    //
-    // 2. By a document in the <fencedframe> frame tree. In this case the
-    //    initiator policies are properly plumbed and should be used.
-    //
-    // TODO(crbug.com/40258851): Use the initiator policies. On can use
-    // `is_embedder_initiated_fenced_frame_navigation_` to discriminate (1) from
-    // (2).
-    //
-    // NOTE: Fenced frames always have an outer document,
-    // `GetParentFrameOrOuterDocument()` is never nullptr.
-    case FrameType::kFencedFrameRoot: {
-      auto client_security_state =
-          GetParentFrameOrOuterDocument()->BuildClientSecurityState();
-
-      // TODO(crbug.com/40258851): Remove COEP from
-      // `client_security_state`, see the reasoning for subframes above.
-      client_security_state->local_network_access_request_policy =
-          DeriveLocalNetworkAccessRequestPolicy(
-              client_security_state->ip_address_space,
-              client_security_state->is_web_secure_context,
-              LocalNetworkAccessRequestContext::kFencedFrameNavigation);
-
-      return client_security_state;
     }
 
     // TODO(crbug.com/40258824): Determine how to treat prerendered

@@ -220,7 +220,6 @@ void AuthSessionRequest::CreateAndAddNavigationThrottle(
   // frames will cancel the navigation in the throttle.
   switch (registry.GetNavigationHandle().GetNavigatingFrameType()) {
     case content::FrameType::kSubframe:
-    case content::FrameType::kFencedFrameRoot:
     case content::FrameType::kGuestMainFrame:
       return;
     case content::FrameType::kPrimaryMainFrame:
