@@ -7,7 +7,6 @@
 
 #include <optional>
 
-#include "base/feature_list.h"
 #include "base/functional/function_ref.h"
 #include "base/time/time.h"
 #include "base/types/pass_key.h"
@@ -25,8 +24,6 @@ class FrameTimingDetails;
 }
 
 namespace blink {
-
-CORE_EXPORT BASE_DECLARE_FEATURE(kEventTimingUseTargetFrame);
 
 class Event;
 class EventCounts;
@@ -78,9 +75,6 @@ class CORE_EXPORT UIEventTiming final {
 
  public:
   UIEventTiming(LocalFrame* frame, const Event& event);
-  UIEventTiming(LocalFrame* handling_frame,
-                LocalFrame* target_frame,
-                const Event& event);
 
   std::optional<PerformanceTimelineEntryIdInfo> GetInteractionIdInfo() const {
     return timing_ ? timing_->GetInteractionIdInfo() : std::nullopt;

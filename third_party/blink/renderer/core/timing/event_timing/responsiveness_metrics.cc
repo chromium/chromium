@@ -46,9 +46,6 @@ const char kHistogramAllTypes[] = ".AllTypes";
 const char kHistogramKeyboard[] = ".Keyboard";
 const char kHistogramTapOrClick[] = ".TapOrClick";
 const char kHistogramMainFrame[] = ".MainFrame";
-const char kHistogramCrossFrameTarget[] = ".CrossFrameTarget";
-const char kHistogramMainFrameIncludingCrossFrameTarget[] =
-    ".MainFrameIncludingCrossFrameTarget";
 
 const char kHistogramEventCreationTimeToProcessingStartPerAnimationFrame[] =
     "Blink.Responsiveness.PerAnimationFrame.EventCreationTimeToProcessingStart";
@@ -229,16 +226,8 @@ void ResponsivenessMetrics::RecordUserInteractionHistograms(
     LogResponsivenessHistogram(duration, kHistogramKeyboard);
   }
 
-  const auto* reporting_info = entry.GetEventTimingReportingInfo();
-  if (reporting_info->is_main_frame && !reporting_info->is_cross_frame_target) {
+  if (entry.GetEventTimingReportingInfo()->is_main_frame) {
     LogResponsivenessHistogram(duration, kHistogramMainFrame);
-  }
-  if (reporting_info->is_cross_frame_target) {
-    LogResponsivenessHistogram(duration, kHistogramCrossFrameTarget);
-  }
-  if (reporting_info->is_main_frame || reporting_info->is_cross_frame_target) {
-    LogResponsivenessHistogram(duration,
-                               kHistogramMainFrameIncludingCrossFrameTarget);
   }
 }
 

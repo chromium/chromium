@@ -202,7 +202,7 @@ WebInputEventResult PointerEventManager::DispatchPointerEvent(
   Node* target_node = target->ToNode();
   LocalFrame* target_frame =
       target_node ? target_node->GetDocument().GetFrame() : nullptr;
-  UIEventTiming event_timing(frame_.Get(), target_frame, *pointer_event);
+  UIEventTiming event_timing(target_frame, *pointer_event);
 
   if (event_type == event_type_names::kPointerdown ||
       event_type == event_type_names::kPointerover ||
