@@ -290,4 +290,117 @@ TEST_F(EventEmitterUnittest, AddListenerWithOptions_FailsForNonWebRequest) {
   EXPECT_EQ(0u, event_emitter->GetNumListenersForTesting());
 }
 
+TEST_F(EventEmitterUnittest, FireSyncAfterContextInvalidation) {
+  v8::HandleScope handle_scope(isolate());
+  v8::Local<v8::Context> context = MainContext();
+
+  ListenerTracker tracker;
+  auto listeners = std::make_unique<UnfilteredEventListeners>(
+      base::DoNothing(), "event", CreateContextOwnerIdGetter(),
+      binding::kNoListenerMax, true, &tracker);
+  ExceptionHandler exception_handler(base::DoNothing());
+  auto* event_emitter = cppgc::MakeGarbageCollected<EventEmitter>(
+      isolate()->GetCppHeap()->GetAllocationHandle(), false,
+      std::move(listeners), &exception_handler);
+
+  v8::Local<v8::Value> v8_event =
+      event_emitter->GetWrapper(isolate()).ToLocalChecked();
+
+  static constexpr char kAddListener[] =
+      "(function(event, listener) { event.addListener(listener); })";
+  v8::Local<v8::Function> add_listener_function =
+      FunctionFromString(context, kAddListener);
+
+  v8::Local<v8::Function> listener =
+      v8::Function::New(context,
+                        [](const v8::FunctionCallbackInfo<v8::Value>&) {
+                          ADD_FAILURE() << "Listener should not be called";
+                        })
+          .ToLocalChecked();
+  v8::Local<v8::Value> add_args[] = {v8_event, listener};
+  RunFunction(add_listener_function, context, std::size(add_args), add_args);
+  EXPECT_EQ(1u, event_emitter->GetNumListenersForTesting());
+
+  DisposeContext(context);
+
+  v8::Context::Scope context_scope(context);
+  v8::LocalVector<v8::Value> args(isolate());
+  v8::Local<v8::Value> result =
+      event_emitter->FireSync(context, &args, /*filter=*/nullptr);
+  EXPECT_TRUE(result->IsUndefined());
+}
+
+TEST_F(EventEmitterUnittest, ListenerErrorCallbackDestroyingContext) {
+  v8::HandleScope handle_scope(isolate());
+  v8::Local<v8::Context> context = MainContext();
+
+  struct ListenerClosureData {
+    const raw_ref<EventEmitterUnittest> test;
+    bool did_invalidate_context;
+  } closure_data = {raw_ref(*this), false};
+
+  auto listener_error_wrapper =
+      [](const v8::FunctionCallbackInfo<v8::Value>& info) {
+        ASSERT_TRUE(info.Data().As<v8::Value>()->IsExternal());
+        auto& data = *static_cast<ListenerClosureData*>(
+            info.Data().As<v8::External>()->Value(
+                gin::kEventEmitterUnittestListenerClosureDataTag));
+        data.test->DisposeContextWrapper(
+            &data.did_invalidate_context,
+            info.GetIsolate()->GetCurrentContext());
+      };
+
+  ListenerTracker tracker;
+  auto listeners = std::make_unique<UnfilteredEventListeners>(
+      base::DoNothing(), "event", CreateContextOwnerIdGetter(),
+      binding::kNoListenerMax, true, &tracker);
+  ExceptionHandler exception_handler(base::BindRepeating(
+      [](v8::Local<v8::Context> context, const std::string& error) {
+        ADD_FAILURE() << "ExceptionHandler should not be called after context "
+                         "invalidation";
+      }));
+  auto* event_emitter = cppgc::MakeGarbageCollected<EventEmitter>(
+      isolate()->GetCppHeap()->GetAllocationHandle(), false,
+      std::move(listeners), &exception_handler);
+
+  v8::Local<v8::Value> v8_event =
+      event_emitter->GetWrapper(isolate()).ToLocalChecked();
+
+  static constexpr char kAddListener[] =
+      "(function(event, listener) { event.addListener(listener); })";
+  v8::Local<v8::Function> add_listener_function =
+      FunctionFromString(context, kAddListener);
+
+  v8::Local<v8::Function> throwing_listener =
+      FunctionFromString(context, "(function() { throw new Error('boom'); })");
+  v8::Local<v8::Value> add_args1[] = {v8_event, throwing_listener};
+  RunFunction(add_listener_function, context, std::size(add_args1), add_args1);
+
+  v8::Local<v8::Function> second_listener =
+      v8::Function::New(context,
+                        [](const v8::FunctionCallbackInfo<v8::Value>&) {
+                          ADD_FAILURE()
+                              << "Second listener should not be called";
+                        })
+          .ToLocalChecked();
+  v8::Local<v8::Value> add_args2[] = {v8_event, second_listener};
+  RunFunction(add_listener_function, context, std::size(add_args2), add_args2);
+  EXPECT_EQ(2u, event_emitter->GetNumListenersForTesting());
+
+  v8::Local<v8::Function> listener_error_callback =
+      v8::Function::New(
+          context, listener_error_wrapper,
+          v8::External::New(isolate(), &closure_data,
+                            gin::kEventEmitterUnittestListenerClosureDataTag))
+          .ToLocalChecked();
+
+  TestJSRunner::AllowErrors allow_errors;
+  v8::LocalVector<v8::Value> args(isolate());
+  event_emitter->Fire(context, &args, /*filter=*/nullptr,
+                      /*on_dispatched_callback=*/v8::Local<v8::Function>(),
+                      listener_error_callback);
+
+  EXPECT_TRUE(closure_data.did_invalidate_context);
+}
+
 }  // namespace extensions
