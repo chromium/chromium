@@ -11,11 +11,12 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/lazy_instance.h"
 #include "base/memory/ptr_util.h"
-#include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/process/process_handle.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
@@ -23,9 +24,11 @@
 #include "ipc/ipc_message_attachment_set.h"
 #include "ipc/ipc_mojo_bootstrap.h"
 #include "ipc/ipc_mojo_handle_attachment.h"
+#include "mojo/public/cpp/bindings/associated_group_controller.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/generic_pending_associated_receiver.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/thread_safe_proxy.h"
 #include "mojo/public/cpp/system/platform_handle.h"
@@ -47,14 +50,16 @@ class ThreadSafeChannelProxy : public mojo::ThreadSafeProxy {
   ThreadSafeChannelProxy(
       scoped_refptr<base::SingleThreadTaskRunner> task_runner,
       Forwarder forwarder,
-      mojo::AssociatedGroupController& group_controller)
+      scoped_refptr<mojo::AssociatedGroupController> group_controller)
       : task_runner_(std::move(task_runner)),
         forwarder_(std::move(forwarder)),
-        group_controller_(group_controller) {}
+        group_controller_(std::move(group_controller)) {
+    CHECK(group_controller_);
+  }
 
   // mojo::ThreadSafeProxy:
   void SendMessage(mojo::Message& message) override {
-    message.SerializeHandles(&*group_controller_);
+    message.SerializeHandles(group_controller_.get());
     task_runner_->PostTask(FROM_HERE,
                            base::BindOnce(forwarder_, std::move(message)));
   }
@@ -71,8 +76,7 @@ class ThreadSafeChannelProxy : public mojo::ThreadSafeProxy {
 
   const scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
   const Forwarder forwarder_;
-  const raw_ref<mojo::AssociatedGroupController, AcrossTasksDanglingUntriaged>
-      group_controller_;
+  const scoped_refptr<mojo::AssociatedGroupController> group_controller_;
 };
 
 base::ProcessId GetSelfPID() {
@@ -230,7 +234,8 @@ Channel::CreateThreadSafeChannel() {
       base::MakeRefCounted<ThreadSafeChannelProxy>(
           task_runner_,
           base::BindRepeating(&Channel::ForwardMessage, weak_ptr_),
-          *bootstrap_->GetAssociatedGroup()->GetController()));
+          base::WrapRefCounted(
+              bootstrap_->GetAssociatedGroup()->GetController())));
 }
 
 void Channel::OnPeerPidReceived(int32_t peer_pid) {

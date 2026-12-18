@@ -347,6 +347,7 @@ class ChannelAssociatedGroupController
   void ShutDown() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     shut_down_ = true;
+    urgent_message_observer_ = nullptr;
     if (connector_)
       connector_->CloseMessagePipe();
     OnPipeError();

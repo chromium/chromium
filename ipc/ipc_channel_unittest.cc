@@ -1163,5 +1163,123 @@ TEST(IPCChannelAssociatedInterfaceTest, UnpauseWithFlushDeliversQueuedCalls) {
                           "reflector_ping:after"));
 }
 
+// Issues a `PingReceiver` request from both the current thread and `io_runner`,
+// verifying that both remotes receive disconnect notifications.
+void ExpectDisconnectFromMainAndIo(
+    base::RepeatingCallback<void(
+        mojo::PendingAssociatedReceiver<IPC::mojom::PingReceiver>)> request_fn,
+    scoped_refptr<base::SingleThreadTaskRunner> io_runner) {
+  base::RunLoop main_disconnect_loop;
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> main_remote;
+  request_fn.Run(main_remote.BindNewEndpointAndPassReceiver());
+  main_remote.set_disconnect_handler(main_disconnect_loop.QuitClosure());
+  main_disconnect_loop.Run();
+  main_remote.reset();
+
+  base::RunLoop io_disconnect_loop;
+  mojo::AssociatedRemote<IPC::mojom::PingReceiver> io_remote;
+  io_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        request_fn.Run(io_remote.BindNewEndpointAndPassReceiver());
+        io_remote.set_disconnect_handler(base::BindLambdaForTesting([&]() {
+          io_remote.reset();
+          io_disconnect_loop.Quit();
+        }));
+      }));
+  io_disconnect_loop.Run();
+}
+
+// Verifies that calling `ChannelProxy::GetRemoteAssociatedInterface()` after
+// `ChannelProxy::Close()` destroys the underlying `Channel` (from either the
+// proxy thread or the IPC thread) does not dereference a dangling group
+// controller (catching UAF under ASan) and delivers clean disconnect
+// notifications.
+TEST(IPCChannelAssociatedInterfaceTest,
+     ChannelProxyGetRemoteAssociatedInterfaceAfterClose) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto main_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  base::Thread io_thread("IPCChannelProxyPostCloseIO");
+  ASSERT_TRUE(io_thread.StartWithOptions(
+      base::Thread::Options(base::MessagePumpType::IO, 0)));
+  auto io_runner = io_thread.task_runner();
+
+  mojo::MessagePipe pipe;
+  auto proxy = std::make_unique<IPC::ChannelProxy>(/*listener=*/nullptr,
+                                                   io_runner, main_runner);
+  proxy->Init(std::move(pipe.handle0), IPC::Channel::MODE_CLIENT,
+              /*create_pipe_now=*/true);
+  proxy->Close();
+
+  // Wait for `Context::OnChannelClosed()` to run on `io_runner`, destroying
+  // `Channel` and `MojoBootstrapImpl` while `ChannelProxy` remains alive.
+  io_thread.FlushForTesting();
+
+  ExpectDisconnectFromMainAndIo(
+      base::BindLambdaForTesting(
+          [&](mojo::PendingAssociatedReceiver<IPC::mojom::PingReceiver> r) {
+            proxy->GetRemoteAssociatedInterface(std::move(r));
+          }),
+      io_runner);
+
+  proxy.reset();
+
+  // Wait for `Context` and controller teardown on `io_runner` before stopping.
+  io_thread.FlushForTesting();
+  io_thread.Stop();
+}
+
+// Verifies that a `ThreadSafeForwarder` returned by
+// `Channel::CreateThreadSafeChannel()` safely outlives `Channel` destruction
+// (catching UAF under ASan) and cleanly disconnects requests issued from both
+// off-thread and the IO thread.
+TEST(IPCChannelAssociatedInterfaceTest, ThreadSafeChannelOutlivesChannel) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  base::Thread io_thread("IPCChannelOutlivesIO");
+  ASSERT_TRUE(io_thread.StartWithOptions(
+      base::Thread::Options(base::MessagePumpType::IO, 0)));
+  auto io_runner = io_thread.task_runner();
+
+  mojo::MessagePipe pipe;
+  DummyListener listener;
+  std::unique_ptr<mojo::ThreadSafeForwarder<IPC::mojom::Channel>>
+      thread_safe_channel;
+
+  struct DummyUrgentMessageObserver : public IPC::UrgentMessageObserver {
+    void OnUrgentMessageReceived() override {}
+    void OnUrgentMessageProcessed() override {}
+  };
+
+  io_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        auto urgent_observer = std::make_unique<DummyUrgentMessageObserver>();
+        auto channel = IPC::Channel::Create(std::move(pipe.handle0),
+                                            IPC::Channel::MODE_CLIENT,
+                                            &listener, io_runner, io_runner);
+        channel->SetUrgentMessageObserver(urgent_observer.get());
+        EXPECT_TRUE(channel->Connect());
+        thread_safe_channel = channel->CreateThreadSafeChannel();
+        channel.reset();
+        // Destroy the observer while `thread_safe_channel`
+        // still retains the controller to verify `ShutDown()`
+        // cleared `urgent_message_observer_`.
+        urgent_observer.reset();
+      }));
+  io_thread.FlushForTesting();
+
+  ExpectDisconnectFromMainAndIo(
+      base::BindLambdaForTesting(
+          [&](mojo::PendingAssociatedReceiver<IPC::mojom::PingReceiver> r) {
+            thread_safe_channel->proxy().GetAssociatedInterface(std::move(r));
+          }),
+      io_runner);
+
+  // Dropping the final proxy ref from the main thread must not crash when
+  // `AssociatedGroupController::Release()` bounces teardown to `io_runner`.
+  thread_safe_channel.reset();
+
+  io_thread.FlushForTesting();
+  io_thread.Stop();
+}
+
 }  // namespace
 }  // namespace ipc_channel_mojo_unittest

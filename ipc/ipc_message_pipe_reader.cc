@@ -8,16 +8,18 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
-#include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
 #include "ipc/ipc_channel.h"
+#include "mojo/public/cpp/bindings/associated_group_controller.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/thread_safe_proxy.h"
 
@@ -30,16 +32,19 @@ class ThreadSafeProxy : public mojo::ThreadSafeProxy {
  public:
   using Forwarder = base::RepeatingCallback<void(mojo::Message)>;
 
-  ThreadSafeProxy(scoped_refptr<base::SequencedTaskRunner> task_runner,
-                  Forwarder forwarder,
-                  mojo::AssociatedGroupController& group_controller)
+  ThreadSafeProxy(
+      scoped_refptr<base::SequencedTaskRunner> task_runner,
+      Forwarder forwarder,
+      scoped_refptr<mojo::AssociatedGroupController> group_controller)
       : task_runner_(std::move(task_runner)),
         forwarder_(std::move(forwarder)),
-        group_controller_(group_controller) {}
+        group_controller_(std::move(group_controller)) {
+    CHECK(group_controller_);
+  }
 
   // mojo::ThreadSafeProxy:
   void SendMessage(mojo::Message& message) override {
-    message.SerializeHandles(&*group_controller_);
+    message.SerializeHandles(group_controller_.get());
     task_runner_->PostTask(FROM_HERE,
                            base::BindOnce(forwarder_, std::move(message)));
   }
@@ -56,7 +61,7 @@ class ThreadSafeProxy : public mojo::ThreadSafeProxy {
 
   const scoped_refptr<base::SequencedTaskRunner> task_runner_;
   const Forwarder forwarder_;
-  const raw_ref<mojo::AssociatedGroupController> group_controller_;
+  const scoped_refptr<mojo::AssociatedGroupController> group_controller_;
 };
 
 }  // namespace
@@ -76,7 +81,9 @@ MessagePipeReader::MessagePipeReader(
               task_runner,
               base::BindRepeating(&MessagePipeReader::ForwardMessage,
                                   weak_ptr_factory_.GetWeakPtr()),
-              *sender_.internal_state()->associated_group()->GetController()));
+              base::WrapRefCounted(sender_.internal_state()
+                                       ->associated_group()
+                                       ->GetController())));
 
   thread_checker_.DetachFromThread();
 }
