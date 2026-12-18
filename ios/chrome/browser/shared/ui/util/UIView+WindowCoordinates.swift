@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import UIKit
+internal import ios_chrome_browser_shared_public_tracing_traced_dispatch_swift
 
 /// Lets any UIView communicate when its coordinates in its window change.
 ///
@@ -51,7 +52,9 @@ extension UIView {
               self.windowCoordinatesChangeHandler()
             }
           } else {
-            DispatchQueue.main.sync {
+            // Bridge off-main-thread KVO notifications synchronously onto the
+            // main queue; Swift code cannot use Chromium task runners directly.
+            DispatchQueue.tracedMainSync {
               self.windowCoordinatesChangeHandler()
             }
           }
@@ -151,7 +154,7 @@ extension UIView {
       // Callback on the next turn of the run loop to wait for AutoLayout to have updated the
       // entire hierarchy. (It can happen that AutoLayout updates the mirror view before the
       // mirrored view.)
-      DispatchQueue.main.async { [weak self] in
+      DispatchQueue.tracedMainAsync { [weak self] in
         guard let self else { return }
         self.cr_onWindowCoordinatesChanged?(self)
       }

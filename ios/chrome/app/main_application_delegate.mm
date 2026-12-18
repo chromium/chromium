@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/public/tracing/traced_dispatch.h"
 #import "ios/chrome/browser/shared/ui/chrome_overlay_window/chrome_overlay_window.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/web/common/uikit_ui_util.h"
@@ -305,9 +306,12 @@ constexpr base::TimeDelta kMainIntentCheckDelay = base::Seconds(1);
 - (void)firstSceneWillEnterForeground:(NSNotification*)notification {
   // This method may be invoked really early in the application lifetime
   // even before the creation of the main loop. Thus it is not possible
-  // to use PostTask API here, and we have to use dispatch_async(...).
+  // to use PostTask API here, and we have to use GCD via `TracedDispatchAfter`
+  // (which fast-paths if Perfetto is not initialized yet and traces foreground
+  // transitions once enabled).
   __weak MainApplicationDelegate* weakSelf = self;
-  dispatch_after(
+  TracedDispatchAfter(
+      FROM_HERE,
       dispatch_time(DISPATCH_TIME_NOW, kMainIntentCheckDelay.InNanoseconds()),
       dispatch_get_main_queue(), ^{
         [weakSelf firstSceneDidEnterForeground];

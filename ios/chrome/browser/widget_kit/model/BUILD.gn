@@ -34,6 +34,8 @@ if (ios_enable_widget_kit_extension) {
       "widget_metrics_logger.swift",
       "widget_timelines_updater.swift",
     ]
+    deps =
+        [ "//ios/chrome/browser/shared/public/tracing:traced_dispatch_swift" ]
 
     frameworks = [
       "Foundation.framework",

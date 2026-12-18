@@ -4,6 +4,7 @@
 
 import Foundation
 import WidgetKit
+internal import ios_chrome_browser_shared_public_tracing_traced_dispatch_swift
 
 /// Logs metrics associated with iOS 14 home screen widgets.
 public final class WidgetsMetricLogger: NSObject {
@@ -43,7 +44,7 @@ public final class WidgetsMetricLogger: NSObject {
   @objc(logInstalledWidgets)
   public static func logInstalledWidgets() {
     // To avoid blocking startup, perform work on a background queue.
-    queue.async {
+    queue.tracedAsync {
       logInstalledWidgets(fetcher: WidgetCenter.shared, store: UserDefaultsWidgetStore())
     }
   }

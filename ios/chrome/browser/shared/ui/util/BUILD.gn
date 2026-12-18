@@ -95,6 +95,11 @@ swift_source_set("util_swift") {
     "frame_layout_guide.swift",
     "layout_guide_center.swift",
   ]
+
+  # Non-resilient `.swiftmodule` consumers of `util_swift` need this module on
+  # their Swift import search path.
+  public_deps =
+      [ "//ios/chrome/browser/shared/public/tracing:traced_dispatch_swift" ]
   frameworks = [ "UIKit.framework" ]
 }
 

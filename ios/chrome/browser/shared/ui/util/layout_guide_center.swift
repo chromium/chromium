@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import UIKit
+internal import ios_chrome_browser_shared_public_tracing_traced_dispatch_swift
 
 /// Globally maps reference views to layout guides.
 ///
@@ -155,7 +156,7 @@ public class LayoutGuideCenter: NSObject {
         // Defer teardown when the owning view leaves its window so synchronous
         // UIKit snapshot round-trips (window -> cover -> nil -> window,
         // crbug.com/573438871) preserve the mirror view instance.
-        DispatchQueue.main.async { [weak self] in
+        DispatchQueue.tracedMainAsync { [weak self] in
           self?.detachObservationIfNeeded(for: name)
         }
       }

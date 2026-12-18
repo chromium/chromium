@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import UIKit
+internal import ios_chrome_browser_shared_public_tracing_traced_dispatch_swift
 
 /// A layout guide with two distinct additions:
 /// 1.  encapsulates the KVO on its owning view's window and triggers a callback closure;
@@ -98,7 +99,9 @@ public class FrameLayoutGuide: UILayoutGuide {
             layoutGuide.onDidMoveToWindow?(layoutGuide)
           }
         } else {
-          DispatchQueue.main.sync {
+          // Bridge off-main-thread KVO notifications synchronously onto the
+          // main queue; Swift code cannot use Chromium task runners directly.
+          DispatchQueue.tracedMainSync {
             layoutGuide.onDidMoveToWindow?(layoutGuide)
           }
         }
