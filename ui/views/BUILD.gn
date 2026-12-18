@@ -814,6 +814,7 @@ component("views") {
       "win/pen_id_handler.h",
       "win/scoped_enable_unadjusted_mouse_events_win.h",
       "win/scoped_fullscreen_visibility.h",
+      "win/touch_move_loop_promoter.h",
       "win/user_resize_move_detector.h",
     ]
     sources += [
@@ -828,6 +829,7 @@ component("views") {
       "win/pen_id_handler.cc",
       "win/scoped_enable_unadjusted_mouse_events_win.cc",
       "win/scoped_fullscreen_visibility.cc",
+      "win/touch_move_loop_promoter.cc",
       "win/user_resize_move_detector.cc",
     ]
     libs = [
@@ -1217,6 +1219,8 @@ source_set("test_support") {
       "win/test_support/fake_ipen_device.h",
       "win/test_support/fake_ipen_device_statics.cc",
       "win/test_support/fake_ipen_device_statics.h",
+      "win/touch_move_loop_test_util.cc",
+      "win/touch_move_loop_test_util.h",
     ]
   }
   if (is_mac) {
@@ -1500,6 +1504,7 @@ test("views_unittests") {
       "win/hwnd_util_unittest.cc",
       "win/pen_event_processor_unittest.cc",
       "win/pen_id_handler_unittest.cc",
+      "win/touch_move_loop_promoter_unittest.cc",
     ]
   }
 
