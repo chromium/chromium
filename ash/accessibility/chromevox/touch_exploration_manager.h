@@ -94,6 +94,8 @@ class ASH_EXPORT TouchExplorationManager
   void OnKeyboardEnabledChanged(bool is_enabled) override;
 
   void UpdateTouchExplorationState();
+  // Re-evaluates touch exploration state once touch event handling finishes.
+  void OnDeferredStateUpdate();
   bool VolumeAdjustSoundEnabled();
 
   std::unique_ptr<TouchExplorationController> touch_exploration_controller_;

@@ -16,7 +16,9 @@
 #include "ash/root_window_controller.h"
 #include "ash/shell.h"
 #include "ash/wm/window_util.h"
+#include "base/check.h"
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "chromeos/ash/components/audio/cras_audio_handler.h"
 #include "chromeos/ash/components/audio/sounds.h"
@@ -256,9 +258,23 @@ void TouchExplorationManager::UpdateTouchExplorationState() {
       touch_exploration_controller_->SetLiftActivationBounds(
           keyboard_controller->GetVisualBoundsInScreen());
     }
+  } else if (touch_exploration_controller_ &&
+             touch_exploration_controller_->is_rewriting_event()) {
+    // base::Unretained(this) is safe because TouchExplorationManager owns
+    // `touch_exploration_controller_`, so destroying `this` destroys the
+    // controller and invalidates its WeakPtr before the cleanup closure runs.
+    touch_exploration_controller_->DeferTeardown(
+        base::BindOnce(&TouchExplorationManager::OnDeferredStateUpdate,
+                       base::Unretained(this)));
   } else {
     touch_exploration_controller_.reset();
   }
+}
+
+void TouchExplorationManager::OnDeferredStateUpdate() {
+  CHECK(!touch_exploration_controller_ ||
+        !touch_exploration_controller_->is_rewriting_event());
+  UpdateTouchExplorationState();
 }
 
 bool TouchExplorationManager::VolumeAdjustSoundEnabled() {

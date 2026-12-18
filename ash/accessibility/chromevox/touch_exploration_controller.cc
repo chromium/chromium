@@ -16,9 +16,13 @@
 #include "ash/public/cpp/shell_window_ids.h"
 #include "ash/shell.h"
 #include "ash/wm/container_finder.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/aura/client/cursor_client.h"
 #include "ui/aura/window.h"
@@ -110,6 +114,12 @@ void TouchExplorationController::SetLiftActivationBounds(
   lift_activation_bounds_ = bounds;
 }
 
+void TouchExplorationController::DeferTeardown(base::OnceClosure callback) {
+  CHECK(in_rewrite_event_);
+  CHECK(callback);
+  deferred_teardown_callback_ = std::move(callback);
+}
+
 ui::EventDispatchDetails TouchExplorationController::RewriteEvent(
     const ui::Event& event,
     const Continuation continuation) {
@@ -123,6 +133,24 @@ ui::EventDispatchDetails TouchExplorationController::RewriteEvent(
     }
     return SendEvent(continuation, &event);
   }
+
+  // Track that we are handling a touch event. Check `weak_this` on exit in case
+  // this controller was already deleted while forwarding an event, and run any
+  // deferred teardown once the outermost touch event finishes.
+  const base::WeakPtr<TouchExplorationController> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  const bool was_rewriting_event = in_rewrite_event_;
+  in_rewrite_event_ = true;
+  const absl::Cleanup exit_rewrite_event = [weak_this, was_rewriting_event] {
+    if (!weak_this) {
+      return;
+    }
+    weak_this->in_rewrite_event_ = was_rewriting_event;
+    if (!was_rewriting_event && weak_this->deferred_teardown_callback_) {
+      std::move(weak_this->deferred_teardown_callback_).Run();
+    }
+  };
+
   const ui::TouchEvent& touch_event = static_cast<const ui::TouchEvent&>(event);
 
   // Let TouchAccessibilityEnabler process the unrewritten event.
