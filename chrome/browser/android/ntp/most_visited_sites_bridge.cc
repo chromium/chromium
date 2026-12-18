@@ -149,7 +149,8 @@ void MostVisitedSitesBridge::JavaObserver::OnURLsAvailable(
     for (const auto& tile : tiles) {
       suggestions.push_back(Java_MostVisitedSitesBridge_makeSiteSuggestion(
           env, tile.title, tile.url, static_cast<int32_t>(tile.title_source),
-          static_cast<int32_t>(tile.source), section_type));
+          static_cast<int32_t>(tile.source), section_type, tile.allow_user_edit,
+          tile.allow_user_delete));
     }
   }
   Java_MostVisitedSitesBridge_onURLsAvailable(env, observer_, is_user_triggered,

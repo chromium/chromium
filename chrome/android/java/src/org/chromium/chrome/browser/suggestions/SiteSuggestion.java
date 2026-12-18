@@ -33,12 +33,43 @@ public class SiteSuggestion {
      */
     @TileSectionType public final int sectionType;
 
+    /** Whether the user is allowed to edit this tile (e.g. from enterprise policy). */
+    public final boolean allowUserEdit;
+
+    /** Whether the user is allowed to delete this tile (e.g. from enterprise policy). */
+    public final boolean allowUserDelete;
+
+    /** Creates a tile the user can edit and delete. */
     public SiteSuggestion(String title, GURL url, int titleSource, int source, int sectionType) {
+        this(
+                title,
+                url,
+                titleSource,
+                source,
+                sectionType,
+                /* allowUserEdit= */ true,
+                /* allowUserDelete= */ true);
+    }
+
+    /**
+     * Creates a tile with explicit edit and delete permissions. Use this for tiles whose
+     * permissions can be restricted, such as enterprise shortcuts from policy.
+     */
+    public SiteSuggestion(
+            String title,
+            GURL url,
+            int titleSource,
+            int source,
+            int sectionType,
+            boolean allowUserEdit,
+            boolean allowUserDelete) {
         this.title = title;
         this.url = url;
         this.source = source;
         this.titleSource = titleSource;
         this.sectionType = sectionType;
+        this.allowUserEdit = allowUserEdit;
+        this.allowUserDelete = allowUserDelete;
     }
 
     @Override
@@ -49,6 +80,8 @@ public class SiteSuggestion {
         if (source != that.source) return false;
         if (titleSource != that.titleSource) return false;
         if (sectionType != that.sectionType) return false;
+        if (allowUserEdit != that.allowUserEdit) return false;
+        if (allowUserDelete != that.allowUserDelete) return false;
         if (!title.equals(that.title)) return false;
         return url.equals(that.url);
     }
@@ -60,6 +93,8 @@ public class SiteSuggestion {
         result = 31 * result + source;
         result = 31 * result + sectionType;
         result = 31 * result + titleSource;
+        result = 31 * result + (allowUserEdit ? 1 : 0);
+        result = 31 * result + (allowUserDelete ? 1 : 0);
         return result;
     }
 

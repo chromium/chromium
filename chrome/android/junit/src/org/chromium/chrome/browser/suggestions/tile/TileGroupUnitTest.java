@@ -271,6 +271,28 @@ public class TileGroupUnitTest {
     }
 
     @Test
+    public void testReceiveNewTilesWithPermissionChanges() {
+        initialiseTileGroup(URLS);
+        SiteSuggestion first = createSiteSuggestion(URLS[0]);
+
+        // Same URLs and titles, but the first tile is no longer editable (e.g. an enterprise
+        // policy update). The data still counts as changed, so the tiles are redrawn.
+        mMostVisitedSites.setTileSuggestionsPassive(
+                new SiteSuggestion(
+                        first.title,
+                        first.url,
+                        first.titleSource,
+                        first.source,
+                        first.sectionType,
+                        /* allowUserEdit= */ false,
+                        first.allowUserDelete),
+                createSiteSuggestion(URLS[1]));
+
+        verify(mTileGroupObserver, never()).onTileCountChanged(); // Tile count is still 2.
+        verify(mTileGroupObserver).onTileDataChanged(); // Data DID change.
+    }
+
+    @Test
     // If this flakes again, refer to https://crbug.com/40227230, https://crbug.com/40819839.
     public void testReceiveNewTilesWithDataChanges_TrackLoad() {
         TileGroup tileGroup = initialiseTileGroup(/* deferLoad= */ true, URLS);

@@ -158,8 +158,11 @@ public class MostVisitedSitesBridge implements MostVisitedSites {
             @JniType("GURL") GURL url,
             int titleSource,
             int source,
-            int section) {
-        return new SiteSuggestion(title, url, titleSource, source, section);
+            int section,
+            boolean allowUserEdit,
+            boolean allowUserDelete) {
+        return new SiteSuggestion(
+                title, url, titleSource, source, section, allowUserEdit, allowUserDelete);
     }
 
     /**
