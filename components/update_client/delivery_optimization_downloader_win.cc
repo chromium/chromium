@@ -50,6 +50,7 @@
 #include "base/timer/timer.h"
 #include "base/win/com_init_util.h"
 #include "base/win/scoped_variant.h"
+#include "components/update_client/cancellation.h"
 #include "components/update_client/crx_downloader.h"
 #include "components/update_client/task_traits.h"
 #include "components/update_client/update_client_errors.h"
@@ -110,10 +111,11 @@
 // `HTTP_E_STATUS_UNEXPECTED_CLIENT_ERROR` before any bytes are transferred,
 // including 429 when DO does not expose the status code), or a response DO
 // cannot size or transfer (for example, one without Content-Length or Range
-// support). In these cases, it hands the url to the successor, whose request
-// may succeed.
-// Second, there is a simple mechanism to detect stuck downloads, and allow the
-// rest of the code to move on to trying other urls or trying other components.
+// support, or a total size differing from the expected payload size). In these
+// cases, it hands the url to the successor, whose request may succeed.
+// Second, there is a simple mechanism to detect stuck downloads (including
+// shorter timeouts for zero-byte transferring stalls), and allow the rest of
+// the code to move on to trying other urls or trying other components.
 // Third, if DO is not available on the host (the COM class is not registered,
 // the service is disabled by policy, or access is denied), the download fails
 // fast and is handed over to the successor in the chain.
@@ -134,9 +136,6 @@ constexpr wchar_t kDownloadName[] = L"Chrome Component Updater";
 
 // File name used for the downloaded file when the url does not have one.
 constexpr wchar_t kDefaultDownloadFilename[] = L"download";
-
-// How often the code looks for changes in the DO download state.
-constexpr int kDownloadPollingIntervalSec = 4;
 
 // Minimum delay between two attempts to resume a download which has been
 // paused by DO after a transient error.
@@ -165,6 +164,13 @@ constexpr base::FilePath::CharType kDownloadDirectoryPrefix[] =
     FILE_PATH_LITERAL("_chrome_DO_");
 constexpr base::FilePath::CharType kDownloadDirectoryPrefixMatcher[] =
     FILE_PATH_LITERAL("_chrome_DO_*");
+
+// Returns true if `error` is a DO-specific incompatibility where the url
+// should always be handed off to the successor rather than marked handled.
+bool IsDoIncompatibilityError(HRESULT error) {
+  return error == MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF,
+                               CrxDownloaderError::DO_SIZE_MISMATCH);
+}
 
 // Returns the HTTP status encoded in `error`, else in `extended_error`, else
 // in `download`'s `DODownloadProperty_HttpStatusCode` if either error is
@@ -656,6 +662,9 @@ bool DeliveryOptimizationDownloader::IsNonRetryablePausedError(
 bool DeliveryOptimizationDownloader::IsDownloadHandled(HRESULT error,
                                                        HRESULT extended_error,
                                                        int http_status) {
+  if (IsDoIncompatibilityError(error)) {
+    return false;
+  }
   // A 429 whose status DO reports marks the url as handled, like a 5xx.
   static constexpr int kHttpStatusTooManyRequests = 429;
   return SUCCEEDED(error) || IsHttpServerError(http_status) ||
@@ -664,11 +673,30 @@ bool DeliveryOptimizationDownloader::IsDownloadHandled(HRESULT error,
          extended_error == HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR;
 }
 
+// static
+bool DeliveryOptimizationDownloader::IsUnexpectedTotalSize(
+    int64_t total_bytes,
+    int64_t expected_size) {
+  return expected_size > 0 && total_bytes > 0 && total_bytes != expected_size;
+}
+
+// static
+bool DeliveryOptimizationDownloader::IsZeroByteTransferringStuck(
+    base::TimeTicks transferring_begin_time,
+    base::TimeTicks now) {
+  static constexpr base::TimeDelta kZeroByteTransferringStuckTimeout =
+      base::Seconds(60);
+  return !transferring_begin_time.is_null() &&
+         transferring_begin_time + kZeroByteTransferringStuckTimeout < now;
+}
+
 void DeliveryOptimizationDownloader::StartTimer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  static constexpr base::TimeDelta kMaxPollingInterval = base::Seconds(4);
   timer_ = std::make_unique<base::OneShotTimer>();
-  timer_->Start(FROM_HERE, base::Seconds(kDownloadPollingIntervalSec), this,
+  timer_->Start(FROM_HERE, polling_interval_, this,
                 &DeliveryOptimizationDownloader::OnTimer);
+  polling_interval_ = std::min(polling_interval_ * 2, kMaxPollingInterval);
 }
 
 void DeliveryOptimizationDownloader::OnTimer() {
@@ -682,23 +710,28 @@ void DeliveryOptimizationDownloader::OnTimer() {
 CancelCallback DeliveryOptimizationDownloader::DoStartDownload(
     const GURL& url) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  static constexpr base::TimeDelta kInitialPollingInterval = base::Seconds(1);
+  polling_interval_ = kInitialPollingInterval;
   com_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&DeliveryOptimizationDownloader::BeginDownload,
-                                this, url));
+                                this, url, expected_size()));
   return base::DoNothing();
 }
 
 // Called one time when this class is asked to do a download.
-void DeliveryOptimizationDownloader::BeginDownload(const GURL& url) {
+void DeliveryOptimizationDownloader::BeginDownload(const GURL& url,
+                                                   int64_t expected_size) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(com_sequence_checker_);
   CheckIsMta();
 
   // This function is called once for each url the downloader is asked to try,
   // so all per-download state is reset here, and not only the timestamps.
+  expected_size_ = expected_size;
   download_start_time_ = base::TimeTicks::Now();
   job_stuck_begin_time_ = download_start_time_;
   last_resume_time_ = download_start_time_;
   stuck_baseline_bytes_ = 0;
+  zero_byte_transferring_begin_time_ = base::TimeTicks();
   last_status_.reset();
   downloaded_bytes_ = -1;
   total_bytes_ = -1;
@@ -753,6 +786,10 @@ void DeliveryOptimizationDownloader::OnDownloading() {
           << absl::StreamFormat(", Error=%#x, ExtendedError=%#x", status.Error,
                                 status.ExtendedError);
   RecordStatus(status);
+
+  if (status.State != DODownloadState_Transferring) {
+    zero_byte_transferring_begin_time_ = base::TimeTicks();
+  }
 
   bool is_handled = false;
   switch (status.State) {
@@ -819,7 +856,7 @@ void DeliveryOptimizationDownloader::EndDownload(
   // Consider the url handled if it has been downloaded, or if the server failed
   // (5xx) or DO reported a 429 rate-limit status, so that no other downloader
   // adds to its load.
-  if (FAILED(error) && !http_status) {
+  if (FAILED(error) && !http_status && !IsDoIncompatibilityError(error)) {
     http_status = GetDownloadHttpStatus(download_, error, extended_error);
   }
   const bool is_handled =
@@ -934,6 +971,17 @@ bool DeliveryOptimizationDownloader::OnStatePaused(
     return true;
   }
 
+  int64_t downloaded_bytes = -1;
+  int64_t total_bytes = -1;
+  GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
+  if (IsUnexpectedTotalSize(total_bytes, expected_size_)) {
+    VLOG(1) << "DO download paused with unexpected total size: " << total_bytes
+            << ", expected: " << expected_size_;
+    EndDownload(MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF,
+                             CrxDownloaderError::DO_SIZE_MISMATCH));
+    return true;
+  }
+
   if (IsStuck()) {
     EndDownload(FAILED(error) ? error : E_ABORT);
     return true;
@@ -959,17 +1007,41 @@ bool DeliveryOptimizationDownloader::OnStateTransferring(
   int64_t total_bytes = -1;
   GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
 
+  if (IsUnexpectedTotalSize(total_bytes, expected_size_)) {
+    VLOG(1) << "DO download transferring with unexpected total size: "
+            << total_bytes << ", expected: " << expected_size_;
+    EndDownload(MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF,
+                             CrxDownloaderError::DO_SIZE_MISMATCH));
+    return true;
+  }
+
   // Unlike BITS, DO reports the transferring state as soon as the download is
   // started or resumed, before any bytes have been received. The baseline for
   // detecting a stuck download is therefore only reset when the number of
   // bytes transferred grows, so that a download stalled in this state, or one
   // cycling between the paused and transferring states, still times out.
+  const base::TimeTicks now = base::TimeTicks::Now();
   if (downloaded_bytes > stuck_baseline_bytes_) {
     stuck_baseline_bytes_ = downloaded_bytes;
-    job_stuck_begin_time_ = base::TimeTicks::Now();
-  } else if (IsStuck()) {
-    EndDownload(E_ABORT);
-    return true;
+    job_stuck_begin_time_ = now;
+    zero_byte_transferring_begin_time_ = base::TimeTicks();
+  } else {
+    if (stuck_baseline_bytes_ == 0 && total_bytes > 0) {
+      if (zero_byte_transferring_begin_time_.is_null()) {
+        zero_byte_transferring_begin_time_ = now;
+      }
+      if (IsZeroByteTransferringStuck(zero_byte_transferring_begin_time_,
+                                      now)) {
+        VLOG(1) << "DO download stalled at 0 bytes in transferring state";
+        EndDownload(MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF,
+                                 CrxDownloaderError::DO_ZERO_BYTE_TIMEOUT));
+        return true;
+      }
+    }
+    if (IsStuck()) {
+      EndDownload(E_ABORT);
+      return true;
+    }
   }
 
   main_task_runner()->PostTask(
@@ -1034,15 +1106,21 @@ HRESULT DeliveryOptimizationDownloader::QueueDownload(
           // Leave it alone.
           break;
         case DODownloadState_Paused: {
-          // Don't force a retry of a download paused on a non-retryable error.
-          // `OnStatePaused()` ends the download without retrying it, consistent
-          // with downloads that encounter the error while being polled.
-          const int http_status = GetDownloadHttpStatus(
-              local_download, status.Error, status.ExtendedError);
-          if (!IsNonRetryablePausedError(status.Error, status.ExtendedError,
-                                         http_status,
-                                         status.BytesTransferred)) {
-            hr = local_download->Start(nullptr);
+          // Don't force a retry of a download paused on a non-retryable error
+          // or with an unexpected total size. `OnStatePaused()` ends the
+          // download without retrying it, consistent with downloads that
+          // encounter the error while being polled.
+          int64_t downloaded_bytes = -1;
+          int64_t total_bytes = -1;
+          GetDownloadByteCount(status, &downloaded_bytes, &total_bytes);
+          if (!IsUnexpectedTotalSize(total_bytes, expected_size_)) {
+            const int http_status = GetDownloadHttpStatus(
+                local_download, status.Error, status.ExtendedError);
+            if (!IsNonRetryablePausedError(status.Error, status.ExtendedError,
+                                           http_status,
+                                           status.BytesTransferred)) {
+              hr = local_download->Start(nullptr);
+            }
           }
           break;
         }
@@ -1247,6 +1325,16 @@ HRESULT DeliveryOptimizationDownloader::CompleteDownload() {
             << last_status_->BytesTransferred << "/"
             << last_status_->BytesTotal;
     return E_UNEXPECTED;
+  }
+
+  int64_t downloaded_bytes = -1;
+  int64_t total_bytes = -1;
+  GetDownloadByteCount(*last_status_, &downloaded_bytes, &total_bytes);
+  if (IsUnexpectedTotalSize(total_bytes, expected_size_)) {
+    VLOG(1) << "Transferred DO download has unexpected total size: "
+            << total_bytes << ", expected: " << expected_size_;
+    return MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF,
+                        CrxDownloaderError::DO_SIZE_MISMATCH);
   }
 
   base::FilePath local_path;

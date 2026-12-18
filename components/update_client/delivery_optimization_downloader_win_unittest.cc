@@ -60,7 +60,9 @@
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/utils.h"
 #include "crypto/hash.h"
+#include "net/http/http_byte_range.h"
 #include "net/http/http_status_code.h"
+#include "net/http/http_util.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -77,8 +79,9 @@ constexpr base::FilePath::CharType kTestDirMatcher[] = FILE_PATH_LITERAL(
 constexpr wchar_t kTestDownloadFilename[] = L"test_file.txt";
 constexpr char kTestDownloadContent[] = "Hello, World!";
 
-// Matches `FinalDownloadState::kPaused` in
+// Matches `FinalDownloadState` values in
 // `delivery_optimization_downloader_win.cc`.
+constexpr int kFinalDownloadStateFinalized = 4;
 constexpr int kFinalDownloadStatePaused = 6;
 
 // Records each url it is asked to download and fails the download. Used as a
@@ -438,6 +441,47 @@ TEST(DeliveryOptimizationDownloaderHelpersTest, IsDownloadHandled) {
   EXPECT_FALSE(
       Downloader::IsDownloadHandled(WININET_E_HEADER_NOT_FOUND, S_OK, 200));
   EXPECT_FALSE(Downloader::IsDownloadHandled(E_FAIL, S_OK, 0));
+
+  static constexpr HRESULT kDoSizeMismatch = MAKE_HRESULT(
+      SEVERITY_ERROR, FACILITY_ITF, CrxDownloaderError::DO_SIZE_MISMATCH);
+  EXPECT_FALSE(Downloader::IsDownloadHandled(kDoSizeMismatch, S_OK, 0));
+  EXPECT_FALSE(Downloader::IsDownloadHandled(
+      kDoSizeMismatch, HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR, 0));
+  EXPECT_FALSE(Downloader::IsDownloadHandled(kDoSizeMismatch, S_OK, 500));
+  EXPECT_FALSE(Downloader::IsDownloadHandled(kDoSizeMismatch, S_OK, 429));
+
+  static constexpr HRESULT kDoZeroByteTimeout = MAKE_HRESULT(
+      SEVERITY_ERROR, FACILITY_ITF, CrxDownloaderError::DO_ZERO_BYTE_TIMEOUT);
+  EXPECT_FALSE(Downloader::IsDownloadHandled(kDoZeroByteTimeout, S_OK, 0));
+  EXPECT_TRUE(Downloader::IsDownloadHandled(
+      kDoZeroByteTimeout, HTTP_E_STATUS_UNEXPECTED_SERVER_ERROR, 0));
+  EXPECT_TRUE(Downloader::IsDownloadHandled(kDoZeroByteTimeout, S_OK, 500));
+  EXPECT_TRUE(Downloader::IsDownloadHandled(kDoZeroByteTimeout, S_OK, 429));
+}
+
+TEST(DeliveryOptimizationDownloaderHelpersTest, IsUnexpectedTotalSize) {
+  using Downloader = DeliveryOptimizationDownloader;
+  EXPECT_FALSE(Downloader::IsUnexpectedTotalSize(-1, -1));
+  EXPECT_FALSE(Downloader::IsUnexpectedTotalSize(500, -1));
+  EXPECT_FALSE(Downloader::IsUnexpectedTotalSize(500, 0));
+  EXPECT_FALSE(Downloader::IsUnexpectedTotalSize(-1, 500));
+  EXPECT_FALSE(Downloader::IsUnexpectedTotalSize(0, 500));
+  EXPECT_FALSE(Downloader::IsUnexpectedTotalSize(500, 500));
+
+  EXPECT_TRUE(Downloader::IsUnexpectedTotalSize(474255, 566538));
+  EXPECT_TRUE(Downloader::IsUnexpectedTotalSize(566538, 474255));
+}
+
+TEST(DeliveryOptimizationDownloaderHelpersTest, IsZeroByteTransferringStuck) {
+  using Downloader = DeliveryOptimizationDownloader;
+  const base::TimeTicks start = base::TimeTicks() + base::Seconds(100);
+  EXPECT_FALSE(
+      Downloader::IsZeroByteTransferringStuck(base::TimeTicks(), start));
+  EXPECT_FALSE(Downloader::IsZeroByteTransferringStuck(start, start));
+  EXPECT_FALSE(Downloader::IsZeroByteTransferringStuck(
+      start, start + base::Seconds(60)));
+  EXPECT_TRUE(Downloader::IsZeroByteTransferringStuck(
+      start, start + base::Seconds(61)));
 }
 
 // Integration tests which drive a real Delivery Optimization download against
@@ -450,8 +494,9 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
   // The canned responses the server can give instead of serving a file. See
   // `ServeCanned()` and `HandleCannedRequest()`.
   enum class CannedResponse {
-    kTooManyRequests,      // 429 for every request.
-    kInternalServerError,  // 500 for every request.
+    kTooManyRequests,       // 429 for every request.
+    kInternalServerError,   // 500 for every request.
+    kGzipOnAcceptEncoding,  // Content-Encoding: gzip when gzip is accepted.
   };
 
   void SetUp() override {
@@ -539,8 +584,8 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
     return test_server_.GetURL(path);
   }
 
-  // Returns a unique url for which the server gives `response` to every
-  // request, whatever the method or headers.
+  // Returns a unique url for which the server handles requests according to
+  // `response` instead of serving a file.
   GURL ServeCanned(CannedResponse response) {
     static constexpr char kCannedPathPrefix[] = "canned/";
     const testing::TestInfo* const test_info =
@@ -562,7 +607,8 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
   // does not complete in a reasonable time, and returns its result.
   //
   // DO downloads from the local server typically complete within the first
-  // few 4 s status polls, though `DoSvc` startup or host load can take
+  // few status polls (1 s -> 2 s -> 4 s backoff), though `DoSvc` startup or
+  // host load can take
   // longer on busy CI bots, so keep the number of real-DO integration tests
   // small and use `action_max_timeout()` (30 s at base, scaled for slow
   // configurations). If it fires, the test fails, and `TearDown()` releases
@@ -573,7 +619,8 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
   CrxDownloader::Result Download(
       const GURL& url,
       const std::string& hash,
-      scoped_refptr<CrxDownloader> successor = nullptr) {
+      scoped_refptr<CrxDownloader> successor = nullptr,
+      int64_t expected_size = -1) {
     downloader_ = base::MakeRefCounted<DeliveryOptimizationDownloader>(
         std::move(successor), prod_id_);
     result_.reset();
@@ -587,7 +634,8 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
         url, hash, base::DoNothing(),
         base::BindOnce(
             &DeliveryOptimizationDownloaderIntegrationTest::OnDownloadComplete,
-            weak_factory_.GetWeakPtr()));
+            weak_factory_.GetWeakPtr()),
+        expected_size);
     base::OneShotTimer timeout;
     timeout.Start(FROM_HERE, TestTimeouts::action_max_timeout(),
                   base::BindLambdaForTesting([&] {
@@ -678,8 +726,77 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
         response->set_code(net::HTTP_INTERNAL_SERVER_ERROR);
         return response;
       }
+      case CannedResponse::kGzipOnAcceptEncoding:
+        return BuildGzipOnAcceptEncodingResponse(request);
     }
     NOTREACHED();
+  }
+
+  // Builds a response for a server that varies responses on `Accept-Encoding`:
+  // returns a smaller compressed length and distinct ETag when
+  // `Accept-Encoding` mentions gzip, and the full identity size/ETag otherwise.
+  static std::unique_ptr<net::test_server::HttpResponse>
+  BuildGzipOnAcceptEncodingResponse(
+      const net::test_server::HttpRequest& request) {
+    static constexpr int64_t kIdentitySize = 100'000;
+    static constexpr int64_t kGzippedSize = 50'000;
+    bool accepts_gzip = false;
+    if (const auto accept_encoding_it = request.headers.find("Accept-Encoding");
+        accept_encoding_it != request.headers.end()) {
+      accepts_gzip =
+          base::ToLowerASCII(accept_encoding_it->second).contains("gzip");
+    }
+    const int64_t total = accepts_gzip ? kGzippedSize : kIdentitySize;
+    const std::string etag =
+        accepts_gzip ? "\"test-gzip\"" : "\"test-identity\"";
+    std::string common_headers = absl::StrFormat(
+        "Vary: Accept-Encoding\r\n"
+        "Accept-Ranges: bytes\r\n"
+        "ETag: %s\r\n",
+        etag);
+    if (accepts_gzip) {
+      common_headers += "Content-Encoding: gzip\r\n";
+    }
+    if (const auto if_match_it = request.headers.find("If-Match");
+        if_match_it != request.headers.end() && if_match_it->second != "*" &&
+        if_match_it->second != etag) {
+      return std::make_unique<net::test_server::RawHttpResponse>(
+          "", absl::StrFormat("HTTP/1.1 412 Precondition Failed\r\n"
+                              "Content-Length: 0\r\n%s\r\n",
+                              common_headers));
+    }
+    if (request.method == net::test_server::METHOD_HEAD) {
+      return std::make_unique<net::test_server::RawHttpResponse>(
+          "", absl::StrFormat("HTTP/1.1 200 OK\r\n"
+                              "Content-Length: %lld\r\n%s\r\n",
+                              total, common_headers));
+    }
+    const auto if_range_it = request.headers.find("If-Range");
+    const bool range_matches =
+        if_range_it == request.headers.end() || if_range_it->second == etag;
+    if (range_matches) {
+      if (const auto range_it = request.headers.find("Range");
+          range_it != request.headers.end()) {
+        std::vector<net::HttpByteRange> ranges;
+        if (net::HttpUtil::ParseRangeHeader(range_it->second, &ranges) &&
+            ranges.size() == 1 && ranges[0].ComputeBounds(total)) {
+          const int64_t first = ranges[0].first_byte_position();
+          const int64_t last = ranges[0].last_byte_position();
+          const int64_t len = last - first + 1;
+          return std::make_unique<net::test_server::RawHttpResponse>(
+              "", absl::StrFormat("HTTP/1.1 206 Partial Content\r\n"
+                                  "Content-Range: bytes %lld-%lld/%lld\r\n"
+                                  "Content-Length: %lld\r\n%s\r\n",
+                                  first, last, total, len, common_headers) +
+                      std::string(base::checked_cast<size_t>(len), 'A'));
+        }
+      }
+    }
+    return std::make_unique<net::test_server::RawHttpResponse>(
+        "", absl::StrFormat("HTTP/1.1 200 OK\r\n"
+                            "Content-Length: %lld\r\n%s\r\n",
+                            total, common_headers) +
+                std::string(base::checked_cast<size_t>(total), 'A'));
   }
 
   // Called on the IO thread of the test server for every request.
@@ -768,9 +885,6 @@ TEST_F(DeliveryOptimizationDownloaderIntegrationTest, DISABLED_DownloadsFile) {
   EXPECT_EQ(metrics[0].total_bytes,
             base::checked_cast<int64_t>(content.size()));
 
-  // Matches `FinalDownloadState::kFinalized` in
-  // `delivery_optimization_downloader_win.cc`.
-  static constexpr int kFinalDownloadStateFinalized = 4;
   histograms.ExpectUniqueSample(
       "UpdateClient.DeliveryOptimization.ManagerCreateResult", S_OK, 1);
   histograms.ExpectUniqueSample(
@@ -868,6 +982,48 @@ TEST_F(DeliveryOptimizationDownloaderIntegrationTest, FailsFastOnServerError) {
   histograms.ExpectUniqueSample(
       "UpdateClient.DeliveryOptimization.FinalDownloadState",
       kFinalDownloadStatePaused, 1);
+}
+
+// Reproduces crbug.com/597909520: when the server returns a gzipped length on
+// DO's Accept-Encoding probe that differs from the expected Omaha payload size,
+// DO must fail fast instead of stalling for 15 minutes and hand the url to
+// the successor.
+TEST_F(DeliveryOptimizationDownloaderIntegrationTest,
+       FailsFastOnGzippedSizeMismatch) {
+  if (base::win::GetVersion() < base::win::Version::WIN11) {
+    GTEST_SKIP() << "Skipped on Windows 10 due to crbug.com/594528382";
+  }
+  base::HistogramTester histograms;
+  const GURL url = ServeCanned(CannedResponse::kGzipOnAcceptEncoding);
+  auto successor = base::MakeRefCounted<RecordingDownloader>();
+
+  const CrxDownloader::Result result =
+      Download(url, base::HexEncode(crypto::hash::Sha256("unused")), successor,
+               /*expected_size=*/100'000);
+  EXPECT_FALSE(requests().empty());
+
+  const std::vector<CrxDownloader::DownloadMetrics> metrics =
+      download_metrics();
+  ASSERT_EQ(metrics.size(), 2u);
+  EXPECT_EQ(metrics[0].downloader,
+            CrxDownloader::DownloadMetrics::kDeliveryOptimization);
+  EXPECT_EQ(metrics[0].error,
+            MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF,
+                         CrxDownloaderError::DO_SIZE_MISMATCH));
+  EXPECT_EQ(successor->urls(), std::vector<GURL>{url});
+  EXPECT_TRUE(result.response.empty());
+  EXPECT_EQ(CountDownloadDirectories(), 0u);
+  // Matches `FinalDownloadState::kTransferred` in
+  // `delivery_optimization_downloader_win.cc`.
+  static constexpr int kFinalDownloadStateTransferred = 3;
+  histograms.ExpectTotalCount(
+      "UpdateClient.DeliveryOptimization.FinalDownloadState", 1);
+  histograms.ExpectBucketCount(
+      "UpdateClient.DeliveryOptimization.FinalDownloadState",
+      kFinalDownloadStateTransferred, 0);
+  histograms.ExpectBucketCount(
+      "UpdateClient.DeliveryOptimization.FinalDownloadState",
+      kFinalDownloadStateFinalized, 0);
 }
 
 }  // namespace update_client

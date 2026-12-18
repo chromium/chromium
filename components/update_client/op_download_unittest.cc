@@ -16,8 +16,10 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
@@ -52,16 +54,20 @@ struct FakeDownloadStep {
 
 class FakeDownloader : public CrxDownloader {
  public:
+  // `recorded_expected_size` must be non-null and outlive `this`.
   FakeDownloader(scoped_refptr<CrxDownloader> successor,
                  const base::FilePath& dest,
                  const FakeDownloadStep& step,
-                 std::optional<CancelMode>* cancelled_mode)
+                 std::optional<CancelMode>* cancelled_mode,
+                 std::optional<int64_t>* recorded_expected_size)
       : CrxDownloader(std::move(successor)),
         dest_(dest),
         step_(step),
-        cancelled_mode_(cancelled_mode) {}
+        cancelled_mode_(cancelled_mode),
+        recorded_expected_size_(CHECK_DEREF(recorded_expected_size)) {}
 
   CancelCallback DoStartDownload(const GURL& url) override {
+    *recorded_expected_size_ = expected_size();
     if (step_.result.has_value()) {
       base::WriteFile(dest_, step_.result.value());
       OnDownloadComplete(true, {.response = dest_}, step_.metrics);
@@ -89,22 +95,27 @@ class FakeDownloader : public CrxDownloader {
   const base::FilePath dest_;
   const FakeDownloadStep step_;
   raw_ptr<std::optional<CancelMode>> cancelled_mode_;
+  const raw_ref<std::optional<int64_t>> recorded_expected_size_;
 };
 
 // Builds a chain of fake downloaders, one per step, in the order given.
 class FakeFactory : public CrxDownloaderFactory {
  public:
+  // `recorded_expected_size` must be non-null and outlive `this` and any
+  // downloaders it creates.
   FakeFactory(const base::FilePath& dest,
               std::vector<FakeDownloadStep> steps,
               std::string expected_app_id,
               bool expected_allow_updates_on_metered_connection,
-              std::optional<CancelMode>* cancelled_mode)
+              std::optional<CancelMode>* cancelled_mode,
+              std::optional<int64_t>* recorded_expected_size)
       : dest_(dest),
         steps_(std::move(steps)),
         expected_app_id_(std::move(expected_app_id)),
         expected_allow_updates_on_metered_connection_(
             expected_allow_updates_on_metered_connection),
-        cancelled_mode_(cancelled_mode) {}
+        cancelled_mode_(cancelled_mode),
+        recorded_expected_size_(CHECK_DEREF(recorded_expected_size)) {}
 
   scoped_refptr<CrxDownloader> MakeCrxDownloader(
       const std::string& app_id,
@@ -117,7 +128,8 @@ class FakeFactory : public CrxDownloaderFactory {
     scoped_refptr<CrxDownloader> downloader;
     for (auto it = steps_.rbegin(); it != steps_.rend(); ++it) {
       downloader = base::MakeRefCounted<FakeDownloader>(
-          std::move(downloader), dest_, *it, cancelled_mode_);
+          std::move(downloader), dest_, *it, cancelled_mode_,
+          &*recorded_expected_size_);
     }
     return downloader;
   }
@@ -131,6 +143,7 @@ class FakeFactory : public CrxDownloaderFactory {
   const std::string expected_app_id_;
   const bool expected_allow_updates_on_metered_connection_;
   raw_ptr<std::optional<CancelMode>> cancelled_mode_;
+  const raw_ref<std::optional<int64_t>> recorded_expected_size_;
 };
 
 }  // namespace
@@ -158,7 +171,7 @@ class OpDownloadTest : public testing::Test {
     config->SetCrxDownloaderFactory(base::MakeRefCounted<FakeFactory>(
         temp_dir_.GetPath().Append(FILE_PATH_LITERAL("OpDownloadTest_File")),
         std::move(steps), "appid", expected_allow_updates_on_metered_connection,
-        &cancelled_mode_));
+        &cancelled_mode_, &recorded_expected_size_));
     return config;
   }
 
@@ -193,6 +206,7 @@ class OpDownloadTest : public testing::Test {
   }
 
   std::optional<CancelMode> cancelled_mode_;
+  std::optional<int64_t> recorded_expected_size_;
   base::test::TaskEnvironment task_environment_;
   std::unique_ptr<TestingPrefServiceSimple> pref_ =
       std::make_unique<TestingPrefServiceSimple>();
@@ -392,4 +406,19 @@ TEST_F(OpDownloadTest, ForwardsAllowUpdatesOnMeteredConnectionFalse) {
   EXPECT_TRUE(outcome_.has_value());
 }
 
+TEST_F(OpDownloadTest, ForwardsExpectedSize) {
+  const std::string data = "data";
+  Download(
+      MakeConfigurator(
+          data, {.url = GURL("http://test"),
+                 .downloader =
+                     CrxDownloader::DownloadMetrics::Downloader::kUrlFetcher,
+                 .error = 0,
+                 .downloaded_bytes = 4,
+                 .total_bytes = 4,
+                 .download_time_ms = 10}),
+      data.length(), base::HexEncode(crypto::hash::Sha256(data)));
+  ASSERT_TRUE(outcome_.has_value());
+  EXPECT_EQ(recorded_expected_size_, static_cast<int64_t>(data.length()));
+}
 }  // namespace update_client

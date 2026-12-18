@@ -64,6 +64,8 @@
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
 
+#include <winerror.h>
+
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/ui/l10n_util.h"
 #include "chrome/updater/win/ui/resources/updater_installer_strings.h"
@@ -488,19 +490,45 @@ INSTANTIATE_TEST_SUITE_P(
          .expected_completion_message = base::WideToUTF8(
              GetLocalizedString(IDS_DOWNLOAD_HASH_MISMATCH_BASE))},
         {.error_category = UpdateService::ErrorCategory::kDownload,
-         .error_code = std::to_underlying(
-             update_client::CrxDownloaderError::BITS_TOO_MANY_JOBS),
+         .error_code = MAKE_HRESULT(
+             SEVERITY_ERROR,
+             FACILITY_ITF,
+             std::to_underlying(
+                 update_client::CrxDownloaderError::BITS_TOO_MANY_JOBS)),
          .language = {},
          .expected_completion_message = base::WideToUTF8(GetLocalizedStringF(
              IDS_GENERIC_DOWNLOAD_ERROR_BASE,
              L"update_client::CrxDownloaderError::BITS_TOO_MANY_JOBS"))},
         {.error_category = UpdateService::ErrorCategory::kDownload,
-         .error_code = std::to_underlying(
-             update_client::CrxDownloaderError::DO_TOO_MANY_DOWNLOADS),
+         .error_code = MAKE_HRESULT(
+             SEVERITY_ERROR,
+             FACILITY_ITF,
+             std::to_underlying(
+                 update_client::CrxDownloaderError::DO_TOO_MANY_DOWNLOADS)),
          .language = {},
          .expected_completion_message = base::WideToUTF8(GetLocalizedStringF(
              IDS_GENERIC_DOWNLOAD_ERROR_BASE,
              L"update_client::CrxDownloaderError::DO_TOO_MANY_DOWNLOADS"))},
+        {.error_category = UpdateService::ErrorCategory::kDownload,
+         .error_code = MAKE_HRESULT(
+             SEVERITY_ERROR,
+             FACILITY_ITF,
+             std::to_underlying(
+                 update_client::CrxDownloaderError::DO_SIZE_MISMATCH)),
+         .language = {},
+         .expected_completion_message = base::WideToUTF8(GetLocalizedStringF(
+             IDS_GENERIC_DOWNLOAD_ERROR_BASE,
+             L"update_client::CrxDownloaderError::DO_SIZE_MISMATCH"))},
+        {.error_category = UpdateService::ErrorCategory::kDownload,
+         .error_code = MAKE_HRESULT(
+             SEVERITY_ERROR,
+             FACILITY_ITF,
+             std::to_underlying(
+                 update_client::CrxDownloaderError::DO_ZERO_BYTE_TIMEOUT)),
+         .language = {},
+         .expected_completion_message = base::WideToUTF8(GetLocalizedStringF(
+             IDS_GENERIC_DOWNLOAD_ERROR_BASE,
+             L"update_client::CrxDownloaderError::DO_ZERO_BYTE_TIMEOUT"))},
         {.error_category = UpdateService::ErrorCategory::kDownload,
          .error_code = std::to_underlying(
              update_client::CrxDownloaderError::NO_NETWORK_FETCHER),

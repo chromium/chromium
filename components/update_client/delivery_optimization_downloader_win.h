@@ -22,6 +22,7 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/update_client/crx_downloader.h"
@@ -96,11 +97,23 @@ class DeliveryOptimizationDownloader : public CrxDownloader {
   // Returns true if the url should be marked handled and not retried by
   // successors (download succeeded, or the server returned 5xx or a 429
   // reported by DO). `error` is the overall download result (`SUCCEEDED(error)`
-  // counts as handled regardless of `extended_error`); `http_status` is 0 if
-  // unknown.
+  // counts as handled regardless of `extended_error`, while `DO_SIZE_MISMATCH`
+  // always returns false so successors can retry the url); `http_status` is 0
+  // if unknown.
   static bool IsDownloadHandled(HRESULT error,
                                 HRESULT extended_error,
                                 int http_status);
+
+  // Returns true if both `expected_size` and `total_bytes` are positive and
+  // differ, indicating that DO observed a different payload length (for example
+  // a compressed Content-Range on its initial probe).
+  static bool IsUnexpectedTotalSize(int64_t total_bytes, int64_t expected_size);
+
+  // Returns true if `transferring_begin_time` is non-null and `now` is past the
+  // 0-byte transferring stall timeout from `transferring_begin_time`.
+  static bool IsZeroByteTransferringStuck(
+      base::TimeTicks transferring_begin_time,
+      base::TimeTicks now);
 
  private:
   friend class DeliveryOptimizationDownloaderWinTest;
@@ -118,7 +131,7 @@ class DeliveryOptimizationDownloader : public CrxDownloader {
   // |EndDownload| switches the execution flow from the |com_task_runner_| to
   // the main sequence. |http_status| may be provided by callers which have
   // already retrieved the HTTP status of the download.
-  void BeginDownload(const GURL& url);
+  void BeginDownload(const GURL& url, int64_t expected_size);
   void OnDownloading();
   void EndDownload(HRESULT hr, std::optional<int> http_status = std::nullopt);
 
@@ -148,8 +161,9 @@ class DeliveryOptimizationDownloader : public CrxDownloader {
   // final, or false, if the download is allowed to continue.
   bool OnStatePaused(const DO_DOWNLOAD_STATUS& status);
 
-  // Handles the download state corresponding to transferring data. Returns
-  // false always since this is never a final state.
+  // Handles the download state corresponding to transferring data. Returns true
+  // if the download is ended early (due to a size mismatch or stall timeout),
+  // or false to keep polling.
   bool OnStateTransferring(const DO_DOWNLOAD_STATUS& status);
 
   void StartTimer();
@@ -199,9 +213,15 @@ class DeliveryOptimizationDownloader : public CrxDownloader {
   // on the main task runner.
   std::unique_ptr<base::OneShotTimer> timer_;
 
+  // Next polling delay for `timer_`; accessed only on the main sequence.
+  base::TimeDelta polling_interval_ GUARDED_BY_CONTEXT(sequence_checker_);
+
   // Valid only in the MTA associated with `com_task_runner_`;
   Microsoft::WRL::ComPtr<IDOManager> do_manager_;
   Microsoft::WRL::ComPtr<IDODownload> download_;
+
+  // Expected payload size in bytes for the current download, or -1 if unknown.
+  int64_t expected_size_ = -1;
 
   // Contains the time when the download of the current url has started.
   base::TimeTicks download_start_time_;
@@ -211,6 +231,11 @@ class DeliveryOptimizationDownloader : public CrxDownloader {
   // making progress when the number of bytes transferred grows.
   base::TimeTicks job_stuck_begin_time_;
   int64_t stuck_baseline_bytes_ = 0;
+
+  // Time when the current download entered `DODownloadState_Transferring` with
+  // zero bytes transferred after the total size is known, or null if not
+  // currently in that state.
+  base::TimeTicks zero_byte_transferring_begin_time_;
 
   // Contains the time when the download was last resumed after a transient
   // error, so that resumes are rate limited.

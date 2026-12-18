@@ -180,7 +180,8 @@ CancelCallback DownloadOperation(
           },
           progress_callback, size),
       base::BindOnce(&DownloadComplete, id, crx_downloader, cancellation,
-                     event_adder, std::move(callback))));
+                     event_adder, std::move(callback)),
+      size));
   return base::BindOnce(&Cancellation::CancelWithMode, cancellation);
 }
 

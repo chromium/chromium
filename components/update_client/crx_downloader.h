@@ -94,7 +94,9 @@ class CrxDownloader : public base::RefCountedThreadSafe<CrxDownloader> {
   // One instance of CrxDownloader can only be started once, otherwise the
   // behavior is undefined. The callback gets invoked if the download can't
   // be started. |expected_hash| represents the SHA256 cryptographic hash of
-  // the download payload, represented as a hexadecimal string. Returns a
+  // the download payload, represented as a hexadecimal string. When
+  // `expected_size` is positive, it specifies the expected payload size in
+  // bytes (-1 means unknown). Returns a
   // callback that cancels the download and passes `CancelMode` to the attempt
   // in progress, whether for a fallback URL or in a successor downloader, if
   // that downloader supports it (Windows BITS supports both modes, and
@@ -109,11 +111,13 @@ class CrxDownloader : public base::RefCountedThreadSafe<CrxDownloader> {
   CancelCallback StartDownloadFromUrl(const GURL& url,
                                       const std::string& expected_hash,
                                       ProgressCallback progress_callback,
-                                      DownloadCallback download_callback);
+                                      DownloadCallback download_callback,
+                                      int64_t expected_size = -1);
   CancelCallback StartDownload(const std::vector<GURL>& urls,
                                const std::string& expected_hash,
                                ProgressCallback progress_callback,
-                               DownloadCallback download_callback);
+                               DownloadCallback download_callback,
+                               int64_t expected_size = -1);
 
   const std::vector<DownloadMetrics> download_metrics() const;
 
@@ -142,6 +146,8 @@ class CrxDownloader : public base::RefCountedThreadSafe<CrxDownloader> {
 
   const std::string& expected_hash() const { return expected_hash_; }
 
+  // Returns the expected payload size in bytes, or -1 if unknown.
+  int64_t expected_size() const { return expected_size_; }
   scoped_refptr<base::SequencedTaskRunner> main_task_runner() const {
     return main_task_runner_;
   }
@@ -177,6 +183,9 @@ class CrxDownloader : public base::RefCountedThreadSafe<CrxDownloader> {
 
   // The SHA256 hash of the download payload in hexadecimal format.
   std::string expected_hash_;
+
+  // Expected payload size in bytes, or -1 if unknown.
+  int64_t expected_size_ = -1;
   scoped_refptr<CrxDownloader> successor_;
   DownloadCallback download_callback_;
   ProgressCallback progress_callback_;

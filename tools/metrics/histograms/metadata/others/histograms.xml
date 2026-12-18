@@ -5756,10 +5756,11 @@ should be kept until we use this API.  -->
     are not recorded. Only recorded for the Windows background downloaders,
     whose error codes are HRESULTs, except for post-transfer hash verification
     failures, which are recorded as CrxDownloaderError::BAD_HASH (12), and
-    queue-limit failures, which use custom FACILITY_ITF HRESULTs
-    (BITS_TOO_MANY_JOBS = 0x8004001E, DO_TOO_MANY_DOWNLOADS = 0x80040026). For
-    Delivery Optimization, errors such as REGDB_E_CLASSNOTREG or E_ACCESSDENIED
-    indicate that the service is not available on the host.
+    custom FACILITY_ITF HRESULTs (BITS_TOO_MANY_JOBS = 0x80040200,
+    DO_TOO_MANY_DOWNLOADS = 0x80040201, DO_SIZE_MISMATCH = 0x80040202,
+    DO_ZERO_BYTE_TIMEOUT = 0x80040203). For Delivery Optimization, errors such
+    as REGDB_E_CLASSNOTREG or E_ACCESSDENIED indicate that the service is not
+    available on the host.
   </summary>
   <token key="CrxDownloaderType">
     <variant name="Bits" summary="BITS (Windows)"/>

@@ -16,6 +16,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -110,6 +111,10 @@ class ControlledDownloader : public CrxDownloader {
 
   int num_attempts() const { return num_attempts_; }
 
+  std::optional<int64_t> last_expected_size() const {
+    return last_expected_size_;
+  }
+
   const std::vector<CancelledAttempt>& cancelled_attempts() const {
     return cancelled_attempts_;
   }
@@ -118,6 +123,7 @@ class ControlledDownloader : public CrxDownloader {
   ~ControlledDownloader() override = default;
 
   CancelCallback DoStartDownload(const GURL& url) override {
+    last_expected_size_ = expected_size();
     const int attempt = num_attempts_++;
     if (attempt_started_callback_) {
       std::move(attempt_started_callback_).Run();
@@ -138,6 +144,7 @@ class ControlledDownloader : public CrxDownloader {
 
   const bool completes_on_cancel_;
   int num_attempts_ = 0;
+  std::optional<int64_t> last_expected_size_;
   std::vector<CancelledAttempt> cancelled_attempts_;
   base::OnceClosure attempt_started_callback_;
 };
@@ -924,6 +931,45 @@ TEST_F(CrxDownloaderTest, FallbackToSuccessor) {
   EXPECT_EQ(0, download_metrics[1].error);
   EXPECT_EQ(1015, download_metrics[1].downloaded_bytes);
   EXPECT_EQ(1015, download_metrics[1].total_bytes);
+}
+
+TEST_F(CrxDownloaderTest, ForwardsExpectedSizeToSuccessor) {
+  auto successor = base::MakeRefCounted<ControlledDownloader>(
+      /*successor=*/nullptr, /*completes_on_cancel=*/false);
+  auto downloader = base::MakeRefCounted<ControlledDownloader>(
+      successor, /*completes_on_cancel=*/false);
+
+  DownloadRecorder recorder;
+  downloader->StartDownload(
+      {GURL("http://localhost/download/first.crx")}, hash_jebg,
+      /*progress_callback=*/base::DoNothing(), recorder.Callback(),
+      /*expected_size=*/123456);
+  EXPECT_EQ(downloader->last_expected_size(), 123456);
+
+  base::RunLoop fallback_loop;
+  successor->set_attempt_started_callback(fallback_loop.QuitClosure());
+  downloader->FailAttempt(net::ERR_FAILED);
+  fallback_loop.Run();
+
+  EXPECT_EQ(successor->last_expected_size(), 123456);
+  successor->FailAttempt(net::ERR_FAILED);
+  recorder.Wait();
+  EXPECT_EQ(recorder.result().error, net::ERR_FAILED);
+}
+
+TEST_F(CrxDownloaderTest, NormalizesNonPositiveExpectedSize) {
+  for (int64_t input : {int64_t{0}, int64_t{-5}}) {
+    auto downloader = base::MakeRefCounted<ControlledDownloader>(
+        /*successor=*/nullptr, /*completes_on_cancel=*/false);
+    DownloadRecorder recorder;
+    downloader->StartDownload(
+        {GURL("http://localhost/download/first.crx")}, hash_jebg,
+        /*progress_callback=*/base::DoNothing(), recorder.Callback(), input);
+    EXPECT_EQ(downloader->last_expected_size(), -1);
+    downloader->FailAttempt(net::ERR_FAILED);
+    recorder.Wait();
+    EXPECT_EQ(recorder.result().error, net::ERR_FAILED);
+  }
 }
 
 }  // namespace update_client

@@ -82,6 +82,9 @@
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include <winerror.h>
 #include <winhttp.h>
 
 #include "base/win/registry.h"
@@ -238,14 +241,23 @@ std::wstring GetTextForDownloadError(int error, const std::wstring& language) {
   case std::to_underlying(error_code):                                        \
     return GetLocalizedStringF(IDS_GENERIC_DOWNLOAD_ERROR_BASE, L#error_code, \
                                language)
+#define DOWNLOAD_ITF_SWITCH_ENTRY(error_code)                                 \
+  case MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF,                             \
+                    std::to_underlying(error_code)):                          \
+    return GetLocalizedStringF(IDS_GENERIC_DOWNLOAD_ERROR_BASE, L#error_code, \
+                               language)
 
   switch (error) {
     DOWNLOAD_SWITCH_ENTRY(update_client::CrxDownloaderError::NO_URL);
     DOWNLOAD_SWITCH_ENTRY(update_client::CrxDownloaderError::NO_HASH);
-    DOWNLOAD_SWITCH_ENTRY(
+    DOWNLOAD_ITF_SWITCH_ENTRY(
         update_client::CrxDownloaderError::BITS_TOO_MANY_JOBS);
-    DOWNLOAD_SWITCH_ENTRY(
+    DOWNLOAD_ITF_SWITCH_ENTRY(
         update_client::CrxDownloaderError::DO_TOO_MANY_DOWNLOADS);
+    DOWNLOAD_ITF_SWITCH_ENTRY(
+        update_client::CrxDownloaderError::DO_SIZE_MISMATCH);
+    DOWNLOAD_ITF_SWITCH_ENTRY(
+        update_client::CrxDownloaderError::DO_ZERO_BYTE_TIMEOUT);
     DOWNLOAD_SWITCH_ENTRY(
         update_client::CrxDownloaderError::NO_NETWORK_FETCHER);
     DOWNLOAD_SWITCH_ENTRY(update_client::CrxDownloaderError::GENERIC_ERROR);
@@ -259,6 +271,7 @@ std::wstring GetTextForDownloadError(int error, const std::wstring& language) {
       return GetLocalizedStringF(IDS_GENERIC_DOWNLOAD_ERROR_BASE,
                                  GetTextForSystemError(error), language);
   }
+#undef DOWNLOAD_ITF_SWITCH_ENTRY
 #undef DOWNLOAD_SWITCH_ENTRY
 }
 

@@ -61,6 +61,15 @@ enum class CrxDownloaderError {
   // The Windows Delivery Optimization queue contains too many update client
   // downloads. Same encoding as BITS_TOO_MANY_JOBS.
   DO_TOO_MANY_DOWNLOADS = 0x0201,
+  // The Windows Delivery Optimization download reported a total size that does
+  // not match the expected payload size (for example, when the server returned
+  // a compressed response to DO's initial probe). Same encoding as
+  // `BITS_TOO_MANY_JOBS`.
+  DO_SIZE_MISMATCH = 0x0202,
+  // The Windows Delivery Optimization download stalled at zero transferred
+  // bytes in the transferring state after probing the payload size. Same
+  // encoding as `BITS_TOO_MANY_JOBS`.
+  DO_ZERO_BYTE_TIMEOUT = 0x0203,
   // The network fetcher factory failed to create a fetcher. The value is
   // outside the ranges of HTTP status codes and libcurl's `CURLcode`, which
   // `UrlFetcherDownloader` reports as download errors too.
