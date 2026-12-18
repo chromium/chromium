@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_handler.h"
 
+#import <algorithm>
 #import <optional>
 
 #import "base/functional/callback_helpers.h"
@@ -2531,6 +2532,257 @@ TEST_F(GeminiActuationHandlerTest, NewChat_KeepsTaskOfNewChat) {
   EXPECT_NE(actor::mojom::ActionResultCode::kTaskWentAway,
             future.Get().resultCode);
 }
+
+// Tests that `didReceiveErrorForConversationID:` stops an active reflecting
+// task with terminal state `kFailed` and rejects follow-up actuation requests
+// with `kTaskWentAway`.
+TEST_F(GeminiActuationHandlerTest,
+       ReceiveError_StopsMatchingReflectingTaskAsFailed) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler, kTestConversationID);
+
+  // Run an empty action batch so the task transitions to `kReflecting`.
+  GeminiActuationRequest* initial_request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Reflecting"
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> initial_future;
+  [handler dispatchActuationRequest:initial_request
+                    completionBlock:GetCompletionBlock(initial_future)];
+  ASSERT_NE(nil, initial_future.Get());
+  ASSERT_EQ(actor::mojom::ActionResultCode::kOk,
+            initial_future.Get().resultCode);
+  ASSERT_EQ(actor::ActorTaskState::kReflecting,
+            actor_service_->GetActiveTaskState());
+
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  base::test::TestFuture<actor::ActorTaskId> stop_future;
+  observer.onStop = base::CallbackToBlock(stop_future.GetCallback());
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
+
+  [handler didReceiveErrorForConversationID:kTestConversationID];
+
+  // The task is forgotten immediately, so follow-up requests are rejected.
+  GeminiActuationRequest* followup_request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Followup"
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> followup_future;
+  [handler dispatchActuationRequest:followup_request
+                    completionBlock:GetCompletionBlock(followup_future)];
+  ASSERT_NE(nil, followup_future.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            followup_future.Get().resultCode);
+
+  EXPECT_EQ(task_id, stop_future.Get());
+  EXPECT_EQ(actor::ActorTaskState::kFailed, observer.finalState);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+}
+
+// Tests that `didReceiveErrorForConversationID:` stops a task paused by the
+// user with terminal state `kFailed` and aborts its held request with
+// `kTaskWentAway`.
+TEST_F(GeminiActuationHandlerTest,
+       ReceiveError_StopsPausedTaskAsFailedAndCancelsHeldRequest) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler, kTestConversationID);
+
+  base::test::TestFuture<GeminiActuationResponse*> held_future;
+  FakeActorTaskInterventionDelegate* delegate = DispatchConfirmationRequest(
+      handler, task_id, kConfirmationMessage, held_future);
+  ASSERT_TRUE(delegate.hasPendingUserIntervention);
+  actor_service_->PauseTask(task_id);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return actor_service_->GetActiveTaskState() ==
+           actor::ActorTaskState::kPausedByUser;
+  }));
+  ASSERT_FALSE(held_future.IsReady());
+
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  base::test::TestFuture<actor::ActorTaskId> stop_future;
+  observer.onStop = base::CallbackToBlock(stop_future.GetCallback());
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
+
+  [handler didReceiveErrorForConversationID:kTestConversationID];
+
+  GeminiActuationResponse* response = held_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
+  EXPECT_EQ(task_id, stop_future.Get());
+  EXPECT_EQ(actor::ActorTaskState::kFailed, observer.finalState);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+}
+
+// Tests that `didReceiveErrorForConversationID:` stops only the matching
+// conversation's task and leaves another conversation's task running.
+TEST_F(GeminiActuationHandlerTest,
+       ReceiveError_LeavesOtherConversationTaskRunning) {
+  GeminiActuationHandler* handler = CreateHandler();
+  NSString* first_conversation = @"conv_a";
+  NSString* second_conversation = @"conv_b";
+  actor::ActorTaskId first_task_id = CreateTask(handler, first_conversation);
+  actor::ActorTaskId second_task_id = CreateTask(handler, second_conversation);
+  ASSERT_NE(first_task_id, second_task_id);
+
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  base::test::TestFuture<actor::ActorTaskId> stop_future;
+  observer.onStop = base::CallbackToBlock(stop_future.GetCallback());
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
+
+  [handler didReceiveErrorForConversationID:first_conversation];
+
+  EXPECT_EQ(first_task_id, stop_future.Get());
+  EXPECT_EQ(actor::ActorTaskState::kFailed, observer.finalState);
+
+  // Conversation A is stopped; conversation B still accepts requests.
+  GeminiActuationRequest* request_a =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Action A"
+                                               yieldAction:nil
+                                            conversationID:first_conversation];
+  base::test::TestFuture<GeminiActuationResponse*> future_a;
+  [handler dispatchActuationRequest:request_a
+                    completionBlock:GetCompletionBlock(future_a)];
+  ASSERT_NE(nil, future_a.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            future_a.Get().resultCode);
+
+  GeminiActuationRequest* request_b =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Action B"
+                                               yieldAction:nil
+                                            conversationID:second_conversation];
+  base::test::TestFuture<GeminiActuationResponse*> future_b;
+  [handler dispatchActuationRequest:request_b
+                    completionBlock:GetCompletionBlock(future_b)];
+  ASSERT_NE(nil, future_b.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, future_b.Get().resultCode);
+}
+
+// Tests that `didReceiveErrorForConversationID:` ignores an unrecognized
+// non-empty conversation ID and leaves active tasks running.
+TEST_F(GeminiActuationHandlerTest,
+       ReceiveError_UnknownConversationIDLeavesActiveTaskRunning) {
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler, kTestConversationID);
+
+  [handler didReceiveErrorForConversationID:@"unknown_conversation_id"];
+  actor::FlushCurrentSequence();
+
+  EXPECT_EQ(actor::ActorTaskState::kInit, actor_service_->GetActiveTaskState());
+  GeminiActuationRequest* request =
+      [[GeminiActuationRequest alloc] initWithActionProtos:@[]
+                                                taskUpdate:@"Still active"
+                                               yieldAction:nil
+                                            conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(future)];
+  ASSERT_NE(nil, future.Get());
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, future.Get().resultCode);
+}
+
+// Tests that `didReceiveErrorForConversationID:` stops all active tasks created
+// by this handler with terminal `kFailed` when `conversationID` is nil or
+// empty.
+TEST_F(GeminiActuationHandlerTest,
+       ReceiveError_NilOrEmptyConversationIDStopsAllHandlerTasksAsFailed) {
+  GeminiActuationHandler* handler = CreateHandler();
+  for (NSString* conversation_id : {static_cast<NSString*>(nil), @""}) {
+    SCOPED_TRACE(conversation_id ? "empty" : "nil");
+    actor::ActorTaskId first_task_id = CreateTask(handler, @"conv_1");
+    actor::ActorTaskId second_task_id = CreateTask(handler, @"conv_2");
+
+    TestActorTaskLifecycleObserver* observer =
+        [[TestActorTaskLifecycleObserver alloc] init];
+    std::vector<actor::ActorTaskId> stopped_ids;
+    std::vector<actor::ActorTaskState> final_states;
+    auto* stopped_ids_ptr = &stopped_ids;
+    auto* final_states_ptr = &final_states;
+    __weak TestActorTaskLifecycleObserver* weak_observer = observer;
+    observer.onStop = ^(actor::ActorTaskId task_id) {
+      stopped_ids_ptr->push_back(task_id);
+      std::optional<actor::ActorTaskState> final_state =
+          weak_observer.finalState;
+      ASSERT_TRUE(final_state.has_value());
+      final_states_ptr->push_back(*final_state);
+    };
+    base::ScopedClosureRunner remove_observer =
+        AddTaskLifecycleObserver(observer);
+
+    [handler didReceiveErrorForConversationID:conversation_id];
+
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return stopped_ids.size() == 2u; }));
+    EXPECT_TRUE(std::ranges::contains(stopped_ids, first_task_id));
+    EXPECT_TRUE(std::ranges::contains(stopped_ids, second_task_id));
+    EXPECT_EQ(
+        (std::vector<actor::ActorTaskState>{actor::ActorTaskState::kFailed,
+                                            actor::ActorTaskState::kFailed}),
+        final_states);
+    EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  }
+}
+
+// Tests that `didReceiveErrorForConversationID:` cancels an in-flight task
+// replacement so the replacement task is not created after the prior task
+// finishes stopping.
+TEST_F(GeminiActuationHandlerTest,
+       ReceiveError_CancelsInFlightTaskReplacement) {
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  ASSERT_TRUE(DispatchCreateTaskRequest(handler, create_request));
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> replacement_future;
+  [handler dispatchCreateTaskRequest:create_request
+                     completionBlock:GetCreateTaskCompletionBlock(
+                                         replacement_future)];
+  ASSERT_FALSE(replacement_future.IsReady());
+
+  [handler didReceiveErrorForConversationID:kTestConversationID];
+
+  ASSERT_NE(nil, replacement_future.Get());
+  EXPECT_FALSE(replacement_future.Get().success);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+}
+
+// Tests that calling `didReceiveErrorForConversationID:` twice for the same
+// conversation is idempotent.
+TEST_F(GeminiActuationHandlerTest, ReceiveError_DuplicateCallIsIdempotent) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler, kTestConversationID);
+
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  int stop_count = 0;
+  int* stop_count_ptr = &stop_count;
+  observer.onStop = ^(actor::ActorTaskId stopped_task_id) {
+    EXPECT_EQ(task_id, stopped_task_id);
+    (*stop_count_ptr)++;
+  };
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
+
+  [handler didReceiveErrorForConversationID:kTestConversationID];
+  [handler didReceiveErrorForConversationID:kTestConversationID];
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return stop_count == 1; }));
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(1, stop_count);
+  EXPECT_EQ(actor::ActorTaskState::kFailed, observer.finalState);
+}
+
 // Tests that an act sent while another one runs is rejected, without dropping
 // the first one.
 TEST_F(GeminiActuationHandlerTest, ConcurrentActions_Rejected) {
@@ -3896,6 +4148,30 @@ class GeminiActuationHandlerActorFRETest : public GeminiActuationHandlerTest {
         });
   }
 
+  // Dispatches a default create-task request and verifies that the Actor FRE
+  // presentation is pending without answering `future`.
+  void DispatchPendingFRERequest(
+      base::test::TestFuture<GeminiCreateTaskResponse*>& future) {
+    ExpectFREAndCaptureCompletion();
+    [handler_ dispatchCreateTaskRequest:CreateDefaultTaskRequest()
+                        completionBlock:GetCreateTaskCompletionBlock(future)];
+    ASSERT_NE(nil, captured_fre_completion_);
+    ASSERT_FALSE(future.IsReady());
+  }
+
+  // Expects `stopGeminiActorFirstRun` and invokes `captured_fre_completion_`
+  // with NO, matching `SceneCoordinator` tearing down the FRE mediator.
+  void ExpectStopFRE() {
+    void (^__strong* completion_ptr)(BOOL) = &captured_fre_completion_;
+    OCMExpect([mock_gemini_handler_ stopGeminiActorFirstRun])
+        .andDo(^(NSInvocation* invocation) {
+          void (^completion)(BOOL) = *completion_ptr;
+          *completion_ptr = nil;
+          if (completion) {
+            completion(NO);
+          }
+        });
+  }
   id mock_gemini_handler_ = nil;
   GeminiActuationHandler* handler_ = nil;
   void (^captured_fre_completion_)(BOOL) = nil;
@@ -4095,6 +4371,72 @@ TEST_F(GeminiActuationHandlerActorFRETest,
 
   profile_->GetPrefs()->SetBoolean(prefs::kIOSGeminiAutoBrowseSetting, false);
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+}
+
+// Tests that an SDK error with a nil conversation ID arriving while the Gemini
+// Actor FRE is pending stops the FRE and answers with NO without creating a
+// task.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       ErrorWhileFREPendingStopsActorFirstRun) {
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
+
+  ExpectStopFRE();
+  [handler_ didReceiveErrorForConversationID:nil];
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
+// Tests that an SDK error with a non-empty conversation ID arriving while the
+// Gemini Actor FRE is pending stops the FRE and answers with NO without
+// creating a task.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       ErrorWithConversationIDWhileFREPendingStopsActorFirstRun) {
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
+
+  ExpectStopFRE();
+  [handler_ didReceiveErrorForConversationID:kTestConversationID];
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
+// Tests that disconnecting while the Gemini Actor FRE is pending stops the FRE
+// and answers with NO without creating a task.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       DisconnectWhileFREPendingStopsActorFirstRun) {
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
+
+  ExpectStopFRE();
+  [handler_ disconnect];
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+}
+
+// Tests that starting a new chat while the Gemini Actor FRE is pending stops
+// the FRE and answers with NO without creating a task.
+TEST_F(GeminiActuationHandlerActorFRETest,
+       NewChatWhileFREPendingStopsActorFirstRun) {
+  base::test::TestFuture<GeminiCreateTaskResponse*> future;
+  ASSERT_NO_FATAL_FAILURE(DispatchPendingFRERequest(future));
+
+  ExpectStopFRE();
+  [handler_ didStartNewChat];
+
+  ASSERT_NE(nil, future.Get());
+  EXPECT_FALSE(future.Get().success);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
 }  // namespace

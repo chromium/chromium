@@ -129,6 +129,14 @@ typedef NS_ENUM(NSInteger, GeminiCancelType) {
                         sessionID:(NSString*)sessionID
                    conversationID:(NSString*)conversationID;
 
+// Called when the floaty encounters an error upon transitioning to the dormant
+// state. `grpcStatusCode` is `NSNotFound` when not applicable.
+- (void)didReceiveError:(NSError*)error
+              errorCode:(ios::provider::GeminiErrorCode)errorCode
+         grpcStatusCode:(NSInteger)grpcStatusCode
+              sessionID:(NSString*)sessionID
+         conversationID:(NSString*)conversationID;
+
 // Called when gemini response is cancelled.
 - (void)responseCancelledWithReason:(GeminiCancelType)reason
                           sessionID:(NSString*)sessionID

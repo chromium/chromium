@@ -29,6 +29,8 @@
 #import "ios/chrome/app/profile/profile_state_test_utils.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signout_action_sheet/undo_signout/coordinator/undo_signout_coordinator.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_entry_flow_coordinator.h"
+#import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_entry_flow_result.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -57,6 +59,7 @@
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
+#import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
@@ -68,6 +71,8 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/public/provider/chrome/browser/user_feedback/user_feedback_data.h"
@@ -250,6 +255,11 @@ class SceneCoordinatorTest : public PlatformTest {
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
         AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
+    builder.AddTestingFactory(
+        GeminiServiceFactory::GetInstance(),
+        base::BindOnce(&std::make_unique<FakeGeminiService>));
     builder.SetSharedURLLoaderFactory(
         test_loader_factory_.GetSafeWeakWrapper());
     profile_ = std::move(builder).Build();
@@ -1572,6 +1582,53 @@ TEST_F(SceneCoordinatorTest, DismissModalDialogsCancelsEntryFlow) {
   EXPECT_TRUE(completed);
   EXPECT_EQ(1, completion_count);
   EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result);
+}
+
+// Tests that `stopGeminiActorFirstRun` tears down an active Actor FRE
+// coordinator and invokes its pending completion with NO once.
+TEST_F(SceneCoordinatorTest,
+       StopGeminiActorFirstRunInvokesPendingCompletionWithNoOnce) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                                {});
+  if (!IsGeminiActorEnabled()) {
+    GTEST_SKIP() << "Gemini Actor is not supported on this form factor.";
+  }
+
+  id mock_help_handler = OCMProtocolMock(@protocol(HelpCommands));
+  [coordinator_.currentBrowser->GetCommandDispatcher()
+      startDispatchingToTarget:mock_help_handler
+                   forProtocol:@protocol(HelpCommands)];
+
+  __block int completion_count = 0;
+  __block bool last_granted = true;
+  [GeminiHandler() startGeminiActorFirstRunWithCompletion:^(BOOL granted) {
+    last_granted = granted;
+    ++completion_count;
+  }];
+  EXPECT_EQ(0, completion_count);
+
+  [GeminiHandler() stopGeminiActorFirstRun];
+  [GeminiHandler() stopGeminiActorFirstRun];
+
+  EXPECT_EQ(1, completion_count);
+  EXPECT_FALSE(last_granted);
+  [coordinator_.currentBrowser->GetCommandDispatcher()
+      stopDispatchingForProtocol:@protocol(HelpCommands)];
+}
+
+// Tests that `stopGeminiActorFirstRun` is a safe no-op when no Actor FRE is
+// presented.
+TEST_F(SceneCoordinatorTest, StopGeminiActorFirstRunIsNoOpWhenNotPresented) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                                {});
+  if (!IsGeminiActorEnabled()) {
+    GTEST_SKIP() << "Gemini Actor is not supported on this form factor.";
+  }
+
+  [GeminiHandler() stopGeminiActorFirstRun];
+  [GeminiHandler() stopGeminiActorFirstRun];
 }
 
 // Tests that stopping `SceneCoordinator` (e.g., on iPad window close or

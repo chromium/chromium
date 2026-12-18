@@ -29,6 +29,9 @@ enum class InputType;
 // Called when a chat message is sent to Gemini with `inputType`.
 - (void)didSendChatMessageWithInputType:(gemini::InputType)inputType;
 
+// TODO(crbug.com/598570874): Split the non-chat-message methods below into a
+// separate protocol or rename `GeminiChatMessageHandler`.
+
 // Called when the user starts a new chat. Implementers must drop any state
 // tied to the previous conversation, so that it cannot carry over into the new
 // one.
@@ -39,6 +42,10 @@ enum class InputType;
 // conversation loaded, or dormant error). Implementers must drop any pending
 // per-turn state without stopping active tasks.
 - (void)didInvalidatePendingTurn;
+
+// Called when the Gemini SDK terminates a turn with an error. `conversationID`
+// may be nil or empty (e.g. first-turn failures or client response timeouts).
+- (void)didReceiveErrorForConversationID:(NSString*)conversationID;
 
 @end
 

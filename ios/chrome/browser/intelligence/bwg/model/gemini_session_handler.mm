@@ -132,6 +132,41 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
   }
 }
 
+// Returns whether an SDK error represents a client/turn failure that should
+// stop active actuation rather than a Live/voice-only failure.
+bool ShouldNotifyActuationError(NSError* error,
+                                ios::provider::GeminiErrorCode error_code) {
+  switch (error_code) {
+    // Unmapped transport and timeout failures (e.g. WebChannel or
+    // `GTMSessionFetcher`) report `kNone` alongside a non-nil `NSError`.
+    case ios::provider::GeminiErrorCode::kNone:
+      return error != nil;
+    // Non-Live client, transport, server, and eligibility failures stop
+    // actuation.
+    case ios::provider::GeminiErrorCode::kTermsOfServiceNotAccepted:
+    case ios::provider::GeminiErrorCode::kServerTimeout:
+    case ios::provider::GeminiErrorCode::kUnspecified:
+    case ios::provider::GeminiErrorCode::kGenericServerError:
+    case ios::provider::GeminiErrorCode::kNotEligible:
+    case ios::provider::GeminiErrorCode::kQuotaExceeded:
+    case ios::provider::GeminiErrorCode::kNetworkError:
+    case ios::provider::GeminiErrorCode::kNoGeminiModeId:
+    case ios::provider::GeminiErrorCode::kGenericError:
+      return true;
+    // Live audio, camera, and voice-only failures are unrelated to browser
+    // actuation.
+    case ios::provider::GeminiErrorCode::kVolumeIsTooLow:
+    case ios::provider::GeminiErrorCode::kNoMicPermission:
+    case ios::provider::GeminiErrorCode::kNoSpeechDetected:
+    case ios::provider::GeminiErrorCode::kLivePausedDueToExternalAudio:
+    case ios::provider::GeminiErrorCode::kNoCameraPermission:
+    case ios::provider::GeminiErrorCode::kAudioSessionError:
+    case ios::provider::GeminiErrorCode::kEncoderError:
+    case ios::provider::GeminiErrorCode::kAudioRechunkerError:
+      return false;
+  }
+}
+
 }  // namespace
 
 @implementation GeminiSessionHandler {
@@ -276,6 +311,19 @@ IOSGeminiSessionCancellationReason HistogramEnumFromGeminiCancelType(
                                                 errorCode:errorCode
                                                 sessionID:sessionID
                                            conversationID:conversationID];
+}
+
+- (void)didReceiveError:(NSError*)error
+              errorCode:(ios::provider::GeminiErrorCode)errorCode
+         grpcStatusCode:(NSInteger)grpcStatusCode
+              sessionID:(NSString*)sessionID
+         conversationID:(NSString*)conversationID {
+  if (IsGeminiActorEnabled() && ShouldNotifyActuationError(error, errorCode)) {
+    // Forward without gating on an active task so `chatMessageHandler` can also
+    // dismiss a pending Actor FRE before any task exists; it is a no-op when
+    // neither an active task nor an Actor FRE is present.
+    [self.chatMessageHandler didReceiveErrorForConversationID:conversationID];
+  }
 }
 
 - (void)UIDidAppearWithClientID:(NSString*)clientID

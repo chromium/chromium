@@ -675,6 +675,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kShutdown];
     _actorService = nullptr;
   }
+  [self.geminiHandler stopGeminiActorFirstRun];
   self.geminiHandler = nil;
   _policyChecker.reset();
   _webStateList = nullptr;
@@ -716,6 +717,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // dedicated signal: `didFinishLoadingConversationWithID:error:` also reports
 // reloads of the conversation the tasks belong to.
 - (void)didStartNewChat {
+  [self.geminiHandler stopGeminiActorFirstRun];
   [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::
                                    kUserStartedNewChat];
   // TODO(crbug.com/579485200): This only rejects task creations from the
@@ -726,6 +728,28 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 
 - (void)didInvalidatePendingTurn {
   // No-op until pre-approved sensitive site latching is wired in a follow-up.
+}
+
+// Dismisses any pending Actor FRE and stops the active task for
+// `conversationID` (or all tasks created by this handler when `conversationID`
+// is missing, e.g. Turn-1 failures or response timeouts) so SDK errors do not
+// leave tasks orphaned in actuation mode.
+- (void)didReceiveErrorForConversationID:(NSString*)conversationID {
+  [self.geminiHandler stopGeminiActorFirstRun];
+  // `_actorService` is null after `-disconnect` or when constructed without
+  // one.
+  if (!_actorService) {
+    return;
+  }
+  if (conversationID.length > 0) {
+    actor::ActorTaskId taskID = [self taskIDForConversationID:conversationID];
+    if (!taskID.is_null()) {
+      [self stopTaskWithID:taskID
+                    reason:actor::ActorTaskStoppedReason::kModelError];
+    }
+    return;
+  }
+  [self stopAllTasksWithReason:actor::ActorTaskStoppedReason::kModelError];
 }
 
 #pragma mark - GeminiActuationDelegate

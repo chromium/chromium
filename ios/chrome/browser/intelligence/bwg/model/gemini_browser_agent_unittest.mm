@@ -297,10 +297,13 @@ class GeminiBrowserAgentTest : public PlatformTest {
     gemini_tab_helper_ = nullptr;
     optimization_guide_service_ = nullptr;
     mock_settings_handler_ = nil;
-    mock_gemini_handler_ = nil;
     mock_location_bar_badge_handler_ = nil;
     fake_snapshot_delegate_ = nullptr;
+    // Destroy `browser_` before clearing `mock_gemini_handler_` (reverse of
+    // registration) so the `__weak` target stays alive when `BrowserDestroyed`
+    // disconnects `GeminiActuationHandler`.
     browser_.reset();
+    mock_gemini_handler_ = nil;
     scene_state_ = nil;
     profile_manager_.PrepareForDestruction();
   }
@@ -2081,12 +2084,17 @@ class GeminiBrowserAgentActuationTest : public PlatformTest {
                                 true);
 
     ios::provider::ResetGemini();
+    mock_gemini_handler_ = OCMProtocolMock(@protocol(GeminiCommands));
     browser_ = CreateBrowserWithGeminiBrowserAgent();
   }
 
   void TearDown() override {
+    // Destroy browsers before clearing `mock_gemini_handler_` (reverse of
+    // registration) so the `__weak` target stays alive during
+    // `BrowserDestroyed`.
     other_browser_.reset();
     browser_.reset();
+    mock_gemini_handler_ = nil;
     profile_ = nullptr;
     ios::provider::ResetGemini();
     profile_manager_.PrepareForDestruction();
@@ -2097,6 +2105,9 @@ class GeminiBrowserAgentActuationTest : public PlatformTest {
   std::unique_ptr<TestBrowser> CreateBrowserWithGeminiBrowserAgent() {
     std::unique_ptr<TestBrowser> browser =
         std::make_unique<TestBrowser>(profile_);
+    [browser->GetCommandDispatcher()
+        startDispatchingToTarget:mock_gemini_handler_
+                     forProtocol:@protocol(GeminiCommands)];
     FullscreenBrowserAgent::CreateForBrowser(browser.get());
     UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser.get());
     FakeUrlLoadingBrowserAgent::InjectForBrowser(browser.get());
@@ -2120,6 +2131,7 @@ class GeminiBrowserAgentActuationTest : public PlatformTest {
   base::test::ScopedFeatureList feature_list_;
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_ = nullptr;
+  id mock_gemini_handler_ = nil;
   std::unique_ptr<TestBrowser> browser_;
   std::unique_ptr<TestBrowser> other_browser_;
 };

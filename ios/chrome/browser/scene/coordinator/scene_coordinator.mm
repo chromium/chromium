@@ -2794,6 +2794,11 @@ void DisplaySafariDataImportAfterClosingViews(
   [self stopGeminiActorFirstRunCoordinatorWithCompletion:startCoordinatorBlock];
 }
 
+- (void)stopGeminiActorFirstRun {
+  CHECK(IsGeminiActorEnabled());
+  [self stopGeminiActorFirstRunCoordinatorWithCompletion:nil];
+}
+
 - (void)showGeminiLiveMicrophoneAlertWithBaseViewController:
             (UIViewController*)baseViewController
                                                  completion:

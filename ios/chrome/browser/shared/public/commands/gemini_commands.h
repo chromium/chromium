@@ -58,6 +58,10 @@ class GURL;
 - (void)startGeminiActorFirstRunWithCompletion:
     (void (^)(BOOL granted))completion;
 
+// Stops the Gemini Actor First Run Experience flow if currently presented,
+// invoking any pending completion handler with NO.
+- (void)stopGeminiActorFirstRun;
+
 // Presents a Gemini Live microphone authorization alert or Settings prompt.
 - (void)showGeminiLiveMicrophoneAlertWithBaseViewController:
             (UIViewController*)baseViewController
