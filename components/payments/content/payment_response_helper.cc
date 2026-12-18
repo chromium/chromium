@@ -12,6 +12,7 @@
 #include "base/logging.h"
 #include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/optional_util.h"
 #include "components/autofill/core/browser/autofill_type.h"
 #include "components/autofill/core/browser/data_quality/addresses/address_normalizer.h"
 #include "components/autofill/core/browser/data_quality/autofill_data_util.h"
@@ -43,7 +44,8 @@ PaymentResponseHelper::PaymentResponseHelper(
       journey_logger_(journey_logger),
       selected_app_(selected_app),
       payment_request_delegate_(payment_request_delegate),
-      selected_contact_profile_(selected_contact_profile) {
+      selected_contact_profile_(
+          base::OptionalFromPtr(selected_contact_profile)) {
   DCHECK(selected_app_);
   DCHECK(delegate_);
 
@@ -65,8 +67,10 @@ PaymentResponseHelper::PaymentResponseHelper(
     }
   }
 
-  // Start to get the instrument details. Will call back into
-  // OnInstrumentDetailsReady.
+  // Start to get the instrument details. This may synchronously call back into
+  // `OnInstrumentDetailsReady()` or `OnInstrumentDetailsError()` and destroy
+  // the owner, so this call must remain last in the constructor and this helper
+  // must not hold raw pointers into owner-owned memory.
   selected_app_->InvokePaymentApp(weak_ptr_factory_.GetWeakPtr());
 }
 
@@ -232,7 +236,8 @@ void PaymentResponseHelper::GeneratePaymentResponseIfNeeded() {
   }
 
   // Contact Details section.
-  payment_response->payer = GeneratePayerDetail(selected_contact_profile_);
+  payment_response->payer =
+      GeneratePayerDetail(base::OptionalToPtr(selected_contact_profile_));
 
   payment_response =
       selected_app_->SetAppSpecificResponseFields(std::move(payment_response));

@@ -5,10 +5,10 @@
 #ifndef COMPONENTS_PAYMENTS_CONTENT_PAYMENT_RESPONSE_HELPER_H_
 #define COMPONENTS_PAYMENTS_CONTENT_PAYMENT_RESPONSE_HELPER_H_
 
+#include <optional>
 #include <string>
 
 #include "base/i18n/language_tag.h"
-#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "components/autofill/core/browser/country_type.h"
@@ -97,8 +97,9 @@ class PaymentResponseHelper final : public PaymentApp::Delegate {
   base::WeakPtr<PaymentApp> selected_app_;
   base::WeakPtr<PaymentRequestDelegate> payment_request_delegate_;
 
-  // Not owned, can be null (dependent on the spec).
-  raw_ptr<autofill::AutofillProfile> selected_contact_profile_;
+  // Copied at construction so it cannot dangle if the owner is destroyed
+  // synchronously during construction. Unset if no contact profile is selected.
+  std::optional<autofill::AutofillProfile> selected_contact_profile_;
 
   // A normalized copy of the shipping address, which will be included in the
   // PaymentResponse.

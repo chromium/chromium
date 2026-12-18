@@ -324,6 +324,36 @@ TEST_F(PaymentResponseHelperMandatoryUiTest,
 }
 
 TEST_F(PaymentResponseHelperMandatoryUiTest,
+       ContactProfileCopiedAtConstruction) {
+  was_payment_handler_window_interacted_with_ = false;
+
+  mojom::PaymentOptionsPtr options = mojom::PaymentOptions::New();
+  options->request_payer_name = true;
+  options->request_payer_phone = true;
+  options->request_payer_email = true;
+  RecreateSpecWithOptions(std::move(options));
+
+  auto contact_profile = std::make_unique<autofill::AutofillProfile>(
+      autofill::test::GetFullProfile());
+  PaymentResponseHelper helper(base::i18n::GetKnownLanguageTag("en-US"), spec(),
+                               test_app(), test_payment_request_delegate(),
+                               test_address(), contact_profile.get(),
+                               journey_logger(), GetWeakPtr());
+  EXPECT_TRUE(response().is_null());
+
+  // Free the source profile before response generation so ASan catches any
+  // regression back to holding a non-owning pointer into the caller's profile.
+  contact_profile.reset();
+
+  helper.OnUserInteractionCaptured();
+
+  ASSERT_FALSE(response().is_null());
+  EXPECT_EQ("John H. Doe", response()->payer->name);
+  EXPECT_EQ("+16502111111", response()->payer->phone);
+  EXPECT_EQ("johndoe@hades.com", response()->payer->email);
+}
+
+TEST_F(PaymentResponseHelperMandatoryUiTest,
        NonServiceWorkerAppDoesNotStashResponse) {
   was_payment_handler_window_interacted_with_ = false;
 

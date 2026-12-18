@@ -4,6 +4,7 @@
 
 #include "components/payments/content/payment_request_state.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -44,9 +45,12 @@ namespace {
 
 class TestAppFactory : public PaymentAppFactory {
  public:
-  explicit TestAppFactory(const std::string& method)
+  explicit TestAppFactory(const std::string& method,
+                          std::optional<mojom::PaymentEventResponseType>
+                              error_response_type = std::nullopt)
       : PaymentAppFactory(PaymentApp::Type::SERVICE_WORKER_APP),
-        method_(method) {}
+        method_(method),
+        error_response_type_(error_response_type) {}
 
   TestAppFactory(const TestAppFactory& other) = delete;
   TestAppFactory& operator=(const TestAppFactory& other) = delete;
@@ -54,13 +58,19 @@ class TestAppFactory : public PaymentAppFactory {
   void Create(base::WeakPtr<Delegate> delegate) override {
     auto requested_methods =
         delegate->GetSpec()->payment_method_identifiers_set();
-    if (requested_methods.find(method_) != requested_methods.end())
-      delegate->OnPaymentAppCreated(std::make_unique<TestPaymentApp>(method_));
+    if (requested_methods.find(method_) != requested_methods.end()) {
+      auto app =
+          error_response_type_.has_value()
+              ? std::make_unique<TestPaymentApp>(method_, *error_response_type_)
+              : std::make_unique<TestPaymentApp>(method_);
+      delegate->OnPaymentAppCreated(std::move(app));
+    }
     delegate->OnDoneCreatingPaymentApps();
   }
 
  private:
   const std::string method_;
+  const std::optional<mojom::PaymentEventResponseType> error_response_type_;
 };
 
 class PaymentRequestStateTest : public testing::Test,
@@ -134,10 +144,12 @@ class PaymentRequestStateTest : public testing::Test,
 
   void RecreateStateWithRequestedMethodAndOptions(
       const std::string& requested_method,
-      mojom::PaymentOptionsPtr options) {
+      mojom::PaymentOptionsPtr options,
+      std::optional<mojom::PaymentEventResponseType> app_error_response_type =
+          std::nullopt) {
     auto app_service = std::make_unique<PaymentAppService>(&context_);
-    app_service->AddFactoryForTesting(
-        std::make_unique<TestAppFactory>(installed_app_method_));
+    app_service->AddFactoryForTesting(std::make_unique<TestAppFactory>(
+        installed_app_method_, app_error_response_type));
     RecreateState(std::move(options), CreateDefaultDetails(),
                   GetMethodDataForUrlMethod(requested_method),
                   std::move(app_service));
@@ -652,7 +664,31 @@ class PaymentRequestStateSynchronousDestructionTest
     }
   }
 
+  // PaymentRequestState::Delegate:
+  void OnPaymentResponseAvailable(mojom::PaymentResponsePtr response) override {
+    PaymentRequestStateTest::OnPaymentResponseAvailable(std::move(response));
+    // Simulates synchronous teardown on the ready path (for example,
+    // `ShowProcessingSpinner()` triggering Aura occlusion teardown).
+    state_.reset();
+  }
+  void OnPaymentResponseError(mojom::PaymentEventResponseType error,
+                              const std::string& error_message) override {
+    response_error_ = error;
+    state_.reset();
+  }
+
+  // Requests all payer info, so that a contact profile is selected and passed
+  // to PaymentResponseHelper.
+  static mojom::PaymentOptionsPtr CreatePayerInfoOptions() {
+    mojom::PaymentOptionsPtr options = mojom::PaymentOptions::New();
+    options->request_payer_name = true;
+    options->request_payer_email = true;
+    options->request_payer_phone = true;
+    return options;
+  }
+
   base::OnceClosure on_initialized_;
+  std::optional<mojom::PaymentEventResponseType> response_error_;
 };
 
 TEST_F(PaymentRequestStateSynchronousDestructionTest,
@@ -682,6 +718,44 @@ TEST_F(PaymentRequestStateSynchronousDestructionTest,
   // observers, which then synchronously deleted the state. This should not
   // cause a UAF.
   EXPECT_FALSE(state_);
+}
+
+TEST_F(PaymentRequestStateSynchronousDestructionTest,
+       GeneratePaymentResponseError) {
+  RecreateStateWithRequestedMethodAndOptions(
+      installed_app_method(), CreatePayerInfoOptions(),
+      mojom::PaymentEventResponseType::PAYMENT_EVENT_REJECT);
+  ASSERT_TRUE(state()->is_ready_to_pay());
+  ASSERT_TRUE(state()->selected_contact_profile());
+
+  state()->GeneratePaymentResponse();
+
+  EXPECT_FALSE(state_);
+  EXPECT_TRUE(response().is_null());
+  EXPECT_EQ(mojom::PaymentEventResponseType::PAYMENT_EVENT_REJECT,
+            response_error_);
+}
+
+TEST_F(PaymentRequestStateSynchronousDestructionTest,
+       GeneratePaymentResponseReady) {
+  RecreateStateWithOptions(CreatePayerInfoOptions());
+  // Mark the payment handler window as interacted with so the response is
+  // delivered synchronously rather than stashed waiting for a user gesture.
+  state()->set_user_interaction_in_web_payment_app(true);
+  ASSERT_TRUE(state()->is_ready_to_pay());
+  ASSERT_TRUE(state()->selected_contact_profile());
+
+  // Destroys `state_` synchronously inside `GeneratePaymentResponse()`; ASan
+  // and the dangling-pointer detector verify the local helper and state
+  // unwind cleanly.
+  state()->GeneratePaymentResponse();
+
+  EXPECT_FALSE(state_);
+  EXPECT_FALSE(response_error_.has_value());
+  ASSERT_FALSE(response().is_null());
+  EXPECT_EQ("John H. Doe", response()->payer->name);
+  EXPECT_EQ("+16502111111", response()->payer->phone);
+  EXPECT_EQ("johndoe@hades.com", response()->payer->email);
 }
 
 }  // namespace

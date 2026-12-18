@@ -384,11 +384,18 @@ void PaymentRequestState::GeneratePaymentResponse() {
   if (!spec_)
     return;
 
-  // Once the response is ready, will call back into OnPaymentResponseReady.
-  response_helper_ = std::make_unique<PaymentResponseHelper>(
+  // Constructing PaymentResponseHelper synchronously invokes the selected
+  // payment app, which can synchronously fail or complete, notify the
+  // delegate, and delete `this`.
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  auto response_helper = std::make_unique<PaymentResponseHelper>(
       app_locale_, spec_, selected_app_, payment_request_delegate_,
       selected_shipping_profile_, selected_contact_profile_, journey_logger_,
-      weak_ptr_factory_.GetWeakPtr());
+      weak_this);
+  if (!weak_this) {
+    return;
+  }
+  response_helper_ = std::move(response_helper);
 }
 
 void PaymentRequestState::OnPaymentAppWindowClosed() {
