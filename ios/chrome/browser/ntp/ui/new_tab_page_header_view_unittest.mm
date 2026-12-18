@@ -11,6 +11,7 @@
 #import "ios/chrome/browser/ntp/search_engine_logo/ui/search_engine_logo_state.h"
 #import "ios/chrome/browser/ntp/ui/fake_location_bar_view.h"
 #import "ios/chrome/browser/ntp/ui/new_tab_page_header_commands.h"
+#import "ios/chrome/browser/ntp/ui/new_tab_page_shortcuts_handler.h"
 #import "ios/chrome/browser/ntp/ui/ntp_tools_menu_button.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
@@ -21,8 +22,10 @@
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 // Exposes the header's fakebox buttons, and its toolbar setup, which
 // `NewTabPageViewController` and `setupSubviews` otherwise do along with the
@@ -177,6 +180,188 @@ TEST_F(NewTabPageHeaderViewTest, FakeboxPlusButtonSizingUICleanup) {
                   header_view.plusButton.frame.origin.x);
   EXPECT_FLOAT_EQ(kExpectedFakeboxVerticalMargin,
                   header_view.plusButton.frame.origin.y);
+}
+
+// Creates a minimal non-empty `UIMenu` for fakebox plus button tests.
+UIMenu* MakeTestPlusButtonMenu() {
+  UIAction* action = [UIAction actionWithTitle:@"Action"
+                                         image:nil
+                                    identifier:nil
+                                       handler:^(UIAction*){
+                                       }];
+  return [UIMenu menuWithChildren:@[ action ]];
+}
+
+// Tests that a menu configured via `setPlusButtonMenu:` while AIM and fusebox
+// are ineligible (when `plusButton` is not created and the logo is shown
+// instead) is retained and applied once eligibility enables `plusButton`.
+TEST_F(NewTabPageHeaderViewTest,
+       PlusButtonMenuAppliedWhenEligibilityEnabledLater) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+
+  NewTabPageHeaderView* header_view = CreateHeaderView();
+  ASSERT_EQ(nil, header_view.plusButton);
+  UIMenu* menu = MakeTestPlusButtonMenu();
+  [header_view setPlusButtonMenu:menu];
+
+  [header_view setAIMAllowed:YES];
+  [header_view setFuseboxEligible:YES];
+
+  UIButton* plus_button = header_view.plusButton;
+  ASSERT_NE(nil, plus_button);
+  EXPECT_NSEQ(menu, plus_button.menu);
+  EXPECT_TRUE(plus_button.showsMenuAsPrimaryAction);
+  EXPECT_EQ(UIContextMenuConfigurationElementOrderFixed,
+            plus_button.preferredMenuElementOrder);
+}
+
+// Tests that the plus button's contextual menu is preserved when
+// `refreshFakeboxContent` recreates `plusButton`.
+TEST_F(NewTabPageHeaderViewTest, PlusButtonMenuPreservedAcrossFakeboxRefresh) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+
+  NewTabPageHeaderView* header_view = CreateHeaderView();
+  [header_view setAIMAllowed:YES];
+  [header_view setFuseboxEligible:YES];
+  UIButton* original_button = header_view.plusButton;
+  ASSERT_NE(nil, original_button);
+  UIMenu* menu = MakeTestPlusButtonMenu();
+  [header_view setPlusButtonMenu:menu];
+
+  header_view.isGoogleDefaultSearchEngine = NO;
+  header_view.isGoogleDefaultSearchEngine = YES;
+
+  UIButton* refreshed_button = header_view.plusButton;
+  ASSERT_NE(nil, refreshed_button);
+  ASSERT_NE(original_button, refreshed_button);
+  EXPECT_NSEQ(menu, refreshed_button.menu);
+  EXPECT_TRUE(refreshed_button.showsMenuAsPrimaryAction);
+  EXPECT_EQ(UIContextMenuConfigurationElementOrderFixed,
+            refreshed_button.preferredMenuElementOrder);
+}
+
+// Tests that setting a contextual menu suppresses `UIControlEventTouchUpInside`
+// forwarding to `NTPShortcutsHandler` so taps do not fall back to the
+// composebox.
+TEST_F(NewTabPageHeaderViewTest,
+       ContextualMenuSuppressesTouchUpInsideFallback) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+
+  NewTabPageHeaderView* header_view = CreateHeaderView();
+  id<NewTabPageShortcutsHandler> shortcuts_handler =
+      OCMStrictProtocolMock(@protocol(NewTabPageShortcutsHandler));
+  header_view.NTPShortcutsHandler = shortcuts_handler;
+  [header_view setAIMAllowed:YES];
+  [header_view setFuseboxEligible:YES];
+  UIButton* plus_button = header_view.plusButton;
+  ASSERT_NE(nil, plus_button);
+  [header_view setPlusButtonMenu:MakeTestPlusButtonMenu()];
+
+  [plus_button sendActionsForControlEvents:UIControlEventTouchUpInside];
+
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(shortcuts_handler));
+}
+
+// Tests that clearing the contextual menu restores
+// `UIControlEventTouchUpInside` forwarding to `NTPShortcutsHandler`.
+TEST_F(NewTabPageHeaderViewTest,
+       ClearingPlusButtonMenuRestoresTouchUpInsideFallback) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+
+  NewTabPageHeaderView* header_view = CreateHeaderView();
+  id<NewTabPageShortcutsHandler> shortcuts_handler =
+      OCMStrictProtocolMock(@protocol(NewTabPageShortcutsHandler));
+  header_view.NTPShortcutsHandler = shortcuts_handler;
+  [header_view setAIMAllowed:YES];
+  [header_view setFuseboxEligible:YES];
+  UIButton* plus_button = header_view.plusButton;
+  ASSERT_NE(nil, plus_button);
+  [header_view setPlusButtonMenu:MakeTestPlusButtonMenu()];
+  ASSERT_TRUE(plus_button.showsMenuAsPrimaryAction);
+  OCMExpect([shortcuts_handler openMultimodalActionsMenu]);
+
+  [header_view setPlusButtonMenu:nil];
+  [plus_button sendActionsForControlEvents:UIControlEventTouchUpInside];
+
+  EXPECT_EQ(nil, plus_button.menu);
+  EXPECT_FALSE(plus_button.showsMenuAsPrimaryAction);
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(shortcuts_handler));
+}
+
+// Tests that configuring an empty `UIMenu` (zero children) does not enable
+// `showsMenuAsPrimaryAction` and preserves the `UIControlEventTouchUpInside`
+// fallback to `NTPShortcutsHandler`.
+TEST_F(NewTabPageHeaderViewTest,
+       EmptyPlusButtonMenuPreservesTouchUpInsideFallback) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+
+  NewTabPageHeaderView* header_view = CreateHeaderView();
+  id<NewTabPageShortcutsHandler> shortcuts_handler =
+      OCMStrictProtocolMock(@protocol(NewTabPageShortcutsHandler));
+  header_view.NTPShortcutsHandler = shortcuts_handler;
+  [header_view setAIMAllowed:YES];
+  [header_view setFuseboxEligible:YES];
+  UIButton* plus_button = header_view.plusButton;
+  ASSERT_NE(nil, plus_button);
+  OCMExpect([shortcuts_handler openMultimodalActionsMenu]);
+
+  [header_view setPlusButtonMenu:[UIMenu menuWithTitle:@"" children:@[]]];
+  [plus_button sendActionsForControlEvents:UIControlEventTouchUpInside];
+
+  EXPECT_EQ(nil, plus_button.menu);
+  EXPECT_FALSE(plus_button.showsMenuAsPrimaryAction);
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(shortcuts_handler));
+}
+
+// Tests that triggering `UIControlEventMenuActionTriggered` on `plusButton`
+// forwards to `NTPShortcutsHandler` even when the handler is assigned after
+// `plusButton` creation.
+TEST_F(NewTabPageHeaderViewTest,
+       PlusButtonMenuActionTriggeredNotifiesShortcutsHandler) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+
+  NewTabPageHeaderView* header_view = CreateHeaderView();
+  [header_view setAIMAllowed:YES];
+  [header_view setFuseboxEligible:YES];
+  UIButton* plus_button = header_view.plusButton;
+  ASSERT_NE(nil, plus_button);
+  [header_view setPlusButtonMenu:MakeTestPlusButtonMenu()];
+  id<NewTabPageShortcutsHandler> shortcuts_handler =
+      OCMStrictProtocolMock(@protocol(NewTabPageShortcutsHandler));
+  header_view.NTPShortcutsHandler = shortcuts_handler;
+  OCMExpect([shortcuts_handler didOpenContextualMultimodalActionsMenu]);
+
+  [plus_button sendActionsForControlEvents:UIControlEventMenuActionTriggered];
+
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(shortcuts_handler));
+}
+
+// Tests that tapping `plusButton` when no contextual menu has been configured
+// forwards `UIControlEventTouchUpInside` to `NTPShortcutsHandler`.
+TEST_F(NewTabPageHeaderViewTest,
+       PlusButtonWithoutMenuForwardsTouchUpInsideToShortcutsHandler) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPlusButtonInFakebox);
+
+  NewTabPageHeaderView* header_view = CreateHeaderView();
+  id<NewTabPageShortcutsHandler> shortcuts_handler =
+      OCMStrictProtocolMock(@protocol(NewTabPageShortcutsHandler));
+  header_view.NTPShortcutsHandler = shortcuts_handler;
+  [header_view setAIMAllowed:YES];
+  [header_view setFuseboxEligible:YES];
+  UIButton* plus_button = header_view.plusButton;
+  ASSERT_NE(nil, plus_button);
+  OCMExpect([shortcuts_handler openMultimodalActionsMenu]);
+
+  [plus_button sendActionsForControlEvents:UIControlEventTouchUpInside];
+
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(shortcuts_handler));
 }
 
 // Tests the header's Tools menu button through size class changes, with only

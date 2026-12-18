@@ -300,6 +300,10 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
   // YES if the tools menu button has a blue dot.
   BOOL _hasToolsMenuBlueDot;
+
+  // Contextual menu displayed by `_plusButton`, retained so it can be reapplied
+  // if `_plusButton` is created or recreated after `-setPlusButtonMenu:`.
+  UIMenu* _plusButtonMenu;
 }
 
 #pragma mark - Public
@@ -494,6 +498,10 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
 - (void)openMultimodalActionsMenu {
   [self.NTPShortcutsHandler openMultimodalActionsMenu];
+}
+
+- (void)didOpenContextualMultimodalActionsMenu {
+  [self.NTPShortcutsHandler didOpenContextualMultimodalActionsMenu];
 }
 
 - (void)setupFakeTapView {
@@ -1274,11 +1282,33 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   [self.plusButton setImage:SymbolWithPointSize(SymbolPlus, symbolPointSize)
                    forState:UIControlStateNormal];
   [self.plusButton addTarget:self
-                      action:@selector(openMultimodalActionsMenu)
-            forControlEvents:UIControlEventTouchUpInside];
-  [self.plusButton addTarget:self.NTPShortcutsHandler
                       action:@selector(didOpenContextualMultimodalActionsMenu)
             forControlEvents:UIControlEventMenuActionTriggered];
+  [self applyPlusButtonMenu];
+}
+
+// Applies `_plusButtonMenu` to `self.plusButton` when non-empty and toggles
+// its `UIControlEventTouchUpInside` fallback target accordingly.
+- (void)applyPlusButtonMenu {
+  UIButton* plusButton = self.plusButton;
+  if (!plusButton) {
+    return;
+  }
+  UIMenu* activeMenu =
+      _plusButtonMenu.children.count > 0 ? _plusButtonMenu : nil;
+  plusButton.menu = activeMenu;
+  plusButton.showsMenuAsPrimaryAction = (activeMenu != nil);
+  if (activeMenu) {
+    plusButton.preferredMenuElementOrder =
+        UIContextMenuConfigurationElementOrderFixed;
+    [plusButton removeTarget:self
+                      action:@selector(openMultimodalActionsMenu)
+            forControlEvents:UIControlEventTouchUpInside];
+  } else {
+    [plusButton addTarget:self
+                   action:@selector(openMultimodalActionsMenu)
+         forControlEvents:UIControlEventTouchUpInside];
+  }
 }
 
 // Sets the background based on the current NTP background, current color
@@ -1991,10 +2021,11 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 }
 
 - (void)setPlusButtonMenu:(UIMenu*)menu {
-  _plusButton.menu = menu;
-  _plusButton.showsMenuAsPrimaryAction = YES;
-  _plusButton.preferredMenuElementOrder =
-      UIContextMenuConfigurationElementOrderFixed;
+  if (_plusButtonMenu == menu) {
+    return;
+  }
+  _plusButtonMenu = menu;
+  [self applyPlusButtonMenu];
 }
 
 @end
