@@ -988,6 +988,41 @@ public class UrlBarMediatorUnitTest {
     }
 
     @Test
+    public void testUseNaturalTextDirection_drivenByDisplayState() {
+        assertFalse(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+
+        var session = new FuseboxSessionState();
+        var input = session.getAutocompleteInput();
+        doReturn(UrlBarData.EMPTY).when(mDelegate).getUrlBarDataForCurrentInput();
+        assertEquals(DisplayState.WEBSITE, input.getDisplayState());
+
+        mMediator.beginInput(session);
+        assertFalse(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+
+        input.setDisplayState(DisplayState.DRAFTING);
+        assertTrue(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+
+        input.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+        assertTrue(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+
+        input.setDisplayState(DisplayState.SUGGESTIONS);
+        assertTrue(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+
+        input.setDisplayState(DisplayState.WEBSITE);
+        assertFalse(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+
+        input.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+        assertTrue(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+
+        mMediator.endInput();
+        assertFalse(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+
+        input.setDisplayState(DisplayState.WEBSITE);
+        input.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+        assertFalse(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
+    }
+
+    @Test
     public void testUseNaturalTextIme_drivenByRequestTypeWhenFlagEnabled() {
         OmniboxFeatures.setUrlBarAimNaturalTextImeForTesting(true);
         assertFalse(mModel.get(UrlBarProperties.USE_NATURAL_TEXT_IME));

@@ -1843,6 +1843,22 @@ public class UrlBarUnitTest {
     }
 
     @Test
+    public void fixupTextDirection_unfocusedWithText_useNaturalTextDirection() {
+        mUrlBar.onFocusChanged(
+                /* focused= */ true, /* direction= */ 0, /* previouslyFocusedRect= */ null);
+        mUrlBar.setUseNaturalTextDirection(true);
+        mUrlBar.setText("test");
+        mUrlBar.onFocusChanged(
+                /* focused= */ false, /* direction= */ 0, /* previouslyFocusedRect= */ null);
+        assertEquals(View.TEXT_DIRECTION_FIRST_STRONG, mUrlBar.getTextDirection());
+        assertEquals(View.TEXT_ALIGNMENT_TEXT_START, mUrlBar.getTextAlignment());
+
+        mUrlBar.setUseNaturalTextDirection(false);
+        assertEquals(View.TEXT_DIRECTION_LTR, mUrlBar.getTextDirection());
+        assertEquals(View.TEXT_ALIGNMENT_TEXT_START, mUrlBar.getTextAlignment());
+    }
+
+    @Test
     public void fixupTextDirection_focusedWithText() {
         mUrlBar.onFocusChanged(
                 /* focused= */ true, /* direction= */ 0, /* previouslyFocusedRect= */ null);
@@ -1854,6 +1870,17 @@ public class UrlBarUnitTest {
     @Test
     public void fixupTextDirection_unfocusedWithoutText() {
         mUrlBar.setText("test");
+        mUrlBar.onFocusChanged(
+                /* focused= */ false, /* direction= */ 0, /* previouslyFocusedRect= */ null);
+        mUrlBar.setText("");
+        assertEquals(View.TEXT_DIRECTION_FIRST_STRONG, mUrlBar.getTextDirection());
+        assertEquals(View.TEXT_ALIGNMENT_VIEW_START, mUrlBar.getTextAlignment());
+    }
+
+    @Test
+    public void fixupTextDirection_unfocusedWithoutText_useNaturalTextDirection() {
+        mUrlBar.setText("test");
+        mUrlBar.setUseNaturalTextDirection(true);
         mUrlBar.onFocusChanged(
                 /* focused= */ false, /* direction= */ 0, /* previouslyFocusedRect= */ null);
         mUrlBar.setText("");

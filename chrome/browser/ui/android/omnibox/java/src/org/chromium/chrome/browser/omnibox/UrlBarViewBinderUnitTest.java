@@ -198,6 +198,15 @@ public class UrlBarViewBinderUnitTest {
     }
 
     @Test
+    public void testSetUseNaturalTextDirection() {
+        mModel.set(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION, true);
+        assertTrue(mUrlBar.getUseNaturalTextDirectionForTesting());
+
+        mModel.set(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION, false);
+        assertFalse(mUrlBar.getUseNaturalTextDirectionForTesting());
+    }
+
+    @Test
     public void testSetUseNaturalTextIme() {
         mModel.set(UrlBarProperties.USE_NATURAL_TEXT_IME, true);
         assertTrue(mUrlBar.getUseNaturalTextImeForTesting());

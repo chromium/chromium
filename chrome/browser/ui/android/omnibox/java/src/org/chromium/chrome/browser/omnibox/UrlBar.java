@@ -163,6 +163,7 @@ public class UrlBar extends AutocompleteEditText {
     private boolean mAllowFocus = true;
     private boolean mAllowMultilineInput;
     private boolean mCurrentInputCanBeWrapped;
+    private boolean mUseNaturalTextDirection;
     private boolean mUseNaturalTextIme;
 
     /** Tracks whether a long-press was performed during the current touch gesture. */
@@ -767,21 +768,35 @@ public class UrlBar extends AutocompleteEditText {
     }
 
     /**
-     * Sets the {@link UrlBar}'s text direction based on focus and contents.
+     * Controls whether unfocused non-empty text should follow natural text direction instead of
+     * forcing LTR for committed URLs.
+     */
+    void setUseNaturalTextDirection(boolean useNaturalTextDirection) {
+        if (mUseNaturalTextDirection == useNaturalTextDirection) return;
+        mUseNaturalTextDirection = useNaturalTextDirection;
+        fixupTextDirection();
+    }
+
+    boolean getUseNaturalTextDirectionForTesting() {
+        return mUseNaturalTextDirection;
+    }
+
+    /**
+     * Sets the {@link UrlBar}'s text direction based on focus, input state, and contents.
      *
-     * <p>Should be called whenever focus or text contents change.
+     * <p>Should be called whenever focus, natural text direction mode, or text contents change.
      */
     private void fixupTextDirection() {
-        // 4 states to cover, depending on focus state and text presence:
-        // - focus with text      -> follow the natural text direction
-        // - no focus with text   -> always LTR (this is 100% the URL)
-        // - focus with no text   -> follow the locale (Focused state hint text)
-        // - no focus and no text -> follow the locale (NTP hint text)
+        // 4 states to cover, depending on input state and text presence:
+        // - focused or natural text direction with text -> follow the natural text direction
+        // - unfocused committed URL with text           -> always LTR
+        // - focus with no text                          -> follow the locale (Focused state hint)
+        // - no focus and no text                        -> follow the locale (NTP hint text)
         if (length() == 0) {
             // Always language specific text direction to show hint text.
             setTextDirection(TEXT_DIRECTION_INHERIT);
             setTextAlignment(TEXT_ALIGNMENT_VIEW_START);
-        } else if (mFocused) {
+        } else if (mFocused || mUseNaturalTextDirection) {
             // Always input-specific text direction
             setTextDirection(TEXT_DIRECTION_INHERIT);
             setTextAlignment(TEXT_ALIGNMENT_TEXT_START);

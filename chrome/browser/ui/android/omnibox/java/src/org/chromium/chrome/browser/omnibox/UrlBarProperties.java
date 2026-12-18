@@ -201,6 +201,13 @@ class UrlBarProperties {
     public static final WritableObjectPropertyKey<Callback<Integer>> URL_DIRECTION_LISTENER =
             new WritableObjectPropertyKey<>();
 
+    /**
+     * Whether the URL bar should use natural text direction (instead of forcing LTR for URLs) when
+     * unfocused with non-empty text, e.g. for retained draft queries in {@code DRAFTING_NO_FOCUS}.
+     */
+    public static final WritableBooleanPropertyKey USE_NATURAL_TEXT_DIRECTION =
+            new WritableBooleanPropertyKey();
+
     /** Whether the URL bar should configure the IME for natural text composition. */
     public static final WritableBooleanPropertyKey USE_NATURAL_TEXT_IME =
             new WritableBooleanPropertyKey();
@@ -239,6 +246,7 @@ class UrlBarProperties {
                 TEXT_STATE,
                 TEXT_WRAPPED_CALLBACK,
                 URL_DIRECTION_LISTENER,
+                USE_NATURAL_TEXT_DIRECTION,
                 USE_NATURAL_TEXT_IME,
                 USE_SMALL_TEXT
                 // go/keep-sorted end

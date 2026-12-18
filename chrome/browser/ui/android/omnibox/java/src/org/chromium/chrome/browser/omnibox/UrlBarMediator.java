@@ -87,6 +87,7 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
 
         mModel.set(UrlBarProperties.TEXT_CONTEXT_MENU_DELEGATE, this);
         mModel.set(UrlBarProperties.ALLOW_MULTILINE_INPUT, false);
+        mModel.set(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION, false);
         mModel.set(UrlBarProperties.USE_NATURAL_TEXT_IME, false);
         mModel.set(UrlBarProperties.HAS_URL_SUGGESTIONS, false);
         mModel.set(UrlBarProperties.TEXT_CHANGE_LISTENER, this::onTextChanged);
@@ -127,6 +128,7 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
         if (!isInInputSession()) return;
         detachCurrentInputObservers();
         mModel.set(UrlBarProperties.ALLOW_MULTILINE_INPUT, false);
+        mModel.set(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION, false);
         var pageUrl = mCurrentInput.getPageUrl();
         mCurrentInput = null;
         // NTPs display a search hint rather than their internal chrome-native://newtab/ URL, so
@@ -145,6 +147,11 @@ class UrlBarMediator implements UrlBarTextContextMenuDelegate {
     private void onDisplayStateChanged(@DisplayState int displayState) {
         boolean allowMultiline = displayState == DisplayState.SUGGESTIONS;
         mModel.set(UrlBarProperties.ALLOW_MULTILINE_INPUT, allowMultiline);
+        boolean useNaturalTextDirection =
+                displayState == DisplayState.DRAFTING
+                        || displayState == DisplayState.DRAFTING_NO_FOCUS
+                        || displayState == DisplayState.SUGGESTIONS;
+        mModel.set(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION, useNaturalTextDirection);
     }
 
     private void onRequestTypeChanged(@AutocompleteRequestType int requestType) {

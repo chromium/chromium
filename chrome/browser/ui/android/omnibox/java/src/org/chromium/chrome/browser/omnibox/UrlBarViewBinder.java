@@ -122,6 +122,8 @@ class UrlBarViewBinder {
                     model.get(UrlBarProperties.TEXT_WRAPPED_CALLBACK));
         } else if (propertyKey == UrlBarProperties.URL_DIRECTION_LISTENER) {
             view.setUrlDirectionListener(model.get(UrlBarProperties.URL_DIRECTION_LISTENER));
+        } else if (propertyKey == UrlBarProperties.USE_NATURAL_TEXT_DIRECTION) {
+            view.setUseNaturalTextDirection(model.get(UrlBarProperties.USE_NATURAL_TEXT_DIRECTION));
         } else if (propertyKey == UrlBarProperties.USE_NATURAL_TEXT_IME) {
             view.setUseNaturalTextIme(model.get(UrlBarProperties.USE_NATURAL_TEXT_IME));
         } else if (propertyKey == UrlBarProperties.USE_SMALL_TEXT) {
