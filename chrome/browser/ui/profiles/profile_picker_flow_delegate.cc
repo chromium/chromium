@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
 
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -13,8 +14,10 @@
 #include "base/not_fatal_until.h"
 #include "base/notreached.h"
 #include "base/types/pass_key.h"
+#include "chrome/browser/ui/profiles/profile_picker.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "third_party/skia/include/core/SkColor.h"
 
 namespace {
 
@@ -23,7 +26,7 @@ class ProfilePickerFlowDelegateHolder
  public:
   ~ProfilePickerFlowDelegateHolder() override = default;
 
-  ProfilePickerFlowDelegate* delegate() { return &*delegate_; }
+  ProfilePickerFlowDelegate& delegate() { return *delegate_; }
 
  private:
   friend class content::WebContentsUserData<ProfilePickerFlowDelegateHolder>;
@@ -47,7 +50,7 @@ ProfilePickerFlowDelegate* GetDelegateFromWebContents(
     return nullptr;
   }
   auto* holder = ProfilePickerFlowDelegateHolder::FromWebContents(web_contents);
-  return holder ? holder->delegate() : nullptr;
+  return holder ? &holder->delegate() : nullptr;
 }
 
 }  // namespace
