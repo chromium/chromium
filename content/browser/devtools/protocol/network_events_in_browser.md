@@ -426,14 +426,17 @@ One more case is not verified:
     `Fetch.continueRequest` with a changed URL must keep the metadata of the
     loaded response. The sequence number does not fix that case, because the
     URL check stays.
-3.  **Request ID check:** Reject a Renderer Report whose request ID the
-    renderer cannot own. The valid IDs are `<own process id>.<counter>`, the
-    ID of a navigation of its frame, and the ID of its worker main script.
+3.  **Request ID check (not needed):** `DevToolsResponseRecordRegistry`
+    partitions Network Records by browser-controlled `ChildProcessId`, and
+    `worker_main_script_records_` requires `request_id` to match
+    `devtools_token_`. A compromised renderer cannot read another process's
+    Network Records, and renderer-supplied request IDs are outside the threat
+    model. Checking `<os_pid>.<counter>` verifies only string format while
+    risking silent drops of valid events.
 4.  **Measurements:** The memory of the stores, and the UI thread cost of
     building each event in the browser, mainly `dataReceived`. A store must
-    not stay after its use. One known case has no fix in this change: the
-    store of a renderer process that crashed stays until the target reloads
-    or the client detaches.
+    not stay after its use (crashed renderer stores are cleared on
+    `RenderProcessExited` and erased on `RenderProcessHostDestroyed`).
 5.  **Enforcement rollout:** `DevToolsSession` kills the renderer with
     `RFH_INCONSISTENT_DEVTOOLS_MESSAGE` on any raw lifecycle, `*ExtraInfo`,
     or `EarlyHints` notification when `kDevToolsNetworkEventsInBrowser` is

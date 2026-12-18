@@ -34,6 +34,7 @@
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/process/process_handle.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -81,6 +82,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/render_process_host_observer.h"
 #include "content/public/browser/service_worker_context.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/storage_partition.h"
@@ -1271,7 +1273,8 @@ namespace {
 // renderer process that has an enabled NetworkHandler, and counts these
 // handlers for each process.
 class DevToolsResponseRecordRegistry
-    : public network::mojom::DevToolsResponseRecordSink {
+    : public network::mojom::DevToolsResponseRecordSink,
+      public RenderProcessHostObserver {
  public:
   static DevToolsResponseRecordRegistry& GetInstance() {
     static base::NoDestructor<DevToolsResponseRecordRegistry> instance;
@@ -1291,6 +1294,10 @@ class DevToolsResponseRecordRegistry
     EnsureConnected();
     if (++enabled_handler_counts_[process_id] == 1) {
       stores_.try_emplace(process_id);
+      if (RenderProcessHost* rph = RenderProcessHost::FromID(process_id);
+          rph && !observed_processes_.IsObservingSource(rph)) {
+        observed_processes_.AddObservation(rph);
+      }
       SendEnabled(process_id, true);
     }
   }
@@ -1304,6 +1311,10 @@ class DevToolsResponseRecordRegistry
     if (--it->second == 0) {
       enabled_handler_counts_.erase(it);
       stores_.erase(process_id);
+      if (RenderProcessHost* rph = RenderProcessHost::FromID(process_id);
+          rph && observed_processes_.IsObservingSource(rph)) {
+        observed_processes_.RemoveObservation(rph);
+      }
       if (sink_receiver_.is_bound()) {
         SendEnabled(process_id, false);
       }
@@ -1312,6 +1323,24 @@ class DevToolsResponseRecordRegistry
         network_service_gone_subscription_ = {};
       }
     }
+  }
+
+  // RenderProcessHostObserver:
+  void RenderProcessExited(RenderProcessHost* host,
+                           const ChildProcessTerminationInfo& info) override {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    // Free cached records immediately when a renderer crashes instead of
+    // keeping them until the target reloads or detaches. Keep the map entry
+    // empty in case Chromium reuses the RenderProcessHost on reload.
+    if (auto it = stores_.find(host->GetID()); it != stores_.end()) {
+      it->second.Clear();
+    }
+  }
+
+  void RenderProcessHostDestroyed(RenderProcessHost* host) override {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    stores_.erase(host->GetID());
+    observed_processes_.RemoveObservation(host);
   }
 
   DevToolsResponseStore* GetStore(ChildProcessId process_id) {
@@ -1455,6 +1484,9 @@ class DevToolsResponseRecordRegistry
   DevToolsResponseStore worker_main_script_records_;
   mojo::Receiver<network::mojom::DevToolsResponseRecordSink> sink_receiver_{
       this};
+  base::ScopedMultiSourceObservation<RenderProcessHost,
+                                     RenderProcessHostObserver>
+      observed_processes_{this};
   base::CallbackListSubscription network_service_gone_subscription_;
 };
 

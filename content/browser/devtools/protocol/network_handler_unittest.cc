@@ -2033,5 +2033,78 @@ TEST_F(NetworkHandlerRendererReportTest, ResponseRecordLookupUma) {
   histograms.ExpectTotalCount(kHistogram, 4);
 }
 
+// When a renderer process crashes, its DevToolsResponseStore is cleared
+// immediately without waiting for target reload or detach, and the map entry is
+// retained so subsequent loads after reuse still receive metadata.
+TEST_F(NetworkHandlerRendererReportTest, RendererCrashClearsResponseStore) {
+  AddRecord("1", "https://a.test/before-crash", *MakeRecord());
+  main_test_rfh()->GetProcess()->SimulateCrash();
+  // Drain any Inspector.targetCrashed notification emitted on crash.
+  TakeEvents();
+
+  Report(MakeResponseReceived(
+      "1", MakeRendererResponse("https://a.test/before-crash")));
+  {
+    base::DictValue event = TakeOneEvent();
+    EXPECT_FALSE(event.FindByDottedPath("params.response.protocol"));
+  }
+
+  // Subsequent records for the reused RenderProcessHost still populate
+  // metadata.
+  AddRecord("2", "https://a.test/after-crash", *MakeRecord());
+  Report(MakeResponseReceived(
+      "2", MakeRendererResponse("https://a.test/after-crash")));
+  {
+    base::DictValue event = TakeOneEvent();
+    EXPECT_EQ("h2", event.FindStrByDottedPath("params.response.protocol"));
+  }
+}
+
+// When a RenderProcessHost is destroyed while NetworkHandler is still enabled
+// on it, RenderProcessHostDestroyed() erases its store, drops late records for
+// that process ID, and lets a subsequent Release() clean up cleanly.
+TEST_F(NetworkHandlerRendererReportTest,
+       RendererProcessDestroyedErasesResponseStore) {
+  const ChildProcessId old_pid = main_test_rfh()->GetProcess()->GetID();
+  auto temp_process =
+      std::make_unique<MockRenderProcessHost>(browser_context());
+  const ChildProcessId temp_pid = temp_process->GetID();
+  ASSERT_NE(old_pid, temp_pid);
+
+  handler().SetRenderer(temp_pid.GetUnsafeValue(), nullptr);
+  NetworkHandler::OnResponseRecordForTesting(
+      temp_pid, "1", GURL("https://a.test/before-destroy"), MakeRecord());
+  Report(MakeResponseReceived(
+      "1", MakeRendererResponse("https://a.test/before-destroy")));
+  {
+    base::DictValue event = TakeOneEvent();
+    EXPECT_EQ("h2", event.FindStrByDottedPath("params.response.protocol"));
+  }
+
+  // Destroying the process host triggers RenderProcessHostDestroyed().
+  temp_process.reset();
+
+  // Existing records are erased and late records for the destroyed process ID
+  // are dropped.
+  NetworkHandler::OnResponseRecordForTesting(
+      temp_pid, "2", GURL("https://a.test/after-destroy"), MakeRecord());
+  Report(MakeResponseReceived(
+      "1", MakeRendererResponse("https://a.test/before-destroy")));
+  {
+    base::DictValue event = TakeOneEvent();
+    EXPECT_FALSE(event.FindByDottedPath("params.response.protocol"));
+  }
+  Report(MakeResponseReceived(
+      "2", MakeRendererResponse("https://a.test/after-destroy")));
+  {
+    base::DictValue event = TakeOneEvent();
+    EXPECT_FALSE(event.FindByDottedPath("params.response.protocol"));
+  }
+
+  // Returning to the original process triggers Release() on the destroyed
+  // process ID after its observation was already removed.
+  handler().SetRenderer(old_pid.GetUnsafeValue(), main_test_rfh());
+}
+
 }  // namespace
 }  // namespace content::protocol
