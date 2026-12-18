@@ -1787,6 +1787,45 @@ TEST_F(GeminiContainerMediatorTest, TestUserTakeoverMinimizesContainer) {
   [mediator_ onFloatyDismiss];
 }
 
+// Tests that the container returns to the compact worklog once the keyboard
+// hides while it is expanded during actuation, e.g. after the user answered a
+// clarification, and is left as is when it is not expanded.
+TEST_F(GeminiContainerMediatorTest,
+       TestKeyboardDidHideReturnsActuationToCompact) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  AppendActiveWebState();
+  [mediator_ didPresentContainer];
+  GeminiActorTaskStore* store =
+      [[GeminiActorTaskStore alloc] initWithTaskID:kTaskId
+                                      actorService:nullptr];
+  [mediator_ actorTaskStoreManager:nil didCreateStore:store];
+  AssistantContainerViewController* container = nil;
+
+  [mediator_ assistantContainer:container
+                didChangeDetent:AssistantContainerDetent::kLarge];
+  OCMExpect([mock_container_handler_
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
+  [mediator_ keyboardDidHide];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+
+  [mediator_ assistantContainer:container
+                didChangeDetent:AssistantContainerDetent::kMinimized];
+  [[mock_container_handler_ reject]
+      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium];
+  [mediator_ keyboardDidHide];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
+
+  // Stopping the task moves the container, which the mock now rejects.
+  mediator_.containerHandler = nil;
+  [mediator_ actorTaskStoreManager:nil didDisconnectStore:store];
+  [mediator_ onFloatyDismiss];
+}
+
 // Tests that the input plate and header are hidden while a Gemini actuation
 // task runs, and shown again once it stops.
 TEST_F(GeminiContainerMediatorTest, TestActuationTaskTogglesInputPlate) {

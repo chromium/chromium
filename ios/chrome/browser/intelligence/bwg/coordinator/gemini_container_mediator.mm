@@ -1116,6 +1116,7 @@ class GeminiContainerMediatorTabHelperObserver
 
 - (void)keyboardDidHide {
   [self updateZeroStateMediumDetentHeight];
+  [self returnActuationToCompactWorklog];
 }
 
 - (void)containerDidChangeActuationHeight:(CGFloat)height {
@@ -1230,6 +1231,18 @@ class GeminiContainerMediatorTabHelperObserver
                       _lastLargeDetentHeight * kMinZeroStateDetentHeightRatio));
     [self.containerHandler setAssistantContainerMediumDetentHeight:height];
   }
+}
+
+// Brings the container expanded during actuation back to the medium detent,
+// which fits the compact worklog, so that the worklog does not stay expanded
+// over the page once the keyboard hides, e.g. after the user answered a
+// clarification.
+- (void)returnActuationToCompactWorklog {
+  const GeminiContainerUIState containerUIState = _stateManager.currentUIState;
+  if (!containerUIState.actuating || containerUIState.detent != kLarge) {
+    return;
+  }
+  [self.containerHandler animateAssistantContainerToDetent:kMedium];
 }
 
 // Forwards the worklog presentation for `state` to the consumer. Non-actuating
