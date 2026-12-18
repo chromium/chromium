@@ -2654,52 +2654,36 @@ select optgroup optgroup {
 }
 
 @supports blink-feature(MenuElements) {
-  menubar,
-  menulist {
-    box-sizing: border-box;
-    border: 1px solid;
-    border-color: if(
-      media(prefers-contrast: more): currentColor;
-      else: color-mix(currentColor 50%, transparent)
-    );
-    border-radius: 4px;
-    padding: 0.25rem;
-    cursor: default;
-    user-select: none;
-  }
-
   menubar {
     display: inline-flex;
     flex-direction: row;
-    align-items: unsafe center;
-    gap: 0.25rem;
+    gap: 0.5em;
     width: max-content;
-    background-color: light-dark(transparent, color-mix(in srgb, white 4%, transparent));
+    background-color: transparent;
+    border: 1px solid currentColor;
+    border-radius: 0.25em;
+    padding: 0.25em;
   }
 
   menulist {
     display: block;
     position: fixed;
-    margin-block: 4px;
-    margin-inline: 0;
+    margin: 0;
     inset: auto;
-    inline-size: fit-content;
-    max-inline-size: calc(100dvi - 8px);
+    /* TODO(https://crbug.com/406566432): width:max-content probably isn't
+     * ideal, but ::picker(select) has the same desired behavior without
+     * setting width. We should figure out how ::picker(select) does this and
+     * copy it here. */
+    width: max-content;
     max-block-size: stretch;
     overflow: auto;
     color: CanvasText;
     background-color: Canvas;
-    box-shadow:
-      0 4px 6px -1px light-dark(rgba(0, 0, 0, 0.10), rgba(0, 0, 0, 0.35)),
-      0 8px 16px -4px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.25));
+    border: 1px solid currentColor;
+    padding: 0.25em;
 
     /* Below and span-right, by default. */
     position-area: block-end span-inline-end;
-    position-try-order: most-block-size;
-    position-try-fallbacks:
-      flip-block,
-      flip-inline,
-      flip-block flip-inline;
   }
 
   menulist:-internal-popover-in-top-layer::backdrop {
@@ -2707,58 +2691,26 @@ select optgroup optgroup {
   }
 
   menulist:-internal-menulist-popover-with-menulist-anchor {
-    margin-block: 0;
     /* To the right, with its top aligned to the implicit anchor's top */
     position-area: inline-end span-block-end;
-    position-try-order: normal;
-    position-try-fallbacks:
-      flip-inline,
-      flip-block,
-      flip-inline flip-block;
   }
 
   menulist > fieldset {
     /* TODO(https://crbug.com/406566432): Consider making this
      * `display: contents`. */
-    box-sizing: border-box;
     margin-inline: 0;
     border: none;
     padding-block: 0;
     padding-inline: 0;
-    min-inline-size: 0;
   }
 
-  menulist > fieldset > legend {
-    box-sizing: border-box;
-    padding-block: 0.6rem 0.15rem;
-    padding-inline: 0.7rem;
-    font-size: 0.85em;
-    font-weight: 600;
-    color: if(
-      media(prefers-contrast: more): currentColor;
-      else: color-mix(currentColor 70%, transparent)
-    );
-    cursor: default;
-    user-select: none;
-  }
-
-  menulist hr {
+  /* TODO(https://crbug.com/406566432): Should this be a descendant combinator
+   * instead? */
+  menulist > hr {
     color: inherit;
-    margin-block: 0.25rem;
     margin-inline: 0;
     border: none;
-    border-block-start: 1px solid;
-    border-block-start-color: if(
-      media(prefers-contrast: more): currentColor;
-      else: color-mix(currentColor 25%, transparent)
-    );
-  }
-
-  menuitemcheckbox::checkmark,
-  menuitemradio::checkmark,
-  menuitem::expand-icon {
-    box-sizing: border-box;
-    font: 100% system-ui;
+    border-block-start: 1px solid currentColor;
   }
 
   menuitemcheckbox::checkmark,
@@ -2772,44 +2724,23 @@ select optgroup optgroup {
   }
 
   menuitem::expand-icon {
-    /* TODO(https://github.com/w3c/csswg-drafts/issues/14317): Switch to new
-     * chevron list-style keyword once specified and implemented. */
-    content: counter(fake-counter-name, disclosure-closed) / '';
+    content: counter(fake-counter-name, disclosure-closed);
     /* margin-inline-start adds a gap in between the text inside the menuitem
      * and the ::expand-icon. This matches select::picker-icon. */
     margin-inline-start: auto;
   }
 
   submenu {
-    box-sizing: border-box;
     display: contents;
   }
 
   menuitem,
   menuitemcheckbox,
   menuitemradio {
-    box-sizing: border-box;
     display: inline-flex;
-    align-content: unsafe center;
-    align-items: unsafe center;
-    white-space: nowrap;
-    overflow-inline: clip;
-    border-radius: 4px;
-    cursor: default;
-    user-select: none;
     /* menuitems in a menubar do not open on interest (hover), unless a menu
      * is already open (see below) */
     interest-delay-start: calc(infinity * 1s);
-  }
-
-  menuitem:disabled,
-  menuitemcheckbox:disabled,
-  menuitemradio:disabled {
-    color: if(
-      media(prefers-contrast: more): color-mix(currentColor 60%, transparent);
-      else: color-mix(currentColor 55%, transparent)
-    );
-    cursor: not-allowed;
   }
 
   menulist menuitem,
@@ -2831,7 +2762,9 @@ select optgroup optgroup {
 
   menubar, menulist {
     menuitem, menuitemcheckbox, menuitemradio {
-      gap: 0.5rem;
+      align-items: center;
+      user-select: none;
+      gap: 0.5em;
 
       /* The min-*-size rules below were inspired by the same rules for
        * customizable select, and mostly cater to WCAG accessibility guidelines
@@ -2842,8 +2775,7 @@ select optgroup optgroup {
       min-block-size: max(24px, 1lh);
 
       font-weight: inherit;
-      padding-block: 0.5rem;
-      padding-inline: 0.7rem;
+      padding-inline: 0.5em;
     }
 
     menuitem:enabled:hover,
@@ -2851,11 +2783,10 @@ select optgroup optgroup {
     menuitemradio:enabled:hover {
       background-color: color-mix(currentColor 10%, transparent);
     }
-
-    menuitem:enabled:active,
-    menuitemcheckbox:enabled:active,
-    menuitemradio:enabled:active {
-      background-color: color-mix(currentColor 16%, transparent);
+    menuitem:disabled,
+    menuitemcheckbox:disabled,
+    menuitemradio:disabled {
+      color: color-mix(currentColor 50%, transparent);
     }
 
     a:any-link, img[usemap] {
@@ -2864,12 +2795,6 @@ select optgroup optgroup {
        * navigation menus. */
       display: none;
     }
-  }
-
-  menulist menuitemcheckbox,
-  menulist menuitemradio {
-    /* Counter-balance ::checkmark. */
-    padding-inline-end: 1.4rem;
   }
 }
 
