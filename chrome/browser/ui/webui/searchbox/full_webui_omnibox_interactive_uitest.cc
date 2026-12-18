@@ -199,6 +199,7 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_event_generator.h"
 #include "ui/accessibility/ax_mode.h"
+#include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/platform/browser_accessibility.h"
@@ -990,6 +991,32 @@ class FullWebUIOmniboxInteractiveTestBase
                                 "(el) => el && el.value.length > 0 && "
                                 "el.selectionStart === 0 && "
                                 "el.selectionEnd === el.value.length");
+  }
+
+  // Waits until the popup's accessibility focus, which screen readers follow,
+  // is on the WebUI input rather than on an `aria-activedescendant` option,
+  // with all of `expected_value` selected. Needs accessibility to be enabled.
+  auto WaitForWebUIInputAccessibilityFocus(const std::string& expected_value) {
+    return PollUntil(
+        [this, expected_value]() {
+          OmniboxPopupWebUIBaseContent* popup =
+              GetPopupWebUIContentForBrowser(browser());
+          content::WebContents* contents =
+              popup ? popup->GetWrappedWebContents() : nullptr;
+          if (!contents || !contents->GetAccessibilityRootNode()) {
+            return false;
+          }
+          const ui::AXNodeData focus =
+              content::GetFocusedAccessibilityNodeInfo(contents);
+          return focus.role == ax::mojom::Role::kTextFieldWithComboBox &&
+                 focus.GetStringAttribute(ax::mojom::StringAttribute::kValue) ==
+                     expected_value &&
+                 focus.GetIntAttribute(
+                     ax::mojom::IntAttribute::kTextSelStart) == 0 &&
+                 focus.GetIntAttribute(ax::mojom::IntAttribute::kTextSelEnd) ==
+                     base::checked_cast<int>(expected_value.length());
+        },
+        "WaitForWebUIInputAccessibilityFocus");
   }
 
   // Sends a real key press to a popup WebView (`kPopupWebView` or
@@ -5163,6 +5190,74 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, EscapeStagedUnwinding) {
         histogram_tester.ExpectBucketCount("Omnibox.Escape",
                                            /*sample=*/5 /* kBlur */, 1);
       }));
+}
+
+// Regression test for b/597363515: verifies that after navigating suggestions
+// with ArrowDown, ESC #2 (closing the dropdown) keeps the active descendant
+// (avoiding a spurious combobox announcement on collapse), and ESC #3
+// (restoring the page URL) returns accessibility focus to the combobox input,
+// with the full restored URL selected, so that screen readers read it.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       EscapeRestoresUrlWithInputAccessibilityFocus) {
+  content::ScopedAccessibilityModeOverride ax_mode(ui::kAXModeComplete);
+
+  RunTestSequence(
+      OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
+      InputWebUIText("a"),
+      WaitForMatch(kPopupWebView, kFirstSuggestionMatchPrimaryText,
+                   "suggestion-1"),
+      // ArrowDown moves virtual focus to a suggestion and sets
+      // aria-activedescendant to the offscreen option.
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_DOWN, ui::EF_NONE)),
+      WaitForWebUIInputValue("suggestion-1"),
+      WaitForJsConditionAt(kPopupWebView, kWebUIInput,
+                           "(el) => el.ariaActiveDescendantElement !== null"),
+
+      // ESC #1: revert temporary text back to "a".
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_ESCAPE, ui::EF_NONE)),
+      WaitForWebUIInputValue("a"),
+
+      // ESC #2: close dropdown without returning focus to the combobox yet.
+      WaitForPopupTransitionLockout(),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_ESCAPE, ui::EF_NONE)),
+      WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                           "(el) => el && !el.dropdownIsVisible"),
+      CheckJsResultAt(kPopupWebView, kWebUIInput,
+                      "(el) => el.ariaActiveDescendantElement !== null", true),
+
+      // ESC #3: restore the permanent page URL, which returns accessibility
+      // focus to the combobox input.
+      WaitForPopupTransitionLockout(),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_ESCAPE, ui::EF_NONE)),
+      WaitForWebUIInputValue("chrome://version"),
+      WaitForWebUIInputAccessibilityFocus("chrome://version"));
+}
+
+// Verifies the no-ArrowDown ESC path (type -> ESC closes dropdown -> ESC
+// restores URL): accessibility focus is on the combobox input, with the full
+// restored URL selected.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       EscapeRestoresUrlWithoutArrowDown) {
+  content::ScopedAccessibilityModeOverride ax_mode(ui::kAXModeComplete);
+
+  RunTestSequence(
+      OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
+      InputWebUIText("a"),
+      WaitForMatch(kPopupWebView, kFirstSuggestionMatchPrimaryText,
+                   "suggestion-1"),
+      CheckJsResultAt(kPopupWebView, kWebUIInput,
+                      "(el) => el.ariaActiveDescendantElement === null", true),
+
+      // ESC #1: close dropdown.
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_ESCAPE, ui::EF_NONE)),
+      WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
+                           "(el) => el && !el.dropdownIsVisible"),
+
+      // ESC #2: restore the permanent page URL.
+      WaitForPopupTransitionLockout(),
+      InAnyContext(SendKeyPress(kPopupWebView, ui::VKEY_ESCAPE, ui::EF_NONE)),
+      WaitForWebUIInputValue("chrome://version"),
+      WaitForWebUIInputAccessibilityFocus("chrome://version"));
 }
 
 // Verifies ESC key Stage 3 clears user input and closes the popup UI when
