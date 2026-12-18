@@ -6,9 +6,10 @@
 #define MEDIA_CAPTURE_VIDEO_ANDROID_PHOTO_CAPABILITIES_H_
 
 #include <jni.h>
+
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace media {
 
@@ -113,7 +114,7 @@ class PhotoCapabilities {
     NUM_ENTRIES
   };
 
-  explicit PhotoCapabilities(base::android::ScopedJavaLocalRef<jobject> object);
+  explicit PhotoCapabilities(jni_zero::ScopedJavaLocalRef<jobject> object);
   ~PhotoCapabilities();
 
   int getInt(PhotoCapabilityInt capability) const;
@@ -125,7 +126,7 @@ class PhotoCapabilities {
       MeteringModeType type) const;
 
  private:
-  const base::android::ScopedJavaLocalRef<jobject> object_;
+  const jni_zero::ScopedJavaLocalRef<jobject> object_;
 };
 
 }  // namespace media

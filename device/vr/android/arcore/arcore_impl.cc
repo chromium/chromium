@@ -8,7 +8,6 @@
 #include <array>
 #include <optional>
 
-#include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -32,6 +31,7 @@
 #include "device/vr/public/mojom/pose.h"
 #include "device/vr/public/mojom/vr_service.mojom.h"
 #include "device/vr/public/mojom/xr_session.mojom.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkImage.h"
@@ -42,8 +42,6 @@
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/geometry/transform_util.h"
-
-using base::android::JavaRef;
 
 namespace {
 
@@ -545,7 +543,7 @@ ArCoreImpl::~ArCoreImpl() {
 }
 
 std::optional<ArCore::InitializeResult> ArCoreImpl::Initialize(
-    base::android::ScopedJavaLocalRef<jobject> context,
+    jni_zero::ScopedJavaLocalRef<jobject> context,
     XRSessionFeatureSet required_features,
     XRSessionFeatureSet optional_features,
     const std::vector<device::mojom::XRTrackedImagePtr>& tracked_images,
@@ -553,7 +551,7 @@ std::optional<ArCore::InitializeResult> ArCoreImpl::Initialize(
   DCHECK(IsOnGlThread());
   DCHECK(!arcore_session_.is_valid());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!env) {
     DLOG(ERROR) << "Unable to get JNIEnv for ArCore";
     return std::nullopt;

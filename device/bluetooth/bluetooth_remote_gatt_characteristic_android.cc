@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -22,9 +21,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/bluetooth/jni_headers/ChromeBluetoothRemoteGattCharacteristic_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace device {
 
@@ -34,10 +33,9 @@ BluetoothRemoteGattCharacteristicAndroid::Create(
     BluetoothAdapterAndroid* adapter,
     BluetoothRemoteGattServiceAndroid* service,
     const std::string& instance_id,
-    const JavaRef<jobject>& /* BluetoothGattCharacteristicWrapper */
-    bluetooth_gatt_characteristic_wrapper,
-    const JavaRef<
-        jobject>& /* ChromeBluetoothDevice */ chrome_bluetooth_device) {
+    JavaRef<jobject> /* BluetoothGattCharacteristicWrapper */
+        bluetooth_gatt_characteristic_wrapper,
+    JavaRef<jobject> /* ChromeBluetoothDevice */ chrome_bluetooth_device) {
   std::unique_ptr<BluetoothRemoteGattCharacteristicAndroid> characteristic(
       new BluetoothRemoteGattCharacteristicAndroid(adapter, service,
                                                    instance_id));
@@ -70,9 +68,9 @@ BluetoothRemoteGattCharacteristicAndroid::
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 BluetoothRemoteGattCharacteristicAndroid::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(j_characteristic_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_characteristic_);
 }
 
 std::string BluetoothRemoteGattCharacteristicAndroid::GetIdentifier() const {
@@ -220,7 +218,7 @@ void BluetoothRemoteGattCharacteristicAndroid::
 
 void BluetoothRemoteGattCharacteristicAndroid::OnChanged(
     JNIEnv* env,
-    const JavaRef<jbyteArray>& value) {
+    JavaRef<jbyteArray> value) {
   base::android::JavaByteArrayToByteVector(env, value, &value_);
   adapter_->NotifyGattCharacteristicValueChanged(this, value_);
 }
@@ -228,7 +226,7 @@ void BluetoothRemoteGattCharacteristicAndroid::OnChanged(
 void BluetoothRemoteGattCharacteristicAndroid::OnRead(
     JNIEnv* env,
     int32_t status,
-    const JavaRef<jbyteArray>& value) {
+    JavaRef<jbyteArray> value) {
   read_pending_ = false;
 
   // Clear callbacks before calling to avoid reentrancy issues.
@@ -265,10 +263,10 @@ void BluetoothRemoteGattCharacteristicAndroid::OnWrite(JNIEnv* env,
 
 void BluetoothRemoteGattCharacteristicAndroid::CreateGattRemoteDescriptor(
     JNIEnv* env,
-    const JavaRef<jstring>& instanceId,
-    const JavaRef<jobject>& /* BluetoothGattDescriptorWrapper */
+    JavaRef<jstring> instanceId,
+    JavaRef<jobject> /* BluetoothGattDescriptorWrapper */
         bluetooth_gatt_descriptor_wrapper,
-    const JavaRef<jobject>& /* ChromeBluetoothDevice */
+    JavaRef<jobject> /* ChromeBluetoothDevice */
         chrome_bluetooth_device) {
   std::string instanceIdString = ConvertJavaStringToUTF8(env, instanceId);
 

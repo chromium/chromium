@@ -7,12 +7,12 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_map.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "media/capture/video/android/camera_availability_observer.h"
 #include "media/capture/video/video_capture_device.h"
 #include "media/capture/video/video_capture_device_factory.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace media {
 
@@ -23,7 +23,7 @@ class VideoCaptureDeviceAndroid;
 class CAPTURE_EXPORT VideoCaptureDeviceFactoryAndroid
     : public VideoCaptureDeviceFactory {
  public:
-  static base::android::ScopedJavaLocalRef<jobject> createVideoCaptureAndroid(
+  static jni_zero::ScopedJavaLocalRef<jobject> createVideoCaptureAndroid(
       const std::string& id,
       VideoCaptureDeviceAndroid* nativeVideoCaptureDeviceAndroid);
 

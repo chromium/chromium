@@ -9,7 +9,6 @@
 #include <limits>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/barrier_callback.h"
 #include "base/containers/queue.h"
 #include "base/functional/bind.h"
@@ -36,6 +35,7 @@
 #include "device/vr/public/mojom/xr_session.mojom.h"
 #include "device/vr/util/transform_utils.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
@@ -205,7 +205,7 @@ void ArCoreGl::Initialize(
   }
 
   // Get the activity context.
-  base::android::ScopedJavaLocalRef<jobject> application_context =
+  jni_zero::ScopedJavaLocalRef<jobject> application_context =
       session_utils->GetCurrentActivityContext();
   if (!application_context.obj()) {
     DLOG(ERROR) << "Unable to retrieve the Java context/activity!";

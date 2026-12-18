@@ -8,8 +8,9 @@
 #include "base/functional/callback_helpers.h"
 #include "device/vr/android/xr_activity_state_handler.h"
 #include "third_party/cardboard/src/sdk/include/cardboard.h"
+#include "third_party/jni_zero/jni_zero.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace device {
 
@@ -26,7 +27,7 @@ void CardboardSdkImpl::Initialize(jobject context) {
   // to the way that Chromium is built (with splits).
   base::android::HookJniFindClass(AttachCurrentThread());
 
-  Cardboard_initializeAndroid(base::android::GetVM(), context);
+  Cardboard_initializeAndroid(jni_zero::GetVM(), context);
   initialized_ = true;
 }
 

@@ -10,12 +10,11 @@
 #include <memory>
 #include <optional>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "device/bluetooth/bluetooth_adapter_android.h"
 #include "device/bluetooth/bluetooth_common.h"
 #include "device/bluetooth/bluetooth_device.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -35,7 +34,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
   // to |bluetooth_device_wrapper|.
   static std::unique_ptr<BluetoothDeviceAndroid> Create(
       BluetoothAdapterAndroid* adapter,
-      const base::android::JavaRef<jobject>&
+      jni_zero::JavaRef<jobject>
           bluetooth_device_wrapper,  // Java Type: BluetoothDeviceWrapper
       scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
       scoped_refptr<BluetoothSocketThread> socket_thread);
@@ -46,7 +45,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
   ~BluetoothDeviceAndroid() override;
 
   // Returns the associated ChromeBluetoothDevice Java object.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // Get owning BluetoothAdapter cast to BluetoothAdapterAndroid.
   BluetoothAdapterAndroid* GetAndroidAdapter() {
@@ -116,8 +115,8 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
   // BluetoothDevice::gatt_services_ if they are not already there.
   void CreateGattRemoteService(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& instance_id,
-      const base::android::JavaRef<jobject>&
+      jni_zero::JavaRef<jstring> instance_id,
+      jni_zero::JavaRef<jobject>
           bluetooth_gatt_service_wrapper);  // BluetoothGattServiceWrapper
 
   // Update the connected state of |transport| to |connected|.
@@ -138,7 +137,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
   void LoadInitialCachedMetadata();
 
   // Java object org.chromium.device.bluetooth.ChromeBluetoothDevice.
-  base::android::ScopedJavaGlobalRef<jobject> j_device_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_device_;
 
   scoped_refptr<base::SequencedTaskRunner> ui_task_runner_;
   scoped_refptr<BluetoothSocketThread> socket_thread_;

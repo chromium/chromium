@@ -7,11 +7,11 @@
 
 #include <list>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "media/base/android_overlay_config.h"
 #include "media/base/media_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gl/android/scoped_java_surface.h"
 
@@ -49,7 +49,7 @@ class MEDIA_EXPORT AndroidOverlay {
   virtual void ScheduleLayout(const gfx::Rect& rect) = 0;
 
   // May be called during / after ReadyCB and before DestroyedCB.
-  virtual const base::android::JavaRef<jobject>& GetJavaSurface() const = 0;
+  virtual const jni_zero::JavaRef<jobject>& GetJavaSurface() const = 0;
 
   // Add a destruction callback that will be called if the surface is destroyed.
   // Note that this refers to the destruction of the Android Surface, caused by

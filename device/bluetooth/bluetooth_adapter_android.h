@@ -10,15 +10,12 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "device/bluetooth/bluetooth_adapter.h"
 #include "device/bluetooth/bluetooth_device.h"
-
-using base::android::ScopedJavaLocalRef;
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -52,7 +49,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
   // The BluetoothAdapterAndroid instance will indirectly hold a Java reference
   // to |bluetooth_adapter_wrapper|.
   static scoped_refptr<BluetoothAdapterAndroid> Create(
-      const base::android::JavaRef<jobject>&
+      jni_zero::JavaRef<jobject>
           bluetooth_adapter_wrapper);  // Java Type: bluetoothAdapterWrapper
 
   BluetoothAdapterAndroid(const BluetoothAdapterAndroid&) = delete;
@@ -102,19 +99,16 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
   // discovered during a scan.
   void CreateOrUpdateDeviceOnScan(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& address,
-      const base::android::JavaRef<jobject>&
+      jni_zero::JavaRef<jstring> address,
+      jni_zero::JavaRef<jobject>
           bluetooth_device_wrapper,  // Java Type: bluetoothDeviceWrapper
-      const base::android::JavaRef<jstring>& local_name,
+      jni_zero::JavaRef<jstring> local_name,
       int32_t rssi,
-      const base::android::JavaRef<jobjectArray>&
-          advertised_uuids,  // Java Type: String[]
+      jni_zero::JavaRef<jobjectArray> advertised_uuids,  // Java Type: String[]
       int32_t tx_power,
-      const base::android::JavaRef<jobjectArray>&
-          service_data_keys,  // Java Type: String[]
+      jni_zero::JavaRef<jobjectArray> service_data_keys,  // Java Type: String[]
       const std::vector<std::vector<uint8_t>>& service_data_values,
-      const base::android::JavaRef<jintArray>&
-          manufacturer_data_keys,  // Java Type: int[]
+      jni_zero::JavaRef<jintArray> manufacturer_data_keys,  // Java Type: int[]
       const std::vector<std::vector<uint8_t>>& manufacturer_data_values,
       int32_t advertisement_flags);
 
@@ -122,22 +116,21 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
   // paired. It creates a device if it isn't in |devices_|
   void PopulateOrUpdatePairedDevice(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& address,
-      const base::android::JavaRef<jobject>&
+      jni_zero::JavaRef<jstring> address,
+      jni_zero::JavaRef<jobject>
           bluetooth_device_wrapper,  // Java Type: BluetoothDeviceWrapper
       bool from_broadcast_receiver);
 
   // Called when the Android system notifies us that a device is unpaired.
-  void OnDeviceUnpaired(JNIEnv* env,
-                        const base::android::JavaRef<jstring>& address);
+  void OnDeviceUnpaired(JNIEnv* env, jni_zero::JavaRef<jstring> address);
 
   // Updates the connected state of the device with |address| if it's in the
   // device list for |transport| to |connected|. It creates a device if it's
   // not in |devices_| and connected.
   void UpdateDeviceAclConnectState(
       JNIEnv* env,
-      const base::android::JavaRef<jstring>& address,
-      const base::android::JavaRef<jobject>&
+      jni_zero::JavaRef<jstring> address,
+      jni_zero::JavaRef<jobject>
           bluetooth_device_wrapper,  // Java Type: BluetoothDeviceWrapper
       uint8_t transport,
       bool connected);
@@ -161,17 +154,17 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
   void PurgeTimedOutDevices();
 
   // Utility function used to create a Java object that represents the filter.
-  base::android::ScopedJavaLocalRef<jobject> CreateAndroidFilter(
+  jni_zero::ScopedJavaLocalRef<jobject> CreateAndroidFilter(
       const BluetoothDiscoveryFilter* discovery_filter);
 
   // Java object org.chromium.device.bluetooth.ChromeBluetoothAdapter.
-  base::android::ScopedJavaGlobalRef<jobject> j_adapter_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_adapter_;
 
  private:
   void PopulatePairedDevices() const;
   BluetoothDeviceAndroid* CreateDevice(
       const std::string& device_address,
-      const base::android::JavaRef<jobject>&
+      jni_zero::JavaRef<jobject>
           bluetooth_device_wrapper);  // Java Type: BluetoothDeviceWrapper
 
   // Update device connection states due to adapter turning off because Android

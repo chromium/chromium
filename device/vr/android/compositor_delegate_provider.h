@@ -5,7 +5,7 @@
 #ifndef DEVICE_VR_ANDROID_COMPOSITOR_DELEGATE_PROVIDER_H_
 #define DEVICE_VR_ANDROID_COMPOSITOR_DELEGATE_PROVIDER_H_
 
-#include "base/android/scoped_java_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -17,7 +17,7 @@ namespace device {
 class CompositorDelegateProvider {
  public:
   virtual ~CompositorDelegateProvider() = default;
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const = 0;
 };
 
 }  // namespace device

@@ -4,19 +4,19 @@
 
 #include "media/capture/video/android/photo_capabilities.h"
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/capture/video/android/capture_jni_headers/PhotoCapabilities_jni.h"
 
-using base::android::AttachCurrentThread;
+using jni_zero::AttachCurrentThread;
 
 namespace media {
 
 PhotoCapabilities::PhotoCapabilities(
-    base::android::ScopedJavaLocalRef<jobject> object)
+    jni_zero::ScopedJavaLocalRef<jobject> object)
     : object_(object) {}
 
 PhotoCapabilities::~PhotoCapabilities() {}
@@ -57,7 +57,7 @@ PhotoCapabilities::getFillLightModeArray() const {
                    std::underlying_type<AndroidFillLightMode>::type>::value,
       "AndroidFillLightMode underlying type should be int");
 
-  base::android::ScopedJavaLocalRef<jintArray> jni_modes =
+  jni_zero::ScopedJavaLocalRef<jintArray> jni_modes =
       Java_PhotoCapabilities_getFillLightModeArray(env, object_);
   if (jni_modes.obj()) {
     base::android::JavaIntArrayToIntVector(
@@ -89,7 +89,7 @@ PhotoCapabilities::getMeteringModeArray(MeteringModeType type) const {
                        PhotoCapabilities::AndroidMeteringMode>::type>::value,
       "AndroidMeteringMode underlying type should be int");
 
-  base::android::ScopedJavaLocalRef<jintArray> jni_modes =
+  jni_zero::ScopedJavaLocalRef<jintArray> jni_modes =
       Java_PhotoCapabilities_getMeteringModeArray(
           env, object_, JniIntWrapper(static_cast<int>(type)));
   if (jni_modes.obj()) {

@@ -5,16 +5,15 @@
 #ifndef DEVICE_BLUETOOTH_ANDROID_WRAPPERS_H_
 #define DEVICE_BLUETOOTH_ANDROID_WRAPPERS_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "device/bluetooth/bluetooth_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
 // Bindings into Java methods in org.chromium.device.bluetooth.Wrappers classes:
 
 // Calls Java: BluetoothAdapterWrapper.createWithDefaultAdapter().
-DEVICE_BLUETOOTH_EXPORT base::android::ScopedJavaLocalRef<jobject>
+DEVICE_BLUETOOTH_EXPORT jni_zero::ScopedJavaLocalRef<jobject>
 BluetoothAdapterWrapper_CreateWithDefaultAdapter();
 
 }  // namespace device

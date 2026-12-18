@@ -10,7 +10,6 @@
 
 #include <jni.h>
 
-#include "base/android/jni_android.h"
 #include "base/task/sequenced_task_runner.h"
 #include "device/gamepad/gamepad_data_fetcher.h"
 #include "device/gamepad/gamepad_provider.h"

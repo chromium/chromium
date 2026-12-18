@@ -8,7 +8,9 @@
 #include "device/vr/buildflags/buildflags.h"
 
 #if BUILDFLAG(ENABLE_OPENXR) && BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
 #include "device/vr/public/jni_headers/XrFeatureStatus_jni.h"
 #endif
 
@@ -70,7 +72,7 @@ bool IsOpenXrEnabled() {
 bool IsXrDevice() {
 #if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_OPENXR)
   return device::Java_XrFeatureStatus_isXrDevice(
-      base::android::AttachCurrentThread());
+      jni_zero::AttachCurrentThread());
 #else
   return false;
 #endif

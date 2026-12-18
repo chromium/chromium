@@ -24,8 +24,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/base/android/media_jni_headers/AudioTrackOutputStream_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace media {
 
@@ -156,7 +156,7 @@ void AudioTrackOutputStream::GetVolume(double* volume) {
 // AudioOutputStream::SourceCallback implementation methods called from Java.
 ScopedJavaLocalRef<jobject> AudioTrackOutputStream::OnMoreData(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& audio_data,
+    jni_zero::JavaRef<jobject> audio_data,
     int64_t delay_in_frame) {
   DCHECK(callback_);
 
@@ -218,7 +218,7 @@ void AudioTrackOutputStream::OnError(JNIEnv* env) {
 
 int64_t AudioTrackOutputStream::GetAddress(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& byte_buffer) {
+    jni_zero::JavaRef<jobject> byte_buffer) {
   return reinterpret_cast<int64_t>(
       env->GetDirectBufferAddress(byte_buffer.obj()));
 }

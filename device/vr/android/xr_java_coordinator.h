@@ -5,10 +5,10 @@
 #ifndef DEVICE_VR_ANDROID_XR_JAVA_COORDINATOR_H_
 #define DEVICE_VR_ANDROID_XR_JAVA_COORDINATOR_H_
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "gpu/ipc/common/surface_handle.h"
 #include "services/network/public/cpp/renderer_process_id.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/display/display.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/size.h"
@@ -55,9 +55,8 @@ class XrJavaCoordinator {
  public:
   virtual ~XrJavaCoordinator() = default;
   virtual bool EnsureARCoreLoaded() = 0;
-  virtual base::android::ScopedJavaLocalRef<jobject>
-  GetCurrentActivityContext() = 0;
-  virtual base::android::ScopedJavaLocalRef<jobject> GetActivityFrom(
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetCurrentActivityContext() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<jobject> GetActivityFrom(
       network::RendererProcessId render_process_id,
       int render_frame_id) = 0;
   virtual void RequestArSession(

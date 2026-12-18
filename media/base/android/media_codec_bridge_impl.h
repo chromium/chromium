@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "media/base/android/media_codec_bridge.h"
@@ -20,6 +19,7 @@
 #include "media/base/audio_decoder_config.h"
 #include "media/base/media_export.h"
 #include "media/base/video_decoder_config.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/hdr_metadata.h"
 
@@ -44,10 +44,10 @@ class MEDIA_EXPORT VideoCodecConfig {
   gfx::Size initial_expected_coded_size;
 
   // The surface that MediaCodec is configured to output to.
-  base::android::ScopedJavaGlobalRef<jobject> surface;
+  jni_zero::ScopedJavaGlobalRef<jobject> surface;
 
   // The MediaCrypto that MediaCodec is configured with for an encrypted stream.
-  base::android::ScopedJavaGlobalRef<jobject> media_crypto;
+  jni_zero::ScopedJavaGlobalRef<jobject> media_crypto;
 
   // Codec specific data (SPS and PPS for H264). See MediaCodec docs.
   std::vector<uint8_t> csd0;
@@ -87,7 +87,7 @@ class MEDIA_EXPORT MediaCodecBridgeImpl : public MediaCodecBridge {
   // nullptr on failure.
   static std::unique_ptr<MediaCodecBridge> CreateAudioDecoder(
       const AudioDecoderConfig& config,
-      const base::android::JavaRef<jobject>& media_crypto,
+      jni_zero::JavaRef<jobject> media_crypto,
       // Enables the async MediaCodec.Callback API. |on_buffers_available_cb|
       // will be called when input or output buffers are available. This will be
       // called on an arbitrary thread, so use
@@ -145,7 +145,7 @@ class MEDIA_EXPORT MediaCodecBridgeImpl : public MediaCodecBridge {
                                         base::span<uint8_t> dst) override;
   std::string GetName() override;
   bool IsSoftwareCodec() override;
-  bool SetSurface(const base::android::JavaRef<jobject>& surface) override;
+  bool SetSurface(jni_zero::JavaRef<jobject> surface) override;
   CodecType GetCodecType() const override;
   size_t GetMaxInputSize() override;
   base::expected<base::android::ScopedHardwareBufferHandle, OutputFrameStatus>
@@ -160,7 +160,7 @@ class MEDIA_EXPORT MediaCodecBridgeImpl : public MediaCodecBridge {
 
   MediaCodecBridgeImpl(CodecType codec_type,
                        std::optional<VideoCodec> video_decoder_codec,
-                       base::android::ScopedJavaGlobalRef<jobject> j_bridge,
+                       jni_zero::ScopedJavaGlobalRef<jobject> j_bridge,
                        bool use_block_model = false,
                        base::RepeatingClosure on_buffers_available_cb =
                            base::RepeatingClosure());
@@ -193,7 +193,7 @@ class MEDIA_EXPORT MediaCodecBridgeImpl : public MediaCodecBridge {
   base::RepeatingClosure on_buffers_available_cb_;
 
   // The Java MediaCodecBridge instance.
-  base::android::ScopedJavaGlobalRef<jobject> j_bridge_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_bridge_;
 };
 
 }  // namespace media

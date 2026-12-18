@@ -16,7 +16,6 @@
 
 #include "base/android/android_info.h"
 #include "base/android/scoped_hardware_buffer_handle.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -42,6 +41,7 @@
 #include "media/gpu/android/output_frame_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -521,7 +521,7 @@ TEST_P(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForTextureOwner) {
 TEST_P(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForOverlay) {
   base::HistogramTester histogram_tester;
 
-  base::android::ScopedJavaLocalRef<jobject> fake_surface;
+  jni_zero::ScopedJavaLocalRef<jobject> fake_surface;
   auto overlay = std::make_unique<MockAndroidOverlay>();
   ON_CALL(*overlay, GetJavaSurface()).WillByDefault(ReturnRef(fake_surface));
   auto overlay_bundle =

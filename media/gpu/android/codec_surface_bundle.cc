@@ -52,8 +52,7 @@ CodecSurfaceBundle::~CodecSurfaceBundle() {
   }
 }
 
-const base::android::JavaRef<jobject>& CodecSurfaceBundle::GetJavaSurface()
-    const {
+const jni_zero::JavaRef<jobject>& CodecSurfaceBundle::GetJavaSurface() const {
   return overlay_ ? overlay_->GetJavaSurface()
                   : texture_owner_surface_.j_surface();
 }

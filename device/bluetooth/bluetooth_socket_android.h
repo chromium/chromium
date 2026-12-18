@@ -5,14 +5,13 @@
 #ifndef DEVICE_BLUETOOTH_BLUETOOTH_SOCKET_ANDROID_H_
 #define DEVICE_BLUETOOTH_BLUETOOTH_SOCKET_ANDROID_H_
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "device/bluetooth/bluetooth_socket.h"
 #include "device/bluetooth/bluetooth_socket_thread.h"
 #include "device/bluetooth/public/cpp/bluetooth_uuid.h"
 #include "net/base/io_buffer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -22,12 +21,12 @@ class Outcome;
 class DEVICE_BLUETOOTH_EXPORT BluetoothSocketAndroid : public BluetoothSocket {
  public:
   static scoped_refptr<BluetoothSocketAndroid> Create(
-      base::android::ScopedJavaLocalRef<jobject>
+      jni_zero::ScopedJavaLocalRef<jobject>
           socket_wrapper,  // Java Type: BluetoothSocketWrapper
       scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
       scoped_refptr<BluetoothSocketThread> socket_thread);
 
-  BluetoothSocketAndroid(base::android::ScopedJavaLocalRef<jobject> j_socket,
+  BluetoothSocketAndroid(jni_zero::ScopedJavaLocalRef<jobject> j_socket,
                          scoped_refptr<base::SequencedTaskRunner> task_runner,
                          scoped_refptr<BluetoothSocketThread> socket_thread);
 
@@ -35,7 +34,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothSocketAndroid : public BluetoothSocket {
   BluetoothSocketAndroid& operator=(const BluetoothSocketAndroid&) = delete;
 
   // Returns the associated ChromeBluetoothSocket Java object.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
 
   // Connects this socket to the bound service.  On a successful connection,
   // the socket properties will be updated and |success_callback| called. On
@@ -85,7 +84,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothSocketAndroid : public BluetoothSocket {
   std::unique_ptr<base::Thread> receiving_thread_;
 
   // Java object org.chromium.device.bluetooth.ChromeBluetoothSocket.
-  base::android::ScopedJavaGlobalRef<jobject> j_socket_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_socket_;
 };
 
 }  // namespace device

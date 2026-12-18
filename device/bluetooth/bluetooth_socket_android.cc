@@ -11,7 +11,6 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -23,6 +22,7 @@
 #include "device/bluetooth/android/outcome.h"
 #include "device/bluetooth/bluetooth_socket_thread.h"
 #include "net/base/io_buffer.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/bluetooth/jni_headers/ChromeBluetoothSocket_jni.h"
@@ -31,7 +31,7 @@ namespace device {
 
 namespace {
 
-using ::base::android::AttachCurrentThread;
+using ::jni_zero::AttachCurrentThread;
 
 void DeactivateSocket(scoped_refptr<BluetoothSocketThread> socket_thread) {
   socket_thread->OnSocketDeactivate();
@@ -40,7 +40,7 @@ void DeactivateSocket(scoped_refptr<BluetoothSocketThread> socket_thread) {
 }  // namespace
 
 scoped_refptr<BluetoothSocketAndroid> BluetoothSocketAndroid::Create(
-    base::android::ScopedJavaLocalRef<jobject> socket_wrapper,
+    jni_zero::ScopedJavaLocalRef<jobject> socket_wrapper,
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     scoped_refptr<BluetoothSocketThread> socket_thread) {
   return base::MakeRefCounted<BluetoothSocketAndroid>(std::move(socket_wrapper),
@@ -49,7 +49,7 @@ scoped_refptr<BluetoothSocketAndroid> BluetoothSocketAndroid::Create(
 }
 
 BluetoothSocketAndroid::BluetoothSocketAndroid(
-    base::android::ScopedJavaLocalRef<jobject> socket_wrapper,
+    jni_zero::ScopedJavaLocalRef<jobject> socket_wrapper,
     scoped_refptr<base::SequencedTaskRunner> ui_task_runner,
     scoped_refptr<BluetoothSocketThread> socket_thread)
     : ui_task_runner_(ui_task_runner),
@@ -67,10 +67,10 @@ BluetoothSocketAndroid::~BluetoothSocketAndroid() {
       FROM_HERE, base::BindOnce(&DeactivateSocket, std::move(socket_thread_)));
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-BluetoothSocketAndroid::GetJavaObject() const {
-  return base::android::ScopedJavaLocalRef<jobject>(AttachCurrentThread(),
-                                                    j_socket_);
+jni_zero::ScopedJavaLocalRef<jobject> BluetoothSocketAndroid::GetJavaObject()
+    const {
+  return jni_zero::ScopedJavaLocalRef<jobject>(AttachCurrentThread(),
+                                               j_socket_);
 }
 
 void BluetoothSocketAndroid::DispatchErrorCallback(
@@ -222,7 +222,7 @@ void BluetoothSocketAndroid::DoSend(scoped_refptr<net::IOBuffer> buffer,
     return;
   }
 
-  base::android::ScopedJavaLocalRef<jbyteArray> j_buffer =
+  jni_zero::ScopedJavaLocalRef<jbyteArray> j_buffer =
       base::android::ToJavaByteArray(env, buffer->span());
   Outcome outcome(Java_ChromeBluetoothSocket_send(env, j_socket_, j_buffer,
                                                   /*offset=*/0, buffer_size));

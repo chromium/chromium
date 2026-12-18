@@ -7,7 +7,6 @@
 #include <stddef.h>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -22,16 +21,14 @@
 #include "base/trace_event/trace_event.h"
 #include "device/gamepad/gamepad_id_list.h"
 #include "device/gamepad/haptic_gamepad_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/gamepad/jni_headers/GamepadList_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::CheckException;
-using base::android::ClearException;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace device {
 
@@ -137,13 +134,12 @@ void GamepadPlatformDataFetcherAndroid::TryShutdownDualRumbleVibrationActuator(
 void GamepadPlatformDataFetcherAndroid::SetVibration(int device_index,
                                                      double strong_magnitude,
                                                      double weak_magnitude) {
-  Java_GamepadList_setVibration(base::android::AttachCurrentThread(),
-                                device_index, strong_magnitude, weak_magnitude);
+  Java_GamepadList_setVibration(AttachCurrentThread(), device_index,
+                                strong_magnitude, weak_magnitude);
 }
 
 void GamepadPlatformDataFetcherAndroid::SetZeroVibration(int device_index) {
-  Java_GamepadList_setZeroVibration(base::android::AttachCurrentThread(),
-                                    device_index);
+  Java_GamepadList_setZeroVibration(AttachCurrentThread(), device_index);
 }
 
 void GamepadPlatformDataFetcherAndroid::GetGamepadData(
@@ -206,12 +202,12 @@ static void JNI_GamepadList_SetGamepadData(JNIEnv* env,
                                            int32_t index,
                                            bool mapping,
                                            bool connected,
-                                           const JavaRef<jstring>& devicename,
+                                           JavaRef<jstring> devicename,
                                            int32_t vendor_id,
                                            int32_t product_id,
                                            int64_t timestamp,
-                                           const JavaRef<jfloatArray>& jaxes,
-                                           const JavaRef<jfloatArray>& jbuttons,
+                                           JavaRef<jfloatArray> jaxes,
+                                           JavaRef<jfloatArray> jbuttons,
                                            int32_t buttons_length,
                                            bool supports_dual_rumble) {
   DCHECK(data_fetcher);

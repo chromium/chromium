@@ -9,10 +9,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace midi {
 
@@ -26,7 +26,7 @@ class MidiInputPortAndroid final {
                                 base::TimeTicks time) = 0;
   };
   MidiInputPortAndroid(JNIEnv* env,
-                       const base::android::JavaRef<jobject>& raw,
+                       jni_zero::JavaRef<jobject> raw,
                        Delegate* delegate);
   ~MidiInputPortAndroid();
 
@@ -36,13 +36,13 @@ class MidiInputPortAndroid final {
 
   // Called by the Java world.
   void OnData(JNIEnv* env,
-              const base::android::JavaRef<jbyteArray>& data,
+              jni_zero::JavaRef<jbyteArray> data,
               int32_t offset,
               int32_t size,
               int64_t timestamp);
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> raw_port_;
+  jni_zero::ScopedJavaGlobalRef<jobject> raw_port_;
   const raw_ptr<Delegate> delegate_;
 };
 

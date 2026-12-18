@@ -75,7 +75,7 @@ class COMPONENT_EXPORT(VR_ARCORE) ArCore {
   // Initializes the runtime and returns whether it was successful.
   // If successful, the runtime must be paused when this method returns.
   virtual std::optional<InitializeResult> Initialize(
-      base::android::ScopedJavaLocalRef<jobject> application_context,
+      jni_zero::ScopedJavaLocalRef<jobject> application_context,
       XRSessionFeatureSet required_features,
       XRSessionFeatureSet optional_features,
       const std::vector<device::mojom::XRTrackedImagePtr>& tracked_images,

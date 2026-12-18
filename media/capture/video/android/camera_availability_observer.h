@@ -7,8 +7,8 @@
 
 #include <jni.h>
 
-#include "base/android/scoped_java_ref.h"
 #include "media/capture/capture_export.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace media {
 
@@ -28,7 +28,7 @@ class CAPTURE_EXPORT CameraAvailabilityObserver {
   void OnCameraAvailabilityChanged(JNIEnv* env);
 
  private:
-  base::android::ScopedJavaLocalRef<jobject> j_camera_availability_observer_;
+  jni_zero::ScopedJavaLocalRef<jobject> j_camera_availability_observer_;
 };
 
 }  // namespace media

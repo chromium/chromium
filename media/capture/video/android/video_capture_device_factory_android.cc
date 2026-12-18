@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
@@ -18,9 +17,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/capture/video/android/capture_jni_headers/VideoCaptureFactory_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace media {
 
@@ -76,14 +74,14 @@ void VideoCaptureDeviceFactoryAndroid::GetDevicesInfo(
 
   std::vector<VideoCaptureDeviceInfo> devices_info;
   for (int camera_index = num_cameras - 1; camera_index >= 0; --camera_index) {
-    base::android::ScopedJavaLocalRef<jstring> device_name =
+    ScopedJavaLocalRef<jstring> device_name =
         Java_VideoCaptureFactory_getDeviceName(env, camera_index);
     if (device_name.obj() == nullptr)
       continue;
     const std::string display_name =
         base::android::ConvertJavaStringToUTF8(device_name);
 
-    base::android::ScopedJavaLocalRef<jstring> device_id_jstring =
+    ScopedJavaLocalRef<jstring> device_id_jstring =
         Java_VideoCaptureFactory_getDeviceId(env, camera_index);
     if (device_id_jstring.obj() == nullptr)
       continue;
@@ -167,7 +165,7 @@ VideoCaptureFormats VideoCaptureDeviceFactoryAndroid::GetSupportedFormats(
   DCHECK(thread_checker_.CalledOnValidThread());
 
   JNIEnv* env = AttachCurrentThread();
-  base::android::ScopedJavaLocalRef<jobjectArray> collected_formats =
+  ScopedJavaLocalRef<jobjectArray> collected_formats =
       Java_VideoCaptureFactory_getDeviceSupportedFormats(env, device_index);
   if (collected_formats.is_null())
     return {};

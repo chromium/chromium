@@ -47,8 +47,7 @@ void MojoAndroidOverlay::ScheduleLayout(const gfx::Rect& rect) {
   overlay_->ScheduleLayout(rect);
 }
 
-const base::android::JavaRef<jobject>& MojoAndroidOverlay::GetJavaSurface()
-    const {
+const jni_zero::JavaRef<jobject>& MojoAndroidOverlay::GetJavaSurface() const {
   return surface_.j_surface();
 }
 

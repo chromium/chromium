@@ -5,7 +5,8 @@
 #ifndef MEDIA_AUDIO_ANDROID_AUDIO_MANAGER_ANDROID_H_
 #define MEDIA_AUDIO_ANDROID_AUDIO_MANAGER_ANDROID_H_
 
-#include "base/android/jni_android.h"
+#include <jni.h>
+
 #include "base/android/requires_api.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"

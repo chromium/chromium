@@ -9,10 +9,8 @@
 #include <limits>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notimplemented.h"
@@ -28,9 +26,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/bluetooth/jni_headers/ChromeBluetoothDevice_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace device {
 
@@ -38,7 +36,7 @@ class BluetoothSocketThread;
 
 std::unique_ptr<BluetoothDeviceAndroid> BluetoothDeviceAndroid::Create(
     BluetoothAdapterAndroid* adapter,
-    const JavaRef<jobject>&
+    JavaRef<jobject>
         bluetooth_device_wrapper,  // Java Type: bluetoothDeviceWrapper
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     scoped_refptr<BluetoothSocketThread> socket_thread) {
@@ -59,9 +57,8 @@ BluetoothDeviceAndroid::~BluetoothDeviceAndroid() {
       AttachCurrentThread(), j_device_);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
-BluetoothDeviceAndroid::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(j_device_);
+jni_zero::ScopedJavaLocalRef<jobject> BluetoothDeviceAndroid::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_device_);
 }
 
 void BluetoothDeviceAndroid::LoadInitialCachedMetadata() {
@@ -336,8 +333,8 @@ void BluetoothDeviceAndroid::OnGattServicesDiscovered(JNIEnv* env) {
 
 void BluetoothDeviceAndroid::CreateGattRemoteService(
     JNIEnv* env,
-    const JavaRef<jstring>& instance_id,
-    const JavaRef<jobject>&
+    JavaRef<jstring> instance_id,
+    JavaRef<jobject>
         bluetooth_gatt_service_wrapper) {  // BluetoothGattServiceWrapper
   std::string instance_id_string = ConvertJavaStringToUTF8(env, instance_id);
 

@@ -13,7 +13,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
@@ -45,15 +44,15 @@
 #include "media/base/android/media_jni_headers/MediaCodecBridgeBuilder_jni.h"
 #include "media/base/android/media_jni_headers/MediaCodecBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
 using base::android::JavaIntArrayToIntVector;
-using base::android::JavaRef;
-using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
 using base::android::ToJavaIntArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 #define RETURN_ON_ERROR(condition)                             \
   do {                                                         \
@@ -412,7 +411,7 @@ VideoCodecConfig::~VideoCodecConfig() = default;
 // static
 std::unique_ptr<MediaCodecBridge> MediaCodecBridgeImpl::CreateAudioDecoder(
     const AudioDecoderConfig& config,
-    const JavaRef<jobject>& media_crypto,
+    JavaRef<jobject> media_crypto,
     base::RepeatingClosure on_buffers_available_cb) {
   DVLOG(2) << __func__ << ": " << config.AsHumanReadableString()
            << " media_crypto:" << media_crypto.obj();
@@ -914,7 +913,7 @@ bool MediaCodecBridgeImpl::IsSoftwareCodec() {
   return Java_MediaCodecBridge_isSoftwareCodec(env, j_bridge_);
 }
 
-bool MediaCodecBridgeImpl::SetSurface(const JavaRef<jobject>& surface) {
+bool MediaCodecBridgeImpl::SetSurface(JavaRef<jobject> surface) {
   JNIEnv* env = AttachCurrentThread();
   return Java_MediaCodecBridge_setSurface(env, j_bridge_, surface);
 }

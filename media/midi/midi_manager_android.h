@@ -12,7 +12,6 @@
 #include <memory>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/synchronization/lock.h"
@@ -22,6 +21,7 @@
 #include "media/midi/midi_input_port_android.h"
 #include "media/midi/midi_manager.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace midi {
 
@@ -55,11 +55,10 @@ class MIDI_EXPORT MidiManagerAndroid final
                       base::TimeTicks timestampp) override;
 
   // Called from the Java world.
-  void OnInitialized(JNIEnv* env,
-                     const base::android::JavaRef<jobjectArray>& devices);
+  void OnInitialized(JNIEnv* env, jni_zero::JavaRef<jobjectArray> devices);
   void OnInitializationFailed(JNIEnv* env);
-  void OnAttached(JNIEnv* env, const base::android::JavaRef<jobject>& device);
-  void OnDetached(JNIEnv* env, const base::android::JavaRef<jobject>& device);
+  void OnAttached(JNIEnv* env, jni_zero::JavaRef<jobject> device);
+  void OnDetached(JNIEnv* env, jni_zero::JavaRef<jobject> device);
 
  private:
   void AddDevice(std::unique_ptr<MidiDeviceAndroid> device);
@@ -92,7 +91,7 @@ class MIDI_EXPORT MidiManagerAndroid final
   // See https://crbug.com/490254128.
   std::vector<std::unique_ptr<MidiDeviceAndroid>> devices_ GUARDED_BY(lock_);
 
-  base::android::ScopedJavaGlobalRef<jobject> raw_manager_;
+  jni_zero::ScopedJavaGlobalRef<jobject> raw_manager_;
 };
 
 }  // namespace midi

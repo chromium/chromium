@@ -11,10 +11,8 @@
 
 #include "base/android/android_info.h"
 #include "base/android/device_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
@@ -49,6 +47,7 @@
 #include "media/base/localized_strings.h"
 #include "media/base/media_switches.h"
 #include "media/media_buildflags.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 #if BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS)
 #include "media/audio/android/audio_track_output_stream.h"
@@ -62,11 +61,10 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/base/android/media_jni_headers/AudioManagerAndroid_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 using media::android::AudioDevice;
 using media::android::AudioDeviceId;
 using media::android::AudioDeviceType;
@@ -262,7 +260,7 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
 
  private:
   const raw_ref<AudioManagerAndroid> audio_manager_;
-  base::android::ScopedJavaGlobalRef<jobject> j_audio_manager_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_audio_manager_;
 };
 
 void AddDefaultDevice(AudioDeviceNames* device_names) {

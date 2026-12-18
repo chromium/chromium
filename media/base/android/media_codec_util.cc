@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/logging.h"
@@ -18,6 +17,7 @@
 #include "base/system/sys_info.h"
 #include "media/base/android/media_codec_bridge.h"
 #include "media/base/video_codecs.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/re2/src/re2/re2.h"
 #include "url/gurl.h"
 
@@ -25,9 +25,9 @@
 #include "media/base/android/media_jni_headers/CodecProfileLevelList_jni.h"
 #include "media/base/android/media_jni_headers/MediaCodecUtil_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace media {
 
@@ -53,7 +53,7 @@ constexpr char kDtsxP2MimeType[] = "audio/vnd.dts.uhd;profile=p2";
 
 static CodecProfileLevel MediaCodecProfileLevelToChromiumProfileLevel(
     JNIEnv* env,
-    const base::android::JavaRef<jobject>& j_codec_profile_level) {
+    jni_zero::JavaRef<jobject> j_codec_profile_level) {
   VideoCodec codec = static_cast<VideoCodec>(
       Java_CodecProfileLevelAdapter_getCodec(env, j_codec_profile_level));
   VideoCodecProfile profile = static_cast<VideoCodecProfile>(
@@ -330,7 +330,7 @@ void MediaCodecUtil::AddSupportedCodecProfileLevels(
 
 // static
 bool MediaCodecUtil::RequiresSecureDecoderComponent(
-    const base::android::JavaRef<jobject>& media_crypto,
+    jni_zero::JavaRef<jobject> media_crypto,
     std::string_view mime_type) {
   JNIEnv* env = AttachCurrentThread();
   return Java_MediaCodecUtil_requiresSecureDecoderComponent(

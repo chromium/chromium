@@ -13,15 +13,14 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/midi/midi_jni_headers/MidiDeviceAndroid_jni.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace midi {
 
 namespace {
 
-std::string ConvertMaybeJavaString(JNIEnv* env,
-                                   const base::android::JavaRef<jstring>& str) {
+std::string ConvertMaybeJavaString(JNIEnv* env, JavaRef<jstring> str) {
   if (!str.obj())
     return std::string();
   return base::android::ConvertJavaStringToUTF8(str);
@@ -29,7 +28,7 @@ std::string ConvertMaybeJavaString(JNIEnv* env,
 }
 
 MidiDeviceAndroid::MidiDeviceAndroid(JNIEnv* env,
-                                     const JavaRef<jobject>& raw_device,
+                                     JavaRef<jobject> raw_device,
                                      MidiInputPortAndroid::Delegate* delegate)
     : raw_device_(raw_device) {
   ScopedJavaLocalRef<jobjectArray> raw_input_ports =

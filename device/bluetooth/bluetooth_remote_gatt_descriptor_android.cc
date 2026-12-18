@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -19,9 +18,9 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/bluetooth/jni_headers/ChromeBluetoothRemoteGattDescriptor_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace device {
 
@@ -29,10 +28,10 @@ namespace device {
 std::unique_ptr<BluetoothRemoteGattDescriptorAndroid>
 BluetoothRemoteGattDescriptorAndroid::Create(
     const std::string& instance_id,
-    const JavaRef<jobject>& /* BluetoothGattDescriptorWrapper */
-    bluetooth_gatt_descriptor_wrapper,
-    const JavaRef<jobject>& /* chromeBluetoothDevice */
-    chrome_bluetooth_device) {
+    JavaRef<jobject> /* BluetoothGattDescriptorWrapper */
+        bluetooth_gatt_descriptor_wrapper,
+    JavaRef<jobject> /* chromeBluetoothDevice */
+        chrome_bluetooth_device) {
   std::unique_ptr<BluetoothRemoteGattDescriptorAndroid> descriptor(
       new BluetoothRemoteGattDescriptorAndroid(instance_id));
 
@@ -49,9 +48,9 @@ BluetoothRemoteGattDescriptorAndroid::~BluetoothRemoteGattDescriptorAndroid() {
       AttachCurrentThread(), j_descriptor_);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 BluetoothRemoteGattDescriptorAndroid::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(j_descriptor_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_descriptor_);
 }
 
 std::string BluetoothRemoteGattDescriptorAndroid::GetIdentifier() const {
@@ -132,10 +131,9 @@ void BluetoothRemoteGattDescriptorAndroid::WriteRemoteDescriptor(
   write_error_callback_ = std::move(error_callback);
 }
 
-void BluetoothRemoteGattDescriptorAndroid::OnRead(
-    JNIEnv* env,
-    int32_t status,
-    const JavaRef<jbyteArray>& value) {
+void BluetoothRemoteGattDescriptorAndroid::OnRead(JNIEnv* env,
+                                                  int32_t status,
+                                                  JavaRef<jbyteArray> value) {
   read_pending_ = false;
 
   // Clear callbacks before calling to avoid reentrancy issues.

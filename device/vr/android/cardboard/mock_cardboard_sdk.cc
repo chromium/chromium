@@ -4,11 +4,8 @@
 
 #include "device/vr/android/cardboard/mock_cardboard_sdk.h"
 
-#include "base/android/jni_android.h"
 #include "base/functional/callback_helpers.h"
 #include "device/vr/android/xr_activity_state_handler.h"
-
-using base::android::AttachCurrentThread;
 
 namespace device {
 

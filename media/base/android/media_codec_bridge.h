@@ -12,9 +12,7 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/scoped_hardware_buffer_handle.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/containers/span.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -23,6 +21,7 @@
 #include "media/base/encryption_scheme.h"
 #include "media/base/media_export.h"
 #include "media/base/status.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -258,7 +257,7 @@ class MEDIA_EXPORT MediaCodecBridge {
 
   // Changes the output surface for the MediaCodec. May only be used on API
   // level 23 and higher (Marshmallow).
-  virtual bool SetSurface(const base::android::JavaRef<jobject>& surface) = 0;
+  virtual bool SetSurface(jni_zero::JavaRef<jobject> surface) = 0;
 
   // Returns the CodecType this codec was created with.
   virtual CodecType GetCodecType() const = 0;

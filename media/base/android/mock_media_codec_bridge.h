@@ -6,13 +6,13 @@
 #define MEDIA_BASE_ANDROID_MOCK_MEDIA_CODEC_BRIDGE_H_
 
 #include "base/android/scoped_hardware_buffer_handle.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/types/expected.h"
 #include "media/base/android/media_codec_bridge.h"
 #include "media/base/android/media_codec_bridge_impl.h"
 #include "media/base/android/test_destruction_observable.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace media {
 
@@ -75,8 +75,7 @@ class MockMediaCodecBridge : public MediaCodecBridge,
                                 base::span<uint8_t> dst));
   std::string GetName() override;
   bool IsSoftwareCodec() override;
-  MOCK_METHOD1(SetSurface,
-               bool(const base::android::JavaRef<jobject>& surface));
+  MOCK_METHOD1(SetSurface, bool(jni_zero::JavaRef<jobject> surface));
   MOCK_METHOD2(SetVideoBitrate, void(int bps, int frame_rate));
   MOCK_METHOD0(RequestKeyFrameSoon, void());
   MOCK_METHOD0(IsAdaptivePlaybackSupported, bool());

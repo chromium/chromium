@@ -89,7 +89,7 @@ void CardboardDevice::RequestSession(
     render_frame_id = options->renderer_information->render_frame_id;
   }
 
-  base::android::ScopedJavaLocalRef<jobject> application_context =
+  jni_zero::ScopedJavaLocalRef<jobject> application_context =
       xr_java_coordinator_->GetActivityFrom(render_process_id, render_frame_id);
   if (!application_context.obj()) {
     DLOG(ERROR) << "Unable to retrieve the Java context/activity!";

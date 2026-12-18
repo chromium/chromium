@@ -7,10 +7,9 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
 #include "device/bluetooth/bluetooth_remote_gatt_characteristic.h"
 #include "device/bluetooth/bluetooth_remote_gatt_descriptor.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
 
@@ -28,11 +27,10 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattDescriptorAndroid
   // reference to |bluetooth_gatt_descriptor_wrapper|.
   static std::unique_ptr<BluetoothRemoteGattDescriptorAndroid> Create(
       const std::string& instanceId,
-      const base::android::JavaRef<jobject>& /* BluetoothGattDescriptorWrapper
-                                                */
-      bluetooth_gatt_descriptor_wrapper,
-      const base::android::JavaRef<
-          jobject>& /* chromeBluetoothDevice */ chrome_bluetooth_device);
+      jni_zero::JavaRef<jobject> /* BluetoothGattDescriptorWrapper */
+          bluetooth_gatt_descriptor_wrapper,
+      jni_zero::JavaRef<jobject> /* chromeBluetoothDevice */
+          chrome_bluetooth_device);
 
   BluetoothRemoteGattDescriptorAndroid(
       const BluetoothRemoteGattDescriptorAndroid&) = delete;
@@ -42,7 +40,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattDescriptorAndroid
   ~BluetoothRemoteGattDescriptorAndroid() override;
 
   // Returns the associated ChromeBluetoothRemoteGattDescriptor Java object.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
 
   // BluetoothRemoteGattDescriptor interface:
   std::string GetIdentifier() const override;
@@ -57,9 +55,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattDescriptorAndroid
                              ErrorCallback error_callback) override;
 
   // Called when Read operation completes.
-  void OnRead(JNIEnv* env,
-              int32_t status,
-              const base::android::JavaRef<jbyteArray>& value);
+  void OnRead(JNIEnv* env, int32_t status, jni_zero::JavaRef<jbyteArray> value);
 
   // Called when Write operation completes.
   void OnWrite(JNIEnv* env,
@@ -70,7 +66,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattDescriptorAndroid
 
   // Java object
   // org.chromium.device.bluetooth.ChromeBluetoothRemoteGattDescriptor.
-  base::android::ScopedJavaGlobalRef<jobject> j_descriptor_;
+  jni_zero::ScopedJavaGlobalRef<jobject> j_descriptor_;
 
   // Adapter unique instance ID.
   std::string instance_id_;

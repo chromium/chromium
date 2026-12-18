@@ -9,13 +9,12 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/midi/midi_jni_headers/MidiOutputPortAndroid_jni.h"
 
-using base::android::ScopedJavaLocalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace midi {
 
-MidiOutputPortAndroid::MidiOutputPortAndroid(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& raw)
+MidiOutputPortAndroid::MidiOutputPortAndroid(JNIEnv* env,
+                                             jni_zero::JavaRef<jobject> raw)
     : raw_port_(env, raw) {}
 MidiOutputPortAndroid::~MidiOutputPortAndroid() {
   Close();

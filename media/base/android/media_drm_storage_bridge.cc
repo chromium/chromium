@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/android/callback_android.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
@@ -19,20 +18,21 @@
 #include "base/unguessable_token.h"
 #include "media/base/android/media_drm_bridge.h"
 #include "media/base/media_drm_key_type.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/base/android/media_jni_headers/MediaDrmStorageBridge_jni.h"
 
-using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
 using base::android::JavaByteArrayToByteVector;
 using base::android::JavaByteArrayToString;
-using base::android::JavaRef;
 using base::android::RunBooleanCallbackAndroid;
 using base::android::RunObjectCallbackAndroid;
-using base::android::ScopedJavaLocalRef;
 using base::android::ToJavaByteArray;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace media {
 
@@ -53,7 +53,7 @@ void MediaDrmStorageBridge::Initialize(const CreateStorageCB& create_storage_cb,
 
 void MediaDrmStorageBridge::OnProvisioned(JNIEnv* env,
                                           // Callback<Boolean>
-                                          const JavaRef<jobject>& j_callback) {
+                                          JavaRef<jobject> j_callback) {
   DCHECK(impl_);
   task_runner_->PostTask(
       FROM_HERE,
@@ -64,13 +64,13 @@ void MediaDrmStorageBridge::OnProvisioned(JNIEnv* env,
               // Bind callback to WeakPtr in case callback is called
               // after object is deleted.
               weak_factory_.GetWeakPtr(),
-              base::android::ScopedJavaGlobalRef<jobject>(env, j_callback))));
+              jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback))));
 }
 
 void MediaDrmStorageBridge::OnLoadInfo(JNIEnv* env,
-                                       const JavaRef<jbyteArray>& j_session_id,
+                                       JavaRef<jbyteArray> j_session_id,
                                        // Callback<PersistentInfo>
-                                       const JavaRef<jobject>& j_callback) {
+                                       JavaRef<jobject> j_callback) {
   DCHECK(impl_);
   std::string session_id;
   JavaByteArrayToString(env, j_session_id, &session_id);
@@ -80,15 +80,15 @@ void MediaDrmStorageBridge::OnLoadInfo(JNIEnv* env,
                      impl_->AsWeakPtr(), session_id,
                      base::BindOnce(&MediaDrmStorageBridge::OnSessionDataLoaded,
                                     weak_factory_.GetWeakPtr(),
-                                    base::android::ScopedJavaGlobalRef<jobject>(
+                                    jni_zero::ScopedJavaGlobalRef<jobject>(
                                         env, j_callback),
                                     session_id)));
 }
 
 void MediaDrmStorageBridge::OnSaveInfo(JNIEnv* env,
-                                       const JavaRef<jobject>& j_persist_info,
+                                       JavaRef<jobject> j_persist_info,
                                        // Callback<Boolean>
-                                       const JavaRef<jobject>& j_callback) {
+                                       JavaRef<jobject> j_callback) {
   DCHECK(impl_);
   ScopedJavaLocalRef<jbyteArray> j_key_set_id =
       Java_PersistentInfo_keySetId(env, j_persist_info);
@@ -129,13 +129,13 @@ void MediaDrmStorageBridge::OnSaveInfo(JNIEnv* env,
           base::BindOnce(
               &MediaDrmStorageBridge::RunAndroidBoolCallback,
               weak_factory_.GetWeakPtr(),
-              base::android::ScopedJavaGlobalRef<jobject>(env, j_callback))));
+              jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback))));
 }
 
 void MediaDrmStorageBridge::OnClearInfo(JNIEnv* env,
-                                        const JavaRef<jbyteArray>& j_session_id,
+                                        JavaRef<jbyteArray> j_session_id,
                                         // Callback<Boolean>
-                                        const JavaRef<jobject>& j_callback) {
+                                        JavaRef<jobject> j_callback) {
   DCHECK(impl_);
   std::string session_id;
   JavaByteArrayToString(env, j_session_id, &session_id);
@@ -147,11 +147,11 @@ void MediaDrmStorageBridge::OnClearInfo(JNIEnv* env,
           base::BindOnce(
               &MediaDrmStorageBridge::RunAndroidBoolCallback,
               weak_factory_.GetWeakPtr(),
-              base::android::ScopedJavaGlobalRef<jobject>(env, j_callback))));
+              jni_zero::ScopedJavaGlobalRef<jobject>(env, j_callback))));
 }
 
 void MediaDrmStorageBridge::RunAndroidBoolCallback(
-    base::android::ScopedJavaGlobalRef<jobject> j_callback,
+    jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
     bool success) {
   RunBooleanCallbackAndroid(j_callback, success);
 }
@@ -181,7 +181,7 @@ void MediaDrmStorageBridge::OnInitialized(
 }
 
 void MediaDrmStorageBridge::OnSessionDataLoaded(
-    const base::android::ScopedJavaGlobalRef<jobject>& j_callback,
+    const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback,
     const std::string& session_id,
     std::unique_ptr<MediaDrmStorage::SessionData> session_data) {
   if (!session_data) {

@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/logging.h"
 #include "base/notimplemented.h"
@@ -18,8 +17,8 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "device/bluetooth/jni_headers/ChromeBluetoothRemoteGattService_jni.h"
 
-using base::android::AttachCurrentThread;
-using base::android::JavaRef;
+using jni_zero::AttachCurrentThread;
+using jni_zero::JavaRef;
 
 namespace device {
 
@@ -28,10 +27,10 @@ std::unique_ptr<BluetoothRemoteGattServiceAndroid>
 BluetoothRemoteGattServiceAndroid::Create(
     BluetoothAdapterAndroid* adapter,
     BluetoothDeviceAndroid* device,
-    const JavaRef<jobject>&
+    JavaRef<jobject>
         bluetooth_gatt_service_wrapper,  // BluetoothGattServiceWrapper
     const std::string& instance_id,
-    const JavaRef<jobject>& chrome_bluetooth_device) {  // ChromeBluetoothDevice
+    JavaRef<jobject> chrome_bluetooth_device) {  // ChromeBluetoothDevice
   std::unique_ptr<BluetoothRemoteGattServiceAndroid> service(
       new BluetoothRemoteGattServiceAndroid(adapter, device, instance_id));
 
@@ -49,9 +48,9 @@ BluetoothRemoteGattServiceAndroid::~BluetoothRemoteGattServiceAndroid() {
       AttachCurrentThread(), j_service_);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<jobject>
 BluetoothRemoteGattServiceAndroid::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(j_service_);
+  return jni_zero::ScopedJavaLocalRef<jobject>(j_service_);
 }
 
 // static
@@ -168,10 +167,10 @@ void BluetoothRemoteGattServiceAndroid::SetDiscoveryComplete(bool complete) {
 
 void BluetoothRemoteGattServiceAndroid::CreateGattRemoteCharacteristic(
     JNIEnv* env,
-    const JavaRef<jstring>& instance_id,
-    const JavaRef<jobject>& /* BluetoothGattCharacteristicWrapper */
+    JavaRef<jstring> instance_id,
+    JavaRef<jobject> /* BluetoothGattCharacteristicWrapper */
         bluetooth_gatt_characteristic_wrapper,
-    const JavaRef<jobject>& /* ChromeBluetoothDevice */
+    JavaRef<jobject> /* ChromeBluetoothDevice */
         chrome_bluetooth_device) {
   std::string instance_id_string =
       base::android::ConvertJavaStringToUTF8(env, instance_id);

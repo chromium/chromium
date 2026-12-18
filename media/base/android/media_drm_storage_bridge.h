@@ -6,14 +6,15 @@
 #define MEDIA_BASE_ANDROID_MEDIA_DRM_STORAGE_BRIDGE_H_
 
 #include <jni.h>
+
 #include <memory>
 #include <string>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "media/base/media_drm_storage.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "url/origin.h"
 
 namespace base {
@@ -49,37 +50,36 @@ class MediaDrmStorageBridge {
   // will record the time as provisioning time.
   void OnProvisioned(JNIEnv* env,
                      // Callback<Boolean>
-                     const base::android::JavaRef<jobject>& j_callback);
+                     jni_zero::JavaRef<jobject> j_callback);
 
   // Called by the java object to load session data into memory. |j_callback|
   // will return a null object if load fails.
   void OnLoadInfo(JNIEnv* env,
-                  const base::android::JavaRef<jbyteArray>& j_session_id,
+                  jni_zero::JavaRef<jbyteArray> j_session_id,
                   // Callback<PersistentInfo>
-                  const base::android::JavaRef<jobject>& j_callback);
+                  jni_zero::JavaRef<jobject> j_callback);
 
   // Called by the java object to persistent session data.
   void OnSaveInfo(JNIEnv* env,
                   // PersistentInfo
-                  const base::android::JavaRef<jobject>& j_persist_info,
+                  jni_zero::JavaRef<jobject> j_persist_info,
                   // Callback<Boolean>
-                  const base::android::JavaRef<jobject>& j_callback);
+                  jni_zero::JavaRef<jobject> j_callback);
 
   // Called by the java object to remove persistent session data.
   void OnClearInfo(JNIEnv* env,
-                   const base::android::JavaRef<jbyteArray>& j_session_id,
+                   jni_zero::JavaRef<jbyteArray> j_session_id,
                    // Callback<Boolean>
-                   const base::android::JavaRef<jobject>& j_callback);
+                   jni_zero::JavaRef<jobject> j_callback);
 
  private:
-  void RunAndroidBoolCallback(
-      base::android::ScopedJavaGlobalRef<jobject> j_callback,
-      bool success);
+  void RunAndroidBoolCallback(jni_zero::ScopedJavaGlobalRef<jobject> j_callback,
+                              bool success);
   void OnInitialized(InitCB init_cb,
                      bool success,
                      const MediaDrmStorage::MediaDrmOriginId& origin_id);
   void OnSessionDataLoaded(
-      const base::android::ScopedJavaGlobalRef<jobject>& j_callback,
+      const jni_zero::ScopedJavaGlobalRef<jobject>& j_callback,
       const std::string& session_id,
       std::unique_ptr<MediaDrmStorage::SessionData> session_data);
 

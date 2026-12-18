@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "base/android/jni_android.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/run_loop.h"
@@ -20,6 +19,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/service_manager/public/mojom/interface_provider.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gl/android/scoped_java_surface.h"
 
 using ::testing::StrictMock;
@@ -144,7 +144,7 @@ class MojoAndroidOverlayTest : public ::testing::Test {
     base::RunLoop().RunUntilIdle();
 
     // Verify that we actually got back the right surface.
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     ASSERT_TRUE(surface_.j_surface().IsSameObject(
         env, overlay_client_->GetJavaSurface()));
   }

@@ -13,13 +13,13 @@
 #include <string_view>
 #include <vector>
 
-#include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
 #include "media/base/android/media_codec_direction.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/media_export.h"
 #include "media/base/sample_format.h"
 #include "media/base/video_codecs.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace media {
@@ -67,7 +67,7 @@ class MEDIA_EXPORT MediaCodecUtil {
   // Returns true if the decoder requires a secure decoder component for the
   // given |mime_type| based on the MediaCrypto session.
   static bool RequiresSecureDecoderComponent(
-      const base::android::JavaRef<jobject>& media_crypto,
+      jni_zero::JavaRef<jobject> media_crypto,
       std::string_view mime_type);
 
   // Returns whether it's possible to create a MediaCodec for the given codec

@@ -28,9 +28,9 @@
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
 #include "base/threading/simple_thread.h"
 #include "media/midi/midi_manager_android.h"
+#include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace midi {
@@ -472,7 +472,7 @@ TEST_F(MidiManagerTest, MidiManagerAndroidConcurrency) {
   // concurrent dynamic device-attach/detach JNI events.
   base::OnceClosure detach_task = base::BindOnce(
       [](MidiManagerAndroid* manager, std::atomic<bool>* stop) {
-        JNIEnv* env = base::android::AttachCurrentThread();
+        JNIEnv* env = jni_zero::AttachCurrentThread();
         while (!stop->load()) {
           manager->OnDetached(env, nullptr);
         }

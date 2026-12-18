@@ -18,7 +18,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "media/midi/midi_jni_headers/MidiManagerAndroid_jni.h"
 
-using base::android::JavaRef;
+using jni_zero::JavaRef;
 using midi::mojom::PortState;
 using midi::mojom::Result;
 
@@ -128,7 +128,7 @@ void MidiManagerAndroid::OnReceivedData(MidiInputPortAndroid* port,
 }
 
 void MidiManagerAndroid::OnInitialized(JNIEnv* env,
-                                       const JavaRef<jobjectArray>& devices) {
+                                       JavaRef<jobjectArray> devices) {
   for (auto raw_device : devices.CreateView(env)) {
     AddDevice(std::make_unique<MidiDeviceAndroid>(env, raw_device, this));
   }
@@ -145,13 +145,11 @@ void MidiManagerAndroid::OnInitializationFailed(JNIEnv* env) {
                      base::Unretained(this), Result::INITIALIZATION_ERROR));
 }
 
-void MidiManagerAndroid::OnAttached(JNIEnv* env,
-                                    const JavaRef<jobject>& raw_device) {
+void MidiManagerAndroid::OnAttached(JNIEnv* env, JavaRef<jobject> raw_device) {
   AddDevice(std::make_unique<MidiDeviceAndroid>(env, raw_device, this));
 }
 
-void MidiManagerAndroid::OnDetached(JNIEnv* env,
-                                    const JavaRef<jobject>& raw_device) {
+void MidiManagerAndroid::OnDetached(JNIEnv* env, JavaRef<jobject> raw_device) {
   base::AutoLock auto_lock(lock_);
   for (auto& device : devices_) {
     if (device->HasRawDevice(env, raw_device)) {

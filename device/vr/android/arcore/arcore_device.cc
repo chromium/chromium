@@ -27,8 +27,6 @@
 #include "ui/android/window_android.h"
 #include "ui/display/display.h"
 
-using base::android::JavaRef;
-
 namespace device {
 
 namespace {

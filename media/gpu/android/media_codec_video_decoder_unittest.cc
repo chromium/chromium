@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "base/android/android_info.h"
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_hardware_buffer_handle.h"
 #include "base/functional/bind.h"
@@ -56,6 +55,7 @@
 #include "media/gpu/android/video_frame_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 using base::test::RunCallback;
 using testing::_;
@@ -294,8 +294,8 @@ class MediaCodecVideoDecoderTest : public testing::TestWithParam<VideoCodec> {
     // We need to send an object as the media crypto, but MCVD shouldn't
     // use it for anything.  Just send in some random java object, so that
     // it's not null.
-    JNIEnv* env = base::android::AttachCurrentThread();
-    media_crypto_ = base::android::ScopedJavaGlobalRef<jobject>(
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    media_crypto_ = jni_zero::ScopedJavaGlobalRef<jobject>(
         base::android::ConvertUTF8ToJavaString(env, "crypto"));
   }
 
@@ -471,7 +471,7 @@ class MediaCodecVideoDecoderTest : public testing::TestWithParam<VideoCodec> {
   scoped_refptr<VideoFrame> most_recent_frame_;
 
   // This is not an actual media crypto object.
-  base::android::ScopedJavaGlobalRef<jobject> media_crypto_;
+  jni_zero::ScopedJavaGlobalRef<jobject> media_crypto_;
   bool require_secure_video_decoder_ = false;
 
   // This must outlive |mcvd_| .
@@ -660,7 +660,7 @@ TEST_P(MediaCodecVideoDecoderTest, CodecIsCreatedWithChosenOverlay) {
   EXPECT_CALL(*codec_allocator_, MockCreateMediaCodecAsync());
   ASSERT_TRUE(
       InitializeWithOverlay_OneDecodePending(TestVideoConfig::Large(codec_)));
-  EXPECT_TRUE(base::android::AttachCurrentThread()->IsSameObject(
+  EXPECT_TRUE(jni_zero::AttachCurrentThread()->IsSameObject(
       java_surface_.j_surface().obj(),
       codec_allocator_->most_recent_config->surface.obj()));
 }

@@ -5,8 +5,8 @@
 #ifndef MEDIA_BASE_ANDROID_JNI_HDR_METADATA_H_
 #define MEDIA_BASE_ANDROID_JNI_HDR_METADATA_H_
 
-#include "base/android/jni_android.h"
 #include "base/memory/raw_ref.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/hdr_metadata.h"
 
 namespace media {
@@ -20,7 +20,7 @@ class JniHdrMetadata {
 
   ~JniHdrMetadata();
 
-  base::android::ScopedJavaLocalRef<jobject> obj() { return jobject_; }
+  jni_zero::ScopedJavaLocalRef<jobject> obj() { return jobject_; }
 
   // Java HdrMetadata implementation.
 
@@ -39,7 +39,7 @@ class JniHdrMetadata {
 
  private:
   const raw_ref<const gfx::HDRMetadata> hdr_metadata_;
-  base::android::ScopedJavaLocalRef<jobject> jobject_;
+  jni_zero::ScopedJavaLocalRef<jobject> jobject_;
 };
 
 }  // namespace media

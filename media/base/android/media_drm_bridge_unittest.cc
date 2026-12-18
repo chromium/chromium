@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/barrier_closure.h"
 #include "base/containers/span.h"
@@ -47,6 +46,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest-spi.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/widevine/cdm/widevine_cdm_common.h"
 
 using ::testing::_;
@@ -627,7 +627,7 @@ class MediaDrmBridgeFactoryTest : public testing::Test {
     bridge->SetMediaCryptoReadyCB(
         base::BindOnce(&MediaDrmBridgeFactory::OnMediaCryptoReady,
                        factory->weak_factory_.GetWeakPtr()));
-    JNIEnv* env = base::android::AttachCurrentThread();
+    JNIEnv* env = jni_zero::AttachCurrentThread();
     if (error.has_value()) {
       bridge->OnCreateError(env, static_cast<int32_t>(*error));
     }
@@ -670,10 +670,10 @@ TEST_F(MediaDrmBridgeFactoryTest, NotifyMediaCryptoReady_NoDoubleCallback) {
   scoped_refptr<MediaDrmBridge> bridge = CreateL3Bridge();
   ASSERT_TRUE(bridge);
 
-  base::test::TestFuture<base::android::ScopedJavaGlobalRef<jobject>, bool>
+  base::test::TestFuture<jni_zero::ScopedJavaGlobalRef<jobject>, bool>
       first_ready;
   bridge->SetMediaCryptoReadyCB(first_ready.GetCallback());
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
   bridge->OnCreateError(
       env,
       static_cast<int32_t>(
@@ -686,7 +686,7 @@ TEST_F(MediaDrmBridgeFactoryTest, NotifyMediaCryptoReady_NoDoubleCallback) {
   histogram_tester.ExpectUniqueSample("Media.EME.MediaCryptoAvailable", false,
                                       1);
 
-  base::test::TestFuture<base::android::ScopedJavaGlobalRef<jobject>, bool>
+  base::test::TestFuture<jni_zero::ScopedJavaGlobalRef<jobject>, bool>
       second_ready;
   bridge->SetMediaCryptoReadyCB(second_ready.GetCallback());
   EXPECT_TRUE(second_ready.IsReady());
@@ -965,7 +965,7 @@ TEST_F(MediaDrmBridgeTest,
       },
       &usable_key_events, usable_key_loop.QuitClosure()));
 
-  JNIEnv* env = base::android::AttachCurrentThread();
+  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Resolving a PSSH update promise must resolve the caller's promise and post
   // kHasAdditionalUsableKey so waiting MediaCodec decoders wake up.
