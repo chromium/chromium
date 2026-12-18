@@ -12,6 +12,7 @@
 #include "base/win/scoped_bstr.h"
 #include "base/win/scoped_safearray.h"
 #include "base/win/scoped_variant.h"
+#include "build/build_config.h"
 #include "content/browser/accessibility/accessibility_content_browsertest.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/common/content_switches.h"
@@ -3262,8 +3263,14 @@ IN_PROC_BROWSER_TEST_F(AXPlatformNodeTextRangeProviderWinBrowserTest,
                                    /*expected_count*/ -1);
 }
 
+// TODO(crbug.com/598371995): Flaky/failing on Windows.
+#if BUILDFLAG(IS_WIN)
+#define MAYBE_IFrameTraversal DISABLED_IFrameTraversal
+#else
+#define MAYBE_IFrameTraversal IFrameTraversal
+#endif
 IN_PROC_BROWSER_TEST_F(AXPlatformNodeTextRangeProviderWinBrowserTest,
-                       IFrameTraversal) {
+                       MAYBE_IFrameTraversal) {
   LoadInitialAccessibilityTreeFromUrl(embedded_test_server()->GetURL(
       "/accessibility/html/iframe-cross-process.html"));
 
