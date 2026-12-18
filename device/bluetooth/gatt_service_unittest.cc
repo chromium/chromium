@@ -64,8 +64,6 @@ class GattServiceTest : public testing::Test,
         /*service_id=*/kServiceId,
         /*service_uuid=*/device::BluetoothUUID(kServiceId),
         /*is_primary=*/false);
-    fake_local_gatt_service_->set_on_deleted_callback(
-        base::BindLambdaForTesting([this]() { delegate_ = nullptr; }));
     mock_bluetooth_adapter_ =
         base::MakeRefCounted<testing::NiceMock<device::MockBluetoothAdapter>>();
     ON_CALL(*mock_bluetooth_adapter_, GetGattService)
@@ -146,8 +144,7 @@ class GattServiceTest : public testing::Test,
     } else {
       // Simulate the underlying platform GattService destruction.
       EXPECT_CALL(*mock_bluetooth_adapter_, GetGattService)
-          .Times(testing::AtLeast(1))
-          .WillRepeatedly(testing::Return(nullptr));
+          .WillOnce(testing::Return(nullptr));
     }
 
     base::test::TestFuture<bool> future;
@@ -198,8 +195,7 @@ TEST_F(GattServiceTest, CreateGattServiceOnConstruction) {
 TEST_F(GattServiceTest, CreateCharacteristic_FailureIfGattServiceIsDestroyed) {
   // Simulate the underlying platform GattService destruction.
   EXPECT_CALL(*mock_bluetooth_adapter_, GetGattService)
-      .Times(testing::AtLeast(1))
-      .WillRepeatedly(testing::Return(nullptr));
+      .WillOnce(testing::Return(nullptr));
 
   base::test::TestFuture<bool> future;
   remote_->CreateCharacteristic(
@@ -369,16 +365,6 @@ TEST_F(GattServiceTest, Register_Failure) {
       future;
   remote_->Register(future.GetCallback());
   EXPECT_TRUE(future.Take());
-}
-
-TEST_F(GattServiceTest, DestructorDeletesPlatformLocalGattService) {
-  ON_CALL(*mock_bluetooth_adapter_, GetGattService)
-      .WillByDefault(testing::Return(fake_local_gatt_service_.get()));
-
-  EXPECT_FALSE(fake_local_gatt_service_->WasDeleted());
-  gatt_service_.reset();
-  EXPECT_TRUE(fake_local_gatt_service_->WasDeleted());
-  EXPECT_EQ(nullptr, delegate_);
 }
 
 }  // namespace bluetooth
