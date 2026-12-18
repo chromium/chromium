@@ -28,7 +28,6 @@ include_rules = [
   "+chrome/browser/profiles",
   "+chrome/browser/ui/ash/login",
   "+chrome/browser/ui/webui/ash/settings/pages/storage",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -40,6 +39,7 @@ specific_include_rules = {
     "+chrome/browser/web_applications/web_app_provider.h",
     "+chrome/browser/web_applications/web_app_provider_factory.h",
     "+chrome/browser/web_applications/web_app_registrar.h",
+    "+chrome/test/base",
   ],
   ".*unittest\\.cc": [
     "+chrome/browser/global_features.h",

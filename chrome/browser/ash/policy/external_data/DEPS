@@ -24,7 +24,6 @@ include_rules = [
   "+chrome/browser/policy",
   "+chrome/browser/profiles",
   "+chrome/browser/ui/ash",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -37,5 +36,6 @@ specific_include_rules = {
   ],
   ".*(unittest|browsertest|test_util)\\.cc": [
     "+chrome/common/chrome_paths.h",
+    "+chrome/test/base",
   ],
 }

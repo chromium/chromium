@@ -21,12 +21,12 @@ include_rules = [
   "+chrome/browser/ash/settings",
   "+chrome/browser/policy",
   "+chrome/browser/ui/ash/login",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
   ".*unittest\\.cc": [
     "+chrome/browser/browser_process.h",
     "+chrome/browser/prefs",
+    "+chrome/test/base",
   ],
 }

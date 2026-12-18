@@ -17,10 +17,12 @@ include_rules = [
   "+chrome/browser/ash/app_restore",
   "+chrome/browser/ash/settings",
   "+chrome/browser/ui/ash/device_scheduled_reboot",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  ".*unittest\\.cc": [
+    "+chrome/test/base",
+  ],
   "reboot_notifications_scheduler_unittest\\.cc": [
     "+chrome/browser/ash/login/test/chrome_user_session_test_environment_delegate.h",
     "+chrome/browser/profiles",

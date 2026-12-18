@@ -21,7 +21,6 @@ include_rules = [
   "+chrome/browser/policy",
   "+chrome/browser/profiles",
   "+chrome/common/extensions",
-  "+chrome/test/base",
 
   "+components/webrtc/media_capture_dispatcher.h",
 ]
@@ -30,5 +29,6 @@ specific_include_rules = {
   ".*unittest\\.cc": [
     "+chrome/browser/media/webrtc/media_capture_devices_dispatcher.h",
     "+chrome/browser/prefs",
+    "+chrome/test/base",
   ],
 }

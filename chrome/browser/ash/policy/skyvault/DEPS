@@ -25,7 +25,6 @@ include_rules = [
   "+chrome/browser/ui/webui/ash/cloud_upload",
   "+chrome/browser/ui/webui/ash/skyvault/local_files_migration_dialog.h",
   "+chrome/grit/generated_resources.h",
-  "+chrome/test/base",
 
   "+ui/message_center/message_center.h",
   "+ui/message_center/message_center_observer.h",
@@ -37,6 +36,7 @@ specific_include_rules = {
     "+chrome/browser/download/download_dir_util.h",
     "+chrome/browser/policy/policy_test_utils.h",
     "+chrome/browser/policy/profile_policy_connector.h",
+    "+chrome/test/base",
   ],
   "local_files_migration_manager_unittest\\.cc": [
     "+chrome/browser/ash/login/test/chrome_user_session_test_environment_delegate.h",
