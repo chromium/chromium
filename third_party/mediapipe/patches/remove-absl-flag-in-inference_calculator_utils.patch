@@ -10,10 +10,10 @@ This is disallowed in Chromium builds. Use the default flag value instead.
  .../src/mediapipe/calculators/tensor/inference_calculator_utils.h  | 3 ---
  2 files changed, 1 insertion(+), 9 deletions(-)
 
-diff --git a/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_utils.cc b/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_utils.cc
+diff --git a/src/mediapipe/calculators/tensor/inference_calculator_utils.cc b/src/mediapipe/calculators/tensor/inference_calculator_utils.cc
 index 0ad860c5480ec..c4d1dea48f354 100644
---- a/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_utils.cc
-+++ b/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_utils.cc
+--- a/src/mediapipe/calculators/tensor/inference_calculator_utils.cc
++++ b/src/mediapipe/calculators/tensor/inference_calculator_utils.cc
 @@ -19,7 +19,6 @@
  #include <string>
  #include <vector>
@@ -42,10 +42,10 @@ index 0ad860c5480ec..c4d1dea48f354 100644
    if (default_from_flag > 0) {
      return default_from_flag;
    }
-diff --git a/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_utils.h b/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_utils.h
+diff --git a/src/mediapipe/calculators/tensor/inference_calculator_utils.h b/src/mediapipe/calculators/tensor/inference_calculator_utils.h
 index 481f9baf6b101..25a1b5214fb1e 100644
---- a/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_utils.h
-+++ b/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_utils.h
+--- a/src/mediapipe/calculators/tensor/inference_calculator_utils.h
++++ b/src/mediapipe/calculators/tensor/inference_calculator_utils.h
 @@ -19,7 +19,6 @@
  #include <cstdint>
  #include <string>

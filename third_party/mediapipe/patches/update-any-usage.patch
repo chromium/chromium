@@ -1,7 +1,7 @@
-diff --git a/third_party/mediapipe/src/mediapipe/framework/calculator.proto b/third_party/mediapipe/src/mediapipe/framework/calculator.proto
+diff --git a/src/mediapipe/framework/calculator.proto b/src/mediapipe/framework/calculator.proto
 index 9984ee25056a9..26c0cd85f96c2 100644
---- a/third_party/mediapipe/src/mediapipe/framework/calculator.proto
-+++ b/third_party/mediapipe/src/mediapipe/framework/calculator.proto
+--- a/src/mediapipe/framework/calculator.proto
++++ b/src/mediapipe/framework/calculator.proto
 @@ -21,7 +21,7 @@ package mediapipe;
  
  import public "mediapipe/framework/calculator_options.proto";
@@ -27,10 +27,10 @@ index 9984ee25056a9..26c0cd85f96c2 100644
 -  repeated google.protobuf.Any graph_options = 1002;
 +  repeated google.protobuf.AnyLite graph_options = 1002;
  }
-diff --git a/third_party/mediapipe/src/mediapipe/framework/port/any_proto.h b/third_party/mediapipe/src/mediapipe/framework/port/any_proto.h
+diff --git a/src/mediapipe/framework/port/any_proto.h b/src/mediapipe/framework/port/any_proto.h
 index 979585b26534e..a77907b6cd1cf 100644
---- a/third_party/mediapipe/src/mediapipe/framework/port/any_proto.h
-+++ b/third_party/mediapipe/src/mediapipe/framework/port/any_proto.h
+--- a/src/mediapipe/framework/port/any_proto.h
++++ b/src/mediapipe/framework/port/any_proto.h
 @@ -22,7 +22,7 @@ namespace protobuf {
  
  #if !defined(MEDIAPIPE_PROTO_LITE) || !defined(MEDIAPIPE_PROTO_THIRD_PARTY)

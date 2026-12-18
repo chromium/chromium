@@ -7,10 +7,10 @@ Subject: [PATCH] commit
  .../mediapipe/util/resource_util_windows.cc   | 63 +------------------
  1 file changed, 3 insertions(+), 60 deletions(-)
 
-diff --git a/third_party/mediapipe/src/mediapipe/util/resource_util_windows.cc b/third_party/mediapipe/src/mediapipe/util/resource_util_windows.cc
+diff --git a/src/mediapipe/util/resource_util_windows.cc b/src/mediapipe/util/resource_util_windows.cc
 index e28094eef367d..5e3b202379bf2 100644
---- a/third_party/mediapipe/src/mediapipe/util/resource_util_windows.cc
-+++ b/third_party/mediapipe/src/mediapipe/util/resource_util_windows.cc
+--- a/src/mediapipe/util/resource_util_windows.cc
++++ b/src/mediapipe/util/resource_util_windows.cc
 @@ -12,80 +12,23 @@
  // See the License for the specific language governing permissions and
  // limitations under the License.

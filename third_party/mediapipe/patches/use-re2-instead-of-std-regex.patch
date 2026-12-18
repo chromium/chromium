@@ -7,10 +7,10 @@ Subject: [PATCH] use re2 instead of std regex
  .../mediapipe/src/mediapipe/framework/deps/re2.h   | 44 ++--------------------
  1 file changed, 3 insertions(+), 41 deletions(-)
 
-diff --git a/third_party/mediapipe/src/mediapipe/framework/deps/re2.h b/third_party/mediapipe/src/mediapipe/framework/deps/re2.h
+diff --git a/src/mediapipe/framework/deps/re2.h b/src/mediapipe/framework/deps/re2.h
 index b1b5532eb0380..4079d9c0d1916 100644
---- a/third_party/mediapipe/src/mediapipe/framework/deps/re2.h
-+++ b/third_party/mediapipe/src/mediapipe/framework/deps/re2.h
+--- a/src/mediapipe/framework/deps/re2.h
++++ b/src/mediapipe/framework/deps/re2.h
 @@ -15,47 +15,9 @@
  #ifndef MEDIAPIPE_FRAMEWORK_DEPS_RE2_H_
  #define MEDIAPIPE_FRAMEWORK_DEPS_RE2_H_

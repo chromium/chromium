@@ -44,7 +44,8 @@ To make a new patch file
 3) Run this command (or one like it):
 
   ```
-  git format-patch origin/main third_party/mediapipe/src/ -o third_party/mediapipe/patches
+  git format-patch --relative=third_party/mediapipe origin/main \
+    -o third_party/mediapipe/patches -- third_party/mediapipe/src/
   ```
 
   Note: git format-patch takes arguments in the same style as git diff. See the

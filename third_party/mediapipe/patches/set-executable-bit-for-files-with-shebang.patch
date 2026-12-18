@@ -10,10 +10,10 @@ Subject: [PATCH] set executable bit for files with shebang
  mode change 100644 => 100755 third_party/mediapipe/src/build_manylinux_wheel.sh
  mode change 100644 => 100755 third_party/mediapipe/src/setup_opencv.sh
 
-diff --git a/third_party/mediapipe/src/build_manylinux_wheel.sh b/third_party/mediapipe/src/build_manylinux_wheel.sh
+diff --git a/src/build_manylinux_wheel.sh b/src/build_manylinux_wheel.sh
 old mode 100644
 new mode 100755
-diff --git a/third_party/mediapipe/src/setup_opencv.sh b/third_party/mediapipe/src/setup_opencv.sh
+diff --git a/src/setup_opencv.sh b/src/setup_opencv.sh
 old mode 100644
 new mode 100755
 --

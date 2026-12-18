@@ -15,10 +15,10 @@ Major changes:
  .../mediapipe/src/mediapipe/gpu/gpu_service.cc     |  2 +-
  6 files changed, 45 insertions(+), 7 deletions(-)
 
-diff --git a/third_party/mediapipe/src/mediapipe/gpu/gl_base.h b/third_party/mediapipe/src/mediapipe/gpu/gl_base.h
+diff --git a/src/mediapipe/gpu/gl_base.h b/src/mediapipe/gpu/gl_base.h
 index a16bcffa3b27b..64e288d5aca75 100644
---- a/third_party/mediapipe/src/mediapipe/gpu/gl_base.h
-+++ b/third_party/mediapipe/src/mediapipe/gpu/gl_base.h
+--- a/src/mediapipe/gpu/gl_base.h
++++ b/src/mediapipe/gpu/gl_base.h
 @@ -78,6 +78,9 @@
  #undef Bool
  #undef Success
@@ -29,10 +29,10 @@ index a16bcffa3b27b..64e288d5aca75 100644
  #endif  // defined(__APPLE__)
  
  namespace mediapipe {
-diff --git a/third_party/mediapipe/src/mediapipe/gpu/gl_context.cc b/third_party/mediapipe/src/mediapipe/gpu/gl_context.cc
+diff --git a/src/mediapipe/gpu/gl_context.cc b/src/mediapipe/gpu/gl_context.cc
 index e747b1908cd4c..7d0c5d5d38258 100644
---- a/third_party/mediapipe/src/mediapipe/gpu/gl_context.cc
-+++ b/third_party/mediapipe/src/mediapipe/gpu/gl_context.cc
+--- a/src/mediapipe/gpu/gl_context.cc
++++ b/src/mediapipe/gpu/gl_context.cc
 @@ -14,6 +14,10 @@
  
  #include "mediapipe/gpu/gl_context.h"
@@ -111,10 +111,10 @@ index e747b1908cd4c..7d0c5d5d38258 100644
    ABSL_CONST_INIT thread_local std::weak_ptr<GlContext> current_context;
    return current_context;
  }
-diff --git a/third_party/mediapipe/src/mediapipe/gpu/gl_context.h b/third_party/mediapipe/src/mediapipe/gpu/gl_context.h
+diff --git a/src/mediapipe/gpu/gl_context.h b/src/mediapipe/gpu/gl_context.h
 index 077942b64f192..b05b88bd9f337 100644
---- a/third_party/mediapipe/src/mediapipe/gpu/gl_context.h
-+++ b/third_party/mediapipe/src/mediapipe/gpu/gl_context.h
+--- a/src/mediapipe/gpu/gl_context.h
++++ b/src/mediapipe/gpu/gl_context.h
 @@ -15,8 +15,6 @@
  #ifndef MEDIAPIPE_GPU_GL_CONTEXT_H_
  #define MEDIAPIPE_GPU_GL_CONTEXT_H_
@@ -124,10 +124,10 @@ index 077942b64f192..b05b88bd9f337 100644
  #include <atomic>
  #include <cstdint>
  #include <functional>
-diff --git a/third_party/mediapipe/src/mediapipe/gpu/gl_context_egl.cc b/third_party/mediapipe/src/mediapipe/gpu/gl_context_egl.cc
+diff --git a/src/mediapipe/gpu/gl_context_egl.cc b/src/mediapipe/gpu/gl_context_egl.cc
 index 48b6192b29c18..ea3582961956a 100644
---- a/third_party/mediapipe/src/mediapipe/gpu/gl_context_egl.cc
-+++ b/third_party/mediapipe/src/mediapipe/gpu/gl_context_egl.cc
+--- a/src/mediapipe/gpu/gl_context_egl.cc
++++ b/src/mediapipe/gpu/gl_context_egl.cc
 @@ -35,6 +35,7 @@ namespace mediapipe {
  
  namespace {
@@ -156,10 +156,10 @@ index 48b6192b29c18..ea3582961956a 100644
    EGLDisplay display = new_binding.display;
    if (display == EGL_NO_DISPLAY) {
      display = eglGetCurrentDisplay();
-diff --git a/third_party/mediapipe/src/mediapipe/gpu/gl_context_internal.h b/third_party/mediapipe/src/mediapipe/gpu/gl_context_internal.h
+diff --git a/src/mediapipe/gpu/gl_context_internal.h b/src/mediapipe/gpu/gl_context_internal.h
 index d683d4447d768..de4f3ced5a3bd 100644
---- a/third_party/mediapipe/src/mediapipe/gpu/gl_context_internal.h
-+++ b/third_party/mediapipe/src/mediapipe/gpu/gl_context_internal.h
+--- a/src/mediapipe/gpu/gl_context_internal.h
++++ b/src/mediapipe/gpu/gl_context_internal.h
 @@ -24,6 +24,10 @@
  #endif  // TARGET_OS_OSX
  #endif  // __APPLE__

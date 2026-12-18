@@ -7,10 +7,10 @@ Subject: [PATCH] remove xnnpack from cpu delegate
  .../tensor/inference_calculator_cpu.cc           | 16 ----------------
  1 file changed, 16 deletions(-)
 
-diff --git a/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_cpu.cc b/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_cpu.cc
+diff --git a/src/mediapipe/calculators/tensor/inference_calculator_cpu.cc b/src/mediapipe/calculators/tensor/inference_calculator_cpu.cc
 index 4c8ba21ad6a6f..3374566c55536 100644
---- a/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_cpu.cc
-+++ b/third_party/mediapipe/src/mediapipe/calculators/tensor/inference_calculator_cpu.cc
+--- a/src/mediapipe/calculators/tensor/inference_calculator_cpu.cc
++++ b/src/mediapipe/calculators/tensor/inference_calculator_cpu.cc
 @@ -33,7 +33,6 @@
  #if defined(MEDIAPIPE_ANDROID)
  #include "tflite/delegates/nnapi/nnapi_delegate.h"      // from @litert

@@ -7,10 +7,10 @@ Subject: [PATCH] remove absl flag in resource_util_default.cc
  .../mediapipe/src/mediapipe/util/resource_util_default.cc | 8 +-------
  1 file changed, 1 insertion(+), 7 deletions(-)
 
-diff --git a/third_party/mediapipe/src/mediapipe/util/resource_util_default.cc b/third_party/mediapipe/src/mediapipe/util/resource_util_default.cc
+diff --git a/src/mediapipe/util/resource_util_default.cc b/src/mediapipe/util/resource_util_default.cc
 index 919729548161d..40f8924a753b1 100644
---- a/third_party/mediapipe/src/mediapipe/util/resource_util_default.cc
-+++ b/third_party/mediapipe/src/mediapipe/util/resource_util_default.cc
+--- a/src/mediapipe/util/resource_util_default.cc
++++ b/src/mediapipe/util/resource_util_default.cc
 @@ -14,16 +14,10 @@
  
  #include <fstream>

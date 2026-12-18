@@ -22,5 +22,12 @@ CHECK and DCHECK to ABSL_CHECK and ABSL_DCHECK.
 Local Modifications:
 update.sh rewrites CHECK and DCHECK to ABSL_CHECK and ABSL_DCHECK in all
 files.
-//third_party/mediapipe/patches/fix-includes-audio-tools.patch adds a missing
-include to audio/dsp/resampler_q.h.
+patches/fix-includes-audio-tools.patch adds a missing include to
+audio/dsp/resampler_q.h.
+To make a new patch, commit the change to src/ and run:
+
+  ```
+  git format-patch --relative=third_party/com_google_audio_tools \
+    origin/main -o third_party/com_google_audio_tools/patches \
+    -- third_party/com_google_audio_tools/src/
+  ```

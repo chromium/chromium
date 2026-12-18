@@ -7,10 +7,10 @@ Subject: [PATCH] remove mediapipe op resolver default value
  .../mediapipe/src/mediapipe/tasks/cc/core/base_options.h       | 3 +--
  1 file changed, 1 insertion(+), 2 deletions(-)
 
-diff --git a/third_party/mediapipe/src/mediapipe/tasks/cc/core/base_options.h b/third_party/mediapipe/src/mediapipe/tasks/cc/core/base_options.h
+diff --git a/src/mediapipe/tasks/cc/core/base_options.h b/src/mediapipe/tasks/cc/core/base_options.h
 index 738d71093bab9..877d17e741ccc 100644
---- a/third_party/mediapipe/src/mediapipe/tasks/cc/core/base_options.h
-+++ b/third_party/mediapipe/src/mediapipe/tasks/cc/core/base_options.h
+--- a/src/mediapipe/tasks/cc/core/base_options.h
++++ b/src/mediapipe/tasks/cc/core/base_options.h
 @@ -92,8 +92,7 @@ struct BaseOptions {
  
    // A non-default OpResolver to support custom Ops or specify a subset of

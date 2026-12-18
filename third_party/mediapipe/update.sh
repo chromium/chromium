@@ -136,8 +136,10 @@ function replace_checks() {
 
 function apply_mediapipe_patches() {
   echo "Applying patches..."
-  for patch_file in $(ls third_party/mediapipe/patches/) ; do
-    git apply "third_party/mediapipe/patches/${patch_file}" || echo "Failed to apply third_party/mediapipe/patches/${patch_file}"
+  for dir in third_party/mediapipe third_party/com_google_audio_tools ; do
+    for patch_file in $(ls ${dir}/patches/) ; do
+      git apply --directory=${dir} "${dir}/patches/${patch_file}" || echo "Failed to apply ${dir}/patches/${patch_file}"
+    done
   done
 }
 

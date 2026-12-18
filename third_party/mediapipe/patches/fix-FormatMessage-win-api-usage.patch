@@ -18,10 +18,10 @@ Subject: [PATCH] commit
  .../src/mediapipe/framework/deps/platform_strings.cc         | 12 +++++++++---
  1 file changed, 9 insertions(+), 3 deletions(-)
 
-diff --git a/third_party/mediapipe/src/mediapipe/framework/deps/platform_strings.cc b/third_party/mediapipe/src/mediapipe/framework/deps/platform_strings.cc
+diff --git a/src/mediapipe/framework/deps/platform_strings.cc b/src/mediapipe/framework/deps/platform_strings.cc
 index 8739ee92581b0..a31b6941b1cc6 100644
---- a/third_party/mediapipe/src/mediapipe/framework/deps/platform_strings.cc
-+++ b/third_party/mediapipe/src/mediapipe/framework/deps/platform_strings.cc
+--- a/src/mediapipe/framework/deps/platform_strings.cc
++++ b/src/mediapipe/framework/deps/platform_strings.cc
 @@ -31,21 +31,27 @@ std::string FormatLastError() {
      return std::string("(no error reported)");
    }

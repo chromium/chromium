@@ -13,9 +13,9 @@ consumers that still use the legacy MediaPipe status macros.
  3 files changed, 283 insertions(+), 1 deletion(-)
  create mode 100644 third_party/mediapipe/src/mediapipe/framework/deps/status_macros.h
 
-diff --git a/third_party/mediapipe/src/mediapipe/framework/deps/ret_check.h b/third_party/mediapipe/src/mediapipe/framework/deps/ret_check.h
---- a/third_party/mediapipe/src/mediapipe/framework/deps/ret_check.h
-+++ b/third_party/mediapipe/src/mediapipe/framework/deps/ret_check.h
+diff --git a/src/mediapipe/framework/deps/ret_check.h b/src/mediapipe/framework/deps/ret_check.h
+--- a/src/mediapipe/framework/deps/ret_check.h
++++ b/src/mediapipe/framework/deps/ret_check.h
 @@ -21,6 +21,7 @@
  #include "absl/status/status_macros.h"   // from @com_google_absl
  #include "absl/status/statusor.h"        // from @com_google_absl
@@ -24,10 +24,10 @@ diff --git a/third_party/mediapipe/src/mediapipe/framework/deps/ret_check.h b/th
  
  namespace mediapipe {
  // Returns a Status given a Status or StatusOr.
-diff --git a/third_party/mediapipe/src/mediapipe/framework/deps/status_macros.h b/third_party/mediapipe/src/mediapipe/framework/deps/status_macros.h
+diff --git a/src/mediapipe/framework/deps/status_macros.h b/src/mediapipe/framework/deps/status_macros.h
 new file mode 100644
 --- /dev/null
-+++ b/third_party/mediapipe/src/mediapipe/framework/deps/status_macros.h
++++ b/src/mediapipe/framework/deps/status_macros.h
 @@ -0,0 +1,269 @@
 +// Copyright 2019 The MediaPipe Authors.
 +//
@@ -298,9 +298,9 @@ new file mode 100644
 +}  // namespace mediapipe
 +
 +#endif  // MEDIAPIPE_DEPS_STATUS_MACROS_H_
-diff --git a/third_party/mediapipe/src/mediapipe/framework/port/status_macros.h b/third_party/mediapipe/src/mediapipe/framework/port/status_macros.h
---- a/third_party/mediapipe/src/mediapipe/framework/port/status_macros.h
-+++ b/third_party/mediapipe/src/mediapipe/framework/port/status_macros.h
+diff --git a/src/mediapipe/framework/port/status_macros.h b/src/mediapipe/framework/port/status_macros.h
+--- a/src/mediapipe/framework/port/status_macros.h
++++ b/src/mediapipe/framework/port/status_macros.h
 @@ -15,6 +15,6 @@
  #ifndef MEDIAPIPE_PORT_STATUS_MACROS_H_
  #define MEDIAPIPE_PORT_STATUS_MACROS_H_

@@ -4,10 +4,10 @@ fail. The right solution is likely to change Eigen to look for a different
 define, or perhaps an override to ignore __EXCEPTIONS.
 
 
-diff --git a/third_party/mediapipe/src/mediapipe/framework/formats/matrix.h b/third_party/mediapipe/src/mediapipe/framework/formats/matrix.h
+diff --git a/src/mediapipe/framework/formats/matrix.h b/src/mediapipe/framework/formats/matrix.h
 index 13a6576157186..0eed6fed87841 100644
---- a/third_party/mediapipe/src/mediapipe/framework/formats/matrix.h
-+++ b/third_party/mediapipe/src/mediapipe/framework/formats/matrix.h
+--- a/src/mediapipe/framework/formats/matrix.h
++++ b/src/mediapipe/framework/formats/matrix.h
 @@ -21,6 +21,15 @@
  #ifndef MEDIAPIPE_FRAMEWORK_FORMATS_MATRIX_H_
  #define MEDIAPIPE_FRAMEWORK_FORMATS_MATRIX_H_
