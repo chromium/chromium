@@ -5,19 +5,13 @@
 #include "media/base/audio_discard_helper.h"
 
 #include <stddef.h>
-#include <stdint.h>
 
 #include <algorithm>
-#include <limits>
 #include <memory>
-#include <optional>
 
-#include "base/numerics/safe_conversions.h"
-#include "base/time/time.h"
 #include "media/base/audio_buffer.h"
 #include "media/base/audio_bus.h"
 #include "media/base/decoder_buffer.h"
-#include "media/base/decoder_buffer_side_data.h"
 #include "media/base/test_helpers.h"
 #include "media/base/timestamp_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -68,13 +62,6 @@ TEST(AudioDiscardHelperTest, TimeDeltaToFrames) {
       base::Time::kMicrosecondsPerSecond * (kSampleRate - 0.4) / kSampleRate;
   EXPECT_EQ(kSampleRate, discard_helper.TimeDeltaToFrames(
                              base::Microseconds(large_remainder)));
-
-  // Values overflowing `size_t` clamp cleanly rather than triggering UB.
-  EXPECT_EQ(std::numeric_limits<size_t>::max(),
-            discard_helper.TimeDeltaToFrames(kInfiniteDuration));
-  EXPECT_EQ(base::ClampRound<size_t>(base::TimeDelta::FiniteMax().InSecondsF() *
-                                     kSampleRate),
-            discard_helper.TimeDeltaToFrames(base::TimeDelta::FiniteMax()));
 }
 
 TEST(AudioDiscardHelperTest, BasicProcessBuffers) {
@@ -895,212 +882,6 @@ TEST_F(AudioDiscardHelperDelayedEndDiscardTest,
   auto next_buffer = ProcessNext();
   ASSERT_TRUE(next_buffer);
   EXPECT_EQ(kFrames, next_buffer->frame_count());
-}
-
-TEST(AudioDiscardHelperTest, TimeInfoQueue) {
-  AudioDiscardHelper::TimeInfoQueue queue;
-
-  // Empty queue returns the output's own timestamp/duration without discard.
-  {
-    const auto info =
-        queue.Take(base::Milliseconds(10), base::Milliseconds(20));
-    EXPECT_EQ(info.timestamp, base::Milliseconds(10));
-    EXPECT_EQ(info.duration, base::Milliseconds(20));
-    EXPECT_EQ(info.discard_padding, std::nullopt);
-  }
-
-  // Skipped initial non-negative preroll packets (e.g. Opus seek preroll
-  // dropped via csd-2) are dropped directly.
-  {
-    const DecoderBufferSideData::DiscardPadding padding = {
-        base::TimeDelta(), base::Milliseconds(3)};
-    queue.Push(
-        {base::Milliseconds(9920), base::Milliseconds(20), std::nullopt});
-    queue.Push(
-        {base::Milliseconds(9940), base::Milliseconds(20), std::nullopt});
-    queue.Push({base::Milliseconds(10000), base::Milliseconds(20), padding});
-
-    const auto info =
-        queue.Take(base::Milliseconds(10000), base::Milliseconds(20));
-    EXPECT_EQ(info.timestamp, base::Milliseconds(10000));
-    EXPECT_EQ(info.discard_padding, padding);
-    EXPECT_TRUE(queue.empty());
-  }
-
-  // Non-monotonic timestamp reset with a dropped packet before the reset.
-  {
-    queue.Clear();
-    queue.Push(
-        {base::Milliseconds(10000), base::Milliseconds(20), std::nullopt});
-    queue.Push({base::Milliseconds(0), base::Milliseconds(20), std::nullopt});
-    queue.Push({base::Milliseconds(20), base::Milliseconds(20), std::nullopt});
-
-    const auto info = queue.Take(base::Milliseconds(0), base::Milliseconds(20));
-    EXPECT_EQ(info.timestamp, base::Milliseconds(0));
-    ASSERT_EQ(queue.size(), 1u);
-    EXPECT_EQ(queue.front().timestamp, base::Milliseconds(20));
-  }
-
-  // Split outputs carrying the previous packet's PTS or a midpoint PTS do not
-  // consume the next queued packet's discard metadata.
-  {
-    queue.Clear();
-    const DecoderBufferSideData::DiscardPadding next_padding = {
-        base::Milliseconds(1), base::Milliseconds(2)};
-    queue.Push({base::Milliseconds(0), base::Milliseconds(20), std::nullopt});
-    queue.Push({base::Milliseconds(20), base::Milliseconds(20), next_padding});
-
-    const auto first =
-        queue.Take(base::Milliseconds(0), base::Milliseconds(10));
-    EXPECT_EQ(first.timestamp, base::Milliseconds(0));
-
-    const auto split_same_pts =
-        queue.Take(base::Milliseconds(0), base::Milliseconds(10));
-    EXPECT_EQ(split_same_pts.timestamp, base::Milliseconds(0));
-    EXPECT_EQ(split_same_pts.discard_padding, std::nullopt);
-    EXPECT_EQ(queue.size(), 1u);
-
-    const auto split_mid_pts =
-        queue.Take(base::Milliseconds(10), base::Milliseconds(10));
-    EXPECT_EQ(split_mid_pts.timestamp, base::Milliseconds(10));
-    EXPECT_EQ(split_mid_pts.discard_padding, std::nullopt);
-    EXPECT_EQ(queue.size(), 1u);
-
-    const auto second =
-        queue.Take(base::Milliseconds(20), base::Milliseconds(20));
-    EXPECT_EQ(second.timestamp, base::Milliseconds(20));
-    EXPECT_EQ(second.discard_padding, next_padding);
-    EXPECT_TRUE(queue.empty());
-  }
-
-  // 1us truncated AAC output timestamps match the queued entry (and a split
-  // output repeating that truncated PTS stays classified as a split output).
-  {
-    queue.Clear();
-    const DecoderBufferSideData::DiscardPadding end_padding = {
-        base::TimeDelta(), base::Microseconds(500)};
-    queue.Push(
-        {base::Microseconds(0), base::Microseconds(23220), std::nullopt});
-    queue.Push(
-        {base::Microseconds(23220), base::Microseconds(23220), std::nullopt});
-    queue.Push(
-        {base::Microseconds(46440), base::Microseconds(23220), end_padding});
-
-    EXPECT_EQ(
-        queue.Take(base::Microseconds(0), base::Microseconds(23219)).timestamp,
-        base::Microseconds(0));
-    EXPECT_EQ(queue.Take(base::Microseconds(23219), base::Microseconds(11609))
-                  .timestamp,
-              base::Microseconds(23220));
-    const auto split =
-        queue.Take(base::Microseconds(23219), base::Microseconds(11610));
-    EXPECT_EQ(split.discard_padding, std::nullopt);
-    EXPECT_EQ(queue.size(), 1u);
-
-    const auto last =
-        queue.Take(base::Microseconds(46439), base::Microseconds(23219));
-    EXPECT_EQ(last.timestamp, base::Microseconds(46440));
-    EXPECT_EQ(last.discard_padding, end_padding);
-    EXPECT_TRUE(queue.empty());
-  }
-
-  // Slightly early 1ms-quantized timestamps (midpoint >= next queued PTS) fall
-  // through to FIFO pop instead of misclassifying as split outputs.
-  {
-    queue.Clear();
-    const DecoderBufferSideData::DiscardPadding end_padding = {
-        base::TimeDelta(), base::Milliseconds(4)};
-    queue.Push({base::Milliseconds(0), base::Milliseconds(20), std::nullopt});
-    queue.Push({base::Milliseconds(20), base::Milliseconds(20), end_padding});
-
-    EXPECT_EQ(
-        queue.Take(base::Milliseconds(0), base::Milliseconds(20)).timestamp,
-        base::Milliseconds(0));
-    const auto second =
-        queue.Take(base::Milliseconds(19), base::Milliseconds(20));
-    EXPECT_EQ(second.timestamp, base::Milliseconds(20));
-    EXPECT_EQ(second.discard_padding, end_padding);
-    EXPECT_TRUE(queue.empty());
-  }
-
-  // Rewritten smaller timestamps (e.g. reset to 0 after a seek) drain via FIFO.
-  {
-    queue.Clear();
-    const DecoderBufferSideData::DiscardPadding end_padding = {
-        base::TimeDelta(), base::Milliseconds(5)};
-    queue.Push(
-        {base::Milliseconds(5000), base::Milliseconds(20), std::nullopt});
-    queue.Push({base::Milliseconds(5020), base::Milliseconds(20), end_padding});
-
-    const auto first =
-        queue.Take(base::Milliseconds(0), base::Milliseconds(20));
-    EXPECT_EQ(first.timestamp, base::Milliseconds(5000));
-    const auto second =
-        queue.Take(base::Milliseconds(20), base::Milliseconds(20));
-    EXPECT_EQ(second.timestamp, base::Milliseconds(5020));
-    EXPECT_EQ(second.discard_padding, end_padding);
-    EXPECT_TRUE(queue.empty());
-  }
-
-  // Missing or infinite output/queued timestamps fall back to FIFO without
-  // crashing in `TimeDelta::operator-`.
-  {
-    queue.Clear();
-    const DecoderBufferSideData::DiscardPadding end_padding = {
-        base::TimeDelta(), base::Milliseconds(2)};
-    queue.Push({base::Milliseconds(0), base::Milliseconds(20), std::nullopt});
-    queue.Push({kInfiniteDuration, base::Milliseconds(20), end_padding});
-
-    const auto first = queue.Take(kNoTimestamp, base::Milliseconds(20));
-    EXPECT_EQ(first.timestamp, base::Milliseconds(0));
-    const auto second = queue.Take(kInfiniteDuration, base::Milliseconds(20));
-    EXPECT_EQ(second.timestamp, kInfiniteDuration);
-    EXPECT_EQ(second.discard_padding, end_padding);
-    EXPECT_TRUE(queue.empty());
-
-    // Finite output against an infinite queued entry also avoids operator-.
-    queue.Push({kInfiniteDuration, base::Milliseconds(20), std::nullopt});
-    const auto third =
-        queue.Take(base::Milliseconds(40), base::Milliseconds(20));
-    EXPECT_EQ(third.timestamp, kInfiniteDuration);
-    EXPECT_TRUE(queue.empty());
-  }
-
-  // Queue cap drops the oldest entries once `kMaxSize` is reached.
-  {
-    queue.Clear();
-    constexpr size_t kOverflow = 10;
-    for (size_t i = 0;
-         i < AudioDiscardHelper::TimeInfoQueue::kMaxSize + kOverflow; ++i) {
-      queue.Push({base::Milliseconds(static_cast<int64_t>(i)),
-                  base::Milliseconds(1), std::nullopt});
-    }
-    EXPECT_EQ(queue.size(), AudioDiscardHelper::TimeInfoQueue::kMaxSize);
-    EXPECT_EQ(queue.front().timestamp, base::Milliseconds(kOverflow));
-  }
-}
-
-TEST(AudioDiscardHelperTest, CompleteDiscardWithDecoderDelayInvalidDuration) {
-  constexpr size_t kTestFrames = 512;
-  constexpr size_t kDecoderDelay = 128;
-  AudioDiscardHelper discard_helper(kSampleRate, kDecoderDelay, false);
-
-  for (base::TimeDelta invalid_duration :
-       {kNoTimestamp, base::TimeDelta(), base::Milliseconds(-10),
-        kInfiniteDuration}) {
-    discard_helper.Reset(0);
-    AudioDiscardHelper::TimeInfo time_info =
-        CreateTimeInfo(base::TimeDelta(), invalid_duration);
-    time_info.discard_padding =
-        std::make_pair(kInfiniteDuration, base::TimeDelta());
-    scoped_refptr<AudioBuffer> decoded_buffer =
-        CreateDecodedBuffer(kTestFrames);
-    // Falls back to discarding all remaining frames in `decoded_buffer` (from
-    // `decoder_delay_` onward) without crashing on `TimeDeltaToFrames()`.
-    ASSERT_TRUE(discard_helper.ProcessBuffers(time_info, decoded_buffer.get()));
-    EXPECT_EQ(kDecoderDelay,
-              static_cast<size_t>(decoded_buffer->frame_count()));
-  }
 }
 
 }  // namespace media

@@ -5,14 +5,9 @@
 #include "media/base/audio_discard_helper.h"
 
 #include <algorithm>
-#include <optional>
-#include <utility>
 
 #include "base/logging.h"
-#include "base/numerics/safe_conversions.h"
-#include "base/time/time.h"
 #include "media/base/audio_buffer.h"
-#include "media/base/timestamp_constants.h"
 
 namespace media {
 
@@ -44,7 +39,7 @@ AudioDiscardHelper::~AudioDiscardHelper() = default;
 
 size_t AudioDiscardHelper::TimeDeltaToFrames(base::TimeDelta duration) const {
   DCHECK(duration >= base::TimeDelta());
-  return base::ClampRound<size_t>(duration.InSecondsF() * sample_rate_);
+  return duration.InSecondsF() * sample_rate_ + 0.5;
 }
 
 void AudioDiscardHelper::Reset(size_t initial_discard) {
@@ -200,10 +195,8 @@ bool AudioDiscardHelper::ProcessBuffers(const TimeInfo& time_info,
     // duration of the encoded buffer.
     const size_t start_frames_to_discard =
         current_discard_padding.first == kInfiniteDuration
-            ? (decoder_delay_ > 0 && time_info.duration.is_positive() &&
-                       !time_info.duration.is_inf()
-                   ? TimeDeltaToFrames(time_info.duration)
-                   : decoded_frames)
+            ? (decoder_delay_ > 0 ? TimeDeltaToFrames(time_info.duration)
+                                  : decoded_frames)
             : TimeDeltaToFrames(current_discard_padding.first);
 
     // Regardless of the timestamp on the encoded buffer, the corresponding
@@ -317,69 +310,6 @@ bool AudioDiscardHelper::ProcessBuffers(const TimeInfo& time_info,
   decoded_buffer->set_timestamp(timestamp_helper_.GetTimestamp());
   timestamp_helper_.AddFrames(decoded_buffer->frame_count());
   return true;
-}
-
-AudioDiscardHelper::TimeInfoQueue::TimeInfoQueue() = default;
-AudioDiscardHelper::TimeInfoQueue::~TimeInfoQueue() = default;
-
-void AudioDiscardHelper::TimeInfoQueue::Push(TimeInfo time_info) {
-  if (entries_.size() >= kMaxSize) {
-    entries_.pop_front();
-  }
-  entries_.push_back(std::move(time_info));
-}
-
-AudioDiscardHelper::TimeInfo AudioDiscardHelper::TimeInfoQueue::Take(
-    base::TimeDelta output_pts,
-    base::TimeDelta output_duration) {
-  if (entries_.empty()) {
-    return {output_pts, output_duration, std::nullopt};
-  }
-
-  if (!output_pts.is_inf()) {
-    // First try a presentation timestamp match across queued inputs (handling
-    // dropped preroll buffers, non-monotonic timestamp resets, and 1us rounding
-    // differences between rounded input timestamps and truncated durations).
-    constexpr base::TimeDelta kTimestampMatchTolerance = base::Microseconds(1);
-    for (size_t i = 0; i < entries_.size(); ++i) {
-      if (!entries_[i].timestamp.is_inf() &&
-          (entries_[i].timestamp - output_pts).magnitude() <=
-              kTimestampMatchTolerance) {
-        for (size_t j = 0; j < i; ++j) {
-          entries_.pop_front();
-        }
-        auto info = entries_.front();
-        entries_.pop_front();
-        last_consumed_pts_ = info.timestamp;
-        return info;
-      }
-    }
-
-    // If the decoder split the previously consumed input packet into multiple
-    // outputs whose midpoint still falls before the next queued input, avoid
-    // consuming the next packet's discard metadata. Checking the midpoint
-    // prevents slightly early next-packet timestamps (e.g. 1ms-quantized WebM)
-    // from being misclassified as split outputs.
-    if (last_consumed_pts_ && !output_duration.is_inf() &&
-        output_pts + kTimestampMatchTolerance >= *last_consumed_pts_ &&
-        output_pts + output_duration / 2 < entries_.front().timestamp) {
-      return {output_pts, output_duration, std::nullopt};
-    }
-  }
-
-  // Fall back to FIFO order for decoders that omit or rewrite output
-  // timestamps.
-  auto info = entries_.front();
-  entries_.pop_front();
-  last_consumed_pts_ = info.timestamp.is_inf()
-                           ? std::nullopt
-                           : std::make_optional(info.timestamp);
-  return info;
-}
-
-void AudioDiscardHelper::TimeInfoQueue::Clear() {
-  entries_.clear();
-  last_consumed_pts_.reset();
 }
 
 }  // namespace media

@@ -9,7 +9,6 @@
 
 #include <optional>
 
-#include "base/containers/circular_deque.h"
 #include "base/time/time.h"
 #include "media/base/audio_timestamp_helper.h"
 #include "media/base/decoder_buffer.h"
@@ -42,36 +41,6 @@ class MEDIA_EXPORT AudioDiscardHelper {
     static TimeInfo FromBuffer(const DecoderBuffer& buffer) {
       return {buffer.timestamp(), buffer.duration(), buffer.discard_padding()};
     }
-  };
-
-  // Tracks queued non-EOS input `TimeInfo` entries across decoupled/buffered
-  // decoders (e.g. MediaCodec, Media Foundation) and matches them to decoded
-  // outputs (handling dropped preroll buffers, split outputs, and rewritten or
-  // missing output timestamps).
-  class MEDIA_EXPORT TimeInfoQueue {
-   public:
-    static constexpr size_t kMaxSize = 256;
-
-    TimeInfoQueue();
-    ~TimeInfoQueue();
-
-    // Appends `time_info`, dropping the oldest entry if the queue is at
-    // `kMaxSize`.
-    void Push(TimeInfo time_info);
-
-    // Pops and returns the queued `TimeInfo` corresponding to `output_pts`,
-    // handling dropped preroll buffers, split outputs, and rewritten or
-    // missing (`kNoTimestamp`) output timestamps.
-    TimeInfo Take(base::TimeDelta output_pts, base::TimeDelta output_duration);
-
-    void Clear();
-    bool empty() const { return entries_.empty(); }
-    size_t size() const { return entries_.size(); }
-    const TimeInfo& front() const { return entries_.front(); }
-
-   private:
-    base::circular_deque<TimeInfo> entries_;
-    std::optional<base::TimeDelta> last_consumed_pts_;
   };
 
   AudioDiscardHelper() = delete;
