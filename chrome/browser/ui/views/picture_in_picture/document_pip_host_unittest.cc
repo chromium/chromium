@@ -72,6 +72,12 @@
 #include "chrome/browser/ash/policy/dlp/dlp_content_tab_helper.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+#include "content/public/test/scoped_pip_exclusion_override.h"
+#include "ui/aura/window.h"
+#include "ui/wm/core/window_properties.h"
+#endif
+
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/chrome_extension_web_contents_observer.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
@@ -970,6 +976,57 @@ TEST_F(DocumentPipHostTest, LinuxFrameHintsAfterOpenerDestruction) {
   native_host->UpdateFrameHints();
 }
 #endif
+
+#if BUILDFLAG(IS_WIN)
+namespace {
+
+bool IsWidgetExcludedFromScreenCapture(DocumentPipHost* host) {
+  return host->GetWidget()->GetNativeView()->GetProperty(
+      wm::kExcludeFromScreenCaptureKey);
+}
+
+}  // namespace
+
+// The opener can already be capturing the screen when the PiP window opens.
+TEST_F(DocumentPipHostTest, ScreenCaptureExclusion_AppliedWhenWindowOpens) {
+  content::ScopedPipExclusionOverride exclusion_override(true);
+
+  DocumentPipHost* host = CreateHostAndOpenPipWindow();
+
+  EXPECT_TRUE(IsWidgetExcludedFromScreenCapture(host));
+  // Close while the override is alive, since the host observes it.
+  host->Close();
+}
+
+// The capture can also start and stop while the PiP window is open.
+TEST_F(DocumentPipHostTest, ScreenCaptureExclusion_FollowsStateChanges) {
+  content::ScopedPipExclusionOverride exclusion_override(false);
+  DocumentPipHost* host = CreateHostAndOpenPipWindow();
+  EXPECT_FALSE(IsWidgetExcludedFromScreenCapture(host));
+
+  exclusion_override.SetExcluded(true);
+  EXPECT_TRUE(IsWidgetExcludedFromScreenCapture(host));
+
+  exclusion_override.SetExcluded(false);
+  EXPECT_FALSE(IsWidgetExcludedFromScreenCapture(host));
+  host->Close();
+}
+
+// A closed window stops listening, and a reopened one picks up the current
+// state again.
+TEST_F(DocumentPipHostTest, ScreenCaptureExclusion_ClosedWindowStopsObserving) {
+  content::ScopedPipExclusionOverride exclusion_override(false);
+  DocumentPipHost* host = CreateHostAndOpenPipWindow();
+  host->Close();
+
+  // Would reach the destroyed widget if the host were still observing.
+  exclusion_override.SetExcluded(true);
+
+  EXPECT_EQ(host, CreateHostAndOpenPipWindow());
+  EXPECT_TRUE(IsWidgetExcludedFromScreenCapture(host));
+  host->Close();
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 // After the PiP window is closed, CreateAndShowPipWindow() can be called again
 // with a

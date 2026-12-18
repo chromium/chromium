@@ -289,6 +289,9 @@ class DocumentPipHost : public content::WebContentsUserData<DocumentPipHost>,
  private:
   class ExclusiveAccessContextImpl;
   class NoOpContextMenuController;
+#if BUILDFLAG(IS_WIN)
+  class PipExclusionObserverImpl;
+#endif
 
   friend class content::WebContentsUserData<DocumentPipHost>;
   friend class DocumentPipHostTestApi;
@@ -409,6 +412,14 @@ class DocumentPipHost : public content::WebContentsUserData<DocumentPipHost>,
   // destroyed (it observes the widget). Declared after `widget_` so it is
   // destroyed before the widget it observes.
   std::unique_ptr<PipChildDialogObserverHelper> child_dialog_observer_helper_;
+
+#if BUILDFLAG(IS_WIN)
+  // Keeps the PiP widget excluded from screen capture while the opener is the
+  // only capturer. Windows applies the exclusion to the window itself, so the
+  // host has to forward it. Reset in PrepareForWidgetDestruction(), since it
+  // references the widget.
+  std::unique_ptr<PipExclusionObserverImpl> pip_exclusion_observer_;
+#endif
 
 #if !BUILDFLAG(IS_WIN)
   // Destroyed before the widget whose opacity it animates.

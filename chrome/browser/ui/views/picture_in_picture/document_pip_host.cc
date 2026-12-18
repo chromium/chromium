@@ -87,6 +87,7 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "chrome/browser/ui/views/picture_in_picture/document_pip_native_widget_win.h"
+#include "content/public/browser/desktop_capture_pip_utils.h"
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -296,6 +297,36 @@ class DocumentPipHost::ExclusiveAccessContextImpl
   base::CancelableOnceClosure destroy_bubble_;
 };
 
+#if BUILDFLAG(IS_WIN)
+// Forwards the content layer's screen-capture exclusion state to the PiP
+// widget. BrowserView does the same for Browser-backed Document PiP windows.
+// There is no `kExcludePipFromScreenCapture` check here: with the feature
+// disabled, the content API reports "not excluded" and never notifies.
+class DocumentPipHost::PipExclusionObserverImpl
+    : public content::desktop_capture::PipScreenCaptureExclusionObserver {
+ public:
+  explicit PipExclusionObserverImpl(views::Widget& widget) : widget_(widget) {
+    content::desktop_capture::AddPipExclusionObserver(this);
+    // The opener can already be capturing when the PiP window opens.
+    widget_->SetExcludeFromScreenCapture(
+        content::desktop_capture::IsPipExcludedFromScreenCapture());
+  }
+  PipExclusionObserverImpl(const PipExclusionObserverImpl&) = delete;
+  PipExclusionObserverImpl& operator=(const PipExclusionObserverImpl&) = delete;
+  ~PipExclusionObserverImpl() override {
+    content::desktop_capture::RemovePipExclusionObserver(this);
+  }
+
+  // content::desktop_capture::PipScreenCaptureExclusionObserver:
+  void OnExcludeFromScreenCaptureChanged(bool is_excluded) override {
+    widget_->SetExcludeFromScreenCapture(is_excluded);
+  }
+
+ private:
+  const raw_ref<views::Widget> widget_;
+};
+#endif  // BUILDFLAG(IS_WIN)
+
 DocumentPipHost::DocumentPipHost(content::WebContents* opener_web_contents)
     : content::WebContentsUserData<DocumentPipHost>(*opener_web_contents),
       content::WebContentsObserver(opener_web_contents),
@@ -392,6 +423,13 @@ bool DocumentPipHost::CreateAndShowPipWindow(
   if (auto* contents_view = widget_delegate_->GetDocumentPipContentsView()) {
     contents_view_observation_.Observe(contents_view);
   }
+
+#if BUILDFLAG(IS_WIN)
+  // Created before the window is shown, so that a capture that is already
+  // running never sees it.
+  pip_exclusion_observer_ =
+      std::make_unique<PipExclusionObserverImpl>(*widget_);
+#endif
 
   // Honor a requested inner (web-contents) size. Must run after Init(), which
   // applies the InitParams bounds last: doing this from the frame view's
@@ -985,6 +1023,12 @@ void DocumentPipHost::PrepareForWidgetDestruction() {
       this);
   widget_observation_.Reset();
   contents_view_observation_.Reset();
+#if BUILDFLAG(IS_WIN)
+  // Stop forwarding capture-exclusion changes to the widget before it goes
+  // away. The widget stays excluded, so it cannot flash into a capture while
+  // it closes.
+  pip_exclusion_observer_.reset();
+#endif
   interactive_resize_in_progress_ = false;
   last_widget_bounds_.reset();
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
