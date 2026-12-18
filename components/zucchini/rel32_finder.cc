@@ -183,16 +183,16 @@ Rel32Finder::NextIterators Rel32FinderX64::Scan(ConstBufferView region) {
 
 /******** Rel32FinderArm ********/
 
-template <typename ADDR_TYPE>
-Rel32FinderArm<ADDR_TYPE>::Rel32FinderArm(ConstBufferView image,
-                                          const AddressTranslator& translator)
+template <typename AddrType>
+Rel32FinderArm<AddrType>::Rel32FinderArm(ConstBufferView image,
+                                         const AddressTranslator& translator)
     : Rel32Finder(image, translator) {}
 
-template <typename ADDR_TYPE>
-Rel32FinderArm<ADDR_TYPE>::~Rel32FinderArm() = default;
+template <typename AddrType>
+Rel32FinderArm<AddrType>::~Rel32FinderArm() = default;
 
-template <typename ADDR_TYPE>
-Rel32Finder::NextIterators Rel32FinderArm<ADDR_TYPE>::SetResult(
+template <typename AddrType>
+Rel32Finder::NextIterators Rel32FinderArm<AddrType>::SetResult(
     Result result,
     ConstBufferView::const_iterator cursor,
     int instr_size) {
@@ -201,9 +201,9 @@ Rel32Finder::NextIterators Rel32FinderArm<ADDR_TYPE>::SetResult(
 }
 
 // SetResult() for end of scan.
-template <typename ADDR_TYPE>
-Rel32Finder::NextIterators Rel32FinderArm<ADDR_TYPE>::SetEmptyResult() {
-  rel32_ = {kInvalidOffset, kInvalidOffset, ADDR_TYPE::ADDR_NONE};
+template <typename AddrType>
+Rel32Finder::NextIterators Rel32FinderArm<AddrType>::SetEmptyResult() {
+  rel32_ = {kInvalidOffset, kInvalidOffset, AddrType::kAddrNone};
   return {nullptr, nullptr};
 }
 
@@ -230,7 +230,7 @@ Rel32Finder::NextIterators Rel32FinderAArch32::ScanA32(ConstBufferView region) {
     uint32_t code32 = translator.FetchArmCode32(image_, offset);
     rva_t target_rva = kInvalidRva;
     if (translator.ReadA24(instr_rva, code32, &target_rva)) {
-      return SetResult({offset, target_rva, AArch32Rel32Translator::ADDR_A24},
+      return SetResult({offset, target_rva, AArch32Rel32Translator::kAddrA24},
                        cursor, 4);
     }
   }
@@ -247,28 +247,28 @@ Rel32Finder::NextIterators Rel32FinderAArch32::ScanT32(ConstBufferView region) {
   while (region.end() - cursor >= 2) {
     offset_t offset = base::checked_cast<offset_t>(cursor - image_.begin());
     AArch32Rel32Translator translator;
-    AArch32Rel32Translator::AddrType type = AArch32Rel32Translator::ADDR_NONE;
+    AArch32Rel32Translator::AddrType type = AArch32Rel32Translator::kAddrNone;
     rva_t instr_rva = offset_to_rva_.Convert(offset);
     uint16_t code16 = translator.FetchThumb2Code16(image_, offset);
     int instr_size = GetThumb2InstructionSize(code16);
     rva_t target_rva = kInvalidRva;
     if (instr_size == 2) {  // 16-bit THUMB2 instruction.
       if (translator.ReadT8(instr_rva, code16, &target_rva)) {
-        type = AArch32Rel32Translator::ADDR_T8;
+        type = AArch32Rel32Translator::kAddrT8;
       } else if (translator.ReadT11(instr_rva, code16, &target_rva)) {
-        type = AArch32Rel32Translator::ADDR_T11;
+        type = AArch32Rel32Translator::kAddrT11;
       }
     } else {  // |instr_size == 4|: 32-bit THUMB2 instruction.
       if (region.end() - cursor >= 4) {
         uint32_t code32 = translator.FetchThumb2Code32(image_, offset);
         if (translator.ReadT20(instr_rva, code32, &target_rva)) {
-          type = AArch32Rel32Translator::ADDR_T20;
+          type = AArch32Rel32Translator::kAddrT20;
         } else if (translator.ReadT24(instr_rva, code32, &target_rva)) {
-          type = AArch32Rel32Translator::ADDR_T24;
+          type = AArch32Rel32Translator::kAddrT24;
         }
       }
     }
-    if (type != AArch32Rel32Translator::ADDR_NONE) {
+    if (type != AArch32Rel32Translator::kAddrNone) {
       return SetResult({offset, target_rva, type}, cursor, instr_size);
     }
     UNSAFE_TODO(cursor += instr_size);
@@ -299,18 +299,18 @@ Rel32Finder::NextIterators Rel32FinderAArch64::Scan(ConstBufferView region) {
     offset_t offset = base::checked_cast<offset_t>(cursor - image_.begin());
     // For simplicity we assume RVA fits within 32-bits.
     AArch64Rel32Translator translator;
-    AArch64Rel32Translator::AddrType type = AArch64Rel32Translator::ADDR_NONE;
+    AArch64Rel32Translator::AddrType type = AArch64Rel32Translator::kAddrNone;
     rva_t instr_rva = offset_to_rva_.Convert(offset);
     uint32_t code32 = translator.FetchCode32(image_, offset);
     rva_t target_rva = kInvalidRva;
     if (translator.ReadImmd14(instr_rva, code32, &target_rva)) {
-      type = AArch64Rel32Translator::ADDR_IMMD14;
+      type = AArch64Rel32Translator::kAddrImmd14;
     } else if (translator.ReadImmd19(instr_rva, code32, &target_rva)) {
-      type = AArch64Rel32Translator::ADDR_IMMD19;
+      type = AArch64Rel32Translator::kAddrImmd19;
     } else if (translator.ReadImmd26(instr_rva, code32, &target_rva)) {
-      type = AArch64Rel32Translator::ADDR_IMMD26;
+      type = AArch64Rel32Translator::kAddrImmd26;
     }
-    if (type != AArch64Rel32Translator::ADDR_NONE) {
+    if (type != AArch64Rel32Translator::kAddrNone) {
       return SetResult({offset, target_rva, type}, cursor, 4);
     }
   }

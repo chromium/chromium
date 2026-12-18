@@ -64,7 +64,7 @@ bool ReadWin32Header(ConstBufferView image, BufferSource* source) {
 }
 
 // Decides whether |section| (assumed value) is a section that contains code.
-template <class TRAITS>
+template <class TraitsT>
 bool IsWin32CodeSection(const pe::ImageSectionHeader& section) {
   return (section.characteristics & kCodeCharacteristics) ==
          kCodeCharacteristics;
@@ -75,31 +75,31 @@ bool IsWin32CodeSection(const pe::ImageSectionHeader& section) {
 /******** DisassemblerWin32 ********/
 
 // static.
-template <class TRAITS>
-bool DisassemblerWin32<TRAITS>::QuickDetect(ConstBufferView image) {
+template <class TraitsT>
+bool DisassemblerWin32<TraitsT>::QuickDetect(ConstBufferView image) {
   BufferSource source;
   return ReadWin32Header(image, &source);
 }
 
 // |num_equivalence_iterations_| = 2 for reloc -> abs32.
-template <class TRAITS>
-DisassemblerWin32<TRAITS>::DisassemblerWin32() : Disassembler(2) {}
+template <class TraitsT>
+DisassemblerWin32<TraitsT>::DisassemblerWin32() : Disassembler(2) {}
 
-template <class TRAITS>
-DisassemblerWin32<TRAITS>::~DisassemblerWin32() = default;
+template <class TraitsT>
+DisassemblerWin32<TraitsT>::~DisassemblerWin32() = default;
 
-template <class TRAITS>
-ExecutableType DisassemblerWin32<TRAITS>::GetExeType() const {
+template <class TraitsT>
+ExecutableType DisassemblerWin32<TraitsT>::GetExeType() const {
   return Traits::kExeType;
 }
 
-template <class TRAITS>
-std::string DisassemblerWin32<TRAITS>::GetExeTypeString() const {
+template <class TraitsT>
+std::string DisassemblerWin32<TraitsT>::GetExeTypeString() const {
   return Traits::kExeTypeString;
 }
 
-template <class TRAITS>
-std::vector<ReferenceGroup> DisassemblerWin32<TRAITS>::MakeReferenceGroups()
+template <class TraitsT>
+std::vector<ReferenceGroup> DisassemblerWin32<TraitsT>::MakeReferenceGroups()
     const {
   return {
       {ReferenceTypeTraits{2, TypeTag(kReloc), PoolTag(kReloc)},
@@ -111,8 +111,8 @@ std::vector<ReferenceGroup> DisassemblerWin32<TRAITS>::MakeReferenceGroups()
   };
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceReader> DisassemblerWin32<TRAITS>::MakeReadRelocs(
+template <class TraitsT>
+std::unique_ptr<ReferenceReader> DisassemblerWin32<TraitsT>::MakeReadRelocs(
     offset_t lo,
     offset_t hi) {
   if (!ParseAndStoreRelocBlocks()) {
@@ -129,8 +129,8 @@ std::unique_ptr<ReferenceReader> DisassemblerWin32<TRAITS>::MakeReadRelocs(
                                             translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceReader> DisassemblerWin32<TRAITS>::MakeReadAbs32(
+template <class TraitsT>
+std::unique_ptr<ReferenceReader> DisassemblerWin32<TraitsT>::MakeReadAbs32(
     offset_t lo,
     offset_t hi) {
   ParseAndStoreAbs32();
@@ -140,8 +140,8 @@ std::unique_ptr<ReferenceReader> DisassemblerWin32<TRAITS>::MakeReadAbs32(
                                             translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceReader> DisassemblerWin32<TRAITS>::MakeReadRel32(
+template <class TraitsT>
+std::unique_ptr<ReferenceReader> DisassemblerWin32<TraitsT>::MakeReadRel32(
     offset_t lo,
     offset_t hi) {
   ParseAndStoreRel32();
@@ -149,8 +149,8 @@ std::unique_ptr<ReferenceReader> DisassemblerWin32<TRAITS>::MakeReadRel32(
                                           translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceWriter> DisassemblerWin32<TRAITS>::MakeWriteRelocs(
+template <class TraitsT>
+std::unique_ptr<ReferenceWriter> DisassemblerWin32<TraitsT>::MakeWriteRelocs(
     MutableBufferView image) {
   if (!ParseAndStoreRelocBlocks()) {
     return std::make_unique<EmptyReferenceWriter>();
@@ -161,27 +161,27 @@ std::unique_ptr<ReferenceWriter> DisassemblerWin32<TRAITS>::MakeWriteRelocs(
                                             translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceWriter> DisassemblerWin32<TRAITS>::MakeWriteAbs32(
+template <class TraitsT>
+std::unique_ptr<ReferenceWriter> DisassemblerWin32<TraitsT>::MakeWriteAbs32(
     MutableBufferView image) {
   return std::make_unique<Abs32WriterWin32>(
       image, AbsoluteAddress(Traits::kBitness, image_base_), translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceWriter> DisassemblerWin32<TRAITS>::MakeWriteRel32(
+template <class TraitsT>
+std::unique_ptr<ReferenceWriter> DisassemblerWin32<TraitsT>::MakeWriteRel32(
     MutableBufferView image) {
   return std::make_unique<Rel32WriterX86>(image, translator_);
 }
 
-template <class TRAITS>
-bool DisassemblerWin32<TRAITS>::Parse(ConstBufferView image) {
+template <class TraitsT>
+bool DisassemblerWin32<TraitsT>::Parse(ConstBufferView image) {
   image_ = image;
   return ParseHeader();
 }
 
-template <class TRAITS>
-bool DisassemblerWin32<TRAITS>::ParseHeader() {
+template <class TraitsT>
+bool DisassemblerWin32<TraitsT>::ParseHeader() {
   BufferSource source;
 
   if (!ReadWin32Header(image_, &source)) {
@@ -303,8 +303,8 @@ bool DisassemblerWin32<TRAITS>::ParseHeader() {
   return true;
 }
 
-template <class TRAITS>
-bool DisassemblerWin32<TRAITS>::ParseAndStoreRelocBlocks() {
+template <class TraitsT>
+bool DisassemblerWin32<TraitsT>::ParseAndStoreRelocBlocks() {
   if (has_parsed_relocs_) {
     return reloc_region_.lo() != kInvalidOffset;
   }
@@ -332,8 +332,8 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreRelocBlocks() {
   return true;
 }
 
-template <class TRAITS>
-bool DisassemblerWin32<TRAITS>::ParseAndStoreAbs32() {
+template <class TraitsT>
+bool DisassemblerWin32<TraitsT>::ParseAndStoreAbs32() {
   if (has_parsed_abs32_) {
     return true;
   }
@@ -366,8 +366,8 @@ bool DisassemblerWin32<TRAITS>::ParseAndStoreAbs32() {
   return true;
 }
 
-template <class TRAITS>
-bool DisassemblerWin32<TRAITS>::ParseAndStoreRel32() {
+template <class TraitsT>
+bool DisassemblerWin32<TraitsT>::ParseAndStoreRel32() {
   if (has_parsed_rel32_) {
     return true;
   }

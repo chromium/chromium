@@ -58,61 +58,61 @@ TEST(InducedSuffixSortTest, BuildSLPartition) {
   TestSlPartition({}, {}, "");
   TestSlPartition(
       {
-          SLType::LType,
+          SLType::kLType,
       },
       {}, "a");
   TestSlPartition(
       {
-          SLType::LType,
-          SLType::LType,
+          SLType::kLType,
+          SLType::kLType,
       },
       {}, "ba");
   TestSlPartition(
       {
-          SLType::SType,
-          SLType::LType,
+          SLType::kSType,
+          SLType::kLType,
       },
       {}, "ab");
   TestSlPartition(
       {
-          SLType::SType,
-          SLType::SType,
-          SLType::LType,
+          SLType::kSType,
+          SLType::kSType,
+          SLType::kLType,
       },
       {}, "aab");
   TestSlPartition(
       {
-          SLType::LType,
-          SLType::LType,
-          SLType::LType,
+          SLType::kLType,
+          SLType::kLType,
+          SLType::kLType,
       },
       {}, "bba");
   TestSlPartition(
       {
-          SLType::LType,
-          SLType::SType,
-          SLType::LType,
+          SLType::kLType,
+          SLType::kSType,
+          SLType::kLType,
       },
       {1}, "bab");
   TestSlPartition(
       {
-          SLType::LType,
-          SLType::SType,
-          SLType::SType,
-          SLType::LType,
+          SLType::kLType,
+          SLType::kSType,
+          SLType::kSType,
+          SLType::kLType,
       },
       {1}, "baab");
 
   TestSlPartition(
       {
-          SLType::LType,  // zucchini
-          SLType::LType,  // ucchini
-          SLType::SType,  // cchini
-          SLType::SType,  // chini
-          SLType::SType,  // hini
-          SLType::SType,  // ini
-          SLType::LType,  // ni
-          SLType::LType,  // i
+          SLType::kLType,  // zucchini
+          SLType::kLType,  // ucchini
+          SLType::kSType,  // cchini
+          SLType::kSType,  // chini
+          SLType::kSType,  // hini
+          SLType::kSType,  // ini
+          SLType::kLType,  // ni
+          SLType::kLType,  // i
       },
       {2}, "zucchini");
 }

@@ -42,12 +42,11 @@ class ReferenceGroup;
 // - Correct target for some references.
 class Disassembler {
  public:
-  // Attempts to parse |image| and create an architecture-specifc Disassembler,
-  // as determined by DIS, which is inherited from Disassembler. Returns an
-  // instance of DIS if successful, and null otherwise.
-  template <class DIS>
-  static std::unique_ptr<DIS> Make(ConstBufferView image) {
-    auto disasm = std::make_unique<DIS>();
+  // Returns a new DisassemblerT (a Disassembler subclass) that has parsed
+  // |image|, or null if parsing fails.
+  template <class DisassemblerT>
+  static std::unique_ptr<DisassemblerT> Make(ConstBufferView image) {
+    auto disasm = std::make_unique<DisassemblerT>();
     if (!disasm->Parse(image)) {
       return nullptr;
     }

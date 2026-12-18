@@ -54,10 +54,10 @@ struct Win32X64Traits {
   using Address = uint64_t;
 };
 
-template <class TRAITS>
+template <class TraitsT>
 class DisassemblerWin32 : public Disassembler {
  public:
-  using Traits = TRAITS;
+  using Traits = TraitsT;
   static constexpr uint16_t kVersion = Traits::kVersion;
   enum ReferenceType : uint8_t { kReloc, kAbs32, kRel32, kTypeCount };
 

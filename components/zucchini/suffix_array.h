@@ -89,7 +89,7 @@ class InducedSuffixSort {
 
   // A suffix suf(S,i) is said to be S-type or L-type, if suf(S,i) < suf(S,i+1)
   // or suf(S,i) > suf(S,i+1), respectively.
-  enum SLType : bool { SType, LType };
+  enum SLType : bool { kSType, kLType };
 
   // A character S[i] is said to be S-type or L-type if the suffix suf(S,i) is
   // S-type or L-type, respectively.
@@ -127,7 +127,7 @@ class InducedSuffixSort {
 
       // |previous_type| is initialized to L-type to avoid counting an extra
       // LMS suffix at the end
-      SLType previous_type = LType;
+      SLType previous_type = kLType;
 
       // Initialized to dummy, impossible key.
       key_type previous_key = key_bound;
@@ -145,16 +145,16 @@ class InducedSuffixSort {
 
         if (current_key > previous_key || previous_key == key_bound) {
           // S[i] > S[i + 1] or S[i] is last character.
-          if (previous_type == SType) {
+          if (previous_type == kSType) {
             // suf(S,i) is L-type and suf(S,i + 1) is S-type, therefore,
             // suf(S,i+1) was a LMS suffix.
             ++lms_count;
           }
 
-          previous_type = LType;  // For next round.
+          previous_type = kLType;  // For next round.
         } else if (current_key < previous_key) {
           // S[i] < S[i + 1]
-          previous_type = SType;  // For next round.
+          previous_type = kSType;  // For next round.
         }
         // Else, S[i] == S[i + 1]:
         // The next character that differs determines the SL-type,
@@ -172,9 +172,9 @@ class InducedSuffixSort {
                                 iterator lms_indices) {
       // |previous_type| is initialized to S-type to avoid counting an extra
       // LMS suffix at the beginning
-      SLType previous_type = SType;
+      SLType previous_type = kSType;
       for (size_type i = 0; i < sl_partition.size(); ++i) {
-        if (sl_partition[i] == SType && previous_type == LType) {
+        if (sl_partition[i] == kSType && previous_type == kLType) {
           *lms_indices++ = i;
         }
         previous_type = sl_partition[i];
@@ -241,7 +241,7 @@ class InducedSuffixSort {
       // been placed at the beginning of |suffix_array|, since $ is always
       // considered as the smallest character. We then have to deal with the
       // previous (last) suffix.
-      if (sl_partition[length - 1] == LType) {
+      if (sl_partition[length - 1] == kLType) {
         key_type key = str[length - 1];
         suffix_array[bucket_bounds[key]++] = length - 1;
       }
@@ -252,7 +252,7 @@ class InducedSuffixSort {
         // we found that marking them with |length| is also possible and more
         // convenient because we are working with unsigned integers.
         if (suffix_index != length && suffix_index > 0 &&
-            sl_partition[--suffix_index] == LType) {
+            sl_partition[--suffix_index] == kLType) {
           key_type key = str[suffix_index];
           suffix_array[bucket_bounds[key]++] = suffix_index;
         }
@@ -274,13 +274,13 @@ class InducedSuffixSort {
            it != std::reverse_iterator<SAIt>(suffix_array); ++it) {
         size_type suffix_index = *it;
         if (suffix_index != length && suffix_index > 0 &&
-            sl_partition[--suffix_index] == SType) {
+            sl_partition[--suffix_index] == kSType) {
           key_type key = str[suffix_index];
           suffix_array[--bucket_bounds[key]] = suffix_index;
         }
       }
       // Deals with the last suffix, because of the sentinel.
-      if (sl_partition[length - 1] == SType) {
+      if (sl_partition[length - 1] == kSType) {
         key_type key = str[length - 1];
         suffix_array[--bucket_bounds[key]] = length - 1;
       }
@@ -308,16 +308,16 @@ class InducedSuffixSort {
       // lexicographical order.
       size_type previous_lms = 0;
       for (auto it = suffix_array; it != suffix_array + length; ++it) {
-        if (*it > 0 && sl_partition[*it] == SType &&
-            sl_partition[*it - 1] == LType) {
+        if (*it > 0 && sl_partition[*it] == kSType &&
+            sl_partition[*it - 1] == kLType) {
           // suf(S, *it) is a LMS suffix.
 
           size_type current_lms = *it;
           if (previous_lms != 0) {
             // There was a previous LMS suffix. Check if the current LMS
             // substring is equal to the previous one.
-            SLType current_lms_type = SType;
-            SLType previous_lms_type = SType;
+            SLType current_lms_type = kSType;
+            SLType previous_lms_type = kSType;
             for (size_type k = 0;; ++k) {
               // |current_lms_end| and |previous_lms_end| denote whether we have
               // reached the end of the current and previous LMS substring,
@@ -330,13 +330,13 @@ class InducedSuffixSort {
               // suf(S,current_lms + k) is an LMS suffix than to retrieve it
               // from lms_indices.
               if (current_lms + k >= length ||
-                  (current_lms_type == LType &&
-                   sl_partition[current_lms + k] == SType)) {
+                  (current_lms_type == kLType &&
+                   sl_partition[current_lms + k] == kSType)) {
                 current_lms_end = true;
               }
               if (previous_lms + k >= length ||
-                  (previous_lms_type == LType &&
-                   sl_partition[previous_lms + k] == SType)) {
+                  (previous_lms_type == kLType &&
+                   sl_partition[previous_lms + k] == kSType)) {
                 previous_lms_end = true;
               }
 
@@ -404,9 +404,9 @@ class InducedSuffixSort {
             suffix_array[lms_indices[i]] = lms_str[i];
           }
 
-          SLType previous_type = SType;
+          SLType previous_type = kSType;
           for (size_type i = 0, j = 0; i < sl_partition.size(); ++i) {
-            if (sl_partition[i] == SType && previous_type == LType) {
+            if (sl_partition[i] == kSType && previous_type == kLType) {
               lms_str[j] = suffix_array[i];
               lms_indices[j++] = i;
             }

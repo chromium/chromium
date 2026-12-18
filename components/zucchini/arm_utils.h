@@ -100,25 +100,25 @@ enum ArmAlign : uint32_t {
 // Traits for rel32 address types (technically rel64 for AArch64 -- but we
 // assume values are small enough), which form collections of strategies to
 // process each rel32 address type.
-template <typename ENUM_ADDR_TYPE,
-          ENUM_ADDR_TYPE ADDR_TYPE,
-          typename CODE_T,
-          CODE_T (*FETCH)(ConstBufferView, offset_t),
-          void (*STORE)(MutableBufferView, offset_t, CODE_T),
-          ArmAlign (*DECODE)(CODE_T, arm_disp_t*),
-          bool (*ENCODE)(arm_disp_t, CODE_T*),
-          bool (*READ)(rva_t, CODE_T, rva_t*),
-          bool (*WRITE)(rva_t, rva_t, CODE_T*)>
+template <typename EnumAddrType,
+          EnumAddrType kType,
+          typename CodeT,
+          CodeT (*kFetch)(ConstBufferView, offset_t),
+          void (*kStore)(MutableBufferView, offset_t, CodeT),
+          ArmAlign (*kDecode)(CodeT, arm_disp_t*),
+          bool (*kEncode)(arm_disp_t, CodeT*),
+          bool (*kRead)(rva_t, CodeT, rva_t*),
+          bool (*kWrite)(rva_t, rva_t, CodeT*)>
 class ArmAddrTraits {
  public:
-  static constexpr ENUM_ADDR_TYPE addr_type = ADDR_TYPE;
-  using code_t = CODE_T;
-  static constexpr CODE_T (*Fetch)(ConstBufferView, offset_t) = FETCH;
-  static constexpr void (*Store)(MutableBufferView, offset_t, CODE_T) = STORE;
-  static constexpr ArmAlign (*Decode)(CODE_T, arm_disp_t*) = DECODE;
-  static constexpr bool (*Encode)(arm_disp_t, CODE_T*) = ENCODE;
-  static constexpr bool (*Read)(rva_t, CODE_T, rva_t*) = READ;
-  static constexpr bool (*Write)(rva_t, rva_t, CODE_T*) = WRITE;
+  static constexpr EnumAddrType kAddrType = kType;
+  using code_t = CodeT;
+  static constexpr CodeT (*Fetch)(ConstBufferView, offset_t) = kFetch;
+  static constexpr void (*Store)(MutableBufferView, offset_t, CodeT) = kStore;
+  static constexpr ArmAlign (*Decode)(CodeT, arm_disp_t*) = kDecode;
+  static constexpr bool (*Encode)(arm_disp_t, CodeT*) = kEncode;
+  static constexpr bool (*Read)(rva_t, CodeT, rva_t*) = kRead;
+  static constexpr bool (*Write)(rva_t, rva_t, CodeT*) = kWrite;
 };
 
 // Given THUMB2 instruction |code16|, returns 2 if it's from a 16-bit THUMB2
@@ -133,7 +133,7 @@ class AArch32Rel32Translator {
  public:
   // Rel32 address types enumeration.
   enum AddrType : uint8_t {
-    ADDR_NONE = 0xFF,
+    kAddrNone = 0xFF,
     // Naming: Here "A24" represents ARM mode instructions where |code|
     // dedicates 24 bits (including sign bit) to specify |disp|. Similarly, "T8"
     // represents THUMB2 mode instructions with 8 bits for |disp|. Currently
@@ -141,12 +141,12 @@ class AArch32Rel32Translator {
     // with "B encoding A1", "B encoding T3", etc., which are specific encoding
     // schemes given by the manual for the "B" (or other) instructions (only
     // {A1, A2, T1, T2, T3, T4} are seen).
-    ADDR_A24 = 0,
-    ADDR_T8,
-    ADDR_T11,
-    ADDR_T20,
-    ADDR_T24,
-    NUM_ADDR_TYPE
+    kAddrA24 = 0,
+    kAddrT8,
+    kAddrT11,
+    kAddrT20,
+    kAddrT24,
+    kNumAddrType
   };
 
   AArch32Rel32Translator();
@@ -282,51 +282,51 @@ class AArch32Rel32Translator {
   }
 
   // Strategies to process each rel32 address type.
-  using AddrTraits_A24 = ArmAddrTraits<AddrType,
-                                       ADDR_A24,
-                                       uint32_t,
-                                       FetchArmCode32,
-                                       StoreArmCode32,
-                                       DecodeA24,
-                                       EncodeA24,
-                                       ReadA24,
-                                       WriteA24>;
-  using AddrTraits_T8 = ArmAddrTraits<AddrType,
-                                      ADDR_T8,
+  using AddrTraitsA24 = ArmAddrTraits<AddrType,
+                                      kAddrA24,
+                                      uint32_t,
+                                      FetchArmCode32,
+                                      StoreArmCode32,
+                                      DecodeA24,
+                                      EncodeA24,
+                                      ReadA24,
+                                      WriteA24>;
+  using AddrTraitsT8 = ArmAddrTraits<AddrType,
+                                     kAddrT8,
+                                     uint16_t,
+                                     FetchThumb2Code16,
+                                     StoreThumb2Code16,
+                                     DecodeT8,
+                                     EncodeT8,
+                                     ReadT8,
+                                     WriteT8>;
+  using AddrTraitsT11 = ArmAddrTraits<AddrType,
+                                      kAddrT11,
                                       uint16_t,
                                       FetchThumb2Code16,
                                       StoreThumb2Code16,
-                                      DecodeT8,
-                                      EncodeT8,
-                                      ReadT8,
-                                      WriteT8>;
-  using AddrTraits_T11 = ArmAddrTraits<AddrType,
-                                       ADDR_T11,
-                                       uint16_t,
-                                       FetchThumb2Code16,
-                                       StoreThumb2Code16,
-                                       DecodeT11,
-                                       EncodeT11,
-                                       ReadT11,
-                                       WriteT11>;
-  using AddrTraits_T20 = ArmAddrTraits<AddrType,
-                                       ADDR_T20,
-                                       uint32_t,
-                                       FetchThumb2Code32,
-                                       StoreThumb2Code32,
-                                       DecodeT20,
-                                       EncodeT20,
-                                       ReadT20,
-                                       WriteT20>;
-  using AddrTraits_T24 = ArmAddrTraits<AddrType,
-                                       ADDR_T24,
-                                       uint32_t,
-                                       FetchThumb2Code32,
-                                       StoreThumb2Code32,
-                                       DecodeT24,
-                                       EncodeT24,
-                                       ReadT24,
-                                       WriteT24>;
+                                      DecodeT11,
+                                      EncodeT11,
+                                      ReadT11,
+                                      WriteT11>;
+  using AddrTraitsT20 = ArmAddrTraits<AddrType,
+                                      kAddrT20,
+                                      uint32_t,
+                                      FetchThumb2Code32,
+                                      StoreThumb2Code32,
+                                      DecodeT20,
+                                      EncodeT20,
+                                      ReadT20,
+                                      WriteT20>;
+  using AddrTraitsT24 = ArmAddrTraits<AddrType,
+                                      kAddrT24,
+                                      uint32_t,
+                                      FetchThumb2Code32,
+                                      StoreThumb2Code32,
+                                      DecodeT24,
+                                      EncodeT24,
+                                      ReadT24,
+                                      WriteT24>;
 };
 
 // Translator for AArch64, which is simpler than 32-bit ARM. Although pointers
@@ -335,11 +335,11 @@ class AArch64Rel32Translator {
  public:
   // Rel64 address types enumeration.
   enum AddrType : uint8_t {
-    ADDR_NONE = 0xFF,
-    ADDR_IMMD14 = 0,
-    ADDR_IMMD19,
-    ADDR_IMMD26,
-    NUM_ADDR_TYPE
+    kAddrNone = 0xFF,
+    kAddrImmd14 = 0,
+    kAddrImmd19,
+    kAddrImmd26,
+    kNumAddrType
   };
 
   // Although RVA for 64-bit architecture can be 64-bit in length, we make the
@@ -387,33 +387,33 @@ class AArch64Rel32Translator {
   }
 
   // Strategies to process each rel32 address type.
-  using AddrTraits_Immd14 = ArmAddrTraits<AddrType,
-                                          ADDR_IMMD14,
-                                          uint32_t,
-                                          FetchCode32,
-                                          StoreCode32,
-                                          DecodeImmd14,
-                                          EncodeImmd14,
-                                          ReadImmd14,
-                                          WriteImmd14>;
-  using AddrTraits_Immd19 = ArmAddrTraits<AddrType,
-                                          ADDR_IMMD19,
-                                          uint32_t,
-                                          FetchCode32,
-                                          StoreCode32,
-                                          DecodeImmd19,
-                                          EncodeImmd19,
-                                          ReadImmd19,
-                                          WriteImmd19>;
-  using AddrTraits_Immd26 = ArmAddrTraits<AddrType,
-                                          ADDR_IMMD26,
-                                          uint32_t,
-                                          FetchCode32,
-                                          StoreCode32,
-                                          DecodeImmd26,
-                                          EncodeImmd26,
-                                          ReadImmd26,
-                                          WriteImmd26>;
+  using AddrTraitsImmd14 = ArmAddrTraits<AddrType,
+                                         kAddrImmd14,
+                                         uint32_t,
+                                         FetchCode32,
+                                         StoreCode32,
+                                         DecodeImmd14,
+                                         EncodeImmd14,
+                                         ReadImmd14,
+                                         WriteImmd14>;
+  using AddrTraitsImmd19 = ArmAddrTraits<AddrType,
+                                         kAddrImmd19,
+                                         uint32_t,
+                                         FetchCode32,
+                                         StoreCode32,
+                                         DecodeImmd19,
+                                         EncodeImmd19,
+                                         ReadImmd19,
+                                         WriteImmd19>;
+  using AddrTraitsImmd26 = ArmAddrTraits<AddrType,
+                                         kAddrImmd26,
+                                         uint32_t,
+                                         FetchCode32,
+                                         StoreCode32,
+                                         DecodeImmd26,
+                                         EncodeImmd26,
+                                         ReadImmd26,
+                                         WriteImmd26>;
 };
 
 }  // namespace zucchini

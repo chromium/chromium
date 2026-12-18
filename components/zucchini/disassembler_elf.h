@@ -132,15 +132,15 @@ struct ElfAArch64Traits : public Elf64Traits {
 };
 
 // Decides whether target |offset| is covered by a section in |sorted_headers|.
-template <class ELF_SHDR>
+template <class ElfShdr>
 bool IsTargetOffsetInElfSectionList(
-    const std::vector<raw_ptr<const ELF_SHDR>>& sorted_headers,
+    const std::vector<raw_ptr<const ElfShdr>>& sorted_headers,
     offset_t offset) {
   // Use binary search to search in a list of intervals, in a fashion similar to
   // AddressTranslator::OffsetToUnit().
   auto it = std::ranges::upper_bound(
       sorted_headers, offset, {},
-      [](const ELF_SHDR* header) { return header->sh_offset; });
+      [](const ElfShdr* header) { return header->sh_offset; });
   if (it == sorted_headers.begin()) {
     return false;
   }
@@ -152,10 +152,10 @@ bool IsTargetOffsetInElfSectionList(
 }
 
 // Disassembler for ELF.
-template <class TRAITS>
+template <class TraitsT>
 class DisassemblerElf : public Disassembler {
  public:
-  using Traits = TRAITS;
+  using Traits = TraitsT;
   static constexpr uint16_t kVersion = Traits::kVersion;
   // Applies quick checks to determine whether |image| *may* point to the start
   // of an executable. Returns true iff the check passes.
@@ -251,10 +251,10 @@ class DisassemblerElf : public Disassembler {
 };
 
 // Disassembler for ELF with Intel architectures.
-template <class TRAITS>
-class DisassemblerElfIntel : public DisassemblerElf<TRAITS> {
+template <class TraitsT>
+class DisassemblerElfIntel : public DisassemblerElf<TraitsT> {
  public:
-  using Traits = TRAITS;
+  using Traits = TraitsT;
   enum ReferenceType : uint8_t { kReloc, kAbs32, kRel32, kTypeCount };
 
   DisassemblerElfIntel();
@@ -285,10 +285,10 @@ using DisassemblerElfX86 = DisassemblerElfIntel<Elf32IntelTraits>;
 using DisassemblerElfX64 = DisassemblerElfIntel<Elf64IntelTraits>;
 
 // Disassembler for ELF with ARM architectures.
-template <class TRAITS>
-class DisassemblerElfArm : public DisassemblerElf<TRAITS> {
+template <class TraitsT>
+class DisassemblerElfArm : public DisassemblerElf<TraitsT> {
  public:
-  using Traits = TRAITS;
+  using Traits = TraitsT;
   DisassemblerElfArm();
   DisassemblerElfArm(const DisassemblerElfArm&) = delete;
   DisassemblerElfArm& operator=(const DisassemblerElfArm&) = delete;
@@ -307,13 +307,13 @@ class DisassemblerElfArm : public DisassemblerElf<TRAITS> {
   std::unique_ptr<ReferenceWriter> MakeWriteAbs32(MutableBufferView image);
 
   // Specialized Read/Write/Mix functions for different rel32 address types.
-  template <class ADDR_TRAITS>
+  template <class AddrTraits>
   std::unique_ptr<ReferenceReader> MakeReadRel32(offset_t lower,
                                                  offset_t upper);
-  template <class ADDR_TRAITS>
+  template <class AddrTraits>
   std::unique_ptr<ReferenceWriter> MakeWriteRel32(MutableBufferView image);
 
-  template <class ADDR_TRAITS>
+  template <class AddrTraits>
   std::unique_ptr<ReferenceMixer> MakeMixRel32(ConstBufferView old_image,
                                                ConstBufferView new_image);
 
@@ -323,7 +323,7 @@ class DisassemblerElfArm : public DisassemblerElf<TRAITS> {
   bool IsTargetOffsetInExecSection(offset_t offset) const;
 
   // Sorted file offsets of rel32 locations for each rel32 address type.
-  std::array<std::deque<offset_t>, Traits::Rel32Translator::NUM_ADDR_TYPE>
+  std::array<std::deque<offset_t>, Traits::Rel32Translator::kNumAddrType>
       rel32_locations_table_;
 };
 

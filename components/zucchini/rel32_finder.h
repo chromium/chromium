@@ -200,13 +200,13 @@ class Rel32FinderX64 : public Rel32FinderIntel {
 };
 
 // Base class for ARM (AArch32 and AArch64) instructions.
-template <typename ADDR_TYPE>
+template <typename AddrType>
 class Rel32FinderArm : public Rel32Finder {
  public:
   struct Result {
     offset_t location;
     rva_t target_rva;
-    ADDR_TYPE type;
+    AddrType type;
 
     // For testing.
     friend bool operator==(const Result&, const Result&) = default;

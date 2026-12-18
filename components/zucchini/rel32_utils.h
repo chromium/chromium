@@ -73,10 +73,10 @@ class Rel32WriterX86 : public ReferenceWriter {
 
 // Reader that emits x86 / x64 References (locations and target) of a spcific
 // type from a list of valid locations, constrained by a portion of an image.
-template <class ADDR_TRAITS>
+template <class AddrTraits>
 class Rel32ReaderArm : public ReferenceReader {
  public:
-  using CODE_T = typename ADDR_TRAITS::code_t;
+  using CodeT = typename AddrTraits::code_t;
 
   Rel32ReaderArm(const AddressTranslator& translator,
                  ConstBufferView view,
@@ -97,10 +97,10 @@ class Rel32ReaderArm : public ReferenceReader {
   std::optional<Reference> GetNext() override {
     while (cur_it_ < rel32_end_ && *cur_it_ < hi_) {
       offset_t location = *(cur_it_++);
-      CODE_T code = ADDR_TRAITS::Fetch(view_, location);
+      CodeT code = AddrTraits::Fetch(view_, location);
       rva_t instr_rva = offset_to_rva_.Convert(location);
       rva_t target_rva = kInvalidRva;
-      if (ADDR_TRAITS::Read(instr_rva, code, &target_rva)) {
+      if (AddrTraits::Read(instr_rva, code, &target_rva)) {
         offset_t target = rva_to_offset_.Convert(target_rva);
         if (target != kInvalidOffset) {
           return Reference{location, target};
@@ -120,10 +120,10 @@ class Rel32ReaderArm : public ReferenceReader {
 };
 
 // Writer for ARM rel32 References of a specific type.
-template <class ADDR_TRAITS>
+template <class AddrTraits>
 class Rel32WriterArm : public ReferenceWriter {
  public:
-  using CODE_T = typename ADDR_TRAITS::code_t;
+  using CodeT = typename AddrTraits::code_t;
 
   Rel32WriterArm(const AddressTranslator& translator,
                  MutableBufferView mutable_view)
@@ -133,14 +133,14 @@ class Rel32WriterArm : public ReferenceWriter {
   Rel32WriterArm& operator=(const Rel32WriterArm&) = delete;
 
   void PutNext(Reference ref) override {
-    CODE_T code = ADDR_TRAITS::Fetch(mutable_view_, ref.location);
+    CodeT code = AddrTraits::Fetch(mutable_view_, ref.location);
     rva_t instr_rva = offset_to_rva_.Convert(ref.location);
     rva_t target_rva = offset_to_rva_.Convert(ref.target);
-    if (ADDR_TRAITS::Write(instr_rva, target_rva, &code)) {
-      ADDR_TRAITS::Store(mutable_view_, ref.location, code);
+    if (AddrTraits::Write(instr_rva, target_rva, &code)) {
+      AddrTraits::Store(mutable_view_, ref.location, code);
     } else {
       LOG(ERROR) << "Write error: " << AsHex<8>(ref.location) << ": "
-                 << AsHex<static_cast<int>(sizeof(CODE_T)) * 2>(code)
+                 << AsHex<static_cast<int>(sizeof(CodeT)) * 2>(code)
                  << " <= " << AsHex<8>(target_rva) << ".";
     }
   }
@@ -151,22 +151,22 @@ class Rel32WriterArm : public ReferenceWriter {
 };
 
 // Copier that makes |*dst_it| similar to |*src_it| (both assumed to point to
-// rel32 instructions of type ADDR_TRAITS) by copying the displacement (i.e.,
+// rel32 instructions of type AddrTraits) by copying the displacement (i.e.,
 // payload bits) from |src_it| to |dst_it|. If successful, updates |*dst_it|,
 // and returns true. Otherwise returns false. Note that alignment is not an
 // issue since the displacement is not translated to target RVA!
-template <class ADDR_TRAITS>
+template <class AddrTraits>
 bool ArmCopyDisp(ConstBufferView src_view,
                  offset_t src_idx,
                  MutableBufferView dst_view,
                  offset_t dst_idx) {
-  using CODE_T = typename ADDR_TRAITS::code_t;
-  CODE_T src_code = ADDR_TRAITS::Fetch(src_view, src_idx);
+  using CodeT = typename AddrTraits::code_t;
+  CodeT src_code = AddrTraits::Fetch(src_view, src_idx);
   arm_disp_t disp = 0;
-  if (ADDR_TRAITS::Decode(src_code, &disp)) {
-    CODE_T dst_code = ADDR_TRAITS::Fetch(dst_view, dst_idx);
-    if (ADDR_TRAITS::Encode(disp, &dst_code)) {
-      ADDR_TRAITS::Store(dst_view, dst_idx, dst_code);
+  if (AddrTraits::Decode(src_code, &disp)) {
+    CodeT dst_code = AddrTraits::Fetch(dst_view, dst_idx);
+    if (AddrTraits::Encode(disp, &dst_code)) {
+      AddrTraits::Store(dst_view, dst_idx, dst_code);
       return true;
     }
   }
@@ -177,10 +177,10 @@ bool ArmCopyDisp(ConstBufferView src_view,
 void OutputArmCopyDispFailure(uint32_t addr_type);
 
 // Mixer for ARM rel32 References of a specific type.
-template <class ADDR_TRAITS>
+template <class AddrTraits>
 class Rel32MixerArm : public ReferenceMixer {
-  using code_t = typename ADDR_TRAITS::code_t;
-  static constexpr size_t kCodeWidth = sizeof(code_t);
+  using CodeT = typename AddrTraits::code_t;
+  static constexpr size_t kCodeWidth = sizeof(CodeT);
 
  public:
   Rel32MixerArm(ConstBufferView src_image, ConstBufferView dst_image)
@@ -196,9 +196,8 @@ class Rel32MixerArm : public ReferenceMixer {
     std::copy(new_it, UNSAFE_TODO(new_it + kCodeWidth),
               out_buffer_view.begin());
 
-    if (!ArmCopyDisp<ADDR_TRAITS>(src_image_, src_offset, out_buffer_view,
-                                  0U)) {
-      OutputArmCopyDispFailure(static_cast<uint32_t>(ADDR_TRAITS::addr_type));
+    if (!ArmCopyDisp<AddrTraits>(src_image_, src_offset, out_buffer_view, 0U)) {
+      OutputArmCopyDispFailure(static_cast<uint32_t>(AddrTraits::kAddrType));
       // Fall back to direct copy.
       std::copy(new_it, UNSAFE_TODO(new_it + kCodeWidth), out_buffer_.begin());
     }
@@ -209,7 +208,7 @@ class Rel32MixerArm : public ReferenceMixer {
   ConstBufferView src_image_;
   ConstBufferView dst_image_;
 
-  std::array<uint8_t, sizeof(code_t)> out_buffer_;
+  std::array<uint8_t, sizeof(CodeT)> out_buffer_;
 };
 
 }  // namespace zucchini

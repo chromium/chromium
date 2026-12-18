@@ -175,15 +175,15 @@ TEST(AlgorithmTest, IncrementForAlignCeil) {
 
 TEST(AlgorithmTest, GetBit) {
   // 0xC5 = 0b1100'0101.
-  constexpr uint8_t v = 0xC5;
-  EXPECT_EQ(1U, (GetBit<0>(v)));
-  EXPECT_EQ(0, (GetBit<1>(signed8(v))));
-  EXPECT_EQ(1U, (GetBit<2>(v)));
-  EXPECT_EQ(0, (GetBit<3>(signed8(v))));
-  EXPECT_EQ(0U, (GetBit<4>(v)));
-  EXPECT_EQ(0, (GetBit<5>(signed8(v))));
-  EXPECT_EQ(1U, (GetBit<6>(v)));
-  EXPECT_EQ(1, (GetBit<7>(signed8(v))));
+  constexpr uint8_t kVal = 0xC5;
+  EXPECT_EQ(1U, (GetBit<0>(kVal)));
+  EXPECT_EQ(0, (GetBit<1>(signed8(kVal))));
+  EXPECT_EQ(1U, (GetBit<2>(kVal)));
+  EXPECT_EQ(0, (GetBit<3>(signed8(kVal))));
+  EXPECT_EQ(0U, (GetBit<4>(kVal)));
+  EXPECT_EQ(0, (GetBit<5>(signed8(kVal))));
+  EXPECT_EQ(1U, (GetBit<6>(kVal)));
+  EXPECT_EQ(1, (GetBit<7>(signed8(kVal))));
 
   EXPECT_EQ(1, (GetBit<3, int16_t>(0x0008)));
   EXPECT_EQ(0U, (GetBit<14, uint16_t>(0xB000)));

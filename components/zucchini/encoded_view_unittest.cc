@@ -18,7 +18,7 @@ namespace zucchini {
 
 namespace {
 
-constexpr size_t PADDING = kReferencePaddingProjection;
+constexpr size_t kPadding = kReferencePaddingProjection;
 
 template <class It1, class It2>
 void TestInputIterator(It1 first_expected,
@@ -146,24 +146,24 @@ TEST_F(EncodedViewTest, Unlabeled) {
   std::vector<size_t> expected = {
       0,                                     // raw
       kBaseReferenceProjection + 0 + 0 * 3,  // ref 0
-      PADDING,
+      kPadding,
       kBaseReferenceProjection + 1 + 0 * 3,  // ref 1
-      PADDING,
-      PADDING,
-      PADDING,
+      kPadding,
+      kPadding,
+      kPadding,
       7,                                     // raw
       kBaseReferenceProjection + 0 + 0 * 3,  // ref 0
-      PADDING,
+      kPadding,
       kBaseReferenceProjection + 0 + 0 * 3,  // ref 0
-      PADDING,
+      kPadding,
       kBaseReferenceProjection + 2 + 0 * 3,  // ref 2
-      PADDING,
-      PADDING,
+      kPadding,
+      kPadding,
       15,  // raw
       16,
       kBaseReferenceProjection + 2 + 0 * 3,  // ref 2
-      PADDING,
-      PADDING,
+      kPadding,
+      kPadding,
   };
   EXPECT_EQ(kBaseReferenceProjection + 3 * 1, encoded_view.Cardinality());
   CheckView(expected, encoded_view);
@@ -178,24 +178,24 @@ TEST_F(EncodedViewTest, Labeled) {
   std::vector<size_t> expected = {
       0,                                     // raw
       kBaseReferenceProjection + 0 + 0 * 3,  // ref 0
-      PADDING,
+      kPadding,
       kBaseReferenceProjection + 1 + 2 * 3,  // ref 1
-      PADDING,
-      PADDING,
-      PADDING,
+      kPadding,
+      kPadding,
+      kPadding,
       7,                                     // raw
       kBaseReferenceProjection + 0 + 2 * 3,  // ref 0
-      PADDING,
+      kPadding,
       kBaseReferenceProjection + 0 + 1 * 3,  // ref 0
-      PADDING,
+      kPadding,
       kBaseReferenceProjection + 2 + 0 * 3,  // ref 2
-      PADDING,
-      PADDING,
+      kPadding,
+      kPadding,
       15,  // raw
       16,
       kBaseReferenceProjection + 2 + 0 * 3,  // ref 2
-      PADDING,
-      PADDING,
+      kPadding,
+      kPadding,
   };
   EXPECT_EQ(kBaseReferenceProjection + 3 * 3, encoded_view.Cardinality());
   CheckView(expected, encoded_view);

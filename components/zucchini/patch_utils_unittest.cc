@@ -14,7 +14,9 @@
 
 namespace zucchini {
 
-constexpr int RADIUS = 4;
+namespace {
+
+constexpr int kRadius = 4;
 
 template <class T, class EncodeFunc, class DecodeFunc>
 void TestEncodeDecodeImpl(const std::vector<T>& centers,
@@ -25,8 +27,8 @@ void TestEncodeDecodeImpl(const std::vector<T>& centers,
   std::vector<T> values;
   for (T center : centers) {
     // Test the neighborhood values |centers|.
-    T start = center - RADIUS;
-    for (int inc = 0; inc <= (RADIUS * 2); ++inc) {
+    T start = center - kRadius;
+    for (int inc = 0; inc <= (kRadius * 2); ++inc) {
       T value = start + inc;
       encode_func(value, std::back_inserter(buffer));
       values.push_back(value);
@@ -74,41 +76,43 @@ void PushPowersOf2AndNegations(int lo_bit,
                                std::vector<T>* out) {
   for (int bit = lo_bit; bit <= hi_bit; ++bit) {
     T v = static_cast<T>(1) << bit;
-    DCHECK_GT(v, static_cast<T>(RADIUS));
+    DCHECK_GT(v, static_cast<T>(kRadius));
     out->push_back(v);
     out->push_back(subtract_from - v);
   }
 }
 
+}  // namespace
+
 // "Center" values of EncodeDecode*() tests are chosen to avoid underflow /
-// overflow when shifted by [-RADIUS, RADIUS].
+// overflow when shifted by [-kRadius, kRadius].
 TEST(PatchUtilsTest, EncodeDecodeVarUInt32) {
-  std::vector<uint32_t> centers = {RADIUS, UINT32_MAX - RADIUS};
+  std::vector<uint32_t> centers = {kRadius, UINT32_MAX - kRadius};
   PushPowersOf2AndNegations<uint32_t>(3, 30, UINT32_MAX, &centers);
   centers.push_back(UINT32_MAX >> 1);
   TestEncodeDecodeVarUInt<uint32_t>(centers);
 }
 
 TEST(PatchUtilsTest, EncodeDecodeVarInt32) {
-  std::vector<int32_t> centers = {RADIUS, -1 - RADIUS};
+  std::vector<int32_t> centers = {kRadius, -1 - kRadius};
   PushPowersOf2AndNegations<int32_t>(3, 30, 0, &centers);
-  centers.push_back(INT32_MIN + RADIUS);
-  centers.push_back(INT32_MAX - RADIUS);
+  centers.push_back(INT32_MIN + kRadius);
+  centers.push_back(INT32_MAX - kRadius);
   TestEncodeDecodeVarInt<int32_t>(centers);
 }
 
 TEST(PatchUtilsTest, EncodeDecodeVarUInt64) {
-  std::vector<uint64_t> centers = {RADIUS, UINT64_MAX - RADIUS};
+  std::vector<uint64_t> centers = {kRadius, UINT64_MAX - kRadius};
   PushPowersOf2AndNegations<uint64_t>(3, 62, UINT64_MAX, &centers);
   centers.push_back(UINT64_MAX >> 1);
   TestEncodeDecodeVarUInt<uint64_t>(centers);
 }
 
 TEST(PatchUtilsTest, EncodeDecodeVarInt64) {
-  std::vector<int64_t> centers = {RADIUS, -1 - RADIUS};
+  std::vector<int64_t> centers = {kRadius, -1 - kRadius};
   PushPowersOf2AndNegations<int64_t>(3, 62, 0, &centers);
-  centers.push_back(INT64_MIN + RADIUS);
-  centers.push_back(INT64_MAX - RADIUS);
+  centers.push_back(INT64_MIN + kRadius);
+  centers.push_back(INT64_MAX - kRadius);
   TestEncodeDecodeVarInt<int64_t>(centers);
 }
 

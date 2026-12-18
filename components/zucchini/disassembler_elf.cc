@@ -51,39 +51,39 @@ constexpr double kAArch32BitCondAlwaysDensityThreshold = 0.4;
 // Bit fields for JudgeSection() return value.
 enum SectionJudgement : int {
   // Bit: Section does not invalidate ELF, but may or may not be useful.
-  SECTION_BIT_SAFE = 1 << 0,
+  kSectionBitSafe = 1 << 0,
   // Bit: Section useful for AddressTranslator, to map between offsets and RVAs.
-  SECTION_BIT_USEFUL_FOR_ADDRESS_TRANSLATOR = 1 << 1,
+  kSectionBitUsefulForAddressTranslator = 1 << 1,
   // Bit: Section useful for |offset_bound|, to estimate ELF size.
-  SECTION_BIT_USEFUL_FOR_OFFSET_BOUND = 1 << 2,
+  kSectionBitUsefulForOffsetBound = 1 << 2,
   // Bit: Section potentially useful for pointer extraction.
-  SECTION_BIT_MAYBE_USEFUL_FOR_POINTERS = 1 << 3,
+  kSectionBitMaybeUsefulForPointers = 1 << 3,
 
   // The following are verdicts from combining bits, to improve semantics.
   // Default value: A section is malformed and invalidates ELF.
-  SECTION_IS_MALFORMED = 0,
+  kSectionIsMalformed = 0,
   // Section does not invalidate ELF, but is also not used for anything.
-  SECTION_IS_USELESS = SECTION_BIT_SAFE,
+  kSectionIsUseless = kSectionBitSafe,
 };
 
 // Decides how a section affects ELF parsing, and returns a bit field composed
 // from SectionJudgement values.
-template <class TRAITS>
-int JudgeSection(size_t image_size, const typename TRAITS::Elf_Shdr* section) {
+template <class TraitsT>
+int JudgeSection(size_t image_size, const typename TraitsT::Elf_Shdr* section) {
   // BufferRegion uses |size_t| this can be 32-bit in some cases. For Elf64
   // |sh_addr|, |sh_offset| and |sh_size| are 64-bit this can result in
   // overflows in the subsequent validation steps.
   if (!base::IsValueInRangeForNumericType<size_t>(section->sh_addr) ||
       !base::IsValueInRangeForNumericType<size_t>(section->sh_offset) ||
       !base::IsValueInRangeForNumericType<size_t>(section->sh_size)) {
-    return SECTION_IS_MALFORMED;
+    return kSectionIsMalformed;
   }
 
   // Examine RVA range: Reject if numerical overflow may happen.
   if (!BufferRegion{static_cast<size_t>(section->sh_addr),
                     static_cast<size_t>(section->sh_size)}
            .FitsIn(kSizeBound)) {
-    return SECTION_IS_MALFORMED;
+    return kSectionIsMalformed;
   }
 
   // Examine offset range: If section takes up |image| data then be stricter.
@@ -92,62 +92,61 @@ int JudgeSection(size_t image_size, const typename TRAITS::Elf_Shdr* section) {
   if (!BufferRegion{static_cast<size_t>(section->sh_offset),
                     static_cast<size_t>(section->sh_size)}
            .FitsIn(offset_bound)) {
-    return SECTION_IS_MALFORMED;
+    return kSectionIsMalformed;
   }
 
   // Empty sections don't contribute to offset-RVA mapping. For consistency, it
   // should also not affect |offset_bounds|.
   if (section->sh_size == 0) {
-    return SECTION_IS_USELESS;
+    return kSectionIsUseless;
   }
 
   // Sections with |sh_addr == 0| are ignored because these tend to duplicates
   // (can cause problems for lookup) and uninteresting. For consistency, it
   // should also not affect |offset_bounds|.
   if (section->sh_addr == 0) {
-    return SECTION_IS_USELESS;
+    return kSectionIsUseless;
   }
 
   if (section->sh_type == elf::SHT_NOBITS) {
     // Special case for .bss sections with |sh_offset == 0| (seen in .odex),
     // which tends to cause address translation conflicts.
     if (section->sh_offset == 0) {
-      return SECTION_IS_USELESS;
+      return kSectionIsUseless;
     }
 
     // Special case for .tbss sections: These should be ignored because they may
     // have offset-RVA map that don't match other sections.
     if (section->sh_flags & elf::SHF_TLS) {
-      return SECTION_IS_USELESS;
+      return kSectionIsUseless;
     }
 
     // Section is useful for offset-RVA translation, but does not affect
     // |offset_bounds| since it can have large virtual size (e.g., .bss).
-    return SECTION_BIT_SAFE | SECTION_BIT_USEFUL_FOR_ADDRESS_TRANSLATOR;
+    return kSectionBitSafe | kSectionBitUsefulForAddressTranslator;
   }
 
-  return SECTION_BIT_SAFE | SECTION_BIT_USEFUL_FOR_ADDRESS_TRANSLATOR |
-         SECTION_BIT_USEFUL_FOR_OFFSET_BOUND |
-         SECTION_BIT_MAYBE_USEFUL_FOR_POINTERS;
+  return kSectionBitSafe | kSectionBitUsefulForAddressTranslator |
+         kSectionBitUsefulForOffsetBound | kSectionBitMaybeUsefulForPointers;
 }
 
 // Determines whether |section| is a reloc section.
-template <class TRAITS>
-bool IsRelocSection(const typename TRAITS::Elf_Shdr& section) {
+template <class TraitsT>
+bool IsRelocSection(const typename TraitsT::Elf_Shdr& section) {
   DCHECK_GT(section.sh_size, 0U);
   if (section.sh_type == elf::SHT_REL) {
     // Also validate |section.sh_entsize|, which gets used later.
-    return section.sh_entsize == sizeof(typename TRAITS::Elf_Rel);
+    return section.sh_entsize == sizeof(typename TraitsT::Elf_Rel);
   }
   if (section.sh_type == elf::SHT_RELA) {
-    return section.sh_entsize == sizeof(typename TRAITS::Elf_Rela);
+    return section.sh_entsize == sizeof(typename TraitsT::Elf_Rela);
   }
   return false;
 }
 
 // Determines whether |section| is a section with executable code.
-template <class TRAITS>
-bool IsExecSection(const typename TRAITS::Elf_Shdr& section) {
+template <class TraitsT>
+bool IsExecSection(const typename TraitsT::Elf_Shdr& section) {
   DCHECK_GT(section.sh_size, 0U);
   return section.sh_type == elf::SHT_PROGBITS &&
          (section.sh_flags & elf::SHF_EXECINSTR) != 0;
@@ -158,8 +157,8 @@ bool IsExecSection(const typename TRAITS::Elf_Shdr& section) {
 /******** DisassemblerElf ********/
 
 // static.
-template <class TRAITS>
-bool DisassemblerElf<TRAITS>::QuickDetect(ConstBufferView image) {
+template <class TraitsT>
+bool DisassemblerElf<TraitsT>::QuickDetect(ConstBufferView image) {
   BufferSource source(image);
 
   // Do not consume the bytes for the magic value, as they are part of the
@@ -200,31 +199,31 @@ bool DisassemblerElf<TRAITS>::QuickDetect(ConstBufferView image) {
   return true;
 }
 
-template <class TRAITS>
-DisassemblerElf<TRAITS>::~DisassemblerElf() = default;
+template <class TraitsT>
+DisassemblerElf<TraitsT>::~DisassemblerElf() = default;
 
-template <class TRAITS>
-ExecutableType DisassemblerElf<TRAITS>::GetExeType() const {
+template <class TraitsT>
+ExecutableType DisassemblerElf<TraitsT>::GetExeType() const {
   return Traits::kExeType;
 }
 
-template <class TRAITS>
-std::string DisassemblerElf<TRAITS>::GetExeTypeString() const {
+template <class TraitsT>
+std::string DisassemblerElf<TraitsT>::GetExeTypeString() const {
   return Traits::kExeTypeString;
 }
 
 // |num_equivalence_iterations_| = 2 for reloc -> abs32.
-template <class TRAITS>
-DisassemblerElf<TRAITS>::DisassemblerElf() : Disassembler(2) {}
+template <class TraitsT>
+DisassemblerElf<TraitsT>::DisassemblerElf() : Disassembler(2) {}
 
-template <class TRAITS>
-bool DisassemblerElf<TRAITS>::Parse(ConstBufferView image) {
+template <class TraitsT>
+bool DisassemblerElf<TraitsT>::Parse(ConstBufferView image) {
   image_ = image;
   return ParseHeader();
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceReader> DisassemblerElf<TRAITS>::MakeReadRelocs(
+template <class TraitsT>
+std::unique_ptr<ReferenceReader> DisassemblerElf<TraitsT>::MakeReadRelocs(
     offset_t lo,
     offset_t hi) {
   DCHECK_LE(lo, hi);
@@ -240,14 +239,14 @@ std::unique_ptr<ReferenceReader> DisassemblerElf<TRAITS>::MakeReadRelocs(
       supported_relocation_type(), lo, hi, translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceWriter> DisassemblerElf<TRAITS>::MakeWriteRelocs(
+template <class TraitsT>
+std::unique_ptr<ReferenceWriter> DisassemblerElf<TraitsT>::MakeWriteRelocs(
     MutableBufferView image) {
   return std::make_unique<RelocWriterElf>(image, Traits::kBitness, translator_);
 }
 
-template <class TRAITS>
-bool DisassemblerElf<TRAITS>::ParseHeader() {
+template <class TraitsT>
+bool DisassemblerElf<TraitsT>::ParseHeader() {
   BufferSource source(image_);
   // Ensure any offsets will fit within the |image_|'s bounds.
   if (!base::IsValueInRangeForNumericType<offset_t>(image_.size())) {
@@ -319,18 +318,18 @@ bool DisassemblerElf<TRAITS>::ParseHeader() {
   for (const typename Traits::Elf_Shdr& section : sections_) {
     int judgement = JudgeSection<Traits>(image_.size(), &section);
     section_judgements_.push_back(judgement);
-    if ((judgement & SECTION_BIT_SAFE) == 0) {
+    if ((judgement & kSectionBitSafe) == 0) {
       return false;
     }
 
     uint32_t sh_size = base::checked_cast<uint32_t>(section.sh_size);
     offset_t sh_offset = base::checked_cast<offset_t>(section.sh_offset);
     rva_t sh_addr = base::checked_cast<rva_t>(section.sh_addr);
-    if ((judgement & SECTION_BIT_USEFUL_FOR_ADDRESS_TRANSLATOR) != 0) {
+    if ((judgement & kSectionBitUsefulForAddressTranslator) != 0) {
       // Store mappings between RVA and offset.
       units.push_back({sh_offset, sh_size, sh_addr, sh_size});
     }
-    if ((judgement & SECTION_BIT_USEFUL_FOR_OFFSET_BOUND) != 0) {
+    if ((judgement & kSectionBitUsefulForOffsetBound) != 0) {
       offset_t section_end = base::checked_cast<offset_t>(sh_offset + sh_size);
       offset_bound = std::max(offset_bound, section_end);
     }
@@ -347,8 +346,8 @@ bool DisassemblerElf<TRAITS>::ParseHeader() {
   return true;
 }
 
-template <class TRAITS>
-void DisassemblerElf<TRAITS>::ParseAndStoreInterestingSectionHeaders() {
+template <class TraitsT>
+void DisassemblerElf<TraitsT>::ParseAndStoreInterestingSectionHeaders() {
   if (has_parsed_section_headers_) {
     return;
   }
@@ -357,7 +356,7 @@ void DisassemblerElf<TRAITS>::ParseAndStoreInterestingSectionHeaders() {
   DCHECK(exec_headers_.empty());
   for (size_t i = 0; i < sections_.size(); ++i) {
     const typename Traits::Elf_Shdr& section = sections_[i];
-    if ((section_judgements_[i] & SECTION_BIT_MAYBE_USEFUL_FOR_POINTERS) != 0) {
+    if ((section_judgements_[i] & kSectionBitMaybeUsefulForPointers) != 0) {
       if (IsRelocSection<Traits>(section)) {
         reloc_section_dims_.emplace_back(section);
       } else if (IsExecSection<Traits>(section)) {
@@ -373,8 +372,8 @@ void DisassemblerElf<TRAITS>::ParseAndStoreInterestingSectionHeaders() {
                     });
 }
 
-template <class TRAITS>
-void DisassemblerElf<TRAITS>::ParseAndStoreAbs32() {
+template <class TraitsT>
+void DisassemblerElf<TraitsT>::ParseAndStoreAbs32() {
   if (has_parsed_abs32_) {
     return;
   }
@@ -411,8 +410,8 @@ void DisassemblerElf<TRAITS>::ParseAndStoreAbs32() {
   abs32_locations_.shrink_to_fit();
 }
 
-template <class TRAITS>
-void DisassemblerElf<TRAITS>::ParseAndStoreRel32() {
+template <class TraitsT>
+void DisassemblerElf<TraitsT>::ParseAndStoreRel32() {
   if (has_parsed_rel32_) {
     return;
   }
@@ -427,32 +426,32 @@ void DisassemblerElf<TRAITS>::ParseAndStoreRel32() {
 
 /******** DisassemblerElfIntel ********/
 
-template <class TRAITS>
-DisassemblerElfIntel<TRAITS>::DisassemblerElfIntel() = default;
+template <class TraitsT>
+DisassemblerElfIntel<TraitsT>::DisassemblerElfIntel() = default;
 
-template <class TRAITS>
-DisassemblerElfIntel<TRAITS>::~DisassemblerElfIntel() = default;
+template <class TraitsT>
+DisassemblerElfIntel<TraitsT>::~DisassemblerElfIntel() = default;
 
-template <class TRAITS>
-std::vector<ReferenceGroup> DisassemblerElfIntel<TRAITS>::MakeReferenceGroups()
+template <class TraitsT>
+std::vector<ReferenceGroup> DisassemblerElfIntel<TraitsT>::MakeReferenceGroups()
     const {
   return {
-      {ReferenceTypeTraits{sizeof(TRAITS::Elf_Rel::r_offset), TypeTag(kReloc),
+      {ReferenceTypeTraits{sizeof(TraitsT::Elf_Rel::r_offset), TypeTag(kReloc),
                            PoolTag(kReloc)},
-       &DisassemblerElfIntel<TRAITS>::MakeReadRelocs,
-       &DisassemblerElfIntel<TRAITS>::MakeWriteRelocs},
+       &DisassemblerElfIntel<TraitsT>::MakeReadRelocs,
+       &DisassemblerElfIntel<TraitsT>::MakeWriteRelocs},
       {ReferenceTypeTraits{Traits::kVAWidth, TypeTag(kAbs32), PoolTag(kAbs32)},
-       &DisassemblerElfIntel<TRAITS>::MakeReadAbs32,
-       &DisassemblerElfIntel<TRAITS>::MakeWriteAbs32},
+       &DisassemblerElfIntel<TraitsT>::MakeReadAbs32,
+       &DisassemblerElfIntel<TraitsT>::MakeWriteAbs32},
       // N.B.: Rel32 |width| is 4 bytes, even for x64.
       {ReferenceTypeTraits{4, TypeTag(kRel32), PoolTag(kRel32)},
-       &DisassemblerElfIntel<TRAITS>::MakeReadRel32,
-       &DisassemblerElfIntel<TRAITS>::MakeWriteRel32}};
+       &DisassemblerElfIntel<TraitsT>::MakeReadRel32,
+       &DisassemblerElfIntel<TraitsT>::MakeWriteRel32}};
 }
 
-template <class TRAITS>
-void DisassemblerElfIntel<TRAITS>::ParseExecSection(
-    const typename TRAITS::Elf_Shdr& section) {
+template <class TraitsT>
+void DisassemblerElfIntel<TraitsT>::ParseExecSection(
+    const typename TraitsT::Elf_Shdr& section) {
   constexpr int kAbs32Width = Traits::kVAWidth;
 
   // |this->| is needed to access protected members of templated base class. To
@@ -470,7 +469,7 @@ void DisassemblerElfIntel<TRAITS>::ParseExecSection(
   ConstBufferView region(UNSAFE_TODO(image_.begin() + section.sh_offset),
                          section.sh_size);
   Abs32GapFinder gap_finder(image_, region, abs32_locations_, kAbs32Width);
-  typename TRAITS::Rel32FinderUse rel_finder(image_, translator_);
+  typename TraitsT::Rel32FinderUse rel_finder(image_, translator_);
   // Iterate over gaps between abs32 references, to avoid collision.
   while (gap_finder.FindNext()) {
     rel_finder.SetRegion(gap_finder.GetGap());
@@ -486,36 +485,36 @@ void DisassemblerElfIntel<TRAITS>::ParseExecSection(
   }
 }
 
-template <class TRAITS>
-void DisassemblerElfIntel<TRAITS>::PostProcessRel32() {
+template <class TraitsT>
+void DisassemblerElfIntel<TraitsT>::PostProcessRel32() {
   rel32_locations_.shrink_to_fit();
   std::ranges::sort(rel32_locations_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TRAITS>::MakeReadAbs32(
+template <class TraitsT>
+std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TraitsT>::MakeReadAbs32(
     offset_t lo,
     offset_t hi) {
   this->ParseAndStoreAbs32();
   // TODO(huangs): Don't use Abs32RvaExtractorWin32 here; use new class that
   // caters to different ELF architectures.
   Abs32RvaExtractorWin32 abs_rva_extractor(
-      this->image_, AbsoluteAddress(TRAITS::kBitness, kElfImageBase),
+      this->image_, AbsoluteAddress(TraitsT::kBitness, kElfImageBase),
       this->abs32_locations_, lo, hi);
   return std::make_unique<Abs32ReaderWin32>(std::move(abs_rva_extractor),
                                             this->translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceWriter> DisassemblerElfIntel<TRAITS>::MakeWriteAbs32(
+template <class TraitsT>
+std::unique_ptr<ReferenceWriter> DisassemblerElfIntel<TraitsT>::MakeWriteAbs32(
     MutableBufferView image) {
   return std::make_unique<Abs32WriterWin32>(
-      image, AbsoluteAddress(TRAITS::kBitness, kElfImageBase),
+      image, AbsoluteAddress(TraitsT::kBitness, kElfImageBase),
       this->translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TRAITS>::MakeReadRel32(
+template <class TraitsT>
+std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TraitsT>::MakeReadRel32(
     offset_t lo,
     offset_t hi) {
   this->ParseAndStoreRel32();
@@ -523,8 +522,8 @@ std::unique_ptr<ReferenceReader> DisassemblerElfIntel<TRAITS>::MakeReadRel32(
                                           &rel32_locations_, this->translator_);
 }
 
-template <class TRAITS>
-std::unique_ptr<ReferenceWriter> DisassemblerElfIntel<TRAITS>::MakeWriteRel32(
+template <class TraitsT>
+std::unique_ptr<ReferenceWriter> DisassemblerElfIntel<TraitsT>::MakeWriteRel32(
     MutableBufferView image) {
   return std::make_unique<Rel32WriterX86>(image, this->translator_);
 }
@@ -539,14 +538,14 @@ template bool DisassemblerElf<Elf64IntelTraits>::QuickDetect(
 
 /******** DisassemblerElfArm ********/
 
-template <class Traits>
-DisassemblerElfArm<Traits>::DisassemblerElfArm() = default;
+template <class TraitsT>
+DisassemblerElfArm<TraitsT>::DisassemblerElfArm() = default;
 
-template <class Traits>
-DisassemblerElfArm<Traits>::~DisassemblerElfArm() = default;
+template <class TraitsT>
+DisassemblerElfArm<TraitsT>::~DisassemblerElfArm() = default;
 
-template <class Traits>
-bool DisassemblerElfArm<Traits>::IsTargetOffsetInExecSection(
+template <class TraitsT>
+bool DisassemblerElfArm<TraitsT>::IsTargetOffsetInExecSection(
     offset_t offset) const {
   DCHECK(this->has_parsed_section_headers_);
   // Executable sections can appear in large numbers in .o files and in
@@ -555,9 +554,9 @@ bool DisassemblerElfArm<Traits>::IsTargetOffsetInExecSection(
   return IsTargetOffsetInElfSectionList(this->exec_headers_, offset);
 }
 
-template <class Traits>
-void DisassemblerElfArm<Traits>::ParseExecSection(
-    const typename Traits::Elf_Shdr& section) {
+template <class TraitsT>
+void DisassemblerElfArm<TraitsT>::ParseExecSection(
+    const typename TraitsT::Elf_Shdr& section) {
   ConstBufferView& image_ = this->image_;
   const AddressTranslator& translator_ = this->translator_;
   auto& abs32_locations_ = this->abs32_locations_;
@@ -585,16 +584,16 @@ void DisassemblerElfArm<Traits>::ParseExecSection(
   }
 }
 
-template <class Traits>
-void DisassemblerElfArm<Traits>::PostProcessRel32() {
-  for (int type = 0; type < Traits::Rel32Translator::NUM_ADDR_TYPE; ++type) {
+template <class TraitsT>
+void DisassemblerElfArm<TraitsT>::PostProcessRel32() {
+  for (int type = 0; type < Traits::Rel32Translator::kNumAddrType; ++type) {
     std::ranges::sort(rel32_locations_table_[type]);
     rel32_locations_table_[type].shrink_to_fit();
   }
 }
 
-template <class Traits>
-std::unique_ptr<ReferenceReader> DisassemblerElfArm<Traits>::MakeReadAbs32(
+template <class TraitsT>
+std::unique_ptr<ReferenceReader> DisassemblerElfArm<TraitsT>::MakeReadAbs32(
     offset_t lo,
     offset_t hi) {
   this->ParseAndStoreAbs32();
@@ -606,41 +605,40 @@ std::unique_ptr<ReferenceReader> DisassemblerElfArm<Traits>::MakeReadAbs32(
                                             this->translator_);
 }
 
-template <class Traits>
-std::unique_ptr<ReferenceWriter> DisassemblerElfArm<Traits>::MakeWriteAbs32(
+template <class TraitsT>
+std::unique_ptr<ReferenceWriter> DisassemblerElfArm<TraitsT>::MakeWriteAbs32(
     MutableBufferView image) {
   return std::make_unique<Abs32WriterWin32>(
       image, AbsoluteAddress(Traits::kBitness, 0), this->translator_);
 }
 
-template <class TRAITS>
-template <class ADDR_TRAITS>
-std::unique_ptr<ReferenceReader> DisassemblerElfArm<TRAITS>::MakeReadRel32(
+template <class TraitsT>
+template <class AddrTraits>
+std::unique_ptr<ReferenceReader> DisassemblerElfArm<TraitsT>::MakeReadRel32(
     offset_t lower,
     offset_t upper) {
-  static_assert(ADDR_TRAITS::addr_type < TRAITS::Rel32Translator::NUM_ADDR_TYPE,
-                "ADDR_TRAITS::addr_type must be backed by "
+  static_assert(AddrTraits::kAddrType < TraitsT::Rel32Translator::kNumAddrType,
+                "AddrTraits::kAddrType must be backed by "
                 "rel32_locations_table_.");
   this->ParseAndStoreRel32();
-  return std::make_unique<Rel32ReaderArm<ADDR_TRAITS>>(
+  return std::make_unique<Rel32ReaderArm<AddrTraits>>(
       this->translator_, this->image_,
-      this->rel32_locations_table_[ADDR_TRAITS::addr_type], lower, upper);
+      this->rel32_locations_table_[AddrTraits::kAddrType], lower, upper);
 }
 
-template <class TRAITS>
-template <class ADDR_TRAITS>
-std::unique_ptr<ReferenceWriter> DisassemblerElfArm<TRAITS>::MakeWriteRel32(
+template <class TraitsT>
+template <class AddrTraits>
+std::unique_ptr<ReferenceWriter> DisassemblerElfArm<TraitsT>::MakeWriteRel32(
     MutableBufferView image) {
-  return std::make_unique<Rel32WriterArm<ADDR_TRAITS>>(this->translator_,
-                                                       image);
+  return std::make_unique<Rel32WriterArm<AddrTraits>>(this->translator_, image);
 }
 
-template <class TRAITS>
-template <class ADDR_TRAITS>
-std::unique_ptr<ReferenceMixer> DisassemblerElfArm<TRAITS>::MakeMixRel32(
+template <class TraitsT>
+template <class AddrTraits>
+std::unique_ptr<ReferenceMixer> DisassemblerElfArm<TraitsT>::MakeMixRel32(
     ConstBufferView src_image,
     ConstBufferView dst_image) {
-  return std::make_unique<Rel32MixerArm<ADDR_TRAITS>>(src_image, dst_image);
+  return std::make_unique<Rel32MixerArm<AddrTraits>>(src_image, dst_image);
 }
 
 /******** DisassemblerElfAArch32 ********/
@@ -664,43 +662,43 @@ std::vector<ReferenceGroup> DisassemblerElfAArch32::MakeReferenceGroups()
       {ReferenceTypeTraits{4, TypeTag(AArch32ReferenceType::kRel32_A24),
                            PoolTag(ArmReferencePool::kPoolRel32)},
        &DisassemblerElfAArch32::MakeReadRel32<
-           AArch32Rel32Translator::AddrTraits_A24>,
+           AArch32Rel32Translator::AddrTraitsA24>,
        &DisassemblerElfAArch32::MakeWriteRel32<
-           AArch32Rel32Translator::AddrTraits_A24>,
+           AArch32Rel32Translator::AddrTraitsA24>,
        &DisassemblerElfAArch32::MakeMixRel32<
-           AArch32Rel32Translator::AddrTraits_A24>},
+           AArch32Rel32Translator::AddrTraitsA24>},
       {ReferenceTypeTraits{2, TypeTag(AArch32ReferenceType::kRel32_T8),
                            PoolTag(ArmReferencePool::kPoolRel32)},
        &DisassemblerElfAArch32::MakeReadRel32<
-           AArch32Rel32Translator::AddrTraits_T8>,
+           AArch32Rel32Translator::AddrTraitsT8>,
        &DisassemblerElfAArch32::MakeWriteRel32<
-           AArch32Rel32Translator::AddrTraits_T8>,
+           AArch32Rel32Translator::AddrTraitsT8>,
        &DisassemblerElfAArch32::MakeMixRel32<
-           AArch32Rel32Translator::AddrTraits_T8>},
+           AArch32Rel32Translator::AddrTraitsT8>},
       {ReferenceTypeTraits{2, TypeTag(AArch32ReferenceType::kRel32_T11),
                            PoolTag(ArmReferencePool::kPoolRel32)},
        &DisassemblerElfAArch32::MakeReadRel32<
-           AArch32Rel32Translator::AddrTraits_T11>,
+           AArch32Rel32Translator::AddrTraitsT11>,
        &DisassemblerElfAArch32::MakeWriteRel32<
-           AArch32Rel32Translator::AddrTraits_T11>,
+           AArch32Rel32Translator::AddrTraitsT11>,
        &DisassemblerElfAArch32::MakeMixRel32<
-           AArch32Rel32Translator::AddrTraits_T11>},
+           AArch32Rel32Translator::AddrTraitsT11>},
       {ReferenceTypeTraits{4, TypeTag(AArch32ReferenceType::kRel32_T20),
                            PoolTag(ArmReferencePool::kPoolRel32)},
        &DisassemblerElfAArch32::MakeReadRel32<
-           AArch32Rel32Translator::AddrTraits_T20>,
+           AArch32Rel32Translator::AddrTraitsT20>,
        &DisassemblerElfAArch32::MakeWriteRel32<
-           AArch32Rel32Translator::AddrTraits_T20>,
+           AArch32Rel32Translator::AddrTraitsT20>,
        &DisassemblerElfAArch32::MakeMixRel32<
-           AArch32Rel32Translator::AddrTraits_T20>},
+           AArch32Rel32Translator::AddrTraitsT20>},
       {ReferenceTypeTraits{4, TypeTag(AArch32ReferenceType::kRel32_T24),
                            PoolTag(ArmReferencePool::kPoolRel32)},
        &DisassemblerElfAArch32::MakeReadRel32<
-           AArch32Rel32Translator::AddrTraits_T24>,
+           AArch32Rel32Translator::AddrTraitsT24>,
        &DisassemblerElfAArch32::MakeWriteRel32<
-           AArch32Rel32Translator::AddrTraits_T24>,
+           AArch32Rel32Translator::AddrTraitsT24>,
        &DisassemblerElfAArch32::MakeMixRel32<
-           AArch32Rel32Translator::AddrTraits_T24>},
+           AArch32Rel32Translator::AddrTraitsT24>},
   };
 }
 
@@ -764,27 +762,27 @@ std::vector<ReferenceGroup> DisassemblerElfAArch64::MakeReferenceGroups()
       {ReferenceTypeTraits{4, TypeTag(AArch64ReferenceType::kRel32_Immd14),
                            PoolTag(ArmReferencePool::kPoolRel32)},
        &DisassemblerElfAArch64::MakeReadRel32<
-           AArch64Rel32Translator::AddrTraits_Immd14>,
+           AArch64Rel32Translator::AddrTraitsImmd14>,
        &DisassemblerElfAArch64::MakeWriteRel32<
-           AArch64Rel32Translator::AddrTraits_Immd14>,
+           AArch64Rel32Translator::AddrTraitsImmd14>,
        &DisassemblerElfAArch64::MakeMixRel32<
-           AArch64Rel32Translator::AddrTraits_Immd14>},
+           AArch64Rel32Translator::AddrTraitsImmd14>},
       {ReferenceTypeTraits{4, TypeTag(AArch64ReferenceType::kRel32_Immd19),
                            PoolTag(ArmReferencePool::kPoolRel32)},
        &DisassemblerElfAArch64::MakeReadRel32<
-           AArch64Rel32Translator::AddrTraits_Immd19>,
+           AArch64Rel32Translator::AddrTraitsImmd19>,
        &DisassemblerElfAArch64::MakeWriteRel32<
-           AArch64Rel32Translator::AddrTraits_Immd19>,
+           AArch64Rel32Translator::AddrTraitsImmd19>,
        &DisassemblerElfAArch64::MakeMixRel32<
-           AArch64Rel32Translator::AddrTraits_Immd19>},
+           AArch64Rel32Translator::AddrTraitsImmd19>},
       {ReferenceTypeTraits{4, TypeTag(AArch64ReferenceType::kRel32_Immd26),
                            PoolTag(ArmReferencePool::kPoolRel32)},
        &DisassemblerElfAArch64::MakeReadRel32<
-           AArch64Rel32Translator::AddrTraits_Immd26>,
+           AArch64Rel32Translator::AddrTraitsImmd26>,
        &DisassemblerElfAArch64::MakeWriteRel32<
-           AArch64Rel32Translator::AddrTraits_Immd26>,
+           AArch64Rel32Translator::AddrTraitsImmd26>,
        &DisassemblerElfAArch64::MakeMixRel32<
-           AArch64Rel32Translator::AddrTraits_Immd26>},
+           AArch64Rel32Translator::AddrTraitsImmd26>},
   };
 }
 

@@ -125,24 +125,24 @@ bool SplitBits(const std::string& pattern,
 }
 
 // AArch32 or AArch64 instruction specification for tests. May be 16-bit or
-// 32-bit (determined by INT_T).
-template <typename INT_T>
+// 32-bit (determined by IntT).
+template <typename IntT>
 struct ArmRelInstruction {
-  ArmRelInstruction(const std::string& code_pattern_in, INT_T code)
+  ArmRelInstruction(const std::string& code_pattern_in, IntT code)
       : code_pattern(code_pattern_in), clean_slate_code(code) {}
 
   // Code pattern for SplitBits().
   std::string code_pattern;
 
   // "Clean slate" |code| encodes |disp| = 0.
-  INT_T clean_slate_code;
+  IntT clean_slate_code;
 };
 
 // Tester for ARM Encode / Decode functions for |disp| <-> |code|.
-template <typename TRAITS>
+template <typename Traits>
 class ArmTranslatorEncodeDecodeTest {
  public:
-  using CODE_T = typename TRAITS::code_t;
+  using CodeT = typename Traits::code_t;
 
   ArmTranslatorEncodeDecodeTest() = default;
 
@@ -154,20 +154,20 @@ class ArmTranslatorEncodeDecodeTest {
   // each |disp| in |bad_disp_list|, checks that |decode_fun_()| fails.
   void Run(const std::string& disp_pattern,
            const std::vector<std::string>& toks_list,
-           const std::vector<ArmRelInstruction<CODE_T>>& instr_list,
+           const std::vector<ArmRelInstruction<CodeT>>& instr_list,
            const std::vector<arm_disp_t>& good_disp_list,
            const std::vector<arm_disp_t>& bad_disp_list) {
-    ArmAlign (*decode_fun)(CODE_T, arm_disp_t*) = TRAITS::Decode;
-    bool (*encode_fun)(arm_disp_t, CODE_T*) = TRAITS::Encode;
+    ArmAlign (*decode_fun)(CodeT, arm_disp_t*) = Traits::Decode;
+    bool (*encode_fun)(arm_disp_t, CodeT*) = Traits::Encode;
 
-    for (const ArmRelInstruction<CODE_T> instr : instr_list) {
+    for (const ArmRelInstruction<CodeT> instr : instr_list) {
       // Parse clean slate code bytes, and ensure it's well-formed.
       std::map<std::string, uint32_t> clean_slate_code_components;
       EXPECT_TRUE(SplitBits(instr.code_pattern, instr.clean_slate_code,
                             &clean_slate_code_components));
 
       for (arm_disp_t disp : good_disp_list) {
-        CODE_T code = instr.clean_slate_code;
+        CodeT code = instr.clean_slate_code;
         // Encode |disp| to |code|.
         EXPECT_TRUE((*encode_fun)(disp, &code)) << disp;
         arm_disp_t disp_out = 0;
@@ -189,7 +189,7 @@ class ArmTranslatorEncodeDecodeTest {
         EXPECT_EQ(disp, disp_out);
 
         // Sanity check: Re-encode |disp| into |code|, ensure no change.
-        CODE_T code_copy = code;
+        CodeT code_copy = code;
         EXPECT_TRUE((*encode_fun)(disp, &code));
         EXPECT_EQ(code_copy, code);
 
@@ -199,7 +199,7 @@ class ArmTranslatorEncodeDecodeTest {
       }
 
       for (arm_disp_t disp : bad_disp_list) {
-        CODE_T code = instr.clean_slate_code;
+        CodeT code = instr.clean_slate_code;
         EXPECT_FALSE((*encode_fun)(disp, &code)) << disp;
         // Value does not get modified after failure.
         EXPECT_EQ(instr.clean_slate_code, code);
@@ -209,25 +209,25 @@ class ArmTranslatorEncodeDecodeTest {
 };
 
 // Tester for ARM Write / Read functions for |target_rva| <-> |code|.
-template <typename TRAITS>
+template <typename Traits>
 class ArmTranslatorWriteReadTest {
  public:
-  using CODE_T = typename TRAITS::code_t;
+  using CodeT = typename Traits::code_t;
 
   ArmTranslatorWriteReadTest() = default;
 
   // Expects successful Write() to |clean_slate_code| for each |target_rva_list|
   // RVA, using each |instr_rva_list| RVA, and that the resulting |code| leads
   // to successful Read(), which recovers |instr_rva|.
-  void Accept(CODE_T clean_slate_code,
+  void Accept(CodeT clean_slate_code,
               const std::vector<rva_t>& instr_rva_list,
               const std::vector<rva_t>& target_rva_list) {
-    bool (*read_fun)(rva_t, CODE_T, rva_t*) = TRAITS::Read;
-    bool (*write_fun)(rva_t, rva_t, CODE_T*) = TRAITS::Write;
+    bool (*read_fun)(rva_t, CodeT, rva_t*) = Traits::Read;
+    bool (*write_fun)(rva_t, rva_t, CodeT*) = Traits::Write;
 
     for (rva_t instr_rva : instr_rva_list) {
       for (rva_t target_rva : target_rva_list) {
-        CODE_T code = clean_slate_code;
+        CodeT code = clean_slate_code;
         // Write |target_rva| to |code|.
         EXPECT_TRUE((*write_fun)(instr_rva, target_rva, &code)) << target_rva;
         rva_t target_rva_out = kInvalidRva;
@@ -237,7 +237,7 @@ class ArmTranslatorWriteReadTest {
         EXPECT_EQ(target_rva, target_rva_out);
 
         // Sanity check: Rewrite |target_rva| into |code|, ensure no change.
-        CODE_T code_copy = code;
+        CodeT code_copy = code;
         EXPECT_TRUE((*write_fun)(instr_rva, target_rva, &code));
         EXPECT_EQ(code_copy, code);
       }
@@ -246,14 +246,14 @@ class ArmTranslatorWriteReadTest {
 
   // Expects failed Write() to |clean_slate_code| for each |target_rva_list|
   // RVA, using each |instr_rva_list| RVA.
-  void Reject(CODE_T clean_slate_code,
+  void Reject(CodeT clean_slate_code,
               const std::vector<rva_t>& instr_rva_list,
               const std::vector<rva_t>& target_rva_list) {
-    bool (*write_fun)(rva_t, rva_t, CODE_T*) = TRAITS::Write;
+    bool (*write_fun)(rva_t, rva_t, CodeT*) = Traits::Write;
 
     for (rva_t instr_rva : instr_rva_list) {
       for (rva_t target_rva : target_rva_list) {
-        CODE_T code = clean_slate_code;
+        CodeT code = clean_slate_code;
         EXPECT_FALSE((*write_fun)(instr_rva, target_rva, &code)) << target_rva;
         // Output variable is unmodified after failure.
         EXPECT_EQ(clean_slate_code, code);
@@ -352,8 +352,7 @@ TEST(AArch32Rel32Translator, Store) {
 // which in AArch32Rel32Translator comments.
 TEST(AArch32Rel32Translator, EncodeDecode) {
   // A24 tests.
-  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraits_A24>
-      test_A24;
+  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraitsA24> test_A24;
   for (int cond = 0; cond <= 0x0E; ++cond) {
     ArmRelInstruction<uint32_t> B_A1_cond("cccc1010 Siiiiiii iiiiiiii iiiiiiii",
                                           kCleanSlateB_A1 | (cond << 28));
@@ -372,7 +371,7 @@ TEST(AArch32Rel32Translator, EncodeDecode) {
                {1, -1, 0x41, 0x43, 0x02000000, -0x02000002});
 
   // T8 tests.
-  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraits_T8> test_T8;
+  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraitsT8> test_T8;
   for (int cond = 0; cond <= 0x0E; ++cond) {
     ArmRelInstruction<uint16_t> B_T1_cond("1101cccc Siiiiiii",
                                           kCleanSlateB_T1 | (cond << 8));
@@ -387,16 +386,14 @@ TEST(AArch32Rel32Translator, EncodeDecode) {
               {0x00FE, -0x0100, 0, 2, 4, 0x40, 0x41, 0x0100, -0x0102});
 
   // T11 tests.
-  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraits_T11>
-      test_T11;
+  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraitsT11> test_T11;
   ArmRelInstruction<uint16_t> B_T2("11100Sii iiiiiiii", kCleanSlateB_T2);
   test_T11.Run("SSSSSSSS SSSSSSSS SSSSSiii iiiiiii0", {"S", "i"}, {B_T2},
                {0x07FE, -0x0800, 0, 2, -2, 4, 0x40, 0x42},
                {1, -1, 0x41, 0x43, 0x0800, -0x0802});
 
   // T20 tests.
-  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraits_T20>
-      test_T20;
+  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraitsT20> test_T20;
   for (int cond = 0; cond <= 0x0E; ++cond) {
     ArmRelInstruction<uint32_t> B_T3_cond(
         "11110Scc cciiiiii 10(J1)0(J2)jjj jjjjjjjj",
@@ -415,8 +412,7 @@ TEST(AArch32Rel32Translator, EncodeDecode) {
                 0x00100000, -0x00100002});
 
   // T24 tests.
-  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraits_T24>
-      test_T24;
+  ArmTranslatorEncodeDecodeTest<AArch32Rel32Translator::AddrTraitsT24> test_T24;
   // "Clean slate" means J1 = J2 = 1, so we include 0x00002800.
   ArmRelInstruction<uint32_t> B_T4("11110Sii iiiiiiii 10(J1)1(J2)jjj jjjjjjjj",
                                    kCleanSlateB_T4);
@@ -453,11 +449,11 @@ TEST(AArch32Rel32Translator, WriteRead) {
   CHECK_EQ(10U, misaligned2.size());
 
   // Helpers to convert an instruction's RVA to PC.
-  auto pcArm = [](rva_t instr_rva) -> rva_t { return instr_rva + 8; };
-  auto pcThumb2 = [](rva_t instr_rva) -> rva_t { return instr_rva + 4; };
+  auto pc_arm = [](rva_t instr_rva) -> rva_t { return instr_rva + 8; };
+  auto pc_thumb2 = [](rva_t instr_rva) -> rva_t { return instr_rva + 4; };
 
   // A24 tests.
-  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraits_A24> test_A24;
+  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraitsA24> test_A24;
   for (uint32_t clean_slate_code : {kCleanSlateB_A1, kCleanSlateBL_A1}) {
     test_A24.Accept(clean_slate_code, aligned4, aligned4);
     test_A24.Reject(clean_slate_code, aligned4, misaligned4);
@@ -465,9 +461,9 @@ TEST(AArch32Rel32Translator, WriteRead) {
     test_A24.Reject(clean_slate_code, misaligned4, misaligned4);
     // Signed (24 + 2)-bit range, 4-byte aligned: [-0x02000000, 0x01FFFFFC].
     test_A24.Accept(clean_slate_code, {0x15000000},
-                    {pcArm(0x13000000), pcArm(0x16FFFFFC)});
+                    {pc_arm(0x13000000), pc_arm(0x16FFFFFC)});
     test_A24.Reject(clean_slate_code, {0x15000000},
-                    {pcArm(0x13000000 - 4), pcArm(0x16FFFFFC + 4)});
+                    {pc_arm(0x13000000 - 4), pc_arm(0x16FFFFFC + 4)});
   }
 
   // BLX complication: ARM -> THUMB2.
@@ -476,49 +472,49 @@ TEST(AArch32Rel32Translator, WriteRead) {
   test_A24.Reject(kCleanSlateBLX_A2, misaligned4, aligned2);
   test_A24.Reject(kCleanSlateBLX_A2, misaligned4, misaligned2);
   test_A24.Accept(kCleanSlateBLX_A2, {0x15000000},
-                  {pcArm(0x13000000), pcArm(0x16FFFFFE)});
+                  {pc_arm(0x13000000), pc_arm(0x16FFFFFE)});
   test_A24.Reject(kCleanSlateBLX_A2, {0x15000000},
-                  {pcArm(0x13000000 - 4), pcArm(0x13000000 - 2),
-                   pcArm(0x16FFFFFE + 2), pcArm(0x16FFFFFE + 4)});
+                  {pc_arm(0x13000000 - 4), pc_arm(0x13000000 - 2),
+                   pc_arm(0x16FFFFFE + 2), pc_arm(0x16FFFFFE + 4)});
 
   // T8 tests.
-  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraits_T8> test_T8;
+  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraitsT8> test_T8;
   test_T8.Accept(kCleanSlateB_T1, aligned2, aligned2);
   test_T8.Reject(kCleanSlateB_T1, aligned2, misaligned2);
   test_T8.Reject(kCleanSlateB_T1, misaligned2, aligned2);
   test_T8.Reject(kCleanSlateB_T1, misaligned2, misaligned2);
   // Signed (8 + 1)-bit range, 2-byte aligned: [-0x0100, 0x00FE].
   test_T8.Accept(kCleanSlateB_T1, {0x10000500},
-                 {pcThumb2(0x10000400), pcThumb2(0x100005FE)});
+                 {pc_thumb2(0x10000400), pc_thumb2(0x100005FE)});
   test_T8.Reject(kCleanSlateB_T1, {0x10000500},
-                 {pcThumb2(0x10000400 - 2), pcThumb2(0x100005FE + 2)});
+                 {pc_thumb2(0x10000400 - 2), pc_thumb2(0x100005FE + 2)});
 
   // T11 tests.
-  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraits_T11> test_T11;
+  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraitsT11> test_T11;
   test_T11.Accept(kCleanSlateB_T2, aligned2, aligned2);
   test_T11.Reject(kCleanSlateB_T2, aligned2, misaligned2);
   test_T11.Reject(kCleanSlateB_T2, misaligned2, aligned2);
   test_T11.Reject(kCleanSlateB_T2, misaligned2, misaligned2);
   // Signed (11 + 1)-bit range, 2-byte aligned: [-0x0800, 0x07FE].
   test_T11.Accept(kCleanSlateB_T2, {0x10003000},
-                  {pcThumb2(0x10002800), pcThumb2(0x100037FE)});
+                  {pc_thumb2(0x10002800), pc_thumb2(0x100037FE)});
   test_T11.Reject(kCleanSlateB_T2, {0x10003000},
-                  {pcThumb2(0x10002800 - 2), pcThumb2(0x100037FE + 2)});
+                  {pc_thumb2(0x10002800 - 2), pc_thumb2(0x100037FE + 2)});
 
   // T20 tests.
-  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraits_T20> test_T20;
+  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraitsT20> test_T20;
   test_T20.Accept(kCleanSlateB_T3, aligned2, aligned2);
   test_T20.Reject(kCleanSlateB_T3, aligned2, misaligned2);
   test_T20.Reject(kCleanSlateB_T3, misaligned2, aligned2);
   test_T20.Reject(kCleanSlateB_T3, misaligned2, misaligned2);
   // Signed (20 + 1)-bit range, 2-byte aligned: [-0x00100000, 0x000FFFFE].
   test_T20.Accept(kCleanSlateB_T3, {0x10300000},
-                  {pcThumb2(0x10200000), pcThumb2(0x103FFFFE)});
+                  {pc_thumb2(0x10200000), pc_thumb2(0x103FFFFE)});
   test_T20.Reject(kCleanSlateB_T3, {0x10300000},
-                  {pcThumb2(0x10200000 - 2), pcThumb2(0x103FFFFE + 2)});
+                  {pc_thumb2(0x10200000 - 2), pc_thumb2(0x103FFFFE + 2)});
 
   // T24 tests.
-  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraits_T24> test_T24;
+  ArmTranslatorWriteReadTest<AArch32Rel32Translator::AddrTraitsT24> test_T24;
   for (uint32_t clean_slate_code : {kCleanSlateB_T4, kCleanSlateBL_T1}) {
     test_T24.Accept(clean_slate_code, aligned2, aligned2);
     test_T24.Reject(clean_slate_code, aligned2, misaligned2);
@@ -526,9 +522,9 @@ TEST(AArch32Rel32Translator, WriteRead) {
     test_T24.Reject(clean_slate_code, misaligned2, misaligned2);
     // Signed (24 + 1)-bit range, 2-byte aligned: [-0x01000000, 0x00FFFFFE].
     test_T24.Accept(clean_slate_code, {0x16000000},
-                    {pcThumb2(0x15000000), pcThumb2(0x16FFFFFE)});
+                    {pc_thumb2(0x15000000), pc_thumb2(0x16FFFFFE)});
     test_T24.Reject(clean_slate_code, {0x16000000},
-                    {pcThumb2(0x15000000 - 2), pcThumb2(0x16FFFFFE + 2)});
+                    {pc_thumb2(0x15000000 - 2), pc_thumb2(0x16FFFFFE + 2)});
   }
 
   // BLX complication: THUMB2 -> ARM.
@@ -537,10 +533,10 @@ TEST(AArch32Rel32Translator, WriteRead) {
   test_T24.Reject(kCleanSlateBLX_T2, misaligned2, aligned4);
   test_T24.Reject(kCleanSlateBLX_T2, misaligned2, misaligned4);
   test_T24.Accept(kCleanSlateBLX_T2, {0x16000000},
-                  {pcThumb2(0x15000000), pcThumb2(0x16FFFFFC)});
+                  {pc_thumb2(0x15000000), pc_thumb2(0x16FFFFFC)});
   test_T24.Reject(kCleanSlateBLX_T2, {0x16000000},
-                  {pcThumb2(0x15000000 - 4), pcThumb2(0x15000000 - 2),
-                   pcThumb2(0x16FFFFFC + 2), pcThumb2(0x16FFFFFC + 4)});
+                  {pc_thumb2(0x15000000 - 4), pc_thumb2(0x15000000 - 2),
+                   pc_thumb2(0x16FFFFFC + 2), pc_thumb2(0x16FFFFFC + 4)});
 }
 
 // Typical usage in |target_rva| extraction.
@@ -713,7 +709,7 @@ TEST(AArch64Rel32Translator, FetchStore) {
 
 TEST(AArch64Rel32Translator, EncodeDecode) {
   // Immd14 tests.
-  ArmTranslatorEncodeDecodeTest<AArch64Rel32Translator::AddrTraits_Immd14>
+  ArmTranslatorEncodeDecodeTest<AArch64Rel32Translator::AddrTraitsImmd14>
       test_immd14;
   for (int b40 : {0, 1, 7, 31}) {
     uint32_t b40_mask = b40 << 19;
@@ -735,7 +731,7 @@ TEST(AArch64Rel32Translator, EncodeDecode) {
   }
 
   // Immd19 tests.
-  ArmTranslatorEncodeDecodeTest<AArch64Rel32Translator::AddrTraits_Immd19>
+  ArmTranslatorEncodeDecodeTest<AArch64Rel32Translator::AddrTraitsImmd19>
       test_immd19;
   for (int cond = 0; cond <= 0x0E; ++cond) {
     ArmRelInstruction<uint32_t> B_cond("01010100 Siiiiiii iiiiiiii iii0cccc",
@@ -760,7 +756,7 @@ TEST(AArch64Rel32Translator, EncodeDecode) {
   }
 
   // Immd26 tests.
-  ArmTranslatorEncodeDecodeTest<AArch64Rel32Translator::AddrTraits_Immd26>
+  ArmTranslatorEncodeDecodeTest<AArch64Rel32Translator::AddrTraitsImmd26>
       test_immd26;
   ArmRelInstruction<uint32_t> B("000101Si iiiiiiii iiiiiiii iiiiiiii",
                                 kCleanSlate64B);
@@ -781,10 +777,10 @@ TEST(AArch64Rel32Translator, WriteRead) {
   CHECK_EQ(15U, misaligned4.size());
 
   // Helper to convert an instruction's RVA to PC.
-  auto pcAArch64 = [](rva_t instr_rva) -> rva_t { return instr_rva; };
+  auto pc_aarch64 = [](rva_t instr_rva) -> rva_t { return instr_rva; };
 
   // Immd14 tests.
-  ArmTranslatorWriteReadTest<AArch64Rel32Translator::AddrTraits_Immd14>
+  ArmTranslatorWriteReadTest<AArch64Rel32Translator::AddrTraitsImmd14>
       test_immd14;
   for (uint32_t clean_slate_code : {kCleanSlate64TBZw, kCleanSlate64TBZz,
                                     kCleanSlate64TBNZw, kCleanSlate64TBNZz}) {
@@ -794,13 +790,14 @@ TEST(AArch64Rel32Translator, WriteRead) {
     test_immd14.Reject(clean_slate_code, misaligned4, misaligned4);
     // Signed (14 + 2)-bit range, 4-byte aligned: [-0x00008000, 0x00007FFC].
     test_immd14.Accept(clean_slate_code, {0x10040000},
-                       {pcAArch64(0x10038000), pcAArch64(0x10047FFC)});
-    test_immd14.Reject(clean_slate_code, {0x15000000},
-                       {pcAArch64(0x10038000 - 4), pcAArch64(0x10047FFC + 4)});
+                       {pc_aarch64(0x10038000), pc_aarch64(0x10047FFC)});
+    test_immd14.Reject(
+        clean_slate_code, {0x15000000},
+        {pc_aarch64(0x10038000 - 4), pc_aarch64(0x10047FFC + 4)});
   }
 
   // Immd19 tests.
-  ArmTranslatorWriteReadTest<AArch64Rel32Translator::AddrTraits_Immd19>
+  ArmTranslatorWriteReadTest<AArch64Rel32Translator::AddrTraitsImmd19>
       test_immd19;
   for (uint32_t clean_slate_code :
        {kCleanSlate64Bcond, kCleanSlate64CBZw, kCleanSlate64CBZz,
@@ -811,13 +808,14 @@ TEST(AArch64Rel32Translator, WriteRead) {
     test_immd19.Reject(clean_slate_code, misaligned4, misaligned4);
     // Signed (19 + 2)-bit range, 4-byte aligned: [-0x00100000, 0x000FFFFC].
     test_immd19.Accept(clean_slate_code, {0x10300000},
-                       {pcAArch64(0x10200000), pcAArch64(0x103FFFFC)});
-    test_immd19.Reject(clean_slate_code, {0x10300000},
-                       {pcAArch64(0x10200000 - 4), pcAArch64(0x103FFFFC + 4)});
+                       {pc_aarch64(0x10200000), pc_aarch64(0x103FFFFC)});
+    test_immd19.Reject(
+        clean_slate_code, {0x10300000},
+        {pc_aarch64(0x10200000 - 4), pc_aarch64(0x103FFFFC + 4)});
   }
 
   // Immd26 tests.
-  ArmTranslatorWriteReadTest<AArch64Rel32Translator::AddrTraits_Immd26>
+  ArmTranslatorWriteReadTest<AArch64Rel32Translator::AddrTraitsImmd26>
       test_immd26;
   for (uint32_t clean_slate_code : {kCleanSlate64B, kCleanSlate64BL}) {
     test_immd26.Accept(clean_slate_code, aligned4, aligned4);
@@ -826,9 +824,10 @@ TEST(AArch64Rel32Translator, WriteRead) {
     test_immd26.Reject(clean_slate_code, misaligned4, misaligned4);
     // Signed (26 + 2)-bit range, 4-byte aligned: [-0x08000000, 0x07FFFFFC].
     test_immd26.Accept(clean_slate_code, {0x30000000},
-                       {pcAArch64(0x28000000), pcAArch64(0x37FFFFFC)});
-    test_immd26.Reject(clean_slate_code, {0x30000000},
-                       {pcAArch64(0x28000000 - 4), pcAArch64(0x37FFFFFC + 4)});
+                       {pc_aarch64(0x28000000), pc_aarch64(0x37FFFFFC)});
+    test_immd26.Reject(
+        clean_slate_code, {0x30000000},
+        {pc_aarch64(0x28000000 - 4), pc_aarch64(0x37FFFFFC + 4)});
   }
 }
 

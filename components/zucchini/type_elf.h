@@ -138,7 +138,7 @@ struct Elf64_Shdr {
 };
 
 // Values for the section type field in a section header.
-enum sh_type_values {
+enum SectionHeaderType {
   SHT_NULL = 0,
   SHT_PROGBITS = 1,
   SHT_SYMTAB = 2,
@@ -159,7 +159,7 @@ enum sh_type_values {
   SHT_HIUSER = 0xFFFFFFFF
 };
 
-enum sh_flag_masks {
+enum SectionHeaderFlag {
   SHF_WRITE = 1 << 0,
   SHF_ALLOC = 1 << 1,
   SHF_EXECINSTR = 1 << 2,
@@ -197,7 +197,7 @@ struct Elf64_Phdr {
 };
 
 // Values for the segment type field in a program segment header.
-enum ph_type_values {
+enum ProgramHeaderType {
   PT_NULL = 0,
   PT_LOAD = 1,
   PT_DYNAMIC = 2,
@@ -231,7 +231,7 @@ struct Elf64_Rela {
   Elf64_Sxword r_addend;
 };
 
-enum elf32_rel_386_type_values {
+enum Elf32Rel386Type {
   R_386_NONE = 0,
   R_386_32 = 1,
   R_386_PC32 = 2,
@@ -246,7 +246,7 @@ enum elf32_rel_386_type_values {
   R_386_TLS_TPOFF = 14,
 };
 
-enum elf32_rel_x86_64_type_values {
+enum Elf64RelX64Type {
   R_X86_64_NONE = 0,
   R_X86_64_64 = 1,
   R_X86_64_PC32 = 2,
@@ -265,11 +265,11 @@ enum elf32_rel_x86_64_type_values {
   R_X86_64_PC8 = 15,
 };
 
-enum elf32_rel_arm_type_values {
+enum Elf32RelArmType {
   R_ARM_RELATIVE = 23,
 };
 
-enum elf64_rel_aarch64_type_values {
+enum Elf64RelAArch64Type {
   R_AARCH64_GLOB_DAT = 0x401,
   R_AARCH64_JUMP_SLOT = 0x402,
   R_AARCH64_RELATIVE = 0x403,

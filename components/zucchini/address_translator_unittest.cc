@@ -107,9 +107,8 @@ class TwoUnitOverlapTester {
 }  // namespace
 
 TEST(AddressTranslatorTest, Empty) {
-  using AT = AddressTranslator;
   TestAddressTranslator translator;
-  EXPECT_EQ(AT::kSuccess,
+  EXPECT_EQ(AddressTranslator::kSuccess,
             translator.Initialize(std::vector<AddressTranslator::Unit>()));
   offset_t fake_offset_begin = translator.fake_offset_begin();
 
@@ -132,10 +131,10 @@ TEST(AddressTranslatorTest, Empty) {
 }
 
 TEST(AddressTranslatorTest, Single) {
-  using AT = AddressTranslator;
   TestAddressTranslator translator;
   // Offsets to RVA: [10, 30) -> [100, 120).
-  EXPECT_EQ(AT::kSuccess, translator.Initialize({{10U, +20U, 100U, +20U}}));
+  EXPECT_EQ(AddressTranslator::kSuccess,
+            translator.Initialize({{10U, +20U, 100U, +20U}}));
   offset_t fake_offset_begin = translator.fake_offset_begin();
 
   // Optimized versions.
@@ -165,10 +164,9 @@ TEST(AddressTranslatorTest, Single) {
 }
 
 TEST(AddressTranslatorTest, SingleDanglingRva) {
-  using AT = AddressTranslator;
   TestAddressTranslator translator;
   // Offsets to RVA: [10, 30) -> [100, 120 + 7), so has dangling RVAs.
-  EXPECT_EQ(AT::kSuccess,
+  EXPECT_EQ(AddressTranslator::kSuccess,
             translator.Initialize({{10U, +20U, 100U, +20U + 7U}}));
   offset_t fake_offset_begin = translator.fake_offset_begin();
 
@@ -217,7 +215,6 @@ TEST(AddressTranslatorTest, SingleDanglingRva) {
 }
 
 TEST(AddressTranslatorTest, BasicUsage) {
-  using AT = AddressTranslator;
   TestAddressTranslator translator;
   // Offsets covered: [10, 30), [40, 70), [70, 110).
   // Map to RVAs: [200, 220 + 5), [300, 330), [100, 140), so has dangling RVAs.
@@ -229,7 +226,7 @@ TEST(AddressTranslatorTest, BasicUsage) {
                                 // offset truncated and ignored.
       {90U, +20U, 120U, +20U},  // Tangent with previous and consistent: Merged.
   });
-  EXPECT_EQ(AT::kSuccess, result);
+  EXPECT_EQ(AddressTranslator::kSuccess, result);
   offset_t fake_offset_begin = translator.fake_offset_begin();
   EXPECT_EQ(110U, fake_offset_begin);  // Test implementation detail.
 
@@ -293,25 +290,24 @@ TEST(AddressTranslatorTest, BasicUsage) {
 }
 
 TEST(AddressTranslatorTest, Overflow) {
-  using AT = AddressTranslator;
   // Test assumes that offset_t and rva_t to be 32-bit.
   static_assert(sizeof(offset_t) == 4 && sizeof(rva_t) == 4,
                 "Needs to update test.");
   {
     AddressTranslator translator1;
-    EXPECT_EQ(AT::kErrorOverflow,
+    EXPECT_EQ(AddressTranslator::kErrorOverflow,
               translator1.Initialize({{0, +0xC0000000U, 0, +0xC0000000U}}));
   }
   {
     AddressTranslator translator2;
-    EXPECT_EQ(AT::kErrorOverflow,
+    EXPECT_EQ(AddressTranslator::kErrorOverflow,
               translator2.Initialize({{0, +0, 0, +0xC0000000U}}));
   }
   {
     // Units are okay, owing to but limitations of the heuristic to convert
     // dangling RVA to fake offset, AddressTranslator::Initialize() fails.
     AddressTranslator translator3;
-    EXPECT_EQ(AT::kErrorFakeOffsetBeginTooLarge,
+    EXPECT_EQ(AddressTranslator::kErrorFakeOffsetBeginTooLarge,
               translator3.Initialize(
                   {{32, +0, 32, +0x50000000U}, {0x50000000U, +16, 0, +16}}));
   }
@@ -319,10 +315,10 @@ TEST(AddressTranslatorTest, Overflow) {
 
 // Sanity test for TestAddressTranslator::InitializeWithStrings();
 TEST(AddressTranslatorTest, AddUnitAsString) {
-  using AT = AddressTranslator;
   {
     TestAddressTranslator translator1;
-    EXPECT_EQ(AT::kSuccess, translator1.InitializeWithStrings({"..A..|.aaa."}));
+    EXPECT_EQ(AddressTranslator::kSuccess,
+              translator1.InitializeWithStrings({"..A..|.aaa."}));
     AddressTranslator::Unit unit1 = translator1.units_sorted_by_offset()[0];
     EXPECT_EQ(2U, unit1.offset_begin);
     EXPECT_EQ(+1U, unit1.offset_size);
@@ -331,7 +327,7 @@ TEST(AddressTranslatorTest, AddUnitAsString) {
   }
   {
     TestAddressTranslator translator2;
-    EXPECT_EQ(AT::kSuccess,
+    EXPECT_EQ(AddressTranslator::kSuccess,
               translator2.InitializeWithStrings({".....!...|.bbbbbb..."}));
     AddressTranslator::Unit unit2 = translator2.units_sorted_by_offset()[0];
     EXPECT_EQ(5U, unit2.offset_begin);
@@ -345,27 +341,28 @@ TEST(AddressTranslatorTest, AddUnitAsString) {
 // format is different from that used by InitializeWithStrings(), but adapting
 // them is easy, so we may as well do so.
 TEST(AddressTranslatorTest, OverlapFromComment) {
-  using AT = AddressTranslator;
-  constexpr auto OK = AT::kSuccess;
+  constexpr auto kOk = AddressTranslator::kSuccess;
   struct {
     const char* rva_str;  // RVA comes first in this case.
     const char* offset_str;
-    AT::Status expected;
+    AddressTranslator::Status expected;
   } test_cases[] = {
-      {"..ssssffff..", "..SSSSFFFF..", OK},
-      {"..ssssffff..", "..SSSS..FFFF..", OK},
-      {"..ssssffff..", "..FFFF..SSSS..", OK},
-      {"..ssssffff..", "..SSOOFF..", AT::kErrorBadOverlap},
-      {"..sssooofff..", "..SSSOOOFFF..", OK},
-      {"..sssooofff..", "..SSSSSOFFFFF..", AT::kErrorBadOverlap},
-      {"..sssooofff..", "..FFOOOOSS..", AT::kErrorBadOverlap},
-      {"..sssooofff..", "..SSSOOOF..", OK},
-      {"..sssooofff..", "..SSSOOOF..", OK},
-      {"..sssooosss..", "..SSSOOOS..", OK},
-      {"..sssooofff..", "..SSSOO..", OK},
-      {"..sssooofff..", "..SSSOFFF..", AT::kErrorBadOverlapDanglingRva},
-      {"..sssooosss..", "..SSSOOSSSS..", AT::kErrorBadOverlapDanglingRva},
-      {"..oooooo..", "..OOO..", OK},
+      {"..ssssffff..", "..SSSSFFFF..", kOk},
+      {"..ssssffff..", "..SSSS..FFFF..", kOk},
+      {"..ssssffff..", "..FFFF..SSSS..", kOk},
+      {"..ssssffff..", "..SSOOFF..", AddressTranslator::kErrorBadOverlap},
+      {"..sssooofff..", "..SSSOOOFFF..", kOk},
+      {"..sssooofff..", "..SSSSSOFFFFF..", AddressTranslator::kErrorBadOverlap},
+      {"..sssooofff..", "..FFOOOOSS..", AddressTranslator::kErrorBadOverlap},
+      {"..sssooofff..", "..SSSOOOF..", kOk},
+      {"..sssooofff..", "..SSSOOOF..", kOk},
+      {"..sssooosss..", "..SSSOOOS..", kOk},
+      {"..sssooofff..", "..SSSOO..", kOk},
+      {"..sssooofff..", "..SSSOFFF..",
+       AddressTranslator::kErrorBadOverlapDanglingRva},
+      {"..sssooosss..", "..SSSOOSSSS..",
+       AddressTranslator::kErrorBadOverlapDanglingRva},
+      {"..oooooo..", "..OOO..", kOk},
   };
 
   auto to_period = [](std::string s, char ch) {  // |s| passed by value.
@@ -386,117 +383,118 @@ TEST(AddressTranslatorTest, OverlapFromComment) {
 }
 
 TEST(AddressTranslatorTest, Overlap) {
-  using AT = AddressTranslator;
-  constexpr auto OK = AT::kSuccess;
+  constexpr auto kOk = AddressTranslator::kSuccess;
   static constexpr char kUnitStr1[] = "....AAA.......|.....aaa......";
 
   std::vector<TwoUnitOverlapTester::TestCase> test_cases = {
       //....AAA.......|.....aaa......   The first Unit. NOLINT
-      {"....BBB.......|.....bbb......", OK},
-      {"..BBB.........|...bbb........", OK},
-      {"......BBB.....|.......bbb....", OK},
-      {"..BBBBBBBBB...|...bbb........", OK},  // Extra offset get truncated.
-      {"......BBBBBBBB|.......bbb....", OK},
-      {"....BBB.......|.......bbb....", AT::kErrorBadOverlap},
-      {"..BBB.........|.......bbb....", AT::kErrorBadOverlap},
-      {".......BBB....|.......bbb....", AT::kErrorBadOverlap},
+      {"....BBB.......|.....bbb......", kOk},
+      {"..BBB.........|...bbb........", kOk},
+      {"......BBB.....|.......bbb....", kOk},
+      {"..BBBBBBBBB...|...bbb........", kOk},  // Extra offset get truncated.
+      {"......BBBBBBBB|.......bbb....", kOk},
+      {"....BBB.......|.......bbb....", AddressTranslator::kErrorBadOverlap},
+      {"..BBB.........|.......bbb....", AddressTranslator::kErrorBadOverlap},
+      {".......BBB....|.......bbb....", AddressTranslator::kErrorBadOverlap},
       //....AAA.......|.....aaa......   The first Unit. NOLINT
-      {"....BBB.......|..........bbb.", AT::kErrorBadOverlap},
-      {"..........BBB.|.......bbb....", AT::kErrorBadOverlap},
-      {"......BBB.....|.....bbb......", AT::kErrorBadOverlap},
-      {"......BBB.....|..bbb.........", AT::kErrorBadOverlap},
-      {"......BBB.....|bbb...........", AT::kErrorBadOverlap},
-      {"BBB...........|bbb...........", OK},  // Disjoint.
-      {"........BBB...|.........bbb..", OK},  // Disjoint.
-      {"BBB...........|..........bbb.", OK},  // Disjoint, offset elsewhere.
+      {"....BBB.......|..........bbb.", AddressTranslator::kErrorBadOverlap},
+      {"..........BBB.|.......bbb....", AddressTranslator::kErrorBadOverlap},
+      {"......BBB.....|.....bbb......", AddressTranslator::kErrorBadOverlap},
+      {"......BBB.....|..bbb.........", AddressTranslator::kErrorBadOverlap},
+      {"......BBB.....|bbb...........", AddressTranslator::kErrorBadOverlap},
+      {"BBB...........|bbb...........", kOk},  // Disjoint.
+      {"........BBB...|.........bbb..", kOk},  // Disjoint.
+      {"BBB...........|..........bbb.", kOk},  // Disjoint, offset elsewhere.
       //....AAA.......|.....aaa......   The first Unit. NOLINT
-      {".BBB..........|..bbb.........", OK},  // Tangent.
-      {".......BBB....|........bbb...", OK},  // Tangent.
-      {".BBB..........|........bbb...", OK},  // Tangent, offset elsewhere.
-      {"BBBBBB........|bbb...........", OK},  // Repeat, with extra offsets.
-      {"........BBBB..|.........bbb..", OK},
-      {"BBBBBB........|..........bbb.", OK},
-      {".BBBBBB.......|..bbb.........", OK},
-      {".......BBBBB..|........bbb...", OK},
+      {".BBB..........|..bbb.........", kOk},  // Tangent.
+      {".......BBB....|........bbb...", kOk},  // Tangent.
+      {".BBB..........|........bbb...", kOk},  // Tangent, offset elsewhere.
+      {"BBBBBB........|bbb...........", kOk},  // Repeat, with extra offsets.
+      {"........BBBB..|.........bbb..", kOk},
+      {"BBBBBB........|..........bbb.", kOk},
+      {".BBBBBB.......|..bbb.........", kOk},
+      {".......BBBBB..|........bbb...", kOk},
       //....AAA.......|.....aaa......   The first Unit. NOLINT
-      {".BBB..........|........bbb...", OK},  // Tangent, offset elsewhere.
-      {"..BBB.........|........bbb...", AT::kErrorBadOverlap},
-      {"...BB.........|....bb........", OK},
-      {"....BB........|.....bb.......", OK},
-      {".......BB.....|........bb....", OK},
-      {"...BBBBBB.....|....bbbbbb....", OK},
-      {"..BBBBBB......|...bbbbbb.....", OK},
-      {"......BBBBBB..|.......bbbbbb.", OK},
+      {".BBB..........|........bbb...", kOk},  // Tangent, offset elsewhere.
+      {"..BBB.........|........bbb...", AddressTranslator::kErrorBadOverlap},
+      {"...BB.........|....bb........", kOk},
+      {"....BB........|.....bb.......", kOk},
+      {".......BB.....|........bb....", kOk},
+      {"...BBBBBB.....|....bbbbbb....", kOk},
+      {"..BBBBBB......|...bbbbbb.....", kOk},
+      {"......BBBBBB..|.......bbbbbb.", kOk},
       //....AAA.......|.....aaa......   The first Unit. NOLINT
-      {"BBBBBBBBBBBBBB|bbbbbbbbbbbbbb", AT::kErrorBadOverlap},
-      {"B.............|b.............", OK},
-      {"B.............|.............b", OK},
-      {"....B.........|.....b........", OK},
-      {"....B.........|......b.......", AT::kErrorBadOverlap},
-      {"....B.........|......b.......", AT::kErrorBadOverlap},
-      {"....BBB.......|.....bb.......", OK},
-      {"....BBBB......|.....bbb......", OK},
+      {"BBBBBBBBBBBBBB|bbbbbbbbbbbbbb", AddressTranslator::kErrorBadOverlap},
+      {"B.............|b.............", kOk},
+      {"B.............|.............b", kOk},
+      {"....B.........|.....b........", kOk},
+      {"....B.........|......b.......", AddressTranslator::kErrorBadOverlap},
+      {"....B.........|......b.......", AddressTranslator::kErrorBadOverlap},
+      {"....BBB.......|.....bb.......", kOk},
+      {"....BBBB......|.....bbb......", kOk},
       //....AAA.......|.....aaa......   The first Unit. NOLINT
-      {".........BBBBB|.b............", OK},
-      {"....AAA.......|.....!........", OK},
-      {"....!.........|.....!........", OK},  // Empty units gets deleted early.
-      {"....!.........|..........!...", OK},  // Forgiving!
+      {".........BBBBB|.b............", kOk},
+      {"....AAA.......|.....!........", kOk},
+      {"....!.........|.....!........", kOk},  // Empty units get deleted early.
+      {"....!.........|..........!...", kOk},  // Forgiving!
   };
 
   TwoUnitOverlapTester::RunTest(kUnitStr1, test_cases);
 }
 
 TEST(AddressTranslatorTest, OverlapOffsetMultiple) {
-  using AT = AddressTranslator;
   // Simple case. Note that RVA ranges don't get merged.
   SimpleTest({"A..|a....",  //
               ".A.|..a..",  //
               "..A|....a"},
-             AT::kSuccess, "Case #0");
+             AddressTranslator::kSuccess, "Case #0");
 
   // Offset range 1 overlaps 2 and 3, but truncation takes place to trim down
   // offset ranges, so still successful.
   SimpleTest({"..A|a....",  //
               ".AA|..a..",  //
               "AAA|....a"},
-             AT::kSuccess, "Case #1");
+             AddressTranslator::kSuccess, "Case #1");
 
   // Offset range 2 and 3 overlap, so fail.
   SimpleTest({"A..|a....",  //
               ".A.|..a..",  //
               ".A.|....a"},
-             AT::kErrorBadOverlap, "Case #2");
+             AddressTranslator::kErrorBadOverlap, "Case #2");
 }
 
 TEST(AddressTranslatorTest, OverlapDangling) {
-  using AT = AddressTranslator;
-  constexpr auto OK = AT::kSuccess;
+  constexpr auto kOk = AddressTranslator::kSuccess;
   // First Unit has dangling offsets at
   static constexpr char kUnitStr1[] = "....AAA.......|.....aaaaaa...";
 
   std::vector<TwoUnitOverlapTester::TestCase> test_cases = {
       //....AAA.......|.....aaaaaa...   The first Unit. NOLINT
-      {"....BBB.......|.....bbbbbb...", OK},
-      {"....BBB.......|.....bbbbb....", OK},
-      {"....BBB.......|.....bbbb.....", OK},
-      {"....BBB.......|.....bbb......", OK},
-      {".....BBB......|......bbb.....", AT::kErrorBadOverlapDanglingRva},
-      {".....BB.......|......bbb.....", OK},
-      {"....BBB.......|.....bbbbbbbb.", OK},
-      {"..BBBBB.......|...bbbbbbbb...", OK},
+      {"....BBB.......|.....bbbbbb...", kOk},
+      {"....BBB.......|.....bbbbb....", kOk},
+      {"....BBB.......|.....bbbb.....", kOk},
+      {"....BBB.......|.....bbb......", kOk},
+      {".....BBB......|......bbb.....",
+       AddressTranslator::kErrorBadOverlapDanglingRva},
+      {".....BB.......|......bbb.....", kOk},
+      {"....BBB.......|.....bbbbbbbb.", kOk},
+      {"..BBBBB.......|...bbbbbbbb...", kOk},
       //....AAA.......|.....aaaaaa...   The first Unit. NOLINT
-      {"......!.......|.bbb..........", AT::kErrorBadOverlap},
-      {"..BBBBB.......|...bbbbb......", OK},
-      {".......BBB....|.bbb..........", OK},  // Just tangent: Can go elsewhere.
-      {".......BBB....|.bbbb.........", OK},  // Can be another dangling RVA.
-      {".......!......|.bbbb.........", OK},  // Same with empty.
-      {"......!.......|.......!......", OK},  // Okay, but gets deleted.
-      {"......!.......|.......b......", AT::kErrorBadOverlapDanglingRva},
-      {"......B.......|.......b......", OK},
+      {"......!.......|.bbb..........", AddressTranslator::kErrorBadOverlap},
+      {"..BBBBB.......|...bbbbb......", kOk},
+      {".......BBB....|.bbb..........", kOk},  // Tangent: Can go elsewhere.
+      {".......BBB....|.bbbb.........", kOk},  // Can be another dangling RVA.
+      {".......!......|.bbbb.........", kOk},  // Same with empty.
+      {"......!.......|.......!......", kOk},  // Okay, but gets deleted.
+      {"......!.......|.......b......",
+       AddressTranslator::kErrorBadOverlapDanglingRva},
+      {"......B.......|.......b......", kOk},
       //....AAA.......|.....aaaaaa...   The first Unit. NOLINT
-      {"......BBBB....|.......bbbb...", AT::kErrorBadOverlapDanglingRva},
-      {"......BB......|.......bb.....", AT::kErrorBadOverlapDanglingRva},
-      {"......BB......|bb............", AT::kErrorBadOverlap},
+      {"......BBBB....|.......bbbb...",
+       AddressTranslator::kErrorBadOverlapDanglingRva},
+      {"......BB......|.......bb.....",
+       AddressTranslator::kErrorBadOverlapDanglingRva},
+      {"......BB......|bb............", AddressTranslator::kErrorBadOverlap},
   };
 
   TwoUnitOverlapTester::RunTest(kUnitStr1, test_cases);
@@ -504,7 +502,6 @@ TEST(AddressTranslatorTest, OverlapDangling) {
 
 // Tests implementation since algorithm is tricky.
 TEST(AddressTranslatorTest, Merge) {
-  using AT = AddressTranslator;
   // Merge a bunch of overlapping Units into one big Unit.
   std::vector<std::string> test_case1 = {
       "AAA.......|.aaa......",  // Comment to prevent wrap by formatter.
@@ -518,10 +515,11 @@ TEST(AddressTranslatorTest, Merge) {
   std::ranges::sort(test_case1);
   do {
     TestAddressTranslator translator1;
-    EXPECT_EQ(AT::kSuccess, translator1.InitializeWithStrings(test_case1));
+    EXPECT_EQ(AddressTranslator::kSuccess,
+              translator1.InitializeWithStrings(test_case1));
     EXPECT_EQ(9U, translator1.fake_offset_begin());
 
-    AT::Unit expected{0U, +9U, 1U, +9U};
+    AddressTranslator::Unit expected{0U, +9U, 1U, +9U};
     EXPECT_EQ(1U, translator1.units_sorted_by_offset().size());
     EXPECT_EQ(expected, translator1.units_sorted_by_offset()[0]);
     EXPECT_EQ(1U, translator1.units_sorted_by_rva().size());
@@ -540,11 +538,12 @@ TEST(AddressTranslatorTest, Merge) {
   std::ranges::sort(test_case2);
   do {
     TestAddressTranslator translator2;
-    EXPECT_EQ(AT::kSuccess, translator2.InitializeWithStrings(test_case2));
+    EXPECT_EQ(AddressTranslator::kSuccess,
+              translator2.InitializeWithStrings(test_case2));
     EXPECT_EQ(7U, translator2.fake_offset_begin());
 
-    AT::Unit expected1{0U, +3U, 3U, +3U};
-    AT::Unit expected2{5U, +2U, 1U, +2U};
+    AddressTranslator::Unit expected1{0U, +3U, 3U, +3U};
+    AddressTranslator::Unit expected2{5U, +2U, 1U, +2U};
     EXPECT_EQ(2U, translator2.units_sorted_by_offset().size());
     EXPECT_EQ(expected1, translator2.units_sorted_by_offset()[0]);
     EXPECT_EQ(expected2, translator2.units_sorted_by_offset()[1]);
