@@ -31,7 +31,8 @@ std::vector<std::u16string> GetSynonyms(int message_id);
 // its subpages. Subclasses register their initial searchable settings in their
 // constructors, and add or remove items as runtime state changes (prefs,
 // policy, sign-in). SettingsSearchItem takes localized strings, so subclasses
-// add items through a Page, which resolves them from string resources.
+// add items through a Page, which resolves them from string resources (or
+// takes an already-formatted localized title).
 // Sections need not remove their items on destruction; the registry is
 // destroyed with them.
 class SettingsSection {
@@ -54,6 +55,12 @@ class SettingsSection {
     // Adds an item for a control on this page.
     void Add(mojom::SettingId id,
              int title_id,
+             std::optional<int> synonyms_id = std::nullopt);
+
+    // Adds an item for a control on this page whose localized title is already
+    // formatted (for example via `l10n_util::GetStringFUTF16()`).
+    void Add(mojom::SettingId id,
+             std::u16string title,
              std::optional<int> synonyms_id = std::nullopt);
 
     // Adds an item for a row that opens `sub_page` (no leading slash), routing

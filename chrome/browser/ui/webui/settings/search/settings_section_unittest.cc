@@ -111,6 +111,31 @@ TEST(SettingsSectionTest, PageAddUsesPageRouteAndBreadcrumbs) {
   EXPECT_THAT(items[1]->GetSynonyms(), IsEmpty());
 }
 
+TEST(SettingsSectionTest, PageAddWithFormattedTitle) {
+  constexpr int kBreadcrumbIds[] = {IDS_SETTINGS_APPEARANCE};
+  SettingsSearchRegistry registry;
+  SettingsSection::Page page(&registry, "appearance", kBreadcrumbIds);
+  page.Add(mojom::SettingId::kShowHomeButton, u"Custom home title",
+           IDS_SETTINGS_TAG_SHOW_HOME_BUTTON);
+  page.Add(mojom::SettingId::kFontSize, u"Custom font title");
+
+  std::vector<raw_ptr<SettingsSearchItem>> items = registry.GetItems();
+  ASSERT_EQ(2u, items.size());
+  EXPECT_EQ(mojom::SettingId::kShowHomeButton, items[0]->id());
+  EXPECT_EQ("/appearance", items[0]->route_path());
+  EXPECT_EQ(u"Custom home title", items[0]->GetTitle());
+  EXPECT_THAT(items[0]->breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_APPEARANCE)));
+  EXPECT_THAT(items[0]->GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SHOW_HOME_BUTTON)));
+
+  EXPECT_EQ(mojom::SettingId::kFontSize, items[1]->id());
+  EXPECT_EQ("/appearance", items[1]->route_path());
+  EXPECT_EQ(u"Custom font title", items[1]->GetTitle());
+  EXPECT_EQ(items[0]->breadcrumbs(), items[1]->breadcrumbs());
+  EXPECT_THAT(items[1]->GetSynonyms(), IsEmpty());
+}
+
 TEST(SettingsSectionTest, PageAddLinkRoutesToSubpage) {
   SettingsSearchRegistry registry;
   SettingsSection::Page page(&registry, "appearance",

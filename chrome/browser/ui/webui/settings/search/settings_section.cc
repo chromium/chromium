@@ -36,12 +36,11 @@ std::vector<std::u16string> ResolveBreadcrumbs(
 std::unique_ptr<SettingsSearchItem> MakeSearchItem(
     mojom::SettingId id,
     std::string route_path,
-    int title_id,
+    std::u16string title,
     std::vector<std::u16string> breadcrumbs,
     std::optional<int> synonyms_id) {
   return std::make_unique<SettingsSearchItem>(
-      id, std::move(route_path), l10n_util::GetStringUTF16(title_id),
-      std::move(breadcrumbs),
+      id, std::move(route_path), std::move(title), std::move(breadcrumbs),
       synonyms_id ? GetSynonyms(*synonyms_id) : std::vector<std::u16string>());
 }
 
@@ -70,15 +69,22 @@ SettingsSection::Page::~Page() = default;
 void SettingsSection::Page::Add(mojom::SettingId id,
                                 int title_id,
                                 std::optional<int> synonyms_id) {
-  registry_->AddItem(
-      MakeSearchItem(id, route_path_, title_id, breadcrumbs_, synonyms_id));
+  Add(id, l10n_util::GetStringUTF16(title_id), synonyms_id);
+}
+
+void SettingsSection::Page::Add(mojom::SettingId id,
+                                std::u16string title,
+                                std::optional<int> synonyms_id) {
+  registry_->AddItem(MakeSearchItem(id, route_path_, std::move(title),
+                                    breadcrumbs_, synonyms_id));
 }
 
 void SettingsSection::Page::AddLink(mojom::SettingId id,
                                     std::string_view sub_page,
                                     int title_id,
                                     std::optional<int> synonyms_id) {
-  registry_->AddItem(MakeSearchItem(id, base::StrCat({"/", sub_page}), title_id,
+  registry_->AddItem(MakeSearchItem(id, base::StrCat({"/", sub_page}),
+                                    l10n_util::GetStringUTF16(title_id),
                                     breadcrumbs_, synonyms_id));
 }
 
