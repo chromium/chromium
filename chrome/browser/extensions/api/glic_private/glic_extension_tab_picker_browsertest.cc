@@ -38,8 +38,6 @@
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/extension_constants.h"
@@ -82,9 +80,10 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
 #include "chrome/browser/ui/browser_active_state_manager/browser_active_state_manager.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
-#include "ui/base/base_window.h"
+#include "chrome/test/base/ui_test_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #endif
@@ -119,6 +118,34 @@ class GlicExtensionTabPickerIframeModeBrowserTest
                     "(crbug.com/544212552).";
   }
 #endif
+
+ protected:
+  // Opens `url` in a newly created active browser window and updates
+  // `browser()` to point to it, leaving the previous window open in the
+  // background. On Android, opens `url` in a new tab in the current window.
+  // Kept on this interactive_ui_tests-only fixture since waiting for OS window
+  // activation is unreliable in parallel browser_tests.
+  tabs::TabInterface* OpenTabInNewActiveWindow(const GURL& url) {
+#if !BUILDFLAG(IS_ANDROID)
+    // Creating and switching `browser()` to a newly activated window avoids
+    // calling `BaseWindow::Activate()` to return focus to an older window,
+    // which is unsupported under Weston (no xdg-activation;
+    // crbug.com/40863331).
+    BrowserWindowInterface* new_browser = CreateBrowser(profile());
+    if (!new_browser) {
+      return nullptr;
+    }
+    ui_test_utils::WaitUntilBrowserBecomeActive(new_browser);
+    SetBrowser(new_browser);
+    tabs::TabInterface* tab = GetActiveTab();
+    if (!tab || !NavigateToURL(tab->GetContents(), url)) {
+      return nullptr;
+    }
+    return tab;
+#else
+    return OpenNewTab(url);
+#endif
+  }
 };
 
 // Verifies default ("modal") mode reports `tabPickerMode: "modal"`, blocks
@@ -335,32 +362,21 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
 IN_PROC_BROWSER_TEST_F(
     GlicExtensionTabPickerIframeModeBrowserTest,
     MultiWindowUnboundedPickerSearchPinUnderlineAndRotation) {
-  // Window 1: Tab A ("Alpha Spec"), Tab B ("Beta Notes"), plus excluded
-  // chrome://newtab/ tab.
-  tabs::TabInterface* tab_a = GetActiveTab();
+  // Other window: Tab C ("Gamma Dashboard").
+  tabs::TabInterface* tab_c = GetActiveTab();
+  ASSERT_TRUE(tab_c);
+  ASSERT_TRUE(NavigateToURL(tab_c->GetContents(), GammaUrl()));
+
+  // Current (active) window: Tab A ("Alpha Spec"), Tab B ("Beta Notes"),
+  // excluded chrome://newtab/ tab, and the Gemini host tab.
+  tabs::TabInterface* tab_a = OpenTabInNewActiveWindow(AlphaUrl());
   ASSERT_TRUE(tab_a);
-  ASSERT_TRUE(NavigateToURL(tab_a->GetContents(), AlphaUrl()));
   tabs::TabInterface* tab_b = OpenNewTab(BetaUrl());
   ASSERT_TRUE(tab_b);
   tabs::TabInterface* ntp_tab = OpenNewTab(GURL(chrome::kChromeUINewTabURL));
   ASSERT_TRUE(ntp_tab);
 
-  // Window 2: Tab C ("Gamma Dashboard").
-#if !BUILDFLAG(IS_ANDROID)
-  BrowserWindowInterface* browser2 = CreateBrowser(profile());
-  ASSERT_TRUE(browser2);
-  TabListInterface* window2_tabs = TabListInterface::From(browser2);
-  ASSERT_TRUE(window2_tabs);
-  tabs::TabInterface* tab_c = window2_tabs->GetActiveTab();
-  ASSERT_TRUE(tab_c);
-  ASSERT_TRUE(NavigateToURL(tab_c->GetContents(), GammaUrl()));
-  browser()->GetWindow()->Activate();
-#else
-  tabs::TabInterface* tab_c = OpenNewTab(GammaUrl());
-  ASSERT_TRUE(tab_c);
-#endif
-
-  // Open Gemini web tab in Window 1.
+  // Open Gemini web tab in the current window.
   ActivateTabHandle(tab_a->GetHandle());
   tabs::TabInterface* gemini_tab = OpenNewTab(GeminiHostUrl());
   ASSERT_TRUE(gemini_tab);
@@ -654,8 +670,8 @@ IN_PROC_BROWSER_TEST_F(
     )") == true;
   }));
 
-  // Pin Tab A (Window 1) and Tab C (Window 2) directly inside tab_picker.html
-  // using trusted activation.
+  // Pin Tab A (current window) and Tab C (other window) directly inside
+  // tab_picker.html using trusted activation.
   ClickTabRowWithTrustedKey(picker_rfh, tab_a_id);
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(picker_rfh, content::JsReplace(R"(
