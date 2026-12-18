@@ -169,31 +169,18 @@ class ActorTask : public web::WebStateObserver,
   // post-action or post-interrupt tab observation).
   bool HasPendingOperation() const;
 
-  // Returns whether the next `Act()` replies `kTaskPaused` without executing
-  // its actions, as the user paused the task since the last reply.
-  bool WillSkipNextActions() const;
-
   // Adds a WebState to the set of controlled WebStates.
   void AddControlledWebState(web::WebState* web_state);
 
-  // Removes a WebState from the set of controlled WebStates: the task stops
-  // observing it, gating its navigations, and waiting on its page loads, and
-  // its `ActorControlState` returns to `kInactive`. A pending operation waiting
-  // only on its page load completes when another controlled WebState remains.
-  // Returns whether the task was controlling `web_state`.
-  bool RemoveControlledWebState(web::WebState* web_state);
-
-  // Gives the task a WebState to act on, when it is requested from
-  // `initiator_web_state` but must not act on its page, and returns it:
-  // - `initiator_web_state` itself if `reuse_initiator`;
-  // - otherwise a new blank WebState inserted next to `initiator_web_state`.
-  // The returned WebState is controlled by the task, and is activated unless
-  // `in_background`. Returns nullptr if the task is stopped, if
-  // `initiator_web_state` is not in a window the task is allowed to act in, or
-  // if the insertion failed.
-  web::WebState* CreateActorWebState(web::WebState* initiator_web_state,
-                                     bool reuse_initiator,
-                                     bool in_background);
+  // Inserts a new blank (`about:blank`) controlled WebState next to
+  // `initiator_web_state` (in its tab group if any), activating it unless
+  // `options.in_background`, and optionally releasing `initiator_web_state`
+  // once the new WebState is controlled. Returns `kTaskWentAway`,
+  // `kExecutionEngineExistingAction`, `kTaskPaused`, or
+  // `kNewTabCreationFailed` without modifying tabs on rejection/failure.
+  CreateActorWebStateResult CreateActorWebState(
+      web::WebState* initiator_web_state,
+      CreateActorWebStateOptions options);
 
   // Stops the task, cancels any pending actions or observations, and runs
   // `on_stopped`. No-op if the task is already stopped.
@@ -313,6 +300,14 @@ class ActorTask : public web::WebStateObserver,
     // Called if cancelled by `Pause()` or `Stop()` (not on destruction).
     base::OnceClosure on_cancel;
   };
+
+  // Returns whether the next `Act()` replies `kTaskPaused` without executing
+  // its actions, as the user paused the task since the last reply.
+  bool WillSkipNextActions() const;
+
+  // Removes a WebState from the set of controlled WebStates. No-op if the task
+  // does not control `web_state`.
+  void RemoveControlledWebState(web::WebState* web_state);
 
   // Sets the `ActorControlState` on all controlled `WebState`s based on
   // `control_state`.

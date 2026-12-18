@@ -286,8 +286,17 @@ using UserConfirmationDialogCallback = base::RepeatingCallback<void(
 using CreateTaskCallback =
     base::OnceCallback<void(ActorTaskId task_id, bool success)>;
 
-// Outcome of `ActorService::CreateActorWebState()`: the identifier of the
-// WebState given to the task, or the reason why there is none.
+// Options controlling `ActorService::CreateActorWebState()`.
+struct CreateActorWebStateOptions {
+  // Whether the new WebState stays in the background instead of activating.
+  bool in_background = false;
+  // Whether to release `initiator_web_state` from this task once the new
+  // WebState is controlled (no-op if this task does not control it).
+  bool replace_initiator = false;
+};
+
+// Outcome of `ActorService::CreateActorWebState()`: the identifier of the new
+// controlled WebState, or the reason why creation failed or was rejected.
 using CreateActorWebStateResult =
     base::expected<web::WebStateID, mojom::ActionResultCode>;
 

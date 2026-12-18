@@ -491,11 +491,12 @@ class ActorServiceTest : public PlatformTest {
   ActorTaskId CreateTaskWithPolicyChecker(
       ActorService* service,
       base::WeakPtr<EnterprisePolicyChecker> policy_checker,
-      std::string title = "Test Task") {
+      std::string title = "Test Task",
+      web::WebState* initial_web_state = nullptr) {
     base::test::TestFuture<ActorTaskId, bool> future;
     ActorTaskId task_id = EnqueueCreateTaskWithPolicyChecker(
         service, std::move(policy_checker), std::move(title),
-        future.GetCallback());
+        future.GetCallback(), initial_web_state);
     auto [created_id, success] = future.Take();
     EXPECT_EQ(task_id, created_id);
     EXPECT_TRUE(success);
@@ -560,9 +561,11 @@ class ActorServiceTest : public PlatformTest {
   // Creates a non-incognito task attributed to `TestSource()` and waits until
   // it is active.
   ActorTaskId CreateTask(ActorService* service,
-                         std::string title = "Test Task") {
-    return CreateTaskWithPolicyChecker(
-        service, null_policy_checker_.GetWeakPtr(), std::move(title));
+                         std::string title = "Test Task",
+                         web::WebState* initial_web_state = nullptr) {
+    return CreateTaskWithPolicyChecker(service,
+                                       null_policy_checker_.GetWeakPtr(),
+                                       std::move(title), initial_web_state);
   }
 
   // Returns whether `task_id` is currently waiting on page loads before
@@ -589,9 +592,9 @@ class ActorServiceTest : public PlatformTest {
       ActorService* service,
       ActorTaskId task_id,
       web::WebState* initiator_web_state,
-      bool in_background) {
+      CreateActorWebStateOptions options = {}) {
     base::test::TestFuture<CreateActorWebStateResult> future;
-    service->CreateActorWebState(task_id, initiator_web_state, in_background,
+    service->CreateActorWebState(task_id, initiator_web_state, options,
                                  future.GetCallback());
     return future.Take();
   }
@@ -601,9 +604,9 @@ class ActorServiceTest : public PlatformTest {
   web::WebState* CreateActorWebState(ActorService* service,
                                      ActorTaskId task_id,
                                      web::WebState* initiator_web_state,
-                                     bool in_background) {
-    const CreateActorWebStateResult result = RequestActorWebState(
-        service, task_id, initiator_web_state, in_background);
+                                     CreateActorWebStateOptions options = {}) {
+    const CreateActorWebStateResult result =
+        RequestActorWebState(service, task_id, initiator_web_state, options);
     if (!result.has_value()) {
       return nullptr;
     }
@@ -955,286 +958,163 @@ TEST_F(ActorServiceTest, AddControlledWebState) {
   browser_list->RemoveBrowser(test_browser.get());
 }
 
-// Tests that `RemoveControlledWebState` removes the WebState from the task,
-// and that the task keeps acting on its other WebState.
-TEST_F(ActorServiceTest, RemoveControlledWebState) {
+// Tests that `CreateActorWebState` always inserts a new blank tab even when the
+// initiator shows the NTP or about:blank.
+TEST_F(ActorServiceTest,
+       CreateActorWebStateAlwaysInsertsNewTabForEmptyInitiator) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
-
   ActorTaskId task_id = CreateTask(service);
+  ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  ScopedTestBrowser test_browser(profile_.get());
+  WebStateList* web_state_list = test_browser.web_state_list();
 
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
+  web::WebState* ntp_web_state = test_browser.InsertFakeWebState(
+      GURL(kChromeUINewTabURL), /*activate=*/true);
+  web::WebState* ntp_actor_tab =
+      CreateActorWebState(service, task_id, ntp_web_state);
+  ASSERT_NE(nullptr, ntp_actor_tab);
+  EXPECT_NE(ntp_web_state, ntp_actor_tab);
+  EXPECT_EQ(ntp_actor_tab, web_state_list->GetActiveWebState());
+  EXPECT_TRUE(task->IsControllingWebState(ntp_actor_tab));
+  EXPECT_FALSE(task->IsControllingWebState(ntp_web_state));
 
-  auto removed_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* removed_web_state_ptr = removed_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(removed_web_state));
-  auto kept_web_state = std::make_unique<web::FakeWebState>();
-  web::WebStateID kept_id = kept_web_state->GetUniqueIdentifier();
-  web::WebState* kept_web_state_ptr = kept_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(kept_web_state));
+  web::WebState* blank_web_state = test_browser.InsertFakeWebState(
+      GURL(url::kAboutBlankURL), /*activate=*/true);
+  web::WebState* blank_actor_tab = CreateActorWebState(
+      service, task_id, blank_web_state, {.in_background = true});
+  ASSERT_NE(nullptr, blank_actor_tab);
+  EXPECT_NE(blank_web_state, blank_actor_tab);
+  EXPECT_EQ(blank_web_state, web_state_list->GetActiveWebState());
+  EXPECT_TRUE(task->IsControllingWebState(blank_actor_tab));
+  EXPECT_FALSE(task->IsControllingWebState(blank_web_state));
+  EXPECT_EQ(4, web_state_list->count());
+}
 
-  service->AddControlledWebState(task_id, removed_web_state_ptr);
-  service->AddControlledWebState(task_id, kept_web_state_ptr);
+// Tests that `CreateActorWebState` with `replace_initiator` atomically releases
+// the initiator without stopping the task and resets its control state.
+TEST_F(ActorServiceTest, CreateActorWebStateReplacesInitiatorWhenRequested) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::FakeWebState* initiator = test_browser.InsertFakeWebState(
+      GURL("https://initiator.test/"), /*activate=*/true);
+  ActorTabHelper::CreateForWebState(initiator);
+  ActorTabHelper* initiator_helper = ActorTabHelper::FromWebState(initiator);
+  ActorTaskId task_id = CreateTask(service, "Task", initiator);
+  ASSERT_EQ(ActorControlState::kActorControlled,
+            initiator_helper->GetControlState());
 
-  service->RemoveControlledWebState(task_id, removed_web_state_ptr);
+  web::WebState* new_web_state = CreateActorWebState(
+      service, task_id, initiator, {.replace_initiator = true});
+
+  ASSERT_NE(nullptr, new_web_state);
+  EXPECT_NE(initiator, new_web_state);
+  // Drain to verify releasing the initiator did not request stopping the task.
   FlushCurrentSequence();
-
   ActorTask* task = GetTask(service, task_id);
   ASSERT_NE(nullptr, task);
-  EXPECT_FALSE(task->IsControllingWebState(removed_web_state_ptr));
-  EXPECT_TRUE(task->IsControllingWebState(kept_web_state_ptr));
-
-  const PerformActionsResult kept_result =
-      PerformActions(service, task_id, {MakeSuccessfulActorAction(kept_id)});
-  ASSERT_EQ(1u, kept_result.action_results.size());
-  EXPECT_TRUE(kept_result.action_results[0].tool_result.IsOk());
-
-  browser_list->RemoveBrowser(test_browser.get());
+  EXPECT_TRUE(task->IsControllingWebState(new_web_state));
+  EXPECT_FALSE(task->IsControllingWebState(initiator));
+  EXPECT_EQ(ActorControlState::kInactive, initiator_helper->GetControlState());
 }
 
-// Tests that `RemoveControlledWebState` issued while the task is still being
-// created runs after the `AddControlledWebState` calls issued before it.
-TEST_F(ActorServiceTest, RemoveControlledWebStateQueuedBehindCreation) {
+// Tests that `CreateActorWebState` keeps the initiator controlled by default.
+TEST_F(ActorServiceTest, CreateActorWebStateKeepsInitiatorByDefault) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
-
-  web::FakeWebState removed_web_state;
-  web::FakeWebState kept_web_state;
-
-  ActorTaskId task_id = EnqueueCreateTask(service);
-  service->AddControlledWebState(task_id, &removed_web_state);
-  service->AddControlledWebState(task_id, &kept_web_state);
-  service->RemoveControlledWebState(task_id, &removed_web_state);
-  ASSERT_EQ(nullptr, GetTask(service, task_id));
-
-  FlushCurrentSequence();
-
-  ActorTask* task = GetTask(service, task_id);
-  ASSERT_NE(nullptr, task);
-  EXPECT_FALSE(task->IsControllingWebState(&removed_web_state));
-  EXPECT_TRUE(task->IsControllingWebState(&kept_web_state));
-}
-
-// Tests that removing the last controlled WebState of a task stops the task.
-TEST_F(ActorServiceTest, RemoveLastControlledWebStateStopsTask) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto fake_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* fake_web_state_ptr = fake_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
-  service->AddControlledWebState(task_id, fake_web_state_ptr);
-
-  service->RemoveControlledWebState(task_id, fake_web_state_ptr);
-
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
-
-  browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that a task moves to another WebState without stopping when the new
-// WebState is added before the previous one is removed.
-TEST_F(ActorServiceTest, MoveTaskToAnotherWebState) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto previous_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* previous_web_state_ptr = previous_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(
-      std::move(previous_web_state));
-  auto new_web_state = std::make_unique<web::FakeWebState>();
-  web::WebStateID new_id = new_web_state->GetUniqueIdentifier();
-  web::WebState* new_web_state_ptr = new_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(new_web_state));
-  service->AddControlledWebState(task_id, previous_web_state_ptr);
-
-  service->AddControlledWebState(task_id, new_web_state_ptr);
-  service->RemoveControlledWebState(task_id, previous_web_state_ptr);
-
-  // The task is not stopped: it takes a request on the new WebState, and
-  // observes it.
-  const PerformActionsResult result =
-      PerformActions(service, task_id, {MakeSuccessfulActorAction(new_id)});
-  ASSERT_EQ(1u, result.action_results.size());
-  EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
-  ASSERT_EQ(1u, result.page_contexts.size());
-  EXPECT_EQ(new_id, result.page_contexts[0]->tab_id);
-  EXPECT_NE(nullptr, GetTask(service, task_id));
-
-  browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that removing the loading WebState a `PerformActions` reply waits on
-// completes the request.
-TEST_F(ActorServiceTest, RemoveControlledWebState_CompletesDeferredAct) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto loading_web_state = std::make_unique<web::FakeWebState>();
-  web::FakeWebState* loading_web_state_ptr = loading_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(loading_web_state));
-  loading_web_state_ptr->SetLoading(true);
-  auto kept_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* kept_web_state_ptr = kept_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(kept_web_state));
-  AddControlledWebState(service, task_id, loading_web_state_ptr);
-  AddControlledWebState(service, task_id, kept_web_state_ptr);
-
-  base::test::TestFuture<PerformActionsResult> future;
-  service->PerformActions(
-      task_id,
-      {MakeSuccessfulActorAction(loading_web_state_ptr->GetUniqueIdentifier())},
-      "Update", /*added_writable_mainframe_origins=*/{}, future.GetCallback());
-  // Wait until the reply is deferred on the page load.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return IsWaitingForPageLoads(service, task_id); }));
-  ASSERT_FALSE(future.IsReady());
-
-  service->RemoveControlledWebState(task_id, loading_web_state_ptr);
-
-  const PerformActionsResult& result = future.Get();
-  ASSERT_EQ(1u, result.action_results.size());
-  EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
-  EXPECT_EQ(std::optional(ActorTaskState::kReflecting),
-            service->GetActiveTaskState());
-
-  browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that removing the last controlled WebState while a `PerformActions`
-// reply waits on its page load stops the task, and answers the request with
-// `kTaskWentAway` instead of completing it.
-TEST_F(ActorServiceTest, RemoveLastLoadingWebState_CancelsDeferredAct) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto loading_web_state = std::make_unique<web::FakeWebState>();
-  web::FakeWebState* loading_web_state_ptr = loading_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(loading_web_state));
-  loading_web_state_ptr->SetLoading(true);
-  AddControlledWebState(service, task_id, loading_web_state_ptr);
-
-  base::test::TestFuture<PerformActionsResult> future;
-  service->PerformActions(
-      task_id,
-      {MakeSuccessfulActorAction(loading_web_state_ptr->GetUniqueIdentifier())},
-      "Update", /*added_writable_mainframe_origins=*/{}, future.GetCallback());
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return IsWaitingForPageLoads(service, task_id); }));
-  ASSERT_FALSE(future.IsReady());
-
-  service->RemoveControlledWebState(task_id, loading_web_state_ptr);
-
-  const PerformActionsResult& result = future.Get();
-  ASSERT_EQ(1u, result.action_results.size());
-  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
-            result.action_results[0].tool_result.code());
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
-
-  browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that `CreateActorWebState` gives the task the initiator WebState when
-// it shows the NTP, and activates it.
-TEST_F(ActorServiceTest, CreateActorWebStateReusesNtpInitiator) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-  ActorTaskId task_id = CreateTask(service);
-  ActorTask* task = GetTask(service, task_id);
-  ASSERT_NE(nullptr, task);
   ScopedTestBrowser test_browser(profile_.get());
-  WebStateList* web_state_list = test_browser.web_state_list();
+  web::WebState* initiator = test_browser.InsertFakeWebState(
+      GURL("https://initiator.test/"), /*activate=*/true);
+  ActorTaskId task_id = CreateTask(service, "Task", initiator);
 
-  web::WebState* ntp_web_state =
-      test_browser.InsertFakeWebState(GURL(kChromeUINewTabURL));
-  test_browser.InsertFakeWebState(GURL(), /*activate=*/true);
-  ASSERT_NE(ntp_web_state, web_state_list->GetActiveWebState());
+  web::WebState* new_web_state =
+      CreateActorWebState(service, task_id, initiator);
 
-  web::WebState* actor_web_state = CreateActorWebState(
-      service, task_id, ntp_web_state, /*in_background=*/false);
-
-  EXPECT_EQ(ntp_web_state, actor_web_state);
-  EXPECT_EQ(2, web_state_list->count());
-  EXPECT_EQ(ntp_web_state, web_state_list->GetActiveWebState());
-  EXPECT_TRUE(task->IsControllingWebState(ntp_web_state));
-}
-
-// Tests that `CreateActorWebState` gives the task the initiator WebState when
-// it shows about:blank, without activating it when in background.
-TEST_F(ActorServiceTest, CreateActorWebStateReusesBlankInitiatorInBackground) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-  ActorTaskId task_id = CreateTask(service);
+  ASSERT_NE(nullptr, new_web_state);
   ActorTask* task = GetTask(service, task_id);
   ASSERT_NE(nullptr, task);
-  ScopedTestBrowser test_browser(profile_.get());
-  WebStateList* web_state_list = test_browser.web_state_list();
-
-  web::WebState* blank_web_state =
-      test_browser.InsertFakeWebState(GURL(url::kAboutBlankURL));
-  web::WebState* active_web_state =
-      test_browser.InsertFakeWebState(GURL(), /*activate=*/true);
-
-  web::WebState* actor_web_state = CreateActorWebState(
-      service, task_id, blank_web_state, /*in_background=*/true);
-
-  EXPECT_EQ(blank_web_state, actor_web_state);
-  EXPECT_EQ(2, web_state_list->count());
-  EXPECT_EQ(active_web_state, web_state_list->GetActiveWebState());
-  EXPECT_TRUE(task->IsControllingWebState(blank_web_state));
+  EXPECT_TRUE(task->IsControllingWebState(initiator));
+  EXPECT_TRUE(task->IsControllingWebState(new_web_state));
 }
 
-// Tests that `CreateActorWebState` does not reuse an initiator WebState that
-// shows no page but is unrealized, as it cannot be navigated: the task gets a
-// new WebState.
-TEST_F(ActorServiceTest, CreateActorWebStateDoesNotReuseUnrealizedInitiator) {
+// Tests that a failed `CreateActorWebState` with `replace_initiator` keeps the
+// initiator controlled and does not stop the task.
+TEST_F(ActorServiceTest, CreateActorWebStateReplaceFailureKeepsInitiator) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
-  ActorTaskId task_id = CreateTask(service);
+  // Omit `TabInsertionBrowserAgent` so insertion fails.
+  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
+  TestBrowser test_browser(profile_.get());
+  browser_list->AddBrowser(&test_browser);
+  base::ScopedClosureRunner remove_browser(
+      base::BindOnce(&BrowserList::RemoveBrowser,
+                     base::Unretained(browser_list), &test_browser));
+  auto initiator = std::make_unique<web::FakeWebState>();
+  web::WebState* initiator_ptr = initiator.get();
+  test_browser.GetWebStateList()->InsertWebState(std::move(initiator));
+  ActorTaskId task_id = CreateTask(service, "Task", initiator_ptr);
+
+  EXPECT_EQ(base::unexpected(mojom::ActionResultCode::kNewTabCreationFailed),
+            RequestActorWebState(service, task_id, initiator_ptr,
+                                 {.replace_initiator = true}));
+  EXPECT_EQ(1, test_browser.GetWebStateList()->count());
   ActorTask* task = GetTask(service, task_id);
   ASSERT_NE(nullptr, task);
+  EXPECT_TRUE(task->IsControllingWebState(initiator_ptr));
+}
+
+// Tests that `CreateActorWebState` with `replace_initiator` is a no-op for an
+// initiator not controlled by the task.
+TEST_F(ActorServiceTest,
+       CreateActorWebStateReplaceUncontrolledInitiatorIsNoOp) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
   ScopedTestBrowser test_browser(profile_.get());
-  WebStateList* web_state_list = test_browser.web_state_list();
+  web::WebState* owned = test_browser.InsertFakeWebState();
+  web::WebState* uncontrolled =
+      test_browser.InsertFakeWebState(GURL("https://other.test/"));
+  ActorTaskId task_id = CreateTask(service, "Task", owned);
 
-  web::FakeWebState* unrealized_web_state =
-      test_browser.InsertFakeWebState(GURL(url::kAboutBlankURL));
-  unrealized_web_state->SetIsRealized(false);
+  web::WebState* new_web_state = CreateActorWebState(
+      service, task_id, uncontrolled, {.replace_initiator = true});
 
-  web::WebState* actor_web_state = CreateActorWebState(
-      service, task_id, unrealized_web_state, /*in_background=*/true);
+  ASSERT_NE(nullptr, new_web_state);
+  ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  EXPECT_TRUE(task->IsControllingWebState(owned));
+  EXPECT_TRUE(task->IsControllingWebState(new_web_state));
+  EXPECT_FALSE(task->IsControllingWebState(uncontrolled));
+}
 
-  EXPECT_NE(nullptr, actor_web_state);
-  EXPECT_NE(unrealized_web_state, actor_web_state);
-  EXPECT_EQ(2, web_state_list->count());
-  EXPECT_FALSE(task->IsControllingWebState(unrealized_web_state));
+// Tests that `CreateActorWebState` rejects with
+// `kExecutionEngineExistingAction` without opening a tab while an operation is
+// pending.
+TEST_F(ActorServiceTest, CreateActorWebStateRejectsWhenOperationPending) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::WebState* initiator = test_browser.InsertFakeWebState(
+      GURL("https://initiator.test/"), /*activate=*/true);
+  ActorTaskId task_id = CreateTask(service, "Task", initiator);
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  service->PerformActions(task_id, {MakeSuccessfulActorAction()}, "First",
+                          /*added_writable_mainframe_origins=*/{},
+                          act_future.GetCallback());
+  base::test::TestFuture<CreateActorWebStateResult> create_future;
+  service->CreateActorWebState(task_id, initiator, {.replace_initiator = true},
+                               create_future.GetCallback());
+
+  EXPECT_EQ(
+      base::unexpected(mojom::ActionResultCode::kExecutionEngineExistingAction),
+      create_future.Get());
+  EXPECT_EQ(1, test_browser.web_state_list()->count());
+  ASSERT_TRUE(act_future.Wait());
+  ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  EXPECT_TRUE(task->IsControllingWebState(initiator));
 }
 
 // Tests that `CreateActorWebState` gives the task a new WebState, inserted next
@@ -1253,8 +1133,8 @@ TEST_F(ActorServiceTest, CreateActorWebStateInsertsNextToInitiatorWithPage) {
       GURL("https://initiator.test/"), /*activate=*/true);
   test_browser.InsertFakeWebState();
 
-  web::WebState* actor_web_state = CreateActorWebState(
-      service, task_id, initiator_web_state, /*in_background=*/false);
+  web::WebState* actor_web_state =
+      CreateActorWebState(service, task_id, initiator_web_state);
 
   ASSERT_NE(nullptr, actor_web_state);
   EXPECT_NE(initiator_web_state, actor_web_state);
@@ -1289,7 +1169,7 @@ TEST_F(ActorServiceTest,
   test_browser.InsertFakeWebState();
 
   web::WebState* actor_web_state = CreateActorWebState(
-      service, task_id, initiator_web_state, /*in_background=*/true);
+      service, task_id, initiator_web_state, {.in_background = true});
 
   ASSERT_NE(nullptr, actor_web_state);
   ASSERT_EQ(4, web_state_list->count());
@@ -1319,8 +1199,8 @@ TEST_F(ActorServiceTest, CreateActorWebStateActivatesControlledWebState) {
       web_state_list, base::BindLambdaForTesting([&](web::WebState* web_state) {
         return task->IsControllingWebState(web_state);
       }));
-  web::WebState* actor_web_state = CreateActorWebState(
-      service, task_id, initiator_web_state, /*in_background=*/false);
+  web::WebState* actor_web_state =
+      CreateActorWebState(service, task_id, initiator_web_state);
 
   EXPECT_NE(nullptr, actor_web_state);
   EXPECT_EQ(actor_web_state, web_state_list->GetActiveWebState());
@@ -1351,8 +1231,8 @@ TEST_F(ActorServiceTest, CreateActorWebStateJoinsTabGroupOfInitiator) {
   ASSERT_EQ(group, web_state_list->GetGroupOfWebStateAt(1));
   ASSERT_EQ(nullptr, web_state_list->GetGroupOfWebStateAt(2));
 
-  web::WebState* actor_web_state = CreateActorWebState(
-      service, task_id, initiator_web_state, /*in_background=*/false);
+  web::WebState* actor_web_state =
+      CreateActorWebState(service, task_id, initiator_web_state);
 
   EXPECT_NE(nullptr, actor_web_state);
   ASSERT_EQ(4, web_state_list->count());
@@ -1361,8 +1241,8 @@ TEST_F(ActorServiceTest, CreateActorWebStateJoinsTabGroupOfInitiator) {
   EXPECT_EQ(nullptr, web_state_list->GetGroupOfWebStateAt(3));
 }
 
-// Tests that `CreateActorWebState` does not reuse an initiator WebState showing
-// no page when an active task controls it, be it the same task or another one.
+// Tests that `CreateActorWebState` inserts a new tab without claiming or
+// releasing a blank initiator controlled by another task or the same task.
 TEST_F(ActorServiceTest, CreateActorWebStateDoesNotReuseControlledInitiator) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -1372,26 +1252,30 @@ TEST_F(ActorServiceTest, CreateActorWebStateDoesNotReuseControlledInitiator) {
   ScopedTestBrowser test_browser(profile_.get());
   WebStateList* web_state_list = test_browser.web_state_list();
   ActorTaskId other_task_id = CreateTask(service, "Other Task");
+  ActorTask* other_task = GetTask(service, other_task_id);
+  ASSERT_NE(nullptr, other_task);
 
   web::WebState* blank_web_state =
       test_browser.InsertFakeWebState(GURL(url::kAboutBlankURL));
   AddControlledWebState(service, other_task_id, blank_web_state);
 
-  web::WebState* actor_web_state = CreateActorWebState(
-      service, task_id, blank_web_state, /*in_background=*/false);
+  web::WebState* actor_web_state =
+      CreateActorWebState(service, task_id, blank_web_state);
 
   EXPECT_NE(nullptr, actor_web_state);
   EXPECT_NE(blank_web_state, actor_web_state);
   EXPECT_EQ(2, web_state_list->count());
   EXPECT_FALSE(task->IsControllingWebState(blank_web_state));
+  EXPECT_TRUE(other_task->IsControllingWebState(blank_web_state));
 
   // The task asks for another tab from the one it controls.
-  web::WebState* second_actor_web_state = CreateActorWebState(
-      service, other_task_id, blank_web_state, /*in_background=*/false);
+  web::WebState* second_actor_web_state =
+      CreateActorWebState(service, other_task_id, blank_web_state);
 
   EXPECT_NE(nullptr, second_actor_web_state);
   EXPECT_NE(blank_web_state, second_actor_web_state);
   EXPECT_EQ(3, web_state_list->count());
+  EXPECT_TRUE(other_task->IsControllingWebState(blank_web_state));
 }
 
 // Tests that `CreateActorWebState` fails without an active task, or without an
@@ -1409,14 +1293,11 @@ TEST_F(ActorServiceTest, CreateActorWebStateFailsWithoutTaskOrInitiator) {
   web::FakeWebState detached_web_state;
 
   EXPECT_EQ(base::unexpected(mojom::ActionResultCode::kTaskWentAway),
-            RequestActorWebState(service, kUnknownTaskId, web_state,
-                                 /*in_background=*/false));
+            RequestActorWebState(service, kUnknownTaskId, web_state));
   EXPECT_EQ(base::unexpected(mojom::ActionResultCode::kNewTabCreationFailed),
-            RequestActorWebState(service, task_id, nullptr,
-                                 /*in_background=*/false));
+            RequestActorWebState(service, task_id, nullptr));
   EXPECT_EQ(base::unexpected(mojom::ActionResultCode::kNewTabCreationFailed),
-            RequestActorWebState(service, task_id, &detached_web_state,
-                                 /*in_background=*/false));
+            RequestActorWebState(service, task_id, &detached_web_state));
   EXPECT_EQ(1, web_state_list->count());
   EXPECT_FALSE(task->IsControllingWebState(web_state));
 }
@@ -1436,8 +1317,8 @@ TEST_F(ActorServiceTest, CreateActorWebStateRepliesTaskWentAwayWhenStopped) {
       test_browser.InsertFakeWebState(GURL("https://initiator.test/"));
 
   base::test::TestFuture<CreateActorWebStateResult> future;
-  service->CreateActorWebState(task_id, initiator_web_state,
-                               /*in_background=*/false, future.GetCallback());
+  service->CreateActorWebState(task_id, initiator_web_state, {},
+                               future.GetCallback());
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
 
   EXPECT_EQ(base::unexpected(mojom::ActionResultCode::kTaskWentAway),
@@ -1463,8 +1344,7 @@ TEST_F(ActorServiceTest, CreateActorWebStateRepliesTaskPausedWhenPaused) {
   service->PauseTask(task_id);
 
   EXPECT_EQ(base::unexpected(mojom::ActionResultCode::kTaskPaused),
-            RequestActorWebState(service, task_id, initiator_web_state,
-                                 /*in_background=*/false));
+            RequestActorWebState(service, task_id, initiator_web_state));
   EXPECT_EQ(1, web_state_list->count());
   EXPECT_EQ(std::optional(ActorTaskState::kPausedByUser),
             service->GetActiveTaskState());
@@ -1487,14 +1367,13 @@ TEST_F(ActorServiceTest, CreateActorWebStateFailsClosedWithoutPolicyChecker) {
 
   EXPECT_EQ(base::unexpected(
                 mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy),
-            RequestActorWebState(service, task_id, initiator_web_state,
-                                 /*in_background=*/false));
+            RequestActorWebState(service, task_id, initiator_web_state));
   EXPECT_EQ(1, test_browser.web_state_list()->count());
 }
 
 // Tests that `CreateActorWebState` fails for an initiator WebState in an
 // incognito window, as the task is not allowed to act there, also when the
-// WebState shows no page and could otherwise be reused.
+// WebState shows no page.
 TEST_F(ActorServiceTest, CreateActorWebStateFailsWithIncognitoInitiator) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -1508,39 +1387,9 @@ TEST_F(ActorServiceTest, CreateActorWebStateFailsWithIncognitoInitiator) {
       incognito_browser.InsertFakeWebState(GURL(url::kAboutBlankURL));
 
   EXPECT_EQ(base::unexpected(mojom::ActionResultCode::kNewTabCreationFailed),
-            RequestActorWebState(service, task_id, web_state,
-                                 /*in_background=*/false));
+            RequestActorWebState(service, task_id, web_state));
   EXPECT_EQ(1, web_state_list->count());
   EXPECT_FALSE(task->IsControllingWebState(web_state));
-}
-
-// Tests that `RemoveControlledWebState` only affects the given task, and does
-// nothing for a task that is not active.
-TEST_F(ActorServiceTest, RemoveControlledWebState_OtherTask) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-  ActorTaskId other_task_id = CreateTask(service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto fake_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* fake_web_state_ptr = fake_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
-  service->AddControlledWebState(task_id, fake_web_state_ptr);
-
-  service->RemoveControlledWebState(other_task_id, fake_web_state_ptr);
-  service->RemoveControlledWebState(kUnknownTaskId, fake_web_state_ptr);
-  FlushCurrentSequence();
-
-  ActorTask* task = GetTask(service, task_id);
-  ASSERT_NE(nullptr, task);
-  EXPECT_TRUE(task->IsControllingWebState(fake_web_state_ptr));
-
-  browser_list->RemoveBrowser(test_browser.get());
 }
 
 // Test that `PerformActions` issued while a previous request is executing is
@@ -1940,148 +1789,6 @@ TEST_F(ActorServiceTest, StopTask) {
   EXPECT_TRUE(HasTask(service, task_id));
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
-}
-
-// Tests that `StopTaskControllingWebState` only stops the task controlling
-// the WebState, and leaves other tasks active.
-TEST_F(ActorServiceTest, StopTaskControllingWebState) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto controlled_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* controlled_web_state_ptr = controlled_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(
-      std::move(controlled_web_state));
-  auto other_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* other_web_state_ptr = other_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(other_web_state));
-
-  ActorTaskId controlling_task_id = CreateTask(service);
-  AddControlledWebState(service, controlling_task_id, controlled_web_state_ptr);
-  ActorTaskId other_task_id = CreateTask(service);
-  AddControlledWebState(service, other_task_id, other_web_state_ptr);
-  ASSERT_EQ(2u, service->GetWeakTaskBackgroundWorkers().size());
-
-  base::test::TestFuture<PerformActionsResult> act_future;
-  service->PerformActions(controlling_task_id, {MakeSuccessfulActorAction()},
-                          "Update", /*added_writable_mainframe_origins=*/{},
-                          act_future.GetCallback());
-  service->StopTaskControllingWebState(controlled_web_state_ptr,
-                                       ActorTaskStoppedReason::kStoppedByUser);
-  // Marked stopping synchronously; `ActorTask::Stop()` runs asynchronously.
-  EXPECT_NE(nullptr, GetTask(service, controlling_task_id));
-  EXPECT_EQ(1u, service->GetWeakTaskBackgroundWorkers().size());
-
-  ASSERT_EQ(1u, act_future.Get().action_results.size());
-  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
-            act_future.Get().action_results[0].tool_result.code());
-
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return !HasTask(service, controlling_task_id); }));
-  EXPECT_NE(nullptr, GetTask(service, other_task_id));
-
-  browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that `StopTaskControllingWebState` stops with the given reason, and
-// that it stops every task controlling the WebState as long as a WebState can
-// still be controlled by several tasks.
-// TODO(crbug.com/592706874): Use a single task once it is enforced.
-TEST_F(ActorServiceTest, StopTaskControllingWebState_MultipleTasks) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto fake_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* fake_web_state_ptr = fake_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
-
-  std::optional<ActorTaskStoppedReason> first_stop_reason;
-  std::optional<ActorTaskStoppedReason> second_stop_reason;
-  ActorTaskId first_task_id = CreateTask(service);
-  ActorTaskId second_task_id = CreateTask(service);
-  SwapMockTask(service, first_task_id)->RecordStopReason(&first_stop_reason);
-  SwapMockTask(service, second_task_id)->RecordStopReason(&second_stop_reason);
-  AddControlledWebState(service, first_task_id, fake_web_state_ptr);
-  AddControlledWebState(service, second_task_id, fake_web_state_ptr);
-
-  service->StopTaskControllingWebState(fake_web_state_ptr,
-                                       ActorTaskStoppedReason::kTabDetached);
-
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return !HasTask(service, first_task_id) &&
-           !HasTask(service, second_task_id);
-  }));
-  EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, first_stop_reason);
-  EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, second_stop_reason);
-
-  browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that `StopTaskControllingWebState` stops the task even if the
-// WebState is closed before the enqueued stop runs.
-TEST_F(ActorServiceTest, StopTaskControllingWebState_WebStateClosedFirst) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_.get());
-  auto test_browser = std::make_unique<TestBrowser>(profile_.get());
-  browser_list->AddBrowser(test_browser.get());
-
-  auto fake_web_state = std::make_unique<web::FakeWebState>();
-  web::WebState* fake_web_state_ptr = fake_web_state.get();
-  test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
-
-  ActorTaskId task_id = CreateTask(service);
-  AddControlledWebState(service, task_id, fake_web_state_ptr);
-
-  service->StopTaskControllingWebState(fake_web_state_ptr,
-                                       ActorTaskStoppedReason::kStoppedByUser);
-  test_browser->GetWebStateList()->CloseWebStateAt(
-      0, WebStateList::ClosingReason::kUserAction);
-
-  ASSERT_TRUE(
-      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
-
-  browser_list->RemoveBrowser(test_browser.get());
-}
-
-// Tests that `StopTaskControllingWebState` leaves tasks active when none
-// controls the WebState.
-TEST_F(ActorServiceTest, StopTaskControllingWebState_NotControlled) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-  web::FakeWebState uncontrolled_web_state;
-
-  service->StopTaskControllingWebState(&uncontrolled_web_state,
-                                       ActorTaskStoppedReason::kStoppedByUser);
-  FlushCurrentSequence();
-
-  EXPECT_NE(nullptr, GetTask(service, task_id));
-}
-
-// Tests that `StopTaskControllingWebState` leaves tasks active when given no
-// WebState.
-TEST_F(ActorServiceTest, StopTaskControllingWebState_NullWebState) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  ActorTaskId task_id = CreateTask(service);
-
-  service->StopTaskControllingWebState(nullptr,
-                                       ActorTaskStoppedReason::kStoppedByUser);
-  FlushCurrentSequence();
-
-  EXPECT_NE(nullptr, GetTask(service, task_id));
 }
 
 // Test that a task-scoped observer only receives updates for its task and
@@ -4360,105 +4067,6 @@ TEST_F(ActorServiceTest, StopTask_DropsQueuedAddControlledWebState) {
   EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
 }
 
-// Tests that `StopTaskControllingWebState()` cancels a pending creation whose
-// `AddControlledWebState()` is buffered, without starting the task.
-TEST_F(ActorServiceTest,
-       StopTaskControllingWebState_CancelsPendingCreateWithQueuedWebState) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  web::FakeWebState web_state;
-  ActorTabHelper::CreateForWebState(&web_state);
-  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
-
-  FakeActorTaskLifecycleObserver* observer =
-      [[FakeActorTaskLifecycleObserver alloc] init];
-  service->AddTaskLifecycleObserver(observer);
-
-  base::test::TestFuture<ActorTaskId, bool> create_future;
-  ActorTaskId task_id =
-      EnqueueCreateTask(service, "Pending", create_future.GetCallback());
-  service->AddControlledWebState(task_id, &web_state);
-  service->StopTaskControllingWebState(&web_state,
-                                       ActorTaskStoppedReason::kStoppedByUser);
-
-  auto [created_id, success] = create_future.Take();
-  EXPECT_EQ(task_id, created_id);
-  EXPECT_FALSE(success);
-  // Drain to verify no stray lifecycle notifications arrive.
-  FlushCurrentSequence();
-  EXPECT_FALSE(HasTask(service, task_id));
-  EXPECT_EQ(0, observer.startedCount);
-  EXPECT_EQ(0, observer.stoppedCount);
-  EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
-
-  service->RemoveTaskLifecycleObserver(observer);
-}
-
-// Tests that `StopTaskControllingWebState()` cancels a pending creation whose
-// `initial_web_state` matches, without starting the task.
-TEST_F(ActorServiceTest,
-       StopTaskControllingWebState_CancelsPendingCreateWithInitialWebState) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  web::FakeWebState web_state;
-  ActorTabHelper::CreateForWebState(&web_state);
-  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
-
-  FakeActorTaskLifecycleObserver* observer =
-      [[FakeActorTaskLifecycleObserver alloc] init];
-  service->AddTaskLifecycleObserver(observer);
-
-  base::test::TestFuture<ActorTaskId, bool> create_future;
-  ActorTaskId task_id = EnqueueCreateTask(
-      service, "Pending", create_future.GetCallback(), &web_state);
-  service->StopTaskControllingWebState(&web_state,
-                                       ActorTaskStoppedReason::kStoppedByUser);
-
-  auto [created_id, success] = create_future.Take();
-  EXPECT_EQ(task_id, created_id);
-  EXPECT_FALSE(success);
-  // Drain to verify no stray lifecycle notifications arrive.
-  FlushCurrentSequence();
-  EXPECT_FALSE(HasTask(service, task_id));
-  EXPECT_EQ(0, observer.startedCount);
-  EXPECT_EQ(0, observer.stoppedCount);
-  EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
-
-  service->RemoveTaskLifecycleObserver(observer);
-}
-
-// Tests that `StopTaskControllingWebState()` stops an active task whose
-// `AddControlledWebState()` is still queued, preserving the stop reason.
-TEST_F(ActorServiceTest,
-       StopTaskControllingWebState_StopsActiveTaskWithQueuedWebState) {
-  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
-  ASSERT_NE(nullptr, service);
-
-  web::FakeWebState web_state;
-  ActorTabHelper::CreateForWebState(&web_state);
-  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
-
-  ActorTaskId task_id = CreateTask(service, "Active");
-  FakeActorTaskLifecycleObserver* observer =
-      [[FakeActorTaskLifecycleObserver alloc] init];
-  service->AddTaskLifecycleObserver(observer);
-
-  service->AddControlledWebState(task_id, &web_state);
-  service->StopTaskControllingWebState(&web_state,
-                                       ActorTaskStoppedReason::kStoppedByUser);
-  EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
-
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return !HasTask(service, task_id) && observer.stoppedCount == 1;
-  }));
-  EXPECT_EQ(ActorTaskState::kCancelled, observer.lastFinalState);
-  EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
-
-  service->RemoveTaskLifecycleObserver(observer);
-}
-
 // Tests that stopping a task and attaching the same tab to another active task
 // in the same turn releases the tab before the other task acquires it.
 TEST_F(ActorServiceTest,
@@ -5080,7 +4688,7 @@ TEST_F(ActorServiceTest,
       web_state, &enqueued, base::BindLambdaForTesting([&]() {
         service->PauseTask(task_id);
         service->CreateActorWebState(task_id, /*initiator_web_state=*/nullptr,
-                                     /*in_background=*/false,
+                                     {.in_background = false},
                                      create_tab_future.GetCallback());
       }));
 

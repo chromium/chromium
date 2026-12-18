@@ -698,12 +698,14 @@ TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_FailureCodePropagated) {
   UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser_.get());
   UrlLoadingBrowserAgent::CreateForBrowser(browser_.get());
-  // Mark the tab as unrealized so that NavigateTool execution fails.
-  fake_web_state_->SetIsRealized(false);
 
   GeminiActuationHandler* handler = CreateHandler();
 
   CreateTask(handler);
+  // Settle the task on the tab before marking it unrealized so the subsequent
+  // navigation runs on this tab instead of opening a new one.
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeWaitAction()));
+  fake_web_state_->SetIsRealized(false);
 
   optimization_guide::proto::Action action;
   auto* navigate = action.mutable_navigate();
@@ -806,12 +808,12 @@ TEST_F(GeminiActuationHandlerTest, FirstActions_NavigateMovesTaskToNewTab) {
   EXPECT_NE(nil, DispatchActionAndWait(handler, MakeWaitAction()));
 
   // The task no longer controls the prompted tab, only the new one.
-  actor_service_->StopTaskControllingWebState(
-      fake_web_state_, actor::ActorTaskStoppedReason::kStoppedByUser);
+  fake_web_state_ = nullptr;
+  web_state_list->CloseWebStateAt(0, WebStateList::ClosingReason::kUserAction);
+  // Drain to verify closing the released prompted tab does not stop the task.
   actor::FlushCurrentSequence();
   EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
-  actor_service_->StopTaskControllingWebState(
-      new_web_state, actor::ActorTaskStoppedReason::kStoppedByUser);
+  web_state_list->CloseWebStateAt(0, WebStateList::ClosingReason::kUserAction);
   EXPECT_TRUE(base::test::RunUntil(
       [&]() { return !actor_service_->GetActiveTaskState().has_value(); }));
 }
@@ -1045,6 +1047,25 @@ TEST_F(GeminiActuationHandlerTest, FirstActions_NavigateStaysOnNtp) {
   EXPECT_NE(nil, DispatchActionAndWait(handler, MakeNavigateAction()));
 
   EXPECT_EQ(1, browser_->GetWebStateList()->count());
+}
+
+// Tests that a task whose first action navigates opens a new tab when the
+// prompted empty tab is unrealized.
+TEST_F(GeminiActuationHandlerTest,
+       FirstActions_NavigateOpensNewTabForUnrealizedEmptyTab) {
+  TabInsertionBrowserAgent::CreateForBrowser(browser_.get());
+  fake_web_state_->SetCurrentURL(GURL("chrome://newtab"));
+  fake_web_state_->SetIsRealized(false);
+  GeminiActuationHandler* handler = CreateHandler();
+  CreateTask(handler);
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  ASSERT_EQ(1, web_state_list->count());
+
+  EXPECT_NE(nil, DispatchActionAndWait(handler, MakeNavigateAction()));
+
+  ASSERT_EQ(2, web_state_list->count());
+  EXPECT_EQ(web_state_list->GetWebStateAt(1),
+            web_state_list->GetActiveWebState());
 }
 
 // Tests that only the first actions of a task can move it to a new tab.

@@ -424,9 +424,9 @@ void ActorTask::AddControlledWebState(web::WebState* web_state) {
   }
 }
 
-bool ActorTask::RemoveControlledWebState(web::WebState* web_state) {
+void ActorTask::RemoveControlledWebState(web::WebState* web_state) {
   if (!IsControllingWebState(web_state)) {
-    return false;
+    return;
   }
   LogJournalEvent(
       *journal_, GURL(), task_id_, "ActorTask::RemoveControlledWebState",
@@ -435,7 +435,6 @@ bool ActorTask::RemoveControlledWebState(web::WebState* web_state) {
   // Before the release, which may get the task stopped.
   background_worker_->OnWebStateRemoved(web_state);
   ReleaseWebState(web_state);
-  return true;
 }
 
 void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
@@ -902,18 +901,24 @@ web::WebState* ActorTask::InsertWebStateInBrowser(
   return web_state;
 }
 
-web::WebState* ActorTask::CreateActorWebState(
+CreateActorWebStateResult ActorTask::CreateActorWebState(
     web::WebState* initiator_web_state,
-    bool reuse_initiator,
-    bool in_background) {
+    CreateActorWebStateOptions options) {
   if (IsCompleted()) {
-    return nullptr;
+    return base::unexpected(mojom::ActionResultCode::kTaskWentAway);
+  }
+  if (HasPendingOperation()) {
+    return base::unexpected(
+        mojom::ActionResultCode::kExecutionEngineExistingAction);
+  }
+  if (WillSkipNextActions()) {
+    return base::unexpected(mojom::ActionResultCode::kTaskPaused);
   }
   // No Browser means that `initiator_web_state` was closed, or that it is in
   // a window the task must not act in, e.g. an incognito one.
   Browser* browser = GetBrowserForWebState(initiator_web_state);
   if (!browser) {
-    return nullptr;
+    return base::unexpected(mojom::ActionResultCode::kNewTabCreationFailed);
   }
 
   LogJournalEvent(
@@ -921,18 +926,24 @@ web::WebState* ActorTask::CreateActorWebState(
       {{"initiator_web_state_id",
         base::NumberToString(
             initiator_web_state->GetUniqueIdentifier().identifier())},
-       {"reuse_initiator", base::ToString(reuse_initiator)}});
+       {"replace_initiator", base::ToString(options.replace_initiator)}});
 
-  if (!reuse_initiator) {
-    return InsertWebStateInBrowser(
-        browser,
-        web::NavigationManager::WebLoadParams(GURL(url::kAboutBlankURL)),
-        in_background, initiator_web_state);
+  base::WeakPtr<web::WebState> weak_initiator =
+      initiator_web_state->GetWeakPtr();
+  web::WebState* new_web_state = InsertWebStateInBrowser(
+      browser, web::NavigationManager::WebLoadParams(GURL(url::kAboutBlankURL)),
+      options.in_background, initiator_web_state);
+  CHECK(!IsCompleted());
+  if (!new_web_state) {
+    return base::unexpected(mojom::ActionResultCode::kNewTabCreationFailed);
   }
-
-  ControlWebState(browser->GetWebStateList(), initiator_web_state,
-                  in_background);
-  return initiator_web_state;
+  // Capture before releasing `weak_initiator`, whose control-state callback
+  // could destroy `new_web_state` synchronously.
+  const web::WebStateID new_id = new_web_state->GetUniqueIdentifier();
+  if (options.replace_initiator && weak_initiator) {
+    RemoveControlledWebState(weak_initiator.get());
+  }
+  return new_id;
 }
 
 bool ActorTask::allow_incognito_web_states() const {

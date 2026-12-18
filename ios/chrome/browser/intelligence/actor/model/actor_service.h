@@ -35,7 +35,6 @@ class ProfileIOS;
 
 namespace web {
 class WebState;
-class WebStateID;
 }  // namespace web
 
 namespace actor {
@@ -55,15 +54,14 @@ struct ActorTaskOptions;
 // Execution contract. Every method falls into one of four kinds:
 //
 // COMMANDS: async, FIFO per task, never run on the caller's stack.
-//   `CreateTask`, `AddControlledWebState`, `RemoveControlledWebState`,
-//   `CreateActorWebState`, `PerformActions`, `InterruptTask`, `PauseTask`,
-//   `ResumeTask`.
+//   `CreateTask`, `AddControlledWebState`, `CreateActorWebState`,
+//   `PerformActions`, `InterruptTask`, `PauseTask`, `ResumeTask`.
 //   `CreateTask()` allocates the ID synchronously, so commands and wiring for
 //   it may be issued immediately.
 //
 // STOPS: bypass the queue. Sync cancel, async teardown.
-//   `StopTask`, `StopTaskControllingWebState` (also triggered for all tasks on
-//   primary account sign-out or switch).
+//   `StopTask` (also triggered for all tasks on primary account sign-out or
+//   switch).
 //   Synchronously cancel queued commands and hide the task from getters. Any
 //   live task is stopped asynchronously, releasing its tabs and posting its
 //   stop notification before any subsequent `CreateTask()` (and its start
@@ -177,14 +175,6 @@ class ActorService : public KeyedService,
   // creation.
   void StopTask(ActorTaskId task_id, ActorTaskStoppedReason reason);
 
-  // Stops, with `reason`, any task controlling `web_state` (including one with
-  // a pending `initial_web_state` or queued `AddControlledWebState()`),
-  // preempting queued commands. The task is resolved immediately, so
-  // `web_state` may be destroyed before the stop runs. No-op if `web_state` is
-  // null or if no task controls it.
-  void StopTaskControllingWebState(web::WebState* web_state,
-                                   ActorTaskStoppedReason reason);
-
   // Returns the aggregated journal for this service.
   AggregatedJournal* GetJournal() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -221,18 +211,15 @@ class ActorService : public KeyedService,
   // attachment, or if `task_id` is unknown or stopping.
   void AddControlledWebState(ActorTaskId task_id, web::WebState* web_state);
 
-  // Enqueues giving the task a WebState to act on when it must not act on the
-  // page of `initiator_web_state`, the WebState the task was requested from.
-  // Same heuristic as on desktop:
-  // - `initiator_web_state` is reused if it shows no page (the NTP or
-  //   about:blank), is realized, and no task controls it or is queued to;
-  // - otherwise a new blank WebState is inserted next to it, in its tab group
-  //   if any.
-  // The WebState is controlled by the task, and is activated unless
-  // `in_background`. `initiator_web_state` is otherwise left out of the task.
+  // Enqueues inserting a new blank (`about:blank`) controlled WebState next to
+  // `initiator_web_state` (in its tab group if any), activating it unless
+  // `options.in_background`. When `options.replace_initiator` is true, releases
+  // `initiator_web_state` from the task once the new WebState is controlled
+  // (no-op if this task does not control it). Callers decide whether to reuse
+  // an existing empty tab before calling this method.
   //
-  // `callback` runs at most once, asynchronously and never after `Shutdown()`,
-  // with the identifier of the WebState, or with:
+  // `callback` must be non-null and runs at most once, asynchronously and never
+  // after `Shutdown()`, with the identifier of the new WebState, or with:
   // - `kTaskWentAway` if the task is not active or stops before the reply. A
   //   WebState inserted before the task stopped is left open.
   // No tab is changed when it runs with:
@@ -246,22 +233,8 @@ class ActorService : public KeyedService,
   //   failed.
   void CreateActorWebState(ActorTaskId task_id,
                            web::WebState* initiator_web_state,
-                           bool in_background,
+                           CreateActorWebStateOptions options,
                            CreateActorWebStateCallback callback);
-
-  // Enqueues removing `web_state` from the controlled WebStates of the task
-  // identified by `task_id`. No-op if `web_state` is null or destroyed before
-  // the command runs, if `task_id` is unknown or stopping, or if the task does
-  // not control `web_state`.
-  // A task must control a WebState: the task is stopped with `kTabDetached` if
-  // none is left. To move a task to another WebState, add the new one before
-  // removing the previous one.
-  // TODO(crbug.com/474410401): An action targeting `web_state` afterwards adds
-  // it back to the task, as for any WebState an action targets, and an action
-  // already running on `web_state` is not interrupted, although its
-  // navigations are no longer gated. Callers must not remove a WebState while
-  // a request acting on it is pending, and must stop requesting actions on it.
-  void RemoveControlledWebState(ActorTaskId task_id, web::WebState* web_state);
 
   // Returns a weak pointer to the background worker of each active task.
   std::vector<base::WeakPtr<ActorTaskBackgroundWorker>>
@@ -354,15 +327,12 @@ class ActorService : public KeyedService,
                        InterventionResultCallback<InterruptTaskResult> callback,
                        ActorTaskEntry::CommandStatus status);
   void DoAddControlledWebState(ActorTaskId task_id,
-                               web::WebStateID web_state_id,
                                base::WeakPtr<web::WebState> web_state);
   void DoCreateActorWebState(ActorTaskId task_id,
                              base::WeakPtr<web::WebState> initiator_web_state,
-                             bool in_background,
+                             CreateActorWebStateOptions options,
                              CreateActorWebStateCallback callback,
                              ActorTaskEntry::CommandStatus status);
-  void DoRemoveControlledWebState(ActorTaskId task_id,
-                                  base::WeakPtr<web::WebState> web_state);
   void DoPauseTask(ActorTaskId task_id);
   void DoResumeTask(ActorTaskId task_id);
   void DoStopTask(ActorTaskId task_id, ActorTaskStoppedReason reason);
@@ -408,10 +378,6 @@ class ActorService : public KeyedService,
 
   // Posts the lifecycle start of `task` to lifecycle observers.
   void NotifyTaskStarted(const ActorTask& task);
-
-  // Returns whether a task controls `web_state`, has it as its pending
-  // `initial_web_state`, or has a queued `AddControlledWebState()` for it.
-  bool IsControlledOrWillBeControlled(web::WebState* web_state) const;
 
   // Posts the lifecycle stop of `task` to lifecycle observers.
   void NotifyTaskStopped(const ActorTask& task);

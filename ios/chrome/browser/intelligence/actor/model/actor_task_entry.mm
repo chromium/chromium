@@ -4,7 +4,6 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_entry.h"
 
-#import <algorithm>
 #import <utility>
 #import <variant>
 
@@ -200,44 +199,6 @@ void ActorTaskEntry::RemoveObserver(id<ActorTaskUpdatesObserver> observer) {
   NOTREACHED();
 }
 
-void ActorTaskEntry::AddPendingControlledWebState(web::WebState* web_state) {
-  CHECK(!is_stopping());
-  CHECK(web_state);
-  const web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
-  CHECK(web_state_id.valid());
-  pending_controlled_web_states_.push_back(web_state_id);
-}
-
-void ActorTaskEntry::RemovePendingControlledWebState(
-    web::WebStateID web_state_id) {
-  auto it = std::ranges::find(pending_controlled_web_states_, web_state_id);
-  CHECK(it != pending_controlled_web_states_.end());
-  pending_controlled_web_states_.erase(it);
-}
-
-bool ActorTaskEntry::ControlsOrWillControlWebState(
-    web::WebState* web_state) const {
-  CHECK(web_state);
-  switch (state_) {
-    case State::kCreating: {
-      const bool matches_initial_web_state =
-          pending_creation_->initial_web_state &&
-          pending_creation_->initial_web_state->get() == web_state;
-      return matches_initial_web_state ||
-             std::ranges::contains(pending_controlled_web_states_,
-                                   web_state->GetUniqueIdentifier());
-    }
-    case State::kActivating:
-    case State::kActive:
-      return task_->IsControllingWebState(web_state) ||
-             std::ranges::contains(pending_controlled_web_states_,
-                                   web_state->GetUniqueIdentifier());
-    case State::kStopping:
-      return false;
-  }
-  NOTREACHED();
-}
-
 bool ActorTaskEntry::EnqueueActive(base::OnceClosure command) {
   if (state_ == State::kStopping) {
     return false;
@@ -279,7 +240,6 @@ bool ActorTaskEntry::MarkStopping() {
   state_ = State::kStopping;
   pending_creation_.reset();
   pending_observers_.clear();
-  pending_controlled_web_states_.clear();
   while (!pending_commands_.empty()) {
     QueuedCommand command = std::move(pending_commands_.front());
     pending_commands_.pop_front();

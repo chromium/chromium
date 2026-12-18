@@ -96,13 +96,12 @@ struct TaskTab {
                completionBlock:(CreateTaskCompletionBlock)completionBlock;
 
 // Handles `result`, the reply to the request for a new WebState to move the
-// task `taskID` to, away from the WebState `previousID`:
+// task `taskID` to:
 // - With a WebState, the task is moved to it and `actions` are performed there.
-// - If the task is paused, it stays on `previousID`. `actions` are still sent,
-//   for the service to skip them and report the pause.
+// - If the task is paused, it stays on its current WebState. `actions` are
+//   still sent, for the service to skip them and report the pause.
 // - Otherwise the request fails with the error of `result`.
 - (void)finishMovingTaskWithID:(actor::ActorTaskId)taskID
-                fromWebStateID:(web::WebStateID)previousID
                         result:(actor::CreateActorWebStateResult)result
                        actions:(std::vector<optimization_guide::proto::Action>)
                                    actions
@@ -442,11 +441,11 @@ bool ActionWantsNewWebState(const optimization_guide::proto::Action& action) {
          action.action_case() == optimization_guide::proto::Action::kCreateTab;
 }
 
-// Returns whether `web_state` shows no page (the NTP or about:blank): a task
-// acts on such a tab instead of opening a new one.
+// Returns whether `web_state` is realized and shows no page (the NTP or
+// about:blank): a task acts on such a tab instead of opening a new one.
 bool IsEmptyTab(web::WebState* web_state) {
   const GURL& url = web_state->GetLastCommittedURL();
-  return IsUrlNtp(url) || url.IsAboutBlank();
+  return web_state->IsRealized() && (IsUrlNtp(url) || url.IsAboutBlank());
 }
 
 // Removes the `CreateTab` leading `actions`, if any, and returns the number of
@@ -485,7 +484,6 @@ ParseActionsFromRequest(GeminiActuationRequest* request) {
 // `result`, or answers `kTaskWentAway` if `handler` was deallocated.
 void FinishMovingTask(GeminiActuationHandler* handler,
                       actor::ActorTaskId task_id,
-                      web::WebStateID previous_id,
                       std::vector<optimization_guide::proto::Action> actions,
                       GeminiActuationRequest* request,
                       ActuationCompletionBlock completion_block,
@@ -495,7 +493,6 @@ void FinishMovingTask(GeminiActuationHandler* handler,
     return;
   }
   [handler finishMovingTaskWithID:task_id
-                   fromWebStateID:previous_id
                            result:std::move(result)
                           actions:std::move(actions)
                           request:request
@@ -1074,10 +1071,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     __weak GeminiActuationHandler* weakSelf = self;
     taskTab.binding = TaskTabBinding::kMoving;
     _actorService->CreateActorWebState(
-        taskID, webState, inBackground,
-        base::BindOnce(&FinishMovingTask, weakSelf, taskID,
-                       taskTab.web_state_id, std::move(*actions), request,
-                       completionBlock));
+        taskID, webState,
+        {.in_background = inBackground, .replace_initiator = true},
+        base::BindOnce(&FinishMovingTask, weakSelf, taskID, std::move(*actions),
+                       request, completionBlock));
     return;
   }
 
@@ -1099,7 +1096,6 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 }
 
 - (void)finishMovingTaskWithID:(actor::ActorTaskId)taskID
-                fromWebStateID:(web::WebStateID)previousID
                         result:(actor::CreateActorWebStateResult)result
                        actions:(std::vector<optimization_guide::proto::Action>)
                                    actions
@@ -1128,20 +1124,13 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     [self performActions:std::move(actions)
         droppedActionCount:0
              forTaskWithID:taskID
-                webStateID:previousID
+                webStateID:taskTab.web_state_id
                    request:request
            completionBlock:completionBlock];
     return;
   }
 
-  // The new WebState is controlled before the previous one is released: a
-  // task left without any controlled WebState is stopped.
   const web::WebStateID newID = result.value();
-  web::WebState* previousWebState = GetWebState(
-      _webStateList, WebStateSearchCriteria{.identifier = previousID});
-  if (previousWebState && newID != previousID) {
-    _actorService->RemoveControlledWebState(taskID, previousWebState);
-  }
   taskTab.web_state_id = newID;
   taskTab.binding = TaskTabBinding::kSettled;
 

@@ -480,6 +480,10 @@ class ActorTaskTest : public PlatformTest {
     task_->AddControlledWebState(web_state.get());
   }
 
+  void RemoveControlledWebState(web::WebState* web_state) {
+    task_->RemoveControlledWebState(web_state);
+  }
+
   const std::vector<base::WeakPtr<web::WebState>>& GetControlledWebStates()
       const {
     return task_->controlled_web_states_;
@@ -1638,7 +1642,7 @@ TEST_F(ActorTaskTest, RemoveControlledWebState) {
   AddControlledWebState(kept_web_state->GetWeakPtr());
   ASSERT_TRUE(task_->IsControllingWebState(removed_web_state.get()));
 
-  EXPECT_TRUE(task_->RemoveControlledWebState(removed_web_state.get()));
+  RemoveControlledWebState(removed_web_state.get());
 
   EXPECT_FALSE(task_->IsControllingWebState(removed_web_state.get()));
   EXPECT_EQ(removed_helper->GetControlState(),
@@ -1657,16 +1661,16 @@ TEST_F(ActorTaskTest, RequestsStopWithoutControlledWebState) {
   AddControlledWebState(first_web_state->GetWeakPtr());
   AddControlledWebState(second_web_state->GetWeakPtr());
 
-  EXPECT_TRUE(task_->RemoveControlledWebState(first_web_state.get()));
+  RemoveControlledWebState(first_web_state.get());
   EXPECT_EQ(0, stop_request_count_);
 
-  EXPECT_TRUE(task_->RemoveControlledWebState(second_web_state.get()));
+  RemoveControlledWebState(second_web_state.get());
   EXPECT_EQ(1, stop_request_count_);
   EXPECT_EQ(ActorTaskStoppedReason::kTabDetached, requested_stop_reason_);
 
   web::FakeWebState third_web_state;
   AddControlledWebState(third_web_state.GetWeakPtr());
-  EXPECT_TRUE(task_->RemoveControlledWebState(&third_web_state));
+  RemoveControlledWebState(&third_web_state);
   EXPECT_EQ(1, stop_request_count_);
 }
 
@@ -1679,7 +1683,7 @@ TEST_F(ActorTaskTest, StopReleasesControlledWebStates) {
   task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
 
   EXPECT_FALSE(task_->IsControllingWebState(web_state.get()));
-  EXPECT_FALSE(task_->RemoveControlledWebState(web_state.get()));
+  RemoveControlledWebState(web_state.get());
 }
 
 // Tests that removing a `WebState` the task does not control leaves the
@@ -1694,8 +1698,8 @@ TEST_F(ActorTaskTest, RemoveControlledWebState_NotControlled) {
   other_helper->SetControlState(actor::ActorControlState::kActorControlled);
   AddControlledWebState(controlled_web_state->GetWeakPtr());
 
-  EXPECT_FALSE(task_->RemoveControlledWebState(other_web_state.get()));
-  EXPECT_FALSE(task_->RemoveControlledWebState(nullptr));
+  RemoveControlledWebState(other_web_state.get());
+  RemoveControlledWebState(nullptr);
 
   EXPECT_EQ(other_helper->GetControlState(),
             actor::ActorControlState::kActorControlled);
@@ -5972,7 +5976,7 @@ TEST_F(ActorTaskTest, NavigationDoesNotNotifyAfterRemoveOrStop) {
   web::FakeNavigationContext context;
   context.SetHasCommitted(true);
 
-  ASSERT_TRUE(task_->RemoveControlledWebState(removed_web_state.get()));
+  RemoveControlledWebState(removed_web_state.get());
   removed_web_state->OnNavigationFinished(&context);
 
   task_->Stop(ActorTaskStoppedReason::kStoppedByUser);
@@ -6083,6 +6087,35 @@ TEST_F(ActorTaskTest,
   const InterventionResult<InterruptTaskResult>& result = future.Get();
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(InterventionError::kTaskWentAway, result.error());
+}
+
+// Tests that destroying the only loading WebState while another controlled
+// WebState remains completes a deferred `Act()` without stopping the task.
+TEST_F(ActorTaskTest, DestroyingOnlyLoadingWebStateCompletesDeferredAct) {
+  auto loading_web_state = std::make_unique<web::FakeWebState>();
+  auto kept_web_state = std::make_unique<web::FakeWebState>();
+  loading_web_state->SetLoading(true);
+  AddControlledWebState(loading_web_state->GetWeakPtr());
+  AddControlledWebState(kept_web_state->GetWeakPtr());
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(MakeSuccessfulActorToolRequest());
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Update", future.GetCallback());
+  // Let the engine complete so the task defers completion on the load.
+  FlushCurrentSequence();
+  ASSERT_FALSE(future.IsReady());
+  ASSERT_EQ(ActorTaskState::kActing, task_->GetState());
+
+  loading_web_state.reset();
+  // Verify completion started synchronously rather than via `MOCK_TIME`
+  // advancing to the page-load timeout inside `future.Get()`.
+  EXPECT_EQ(ActorTaskState::kReflecting, task_->GetState());
+
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
+  EXPECT_EQ(0, stop_request_count_);
 }
 
 }  // namespace actor

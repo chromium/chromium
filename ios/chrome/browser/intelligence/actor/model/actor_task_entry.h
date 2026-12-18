@@ -15,7 +15,6 @@
 #import "base/memory/weak_ptr.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
-#import "ios/web/public/web_state_id.h"
 
 @protocol ActorTaskInterventionDelegate;
 @protocol ActorTaskUpdatesObserver;
@@ -89,17 +88,6 @@ class ActorTaskEntry {
   // `Activate()`, ignoring nil.
   void RemoveObserver(id<ActorTaskUpdatesObserver> observer);
 
-  // Records a queued `AddControlledWebState()` target until it runs or stops.
-  void AddPendingControlledWebState(web::WebState* web_state);
-
-  // Removes one queued `AddControlledWebState()` target once it runs.
-  void RemovePendingControlledWebState(web::WebStateID web_state_id);
-
-  // Returns whether this non-stopping entry currently controls `web_state`, has
-  // it as its pending `initial_web_state`, or has a queued
-  // `AddControlledWebState()` for it.
-  bool ControlsOrWillControlWebState(web::WebState* web_state) const;
-
   // Enqueues a command if not stopping (buffering while creating or
   // activating); returns whether `RunNextCommand()` should be scheduled right
   // away (only when `is_active()`).
@@ -114,9 +102,9 @@ class ActorTaskEntry {
   // non-empty queue when active.
   void RunNextCommand();
 
-  // Marks the entry stopping, dropping pending creation state, pending WebState
-  // targets, and queued non-reply commands, and storing reply-bearing ones as
-  // cancelled. Returns true on the first call.
+  // Marks the entry stopping, dropping pending creation state and queued
+  // non-reply commands, and storing reply-bearing ones as cancelled. Returns
+  // true on the first call.
   bool MarkStopping();
 
   // Returns all cancelled reply commands in FIFO order. Requires
@@ -177,8 +165,6 @@ class ActorTaskEntry {
   // Non-owning task update observers buffered while `kCreating` or
   // `kActivating`.
   std::vector<__weak id<ActorTaskUpdatesObserver>> pending_observers_;
-  // WebState IDs with queued `AddControlledWebState()` commands not yet run.
-  std::vector<web::WebStateID> pending_controlled_web_states_;
   // FIFO queue of commands waiting to run (or buffered until `Activate()`).
   base::circular_deque<QueuedCommand> pending_commands_;
   // FIFO queue of reply-bearing commands cancelled by `MarkStopping()` or
