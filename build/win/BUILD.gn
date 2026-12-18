@@ -19,8 +19,52 @@ windows_manifest("default_exe_manifest") {
 }
 
 if (is_win) {
+  import("//build/config/win/visual_studio_version.gni")
+
   assert(host_os != "mac" || target_cpu != "x86",
          "Windows cross-builds from Mac must be 64-bit.")
+
+  _apisethelper_lib = "$target_gen_dir/apisethelper.lib"
+
+  # Generates an import library containing allowlisted Windows 10 1809-safe
+  # API-set imports sliced from the Windows SDK's OneCore_apiset.Lib.
+  # Automatically prepended to `libs` (and added to `deps`) for Windows linked
+  # targets that include `//build/win:apisethelper` in their direct `configs`
+  # in `//build/config/BUILDCONFIG.gn`.
+  action("apisethelper_lib") {
+    script = "generate_apisethelper_lib.py"
+    _exports_file = "apisethelper_exports.txt"
+    inputs = [
+      script,
+      _exports_file,
+      "//build/action_helpers.py",
+      "//build/gn_helpers.py",
+    ]
+    outputs = [ _apisethelper_lib ]
+    args = [
+      "--sdk-lib-dir",
+      rebase_path("$windows_sdk_path/Lib/$windows_sdk_version/um/$current_cpu",
+                  root_build_dir),
+      "--sdk-version",
+      windows_sdk_version,
+      "--arch",
+      current_cpu,
+      "--exports",
+      rebase_path(_exports_file, root_build_dir),
+      "--output",
+      rebase_path(_apisethelper_lib, root_build_dir),
+    ]
+  }
+
+  # Opt-in marker config recognized by `//build/config/BUILDCONFIG.gn` to
+  # prepend `apisethelper.lib` ahead of target and default `libs` and add a dep
+  # on `:apisethelper_lib`. Must be added directly to a target's `configs` (not
+  # via `public_configs` or `all_dependent_configs`).
+  #
+  # Delayloading is managed separately (e.g. via
+  # `//build/config/win:delayloads`).
+  config("apisethelper") {
+  }
 
   if (build_with_chromium) {
     python_binary("redirect_imports") {

@@ -38,7 +38,7 @@ if (is_win) {
       "//third_party/perfetto:libperfetto",
     ]
 
-    libs = [ "winmm.lib" ]
-    ldflags = [ "/delayload:winmm.dll" ]
+    libs = [ "version.lib" ]
+    ldflags = [ "/delayload:version.dll" ]
   }
 }

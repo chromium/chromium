@@ -470,6 +470,7 @@ config("delayloads_except_dbghelp") {
     "/DELAYLOAD:wevtapi.dll",
     "/DELAYLOAD:winhttp.dll",
     "/DELAYLOAD:wininet.dll",
+    "/DELAYLOAD:winmm.dll",
     "/DELAYLOAD:winspool.drv",
     "/DELAYLOAD:wintrust.dll",
     "/DELAYLOAD:winusb.dll",
@@ -496,7 +497,6 @@ config("delayloads_not_for_child_dll") {
   ldflags = [
     "/DELAYLOAD:crypt32.dll",
     "/DELAYLOAD:dwrite.dll",
-    "/DELAYLOAD:winmm.dll",
     "/DELAYLOAD:ws2_32.dll",
   ]
 }

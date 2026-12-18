@@ -380,7 +380,7 @@ IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryNotSet) {
 
   base::RunLoop loop;
   echo_service->LoadNativeLibrary(
-      GetDllPath(kEchoPreloadLibrary), /*call_winmm_delayload=*/false,
+      GetDllPath(kEchoPreloadLibrary), /*call_version_delayload=*/false,
       base::BindLambdaForTesting([&](LoadStatus status, uint32_t result) {
         EXPECT_EQ(LoadStatus::kFailedLoadLibrary, status);
         EXPECT_EQ(DWORD{ERROR_ACCESS_DENIED}, result);
@@ -404,7 +404,7 @@ IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryPreloaded) {
   base::RunLoop loop;
   echo_service->LoadNativeLibrary(
       GetDllPath(kEchoPreloadLibrary),
-      /*call_winmm_delayload=*/true,
+      /*call_version_delayload=*/true,
       base::BindLambdaForTesting([&](LoadStatus status, uint32_t result) {
         EXPECT_EQ(LoadStatus::kSuccess, status);
         EXPECT_EQ(0u, result);
@@ -430,7 +430,7 @@ IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryMultiple) {
 
   base::RunLoop loop;
   echo_service->LoadNativeLibrary(
-      GetDllPath(kEchoPreloadLibrary), /*call_winmm_delayload=*/false,
+      GetDllPath(kEchoPreloadLibrary), /*call_version_delayload=*/false,
       base::BindLambdaForTesting([&](LoadStatus status, uint32_t result) {
         EXPECT_EQ(LoadStatus::kSuccess, status);
         EXPECT_EQ(0u, result);
@@ -454,7 +454,7 @@ IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryModName) {
   base::RunLoop loop;
   // Once preloaded can people simply provide the module name?
   echo_service->LoadNativeLibrary(
-      base::FilePath(kEchoPreloadLibrary), /*call_winmm_delayload=*/false,
+      base::FilePath(kEchoPreloadLibrary), /*call_version_delayload=*/false,
       base::BindLambdaForTesting([&](LoadStatus status, uint32_t result) {
         EXPECT_EQ(LoadStatus::kSuccess, status);
         EXPECT_EQ(0u, result);

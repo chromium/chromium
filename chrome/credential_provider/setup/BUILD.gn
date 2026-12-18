@@ -68,6 +68,7 @@ executable("gcp_installer") {
     "//build/config/win:windowed",
     "//build/config/win:delayloads",
     "//build/config/win:delayloads_not_for_child_dll",
+    "//build/win:apisethelper",
   ]
   ldflags = [ "/DEPENDENTLOADFLAG:0x800" ]
 }
@@ -98,6 +99,7 @@ executable("gcp_setup") {
     "//build/config/win:windowed",
     "//build/config/win:delayloads",
     "//build/config/win:delayloads_not_for_child_dll",
+    "//build/win:apisethelper",
   ]
   ldflags = [
     "/DELAYLOAD:version.dll",

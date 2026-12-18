@@ -1394,5 +1394,8 @@ set_defaults("test") {
     # LINT.ThenChange(/components/cronet/android/cronet_test_templates.gni)
   } else {
     configs = default_executable_configs
+    if (current_os == "win" && build_with_chromium) {
+      configs += [ "//build/win:apisethelper" ]
+    }
   }
 }

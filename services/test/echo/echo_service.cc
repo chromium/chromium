@@ -71,7 +71,7 @@ void EchoService::DelayLoad() {
 }
 
 void EchoService::LoadNativeLibrary(const ::base::FilePath& library,
-                                    bool call_sec32_delayload,
+                                    bool call_version_delayload,
                                     LoadNativeLibraryCallback callback) {
   // This attempts to load a library inside the sandbox - it should fail unless
   // the library was in `ServiceProcessHostOptions::WithPreloadedLibraries()`.
@@ -84,8 +84,8 @@ void EchoService::LoadNativeLibrary(const ::base::FilePath& library,
   }
 
   // Calls an exported function that calls a delayloaded function that should
-  // be loaded in the utility (as secur32.dll is imported by chrome.dll).
-  if (call_sec32_delayload) {
+  // be loaded in the utility (as version.dll is imported by chrome.dll).
+  if (call_version_delayload) {
     BOOL(WINAPI * fn)() = nullptr;
     fn = reinterpret_cast<decltype(fn)>(
         GetProcAddress(hmod, "FnCallsDelayloadFn"));

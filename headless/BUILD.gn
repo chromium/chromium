@@ -932,7 +932,10 @@ executable("headless_shell") {
       "//content:sandbox_helper_win",
       "//sandbox/win:common",
     ]
-    configs += [ "//build/config/win:delayloads" ]
+    configs += [
+      "//build/config/win:delayloads",
+      "//build/win:apisethelper",
+    ]
   }
 
   if (is_mac) {

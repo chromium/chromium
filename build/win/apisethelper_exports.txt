@@ -1,0 +1,18 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+#
+# Allowlist of Windows API-set imports extracted from the Windows SDK's
+# OneCore_apiset.Lib into apisethelper.lib.
+#
+# Format: <apiset_dll> <undecorated_export_name>
+#
+# Every API set listed here MUST be supported on the earliest Windows version
+# Chromium supports (Windows 10 1809 / 10.0.17763; see
+# //chrome/test/delayload/supported_apisets_10.0.17763.inc) and resolve without
+# pulling in unwanted legacy DLLs (such as winmm.dll or user32.dll).
+
+# Supported on Windows 10 17763 (resolves to kernel32.dll).
+api-ms-win-mm-time-l1-1-0.dll timeBeginPeriod
+api-ms-win-mm-time-l1-1-0.dll timeEndPeriod
+api-ms-win-mm-time-l1-1-0.dll timeGetTime

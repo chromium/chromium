@@ -4472,6 +4472,10 @@ if (is_win) {
     # add //chrome to deps above to make sure it's been built.
     data = [ "$root_out_dir/chrome.exe" ]
 
+    if (enable_separate_renderer_binary) {
+      data_deps = [ "//chrome:chrome_renderer" ]
+    }
+
     # Don't want the test-specific dependencies to affect load tests.
     # In particular, a few system DLLs cause user32 to be loaded, which is bad.
     # Add delayloads to ensure loader validations occur properly.

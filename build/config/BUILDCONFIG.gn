@@ -744,6 +744,22 @@ foreach(_target_type,
             filter_include(configs, [ "//build/config/sanitizers:alloc_token" ])
       }
 
+      if (current_os == "win" &&
+          filter_include(configs, [ "//build/win:apisethelper" ]) != []) {
+        # Prepend apisethelper.lib ahead of both the target's own `libs` and
+        # `//build/config:default_libs` so allowlisted API-set imports override
+        # legacy import libraries such as winmm.lib. Applied even when
+        # `no_default_deps = true` (e.g. PartitionAlloc's allocator_base) since
+        # `//build/win:apisethelper_lib` has no compiled dependencies.
+        _libs = []
+        if (defined(libs)) {
+          _libs = libs
+          libs = []
+        }
+        libs = [ "$root_gen_dir/build/win/apisethelper.lib" ] + _libs
+        deps += [ "//build/win:apisethelper_lib" ]
+      }
+
       if (!defined(public_deps)) {
         public_deps = []
       }
@@ -886,6 +902,9 @@ if (is_component_build) {
     # We don't want component dlls to statically load OS dlls that aren't
     # loaded normally.
     default_component_configs += [ "//build/config/win:delayloads" ]
+    if (current_os == "win") {
+      default_component_configs += [ "//build/win:apisethelper" ]
+    }
   }
 } else {
   default_component_configs = default_compiler_configs

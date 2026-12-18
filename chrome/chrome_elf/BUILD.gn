@@ -73,6 +73,7 @@ shared_library("chrome_elf") {
   configs += [
     "//build/config/win:delayloads",
     "//build/config/win:delayloads_not_for_child_dll",
+    "//build/win:apisethelper",
   ]
 
   if (current_cpu == "x86") {
