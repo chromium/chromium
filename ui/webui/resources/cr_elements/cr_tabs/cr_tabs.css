@@ -11,6 +11,9 @@
  * #css_wrapper_metadata_end */
 
 :host {
+  --cr-tabs-selected-color_: var(
+      --cr-tabs-selected-color,
+      var(--color-tab-nav-item-selected, var(--cr-fallback-color-primary)));
   cursor: pointer;
   display: flex;
   flex-direction: row;
@@ -18,20 +21,6 @@
   font-weight: 500;
   height: var(--cr-tabs-height, 48px);
   user-select: none;
-}
-
-:host-context([webui-refresh-2026]) {
-  &:host {
-    --cr-tabs-selected-color: var(--color-tab-nav-item-selected,
-        var(--google-blue-600));
-  }
-
-  @media (prefers-color-scheme: dark) {
-    &:host {
-      --cr-tabs-selected-color: var(--color-tab-nav-item-selected,
-          var(--google-blue-300));
-    }
-  }
 }
 
 .tab {
@@ -54,14 +43,8 @@
 }
 
 .selected {
-  color: var(--cr-tabs-selected-color, var(--google-blue-600));
+  color: var(--cr-tabs-selected-color_);
   opacity: 1;
-}
-
-@media (prefers-color-scheme: dark) {
-  .selected {
-    color: var(--cr-tabs-selected-color, var(--google-blue-300));
-  }
 }
 
 .tab-icon {
@@ -76,13 +59,7 @@
 }
 
 .selected .tab-icon {
-  background-color: var(--cr-tabs-selected-color, var(--google-blue-600));
-}
-
-@media (prefers-color-scheme: dark) {
-  .selected .tab-icon {
-    background-color: var(--cr-tabs-selected-color, var(--google-blue-300));
-  }
+  background-color: var(--cr-tabs-selected-color_);
 }
 
 .tab-indicator,
@@ -105,7 +82,7 @@
 }
 
 .selected .tab-indicator {
-  background: var(--cr-tabs-selected-color, var(--google-blue-600));
+  background: var(--cr-tabs-selected-color_);
   opacity: 1;
 }
 
@@ -128,10 +105,6 @@
 @media (prefers-color-scheme: dark) {
   .tab-indicator-background {
     background: var(--cr-tabs-unselected-color, var(--google-blue-300));
-  }
-
-  .selected .tab-indicator {
-    background: var(--cr-tabs-selected-color, var(--google-blue-300));
   }
 }
 

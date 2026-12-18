@@ -12,7 +12,8 @@
  * #css_wrapper_metadata_end */
 
 dialog {
-  background-color: var(--cr-dialog-background-color, white);
+  background-color: var(--cr-dialog-background-color,
+      var(--color-webui-dialog-background, var(--cr-fallback-color-surface)));
   border: 0;
   border-radius: var(--cr-dialog-border-radius, 8px);
   bottom: 50%;
@@ -31,8 +32,6 @@ dialog {
 
 @media (prefers-color-scheme: dark) {
   dialog {
-    background-color: var(--cr-dialog-background-color,
-        var(--google-grey-900));
     /* Note: the colors in linear-gradient() are intentionally the same to
      * add a 4% white layer on top of the fully opaque background-color. */
     background-image: linear-gradient(rgba(255, 255, 255, .04),
@@ -42,11 +41,6 @@ dialog {
   :host-context([webui-refresh-2027]) dialog {
     background-image: none;
   }
-}
-
-:host-context([webui-refresh-2026]) dialog {
-  background-color: var(--cr-dialog-background-color,
-      var(--color-webui-dialog-background));
 }
 
 :host-context([webui-refresh-2027]) dialog {
