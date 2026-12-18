@@ -17,7 +17,7 @@
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
 
 BASE_FEATURE(kAshMergeSessionThrottleSkipOffline,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 bool ShouldDelayUrl(const GURL& url) {
