@@ -59,6 +59,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.test.MockCertVerifierRuleAndroid;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.transit.WebappTransitTestRule;
 import org.chromium.chrome.test.transit.page.PageLoadStoppedCondition;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.page.WebappPageStation;
@@ -71,6 +72,7 @@ import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 import org.chromium.content_public.browser.test.util.DOMUtils;
+import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.net.test.EmbeddedTestServer;
@@ -92,7 +94,7 @@ public class WebappNavigationTest {
     private static final String SHORT_EDGES_CUTOUT_MODE_STANDALONE =
             ChromeFeatureList.WEB_APP_SHORT_EDGES_CUTOUT_MODE + ":enable_standalone/true";
 
-    public final WebappActivityTestRule mActivityTestRule = new WebappActivityTestRule();
+    public final WebappTransitTestRule mActivityTestRule = new WebappTransitTestRule();
 
     public MockCertVerifierRuleAndroid mCertVerifierRule =
             new MockCertVerifierRuleAndroid(0 /* net::OK */);
@@ -227,7 +229,8 @@ public class WebappNavigationTest {
         assertEquals(
                 BrowserControlsState.HIDDEN, WebappActivityTestRule.getToolbarShowState(activity));
 
-        mActivityTestRule.runJavaScriptCodeInCurrentTab(
+        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                page.webContentsElement.value(),
                 "var meta = document.createElement('meta');"
                         + "meta.setAttribute('name', 'viewport');"
                         + "meta.setAttribute('content', 'viewport-fit=cover');"
@@ -292,7 +295,8 @@ public class WebappNavigationTest {
         assertEquals(
                 BrowserControlsState.HIDDEN, WebappActivityTestRule.getToolbarShowState(activity));
 
-        mActivityTestRule.runJavaScriptCodeInCurrentTab(
+        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                page.webContentsElement.value(),
                 "var meta = document.createElement('meta');"
                         + "meta.setAttribute('name', 'viewport');"
                         + "meta.setAttribute('content', 'viewport-fit=cover');"
@@ -359,7 +363,8 @@ public class WebappNavigationTest {
                                 .getTestServer()
                                 .getURL("/chrome/test/data/android/form.html"));
 
-        mActivityTestRule.runJavaScriptCodeInCurrentTab(
+        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                page.webContentsElement.value(),
                 String.format(
                         "document.getElementById('form').setAttribute('action', '%s')",
                         offOriginUrl()));
@@ -435,13 +440,13 @@ public class WebappNavigationTest {
     public void testOpenInChromeFromContextMenuTabbedChrome() throws Exception {
         // Needed to get full context menu.
         FirstRunStatus.setFirstRunFlowComplete(true);
-        WebappActivity activity =
-                runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent()).getActivity();
+        WebappPageStation page = runWebappActivityAndWaitForIdle(mActivityTestRule.createIntent());
+        WebappActivity activity = page.getActivity();
         CriteriaHelper.pollUiThread(
                 () -> !activity.getCompositorViewHolderForTesting().controlsResizeView());
 
-        addAnchor("myTestAnchorId", offOriginUrl(), "_self");
-        WebContents webContents = mActivityTestRule.getWebContents();
+        WebContents webContents = page.webContentsElement.value();
+        addAnchor(webContents, "myTestAnchorId", offOriginUrl(), "_self");
         DOMUtils.waitForNonZeroNodeBounds(webContents, "myTestAnchorId");
         WebContentsUtils.waitForCopyableViewInWebContents(webContents);
 
@@ -453,7 +458,7 @@ public class WebappNavigationTest {
         ContextMenuUtils.selectContextMenuItem(
                 InstrumentationRegistry.getInstrumentation(),
                 null /* activity to check for focus after click */,
-                mActivityTestRule.getActivityTab(),
+                page.getTab(),
                 "myTestAnchorId",
                 R.id.contextmenu_open_in_chrome);
 
@@ -569,16 +574,16 @@ public class WebappNavigationTest {
         Intent launchIntent = mActivityTestRule.createIntent();
         mActivityTestRule.addTwaExtrasToIntent(launchIntent);
 
-        WebappActivity activity =
+        WebappPageStation page =
                 runWebappActivityAndWaitForIdleWithUrl(
-                                launchIntent,
-                                mActivityTestRule
-                                        .getTestServer()
-                                        .getURL(
-                                                "/content/test/data/android/permission_navigation.html"))
-                        .getActivity();
-        mActivityTestRule.runJavaScriptCodeWithUserGestureInCurrentTab(
-                "requestGeolocationPermission()");
+                        launchIntent,
+                        mActivityTestRule
+                                .getTestServer()
+                                .getURL("/content/test/data/android/permission_navigation.html"));
+        WebappActivity activity = page.getActivity();
+        WebContents webContents = page.webContentsElement.value();
+        JavaScriptUtils.executeJavaScriptWithUserGestureAndWaitForResult(
+                webContents, "requestGeolocationPermission()");
         CriteriaHelper.pollUiThread(
                 () -> PermissionDialogController.getInstance().isDialogShownForTest(),
                 "Permission prompt did not appear in allotted time");
@@ -588,7 +593,7 @@ public class WebappNavigationTest {
                         .getPresenterForTest(ModalDialogManager.ModalDialogType.APP),
                 activity.getModalDialogManager().getCurrentPresenterForTest());
         // Launch a new page, which should be in CCT
-        mActivityTestRule.runJavaScriptCodeInCurrentTab("navigate()");
+        JavaScriptUtils.executeJavaScriptAndWaitForResult(webContents, "navigate()");
         CriteriaHelper.pollUiThread(
                 () -> !PermissionDialogController.getInstance().isDialogShownForTest(),
                 "Permission prompt is not dismissed.");
@@ -614,8 +619,8 @@ public class WebappNavigationTest {
     }
 
     private WebappPageStation runWebappActivityAndWaitForIdleWithUrl(Intent intent, String url) {
-        mActivityTestRule.startWebappActivity(intent.putExtra(WebappConstants.EXTRA_URL, url));
-        return WebappPageStation.at(url).shownIn(mActivityTestRule.getActivityTab()).await();
+        return mActivityTestRule.startWebappActivity(
+                intent.putExtra(WebappConstants.EXTRA_URL, url));
     }
 
     private WebappPageStation loadLinkInPage(WebappPageStation page, String url) {
@@ -633,8 +638,10 @@ public class WebappNavigationTest {
         return mActivityTestRule.getTestServer().getURLWithHostName("foo.com", "/defaultresponse");
     }
 
-    private void addAnchor(String id, String url, String target) throws TimeoutException {
-        mActivityTestRule.runJavaScriptCodeInCurrentTab(
+    private void addAnchor(WebContents webContents, String id, String url, String target)
+            throws TimeoutException {
+        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                webContents,
                 String.format(
                         "var aTag = document.createElement('a');"
                                 + "aTag.id = '%s';"
@@ -649,8 +656,9 @@ public class WebappNavigationTest {
         return page.runTo(
                 () -> {
                     try {
-                        addAnchor("testId", url, target);
-                        DOMUtils.clickNodeWithJavaScript(page.webContentsElement.value(), "testId");
+                        WebContents webContents = page.webContentsElement.value();
+                        addAnchor(webContents, "testId", url, target);
+                        DOMUtils.clickNodeWithJavaScript(webContents, "testId");
                     } catch (TimeoutException e) {
                         throw new RuntimeException(e);
                     }

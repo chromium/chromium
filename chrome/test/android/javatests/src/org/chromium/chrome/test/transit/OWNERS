@@ -5,3 +5,4 @@ mfiaz@google.com
 per-file AddToGroupSubmenuFacility.java=file://chrome/browser/hub/OWNERS
 per-file CctTransitTestRule.java=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
 per-file TabGroupsSubmenuFacility.java=file://chrome/browser/hub/OWNERS
+per-file WebappTransitTestRule.java=file://chrome/android/webapk/OWNERS

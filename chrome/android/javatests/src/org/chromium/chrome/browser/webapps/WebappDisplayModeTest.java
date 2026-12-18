@@ -30,7 +30,7 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.omnibox.UrlBar;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.transit.page.WebappPageStation;
+import org.chromium.chrome.test.transit.WebappTransitTestRule;
 import org.chromium.chrome.test.util.browser.webapps.WebappTestPage;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
@@ -53,7 +53,7 @@ public class WebappDisplayModeTest {
     // click handler toggles fullscreen rather than setting it idempotently.
     private static final long FULLSCREEN_CLICK_RETRY_INTERVAL_MS = 1000L;
 
-    @Rule public final WebappActivityTestRule mActivityTestRule = new WebappActivityTestRule();
+    @Rule public final WebappTransitTestRule mActivityTestRule = new WebappTransitTestRule();
 
     @Test
     @SmallTest
@@ -162,16 +162,13 @@ public class WebappDisplayModeTest {
 
     private WebappActivity startActivity(@DisplayMode.EnumType int displayMode, String action) {
         String url = WebappTestPage.getTestUrlWithAction(mActivityTestRule.getTestServer(), action);
-        mActivityTestRule.startWebappActivity(
-                mActivityTestRule
-                        .createIntent()
-                        .putExtra(WebappConstants.EXTRA_URL, url)
-                        .putExtra(WebappConstants.EXTRA_DISPLAY_MODE, displayMode)
-                        .putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) Color.CYAN));
-
-        return WebappPageStation.at(url)
-                .shownIn(mActivityTestRule.getActivityTab())
-                .await()
+        return mActivityTestRule
+                .startWebappActivity(
+                        mActivityTestRule
+                                .createIntent()
+                                .putExtra(WebappConstants.EXTRA_URL, url)
+                                .putExtra(WebappConstants.EXTRA_DISPLAY_MODE, displayMode)
+                                .putExtra(WebappConstants.EXTRA_THEME_COLOR, (long) Color.CYAN))
                 .getActivity();
     }
 }

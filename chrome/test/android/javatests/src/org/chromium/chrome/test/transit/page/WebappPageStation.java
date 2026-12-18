@@ -6,6 +6,7 @@ package org.chromium.chrome.test.transit.page;
 
 import com.google.errorprone.annotations.CheckReturnValue;
 
+import org.chromium.base.test.transit.Conditions;
 import org.chromium.base.test.transit.Element;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.build.annotations.NullMarked;
@@ -45,6 +46,14 @@ public class WebappPageStation extends BasePageStation<WebappActivity>
         webContentsElement =
                 declareEnterConditionAsElement(new WebContentsPresentCondition(loadedTabElement));
         declareEnterCondition(new FrameInfoUpdatedCondition(webContentsElement));
+        declareEnterCondition(
+                Conditions.booleanCondition(
+                        "Webapp splash screen is hidden",
+                        mActivityElement,
+                        activity ->
+                                activity.getSplashControllerSupplier()
+                                        .get()
+                                        .wasSplashScreenHiddenForTests()));
     }
 
     @Override
