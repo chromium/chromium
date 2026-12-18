@@ -2271,7 +2271,7 @@ deps = {
 
   # For Linux and Chromium OS.
   'src/third_party/cros_system_api': {
-      'url': Var('chromium_git') + '/chromiumos/platform2/system_api.git' + '@' + '942f60b2be4528eef3dc826bc4621d47d39e867b',
+      'url': Var('chromium_git') + '/chromiumos/platform2/system_api.git' + '@' + '4cb89384c2429dde75fa22980e8078a2853a0f5a',
       'condition': 'checkout_linux or checkout_chromeos',
   },
 
