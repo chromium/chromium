@@ -12,9 +12,7 @@
 #include "ui/aura/client/aura_constants.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
-#include "ui/compositor/layer_solid_color.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/image/image_skia_operations.h"
@@ -63,6 +61,8 @@ WindowMiniViewHeaderView::WindowMiniViewHeaderView(
   // This is to apply the rounded corners to child layers.
   SetPaintToLayer(ui::LAYER_SOLID_COLOR);
   layer()->SetIsFastRoundedCorner(true);
+  SetBackground(
+      views::CreateLayerBasedSolidBackground(cros_tokens::kCrosSysHeader));
 
   // Box layout should accomplish the following:
   // +------+-------+-------------------------------------------------+--------+
@@ -96,10 +96,12 @@ WindowMiniViewHeaderView::WindowMiniViewHeaderView(
 
   RefreshHeaderViewRoundedCorners();
 
-  separator_ = AddChildView(std::make_unique<views::View>());
-  separator_->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
-  separator_->layer()->SetName("WindowMiniViewHeaderView:Separator");
-  separator_->SetPreferredSize(gfx::Size(1, views::Separator::kThickness));
+  views::View* separator = AddChildView(std::make_unique<views::View>());
+  separator->SetPaintToLayer(ui::LAYER_SOLID_COLOR);
+  separator->layer()->SetName("WindowMiniViewHeaderView:Separator");
+  separator->SetBackground(
+      views::CreateLayerBasedSolidBackground(kColorAshWindowHeaderStrokeColor));
+  separator->SetPreferredSize(gfx::Size(1, views::Separator::kThickness));
 
   SetFlexForView(icon_label_view_, 1);
 }
@@ -154,15 +156,6 @@ void WindowMiniViewHeaderView::SetHeaderViewRoundedCornerRadius(
 void WindowMiniViewHeaderView::ResetRoundedCorners() {
   custom_header_view_rounded_corners_.reset();
   RefreshHeaderViewRoundedCorners();
-}
-
-void WindowMiniViewHeaderView::OnThemeChanged() {
-  View::OnThemeChanged();
-  CHECK(GetColorProvider());
-  layer()->AsSolidColor()->SetColor(SkColor4f::FromColor(
-      GetColorProvider()->GetColor(cros_tokens::kCrosSysHeader)));
-  separator_->layer()->AsSolidColor()->SetColor(SkColor4f::FromColor(
-      GetColorProvider()->GetColor(kColorAshWindowHeaderStrokeColor)));
 }
 
 BEGIN_METADATA(WindowMiniViewHeaderView)
