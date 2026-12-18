@@ -196,7 +196,6 @@ source_set("asan_raw_ptr_service") {
       "memory/raw_ptr_asan_allocator.cc",
       "memory/raw_ptr_asan_allocator.h",
       "memory/raw_ptr_asan_bound_arg_tracker.cc",
-      "memory/raw_ptr_asan_bound_arg_tracker.h",
       "memory/raw_ptr_asan_event.cc",
       "memory/raw_ptr_asan_event.h",
       "memory/raw_ptr_asan_hooks.cc",
@@ -204,7 +203,10 @@ source_set("asan_raw_ptr_service") {
       "memory/raw_ptr_asan_service.cc",
       "memory/raw_ptr_asan_service.h",
     ]
-    deps = [ ":base_static" ]
+    deps = [
+      ":base_headers",
+      ":base_static",
+    ]
 
     if (use_asan_backup_ref_ptr_v2) {
       deps += [ "//build/config/sanitizers:sanitizer_shared_hooks" ]
@@ -1855,16 +1857,11 @@ _base = {
     # use `deps` to make only `base` depend on it. This causes a few
     # unittests have `//nogncheck`.
     deps += [ ":asan_raw_ptr_service" ]
-    allow_circular_includes_from = [ ":asan_raw_ptr_service" ]
 
-    # Moves the `-fsanitize-recover=address` configuration to `//base` using
-    # `all_dependent_configs`. This ensures the flag is only active when
-    # `use_asan_backup_ref_ptr_v2=true`, preventing PartitionAlloc GN variables
-    # from polluting the global `//build` directory and breaking standalone
-    # projects like V8.
-    if (use_asan_backup_ref_ptr_v2) {
-      all_dependent_configs += [ ":asan_raw_ptr_service_v2_config" ]
-    }
+    # `base/functional/bind_internal.h` (in `:base_headers`) includes this
+    # header, while its `.cc` file is built in `:asan_raw_ptr_service`
+    # (which depends on `:base_headers`).
+    sources += [ "memory/raw_ptr_asan_bound_arg_tracker.h" ]
   }
 
   # Windows.
@@ -2675,14 +2672,12 @@ _header_patterns = [
 ]
 
 component("base") {
-  # Headers (and the variables that the headers need, e.g. `public_deps`,
-  # `public_configs`, or `allow_circular_includes_from`) come from
-  # `:base_headers` (see below).
+  # Headers (and the variables that the headers need, e.g. `public_deps`
+  # and `public_configs`) come from `:base_headers` (see below).
   forward_variables_from(_base,
                          "*",
                          [
                            "all_dependent_configs",
-                           "allow_circular_includes_from",
                            "configs",
                            "public_configs",
                            "public_deps",
@@ -2714,6 +2709,15 @@ component("base") {
       "//tools/win/DebugVisualizers:chrome",
     ]
   }
+  if (use_asan_backup_ref_ptr_v2) {
+    # Applies `-fsanitize-recover=address` to `:base` and its dependents (via
+    # `all_dependent_configs`) only when `use_asan_backup_ref_ptr_v2` is
+    # enabled, preventing PartitionAlloc GN variables from polluting `//build`
+    # and breaking standalone projects like V8. Kept on `:base` (not `_base`
+    # or `:base_headers`) so `:asan_raw_ptr_service` does not inherit
+    # `-fsanitize-recover=address` after stripping sanitizer flags.
+    all_dependent_configs += [ ":asan_raw_ptr_service_v2_config" ]
+  }
 
   configs += _base.configs
   configs += [ ":base_implementation" ]
@@ -2736,21 +2740,15 @@ source_set("base_headers") {
   forward_variables_from(_base,
                          [
                            "all_dependent_configs",
-                           "allow_circular_includes_from",
                            "public_configs",
                            "public_deps",
                          ])
-  if (use_asan_backup_ref_ptr) {
-    # `base/functional/bind_internal.h` includes
-    # `base/memory/raw_ptr_asan_bound_arg_tracker.h` (see
-    # `allow_circular_includes_from` in `_base`).
-    deps = [ ":asan_raw_ptr_service" ]
-  }
 
   # Targets that depend only on this target would compile, but they would
   # fail to link (because of the missing definitions).  Therefore other
   # targets should depend on `:base` instead.
   visibility = [
+    ":asan_raw_ptr_service",
     ":base",
     "//base/logging/rust_logger:*",
   ]
