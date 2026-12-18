@@ -2687,9 +2687,10 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(/ios/chrome/browser/voice/model/voice_search_metrics_constants.h:IOSVoiceSearchEntryPoint) -->
 
-<!-- Defined in downstream //ios_internal; LINT.ThenChange is omitted because
-     the backing enums live in an internal repository. Entries are append-only
-     and must never be renumbered or reused. -->
+<!-- IOSVoiceSearchErrorCode, IOSVoiceSearchSessionOutcome and
+     IOSVoiceSearchSubmitMode are defined in downstream //ios_internal;
+     LINT.ThenChange is omitted because the backing enums live in an internal
+     repository. Entries are append-only and must never be renumbered or reused. -->
 
 <enum name="IOSVoiceSearchErrorCode">
   <summary>
@@ -2703,10 +2704,15 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Server"/>
 </enum>
 
+<!-- LINT.IfChange(IOSVoiceSearchManualHandoffOutcome) -->
+
 <enum name="IOSVoiceSearchManualHandoffOutcome">
   <summary>
-    Post-handoff outcome in Composebox after a Stop-to-Edit exit from the Voice
-    Plate.
+    Outcome in Composebox after a Voice Plate Stop-to-Edit or manual
+    idle-timeout handoff. When several actions apply, direct URL navigation
+    takes precedence, then added context (an attachment or a tool chip such as
+    AI Mode added after the handoff), then unmodified versus edited text, split
+    by SRP versus AIM.
   </summary>
   <int value="0" label="Submitted unmodified to SRP"/>
   <int value="1" label="Submitted unmodified to AIM"/>
@@ -2716,6 +2722,8 @@ chromium-metrics-reviews@google.com.
   <int value="5" label="Navigated to URL"/>
   <int value="6" label="Abandoned"/>
 </enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/voice/model/voice_search_metrics_constants.h:IOSVoiceSearchManualHandoffOutcome) -->
 
 <enum name="IOSVoiceSearchSessionOutcome">
   <summary>

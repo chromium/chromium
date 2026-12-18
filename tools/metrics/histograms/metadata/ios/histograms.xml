@@ -10033,10 +10033,17 @@ chromium-metrics-reviews@google.com.
   <owner>lucasaguiar@google.com</owner>
   <owner>chrome-mobile-search@google.com</owner>
   <summary>
-    Records the post-handoff outcome in Composebox after a Stop-to-Edit or
-    manual idle-timeout exit from the Voice Plate. Recorded once per handoff on
-    query submission, direct URL navigation, Composebox dismissal, clearing the
-    query, or restarting voice search.
+    Records the outcome in Composebox after a Voice Plate Stop-to-Edit or manual
+    idle-timeout handoff, once the transcript has been inserted into the
+    Composebox omnibox. Recorded at most once per handoff, when the user submits
+    a query or navigates to a URL, or as Abandoned when Composebox is dismissed
+    or voice search is restarted from Composebox without submitting. Clearing
+    the text is not terminal, since the user can still type and submit a new
+    query. When several actions apply, direct URL navigation takes precedence,
+    then added context (an attachment or a tool chip such as AI Mode added after
+    the handoff, regardless of text edits or destination), then unmodified
+    versus edited text (ignoring whitespace and casing differences), split by
+    Search Results Page (SRP) versus AI Mode (AIM).
   </summary>
 </histogram>
 

@@ -5,7 +5,9 @@
 #ifndef IOS_CHROME_BROWSER_COMPOSEBOX_SHARED_METRICS_VOICE_SEARCH_MANUAL_HANDOFF_TRACKER_H_
 #define IOS_CHROME_BROWSER_COMPOSEBOX_SHARED_METRICS_VOICE_SEARCH_MANUAL_HANDOFF_TRACKER_H_
 
+#include <optional>
 #include <set>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -13,6 +15,8 @@
 #include "base/sequence_checker.h"
 #include "base/unguessable_token.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
+
+enum class VoiceSearchManualHandoffOutcome;
 
 // Tracks a Voice Plate Stop-to-Edit or manual idle-timeout handoff into
 // Composebox and records `IOS.VoiceSearch.ManualHandoffOutcome` at most once
@@ -74,6 +78,30 @@ class VoiceSearchManualHandoffTracker {
   void RecordAbandoned();
 
  private:
+  // State captured when the handoff started.
+  struct HandoffState {
+    HandoffState();
+    ~HandoffState();
+
+    // The inserted transcript with whitespace collapsed, trimmed, and
+    // lowercased.
+    std::u16string normalized_transcript;
+    // Identifiers of all the attachments present at the handoff, including
+    // auto-added ones, so that none of them counts as added context later.
+    std::set<base::UnguessableToken> attachment_ids;
+    // The tool mode active at the handoff.
+    omnibox::ToolMode tool_mode = omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
+  };
+
+  // Returns the outcome of `submission` after the handoff described by
+  // `state`.
+  static VoiceSearchManualHandoffOutcome ClassifySubmission(
+      const HandoffState& state,
+      const Submission& submission);
+
+  // Set while a handoff is active, reset once its outcome is recorded.
+  std::optional<HandoffState> handoff_;
+
   SEQUENCE_CHECKER(sequence_checker_);
 };
 
