@@ -23,6 +23,7 @@ source_set("browser_tests") {
   testonly = true
 
   sources = [
+    "actor_internals/tasks_viewer/tasks_viewer_browsertest.cc",
     "bluetooth_internals/bluetooth_internals_browsertest.cc",
     "browser_actuator_internals/browser_actuator_internals_browsertest.cc",
     "chrome_urls/chrome_urls_browsertest.cc",
@@ -48,10 +49,13 @@ source_set("browser_tests") {
     "//chrome/browser/devtools",
     "//chrome/browser/glic/public:features",
     "//chrome/browser/ui:ui_features",
+    "//chrome/common",
+    "//chrome/common:chrome_features",
     "//chrome/test/base:chrome_test_utils",
     "//chrome/test/base:test_switches",
     "//chrome/test/base:testing_browser_process",
     "//chrome/test/base:web_ui_mocha_browser_test",
+    "//components/actor/core:features",
     "//components/browser_actuator/public",
     "//components/commerce/core:commerce_constants",
     "//components/contextual_tasks/public",
@@ -764,6 +768,7 @@ generate_grd("build_grd") {
     ":build_chai_grdp",
     ":build_mocha_grdp",
     ":build_ts",
+    "actor_internals/tasks_viewer:build_grdp",
     "bluetooth_internals:build_grdp",
     "browser_actuator_internals:build_grdp",
     "chrome_urls:build_grdp",
@@ -780,6 +785,7 @@ generate_grd("build_grd") {
   ]
 
   grdp_files = [
+    "$target_gen_dir/actor_internals/tasks_viewer/resources.grdp",
     "$target_gen_dir/bluetooth_internals/resources.grdp",
     "$target_gen_dir/browser_actuator_internals/resources.grdp",
     "$target_gen_dir/chai_resources.grdp",

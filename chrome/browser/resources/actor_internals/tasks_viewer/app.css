@@ -7,6 +7,115 @@
  * #css_wrapper_metadata_end */
 
 :host {
+  color-scheme: light dark;
   display: block;
+  margin: 0 auto;
+  max-width: 960px;
   padding: 16px;
+}
+
+h1 {
+  font-size: 1.25rem;
+  margin-block: 0 16px;
+}
+
+.status-state,
+.task-card {
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.status-state {
+  padding: 16px;
+}
+
+#taskList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.task-card {
+  padding: 12px 16px;
+}
+
+.task-header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  margin-block-end: 8px;
+}
+
+.task-title {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badge {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 2px 8px;
+}
+
+.task-meta {
+  display: grid;
+  font-size: 0.8125rem;
+  gap: 4px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+
+.meta-row {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+.meta-label {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.meta-row > :not(.meta-label) {
+  min-width: 0;
+}
+
+.user-request {
+  border-inline-start: 3px solid
+      color-mix(in srgb, currentColor 35%, transparent);
+  font-size: 0.8125rem;
+  margin-block-start: 10px;
+  padding-inline-start: 10px;
+}
+
+.worklog-section {
+  font-size: 0.8125rem;
+  margin-block-start: 10px;
+}
+
+.worklog-list {
+  margin-block: 4px 0;
+  padding-inline-start: 20px;
+}
+
+.worklog-entry {
+  margin-block: 2px;
+}
+
+.worklog-time {
+  font-family: monospace;
+  font-size: 0.75rem;
+  margin-inline-end: 6px;
+  opacity: 0.8;
 }
