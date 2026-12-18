@@ -57,12 +57,11 @@ class PartnerBookmarksShim : public base::SupportsUserData::Data {
   // Registers preferences.
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
-  // Disables the editing and stops any edits from being applied.
-  // The user will start to see the original (unedited) partner bookmarks.
-  // Edits are stored in the user profile, so once the editing is enabled
-  // ("not disabled") the user would see the edited partner bookmarks.
-  // This method should be called as early as possible: it does NOT send any
-  // notifications to already existing shims.
+  // Disables editing for the lifetime of the process and stops any edits from
+  // being applied, so the user sees the original (unedited) partner bookmarks.
+  // Stored edits remain in the user profile and apply again in a later run
+  // where editing is not disabled. This method should be called as early as
+  // possible: it does NOT send any notifications to already existing shims.
   static void DisablePartnerBookmarksEditing();
 
   // Returns true if everything got loaded.
@@ -143,11 +142,9 @@ class PartnerBookmarksShim : public base::SupportsUserData::Data {
   static void ClearInBrowserContextForTesting(
       content::BrowserContext* browser_context);
 
-  // For testing: clears partner bookmark model data.
-  static void ClearPartnerModelForTesting();
-
-  // For testing: re-enables partner bookmarks editing.
-  static void EnablePartnerBookmarksEditing();
+  // For testing: clears partner bookmark model data and resets partner
+  // bookmarks editing state.
+  static void ResetForTesting();
 
  private:
   explicit PartnerBookmarksShim(PrefService* prefs);

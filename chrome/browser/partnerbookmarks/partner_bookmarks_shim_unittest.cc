@@ -50,7 +50,7 @@ class PartnerBookmarksShimTest : public testing::Test {
  protected:
   // testing::Test
   void SetUp() override {
-    PartnerBookmarksShim::EnablePartnerBookmarksEditing();
+    PartnerBookmarksShim::ResetForTesting();
     TestingProfile::Builder profile_builder;
     profile_builder.AddTestingFactory(
         BookmarkModelFactory::GetInstance(),
@@ -60,9 +60,8 @@ class PartnerBookmarksShimTest : public testing::Test {
 
   void TearDown() override {
     PartnerBookmarksShim::ClearInBrowserContextForTesting(profile_.get());
-    PartnerBookmarksShim::ClearPartnerModelForTesting();
-    PartnerBookmarksShim::EnablePartnerBookmarksEditing();
-    profile_.reset(NULL);
+    PartnerBookmarksShim::ResetForTesting();
+    profile_.reset();
   }
 
   std::unique_ptr<TestingProfile> profile_;
@@ -398,6 +397,28 @@ TEST_F(PartnerBookmarksShimTest, DisableEditing) {
   PartnerBookmarksShim::DisablePartnerBookmarksEditing();
   EXPECT_EQ(u"a", shim->GetTitle(partner_bookmark1));
   EXPECT_TRUE(shim->IsReachable(partner_bookmark2));
+}
+
+TEST_F(PartnerBookmarksShimTest, ResetForTestingResetsDisableEditing) {
+  PartnerBookmarksShim::DisablePartnerBookmarksEditing();
+  PartnerBookmarksShim::ResetForTesting();
+
+  std::unique_ptr<BookmarkNode> root_partner_node =
+      PartnerBookmarksReader::CreatePartnerBookmarksRootForTesting();
+  root_partner_node->SetTitle(u"Partner bookmarks");
+  BookmarkNode* partner_bookmark =
+      root_partner_node->Add(std::make_unique<BookmarkNode>(
+          1, base::Uuid::GenerateRandomV4(), GURL("http://a.com")));
+  partner_bookmark->SetTitle(u"a.com");
+
+  PartnerBookmarksShim* shim = partner_bookmarks_shim();
+  ASSERT_FALSE(shim->IsLoaded());
+  shim->SetPartnerBookmarksRoot(std::move(root_partner_node));
+  ASSERT_TRUE(shim->IsLoaded());
+
+  ASSERT_TRUE(shim->IsEditable(partner_bookmark));
+  shim->RenameBookmark(partner_bookmark, u"a2.com");
+  EXPECT_EQ(u"a2.com", shim->GetTitle(partner_bookmark));
 }
 
 TEST_F(PartnerBookmarksShimTest, GetPartnerBookmarksMatchingProperties) {

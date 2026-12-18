@@ -235,13 +235,9 @@ void PartnerBookmarksShim::ClearInBrowserContextForTesting(
 }
 
 // static
-void PartnerBookmarksShim::ClearPartnerModelForTesting() {
+void PartnerBookmarksShim::ResetForTesting() {
   g_partner_model_keeper.Get().loaded = false;
-  g_partner_model_keeper.Get().partner_bookmarks_root.reset(0);
-}
-
-// static
-void PartnerBookmarksShim::EnablePartnerBookmarksEditing() {
+  g_partner_model_keeper.Get().partner_bookmarks_root.reset();
   g_disable_partner_bookmarks_editing = false;
 }
 

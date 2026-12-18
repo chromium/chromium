@@ -97,7 +97,7 @@ class BookmarkBridgeTest : public testing::Test {
     bookmark_bridge_.reset();
     bookmark_model_.reset();
     profile_manager_.reset();
-    PartnerBookmarksShim::ClearPartnerModelForTesting();
+    PartnerBookmarksShim::ResetForTesting();
   }
 
   BookmarkModel* bookmark_model() { return bookmark_model_.get(); }
