@@ -728,8 +728,8 @@ TEST_F(TabGridCoordinatorTest, CloseHistoryDoesNotRestoreSearchWhenDismissed) {
 
   EXPECT_EQ(coordinator_.historyCoordinator, nil);
   EXPECT_FALSE(coordinator_.tabGridActive);
-  [mock_history verify];
-  [coordinator_mock verify];
+  EXPECT_OCMOCK_VERIFY(mock_history);
+  EXPECT_OCMOCK_VERIFY(coordinator_mock);
   [coordinator_mock stopMocking];
   [mock_history stopMocking];
 }
@@ -752,9 +752,9 @@ TEST_F(TabGridCoordinatorTest, CloseHistoryRestoresSearchWhenTabGridVisible) {
 
   EXPECT_EQ(coordinator_.historyCoordinator, nil);
   EXPECT_TRUE(coordinator_.tabGridActive);
-  [mock_history verify];
-  [coordinator_mock verify];
-  [top_toolbar_mock verify];
+  EXPECT_OCMOCK_VERIFY(mock_history);
+  EXPECT_OCMOCK_VERIFY(coordinator_mock);
+  EXPECT_OCMOCK_VERIFY(top_toolbar_mock);
   [top_toolbar_mock stopMocking];
   [coordinator_mock stopMocking];
   [mock_history stopMocking];

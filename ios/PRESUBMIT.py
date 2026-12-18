@@ -41,6 +41,15 @@ _NON_FRAMEWORK_HEADER_DIRS = frozenset(
     }
 )
 UNITTEST_FILE_PATTERN = r'_unittests?\.(mm|cc)$'
+OCMOCK_VERIFY_TEST_FILE_PATTERN = r'_(?:unittests?|inttests?)\.mm$'
+# Matches standalone `[mock verify];` calls (including multiline calls ending
+# with `verify];`, inline bodies like `void TearDown() { [mock verify]; }`, and
+# calls followed by trailing `/* ... */` comments) while excluding
+# verify-after-running chains like `[[mock verify] someMethod:]`,
+# `[mock verifyWithDelay:...]`, and selector arguments like
+# `[obj setSomething:verify];`.
+BARE_OCMOCK_VERIFY_PATTERN = r'(?:^|\s)verify\s*\]\s*;(?:\s|\}|$)'
+OCM_VERIFY_ALL_PATTERN = r'\bOCMVerifyAll\s*\('
 CHROME_COORDINATOR_SUBCLASSING_IMPORT_PATTERN = (
     r'^\s*#\s*(import|include)\s+"ios/chrome/browser/shared/coordinator/'
     r'chrome_coordinator/chrome_coordinator\+subclassing\.h"'
@@ -283,6 +292,46 @@ def _CheckCanImproveTestUsingExpectNSEQ(input_api, output_api):
     )
 
     return [output_api.PresubmitPromptWarning(warning_message)]
+
+
+def _CheckExpectOCMockVerify(input_api, output_api):
+    """Checks that unit/integration tests use EXPECT_OCMOCK_VERIFY."""
+    test_file_regex = input_api.re.compile(OCMOCK_VERIFY_TEST_FILE_PATTERN)
+    bare_verify_regex = input_api.re.compile(BARE_OCMOCK_VERIFY_PATTERN)
+    verify_all_regex = input_api.re.compile(OCM_VERIFY_ALL_PATTERN)
+
+    errors = []
+    for f in input_api.AffectedFiles(include_deletes=False):
+        local_path = f.LocalPath().replace('\\', '/')
+        if not local_path.startswith('ios/') or local_path.startswith(
+            'ios/third_party/'
+        ):
+            continue
+        if not test_file_regex.search(local_path):
+            continue
+        for line_num, line in f.ChangedContents():
+            code_line = line.split('//', 1)[0].rstrip()
+            if code_line.lstrip().startswith(('/*', '*')):
+                continue
+            if bare_verify_regex.search(code_line) or verify_all_regex.search(
+                code_line
+            ):
+                errors.append('%s:%s' % (f.LocalPath(), line_num))
+
+    if not errors:
+        return []
+
+    error_message = (
+        'Use `EXPECT_OCMOCK_VERIFY(mock)` (for test outcomes) or '
+        '`ASSERT_OCMOCK_VERIFY(mock)` (when the test must stop on '
+        'precondition/invariant failure, e.g. before invoking a captured '
+        'callback) from `third_party/ocmock/gtest_support.h` instead of '
+        '`[mock verify]` or `OCMVerifyAll(mock)` in GTest unit and '
+        'integration tests. Bare `[mock verify]` and `OCMVerifyAll` throw an '
+        'uncaught `NSException` in GTest, aborting the test process and '
+        'skipping `TearDown()`.'
+    )
+    return [output_api.PresubmitError(error_message, items=errors)]
 
 
 def _IsInIosPackage(input_api, path):
@@ -1267,6 +1316,7 @@ def CheckChange(input_api, output_api):
     results.extend(_CheckHasNoBoxedBOOL(input_api, output_api))
     results.extend(_CheckNoTearDownEGTest(input_api, output_api))
     results.extend(_CheckCanImproveTestUsingExpectNSEQ(input_api, output_api))
+    results.extend(_CheckExpectOCMockVerify(input_api, output_api))
     results.extend(_CheckOrderedStringFile(input_api, output_api))
     results.extend(_CheckOrderedFlagsFile(input_api, output_api))
     results.extend(_CheckNotUsingNSUserDefaults(input_api, output_api))

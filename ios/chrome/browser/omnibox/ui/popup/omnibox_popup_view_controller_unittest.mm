@@ -416,7 +416,7 @@ TEST_F(OmniboxPopupViewControllerTest,
 
   ExpectPreviewSuggestion(carousel_group.suggestions[0], YES);
   [popup_view_controller updateMatches:groups preselectedMatchGroupIndex:0];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Carousel section rows should not trigger prerendering (`mutator_` is a
   // strict mock and would fail on an unexpected call).
@@ -433,7 +433,7 @@ TEST_F(OmniboxPopupViewControllerTest,
                touchDownGestureRecognizer:touch_down_recognizer
       detectedPrerenderGestureAtIndexPath:[NSIndexPath indexPathForRow:2
                                                              inSection:1]];
-  [mutator_ verify];
+  EXPECT_OCMOCK_VERIFY(mutator_);
 
   // Disconnect detaches the recognizer.
   [popup_view_controller disconnect];

@@ -1405,5 +1405,105 @@ class CheckGrandCentralDispatchUsageTest(unittest.TestCase):
         self.assertEqual(results, [])
 
 
+class CheckExpectOCMockVerifyTest(unittest.TestCase):
+    """Test the _CheckExpectOCMockVerify presubmit check."""
+
+    def testFlagsBareVerifyAndOCMVerifyAll(self):
+        bad_lines = [
+            '[mock verify];',
+            '[mock verify ];',
+            '  [mock_delegate_ verify];',
+            '[(OCMockObject*)mock verify];',
+            '[mock_scene_commands_handler() verify];',
+            '[[self getMock] verify];',
+            '[mock verify];  // trailing comment',
+            '[mock verify]; /* trailing comment */',
+            'void TearDown() final { [mock_ verify]; }',
+            '  verify];',
+            'OCMVerifyAll(mock);',
+            'OCMVerifyAll(mock_handler_);  // trailing comment',
+        ]
+        good_lines = [
+            'EXPECT_OCMOCK_VERIFY(mock);',
+            'ASSERT_OCMOCK_VERIFY(mock);',
+            '[[task_mock_ verify] setTaskCompletedWithSuccess:completed];',
+            '[[[task_scheduler_mock_ verify] '
+            'withQuantifier:[OCMQuantifier never]]',
+            '[mock verifyWithDelay:1.0];',
+            'OCMVerifyAllWithDelay(mock, 1.0);',
+            '[obj setSomething:verify];',
+            '// [mock verify];',
+            '// OCMVerifyAll(mock);',
+            '/* [mock verify]; */',
+            ' * [mock verify];',
+            'NSString* s = @"[mock verify];";',
+            'foo();  // Replaces [mock verify]; and OCMVerifyAll(mock);',
+        ]
+        mock_input = PRESUBMIT_test_mocks.MockInputApi()
+        mock_input.files = [
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_unittest.mm',
+                bad_lines + good_lines,
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_unittests.mm',
+                ['[mock verify];'],
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_inttest.mm',
+                ['[mock verify];'],
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_inttests.mm',
+                ['OCMVerifyAll(mock);'],
+            ),
+        ]
+        mock_output = PRESUBMIT_test_mocks.MockOutputApi()
+        results = PRESUBMIT._CheckExpectOCMockVerify(mock_input, mock_output)
+        self.assertEqual(len(results), 1)
+        self.assertEqual('error', results[0].type)
+        self.assertIn('EXPECT_OCMOCK_VERIFY', results[0].message)
+        self.assertIn('ASSERT_OCMOCK_VERIFY', results[0].message)
+        self.assertIn('third_party/ocmock/gtest_support.h', results[0].message)
+        expected_items = [
+            f'ios/chrome/browser/foo/bar_unittest.mm:{i}'
+            for i in range(1, len(bad_lines) + 1)
+        ] + [
+            'ios/chrome/browser/foo/bar_unittests.mm:1',
+            'ios/chrome/browser/foo/bar_inttest.mm:1',
+            'ios/chrome/browser/foo/bar_inttests.mm:1',
+        ]
+        self.assertEqual(results[0].items, expected_items)
+
+    def testIgnoresExemptAndNonUnitTestFiles(self):
+        bad_lines = [
+            '[mock verify];',
+            'OCMVerifyAll(mock);',
+        ]
+        mock_input = PRESUBMIT_test_mocks.MockInputApi()
+        mock_input.files = [
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar_egtest.mm', bad_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/testing/ocmock_complex_type_helper.mm', bad_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/third_party/foo/bar_unittest.mm', bad_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile(
+                'ios/chrome/browser/foo/bar.mm', bad_lines
+            ),
+            PRESUBMIT_test_mocks.MockFile('ios/best_practices.md', bad_lines),
+            PRESUBMIT_test_mocks.MockFile('ios/PRESUBMIT_test.py', bad_lines),
+            PRESUBMIT_test_mocks.MockFile(
+                'chrome/browser/foo/bar_unittest.mm', bad_lines
+            ),
+        ]
+        mock_output = PRESUBMIT_test_mocks.MockOutputApi()
+        results = PRESUBMIT._CheckExpectOCMockVerify(mock_input, mock_output)
+        self.assertEqual(results, [])
+
+
 if __name__ == '__main__':
     unittest.main()
