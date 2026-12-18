@@ -132,16 +132,6 @@ std::wstring GetClassName(HWND window) {
 #pragma warning(push)
 #pragma warning(disable:4312 4244)
 
-WNDPROC SetWindowProc(HWND hwnd, WNDPROC proc) {
-  // The reason we don't return the SetwindowLongPtr() value is that it returns
-  // the orignal window procedure and not the current one. I don't know if it is
-  // a bug or an intended feature.
-  WNDPROC oldwindow_proc =
-      reinterpret_cast<WNDPROC>(GetWindowLongPtr(hwnd, GWLP_WNDPROC));
-  SetWindowLongPtr(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(proc));
-  return oldwindow_proc;
-}
-
 void* SetWindowUserData(HWND hwnd, void* user_data) {
   return
       reinterpret_cast<void*>(SetWindowLongPtr(hwnd, GWLP_USERDATA,

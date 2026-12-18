@@ -23,9 +23,6 @@ class Rect;
 // std::wstring. An empty result indicates a failure to get the class name.
 COMPONENT_EXPORT(GFX) std::wstring GetClassName(HWND hwnd);
 
-// Useful for subclassing a HWND.  Returns the previous window procedure.
-COMPONENT_EXPORT(GFX) WNDPROC SetWindowProc(HWND hwnd, WNDPROC wndproc);
-
 // Pointer-friendly wrappers around Get/SetWindowLong(..., GWLP_USERDATA, ...)
 // Returns the previously set value.
 COMPONENT_EXPORT(GFX) void* SetWindowUserData(HWND hwnd, void* user_data);

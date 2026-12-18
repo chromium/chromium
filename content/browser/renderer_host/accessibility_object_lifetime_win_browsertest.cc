@@ -2,6 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <windows.h>
+
+#include <commctrl.h>
+
+#include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "content/browser/renderer_host/legacy_render_widget_host_win.h"
 #include "content/browser/renderer_host/render_widget_host_view_aura.h"
@@ -13,7 +18,6 @@
 #include "content/shell/browser/shell.h"
 #include "ui/accessibility/platform/ax_platform_node_win.h"
 #include "ui/accessibility/platform/ax_system_caret_win.h"
-#include "ui/base/win/hwnd_subclass.h"
 
 namespace content {
 
@@ -113,38 +117,65 @@ IN_PROC_BROWSER_TEST_F(AccessibilityObjectLifetimeWinBrowserTest,
 // examine state after the call to LegacyRenderWidgetHostHWND::Destroy() but
 // before the window is torn down completely. Operating system hooks can run in
 // this narrow window; see crbug.com/945584 for one example.
-class AccessibilityTeardownTestMessageFilter : public ui::HWNDMessageFilter {
+class AccessibilityTeardownTestMessageFilter {
  public:
-  AccessibilityTeardownTestMessageFilter(
+  explicit AccessibilityTeardownTestMessageFilter(
       LegacyRenderWidgetHostHWND* legacy_render_widget_host_HWND)
-      : legacy_render_widget_host_HWND_(legacy_render_widget_host_HWND) {
-    HWND hwnd = legacy_render_widget_host_HWND->hwnd();
-    CHECK(hwnd);
-    ui::HWNDSubclass::AddFilterToTarget(hwnd, this);
+      : legacy_render_widget_host_HWND_(legacy_render_widget_host_HWND),
+        hwnd_(legacy_render_widget_host_HWND->hwnd()) {
+    CHECK(hwnd_);
+    CHECK(::SetWindowSubclass(hwnd_, &SubclassProc,
+                              reinterpret_cast<UINT_PTR>(this),
+                              reinterpret_cast<DWORD_PTR>(this)));
   }
-  ~AccessibilityTeardownTestMessageFilter() override = default;
 
-  // ui::HWNDMessageFilter:
-  bool FilterMessage(HWND hwnd,
-                     UINT message,
-                     WPARAM w_param,
-                     LPARAM l_param,
-                     LRESULT* l_result) override {
-    if (message == WM_DESTROY) {
-      // Verify that the legacy window does not crash when asked for an
-      // accessibility object.
-      legacy_render_widget_host_HWND_->GetOrCreateWindowRootAccessible(false);
-      legacy_render_widget_host_HWND_ = nullptr;
+  AccessibilityTeardownTestMessageFilter(
+      const AccessibilityTeardownTestMessageFilter&) = delete;
+  AccessibilityTeardownTestMessageFilter& operator=(
+      const AccessibilityTeardownTestMessageFilter&) = delete;
 
-      // Remove ourselves as a subclass.
-      ui::HWNDSubclass::RemoveFilterFromAllTargets(this);
+  ~AccessibilityTeardownTestMessageFilter() {
+    if (hwnd_) {
+      ::RemoveWindowSubclass(hwnd_, &SubclassProc,
+                             reinterpret_cast<UINT_PTR>(this));
     }
-
-    return true;
   }
+
+  bool saw_destroy() const { return saw_destroy_; }
 
  private:
+  static LRESULT CALLBACK SubclassProc(HWND hwnd,
+                                       UINT message,
+                                       WPARAM w_param,
+                                       LPARAM l_param,
+                                       UINT_PTR subclass_id,
+                                       DWORD_PTR ref_data) {
+    auto* self =
+        reinterpret_cast<AccessibilityTeardownTestMessageFilter*>(ref_data);
+    if (message == WM_DESTROY) {
+      // Remove ourselves as a subclass before invoking any callbacks.
+      self->hwnd_ = nullptr;
+      ::RemoveWindowSubclass(hwnd, &SubclassProc, subclass_id);
+      self->saw_destroy_ = true;
+
+      // Verify that the legacy window does not crash when asked for an
+      // accessibility object.
+      LegacyRenderWidgetHostHWND* legacy_window =
+          self->legacy_render_widget_host_HWND_;
+      self->legacy_render_widget_host_HWND_ = nullptr;
+      legacy_window->GetOrCreateWindowRootAccessible(false);
+    } else if (message == WM_NCDESTROY) {
+      self->legacy_render_widget_host_HWND_ = nullptr;
+      self->hwnd_ = nullptr;
+      ::RemoveWindowSubclass(hwnd, &SubclassProc, subclass_id);
+    }
+
+    return ::DefSubclassProc(hwnd, message, w_param, l_param);
+  }
+
   raw_ptr<LegacyRenderWidgetHostHWND> legacy_render_widget_host_HWND_;
+  HWND hwnd_ = nullptr;
+  bool saw_destroy_ = false;
 };
 
 IN_PROC_BROWSER_TEST_F(AccessibilityObjectLifetimeWinBrowserTest,
@@ -155,6 +186,7 @@ IN_PROC_BROWSER_TEST_F(AccessibilityObjectLifetimeWinBrowserTest,
       GetLegacyRenderWidgetHostHWND());
 
   GetView()->DestroyOrDefer();
+  EXPECT_TRUE(test_message_filter.saw_destroy());
 }
 
 class AccessibilityObjectLifetimeUiaWinBrowserTest

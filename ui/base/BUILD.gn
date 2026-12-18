@@ -254,8 +254,6 @@ component("base") {
       "win/hidden_window.h",
       "win/hwnd_metrics.cc",
       "win/hwnd_metrics.h",
-      "win/hwnd_subclass.cc",
-      "win/hwnd_subclass.h",
       "win/internal_constants.h",
       "win/lock_state.cc",
       "win/lock_state.h",
@@ -1270,7 +1268,6 @@ test("ui_base_unittests") {
       "dragdrop/os_exchange_data_win_unittest.cc",
       "fullscreen_win_unittest.cc",
       "view_prop_unittest.cc",
-      "win/hwnd_subclass_unittest.cc",
       "win/shell_unittest.cc",
       "win/win_cursor_factory_unittest.cc",
     ]
