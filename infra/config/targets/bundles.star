@@ -370,6 +370,7 @@ targets.bundle(
     name = "android_desktop_gtests",
     targets = [
         "android_browsertests",
+        "blink_platform_unittests",
         "chrome_public_test_apk",
         "chrome_public_test_apk_desktop",
         "chrome_public_unit_test_apk",
@@ -384,6 +385,11 @@ targets.bundle(
         "x86-64",
     ],
     per_test_modifications = {
+        "blink_platform_unittests": targets.mixin(
+            ci_only = True,
+            # TODO(thiabaud): Promote out of experimental once stable.
+            experiment_percentage = 100,
+        ),
         "chrome_public_test_apk": targets.mixin(
             args = [
                 # Tests on devices with large form factor are typically slower.

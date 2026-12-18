@@ -62,6 +62,66 @@
       {
         "args": [
           "--git-revision=${got_revision}",
+          "--avd-config=../../tools/android/avd/proto/android_37_desktop_x64.textpb",
+          "--force-main-user",
+          "--gs-results-bucket=chromium-result-details",
+          "--recover-devices"
+        ],
+        "ci_only": true,
+        "description": "Run with android_37_desktop_x64",
+        "experiment_percentage": 100,
+        "isolate_profile_data": true,
+        "merge": {
+          "args": [
+            "--bucket",
+            "chromium-result-details",
+            "--test-name",
+            "blink_platform_unittests"
+          ],
+          "script": "//build/android/pylib/results/presentation/test_results_presentation.py"
+        },
+        "module_name": "//third_party/blink/renderer/platform:blink_platform_unittests",
+        "module_scheme": "gtest",
+        "name": "blink_platform_unittests",
+        "precommit_args": [
+          "--gerrit-issue=${patch_issue}",
+          "--gerrit-patchset=${patch_set}",
+          "--buildbucket-id=${buildbucket_build_id}",
+          "--code-review-system=${patch_host}",
+          "--continuous-integration-system=${ci_system}"
+        ],
+        "resultdb": {
+          "enable": true,
+          "has_native_resultdb_integration": true
+        },
+        "swarming": {
+          "dimensions": {
+            "cores": "8",
+            "cpu": "x86-64-n4|x86-64",
+            "device_os": null,
+            "device_type": null,
+            "os": "Ubuntu-22.04",
+            "pool": "chromium.tests.avd"
+          },
+          "named_caches": [
+            {
+              "name": "android_37_desktop_x64",
+              "path": ".android_emulator/android_37_desktop_x64"
+            }
+          ],
+          "optional_dimensions": {
+            "60": {
+              "caches": "android_37_desktop_x64"
+            }
+          },
+          "service_account": "chromium-tester@chops-service-accounts.iam.gserviceaccount.com"
+        },
+        "test": "blink_platform_unittests",
+        "test_id_prefix": "ninja://third_party/blink/renderer/platform:blink_platform_unittests/"
+      },
+      {
+        "args": [
+          "--git-revision=${got_revision}",
           "--timeout-scale=2.0",
           "--avd-config=../../tools/android/avd/proto/android_37_desktop_x64.textpb",
           "--force-main-user",
