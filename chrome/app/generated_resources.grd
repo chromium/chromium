@@ -8684,72 +8684,71 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_TAB_GROUPS_ZERO_STATE_TEXT" desc="Text shown in the zero state tab groups module.">
         You can group tabs to keep related pages together and saved across your devices
       </message>
-      <!-- TODO(crbug.com/594405637): Mark widget strings translateable before launch. -->
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ZERO_STATE_TITLE" translateable="false" desc="Title shown in the zero state of the Tab Groups widget on the New Tab Page.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ZERO_STATE_TITLE" desc="Title shown in the zero state of the Tab Groups widget on the New Tab Page.">
         No tab groups yet
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ZERO_STATE_TEXT" translateable="false" desc="Helper text shown in the zero state of the Tab Groups widget on the New Tab Page.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ZERO_STATE_TEXT" desc="Helper text shown in the zero state of the Tab Groups widget on the New Tab Page.">
         Right-click a tab and pick Add tab to new group. Your groups stay here, even after you close them.
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_OPEN_HERE" translateable="false" desc="Status label indicating a tab group is currently open in the active browser window.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_OPEN_HERE" desc="Status label indicating a tab group is currently open in the active browser window.">
         Open here
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_OPEN_ELSEWHERE" translateable="false" desc="Status label indicating a tab group is currently open in another browser window.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_OPEN_ELSEWHERE" desc="Status label indicating a tab group is currently open in another browser window.">
         Open in another window
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_CLOSED_JUST_NOW" translateable="false" desc="Status label shown immediately after closing a tab group from the Tab Groups widget.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_CLOSED_JUST_NOW" desc="Status label shown immediately after closing a tab group from the Tab Groups widget.">
         Closed just now
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_THIS_COMPUTER" translateable="false" desc="Device label shown in the Tab Groups widget when a group belongs to the current device.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_THIS_COMPUTER" desc="Device label shown in the Tab Groups widget when a group belongs to the current device.">
         This computer
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GO_TO" translateable="false" desc="Action button label on an open tab group row that switches to that group.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GO_TO" desc="Action button label on an open tab group row that switches to that group.">
         Go to
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_REOPEN" translateable="false" desc="Action button label on a closed saved tab group row that reopens it.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_REOPEN" desc="Action button label on a closed saved tab group row that reopens it.">
         Reopen
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_RENAME" translateable="false" desc="Menu item label that opens a dialog to rename a tab group.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_RENAME" desc="Menu item label that opens a dialog to rename a tab group.">
         Rename…
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_RENAME_DIALOG_TITLE" translateable="false" desc="Title of the dialog used to rename a tab group from the Tab Groups widget.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_RENAME_DIALOG_TITLE" desc="Title of the dialog used to rename a tab group from the Tab Groups widget.">
         Rename tab group
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_RENAME_INPUT_LABEL" translateable="false" desc="Label for the text field in the rename tab group dialog.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_RENAME_INPUT_LABEL" desc="Label for the text field in the rename tab group dialog.">
         Group name
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GROUP_COUNT" translateable="false" desc="Footer count label for the number of saved tab groups in the Tab Groups widget. [ICU_Syntax]">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GROUP_COUNT" desc="Footer count label for the number of saved tab groups in the Tab Groups widget. [ICU_Syntax]">
         {COUNT, plural,
           =1 {1 group}
           other {# groups}}
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ROW_META" translateable="false" desc="Secondary text on a Tab Groups widget row combining the tab count and the group's open status.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ROW_META" desc="Secondary text on a Tab Groups widget row combining the tab count and the group's open status.">
         <ph name="TAB_COUNT">$1<ex>3 tabs</ex></ph> · <ph name="STATUS">$2<ex>Open here</ex></ph>
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ROW_ARIA_LABEL" translateable="false" desc="Accessible label for a Tab Groups widget row, combining the group title, its secondary text, and the row action.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_ROW_ARIA_LABEL" is_accessibility_with_no_ui="true" desc="Accessible label for a Tab Groups widget row, combining the group title, its secondary text, and the row action.">
         <ph name="TITLE">$1<ex>Work</ex></ph>, <ph name="META">$2<ex>3 tabs · Open here</ex></ph>. <ph name="ACTION">$3<ex>Go to group</ex></ph>
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_TABS_MORE" translateable="false" desc="Summary of tab titles in a group when additional tabs are not listed. [ICU_Syntax]">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_TABS_MORE" desc="Summary of tab titles in a group when additional tabs are not listed. [ICU_Syntax]">
         {COUNT, plural,
           =1 {<ph name="TAB_TITLES">$1<ex>Spec, Bugs, Figma</ex></ph> and 1 more}
           other {<ph name="TAB_TITLES">$1<ex>Spec, Bugs, Figma</ex></ph> and # more}}
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_CLOSED_SUMMARY" translateable="false" desc="Banner text shown after closing a tab group, with an option to undo.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_CLOSED_SUMMARY" desc="Banner text shown after closing a tab group, with an option to undo.">
         <ph name="GROUP_TITLE">$1<ex>Work</ex></ph> closed, <ph name="TAB_COUNT_TEXT">$2<ex>3 tabs</ex></ph>
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_CLOSED_ANNOUNCEMENT" translateable="false" desc="Screen reader announcement after closing a tab group while keeping it saved.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_CLOSED_ANNOUNCEMENT" is_accessibility_with_no_ui="true" desc="Screen reader announcement after closing a tab group while keeping it saved.">
         <ph name="GROUP_TITLE">$1<ex>Work</ex></ph> closed. It stays saved.
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_REOPENED_ANNOUNCEMENT" translateable="false" desc="Screen reader announcement after reopening a closed tab group.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_REOPENED_ANNOUNCEMENT" is_accessibility_with_no_ui="true" desc="Screen reader announcement after reopening a closed tab group.">
         <ph name="GROUP_TITLE">$1<ex>Work</ex></ph> reopened.
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_RENAMED_ANNOUNCEMENT" translateable="false" desc="Screen reader announcement after renaming a tab group.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_RENAMED_ANNOUNCEMENT" is_accessibility_with_no_ui="true" desc="Screen reader announcement after renaming a tab group.">
         Renamed tab group to <ph name="GROUP_TITLE">$1<ex>Work</ex></ph>.
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GO_TO_ACTION" translateable="false" desc="Accessible action description appended to an open tab group row label.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_GO_TO_ACTION" is_accessibility_with_no_ui="true" desc="Accessible action description appended to an open tab group row label.">
         Go to group
       </message>
-      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_REOPEN_ACTION" translateable="false" desc="Accessible action description appended to a closed tab group row label.">
+      <message name="IDS_NTP_MODULES_TAB_GROUPS_WIDGET_REOPEN_ACTION" is_accessibility_with_no_ui="true" desc="Accessible action description appended to a closed tab group row label.">
         Reopen in this window
       </message>
       <message name="IDS_NTP_MICROSOFT_AUTHENTICATION_DISABLE_BUTTON_TEXT" desc="Text shown on the disable button of the Microsoft Authentication module.">
