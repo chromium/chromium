@@ -63,6 +63,10 @@ bool DisableFullscreenSigninPromo() {
   return true;
 }
 
+bool DisableSpotlight() {
+  return true;
+}
+
 bool DisableUpdateService() {
   return true;
 }

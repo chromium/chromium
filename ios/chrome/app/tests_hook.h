@@ -145,6 +145,10 @@ std::unique_ptr<ProfileOAuth2TokenService> GetOverriddenTokenService(
 // other tests to run unimpeded.
 bool DisableFullscreenSigninPromo();
 
+// Returns true if Spotlight indexing should be disabled to avoid background
+// CoreSpotlight work and delayed main-queue dispatches during testing.
+bool DisableSpotlight();
+
 // Returns true if the update service should be disabled so that the update
 // infobar won't be shown during testing.
 bool DisableUpdateService();

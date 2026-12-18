@@ -210,6 +210,10 @@ bool DisableFullscreenSigninPromo() {
       switches::kEnableFullscreenSigninPromo);
 }
 
+bool DisableSpotlight() {
+  return true;
+}
+
 bool DisableUpdateService() {
   return true;
 }

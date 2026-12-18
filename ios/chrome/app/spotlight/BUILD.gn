@@ -43,6 +43,7 @@ source_set("spotlight") {
     "//components/reading_list/ios",
     "//components/search_engines",
     "//ios/chrome/app",
+    "//ios/chrome/app:tests_hook",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/bookmarks/model",
     "//ios/chrome/browser/content_suggestions/public:constants",

@@ -78,6 +78,11 @@ bool DisableFullscreenSigninPromo() {
   // Always disable fullscreen sign-in promo for perf tests.
   return true;
 }
+bool DisableSpotlight() {
+  // Keep Spotlight enabled in perf tests so startup and memory benchmarks
+  // reflect production behavior.
+  return false;
+}
 bool DisableUpdateService() {
   return false;
 }

@@ -11,6 +11,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "build/branding_buildflags.h"
 #import "ios/chrome/app/spotlight/spotlight_logger.h"
+#import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -147,6 +148,9 @@ NSString* SpotlightItemSourceLabelFromDomain(Domain domain) {
 }
 
 bool IsSpotlightAvailable() {
+  if (tests_hook::DisableSpotlight()) {
+    return false;
+  }
   bool loaded = !![CSSearchableIndex class];
   bool available = loaded && [CSSearchableIndex isIndexingAvailable];
   static dispatch_once_t once;

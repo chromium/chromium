@@ -70,6 +70,9 @@ std::unique_ptr<GaiaAuthFetcher> CreateGaiaAuthFetcher(
 bool DisableFullscreenSigninPromo() {
   return false;
 }
+bool DisableSpotlight() {
+  return false;
+}
 bool DisableUpdateService() {
   return false;
 }
