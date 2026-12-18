@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_VIEWS_AGENTS_AGENT_NOTIFICATION_CENTER_BUTTON_BASE_H_
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/agents/agent.h"
 #include "ui/color/color_id.h"
 
@@ -16,6 +17,7 @@ class Rect;
 
 namespace views {
 class LabelButton;
+class Throbber;
 }  // namespace views
 
 namespace agents {
@@ -55,10 +57,11 @@ class AgentNotificationCenterButtonBase {
   // Adds the spinner to the button. Called from subclass constructors.
   void InitLabelButton();
 
-  // Sets the button's icon for the current status.
+  // Sets the button's icon for the current status, and colors the icon and
+  // spinner with GetStatusIconColorId().
   void UpdateStatusIcon();
 
-  // Positions the spinner at `icon_bounds`, the bounds of the button's icon.
+  // Centers the spinner in `icon_bounds`, the bounds of the button's icon.
   void LayoutSpinner(const gfx::Rect& icon_bounds);
 
   // Runs the press started callback.
@@ -68,11 +71,19 @@ class AgentNotificationCenterButtonBase {
   // drawn.
   void UpdateSpinnerAnimation();
 
-  // Returns the size of the status icon and spinner.
+  // Stops the spinner animation unconditionally.
+  void StopSpinnerAnimation();
+
+  // Returns the size of the status icon.
   virtual int GetStatusIconSize() const = 0;
 
   // Returns the color of the status icon and spinner.
   virtual ui::ColorId GetStatusIconColorId() = 0;
+
+ private:
+  const base::RepeatingClosure press_started_callback_;
+  Agent::Status display_state_ = Agent::Status::kIdle;
+  raw_ptr<views::Throbber> spinner_ = nullptr;
 };
 
 }  // namespace agents

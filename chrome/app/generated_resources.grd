@@ -9199,6 +9199,18 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_SIDE_PANEL_CLOSE" desc="Placeholder tooltip and accessible name for the button that closes an agent co-browse side panel." translateable="false">
           Close
         </message>
+        <message name="IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_NEEDS_INPUT" desc="Placeholder label for the agent notification center button when an agent needs the user's input." translateable="false">
+          Needs you
+        </message>
+        <message name="IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_FAILED" desc="Placeholder label for the agent notification center button when an agent conversation failed and the user has not seen it." translateable="false">
+          Something went wrong
+        </message>
+        <message name="IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_FINISHED" desc="Placeholder label for the agent notification center button when agent conversations finished and the user has not seen them, with the number of unseen finished conversations." translateable="false">
+          <ph name="COUNT">$1<ex>1</ex></ph> done
+        </message>
+        <message name="IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_WORKING" desc="Placeholder label for the agent notification center button while agents are working, with the number of conversations in progress." translateable="false">
+          <ph name="COUNT">$1<ex>3</ex></ph> working
+        </message>
         <message name="IDS_AGENTS_TAKE_OVER_TASK" desc="Placeholder label for the button on the agent actuation overlay that pauses the agent and gives control of the tab to the user." translateable="false">
           Take over task
         </message>

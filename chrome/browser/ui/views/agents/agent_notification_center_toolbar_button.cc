@@ -6,9 +6,10 @@
 
 #include <utility>
 
-#include "base/notimplemented.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/events/event.h"
+#include "ui/gfx/text_constants.h"
 
 namespace agents {
 
@@ -17,8 +18,8 @@ AgentNotificationCenterToolbarButton::AgentNotificationCenterToolbarButton(
     base::RepeatingClosure press_started_callback)
     : ToolbarButton(std::move(callback)),
       AgentNotificationCenterButtonBase(std::move(press_started_callback)) {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
+  SetHorizontalAlignment(gfx::ALIGN_LEFT);
+  InitLabelButton();
 }
 
 AgentNotificationCenterToolbarButton::~AgentNotificationCenterToolbarButton() =
@@ -29,53 +30,48 @@ views::LabelButton* AgentNotificationCenterToolbarButton::GetLabelButton() {
 }
 
 void AgentNotificationCenterToolbarButton::UpdateIcon() {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
+  UpdateStatusIcon();
 }
 
 void AgentNotificationCenterToolbarButton::Layout(PassKey) {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
+  LayoutSuperclass<ToolbarButton>(this);
+  LayoutSpinner(image_container_view()->bounds());
 }
 
 void AgentNotificationCenterToolbarButton::AddedToWidget() {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
+  SetDefaultBackgroundColorId(kColorToolbarGlicButtonBackgroundDefault);
   ToolbarButton::AddedToWidget();
+  UpdateSpinnerAnimation();
 }
 
 void AgentNotificationCenterToolbarButton::RemovedFromWidget() {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
+  StopSpinnerAnimation();
   ToolbarButton::RemovedFromWidget();
 }
 
 void AgentNotificationCenterToolbarButton::VisibilityChanged(
     views::View* starting_from,
     bool is_visible) {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
   ToolbarButton::VisibilityChanged(starting_from, is_visible);
+  UpdateSpinnerAnimation();
 }
 
 bool AgentNotificationCenterToolbarButton::OnMousePressed(
     const ui::MouseEvent& event) {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
+  HandlePressStarted();
   return ToolbarButton::OnMousePressed(event);
 }
 
 void AgentNotificationCenterToolbarButton::OnGestureEvent(
     ui::GestureEvent* event) {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
+  if (event->type() == ui::EventType::kGestureTapDown) {
+    HandlePressStarted();
+  }
   ToolbarButton::OnGestureEvent(event);
 }
 
 int AgentNotificationCenterToolbarButton::GetStatusIconSize() const {
-  // TODO(crbug.com/597891133): Implement.
-  NOTIMPLEMENTED();
-  return 0;
+  return GetIconSize();
 }
 
 ui::ColorId AgentNotificationCenterToolbarButton::GetStatusIconColorId() {

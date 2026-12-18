@@ -93,6 +93,7 @@ if (current_toolchain == default_toolchain) {
       "chat_old.icon",
       "chat_spark.icon",
       "chat_spark_old.icon",
+      "check_circle.icon",
       "check_circle_filled.icon",
       "check_circle_old.icon",
       "checklist.icon",
