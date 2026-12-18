@@ -50,18 +50,21 @@ WebString TestWebFrameContentDumper::DumpAsMarkup(WebLocalFrame* frame) {
 WebString TestWebFrameContentDumper::DumpLayoutTreeAsText(
     WebLocalFrame* frame,
     LayoutAsTextControls to_show) {
-  LayoutAsTextBehavior behavior = 0;
+  LayoutAsTextBehavior behavior;
 
-  if (to_show & kLayoutAsTextWithLineTrees)
-    behavior |= kLayoutAsTextShowLineTrees;
-
-  if (to_show & kLayoutAsTextDebug) {
-    behavior |= kLayoutAsTextShowAddresses | kLayoutAsTextShowIDAndClass |
-                kLayoutAsTextShowLayerNesting;
+  if (to_show & kLayoutAsTextWithLineTrees) {
+    behavior.Put(LayoutAsText::kShowLineTrees);
   }
 
-  if (to_show & kLayoutAsTextPrinting)
-    behavior |= kLayoutAsTextPrintingMode;
+  if (to_show & kLayoutAsTextDebug) {
+    behavior.PutAll({LayoutAsText::kShowAddresses,
+                     LayoutAsText::kShowIDAndClass,
+                     LayoutAsText::kShowLayerNesting});
+  }
+
+  if (to_show & kLayoutAsTextPrinting) {
+    behavior.Put(LayoutAsText::kPrintingMode);
+  }
 
   return ExternalRepresentation(To<WebLocalFrameImpl>(frame)->GetFrame(),
                                 behavior);

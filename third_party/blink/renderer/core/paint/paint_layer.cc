@@ -2968,12 +2968,12 @@ void ShowLayerTree(const blink::PaintLayer* layer) {
   if (blink::LocalFrame* frame = layer->GetLayoutObject().GetFrame()) {
     blink::String output =
         ExternalRepresentation(frame,
-                               blink::kLayoutAsTextShowLayerNesting |
-                                   blink::kLayoutAsTextShowAddresses |
-                                   blink::kLayoutAsTextShowIDAndClass |
-                                   blink::kLayoutAsTextDontUpdateLayout |
-                                   blink::kLayoutAsTextShowLayoutState |
-                                   blink::kLayoutAsTextShowPaintProperties,
+                               {blink::LayoutAsText::kShowLayerNesting,
+                                blink::LayoutAsText::kShowAddresses,
+                                blink::LayoutAsText::kShowIDAndClass,
+                                blink::LayoutAsText::kDontUpdateLayout,
+                                blink::LayoutAsText::kShowLayoutState,
+                                blink::LayoutAsText::kShowPaintProperties},
                                layer);
     LOG(INFO) << output.Utf8();
   }

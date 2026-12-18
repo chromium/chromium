@@ -94,7 +94,7 @@ StringBuilder& operator<<(StringBuilder& ts, const LayoutUnit& unit) {
 static void WriteLayers(StringBuilder&,
                         PaintLayer*,
                         wtf_size_t indent = 0,
-                        LayoutAsTextBehavior = kLayoutAsTextBehaviorNormal,
+                        LayoutAsTextBehavior = {},
                         const PaintLayer* marked_layer = nullptr);
 
 static void PrintBorderStyle(StringBuilder& ts,
@@ -176,8 +176,9 @@ void WriteLayoutObject(StringBuilder& ts,
                        LayoutAsTextBehavior behavior) {
   ts << o.DecoratedName();
 
-  if (behavior & kLayoutAsTextShowAddresses)
+  if (behavior.Has(LayoutAsText::kShowAddresses)) {
     FormatTo(ts, " {}", &o);
+  }
 
   if (o.Style().ZIndex()) {
     ts << " zI: " << o.Style().ZIndex();
@@ -276,24 +277,18 @@ void WriteLayoutObject(StringBuilder& ts,
        << " rs=" << c.ResolvedRowSpan() << " cs=" << c.ColSpan() << "]";
   }
 
-  if (behavior & kLayoutAsTextShowIDAndClass) {
+  if (behavior.Has(LayoutAsText::kShowIDAndClass)) {
     if (auto* element = DynamicTo<Element>(o.GetNode())) {
       if (element->HasID())
         ts << " id=\"" << element->GetIdAttribute() << "\"";
 
       if (element->HasClass()) {
-        ts << " class=\"";
-        for (wtf_size_t i = 0; i < element->ClassNames().size(); ++i) {
-          if (i > 0)
-            ts << " ";
-          ts << element->ClassNames()[i];
-        }
-        ts << "\"";
+        ts << " class=\"" << element->ClassNames().SerializeToString() << "\"";
       }
     }
   }
 
-  if (behavior & kLayoutAsTextShowLayoutState) {
+  if (behavior.Has(LayoutAsText::kShowLayoutState)) {
     bool needs_layout = o.NeedsLayout();
     if (needs_layout)
       ts << " (needs layout:";
@@ -414,7 +409,7 @@ void Write(StringBuilder& ts,
   WriteLayoutObject(ts, o, behavior);
   ts << "\n";
 
-  if (behavior & kLayoutAsTextShowPaintProperties) {
+  if (behavior.Has(LayoutAsText::kShowPaintProperties)) {
     WritePaintProperties(ts, o, indent + 1);
   }
 
@@ -464,7 +459,7 @@ static void Write(StringBuilder& ts,
                   const PhysicalOffset& layer_offset,
                   LayerPaintPhase paint_phase = kLayerPaintPhaseAll,
                   wtf_size_t indent = 0,
-                  LayoutAsTextBehavior behavior = kLayoutAsTextBehaviorNormal,
+                  LayoutAsTextBehavior behavior = {},
                   const PaintLayer* marked_layer = nullptr) {
   gfx::Point adjusted_layer_offset = ToRoundedPoint(layer_offset);
 
@@ -479,8 +474,9 @@ static void Write(StringBuilder& ts,
 
   ts << "layer ";
 
-  if (behavior & kLayoutAsTextShowAddresses)
+  if (behavior.Has(LayoutAsText::kShowAddresses)) {
     FormatTo(ts, "{} ", &layer);
+  }
 
   ts << "at " << adjusted_layer_offset;
 
@@ -515,7 +511,7 @@ static void Write(StringBuilder& ts,
        << BlendModeToString(layer.GetLayoutObject().Style().GetBlendMode());
   }
 
-  if (behavior & kLayoutAsTextShowPaintProperties) {
+  if (behavior.Has(LayoutAsText::kShowPaintProperties)) {
     if (layer.SelfOrDescendantNeedsRepaint())
       ts << " needsRepaint";
     if (layer.NeedsCullRectUpdate())
@@ -565,7 +561,7 @@ void WriteLayers(StringBuilder& ts,
 
   if (should_dump_children && !neg_list.empty()) {
     int curr_indent = indent;
-    if (behavior & kLayoutAsTextShowLayerNesting) {
+    if (behavior.Has(LayoutAsText::kShowLayerNesting)) {
       WriteIndent(ts, indent);
       ts << " negative z-order list(" << neg_list.size() << ")\n";
       ++curr_indent;
@@ -585,7 +581,7 @@ void WriteLayers(StringBuilder& ts,
   const auto& normal_flow_list = ChildLayers(layer, kNormalFlowChildren);
   if (should_dump_children && !normal_flow_list.empty()) {
     int curr_indent = indent;
-    if (behavior & kLayoutAsTextShowLayerNesting) {
+    if (behavior.Has(LayoutAsText::kShowLayerNesting)) {
       WriteIndent(ts, indent);
       ts << " normal flow list(" << normal_flow_list.size() << ")\n";
       ++curr_indent;
@@ -598,7 +594,7 @@ void WriteLayers(StringBuilder& ts,
   const auto& pos_list = ChildLayers(layer, kPositiveZOrderChildren);
   if (should_dump_children && !pos_list.empty()) {
     int curr_indent = indent;
-    if (behavior & kLayoutAsTextShowLayerNesting) {
+    if (behavior.Has(LayoutAsText::kShowLayerNesting)) {
       WriteIndent(ts, indent);
       ts << " positive z-order list(" << pos_list.size() << ")\n";
       ++curr_indent;
@@ -685,7 +681,7 @@ static String ExternalRepresentation(LayoutBox* layout_object,
 String ExternalRepresentation(LocalFrame* frame,
                               LayoutAsTextBehavior behavior,
                               const PaintLayer* marked_layer) {
-  if (!(behavior & kLayoutAsTextDontUpdateLayout)) {
+  if (!behavior.Has(LayoutAsText::kDontUpdateLayout)) {
     bool success = frame->View()->UpdateAllLifecyclePhasesExceptPaint(
         DocumentUpdateReason::kTest);
     DCHECK(success);
@@ -697,15 +693,16 @@ String ExternalRepresentation(LocalFrame* frame,
   auto* layout_box = To<LayoutBox>(layout_object);
 
   PrintContext* print_context = MakeGarbageCollected<PrintContext>(frame);
-  bool is_text_printing_mode = !!(behavior & kLayoutAsTextPrintingMode);
+  bool is_text_printing_mode = behavior.Has(LayoutAsText::kPrintingMode);
   if (is_text_printing_mode) {
     const gfx::SizeF page_size(layout_box->PhysicalPaddingBoxRect().size);
     print_context->BeginPrintMode(WebPrintParams(page_size));
 
     // The lifecycle needs to be run again after changing printing mode,
     // to account for any style updates due to media query change.
-    if (!(behavior & kLayoutAsTextDontUpdateLayout))
+    if (!behavior.Has(LayoutAsText::kDontUpdateLayout)) {
       frame->View()->UpdateLifecyclePhasesForPrinting();
+    }
   }
 
   String representation =
@@ -717,8 +714,8 @@ String ExternalRepresentation(LocalFrame* frame,
 
 String ExternalRepresentation(Element* element, LayoutAsTextBehavior behavior) {
   // Doesn't support printing mode.
-  DCHECK(!(behavior & kLayoutAsTextPrintingMode));
-  if (!(behavior & kLayoutAsTextDontUpdateLayout)) {
+  DCHECK(!behavior.Has(LayoutAsText::kPrintingMode));
+  if (!behavior.Has(LayoutAsText::kDontUpdateLayout)) {
     element->GetDocument().UpdateStyleAndLayout(DocumentUpdateReason::kTest);
   }
 

@@ -26,6 +26,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_LAYOUT_TREE_AS_TEXT_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_LAYOUT_TREE_AS_TEXT_H_
 
+#include "base/containers/enum_set.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
@@ -46,43 +47,42 @@ class LocalFrame;
 class LayoutObject;
 struct PhysicalRect;
 
-enum LayoutAsTextBehaviorFlags {
-  kLayoutAsTextBehaviorNormal = 0,
+enum class LayoutAsText {
   // Annotate the layer lists.
-  kLayoutAsTextShowLayerNesting = 1 << 1,
+  kShowLayerNesting,
   // Show layer and layoutObject addresses.
-  kLayoutAsTextShowAddresses = 1 << 2,
+  kShowAddresses,
   // Show id and class attributes
-  kLayoutAsTextShowIDAndClass = 1 << 3,
+  kShowIDAndClass,
   // Dump the tree in printing mode.
-  kLayoutAsTextPrintingMode = 1 << 4,
+  kPrintingMode,
   // Don't update layout, to make it safe to call ShowLayerTree() from the
   // debugger inside layout or painting code.
-  kLayoutAsTextDontUpdateLayout = 1 << 5,
+  kDontUpdateLayout,
   // Print the various 'needs layout' bits on layoutObjects.
-  kLayoutAsTextShowLayoutState = 1 << 6,
+  kShowLayoutState,
   // Dump the line trees for each LayoutBlockFlow.
-  kLayoutAsTextShowLineTrees = 1 << 7,
+  kShowLineTrees,
   // Print paint properties associated with layers and layout objects.
-  kLayoutAsTextShowPaintProperties = 1 << 8,
+  kShowPaintProperties,
 };
-typedef unsigned LayoutAsTextBehavior;
+using LayoutAsTextBehavior = base::EnumSet<LayoutAsText,
+                                           LayoutAsText::kShowLayerNesting,
+                                           LayoutAsText::kShowPaintProperties>;
 
 // You don't need pageWidthInPixels if you don't specify
 // LayoutAsTextInPrintingMode.
 CORE_EXPORT String
 ExternalRepresentation(LocalFrame*,
-                       LayoutAsTextBehavior = kLayoutAsTextBehaviorNormal,
+                       LayoutAsTextBehavior = {},
                        const PaintLayer* marked_layer = nullptr);
-CORE_EXPORT String
-ExternalRepresentation(Element*,
-                       LayoutAsTextBehavior = kLayoutAsTextBehaviorNormal);
+CORE_EXPORT String ExternalRepresentation(Element*, LayoutAsTextBehavior = {});
 
 // Helper function shared with SVGLayoutTreeAsText (so they are not exported).
 void Write(StringBuilder&,
            const LayoutObject&,
            wtf_size_t indent = 0,
-           LayoutAsTextBehavior = kLayoutAsTextBehaviorNormal);
+           LayoutAsTextBehavior = {});
 String QuoteAndEscapeNonPrintables(const String&);
 StringBuilder& operator<<(StringBuilder&, const Color&);
 StringBuilder& operator<<(StringBuilder& ts, const PhysicalRect& r);
