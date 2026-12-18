@@ -65,6 +65,7 @@
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
+#include "third_party/blink/renderer/core/svg/svg_document_extensions.h"
 #include "third_party/blink/renderer/core/svg/svg_text_content_element.h"
 #include "third_party/blink/renderer/core/svg/svg_tree_scope_resources.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
@@ -96,11 +97,14 @@ void TreeScope::SetDocument(Document& document) {
     return;
   }
   if (svg_tree_scoped_resources_) {
-    document_->UnregisterSVGTreeScopeResources(*svg_tree_scoped_resources_);
+    if (auto* svg_extensions = document_->SvgExtensions()) {
+      svg_extensions->UnregisterTreeScopeResources(*svg_tree_scoped_resources_);
+    }
   }
   document_ = &document;
   if (svg_tree_scoped_resources_) {
-    document_->RegisterSVGTreeScopeResources(*svg_tree_scoped_resources_);
+    document_->AccessSVGExtensions().RegisterTreeScopeResources(
+        *svg_tree_scoped_resources_);
   }
 }
 
@@ -463,7 +467,8 @@ SVGTreeScopeResources& TreeScope::EnsureSVGTreeScopedResources() {
   if (!svg_tree_scoped_resources_) {
     svg_tree_scoped_resources_ =
         MakeGarbageCollected<SVGTreeScopeResources>(this);
-    GetDocument().RegisterSVGTreeScopeResources(*svg_tree_scoped_resources_);
+    GetDocument().AccessSVGExtensions().RegisterTreeScopeResources(
+        *svg_tree_scoped_resources_);
   }
   return *svg_tree_scoped_resources_;
 }

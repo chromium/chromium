@@ -43,6 +43,7 @@
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/pre_paint_tree_walk.h"
 #include "third_party/blink/renderer/core/speculation_rules/document_speculation_rules.h"
+#include "third_party/blink/renderer/core/svg/svg_document_extensions.h"
 #include "third_party/blink/renderer/core/svg/svg_element.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition_utils.h"
 #include "third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.h"
@@ -342,7 +343,9 @@ void DisplayLockContext::Lock() {
   // layout objects, since otherwise they would be hoisted out of our subtree.
   DetachDescendantTopLayerElements();
 
-  document_->NotifyDisplayLockChangedForSVGResources(*element_);
+  if (auto* svg_extensions = document_->SvgExtensions()) {
+    svg_extensions->NotifyDisplayLockChanged(*element_);
+  }
 
   // Schedule ContentVisibilityAutoStateChange event if needed.
   ScheduleStateChangeEventIfNeeded();
@@ -677,7 +680,9 @@ void DisplayLockContext::Unlock() {
     ax_cache->RemoveSubtree(element_);
   }
 
-  document_->NotifyDisplayLockChangedForSVGResources(*element_);
+  if (auto* svg_extensions = document_->SvgExtensions()) {
+    svg_extensions->NotifyDisplayLockChanged(*element_);
+  }
 
   // Schedule ContentVisibilityAutoStateChange event if needed.
   ScheduleStateChangeEventIfNeeded();

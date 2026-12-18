@@ -132,6 +132,7 @@
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style/filter_operations.h"
 #include "third_party/blink/renderer/core/style/style_initial_data.h"
+#include "third_party/blink/renderer/core/svg/svg_document_extensions.h"
 #include "third_party/blink/renderer/core/svg/svg_resource.h"
 #include "third_party/blink/renderer/core/url_pattern/url_pattern.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition.h"
@@ -4098,7 +4099,9 @@ void StyleEngine::PostInterleavedRecalcUpdate(
   if (ScrollTargetGroupScopeTree* tree = GetScrollTargetGroupScopeTree()) {
     tree->UpdateItems();
   }
-  GetDocument().InvalidatePendingSVGResources();
+  if (auto* svg_extensions = GetDocument().SvgExtensions()) {
+    svg_extensions->InvalidatePendingResources();
+  }
 }
 
 void StyleEngine::UpdateStyleAndLayoutTreeForSizeContainer(
@@ -5389,7 +5392,9 @@ void StyleEngine::MarkForLayoutTreeChangesAfterDetach() {
 }
 
 void StyleEngine::InvalidateSVGResourcesAfterDetach() {
-  GetDocument().InvalidatePendingSVGResources();
+  if (auto* svg_extensions = GetDocument().SvgExtensions()) {
+    svg_extensions->InvalidatePendingResources();
+  }
 }
 
 bool StyleEngine::AllowSkipStyleRecalcForScope() const {

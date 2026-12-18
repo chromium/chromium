@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/core/layout/svg/svg_resources.h"
 #include "third_party/blink/renderer/core/style/reference_clip_path_operation.h"
 #include "third_party/blink/renderer/core/style/style_mask_source_image.h"
+#include "third_party/blink/renderer/core/svg/svg_document_extensions.h"
 #include "third_party/blink/renderer/core/svg/svg_element.h"
 #include "third_party/blink/renderer/core/svg/svg_length.h"
 #include "third_party/blink/renderer/core/svg/svg_length_context.h"
@@ -187,7 +188,7 @@ void LayoutSVGResourceContainer::InvalidateClientsIfActiveResource() {
       resource->Target(SVGResource::Usage::kElement) != GetElement()) {
     return;
   }
-  GetDocument().ScheduleSVGResourceInvalidation(*resource);
+  GetDocument().AccessSVGExtensions().ScheduleResourceInvalidation(*resource);
 }
 
 void LayoutSVGResourceContainer::WillBeDestroyed(const ComputedStyle* style) {
@@ -333,7 +334,7 @@ void LayoutSVGResourceContainer::MarkAllClientsForInvalidation(
   auto& document = GetDocument();
   if (document.InStyleRecalc() ||
       document.GetStyleEngine().InDetachLayoutTree()) {
-    document.ScheduleSVGResourceInvalidation(*resource);
+    document.AccessSVGExtensions().ScheduleResourceInvalidation(*resource);
   } else {
     is_invalidating_ = true;
 

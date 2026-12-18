@@ -370,11 +370,9 @@
 #include "third_party/blink/renderer/core/speculation_rules/document_speculation_rules.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
 #include "third_party/blink/renderer/core/svg/svg_document_extensions.h"
-#include "third_party/blink/renderer/core/svg/svg_foreign_object_element.h"
 #include "third_party/blink/renderer/core/svg/svg_script_element.h"
 #include "third_party/blink/renderer/core/svg/svg_svg_element.h"
 #include "third_party/blink/renderer/core/svg/svg_title_element.h"
-#include "third_party/blink/renderer/core/svg/svg_tree_scope_resources.h"
 #include "third_party/blink/renderer/core/svg/svg_unknown_element.h"
 #include "third_party/blink/renderer/core/svg/svg_use_element.h"
 #include "third_party/blink/renderer/core/svg_element_factory.h"
@@ -2949,7 +2947,8 @@ void Document::UpdateStyleAndLayoutTreeForThisDocument() {
 
   // No SVG resources should be scheduled for invalidation outside of
   // style-recalc and layout tree detach (Node::DetachLayoutTree).
-  DCHECK(svg_resources_needing_invalidation_.empty());
+  DCHECK(!svg_extensions_ ||
+         !svg_extensions_->HasPendingResourceInvalidations());
 
   TRACE_EVENT_BEGIN("blink,devtools.timeline", "UpdateLayoutTree", "beginData",
                     [&](perfetto::TracedValue context) {
@@ -2979,7 +2978,9 @@ void Document::UpdateStyleAndLayoutTreeForThisDocument() {
   UpdateStyleInvalidationIfNeeded();
   UpdateStyle();
   GetStyleResolver().ClearResizedForViewportUnits();
-  InvalidatePendingSVGResources();
+  if (svg_extensions_) {
+    svg_extensions_->InvalidatePendingResources();
+  }
 
   if (GetFrame()->IsMainFrame() &&
       RuntimeEnabledFeatures::UpdateComplexSafaAreaConstraintsEnabled()) {
@@ -3477,62 +3478,6 @@ void Document::UpdateUseShadowTreesIfNeeded() {
     use_elements_needing_update_.swap(elements);
     for (SVGUseElement* element : elements)
       element->BuildPendingResource();
-  }
-}
-
-void Document::ScheduleSVGResourceInvalidation(LocalSVGResource& resource) {
-  DCHECK(InStyleRecalc() || GetStyleEngine().InDetachLayoutTree());
-  svg_resources_needing_invalidation_.insert(&resource);
-}
-
-void Document::InvalidatePendingSVGResources() {
-  HeapHashSet<Member<LocalSVGResource>> pending_resources;
-  svg_resources_needing_invalidation_.swap(pending_resources);
-  for (LocalSVGResource* resource : pending_resources) {
-    resource->NotifyContentChanged();
-  }
-  DCHECK(svg_resources_needing_invalidation_.empty());
-}
-
-void Document::RegisterSVGTreeScopeResources(SVGTreeScopeResources& resources) {
-  svg_tree_scope_resources_.insert(&resources);
-}
-
-void Document::UnregisterSVGTreeScopeResources(
-    SVGTreeScopeResources& resources) {
-  svg_tree_scope_resources_.erase(&resources);
-}
-
-void Document::NotifyDisplayLockChangedForSVGResources(const Element& element) {
-  if (lifecycle_.GetState() >= DocumentLifecycle::kStopping ||
-      svg_tree_scope_resources_.empty()) {
-    return;
-  }
-  // Among SVG elements, only outermost <svg> roots can be display-locked, so
-  // `element` can only be a descendant of an SVG resource target if it has a
-  // <foreignObject> flat-tree ancestor.
-  const SVGForeignObjectElement* enclosing_foreign_object = nullptr;
-  if (element.isConnected() && !IsSlotAssignmentDirty()) {
-    if (svg_extensions_ && svg_extensions_->MayContainForeignObjects()) {
-      for (const Node& ancestor : FlatTreeTraversal::AncestorsOf(element)) {
-        if (const auto* foreign_object =
-                DynamicTo<SVGForeignObjectElement>(ancestor)) {
-          enclosing_foreign_object = foreign_object;
-          break;
-        }
-      }
-    }
-    // A childless non-SVG element outside <foreignObject> cannot be or contain
-    // an SVG resource target.
-    if (!enclosing_foreign_object && !element.IsSVGElement() &&
-        !FlatTreeTraversal::HasChildren(element)) {
-      return;
-    }
-  }
-  HeapVector<Member<SVGTreeScopeResources>, 16> scope_resources(
-      svg_tree_scope_resources_);
-  for (SVGTreeScopeResources* resources : scope_resources) {
-    resources->NotifyDisplayLockChanged(element, enclosing_foreign_object);
   }
 }
 
@@ -8262,6 +8207,10 @@ const SVGDocumentExtensions* Document::SvgExtensions() const {
   return svg_extensions_.Get();
 }
 
+SVGDocumentExtensions* Document::SvgExtensions() {
+  return svg_extensions_.Get();
+}
+
 SVGDocumentExtensions& Document::AccessSVGExtensions() {
   if (!svg_extensions_)
     svg_extensions_ = MakeGarbageCollected<SVGDocumentExtensions>(this);
@@ -10063,8 +10012,6 @@ void Document::Trace(Visitor* visitor) const {
   visitor->Trace(element_data_cache_clear_timer_);
   visitor->Trace(element_data_cache_);
   visitor->Trace(use_elements_needing_update_);
-  visitor->Trace(svg_resources_needing_invalidation_);
-  visitor->Trace(svg_tree_scope_resources_);
   visitor->Trace(template_document_);
   visitor->Trace(template_document_host_);
   visitor->Trace(user_action_elements_);

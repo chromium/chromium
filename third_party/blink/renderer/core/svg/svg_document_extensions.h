@@ -32,7 +32,10 @@
 namespace blink {
 
 class Document;
+class Element;
+class LocalSVGResource;
 class SVGSVGElement;
+class SVGTreeScopeResources;
 
 class CORE_EXPORT SVGDocumentExtensions final
     : public GarbageCollected<SVGDocumentExtensions> {
@@ -47,6 +50,16 @@ class CORE_EXPORT SVGDocumentExtensions final
 
   void SetContainsForeignObject() { may_contain_foreign_objects_ = true; }
   bool MayContainForeignObjects() const { return may_contain_foreign_objects_; }
+
+  void ScheduleResourceInvalidation(LocalSVGResource&);
+  void InvalidatePendingResources();
+  bool HasPendingResourceInvalidations() const {
+    return !resources_needing_invalidation_.empty();
+  }
+
+  void RegisterTreeScopeResources(SVGTreeScopeResources&);
+  void UnregisterTreeScopeResources(SVGTreeScopeResources&);
+  void NotifyDisplayLockChanged(const Element& element);
 
   // True if a SMIL animation frame is successfully scheduled.
   static bool ServiceSmilOnAnimationFrame(Document&);
@@ -71,6 +84,15 @@ class CORE_EXPORT SVGDocumentExtensions final
  private:
   Member<Document> document_;
   HeapHashSet<Member<SVGSVGElement>> time_containers_;
+  // SVG resources ("resource elements") for which NotifyContentChanged() needs
+  // to be called to notify any clients about a change in layout attachment
+  // state. Populated during layout detach or style recalc, and flushed after
+  // those operations.
+  HeapHashSet<Member<LocalSVGResource>> resources_needing_invalidation_;
+  // Per-TreeScope SVG resource maps belonging to `document_` (including
+  // ShadowRoots), tracked so LocalSVGResource clients can be invalidated when
+  // display-lock state changes.
+  HeapHashSet<WeakMember<SVGTreeScopeResources>> tree_scope_resources_;
   gfx::Vector2dF translate_;
   // Set to true whenever a <foreignObject> is connected to the document. Does
   // not get reset if all <foreignObject>s are removed.
