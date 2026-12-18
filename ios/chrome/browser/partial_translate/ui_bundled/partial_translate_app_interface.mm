@@ -27,6 +27,7 @@
       [[PartialTranslateMediator alloc]
           initWithBaseViewController:viewController
                          prefService:prefService
+              fullscreenBrowserAgent:nullptr
                            incognito:incognito];
   BOOL shouldInstallPartialTranslate =
       [partialTranslateMediator shouldInstallPartialTranslate];

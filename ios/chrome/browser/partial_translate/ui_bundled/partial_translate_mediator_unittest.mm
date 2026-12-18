@@ -8,6 +8,7 @@
 
 #import "base/ios/ios_util.h"
 #import "base/memory/raw_ptr.h"
+#import "base/scoped_observation.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -15,6 +16,9 @@
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "components/translate/core/browser/translate_pref_names.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/edit_menu_alert_delegate.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer.h"
+#import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/fake_web_state_list_delegate.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -111,6 +115,8 @@ NSString* const kPageHTMLTemplate =
     : NSObject <PartialTranslateControllerFactory>
 @property(nonatomic, assign) BOOL shouldSucceed;
 @property(nonatomic, strong) FakePartialTranslateController* latestController;
+@property(nonatomic, strong)
+    NSMutableArray<FakePartialTranslateController*>* controllers;
 @end
 
 @implementation FakePartialTranslateControllerFactory
@@ -118,6 +124,7 @@ NSString* const kPageHTMLTemplate =
   self = [super init];
   if (self) {
     _shouldSucceed = success;
+    _controllers = [NSMutableArray array];
   }
   return self;
 }
@@ -131,6 +138,7 @@ NSString* const kPageHTMLTemplate =
               anchorRect:anchor
              inIncognito:inIncognito
            shouldSucceed:_shouldSucceed];
+  [self.controllers addObject:self.latestController];
   return self.latestController;
 }
 
@@ -161,6 +169,7 @@ class PartialTranslateMediatorTest : public PlatformTest {
     mediator_ = [[PartialTranslateMediator alloc]
         initWithBaseViewController:base_view_controller_
                        prefService:profile_->GetSyncablePrefs()
+            fullscreenBrowserAgent:nullptr
                          incognito:NO];
     mediator_.alertDelegate = fake_alert_controller_;
     mediator_.browserHandler = mock_browser_coordinator_commands_handler_;
@@ -243,6 +252,7 @@ TEST_F(PartialTranslateMediatorTest, IncognitoSupportedSuccess) {
   PartialTranslateMediator* mediator = [[PartialTranslateMediator alloc]
       initWithBaseViewController:base_view_controller_
                      prefService:profile_->GetSyncablePrefs()
+          fullscreenBrowserAgent:nullptr
                        incognito:YES];
   base::HistogramTester histogram_tester;
   LoadPageAndSelectSize(10);
@@ -266,6 +276,7 @@ TEST_F(PartialTranslateMediatorTest, IncognitoNotSupported) {
   PartialTranslateMediator* mediator = [[PartialTranslateMediator alloc]
       initWithBaseViewController:base_view_controller_
                      prefService:profile_->GetSyncablePrefs()
+          fullscreenBrowserAgent:nullptr
                        incognito:YES];
   EXPECT_FALSE([mediator shouldInstallPartialTranslate]);
 }
@@ -434,4 +445,86 @@ TEST_F(PartialTranslateMediatorTest, InternalErrorFullTranslate) {
   EXPECT_NSEQ(@"AAAAAAAAAA", factory.latestController.sourceText);
   histogram_tester.ExpectBucketCount("IOS.PartialTranslate.Outcome",
                                      6 /* kErrorFullTranslate */, 1);
+}
+
+namespace {
+
+// Observer that injects fixed top/left obscured insets into
+// `FullscreenBrowserAgent` during inset invalidation.
+class PartialTranslateInsetsObserver : public FullscreenBrowserAgentObserver {
+ public:
+  PartialTranslateInsetsObserver(CGFloat top, CGFloat left)
+      : top_(top), left_(left) {}
+
+  void WillUpdateObscuredInsetRange(FullscreenBrowserAgent* agent) override {
+    agent->AddObscuredInsetRange(UIRectEdgeTop, 0.0, top_);
+    agent->AddObscuredInsetRange(UIRectEdgeLeft, 0.0, left_);
+  }
+
+  void WillUpdateState(FullscreenBrowserAgent* agent) override {
+    agent->AddObscuredInset(UIRectEdgeTop, top_);
+    agent->AddObscuredInset(UIRectEdgeLeft, left_);
+  }
+
+ private:
+  CGFloat top_;
+  CGFloat left_;
+};
+
+}  // namespace
+
+// Verifies that `PartialTranslateMediator` offsets `sourceRect` by
+// `FullscreenBrowserAgent::insets()` when a `FullscreenBrowserAgent` is
+// provided.
+TEST_F(PartialTranslateMediatorTest, OffsetsSourceRectByFullscreenInsets) {
+  constexpr CGFloat kTopInset = 88.0;
+  constexpr CGFloat kLeftInset = 12.0;
+
+  LoadPageAndSelectSize(10);
+
+  TestBrowser browser(profile_.get());
+  FullscreenBrowserAgent::CreateForBrowser(&browser);
+  FullscreenBrowserAgent* fullscreen_agent =
+      FullscreenBrowserAgent::FromBrowser(&browser);
+  PartialTranslateInsetsObserver observer(kTopInset, kLeftInset);
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      scoped_observation(&observer);
+  scoped_observation.Observe(fullscreen_agent);
+  fullscreen_agent->InvalidateInsetRange();
+
+  PartialTranslateMediator* offset_mediator = [[PartialTranslateMediator alloc]
+      initWithBaseViewController:base_view_controller_
+                     prefService:profile_->GetSyncablePrefs()
+          fullscreenBrowserAgent:fullscreen_agent
+                       incognito:NO];
+  offset_mediator.alertDelegate = fake_alert_controller_;
+  offset_mediator.browserHandler = mock_browser_coordinator_commands_handler_;
+
+  // Trigger both mediators before pumping the run loop so
+  // `WebSelectionTabHelper` delivers the identical `WebSelectionResponse` to
+  // both (avoiding WKWebView `zoomScale` changes between separate JS
+  // evaluations).
+  FakePartialTranslateControllerFactory* factory =
+      SetupTranslateControllerFactory(true);
+  [mediator_ handlePartialTranslateSelectionForTestingInWebState:web_state_];
+  [offset_mediator
+      handlePartialTranslateSelectionForTestingInWebState:web_state_];
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForJSCompletionTimeout, /*run_message_loop=*/true,
+      ^{
+        return factory.controllers.count == 2u;
+      }));
+
+  CGRect baseline_anchor = factory.controllers[0].anchor;
+  ASSERT_FALSE(CGRectEqualToRect(baseline_anchor, CGRectZero));
+  CGRect offset_anchor = factory.controllers[1].anchor;
+  EXPECT_NEAR(offset_anchor.origin.x, baseline_anchor.origin.x + kLeftInset,
+              0.01);
+  EXPECT_NEAR(offset_anchor.origin.y, baseline_anchor.origin.y + kTopInset,
+              0.01);
+  EXPECT_NEAR(offset_anchor.size.width, baseline_anchor.size.width, 0.01);
+  EXPECT_NEAR(offset_anchor.size.height, baseline_anchor.size.height, 0.01);
+
+  [offset_mediator shutdown];
 }
