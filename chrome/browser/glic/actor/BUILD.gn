@@ -99,6 +99,7 @@ source_set("browser_tests") {
       "glic_actor_scroll_tool_browsertest.cc",
       "glic_actor_select_tool_browsertest.cc",
       "glic_actor_tab_functional_browsertest.cc",
+      "glic_actor_toctou_browsertest.cc",
     ]
     deps += [
       ":interactive_ui_test_support",
@@ -120,6 +121,9 @@ source_set("browser_tests") {
       "//third_party/blink/public/common:headers",
       "//ui/gfx/geometry",
     ]
+    if (is_chromeos) {
+      deps += [ "//chromeos/constants" ]
+    }
     data_deps = [ "//chrome/test/data/webui/glic:generate_test_files" ]
   }
 }
@@ -183,7 +187,6 @@ if (!is_android) {
       "glic_actor_mouse_move_tool_interactive_uitest.cc",
       "glic_actor_popup_interactive_uitest.cc",
       "glic_actor_task_management_interactive_uitest.cc",
-      "glic_actor_toctou_interactive_uitest.cc",
       "glic_actor_type_tool_interactive_uitest.cc",
       "glic_actor_window_management_tool_interactive_uitest.cc",
     ]
@@ -226,9 +229,6 @@ if (!is_android) {
     ]
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
-    }
-    if (is_chromeos) {
-      deps += [ "//chromeos/constants" ]
     }
     data_deps = [ "//chrome/test/data/webui/glic:generate_test_files" ]
   }
