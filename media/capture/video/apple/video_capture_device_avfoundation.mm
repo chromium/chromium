@@ -106,11 +106,6 @@ constexpr size_t kPixelBufferPoolSize = 10;
 
 namespace media {
 
-// Allow disabling optimizations (https://crbug.com/1143477,
-// https://crbug.com/959962) because of flickering (https://crbug.com/1515598).
-BASE_FEATURE(kOverrideCameraIOSurfaceColorSpace,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 AVCaptureDeviceFormat* FindBestCaptureFormat(
     NSArray<AVCaptureDeviceFormat*>* formats,
     int width,
@@ -978,24 +973,8 @@ AVCaptureDeviceFormat* FindBestCaptureFormat(
   gfx::GpuMemoryBufferHandle handle(
       gfx::ScopedIOSurface(ioSurface, base::scoped_policy::RETAIN));
 
-  // The BT709_APPLE color space is stored as an ICC profile, which is parsed
-  // every frame in the GPU process. For this particularly common case, go back
-  // to ignoring the color profile, because doing so avoids doing an ICC profile
-  // parse.
-  // https://crbug.com/1143477 (CPU usage parsing ICC profile)
-  // https://crbug.com/959962 (ignoring color space)
-  gfx::ColorSpace overriddenColorSpace = colorSpace;
-  if (colorSpace == kColorSpaceRec709Apple &&
-      base::FeatureList::IsEnabled(media::kOverrideCameraIOSurfaceColorSpace)) {
-    overriddenColorSpace = gfx::ColorSpace(
-        gfx::ColorSpace::PrimaryID::BT709, gfx::ColorSpace::TransferID::SRGB,
-        gfx::ColorSpace::MatrixID::BT709, gfx::ColorSpace::RangeID::LIMITED);
-    IOSurfaceSetValue(ioSurface, CFSTR("IOSurfaceColorSpace"),
-                      kCGColorSpaceSRGB);
-  }
-
   return media::CapturedExternalVideoBuffer(std::move(handle), captureFormat,
-                                            overriddenColorSpace);
+                                            colorSpace);
 }
 
 // Sometimes (especially when the camera is accessed by another process, e.g,
