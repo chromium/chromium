@@ -9140,6 +9140,7 @@ from previous Chrome versions.
       label="GlicContextualCueV2ActiveUserBackoff:disabled"/>
   <int value="-1744440138" label="CapabilityElementIconOnlyMode:enabled"/>
   <int value="-1744316906" label="AccessibilityHoverText:disabled"/>
+  <int value="-1744252117" label="MacDirectTouchEvents:disabled"/>
   <int value="-1744231895" label="CCTEphemeralMode:enabled"/>
   <int value="-1743234830" label="SubmenusTabContextMenuLffTabStrip:disabled"/>
   <int value="-1743214399" label="TrustSafetySentimentSurveyV2:disabled"/>
@@ -13241,6 +13242,7 @@ from previous Chrome versions.
   <int value="-559014545" label="MacAccessibilityAPIMigration:enabled"/>
   <int value="-558588766" label="FedCmAlternativeIdentifiers:enabled"/>
   <int value="-558471324" label="PreviewsCoinFlipHoldback_UKMOnly:disabled"/>
+  <int value="-558082232" label="MacDirectTouchEvents:enabled"/>
   <int value="-557742250" label="ContentSuggestionsCategories:disabled"/>
   <int value="-557537770" label="Apb144Patch6:enabled"/>
   <int value="-557093724" label="EnableProxyAuthenticationService:disabled"/>

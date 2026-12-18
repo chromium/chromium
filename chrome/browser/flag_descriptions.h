@@ -7304,6 +7304,15 @@ inline constexpr char kMacAccessibilityAPIMigrationName[] =
 inline constexpr char kMacAccessibilityAPIMigrationDescription[] =
     "Enables the migration to the new Cocoa accessibility API.";
 
+inline constexpr char kMacDirectTouchEventsName[] =
+    "Native touchscreen input for web content";
+inline constexpr char kMacDirectTouchEventsDescription[] =
+    "On macOS 27 and later, sends touchscreen input on web content as touch "
+    "and pointer events, with touch gestures such as scrolling and "
+    "pinch-to-zoom, instead of the mouse and scroll events produced by "
+    "macOS's touchscreen compatibility mode. Has no effect on earlier macOS "
+    "versions.";
+
 inline constexpr char kMacPWAsNotificationAttributionName[] =
     "Mac PWA notification attribution";
 inline constexpr char kMacPWAsNotificationAttributionDescription[] =

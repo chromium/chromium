@@ -5985,6 +5985,10 @@ const FeatureEntry kFeatureEntries[] = {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_MAC)
+    {"mac-direct-touch-events", flag_descriptions::kMacDirectTouchEventsName,
+     flag_descriptions::kMacDirectTouchEventsDescription, kOsMac,
+     FEATURE_VALUE_TYPE(features::kMacDirectTouchEvents)},
+
     {"mac-sandbox-logging", flag_descriptions::kMacSandboxLoggingName,
      flag_descriptions::kMacSandboxLoggingDescription, kOsMac,
      FEATURE_VALUE_TYPE(sandbox::policy::features::kEnableSandboxLogging)},

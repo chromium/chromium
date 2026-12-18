@@ -6750,6 +6750,13 @@
     "expiry_milestone": 135
   },
   {
+    "name": "mac-direct-touch-events",
+    "owners": [
+      "bryanoltman@google.com", "//ui/base/cocoa/OWNERS"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "mac-enable-ping-sso",
     "owners": [
       "ssolarewicz@google.com", "cec-growth-eng@google.com"
