@@ -37,6 +37,9 @@
 #include "storage/common/file_system/file_system_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/views/test/views_test_utils.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
@@ -457,6 +460,46 @@ IN_PROC_BROWSER_TEST_F(WebFileHandlersFileLaunchBrowserTest,
   LaunchExtensionAndCancelDialog(*extension);
   LaunchExtensionAndCloseDialog(*extension);
   LaunchExtensionAndRememberAcceptDialog(*extension);
+}
+
+// Verify that the unanchored modal permission dialog stays centered within the
+// display work area after layout runs, rather than being shifted off-screen by
+// bubble autosizing against an empty anchor rect.
+IN_PROC_BROWSER_TEST_F(WebFileHandlersFileLaunchBrowserTest,
+                       PermissionDialogBoundsWithinWorkArea) {
+  auto* extension = WriteToDirAndLoadExtension();
+  ASSERT_TRUE(extension);
+
+  apps::IntentPtr intent = SetupLaunchAndGetIntent(*extension);
+  ASSERT_TRUE(intent);
+
+  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
+                                       "WebFileHandlersFileLaunchDialogView");
+  base::test::TestFuture<apps::LaunchResult> result;
+  LaunchAppWithIntent(std::move(intent), extension->id(), result.GetCallback());
+
+  views::Widget* widget = waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(widget);
+
+  // Flush any pending layout/autosize task, then explicitly invalidate layout
+  // to confirm a subsequent layout pass does not shift the unanchored dialog.
+  views::test::RunScheduledLayout(widget);
+  ASSERT_TRUE(widget->GetRootView());
+  widget->GetRootView()->InvalidateLayout();
+  views::test::RunScheduledLayout(widget);
+
+  const gfx::Rect dialog_bounds = widget->GetWindowBoundsInScreen();
+  const gfx::Rect work_area = widget->GetWorkAreaBoundsInScreen();
+  EXPECT_FALSE(dialog_bounds.IsEmpty());
+  EXPECT_TRUE(work_area.Contains(dialog_bounds))
+      << "dialog_bounds=" << dialog_bounds.ToString()
+      << " is outside work_area=" << work_area.ToString();
+  EXPECT_NEAR(dialog_bounds.CenterPoint().x(), work_area.CenterPoint().x(), 1);
+  EXPECT_NEAR(dialog_bounds.CenterPoint().y(), work_area.CenterPoint().y(), 1);
+
+  widget->widget_delegate()->AsDialogDelegate()->CancelDialog();
+  ASSERT_TRUE(result.Wait());
+  EXPECT_EQ(apps::LaunchResult::kFailed, result.Get());
 }
 
 // Clicking `Don't Open` should be remembered for all associated file types.

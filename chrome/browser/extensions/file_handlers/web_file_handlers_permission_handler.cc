@@ -275,9 +275,12 @@ void WebFileHandlersPermissionHandler::ShowFileLaunchDialog(
               base::Unretained(bubble_delegate)))
           .Build();
 
+  // TODO(crbug.com/41493925): Re-enable autosize once unanchored modal bubbles
+  // keep centered bounds instead of positioning from an empty anchor rect.
   std::unique_ptr<views::BubbleDialogModelHost> dialog =
       views::BubbleDialogModelHost::CreateModal(std::move(dialog_model),
-                                                ui::mojom::ModalType::kWindow);
+                                                ui::mojom::ModalType::kWindow,
+                                                /*autosize=*/false);
   dialog->SetOwnedByWidget(views::WidgetDelegate::OwnedByWidgetPassKey());
   views::Widget* modal_dialog = views::DialogDelegate::CreateDialogWidget(
       std::move(dialog), /*context=*/nullptr, /*parent=*/nullptr);
