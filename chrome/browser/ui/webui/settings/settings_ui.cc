@@ -197,10 +197,6 @@
 #include "chrome/browser/ui/webui/settings/mac_system_settings_handler.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/install_static/install_util.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace settings {
 
 // static
@@ -472,12 +468,8 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
 #endif  // BUILDFLAG(IS_WIN) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
 #if BUILDFLAG(IS_WIN)
-  html_source->AddBoolean(
-      "showProcessIsolationSetting",
-      install_static::IsSystemInstall() &&
-          (base::FeatureList::IsEnabled(features::kProcessIsolationSettings) ||
-           g_browser_process->local_state()->GetBoolean(
-               prefs::kProcessIsolationEnabled)));
+  html_source->AddBoolean("showProcessIsolationSetting",
+                          settings_utils::ShouldShowProcessIsolationSetting());
 #endif  // BUILDFLAG(IS_WIN)
 
   html_source->AddBoolean(

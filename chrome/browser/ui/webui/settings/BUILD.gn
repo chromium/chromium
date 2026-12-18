@@ -413,7 +413,10 @@ source_set("impl") {
 
   if (is_win) {
     sources += [ "settings_utils_win.cc" ]
-    deps += [ "//chrome/browser/win" ]
+    deps += [
+      "//chrome/browser/win",
+      "//chrome/install_static:install_static_util",
+    ]
   }
 
   if (is_linux) {
@@ -808,7 +811,10 @@ if (!is_android) {
     }
 
     if (is_win) {
-      deps += [ "//device/fido" ]
+      deps += [
+        "//chrome/install_static/test:test_support",
+        "//device/fido",
+      ]
     }
 
     if (is_chromeos) {

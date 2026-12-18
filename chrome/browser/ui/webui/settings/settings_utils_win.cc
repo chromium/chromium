@@ -9,6 +9,7 @@
 #include <cryptuiapi.h>
 #include <shellapi.h>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
@@ -19,6 +20,10 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/ui_features.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/install_static/install_util.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/font.h"
 #include "ui/shell_dialogs/base_shell_dialog_win.h"
@@ -100,6 +105,13 @@ void OpenConnectionDialogCallback() {
 
   ShellExecute(NULL, L"open", rundll32.value().c_str(), args.c_str(), NULL,
                SW_SHOWNORMAL);
+}
+
+bool ShouldShowProcessIsolationSetting() {
+  return install_static::IsSystemInstall() &&
+         (base::FeatureList::IsEnabled(features::kProcessIsolationSettings) ||
+          g_browser_process->local_state()->GetBoolean(
+              prefs::kProcessIsolationEnabled));
 }
 
 void ShowNetworkProxySettings(content::WebContents* /*web_contents*/) {

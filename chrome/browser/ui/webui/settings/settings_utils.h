@@ -184,6 +184,13 @@ bool IsUserEligibleForWalletablePassDetection(Profile* profile);
 // `profile`.
 bool ShouldShowPayOverTimeSettings(Profile* profile);
 
+#if BUILDFLAG(IS_WIN)
+// Returns whether Settings shows the "Isolate Chrome from other apps" toggle.
+// Reads `install_static::IsSystemInstall()` and
+// `g_browser_process->local_state()`.
+bool ShouldShowProcessIsolationSetting();
+#endif
+
 // Invoke UI for network proxy settings.
 void ShowNetworkProxySettings(content::WebContents* web_contents);
 

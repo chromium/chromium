@@ -92,6 +92,9 @@
 #endif
 
 #if BUILDFLAG(IS_WIN)
+#include "chrome/browser/ui/ui_features.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/install_static/test/scoped_install_details.h"
 #include "device/fido/public/features.h"
 #include "device/fido/win/fake_webauthn_api.h"
 #include "device/fido/win/webauthn_api.h"
@@ -971,5 +974,47 @@ TEST(SettingsUtilsTest, ShouldShowPayOverTimeSettingsWithLinkedIssuer) {
       autofill::test::GetTestLinkedBnplIssuer());
   EXPECT_TRUE(ShouldShowPayOverTimeSettings(profile.get()));
 }
+
+#if BUILDFLAG(IS_WIN)
+TEST(SettingsUtilsTest,
+     ShouldShowProcessIsolationSettingRequiresSystemInstall) {
+  install_static::ScopedInstallDetails install_details(/*system_level=*/false);
+  base::test::ScopedFeatureList feature_list(
+      features::kProcessIsolationSettings);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  local_state->SetBoolean(prefs::kProcessIsolationEnabled, true);
+
+  EXPECT_FALSE(ShouldShowProcessIsolationSetting());
+}
+
+TEST(SettingsUtilsTest, ShouldShowProcessIsolationSettingEnabledByFeature) {
+  install_static::ScopedInstallDetails install_details(/*system_level=*/true);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  local_state->SetBoolean(prefs::kProcessIsolationEnabled, false);
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kProcessIsolationSettings);
+    EXPECT_FALSE(ShouldShowProcessIsolationSetting());
+  }
+  {
+    base::test::ScopedFeatureList feature_list(
+        features::kProcessIsolationSettings);
+    EXPECT_TRUE(ShouldShowProcessIsolationSetting());
+  }
+}
+
+TEST(SettingsUtilsTest, ShouldShowProcessIsolationSettingEnabledByPref) {
+  install_static::ScopedInstallDetails install_details(/*system_level=*/true);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kProcessIsolationSettings);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  local_state->SetBoolean(prefs::kProcessIsolationEnabled, false);
+  EXPECT_FALSE(ShouldShowProcessIsolationSetting());
+
+  local_state->SetBoolean(prefs::kProcessIsolationEnabled, true);
+  EXPECT_TRUE(ShouldShowProcessIsolationSetting());
+}
+#endif
 
 }  // namespace settings_utils
