@@ -116,8 +116,10 @@ source_set("unit_tests") {
     "//ios/chrome/common/ui/reauthentication:fake_reauthentication_module",
     "//ios/chrome/test:test_support",
     "//ios/web/public/test",
+    "//ios/web/public/test/fakes",
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base",
+    "//url",
   ]
 }

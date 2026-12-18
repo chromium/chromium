@@ -9,9 +9,6 @@
 
 #import "components/autofill/core/browser/data_model/payments/credit_card.h"
 #import "ios/chrome/browser/autofill/manual_fill/public/manual_fill_constants.h"
-#import "url/origin.h"
-
-class ProfileIOS;
 
 namespace autofill {
 class CreditCard;
@@ -20,6 +17,7 @@ class CreditCard;
 class WebStateList;
 
 @protocol FullCardRequestResultDelegateObserving;
+@class ManualFillInjectionHandler;
 
 // Bridge between manual fill credit card and payments' FullCardRequester to
 // let user 'unlock' server side credit card by input correct CVC.
@@ -27,10 +25,10 @@ class WebStateList;
 
 // Inits the requests with required parameters and the `delegate` to receive the
 // success/failure state of the request.
-- (instancetype)initWithProfile:(ProfileIOS*)profile
-                   webStateList:(WebStateList*)webStateList
-                 resultDelegate:
-                     (id<FullCardRequestResultDelegateObserving>)delegate;
+- (instancetype)
+    initWithWebStateList:(WebStateList*)webStateList
+        injectionHandler:(ManualFillInjectionHandler*)injectionHandler
+          resultDelegate:(id<FullCardRequestResultDelegateObserving>)delegate;
 
 // Executes the request, putting up a CVC input requester then unlocking a
 // server side credit card if the CVC is correct. The delegate will receive the
@@ -38,8 +36,11 @@ class WebStateList;
 - (void)requestFullCreditCard:(const autofill::CreditCard)card
        withBaseViewController:(UIViewController*)viewController
                    recordType:(autofill::CreditCard::RecordType)recordType
-                    fieldType:(manual_fill::PaymentFieldType)fieldType
-                       origin:(url::Origin)origin;
+                    fieldType:(manual_fill::PaymentFieldType)fieldType;
+
+// Clears unowned references so any in-flight card fetch aborts without
+// relying on object deallocation timing.
+- (void)disconnect;
 
 @end
 

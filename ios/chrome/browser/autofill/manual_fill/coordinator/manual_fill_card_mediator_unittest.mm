@@ -36,7 +36,9 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest_mac.h"
@@ -45,6 +47,9 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/base/l10n/l10n_util_mac.h"
+#import "ui/base/page_transition_types.h"
+#import "url/gurl.h"
+#import "url/origin.h"
 
 @interface ManualFillCardItem (TestingCard)
 @property(nonatomic, readonly) ManualFillCreditCard* card;
@@ -112,6 +117,8 @@ class TestChromeAutofillClient : public autofill::ChromeAutofillClientIOS {
 // A fake implementation of ManualFillContentInjector for testing.
 @interface FakeContentInjector : NSObject <ManualFillContentInjector>
 @property(nonatomic, assign) url::Origin activeOrigin;
+@property(nonatomic, assign) int userDidPickContentCount;
+@property(nonatomic, copy) NSString* lastPickedContent;
 @end
 
 @implementation FakeContentInjector
@@ -128,6 +135,8 @@ class TestChromeAutofillClient : public autofill::ChromeAutofillClientIOS {
            jumpToNextField:(BOOL)jumpToNextField
                 actionType:(autofill::mojom::FieldActionType)actionType
          requiresSameFrame:(BOOL)requiresSameFrame {
+  self.userDidPickContentCount++;
+  self.lastPickedContent = content;
 }
 - (void)autofillFormWithCredential:(ManualFillCredential*)credential
                       shouldReauth:(BOOL)shouldReauth {
@@ -176,14 +185,27 @@ class ManualFillCardMediatorTest : public PlatformTest {
     return navigation_delegate_;
   }
 
+  std::unique_ptr<web::FakeWebState> CreateSecureFakeWebState(
+      const GURL& url = GURL("https://localhost/")) {
+    auto web_state = std::make_unique<web::FakeWebState>();
+    web_state->SetCurrentURL(url);
+    auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+    navigation_manager->AddItem(url, ui::PAGE_TRANSITION_TYPED);
+    navigation_manager->SetLastCommittedItem(
+        navigation_manager->GetItemAtIndex(0));
+    web_state->SetNavigationManager(std::move(navigation_manager));
+    return web_state;
+  }
+
   CreditCard CreateAndSaveCreditCard(std::string guid,
-                                     bool enrolled_for_virtual_card = false) {
+                                     bool enrolled_for_virtual_card = false,
+                                     std::string server_id = "") {
     CreditCard card;
     autofill::test::SetCreditCardInfo(&card, "Jane Doe", kCardNumber,
                                       autofill::test::NextMonth().c_str(),
                                       autofill::test::NextYear().c_str(), "1");
     card.set_guid(guid);
-    card.set_server_id(guid);
+    card.set_server_id(server_id.empty() ? guid : server_id);
     card.set_instrument_id(0);
     card.set_record_type(CreditCard::RecordType::kMaskedServerCard);
     if (enrolled_for_virtual_card) {
@@ -237,6 +259,20 @@ class ManualFillCardMediatorTest : public PlatformTest {
         .andReturn(YES);
     OCMExpect([navigation_delegate() requestFullCreditCard:card
                                                  fieldType:field_type]);
+  }
+
+  // Sets up `consumer_` expectations for tapping a stale cached virtual card
+  // chip that must refresh the sheet back to masked, then triggers the tap on
+  // `mediator_`.
+  void ExpectMaskedRefreshAndTapVirtualCardChip(
+      ManualFillCreditCard* card,
+      ManualFillCardFieldType chip_type) {
+    OCMExpect([consumer()
+        presentCards:[OCMArg checkWithBlock:^BOOL(
+                                 NSArray<ManualFillCardItem*>* items) {
+          return items.count == 2u && !items[0].card.canFillDirectly;
+        }]]);
+    [mediator() didTapChipForCard:card fieldType:chip_type];
   }
 
   void RunUntilIdle() { task_environment_.RunUntilIdle(); }
@@ -336,17 +372,7 @@ TEST_F(ManualFillCardMediatorTest,
 // Tests that the mediator uses the cached unmasked virtual card if available.
 TEST_F(ManualFillCardMediatorTest,
        CreateManualFillCardItemsWithCachedVirtualCard) {
-  // Set up ScopedTestingWebClient with FakeWebClient.
-  web::ScopedTestingWebClient web_client(
-      std::make_unique<web::FakeWebClient>());
-
-  // Create a REAL WebState.
-  TestProfileIOS::Builder builder;
-  builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
-                            base::BindOnce(&CreateTestSyncService));
-  std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
-  web::WebState::CreateParams params(profile.get());
-  auto web_state = web::WebState::Create(params);
+  std::unique_ptr<web::FakeWebState> web_state = CreateSecureFakeWebState();
 
   // Re-create mediator with the web_state.
   [mediator() disconnect];
@@ -617,4 +643,128 @@ TEST_F(ManualFillCardMediatorTest, DidTapVirtualCardLearnMore) {
   [mediator() didTapVirtualCardLearnMore];
 
   EXPECT_OCMOCK_VERIFY(navigation_delegate());
+}
+
+// Tests that tapping a cached virtual card's sensitive chips directly fills
+// fresh cached values on the cached origin (even if the cached card's GUID is
+// stale), but refreshes the consumer without unmasking if focus shifts to a
+// different or opaque origin while the sheet stays open.
+TEST_F(ManualFillCardMediatorTest,
+       DidTapCachedVirtualCardChipValidatesCurrentOrigin) {
+  std::unique_ptr<web::FakeWebState> web_state = CreateSecureFakeWebState();
+  const url::Origin origin_a =
+      url::Origin::Create(GURL("https://origin-a.example"));
+  const url::Origin origin_b =
+      url::Origin::Create(GURL("https://origin-b.example"));
+
+  CreditCard card =
+      CreateAndSaveCreditCard(kCardGuid1, /*enrolled_for_virtual_card=*/true,
+                              /*server_id=*/"server_id_1");
+  CreditCard unmasked_card = CreditCard::CreateVirtualCard(card);
+  unmasked_card.set_guid("stale-cached-guid");
+  unmasked_card.SetRawInfo(autofill::CREDIT_CARD_NUMBER, u"4234567890123456");
+  unmasked_card.set_cvc(u"123");
+
+  ManualFillVirtualCardCache::CreateForWebState(web_state.get());
+  ManualFillVirtualCardCache::FromWebState(web_state.get())
+      ->CacheUnmaskedCard(unmasked_card, origin_a);
+
+  FakeContentInjector* fake_injector = [[FakeContentInjector alloc] init];
+  fake_injector.activeOrigin = origin_a;
+
+  [mediator() disconnect];
+  mediator_ = [[ManualFillCardMediator alloc]
+      initWithPersonalDataManager:&test_personal_data_manager_
+           showAutofillFormButton:NO
+                         webState:web_state.get()];
+  mediator_.contentInjector = fake_injector;
+  mediator_.navigationDelegate = navigation_delegate();
+
+  __block NSArray<ManualFillCardItem*>* captured_items = nil;
+  OCMExpect([consumer()
+      presentCards:[OCMArg checkWithBlock:^BOOL(
+                               NSArray<ManualFillCardItem*>* items) {
+        captured_items = items;
+        return YES;
+      }]]);
+  mediator_.consumer = consumer();
+  EXPECT_OCMOCK_VERIFY(consumer());
+  ASSERT_EQ(captured_items.count, 2u);
+
+  ManualFillCreditCard* cached_virtual_card = captured_items[0].card;
+  ASSERT_TRUE(cached_virtual_card.canFillDirectly);
+
+  // Same origin: fills directly.
+  [mediator() didTapChipForCard:cached_virtual_card
+                      fieldType:ManualFillCardFieldType::kCardNumber];
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 1);
+  EXPECT_NSEQ(fake_injector.lastPickedContent, cached_virtual_card.number);
+
+  [mediator() didTapChipForCard:cached_virtual_card
+                      fieldType:ManualFillCardFieldType::kCVC];
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 2);
+  EXPECT_NSEQ(fake_injector.lastPickedContent, cached_virtual_card.CVC);
+
+  // Cache updates on the same origin while the sheet stays open: fills the
+  // updated cached values rather than stale values from the UI cell.
+  CreditCard updated_card = unmasked_card;
+  updated_card.SetRawInfo(autofill::CREDIT_CARD_NUMBER, u"4999888877776666");
+  updated_card.set_cvc(u"999");
+  ManualFillVirtualCardCache::FromWebState(web_state.get())
+      ->CacheUnmaskedCard(updated_card, origin_a);
+
+  [mediator() didTapChipForCard:cached_virtual_card
+                      fieldType:ManualFillCardFieldType::kCardNumber];
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 3);
+  EXPECT_NSEQ(fake_injector.lastPickedContent, @"4999888877776666");
+
+  [mediator() didTapChipForCard:cached_virtual_card
+                      fieldType:ManualFillCardFieldType::kCVC];
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+  EXPECT_NSEQ(fake_injector.lastPickedContent, @"999");
+
+  // Focus shifts to a different origin while the sheet stays open: must not
+  // fill directly or request unmask, and must refresh the sheet as masked.
+  OCMReject([navigation_delegate()
+      requestFullCreditCard:[OCMArg any]
+                  fieldType:PaymentFieldType::kCardNumber]);
+  OCMReject([navigation_delegate()
+      requestFullCreditCard:[OCMArg any]
+                  fieldType:PaymentFieldType::kCVC]);
+  OCMReject([navigation_delegate()
+      requestFullCreditCard:[OCMArg any]
+                  fieldType:PaymentFieldType::kExpirationMonth]);
+  fake_injector.activeOrigin = origin_b;
+  ExpectMaskedRefreshAndTapVirtualCardChip(
+      cached_virtual_card, ManualFillCardFieldType::kCardNumber);
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+
+  ExpectMaskedRefreshAndTapVirtualCardChip(cached_virtual_card,
+                                           ManualFillCardFieldType::kCVC);
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+
+  ExpectMaskedRefreshAndTapVirtualCardChip(
+      cached_virtual_card, ManualFillCardFieldType::kExpirationMonth);
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+
+  // Opaque origin must also fail closed and refresh the sheet without
+  // unmasking.
+  fake_injector.activeOrigin = url::Origin();
+  ExpectMaskedRefreshAndTapVirtualCardChip(
+      cached_virtual_card, ManualFillCardFieldType::kCardNumber);
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+
+  // Same origin but cached virtual card lacks CVC (`!canFillDirectly`): must
+  // refresh the sheet as masked without filling or unmasking.
+  fake_injector.activeOrigin = origin_a;
+  updated_card.set_cvc(u"");
+  ManualFillVirtualCardCache::FromWebState(web_state.get())
+      ->CacheUnmaskedCard(updated_card, origin_a);
+  ExpectMaskedRefreshAndTapVirtualCardChip(
+      cached_virtual_card, ManualFillCardFieldType::kCardNumber);
+  EXPECT_EQ(fake_injector.userDidPickContentCount, 4);
+
+  EXPECT_OCMOCK_VERIFY(consumer());
+  EXPECT_OCMOCK_VERIFY(navigation_delegate());
+  [mediator() disconnect];
 }
