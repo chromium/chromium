@@ -47,10 +47,6 @@ class KeyboardAccessoryButtonGroupMediator
             }
             return;
         }
-        if (propertyKey == TABS) {
-            closeActiveTab(); // Make sure the active tab is reset for a modified tab list.
-            return;
-        }
         if (propertyKey == BUTTON_SELECTION_CALLBACKS || propertyKey == SELECTED_BUTTON) {
             return;
         }
@@ -60,6 +56,9 @@ class KeyboardAccessoryButtonGroupMediator
     @Override
     public void setTabs(KeyboardAccessoryData.Tab[] tabs) {
         mModel.set(SELECTED_BUTTON, null);
+        // TABS is a ReadableObjectPropertyKey<ListModel<Tab>> mutated in place, so ACTIVE_TAB must
+        // be reset before ListObserver notifications fire for the updated list.
+        closeActiveTab();
         mModel.get(TABS).set(tabs);
     }
 
@@ -82,7 +81,10 @@ class KeyboardAccessoryButtonGroupMediator
         // condition in production, since asserts are removed in production. If this is still a
         // recurring issue, we can potentially look into making a synchronous version of
         // `ManualFillingViewAndroid::OnItemsAvailable` (http://shortn/_6mwstKP5Xs).
-        assert tabPosition < tabs.size() : "No tab found for the given tabType: " + tabType;
+        if (tabPosition >= tabs.size()) {
+            assert false : "No tab found for the given tabType: " + tabType;
+            return;
+        }
         mModel.set(ACTIVE_TAB, tabPosition);
     }
 

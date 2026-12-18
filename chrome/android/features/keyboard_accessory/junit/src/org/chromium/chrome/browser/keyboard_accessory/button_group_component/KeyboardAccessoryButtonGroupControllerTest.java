@@ -10,6 +10,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -138,14 +139,31 @@ public class KeyboardAccessoryButtonGroupControllerTest {
         assertThat(mModel.get(ACTIVE_TAB), is(0));
     }
 
-    @Test(expected = AssertionError.class)
+    @Test
+    public void testSetTabsResetsActiveTab() {
+        TabSwitchingDelegate delegate = mCoordinator.getTabSwitchingDelegate();
+        delegate.setTabs(new KeyboardAccessoryData.Tab[] {mTestTab});
+        delegate.setActiveTab(0);
+        assertThat(delegate.getActiveTab(), is(mTestTab));
+
+        delegate.setTabs(new KeyboardAccessoryData.Tab[0]);
+        assertThat(delegate.getActiveTab(), is(nullValue()));
+        assertThat(mModel.get(ACTIVE_TAB), is(nullValue()));
+        verify(mMockAccessoryTabObserver).onActiveTabChanged(null);
+    }
+
+    @Test
     public void testSetActiveTab_tabTypeNotFound_throwsException() {
         mModel.addObserver(mMockPropertyObserver);
         assertThat(mModel.get(ACTIVE_TAB), is(nullValue()));
-        mCoordinator.getTabSwitchingDelegate().setTabs(new KeyboardAccessoryData.Tab[] {mTestTab});
+        TabSwitchingDelegate delegate = mCoordinator.getTabSwitchingDelegate();
+        delegate.setTabs(new KeyboardAccessoryData.Tab[] {mTestTab});
 
         // Set the active tab type to 1 which is different from the recording_type of `mTestTab`.
-        mCoordinator.getTabSwitchingDelegate().setActiveTab(1);
+        assertThrows(AssertionError.class, () -> delegate.setActiveTab(1));
+        assertThat(mModel.get(ACTIVE_TAB), is(nullValue()));
+        assertThat(delegate.getActiveTab(), is(nullValue()));
+        verify(mMockPropertyObserver, never()).onPropertyChanged(mModel, ACTIVE_TAB);
     }
 
     @Test
