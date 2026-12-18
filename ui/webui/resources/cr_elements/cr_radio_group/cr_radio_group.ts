@@ -159,7 +159,9 @@ export class CrRadioGroupElement extends CrLitElement {
 
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
-      this.select_(targetElement);
+      if (!event.repeat) {
+        this.select_(targetElement);
+      }
       return;
     }
 

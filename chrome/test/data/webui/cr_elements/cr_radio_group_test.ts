@@ -331,6 +331,40 @@ suite('cr-radio-group', () => {
         checkSelected('2');
       });
 
+  test('handles repeated keydown events', async () => {
+    radioGroup.selected = '1';
+    await microtasksFinished();
+
+    const firstRadio =
+        radioGroup.querySelector<CrRadioButtonElement>('[name="1"]')!;
+    const secondRadio =
+        radioGroup.querySelector<CrRadioButtonElement>('[name="2"]')!;
+
+    for (const key of ['Enter', ' ']) {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        repeat: true,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      secondRadio.dispatchEvent(event);
+      await microtasksFinished();
+      assertTrue(event.defaultPrevented);
+      checkSelected('1');
+    }
+
+    firstRadio.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    }));
+    await microtasksFinished();
+    checkSelected('2');
+  });
+
   // Test that when 'selected-changed' fires, the radio buttons' checked state
   // has already been updated.
   test('RadioButtonsUpdatedBeforeSelectedChanged', async () => {
