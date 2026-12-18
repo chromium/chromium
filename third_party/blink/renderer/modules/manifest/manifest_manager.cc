@@ -8,13 +8,14 @@
 
 #include "base/functional/bind.h"
 #include "base/types/expected.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom-blink.h"
 #include "third_party/blink/public/mojom/manifest/manifest_manager.mojom-blink.h"
-#include "third_party/blink/public/platform/interface_registry.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/frame_console.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
@@ -73,6 +74,13 @@ ManifestManager* ManifestManager::From(LocalDOMWindow& window) {
   return manager;
 }
 
+// static
+void ManifestManager::BindReceiver(
+    LocalFrame* frame,
+    mojo::PendingReceiver<mojom::blink::ManifestManager> receiver) {
+  From(*frame->DomWindow())->Bind(std::move(receiver));
+}
+
 ManifestManager::ManifestManager(LocalDOMWindow& window)
     : Supplement<LocalDOMWindow>(window),
       ExecutionContextLifecycleObserver(&window),
@@ -80,8 +88,6 @@ ManifestManager::ManifestManager(LocalDOMWindow& window)
   if (window.GetFrame()->IsMainFrame()) {
     manifest_change_notifier_ =
         MakeGarbageCollected<ManifestChangeNotifier>(window);
-    window.GetFrame()->GetInterfaceRegistry()->AddInterface(BindRepeating(
-        &ManifestManager::BindReceiver, WrapWeakPersistent(this)));
   }
 }
 
@@ -393,7 +399,7 @@ bool ManifestManager::ManifestUseCredentials() const {
       "use-credentials");
 }
 
-void ManifestManager::BindReceiver(
+void ManifestManager::Bind(
     mojo::PendingReceiver<mojom::blink::ManifestManager> receiver) {
   receivers_.Add(std::move(receiver),
                  GetSupplementable()->GetTaskRunner(TaskType::kNetworking));

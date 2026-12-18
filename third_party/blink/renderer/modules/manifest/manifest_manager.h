@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_MANIFEST_MANIFEST_MANAGER_H_
 
 #include "base/functional/callback.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom-blink.h"
 #include "third_party/blink/public/mojom/manifest/manifest_manager.mojom-blink.h"
 #include "third_party/blink/public/web/web_manifest_manager.h"
@@ -18,6 +19,7 @@
 
 namespace blink {
 
+class LocalFrame;
 class ManifestChangeNotifier;
 class ManifestManagerTest;
 class ManifestFetcher;
@@ -43,6 +45,12 @@ class MODULES_EXPORT ManifestManager
   static const char kSupplementName[];
 
   static ManifestManager* From(LocalDOMWindow&);
+
+  // Binds `receiver` to the current `LocalDOMWindow` of `frame`, creating a
+  // `ManifestManager` supplement if needed.
+  static void BindReceiver(
+      LocalFrame* frame,
+      mojo::PendingReceiver<mojom::blink::ManifestManager> receiver);
 
   explicit ManifestManager(LocalDOMWindow&);
 
@@ -125,8 +133,7 @@ class MODULES_EXPORT ManifestManager
                              const String& data);
   void ResolveCallbacks(Result result);
 
-  void BindReceiver(
-      mojo::PendingReceiver<mojom::blink::ManifestManager> receiver);
+  void Bind(mojo::PendingReceiver<mojom::blink::ManifestManager> receiver);
 
   mojom::blink::ManifestPtr DefaultManifest();
 

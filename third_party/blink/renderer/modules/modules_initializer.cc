@@ -225,6 +225,8 @@ void ModulesInitializer::InitLocalFrame(LocalFrame& frame) const {
   if (frame.IsMainFrame()) {
     frame.GetInterfaceRegistry()->AddInterface(BindRepeating(
         &DocumentMetadataServer::BindReceiver, WrapWeakPersistent(&frame)));
+    frame.GetInterfaceRegistry()->AddInterface(BindRepeating(
+        &ManifestManager::BindReceiver, WrapWeakPersistent(&frame)));
   }
   if (frame.IsLocalRoot()) {
     frame.GetInterfaceRegistry()->AddInterface(BindRepeating(
@@ -338,7 +340,6 @@ void ModulesInitializer::OnClearWindowObjectInMainWorld(
     // presentation receiver.
     Presentation::presentation(*window.navigator());
   }
-  ManifestManager::From(window);
 
 #if BUILDFLAG(IS_ANDROID)
   LocalFrame* frame = window.GetFrame();
