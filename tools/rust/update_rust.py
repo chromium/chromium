@@ -48,7 +48,7 @@ RUST_REVISION = 'b8794ab3b96cbe1cd0698ecec35b7ffcedc9e995'
 CRUBIT_REVISION = 'eb002c31665fa41c640479d29dc5655919900c72'
 BINDGEN_REVISION = '73c69d681eec90b84ffba4f993b5fb2f19580781'
 # If you change the above without changing RUST_REVISION, increment this.
-RUST_SUB_REVISION = 1
+RUST_SUB_REVISION = 2
 
 # Hash of src/stage0.json, which itself contains the stage0 toolchain hashes.
 # We trust the Rust build system checks, but to ensure it is not tampered with

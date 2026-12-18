@@ -578,10 +578,9 @@ def GetLibXml2Dirs():
 def GetThirdPartyCMakeArgs(cc, cxx, cmake_sysroot, mac_deployment_target):
   """Returns the CMake args for building a third-party static library.
 
-  The library can then be linked into LLVM (see `BuildLibXml2` and
-  `BuildZStd`), or into other toolchain binaries (e.g. see
-  `//tools/rust/build_crubit.py`).  The caller has to add
-  `CMAKE_INSTALL_PREFIX` and the library-specific args.
+  The library can then be linked into LLVM (see `BuildLibXml2`, `BuildZStd`,
+  and `BuildMimalloc`).  The caller has to add `CMAKE_INSTALL_PREFIX` (when
+  installing) and the library-specific args.
   """
   cmake_args = [
     '-DCMAKE_C_COMPILER=' + cc,

@@ -189,7 +189,7 @@ toolchain is working.
 
 ### Prerequisites
 
-`build_crubit.py` builds Crubit with Cargo and CMake. Unlike Crubit's
+`build_crubit.py` builds Crubit with Cargo. Unlike Crubit's
 open-source build, Bazel is not a prerequisite.
 
 The script consumes the following
@@ -206,11 +206,6 @@ outputs of an earlier `tools/rust/build_rust.py` run:
 So run `tools/rust/build_rust.py` first.  Alternatively, pass
 `--build-crubit` to it and it will run `build_crubit.py` for you.
 
-Abseil is not taken from `//third_party`: `build_crubit.py` downloads and
-builds the version that Crubit pins in its `MODULE.bazel`, using the hermetic
-CMake and Ninja that the toolchain build already provides.  It is needed only
-for `rs_bindings_from_cc`.
-
 ### Building
 
 ```sh
@@ -219,7 +214,7 @@ $ tools/rust/build_crubit.py
 
 Useful flags:
 
-- `--out-dir=<dir>` caches the Abseil and Cargo build artifacts in
+- `--out-dir=<dir>` caches the Cargo build artifacts in
   `<dir>` instead of a temporary directory, which makes repeated local runs
   much faster.
 - `--skip-checkout` keeps the Crubit checkout in

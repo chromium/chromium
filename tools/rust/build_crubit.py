@@ -17,7 +17,6 @@ of that script in the compilation of Crubit. In particular it uses:
 
 This script:
 - Clones the Crubit repository, checks out a defined revision.
-- Builds the external C++ dependency (Abseil) using CMake.
 - Builds Crubit's `cc_bindings_from_rs` and `rs_bindings_from_cc` using Cargo.
 - Copies the built tools into `RUST_TOOLCHAIN_OUT_DIR`, along with Crubit's
   support library.
@@ -42,23 +41,16 @@ from build import (
     DEFAULT_MACOSX_DEPLOYMENT_TARGET,
     GIT_COMMIT_INFO_FILENAME,
     LLVM_DIR,
-    AddCMakeToPath,
     AddZlibToPath,
     CheckoutGitRepo,
     GetLatestCommit,
     GetLibXml2Dirs,
-    GetThirdPartyCMakeArgs,
-    RunCommand,
 )
-from update import ReadStampFile, WriteStampFile
 
 from build_rust import GetMacSdkPath, RUST_HOST_LLVM_INSTALL_DIR
 from host_tools import (
     EXE,
     GetHostCargoEnv,
-    GetHostCcTools,
-    GetHostDebianSysroot,
-    GetHostLinker,
     RunHostCargo,
 )
 from update_rust import CHROMIUM_DIR, CRUBIT_REVISION, RUST_TOOLCHAIN_OUT_DIR
@@ -70,19 +62,8 @@ CRUBIT_GIT = (
     'https://chromium.googlesource.com/external/github.com/google/crubit'
 )
 
-ABSEIL_GIT = (
-    'https://chromium.googlesource.com/external/github.com/abseil/abseil-cpp'
-)
-
-# Directory for sources that are checked out or downloaded by this script (and
-# by `build_rust.py`) but are not part of the Chromium checkout.
-RUST_TOOLCHAIN_INTERMEDIATE_DIR = os.path.join(
-    CHROMIUM_DIR, 'third_party', 'rust-toolchain-intermediate'
-)
-
-CRUBIT_SRC_DIR = os.path.join(RUST_TOOLCHAIN_INTERMEDIATE_DIR, 'crubit')
-ABSEIL_SRC_DIR = os.path.join(
-    RUST_TOOLCHAIN_INTERMEDIATE_DIR, 'crubit-abseil-src'
+CRUBIT_SRC_DIR = os.path.join(
+    CHROMIUM_DIR, 'third_party', 'rust-toolchain-intermediate', 'crubit'
 )
 
 # The Crubit binaries that this script builds and installs.  All are members
@@ -96,33 +77,12 @@ SMOKE_TEST_ARGS = {
     'rs_bindings_from_cc': '--version',
 }
 
-# The Abseil version must be kept in sync with the version that Crubit pins via
-# `bazel_dep(...)` in its `MODULE.bazel`:
-# https://github.com/google/crubit/blob/main/MODULE.bazel
-# `CheckDependencyVersion` below enforces this at build time.
-ABSEIL_VERSION = '20260526.0'
-
-# Name of the stamp file in each CMake install dir (see `BuildCMakeProject`).
-CMAKE_STAMP_FILENAME = 'build_crubit_stamp'
-
 ########################################################################
 # Platform helpers.
 
 IS_WIN = sys.platform == 'win32'
 IS_MAC = sys.platform == 'darwin'
 IS_LINUX = sys.platform.startswith('linux')
-
-
-def GetCrubitCxxFlags():
-    """Returns C++ flags for all C++ code in the Crubit binaries.
-
-    Used for both the CMake-built dependencies and the cargo-built C++ code.
-    """
-    if IS_MAC:
-        # Aligned `new` needs macOS 10.13+, but the deployment target is
-        # older (`DEFAULT_MACOSX_DEPLOYMENT_TARGET`).  Inert on arm64.
-        return ['-faligned-allocation']
-    return []
 
 
 ########################################################################
@@ -132,173 +92,6 @@ def GetCrubitCxxFlags():
 def GetLatestCrubitCommit():
     """Get the latest commit hash in the Crubit repo."""
     return GetLatestCommit(CRUBIT_GIT, 'refs/heads/upstream/main')
-
-
-def CheckDependencyVersion(module_name, pinned_version):
-    """Fails if `pinned_version` disagrees with Crubit's `MODULE.bazel`.
-
-    Bazel Central Registry version strings live in BCR's own namespace: a BCR
-    re-release of the same upstream version adds a `.bcr.<N>` suffix (for
-    example `36.1.bcr.1` for upstream `36.1`).  That suffix is stripped before
-    comparing; everything else must match exactly.
-
-    Matching version doesn't necessarily indicate identical content (because BCR
-    can carry additional patches), but in practice the only differences are some
-    minor Bazel tweaks which don't apply to the CMake build we are driving here.
-    """
-    module_bazel = os.path.join(CRUBIT_SRC_DIR, 'MODULE.bazel')
-    with open(module_bazel, encoding='utf-8') as f:
-        content = f.read()
-    match = re.search(
-        rf'bazel_dep\(\s*name\s*=\s*"{re.escape(module_name)}"\s*,'
-        rf'\s*version\s*=\s*"([^"]+)"',
-        content,
-    )
-    if not match:
-        raise RuntimeError(
-            f'Could not find `bazel_dep(name = "{module_name}", ...)` in '
-            f'{module_bazel}.  Crubit may have changed how it pins this '
-            f'dependency - update {__file__} accordingly.'
-        )
-    bcr_version = match.group(1)
-    upstream_version = re.sub(r'\.bcr\.\d+$', '', bcr_version)
-    if upstream_version != pinned_version:
-        raise RuntimeError(
-            f'{module_name}: Crubit pins {bcr_version} in {module_bazel}, but '
-            f'this script builds {pinned_version}.  Update the version '
-            f'constant (and, if BCR changed its version format, the comparison '
-            f'in `CheckDependencyVersion`).'
-        )
-
-
-########################################################################
-# CMake helpers.
-
-
-def GetCMakePath(path):
-    """Returns `path` as an absolute path, with forward slashes on Windows.
-
-    CMake treats backslashes in command-line definitions as escape characters,
-    so paths on Windows must use forward slashes.
-    """
-    abs_path = os.path.abspath(path)
-    if IS_WIN:
-        abs_path = abs_path.replace('\\', '/')
-    return abs_path
-
-
-def CreateCMakePathFlag(var_name, path):
-    """Formats a -DVAR=PATH CMake argument (see `GetCMakePath`)."""
-    return f'-D{var_name}={GetCMakePath(path)}'
-
-
-def BuildCMakeProject(
-    name,
-    git_url,
-    git_tag,
-    src_dir,
-    build_dir,
-    install_dir,
-    extra_args,
-):
-    """Checks out, builds, and installs a CMake project, unless up to date.
-
-    The sources are checked out from `git_url` at `git_tag` into `src_dir` only
-    when the project has to be (re)built.
-
-    `install_dir` holds a stamp file with `name` (which includes the version)
-    and all the CMake arguments.  If the stamp is different, then the project
-    is rebuilt from scratch.  So a version bump or a flag change takes effect
-    even when `--out-dir` is reused.  The old `install_dir` is removed, because
-    Crubit's cargo build links all the Abseil libraries that it finds there.
-    """
-    cc_bin, cxx_bin, _ = GetHostCcTools()
-    cmake_args = GetThirdPartyCMakeArgs(
-        GetCMakePath(cc_bin),
-        GetCMakePath(cxx_bin),
-        GetHostDebianSysroot() if IS_LINUX else None,
-        DEFAULT_MACOSX_DEPLOYMENT_TARGET,
-    ) + [
-        CreateCMakePathFlag('CMAKE_INSTALL_PREFIX', install_dir),
-        '-DCMAKE_CXX_STANDARD=20',
-        '-DCMAKE_CXX_STANDARD_REQUIRED=ON',
-        '-DBUILD_SHARED_LIBS=OFF',
-    ]
-    # Link executables (e.g. CMake's `try_compile` checks) with `lld` rather
-    # than with the host's linker (this mimics what `build.py` does).
-    #
-    # TODO(https://crbug.com/562142145): Using `CMAKE_LINKER_TYPE` may be
-    # cleaner, but requires CMake 3.29.
-    if IS_WIN:
-        # On Windows, CMake calls the linker directly.
-        cmake_args.append(CreateCMakePathFlag('CMAKE_LINKER', GetHostLinker()))
-    else:
-        cmake_args.append('-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld')
-    cxxflags = GetCrubitCxxFlags()
-    if cxxflags:
-        # Not passed when empty, because that would also remove CMake's
-        # platform defaults (e.g. `/EHsc` on Windows).
-        cmake_args.append('-DCMAKE_CXX_FLAGS=' + ' '.join(cxxflags))
-    cmake_args += extra_args
-
-    stamp = '\n'.join([name, *cmake_args])
-    stamp_file = os.path.join(install_dir, CMAKE_STAMP_FILENAME)
-    if ReadStampFile(stamp_file) == stamp:
-        print(f'{name} is up to date, skipping.')
-        return
-
-    for d in [build_dir, install_dir]:
-        if os.path.exists(d):
-            shutil.rmtree(d)
-    CheckoutGitRepo(name, git_url, git_tag, src_dir)
-
-    print(f'Building {name} ...')
-    os.makedirs(build_dir)
-
-    # CMake uses `CFLAGS`, `CXXFLAGS`, and `LDFLAGS` to initialize the
-    # `CMAKE_<LANG>_FLAGS` that it doesn't get on the command line.  Remove
-    # them, so that the build doesn't depend on the environment.
-    env = {
-        k: v
-        for k, v in os.environ.items()
-        if k not in ('CFLAGS', 'CXXFLAGS', 'LDFLAGS')
-    }
-    abs_src_dir = os.path.abspath(src_dir)
-    old_cwd = os.getcwd()
-    try:
-        os.chdir(build_dir)
-        RunCommand(
-            ['cmake', '-GNinja'] + cmake_args + [abs_src_dir],
-            setenv=True,
-            env=env,
-        )
-        RunCommand(['ninja', 'install'], setenv=True, env=env)
-    finally:
-        os.chdir(old_cwd)
-
-    WriteStampFile(stamp, stamp_file)
-    print(f'Building {name} ... done.')
-
-
-########################################################################
-# Abseil.
-
-
-def BuildAbseil(build_dir, install_dir):
-    """Builds and installs Abseil (see `BuildCMakeProject`)."""
-    # Abseil overwrites `CMAKE_MSVC_RUNTIME_LIBRARY` (from
-    # `GetThirdPartyCMakeArgs`), so without this it selects the DLL CRT on
-    # Windows.
-    extra_args = ['-DABSL_MSVC_STATIC_RUNTIME=ON'] if IS_WIN else []
-    BuildCMakeProject(
-        f'Abseil {ABSEIL_VERSION}',
-        ABSEIL_GIT,
-        f'refs/tags/{ABSEIL_VERSION}',
-        ABSEIL_SRC_DIR,
-        build_dir,
-        install_dir,
-        extra_args,
-    )
 
 
 ########################################################################
@@ -393,23 +186,6 @@ def GetNativeLibsRustFlags():
     ]
 
 
-def GetMacFrameworkRustFlags():
-    """Returns rustflags that link the macOS frameworks that Crubit needs.
-
-    `rs_bindings_from_cc` links Abseil, and Abseil's time zone code (used by
-    `absl::InitializeLog()`) needs CoreFoundation on macOS.  Crubit's cargo
-    build links the Abseil static libraries, but no macOS frameworks.
-    CoreFoundation is a system framework, so linking it into a binary that
-    does not use it is harmless.
-    """
-    if not IS_MAC:
-        return []
-    return [
-        '-Clink-arg=-framework',
-        '-Clink-arg=CoreFoundation',
-    ]
-
-
 def GetCrubitRustFlags():
     """Returns the Crubit-specific rustflags.
 
@@ -428,7 +204,6 @@ def GetCrubitRustFlags():
         GetRustcDriverRpathFlags()
         + GetCxxRuntimeRustFlags()
         + GetNativeLibsRustFlags()
-        + GetMacFrameworkRustFlags()
     )
 
 
@@ -471,48 +246,20 @@ def GetLlvmDevDate():
     return date.replace('-', '')
 
 
-def SetUpBuildTools():
-    """Puts the hermetic build tools and SDK settings into the environment."""
-    # Ensure hermetic CMake and Ninja are in PATH.
-    AddCMakeToPath()
-    ninja_dir = os.path.join(CHROMIUM_DIR, 'third_party', 'ninja')
-    os.environ['PATH'] = ninja_dir + os.pathsep + os.environ.get('PATH', '')
-
-    if IS_MAC:
-        os.environ['SDKROOT'] = GetMacSdkPath()
-        os.environ['MACOSX_DEPLOYMENT_TARGET'] = (
-            DEFAULT_MACOSX_DEPLOYMENT_TARGET
-        )
-
-
 ########################################################################
 # Building Crubit.
 
 
-def BuildCppDependencies(out_dir):
-    """Builds Abseil with CMake.
-
-    Returns its install directory.
-    """
-    CheckDependencyVersion('abseil-cpp', ABSEIL_VERSION)
-
-    abseil_install_dir = os.path.join(out_dir, 'abseil-install')
-    BuildAbseil(
-        os.path.join(out_dir, 'abseil-build'),
-        abseil_install_dir,
-    )
-    return abseil_install_dir
-
-
-def SetUpCargoEnv(env, abseil_install_dir):
+def SetUpCargoEnv(env):
     """Adds to `env` the settings that Crubit's cargo build scripts read.
 
     `env` comes from `GetHostCargoEnv`, which already makes the `cc` crate
     build the C++ parts of Crubit with the same compiler (`CC`/`CXX`/`AR`) and
     sysroot (`CFLAGS`/`CXXFLAGS`) that built the Clang libraries.
 
-    The variable names below are Crubit's contract, not ours: they are read by
-    `cargo/build/*.rs` in the Crubit checkout, and documented at
+    The `CLANG_*` and `CRUBIT_LLVM_DEV_DATE` names below are Crubit's contract,
+    not ours: they are read by `cargo/build/*.rs` in the Crubit checkout, and
+    documented at
     https://crubit.rs/overview/cargo_build.html#rs_bindings_from_cc
     """
     # Where to find the Clang libraries that `rs_bindings_from_cc` links.
@@ -523,8 +270,9 @@ def SetUpCargoEnv(env, abseil_install_dir):
         RUST_HOST_LLVM_INSTALL_DIR, 'lib'
     )
 
-    env['ABSL_INCLUDE_PATH'] = os.path.join(abseil_install_dir, 'include')
-    env['ABSL_LIB_STATIC_PATH'] = os.path.join(abseil_install_dir, 'lib')
+    if IS_MAC:
+        env['SDKROOT'] = GetMacSdkPath()
+        env['MACOSX_DEPLOYMENT_TARGET'] = DEFAULT_MACOSX_DEPLOYMENT_TARGET
 
     if IS_LINUX:
         # Without this, the `cc` crate links the shared libstdc++.
@@ -534,7 +282,6 @@ def SetUpCargoEnv(env, abseil_install_dir):
     llvm_dev_date = GetLlvmDevDate()
     print(f'Using CRUBIT_LLVM_DEV_DATE={llvm_dev_date}')
     cxxflags = [f'-DCRUBIT_LLVM_DEV_DATE={llvm_dev_date}']
-    cxxflags += GetCrubitCxxFlags()
     if IS_WIN:
         # The Clang and LLVM libraries are static, so their headers must not
         # declare the APIs as `__declspec(dllimport)`.  The Clang headers do
@@ -616,12 +363,8 @@ def BuildCrubit(out_dir):
     release_dir = os.path.join(target_dir, 'release')
     home_dir = os.path.join(target_dir, 'cargo_home')
 
-    SetUpBuildTools()
-    abseil_install_dir = BuildCppDependencies(out_dir)
-
-    # `GetHostCargoEnv` copies `os.environ`, so call it after `SetUpBuildTools`.
     env = GetHostCargoEnv(cargo_home=home_dir)
-    SetUpCargoEnv(env, abseil_install_dir)
+    SetUpCargoEnv(env)
 
     BuildCrubitBinaries(env, target_dir)
     InstallCrubit(release_dir)
