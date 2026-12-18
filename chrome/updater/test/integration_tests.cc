@@ -204,8 +204,8 @@ void ExpectNoUpdateSequence(
           app_id));
 }
 
-void ExpectPingRequest(
-    ScopedServer& test_server,
+ScopedServer::Expectation MakePingRequestExpectation(
+    const ScopedServer& test_server,
     const std::string& app_id,
     const update_client::UpdateClient::PingParams& ping_params,
     const base::Version& version = base::Version(kUpdaterVersion)) {
@@ -217,8 +217,9 @@ void ExpectPingRequest(
     event_matchers.push_back(
         json::HasKey("extracode1", ping_params.extra_code1));
   }
-  test_server.ExpectOnce(
-      {request::GetUpdaterUserAgentMatcher(version),
+  return ScopedServer::Expectation(
+      {request::GetPathMatcher(test_server.update_path()),
+       request::GetUpdaterUserAgentMatcher(version),
        request::GetJSONContentMatcher(json::HasApp(
            app_id, json::HasEvent(testing::AllOfArray(event_matchers))))},
       absl::StrFormat(")]}'\n"
@@ -232,6 +233,15 @@ void ExpectPingRequest(
                       R"(  ])"
                       R"(}})",
                       app_id.c_str()));
+}
+
+void ExpectPingRequest(
+    ScopedServer& test_server,
+    const std::string& app_id,
+    const update_client::UpdateClient::PingParams& ping_params,
+    const base::Version& version = base::Version(kUpdaterVersion)) {
+  test_server.ExpectOnce(
+      MakePingRequestExpectation(test_server, app_id, ping_params, version));
 }
 
 void ExpectInstallEvent(
@@ -6327,7 +6337,10 @@ TEST_F(IntegrationTest, ExpectPingAndErrorUIWhenGetSetupLockFails) {
   ScopedServer test_server(test_commands_);
   const std::string kAppId("googletest");
   const base::Version v1("1");
-  ExpectInstallEvent(test_server, kUpdaterAppId);
+  // Require `event_result = 1` so this cannot match the competing installer's
+  // setup-lock failure ping (`eventresult = 0`), which may arrive at any point
+  // while the winning installer runs.
+  ExpectInstallEvent(test_server, kUpdaterAppId, /*event_result=*/1);
   ASSERT_NO_FATAL_FAILURE(ExpectInstallSequence(
       test_server, kAppId, "", UpdateService::Priority::kForeground,
       base::Version({0, 0, 0, 0}), v1));
@@ -6337,8 +6350,8 @@ TEST_F(IntegrationTest, ExpectPingAndErrorUIWhenGetSetupLockFails) {
       .result = 0,
       .error_code = kErrorFailedToLockSetupMutex,
   };
-  ASSERT_NO_FATAL_FAILURE(
-      ExpectPingRequest(test_server, kUpdaterAppId, ping_params));
+  test_server.ExpectAnytime(
+      MakePingRequestExpectation(test_server, kUpdaterAppId, ping_params));
 
   // The test runs the installer twice. One installer succeeds, and the other
   // installer times out on the setup lock.

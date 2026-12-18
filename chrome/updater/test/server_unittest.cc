@@ -72,10 +72,16 @@ class ScopedServerTest : public ::testing::Test {
 
 TEST_F(ScopedServerTest, ExpectOnceServesResponse) {
   server_.ExpectOnce(PathIs("/update"), "response", net::HTTP_ACCEPTED);
+  server_.ExpectOnce(ScopedServer::Expectation(PathIs("/expectation"), "ok",
+                                               net::HTTP_CREATED));
 
   std::unique_ptr<BasicHttpResponse> response = Handle(MakeRequest("/update"));
   EXPECT_EQ(response->code(), net::HTTP_ACCEPTED);
   EXPECT_EQ(response->content(), "response");
+
+  response = Handle(MakeRequest("/expectation"));
+  EXPECT_EQ(response->code(), net::HTTP_CREATED);
+  EXPECT_EQ(response->content(), "ok");
 }
 
 TEST_F(ScopedServerTest, ExpectOnceMatchesInOrder) {
@@ -232,6 +238,105 @@ TEST_F(ScopedServerTest, ExpectUnorderedEmptyIsNoOp) {
 
   EXPECT_EQ(Handle(MakeRequest("/update"))->content(), "response");
   EXPECT_NONFATAL_FAILURE(Handle(MakeRequest("/update")), "Unexpected");
+}
+
+TEST_F(ScopedServerTest, ExpectAnytimeMatchesBeforeBetweenAndAfterOrdered) {
+  server_.ExpectOnce(PathIs("/first"), "1");
+  server_.ExpectOnce(PathIs("/second"), "2");
+  server_.ExpectAnytime({PathIs("/any1"), "a1", net::HTTP_ACCEPTED});
+  server_.ExpectAnytime(
+      {PathIs("/any2"),
+       base::BindRepeating([](ProtocolVersion protocol_version) -> std::string {
+         return protocol_version == ProtocolVersion::kV4 ? "a2_v4" : "a2_v3";
+       })});
+  server_.ExpectAnytime(
+      ScopedServer::Expectation(PathIs("/any3"), "a3", net::HTTP_CREATED));
+
+  std::unique_ptr<BasicHttpResponse> response = Handle(MakeRequest("/any1"));
+  EXPECT_EQ(response->code(), net::HTTP_ACCEPTED);
+  EXPECT_EQ(response->content(), "a1");
+
+  EXPECT_EQ(Handle(MakeRequest("/first"))->content(), "1");
+
+  response =
+      Handle(MakeRequest("/any2", R"({"request": {"protocol": "4.0"}})"));
+  EXPECT_EQ(response->code(), net::HTTP_OK);
+  EXPECT_EQ(response->content(), "a2_v4");
+
+  EXPECT_EQ(Handle(MakeRequest("/second"))->content(), "2");
+
+  response = Handle(MakeRequest("/any3"));
+  EXPECT_EQ(response->code(), net::HTTP_CREATED);
+  EXPECT_EQ(response->content(), "a3");
+
+  EXPECT_NONFATAL_FAILURE(Handle(MakeRequest("/any1")), "Unexpected");
+}
+
+TEST_F(ScopedServerTest, ExpectAnytimeOrderedGroupTakesPriority) {
+  server_.ExpectOnce(PathIs("/update"), "ordered");
+  server_.ExpectAnytime({PathIs("/update"), "anytime"});
+
+  EXPECT_EQ(Handle(MakeRequest("/update"))->content(), "ordered");
+  EXPECT_EQ(Handle(MakeRequest("/update"))->content(), "anytime");
+}
+
+TEST_F(ScopedServerTest, ExpectAnytimeTakesFirstMatch) {
+  server_.ExpectAnytime({PathIs("/ping"), "first"});
+  server_.ExpectAnytime({PathIs("/ping"), "second"});
+
+  EXPECT_EQ(Handle(MakeRequest("/ping"))->content(), "first");
+  EXPECT_EQ(Handle(MakeRequest("/ping"))->content(), "second");
+}
+
+TEST_F(ScopedServerTest, ExpectAnytimeInterleavesWithExpectUnordered) {
+  server_.ExpectUnordered({{PathIs("/a"), "a"}, {PathIs("/b"), "b"}});
+  server_.ExpectOnce(PathIs("/after"), "after");
+  server_.ExpectAnytime({PathIs("/ping"), "ping"});
+
+  EXPECT_EQ(Handle(MakeRequest("/b"))->content(), "b");
+  EXPECT_EQ(Handle(MakeRequest("/ping"))->content(), "ping");
+  EXPECT_NONFATAL_FAILURE(Handle(MakeRequest("/after")), "Unmatched");
+  EXPECT_EQ(Handle(MakeRequest("/a"))->content(), "a");
+  EXPECT_EQ(Handle(MakeRequest("/after"))->content(), "after");
+}
+
+TEST_F(ScopedServerTest, ExpectAnytimeReportsCandidateFailureOnMismatch) {
+  server_.ExpectOnce(PathIs("/ordered"), "o");
+  server_.ExpectAnytime({PathIs("/anytime"), "a"});
+
+  testing::TestPartResultArray failures;
+  {
+    testing::ScopedFakeTestPartResultReporter reporter(
+        testing::ScopedFakeTestPartResultReporter::
+            INTERCEPT_ONLY_CURRENT_THREAD,
+        &failures);
+    EXPECT_EQ(Handle(MakeRequest("/other"))->code(),
+              net::HTTP_INTERNAL_SERVER_ERROR);
+  }
+  ASSERT_EQ(failures.size(), 1);
+  const std::string message = failures.GetTestPartResult(0).message();
+  EXPECT_THAT(message, testing::HasSubstr("Candidate expectation failures"));
+  EXPECT_THAT(message, testing::HasSubstr("/ordered"));
+  EXPECT_THAT(message, testing::HasSubstr("/anytime"));
+
+  // The mismatched request does not consume either expectation.
+  EXPECT_EQ(Handle(MakeRequest("/ordered"))->content(), "o");
+  EXPECT_EQ(Handle(MakeRequest("/anytime"))->content(), "a");
+}
+
+TEST_F(ScopedServerTest, DestructorReportsUnmetAnytimeExpectation) {
+  testing::TestPartResultArray failures;
+  {
+    testing::ScopedFakeTestPartResultReporter reporter(
+        testing::ScopedFakeTestPartResultReporter::
+            INTERCEPT_ONLY_CURRENT_THREAD,
+        &failures);
+    ScopedServer server;
+    server.ExpectAnytime({PathIs("/ping"), "ok"});
+  }
+  ASSERT_EQ(failures.size(), 1);
+  EXPECT_THAT(failures.GetTestPartResult(0).message(),
+              testing::HasSubstr("/ping"));
 }
 
 TEST_F(ScopedServerTest, DestructorReportsUnmetExpectation) {

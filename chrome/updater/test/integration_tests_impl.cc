@@ -437,7 +437,11 @@ void ExpectUpdateSequence(UpdaterScope scope,
     std::string crx_bytes;
     base::ReadFileToString(crx_path, &crx_bytes);
     test_server.ExpectOnce(
-        {request::GetUpdaterUserAgentMatcher(updater_version)}, crx_bytes);
+        {request::GetPathMatcher(re2::RE2::QuoteMeta(
+             GetDownloadURL(test_server.download_url().spec(), crx_path)
+                 .path())),
+         request::GetUpdaterUserAgentMatcher(updater_version)},
+        crx_bytes);
   }
 
   // Third request: event ping.

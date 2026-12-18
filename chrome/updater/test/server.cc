@@ -94,6 +94,41 @@ ProtocolVersion GetProtocolVersion(const HttpRequest& request) {
                                         : ProtocolVersion::kV3;
 }
 
+void ReportUnmetExpectation(const ScopedServer::Expectation& expectation) {
+  // Probes each matcher with an empty request to collect failure messages.
+  std::vector<std::string> unmet_reasons;
+  for (const request::Matcher& matcher : expectation.matchers) {
+    if (testing::AssertionResult result = matcher.Run(HttpRequest()); !result) {
+      unmet_reasons.push_back(result.message());
+    }
+  }
+  // Matchers that accept an empty request, or no matchers at all, give no
+  // reasons, so show the status too.
+  std::string reasons;
+  if (!unmet_reasons.empty()) {
+    reasons = ":\n  " + base::JoinString(unmet_reasons, "\n  ");
+  }
+  ADD_FAILURE() << "Unmet expectation (response status "
+                << expectation.response_status_code << ")" << reasons;
+}
+
+std::optional<ScopedServer::Expectation> TakeFirstMatching(
+    std::vector<ScopedServer::Expectation>& expectations,
+    const HttpRequest& request,
+    std::vector<std::string>& failures) {
+  for (auto it = expectations.begin(); it != expectations.end(); ++it) {
+    if (testing::AssertionResult result = MatchAll(it->matchers, request);
+        !result) {
+      failures.push_back(result.message());
+      continue;
+    }
+    ScopedServer::Expectation expectation = std::move(*it);
+    expectations.erase(it);
+    return expectation;
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 ScopedServer::Expectation::Expectation(request::MatcherGroup matchers,
@@ -148,37 +183,29 @@ ScopedServer::~ScopedServer() {
   base::AutoLock lock(lock_);
   for (const std::vector<Expectation>& group : expectation_groups_) {
     for (const Expectation& expectation : group) {
-      // Probes each matcher with an empty request to collect failure messages.
-      std::vector<std::string> unmet_reasons;
-      for (const request::Matcher& matcher : expectation.matchers) {
-        if (testing::AssertionResult result = matcher.Run(HttpRequest());
-            !result) {
-          unmet_reasons.push_back(result.message());
-        }
-      }
-      // Matchers that accept an empty request, or no matchers at all, give no
-      // reasons, so show the status too.
-      std::string reasons;
-      if (!unmet_reasons.empty()) {
-        reasons = ":\n  " + base::JoinString(unmet_reasons, "\n  ");
-      }
-      ADD_FAILURE() << "Unmet expectation (response status "
-                    << expectation.response_status_code << ")" << reasons;
+      ReportUnmetExpectation(expectation);
     }
   }
+  for (const Expectation& expectation : anytime_expectations_) {
+    ReportUnmetExpectation(expectation);
+  }
+}
+
+void ScopedServer::ExpectOnce(Expectation expectation) {
+  ExpectUnordered({std::move(expectation)});
 }
 
 void ScopedServer::ExpectOnce(request::MatcherGroup matchers,
                               const std::string& response_body,
                               net::HttpStatusCode response_status_code) {
-  ExpectUnordered({{std::move(matchers), response_body, response_status_code}});
+  ExpectOnce({std::move(matchers), response_body, response_status_code});
 }
 
 void ScopedServer::ExpectOnce(request::MatcherGroup matchers,
                               ResponseBodyProvider response_body_provider,
                               net::HttpStatusCode response_status_code) {
-  ExpectUnordered({{std::move(matchers), std::move(response_body_provider),
-                    response_status_code}});
+  ExpectOnce({std::move(matchers), std::move(response_body_provider),
+              response_status_code});
 }
 
 void ScopedServer::ExpectUnordered(std::vector<Expectation> expectations) {
@@ -188,6 +215,11 @@ void ScopedServer::ExpectUnordered(std::vector<Expectation> expectations) {
   }
   base::AutoLock lock(lock_);
   expectation_groups_.push_back(std::move(expectations));
+}
+
+void ScopedServer::ExpectAnytime(Expectation expectation) {
+  base::AutoLock lock(lock_);
+  anytime_expectations_.push_back(std::move(expectation));
 }
 
 void ScopedServer::set_download_delay(base::TimeDelta delay) {
@@ -202,23 +234,23 @@ void ScopedServer::set_gzip_response(bool gzip_response) {
 
 std::optional<ScopedServer::Expectation> ScopedServer::TakeMatchingExpectation(
     const HttpRequest& request) {
-  if (expectation_groups_.empty()) {
+  if (expectation_groups_.empty() && anytime_expectations_.empty()) {
     ADD_FAILURE() << "Unexpected " << DebugStringForReq(request);
     return std::nullopt;
   }
-  std::vector<Expectation>& group = expectation_groups_.front();
   std::vector<std::string> failures;
-  for (auto it = group.begin(); it != group.end(); ++it) {
-    if (testing::AssertionResult result = MatchAll(it->matchers, request);
-        !result) {
-      failures.push_back(result.message());
-      continue;
+  if (!expectation_groups_.empty()) {
+    std::vector<Expectation>& group = expectation_groups_.front();
+    if (std::optional<Expectation> expectation =
+            TakeFirstMatching(group, request, failures)) {
+      if (group.empty()) {
+        expectation_groups_.pop_front();
+      }
+      return expectation;
     }
-    Expectation expectation = std::move(*it);
-    group.erase(it);
-    if (group.empty()) {
-      expectation_groups_.pop_front();
-    }
+  }
+  if (std::optional<Expectation> expectation =
+          TakeFirstMatching(anytime_expectations_, request, failures)) {
     return expectation;
   }
   ADD_FAILURE() << "Unmatched " << DebugStringForReq(request)

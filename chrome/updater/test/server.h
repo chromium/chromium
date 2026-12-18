@@ -43,9 +43,11 @@ enum class ProtocolVersion { kV3, kV4 };
 // A test HTTP server that answers expected requests and fails the test on any
 // other request. Expectations are served in the order they are registered,
 // except that entries registered by one `ExpectUnordered` call may be served
-// in any order among themselves. A request that matches no expectation due
-// next gets HTTP 500 and fails the test. Matchers and response body providers
-// run on the server's IO thread. Matchers must not call into the
+// in any order among themselves, and entries registered by `ExpectAnytime` may
+// be served at any point before the server is destroyed (checked if no
+// expectation due next matches). A request that matches no eligible
+// expectation gets HTTP 500 and fails the test. Matchers and response body
+// providers run on the server's IO thread. Matchers must not call into the
 // `ScopedServer`; response body providers may.
 class ScopedServer {
  public:
@@ -92,6 +94,7 @@ class ScopedServer {
   // Registers one expected request. A request matches if every matcher in
   // `matchers` succeeds; the server then replies with `response_status_code`
   // and `response_body`.
+  void ExpectOnce(Expectation expectation);
   void ExpectOnce(request::MatcherGroup matchers,
                   const std::string& response_body,
                   net::HttpStatusCode response_status_code = net::HTTP_OK);
@@ -107,6 +110,13 @@ class ScopedServer {
   // entries from most to least specific. Does nothing if `expectations` is
   // empty.
   void ExpectUnordered(std::vector<Expectation> expectations);
+
+  // Registers one expected request that may arrive at any point before the
+  // server is destroyed, interleaved with ordered/unordered expectations.
+  // Expectations due next are checked first, followed by `ExpectAnytime`
+  // entries in registration order, so ensure earlier expectations are specific
+  // enough not to match requests intended for later ones.
+  void ExpectAnytime(Expectation expectation);
 
   GURL base_url() const { return test_server_.base_url(); }
 
@@ -145,9 +155,10 @@ class ScopedServer {
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request);
 
-  // Removes and returns the first entry of the front expectation group that
-  // `request` matches. Fails the test and returns `std::nullopt` if no
-  // expectations remain or no entry in the front group matches.
+  // Removes and returns the first matching entry from the front expectation
+  // group, or from `anytime_expectations_` if no entry in the front group
+  // matches. Fails the test and returns `std::nullopt` if no expectations
+  // remain or no eligible entry matches.
   std::optional<Expectation> TakeMatchingExpectation(const HttpRequest& request)
       EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
@@ -155,6 +166,7 @@ class ScopedServer {
   net::test_server::EmbeddedTestServerHandle test_server_handle_;
   base::Lock lock_;
   std::list<std::vector<Expectation>> expectation_groups_ GUARDED_BY(lock_);
+  std::vector<Expectation> anytime_expectations_ GUARDED_BY(lock_);
   base::TimeDelta download_delay_ GUARDED_BY(lock_);
   bool gzip_response_ GUARDED_BY(lock_) = false;
 };
