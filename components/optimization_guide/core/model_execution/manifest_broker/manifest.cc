@@ -10,15 +10,20 @@
 #include <string>
 #include <string_view>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/logging.h"
 #include "base/metrics/field_trial_params.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/strings/string_split.h"
+#include "base/strings/string_util.h"
 #include "base/task/task_runner.h"
 #include "base/trace_event/trace_event.h"
 #include "base/version.h"
+#include "base/version_info/version_info.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -163,6 +168,117 @@ std::optional<Manifest::ParseError> ValidateReferences(
   }
 
   return std::nullopt;
+}
+
+void RecordPromptTemplateOverrideSkipReason(
+    Manifest::PromptTemplateOverrideSkipReason reason) {
+  base::UmaHistogramEnumeration(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason", reason);
+}
+
+bool IsValidRelativePath(std::string_view relative_path) {
+  if (relative_path.empty() || !base::IsStringASCII(relative_path) ||
+      relative_path.starts_with('/') ||
+      relative_path.find('\0') != std::string_view::npos ||
+      relative_path.find_first_of("\\:") != std::string_view::npos) {
+    return false;
+  }
+  return !base::FilePath::FromASCII(relative_path).ReferencesParent();
+}
+
+std::string_view StripWildcardSuffix(std::string_view wildcard_string) {
+  if (wildcard_string.ends_with(".*")) {
+    return wildcard_string.substr(0, wildcard_string.size() - 2);
+  }
+  return wildcard_string;
+}
+
+// Prunes each reachable base model recipe's `prompt_template_overrides` down to
+// at most the first valid entry matching `chrome_version`. Invalid or
+// unsupported entries are skipped with UMA rather than returning a ParseError
+// so a bad override never rejects the whole manifest and leaves all on-device
+// features unavailable.
+void ResolvePromptTemplateOverrides(proto::Recipes& recipes,
+                                    const base::Version& chrome_version) {
+  CHECK(chrome_version.IsValid());
+  for (auto& [model_id, base_model] : *recipes.mutable_base_models()) {
+    if (base_model.prompt_template_overrides().empty()) {
+      continue;
+    }
+
+    std::optional<proto::PromptTemplateOverride> selected;
+    for (const auto& entry : base_model.prompt_template_overrides()) {
+      if (entry.template_id().empty()) {
+        DVLOG(1) << "Skipping prompt template override for base model "
+                 << model_id << ": empty template_id";
+        RecordPromptTemplateOverrideSkipReason(
+            Manifest::PromptTemplateOverrideSkipReason::kEmptyTemplateId);
+        continue;
+      }
+      if (entry.file().asset_id() != kManifestAssetName) {
+        DVLOG(1) << "Skipping prompt template override " << entry.template_id()
+                 << " for base model " << model_id << ": unsupported asset_id "
+                 << entry.file().asset_id();
+        RecordPromptTemplateOverrideSkipReason(
+            Manifest::PromptTemplateOverrideSkipReason::kUnsupportedAssetId);
+        continue;
+      }
+      if (!IsValidRelativePath(entry.file().relative_path())) {
+        DVLOG(1) << "Skipping prompt template override " << entry.template_id()
+                 << " for base model " << model_id << ": invalid relative_path";
+        RecordPromptTemplateOverrideSkipReason(
+            Manifest::PromptTemplateOverrideSkipReason::kInvalidRelativePath);
+        continue;
+      }
+      const std::string& min_version = entry.min_chrome_version();
+      const std::string& max_version = entry.max_chrome_version();
+      if (min_version.empty()) {
+        DVLOG(1) << "Skipping prompt template override " << entry.template_id()
+                 << " for base model " << model_id
+                 << ": missing min_chrome_version";
+        RecordPromptTemplateOverrideSkipReason(
+            Manifest::PromptTemplateOverrideSkipReason::kMissingMinVersion);
+        continue;
+      }
+      if (!base::Version::IsValidWildcardString(min_version) ||
+          (!max_version.empty() &&
+           !base::Version::IsValidWildcardString(max_version))) {
+        DVLOG(1) << "Skipping prompt template override " << entry.template_id()
+                 << " for base model " << model_id
+                 << ": malformed Chrome version bounds [" << min_version << ", "
+                 << max_version << "]";
+        RecordPromptTemplateOverrideSkipReason(
+            Manifest::PromptTemplateOverrideSkipReason::kMalformedBounds);
+        continue;
+      }
+      if (!max_version.empty()) {
+        // The smallest valid version matching `min_version` is its prefix with
+        // any trailing ".*" stripped. The range is inverted iff even that
+        // minimum version exceeds `max_version`.
+        base::Version min_lower(StripWildcardSuffix(min_version));
+        if (min_lower.CompareToWildcardString(max_version) > 0) {
+          DVLOG(1) << "Skipping prompt template override "
+                   << entry.template_id() << " for base model " << model_id
+                   << ": inverted Chrome version bounds [" << min_version
+                   << ", " << max_version << "]";
+          RecordPromptTemplateOverrideSkipReason(
+              Manifest::PromptTemplateOverrideSkipReason::kInvertedBounds);
+          continue;
+        }
+      }
+      if (!selected.has_value() &&
+          chrome_version.CompareToWildcardString(min_version) >= 0 &&
+          (max_version.empty() ||
+           chrome_version.CompareToWildcardString(max_version) <= 0)) {
+        selected = entry;
+      }
+    }
+
+    base_model.clear_prompt_template_overrides();
+    if (selected.has_value()) {
+      *base_model.add_prompt_template_overrides() = std::move(*selected);
+    }
+  }
 }
 
 // Replaces references to postprocessed models in solutions with their
@@ -491,6 +607,26 @@ base::expected<Manifest, Manifest::ParseError> Manifest::Create(
     const base::FilePath& directory,
     proto::Manifest manifest,
     DeviceCategory device_category) {
+  return CreateInternal(directory, std::move(manifest), device_category,
+                        version_info::GetVersion());
+}
+
+// static
+base::expected<Manifest, Manifest::ParseError> Manifest::CreateForTesting(
+    const base::FilePath& directory,
+    proto::Manifest manifest,
+    DeviceCategory device_category,
+    const base::Version& chrome_version) {
+  return CreateInternal(directory, std::move(manifest), device_category,
+                        chrome_version);
+}
+
+// static
+base::expected<Manifest, Manifest::ParseError> Manifest::CreateInternal(
+    const base::FilePath& directory,
+    proto::Manifest manifest,
+    DeviceCategory device_category,
+    const base::Version& chrome_version) {
   if (auto error = CheckUniqueIdentifiers(manifest); error.has_value()) {
     return base::unexpected(error.value());
   }
@@ -522,6 +658,7 @@ base::expected<Manifest, Manifest::ParseError> Manifest::Create(
   references.AddDependencies(manifest.recipes());
   proto::Recipes recipes = references.CopyReferencedRecipes(manifest.recipes());
   ApplyQuarantineOverrides(recipes);
+  ResolvePromptTemplateOverrides(recipes, chrome_version);
   proto::Assets assets = references.CopyReferencedAssets(manifest.assets());
   if (auto error = ValidateUniqueComponent(assets); error.has_value()) {
     return base::unexpected(error.value());
@@ -635,6 +772,16 @@ absl::flat_hash_set<Manifest::AssetId> Manifest::GetRequiredAssets(
     }
   }
   return assets;
+}
+
+const proto::PromptTemplateOverride* Manifest::GetPromptTemplateOverride(
+    const std::string& base_model_id) const {
+  auto it = recipes_.base_models().find(base_model_id);
+  if (it == recipes_.base_models().end() ||
+      it->second.prompt_template_overrides().empty()) {
+    return nullptr;
+  }
+  return &it->second.prompt_template_overrides(0);
 }
 
 OnDeviceBaseModel GetBaseModelForComponent(

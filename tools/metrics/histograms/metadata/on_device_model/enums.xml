@@ -113,6 +113,19 @@ histograms-xml-to-struct.py script to generate enums for histograms.
 
 <!-- LINT.ThenChange(//services/on_device_model/on_device_model_service.h:OnDeviceModelLoadModelResult) -->
 
+<!-- LINT.IfChange(PromptTemplateOverrideSkipReason) -->
+
+<enum name="PromptTemplateOverrideSkipReason">
+  <int value="0" label="Missing min_chrome_version"/>
+  <int value="1" label="Malformed Chrome version bounds"/>
+  <int value="2" label="Inverted Chrome version bounds"/>
+  <int value="3" label="Empty template_id"/>
+  <int value="4" label="Invalid relative_path"/>
+  <int value="5" label="Unsupported asset_id"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/manifest_broker/manifest.h:PromptTemplateOverrideSkipReason) -->
+
 <enum name="VeryLowPerformanceReason">
   <int value="0" label="Low RAM"/>
   <int value="1" label="Slow output"/>

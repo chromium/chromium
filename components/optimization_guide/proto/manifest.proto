@@ -113,8 +113,11 @@ message FileReference {
 // A version-bounded prompt template override packaged in the manifest
 // component.
 message PromptTemplateOverride {
-  // Template file packaged in the manifest component (typically asset_id =
-  // "manifest").
+  // Template file packaged in the manifest component. Must use asset_id =
+  // "manifest" (entries referencing other assets are skipped so template
+  // overrides never trigger extra component downloads or delay model
+  // availability). Uses FileReference for consistency with other manifest file
+  // references and future extensibility.
   FileReference file = 1;
 
   // Stable human-readable identifier (e.g. "gemma4_multi_prefill_v2") shown in

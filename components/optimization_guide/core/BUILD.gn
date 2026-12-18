@@ -404,6 +404,7 @@ if (build_with_model_execution) {
       ":model_execution",
       ":ondevice",
       "//base",
+      "//base/version_info",
       "//build:branding_buildflags",
       "//components/component_updater",
       "//components/crx_file",

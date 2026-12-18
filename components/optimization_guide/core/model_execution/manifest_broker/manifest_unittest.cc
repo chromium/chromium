@@ -4,7 +4,13 @@
 
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/version.h"
 #include "components/optimization_guide/core/model_execution/configs/manifest_builder.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -21,17 +27,21 @@ using ManifestTest = testing::Test;
 
 // Recipe args do not have interesting behavior, so we use the same values for
 // all tests.
-BaseModelRecipeArgs GenericRecipeArgs() {
+BaseModelRecipeArgs GenericRecipeArgs(
+    std::vector<proto::PromptTemplateOverride> prompt_template_overrides = {}) {
   return BaseModelRecipeArgs(
       proto::BaseModelRecipe::BACKEND_TYPE_CPU,
-      proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE, {1}, 1024);
+      proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE, {1}, 1024,
+      /*model_interfaces=*/{}, std::move(prompt_template_overrides));
 }
 
 // There is no special behavior for different device categories, so we do
 // most testing with CPU arbitrarily.
-auto CreateCpuManifest(ManifestBuilder builder) {
-  return Manifest::Create(base::FilePath(), builder.Build(),
-                          DeviceCategory::kCpu);
+auto CreateCpuManifest(
+    ManifestBuilder builder,
+    const base::Version& chrome_version = base::Version("160.0.0.0")) {
+  return Manifest::CreateForTesting(base::FilePath(), builder.Build(),
+                                    DeviceCategory::kCpu, chrome_version);
 }
 
 TEST_F(ManifestTest, ManifestDeviceCategory) {
@@ -42,12 +52,14 @@ TEST_F(ManifestTest, ManifestDeviceCategory) {
 
 // A manifest that defines some valid elements of each type, so that tests
 // can reference them.
-ManifestBuilder ValidManifest() {
+ManifestBuilder ValidManifest(
+    std::vector<proto::PromptTemplateOverride> prompt_template_overrides = {}) {
   return ManifestBuilder()
       .Add("valid_component", OnDemandComponent("valid_key", "1.0"))
       .Add("valid_base",
-           BaseModelRecipe(FileReference("valid_component", "valid_base.bin"),
-                           GenericRecipeArgs()))
+           BaseModelRecipe(
+               FileReference("valid_component", "valid_base.bin"),
+               GenericRecipeArgs(std::move(prompt_template_overrides))))
       .Add(
           "valid_adaptation",
           AdaptationRecipe("valid_base", FileReference("valid_component",
@@ -447,6 +459,277 @@ TEST_F(ManifestTest, QuarantineByManifestPolicyAndFinchParam) {
   EXPECT_FALSE(finch_quarantined->IsSolutionQuarantined("gpu_only_solution"));
   EXPECT_FALSE(finch_quarantined->IsSolutionQuarantined("other_solution"));
 }
+
+TEST_F(ManifestTest, PromptTemplateOverrideMatchesExactAndWildcardBounds) {
+  ManifestBuilder builder = ValidManifest(
+      {PromptTemplateOverride(ManifestFileReference("gemma4.jinja"),
+                              "gemma4_v1", "160.0.0.0", "160.*")});
+
+  // Lower bound inclusive, middle of range, and upper wildcard inclusive.
+  for (const char* matching_version :
+       {"160.0.0.0", "160.0.7500.12", "160.99.9999.99"}) {
+    auto result = CreateCpuManifest(builder, base::Version(matching_version));
+    ASSERT_TRUE(result.has_value()) << matching_version;
+    const proto::PromptTemplateOverride* selected =
+        result->GetPromptTemplateOverride("valid_base");
+    ASSERT_NE(selected, nullptr) << matching_version;
+    EXPECT_EQ(selected->template_id(), "gemma4_v1");
+    EXPECT_EQ(selected->file().asset_id(), kManifestAssetName);
+    EXPECT_EQ(selected->file().relative_path(), "gemma4.jinja");
+  }
+
+  // Below lower bound and above upper bound return nullptr.
+  for (const char* non_matching_version : {"159.0.9999.99", "161.0.0.0"}) {
+    auto result =
+        CreateCpuManifest(builder, base::Version(non_matching_version));
+    ASSERT_TRUE(result.has_value()) << non_matching_version;
+    EXPECT_EQ(result->GetPromptTemplateOverride("valid_base"), nullptr)
+        << non_matching_version;
+  }
+
+  // Exact upper bound inclusive, one patch above excluded.
+  ManifestBuilder exact_builder = ValidManifest(
+      {PromptTemplateOverride(ManifestFileReference("exact.jinja"), "exact_v1",
+                              "160.0.100.0", "160.0.100.5")});
+  auto at_max = CreateCpuManifest(exact_builder, base::Version("160.0.100.5"));
+  ASSERT_TRUE(at_max.has_value());
+  ASSERT_NE(at_max->GetPromptTemplateOverride("valid_base"), nullptr);
+  EXPECT_EQ(at_max->GetPromptTemplateOverride("valid_base")->template_id(),
+            "exact_v1");
+  EXPECT_EQ(at_max->GetPromptTemplateOverride("unknown_base"), nullptr);
+
+  auto above_max =
+      CreateCpuManifest(exact_builder, base::Version("160.0.100.6"));
+  ASSERT_TRUE(above_max.has_value());
+  EXPECT_EQ(above_max->GetPromptTemplateOverride("valid_base"), nullptr);
+}
+
+TEST_F(ManifestTest, PromptTemplateOverrideUnboundedMaxMatchesFutureVersions) {
+  ManifestBuilder builder = ValidManifest({PromptTemplateOverride(
+      ManifestFileReference("gemma4.jinja"), "gemma4_v1", "160.0.0.0")});
+
+  // Below lower bound returns nullptr.
+  auto below = CreateCpuManifest(builder, base::Version("159.99.9999.99"));
+  ASSERT_TRUE(below.has_value());
+  EXPECT_EQ(below->GetPromptTemplateOverride("valid_base"), nullptr);
+
+  // Lower bound and arbitrarily higher future milestones match when
+  // max_chrome_version is empty.
+  for (const char* matching_version :
+       {"160.0.0.0", "160.0.7500.12", "161.0.0.0", "200.5.0.1"}) {
+    auto result = CreateCpuManifest(builder, base::Version(matching_version));
+    ASSERT_TRUE(result.has_value()) << matching_version;
+    const proto::PromptTemplateOverride* selected =
+        result->GetPromptTemplateOverride("valid_base");
+    ASSERT_NE(selected, nullptr) << matching_version;
+    EXPECT_EQ(selected->template_id(), "gemma4_v1");
+  }
+}
+
+TEST_F(ManifestTest, PromptTemplateOverrideFirstMatchingWins) {
+  ManifestBuilder builder = ValidManifest({
+      PromptTemplateOverride(ManifestFileReference("m159.jinja"), "tmpl_m159",
+                             "159.0.0.0", "159.*"),
+      PromptTemplateOverride(ManifestFileReference("m160_first.jinja"),
+                             "tmpl_m160_first", "160.0.0.0", "160.*"),
+      PromptTemplateOverride(ManifestFileReference("m160_second.jinja"),
+                             "tmpl_m160_second", "160.0.0.0", "161.*"),
+  });
+
+  auto result = CreateCpuManifest(builder, base::Version("160.0.500.0"));
+  ASSERT_TRUE(result.has_value());
+  const proto::PromptTemplateOverride* selected =
+      result->GetPromptTemplateOverride("valid_base");
+  ASSERT_NE(selected, nullptr);
+  EXPECT_EQ(selected->template_id(), "tmpl_m160_first");
+  EXPECT_EQ(result->GetRecipes()
+                .base_models()
+                .at("valid_base")
+                .prompt_template_overrides_size(),
+            1);
+}
+
+TEST_F(ManifestTest, PromptTemplateOverrideInvalidEntriesSkippedWithoutError) {
+  base::HistogramTester histograms;
+  ManifestBuilder builder = ValidManifest({
+      // Empty template_id.
+      PromptTemplateOverride(ManifestFileReference("a.jinja"), "", "160.0.0.0",
+                             "160.*"),
+      // Unsupported asset_id (unknown asset — must not fail manifest load).
+      PromptTemplateOverride(FileReference("missing_asset", "a.jinja"),
+                             "missing_asset_id", "160.0.0.0", "160.*"),
+      // Unsupported asset_id (defined on-demand component, not "manifest").
+      PromptTemplateOverride(FileReference("valid_component", "a.jinja"),
+                             "component_asset_id", "160.0.0.0", "160.*"),
+      // Empty relative_path.
+      PromptTemplateOverride(ManifestFileReference(""), "empty_path",
+                             "160.0.0.0", "160.*"),
+      // Parent directory traversal relative_path.
+      PromptTemplateOverride(ManifestFileReference("../escape.jinja"),
+                             "parent_traversal", "160.0.0.0", "160.*"),
+      // POSIX absolute relative_path.
+      PromptTemplateOverride(ManifestFileReference("/abs.jinja"), "abs_path",
+                             "160.0.0.0", "160.*"),
+      // Windows rooted / backslash / drive-relative paths.
+      PromptTemplateOverride(ManifestFileReference("\\abs.jinja"),
+                             "win_root_path", "160.0.0.0", "160.*"),
+      PromptTemplateOverride(ManifestFileReference("C:abs.jinja"),
+                             "win_drive_path", "160.0.0.0", "160.*"),
+      PromptTemplateOverride(ManifestFileReference("dir\\a.jinja"),
+                             "win_sep_path", "160.0.0.0", "160.*"),
+      // Embedded NUL relative_path.
+      PromptTemplateOverride(
+          ManifestFileReference(std::string("a\0b.jinja", 9)), "nul_path",
+          "160.0.0.0", "160.*"),
+      // Non-ASCII relative_path.
+      PromptTemplateOverride(ManifestFileReference("caf\xc3\xa9.jinja"),
+                             "non_ascii_path", "160.0.0.0", "160.*"),
+      // Missing min_chrome_version.
+      PromptTemplateOverride(ManifestFileReference("b.jinja"), "missing_min",
+                             "", "160.*"),
+      // Malformed wildcard min bound.
+      PromptTemplateOverride(ManifestFileReference("c.jinja"), "malformed_min",
+                             "160.*.0", "160.*"),
+      // Malformed wildcard max bound.
+      PromptTemplateOverride(ManifestFileReference("c2.jinja"), "malformed_max",
+                             "160.0.0.0", "160.*.0"),
+      // Inverted bounds (min > max).
+      PromptTemplateOverride(ManifestFileReference("d.jinja"), "inverted",
+                             "161.0.0.0", "160.*"),
+      // Inverted wildcard bounds (160.2.* > 160.1.*).
+      PromptTemplateOverride(ManifestFileReference("e.jinja"), "inverted_wild",
+                             "160.2.*", "160.1.*"),
+      // Valid nested relative_path fallback entry that should still match.
+      PromptTemplateOverride(ManifestFileReference("templates/good.jinja"),
+                             "good_v1", "160.0.0.0", "160.*"),
+  });
+
+  auto result = CreateCpuManifest(builder, base::Version("160.0.10.0"));
+  ASSERT_TRUE(result.has_value());
+  const proto::PromptTemplateOverride* selected =
+      result->GetPromptTemplateOverride("valid_base");
+  ASSERT_NE(selected, nullptr);
+  EXPECT_EQ(selected->template_id(), "good_v1");
+  EXPECT_EQ(selected->file().relative_path(), "templates/good.jinja");
+
+  using Reason = Manifest::PromptTemplateOverrideSkipReason;
+  histograms.ExpectTotalCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason", 16);
+  histograms.ExpectBucketCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Reason::kEmptyTemplateId, 1);
+  histograms.ExpectBucketCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Reason::kUnsupportedAssetId, 2);
+  histograms.ExpectBucketCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Reason::kInvalidRelativePath, 8);
+  histograms.ExpectBucketCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Reason::kMissingMinVersion, 1);
+  histograms.ExpectBucketCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Reason::kMalformedBounds, 2);
+  histograms.ExpectBucketCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Reason::kInvertedBounds, 2);
+}
+
+TEST_F(ManifestTest,
+       PromptTemplateOverrideInvalidEntriesAfterMatchStillRecorded) {
+  base::HistogramTester histograms;
+  ManifestBuilder builder = ValidManifest({
+      PromptTemplateOverride(ManifestFileReference("m160.jinja"), "good_v1",
+                             "160.0.0.0", "160.*"),
+      PromptTemplateOverride(ManifestFileReference("bad.jinja"), "bad_after",
+                             "160.*.0", "160.*"),
+      PromptTemplateOverride(ManifestFileReference("empty_id.jinja"), "",
+                             "161.0.0.0"),
+      PromptTemplateOverride(ManifestFileReference("m160_second.jinja"),
+                             "good_v2", "160.0.0.0"),
+  });
+
+  auto result = CreateCpuManifest(builder, base::Version("160.0.10.0"));
+  ASSERT_TRUE(result.has_value());
+  const proto::PromptTemplateOverride* selected =
+      result->GetPromptTemplateOverride("valid_base");
+  ASSERT_NE(selected, nullptr);
+  EXPECT_EQ(selected->template_id(), "good_v1");
+
+  using Reason = Manifest::PromptTemplateOverrideSkipReason;
+  histograms.ExpectTotalCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason", 2);
+  histograms.ExpectBucketCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Reason::kMalformedBounds, 1);
+  histograms.ExpectBucketCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Reason::kEmptyTemplateId, 1);
+}
+
+TEST_F(ManifestTest,
+       PromptTemplateOverrideUnsupportedAssetIdNotIncludedInAssets) {
+  base::HistogramTester histograms;
+  // An on-demand component referenced only by a PromptTemplateOverride is
+  // skipped and never added to the manifest's assets or required assets, even
+  // if its public key would otherwise collide with the base model component.
+  ManifestBuilder builder =
+      ValidManifest(
+          {PromptTemplateOverride(FileReference("tmpl_component", "m160.jinja"),
+                                  "m160_tmpl", "160.0.0.0", "160.*")})
+          .Add("tmpl_component", OnDemandComponent("valid_key", "2.0"));
+
+  auto result = CreateCpuManifest(builder, base::Version("160.0.1.0"));
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->GetPromptTemplateOverride("valid_base"), nullptr);
+  EXPECT_FALSE(
+      result->GetAssets().on_demand_components().contains("tmpl_component"));
+  auto required = result->GetRequiredAssets("feature");
+  ASSERT_TRUE(required.has_value());
+  EXPECT_THAT(*required,
+              UnorderedElementsAre(kManifestAssetName, "valid_component"));
+  histograms.ExpectUniqueSample(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason",
+      Manifest::PromptTemplateOverrideSkipReason::kUnsupportedAssetId, 1);
+}
+
+TEST_F(ManifestTest, PromptTemplateOverrideUnreachableBaseModelIgnored) {
+  base::HistogramTester histograms;
+  // Base model reachable only on GPU has malformed and unsupported overrides.
+  // Building a CPU manifest must ignore it completely (no skip UMA, no assets).
+  ManifestBuilder builder =
+      ValidManifest()
+          .Add("gpu_component", OnDemandComponent("gpu_key", "1.0"))
+          .Add("gpu_tmpl_component", OnDemandComponent("gpu_tmpl_key", "1.0"))
+          .Add("gpu_base",
+               BaseModelRecipe(
+                   FileReference("gpu_component", "gpu_base.bin"),
+                   GenericRecipeArgs({
+                       PromptTemplateOverride(
+                           FileReference("nonexistent", "bad.jinja"), "",
+                           "161.0.0.0", "160.*"),
+                       PromptTemplateOverride(
+                           FileReference("gpu_tmpl_component", "/abs.jinja"),
+                           "gpu_bad", "160.0.0.0", "160.*"),
+                       PromptTemplateOverride(
+                           ManifestFileReference("templates/gpu.jinja"),
+                           "gpu_good", "160.0.0.0"),
+                   })))
+          .Add({DeviceCategory::kGpuHighTier, "feature"},
+               SolutionRecipe("gpu_base", FileReference(kManifestAssetName,
+                                                        "gpu_config.pb")));
+
+  auto result = CreateCpuManifest(builder, base::Version("160.0.1.0"));
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->GetPromptTemplateOverride("gpu_base"), nullptr);
+  EXPECT_FALSE(
+      result->GetAssets().on_demand_components().contains("gpu_component"));
+  EXPECT_FALSE(result->GetAssets().on_demand_components().contains(
+      "gpu_tmpl_component"));
+  histograms.ExpectTotalCount(
+      "OnDeviceModel.PromptTemplate.ManifestOverrideSkipReason", 0);
+}
+
 }  // namespace
 
 }  // namespace optimization_guide
