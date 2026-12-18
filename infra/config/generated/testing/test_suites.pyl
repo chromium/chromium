@@ -2012,22 +2012,6 @@
       },
     },
 
-    'gpu_webrtc_metal_passthrough_graphite_telemetry_test': {
-      'webrtc_metal_passthrough_graphite_tests': {
-        'test_common': {
-          'mixins': [
-            'has_native_resultdb_integration',
-            'gpu_force_command_decoder_passthrough',
-            'gpu_force_angle_metal',
-            'gpu_force_skia_graphite',
-            'gpu_integration_test_common_args',
-          ],
-          'module_scheme': 'flat',
-        },
-        'telemetry_test_name': 'webrtc',
-      },
-    },
-
     'legacy_context_lost_metal_passthrough_graphite_tests': {
       'context_lost_metal_passthrough_graphite_tests': {
         'test_common': {
@@ -2528,6 +2512,22 @@
           'module_scheme': 'flat',
         },
         'telemetry_test_name': 'webgl1_conformance',
+      },
+    },
+
+    'legacy_webrtc_metal_passthrough_graphite_tests': {
+      'webrtc_metal_passthrough_graphite_tests': {
+        'test_common': {
+          'mixins': [
+            'has_native_resultdb_integration',
+            'gpu_force_command_decoder_passthrough',
+            'gpu_force_angle_metal',
+            'gpu_force_skia_graphite',
+            'gpu_integration_test_common_args',
+          ],
+          'module_scheme': 'flat',
+        },
+        'telemetry_test_name': 'webrtc',
       },
     },
 
@@ -3145,7 +3145,6 @@
     ],
 
     'gpu_fyi_only_mac_release_telemetry_tests': [
-      'gpu_webrtc_metal_passthrough_graphite_telemetry_test',
       'legacy_context_lost_metal_passthrough_graphite_tests',
       'legacy_expected_color_pixel_metal_passthrough_graphite_test',
       'legacy_gpu_process_launch_tests',
@@ -3158,6 +3157,7 @@
       'legacy_webgl2_conformance_metal_passthrough_graphite_tests',
       'legacy_webgl_conformance_metal_passthrough_graphite_tests',
       'legacy_webgl_conformance_swangle_passthrough_representative_tests',
+      'legacy_webrtc_metal_passthrough_graphite_tests',
     ],
 
     'gpu_telemetry_tests_v8': [

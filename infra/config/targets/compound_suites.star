@@ -70,11 +70,6 @@ targets.legacy_compound_suite(
 targets.legacy_compound_suite(
     name = "gpu_fyi_only_mac_release_telemetry_tests",
     basic_suites = [
-        "gpu_webrtc_metal_passthrough_graphite_telemetry_test",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "legacy_context_lost_metal_passthrough_graphite_tests",
         "legacy_expected_color_pixel_metal_passthrough_graphite_test",
         "legacy_gpu_process_launch_tests",
@@ -87,6 +82,7 @@ targets.legacy_compound_suite(
         "legacy_webgl_conformance_metal_passthrough_graphite_tests",
         "legacy_webgl_conformance_swangle_passthrough_representative_tests",
         "legacy_webgl2_conformance_metal_passthrough_graphite_tests",
+        "legacy_webrtc_metal_passthrough_graphite_tests",
     ],
 )
 

@@ -4414,14 +4414,10 @@ targets.bundle(
 targets.bundle(
     name = "gpu_fyi_mac_release_telemetry_tests",
     targets = [
-        "gpu_webrtc_metal_passthrough_graphite_telemetry_test",
-
-        # Migrated individual tests below.
-        # TODO(crbug.com/541312843): Remove this comment once all tests are
-        # directly included.
         "webcodecs_metal_passthrough_graphite_tests",
         "webgl_conformance_swangle_passthrough_representative_tests",
         "webgl2_conformance_metal_passthrough_graphite_tests",
+        "webrtc_metal_passthrough_graphite_tests",
     ],
 )
 
