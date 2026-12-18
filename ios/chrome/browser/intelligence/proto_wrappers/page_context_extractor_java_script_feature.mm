@@ -133,6 +133,7 @@ void PageContextExtractorJavaScriptFeature::ExtractPageContext(
   parameters.Append(include_sensitive_payments_for_redaction);
   parameters.Append(extract_autofill_otp_redactions);
   parameters.Append(extract_password_screenshot_redactions);
+  parameters.Append(IsPageContextPreserveRenderedWhitespaceEnabled());
   CallJavaScriptFunction(
       frame, "pageContextExtractor.extractPageContext", parameters,
       base::BindOnce(&ProcessJSONExtractionResult, std::move(callback)),

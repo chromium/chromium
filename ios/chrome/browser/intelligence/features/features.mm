@@ -1288,6 +1288,13 @@ bool IsPageContextScreenshotIframeInfoForAllFramesEnabled() {
       kPageContextScreenshotIframeInfoForAllFrames);
 }
 
+BASE_FEATURE(kPageContextPreserveRenderedWhitespace,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+bool IsPageContextPreserveRenderedWhitespaceEnabled() {
+  return base::FeatureList::IsEnabled(kPageContextPreserveRenderedWhitespace);
+}
+
 BASE_FEATURE(kGeminiInsightsChipAblation, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsGeminiInsightsChipAblationEnabled() {

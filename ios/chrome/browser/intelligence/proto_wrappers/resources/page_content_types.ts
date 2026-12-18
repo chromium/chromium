@@ -250,6 +250,9 @@ export interface PageContentTextStyle {
   // Color is passed as a string to avoid 32-bit signed integer overflow
   // during bridge conversion (values can exceed INT_MAX).
   color?: string;
+  // Whether CSS `white-space` preserves spaces, tabs, and line breaks (`pre`,
+  // `pre-wrap`, or `break-spaces`).
+  preservesWhitespace?: boolean;
 }
 
 export interface PageContentTextInfo {

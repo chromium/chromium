@@ -1391,9 +1391,10 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
 
   // Expected children:
   // 1. Span container (with the masked text inside)
-  // 2. Button (referencing the span via aria-labelledby)
-  // 3. Table (with the caption)
-  ASSERT_EQ(children->size(), 3u);
+  // 2. Inter-element " " text node between inline <span> and <button>
+  // 3. Button (referencing the span via aria-labelledby)
+  // 4. Table (with the caption)
+  ASSERT_EQ(children->size(), 4u);
 
   const std::string expected_mask =
       "\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
@@ -1406,14 +1407,14 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
   EXPECT_EQ(*span_text, expected_mask);
 
   // Verify Button's ARIA label is masked correctly.
-  const base::DictValue& button_node = (*children)[1].GetDict();
+  const base::DictValue& button_node = (*children)[2].GetDict();
   const std::string* button_label =
       button_node.FindStringByDottedPath("contentAttributes.label");
   ASSERT_TRUE(button_label);
   EXPECT_EQ(*button_label, expected_mask);
 
   // Verify Table's caption is masked correctly.
-  const base::DictValue& table_node = (*children)[2].GetDict();
+  const base::DictValue& table_node = (*children)[3].GetDict();
   std::optional<double> attribute_type =
       table_node.FindDoubleByDottedPath("contentAttributes.attributeType");
   ASSERT_TRUE(attribute_type.has_value());
@@ -2450,14 +2451,15 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
   ASSERT_TRUE(root_node);
   const base::ListValue* children = root_node->FindList("childrenNodes");
   ASSERT_TRUE(children);
-  ASSERT_EQ(children->size(), 2u);
+  // [0]: main button, [1]: " " separator, [2]: iframe.
+  ASSERT_EQ(children->size(), 3u);
 
   const base::DictValue& main_btn = (*children)[0].GetDict();
   EXPECT_EQ(main_btn.FindDoubleByDottedPath(
                 "contentAttributes.nodeInteractionInfo.documentScopedZOrder"),
             1.0);
 
-  const base::DictValue& iframe_node = (*children)[1].GetDict();
+  const base::DictValue& iframe_node = (*children)[2].GetDict();
   const base::ListValue* iframe_children =
       iframe_node.FindList("childrenNodes");
   ASSERT_TRUE(iframe_children);
@@ -2934,7 +2936,8 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
   ASSERT_TRUE(root_node);
   const base::ListValue* root_children = root_node->FindList("childrenNodes");
   ASSERT_TRUE(root_children);
-  ASSERT_EQ(root_children->size(), 5u);
+  // Includes 1 " " text node at index 2 between the two in-flow buttons.
+  ASSERT_EQ(root_children->size(), 6u);
 
   // 0: `position: absolute; left: -9999px` -> unreachable, pruned.
   ExpectNodeInteractionPrunedAsUnreachable((*root_children)[0].GetDict());
@@ -2942,20 +2945,20 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
   // 1: `position: relative; left: -9999px` -> unreachable, pruned.
   ExpectNodeInteractionPrunedAsUnreachable((*root_children)[1].GetDict());
 
-  // 2: `transform: translate(-9999px, -9999px)` -> unreachable, pruned.
-  ExpectNodeInteractionPrunedAsUnreachable((*root_children)[2].GetDict());
+  // 3: `transform: translate(-9999px, -9999px)` -> unreachable, pruned.
+  ExpectNodeInteractionPrunedAsUnreachable((*root_children)[3].GetDict());
 
-  // 3: `top: 2000px` -> offscreen (no Z-order) but within scrollable document
+  // 4: `top: 2000px` -> offscreen (no Z-order) but within scrollable document
   // bounds, so actionable interaction info is retained.
-  ExpectNodeInteractionActionable((*root_children)[3].GetDict());
+  ExpectNodeInteractionActionable((*root_children)[4].GetDict());
   const base::DictValue* scrollable_interaction =
-      (*root_children)[3].GetDict().FindDictByDottedPath(
+      (*root_children)[4].GetDict().FindDictByDottedPath(
           "contentAttributes.nodeInteractionInfo");
   ASSERT_TRUE(scrollable_interaction);
   EXPECT_FALSE(scrollable_interaction->FindDouble("documentScopedZOrder"));
 
-  // 4: Zero-sized element -> not pruned by geometry alone.
-  ExpectNodeInteractionActionable((*root_children)[4].GetDict());
+  // 5: Zero-sized element -> not pruned by geometry alone.
+  ExpectNodeInteractionActionable((*root_children)[5].GetDict());
 }
 
 // Tests that scrolling a document preserves actionable `nodeInteractionInfo`

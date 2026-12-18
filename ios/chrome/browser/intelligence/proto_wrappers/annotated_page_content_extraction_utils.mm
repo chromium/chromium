@@ -49,6 +49,7 @@ constexpr char kTextStyleKey[] = "textStyle";
 constexpr char kHasEmphasisKey[] = "hasEmphasis";
 constexpr char kTextSizeKey[] = "textSize";
 constexpr char kColorKey[] = "color";
+constexpr char kPreservesWhitespaceKey[] = "preservesWhitespace";
 constexpr char kAnchorDataKey[] = "anchorData";
 constexpr char kUrlKey[] = "url";
 constexpr char kRelKey[] = "rel";
@@ -225,6 +226,13 @@ void PopulateTextData(
             ->mutable_text_style()
             ->set_color(color_val);
       }
+    }
+
+    if (text_style->FindBool(kPreservesWhitespaceKey).value_or(false)) {
+      destination_node->mutable_content_attributes()
+          ->mutable_text_data()
+          ->mutable_text_style()
+          ->set_preserves_whitespace(true);
     }
   }
 }

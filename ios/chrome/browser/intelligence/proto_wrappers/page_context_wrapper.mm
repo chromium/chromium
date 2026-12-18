@@ -776,6 +776,12 @@ void ScaleIframeBoundingBoxFailClosed(
     _rootAPCNode->set_mode(optimization_guide::proto::AnnotatedPageContentMode::
                                ANNOTATED_PAGE_CONTENT_MODE_DEFAULT);
   }
+  // Only rich extraction runs the whitespace walker; light extraction uses the
+  // legacy path.
+  if (_config->use_rich_extraction() &&
+      IsPageContextPreserveRenderedWhitespaceEnabled()) {
+    _rootAPCNode->set_emits_rendered_whitespace(true);
+  }
   _rootAPCNode->mutable_root_node()
       ->mutable_content_attributes()
       ->set_attribute_type(optimization_guide::proto::CONTENT_ATTRIBUTE_ROOT);

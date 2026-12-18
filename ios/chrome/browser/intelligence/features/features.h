@@ -664,6 +664,15 @@ BASE_DECLARE_FEATURE(kPageContextScreenshotIframeInfoForAllFrames);
 // Returns true if `kPageContextScreenshotIframeInfoForAllFrames` is enabled.
 bool IsPageContextScreenshotIframeInfoForAllFramesEnabled();
 
+// Kill switch. When enabled, rich `PageContext` extraction emits rendered
+// whitespace, `<br>` elements as `"\n"`, `TextStyle.preserves_whitespace`, and
+// `AnnotatedPageContent.emits_rendered_whitespace`, matching Blink's
+// `AIPageContentPreserveRenderedWhitespace` behavior.
+BASE_DECLARE_FEATURE(kPageContextPreserveRenderedWhitespace);
+
+// Returns true if `kPageContextPreserveRenderedWhitespace` is enabled.
+bool IsPageContextPreserveRenderedWhitespaceEnabled();
+
 // When enabled, the "Get insights with Gemini chip" is disabled.
 BASE_DECLARE_FEATURE(kGeminiInsightsChipAblation);
 

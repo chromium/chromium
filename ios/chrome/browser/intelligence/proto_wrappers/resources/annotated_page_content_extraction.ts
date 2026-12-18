@@ -108,6 +108,7 @@ const DEFAULT_DELEGATE: Required<AnnotatedPageContentDelegate> = {
 };
 
 let activeDelegate: Required<AnnotatedPageContentDelegate> = DEFAULT_DELEGATE;
+let activePreserveRenderedWhitespace = true;
 
 function getOwnDelegateHook<K extends keyof AnnotatedPageContentDelegate>(
     delegate: AnnotatedPageContentDelegate,
@@ -578,6 +579,7 @@ const HEURISTIC_HEIGHT_RATIO = 1.5;
 
 // Media tags.
 const TAG_SVG = 'SVG';
+const TAG_MATH = 'MATH';
 const TAG_DESC = 'DESC';
 const TAG_TITLE = 'TITLE';
 const TAG_CANVAS = 'CANVAS';
@@ -609,6 +611,7 @@ const TAG_SELECT = 'SELECT';
 const TAG_BUTTON = 'BUTTON';
 const TAG_FIELDSET = 'FIELDSET';
 const TAG_P = 'P';
+const TAG_BR = 'BR';
 const TAG_OL = 'OL';
 const TAG_UL = 'UL';
 const TAG_DL = 'DL';
@@ -670,7 +673,7 @@ const TAGS_TO_REJECT = [
 
 // Tags that should be strictly rejected if they are invisible,
 // because they are considered "leaf" nodes.
-const TAGS_TO_STRICTLY_REJECT_IF_HIDDEN = [
+const TAGS_TO_STRICTLY_REJECT_IF_HIDDEN = new Set([
   TAG_IMG,
   TAG_IFRAME,
   TAG_CANVAS,
@@ -680,7 +683,21 @@ const TAGS_TO_STRICTLY_REJECT_IF_HIDDEN = [
   TAG_TEXTAREA,
   TAG_SELECT,
   TAG_BUTTON,
-];
+]);
+
+// Tags that act as atomic inline boxes even when their computed `display` is
+// `inline`.
+const INLINE_REPLACED_TAGS = new Set([
+  TAG_IMG,
+  TAG_IFRAME,
+  TAG_CANVAS,
+  TAG_SVG,
+  TAG_VIDEO,
+  TAG_INPUT,
+  TAG_TEXTAREA,
+  TAG_SELECT,
+  TAG_BUTTON,
+]);
 
 // Regex to get the characters to capitalize.
 const TEXT_TRANSFORM_CAPITALIZE_REGEX = /\b\w/g;
@@ -785,6 +802,9 @@ const ATTR_POSITION_STATIC = 'static';
 const ATTR_POSITION_STICKY = 'sticky';
 const ATTR_DISPLAY_NONE = 'none';
 const ATTR_DISPLAY_INLINE = 'inline';
+const ATTR_DISPLAY_INLINE_MATH = 'inline math';
+const ATTR_DISPLAY_RUBY = 'ruby';
+const ATTR_DISPLAY_CONTENTS = 'contents';
 const ATTR_DISPLAY_TABLE = 'table';
 const ATTR_DISPLAY_INLINE_TABLE = 'inline-table';
 const ATTR_DISPLAY_TABLE_ROW = 'table-row';
@@ -802,6 +822,10 @@ const ATTR_MASKING_CIRCLE = 'circle';
 const ATTR_MASKING_SQUARE = 'square';
 const ATTR_WHITESPACE_NORMAL = 'normal';
 const ATTR_WHITESPACE_NOWRAP = 'nowrap';
+const ATTR_WHITESPACE_PRE = 'pre';
+const ATTR_WHITESPACE_PRE_WRAP = 'pre-wrap';
+const ATTR_WHITESPACE_PRE_LINE = 'pre-line';
+const ATTR_WHITESPACE_BREAK_SPACES = 'break-spaces';
 
 // Set of AxRoles that imply interactivity (matching concrete ARIA roles in
 // Blink's `ui::IsClickable()`).
@@ -2422,6 +2446,7 @@ function extractFrameInteractionInfo(document: Document):
     if (endNodeId !== null && startNodeId !== null) {
       frameInteractionInfo.selection = {
         startDomNodeId: startNodeId,
+        // TODO(crbug.com/597037091): Map selection offsets to collapsed text.
         startOffset: range.startOffset,
         endDomNodeId: endNodeId,
         endOffset: range.endOffset,
@@ -2758,6 +2783,20 @@ function getTextAttributes(
   if (!style) {
     return null;
   }
+  if (activePreserveRenderedWhitespace) {
+    const preserves = preservesWhitespace(style.whiteSpace);
+    let collapsed = collapseInlineText(
+        textContent, style.whiteSpace, /*stripLeadingSpace=*/ true, preserves);
+    if (!preserves && collapsed.endsWith(' ')) {
+      collapsed = collapsed.slice(0, -1);
+    }
+    if (!collapsed) {
+      return null;
+    }
+    const maskedText = applyTextTransformAndMasking(collapsed, style);
+    return createTextAttributesFromStyle(
+        maskedText, style, styleCache, preserves);
+  }
   const maskedText = applyTextTransformAndMasking(textContent, style);
 
   if (maskedText.trim().length === 0) {
@@ -2771,6 +2810,16 @@ function getTextAttributes(
     }
   }
 
+  return createTextAttributesFromStyle(
+      maskedText, style, styleCache, /*preserves=*/ false);
+}
+
+// Builds `PageContentAttributes` from already-processed text and fetched style
+// (shared by `getTextAttributes` and `createTextContentNode`).
+function createTextAttributesFromStyle(
+    textContent: string, style: CSSStyleDeclaration, styleCache?: StyleCache,
+    preserves = activePreserveRenderedWhitespace &&
+        preservesWhitespace(style.whiteSpace)): PageContentAttributes {
   const weight = style.fontWeight;
   const hasEmphasis = weight === 'bold' || weight === '700' ||
       parseInt(weight) >= 700 || style.fontStyle === 'italic';
@@ -2782,44 +2831,315 @@ function getTextAttributes(
     annotatedRoles: [],
     isAdRelated: false,
     textInfo: {
-      textContent: maskedText,
+      textContent,
       textStyle: {
         textSize: textSize,
         hasEmphasis,
         color,
+        ...(preserves ? {preservesWhitespace: true} : {}),
       },
     },
   };
 }
 
+// A collapsed space-only text node held back until following inline content
+// commits it, avoiding wasted node IDs/geometry and masking into bullets under
+// `-webkit-text-security`.
+interface PendingSpaceNode {
+  domNode: Node;
+  parentApcNode: PageContentNode;
+  style: CSSStyleDeclaration;
+  actionableMode: boolean;
+  normalClip: Rect;
+  // Index in `parentApcNode.childrenNodes` where the space belongs if
+  // out-of-flow siblings are appended before it is committed.
+  insertIndex: number;
+}
+
+// Tracks collapsible whitespace across an inline formatting context during the
+// DOM walk without querying WebKit layout geometry.
+interface InlineWhitespaceState {
+  // Ancestor node that opened this inline formatting context (not necessarily
+  // the direct parent), such as a block element, table cell, `<button>`, or
+  // out-of-flow element (absolute, fixed, or float).
+  container: Node;
+  // True at the start of a block/line or immediately after a collapsible space.
+  stripLeadingSpace: boolean;
+  // Emitted text node ending in a collapsible space; trimmed if followed by a
+  // block boundary, `<br>`, or preserved line break.
+  trailingSpace: PageContentNode|null;
+  // Deferred collapsed space-only text node waiting for following inline
+  // content to commit it.
+  pendingSpace: PendingSpaceNode|null;
+}
+
+function createWhitespaceState(container: Node): InlineWhitespaceState {
+  return {
+    container,
+    stripLeadingSpace: true,
+    trailingSpace: null,
+    pendingSpace: null,
+  };
+}
+
+function preservesWhitespace(whiteSpace: string): boolean {
+  return whiteSpace === ATTR_WHITESPACE_PRE ||
+      whiteSpace === ATTR_WHITESPACE_PRE_WRAP ||
+      whiteSpace === ATTR_WHITESPACE_BREAK_SPACES;
+}
+
+// Builds a `PageContentNode` for a DOM text node, assigning a DOM node ID and
+// geometry only when the node is actually emitted.
+function buildTextNode(
+    domNode: Node, contentAttributes: PageContentAttributes,
+    actionableMode: boolean, normalClip: Rect,
+    styleCache?: StyleCache): PageContentNode {
+  const domNodeId = getOrCreateNodeId(domNode);
+  if (domNodeId !== null) {
+    contentAttributes.domNodeId = domNodeId;
+  }
+  if (actionableMode && styleCache?.textRange) {
+    styleCache.textRange.selectNodeContents(domNode);
+    addStaticNodeGeometry(
+        styleCache.textRange.getBoundingClientRect(), contentAttributes,
+        normalClip);
+  }
+  return {childrenNodes: [], contentAttributes};
+}
+
+function commitPendingSpace(
+    state: InlineWhitespaceState, styleCache?: StyleCache): void {
+  const pending = state.pendingSpace;
+  if (!pending) {
+    return;
+  }
+  state.pendingSpace = null;
+  // Skip `applyTextTransformAndMasking` so an inter-element space under
+  // `-webkit-text-security` stays `' '` instead of turning into bullets.
+  const contentAttributes = createTextAttributesFromStyle(
+      ' ', pending.style, styleCache, /*preserves=*/ false);
+  const node = buildTextNode(
+      pending.domNode, contentAttributes, pending.actionableMode,
+      pending.normalClip, styleCache);
+  const children = pending.parentApcNode.childrenNodes;
+  if (pending.insertIndex < children.length) {
+    children.splice(pending.insertIndex, 0, node);
+  } else {
+    children.push(node);
+  }
+}
+
+function trimTrailingSpace(state: InlineWhitespaceState): void {
+  state.pendingSpace = null;
+  const textInfo = state.trailingSpace?.contentAttributes.textInfo;
+  state.trailingSpace = null;
+  if (textInfo?.textContent.endsWith(' ')) {
+    textInfo.textContent = textInfo.textContent.slice(0, -1);
+  }
+}
+
+// Reparents any deferred `pendingSpace` targeting a pruned invisible node so
+// following inline content does not commit it into a detached node.
+function reparentPendingSpaces(
+    whitespaceStack: InlineWhitespaceState[], removedNode: PageContentNode,
+    newParent: PageContentNode, insertIndex: number): void {
+  for (const wsState of whitespaceStack) {
+    const pending = wsState.pendingSpace;
+    if (pending && pending.parentApcNode === removedNode) {
+      pending.parentApcNode = newParent;
+      pending.insertIndex = insertIndex;
+    }
+  }
+}
+
 /**
- * Generates attributes for a text node.
- *
- * @param domNode The text node to process.
- * @param styleCache The style cache to use for computing styles.
- * @return The populated PageContentAttributes or null if content is empty or
- *     collapsible whitespace.
+ * Collapses `text` according to CSS `white-space` and `stripLeadingSpace`.
  */
-function getAttributesForTextNode(
-    domNode: Node, styleCache?: StyleCache): PageContentAttributes|null {
-  const textContent = domNode.textContent;
-  if (!textContent) {
-    return null;
+function collapseInlineText(
+    text: string, whiteSpace: string, stripLeadingSpace: boolean,
+    preserves = preservesWhitespace(whiteSpace)): string {
+  // Strip standalone `\r` and `\f` to match Blink's `IsEmittedInlineItem`.
+  const stripped = text.replace(/[\r\f]/g, '');
+  if (preserves) {
+    return stripped;
   }
+  const collapsed = whiteSpace === ATTR_WHITESPACE_PRE_LINE ?
+      stripped.replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n') :
+      stripped.replace(/[\t\n ]+/g, ' ');
+  return stripLeadingSpace && collapsed.startsWith(' ') ? collapsed.slice(1) :
+                                                          collapsed;
+}
 
-  const parentElement = safeParentElement(domNode);
-  if (!parentElement) {
-    // Can't compute the attributes for a text node that doesn't have a parent
-    // which is unexpected.
-    return null;
+/**
+ * Creates a new `InlineWhitespaceState` and pushes it onto `stack`.
+ */
+
+function pushWhitespaceState(
+    stack: InlineWhitespaceState[], container: Node): InlineWhitespaceState {
+  const child = createWhitespaceState(container);
+  stack.push(child);
+  return child;
+}
+
+/**
+ * Advances `stack` for `node`, popping exited inline formatting contexts and
+ * pushing a new state for elements that start one. Returns the active state.
+ */
+function updateWhitespaceStack(
+    stack: InlineWhitespaceState[], node: Node,
+    styleCache?: StyleCache): InlineWhitespaceState {
+  while (stack.length > 1 &&
+         !safeContains(stack[stack.length - 1]!.container, node)) {
+    trimTrailingSpace(stack.pop()!);
   }
+  const state = stack[stack.length - 1]!;
+  if (safeNodeType(node) !== Node.ELEMENT_NODE) {
+    return state;
+  }
+  const element = node as Element;
+  const tagName = getStandardTagName(element);
+  if (tagName === TAG_BR) {
+    trimTrailingSpace(state);
+    state.stripLeadingSpace = true;
+    return state;
+  }
+  const style = getComputedStyleForElement(element, styleCache);
+  const display = style?.display ?? '';
+  if (display === ATTR_DISPLAY_CONTENTS) {
+    return state;
+  }
+  const isFloated = !!style?.cssFloat && style.cssFloat !== STYLE_VALUE_NONE;
+  const isOutOfFlow = style?.position === ATTR_POSITION_ABSOLUTE ||
+      style?.position === ATTR_POSITION_FIXED || isFloated;
+  if (isOutOfFlow) {
+    // Out-of-flow elements do not participate in the surrounding context.
+    return pushWhitespaceState(stack, element);
+  }
+  const isInlineReplaced =
+      display === ATTR_DISPLAY_INLINE && INLINE_REPLACED_TAGS.has(tagName);
+  const isInlineMath = tagName === TAG_MATH &&
+      (display === ATTR_DISPLAY_INLINE || display === ATTR_DISPLAY_INLINE_MATH);
+  const isAtomicInline = display.startsWith('inline-') ||
+      display === ATTR_DISPLAY_RUBY || isInlineReplaced || isInlineMath;
+  if (isAtomicInline) {
+    // Atomic inline: occupies a non-space slot in the outer inline
+    // formatting context and starts a fresh one for its descendants (e.g.
+    // `<button>`, `<textarea>`, `<math>`, `<ruby>`).
+    commitPendingSpace(state, styleCache);
+    state.stripLeadingSpace = false;
+    state.trailingSpace = null;
+    return pushWhitespaceState(stack, element);
+  }
+  if (display === ATTR_DISPLAY_INLINE) {
+    return state;
+  }
+  trimTrailingSpace(state);
+  state.stripLeadingSpace = true;
+  return pushWhitespaceState(stack, element);
+}
 
-  // TODO(crbug.com/507100154): Avoid cache thrashing when accessing
-  // the parent element style.
-  // The parent element must match the latest walked node for the
-  // style cache to work. The parent and latest walked node can
-  // differ when text nodes have siblings.
-  return getTextAttributes(textContent, parentElement, styleCache);
+/**
+ * Creates a TEXT `PageContentNode` (`"\n"`) for a visible `<br>` element.
+ */
+function createBrNode(
+    br: Element, parentApcNode: PageContentNode, actionableMode: boolean,
+    parentContext: ClippingContext, styleCache?: StyleCache): void {
+  const style = getComputedStyleForElement(br, styleCache);
+  if (!style || !isVisibilityVisible(style)) {
+    return;
+  }
+  const contentAttributes =
+      createTextAttributesFromStyle('\n', style, styleCache);
+  const domNodeId = getOrCreateNodeId(br);
+  if (domNodeId !== null) {
+    contentAttributes.domNodeId = domNodeId;
+  }
+  if (actionableMode) {
+    addStaticNodeGeometry(
+        safeGetBoundingClientRect(br), contentAttributes,
+        parentContext.normalClip);
+  }
+  // Trailing space was trimmed and `stripLeadingSpace` was set for `<br>` in
+  // `updateWhitespaceStack`.
+  parentApcNode.childrenNodes.push({childrenNodes: [], contentAttributes});
+}
+
+/**
+ * Creates a TEXT `PageContentNode` for a `TEXT_NODE` and updates
+ * `whitespaceState` accordingly.
+ */
+function createTextContentNode(
+    domNode: Node, parentApcNode: PageContentNode, actionableMode: boolean,
+    parentContext: ClippingContext,
+    whitespaceState: InlineWhitespaceState|undefined,
+    styleCache?: StyleCache): void {
+  const raw = domNode.textContent;
+  const stylingElement = safeParentElement(domNode);
+  if (!raw || !stylingElement) {
+    return;
+  }
+  if (!whitespaceState) {
+    const contentAttributes =
+        getTextAttributes(raw, stylingElement, styleCache);
+    if (!contentAttributes) {
+      return;
+    }
+    parentApcNode.childrenNodes.push(buildTextNode(
+        domNode, contentAttributes, actionableMode, parentContext.normalClip,
+        styleCache));
+    return;
+  }
+  // TODO(crbug.com/507100154): Avoid cache thrashing when accessing the parent
+  // element style. The parent element must match the latest walked node for
+  // the style cache to work, which can differ when text nodes have siblings.
+  const style = getComputedStyleForElement(stylingElement, styleCache);
+  if (!style) {
+    return;
+  }
+  const preserves = preservesWhitespace(style.whiteSpace);
+  // Collapse before masking/transforming so collapsed indentation under
+  // `-webkit-text-security` is dropped instead of masked into bullets.
+  const collapsed = collapseInlineText(
+      raw, style.whiteSpace, whitespaceState.stripLeadingSpace, preserves);
+  if (!collapsed) {
+    return;
+  }
+  if (!preserves && collapsed === ' ') {
+    whitespaceState.stripLeadingSpace = true;
+    whitespaceState.pendingSpace = {
+      domNode,
+      parentApcNode,
+      style,
+      actionableMode,
+      normalClip: parentContext.normalClip,
+      insertIndex: parentApcNode.childrenNodes.length,
+    };
+    return;
+  }
+  // Check `collapsed` (not `text`) because `-webkit-text-security` replaces the
+  // entire string with bullet characters.
+  if (collapsed.startsWith('\n')) {
+    trimTrailingSpace(whitespaceState);
+  } else {
+    commitPendingSpace(whitespaceState, styleCache);
+  }
+  const text = applyTextTransformAndMasking(collapsed, style);
+  const contentAttributes =
+      createTextAttributesFromStyle(text, style, styleCache, preserves);
+  const node = buildTextNode(
+      domNode, contentAttributes, actionableMode, parentContext.normalClip,
+      styleCache);
+  parentApcNode.childrenNodes.push(node);
+
+  // New content arrived, so any prior trailing space stays. Only remember this
+  // node if a later boundary could trim its trailing space.
+  whitespaceState.trailingSpace = null;
+  if (!preserves && collapsed.endsWith(' ')) {
+    whitespaceState.stripLeadingSpace = true;
+    whitespaceState.trailingSpace = node;
+  } else {
+    whitespaceState.stripLeadingSpace = collapsed.endsWith('\n');
+  }
 }
 
 // TODO(crbug.com/476341187): Carry status information when the max depth is
@@ -4665,23 +4985,17 @@ function addNodeGeometry(
 /**
  * Calculates and adds geometry information to a text node's content attributes.
  *
- * @param textNode The DOM text node to calculate geometry for.
+ * @param domRect The bounding rect of the text node or `<br>` element.
  * @param attributes The attributes object where geometry will be stored.
- * @param context The clipping context inherited from parent elements.
- * @param range A reusable DOM Range used to measure the text node's bounds.
+ * @param clipRect The normal-flow clip rect inherited from parent elements.
  */
-function addTextNodeGeometry(
-    textNode: Node, attributes: PageContentAttributes, context: ClippingContext,
-    range: Range): void {
-  range.selectNodeContents(textNode);
-  const domRect = range.getBoundingClientRect();
-
+function addStaticNodeGeometry(
+    domRect: DOMRect, attributes: PageContentAttributes, clipRect: Rect): void {
   const geometry: PageContentGeometry = {
     outerBoundingBox: toEnclosingRect(domRect),
     cssPosition: PageContentCssPosition.STATIC,
   };
 
-  const clipRect = context.normalClip;
   if (domRect.width > 0 && domRect.height > 0 && clipRect.width > 0 &&
       clipRect.height > 0) {
     const left = Math.max(domRect.x, clipRect.x);
@@ -4735,29 +5049,7 @@ function maybeGenerateContentNode(
   node: PageContentNode|null,
   nextClippingContext: ClippingContext,
 } {
-  let contentAttributes: PageContentAttributes|null = null;
-  if (safeNodeType(domNode) === Node.TEXT_NODE) {
-    contentAttributes = getAttributesForTextNode(domNode, styleCache);
-    if (contentAttributes) {
-      const domNodeId = getOrCreateNodeId(domNode);
-      if (domNodeId !== null) {
-        contentAttributes.domNodeId = domNodeId;
-      }
-      if (actionableMode && styleCache?.textRange) {
-        addTextNodeGeometry(
-            domNode, contentAttributes, parentContext, styleCache.textRange);
-      }
-      // Text nodes don't have children, so they don't need a clip rect passed
-      // down.
-      return {
-        node: {
-          childrenNodes: [],
-          contentAttributes: contentAttributes,
-        },
-        nextClippingContext: parentContext,
-      };
-    }
-  } else if (safeNodeType(domNode) === Node.ELEMENT_NODE) {
+  if (safeNodeType(domNode) === Node.ELEMENT_NODE) {
     const element = domNode as HTMLElement;
     const interactionInfo =
         getNodeInteractionInfo(element, actionableMode, hasCanvas, styleCache);
@@ -4853,7 +5145,7 @@ function shouldAcceptNode(node: Node, styleCache?: StyleCache): number {
     }
     if (!isVisibilityVisible(style)) {
       // Strictly skip invisible leaf nodes.
-      if (TAGS_TO_STRICTLY_REJECT_IF_HIDDEN.includes(tagName)) {
+      if (TAGS_TO_STRICTLY_REJECT_IF_HIDDEN.has(tagName)) {
         return NodeFilter.FILTER_REJECT;
       }
       // For containers, we OPTIMISTICALLY ACCEPT (FILTER_ACCEPT).
@@ -4961,7 +5253,8 @@ function generateAndPushContentNode(
     actionableMode: boolean, paidContentContext: PaidContentExtractionContext,
     hasCanvas: boolean, includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
-    extractPasswordScreenshotRedactions: boolean, styleCache?: StyleCache) {
+    extractPasswordScreenshotRedactions: boolean,
+    whitespaceState: InlineWhitespaceState|undefined, styleCache?: StyleCache) {
   const parentStackItem = ancestorStack[ancestorStack.length - 1]!;
 
   // 2. Generate Content Node. Skip nodes that are too deep while keep
@@ -4973,6 +5266,20 @@ function generateAndPushContentNode(
   }
 
   const parentContext = parentStackItem.clippingContext;
+  const nodeType = safeNodeType(node);
+  if (nodeType === Node.TEXT_NODE) {
+    createTextContentNode(
+        node, parentStackItem.apcNode, actionableMode, parentContext,
+        whitespaceState, styleCache);
+    return;
+  }
+  if (activePreserveRenderedWhitespace && nodeType === Node.ELEMENT_NODE &&
+      getStandardTagName(node as Element) === TAG_BR) {
+    createBrNode(
+        node as Element, parentStackItem.apcNode, actionableMode, parentContext,
+        styleCache);
+    return;
+  }
 
   const result = maybeGenerateContentNode(
       node, nonce, currentDepth, maxDepth, interactiveNodeIds, actionableMode,
@@ -5518,10 +5825,13 @@ export function extractAnnotatedPageContent(
     includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
     extractPasswordScreenshotRedactions: boolean,
-    delegate?: AnnotatedPageContentDelegate): PageContent|null {
+    delegate?: AnnotatedPageContentDelegate,
+    preserveRenderedWhitespace: boolean = true): PageContent|null {
   const resolvedDelegate = resolveDelegate(delegate);
   const previousDelegate = activeDelegate;
+  const previousPreserveRenderedWhitespace = activePreserveRenderedWhitespace;
   activeDelegate = resolvedDelegate;
+  activePreserveRenderedWhitespace = preserveRenderedWhitespace;
   try {
     return extractAnnotatedPageContentInternal(
         document, nonce, depth, maxDepth, actionableMode, extractPaidContent,
@@ -5530,6 +5840,7 @@ export function extractAnnotatedPageContent(
         /*isInsideUnreachableOverflowContainer=*/ false);
   } finally {
     activeDelegate = previousDelegate;
+    activePreserveRenderedWhitespace = previousPreserveRenderedWhitespace;
   }
 }
 
@@ -5731,8 +6042,8 @@ function walkTreeAndPopulate(
     actionableMode: boolean, paidContentContext: PaidContentExtractionContext,
     hasCanvas: boolean, includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
-    extractPasswordScreenshotRedactions: boolean,
-    styleCache?: StyleCache): void {
+    extractPasswordScreenshotRedactions: boolean, styleCache?: StyleCache,
+    inheritedWhitespaceState?: InlineWhitespaceState): void {
   // Create a tree walker to traverse the DOM tree.
   // Uses `undefined` as the filter lambda to avoid performance penalty since
   // the walker would have to cross WebCore C++/JS bridge for every node.
@@ -5764,6 +6075,11 @@ function walkTreeAndPopulate(
     return null;
   };
 
+  const whitespaceStack: InlineWhitespaceState[] =
+      activePreserveRenderedWhitespace ?
+      [inheritedWhitespaceState ?? createWhitespaceState(root)] :
+      [];
+
   let currentNode = walker.nextNode();
   while (currentNode) {
     const filterResult = shouldAcceptNode(currentNode, styleCache);
@@ -5777,6 +6093,13 @@ function walkTreeAndPopulate(
     }
 
     // 1. Maintain Stack Invariant & Post-Pruning.
+    // Flush exited inline formatting contexts before post-pruning
+    // `ancestorStack` so any invisible wrapper holding only a trimmed trailing
+    // space is pruned too.
+    const currentWsState = activePreserveRenderedWhitespace ?
+        updateWhitespaceStack(whitespaceStack, currentNode, styleCache) :
+        undefined;
+
     // Prune (pop) the stack until the top of the stack is an ancestor of the
     // current node so the stack only contains the ancestors of the current
     // node's subtree. The stack size cannot go below 1 (root node) to make
@@ -5806,6 +6129,9 @@ function walkTreeAndPopulate(
         // children corresponds to the node (`top`) that was just popped.
         if (childrenOfParent[childrenOfParent.length - 1] === top.apcNode) {
           childrenOfParent.pop();
+          reparentPendingSpaces(
+              whitespaceStack, top.apcNode, parent.apcNode,
+              childrenOfParent.length);
         }
       }
     }
@@ -5823,11 +6149,12 @@ function walkTreeAndPopulate(
         currentNode, nonce, maxDepth, ancestorStack, interactiveNodeIds,
         actionableMode, paidContentContext, hasCanvas,
         includeSensitivePaymentsForRedaction, extractAutofillOtpRedactions,
-        extractPasswordScreenshotRedactions, styleCache);
+        extractPasswordScreenshotRedactions, currentWsState, styleCache);
 
     // Descend into an open shadow root, which the TreeWalker does not cross.
     // Anchor it at the current stack top (the host's node if emitted, else the
-    // nearest emitted ancestor) so shadow content is not dropped.
+    // nearest emitted ancestor) so shadow content is not dropped. Inline shadow
+    // hosts share `currentWsState` so surrounding spaces collapse accurately.
     if (safeNodeType(currentNode) === Node.ELEMENT_NODE) {
       const shadowRoot = safeShadowRoot(currentNode as Element);
       if (shadowRoot) {
@@ -5839,11 +6166,21 @@ function walkTreeAndPopulate(
             nonce, maxDepth, interactiveNodeIds, actionableMode,
             paidContentContext, hasCanvas, includeSensitivePaymentsForRedaction,
             extractAutofillOtpRedactions, extractPasswordScreenshotRedactions,
-            styleCache);
+            styleCache,
+            currentWsState && currentWsState.container !== currentNode ?
+                currentWsState :
+                undefined);
       }
     }
 
     currentNode = walker.nextNode();
+  }
+
+  // Don't pop or trim an inherited state (from an inline shadow host);
+  // light-DOM siblings may still follow the host.
+  const minStackLen = inheritedWhitespaceState ? 1 : 0;
+  while (whitespaceStack.length > minStackLen) {
+    trimTrailingSpace(whitespaceStack.pop()!);
   }
 
   // Final Cleanup: Pop remaining items from stack (except root) to apply
@@ -5854,6 +6191,9 @@ function walkTreeAndPopulate(
       const parent = ancestorStack[ancestorStack.length - 1]!;
       const childrenOfParent = parent.apcNode.childrenNodes;
       childrenOfParent.pop();
+      reparentPendingSpaces(
+          whitespaceStack, top.apcNode, parent.apcNode,
+          childrenOfParent.length);
     }
   }
 }

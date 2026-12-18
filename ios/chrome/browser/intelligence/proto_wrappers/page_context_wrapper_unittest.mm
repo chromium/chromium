@@ -176,6 +176,33 @@ using ui::test::uiimage_utils::UIImageWithSizeAndSolidColor;
 
 const char kMainPagePath[] = "/main.html";
 
+// Verifies that `node`'s children are text nodes matching `expected` in order.
+void ExpectTextChildren(const optimization_guide::proto::ContentNode& node,
+                        const std::vector<std::string>& expected,
+                        const char* label) {
+  SCOPED_TRACE(label);
+  ASSERT_EQ(node.children_nodes_size(), static_cast<int>(expected.size()));
+  int i = 0;
+  for (const std::string& text : expected) {
+    const auto& attrs = node.children_nodes(i++).content_attributes();
+    EXPECT_EQ(attrs.attribute_type(),
+              optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT);
+    EXPECT_EQ(attrs.text_data().text_content(), text);
+  }
+}
+
+// Verifies `TextStyle.preserves_whitespace` presence and value on `node`.
+// The field is omitted (not explicitly set to false) when `expected` is false.
+void ExpectPreservesWhitespace(
+    const optimization_guide::proto::ContentNode& node,
+    bool expected,
+    const char* label) {
+  SCOPED_TRACE(label);
+  const auto& style = node.content_attributes().text_data().text_style();
+  EXPECT_EQ(style.has_preserves_whitespace(), expected);
+  EXPECT_EQ(style.preserves_whitespace(), expected);
+}
+
 // Encodes `image` as a base64 PNG string matching `PageContext.tab_screenshot`.
 std::string EncodeScreenshot(UIImage* image) {
   return base::SysNSStringToUTF8(
@@ -4972,6 +4999,247 @@ TEST_F(PageContextWrapperTest, PopulatePageContext_RichExtraction_Text_Size) {
   }
 }
 
+// Tests that rich extraction collapses inline whitespace across block, `<br>`,
+// and atomic-inline boundaries, emits visible `<br>` elements as `"\n"`, and
+// sets `TextStyle.preserves_whitespace` for `pre`, `pre-wrap`, and
+// `break-spaces`.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_RichExtraction_RenderedWhitespace) {
+  auto page_structure =
+      HtmlPage("RichExtraction_RenderedWhitespace",
+               RawHtml("<p><span>Hello</span> <span>world</span></p>"
+                       "<p><span>Hello</span>.</p>"
+                       "<p><b>in</b>line</p>"
+                       "<p>Hello <br> world</p>"
+                       "<p>  foo\n  bar  </p>"
+                       "<pre>  a\tb\n  c</pre>"
+                       "<p style=\"white-space: pre-line\">  a   b\n  c</p>"
+                       "<p style=\"white-space: pre-wrap\">  pw  </p>"
+                       "<p style=\"white-space: break-spaces\">  bs  </p>"
+                       "<p>a <button>  Click  </button> b</p>"
+                       "<p>a <span style=\"display: none\">x</span> b</p>"
+                       "<p>a <span style=\"position: absolute\"></span>b</p>"
+                       "<p>Hello <br style=\"visibility: hidden\"> world</p>"
+                       "<p>a <span id=\"shadow-host\"></span> b</p>"
+                       "<p style=\"-webkit-text-security: disc\">\n  "
+                       "<span>1234</span>\n</p>"
+                       "<p style=\"-webkit-text-security: disc\">"
+                       "<span>a</span> <span>b</span></p>"
+                       "<div style=\"white-space: pre\">&#13;</div>"
+                       "<pre>a&#13;&#10;b&#12;c</pre>"
+                       "<p><input type=\"button\" "
+                       "style=\"white-space: normal\" "
+                       "value=\"  Click   Me  \"></p>"
+                       "<p>a <span style=\"display: contents; "
+                       "position: absolute\"></span> b</p>"
+                       "<p>a <math><mrow><mi>x</mi></mrow></math> b</p>"
+                       "<p>a <ruby>x<rt>y</rt></ruby> b</p>"
+                       "<p><span>a</span>"
+                       "<a href=\"#\" style=\"visibility: hidden\">"
+                       "<span style=\"visibility: visible\"> </span></a>"
+                       "<span style=\"position: absolute\">x</span>"
+                       "<span>b</span></p>"
+                       "<p><span>a</span><span id=\"shadow-host-hidden\">"
+                       "</span><span>b</span></p>"));
+
+  std::string main_html = page_helper_->Build(page_structure);
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+  CallJavascript("document.getElementById('shadow-host')"
+                 ".attachShadow({mode: 'open'})"
+                 ".innerHTML = '<span> hi </span>';"
+                 "document.getElementById('shadow-host-hidden')"
+                 ".attachShadow({mode: 'open'})"
+                 ".innerHTML = "
+                 "'<a href=\"#\" style=\"visibility: hidden\">"
+                 "<span style=\"visibility: visible\"> </span></a>';");
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  std::unique_ptr<optimization_guide::proto::PageContext> page_context =
+      std::move(response.value());
+  ASSERT_TRUE(page_context);
+  ASSERT_TRUE(page_context->has_annotated_page_content());
+  EXPECT_TRUE(
+      page_context->annotated_page_content().has_emits_rendered_whitespace());
+  EXPECT_TRUE(
+      page_context->annotated_page_content().emits_rendered_whitespace());
+
+  const auto& root = page_context->annotated_page_content().root_node();
+  ASSERT_EQ(root.children_nodes_size(), 23);
+
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(
+      root.children_nodes(0), {"Hello", " ", "world"}, "spaced"));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(1), {"Hello", "."}, "punct"));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(2), {"in", "line"}, "intra-word"));
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(root.children_nodes(3),
+                                             {"Hello", "\n", "world"}, "br"));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(4), {"foo bar"}, "collapsed"));
+  ExpectPreservesWhitespace(root.children_nodes(4).children_nodes(0), false,
+                            "collapsed");
+  EXPECT_EQ(
+      root.children_nodes(5).content_attributes().text_data().text_content(),
+      "  a\tb\n  c");
+  ExpectPreservesWhitespace(root.children_nodes(5), true, "pre");
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(6), {"a b\nc"}, "pre-line"));
+  ExpectPreservesWhitespace(root.children_nodes(6).children_nodes(0), false,
+                            "pre-line");
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(7), {"  pw  "}, "pre-wrap"));
+  ExpectPreservesWhitespace(root.children_nodes(7).children_nodes(0), true,
+                            "pre-wrap");
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(8), {"  bs  "}, "break-spaces"));
+  ExpectPreservesWhitespace(root.children_nodes(8).children_nodes(0), true,
+                            "break-spaces");
+
+  const auto& btn_p = root.children_nodes(9);
+  ASSERT_EQ(btn_p.children_nodes_size(), 3);
+  EXPECT_EQ(
+      btn_p.children_nodes(0).content_attributes().text_data().text_content(),
+      "a ");
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(btn_p.children_nodes(1), {"Click"}, "button"));
+  EXPECT_EQ(
+      btn_p.children_nodes(2).content_attributes().text_data().text_content(),
+      " b");
+
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(10), {"a ", "b"}, "display-none"));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(11), {"a ", "b"}, "abs-pos"));
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(root.children_nodes(12),
+                                             {"Hello", "world"}, "hidden-br"));
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(
+      root.children_nodes(13), {"a ", "hi ", "b"}, "inline-shadow-host"));
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(
+      root.children_nodes(14), {"\u2022\u2022\u2022\u2022\u2022\u2022\u2022"},
+      "masked-indentation-dropped"));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(15),
+                         {"\u2022\u2022\u2022\u2022\u2022\u2022\u2022", " ",
+                          "\u2022\u2022\u2022\u2022\u2022\u2022\u2022"},
+                         "masked-inter-element-space"));
+  // `<div style="white-space: pre">&#13;</div>` is stripped and emits no node.
+  EXPECT_EQ(
+      root.children_nodes(16).content_attributes().text_data().text_content(),
+      "a\nbc");
+  ASSERT_EQ(root.children_nodes(17).children_nodes_size(), 1);
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(
+      root.children_nodes(17).children_nodes(0), {"Click Me"}, "input-button"));
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(root.children_nodes(18),
+                                             {"a ", "b"}, "display-contents"));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(19), {"a ", "x", " b"}, "math"));
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(root.children_nodes(20),
+                                             {"a ", "x", "y", " b"}, "ruby"));
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(
+      root.children_nodes(21), {"a", " ", "x", "b"}, "pruned-oof-space"));
+  ASSERT_NO_FATAL_FAILURE(ExpectTextChildren(
+      root.children_nodes(22), {"a", " ", "b"}, "pruned-shadow-space"));
+}
+
+// Tests that `<br>` inside `contenteditable` in actionable mode emits a plain
+// `TEXT("\n")` node with geometry and no element metadata, matching Blink's
+// `BreakElementEmitsPlainTextWithoutElementData`.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_RichExtraction_ActionableBrInContentEditable) {
+  auto page_structure = HtmlPage(
+      "ActionableBr",
+      RawHtml("<div contenteditable=\"true\">Hello"
+              "<br role=\"presentation\" title=\"line\" aria-hidden=\"true\">"
+              "World</div>"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder()
+          .SetUseRichExtraction(true)
+          .SetUseRichExtractionWithActionable(true)
+          .Build();
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response.value());
+  const auto& root = response.value()->annotated_page_content().root_node();
+  ASSERT_EQ(root.children_nodes_size(), 1);
+  const auto& editable = root.children_nodes(0);
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(editable, {"Hello", "\n", "World"}, "editable-br"));
+  const auto& br_attrs = editable.children_nodes(1).content_attributes();
+  EXPECT_FALSE(br_attrs.has_interaction_info());
+  EXPECT_TRUE(br_attrs.label().empty());
+  EXPECT_FALSE(br_attrs.has_aria_role());
+  EXPECT_FALSE(br_attrs.is_ad_related());
+  EXPECT_TRUE(br_attrs.has_geometry());
+}
+
+// Tests that light extraction and the `kPageContextPreserveRenderedWhitespace`
+// kill switch leave `emits_rendered_whitespace` unset and preserve legacy
+// whitespace/break behavior.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_RenderedWhitespace_LightAndKillSwitchOff) {
+  auto page_structure =
+      HtmlPage("RenderedWhitespaceOff",
+               RawHtml("<p><span>Hello</span> <span>world</span></p>"
+                       "<p>a<br>b</p>"
+                       "<pre>  x</pre>"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperConfig light_config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(false).Build();
+  PageContextWrapperCallbackResponse light_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), light_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(light_response.has_value());
+  ASSERT_TRUE(light_response.value());
+  EXPECT_FALSE(light_response.value()
+                   ->annotated_page_content()
+                   .has_emits_rendered_whitespace());
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kPageContextPreserveRenderedWhitespace);
+
+  PageContextWrapperConfig rich_config =
+      PageContextWrapperConfigBuilder().SetUseRichExtraction(true).Build();
+  PageContextWrapperCallbackResponse rich_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), rich_config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(rich_response.has_value());
+  ASSERT_TRUE(rich_response.value());
+  const auto& apc = rich_response.value()->annotated_page_content();
+  EXPECT_FALSE(apc.has_emits_rendered_whitespace());
+  const auto& root = apc.root_node();
+  ASSERT_EQ(root.children_nodes_size(), 3);
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(0), {"Hello", "world"}, "spaced"));
+  ASSERT_NO_FATAL_FAILURE(
+      ExpectTextChildren(root.children_nodes(1), {"a", "b"}, "br"));
+  ExpectPreservesWhitespace(root.children_nodes(2), false, "pre");
+}
+
 // Tests that the wrapper correctly extracts Viewport Geometry.
 TEST_F(PageContextWrapperTest, PopulatePageContext_ViewportGeometry) {
   // Set a page that will have a viewport with a surface bigger than 0.
@@ -6649,13 +6917,14 @@ TEST_F(PageContextWrapperTest,
   EXPECT_TRUE(base::EndsWith(
       form_node.content_attributes().form_data().action_url(), "/submit"));
 
-  ASSERT_EQ(form_node.children_nodes_size(), 6);
+  // 6 inline form controls separated by 5 " " text nodes.
+  ASSERT_EQ(form_node.children_nodes_size(), 11);
   const auto* input_text_node = &form_node.children_nodes(0);
-  const auto* input_readonly_node = &form_node.children_nodes(1);
-  const auto* input_checkbox_node = &form_node.children_nodes(2);
-  const auto* select_node = &form_node.children_nodes(3);
-  const auto* button_node = &form_node.children_nodes(4);
-  const auto* textarea_node = &form_node.children_nodes(5);
+  const auto* input_readonly_node = &form_node.children_nodes(2);
+  const auto* input_checkbox_node = &form_node.children_nodes(4);
+  const auto* select_node = &form_node.children_nodes(6);
+  const auto* button_node = &form_node.children_nodes(8);
+  const auto* textarea_node = &form_node.children_nodes(10);
 
   ASSERT_TRUE(input_text_node);
   const auto& fc_text =
@@ -6751,11 +7020,12 @@ TEST_F(PageContextWrapperTest,
 
   EXPECT_TRUE(form_node.content_attributes().has_form_data());
 
-  ASSERT_EQ(form_node.children_nodes_size(), 4);
+  // 4 inline inputs separated by 3 " " text nodes.
+  ASSERT_EQ(form_node.children_nodes_size(), 7);
   const auto* input_password_node = &form_node.children_nodes(0);
-  const auto* empty_password_node = &form_node.children_nodes(1);
-  const auto* input_text_node = &form_node.children_nodes(2);
-  const auto* changed_password_node = &form_node.children_nodes(3);
+  const auto* empty_password_node = &form_node.children_nodes(2);
+  const auto* input_text_node = &form_node.children_nodes(4);
+  const auto* changed_password_node = &form_node.children_nodes(6);
 
   ASSERT_TRUE(input_password_node);
   const auto& fc_password =
@@ -7046,8 +7316,9 @@ TEST_F(PageContextWrapperTest,
   EXPECT_TRUE(base::EndsWith(
       form_node.content_attributes().form_data().action_url(), "/submit"));
 
-  ASSERT_EQ(form_node.children_nodes_size(), 7);
-  const auto* input_cc_node = &form_node.children_nodes(6);
+  // 7 inline form controls separated by 6 " " text nodes.
+  ASSERT_EQ(form_node.children_nodes_size(), 13);
+  const auto* input_cc_node = &form_node.children_nodes(12);
   ASSERT_TRUE(input_cc_node);
 
   const auto& fc_cc = input_cc_node->content_attributes().form_control_data();
@@ -8875,10 +9146,10 @@ TEST_F(PageContextWrapperTest,
   // Anchor 'multi']
   ASSERT_GE(root.children_nodes_size(), 1);
   const auto& container = root.children_nodes(0);
-  ASSERT_GE(container.children_nodes_size(), 2);
+  ASSERT_GE(container.children_nodes_size(), 3);
 
   const auto& single_node = container.children_nodes(0);
-  const auto& multi_node = container.children_nodes(1);
+  const auto& multi_node = container.children_nodes(2);
 
   // Verify 'single' has no fragments.
   EXPECT_EQ(single_node.content_attributes()
@@ -9893,10 +10164,10 @@ TEST_F(PageContextWrapperTest,
   const auto& form = root.children_nodes(0);
   EXPECT_EQ(form.content_attributes().attribute_type(),
             optimization_guide::proto::CONTENT_ATTRIBUTE_FORM);
-  ASSERT_EQ(form.children_nodes_size(), 2);
+  ASSERT_EQ(form.children_nodes_size(), 3);
 
   const auto& checkbox_input = form.children_nodes(0);
-  const auto& password_input = form.children_nodes(1);
+  const auto& password_input = form.children_nodes(2);
 
   // Normal checkbox input should NOT have geometry since actionable mode is off
   // and it's not considered sensitive payment data.
@@ -9970,10 +10241,10 @@ TEST_F(PageContextWrapperTest,
 
   ASSERT_GE(root.children_nodes_size(), 1);
   const auto& form = root.children_nodes(0);
-  ASSERT_EQ(form.children_nodes_size(), 2);
+  ASSERT_EQ(form.children_nodes_size(), 3);
 
   const auto& checkbox_input = form.children_nodes(0);
-  const auto& password_input = form.children_nodes(1);
+  const auto& password_input = form.children_nodes(2);
 
   // Neither should have geometry.
   EXPECT_FALSE(
@@ -10026,9 +10297,9 @@ TEST_F(PageContextWrapperTest,
 
   ASSERT_GE(root.children_nodes_size(), 1);
   const auto& form = root.children_nodes(0);
-  ASSERT_EQ(form.children_nodes_size(), 2);
+  ASSERT_EQ(form.children_nodes_size(), 3);
 
-  const auto& payment_input = form.children_nodes(1);
+  const auto& payment_input = form.children_nodes(2);
   EXPECT_TRUE(
       payment_input.content_attributes().geometry().has_outer_bounding_box());
   EXPECT_TRUE(
@@ -10079,7 +10350,7 @@ TEST_F(PageContextWrapperTest,
 
   ASSERT_GE(root.children_nodes_size(), 1);
   const auto& form = root.children_nodes(0);
-  ASSERT_EQ(form.children_nodes_size(), 2);
+  ASSERT_EQ(form.children_nodes_size(), 3);
 
   // Non-sensitive form controls like checkboxes do not have bounding box
   // geometry extracted in non-actionable mode, while OTP-eligible fields do
@@ -10088,7 +10359,7 @@ TEST_F(PageContextWrapperTest,
   EXPECT_FALSE(
       checkbox_input.content_attributes().geometry().has_outer_bounding_box());
 
-  const auto& otp_input = form.children_nodes(1);
+  const auto& otp_input = form.children_nodes(2);
   EXPECT_TRUE(
       otp_input.content_attributes().geometry().has_outer_bounding_box());
   EXPECT_TRUE(
@@ -10143,7 +10414,7 @@ TEST_F(PageContextWrapperTest,
 
   ASSERT_GE(root.children_nodes_size(), 1);
   const auto& form = root.children_nodes(0);
-  ASSERT_EQ(form.children_nodes_size(), 4);
+  ASSERT_EQ(form.children_nodes_size(), 7);
 
   // 1. Non-password checkbox has no geometry.
   const auto& checkbox_input = form.children_nodes(0);
@@ -10151,7 +10422,7 @@ TEST_F(PageContextWrapperTest,
       checkbox_input.content_attributes().geometry().has_outer_bounding_box());
 
   // 2. Standard password input has geometry.
-  const auto& password_input = form.children_nodes(1);
+  const auto& password_input = form.children_nodes(2);
   EXPECT_TRUE(
       password_input.content_attributes().geometry().has_outer_bounding_box());
   EXPECT_TRUE(password_input.content_attributes()
@@ -10159,7 +10430,7 @@ TEST_F(PageContextWrapperTest,
                   .has_visible_bounding_box());
 
   // 3. CSS custom password input has geometry.
-  const auto& css_password_input = form.children_nodes(2);
+  const auto& css_password_input = form.children_nodes(4);
   EXPECT_TRUE(css_password_input.content_attributes()
                   .geometry()
                   .has_outer_bounding_box());
@@ -10168,7 +10439,7 @@ TEST_F(PageContextWrapperTest,
                   .has_visible_bounding_box());
 
   // 4. JS custom password input has geometry.
-  const auto& js_password_input = form.children_nodes(3);
+  const auto& js_password_input = form.children_nodes(6);
   EXPECT_TRUE(js_password_input.content_attributes()
                   .geometry()
                   .has_outer_bounding_box());
@@ -10222,11 +10493,12 @@ TEST_F(PageContextWrapperTest,
 
   ASSERT_GE(root.children_nodes_size(), 1);
   const auto& form = root.children_nodes(0);
-  ASSERT_EQ(form.children_nodes_size(), 4);
+  ASSERT_EQ(form.children_nodes_size(), 7);
 
-  // All fields must have geometry omitted when both actionable mode and
-  // password screenshot redaction are off.
-  for (int i = 0; i < 4; ++i) {
+  // All fields (at even indices, separated by " " text nodes) must have
+  // geometry omitted when both actionable mode and password screenshot
+  // redaction are off.
+  for (int i = 0; i < 7; i += 2) {
     EXPECT_FALSE(form.children_nodes(i)
                      .content_attributes()
                      .geometry()

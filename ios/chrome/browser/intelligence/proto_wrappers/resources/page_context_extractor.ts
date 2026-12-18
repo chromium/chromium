@@ -403,7 +403,8 @@ function extractPageContextImpl(
     extractPaidContent: boolean, attemptPaidContentJsonFixing: boolean,
     includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
-    extractPasswordScreenshotRedactions: boolean): ExtractionResult {
+    extractPasswordScreenshotRedactions: boolean,
+    preserveRenderedWhitespace: boolean = true): ExtractionResult {
   // Always check this frame's own document first so frames unreachable from a
   // parent DOM walk (e.g. inside a closed shadow root) still trigger detach
   // before non-top-most same-origin frames exit early.
@@ -432,7 +433,7 @@ function extractPageContextImpl(
         document, nonce, 0, maxDepth, actionableMode, extractPaidContent,
         attemptPaidContentJsonFixing, includeSensitivePaymentsForRedaction,
         extractAutofillOtpRedactions, extractPasswordScreenshotRedactions,
-        IOS_APC_DELEGATE);
+        IOS_APC_DELEGATE, preserveRenderedWhitespace);
     setApcCrashPhase(ApcCrashPhase.JSON_STRINGIFY);
     return JSONStringify(apc);
   }
@@ -482,7 +483,8 @@ function extractPageContext(
     extractPaidContent: boolean, attemptPaidContentJsonFixing: boolean,
     includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
-    extractPasswordScreenshotRedactions: boolean): ExtractionResult {
+    extractPasswordScreenshotRedactions: boolean,
+    preserveRenderedWhitespace: boolean = true): ExtractionResult {
   const config = formatApcCrashConfig(
       keepCrossOriginFrameData, useRichExtraction, actionableMode,
       extractPaidContent, attemptPaidContentJsonFixing,
@@ -494,7 +496,7 @@ function extractPageContext(
           nonce, keepCrossOriginFrameData, useRichExtraction, actionableMode,
           extractPaidContent, attemptPaidContentJsonFixing,
           includeSensitivePaymentsForRedaction, extractAutofillOtpRedactions,
-          extractPasswordScreenshotRedactions));
+          extractPasswordScreenshotRedactions, preserveRenderedWhitespace));
 }
 
 // Evaluates the detach check across the current frame and any same-origin
