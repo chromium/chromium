@@ -6,6 +6,7 @@
 
 #import <memory>
 
+#import "base/containers/flat_map.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -91,13 +92,30 @@ PageActionMenuFeature* CameraFeature(
   return nil;
 }
 
+// Initializes a `ScopedFeatureList` before `WebTaskEnvironment` starts worker
+// threads when `feature_states` is non-empty.
+struct ScopedFeatureListInit {
+  explicit ScopedFeatureListInit(
+      const base::flat_map<base::test::FeatureRef, bool>& feature_states) {
+    if (!feature_states.empty()) {
+      feature_list.InitWithFeatureStates(feature_states);
+    }
+  }
+  base::test::ScopedFeatureList feature_list;
+};
+
 }  // namespace
 
 // Test fixture for PageActionMenuMediator.
 class PageActionMenuMediatorTest : public PlatformTest {
  protected:
   PageActionMenuMediatorTest()
-      : task_environment_(web::WebTaskEnvironment::MainThreadType::UI) {}
+      : PageActionMenuMediatorTest(
+            base::flat_map<base::test::FeatureRef, bool>{}) {}
+  explicit PageActionMenuMediatorTest(
+      const base::flat_map<base::test::FeatureRef, bool>& feature_states)
+      : feature_list_init_(feature_states),
+        task_environment_(web::WebTaskEnvironment::MainThreadType::UI) {}
   void SetUp() override {
     PlatformTest::SetUp();
 
@@ -210,6 +228,9 @@ class PageActionMenuMediatorTest : public PlatformTest {
     web_state_->OnNavigationFinished(&context);
   }
 
+  // Must be declared before `task_environment_` so worker threads do not race
+  // with `base::FeatureList` initialization.
+  ScopedFeatureListInit feature_list_init_;
   web::WebTaskEnvironment task_environment_;
   search_engines::SearchEnginesTestEnvironment search_engines_test_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -482,6 +503,118 @@ TEST_F(PageActionMenuMediatorTest, PermissionFeatureToggle) {
   EXPECT_FALSE([mediator_ isFeatureAvailable:PageActionMenuCameraPermission]);
   EXPECT_FALSE(CameraFeature([mediator_ activeFeatures]));
 }
+
+namespace {
+
+// Flag combinations exercised by
+// `PageActionMenuMediatorBlockedPermissionsTest`.
+struct BlockedPermissionsFlagConfig {
+  bool domain_level_enabled;
+  bool blocked_badge_enabled;
+  bool expect_row_available;
+};
+
+// Fixture initializing `kPageActionMenu`, `kDomainLevelSitePermissions`, and
+// `kBlockedPermissionsBadge` before `WebTaskEnvironment`.
+class PageActionMenuMediatorBlockedPermissionsTest
+    : public PageActionMenuMediatorTest,
+      public testing::WithParamInterface<BlockedPermissionsFlagConfig> {
+ protected:
+  PageActionMenuMediatorBlockedPermissionsTest()
+      : PageActionMenuMediatorTest(
+            {{kPageActionMenu, true},
+             {kDomainLevelSitePermissions, GetParam().domain_level_enabled},
+             {kBlockedPermissionsBadge, GetParam().blocked_badge_enabled}}) {}
+};
+
+// Fixture enabling `kPageActionMenu`, `kDomainLevelSitePermissions`, and
+// `kBlockedPermissionsBadge` before `WebTaskEnvironment`.
+class PageActionMenuMediatorBlockedPermissionsEnabledTest
+    : public PageActionMenuMediatorTest {
+ protected:
+  PageActionMenuMediatorBlockedPermissionsEnabledTest()
+      : PageActionMenuMediatorTest({{kPageActionMenu, true},
+                                    {kDomainLevelSitePermissions, true},
+                                    {kBlockedPermissionsBadge, true}}) {}
+};
+
+}  // namespace
+
+// Tests that a non-accessible permission row is shown only for explicit
+// per-site `CONTENT_SETTING_BLOCK` rules when both
+// `kDomainLevelSitePermissions` and `kBlockedPermissionsBadge` are enabled, and
+// excludes global-default blocks, explicit allows, and invalid URLs.
+TEST_P(PageActionMenuMediatorBlockedPermissionsTest,
+       ExplicitlyBlockedPermissionRowAvailability) {
+  const GURL url(kInitialURL);
+  const bool expect_available = GetParam().expect_row_available;
+
+  // Global-default wildcard block must not surface a row.
+  settings_map_->SetDefaultContentSetting(ContentSettingsType::MEDIASTREAM_MIC,
+                                          CONTENT_SETTING_BLOCK);
+  EXPECT_FALSE(
+      [mediator_ isFeatureAvailable:PageActionMenuMicrophonePermission]);
+
+  // Explicit per-site ALLOW while not accessible must not surface a row.
+  settings_map_->SetContentSettingDefaultScope(
+      url, url, ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_ALLOW);
+  EXPECT_FALSE([mediator_ isFeatureAvailable:PageActionMenuCameraPermission]);
+
+  // Explicit per-site BLOCK surfaces the row only when both flags are enabled.
+  settings_map_->SetContentSettingDefaultScope(
+      url, url, ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_BLOCK);
+  settings_map_->SetContentSettingDefaultScope(
+      url, url, ContentSettingsType::MEDIASTREAM_MIC, CONTENT_SETTING_BLOCK);
+  EXPECT_EQ(expect_available,
+            [mediator_ isFeatureAvailable:PageActionMenuCameraPermission]);
+  EXPECT_EQ(expect_available,
+            [mediator_ isFeatureAvailable:PageActionMenuMicrophonePermission]);
+  EXPECT_EQ(expect_available, CameraFeature([mediator_ activeFeatures]) != nil);
+
+  // An invalid initial URL must never surface a blocked permission row.
+  web_state_->SetCurrentURL(GURL());
+  ReopenMediator();
+  EXPECT_FALSE([mediator_ isFeatureAvailable:PageActionMenuCameraPermission]);
+  EXPECT_FALSE(
+      [mediator_ isFeatureAvailable:PageActionMenuMicrophonePermission]);
+}
+
+// Tests that an explicitly blocked non-accessible permission renders as a
+// `kNeverAllow` dropdown and persists updates when switched to `kAlwaysAllow`.
+TEST_F(PageActionMenuMediatorBlockedPermissionsEnabledTest,
+       ExplicitlyBlockedPermissionDropdownUpdatesSetting) {
+  const GURL url(kInitialURL);
+  settings_map_->SetContentSettingDefaultScope(
+      url, url, ContentSettingsType::MEDIASTREAM_CAMERA, CONTENT_SETTING_BLOCK);
+
+  PageActionMenuFeature* camera_feature =
+      CameraFeature([mediator_ activeFeatures]);
+  ASSERT_TRUE(camera_feature);
+  EXPECT_EQ(PageActionMenuDropdownAction, camera_feature.actionType);
+  EXPECT_EQ(PageActionMenuPermissionSetting::kNeverAllow,
+            camera_feature.permissionSetting);
+
+  [mediator_
+      updatePermissionSetting:PageActionMenuPermissionSetting::kAlwaysAllow
+                   forFeature:PageActionMenuCameraPermission];
+  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+            settings_map_->GetContentSetting(
+                url, url, ContentSettingsType::MEDIASTREAM_CAMERA));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    /* No InstantiationName */,
+    PageActionMenuMediatorBlockedPermissionsTest,
+    testing::Values(
+        BlockedPermissionsFlagConfig{/*domain_level_enabled=*/true,
+                                     /*blocked_badge_enabled=*/true,
+                                     /*expect_row_available=*/true},
+        BlockedPermissionsFlagConfig{/*domain_level_enabled=*/true,
+                                     /*blocked_badge_enabled=*/false,
+                                     /*expect_row_available=*/false},
+        BlockedPermissionsFlagConfig{/*domain_level_enabled=*/false,
+                                     /*blocked_badge_enabled=*/true,
+                                     /*expect_row_available=*/false}));
 
 // Tests that `currentSiteDomain` omits trivial subdomains like "www." while
 // preserving non-trivial subdomains.

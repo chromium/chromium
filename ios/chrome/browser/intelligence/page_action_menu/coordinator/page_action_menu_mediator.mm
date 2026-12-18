@@ -560,7 +560,11 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
   }
   web::PermissionState state = _webState->GetStateForPermission(permission);
   if (state == web::PermissionStateNotAccessible) {
-    return NO;
+    // Check the per-site content setting before the feature flag to avoid
+    // exposing tabs without an explicitly blocked permission to the trial.
+    return IsPermissionExplicitlyBlocked(_hostContentSettingsMap, _initialURL,
+                                         permission) &&
+           IsBlockedPermissionsBadgeEnabled();
   }
   return state == web::PermissionStateAllowed ||
          IsDomainLevelSitePermissionsEnabled();
