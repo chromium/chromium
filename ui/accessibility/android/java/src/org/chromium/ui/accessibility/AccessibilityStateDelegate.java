@@ -133,6 +133,11 @@ interface AccessibilityStateDelegate {
 
     void initializeOnStartup(AccessibilityStateVisibilityManager visibilityManager);
 
+    /**
+     * Must be called on the UI thread. Prewarms accessibility extra state on a background thread.
+     */
+    void warmUp();
+
     void updateAccessibilityServices();
 
     /** Unregisters all observers registered by the delegate. */

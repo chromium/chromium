@@ -498,6 +498,104 @@ public class AccessibilityStateTest {
         CountAnimatorDurationScaleShadowSettingsSecure.sNumAnimatorDurationGets = 0;
     }
 
+    @Test
+    @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testWarmUpAppliesExtraStateWithoutNotifyingListeners() {
+        ContentResolver contentResolver = mContext.getContentResolver();
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 2.5f);
+        Settings.Secure.putInt(
+                contentResolver, Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED, 1);
+        Settings.Secure.putInt(contentResolver, "high_text_contrast_enabled", 1);
+        Settings.Secure.putInt(contentResolver, "accessibility_text_cursor_blink_interval_ms", 750);
+
+        AccessibilityState.warmUp();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // Mutate settings after warmUp() completes to verify getters return the warmed-up cache.
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0.5f);
+        Settings.Secure.putInt(
+                contentResolver, Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED, 0);
+        Settings.Secure.putInt(contentResolver, "high_text_contrast_enabled", 0);
+        Settings.Secure.putInt(contentResolver, "accessibility_text_cursor_blink_interval_ms", 250);
+
+        assertThat(AccessibilityState.getAnimatorDurationScale()).isWithin(0.1f).of(2.5f);
+        assertThat(AccessibilityState.isDisplayInversionEnabled()).isTrue();
+        assertThat(AccessibilityState.isHighContrastEnabled()).isTrue();
+        assertThat(AccessibilityState.getTextCursorBlinkInterval()).isEqualTo(750);
+        Mockito.verifyNoInteractions(mAccessibilityStateNatives);
+    }
+
+    @Test
+    public void testWarmUpDoesNotOverwriteSynchronousRead() {
+        ContentResolver contentResolver = mContext.getContentResolver();
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 2.0f);
+        Settings.Secure.putInt(
+                contentResolver, Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED, 1);
+
+        AccessibilityState.warmUp();
+        // Run background read before the UI postback so the snapshot captures the stale values.
+        RobolectricUtil.runOneBackgroundTask();
+
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 3.0f);
+        Settings.Secure.putInt(
+                contentResolver, Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED, 0);
+        assertThat(AccessibilityState.getAnimatorDurationScale()).isWithin(0.1f).of(3.0f);
+
+        // Drain the pending warmUp() UI postback and verify it does not clobber the sync read.
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertThat(AccessibilityState.getAnimatorDurationScale()).isWithin(0.1f).of(3.0f);
+        assertThat(AccessibilityState.isDisplayInversionEnabled()).isFalse();
+    }
+
+    @Test
+    public void testWarmUpOneShotIgnoredAfterUnregister() {
+        Activity mockActivity = Robolectric.buildActivity(Activity.class).setup().get();
+        ContentResolver contentResolver = mContext.getContentResolver();
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 2.0f);
+
+        simulateActivityStateChange(
+                mockActivity, ActivityState.STARTED, ApplicationState.HAS_RUNNING_ACTIVITIES);
+        initializeAccessibilityState();
+
+        simulateActivityStateChange(
+                mockActivity, ActivityState.STOPPED, ApplicationState.HAS_STOPPED_ACTIVITIES);
+
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 4.0f);
+        AccessibilityState.warmUp();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // Mutate settings again; if warmUp() had run after unregistration, 4.0f would be cached.
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 5.0f);
+        assertThat(AccessibilityState.getAnimatorDurationScale()).isWithin(0.1f).of(5.0f);
+    }
+
+    @Test
+    public void testWarmUpIgnoredWhenUnregisteredBeforeInitializationCompletes() {
+        Activity mockActivity = Robolectric.buildActivity(Activity.class).setup().get();
+        ContentResolver contentResolver = mContext.getContentResolver();
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 2.0f);
+
+        AccessibilityState.warmUp();
+        // Run background read before unregistering so the postback is queued with stale values.
+        RobolectricUtil.runOneBackgroundTask();
+
+        simulateActivityStateChangeDontWaitForBackgroundTasks(
+                mockActivity, ActivityState.STARTED, ApplicationState.HAS_RUNNING_ACTIVITIES);
+        AccessibilityState.initializeOnStartup(
+                new ApplicationStatusAccessibilityStateVisibilityManager());
+        simulateActivityStateChangeDontWaitForBackgroundTasks(
+                mockActivity, ActivityState.STOPPED, ApplicationState.HAS_STOPPED_ACTIVITIES);
+
+        // Run only the queued UI tasks before onObserversRegistered() executes so
+        // mExtraStateInitialized is still false and the postback hits the generation check.
+        ShadowLooper.idleMainLooper();
+
+        Settings.Global.putFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 3.0f);
+        assertThat(AccessibilityState.getAnimatorDurationScale()).isWithin(0.1f).of(3.0f);
+
+        RobolectricUtil.runAllBackgroundAndUi();
+    }
+
     /** Test that Chromium ignores accessibility state changes when its in the background. */
     @Test
     public void testApplicationStateChange() {

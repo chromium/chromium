@@ -374,6 +374,13 @@ public class AccessibilityState {
         getDelegate().initializeOnStartup(visibilityManager);
     }
 
+    /**
+     * Must be called on the UI thread. Prewarms accessibility extra state on a background thread.
+     */
+    public static void warmUp() {
+        getDelegate().warmUp();
+    }
+
     @NativeMethods
     interface Natives {
         void onAnimatorDurationScaleChanged();

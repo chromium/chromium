@@ -220,6 +220,9 @@ public class FakeAccessibilityStateDelegate implements AccessibilityStateDelegat
     public void initializeOnStartup(AccessibilityStateVisibilityManager visibilityManager) {}
 
     @Override
+    public void warmUp() {}
+
+    @Override
     public int getAccessibilityServiceEventTypeMask() {
         return mEventTypeMask;
     }

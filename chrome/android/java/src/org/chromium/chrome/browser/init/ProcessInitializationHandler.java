@@ -442,6 +442,12 @@ public class ProcessInitializationHandler {
         // (see ChromeCachedFlags#cacheNativeFlags for more details).
         ChromeCachedFlags.getInstance().cacheNativeFlags();
 
+        if (ApplicationStatus.hasVisibleActivities()
+                && ChromeFeatureList.isEnabled(
+                        ChromeFeatureList.ANDROID_PREWARM_ACCESSIBILITY_STATE)) {
+            AccessibilityState.warmUp();
+        }
+
         ChromeActivitySessionTracker.getInstance().initializeWithNative();
         ProfileManagerUtils.removeSessionCookiesForAllProfiles();
         AppBannerManager.setAppDetailsDelegate(

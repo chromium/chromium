@@ -38,6 +38,7 @@ import androidx.annotation.RequiresApi;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.TraceEvent;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.SequencedTaskRunner;
@@ -83,6 +84,24 @@ class AccessibilityStateDelegateImpl
         public ServiceProperties(String id, boolean isAccessibilityTool) {
             this.id = id;
             this.isAccessibilityTool = isAccessibilityTool;
+        }
+    }
+
+    private static final class ExtraStateSnapshot {
+        public final boolean displayInversionEnabled;
+        public final boolean highContrastEnabled;
+        public final int textCursorBlinkInterval;
+        public final float animatorDurationScale;
+
+        public ExtraStateSnapshot(
+                boolean displayInversionEnabled,
+                boolean highContrastEnabled,
+                int textCursorBlinkInterval,
+                float animatorDurationScale) {
+            this.displayInversionEnabled = displayInversionEnabled;
+            this.highContrastEnabled = highContrastEnabled;
+            this.textCursorBlinkInterval = textCursorBlinkInterval;
+            this.animatorDurationScale = animatorDurationScale;
         }
     }
 
@@ -138,13 +157,15 @@ class AccessibilityStateDelegateImpl
     private boolean mHasRegisteredObserversOnUiThread;
 
     private final SequencedTaskRunner mRegisterObserverTaskRunner =
-            PostTask.createSequencedTaskRunner(TaskTraits.USER_VISIBLE);
+            PostTask.createSequencedTaskRunner(TaskTraits.USER_VISIBLE_MAY_BLOCK);
     private @Nullable Boolean mPreInitCachedValuePerformGesturesEnabled;
 
     // A flag indicating whether the "extra state" values `mDisplayInversionEnabled`,
     // `mHighContrastEnabled`, `mTextCursorBlinkInterval`, and `mAnimatorDurationScale` have been
     // read yet from the system settings into these variables.
     private boolean mExtraStateInitialized;
+    // UI-thread-only generation counter to invalidate stale warmUp() results.
+    private int mExtraStateGeneration;
     private boolean mDisplayInversionEnabled;
     private boolean mHighContrastEnabled;
     private int mTextCursorBlinkInterval = AccessibilityState.DEFAULT_TEXT_CURSOR_BLINK_INTERVAL_MS;
@@ -368,51 +389,70 @@ class AccessibilityStateDelegateImpl
     }
 
     void updateExtraState() {
+        applyExtraState(readExtraState());
+    }
+
+    private void applyExtraState(ExtraStateSnapshot snapshot) {
+        mExtraStateGeneration++;
         mExtraStateInitialized = true;
-        Context context = ContextUtils.getApplicationContext();
-        int displayInversionEnabledSetting =
-                Settings.Secure.getInt(
-                        context.getContentResolver(),
-                        Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED,
-                        0);
-        mDisplayInversionEnabled = displayInversionEnabledSetting == 1;
+        mDisplayInversionEnabled = snapshot.displayInversionEnabled;
+        mHighContrastEnabled = snapshot.highContrastEnabled;
+        mTextCursorBlinkInterval = snapshot.textCursorBlinkInterval;
+        mAnimatorDurationScale = snapshot.animatorDurationScale;
+    }
 
-        mAnimatorDurationScale =
-                Settings.Global.getFloat(
-                        ContextUtils.getApplicationContext().getContentResolver(),
-                        Settings.Global.ANIMATOR_DURATION_SCALE,
-                        1f);
-
-        // This settings check only works reliably without security violations on CINNAMON_BUN+.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
-            mTextCursorBlinkInterval =
+    private static ExtraStateSnapshot readExtraState() {
+        try (TraceEvent e = TraceEvent.scoped("AccessibilityStateDelegateImpl.readExtraState")) {
+            Context context = ContextUtils.getApplicationContext();
+            ContentResolver contentResolver = context.getContentResolver();
+            int displayInversionEnabledSetting =
                     Settings.Secure.getInt(
-                            context.getContentResolver(),
-                            /* Settings.Secure.ACCESSIBILITY_TEXT_CURSOR_BLINK_INTERVAL_MS */
-                            "accessibility_text_cursor_blink_interval_ms",
-                            AccessibilityState.DEFAULT_TEXT_CURSOR_BLINK_INTERVAL_MS);
-        } else {
-            mTextCursorBlinkInterval = AccessibilityState.DEFAULT_TEXT_CURSOR_BLINK_INTERVAL_MS;
-        }
+                            contentResolver,
+                            Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED,
+                            0);
+            boolean displayInversionEnabled = displayInversionEnabledSetting == 1;
 
-        int highTextContrastEnabled =
-                Settings.Secure.getInt(
-                        context.getContentResolver(),
-                        /*Settings.Secure.ACCESSIBILITY_HIGH_TEXT_CONTRAST_ENABLED*/
-                        "high_text_contrast_enabled",
-                        0);
-        float contrastLevel = 0f;
+            float animatorDurationScale =
+                    Settings.Global.getFloat(
+                            contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            UiModeManager uiModeManager =
-                    (UiModeManager) context.getSystemService(Context.UI_MODE_SERVICE);
-            // This value can be between -1 and 1, but in practice the UI
-            // exposes 0 (default), 0.5 (medium), or 1 (high).
-            contrastLevel = uiModeManager.getContrast();
+            int textCursorBlinkInterval;
+            // This settings check only works reliably without security violations on CINNAMON_BUN+.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+                textCursorBlinkInterval =
+                        Settings.Secure.getInt(
+                                contentResolver,
+                                /* Settings.Secure.ACCESSIBILITY_TEXT_CURSOR_BLINK_INTERVAL_MS */
+                                "accessibility_text_cursor_blink_interval_ms",
+                                AccessibilityState.DEFAULT_TEXT_CURSOR_BLINK_INTERVAL_MS);
+            } else {
+                textCursorBlinkInterval = AccessibilityState.DEFAULT_TEXT_CURSOR_BLINK_INTERVAL_MS;
+            }
+
+            int highTextContrastEnabled =
+                    Settings.Secure.getInt(
+                            contentResolver,
+                            /*Settings.Secure.ACCESSIBILITY_HIGH_TEXT_CONTRAST_ENABLED*/
+                            "high_text_contrast_enabled",
+                            0);
+            float contrastLevel = 0f;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                UiModeManager uiModeManager =
+                        (UiModeManager) context.getSystemService(Context.UI_MODE_SERVICE);
+                // This value can be between -1 and 1, but in practice the UI
+                // exposes 0 (default), 0.5 (medium), or 1 (high).
+                contrastLevel = uiModeManager.getContrast();
+            }
+            // If high text contrast is enabled or the colour contrast level is high,
+            // then high contrast is enabled.
+            boolean highContrastEnabled = highTextContrastEnabled == 1 || contrastLevel == 1f;
+            return new ExtraStateSnapshot(
+                    displayInversionEnabled,
+                    highContrastEnabled,
+                    textCursorBlinkInterval,
+                    animatorDurationScale);
         }
-        // If high text contrast is enabled or the colour contrast level is high,
-        // then high contrast is enabled.
-        mHighContrastEnabled = highTextContrastEnabled == 1 || contrastLevel == 1f;
     }
 
     protected List<AccessibilityServiceInfo> getRunningServiceInfoList() {
@@ -903,6 +943,24 @@ class AccessibilityStateDelegateImpl
     }
 
     @Override
+    public void warmUp() {
+        ThreadUtils.assertOnUiThread();
+        if (mExtraStateInitialized || mExtraStateGeneration != 0) return;
+        final int generation = ++mExtraStateGeneration;
+        mRegisterObserverTaskRunner.execute(
+                () -> {
+                    ExtraStateSnapshot snapshot = readExtraState();
+                    ThreadUtils.postOnUiThread(
+                            () -> {
+                                if (mExtraStateInitialized || mExtraStateGeneration != generation) {
+                                    return;
+                                }
+                                applyExtraState(snapshot);
+                            });
+                });
+    }
+
+    @Override
     public void onActivityOrApplicationForegrounded() {
         if (!mHasRegisteredObserversOnUiThread) {
             registerObserversOnUiThread();
@@ -927,6 +985,7 @@ class AccessibilityStateDelegateImpl
         }
 
         mHasRegisteredObserversOnUiThread = false;
+        mExtraStateGeneration++;
 
         mRegisterObserverTaskRunner.execute(
                 () -> {
@@ -965,6 +1024,7 @@ class AccessibilityStateDelegateImpl
 
         mState = null;
         mPreInitCachedValuePerformGesturesEnabled = null;
+        mExtraStateGeneration++;
         mExtraStateInitialized = false;
         mDisplayInversionEnabled = false;
         mHighContrastEnabled = false;
@@ -1019,5 +1079,6 @@ class AccessibilityStateDelegateImpl
         mServiceProperties = null;
         mAccessibilityManager = null;
         mPreInitCachedValuePerformGesturesEnabled = null;
+        mExtraStateGeneration++;
     }
 }
