@@ -3959,6 +3959,7 @@
 <translation id="5240247138804326767">स्प्लिट भ्यू मिलाउनुहोस्</translation>
 <translation id="5241361816687301119">आइसोलेटेड विन्डोमा खोल्नुहोस्</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> मा सिंक गर्दै</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> मा हिस्ट्री सिंक गर्ने सुविधा अफ छ</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> क्रयास भएको छ। एप पुन: चालू गर्नको लागि यस बेलुनलाई क्लिक गर्नुहोस्।</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> चयन गर्नुहोस्</translation>
 <translation id="524751727772074981">Chrome मा उपलब्ध Gemini लाई आफू भएकै ठाउँबाट कुनै पनि कुरा सोध्नुहोस्</translation>
@@ -5285,6 +5286,7 @@
 <translation id="6738180164164974883">तेस्रो पक्षीय कुकीहरू सेट गर्ने अनुमति दिनुहोस्</translation>
 <translation id="6739153164244375709">Gemini होस्ट रेन्डरर</translation>
 <translation id="6739923123728562974">डेस्कटपको सर्टकट देखाउनुहोस्</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{१ मिनेट}other{# मिनेट}}</translation>
 <translation id="6744397361782514824">बायाँ भ्यूसँग अदलबदल गर्नुहोस्</translation>
 <translation id="6745569635660688171">क्षेत्र चयन गरी स्क्रिनसट लिने सुविधा</translation>
 <translation id="6746124502594467657">तल सार्नुहोस्</translation>
@@ -5661,6 +5663,7 @@
 <translation id="7130680050151101667">यो कार्ड नदेखाउनुहोस्</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" /> , <ph name="WEBSITE_2" /> , र <ph name="WEBSITE_3" />मा तपाईंको डेटा पढ्नुहोस्</translation>
 <translation id="713122686776214250">पृ&amp;ष्ठ थप्नुहोस् ...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{विन्डो · एउटा ट्याब}other{विन्डो · # वटा ट्याब}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise ले तपाईंलाई साइटहरू नेभिगेट गर्न, फारामहरू भर्न वा तपाईंले यसलाई दिएका अन्य कार्यहरू गर्न मद्दत गर्न सक्छ।</translation>
 <translation id="7134227297966612037">यो पेजका बारेमा सोध्नुहोस्</translation>
 <translation id="7134951043985383439">जोखिमपूर्ण फाइल डाउनलोड गर्नुहोस्</translation>

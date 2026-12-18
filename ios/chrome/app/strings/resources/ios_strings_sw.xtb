@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Kichupo fiche</translation>
 <translation id="1053651653201045802">Umeondoka kwenye akaunti. Ingia tena katika akaunti ili utumie alamisho, manenosiri na zaidi kwenye akaunti yako.</translation>
 <translation id="1054745118061919935">Kwa kuendelea, unakubali <ph name="BEGIN_LINK" />Sheria na Masharti<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Ondoa <ph name="USER_EMAIL" /> kwenye kifaa hiki</translation>
 <translation id="10614374240317010">Haijahifadhiwa kamwe</translation>
 <translation id="1062138828266376352">PIN yako haikubadilishwa. Kagua muunganisho wako wa intaneti kisha ujaribu tena</translation>
 <translation id="1063070031224282617">Chagua utakakohifadhi "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -645,6 +646,7 @@
 <translation id="2957817184363338604">Magumzo yako yatahifadhiwa katika Historia yako kwenye Gemini. Historia inajumuisha sauti yako, video za Gemini Live na skrini ulizoruhusu zifikiwe, unachoruhusu Gemini ifikie (kama vile vidokezo, <ph name="BEGIN_LINK" />viambatisho<ph name="END_LINK" /> na <ph name="BEGIN_LINK" />skrini<ph name="END_LINK" />), majibu ya Gemini, majukumu na utekelezaji wa zana, maoni, maelezo kutoka kwenye tovuti unazotembelea ukitumia Gemini, data ya matumizi ya bidhaa, eneo la jumla ambako kifaa chako kipo, anwani ya IP na anwani ya Kazini au ya Nyumbani ilivyo kwenye Akaunti yako ya Google. Inaweza pia kujumuisha data kutoka kwenye programu unazounganisha na Gemini.</translation>
 <translation id="2962516096219646456">Angalia data yote iliyojazwa kiotomatiki</translation>
 <translation id="2965594942405840553">Hatua hii haiwezi kutenduliwa</translation>
+<translation id="2966390291095181124">{count,plural, =1{Kikundi cha vichupo, {title}, kichupo 1. Gemini inafanya kazi katika kikundi hiki.}other{Kikundi cha vichupo, {title}, vichupo {count}. Gemini inafanya kazi katika kikundi hiki.}}</translation>
 <translation id="2969979262385602596">Haikufaulu kuingia katika akaunti. Tafadhali jaribu tena baadaye.</translation>
 <translation id="2975761176769946178">URL inahitajika</translation>
 <translation id="2976021065742004496">Nunua, panga na uulize kuhusu chochote kwenye ukurasa wako</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">Piga picha na uzitume kwa Gemini ili ibuni na iandae mseto wa picha.</translation>
 <translation id="3622175633937495219">Historia ya Mambo Uliyotafuta (Yamepatikana <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini inahitaji usaidizi wako katika hatua hii</translation>
+<translation id="3623571857570510177">Weka</translation>
 <translation id="3625008969091706597">Unaweza kutelezesha kidole kwenye ukingo ili urudi nyuma.</translation>
 <translation id="362709345066740529">Wekea mapendeleo kadi, mipasho yako na mengineyo hapa</translation>
 <translation id="3630104167004786843">Usipokee arifa</translation>
@@ -1127,7 +1130,6 @@
 <translation id="4532845899244822526">Chagua folda</translation>
 <translation id="454217142158335225">Unaweza kufungua upya vipengee ulivyofunga kwenye sehemu za vikundi vya vichupo au vichupo vya hivi majuzi. Vichupo ulivyobandika havitafungwa.</translation>
 <translation id="4552042254369397518">Inanakili…</translation>
-<translation id="4552089082226364758">Mmweko</translation>
 <translation id="4553044860350038560">Funguo zaidi za siri</translation>
 <translation id="4564893319561643483">Ficha "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">Inaruhusu ufikiaji wa <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1229,6 @@
 <translation id="483689884442613745">Hifadhi…</translation>
 <translation id="4840495572919996524">Haitasawazisha tena alamisho, historia, manenosiri na vipengee vyako vingine kwenye Akaunti yako ya Google.</translation>
 <translation id="484280513275854557">Uliondolewa kwenye akaunti; data ya kuvinjari ikafutwa</translation>
-<translation id="484462545196658690">Otomatiki</translation>
 <translation id="4850669014075537160">Kusogeza</translation>
 <translation id="4850886885716139402">Mwonekano</translation>
 <translation id="4854068532375923088">Kuruhusu “Gemini” itumie kamera yako</translation>
@@ -1934,7 +1935,6 @@ Ili uendelee kwenye kompyuta yako, badilisha utumie <ph name="OTHER_EMAIL" />. U
 <translation id="693761253105515415">Weka namba ya siri</translation>
 <translation id="6938212956536472404">Huwezi kutuma kichupo hiki</translation>
 <translation id="6945221475159498467">Chagua</translation>
-<translation id="6946722113367118030">Kutafakari</translation>
 <translation id="6950522403736391608">Zilizofichwa</translation>
 <translation id="6957084631403333422">Jaribu ukurasa mpya wa kichupo ulioangaziwa</translation>
 <translation id="695965663642079255">Hifadhi na udhibiti maelezo ya malipo ili ulipe kwa haraka zaidi</translation>
@@ -2249,7 +2249,6 @@ Unaweza kuanzisha upya wakati wowote.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Futa Data ya Kuvinjari…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Ukurasa umewekwa kwenye orodha yako ya kusoma katika akaunti yako, {email}}other{Kurasa {count} zimewekwa kwenye orodha yako ya kusoma katika akaunti yako, {email}}}</translation>
-<translation id="7948579849190819732">Kichupo cha sasa</translation>
 <translation id="7952353944614086413">Vikundi na vichupo vyako vilivyofunguliwa</translation>
 <translation id="7952670906562503188">Unakaribia kufuta funguo za siri {passkey_count} pamoja na orodha ya tovuti na programu ulizochagua kutohifadhi kamwe maelezo ya kuingia katika akaunti. Akaunti yoyote uliyofungua kwenye tovuti au programu haitafutwa.</translation>
 <translation id="7958575506592576831">Maelezo ya usalama wa ukurasa</translation>

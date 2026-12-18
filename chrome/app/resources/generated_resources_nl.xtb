@@ -3962,6 +3962,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="5240247138804326767">Gesplitste weergave rangschikken</translation>
 <translation id="5241361816687301119">Openen in &amp;geïsoleerd venster</translation>
 <translation id="5244474230056479698">Synchroniseren met <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Geschiedenissynchronisatie staat uit op <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> is vastgelopen. Klik op deze ballon om de app opnieuw te starten.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> selecteren</translation>
 <translation id="524751727772074981">Stel een vraag met Gemini in Chrome, zonder je tabblad te verlaten</translation>
@@ -5286,6 +5287,7 @@ Je hebt nog # gehackte wachtwoorden. Google Wachtwoordmanager raadt je aan deze 
 <translation id="6738180164164974883">Toestaan dat cookies van derden worden ingesteld</translation>
 <translation id="6739153164244375709">Gemini Host Renderer</translation>
 <translation id="6739923123728562974">Bureaubladsnelkoppeling bekijken</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Wisselen met weergave links</translation>
 <translation id="6745569635660688171">Screenshot van regioselectie</translation>
 <translation id="6746124502594467657">Omlaag</translation>
@@ -5665,6 +5667,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="7130680050151101667">Deze kaart niet tonen</translation>
 <translation id="7131040479572660648">Je gegevens voor <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> en <ph name="WEBSITE_3" /> lezen</translation>
 <translation id="713122686776214250">Pa&amp;gina toevoegen...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Venster · 1 tabblad}other{Venster · # tabbladen}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise kan je helpen om op sites te navigeren, formulieren in te vullen of andere taken uit te voeren die je het geeft.</translation>
 <translation id="7134227297966612037">Vragen stellen over deze pagina</translation>
 <translation id="7134951043985383439">Gevaarlijk bestand gedownload</translation>

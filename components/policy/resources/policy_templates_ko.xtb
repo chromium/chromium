@@ -1100,20 +1100,6 @@ Chrome 앱은 ID(예: <ph name="DEFAULT_HANDLERS_FOR_FILE_EXTENSIONS_POLICY_CHRO
 관리 기기의 경우 <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> 정책이 설정되지 않거나 사용 중지되면 브라우저 수준에서 정책이 무시됩니다. <ph name="PRODUCT_OS_NAME" /> 이외의 플랫폼에서는 <ph name="PRODUCT_NAME" />에 <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" />(으)로 등록된 브라우저에서만 정책이 지원됩니다.
 
 관리 프로필의 경우 <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> 정책이 설정되지 않거나 사용 중지되면 프로필 수준에서 정책이 무시됩니다.</translation>
-<translation id="167696939740943514">이 정책은 WebRTC에 대해 RFC 9335('cryptex')에 정의된 RTP 헤더 암호화를
-제어합니다.
-
-이 정책을 '사용 설정'으로 설정하면 사이트에서 rtpHeaderEncryptionPolicy를 'disable'로
-설정하지 않는 한 WebRTC에 RTP 헤더 암호화가 협상됩니다.
-
-이 정책을 '사용 중지'로 설정하면 사이트에서 rtpHeaderEncryptionPolicy를
-'require'로 설정하지 않는 한 WebRTC에 RTP 헤더 암호화가 제공되거나
-허용되지 않습니다.
-
-정책을 설정하지 않으면 WebRTC의 RTP 헤더 암호화에 대한 기본 출시 프로세스에
-따라 값이 설정됩니다.
-
-이 정책은 일시적인 조치이며 향후 삭제될 예정입니다.</translation>
 <translation id="1678137412645922426">지원되는 경우 사용자 저장용량 암호화로 <ph name="AES_KL_NAME" /> 사용 제어</translation>
 <translation id="1682063842123336408"><ph name="PLUGIN_VM_NAME" /> 설치에는 GB 단위의 디스크 여유 공간이 필요합니다.
 

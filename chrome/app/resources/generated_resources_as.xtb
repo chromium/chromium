@@ -3974,6 +3974,7 @@
 <translation id="5240247138804326767">বিভাজিত ভিউ শৃংখলাবদ্ধ কৰক</translation>
 <translation id="5241361816687301119">&amp;আইচ’লেটেড ৱিণ্ড’ত খোলক</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" />ত ছিংক কৰি থকা হৈছে</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" />ত ইতিহাস ছিংক কৰাটো অফ কৰা আছে</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ক্ৰেশ্ব হৈছে। এপ্‌টো ৰিষ্টার্ট কৰিবলৈ এই বেলুনটোত ক্লিক কৰক।</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> বাছনি কৰক</translation>
 <translation id="524751727772074981">আপুনি য’তেই আছে, Chromeত Geminiৰ জৰিয়তে যিকোনো প্ৰশ্ন সোধক</translation>
@@ -5304,6 +5305,7 @@
 <translation id="6738180164164974883">তৃতীয় পক্ষৰ কুকি ছেট কৰাৰ অনুমতি দিয়ক</translation>
 <translation id="6739153164244375709">Geminiৰ হ’ষ্ট ৰেণ্ডাৰাৰ</translation>
 <translation id="6739923123728562974">ডেস্কটপ শ্বৰ্টকাট দেখুৱাওক</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{১ মিনিট}one{# মিনিট}other{# মিনিট}}</translation>
 <translation id="6744397361782514824">বাওঁফালৰ ভিউৰ সৈতে সলনাসলনি কৰক</translation>
 <translation id="6745569635660688171">অঞ্চল বাছনি কৰাৰ স্ক্ৰীনশ্বট</translation>
 <translation id="6746124502594467657">তললৈ নিয়ক</translation>
@@ -5680,6 +5682,7 @@
 <translation id="7130680050151101667">এই কাৰ্ডখন নেদেখুৱাব</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> আৰু <ph name="WEBSITE_3" />ত আপোনাৰ ডেটা পঢ়ক</translation>
 <translation id="713122686776214250">পৃ&amp;ষ্ঠা যোগ কৰক...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{ৱিণ্ড’ · ১ টা টেব}one{ৱিণ্ড’ · # টা টেব}other{ৱিণ্ড’ · # টা টেব}}</translation>
 <translation id="7133176876277573225">Gemini Enterpriseএ আপোনাক ছাইট নেভিগে’ট কৰা, ফৰ্ম পূৰণ কৰা বা আপুনি ইয়াক দিয়া অন্য কাৰ্য কৰাত সহায় কৰিব পাৰে।</translation>
 <translation id="7134227297966612037">এই পৃষ্ঠা সম্পৰ্কে সোধক</translation>
 <translation id="7134951043985383439">ডাউনল’ড কৰা বিপজ্জনক ফাইল</translation>

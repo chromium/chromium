@@ -1127,7 +1127,6 @@
 <translation id="4532845899244822526">Izaberite folder</translation>
 <translation id="454217142158335225">Zatvorene stavke možete ponovo da otvorite u odeljcima Nedavne kartice ili Grupe kartica. Prikačene kartice se neće zatvoriti.</translation>
 <translation id="4552042254369397518">Kopira se…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Još pristupnih ključeva</translation>
 <translation id="4564893319561643483">Sakrijte „<ph name="TITLE" />“</translation>
 <translation id="456502772933839252">Deli se stranica <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1226,6 @@
 <translation id="483689884442613745">Sačuvaj…</translation>
 <translation id="4840495572919996524">Obeleživači, istorija, lozinke i drugi podaci više se neće sinhronizovati sa Google nalogom.</translation>
 <translation id="484280513275854557">Odjavljeni ste; podaci pregledanja su izbrisani</translation>
-<translation id="484462545196658690">Automatski</translation>
 <translation id="4850669014075537160">Pomeranje</translation>
 <translation id="4850886885716139402">Prikaz</translation>
 <translation id="4854068532375923088">Dozvolite Gemini-ju da koristi kameru</translation>
@@ -1934,7 +1932,6 @@ Da biste nastavili sa računara, pređite na <ph name="OTHER_EMAIL" />. Dobiće
 <translation id="693761253105515415">Podesite šifru</translation>
 <translation id="6938212956536472404">Ova kartica ne može da se deli</translation>
 <translation id="6945221475159498467">Izaberi</translation>
-<translation id="6946722113367118030">Razmišlja</translation>
 <translation id="6950522403736391608">Skriveno</translation>
 <translation id="6957084631403333422">Isprobajte fokusiranu stranicu nove kartice</translation>
 <translation id="695965663642079255">Sačuvajte informacije o plaćanju i upravljajte njima da biste brže plaćali</translation>
@@ -2249,7 +2246,6 @@ Možete ponovo da ga pokrenete u bilo kom trenutku.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Izbriši podatke pregledanja…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Stranica je dodata na listu za čitanje na nalogu, {email}}one{{count} stranica je dodata na listu za čitanje na nalogu, {email}}few{{count} stranice su dodate na listu za čitanje na nalogu, {email}}other{{count} stranica je dodato na listu za čitanje na nalogu, {email}}}</translation>
-<translation id="7948579849190819732">Aktuelna kartica</translation>
 <translation id="7952353944614086413">Otvorene kartice i grupe</translation>
 <translation id="7952670906562503188">Uskoro ćete izbrisati pristupne ključeve ({passkey_count}) i listu sajtova i aplikacija za koje ste odabrali da nikada ne čuvate podatke za prijavljivanje. Nalozi koje ste otvorili za sajtove i aplikacije neće biti izbrisani.</translation>
 <translation id="7958575506592576831">Informacije o bezbednosti stranice</translation>

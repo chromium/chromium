@@ -644,6 +644,7 @@ Une réauthentification en ligne peut être requise pour plusieurs raisons (par 
       Lorsque cette règle est désactivée ou n'est pas configurée, <ph name="PRODUCT_NAME" /> ne propose pas l'option "Imprimer en tant qu'image" dans l'aperçu avant impression et les PDF sont imprimés normalement, sans être rastérisés sous forme d'image avant d'être envoyés à destination.</translation>
 <translation id="1435659902881071157">Configuration réseau au niveau de l'appareil</translation>
 <translation id="143649776386947790">Utiliser le comportement par défaut</translation>
+<translation id="1437256674701049771">Paramètres des modèles d'IA générative locaux sur l'appareil</translation>
 <translation id="1438739959477268107">Paramètre de génération de clé par défaut</translation>
 <translation id="1440408958042020947">Permet aux utilisateurs ayant activé Phone Hub d'accéder aux photos et vidéos récentes prises sur leur téléphone</translation>
 <translation id="1443532790824582949">Activer le clavier virtuel tactile</translation>
@@ -1085,15 +1086,6 @@ Sous <ph name="MAC_OS_NAME" />, cette règle n'est disponible que sur les instan
 Pour les appareils gérés, si la règle <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> est désactivée ou n'est pas configurée, ces règles sont ignorées au niveau du navigateur. Sur les plates-formes autres que <ph name="PRODUCT_OS_NAME" />, cette règle n'est compatible qu'avec les navigateurs enregistrés avec <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> pour <ph name="PRODUCT_NAME" />.
 
 Pour les profils gérés, si la règle <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> est désactivée ou n'est pas configurée, ces règles sont ignorées au niveau du profil.</translation>
-<translation id="167696939740943514">Cette règle contrôle le chiffrement d'en-tête RTP tel que défini dans la RFC 9335 ("cryptex") pour WebRTC.
-
-Si cette règle est activée, le chiffrement d'en-tête RTP est négocié pour WebRTC, sauf si le site définit rtpHeaderEncryptionPolicy sur "disable".
-
-Si cette règle est désactivée, le chiffrement d'en-tête RTP n'est ni proposé, ni accepté pour WebRTC, sauf si le site définit rtpHeaderEncryptionPolicy sur "require".
-
-Si cette règle n'est pas configurée, la valeur est définie par le processus de déploiement par défaut pour le chiffrement d'en-tête RTP pour WebRTC.
-
-Cette règle est une mesure temporaire qui sera supprimée dans une version future.</translation>
 <translation id="1678137412645922426">Contrôle l'utilisation de <ph name="AES_KL_NAME" /> pour le chiffrement du stockage de l'utilisateur si celui-ci est compatible</translation>
 <translation id="1682063842123336408">Permet de spécifier l'espace disque libre requis (en Go) pour installer <ph name="PLUGIN_VM_NAME" />.
 
@@ -1410,6 +1402,15 @@ Cela a une incidence sur les paramètres <ph name="MAX_CONNECTIONS_PER_PROXY_POL
 Au lieu que ces paramètres ne définissent la limite supérieure, celle-ci correspond à deux fois leurs valeurs (bien que, dans la pratique, la valeur attendue soit plutôt égale à 1,2 fois leurs valeurs).
 
 Cette fonctionnalité est activée par défaut pour tous les pools, mais cette règle permet de la désactiver spécifiquement pour les pools de proxy.</translation>
+<translation id="1863836235682774006">Contrôle la durée (en secondes) autorisée pour les requêtes keepalive (https://fetch.spec.whatwg.org/#request-keepalive-flag) lors de l'arrêt du navigateur.
+
+Si cette règle est définie sur 0, l'arrêt du navigateur n'est pas retardé pour les requêtes keepalive de ce profil.
+
+Si cette règle est définie sur une valeur comprise entre 1 et 5, l'arrêt du navigateur peut être retardé d'un nombre de secondes équivalent après la fermeture de la dernière fenêtre du profil pour terminer les requêtes keepalive en cours.
+
+Si cette règle n'est pas configurée, le comportement d'arrêt par défaut du navigateur s'applique (ce qui peut maintenir le processus du navigateur actif pendant 30 secondes maximum après la fermeture de la dernière fenêtre pour terminer les requêtes keepalive en cours). Les administrateurs qui ont besoin que le processus du navigateur s'arrête immédiatement doivent définir explicitement cette règle sur 0.
+
+Comme il s'agit d'une règle par profil, lorsque plusieurs profils sont ouverts, la valeur de chaque profil s'applique à ses propres requêtes, et le processus du navigateur reste actif jusqu'à ce que les mises en attente actives dans l'ensemble des différents profils soient terminées ou aient expiré.</translation>
 <translation id="1865417998205858223">Autorisations de clés</translation>
 <translation id="1865867000796030567">Si cette règle est activée, la valeur de la clé du fichier manifeste <ph name="REQUIRED_PLATFORM_VERSION" /> de l'application kiosque lancée automatiquement sans délai est utilisée comme préfixe de la version cible pour la mise à jour automatique.
 
@@ -1501,6 +1502,7 @@ Si cette règle n'est pas configurée, la fonctionnalité Appel direct est activ
 <translation id="1924085079572112898">Les paramètres F11 sont désactivés</translation>
 <translation id="1924393228810864764">Ne pas autoriser les origines d'applications Web isolées à utiliser Controlled Frame</translation>
 <translation id="1925529914257504750">P2P activé pour les mises à jour auto</translation>
+<translation id="1925735028517059334">Ne pas télécharger de modèles</translation>
 <translation id="1928355425032308464">Activer l'entrée vidéo</translation>
 <translation id="1930094135927166199">Désactiver le partage d'alimentation USB</translation>
 <translation id="1930127294345368978">Nombre maximal de feuilles pouvant être imprimées par tâche d'impression</translation>
@@ -5744,6 +5746,7 @@ Pour en savoir plus sur les formats d'URL valides, veuillez consulter https://ch
 <translation id="4554429681167460828">Aucune origine ne sera isolée des autres origines provenant du même site, sauf si l'origine a explicitement demandé à être isolée.</translation>
 <translation id="4554651132977135445">Mode de traitement du bouclage pour les règles relatives aux utilisateurs</translation>
 <translation id="4554991346503872538">Ne jamais proposer de traduction</translation>
+<translation id="4555017620628652543">Autoriser le téléchargement de modèles uniquement à la demande d'une fonctionnalité, d'un site Web ou d'une extension <ph name="PRODUCT_NAME" /> éligible</translation>
 <translation id="4555850956567117258">Activer l'attestation à distance pour l'utilisateur</translation>
 <translation id="455594321531952386">Paramètres de la fonctionnalité Essayage.</translation>
 <translation id="4557134566541205630">URL de la page Nouvel onglet du moteur de recherche par défaut</translation>
@@ -6231,6 +6234,7 @@ Si elle est définie sur "true" ou si elle n'est pas configurée, l'utilisateur 
 <translation id="4858735034935305895">Autoriser le mode plein écran</translation>
 <translation id="4860900625632464759">Autoriser les utilisateurs à synchroniser les SMS entre leur téléphone et leur Chromebook</translation>
 <translation id="486146220825734683">Ne pas autoriser les utilisateurs à mémoriser les mots de passe Kerberos</translation>
+<translation id="4861697675712914893">Désactiver tous les agents tiers</translation>
 <translation id="4861767323695239729">Configurer les modes de saisie autorisés dans une session utilisateur</translation>
 <translation id="4866159293453405598">Permet de lister les formats d'URL indiquant quels sites ne peuvent pas utiliser l'autorisation d'accès au presse-papiers. Cette règle n'affecte pas la totalité des opérations dont la provenance correspond à ces formats. Par exemple, il restera possible d'utiliser le raccourci clavier pour coller, cette opération n'étant pas contrôlée par l'autorisation d'utiliser le presse-papiers.
 
@@ -6449,6 +6453,7 @@ Si cette règle est désactivée, <ph name="PRODUCT_NAME" /> cessera immédiatem
 
           Si cette règle n'est pas configurée, aucune information supplémentaire n'est affichée, et la création de la demande conserve son fonctionnement normal.</translation>
 <translation id="4960597185231686653">Flag booléen spécifiant si la saisie vocale est disponible ou non avec le clavier à l'écran.</translation>
+<translation id="4961454048408793489">Autoriser les agents tiers</translation>
 <translation id="49677896192199414">Activer la fonctionnalité Sous-titres instantanés.
 
 Si cette règle est activée, les Sous-titres instantanés seront toujours activés.
@@ -7045,6 +7050,7 @@ Remarque : Cette règle ne s'applique pas aux mises à niveau HSTS.</translatio
 <translation id="5316856058059940708">Désactiver le grand curseur</translation>
 <translation id="5318185076587284965">Autoriser l'hôte d'accès à distance à utiliser des serveurs de relais</translation>
 <translation id="5319829127867277548">Utiliser la barre de titre et les bordures du système</translation>
+<translation id="5320882370397556817">Activer les agents tiers</translation>
 <translation id="5321624917465764266">Si cette règle est activée ou n'est pas configurée, les historiques de navigation et de téléchargements peuvent être supprimés dans Chrome, sans que les utilisateurs puissent modifier ce paramètre.
 
 Si cette règle est désactivée, ces deux historiques ne peuvent pas être supprimés. Même si cette règle est désactivée, cela ne garantit pas que ces historiques soient conservés. En effet, les utilisateurs peuvent modifier ou supprimer directement les fichiers de ces historiques. De même, le navigateur peut arriver à expiration ou archiver l'historique partiellement ou intégralement à tout moment.</translation>
@@ -8274,6 +8280,11 @@ Si cette règle n'est pas configurée ou si la liste ne contient aucune référe
 <translation id="6135398260575578389">La navigation sécurisée est active et en mode de protection renforcée. Ce mode offre une meilleure sécurité, mais nécessite de partager plus d'informations de navigation avec Google.</translation>
 <translation id="6135552820180449830">Crosh (disponible depuis la version 99)</translation>
 <translation id="6138636318340561140">Vérifier en temps réel l'état de la navigation sécurisée pour les URL</translation>
+<translation id="6140952678529160825">Détermine si l'exécution des extensions d'agents tierces est autorisée dans <ph name="PRODUCT_NAME" />.
+
+Si cette règle est activée ou n'est pas configurée, les agents tiers sont autorisés, sous réserve d'autres règles applicables telles que <ph name="THIRD_PARTY_AGENT_SETTINGS_POLICY_NAME" />.
+
+Si cette règle est désactivée, tous les agents tiers le sont aussi.</translation>
 <translation id="6141402445226505817">Toujours utiliser une détection de fuseau horaire standard</translation>
 <translation id="6141944295566709543">Autoriser les utilisateurs à lire des médias lorsque l'appareil est verrouillé</translation>
 <translation id="6142501278956229253">Résolution d'impression de PDF rastérisés</translation>
@@ -10531,6 +10542,15 @@ Cette règle n'a aucun effet lorsque l'appli Gemini est désactivée. Par exempl
 Pour en savoir plus sur Gemini dans Chrome, veuillez consulter https://support.google.com/chrome/a/answer/16291696.
 
 L'activation de Gemini n'est pas disponible dans tous les pays ni dans toutes les langues. La configuration de cette règle ne garantit pas que la fonctionnalité sera activée. Elle reste soumise à disponibilité. Pour en savoir plus sur le déploiement, consultez les notes de version Enterprise : https://support.google.com/chrome/a/answer/7679408?hl=fr</translation>
+<translation id="7506491596101970074">Configurez la manière dont <ph name="PRODUCT_NAME" /> télécharge les modèles d'IA générative locaux sur l'appareil et les utilise pour l'inférence locale.
+
+Cette règle ne s'applique qu'aux modèles d'IA générative locaux sur l'appareil, y compris les modèles généralistes et propres à une tâche comme <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> et les modèles de synthèse vocale générative. Elle ne s'applique pas aux modèles non génératifs sur l'appareil, tels que ceux utilisés pour la traduction (par exemple, <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) et la reconnaissance vocale non générative.
+
+Si cette règle est définie sur "Autorisé" (0) ou qu'elle n'est pas configurée, <ph name="PRODUCT_NAME" /> peut télécharger des modèles d'IA générative locaux sur l'appareil et les utiliser pour l'inférence locale. Les modèles ne sont téléchargés que lorsqu'ils sont demandés par une fonctionnalité, un site Web ou une extension <ph name="PRODUCT_NAME" /> éligibles. <ph name="PRODUCT_NAME" /> ne télécharge pas les modèles de manière proactive au démarrage ou immédiatement lorsque la règle passe de "Désactivé" (1) à "Autorisé" (0).
+
+Si cette règle est définie sur "Désactivé" (1), <ph name="PRODUCT_NAME" /> ne télécharge pas les modèles d'IA générative locaux sur l'appareil et ne les utilise pas. Ce paramètre prend effet lors de l'actualisation de la règle sans nécessiter de redémarrage du navigateur, ce qui annule immédiatement les téléchargements actifs et supprime les modèles téléchargés du disque.
+
+Sur les plates-formes de bureau, le téléchargement du modèle peut également être désactivé en définissant <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> sur "false". Toutefois, nous vous recommandons d'utiliser <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> lorsque vous ciblez des modèles d'IA générative. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> désactive les mises à jour pour tous les composants non essentiels du navigateur et nécessite un redémarrage du navigateur pour prendre effet. Les téléchargements actifs ne sont donc pas arrêtés immédiatement.</translation>
 <translation id="7506745375479451616">Permet de spécifier la commande à utiliser pour ouvrir les URL dans <ph name="PRODUCT_NAME" /> lors du changement de navigateur depuis <ph name="IE_PRODUCT_NAME" />. Cette règle peut être définie sur le chemin d'accès à un fichier exécutable ou sur <ph name="PRODUCT_NAME_PLACEHOLDER" /> pour détecter automatiquement l'emplacement d'installation de <ph name="PRODUCT_NAME" />.
 
       Si cette règle n'est pas configurée, <ph name="IE_PRODUCT_NAME" /> détecte automatiquement le chemin d'accès au fichier exécutable de <ph name="PRODUCT_NAME" /> lors du lancement de <ph name="PRODUCT_NAME" /> depuis Internet Explorer.
@@ -12392,6 +12412,9 @@ Cette règle est un mappage des ID de configuration avec des configurations de V
 <translation id="8685024486845674965">L'avertissement de protection par mot de passe est déclenché en cas de réutilisation du mot de passe</translation>
 <translation id="8685748277907759932">Empêcher les utilisateurs d'employer la fonctionnalité Appuyer pour rechercher</translation>
 <translation id="8686700500128191717">Activer les rapports sur les utilisateurs de l'appareil</translation>
+<translation id="8687331927343013974">Permet de spécifier la commande à utiliser pour ouvrir les URL dans un navigateur secondaire. Cette règle peut être définie sur le navigateur <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" /> ou <ph name="EDGE_VALUE_PLACEHOLDER" />, ou sur un chemin d'accès à un fichier. Si elle est définie sur un chemin d'accès à un fichier, ce fichier est utilisé comme fichier exécutable. <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> n'est disponible que sur <ph name="MS_WIN_NAME" />. <ph name="SAFARI_VALUE_PLACEHOLDER" /> et <ph name="EDGE_VALUE_PLACEHOLDER" /> ne sont disponibles que sur <ph name="MS_WIN_NAME" /> et <ph name="MAC_OS_NAME" />. Sur <ph name="MS_WIN_NAME" />, les scripts de traitement par lot (.bat, .cmd, .btm) ne sont pas acceptés.
+
+      Si cette règle n'est pas configurée, une valeur par défaut propre à la plate-forme est utilisée : <ph name="IE_PRODUCT_NAME" /> pour <ph name="MS_WIN_NAME" /> ou <ph name="SAFARI_PRODUCT_NAME" /> pour <ph name="MAC_OS_NAME" />. Sur <ph name="LINUX_OS_NAME" />, le lancement d'un navigateur secondaire échouera.</translation>
 <translation id="8687958770985542440">Réactiver les API Web Components v0 jusqu'à la version M84.</translation>
 <translation id="8693243869659262736">Utiliser le client DNS intégré</translation>
 <translation id="8695006038397632296">Créer et importer des demandes d'installation d'extensions dans la console d'administration</translation>

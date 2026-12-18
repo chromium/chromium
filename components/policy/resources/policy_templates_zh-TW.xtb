@@ -1069,13 +1069,6 @@ POST 參數僅支援透過 <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARM
 如果不設定 <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> 政策或設為停用，受管理的裝置就會在瀏覽器層級忽略這些政策。如果在 <ph name="PRODUCT_OS_NAME" /> 以外的平台，只有使用 <ph name="PRODUCT_NAME" /> <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> 註冊的瀏覽器，才能支援這項政策。
 
 對受管理的設定檔來說，如果不設定 <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> 政策或設為停用，系統在設定檔層級會忽略這些政策。</translation>
-<translation id="167696939740943514">這項政策可用於控管 WebRTC 的 RTP 標頭加密，此加密方式是根據 RFC 9335 (「cryptex」) 的定義。如果將這項政策設為啟用，系統會為 WebRTC 協商 RTP 標頭加密，除非網站將 rtpHeaderEncryptionPolicy 設為「disable」。
-
-如果將這項政策設為停用，除非網站將 rtpHeaderEncryptionPolicy 設為「require」，否則系統不會為 WebRTC 提供或接受 RTP 標頭加密。
-
-如果未設定這項政策，該值將由 WebRTC RTP 標頭加密的預設推出程序決定。
-
-這項政策為臨時措施，將在未來的版本中移除。</translation>
 <translation id="1678137412645922426">控管是否可採用 <ph name="AES_KL_NAME" /> 加密使用者儲存空間 (如果支援)</translation>
 <translation id="1682063842123336408">安裝 <ph name="PLUGIN_VM_NAME" /> 所需的可用磁碟空間 (以 GB 為單位)。
 

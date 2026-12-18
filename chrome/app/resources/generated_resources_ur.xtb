@@ -3963,6 +3963,7 @@
 <translation id="5240247138804326767">اسپلٹ ویو کو ترتیب دیں</translation>
 <translation id="5241361816687301119">‫&amp;الگ تھلگ ونڈو میں کھولیں</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> میں مطابقت پذیری کی جا رہی ہے</translation>
+<translation id="5244640756118398205">‫<ph name="DEVICE_NAME" /> پر سرگزشت کی مطابقت پذیری آف ہے</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> کریش ہوگیا ہے۔ ایپ کو دوبارہ شروع کرنے کیلئے اس غبارہ پر کلک کریں۔</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> منتخب کریں</translation>
 <translation id="524751727772074981">‏‫Chrome میں Gemini کے ساتھ، آپ جہاں ہیں وہیں سے کچھ بھی پوچھیں</translation>
@@ -5290,6 +5291,7 @@
 <translation id="6738180164164974883">فریق ثالث کی کوکیز سیٹ کرنے کی اجازت دیں</translation>
 <translation id="6739153164244375709">‏‫Gemini میزبان رینڈرر</translation>
 <translation id="6739923123728562974">ڈیسک ٹاپ شارٹ کٹ دکھائیں</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{‫1 منٹ}other{‫# منٹ}}</translation>
 <translation id="6744397361782514824">بائيں منظر کے ساتھ تبدیل کریں</translation>
 <translation id="6745569635660688171">علاقہ منتخب کرنے کا اسکرین شاٹ</translation>
 <translation id="6746124502594467657">نیچے منتقل کریں</translation>
@@ -5668,6 +5670,7 @@
 <translation id="7130680050151101667">اس کارڈ کو نہ دکھائیں</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> اور <ph name="WEBSITE_3" /> پر اپنا ڈیٹا پڑھیں</translation>
 <translation id="713122686776214250">&amp;صفحہ شامل کریں…</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{ونڈو · 1 ٹیب}other{ونڈو · # ٹیبز}}</translation>
 <translation id="7133176876277573225">‏‫Gemini Enterprise سائٹس نیویگیٹ کرنے، فارمز پُر کرنے یا آپ کے دیے گئے دیگر ٹاسکس کو انجام دینے میں آپ کی مدد کر سکتا ہے۔</translation>
 <translation id="7134227297966612037">اس صفحہ کے بارے میں پوچھیں</translation>
 <translation id="7134951043985383439">خطرناک فائل ڈاؤن لوڈ ہو گئی</translation>

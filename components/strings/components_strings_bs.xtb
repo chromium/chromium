@@ -7,7 +7,7 @@
 <translation id="1010200102790553230">Učitaj stranicu kasnije</translation>
 <translation id="1010225406377140704">Kontaktirajte pošiljaoca da zatražite novi link</translation>
 <translation id="1011206368273183593">Pripremanje fajlova</translation>
-<translation id="1014131330798096362">Čini se da se ovaj uzorak ne podudara s domenom važeće e-adrese. Korisnici se možda neće moći prijaviti ili će se možda odjaviti.</translation>
+<translation id="1014131330798096362">Izgleda da se ovaj uzorak ne podudara s važećom domenom adrese e-pošte. Korisnici se možda neće moći prijaviti ili će se možda odjaviti.</translation>
 <translation id="1014509239502131234">Poništavanje rezultata</translation>
 <translation id="1015730422737071372">Navedite dodatne detalje</translation>
 <translation id="1016671033299705843">Sigurno dodajte vozačku dozvolu</translation>
@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Vrsta papira</translation>
 <translation id="1142965388643537393">Informacije o putovanju</translation>
 <translation id="1143142264369994168">Potpisnik potvrde</translation>
+<translation id="1146282384965127227">Web-lokacija <ph name="ORIGIN" /> prikazuje se na cijelom zaslonu – da biste zatvorili prikaz i vidjeli preuzimanje, pritisnite i zadržite |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">potvrditi vaš identitet radi popunjavanja vaših podataka o plaćanju</translation>
 <translation id="1150979032973867961">Ovaj server nije mogao potvrditi da je ovo domena <ph name="DOMAIN" />. Operativni sistem vašeg računara ne smatra njenu potvrdu sigurnosti pouzdanom. Uzrok tome može biti pogrešna konfiguracija ili napadač koji je prekinuo vašu vezu.</translation>
 <translation id="1151858212483238980">Možete automatski popunjavati podatke o karticama koje su sačuvane u Google Novčaniku</translation>
@@ -2160,6 +2161,7 @@ Da sakrijete opcije kasnijeg plaćanja, idite u <ph name="BEGIN_LINK" />postavke
 <translation id="459089498662672729">Administratorska pravila ne preporučuju lijepljenje s <ph name="ORIGIN_NAME" /> na ovu lokaciju</translation>
 <translation id="4592951414987517459">Vaša veza s domenom <ph name="DOMAIN" /> šifrirana je modernim paketom za šifriranje.</translation>
 <translation id="4594403342090139922">&amp;Vrati obrisano</translation>
+<translation id="4597370299599968859">Web-lokacija <ph name="ORIGIN" /> prikazuje se na cijelom zaslonu – da biste zatvorili prikaz i vidjeli preuzimanje, pritisnite |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Upravljanje pohranom</translation>
 <translation id="4599572944836204718">Plaćajte brže putem Google Paya kada je kartica sačuvana. Podaci o kartici su šifrirani u Google Novčaniku.</translation>
 <translation id="4603727370377253901">Rezervacije letova</translation>
@@ -2198,7 +2200,7 @@ Da sakrijete opcije kasnijeg plaćanja, idite u <ph name="BEGIN_LINK" />postavke
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Virtuelna realnost</translation>
 <translation id="4671339777629075741">Koverta DL</translation>
-<translation id="4673368870541813206">Web-stranica šalje podatke</translation>
+<translation id="4673368870541813206">Web stranica šalje podatke</translation>
 <translation id="4675391562155186035">Pristupni ključ • Vaš Chrome profil</translation>
 <translation id="467662567472608290">Ovaj server nije uspio dokazati da je <ph name="DOMAIN" />; njegova potvrda sigurnosti sadrži greške. Uzrok tome može biti pogrešna konfiguracija ili napadač koji je prekinuo vašu vezu.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> želi odgovoriti na događaje pristupačnosti</translation>
@@ -2595,6 +2597,7 @@ Da sakrijete opcije kasnijeg plaćanja, idite u <ph name="BEGIN_LINK" />postavke
 <translation id="5286195392366054103">Pravila imaju više od <ph name="MAX_URL_PATTERNS_LIMIT" /> uzor(a)ka URL-a. Koristit će se samo ovoliko prvih uzoraka URL-a: <ph name="MAX_URL_PATTERNS_LIMIT" />.</translation>
 <translation id="5288108484102287882">Potvrdom vrijednosti pravila aktivirana su upozorenja</translation>
 <translation id="5289384342738547352">Obrada više dokumenata</translation>
+<translation id="5289784771247434877">Web-lokacija <ph name="ORIGIN" /> prikazuje se na cijelom zaslonu – preuzimanje je pokrenuto. Da biste je vidjeli, pritisnite |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Pronađi restorane prikladne za porodicu koji primaju rezervacije. Moraju imati dječiji meni i opuštenu atmosferu</translation>
 <translation id="5298618990685278995">prva nedovršena verzija</translation>
 <translation id="5299298092464848405">Greška u pravilu raščlanjivanja</translation>
@@ -3014,6 +3017,7 @@ Da sakrijete opcije kasnijeg plaćanja, idite u <ph name="BEGIN_LINK" />postavke
 <translation id="6008122969617370890">Redoslijed od N do 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Googleovo šifriranje štiti vaše informacije</translation>
+<translation id="6012698719448220237">Web-lokacija <ph name="ORIGIN" /> prikazuje se na cijelom zaslonu – preuzimanje je pokrenuto. Za prikaz preuzimanja povucite od vrha zaslona i dodirnite gumb za povratak</translation>
 <translation id="6014801569448771146">Provjerite svoje lozinke</translation>
 <translation id="6014851866995737824">Zanemareno je jer nedostaje lista "omogućenih" ili "onemogućenih".</translation>
 <translation id="6015796118275082299">Godina</translation>
@@ -3186,6 +3190,7 @@ Da sakrijete opcije kasnijeg plaćanja, idite u <ph name="BEGIN_LINK" />postavke
 <translation id="6287497864845330943">Prozor <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> kartica/e</translation>
 <translation id="628877850550444614">Pronađen je popust</translation>
 <translation id="6289939620939689042">Boja stranice</translation>
+<translation id="6292159651417905112">Web-lokacija <ph name="ORIGIN" /> prikazuje se na cijelom zaslonu – preuzimanje je pokrenuto. Da biste ga vidjeli, pritisnite i zadržite |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Vaš pretraživač u Chromeu</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@ Dodatni detalji:
 <translation id="8075588646978457437">Samoljepljivi papir</translation>
 <translation id="8075736640322370409">Brzo kreirajte novu Google tabelu</translation>
 <translation id="8075898834294118863">Upravljajte postavkama web lokacije</translation>
+<translation id="8075956941117599811">Web-lokacija <ph name="ORIGIN" /> prikazuje se na cijelom zaslonu – da biste zatvorili prikaz i vidjeli preuzimanje, povucite od vrha zaslona i dodirnite gumb za povratak</translation>
 <translation id="8076492880354921740">Kartice</translation>
 <translation id="8077465698530018904">Uklanjanje odabrane regije</translation>
 <translation id="8077669823243888800">Koverta Chinese #8</translation>
@@ -4456,7 +4462,7 @@ Dodatni detalji:
 <translation id="8406071103346257942">prestati koristiti zaključavanje ekrana za popunjavanje lozinki</translation>
 <translation id="8407618705357144341">Pridruživanje Microsoft Entri:</translation>
 <translation id="8409413588194360210">obrađivači plaćanja</translation>
-<translation id="8410622133567216434">Sadržaj koji šalju stranice koje posjetite na određenim web-lokacijama, kao što su zahtjevi u pozadini, unosi u obrasce ili upiti, šalje se na analizu Google Cloudu ili trećim stranama. U skladu s pravilima vaše organizacije, podaci se mogu skenirati radi otkrivanja osjetljivog sadržaja ili pohraniti kako bi ih administrator mogao pregledati.</translation>
+<translation id="8410622133567216434">Sadržaj koji šalju stranice koje posjećujete na određenim web lokacijama, npr. zahtjevi u pozadini, unosi u obrasce ili upiti, šalje se na Google Cloud ili trećim stranama na analizu. Na osnovu pravila vaše organizacije, podaci se mogu skenirati radi otkrivanja osjetljivog sadržaja ili se mogu pohranjivati radi pregleda administratora.</translation>
 <translation id="8410956920192583322">Mjesečne ili 4 rate</translation>
 <translation id="8412145213513410671">Padovi (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Morate unijeti isti pristupni izraz dva puta.</translation>
@@ -4539,6 +4545,7 @@ Dodatni detalji:
 <translation id="854892890027593466">Koverta C6/C5</translation>
 <translation id="8554010658308662631">Učitaj više</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Poništi odobrenje}one{Poništi odobrenja}few{Poništi odobrenja}other{Poništi odobrenja}}</translation>
+<translation id="8556453936280060080">Trenutačno ne možete posjetiti web-lokaciju <ph name="SITE" /> jer certifikat te web-lokacije upotrebljava slab ključ. Mrežne pogreške i napadi obično su privremeni, pa će ova stranica vjerojatno funkcionirati kasnije.</translation>
 <translation id="8557066899867184262">CVC se nalazi na poleđini vaše kartice.</translation>
 <translation id="8558347880669160417">Kamera i mikrofon su dozvoljeni ovaj put</translation>
 <translation id="8559762987265718583">Nije moguće uspostaviti privatnu vezu s domenom <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> jer datum i vrijeme (<ph name="DATE_AND_TIME" />) na vašem uređaju nisu tačni.</translation>

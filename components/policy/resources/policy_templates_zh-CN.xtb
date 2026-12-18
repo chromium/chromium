@@ -1079,15 +1079,6 @@ Chrome 政策的优先级高于此政策，例如：如果某个扩展程序已�
 对于受管设备，如果 <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> 政策未设置或已停用，系统将在浏览器级别忽略这些政策。在 <ph name="PRODUCT_OS_NAME" /> 以外的平台上，此政策仅适用于针对 <ph name="PRODUCT_NAME" /> 注册 <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> 的浏览器。
 
 对于受管资料，如果 <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> 政策未设置或已停用，系统将在资料级别忽略这些政策。</translation>
-<translation id="167696939740943514">此政策用于控制 WebRTC 的 RTP 标头加密（如 RFC 9335 [“cryptex”] 中所定义）。
-
-如果此政策设为“已启用”，系统会为 WebRTC 协商 RTP 标头加密，除非网站将 rtpHeaderEncryptionPolicy 设置为“disable”。
-
-如果此政策设为“已停用”，除非网站将 rtpHeaderEncryptionPolicy 设置为“require”，否则系统不会为 WebRTC 提供或接受 RTP 标头加密。
-
-如果未设置此政策，系统将会按照 WebRTC 的 RTP 标头加密默认发布流程来设置相应的值。
-
-此政策为临时措施，将在未来的版本中移除。</translation>
 <translation id="1678137412645922426">控制是否使用“<ph name="AES_KL_NAME" />”进行用户存储加密（若支持）</translation>
 <translation id="1682063842123336408">安装 <ph name="PLUGIN_VM_NAME" /> 所需的可用磁盘空间 (GB)。
 

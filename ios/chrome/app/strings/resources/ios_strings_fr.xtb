@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Navigation privée</translation>
 <translation id="1053651653201045802">Déconnecté. Reconnectez-vous pour utiliser les favoris, mots de passe et plus dans votre compte.</translation>
 <translation id="1054745118061919935">En continuant, vous acceptez les <ph name="BEGIN_LINK" />Conditions d'utilisation<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Supprimer <ph name="USER_EMAIL" /> de cet appareil</translation>
 <translation id="10614374240317010">Jamais enregistrés</translation>
 <translation id="1062138828266376352">Votre code n'a pas été modifié. Vérifiez votre connexion Internet, puis réessayez</translation>
 <translation id="1063070031224282617">Choisissez où enregistrer "<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />" (<ph name="FILE_SIZE" />)</translation>
@@ -480,6 +481,7 @@
 <translation id="2424805048070062787">Continuer avec cet onglet</translation>
 <translation id="2426805022920575512">Sélectionner un autre compte</translation>
 <translation id="2428543302546523788">Afficher les liens lorsque le mode Lecture est activé</translation>
+<translation id="2429624843405543691"><ph name="TAB_TITLE" />, Gemini travaille dans cet onglet</translation>
 <translation id="243275146591958220">Annuler le téléchargement</translation>
 <translation id="2434405374328098816">Vous avez déjà enregistré un mot de passe pour "<ph name="USERNAME" />" sur <ph name="WEBSITE" /></translation>
 <translation id="2434918313224755415">Vous pouvez faire défiler l'écran vers la gauche pour utiliser la navigation privée.</translation>
@@ -645,6 +647,7 @@
 <translation id="2957817184363338604">Vos discussions seront conservées dans votre Historique Gemini. L'historique inclut vos contenus audio, les vidéos et partages d'écran Gemini Live, ce que vous partagez avec Gemini (comme les prompts, les <ph name="BEGIN_LINK" />pièces jointes<ph name="END_LINK" /> et les <ph name="BEGIN_LINK" />écrans<ph name="END_LINK" />), les réponses de Gemini, les tâches et les appels d'outils, les commentaires, les informations sur les sites Web que vous consultez avec Gemini, les données d'utilisation du produit, la position générale de votre appareil, votre adresse IP et les adresses personnelle ou professionnelle figurant dans votre compte Google. Il peut aussi inclure des données issues des applis que vous connectez à Gemini.</translation>
 <translation id="2962516096219646456">Voir toutes les données de saisie automatique</translation>
 <translation id="2965594942405840553">Cette action est irréversible</translation>
+<translation id="2966390291095181124">{count,plural, =1{Groupe d'onglets {title}, 1 onglet. Gemini travaille dans ce groupe.}one{Groupe d'onglets {title}, {count} onglet. Gemini travaille dans ce groupe.}other{Groupe d'onglets {title}, {count} onglets. Gemini travaille dans ce groupe.}}</translation>
 <translation id="2969979262385602596">Échec de la connexion. Veuillez réessayer plus tard.</translation>
 <translation id="2975761176769946178">Veuillez saisir une URL</translation>
 <translation id="2976021065742004496">Faites des achats, planifiez vos projets et posez des questions sur le contenu de votre page</translation>
@@ -846,6 +849,7 @@
 <translation id="3616161326314492065">Prenez des photos et partagez-les avec Gemini pour créer et remixer des images.</translation>
 <translation id="3622175633937495219">Rechercher dans l'historique (nombre de résultats : <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini a besoin de votre aide pour cette étape</translation>
+<translation id="3623571857570510177">Ajouter</translation>
 <translation id="3625008969091706597">Vous pouvez balayer l'écran à partir du bord pour revenir en arrière.</translation>
 <translation id="362709345066740529">Personnalisez ici vos cartes, votre flux et plus</translation>
 <translation id="3630104167004786843">Ne pas recevoir de notifications</translation>
@@ -1127,7 +1131,6 @@
 <translation id="4532845899244822526">Sélectionner un dossier</translation>
 <translation id="454217142158335225">Vous pouvez rouvrir les éléments fermés depuis les sections "Onglets récents" ou "Groupes d'onglets". Vos onglets épinglés ne seront pas fermés.</translation>
 <translation id="4552042254369397518">Copie…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Plus de clés d'accès</translation>
 <translation id="4564893319561643483">Masquer "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">Partage de <ph name="PAGE_TITLE" />…</translation>
@@ -1227,7 +1230,6 @@
 <translation id="483689884442613745">Enregistrer…</translation>
 <translation id="4840495572919996524">Vos favoris, votre historique, vos mots de passe et d'autres paramètres ne seront plus synchronisés avec votre compte Google.</translation>
 <translation id="484280513275854557">Vous avez été déconnecté. Les données de navigation ont été supprimées.</translation>
-<translation id="484462545196658690">Auto</translation>
 <translation id="4850669014075537160">Défilement</translation>
 <translation id="4850886885716139402">Afficher</translation>
 <translation id="4854068532375923088">Autorisez Gemini à utiliser votre appareil photo</translation>
@@ -1934,7 +1936,6 @@ Pour continuer depuis votre ordinateur, connectez-vous à <ph name="OTHER_EMAIL"
 <translation id="693761253105515415">Définir un code secret</translation>
 <translation id="6938212956536472404">Impossible de partager cet onglet</translation>
 <translation id="6945221475159498467">Sélectionner</translation>
-<translation id="6946722113367118030">Penser</translation>
 <translation id="6950522403736391608">Masqué</translation>
 <translation id="6957084631403333422">Essayez une page "Nouvel onglet" simplifiée</translation>
 <translation id="695965663642079255">Enregistrez et gérez vos infos de paiement pour payer plus vite</translation>
@@ -2249,7 +2250,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Supprimer les données de navigation…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Page ajoutée à votre liste de lecture dans votre compte {email}}one{{count} page ajoutée à votre liste de lecture dans votre compte {email}}other{{count} pages ajoutées à votre liste de lecture dans votre compte {email}}}</translation>
-<translation id="7948579849190819732">Onglet actif</translation>
 <translation id="7952353944614086413">Vos groupes et onglets ouverts</translation>
 <translation id="7952670906562503188">Vous êtes sur le point de supprimer {passkey_count} clés d'accès et la liste des sites et applis pour lesquels vous avez choisi de ne jamais enregistrer d'informations de connexion. Les comptes que vous avez créés pour des sites et des applis ne seront pas supprimés.</translation>
 <translation id="7958575506592576831">Informations sur la sécurité de cette page</translation>

@@ -1127,7 +1127,6 @@
 <translation id="4532845899244822526">Výběr složky</translation>
 <translation id="454217142158335225">Zavřené položky můžete znovu otevřít ze sekcí Nedávno použité karty nebo Skupiny karet. Připnuté karty se nezavřou.</translation>
 <translation id="4552042254369397518">Kopírování…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Další přístupové klíče</translation>
 <translation id="4564893319561643483">Skrýt modul <ph name="TITLE" /></translation>
 <translation id="456502772933839252">Sdílení: <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1226,6 @@
 <translation id="483689884442613745">Uložit…</translation>
 <translation id="4840495572919996524">Vaše záložky, historie, hesla a další nastavení již nebudou synchronizovány do účtu Google.</translation>
 <translation id="484280513275854557">Byli jste odhlášeni a byly vymazány údaje o prohlížení</translation>
-<translation id="484462545196658690">Automaticky</translation>
 <translation id="4850669014075537160">Posouvání</translation>
 <translation id="4850886885716139402">Zobrazit</translation>
 <translation id="4854068532375923088">Povolte Gemini používat fotoaparát</translation>
@@ -1934,7 +1932,6 @@ Pokud chcete pokračovat z počítače, přepněte na <ph name="OTHER_EMAIL" />
 <translation id="693761253105515415">Nastavte heslo</translation>
 <translation id="6938212956536472404">Tuhle kartu nejde sdílet</translation>
 <translation id="6945221475159498467">Vybrat</translation>
-<translation id="6946722113367118030">Přemýšlení</translation>
 <translation id="6950522403736391608">Skryté</translation>
 <translation id="6957084631403333422">Vyzkoušejte stránku Nová karta s jedním zaměřením</translation>
 <translation id="695965663642079255">Uložte si a spravujte platební údaje, ať můžete platit rychleji</translation>
@@ -2249,7 +2246,6 @@ Kdykoli můžete začít znovu.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Vymazat údaje o prohlížení…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Stránka byla přidána do seznamu četby ve vašem účtu {email}}few{Do seznamu četby ve vašem účtu {email} byly přidány {count} stránky}many{Do seznamu četby ve vašem účtu {email} bylo přidáno {count} stránky}other{Do seznamu četby ve vašem účtu {email} bylo přidáno {count} stránek}}</translation>
-<translation id="7948579849190819732">Aktuální karta</translation>
 <translation id="7952353944614086413">Vaše otevřené karty a skupiny</translation>
 <translation id="7952670906562503188">Chystáte se smazat přístupové klíče ({passkey_count}) a seznam webů a aplikací, pro které jste ukládání přihlašovacích údajů zakázali. Účty vytvořené pro weby a aplikace se nesmažou.</translation>
 <translation id="7958575506592576831">Informace o zabezpečení stránky</translation>

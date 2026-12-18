@@ -1127,7 +1127,6 @@
 <translation id="4532845899244822526">Alege dosarul</translation>
 <translation id="454217142158335225">Poți redeschide elementele închise din secțiunile File recente sau Grupuri de file. Filele fixate nu se vor închide.</translation>
 <translation id="4552042254369397518">Se copiază…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Mai multe chei de acces</translation>
 <translation id="4564893319561643483">Ascunde <ph name="TITLE" /></translation>
 <translation id="456502772933839252">Se trimite <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1226,6 @@
 <translation id="483689884442613745">Salvează…</translation>
 <translation id="4840495572919996524">Marcajele, istoricul, parolele și alte setări nu vor mai fi sincronizate cu Contul Google.</translation>
 <translation id="484280513275854557">Te-ai deconectat și datele de navigare au fost șterse</translation>
-<translation id="484462545196658690">Automat</translation>
 <translation id="4850669014075537160">Derulare</translation>
 <translation id="4850886885716139402">Afișează</translation>
 <translation id="4854068532375923088">Permite ca Gemini să utilizeze camera</translation>
@@ -1934,7 +1932,6 @@ Pentru a continua de pe computer, treci la <ph name="OTHER_EMAIL" />. Vei accesa
 <translation id="693761253105515415">Setează o parolă</translation>
 <translation id="6938212956536472404">Această filă nu poate fi trimisă</translation>
 <translation id="6945221475159498467">Selectează</translation>
-<translation id="6946722113367118030">Se gândește</translation>
 <translation id="6950522403736391608">Ascuns</translation>
 <translation id="6957084631403333422">Încearcă o nouă pagină Filă nouă focalizată</translation>
 <translation id="695965663642079255">Salvează și gestionează informațiile de plată pentru a finaliza achizițiile mai rapid</translation>
@@ -2249,7 +2246,6 @@ Poți reporni oricând.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Șterge datele de navigare…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Pagina a fost adăugată în lista de lecturi din contul tău, {email}}few{{count} pagini au fost adăugate în lista de lecturi din contul tău, {email}}other{{count} de pagini au fost adăugate în lista de lecturi din contul tău, {email}}}</translation>
-<translation id="7948579849190819732">Fila actuală</translation>
 <translation id="7952353944614086413">Filele și grupurile deschise</translation>
 <translation id="7952670906562503188">Urmează să ștergi {passkey_count} chei de acces și lista de site-uri și aplicații pentru care ai ales să nu salvezi niciodată informațiile de conectare. Conturile pe care le-ai creat pentru site-uri și aplicații nu se vor șterge.</translation>
 <translation id="7958575506592576831">Informații privind securitatea paginii</translation>

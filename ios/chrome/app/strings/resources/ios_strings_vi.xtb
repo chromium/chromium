@@ -1127,7 +1127,6 @@
 <translation id="4532845899244822526">Chọn thư mục</translation>
 <translation id="454217142158335225">Bạn có thể mở lại các thẻ đã đóng trong phần các thẻ gần đây hoặc nhóm thẻ. Các thẻ được ghim sẽ không bị đóng.</translation>
 <translation id="4552042254369397518">Đang sao chép…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Khoá truy cập khác</translation>
 <translation id="4564893319561643483">Ẩn "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">Đang chia sẻ <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1226,6 @@
 <translation id="483689884442613745">Lưu…</translation>
 <translation id="4840495572919996524">Dấu trang, lịch sử, mật khẩu và các dữ liệu khác sẽ không còn đồng bộ hóa với Tài khoản Google của bạn nữa.</translation>
 <translation id="484280513275854557">Hệ thống đã đăng xuất bạn và xoá dữ liệu duyệt web</translation>
-<translation id="484462545196658690">Tự động</translation>
 <translation id="4850669014075537160">Cuộn</translation>
 <translation id="4850886885716139402">Xem</translation>
 <translation id="4854068532375923088">Cho phép "Gemini" sử dụng camera của bạn</translation>
@@ -1934,7 +1932,6 @@
 <translation id="693761253105515415">Đặt mật mã</translation>
 <translation id="6938212956536472404">Không thể chia sẻ thẻ này</translation>
 <translation id="6945221475159498467">Chọn</translation>
-<translation id="6946722113367118030">Đang suy nghĩ</translation>
 <translation id="6950522403736391608">Đã ẩn</translation>
 <translation id="6957084631403333422">Dùng thử trang thẻ mới tập trung</translation>
 <translation id="695965663642079255">Lưu và quản lý thông tin thanh toán để thanh toán nhanh hơn</translation>
@@ -2249,7 +2246,6 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Xoá dữ liệu duyệt web…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Đã thêm trang vào danh sách đọc trong tài khoản {email} của bạn}other{Đã thêm {count} trang vào danh sách đọc trong tài khoản {email} của bạn}}</translation>
-<translation id="7948579849190819732">Thẻ hiện tại</translation>
 <translation id="7952353944614086413">Các thẻ và nhóm đang mở</translation>
 <translation id="7952670906562503188">Bạn sắp xoá {passkey_count} khoá truy cập cũng như danh sách trang web và ứng dụng mà bạn chọn không bao giờ lưu thông tin đăng nhập. Mọi tài khoản bạn tạo cho các trang web và ứng dụng sẽ không bị xoá.</translation>
 <translation id="7958575506592576831">Thông tin bảo mật trang</translation>

@@ -1087,15 +1087,6 @@ En <ph name="MAC_OS_NAME" />, esta política solo está disponible en instancias
 En los dispositivos gestionados, si no se establece la política <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> o se inhabilita, se ignorarán estas políticas a nivel de navegador. En plataformas distintas a <ph name="PRODUCT_OS_NAME" />, esta política solo se admite en navegadores registrados en <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> para <ph name="PRODUCT_NAME" />.
 
 En el caso de los perfiles gestionados, si no se establece la política <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> o se inhabilita, se ignorarán estas políticas a nivel de perfil.</translation>
-<translation id="167696939740943514">Esta política controla el cifrado de encabezados de RTP, tal como se define en el estándar RFC 9335 ("cryptex"), para WebRTC.
-
-Si se habilita esta política, se negociará el cifrado de encabezados de RTP para WebRTC, a menos que el sitio asigne el valor "disable" a rtpHeaderEncryptionPolicy.
-
-Si se inhabilita esta política, no se ofrecerá ni se aceptará el cifrado de encabezados de RTP para WebRTC, a menos que el sitio asigne el valor "require" a rtpHeaderEncryptionPolicy.
-
-Si no se define esta política, el valor se establecerá mediante el proceso de lanzamiento predeterminado del cifrado de encabezados de RTP para WebRTC.
-
-Esta política es una medida temporal y se eliminará tras algunas versiones principales.</translation>
 <translation id="1678137412645922426">Controla el uso de <ph name="AES_KL_NAME" /> para el cifrado del almacenamiento de los datos del usuario, si se admite</translation>
 <translation id="1682063842123336408">Espacio disponible en disco (en GB) necesario para instalar <ph name="PLUGIN_VM_NAME" />.
 

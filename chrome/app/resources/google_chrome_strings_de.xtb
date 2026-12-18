@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Chrome OS neu starten</translation>
 <translation id="2147218225094845757">Seitenleiste ausblenden</translation>
 <translation id="2151406531797534936">Starte Chrome jetzt neu</translation>
+<translation id="2156074900444679177">Mit Chrome (Canary) suchen</translation>
 <translation id="2163089732491971196">Gib deine Passphrase ein, um Chrome-Daten in deinem Google-Konto verwenden und speichern zu können</translation>
 <translation id="2170098639895543546">Beliebigen Inhalt auf der Seite auswählen</translation>
 <translation id="2174917724755363426">Die Installation wurde nicht abgeschlossen. Möchtest du den Vorgang wirklich abbrechen?</translation>
@@ -659,6 +660,7 @@ Wenn diese Seite nicht wie erwartet funktioniert, kannst du versuchen, die Optim
 <translation id="7419819959108735624">Wähle ein beliebiges Element für die Suche mit Google Lens aus</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Auf 1 USB-Gerät wurde von mindestens einer Chrome-Erweiterung zugegriffen}=1{Auf 1 USB-Gerät wird von mindestens einer Chrome-Erweiterung zugegriffen}other{Auf # USB-Geräte wird von mindestens einer Chrome-Erweiterung zugegriffen}}</translation>
 <translation id="7426611252293106642">Google Chrome funktioniert unter Umständen nicht ordnungsgemäß, da es unter dieser Linux-Distribution nicht mehr unterstützt wird</translation>
+<translation id="7428739545490884944">Mit Chrome (Beta) suchen</translation>
 <translation id="7437998757836447326">Von Chrome abmelden</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Deine Organisation hat festgelegt, dass Chrome automatisch geschlossen wird, wenn der Browser eine Minute lang nicht verwendet wird.}other{Deine Organisation hat festgelegt, dass Chrome automatisch geschlossen wird, wenn der Browser # Minuten lang nicht verwendet wird.}}</translation>
 <translation id="7450541714075000668">Text kopiert</translation>
@@ -785,6 +787,7 @@ Du kannst erst neue Lesezeichen in deinem Konto speichern, wenn du einige gelös
 <translation id="8496177819998570653">Google P&amp;asswortmanager</translation>
 <translation id="8498858610309223613">Da soeben ein kritisches Sicherheitsupdate für Google Chrome installiert wurde, solltest du jetzt einen Neustart durchführen. Deine Tabs werden dann automatisch wiederhergestellt.</translation>
 <translation id="8502181052659370">Diesen Tab mit Google Lens durchsuchen</translation>
+<translation id="8510716236965023037">Mit Chrome (Dev) suchen</translation>
 <translation id="8520489851087523435">Seitenleiste der Google Suche wieder öffnen</translation>
 <translation id="8521348052903287641">Eingangsregel für die Zulassung von mDNS-Verkehr in Google Chrome Dev.</translation>
 <translation id="852529348814672339">Chrome in dieser Sprache verwenden</translation>

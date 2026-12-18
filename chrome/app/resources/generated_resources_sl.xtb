@@ -3974,6 +3974,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="5240247138804326767">Razporeditev razdeljenega pogleda</translation>
 <translation id="5241361816687301119">Odpiranje v &amp;izoliranem oknu</translation>
 <translation id="5244474230056479698">Syncing to <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Sinhronizacija zgodovine je izklopljena v napravi <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">Program <ph name="APP_NAME" /> se je zrušil. Kliknite ta oblaček, da ga znova zaženete.</translation>
 <translation id="5247243947166567755">Izberite: <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Z Geminijem v Chromu lahko vprašate kar koli, kjer koli ste</translation>
@@ -5309,6 +5310,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="6738180164164974883">Dovoli nastavljanje piškotkov tretjih oseb</translation>
 <translation id="6739153164244375709">Upodabljalnik gostitelja Geminija</translation>
 <translation id="6739923123728562974">Prikaži bližnjico na namizju</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}one{# min}two{# min}few{# min}other{# min}}</translation>
 <translation id="6744397361782514824">Zamenjava z levim pogledom</translation>
 <translation id="6745569635660688171">Posnetek zaslona izbranega območja</translation>
 <translation id="6746124502594467657">Premakni dol</translation>
@@ -5686,6 +5688,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7130680050151101667">Ne prikazuj te kartice</translation>
 <translation id="7131040479572660648">Branje vaših podatkov na spletnih mestih <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> in <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Dodaj str&amp;an ...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Okno · 1 zavihek}one{Okno · # zavihek}two{Okno · # zavihka}few{Okno · # zavihki}other{Okno · # zavihkov}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise vam lahko pomaga pri krmarjenju po spletnih mestih, izpolnjevanju obrazcev ali izvajanju drugih opravil, ki mu jih dodelite.</translation>
 <translation id="7134227297966612037">Vprašajte o tej strani</translation>
 <translation id="7134951043985383439">Prenesena je nevarna datoteka</translation>

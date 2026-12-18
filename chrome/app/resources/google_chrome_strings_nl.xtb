@@ -133,6 +133,7 @@ Sommige functies zijn wellicht niet beschikbaar en wijzigingen in voorkeuren wor
 <translation id="2139300032719313227">Chrome OS opnieuw opstarten</translation>
 <translation id="2147218225094845757">Zijvenster verbergen</translation>
 <translation id="2151406531797534936">Chrome nu opnieuw opstarten</translation>
+<translation id="2156074900444679177">Zoeken met Chrome (Canary)</translation>
 <translation id="2163089732491971196">Voer je wachtwoordzin in als je Chrome-gegevens wilt gebruiken en opslaan in je Google-account</translation>
 <translation id="2170098639895543546">Iets op de pagina selecteren</translation>
 <translation id="2174917724755363426">Installatie niet afgerond. Weet je zeker dat je wilt annuleren?</translation>
@@ -665,6 +666,7 @@ Sommige functies zijn wellicht niet beschikbaar. Geef een andere profieldirector
 <translation id="7419819959108735624">Selecteer iets om te zoeken met Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Een of meer Chrome-extensies hebben toegang gekregen tot 1 USB-apparaat}=1{Een of meer Chrome-extensies hebben toegang tot 1 USB-apparaat}other{Een of meer Chrome-extensies hebben toegang tot # USB-apparaten}}</translation>
 <translation id="7426611252293106642">Google Chrome werkt misschien niet goed omdat dit niet meer wordt ondersteund in deze Linux-distributie</translation>
+<translation id="7428739545490884944">Zoeken met Chrome (bèta)</translation>
 <translation id="7437998757836447326">Uitloggen bij Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Je organisatie sluit Chrome automatisch als deze 1 minuut niet wordt gebruikt.}other{Je organisatie sluit Chrome automatisch als deze # minuten niet wordt gebruikt.}}</translation>
 <translation id="7450541714075000668">Tekst gekopieerd</translation>
@@ -791,6 +793,7 @@ Je kunt pas nieuwe bookmarks opslaan in je account als je er een paar hebt verwi
 <translation id="8496177819998570653">Google W&amp;achtwoordmanager</translation>
 <translation id="8498858610309223613">Er is zojuist een speciale beveiligingsupdate voor Google Chrome toegepast. Start nu opnieuw op. Je tabbladen worden hersteld.</translation>
 <translation id="8502181052659370">Dit tabblad doorzoeken met Google Lens</translation>
+<translation id="8510716236965023037">Zoeken met Chrome (Dev)</translation>
 <translation id="8520489851087523435">Zijvenster met Google Zoeken opnieuw openen</translation>
 <translation id="8521348052903287641">Inkomende regel zodat Google Chrome Dev mDNS-verkeer toestaat.</translation>
 <translation id="852529348814672339">Chrome in deze taal weergeven</translation>

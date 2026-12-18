@@ -131,6 +131,7 @@
 <translation id="2139300032719313227">ChromeOS रिस्टार्ट गर्नुहोस्</translation>
 <translation id="2147218225094845757">किनाराको प्यानल लुकाउनुहोस्</translation>
 <translation id="2151406531797534936">कृपया अहिले नै Chrome पुनः सुरु गर्नुहोस्</translation>
+<translation id="2156074900444679177">Chrome (Canary) प्रयोग गरी खोज्नुहोस्</translation>
 <translation id="2163089732491971196">तपाईं आफ्नो Google खातामा सेभ गरिएको Chrome को डेटा प्रयोग गर्न र Google खातामा Chrome को थप डेटा सेभ गर्न चाहनुहुन्छ भने आफ्नो पासफ्रेज हाल्नुहोस्</translation>
 <translation id="2170098639895543546">पेजमा भएका सबै कुरा चयन गर्नुहोस्</translation>
 <translation id="2174917724755363426">इन्स्टल गर्ने प्रक्रिया पूरा भएन। तपाईंले यो प्रक्रिया रद्द गर्न खोज्नुभएकै हो?</translation>
@@ -664,6 +665,7 @@ Google Chrome ले तपाईंको सेटिङहरू पुन: �
 <translation id="7419819959108735624">Google लेन्समार्फत खोज्नका लागि जुनसुकै कुरा चयन गर्नुहोस्</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{एउटा वा सोभन्दा बढी Chrome एक्सटेन्सनले एउटा USB डिभाइस प्रयोग गरेका थिए}=1{एउटा वा सोभन्दा बढी Chrome एक्सटेन्सनले एउटा USB डिभाइस प्रयोग गरिरहेका छन्}other{एउटा वा सोभन्दा बढी Chrome एक्सटेन्सनले # वटा USB डिभाइस प्रयोग गरिरहेका छन्}}</translation>
 <translation id="7426611252293106642">Google Chrome मा अब उप्रान्त Linux को यो संस्करण प्रयोग गर्न नमिल्ने भएकाले Google Chrome ले राम्ररी काम नगर्न सक्छ</translation>
+<translation id="7428739545490884944">Chrome (Beta) प्रयोग गरी खोज्नुहोस्</translation>
 <translation id="7437998757836447326">Chrome बाट साइन आउट गर्नुहोस्</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{तपाईंको सङ्गठनले तय गरेअनुसार तपाईंले १ मिनेटसम्म Chrome प्रयोग गर्नुभएन भने Chrome स्वतः बन्द हुन्छ।}other{तपाईंको सङ्गठनले तय गरेअनुसार तपाईंले # मिनेटसम्म Chrome प्रयोग गर्नुभएन भने Chrome स्वतः बन्द हुन्छ।}}</translation>
 <translation id="7450541714075000668">टेक्स्ट कपी गरियो</translation>
@@ -789,6 +791,7 @@ Google Chrome ले तपाईंको सेटिङहरू पुन: �
 <translation id="8496177819998570653">Google पासवर्ड म्यानेजर</translation>
 <translation id="8498858610309223613">Google Chrome को एक विशेष सुरक्षा अद्यावधिक भर्खरै लागू गरियो। पुनः सुरु गर्नुहोस् र हामी तपाईंका ट्याबहरू रिस्टोर गर्ने छाैँ।</translation>
 <translation id="8502181052659370">Google लेन्स प्रयोग गरी यो ट्याबमा भएको कन्टेन्ट खोज्नुहोस्</translation>
+<translation id="8510716236965023037">Chrome (Dev) प्रयोग गरी खोज्नुहोस्</translation>
 <translation id="8520489851087523435">Google Search को साइड प्यानल फेरि खोल्नुहोस्</translation>
 <translation id="8521348052903287641">mDNS ट्राफिकलाई अनुमति दिने Google Chrome Dev को अन्तर्गामी नियम।</translation>
 <translation id="852529348814672339">Chrome मा यो भाषा प्रयोग गर्नुहोस्</translation>

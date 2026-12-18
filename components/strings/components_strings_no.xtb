@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Papirtype</translation>
 <translation id="1142965388643537393">Reiseinformasjon</translation>
 <translation id="1143142264369994168">Sertifikat-signatar</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> er i fullskjerm. For å avslutte og se nedlastingen, trykk på og hold inne |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">bekrefte at det er deg, så den kan fylle ut betalingsopplysningene dine</translation>
 <translation id="1150979032973867961">Denne tjeneren kunne ikke bevise at den er <ph name="DOMAIN" />. Sikkerhetssertifikatet til tjeneren er ikke klarert av datamaskinens operativsystem. Dette kan være forårsaket av en feilkonfigurering eller en angriper som avskjærer tilkoblingen din.</translation>
 <translation id="1151858212483238980">Du kan autofylle kort som er lagret i Google Wallet</translation>
@@ -2160,6 +2161,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="459089498662672729">Innliming fra <ph name="ORIGIN_NAME" /> på denne plasseringen anbefales ikke av administratorreglene</translation>
 <translation id="4592951414987517459">Tilkoblingen til <ph name="DOMAIN" /> er kryptert med en moderne chifferserie.</translation>
 <translation id="4594403342090139922">&amp;Angre slettingen</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> er i fullskjerm. For å avslutte og se nedlastingen, trykk på |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Lagringsbehandling</translation>
 <translation id="4599572944836204718">Betal raskere med Google Pay når kortet er lagret. Kortinformasjonen er kryptert i Google Wallet.</translation>
 <translation id="4603727370377253901">Flybestillinger</translation>
@@ -2595,6 +2597,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="5286195392366054103">Denne regelen har mer enn <ph name="MAX_URL_PATTERNS_LIMIT" /> nettadressemønstre. Bare de første <ph name="MAX_URL_PATTERNS_LIMIT" /> nettadressemønstrene blir brukt.</translation>
 <translation id="5288108484102287882">Det har oppstått advarsler under validering av regelverdier</translation>
 <translation id="5289384342738547352">Håndtering av flere dokumenter</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> er i fullskjerm – nedlastingen er startet. For å se den, trykk på |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Finn familievennlige restauranter som tar imot reservasjoner. Må ha barnemeny og en uformell atmosfære</translation>
 <translation id="5298618990685278995">et førsteutkast</translation>
 <translation id="5299298092464848405">Feil under analysen av enhetsinnstillingene</translation>
@@ -3014,6 +3017,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="6008122969617370890">N-til-1-rekkefølge</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google-kryptering beskytter informasjonen din</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> er i fullskjerm – nedlastingen er startet. For å se den, dra fra toppen og trykk på tilbakeknappen</translation>
 <translation id="6014801569448771146">Kontroller passordene dine</translation>
 <translation id="6014851866995737824">Ignorert fordi enten «enable»-listen (aktiveringslisten) eller «disable»-listen (deaktiveringslisten) mangler.</translation>
 <translation id="6015796118275082299">År</translation>
@@ -3186,6 +3190,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="6287497864845330943">Vindu <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> faner</translation>
 <translation id="628877850550444614">Fant en rabatt</translation>
 <translation id="6289939620939689042">Sidefarge</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> er i fullskjerm – nedlastingen er startet. For å se den, trykk på og hold inne |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Søkemotoren din i Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4249,6 +4254,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsinnstillingene<ph name="END_LINK" /> fo
 <translation id="8075588646978457437">Selvklebende papir</translation>
 <translation id="8075736640322370409">Opprett et nytt Google-regneark raskt</translation>
 <translation id="8075898834294118863">Administrer nettstedsinnstillinger</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> er i fullskjerm. For å avslutte og se nedlastingen, dra fra toppen og trykk på tilbakeknappen</translation>
 <translation id="8076492880354921740">Faner</translation>
 <translation id="8077465698530018904">Fjern det valgte området</translation>
 <translation id="8077669823243888800">Kinesisk konvolutt nr. 8</translation>
@@ -4538,6 +4544,7 @@ Mer informasjon:
 <translation id="854892890027593466">C6-/C5-konvolutt</translation>
 <translation id="8554010658308662631">Last inn flere</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Tilbakestill tillatelse}other{Tilbakestill tillatelser}}</translation>
+<translation id="8556453936280060080">Du kan ikke besøke <ph name="SITE" /> akkurat nå, fordi sertifikatet bruker en svak nøkkel. Nettverksfeil og -angrep er vanligvis midlertidige, så denne siden fungerer sannsynligvis senere.</translation>
 <translation id="8557066899867184262">CVC-koden finner du på baksiden av kortet.</translation>
 <translation id="8558347880669160417">Kamera og mikrofon er tillatt denne gangen</translation>
 <translation id="8559762987265718583">En privat tilkobling til <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> kunne ikke etableres fordi datoen og klokkeslettet (<ph name="DATE_AND_TIME" />) er feil på enheten.</translation>

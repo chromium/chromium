@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">Хавтас сонгох</translation>
 <translation id="454217142158335225">Та хаасан зүйлсийг саяхны таб эсвэл табын бүлэг хэсгээс дахин нээх боломжтой. Таны бэхэлсэн табуудыг хаахгүй.</translation>
 <translation id="4552042254369397518">Хуулж байна…</translation>
-<translation id="4552089082226364758">Гэрэл</translation>
 <translation id="4553044860350038560">Бусад нэвтрэх түлхүүр</translation>
 <translation id="4564893319561643483">"<ph name="TITLE" />"-г нуух</translation>
 <translation id="456502772933839252"><ph name="PAGE_TITLE" />-г хуваалцаж байна</translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">Хадгалах…</translation>
 <translation id="4840495572919996524">Таны хавчуурга, түүх, нууц үг болон бусад зүйлийг таны Google Бүртгэлд цаашид синк хийхгүй.</translation>
 <translation id="484280513275854557">Таныг гаргасан; интернэтээр үзсэн өгөгдлийг устгасан</translation>
-<translation id="484462545196658690">Автомат</translation>
 <translation id="4850669014075537160">Гүйлгэх</translation>
 <translation id="4850886885716139402">Харах</translation>
 <translation id="4854068532375923088">“Gemini”-д камерыг тань ашиглахыг зөвшөөрөх</translation>
@@ -1935,7 +1933,6 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="693761253105515415">Нууц код тохируулна уу</translation>
 <translation id="6938212956536472404">Энэ табыг хуваалцах боломжгүй</translation>
 <translation id="6945221475159498467">Сонгох</translation>
-<translation id="6946722113367118030">Бодож буй</translation>
 <translation id="6950522403736391608">Нуусан</translation>
 <translation id="6957084631403333422">Төвлөрсөн шинэ таб хуудсыг туршиж үзэх</translation>
 <translation id="695965663642079255">Илүү хурдан тооцоо хийхийн тулд төлбөрийн мэдээллийг хадгалж, удирдана уу</translation>
@@ -2250,7 +2247,6 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Интернэтээр үзсэн өгөгдлийг устгах…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Таны {email} бүртгэлийн унших жагсаалтад тань хуудас нэмсэн}other{Таны {email} бүртгэлийн унших жагсаалтад тань {count} хуудас нэмсэн}}</translation>
-<translation id="7948579849190819732">Одоогийн таб</translation>
 <translation id="7952353944614086413">Таны нээлттэй таб, бүлэг</translation>
 <translation id="7952670906562503188">Та {passkey_count} нэвтрэх түлхүүр болон нэвтрэх мэдээлэл хэзээ ч хадгалахгүй байхаар сонгосон сайт, аппын жагсаалтыг устгах гэж байна. Таны сайт, аппад зориулж үүсгэсэн аливаа бүртгэлийг устгахгүй.</translation>
 <translation id="7958575506592576831">Хуудасны аюулгүй байдлын мэдээлэл</translation>

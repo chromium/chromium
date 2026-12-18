@@ -1117,20 +1117,6 @@ Su <ph name="MAC_OS_NAME" />, questa policy è disponibile soltanto per le istan
 Per i dispositivi gestiti, se il criterio <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> non viene configurato o viene disattivato, questi criteri verranno ignorati a livello di browser. Su piattaforme diverse da <ph name="PRODUCT_OS_NAME" />, questo criterio è supportato soltanto sui browser registrati con <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> per <ph name="PRODUCT_NAME" />.
 
 Per i profili gestiti, se il criterio <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> non viene configurato o viene disattivato, questi criteri vengono ignorati a livello di profilo.</translation>
-<translation id="167696939740943514">Questa policy controlla la crittografia dell'intestazione RTP come definita in RFC 9335 ("cryptex")
-per WebRTC.
-
-Se questa policy viene impostata su Attivata, la crittografia dell'intestazione RTP viene concordata per
-WebRTC, a meno che il sito non imposti rtpHeaderEncryptionPolicy su "disable".
-
-Se questa policy viene impostata su Disattivata, la crittografia dell'intestazione RTP non viene né offerta
-né accettata per WebRTC, a meno che il sito non imposti rtpHeaderEncryptionPolicy su
-"require".
-
-Se questa policy non viene impostata, il valore verrà definito dal processo di lancio
-predefinito per la crittografia dell'intestazione RTP in WebRTC.
-
-Questa policy è una misura temporanea e verrà rimossa dopo alcune versioni.</translation>
 <translation id="1678137412645922426">Controlla l'uso di <ph name="AES_KL_NAME" /> per la crittografia dello spazio di archiviazione degli utenti, se è supportata</translation>
 <translation id="1682063842123336408">Spazio libero su disco (in GB) necessario per installare <ph name="PLUGIN_VM_NAME" />.
 
@@ -6346,6 +6332,7 @@ Se la policy viene disattivata, <ph name="PRODUCT_OS_NAME" /> disattiva il Bluet
 <translation id="4858735034935305895">Consenti modalità a schermo intero</translation>
 <translation id="4860900625632464759">Consenti agli utenti di sincronizzare i messaggi SMS tra il telefono e Chromebook</translation>
 <translation id="486146220825734683">Non consentire agli utenti di memorizzare le password Kerberos</translation>
+<translation id="4861697675712914893">Disattiva tutti gli agenti di terze parti</translation>
 <translation id="4861767323695239729">Configura i metodi di immissione consentiti in una sessione utente</translation>
 <translation id="4866159293453405598">La configurazione della policy consente di impostare un elenco di pattern URL che specificano i siti che non possono usare l'autorizzazione di accesso agli appunti. Tutte le operazioni relative agli appunti nelle origini corrispondenti ai pattern non sono incluse. Ad esempio, gli utenti potranno ancora incollare usando scorciatoie da tastiera perché questa operazione non è controllata dall'autorizzazione di accesso agli appunti.
 
@@ -6549,6 +6536,7 @@ Se questa policy viene impostata su Disattivata, <ph name="PRODUCT_NAME" /> smet
 
           Se questa policy non viene impostata, non vengono mostrate informazioni aggiuntive e la creazione del ticket funziona come di consueto.</translation>
 <translation id="4960597185231686653">Un flag booleano che indica se la tastiera sullo schermo può offrire la funzionalità di input vocale.</translation>
+<translation id="4961454048408793489">Consenti l'uso di agenti di terze parti</translation>
 <translation id="49677896192199414">Attiva la funzionalità Sottotitoli in tempo reale.
 
 Se questa policy viene attivata, Sottotitoli in tempo reale sarà sempre attivata.
@@ -7153,6 +7141,7 @@ Nota: questa policy non viene applicata agli upgrade a HSTS.</translation>
 <translation id="5316856058059940708">Disabilita cursore grande</translation>
 <translation id="5318185076587284965">Attiva l'utilizzo dei server relay per l'host di accesso remoto</translation>
 <translation id="5319829127867277548">Usa la barra del titolo e i bordi di sistema</translation>
+<translation id="5320882370397556817">Attiva agenti di terze parti</translation>
 <translation id="5321624917465764266">Se la policy viene impostata su Attivata o se non viene configurata, la cronologia di navigazione e quella dei download possono essere eliminate in Chrome e gli utenti non possono modificare questa impostazione.
 
 Se la policy viene impostata su Disattivata, la cronologia di navigazione e quella dei download non possono essere eliminate. Non è garantita la memorizzazione della cronologia di navigazione e di quella dei download, anche se questa policy viene disattivata. Gli utenti potrebbero essere in grado di modificare o eliminare direttamente i file dei database delle cronologie e il browser stesso potrebbe far scadere o archiviare una o tutte le voci delle cronologie in qualsiasi momento.</translation>
@@ -8409,6 +8398,11 @@ Se questa policy non viene configurata o se l'elenco non contiene riferimenti a 
 <translation id="6135398260575578389">Navigazione sicura è attiva in modalità potenziata. Questa modalità fornisce maggior sicurezza, ma non richiede la condivisione di ulteriori dati di navigazione con Google.</translation>
 <translation id="6135552820180449830">Crosh (supporto dalla versione 99)</translation>
 <translation id="6138636318340561140">Controlla lo stato degli URL in tempo reale con Navigazione sicura</translation>
+<translation id="6140952678529160825">Consente di stabilire se le estensioni degli agenti di terze parti possono essere eseguite in <ph name="PRODUCT_NAME" />.
+
+Se questa policy viene impostata su Attivata o non viene configurata, l'uso di agenti di terze parti è consentito, nel rispetto di altre policy applicabili come <ph name="THIRD_PARTY_AGENT_SETTINGS_POLICY_NAME" />.
+
+Se questa policy viene impostata su Disattivata, tutti gli agenti di terze parti verranno disattivati.</translation>
 <translation id="6141402445226505817">Utilizza sempre il rilevamento approssimativo del fuso orario</translation>
 <translation id="6141944295566709543">Consenti agli utenti di riprodurre contenuti multimediali quando il dispositivo è bloccato</translation>
 <translation id="6142501278956229253">DPI stampa PDF con rasterizzazione</translation>

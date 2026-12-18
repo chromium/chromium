@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">폴더 선택</translation>
 <translation id="454217142158335225">최근 탭 또는 탭 그룹 섹션에서 닫힌 항목을 다시 열 수 있습니다. 탭 고정은 닫히지 않습니다.</translation>
 <translation id="4552042254369397518">복사 중…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">패스키 더보기</translation>
 <translation id="4564893319561643483">"<ph name="TITLE" />" 숨기기</translation>
 <translation id="456502772933839252"><ph name="PAGE_TITLE" /> 공유 중</translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">저장…</translation>
 <translation id="4840495572919996524">북마크, 방문 기록, 비밀번호 등이 더 이상 Google 계정과 동기화되지 않습니다.</translation>
 <translation id="484280513275854557">로그아웃되고 인터넷 사용 기록이 삭제되었습니다</translation>
-<translation id="484462545196658690">자동</translation>
 <translation id="4850669014075537160">스크롤</translation>
 <translation id="4850886885716139402">보기</translation>
 <translation id="4854068532375923088">'Gemini'가 카메라를 사용하도록 허용</translation>
@@ -1935,7 +1933,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="693761253105515415">비밀번호 설정</translation>
 <translation id="6938212956536472404">이 탭은 공유할 수 없습니다.</translation>
 <translation id="6945221475159498467">선택</translation>
-<translation id="6946722113367118030">생각 중</translation>
 <translation id="6950522403736391608">숨김</translation>
 <translation id="6957084631403333422">집중 모드 새 탭 페이지를 사용해 보세요</translation>
 <translation id="695965663642079255">결제 정보를 저장하고 관리하여 더 빠르게 결제하세요.</translation>
@@ -2250,7 +2247,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">인터넷 사용 기록 삭제…</translation>
 <translation id="7941578031639087549">{count,plural, =1{페이지가 계정({email})의 읽기 목록에 추가됨}other{페이지 {count}장이 계정({email})의 읽기 목록에 추가됨}}</translation>
-<translation id="7948579849190819732">현재 탭</translation>
 <translation id="7952353944614086413">열려 있는 탭 및 그룹</translation>
 <translation id="7952670906562503188">패스키 {passkey_count}개와 로그인을 저장하지 않도록 선택한 사이트 및 앱 목록을 삭제하려고 합니다. 사이트 및 앱용으로 만든 계정은 삭제되지 않습니다.</translation>
 <translation id="7958575506592576831">페이지 보안 정보</translation>

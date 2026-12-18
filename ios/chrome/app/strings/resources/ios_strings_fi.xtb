@@ -1131,7 +1131,6 @@
 <translation id="4532845899244822526">Valitse kansio</translation>
 <translation id="454217142158335225">Voit avata suljetut kohteet uudelleen Viimeaikaiset välilehdet- tai Välilehtiryhmät-osioista. Kiinnitettyjä välilehtiä ei suljeta.</translation>
 <translation id="4552042254369397518">Kopioidaan…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Lisää avainkoodeja</translation>
 <translation id="4564893319561643483">Piilota "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">Jaetaan <ph name="PAGE_TITLE" /></translation>
@@ -1231,7 +1230,6 @@
 <translation id="483689884442613745">Tallenna…</translation>
 <translation id="4840495572919996524">Kirjanmerkkejä, historiaa, salasanoja tai muita tietojasi ei enää synkronoida Google-tilille.</translation>
 <translation id="484280513275854557">Sinut kirjattiin ulos ja selausdata poistettiin</translation>
-<translation id="484462545196658690">Automaattinen</translation>
 <translation id="4850669014075537160">Vieritys</translation>
 <translation id="4850886885716139402">Näytä</translation>
 <translation id="4854068532375923088">Salli "Geminin" käyttää kameraa</translation>
@@ -1938,7 +1936,6 @@ Jos haluat jatkaa tietokoneella, vaihda tiliksi <ph name="OTHER_EMAIL" />. Saat 
 <translation id="693761253105515415">Aseta tunnuskoodi</translation>
 <translation id="6938212956536472404">Tätä välilehteä ei voi jakaa</translation>
 <translation id="6945221475159498467">Valitse</translation>
-<translation id="6946722113367118030">Ajattelu</translation>
 <translation id="6950522403736391608">Piilotettu</translation>
 <translation id="6957084631403333422">Kokeile kohdistettua Uusi välilehti ‑sivua</translation>
 <translation id="695965663642079255">Tallenna ja muuta maksutietoja, niin voit maksaa nopeammin</translation>
@@ -2253,7 +2250,6 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Poista selausdata…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Sivu lisätty lukulistalle tililläsi: {email}}other{{count} sivua lisätty lukulistalle tililläsi: {email}}}</translation>
-<translation id="7948579849190819732">Nykyinen välilehti</translation>
 <translation id="7952353944614086413">Avoimet välilehdet ja ryhmät</translation>
 <translation id="7952670906562503188">Olet poistamassa {passkey_count} avainkoodia ja listan sivustoista ja sovelluksista, joiden sisäänkirjautumistietoja et halua tallentaa. Sivustoille ja sovelluksille luomiasi tilejä ei poisteta.</translation>
 <translation id="7958575506592576831">Sivun suojaustiedot</translation>

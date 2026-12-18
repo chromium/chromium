@@ -494,6 +494,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1524903662136734524">Ajouter depuis Drive</translation>
 <translation id="1526274304859009691">Connectez-vous pour accéder à vos extensions et à d'autres données de <ph name="DEVICE" /></translation>
 <translation id="1526560967942511387">Document sans titre</translation>
+<translation id="1526836247730291539">Widget redimensionné au format <ph name="COLUMNS" /> par <ph name="ROWS" /></translation>
 <translation id="1529769834253316556">Interligne</translation>
 <translation id="1530376661400379364">Chrome a réinitialisé ces paramètres</translation>
 <translation id="1530466164747090379"><ph name="FILE_NAME" /> contient des données sensibles ou dangereuses</translation>
@@ -735,6 +736,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1796460466266263589">Pour continuer à utiliser Gemini, confirmez votre identité</translation>
 <translation id="1796588414813960292">Les fonctionnalités qui utilisent des sons ne seront pas disponibles</translation>
 <translation id="1798726622311813209">Cartes de crédit ou de débit</translation>
+<translation id="1799030480311994998">Fonctionnalités</translation>
 <translation id="1802687198411089702">La page ne répond plus. Vous pouvez attendre qu'elle soit de nouveau accessible ou la fermer.</translation>
 <translation id="1803287124763873748">Se connecter sur le téléphone ?</translation>
 <translation id="1803357771926359311">L'historique de vos discussions ou vos paramètres peuvent être affectés.</translation>
@@ -1292,6 +1294,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="2413009156320833859">Personnalisez davantage votre navigateur avec des extensions du <ph name="BEGIN_LINK1" />Chrome Web Store<ph name="END_LINK1" /></translation>
 <translation id="2414159296888870200"><ph name="MODULE_TITLE" /> : reprendre la navigation</translation>
 <translation id="2414886740292270097">Sombre</translation>
+<translation id="2419717966364610028">Taille de la carte</translation>
 <translation id="2423226060967554289">Afficher la barre de favoris</translation>
 <translation id="2423506062824112361">Échec du téléchargement du contenu pour une raison inconnue.</translation>
 <translation id="2423578206845792524">En&amp;registrer l'image sous...</translation>
@@ -1543,6 +1546,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="2675160405921703214">Découvrez Gemini dans Chrome</translation>
 <translation id="2676084251379299915">Cette extension a été désactivée par une règle d'entreprise, car elle n'est plus disponible sur le Chrome Web Store.</translation>
 <translation id="2676780859508944670">Traitement en cours…</translation>
+<translation id="2677256636249554916"><ph name="PRESET_NAME" /> rétabli par défaut</translation>
 <translation id="2677748264148917807">Quitter</translation>
 <translation id="267829273183481634">{NUM_GROUPS,plural, =1{Conserver le groupe d'onglets ?}one{Conserver le groupe d'onglets ?}other{Conserver les groupes d'onglets ?}}</translation>
 <translation id="268053382412112343">&amp;Historique</translation>
@@ -1826,6 +1830,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="2993517869960930405">Infos sur l'appli</translation>
 <translation id="2994495699095559601">Pour vous fournir des réponses plus adaptées, Google utilise le contenu et l'URL des onglets partagés. L'onglet actuel est partagé dans les nouvelles discussions. Vous pouvez modifier ce paramètre à tout moment.</translation>
 <translation id="2994804273850542871">Niveau 4 : ULTRA</translation>
+<translation id="2995099996969398285">Paramètres de l'appli Gemini</translation>
 <translation id="2995472388018163047">{NUM_GROUPS,plural, =1{Conservez ce groupe pour y ajouter des onglets plus tard, ou quittez-le si vous ne souhaitez plus y avoir accès}one{Conservez ce groupe pour y ajouter des onglets plus tard, ou quittez-le si ne souhaitez plus y avoir accès}other{Conservez ces groupes pour y ajouter des onglets plus tard, ou quittez-les si vous ne souhaitez plus y avoir accès}}</translation>
 <translation id="2996071302059856125">Découvrir comment l'IA personnalise votre expérience et les commandes fournies par Chrome</translation>
 <translation id="2996722619877761919">Retourner sur les bords longs</translation>
@@ -2151,6 +2156,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3315158641124845231">Masquer <ph name="PRODUCT_NAME" /></translation>
 <translation id="3317459757438853210">Recto verso</translation>
 <translation id="3317678681329786349">Caméra et micro bloqués</translation>
+<translation id="3317724529486126480"><ph name="COLUMNS" />×<ph name="ROWS" /></translation>
 <translation id="3319863571062685443">Votre adresse est enregistrée</translation>
 <translation id="3320630259304269485">Navigation sécurisée (protection contre les sites dangereux) et autres paramètres de sécurité</translation>
 <translation id="3320957378743864387">Ne pas obtenir d'aide pour écrire</translation>
@@ -2960,6 +2966,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4167924027691268367">Plus d'actions pour le raccourci <ph name="SHORTCUT_TITLE" /></translation>
 <translation id="4168651806173792090"><ph name="NETWORK_NAME" /> se terminant par <ph name="LAST_FOUR_DIGITS" /></translation>
 <translation id="4169275505426201952">Évaluer…</translation>
+<translation id="4170035554999067699">Rouvert</translation>
 <translation id="4170685671197375581">Activer le raccourci</translation>
 <translation id="417112242673828206">{NUM_TABS,plural, =1{Partager l'onglet avec Gemini}one{Partager # onglet avec Gemini}other{Partager # onglets avec Gemini}}</translation>
 <translation id="4172051516777682613">Toujours afficher</translation>
@@ -3028,6 +3035,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4242825475818569385"><ph name="BEGIN_LINK" />Votre navigateur et votre profil sont gérés<ph name="END_LINK" /> par <ph name="DOMAIN" /></translation>
 <translation id="424315890655130736">Saisir la phrase secrète</translation>
 <translation id="4243504193894350135">Imprimante en veille</translation>
+<translation id="4244104773575148749">Tri par ordre croissant</translation>
 <translation id="4246980464509998944">Autres commentaires :</translation>
 <translation id="4248996886292862765">Couper le son du site de gauche</translation>
 <translation id="4249373718504745892">L'accès à votre caméra et à votre micro est bloqué pour cette page</translation>
@@ -3608,6 +3616,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4857304314344645169">Affichez une explication détaillée de n'importe quel problème</translation>
 <translation id="4858913220355269194">Foot</translation>
 <translation id="4864334716800138793">La configuration d'un profil professionnel est désactivée par votre organisation</translation>
+<translation id="4865064331698921918">Une application externe souhaite contrôler entièrement cette session Chrome pour la déboguer. Ce contrôle inclut l'accès à vos données enregistrées, aux cookies et aux données des sites, ainsi que la possibilité d'accéder à n'importe quelle URL. Si vous acceptez, l'application pourra se reconnecter sans vous demander à nouveau votre accord pendant cette session de débogage. Cette autorisation expire au bout de 30 minutes d'inactivité ou au redémarrage de Chrome.</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" /> : traitement de votre tâche de l'appli Gemini dans Chrome… Ouvrez Chrome pour en savoir plus.</translation>
 <translation id="486635084936119914">Ouvrir automatiquement certains types de fichiers après leur téléchargement</translation>
 <translation id="4867297348137739678">La dernière semaine</translation>
@@ -3671,6 +3680,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4918844574251943176">Image copiée</translation>
 <translation id="4922104989726031751">Pour utiliser le Gestionnaire de mots de passe avec votre système d'exploitation, relancez Chromium et autorisez l'accès au gestionnaire de mots de passe de votre ordinateur. Vos onglets s'ouvriront alors de nouveau.</translation>
 <translation id="4923561999941435531">{0,plural, =1{Enregistrer 1 élément dans le compte}one{Enregistrer # élément dans le compte}other{Enregistrer # éléments dans le compte}}</translation>
+<translation id="49237439808141617">Commandes IA</translation>
 <translation id="4923977675318667854">Afficher les groupes d'onglets</translation>
 <translation id="4924283156756356309">Sur votre appareil</translation>
 <translation id="49265687513387605">Impossible de caster l'écran. Vérifiez que vous avez répondu au message vous invitant à partager votre écran.</translation>
@@ -3959,6 +3969,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="5240247138804326767">Organiser la vue fractionnée</translation>
 <translation id="5241361816687301119">Ouvrir dans une &amp;fenêtre isolée</translation>
 <translation id="5244474230056479698">Synchronisation avec <ph name="EMAIL" />…</translation>
+<translation id="5244640756118398205">La synchronisation de l'historique est désactivée sur <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> a planté. Cliquez sur cette info-bulle pour redémarrer l'application.</translation>
 <translation id="5247243947166567755">Sélectionner <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Posez vos questions à Gemini dans Chrome sans changer de page</translation>
@@ -4157,6 +4168,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="5470741195701938302">Chiffres</translation>
 <translation id="5472627187093107397">Enregistrer les mots de passe pour ce site</translation>
 <translation id="5473156705047072749">{NUM_CHARACTERS,plural, =1{Ce code doit comporter au moins 1 caractère}one{Ce code doit comporter au moins # caractère}other{Ce code doit comporter au moins # caractères}}</translation>
+<translation id="5473949546099936452">Applis connectées</translation>
 <translation id="5475490160544819366">mise en page, barre latérale, vertical, côté, visible, écran, espace, large, moniteurs, organisation</translation>
 <translation id="547615291475756075">&amp;Agrandir</translation>
 <translation id="5481273127572794904">Non autorisé à télécharger automatiquement plusieurs fichiers</translation>
@@ -5289,6 +5301,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="6738180164164974883">Autoriser à placer des cookies tiers</translation>
 <translation id="6739153164244375709">Moteur de rendu de l'hôte Gemini</translation>
 <translation id="6739923123728562974">Afficher le raccourci sur le Bureau</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}one{# min}other{# min}}</translation>
 <translation id="6744397361782514824">Remplacer par la vue de gauche</translation>
 <translation id="6745569635660688171">Capture d'écran de la zone sélectionnée</translation>
 <translation id="6746124502594467657">Descendre</translation>
@@ -5666,6 +5679,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7130680050151101667">Ne pas afficher cette carte</translation>
 <translation id="7131040479572660648">Lire vos données sur <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> et <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Ajouter une pa&amp;ge...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Fenêtre · 1 onglet}one{Fenêtre · # onglet}other{Fenêtre · # onglets}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise peut vous aider à naviguer sur des sites, à remplir des formulaires ou à effectuer d'autres tâches que vous lui confiez.</translation>
 <translation id="7134227297966612037">Poser une question sur cette page</translation>
 <translation id="7134951043985383439">Fichier dangereux téléchargé</translation>
@@ -6021,6 +6035,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7493355200491857618">Identifiants de contenu protégé refusés</translation>
 <translation id="7496914811650928195">Recherche et raccourcis</translation>
 <translation id="7497981768003291373">Aucun journal texte WebRTC n'a été créé récemment.</translation>
+<translation id="7498008562185496986"><ph name="COLUMNS" /> par <ph name="ROWS" /></translation>
 <translation id="7502220299952823578">Ajouter à la liste "Toujours laisser ces sites actifs"</translation>
 <translation id="7502528909759062987">Suspendre la diffusion de l'onglet sur <ph name="DEVICE_NAME" /></translation>
 <translation id="750275011730776314">Revenir à Gemini</translation>
@@ -6345,6 +6360,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7877451762676714207">Erreur serveur inconnue. Veuillez réessayer ou contacter l'administrateur du serveur.</translation>
 <translation id="7879631849810108578">Raccourci défini : <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Chargement des informations de compte…</translation>
+<translation id="7886005641021771511">Tri par ordre décroissant</translation>
 <translation id="7887174313503389866">Visite guidée des paramètres clés de confidentialité et de sécurité. Accédez à chaque paramètre pour obtenir plus d'options.</translation>
 <translation id="7887286029584695415">Autoriser ce site à consulter et copier les fichiers ?</translation>
 <translation id="7887334752153342268">Dupliquer</translation>
@@ -6553,6 +6569,7 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8086121155774250556">Cet onglet partage votre écran</translation>
 <translation id="80866457114322936">{NUM_FILES,plural, =1{Ce fichier étant chiffré, demandez à son propriétaire de le déchiffrer.}one{Ce fichier étant chiffré, demandez à son propriétaire de le déchiffrer.}other{Certains de ces fichiers étant chiffrés, demandez à leur propriétaire de les déchiffrer.}}</translation>
 <translation id="8087718206634224407">Posez des questions pendant que vous naviguez et obtenez des réponses basées sur les informations dont vous avez besoin pour votre travail</translation>
+<translation id="8088429680884215592">Modèles sur l'appareil</translation>
 <translation id="808894953321890993">Modifier le mot de passe</translation>
 <translation id="8089782219932231262">{BOOKMARK_COUNT,plural, =1{1 favori n'est enregistré que sur cet appareil. Pour l'utiliser sur vos autres appareils, enregistrez-le dans votre compte Google. Cela supprimera aussi les doublons.}one{{BOOKMARK_COUNT} favori n'est enregistré que sur cet appareil. Pour l'utiliser sur vos autres appareils, enregistrez-le dans votre compte Google. Cela supprimera aussi les doublons.}other{{BOOKMARK_COUNT} favoris ne sont enregistrés que sur cet appareil. Pour les utiliser sur vos autres appareils, enregistrez-les dans votre compte Google. Cela supprimera aussi les doublons.}}</translation>
 <translation id="8090234456044969073">Lire une liste des sites Web que vous consultez le plus souvent</translation>
@@ -6965,6 +6982,7 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8540136935098276800">Saisissez une URL dont le format est correct</translation>
 <translation id="854071720451629801">Marquer comme lu</translation>
 <translation id="8541158209346794904">Appareil Bluetooth</translation>
+<translation id="854116719407178609">Obtenez de l'aide pour vos tâches quotidiennes et des réponses à vos questions les plus complexes là où vous en avez besoin, et profitez d'une protection renforcée lorsque vous naviguez. Lorsque vous utilisez ces fonctionnalités, des données pertinentes sont envoyées à Google. Ces fonctionnalités sont optimisées par l'IA et peuvent faire des erreurs.</translation>
 <translation id="8546306075665861288">Cache des images</translation>
 <translation id="8546817377311213339">Ne pas afficher les images</translation>
 <translation id="8546930481464505581">Personnaliser la Touch Bar</translation>
@@ -7195,6 +7213,7 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8774934320277480003">Marge supérieure</translation>
 <translation id="8775144690796719618">URL non valide.</translation>
 <translation id="8776294611668764629">Votre organisation a bloqué ce fichier, car il est trop volumineux pour un contrôle de sécurité. Vous ne pouvez pas ouvrir de fichiers de plus de 50 Mo.</translation>
+<translation id="8779328296433045686">Autres options pour <ph name="PRESET_NAME" /></translation>
 <translation id="8779720597365936419">Oui, conserver mes données séparément du profil professionnel (recommandé)</translation>
 <translation id="8780123805589053431">Obtenir des descriptions d'images de Google</translation>
 <translation id="8780443667474968681">La recherche vocale a été désactivée.</translation>

@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">কাগজৰ প্ৰকাৰ</translation>
 <translation id="1142965388643537393">ভ্ৰমণৰ তথ্য</translation>
 <translation id="1143142264369994168">প্ৰমাণপত্ৰ স্বাক্ষৰ কৰোঁতা</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> পূৰ্ণ স্ক্ৰীনত আছে – বাহিৰ হ’বলৈ আৰু ডাউনল’ড চাবলৈ, |<ph name="ACCELERATOR" />| টিপি হেঁচি ৰাখক</translation>
 <translation id="1149617035358809955">এইগৰাকী আপুনিয়েই বুলি সত্যাপন কৰক যাতে এইটোৱে আপোনাৰ পৰিশোধৰ তথ্য পূৰ কৰিব পাৰে</translation>
 <translation id="1150979032973867961">এই ছার্ভাৰে নিজকে <ph name="DOMAIN" /> বুলি প্ৰমাণ কৰিব নোৱাৰিলে আৰু আপোনাৰ কম্পিউটাৰৰ অপাৰেটিং ছিষ্টেমে ইয়াৰ সুৰক্ষাৰ প্ৰমাণপত্ৰ বিশ্বাস নকৰে। এয়া কোনো ভুল কনফিগাৰেশ্বনৰ বাবে বা কোনো আক্ৰমণকাৰীয়ে আপোনাৰ সংযোগ অৱৰোধ কৰাৰ বাবে হ'ব পাৰে।</translation>
 <translation id="1151858212483238980">আপুনি Google Walletত ছেভ হৈ থকা কাৰ্ডসমূহ স্বয়ংক্ৰিয়ভাৱে পূৰ কৰিব পাৰে</translation>
@@ -2156,6 +2157,7 @@
 <translation id="459089498662672729">প্ৰশাসকৰ নীতিয়ে <ph name="ORIGIN_NAME" />ৰ পৰা এই অৱস্থানটোত পে’ষ্ট কৰাটো চুপাৰিছ নকৰে</translation>
 <translation id="4592951414987517459"><ph name="DOMAIN" />লৈ আপোনাৰ সংযোগ কোনো আধুনিক চাইফাৰ ছুট ব্যৱহাৰ কৰি এনক্ৰিপ্ট কৰা হৈছে।</translation>
 <translation id="4594403342090139922">মচা কার্যটো &amp;আনডু কৰক</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> পূৰ্ণ স্ক্ৰীনত আছে – বাহিৰ হ’বলৈ আৰু ডাউনল’ড চাবলৈ, |<ph name="ACCELERATOR" />| টিপক</translation>
 <translation id="4598556348158889687">ষ্ট’ৰেজ মেনেজমেণ্ট</translation>
 <translation id="4599572944836204718">আপোনাৰ কাৰ্ডখন ছেভ হৈ থকাৰ সময়ত Google Payৰ জৰিয়তে দ্ৰুততাৰে পৰিশোধ কৰক। কাৰ্ডৰ সবিশেষ Google Walletত এনক্ৰিপ্ট কৰা হয়।</translation>
 <translation id="4603727370377253901">বিমানৰ আৰক্ষণ</translation>
@@ -2591,6 +2593,7 @@
 <translation id="5286195392366054103">এই নীতিটোত <ph name="MAX_URL_PATTERNS_LIMIT" /> টাতকৈ অধিক URLৰ আৰ্হি আছে। কেৱল প্ৰথম <ph name="MAX_URL_PATTERNS_LIMIT" /> টা URLৰ আৰ্হিহে ব্যৱহাৰ কৰা হ’ব।</translation>
 <translation id="5288108484102287882">নীতিৰ মানৰ মান্যতা পৰীক্ষা কৰাটোৱে সতৰ্কবাণী দিছে</translation>
 <translation id="5289384342738547352">একাধিক নথিৰ পৰিচালনা</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> পূৰ্ণ স্ক্ৰীনত আছে – ডাউনল’ড আৰম্ভ হৈছে। এইটো চাবলৈ, |<ph name="ACCELERATOR" />| টিপক।</translation>
 <translation id="5293160437421672778">আৰক্ষণ গ্ৰহণ কৰা পৰিয়ালৰ বাবে উপযোগী ৰেষ্টুৰেণ্ট বিচাৰি উলিয়াওক। শিশুৰ মেনু আৰু এক নৈমিত্তিক পৰিৱেশ থাকিবই লাগিব</translation>
 <translation id="5298618990685278995">এটা প্ৰথম খচৰা</translation>
 <translation id="5299298092464848405">নীতি পাৰ্ছ কৰোঁতে আসোঁৱাহ হৈছে</translation>
@@ -3010,6 +3013,7 @@
 <translation id="6008122969617370890">বহুতোৰ পৰা এটা ক্ৰম</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Googleৰ এনক্ৰিপশ্বনে আপোনাৰ তথ্য সুৰক্ষিত কৰে</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> পূৰ্ণ স্ক্ৰীনত আছে – ডাউনল’ড আৰম্ভ হৈছে। এইটো চাবলৈ, একেবাৰে ওপৰৰ পৰা টানি আনক আৰু উভতি যোৱাৰ বুটামটো স্পৰ্শ কৰক</translation>
 <translation id="6014801569448771146">আপোনাৰ পাছৱর্ডবোৰ পৰীক্ষা কৰক</translation>
 <translation id="6014851866995737824">"সক্ষম" অথবা "অক্ষম" সূচীখন নথকাৰ বাবে উপেক্ষা কৰা হৈছে।</translation>
 <translation id="6015796118275082299">বছৰ</translation>
@@ -3181,6 +3185,7 @@
 <translation id="6287497864845330943">ৱিণ্ড’ <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> টা টেব</translation>
 <translation id="628877850550444614">ডিছকাউণ্ট বিচাৰি পোৱা গৈছে</translation>
 <translation id="6289939620939689042">পৃষ্ঠাৰ ৰং</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> পূৰ্ণ স্ক্ৰীনত আছে – ডাউনল’ড আৰম্ভ হৈছে। এইটো চাবলৈ |<ph name="ACCELERATOR" />| টিপি হেঁচি ৰাখক।</translation>
 <translation id="6292819926564202163">Chromeত আপোনাৰ সন্ধানৰ ইঞ্জিন</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">চিভিচি:</translation>
@@ -4244,6 +4249,7 @@
 <translation id="8075588646978457437">ছেল্ফ-এডহেছিভ কাগজ</translation>
 <translation id="8075736640322370409">ক্ষিপ্ৰতাৰে এখন নতুন Google Sheet সৃষ্টি কৰক</translation>
 <translation id="8075898834294118863">ছাইটৰ ছেটিং পৰিচালনা কৰক</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> পূৰ্ণ স্ক্ৰীনত আছে – বাহিৰ হ’বলৈ আৰু ডাউনল’ড চাবলৈ, একেবাৰে ওপৰৰ পৰা টানি আনক আৰু উভতি যোৱাৰ বুটামটো স্পৰ্শ কৰক</translation>
 <translation id="8076492880354921740">টেব</translation>
 <translation id="8077465698530018904">বাছনি কৰা এলেকা আঁতৰাওক</translation>
 <translation id="8077669823243888800">এনভেল’প চীনা #৮</translation>
@@ -4533,6 +4539,7 @@
 <translation id="854892890027593466">এনভেল’প C6/C5</translation>
 <translation id="8554010658308662631">অধিক ল’ড কৰক</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{অনুমতি ৰিছেট কৰক}one{অনুমতি ৰিছেট কৰক}other{অনুমতি ৰিছেট কৰক}}</translation>
+<translation id="8556453936280060080">আপুনি এই মুহূৰ্তত <ph name="SITE" />লৈ যাব নোৱাৰে কাৰণ ইয়াৰ প্ৰমাণপত্ৰই এটা দুৰ্বল কী ব্যৱহাৰ কৰে। নেটৱর্কৰ আসোঁৱাহ আৰু আক্ৰমণবোৰ সাধাৰণতে অস্থায়ী হয় গতিকে এই পৃষ্ঠাটোৱে পাছত কাম কৰিব পাৰে।</translation>
 <translation id="8557066899867184262">CVCটো আপোনাৰ কাৰ্ডৰ পিছফালে আছে।</translation>
 <translation id="8558347880669160417">এইবাৰ কেমেৰা আৰু মাইক্ৰ’ফ’ন ব্যৱহাৰৰ অনুমতি দিয়া হৈছে</translation>
 <translation id="8559762987265718583">আপোনাৰ ডিভাইচৰ তাৰিখ আৰু সময় (<ph name="DATE_AND_TIME" />) অশুদ্ধ হোৱাৰ বাবে <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" />লৈ কোনো ব্যক্তিগত সংযোগ স্থাপন কৰিব নোৱাৰি।</translation>

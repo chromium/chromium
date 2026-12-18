@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Papirtype</translation>
 <translation id="1142965388643537393">Rejseoplysninger</translation>
 <translation id="1143142264369994168">Certifikatunderskriver</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> er i fuld skærm – Hold fingeren på |<ph name="ACCELERATOR" />| for at afslutte og se downloaden</translation>
 <translation id="1149617035358809955">verificer din identitet, så dine betalingsoplysninger kan udfyldes</translation>
 <translation id="1150979032973867961">Denne server kunne ikke bevise, at den er <ph name="DOMAIN" />, da operativsystemet på din computer ikke har tillid til sikkerhedscertifikatet. Dette kan skyldes en fejlkonfiguration, eller at en hacker har opfanget din forbindelse.</translation>
 <translation id="1151858212483238980">Du kan bruge kort, der er gemt i Wallet, til automatisk udfyldning.</translation>
@@ -2160,6 +2161,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="459089498662672729">Administratorpolitikken tillader ikke, at du indsætter indhold fra <ph name="ORIGIN_NAME" /> på denne placering</translation>
 <translation id="4592951414987517459">Din forbindelse til <ph name="DOMAIN" /> er krypteret ved hjælp af en moderne krypteringspakke.</translation>
 <translation id="4594403342090139922">&amp;Fortryd sletning</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> er i fuld skærm – Tryk på |<ph name="ACCELERATOR" />| for at afslutte og se downloaden</translation>
 <translation id="4598556348158889687">Administration af lagerplads</translation>
 <translation id="4599572944836204718">Betal hurtigere med Google Pay, når dit kort er gemt. Kortoplysningerne krypteres i Google Wallet.</translation>
 <translation id="4603727370377253901">Flyreservationer</translation>
@@ -2595,6 +2597,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="5286195392366054103">Denne politik har mere end <ph name="MAX_URL_PATTERNS_LIMIT" /> webadressemønstre. Det er kun de første <ph name="MAX_URL_PATTERNS_LIMIT" /> webadressemønstre, der anvendes.</translation>
 <translation id="5288108484102287882">Validering af politikværdier har genereret advarsler</translation>
 <translation id="5289384342738547352">Håndtering af flere dokumenter</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> er i fuld skærm – downloaden er startet. Tryk på |<ph name="ACCELERATOR" />| for at se den.</translation>
 <translation id="5293160437421672778">Find familievenlige restauranter, der tager imod reservationer. Skal have en børnemenu og en afslappet stemning</translation>
 <translation id="5298618990685278995">et første udkast</translation>
 <translation id="5299298092464848405">Der opstod en fejl ved parsing af politik</translation>
@@ -3014,6 +3017,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="6008122969617370890">N-til-1-rækkefølge</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Googles kryptering beskytter dine oplysninger</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> er i fuld skærm – Downloaden er startet. Du kan se den ved at trække fra toppen og trykke på knappen Tilbage</translation>
 <translation id="6014801569448771146">Tjek dine adgangskoder</translation>
 <translation id="6014851866995737824">Ignoreret, fordi enten listen for aktivering eller deaktivering mangler.</translation>
 <translation id="6015796118275082299">År</translation>
@@ -3186,6 +3190,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="6287497864845330943">Vindue <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> faner</translation>
 <translation id="628877850550444614">Der blev fundet en rabat</translation>
 <translation id="6289939620939689042">Farve på side</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> er i fuld skærm – downloaden er startet. Hold fingeren på |<ph name="ACCELERATOR" />| for at se den.</translation>
 <translation id="6292819926564202163">Din søgemaskine i Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@ Yderligere oplysninger:
 <translation id="8075588646978457437">Selvklæbende papir</translation>
 <translation id="8075736640322370409">Opret hurtigt et nyt Google-regneark</translation>
 <translation id="8075898834294118863">Administrer indstillinger for websites</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> er i fuld skærm – Du kan afslutte og se downloaden ved at trække fra toppen og trykke på knappen Tilbage</translation>
 <translation id="8076492880354921740">Faner</translation>
 <translation id="8077465698530018904">Fjern den valgte region</translation>
 <translation id="8077669823243888800">Konvolut Kinesisk nr. 8</translation>
@@ -4539,6 +4545,7 @@ Yderligere oplysninger:
 <translation id="854892890027593466">Konvolut C6/C5</translation>
 <translation id="8554010658308662631">Indlæs flere</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Nulstil tilladelse}one{Nulstil tilladelse}other{Nulstil tilladelser}}</translation>
+<translation id="8556453936280060080">Du kan ikke besøge <ph name="SITE" /> lige nu, fordi websitets certifikat bruger en svag nøgle. Netværksfejl og -angreb er normalt midlertidige, så denne side vil sandsynligvis fungere senere.</translation>
 <translation id="8557066899867184262">Din CVC findes på bagsiden af kortet.</translation>
 <translation id="8558347880669160417">Der er givet adgang til mikrofonen og kameraet denne gang</translation>
 <translation id="8559762987265718583">Der kan ikke oprettes en privat forbindelse til <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" />, da tid og dato (<ph name="DATE_AND_TIME" />) på din enhed er forkerte.</translation>

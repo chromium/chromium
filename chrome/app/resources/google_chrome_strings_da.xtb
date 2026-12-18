@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Genstart ChromeOS</translation>
 <translation id="2147218225094845757">Skjul sidepanel</translation>
 <translation id="2151406531797534936">Genstart Chrome nu</translation>
+<translation id="2156074900444679177">Søg med Chrome (Canary)</translation>
 <translation id="2163089732491971196">Angiv din adgangssætning for at bruge og gemme Chrome-data på din Google-konto</translation>
 <translation id="2170098639895543546">Markér hvad som helst på siden</translation>
 <translation id="2174917724755363426">Installationen er ikke fuldført. Er du sikker på, at du vil annullere?</translation>
@@ -660,6 +661,7 @@ Hvis denne side ikke fungerer som forventet, kan du prøve at tillade optimering
 <translation id="7419819959108735624">Vælg det, du vil søge efter med Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{En eller flere Chrome-udvidelser havde adgang til 1 USB-enhed}=1{En eller flere Chrome-udvidelser har adgang til 1 USB-enhed}one{En eller flere Chrome-udvidelser har adgang til # USB-enhed}other{En eller flere Chrome-udvidelser har adgang til # USB-enheder}}</translation>
 <translation id="7426611252293106642">Google Chrome fungerer muligvis ikke korrekt, da det ikke længere understøttes af denne Linux-distribution</translation>
+<translation id="7428739545490884944">Søg med Chrome (Beta)</translation>
 <translation id="7437998757836447326">Log ud af Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Din organisation lukker automatisk Chrome, når den ikke bruges i 1 minut.}one{Din organisation lukker automatisk Chrome, når den ikke bruges i # minut.}other{Din organisation lukker automatisk Chrome, når den ikke bruges i # minutter.}}</translation>
 <translation id="7450541714075000668">Teksten blev kopieret</translation>
@@ -786,6 +788,7 @@ Nye bogmærker kan ikke gemmes på din konto, før du sletter nogle. Hvis du log
 <translation id="8496177819998570653">Google Adgangs­kode­admin­istrator</translation>
 <translation id="8498858610309223613">En særlig sikkerhedsopdatering til Google Chrome blev netop anvendt. Genstart nu, hvorefter vi gendanner dine faner.</translation>
 <translation id="8502181052659370">Søg på denne fane med Google Lens</translation>
+<translation id="8510716236965023037">Søg med Chrome (Dev)</translation>
 <translation id="8520489851087523435">Genåbn Google Søgning-sidepanelet</translation>
 <translation id="8521348052903287641">Indgående regel for udviklerversionen af Chrome om at tillade mDNS-trafik.</translation>
 <translation id="852529348814672339">Vis Chrome på dette sprog</translation>

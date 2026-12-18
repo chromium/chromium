@@ -1131,7 +1131,6 @@
 <translation id="4532845899244822526">Pilih folder</translation>
 <translation id="454217142158335225">Anda boleh membuka semula item yang ditutup daripada bahagian tab terbaharu atau kumpulan tab. Tab anda yang disematkan tidak akan ditutup.</translation>
 <translation id="4552042254369397518">Menyalin…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Lagi kunci laluan</translation>
 <translation id="4564893319561643483">Sembunyikan "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">Berkongsi <ph name="PAGE_TITLE" /></translation>
@@ -1231,7 +1230,6 @@
 <translation id="483689884442613745">Simpan…</translation>
 <translation id="4840495572919996524">Penanda halaman, sejarah, kata laluan dan pelbagai lagi tidak akan disegerakkan ke Google Account anda.</translation>
 <translation id="484280513275854557">Anda telah dilog keluar; data semakan imbas telah dipadamkan</translation>
-<translation id="484462545196658690">Auto</translation>
 <translation id="4850669014075537160">Menatal</translation>
 <translation id="4850886885716139402">Lihat</translation>
 <translation id="4854068532375923088">Benarkan “Gemini” menggunakan kamera anda</translation>
@@ -1938,7 +1936,6 @@ Untuk meneruskan proses daripada komputer anda, beralih kepada <ph name="OTHER_E
 <translation id="693761253105515415">Tetapkan kod laluan</translation>
 <translation id="6938212956536472404">Tab ini tidak boleh dikongsi</translation>
 <translation id="6945221475159498467">Pilih</translation>
-<translation id="6946722113367118030">Memikirkan</translation>
 <translation id="6950522403736391608">Disembunyikan</translation>
 <translation id="6957084631403333422">Cuba halaman tab baharu yang difokuskan</translation>
 <translation id="695965663642079255">Simpan dan urus maklumat pembayaran untuk semak keluar dengan lebih pantas</translation>
@@ -2253,7 +2250,6 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Padamkan Data Semakan Imbas…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Halaman ditambahkan pada senarai bacaan dalam akaun anda, {email}}other{{count} halaman ditambahkan pada senarai bacaan dalam akaun anda, {email}}}</translation>
-<translation id="7948579849190819732">Tab semasa</translation>
 <translation id="7952353944614086413">Tab dan kumpulan terbuka anda</translation>
 <translation id="7952670906562503188">Anda akan memadamkan {passkey_count} kunci laluan serta senarai laman &amp; apl yang anda pilih untuk tidak sekali-kali menyimpan log masuk. Mana-mana akaun yang anda buat untuk laman dan apl tidak akan dipadamkan.</translation>
 <translation id="7958575506592576831">Maklumat keselamatan halaman</translation>

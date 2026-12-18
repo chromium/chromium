@@ -480,6 +480,7 @@
 <translation id="2424805048070062787">Tęsti naudojant šį skirtuką</translation>
 <translation id="2426805022920575512">Pasirinkti kitą paskyrą</translation>
 <translation id="2428543302546523788">Rodyti nuorodas, kai įjungtas skaitymo režimas</translation>
+<translation id="2429624843405543691"><ph name="TAB_TITLE" />, „Gemini“ naudoja šį skirtuką</translation>
 <translation id="243275146591958220">Atšaukti atsisiuntimą</translation>
 <translation id="2434405374328098816">Jau išsaugojote <ph name="USERNAME" /> slaptažodį svetainėje <ph name="WEBSITE" /></translation>
 <translation id="2434918313224755415">Naršydami inkognito režimu galite perbraukti kairėn.</translation>
@@ -1127,7 +1128,6 @@
 <translation id="4532845899244822526">Pasirinkti aplanką</translation>
 <translation id="454217142158335225">Uždarytus elementus galite iš naujo atidaryti skiltyse „Naujausi skirtukai“ arba „Skirtukų grupės“. Prisegti skirtukai nebus uždaryti.</translation>
 <translation id="4552042254369397518">Kopijuojama…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Daugiau prieigos raktų</translation>
 <translation id="4564893319561643483">Slėpti „<ph name="TITLE" />“</translation>
 <translation id="456502772933839252">Bendrinama: <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1227,6 @@
 <translation id="483689884442613745">Išsaugoti…</translation>
 <translation id="4840495572919996524">Žymės, istorija, slaptažodžiai ir kiti duomenys nebebus sinchronizuojami su „Google“ paskyra.</translation>
 <translation id="484280513275854557">Buvote atjungti, naršymo duomenys buvo ištrinti</translation>
-<translation id="484462545196658690">Automatiškai</translation>
 <translation id="4850669014075537160">Slinkimas</translation>
 <translation id="4850886885716139402">Žiūrėti</translation>
 <translation id="4854068532375923088">Leisti „Gemini“ naudoti vaizdo kamerą</translation>
@@ -1934,7 +1933,6 @@ Jei norite tęsti kompiuteryje, perjunkite į <ph name="OTHER_EMAIL" />. Gausite
 <translation id="693761253105515415">Slaptažodžio nustatymas</translation>
 <translation id="6938212956536472404">Šio skirtuko negalima bendrinti</translation>
 <translation id="6945221475159498467">Pasirinkti</translation>
-<translation id="6946722113367118030">Susimąstęs</translation>
 <translation id="6950522403736391608">Paslėpta</translation>
 <translation id="6957084631403333422">Išbandykite dėmesį sutelkiantį naujo skirtuko puslapį</translation>
 <translation id="695965663642079255">Išsaugokite ir tvarkykite mokėjimo informaciją, kad galėtumėte atsiskaityti sparčiau</translation>
@@ -2249,7 +2247,6 @@ Galite bet kada paleisti iš naujo.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Ištrinti naršymo duomenis…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Puslapis pridėtas prie skaitymo sąrašo paskyroje ({email})}one{{count} puslapis pridėtas prie skaitymo sąrašo paskyroje ({email})}few{{count} puslapiai pridėti prie skaitymo sąrašo paskyroje ({email})}many{{count} puslapio pridėta prie skaitymo sąrašo paskyroje ({email})}other{{count} puslapių pridėta prie skaitymo sąrašo paskyroje ({email})}}</translation>
-<translation id="7948579849190819732">Dabartinis skirtukas</translation>
 <translation id="7952353944614086413">Jūsų atidaryti skirtukai ir grupės</translation>
 <translation id="7952670906562503188">Ketina ištrinti tiek prieigos raktų: {passkey_count} ir svetainių bei programų, kurių prisijungimo informacijos pasirinkote niekada nesaugoti, sąrašą. Jokia sukurta svetainių ir programų paskyra nebus ištrinta.</translation>
 <translation id="7958575506592576831">Puslapio saugos informacija</translation>

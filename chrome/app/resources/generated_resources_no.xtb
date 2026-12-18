@@ -3969,6 +3969,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5240247138804326767">Organiser delt visning</translation>
 <translation id="5241361816687301119">Åpne i &amp;isolert vindu</translation>
 <translation id="5244474230056479698">Synkroniserer til <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Loggsynkroniseringen er avslått på <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> har krasjet. Klikk på denne ballongen for å starten programmet på nytt.</translation>
 <translation id="5247243947166567755">Velg <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Spør om hva som helst, akkurat der du er, med Gemini i Chrome</translation>
@@ -5296,6 +5297,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="6738180164164974883">Tillat nettstedet å angi informasjonskapsler fra tredjeparter</translation>
 <translation id="6739153164244375709">Gemini Host-gjengiver</translation>
 <translation id="6739923123728562974">Vis skrivebordssnarvei</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Bytt med venstre visning</translation>
 <translation id="6745569635660688171">Skjermbilde av valgt område</translation>
 <translation id="6746124502594467657">Flytt ned</translation>
@@ -5673,6 +5675,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="7130680050151101667">Ikke vis dette kortet</translation>
 <translation id="7131040479572660648">Lesing av dataene dine på <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> og <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Legg til si&amp;de</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Vindu · 1 fane}other{Vindu · # faner}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise kan hjelpe deg med å navigere på nettsteder, fylle ut skjemaer eller gjøre andre oppgaver du gir den.</translation>
 <translation id="7134227297966612037">Spør om denne siden</translation>
 <translation id="7134951043985383439">Lastet ned en farlig fil</translation>

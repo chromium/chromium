@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">選擇資料夾</translation>
 <translation id="454217142158335225">你可以在「最近開啟的分頁」或「分頁群組」部分重新開啟已關閉的項目。固定分頁不會關閉。</translation>
 <translation id="4552042254369397518">正在複製…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">更多密鑰</translation>
 <translation id="4564893319561643483">隱藏「<ph name="TITLE" />」</translation>
 <translation id="456502772933839252">正在分享「<ph name="PAGE_TITLE" />」</translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">儲存…</translation>
 <translation id="4840495572919996524">您的書籤、記錄、密碼及其他設定將不會同步至您的 Google 帳戶。</translation>
 <translation id="484280513275854557">系統已將你登出並刪除瀏覽資料</translation>
-<translation id="484462545196658690">自動</translation>
 <translation id="4850669014075537160">捲動</translation>
 <translation id="4850886885716139402">檢視</translation>
 <translation id="4854068532375923088">允許「Gemini」使用相機</translation>
@@ -1933,7 +1931,6 @@
 <translation id="693761253105515415">設定密碼</translation>
 <translation id="6938212956536472404">無法分享此分頁</translation>
 <translation id="6945221475159498467">選取</translation>
-<translation id="6946722113367118030">思考</translation>
 <translation id="6950522403736391608">隱藏</translation>
 <translation id="6957084631403333422">試用專注模式新分頁</translation>
 <translation id="695965663642079255">儲存及管理付款資料，加快結帳速度</translation>
@@ -2248,7 +2245,6 @@
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">刪除瀏覽資料…</translation>
 <translation id="7941578031639087549">{count,plural, =1{已將頁面新增至帳戶 ({email}) 的閱讀清單}other{已將 {count} 個頁面新增至帳戶 ({email}) 的閱讀清單}}</translation>
-<translation id="7948579849190819732">目前分頁</translation>
 <translation id="7952353944614086413">你開啟的分頁和群組</translation>
 <translation id="7952670906562503188">你將會刪除 {passkey_count} 個密鑰，以及你選擇一律不儲存登入資料的網站和應用程式清單。系統不會刪除任何你為網站和應用程式建立的帳戶。</translation>
 <translation id="7958575506592576831">網頁安全性資料</translation>

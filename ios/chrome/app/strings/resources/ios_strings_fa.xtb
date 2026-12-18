@@ -1127,7 +1127,6 @@
 <translation id="4532845899244822526">انتخاب پوشه</translation>
 <translation id="454217142158335225">می‌توانید موارد بسته‌شده را از بخش زبانه‌های اخیر یا گروه‌های زبانه دوباره باز کنید. زبانه‌های سنجاق‌شده بسته نخواهند شد.</translation>
 <translation id="4552042254369397518">درحال کپی کردن…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">گذرکلیدهای بیشتر</translation>
 <translation id="4564893319561643483">پنهان کردن «<ph name="TITLE" />»</translation>
 <translation id="456502772933839252">درحال هم‌رسانی <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1226,6 @@
 <translation id="483689884442613745">ذخیره…</translation>
 <translation id="4840495572919996524">‏نشانک‌ها، سابقه، گذرواژه‌ها و سایر موارد، دیگر با حساب Google شما همگام‌سازی نمی‌شود.</translation>
 <translation id="484280513275854557">از سیستم خارج شدید؛ داده‌های مرور حذف شد</translation>
-<translation id="484462545196658690">خودکار</translation>
 <translation id="4850669014075537160">پیمایش</translation>
 <translation id="4850886885716139402">نما</translation>
 <translation id="4854068532375923088">‏به «Gemini» اجازه دهید از دوربینتان استفاده کند.</translation>
@@ -1934,7 +1932,6 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="693761253105515415">تنظیم کردن گذرنویسه</translation>
 <translation id="6938212956536472404">امکان هم‌رسانی این زبانه وجود ندارد</translation>
 <translation id="6945221475159498467">انتخاب</translation>
-<translation id="6946722113367118030">درحال فکر کردن</translation>
 <translation id="6950522403736391608">پنهان</translation>
 <translation id="6957084631403333422">صفحه زبانه جدید متمرکز را امتحان کنید</translation>
 <translation id="695965663642079255">برای تسویه‌حساب سریع‌تر، اطلاعات پرداخت را ذخیره و مدیریت کنید</translation>
@@ -2249,7 +2246,6 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">حذف کردن داده‌های مرور…</translation>
 <translation id="7941578031639087549">{count,plural, =1{صفحه به «فهرست خواندن» در حسابتان ({email}) اضافه شد}one{‫{count} صفحه به «فهرست خواندن» در حسابتان ({email}) اضافه شد}other{‫{count} صفحه به «فهرست خواندن» در حسابتان ({email}) اضافه شد}}</translation>
-<translation id="7948579849190819732">زبانه فعلی</translation>
 <translation id="7952353944614086413">گروه‌ها و زبانه‌های باز شما</translation>
 <translation id="7952670906562503188">‏شما درآستانه حذف {passkey_count} گذرکلید و فهرست سایت‌ها و برنامه‌هایی هستید که انتخاب کرده‌اید هرگز اطلاعات ورود به سیستم را ذخیره نکنند. هیچ‌کدام از حساب‌هایی که برای سایت‌ها یا برنامه‌ها ایجاد کرده‌اید حذف نخواهد شد.</translation>
 <translation id="7958575506592576831">اطلاعات امنیتی صفحه</translation>

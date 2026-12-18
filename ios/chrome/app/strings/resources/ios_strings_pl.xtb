@@ -246,6 +246,7 @@
 <translation id="1676102443145105381">Aby wyszukać, narysuj, zaznacz lub kliknij dowolny element na ekranie</translation>
 <translation id="1678855624321223424">Zgodnie z zasadami obowiązującymi w organizacji ten plik może zawierać informacje poufne</translation>
 <translation id="1689333818294560261">Pseudonim</translation>
+<translation id="1689639016934054624">Oddaj kontrolę</translation>
 <translation id="169048873465870056">Usunąć kartę i grupę?</translation>
 <translation id="1692115862433274081">Użyj innego konta</translation>
 <translation id="1692775886887472370">Sprawdź plan automatycznego przeglądania</translation>
@@ -441,6 +442,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Ten adres zostanie usunięty z tego urządzenia.}few{Te adresy zostaną usunięte z tego urządzenia.}many{Te adresy zostaną usunięte z tego urządzenia.}other{Te adresy zostaną usunięte z tego urządzenia.}}</translation>
 <translation id="2297989278479054870">Po wylogowaniu z tego urządzenia zostaną usunięte zakładki, hasła i inne ustawienia na koncie Google.</translation>
 <translation id="2299218006564889602">Przed zapisaniem w menedżerze haseł Google hasła są szyfrowane na urządzeniu.</translation>
+<translation id="2306203494839222173">Oddaj zadanie</translation>
 <translation id="2306265833370324042">Pokaż szczegóły <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Zamknij kartę</translation>
 <translation id="2310789833878085574">Zapisz i automatycznie uzupełniaj</translation>
@@ -1127,7 +1129,6 @@
 <translation id="4532845899244822526">Wybierz folder</translation>
 <translation id="454217142158335225">Zamknięte elementy możesz ponownie otworzyć w sekcjach Ostatnie karty lub Grupy kart. Przypięte karty nie zostaną zamknięte.</translation>
 <translation id="4552042254369397518">Kopiuję…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Więcej kluczy dostępu</translation>
 <translation id="4564893319561643483">Ukryj: „<ph name="TITLE" />”</translation>
 <translation id="456502772933839252">Udostępniasz <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1228,6 @@
 <translation id="483689884442613745">Zapisz…</translation>
 <translation id="4840495572919996524">Twoje zakładki, historia, hasła i inne ustawienia przestaną być synchronizowane z Twoim kontem Google.</translation>
 <translation id="484280513275854557">Nastąpiło wylogowanie, a dane przeglądania zostały usunięte</translation>
-<translation id="484462545196658690">Automatycznie</translation>
 <translation id="4850669014075537160">Przewijanie</translation>
 <translation id="4850886885716139402">Wyświetl</translation>
 <translation id="4854068532375923088">Zezwól „Gemini” na korzystanie z aparatu</translation>
@@ -1498,6 +1498,7 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="565364728543769472">Nagraj film</translation>
 <translation id="5656431592348714536">Ulepszony kalendarz</translation>
 <translation id="5659593005791499971">E-mail</translation>
+<translation id="5662313186118174711">Przejmujesz kontrolę</translation>
 <translation id="5666313630530585305">Zaloguj się na stronie.</translation>
 <translation id="5669335982068190158">W ramach resetowania iPhone'a nastąpiło wylogowanie. Aby się zalogować, poniżej kliknij Dalej.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1743,6 +1744,7 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="6406506848690869874">Synchronizacja</translation>
 <translation id="6410390304316730527">Bezpieczne przeglądanie chroni Cię przed osobami przeprowadzającymi ataki, które mogą podstępem nakłonić Cię do wykonania niebezpiecznych czynności, takich jak zainstalowanie oprogramowania czy ujawnienie danych osobowych (na przykład haseł, numerów telefonów lub danych kart kredytowych). Gdy wyłączasz tę funkcję, zachowaj ostrożność, przeglądając nieznane lub cieszące się złą sławą strony.</translation>
 <translation id="6410883413783534063">Otwórz karty, by odwiedzić jednocześnie wiele stron</translation>
+<translation id="6411025555607159333">Kontynuuj zadanie</translation>
 <translation id="6412195388778525440">Usuń kartę</translation>
 <translation id="6417468503703810114">Działanie domyślne</translation>
 <translation id="6418346271604475326">Przygotowuję PDF</translation>
@@ -1934,7 +1936,6 @@ Aby kontynuować na komputerze, przełącz się na <ph name="OTHER_EMAIL" />. B�
 <translation id="693761253105515415">Ustaw kod dostępu</translation>
 <translation id="6938212956536472404">Tej karty nie można udostępnić</translation>
 <translation id="6945221475159498467">Wybierz</translation>
-<translation id="6946722113367118030">Myślenie</translation>
 <translation id="6950522403736391608">Ukryte</translation>
 <translation id="6957084631403333422">Wypróbuj stronę nowej karty bez rozpraszaczy</translation>
 <translation id="695965663642079255">Zapisuj dane do płatności i zarządzaj nimi, aby płacić szybciej</translation>
@@ -2249,7 +2250,6 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Usuń dane przeglądania…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Dodano stronę do listy Do przeczytania na koncie {email}}few{Dodano {count} strony do listy Do przeczytania na koncie {email}}many{Dodano {count} stron do listy Do przeczytania na koncie {email}}other{Dodano {count} strony do listy Do przeczytania na koncie {email}}}</translation>
-<translation id="7948579849190819732">Bieżąca karta</translation>
 <translation id="7952353944614086413">Otwarte karty i grupy</translation>
 <translation id="7952670906562503188">Nastąpi usunięcie {passkey_count} kluczy dostępu oraz listy witryn i aplikacji, w przypadku których nie chcesz zapisywać danych logowania. Konta utworzone przez Ciebie w witrynach i aplikacjach nie zostaną usunięte.</translation>
 <translation id="7958575506592576831">Informacje o bezpieczeństwie strony</translation>
@@ -2525,6 +2525,7 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="8739546376441802490">Przypięta witryna już istnieje</translation>
 <translation id="8741627442233023406">{count,plural, =1{Sprawdź kartę…}few{Sprawdź wszystkie karty…}many{Sprawdź wszystkie karty…}other{Sprawdź wszystkie karty…}}</translation>
 <translation id="8741995161408053644">Inne rodzaje historii przeglądania mogą być nadal dostępne na Twoim koncie Google na <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Odpowiedz</translation>
 <translation id="874599634440689554">Utwórz link</translation>
 <translation id="8746155870861185046">Udostępnij zaznaczenie</translation>
 <translation id="8748678031495824833">Otwórz narzędzia AI na stronie</translation>

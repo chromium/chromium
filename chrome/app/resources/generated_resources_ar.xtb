@@ -3960,6 +3960,7 @@
 <translation id="5240247138804326767">ترتيب وضع "تقسيم العرض"</translation>
 <translation id="5241361816687301119">الفتح في &amp;نافذة تصفّح معزول</translation>
 <translation id="5244474230056479698">المزامنة مع <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">ميزة مزامنة السجلّ غير مفعَّلة على <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">لقد تعطل <ph name="APP_NAME" />. انقر على هذا البالون لإعادة تشغيل التطبيق.</translation>
 <translation id="5247243947166567755">اختيار "<ph name="BOOKMARK_TITLE" />"</translation>
 <translation id="524751727772074981">‏طرح أي سؤال من أي مكان باستخدام "Gemini في Chrome"</translation>
@@ -5296,6 +5297,7 @@
 <translation id="6738180164164974883">السماح بتحديد ملفات تعريف الارتباط التابعة لجهات خارجية</translation>
 <translation id="6739153164244375709">‏عارِض مضيف Gemini</translation>
 <translation id="6739923123728562974">عرض اختصار على سطح المكتب</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{دقيقة واحدة}zero{‫# دقيقة}two{دقيقتان}few{‫# دقائق}many{‫# دقيقة}other{‫# دقيقة}}</translation>
 <translation id="6744397361782514824">التبديل مع العرض الأيسر</translation>
 <translation id="6745569635660688171">تحديد منطقة لالتقاط صورة للشاشة</translation>
 <translation id="6746124502594467657">الانتقال إلى الأسفل</translation>
@@ -5673,6 +5675,7 @@
 <translation id="7130680050151101667">عدم عرض هذه البطاقة</translation>
 <translation id="7131040479572660648">قراءة بياناتك على <ph name="WEBSITE_1" />، <ph name="WEBSITE_2" /> و<ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">إضافة &amp;صفحة...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{النافذة · علامة تبويب واحدة}zero{النافذة · # علامة تبويب}two{النافذة · علامتَا تبويب}few{النافذة · # علامات تبويب}many{النافذة · # علامة تبويب}other{النافذة · # علامة تبويب}}</translation>
 <translation id="7133176876277573225">‏يمكن أن يساعدك Gemini Enterprise في التنقّل بين المواقع الإلكترونية أو ملء النماذج أو تنفيذ مهام أخرى تُحدَّد له.</translation>
 <translation id="7134227297966612037">طرح أسئلة حول هذه الصفحة</translation>
 <translation id="7134951043985383439">تم تنزيل ملف خطير.</translation>

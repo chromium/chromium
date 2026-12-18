@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Ponovo pokrenite Chrome OS</translation>
 <translation id="2147218225094845757">Sakrij bočnu ploču</translation>
 <translation id="2151406531797534936">Sada ponovo pokrenite Chrome</translation>
+<translation id="2156074900444679177">Pretraživanje s Chromeom (Canary)</translation>
 <translation id="2163089732491971196">Da biste upotrebljavali i spremali Chromeove podatke spremljene na vašem Google računu, unesite šifru</translation>
 <translation id="2170098639895543546">Odaberite bilo što na stranici</translation>
 <translation id="2174917724755363426">Instaliranje nije dovršeno. Jeste li sigurni da ga želite otkazati?</translation>
@@ -660,6 +661,7 @@ Ako ova stranica ne funkcionira ispravno, dopustite optimizaciju.</translation>
 <translation id="7419819959108735624">Odaberite bilo što za pretraživanje pomoću Google objektiva</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Jedno ili više Chromeovih proširenja pristupalo je jednom USB uređaju}=1{Jedno ili više Chromeovih proširenja pristupa jednom USB uređaju}one{Jedno ili više Chromeovih proširenja pristupa # USB uređaju}few{Jedno ili više Chromeovih proširenja pristupa # USB uređaja}other{Jedno ili više Chromeovih proširenja pristupa # USB uređaja}}</translation>
 <translation id="7426611252293106642">Google Chrome možda neće ispravno raditi jer više nije podržan na toj distribuciji Linuxa</translation>
+<translation id="7428739545490884944">Pretraživanje s Chromeom (Beta)</translation>
 <translation id="7437998757836447326">Odjava s Chromea</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Kad se Chrome ne koristi jednu minutu, vaša ga organizacija automatski zatvara.}one{Kad se Chrome ne koristi # minutu, vaša ga organizacija automatski zatvara.}few{Kad se Chrome ne koristi # minute, vaša ga organizacija automatski zatvara.}other{Kad se Chrome ne koristi # minuta, vaša ga organizacija automatski zatvara.}}</translation>
 <translation id="7450541714075000668">Tekst kopiran</translation>
@@ -786,6 +788,7 @@ Nove oznake ne mogu se spremiti na vaš račun dok neke ne izbrišete. Ako se sa
 <translation id="8496177819998570653">Google upravitelj zaporki</translation>
 <translation id="8498858610309223613">Upravo je primijenjeno posebno sigurnosno ažuriranje za Google Chrome. Ponovo pokrenite sustav i vratit ćemo vaše kartice.</translation>
 <translation id="8502181052659370">Pretražite ovu karticu pomoću Google objektiva</translation>
+<translation id="8510716236965023037">Pretraživanje s Chromeom (Dev)</translation>
 <translation id="8520489851087523435">Ponovno otvorite bočnu ploču Google pretraživanja</translation>
 <translation id="8521348052903287641">Ulazno pravilo kako bi Google Chrome Dev dopustio mDNS promet.</translation>
 <translation id="852529348814672339">Prikaži Chrome na tom jeziku</translation>

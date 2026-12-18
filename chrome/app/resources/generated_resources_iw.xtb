@@ -633,6 +633,7 @@
 <translation id="1677306805708094828">אי אפשר להוסיף את ה<ph name="EXTENSION_TYPE_PARAMETER" /></translation>
 <translation id="1678849866171627536">הסריקה נכשלה. הקובץ עשוי להיות וירוס או תוכנה זדונית.</translation>
 <translation id="1679068421605151609">כלים עבור מפתחים</translation>
+<translation id="1680276953419215057">יצירת פרופיל לחשבון שבמחשב השני</translation>
 <translation id="1682195225331129001">אני רוצה לנסות</translation>
 <translation id="1682548588986054654">חלון אנונימי חדש</translation>
 <translation id="1682867089915960590">להפעיל את הגלישה באמצעות סמן הטקסט?</translation>
@@ -897,6 +898,7 @@
 <translation id="1949332606889020901">מזהי קריסת מחשב</translation>
 <translation id="1949393936404125385">‫<ph name="MEMORY" /> ‏(<ph name="MEMORY_LIVE" /> בזמן אמת)</translation>
 <translation id="1949980990364952348">שם האפליקציה</translation>
+<translation id="1950875465199125152">כדי להחזיר את הכרטיסיות לצד, צריך ללחוץ לחיצה ימנית על שורת הכרטיסיות ואז ללחוץ על "הצגת הכרטיסיות לאורך"</translation>
 <translation id="1951823516285577843">לעיון באפשרויות אחרות</translation>
 <translation id="1953626242273481999">לאפשר ניפוי באגים מרחוק?</translation>
 <translation id="1953796913175502363">הגדרת פרופיל העבודה</translation>
@@ -2769,6 +2771,7 @@
 <translation id="3920938867981797493">כללי המדיניות של שירות העדכונים</translation>
 <translation id="3921132130819999051">‏רוצה ש-Chrome יחפש בשבילך?</translation>
 <translation id="3922823422695198027">אפליקציות אחרות מוגדרות לפתוח את אותם קישורים כמו <ph name="APP_NAME" />. כתוצאה מכך, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> וגם <ph name="APP_NAME_4" /> לא יפתחו קישורים נתמכים.</translation>
+<translation id="3922981856298530337">בחזרה לחשבון הקודם</translation>
 <translation id="3923676227229836009">לדף הזה יש הרשאה להציג קבצים</translation>
 <translation id="3923958273791212723">התראות לגבי בעיות בביצועים</translation>
 <translation id="3924487862883651986">‏כשההגדרה 'גלישה בטוחה' מופעלת, כתובות URL נשלחות לבדיקה. בנוסף, נשלחת דוגמית קטנה הכוללת דפים, הורדות, פעילות של תוספים ופרטי מערכת במטרה לאתר איומים חדשים. כדי להגן עליך בכל האפליקציות של Google, הנתונים האלה מקושרים באופן זמני לחשבון Google שלך. ההגנה הזו פעילה רק אם נכנסים לחשבון.</translation>
@@ -3004,6 +3007,7 @@
 <translation id="4206585797409671301">יש הרשאה להציג בקשות</translation>
 <translation id="4207638506590582629"><ph name="DEVICE_NAME" /> (<ph name="LAST_ACTIVE_TIME" />)</translation>
 <translation id="4207932031282227921">‏נשלחה בקשת הרשאה, יש ללחוץ על F6 כדי להשיב</translation>
+<translation id="4208735142505895994">נוצר פרופיל לחשבון <ph name="USER_EMAIL" />. אפשר לעבור בין פרופילים בתפריט הזה.</translation>
 <translation id="4209092469652827314">גדול</translation>
 <translation id="4209247656298167054">אין עדכון</translation>
 <translation id="4209251085232852247">מושבת</translation>
@@ -3062,6 +3066,7 @@
 <translation id="4265517943561857930">ביטול ההשתקה של האתר העליון</translation>
 <translation id="426564820080660648">‏כדי לבדוק אם יש עדכונים, צריך להשתמש ב-Ethernet, ב-Wi-Fi או בחבילת גלישה.</translation>
 <translation id="426652736638196239">‏ה-IBAN הזה יישמר רק במכשיר הזה</translation>
+<translation id="4266880267902413153">‏כשההגדרה מופעלת, הנתונים נשמרים בחשבון שלך ב-Google‏ (<ph name="EMAIL" />)‎, ויש לך אפשרות להשתמש בהם בכל המכשירים. כשההגדרה מושבתת, הנתונים נשמרים רק במכשיר הזה.</translation>
 <translation id="4267792239557443927">{COUNT,plural, =0{לא נמצאו סיסמאות}=1{נמצאה תוצאה אחת}one{נמצאו {COUNT} תוצאות}two{נמצאו {COUNT} תוצאות}other{נמצאו {COUNT} תוצאות}}</translation>
 <translation id="4268168858499812335">קיצורי דרך אפשריים לאתרים</translation>
 <translation id="4268516942564021145">ההגדרה הזו לא זמינה לחשבון שלך</translation>
@@ -3538,6 +3543,7 @@
 <translation id="4777866634702576038">למחוק את קבוצת הכרטיסיות?</translation>
 <translation id="4778630024246633221">מנהל האישורים </translation>
 <translation id="4778653490315793244">עדיין אין פריטים להצגה</translation>
+<translation id="4778654838507641640">רוצה לעבור לחשבון שבמחשב השני?</translation>
 <translation id="4779083564647765204">מרחק מתצוגה</translation>
 <translation id="4779136857077979611">אוניגירי</translation>
 <translation id="4780321648949301421">שמירת הדף בשם...</translation>
@@ -3712,6 +3718,7 @@
 <translation id="4954652437333037880">קובץ</translation>
 <translation id="4954831709600868883">יש לך שאלה לגבי <ph name="TEXT" />?</translation>
 <translation id="4956593309300508411">להפסיק את השיתוף?</translation>
+<translation id="4957834029862932650">במחשב השני שלך יש חשבון אחר ששמור בו יותר מידע. כדי להעביר אותו למחשב הזה, צריך ליצור פרופיל בחלון חדש. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="4958009531430054995">לשמור בתיקייה רק במכשיר הזה?</translation>
 <translation id="4958931830785526368">השתקת האתר התחתון</translation>
 <translation id="4959262764292427323">‏סיסמאות נשמרות בחשבון Google כדי לאפשר לך להשתמש בהן בכל המכשירים</translation>
@@ -3747,6 +3754,7 @@
 <translation id="4994754230098574403">בתהליך הגדרה</translation>
 <translation id="4995676741161760215">התוסף מופעל</translation>
 <translation id="4996127101220660414">בטלפון שלך מוגדר חשבון נוסף ששמור בו יותר מידע. יש לך אפשרות להשתמש בחשבון גם מהמחשב הזה. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
+<translation id="4996607983523315798">בחזרה לחשבון הקודם</translation>
 <translation id="4997086284911172121">אין חיבור לאינטרנט.</translation>
 <translation id="4999850761179946438">‏יש לי שאלה ל-Gemini על התמונה הזו</translation>
 <translation id="5001526427543320409">‏קובצי cookie של צד שלישי</translation>
@@ -4050,6 +4058,7 @@
 <translation id="5340787663756381836">&amp;חיפוש ועריכה</translation>
 <translation id="534449933710420173">תיקייה ללא שם</translation>
 <translation id="5345916423802287046">הפעלת האפליקציה בזמן הכניסה</translation>
+<translation id="5346502268358693029">‏כשההגדרה מופעלת, הנתונים נשמרים בחשבון שלך ב-Google‏ (<ph name="EMAIL" />)‎, ויש לך אפשרות להשתמש בהם בכל המכשירים. כשההגדרה מושבתת, הנתונים נשמרים רק במכשיר הזה. כדי לראות את אפשרויות הסנכרון, צריך לעבור אל <ph name="LINK_BEGIN" />הגדרות ChromeOS<ph name="LINK_END" />.</translation>
 <translation id="5350116201946341974">משעשע</translation>
 <translation id="535123479159372765">הטקסט הועתק ממכשיר אחר</translation>
 <translation id="5352257124367865087">ניהול של הרשאות האתר</translation>
@@ -4637,6 +4646,7 @@
 <translation id="6022659036123304283">‏אפשר להתאים אישית את Chrome בדרך שנוחה לך</translation>
 <translation id="6024317249717725918">חיפוש פריים באמצעות <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="6025215716629925253">התחקות אחר ערימה</translation>
+<translation id="6025847581686394662">כדי להעביר את הכרטיסיות לצד, צריך לפתוח את תפריט ההקשר של הכרטיסייה וללחוץ על "הצגת הכרטיסיות לאורך"</translation>
 <translation id="6026819612896463875">‏<ph name="WINDOW_TITLE" /> - USB מחובר</translation>
 <translation id="6027945736510816438">האם התכוונת לאתר <ph name="WEBSITE" />?</translation>
 <translation id="6028117231645531007">הוספת טביעת אצבע</translation>
@@ -4799,6 +4809,7 @@
 <translation id="6200780647297916498">מיקום הכרטיסייה</translation>
 <translation id="6201345951596836663">הקישור הועתק</translation>
 <translation id="6203247599828309566">שמרת הערה לגבי סיסמה באתר הזה. כדי להציג אותה, צריך ללחוץ על סמל המפתח.</translation>
+<translation id="6205807433466016885">כדי להחזיר את הכרטיסיות לצד, צריך ללחוץ לחיצה ימנית על שורת הכרטיסיות ואז ללחוץ על "הצגת הכרטיסיות לאורך"</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> – המיקרופון במצב הקלטה</translation>
 <translation id="6206199626856438589">תבוצע יציאה מהאתרים המוצגים, כולל מהכרטיסיות הפתוחות</translation>
 <translation id="6206311232642889873">העת&amp;קת תמונה</translation>
@@ -5861,6 +5872,7 @@
 <translation id="7328162502911382168">(<ph name="COUNT" />)</translation>
 <translation id="732845903678043302">{BOOKMARK_COUNT,plural, =1{‏סימנייה אחת שמורה רק במכשיר הזה. כדי להשתמש בה במכשירים אחרים, צריך לשמור אותה בחשבון Google.}one{‏‫{BOOKMARK_COUNT} סימניות שמורות רק במכשיר הזה. כדי להשתמש בהן במכשירים אחרים, צריך לשמור אותן בחשבון Google.}two{‏‫{BOOKMARK_COUNT} סימניות שמורות רק במכשיר הזה. כדי להשתמש בהן במכשירים אחרים, צריך לשמור אותן בחשבון Google.}other{‏‫{BOOKMARK_COUNT} סימניות שמורות רק במכשיר הזה. כדי להשתמש בהן במכשירים אחרים, צריך לשמור אותן בחשבון Google.}}</translation>
 <translation id="7328867076235380839">שילוב לא חוקי</translation>
+<translation id="7329498115253166766">במחשב השני שלך יש חשבון אחר ששמור בו יותר מידע. יש לך אפשרות להשתמש בו גם כאן. הכרטיסיות הנוכחיות יישארו פתוחות.</translation>
 <translation id="733058866272972585">באתר הזה נחסמה האפשרות להשתמש במזהים כדי להפעיל תוכן מוגן.</translation>
 <translation id="7332618715997319332">המשימה התחילה</translation>
 <translation id="7335974957018254119">שימוש בבדיקת איות בשביל</translation>
@@ -6136,6 +6148,7 @@
 <translation id="7627749368210392160">אתרים יכולים להשתמש בתכונה הזו כדי להתחבר למכשירים אחרים ברשת המקומית</translation>
 <translation id="7629206210984165492">מאופק</translation>
 <translation id="7631887513477658702">&amp;פתיחת קבצים מסוג זה תמיד</translation>
+<translation id="7634098349019154859">‏ל-Drive</translation>
 <translation id="7635048370253485243">מנהל המערכת הצמיד את התוסף הזה</translation>
 <translation id="7635733478696751470">כדי לקבץ כרטיסיות קשורות, צריך ללחוץ לחיצה ימנית</translation>
 <translation id="7636175154537919400">כדי להסתיר באופן זמני את הכרטיסיות האחרות, צריך ללחוץ לחיצה ימנית</translation>
@@ -6451,6 +6464,7 @@
 <translation id="798779949890829624">ההגדרה הזו מנוהלת על-ידי האדמין</translation>
 <translation id="7988355189918024273">יש להפעיל תכונות נגישות</translation>
 <translation id="7992462686695281167">&amp;פרטי</translation>
+<translation id="7995510082635820598">כדי להעביר את הכרטיסיות לצד, צריך לפתוח את תפריט ההקשר של הכרטיסייה וללחוץ על "הצגת הכרטיסיות לאורך"</translation>
 <translation id="7997826902155442747">עדיפות תהליך</translation>
 <translation id="7998701048266085837">‏כתובות URL</translation>
 <translation id="7999229196265990314">יצר את הקבצים הבאים:
@@ -7308,6 +7322,7 @@
 <translation id="8904787158537906492">הקישור הועתק ללוח</translation>
 <translation id="890518297681039136">הפעולה נכשלה מסיבה לא ידועה.</translation>
 <translation id="8905253417215700291"><ph name="GOOGLE_PASSWORD_MANAGER" />יצר סיסמה חזקה לאתר הזה</translation>
+<translation id="8905373190779815968">‏שליחת משוב על ה-AI שבמכשיר</translation>
 <translation id="890616557918890486">שינוי המקור</translation>
 <translation id="8909833622202089127">האתר עוקב אחרי המיקום שלך</translation>
 <translation id="8911478306361447917">קיצורי דרך לתכונות ולתוספים</translation>

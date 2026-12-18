@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Tipo di carta</translation>
 <translation id="1142965388643537393">Informazioni di viaggio</translation>
 <translation id="1143142264369994168">Firmatario del certificato</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> è in modalità a schermo intero. Per uscire e visualizzare il download, tieni premuto |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">verificare la tua identità per poter inserire i tuoi dati di pagamento</translation>
 <translation id="1150979032973867961">Questo server non è riuscito a dimostrare che si tratta di <ph name="DOMAIN" />; il relativo certificato di sicurezza non è considerato attendibile dal sistema operativo del computer. Il problema potrebbe essere dovuto a un'errata configurazione o a un attaccante che intercetta la connessione.</translation>
 <translation id="1151858212483238980">Puoi compilare automaticamente le carte salvate in Google Wallet</translation>
@@ -2157,6 +2158,7 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="459089498662672729">La policy dell'amministratore sconsiglia di incollare da <ph name="ORIGIN_NAME" /> in questa posizione</translation>
 <translation id="4592951414987517459">La connessione a <ph name="DOMAIN" /> è criptata tramite una suite di crittografia moderna.</translation>
 <translation id="4594403342090139922">&amp;Annulla eliminazione</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> è in modalità a schermo intero. Per uscire e visualizzare il download, premi |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Gestione dello spazio di archiviazione</translation>
 <translation id="4599572944836204718">Salvare la carta ti consente di pagare più velocemente con Google Pay. I dati della carta sono criptati in Google Wallet.</translation>
 <translation id="4603727370377253901">Prenotazioni di voli</translation>
@@ -2592,6 +2594,7 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="5286195392366054103">Questa policy ha più di <ph name="MAX_URL_PATTERNS_LIMIT" /> pattern URL. Verranno utilizzati solo i primi <ph name="MAX_URL_PATTERNS_LIMIT" /> pattern URL.</translation>
 <translation id="5288108484102287882">La convalida dei valori della norma ha generato degli avvisi</translation>
 <translation id="5289384342738547352">Gestione di più documenti</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> è in modalità a schermo intero. Download avviato. Per visualizzarlo, premi |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Trova ristoranti per famiglie che accettano prenotazioni. Devono avere un menu per bambini e un'atmosfera informale</translation>
 <translation id="5298618990685278995">Una prima bozza</translation>
 <translation id="5299298092464848405">Errore durante l'analisi della policy</translation>
@@ -3011,6 +3014,7 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="6008122969617370890">Ordine da N a 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">La crittografia di Google protegge le tue informazioni</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> è in modalità a schermo intero. Download avviato. Per visualizzarlo, scorri dall'alto verso il basso e tocca il pulsante Indietro</translation>
 <translation id="6014801569448771146">Controlla le tue password</translation>
 <translation id="6014851866995737824">Ignorato perché manca l'elenco "enable" o "disable".</translation>
 <translation id="6015796118275082299">Anno</translation>
@@ -3182,6 +3186,7 @@ Per nascondere le opzioni di pagamento posticipato, vai alle <ph name="BEGIN_LIN
 <translation id="6287497864845330943">Finestra <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> schede</translation>
 <translation id="628877850550444614">È stato trovato uno sconto</translation>
 <translation id="6289939620939689042">Colore pagina</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> è in modalità a schermo intero. Download avviato. Per visualizzarlo, tieni premuto |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Il tuo motore di ricerca in Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4246,6 +4251,7 @@ Ulteriori dettagli:
 <translation id="8075588646978457437">Carta autoadesiva</translation>
 <translation id="8075736640322370409">Crea rapidamente un nuovo foglio Google</translation>
 <translation id="8075898834294118863">Gestisci impostazioni dei siti</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> è in modalità a schermo intero. Per uscire e visualizzare il download, scorri dall'alto verso il basso e tocca il pulsante Indietro</translation>
 <translation id="8076492880354921740">Schede</translation>
 <translation id="8077465698530018904">Rimuovi regione selezionata</translation>
 <translation id="8077669823243888800">Busta Chinese #8</translation>
@@ -4535,6 +4541,7 @@ Ulteriori dettagli:
 <translation id="854892890027593466">Busta C6/C5</translation>
 <translation id="8554010658308662631">Carica altro</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Reimposta l'autorizzazione}other{Reimposta le autorizzazioni}}</translation>
+<translation id="8556453936280060080">Al momento non puoi visitare <ph name="SITE" /> perché il suo certificato utilizza una chiave debole. In genere gli errori di rete e gli attacchi sono temporanei, pertanto questa pagina potrebbe riprendere a funzionare più tardi.</translation>
 <translation id="8557066899867184262">Il codice CVC si trova sul lato posteriore della carta.</translation>
 <translation id="8558347880669160417">Fotocamera e microfono consentiti questa volta</translation>
 <translation id="8559762987265718583">Impossibile stabilire una connessione privata con il sito <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> perché data e ora del dispositivo (<ph name="DATE_AND_TIME" />) sono sbagliate.</translation>

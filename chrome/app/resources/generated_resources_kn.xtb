@@ -344,6 +344,7 @@
 <translation id="1343920184519992513">ನೀವು ಎಲ್ಲಿ ನಿಲ್ಲಿಸಿರುವಿರೊ, ಅಲ್ಲಿಂದ ಮುಂದುವರಿಸಿ ಮತ್ತು ನಿರ್ದಿಷ್ಟ ಪುಟಗಳನ್ನು ತೆರೆಯಿರಿ</translation>
 <translation id="1344216785734288669">Apple ಪಾಸ್‌ವರ್ಡ್‌ಗಳು</translation>
 <translation id="1346748346194534595">ಬಲಕ್ಕೆ</translation>
+<translation id="1348450173527248695">Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಮತ್ತೆ ಬಳಸಲು, ಇಲ್ಲಿ ಕ್ಲಿಕ್ ಮಾಡಿ</translation>
 <translation id="1352834119074414157">ಈ ಬಂಡಲ್ ಮುರಿದಿರಬಹುದು ಅಥವಾ ಅಪಾಯಕ್ಕೀಡಾಗಿರಬಹುದು. ಈ ವಿಂಡೋವನ್ನು ಮುಚ್ಚಿರಿ ಮತ್ತು ಅದನ್ನು ಪುನಃ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ</translation>
 <translation id="1354045473509304750">ನಿಮ್ಮ ಕ್ಯಾಮರಾವನ್ನು ಬಳಸಲು ಮತ್ತು ಸರಿಸಲು <ph name="HOST" /> ಗೆ ಅನುಮತಿಸುವುದನ್ನು ಮುಂದುವರಿಸಿ</translation>
 <translation id="1354148503392558902">ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾಯಿಸಲಾಗುತ್ತಿದೆ...</translation>
@@ -892,6 +893,7 @@
 <translation id="1949980990364952348">ಆ್ಯಪ್ ಹೆಸರು</translation>
 <translation id="1950875465199125152">ಟ್ಯಾಬ್ ಸ್ಟ್ರಿಪ್ ಅನ್ನು ಬಲ-ಕ್ಲಿಕ್ ಮಾಡುವ ಮೂಲಕ ಮತ್ತು "ಟ್ಯಾಬ್‌ಗಳನ್ನು ವರ್ಟಿಕಲ್ ಆಗಿ ತೋರಿಸಿ" ಎಂಬುದನ್ನು ಆಯ್ಕೆ ಮಾಡುವ ಮೂಲಕ ನಿಮ್ಮ ಟ್ಯಾಬ್‌ಗಳನ್ನು ನೀವು ಮತ್ತೆ ಪಕ್ಕಕ್ಕೆ ಸರಿಸಬಹುದು</translation>
 <translation id="1951823516285577843">ಪರ್ಯಾಯವನ್ನು ಹುಡುಕಿ</translation>
+<translation id="1953584308438464864">ತೆರೆದ ವಿಂಡೋಗಳು</translation>
 <translation id="1953626242273481999">ರಿಮೋಟ್ ಡೀಬಗ್ ಮಾಡುವಿಕೆಯನ್ನು ಅನುಮತಿಸಬೇಕೇ?</translation>
 <translation id="1953796913175502363">ನಿಮ್ಮ ಉದ್ಯೋಗದ ಪ್ರೊಫೈಲ್‌ ಅನ್ನು ಸೆಟಪ್ ಮಾಡಿ</translation>
 <translation id="1954597385941141174">ಸೈಟ್‌ಗಳು USB ಸಾಧನಗಳಿಗೆ ಕನೆಕ್ಟ್ ಮಾಡಲು ಕೇಳಬಹುದು</translation>
@@ -1543,6 +1545,7 @@
 <translation id="2671451824761031126">ನಿಮ್ಮ ಬುಕ್‌ಮಾರ್ಕ್‌ಗಳು ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಸಿದ್ಧವಾಗಿವೆ</translation>
 <translation id="267276224968585180">ಕಮಾಂಡ್ ಲೈನ್ ಫೈಲ್‌ನಿಂದ Chrome ಫ್ಲ್ಯಾಗ್‌ಗಳನ್ನು ಲೋಡ್ ಮಾಡುತ್ತಿದೆ. ಸ್ಥಿರತೆ ಮತ್ತು ಭದ್ರತೆಯ ಮೇಲೆ ಪರಿಣಾಮ ಬೀರಬಹುದು.</translation>
 <translation id="2673135533890720193">ನಿಮ್ಮ ಬ್ರೌಸಿಂಗ್ ಇತಿಹಾಸವನ್ನು ಓದಿ</translation>
+<translation id="2673647146397140906">Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಮತ್ತೆ ಬಳಸಲು, ವಿಂಡೋದ ಮೇಲ್ಭಾಗದಲ್ಲಿರುವ Gemini ಬಟನ್ ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ <ph name="HOTKEY" /> ಅನ್ನು ಒತ್ತಿರಿ</translation>
 <translation id="2674756932811577764">ಎಫೆಕ್ಟ್‌ಗಳನ್ನು ವಿರಾಮಗೊಳಿಸಿ</translation>
 <translation id="2675160405921703214">Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಪರಿಚಯಿಸಿಕೊಳ್ಳಿ</translation>
 <translation id="2676084251379299915">ಈ ವಿಸ್ತರಣೆಯನ್ನು ಎಂಟರ್‌ಪ್ರೈಸ್ ನೀತಿಯಿಂದ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ, ಏಕೆಂದರೆ ಇದು ಇನ್ನು ಮುಂದೆ Chrome ವೆಬ್ ಸ್ಟೋರ್‌ನಲ್ಲಿ ಲಭ್ಯವಿರುವುದಿಲ್ಲ.</translation>
@@ -2220,6 +2223,7 @@
 <translation id="3389326266972418853">ಸ್ವಯಂಚಾಲಿತ ಪಾಸ್‌ವರ್ಡ್ ಬದಲಾವಣೆಯ ಕುರಿತು ಇನ್ನಷ್ಟು</translation>
 <translation id="3390442085511866400">ವೀಡಿಯೊ ಫ್ರೇಮ್ ಅನ್ನು ಹೀಗೆ ಸೇವ್ ಮಾಡಿ...</translation>
 <translation id="3390530051434634135">ಟಿಪ್ಪಣಿ: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">ವಿಂಡೋದ ಮೇಲ್ಭಾಗದಲ್ಲಿರುವ Gemini ಬಟನ್ ಅನ್ನು ಬಳಸಿಕೊಂಡು Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಪುನಃ ತೆರೆಯಿರಿ</translation>
 <translation id="3393554941209044235">Chrome ಡಾಕ್ಯುಮೆಂಟ್ ವಿಶ್ಲೇಷಣೆ</translation>
 <translation id="3394072120086516913">PC ವೈರ್‌ ಸಂಪರ್ಕ ಹೊಂದಿದೆ ಮತ್ತು ಬಿತ್ತರಿಸುವ ಸಾಧನ ವೈ-ಫೈಗೆ ಕನೆಕ್ಟ್ ಆಗಿದೆ</translation>
 <translation id="3394850431319394743">ಸಂರಕ್ಷಿತ ವಿಷಯವನ್ನು ಪ್ಲೇ ಮಾಡಲು ಗುರುತಿಸುವಿಕೆಗಳನ್ನು ಬಳಸಲು ಅನುಮತಿಸಲಾಗಿದೆ</translation>
@@ -3965,6 +3969,7 @@
 <translation id="5240247138804326767">ಸ್ಪ್ಲಿಟ್ ವೀಕ್ಷಣೆಯನ್ನು ವ್ಯವಸ್ಥಿತಗೊಳಿಸಿ</translation>
 <translation id="5241361816687301119">&amp;ಐಸೋಲೇಟೆಡ್ ವಿಂಡೋದಲ್ಲಿ ತೆರೆಯಿರಿ</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> ಗೆ ಸಿಂಕ್ ಮಾಡಲಾಗುತ್ತಿದೆ</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> ನಲ್ಲಿ ಇತಿಹಾಸ ಸಿಂಕ್ ಆಫ್ ಆಗಿದೆ</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> ಕ್ರ್ಯಾಶ್ ಆಗಿದೆ. ಅಪ್ಲಿಕೇಶನ್ ಅನ್ನು ಮರುಪ್ರಾರಂಭಿಸಲು ಈ ಬಲೂನ್ ಅನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿ.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> ಆಯ್ಕೆಮಾಡಿ</translation>
 <translation id="524751727772074981">ನೀವು ಎಲ್ಲಿದ್ದರೂ, Chrome ನಲ್ಲಿ Gemini ಮೂಲಕ ಏನನ್ನಾದರೂ ಕೇಳಿ</translation>
@@ -5295,6 +5300,7 @@
 <translation id="6738180164164974883">ಥರ್ಡ್-ಪಾರ್ಟಿ ಕುಕೀಗಳನ್ನು ಸೆಟ್ ಮಾಡಲು ಅನುಮತಿಸಿ</translation>
 <translation id="6739153164244375709">Gemini ಹೋಸ್ಟ್ ರೆಂಡರರ್</translation>
 <translation id="6739923123728562974">ಡೆಸ್ಕ್‌ಟಾಪ್ ಶಾರ್ಟ್‌ಕಟ್ ತೋರಿಸಿ</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 ನಿಮಿಷ}one{# ನಿಮಿಷ}other{# ನಿಮಿಷ}}</translation>
 <translation id="6744397361782514824">ಎಡ ವೀಕ್ಷಣೆಯೊಂದಿಗೆ ಸ್ವ್ಯಾಪ್ ಮಾಡಿ</translation>
 <translation id="6745569635660688171">ಪ್ರದೇಶದ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಆಯ್ಕೆಮಾಡಿ</translation>
 <translation id="6746124502594467657">ಕೆಳಗೆ ಸರಿಸಿ</translation>
@@ -5521,6 +5527,7 @@
 <translation id="6970861306198150268">ಈ ಸೈಟ್‌ಗೆ ಸಂಬಂಧಿಸಿದ ನಿಮ್ಮ ಪ್ರಸ್ತುತ ಪಾಸ್‌ವರ್ಡ್ ಅನ್ನು ನೀವು ಉಳಿಸುತ್ತಿದ್ದೀರಿ ಎಂದು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ</translation>
 <translation id="6971184043765343932">ನೀವು ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಚಿತ್ರ</translation>
 <translation id="6971570759801670426">ಈ ಬಳಕೆದಾರರ ಹೆಸರಿಗಾಗಿ <ph name="CREDENTIAL_TYPE" /> ಅನ್ನು ಎಡಿಟ್ ಮಾಡಿ: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">ವಿಭಿನ್ನ ಪ್ರೊಫೈಲ್‌ಗಳು ಅಥವಾ ಮೋಡ್‌ಗಳನ್ನು ಹೊಂದಿರುವ ವಿಂಡೋಗಳ ನಡುವೆ ಟ್ಯಾಬ್ ಅನ್ನು ಸರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</translation>
 <translation id="697312151395002334">ಪಾಪ್-ಅಪ್‌ಗಳನ್ನು ಕಳುಹಿಸಲು ಮತ್ತು ಮರುನಿರ್ದೇಶನಗಳನ್ನು ಬಳಸಲು ಈ ಸೈಟ್‌ಗಳಿಗೆ ಅನುಮತಿಸಲಾಗಿದೆ</translation>
 <translation id="69739764870135975">Google ಸಹ ನಿಮ್ಮ ಡೀಫಾಲ್ಟ್ ಸರ್ಚ್ ಎಂಜಿನ್ ಆಗಿದ್ದರೆ, ನಿಮಗೆ ಉತ್ತಮವಾದ, ಸಾಂದರ್ಭಿಕವಾಗಿ ಸೂಕ್ತವಾದ ಸಲಹೆಗಳು ಕಾಣಿಸುತ್ತವೆ</translation>
 <translation id="6975703659587052829">ಪ್ರಮುಖ ಭದ್ರತಾ ಅಪ್‌ಡೇಟ್</translation>
@@ -5537,6 +5544,7 @@
 <translation id="698428203349952091">ಸೈಟ್ ಅನ್ನು ಅನುಮತಿಸದ ಪಟ್ಟಿಗೆ ಸೇರಿಸಿ</translation>
 <translation id="6985235333261347343">Microsoft Key Recovery Agent</translation>
 <translation id="698524779381350301">ಈ ಕೆಳಗಿನ ಸೈಟ್‌ಗಳಲ್ಲಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಪ್ರವೇಶವನ್ನು ಅನುಮತಿಸಿ</translation>
+<translation id="6985734337846842170">ಟ್ಯಾಬ್ ಅನ್ನು ಸರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</translation>
 <translation id="6986887242592019603">ಹೆಚ್ಚಿನ ಸ್ಥಳಾವಕಾಶವನ್ನು ಪಡೆಯಲು ಟ್ಯಾಬ್ ಸ್ಟ್ರಿಪ್ ಅನ್ನು ಕುಗ್ಗಿಸಲು ಪ್ರಯತ್ನಿಸಿ</translation>
 <translation id="6988403677482707277">ಟ್ಯಾಬ್‌ಸ್ಟ್ರಿಪ್‌ನ ಪ್ರಾರಂಭಕ್ಕೆ ಟ್ಯಾಬ್ ಅನ್ನು ಸರಿಸಲಾಗಿದೆ</translation>
 <translation id="6988572888918530647">ನಿಮ್ಮ Google ಖಾತೆಯನ್ನು ನಿರ್ವಹಿಸಿ</translation>
@@ -5672,6 +5680,7 @@
 <translation id="7130680050151101667">ಈ ಕಾರ್ಡ್‌ ಅನ್ನು ತೋರಿಸಬೇಡಿ</translation>
 <translation id="7131040479572660648">ನಿಮ್ಮ ಡೇಟಾವನ್ನು <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, ಮತ್ತು <ph name="WEBSITE_3" /> ನಲ್ಲಿ ಓದಿ</translation>
 <translation id="713122686776214250">&amp;ಪುಟ ಸೇರಿಸು...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{ವಿಂಡೋ · 1 ಟ್ಯಾಬ್}one{ವಿಂಡೋ · # ಟ್ಯಾಬ್‌ಗಳು}other{ವಿಂಡೋ · # ಟ್ಯಾಬ್‌ಗಳು}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise ನಿಮಗೆ ಸೈಟ್‌ಗಳನ್ನು ನ್ಯಾವಿಗೇಟ್ ಮಾಡಲು, ಫಾರ್ಮ್‌ಗಳನ್ನು ಭರ್ತಿ ಮಾಡಲು ಅಥವಾ ನೀವು ನೀಡುವ ಇತರ ಕಾರ್ಯಗಳನ್ನು ಮಾಡಲು ಸಹಾಯ ಮಾಡಬಲ್ಲದು.</translation>
 <translation id="7134227297966612037">ಈ ಪುಟದ ಕುರಿತು ಕೇಳಿ</translation>
 <translation id="7134951043985383439">ಅಪಾಯಕಾರಿ ಫೈಲ್ ಅನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ</translation>
@@ -5826,6 +5835,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - ಅನುಮತಿಯನ್ನು ವಿನಂತಿಸಲಾಗಿದೆ, ಪ್ರತಿಕ್ರಿಯಿಸಲು F6 ಒತ್ತಿರಿ</translation>
 <translation id="7290005709287747471">ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ</translation>
 <translation id="7290139233643258082">ಥೀಮ್ ಅನ್ವಯಿಸಿ</translation>
+<translation id="7290439797519280788">Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಯಾವಾಗ ಬೇಕಾದರೂ ಪುನಃ ತೆರೆಯಿರಿ</translation>
 <translation id="7292067737327289208">ನಿಮ್ಮ ಸಂಸ್ಥೆಯು <ph name="BEGIN_LINK" />ನಿಮ್ಮ ಬ್ರೌಸರ್ ಅನ್ನು ನಿರ್ವಹಿಸುತ್ತಿದೆ<ph name="END_LINK" />ಮತ್ತು <ph name="PROFILE_DOMAIN" /> ಮೂಲಕ <ph name="BEGIN_LINK" />ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಅನ್ನು ನಿರ್ವಹಿಸಲಾಗುತ್ತಿದೆ<ph name="END_LINK" /></translation>
 <translation id="7293774463163321848">ಹುಡುಕಾಟ ಇತಿಹಾಸ, Gemini ಇತಿಹಾಸ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಅವುಗಳ ನಿರ್ವಹಣಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅಳಿಸಬಹುದು</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ಫೋಲ್ಡರ್ ಆಯ್ಕೆಮಾಡಿ</translation>
@@ -6101,6 +6111,7 @@
 <translation id="7586498138629385861">Chrome Apps ತೆರೆದಿರುವಾಗ Chrome ರನ್ ಆಗುತ್ತಲೇ ಇರುತ್ತದೆ.</translation>
 <translation id="7587297195142686341">Gemini ನಿಮಗಾಗಿ ಸೈನ್ ಇನ್ ಮಾಡಬಹುದು</translation>
 <translation id="7589448773774086276">ಪ್ರಸ್ತುತ ಟ್ಯಾಬ್‌ನೊಂದಿಗೆ ಹೊಸ ಸ್ಪ್ಲಿಟ್ ವೀಕ್ಷಣೆ</translation>
+<translation id="7590653189062281777">Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಮತ್ತೆ ಬಳಸಲು, ಇಲ್ಲಿ ಕ್ಲಿಕ್ ಮಾಡಿ ಅಥವಾ <ph name="HOTKEY" /> ಅನ್ನು ಒತ್ತಿರಿ</translation>
 <translation id="7592220421768782272">ಯಾವುದೇ ವಿಜೆಟ್‌ಗಳಿಲ್ಲ</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (ದೋಷ ಕೋಡ್ <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Mac ಮೆನು ಬಾರ್‌ನಿಂದ ತೆರೆಯಿರಿ</translation>
@@ -6170,6 +6181,7 @@
 <translation id="7664442418269614729">ನಿಮ್ಮ iPhone ನಲ್ಲಿ ಈ ಕಾರ್ಡ್ ಅನ್ನು ಬಳಸಿ</translation>
 <translation id="7665445336029073980">ಸಂಪೂರ್ಣ ಡೌನ್‌ಲೋಡ್ ಇತಿಹಾಸ</translation>
 <translation id="766635563210446220">ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ಇಂಪೋರ್ಟ್ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ. <ph name="FILENAME" /> ಅನ್ನು ಪರಿಶೀಲಿಸಿ ಹಾಗೂ ಅದನ್ನು ಸರಿಯಾಗಿ ಫಾರ್ಮ್ಯಾಟ್ ಮಾಡಲಾಗಿದೆ ಎಂದು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ. <ph name="BEGIN_LINK" />ಇನ್ನಷ್ಟು ತಿಳಿಯಿರಿ<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Chrome ನಲ್ಲಿ Gemini ಅನ್ನು ಮತ್ತೆ ಬಳಸಲು, ವಿಂಡೋದ ಮೇಲ್ಭಾಗದಲ್ಲಿರುವ Gemini ಬಟನ್ ಅನ್ನು ಆಯ್ಕೆಮಾಡಿ</translation>
 <translation id="7668423670802040666"><ph name="ACCOUNT" /> ಗಾಗಿ Google ಪಾಸ್‌ವರ್ಡ್ ನಿರ್ವಾಹಕದಲ್ಲಿ</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{ಪಿನ್ ತಪ್ಪಾಗಿದೆ. ನೀವು ಇನ್ನೂ ಒಂದು ಬಾರಿ ಪ್ರಯತ್ನಿಸಬಹುದು.}one{ಪಿನ್ ತಪ್ಪಾಗಿದೆ. ನೀವು ಇನ್ನೂ # ಬಾರಿ ಪ್ರಯತ್ನಿಸಬಹುದು.}other{ಪಿನ್ ತಪ್ಪಾಗಿದೆ. ನೀವು ಇನ್ನೂ # ಬಾರಿ ಪ್ರಯತ್ನಿಸಬಹುದು.}}</translation>
 <translation id="7671130400130574146">ಸಿಸ್ಟಂ ಶೀರ್ಷಿಕೆ ಪಟ್ಟಿ ಮತ್ತು ಅಂಚುಗಳನ್ನು ಬಳಸಿ</translation>

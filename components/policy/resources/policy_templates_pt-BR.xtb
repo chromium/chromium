@@ -1121,20 +1121,6 @@ No <ph name="MAC_OS_NAME" />, essa política só está disponível em instância
 Para dispositivos gerenciados, quando <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> é deixada sem definição ou desativada, essas políticas são ignoradas no nível do navegador. Em plataformas diferentes do <ph name="PRODUCT_OS_NAME" />, essa política só é compatível com navegadores registrados no <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> para <ph name="PRODUCT_NAME" />.
 
 Para perfis gerenciados, quando a política <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> não for definida ou for desativada, essas políticas serão ignoradas no nível do perfil.</translation>
-<translation id="167696939740943514">Esta política controla a criptografia de cabeçalho RTP, conforme definido na RFC 9335 ("cryptex")
-para WebRTC.
-
-Se esta política for definida como ativada, a criptografia de cabeçalho RTP será negociada para
-WebRTC, a menos que o site defina rtpHeaderEncryptionPolicy como "disable".
-
-Se esta política for definida como desativada, a criptografia de cabeçalho RTP não será oferecida
-nem aceita para WebRTC, a menos que o site defina rtpHeaderEncryptionPolicy como
-"require".
-
-Se a política não for definida, o valor será definido pelo processo de lançamento padrão
-para a criptografia de cabeçalho RTP para WebRTC.
-
-Esta política é uma medida temporária e será removida após alguns marcos.</translation>
 <translation id="1678137412645922426">Controla o uso de <ph name="AES_KL_NAME" /> na criptografia de armazenamento do usuário, se compatível</translation>
 <translation id="1682063842123336408">É necessário ter espaço livre em disco (em GB) para instalar o <ph name="PLUGIN_VM_NAME" />.
 

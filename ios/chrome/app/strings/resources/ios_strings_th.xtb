@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">เลือกโฟลเดอร์</translation>
 <translation id="454217142158335225">คุณเปิดรายการที่ปิดไปแล้วอีกครั้งได้จากส่วนแท็บหรือกลุ่มแท็บล่าสุด ระบบจะไม่ปิดแท็บที่ปักหมุดไว้</translation>
 <translation id="4552042254369397518">กำลังคัดลอก…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">พาสคีย์เพิ่มเติม</translation>
 <translation id="4564893319561643483">ซ่อน "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">กำลังแชร์ <ph name="PAGE_TITLE" /></translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">บันทึก…</translation>
 <translation id="4840495572919996524">บุ๊กมาร์ก ประวัติการเข้าชม รหัสผ่าน และอื่นๆ จะไม่ซิงค์กับบัญชี Google อีกต่อไป</translation>
 <translation id="484280513275854557">คุณออกจากระบบแล้ว ลบข้อมูลการท่องเว็บแล้ว</translation>
-<translation id="484462545196658690">อัตโนมัติ</translation>
 <translation id="4850669014075537160">การเลื่อน</translation>
 <translation id="4850886885716139402">ดู</translation>
 <translation id="4854068532375923088">อนุญาตให้ "Gemini" ใช้กล้อง</translation>
@@ -1935,7 +1933,6 @@
 <translation id="693761253105515415">ตั้งรหัสผ่าน</translation>
 <translation id="6938212956536472404">แชร์แท็บนี้ไม่ได้</translation>
 <translation id="6945221475159498467">เลือก</translation>
-<translation id="6946722113367118030">ใช้ความคิด</translation>
 <translation id="6950522403736391608">ซ่อนอยู่</translation>
 <translation id="6957084631403333422">ลองใช้หน้าแท็บใหม่แบบโฟกัส</translation>
 <translation id="695965663642079255">บันทึกและจัดการข้อมูลการชำระเงินเพื่อชำระเงินได้เร็วขึ้น</translation>
@@ -2250,7 +2247,6 @@
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">ลบข้อมูลการท่องเว็บ…</translation>
 <translation id="7941578031639087549">{count,plural, =1{เพิ่มหน้าลงในเรื่องรออ่านในบัญชี {email} ของคุณแล้ว}other{เพิ่ม {count} หน้าลงในเรื่องรออ่านในบัญชี {email} ของคุณแล้ว}}</translation>
-<translation id="7948579849190819732">แท็บปัจจุบัน</translation>
 <translation id="7952353944614086413">แท็บและกลุ่มที่เปิดอยู่</translation>
 <translation id="7952670906562503188">คุณกำลังจะลบพาสคีย์ {passkey_count} รายการ รวมถึงรายการเว็บไซต์และแอปที่คุณเลือกที่จะไม่บันทึกข้อมูลการลงชื่อเข้าใช้ ระบบจะไม่ลบบัญชีใดๆ ที่คุณสร้างไว้สำหรับเว็บไซต์และแอป</translation>
 <translation id="7958575506592576831">ข้อมูลเกี่ยวกับการรักษาความปลอดภัยของหน้าเว็บ</translation>

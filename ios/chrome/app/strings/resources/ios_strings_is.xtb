@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">Velja möppu</translation>
 <translation id="454217142158335225">Þú getur opnað lokuð atriði aftur í hlutunum „Nýlegir flipar“ eða „Flipahópar“. Festum flipum verður ekki lokað.</translation>
 <translation id="4552042254369397518">Afritar…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Fleiri aðgangslyklar</translation>
 <translation id="4564893319561643483">Fela „<ph name="TITLE" />“</translation>
 <translation id="456502772933839252">Deilir <ph name="PAGE_TITLE" /></translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">Vista…</translation>
 <translation id="4840495572919996524">Bókamerkin þín, ferillinn, aðgangsorðin og fleira verða ekki lengur samstillt við Google reikninginn þinn.</translation>
 <translation id="484280513275854557">Þú skráðist út; vefskoðunargögnum var eytt</translation>
-<translation id="484462545196658690">Sjálfvirkt</translation>
 <translation id="4850669014075537160">Fletting</translation>
 <translation id="4850886885716139402">Yfirlit</translation>
 <translation id="4854068532375923088">Leyfa „Gemini“ að nota myndavélina</translation>
@@ -1935,7 +1933,6 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="693761253105515415">Veldu aðgangskóða</translation>
 <translation id="6938212956536472404">Ekki er hægt að deila þessum flipa</translation>
 <translation id="6945221475159498467">Velja</translation>
-<translation id="6946722113367118030">Hugsar</translation>
 <translation id="6950522403736391608">Falið</translation>
 <translation id="6957084631403333422">Prófaðu nýja fókuseraða flipasíðu</translation>
 <translation id="695965663642079255">Vistaðu og stjórnaðu greiðsluupplýsingum til að ganga hraðar frá greiðslu</translation>
@@ -2250,7 +2247,6 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Eyða vefskoðunargögnum…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Síðu var bætt við leslistann á reikningnum þínum: {email}}one{{count} síðu var bætt við leslistann á reikningnum þínum: {email}}other{{count} síðum var bætt við leslistann á reikningnum þínum: {email}}}</translation>
-<translation id="7948579849190819732">Núverandi flipi</translation>
 <translation id="7952353944614086413">Opnir flipar og hópar</translation>
 <translation id="7952670906562503188">Þú ert í þann mund að fara að eyða {passkey_count} aðgangslyklum og listanum yfir vefsvæðin og forritin sem þú valdir að þurfa aldrei að skrá þig inn á/í. Engum reikningum sem þú hefur búið til á vefsvæðum eða í forritum verður eytt.</translation>
 <translation id="7958575506592576831">Öryggisupplýsingar síðu</translation>

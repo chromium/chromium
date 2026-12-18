@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">Seleccionar carpeta</translation>
 <translation id="454217142158335225">Puedes volver a abrir elementos cerrados desde las secciones de pestañas recientes o grupos de pestañas. Tus pestañas fijas no se cerrarán.</translation>
 <translation id="4552042254369397518">Copiando…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Más llaves de acceso</translation>
 <translation id="4564893319561643483">Ocultar "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">Compartiendo <ph name="PAGE_TITLE" /></translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">Guardar…</translation>
 <translation id="4840495572919996524">Tus marcadores, el historial, las contraseñas y otros datos dejarán de sincronizarse con tu cuenta de Google.</translation>
 <translation id="484280513275854557">Se ha cerrado tu sesión y se han eliminado los datos de navegación</translation>
-<translation id="484462545196658690">Automático</translation>
 <translation id="4850669014075537160">Desplazamiento</translation>
 <translation id="4850886885716139402">Ver</translation>
 <translation id="4854068532375923088">Permitir que Gemini use tu cámara</translation>
@@ -1935,7 +1933,6 @@ Para continuar desde tu ordenador, cambia a <ph name="OTHER_EMAIL" />. Podrás a
 <translation id="693761253105515415">Configura un código de acceso</translation>
 <translation id="6938212956536472404">Esta pestaña no se puede compartir</translation>
 <translation id="6945221475159498467">Seleccionar</translation>
-<translation id="6946722113367118030">Pensando</translation>
 <translation id="6950522403736391608">Ocultas</translation>
 <translation id="6957084631403333422">Prueba una página Nueva pestaña enfocada</translation>
 <translation id="695965663642079255">Guarda y gestiona la información para pagos para formalizar las compras más rápido</translation>
@@ -2250,7 +2247,6 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Eliminar datos de navegación...</translation>
 <translation id="7941578031639087549">{count,plural, =1{Página añadida a la lista de lectura de tu cuenta ({email})}other{{count} páginas añadidas a la lista de lectura de tu cuenta ({email})}}</translation>
-<translation id="7948579849190819732">Pestaña actual</translation>
 <translation id="7952353944614086413">Tus pestañas y grupos abiertos</translation>
 <translation id="7952670906562503188">Estás a punto de eliminar {passkey_count} llaves de acceso y la lista de sitios y aplicaciones de los que has elegido no guardar nunca información de inicio de sesión. Las cuentas que hayas creado para sitios y aplicaciones no se eliminarán.</translation>
 <translation id="7958575506592576831">Información de seguridad de la página</translation>

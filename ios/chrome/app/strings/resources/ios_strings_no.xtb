@@ -480,6 +480,7 @@
 <translation id="2424805048070062787">Fortsett med denne fanen</translation>
 <translation id="2426805022920575512">Velg en annen konto</translation>
 <translation id="2428543302546523788">Vis linker når lesemodus er på</translation>
+<translation id="2429624843405543691"><ph name="TAB_TITLE" />, Gemini jobber med denne fanen</translation>
 <translation id="243275146591958220">Avbryt nedlastingen</translation>
 <translation id="2434405374328098816">Du har allerede lagret et passord for «<ph name="USERNAME" />» på <ph name="WEBSITE" /></translation>
 <translation id="2434918313224755415">Du kan rulle til venstre for å surfe i inkognitomodus.</translation>
@@ -1127,7 +1128,6 @@
 <translation id="4532845899244822526">Velg en mappe</translation>
 <translation id="454217142158335225">Du kan gjenåpne lukkede elementer fra Nylige faner- eller Fanegrupper-delen. De festede fanene dine lukkes ikke.</translation>
 <translation id="4552042254369397518">Kopierer …</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Flere passnøkler</translation>
 <translation id="4564893319561643483">Skjul «<ph name="TITLE" />»</translation>
 <translation id="456502772933839252">Deler <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1227,6 @@
 <translation id="483689884442613745">Lagre…</translation>
 <translation id="4840495572919996524">Bokmerkene, loggen, passord med mer synkroniseres ikke lenger med Google-kontoen din.</translation>
 <translation id="484280513275854557">Du ble logget av, og nettlesingsdata ble slettet</translation>
-<translation id="484462545196658690">Auto</translation>
 <translation id="4850669014075537160">Rulling</translation>
 <translation id="4850886885716139402">Visning</translation>
 <translation id="4854068532375923088">Tillat at «Gemini» bruker kameraet ditt</translation>
@@ -1934,7 +1933,6 @@ Bytt til <ph name="OTHER_EMAIL" /> for å fortsette fra datamaskinen. Du får pa
 <translation id="693761253105515415">Angi adgangskode</translation>
 <translation id="6938212956536472404">Denne fanen kan ikke deles</translation>
 <translation id="6945221475159498467">Velg</translation>
-<translation id="6946722113367118030">Tenkende</translation>
 <translation id="6950522403736391608">Skjult</translation>
 <translation id="6957084631403333422">Prøv en fokusert Ny fane-side</translation>
 <translation id="695965663642079255">Lagre og administrer betalingsopplysninger for å betale raskere</translation>
@@ -2249,7 +2247,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Slett nettlesingsdata…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Siden er lagt til på leselisten i kontoen din ({email})}other{{count} sider er lagt til på leselisten i kontoen din ({email})}}</translation>
-<translation id="7948579849190819732">Gjeldende fane</translation>
 <translation id="7952353944614086413">Dine åpne faner og grupper</translation>
 <translation id="7952670906562503188">Du er i ferd med å slette {passkey_count} passnøkler samt listen over nettsteder og apper du har valgt å aldri lagre påloggingsinformasjon for. Eventuelle kontoer du har opprettet for nettsteder og apper, blir ikke slettet.</translation>
 <translation id="7958575506592576831">Sikkerhetsinformasjon for siden</translation>

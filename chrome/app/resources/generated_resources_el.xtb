@@ -3975,6 +3975,7 @@
 <translation id="5240247138804326767">Τακτοποίηση προβολής διαχωρισμού οθόνης</translation>
 <translation id="5241361816687301119">Άνοιγμα σε &amp;απομονωμένο παράθυρο</translation>
 <translation id="5244474230056479698">Συγχρονισμός με <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Ο συγχρονισμός ιστορικού είναι απενεργοποιημένος στη συσκευή <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">Το <ph name="APP_NAME" /> παρουσίασε σφάλμα. Κάντε κλικ σε αυτό το πλαίσιο για να επανεκκινήσετε την εφαρμογή.</translation>
 <translation id="5247243947166567755">Επιλέξτε <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Ρωτήστε οτιδήποτε, όπου κι αν βρίσκεστε, με το Gemini στο Chrome</translation>
@@ -5304,6 +5305,7 @@
 <translation id="6738180164164974883">Να επιτρέπεται ο ορισμός cookie τρίτου μέρους</translation>
 <translation id="6739153164244375709">Λειτουργία απόδοσης host Gemini</translation>
 <translation id="6739923123728562974">Εμφάνιση συντόμευσης επιφάνειας εργασίας</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 λ.}other{# λ.}}</translation>
 <translation id="6744397361782514824">Αντικατάσταση με την προβολή στα αριστερά</translation>
 <translation id="6745569635660688171">Στιγμιότυπο οθόνης επιλεγμένης περιοχής</translation>
 <translation id="6746124502594467657">Μετακίνηση προς τα κάτω</translation>
@@ -5681,6 +5683,7 @@
 <translation id="7130680050151101667">Να μην εμφανίζεται αυτή η κάρτα</translation>
 <translation id="7131040479572660648">Ανάγνωση των δεδομένων σας στο <ph name="WEBSITE_1" />, στο <ph name="WEBSITE_2" /> και στο <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Προσθήκη σελί&amp;δας...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Παράθυρο · 1 καρτέλα}other{Παράθυρο · # καρτέλες}}</translation>
 <translation id="7133176876277573225">Το Gemini Enterprise μπορεί να σας βοηθήσει με την πλοήγηση σε ιστοτόπους, τη συμπλήρωση φορμών ή την εκτέλεση άλλων εργασιών που του αναθέτετε.</translation>
 <translation id="7134227297966612037">Ερώτηση σχετικά με αυτή τη σελίδα</translation>
 <translation id="7134951043985383439">Έγινε λήψη επικίνδυνου αρχείου</translation>

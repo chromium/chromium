@@ -1127,7 +1127,6 @@
 <translation id="4532845899244822526">选择文件夹</translation>
 <translation id="454217142158335225">您可以从最近打开的标签页或标签页分组部分重新打开已关闭的项。固定标签页不会关闭。</translation>
 <translation id="4552042254369397518">正在复制…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">更多通行密钥</translation>
 <translation id="4564893319561643483">隐藏“<ph name="TITLE" />”</translation>
 <translation id="456502772933839252">正在分享“<ph name="PAGE_TITLE" />”</translation>
@@ -1227,7 +1226,6 @@
 <translation id="483689884442613745">保存…</translation>
 <translation id="4840495572919996524">您的书签、历史记录、密码和其他信息将不再同步到您的 Google 账号中。</translation>
 <translation id="484280513275854557">您已退出账号；浏览数据已被删除</translation>
-<translation id="484462545196658690">自动</translation>
 <translation id="4850669014075537160">滚动</translation>
 <translation id="4850886885716139402">查看</translation>
 <translation id="4854068532375923088">允许“Gemini”使用摄像头</translation>
@@ -1934,7 +1932,6 @@
 <translation id="693761253105515415">设置密码</translation>
 <translation id="6938212956536472404">无法分享此标签页</translation>
 <translation id="6945221475159498467">选择</translation>
-<translation id="6946722113367118030">做思考状</translation>
 <translation id="6950522403736391608">已隐藏</translation>
 <translation id="6957084631403333422">试试专注模式新标签页</translation>
 <translation id="695965663642079255">保存并管理支付信息，结账更快捷</translation>
@@ -2249,7 +2246,6 @@
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">删除浏览数据…</translation>
 <translation id="7941578031639087549">{count,plural, =1{此页面已添加到您的账号 {email} 内的阅读清单中}other{{count} 个页面已添加到您的账号 {email} 内的阅读清单中}}</translation>
-<translation id="7948579849190819732">当前标签页</translation>
 <translation id="7952353944614086413">标签页和分组一览</translation>
 <translation id="7952670906562503188">您即将删除 {passkey_count} 个通行密钥以及您选择一律不保存登录信息的网站和应用列表。您为网站和应用创建的任何账号都不会被删除。</translation>
 <translation id="7958575506592576831">网页安全信息</translation>

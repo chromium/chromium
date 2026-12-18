@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Type de papier</translation>
 <translation id="1142965388643537393">Informations de voyage</translation>
 <translation id="1143142264369994168">Signataire du certificat </translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> est en plein écran. Pour quitter et voir le téléchargement, appuyez de manière prolongée sur |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">valider votre identité afin de pouvoir indiquer vos infos de paiement</translation>
 <translation id="1150979032973867961">Impossible de vérifier sur le serveur qu'il s'agit bien du domaine <ph name="DOMAIN" />, car son certificat de sécurité n'est pas considéré comme fiable par le système d'exploitation de votre ordinateur. Cela peut être dû à une mauvaise configuration ou bien à l'interception de votre connexion par un pirate informatique.</translation>
 <translation id="1151858212483238980">Vous pouvez saisir automatiquement les cartes enregistrées dans Google Wallet</translation>
@@ -2160,6 +2161,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="459089498662672729">Une règle définie par l'administrateur interdit de coller du contenu provenant de "<ph name="ORIGIN_NAME" />" à cet endroit</translation>
 <translation id="4592951414987517459">Votre connexion à <ph name="DOMAIN" /> est chiffrée à l'aide d'une méthode de chiffrement récente.</translation>
 <translation id="4594403342090139922">&amp;Annuler la suppression</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> est en plein écran. Pour quitter et voir le téléchargement, appuyez sur |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Gestion du stockage</translation>
 <translation id="4599572944836204718">Payez plus vite avec Google Pay quand votre carte est enregistrée. Les informations relatives à la carte sont chiffrées dans Google Wallet.</translation>
 <translation id="4603727370377253901">Réservations de vols</translation>
@@ -2595,6 +2597,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="5286195392366054103">Cette règle comporte plus de <ph name="MAX_URL_PATTERNS_LIMIT" /> formats d'URL. Seuls les <ph name="MAX_URL_PATTERNS_LIMIT" /> premiers seront utilisés.</translation>
 <translation id="5288108484102287882">La validation des valeurs de règle a renvoyé des avertissements</translation>
 <translation id="5289384342738547352">Gestion de documents multiples</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> est en plein écran. Le téléchargement a commencé. Pour le voir, appuyez sur |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Trouve des restaurants adaptés aux familles qui acceptent les réservations. Ils doivent proposer un menu enfant et une ambiance décontractée.</translation>
 <translation id="5298618990685278995">Une première suggestion</translation>
 <translation id="5299298092464848405">Erreur d'analyse de la règle.</translation>
@@ -3014,6 +3017,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="6008122969617370890">Ordre N à 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Le chiffrement Google protège vos informations</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> est en plein écran. Le téléchargement a commencé. Pour le voir, faites glisser depuis le haut, puis appuyez sur le bouton Retour.</translation>
 <translation id="6014801569448771146">Vérifier vos mots de passe</translation>
 <translation id="6014851866995737824">Cette règle est ignorée, car il manque la liste d'autorisations ou d'interdictions.</translation>
 <translation id="6015796118275082299">Année</translation>
@@ -3186,6 +3190,7 @@ Pour masquer les options de paiement différé, accédez aux <ph name="BEGIN_LIN
 <translation id="6287497864845330943">Fenêtre <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> onglets</translation>
 <translation id="628877850550444614">Remise trouvée</translation>
 <translation id="6289939620939689042">Couleur de la page</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> est en plein écran. Le téléchargement a commencé. Pour le voir, appuyez de manière prolongée sur |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Votre moteur de recherche dans Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">Code CVC :</translation>
@@ -4251,6 +4256,7 @@ Informations supplémentaires :
 <translation id="8075588646978457437">Papier auto-adhésif</translation>
 <translation id="8075736640322370409">Créez rapidement une feuille de calcul Google Sheets</translation>
 <translation id="8075898834294118863">Gérer les paramètres des sites</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> est en plein écran. Pour quitter et voir le téléchargement, faites glisser depuis le haut, puis appuyez sur le bouton Retour</translation>
 <translation id="8076492880354921740">Onglets</translation>
 <translation id="8077465698530018904">Supprimer la région sélectionnée</translation>
 <translation id="8077669823243888800">Enveloppe chinoise n°8</translation>
@@ -4540,6 +4546,7 @@ Informations supplémentaires :
 <translation id="854892890027593466">Enveloppe C6/C5</translation>
 <translation id="8554010658308662631">Plus</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Réinitialiser l'autorisation}one{Réinitialiser l'autorisation}other{Réinitialiser les autorisations}}</translation>
+<translation id="8556453936280060080">Vous ne pouvez pas accéder à <ph name="SITE" /> pour le moment, car son certificat utilise une clé faible. Les erreurs réseau et les attaques sont généralement temporaires. Cette page fonctionnera probablement plus tard.</translation>
 <translation id="8557066899867184262">Le code CVC figure au recto de votre carte.</translation>
 <translation id="8558347880669160417">Accès à l'appareil photo et au micro autorisé cette fois-ci</translation>
 <translation id="8559762987265718583">Impossible d'établir une connexion privée à <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> : la date et l'heure de votre appareil (<ph name="DATE_AND_TIME" />) sont incorrectes.</translation>

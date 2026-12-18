@@ -1131,7 +1131,6 @@
 <translation id="4532845899244822526">Qovluq seçin</translation>
 <translation id="454217142158335225">Son tablar və ya tab qrupları bölmələrində bağlanmış elementləri yenidən aça bilərsiniz. Bərkidilmiş tablar bağlanmayacaq.</translation>
 <translation id="4552042254369397518">Kopiyalanır…</translation>
-<translation id="4552089082226364758">İşartı</translation>
 <translation id="4553044860350038560">Digər giriş açarları</translation>
 <translation id="4564893319561643483">Gizlədin: "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252"><ph name="PAGE_TITLE" /> paylaşılır</translation>
@@ -1231,7 +1230,6 @@
 <translation id="483689884442613745">Yadda saxlayın…</translation>
 <translation id="4840495572919996524">Əlfəcin, tarixçə, parol və sair artıq Google Hesabınıza sinxronizasiya olunmayacaq</translation>
 <translation id="484280513275854557">Çıxış edildi; baxış datası silindi</translation>
-<translation id="484462545196658690">Avtomatik</translation>
 <translation id="4850669014075537160">Sürüşmə</translation>
 <translation id="4850886885716139402">Görünüş</translation>
 <translation id="4854068532375923088">"Gemini"-ın kameranızdan istifadə etməsinə icazə verin</translation>
@@ -1938,7 +1936,6 @@ Kompüterinizdə davam etmək üçün <ph name="OTHER_EMAIL" /> hesabına keçin
 <translation id="693761253105515415">Giriş kodu ayarlayın</translation>
 <translation id="6938212956536472404">Bu tabı paylaşmaq olmur</translation>
 <translation id="6945221475159498467">Seçin</translation>
-<translation id="6946722113367118030">Düşünmə</translation>
 <translation id="6950522403736391608">Gizli</translation>
 <translation id="6957084631403333422">Fokuslanmış yeni tab səhifəsini sınayın</translation>
 <translation id="695965663642079255">Cəld ödəniş üçün ödəniş məlumatlarını yadda saxlayın və idarə edin</translation>
@@ -2253,7 +2250,6 @@ Kompüterinizdə davam etmək üçün <ph name="OTHER_EMAIL" /> hesabına keçin
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Baxış datasını silin…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Səhifə hesabdakı ({email}) oxu siyahısına əlavə edildi}other{{count} səhifə hesabdakı ({email}) oxu siyahısına əlavə edildi}}</translation>
-<translation id="7948579849190819732">Cari tab</translation>
 <translation id="7952353944614086413">Açıq tab və qruplarınız</translation>
 <translation id="7952670906562503188">{passkey_count} giriş açarını və girişi yadda saxlamamağı seçdiyiniz sayt və tətbiqlərin siyahısını silmək üzrəsiniz. Sayt və tətbiqlər üçün yaratdığınız hər hansı hesab silinməyəcək.</translation>
 <translation id="7958575506592576831">Səhifə güvənliyi məlumatı</translation>

@@ -3976,6 +3976,7 @@ Vil du starte <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5240247138804326767">Organiser opdelt visning</translation>
 <translation id="5241361816687301119">Åbn i &amp;isoleret vindue</translation>
 <translation id="5244474230056479698">Synkroniserer til <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Synkronisering af historik er deaktiveret på <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> er gået ned. Klik her for at genstarte appen.</translation>
 <translation id="5247243947166567755">Vælg <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Spørg om alt, lige der hvor du er, med Gemini i Chrome</translation>
@@ -5306,6 +5307,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="6738180164164974883">Giv tilladelse til at gemme tredjepartscookies</translation>
 <translation id="6739153164244375709">Host-gengivelse for Gemini</translation>
 <translation id="6739923123728562974">Vis genvej på skrivebordet</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min.}one{# min.}other{# min.}}</translation>
 <translation id="6744397361782514824">Byt med venstre visning</translation>
 <translation id="6745569635660688171">Screenshot af områdevalg</translation>
 <translation id="6746124502594467657">Flyt ned</translation>
@@ -5683,6 +5685,7 @@ Du har # andre kompromitterede adgangskoder. Google Adgangs­kode­admin­istrat
 <translation id="7130680050151101667">Vis ikke dette kort</translation>
 <translation id="7131040479572660648">Læs dine data på <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> og <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Tilføj side...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Vindue · 1 fane}one{Vindue · # fane}other{Vindue · # faner}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise kan hjælpe dig med at navigere på websites, udfylde formularer eller udføre andre opgaver, du giver den.</translation>
 <translation id="7134227297966612037">Stil spørgsmål om denne side</translation>
 <translation id="7134951043985383439">En skadelig fil er blevet downloadet</translation>

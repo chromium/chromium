@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Popieriaus tipas</translation>
 <translation id="1142965388643537393">Kelionės informacija</translation>
 <translation id="1143142264369994168">Sertifikatą pasirašantis asmuo</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" />: rodoma viso ekrano režimu. Jei norite išeiti ir peržiūrėti atsisiuntimą, paspauskite ir palaikykite |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">patvirtinti jūsų tapatybę, kad galėtų užpildyti mokėjimo informaciją</translation>
 <translation id="1150979032973867961">Šiam serveriui nepavyko patvirtinti, kad tai yra <ph name="DOMAIN" />; jo saugos sertifikatas nėra patikimas kompiuterio operacinei sistemai. Taip gali nutikti dėl netinkamos konfigūracijos ar dėl ryšį pertraukusio užgrobėjo.</translation>
 <translation id="1151858212483238980">Galite automatiškai pildyti korteles, išsaugotas „Google Wallet“</translation>
@@ -2161,6 +2162,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="459089498662672729">Įklijuoti iš <ph name="ORIGIN_NAME" /> į šią vietą nerekomenduojama pagal administratoriaus politiką</translation>
 <translation id="4592951414987517459">Ryšys su <ph name="DOMAIN" /> užšifruotas naudojant modernų šifravimo paketą.</translation>
 <translation id="4594403342090139922">&amp;Anuliuoti ištrynimą</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" />: rodoma viso ekrano režimu. Jei norite išeiti ir peržiūrėti atsisiuntimą, paspauskite |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Saugyklos tvarkymas</translation>
 <translation id="4599572944836204718">Mokėkite greičiau naudodami „Google Pay“ išsaugoję kortelę. Išsami kortelės informacija užšifruojama „Google Wallet“.</translation>
 <translation id="4603727370377253901">Skrydžių užsakymai</translation>
@@ -2596,6 +2598,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="5286195392366054103">Šioje politikoje yra daugiau nei <ph name="MAX_URL_PATTERNS_LIMIT" /> URL šabl. Bus naudojami tik pirm. <ph name="MAX_URL_PATTERNS_LIMIT" /> URL šabl.</translation>
 <translation id="5288108484102287882">Patvirtinant politikos vertes pateikta įspėjimų</translation>
 <translation id="5289384342738547352">Kelių dokumentų apdorojimas</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" />: rodoma viso ekrano režimu, atsisiuntimas prasidėjo. Jei norite peržiūrėti, paspauskite |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Rask šeimai tinkamus restoranus, kuriuose galima rezervuoti staliuką. Turi būti vaikų meniu ir neformali atmosfera</translation>
 <translation id="5298618990685278995">pirmą juodraštį</translation>
 <translation id="5299298092464848405">Analizuojant politiką įvyko klaida</translation>
@@ -3015,6 +3018,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="6008122969617370890">Tvarka: nuo N iki 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">„Google“ šifruotė apsaugo jūsų informaciją</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" />: rodoma viso ekrano režimu, atsisiuntimas prasidėjo. Jei norite peržiūrėti, vilkite nuo viršaus ir palieskite mygtuką „Atgal“</translation>
 <translation id="6014801569448771146">Patikrinkite slaptažodžius</translation>
 <translation id="6014851866995737824">Nepaisoma, nes nėra įgalinimo ar išjungimo sąrašo.</translation>
 <translation id="6015796118275082299">Metai</translation>
@@ -3187,6 +3191,7 @@ Jei norite paslėpti mokėjimo vėliau parinktis, eikite į <ph name="BEGIN_LINK
 <translation id="6287497864845330943"><ph name="WINDOW_NUMBER" /> langas · <ph name="NUM_TABS" /> skirt.</translation>
 <translation id="628877850550444614">Rasta nuolaida</translation>
 <translation id="6289939620939689042">Puslapio spalva</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" />: rodoma viso ekrano režimu, atsisiuntimas prasidėjo. Jei norite peržiūrėti, paspauskite ir palaikykite |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Paieškos variklis naršyklėje „Chrome“</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">Kortelės patvirtinimo kodas CVC:</translation>
@@ -4251,6 +4256,7 @@ Papildoma išsami informacija:
 <translation id="8075588646978457437">Lipnus popierius</translation>
 <translation id="8075736640322370409">Greitai sukurkite naują „Google“ skaičiuoklę</translation>
 <translation id="8075898834294118863">Tvarkyti svetainių nustatymus</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" />: rodoma viso ekrano režimu. Jei norite išeiti ir peržiūrėti atsisiuntimą, vilkite nuo viršaus ir palieskite mygtuką „Atgal“</translation>
 <translation id="8076492880354921740">Skirtukai</translation>
 <translation id="8077465698530018904">Pašalinti pasirinktą sritį</translation>
 <translation id="8077669823243888800">Nr. 8 kinietiškas vokas</translation>
@@ -4540,6 +4546,7 @@ Papildoma išsami informacija:
 <translation id="854892890027593466">C6 / C5 vokas</translation>
 <translation id="8554010658308662631">Įkelti daugiau</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Iš naujo nustatyti leidimą}one{Iš naujo nustatyti leidimus}few{Iš naujo nustatyti leidimus}many{Iš naujo nustatyti leidimus}other{Iš naujo nustatyti leidimus}}</translation>
+<translation id="8556453936280060080">Šiuo metu negalite apsilankyti svetainėje <ph name="SITE" />, nes jos sertifikate naudojamas nesudėtingas raktas. Tinklo klaidos ir atakos paprastai būna laikinos, todėl šis puslapis vėliau tikriausiai veiks.</translation>
 <translation id="8557066899867184262">Kortelės saugos kodas (CVC) nurodytas kitoje kortelės pusėje.</translation>
 <translation id="8558347880669160417">Vaizdo kamera ir mikrofonas leidžiami šį kartą</translation>
 <translation id="8559762987265718583">Nepavyksta užmegzti privataus ryšio su <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" />, nes įrenginio data ir laikas (<ph name="DATE_AND_TIME" />) yra netinkami.</translation>

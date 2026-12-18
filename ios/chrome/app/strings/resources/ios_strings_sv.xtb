@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Inkognito</translation>
 <translation id="1053651653201045802">Utloggad. Logga in igen om du vill använda bokmärken, lösenord med mera i kontot.</translation>
 <translation id="1054745118061919935">Genom att fortsätta godkänner du <ph name="BEGIN_LINK" />användarvillkoren<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Ta bort <ph name="USER_EMAIL" /> från denna enhet</translation>
 <translation id="10614374240317010">Aldrig sparad</translation>
 <translation id="1062138828266376352">Pinkoden ändrades inte. Kontrollera internetanslutningen och försök igen</translation>
 <translation id="1063070031224282617">Välj var du vill spara <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -646,6 +647,7 @@
 <translation id="2957817184363338604">Dina chattar sparas i Gemini-historiken. Historiken omfattar ljud, Gemini Live-videor och delade skärmar, det du delar med Gemini (som promptar, <ph name="BEGIN_LINK" />bilagor<ph name="END_LINK" /> och <ph name="BEGIN_LINK" />skärmar<ph name="END_LINK" />), Geminis svar, uppgifter och verktygsanrop, feedback, information från webbplatser som du besöker med Gemini, data om produktanvändning, enhetens ungefärliga plats, IP-adress och hem- eller jobbadresser i Google-kontot. Det kan även omfatta data från appar som du ansluter till Gemini.</translation>
 <translation id="2962516096219646456">Se all data för Autofyll</translation>
 <translation id="2965594942405840553">Det går inte att ångra åtgärden</translation>
+<translation id="2966390291095181124">{count,plural, =1{Flikgrupp, {title}, 1 flik. Gemini arbetar i den här gruppen.}other{Flikgrupp, {title}, {count} flikar. Gemini arbetar i den här gruppen.}}</translation>
 <translation id="2969979262385602596">Det gick inte att logga in. Försök igen senare.</translation>
 <translation id="2975761176769946178">En webbadress krävs</translation>
 <translation id="2976021065742004496">Shoppa, planera och fråga om vad som helst på sidan</translation>
@@ -847,6 +849,7 @@
 <translation id="3616161326314492065">Ta foton och dela dem med Gemini för att skapa och remixa bilder.</translation>
 <translation id="3622175633937495219">Sökhistorik (<ph name="COUNT" /> hittades)</translation>
 <translation id="3622367523017909177">Gemini behöver din hjälp med det här steget</translation>
+<translation id="3623571857570510177">Lägg till</translation>
 <translation id="3625008969091706597">Du kan svepa från kanten för att gå tillbaka.</translation>
 <translation id="362709345066740529">Anpassa dina kort, ditt flöde och annat här</translation>
 <translation id="3630104167004786843">Få inga uppdateringar</translation>
@@ -1128,7 +1131,6 @@
 <translation id="4532845899244822526">Välj mapp</translation>
 <translation id="454217142158335225">Du kan öppna stängda objekt igen från avsnitten Senaste flikarna eller Flikgrupper. Dina fästa flikar stängs inte.</translation>
 <translation id="4552042254369397518">Kopierar …</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Fler nycklar</translation>
 <translation id="4564893319561643483">Dölj <ph name="TITLE" /></translation>
 <translation id="456502772933839252">Delar <ph name="PAGE_TITLE" /></translation>
@@ -1228,7 +1230,6 @@
 <translation id="483689884442613745">Spara …</translation>
 <translation id="4840495572919996524">Bokmärken, historik, lösenord och annat synkroniseras inte längre med ditt Google-konto.</translation>
 <translation id="484280513275854557">Du har loggats ut och webbinformation har raderats</translation>
-<translation id="484462545196658690">Auto</translation>
 <translation id="4850669014075537160">Rullning</translation>
 <translation id="4850886885716139402">Visa</translation>
 <translation id="4854068532375923088">Tillåt att Gemini använder kameran</translation>
@@ -1935,7 +1936,6 @@ Byt till <ph name="OTHER_EMAIL" /> om du vill fortsätta på datorn. Du får lö
 <translation id="693761253105515415">Ställ in ett lösenord</translation>
 <translation id="6938212956536472404">Det går inte att dela den här fliken</translation>
 <translation id="6945221475159498467">Välj</translation>
-<translation id="6946722113367118030">Tänker</translation>
 <translation id="6950522403736391608">Dolda</translation>
 <translation id="6957084631403333422">Testa en fokuserad ny flik-sida</translation>
 <translation id="695965663642079255">Spara och hantera betalningsuppgifter för att betala snabbare</translation>
@@ -2250,7 +2250,6 @@ Du kan starta om när som helst.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Radera webbinformation …</translation>
 <translation id="7941578031639087549">{count,plural, =1{Sidan har lagts till i läslistan i ditt konto, {email}}other{{count} sidor har lagts till i läslistan i ditt konto, {email}}}</translation>
-<translation id="7948579849190819732">Aktuell flik</translation>
 <translation id="7952353944614086413">Dina öppna flikar och grupper</translation>
 <translation id="7952670906562503188">Du håller på att radera {passkey_count} nycklar och listan över webbplatser och appar där du valt att aldrig spara inloggningsuppgifter. Konton som du har skapat för webbplatser och appar raderas inte.</translation>
 <translation id="7958575506592576831">Sidans säkerhetsinfo</translation>

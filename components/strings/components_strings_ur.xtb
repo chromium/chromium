@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">کاغذ کی قسم</translation>
 <translation id="1142965388643537393">سفری معلومات</translation>
 <translation id="1143142264369994168">سرٹیفکیٹ پر دستخط کنندہ</translation>
+<translation id="1146282384965127227">‫<ph name="ORIGIN" /> فُل اسکرین میں ہے – باہر نکلنے اور ڈاؤن لوڈ دیکھنے کے لیے، |<ph name="ACCELERATOR" />| کو چھوئیں اور دبائے رکھیں</translation>
 <translation id="1149617035358809955">تصدیق کریں کہ یہ آپ ہی ہیں تاکہ یہ آپ کی ادائیگی کی معلومات کو پُر کر سکے</translation>
 <translation id="1150979032973867961">یہ سرور یہ ثابت نہیں کر سکا کہ یہ <ph name="DOMAIN" /> ہے؛ اس کا سیکیورٹی سرٹیفیکیٹ آپ کے کمپیوٹر کے آپریٹنگ سسٹم کے ذریعے بھروسہ مند نہیں ہے۔ یہ غلط کنفیگریشن یا آپ کے کنکشن میں مانع بن رہے کسی حملہ آور کی وجہ سے ہو سکتا ہے۔</translation>
 <translation id="1151858212483238980">‏آپ Google والٹ میں محفوظ کردہ کارڈز کو آٹو فل کر سکتے ہیں</translation>
@@ -2161,6 +2162,7 @@
 <translation id="459089498662672729">منتظم کی پالیسی تحت، <ph name="ORIGIN_NAME" /> سے اس مقام پر پیسٹ کرنا مسدود ہے</translation>
 <translation id="4592951414987517459">ایک جدید سائفر سوئٹ کا استعمال کر کے <ph name="DOMAIN" /> کا آپ کا کنکشن مرموز کیا گیا ہے۔</translation>
 <translation id="4594403342090139922">حذف کو کالعدم کریں</translation>
+<translation id="4597370299599968859">‫<ph name="ORIGIN" /> فُل اسکرین میں ہے – باہر نکلنے اور ڈاؤن لوڈ دیکھنے کے لیے، |<ph name="ACCELERATOR" />| دبائیں</translation>
 <translation id="4598556348158889687">اسٹوریج کا نظم</translation>
 <translation id="4599572944836204718">‏اپنا کارڈ محفوظ ہو جانے پر Google Pay کے ساتھ زیادہ تیزی سے ادائیگی کریں۔ کارڈ کی تفصیلات Google والٹ میں مرموز کردہ ہیں۔</translation>
 <translation id="4603727370377253901">فلائیٹ کے ریزرویشنز</translation>
@@ -2596,6 +2598,7 @@
 <translation id="5286195392366054103">‏اس پالیسی میں <ph name="MAX_URL_PATTERNS_LIMIT" /> سے زیادہ URL پیٹرنز ہیں۔ صرف پہلے <ph name="MAX_URL_PATTERNS_LIMIT" /> url پیٹرنز استعمال کیے جائیں گے۔</translation>
 <translation id="5288108484102287882">پالیسی کی اقدار کی تصدیق نے واننگز ظاہر کی ہیں</translation>
 <translation id="5289384342738547352">متعدد دستاویزات کو ہینڈل کرنا</translation>
+<translation id="5289784771247434877">‫<ph name="ORIGIN" /> فُل اسکرین میں ہے – ڈاؤن لوڈ شروع ہو گیا۔ اسے دیکھنے کے لیے |<ph name="ACCELERATOR" />| دبائیں۔</translation>
 <translation id="5293160437421672778">فیملی دوستانہ ریسٹورنٹس تلاش کریں جو ریزرویشنز لیتے ہیں۔ بچوں کا مینیو اور آرام دہ ماحول ہونا چاہیے</translation>
 <translation id="5298618990685278995">پہلا مسودہ</translation>
 <translation id="5299298092464848405">پالیسی کو پارس کرنے میں خرابی</translation>
@@ -3015,6 +3018,7 @@
 <translation id="6008122969617370890">‏N سے 1 ترتیب</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">‏‫Google کی مرموز کاری آپ کی معلومات کی حفاظت کرتی ہے</translation>
+<translation id="6012698719448220237">‫<ph name="ORIGIN" /> فُل اسکرین میں ہے – ڈاؤن لوڈ شروع ہو گیا۔ اسے دیکھنے کیلئے، اوپر سے گھسیٹیں اور 'پیچھے جائیں' بٹن کو ٹچ کریں</translation>
 <translation id="6014801569448771146">اپنے پاس ورڈز چیک کریں</translation>
 <translation id="6014851866995737824">نظر انداز کیا گیا کیونکہ یا تو "فعال" یا "غیر فعال" فہرست غائب ہے۔</translation>
 <translation id="6015796118275082299">سال</translation>
@@ -3188,6 +3192,7 @@
 <translation id="6287497864845330943">ونڈو <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> ٹیبز</translation>
 <translation id="628877850550444614">رعایت مل گئی</translation>
 <translation id="6289939620939689042">صفحے کا رنگ</translation>
+<translation id="6292159651417905112">‫<ph name="ORIGIN" /> فُل اسکرین میں ہے – ڈاؤن لوڈ شروع ہو گیا۔ اسے دیکھنے کیلئے، |<ph name="ACCELERATOR" />| کو چھوئیں اور دبائے رکھیں۔</translation>
 <translation id="6292819926564202163">‏Chrome میں آپ کا سرچ انجن</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4251,6 +4256,7 @@
 <translation id="8075588646978457437">سیلف ادھیسیو پیپر</translation>
 <translation id="8075736640322370409">‏تیزی سے ایک نئی Google Sheet تخلیق کریں</translation>
 <translation id="8075898834294118863">سائٹ کی ترتیبات کا نظم کریں</translation>
+<translation id="8075956941117599811">‫<ph name="ORIGIN" /> فُل اسکرین میں ہے – باہر نکلنے اور ڈاؤن لوڈ دیکھنے کے لیے، اوپر سے گھسیٹیں اور 'پیچھے جائیں' بٹن کو ٹچ کریں</translation>
 <translation id="8076492880354921740">ٹیبز</translation>
 <translation id="8077465698530018904">منتخب کردہ علاقے کو ہٹائیں</translation>
 <translation id="8077669823243888800">‏Chinese #8 لفافہ</translation>
@@ -4540,6 +4546,7 @@
 <translation id="854892890027593466">‏C6/C5 لفافہ</translation>
 <translation id="8554010658308662631">مزید لوڈ کریں</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{اجازت ری سیٹ کریں}other{اجازتیں ری سیٹ کریں}}</translation>
+<translation id="8556453936280060080">آپ ابھی <ph name="SITE" /> ملاحظہ نہیں کر سکتے کیونکہ اس کا سرٹیفکیٹ ایک کمزور کلید استعمال کرتا ہے۔ نیٹ ورک کی خرابیاں اور حملے عموماً عارضی ہوتے ہیں، لہذا یہ صفحہ شاید بعد میں کام کرے گا۔</translation>
 <translation id="8557066899867184262">‏CVC آپ کے کارڈ کے پیچھے ہے۔</translation>
 <translation id="8558347880669160417">اس بار کیمرا اور مائیکروفون کی اجازت ہے</translation>
 <translation id="8559762987265718583"><ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> سے ایک نجی کنکشن تشکیل نہیں دیا جا سکتا ہے کیونکہ آپ کے آلے کی تاریخ اور وقت (<ph name="DATE_AND_TIME" />) غلط ہیں۔</translation>

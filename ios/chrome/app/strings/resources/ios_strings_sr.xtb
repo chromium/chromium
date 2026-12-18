@@ -1127,7 +1127,6 @@
 <translation id="4532845899244822526">Изаберите фолдер</translation>
 <translation id="454217142158335225">Затворене ставке можете поново да отворите у одељцима Недавне картице или Групе картица. Прикачене картице се неће затворити.</translation>
 <translation id="4552042254369397518">Копира се…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Још приступних кључева</translation>
 <translation id="4564893319561643483">Сакријте „<ph name="TITLE" />“</translation>
 <translation id="456502772933839252">Дели се страница <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1226,6 @@
 <translation id="483689884442613745">Сачувај…</translation>
 <translation id="4840495572919996524">Обележивачи, историја, лозинке и други подаци више се неће синхронизовати са Google налогом.</translation>
 <translation id="484280513275854557">Одјављени сте; подаци прегледања су избрисани</translation>
-<translation id="484462545196658690">Аутоматски</translation>
 <translation id="4850669014075537160">Померање</translation>
 <translation id="4850886885716139402">Приказ</translation>
 <translation id="4854068532375923088">Дозволите Gemini-ју да користи камеру</translation>
@@ -1934,7 +1932,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="693761253105515415">Подесите шифру</translation>
 <translation id="6938212956536472404">Ова картица не може да се дели</translation>
 <translation id="6945221475159498467">Изабери</translation>
-<translation id="6946722113367118030">Размишља</translation>
 <translation id="6950522403736391608">Скривено</translation>
 <translation id="6957084631403333422">Испробајте фокусирану страницу нове картице</translation>
 <translation id="695965663642079255">Сачувајте информације о плаћању и управљајте њима да бисте брже плаћали</translation>
@@ -2249,7 +2246,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Избриши податке прегледања…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Страница је додата на листу за читање на налогу, {email}}one{{count} страница је додата на листу за читање на налогу, {email}}few{{count} странице су додате на листу за читање на налогу, {email}}other{{count} страница је додато на листу за читање на налогу, {email}}}</translation>
-<translation id="7948579849190819732">Актуелна картица</translation>
 <translation id="7952353944614086413">Отворене картице и групе</translation>
 <translation id="7952670906562503188">Ускоро ћете избрисати приступне кључеве ({passkey_count}) и листу сајтова и апликација за које сте одабрали да никада не чувате податке за пријављивање. Налози које сте отворили за сајтове и апликације неће бити избрисани.</translation>
 <translation id="7958575506592576831">Информације о безбедности странице</translation>

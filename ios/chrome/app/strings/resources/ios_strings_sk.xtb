@@ -480,6 +480,7 @@
 <translation id="2424805048070062787">Pokračovať s touto kartou</translation>
 <translation id="2426805022920575512">Vybrať iný účet</translation>
 <translation id="2428543302546523788">Zobrazovať odkazy, keď je režim čítania zapnutý</translation>
+<translation id="2429624843405543691">Karta <ph name="TAB_TITLE" />, pracuje na nej Gemini</translation>
 <translation id="243275146591958220">Zrušiť sťahovanie</translation>
 <translation id="2434405374328098816">Heslo pre používateľské meno <ph name="USERNAME" /> ste už uložili na <ph name="WEBSITE" /></translation>
 <translation id="2434918313224755415">Ak chcete prehliadať v režime inkognito, posuňte sa doľava.</translation>
@@ -1127,7 +1128,6 @@
 <translation id="4532845899244822526">Vyberte priečinok</translation>
 <translation id="454217142158335225">Zavreté položky môžete znova otvoriť v sekciách Nedávne karty alebo Skupiny kariet. Pripnuté karty sa nezavrú.</translation>
 <translation id="4552042254369397518">Kopíruje sa…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Ďalšie prístupové kľúče</translation>
 <translation id="4564893319561643483">Skryť <ph name="TITLE" /></translation>
 <translation id="456502772933839252">Zdieľanie: <ph name="PAGE_TITLE" /></translation>
@@ -1227,7 +1227,6 @@
 <translation id="483689884442613745">Uložiť…</translation>
 <translation id="4840495572919996524">Záložky, história, heslá a ďalší obsah sa už nebudú synchronizovať do vášho účtu Google.</translation>
 <translation id="484280513275854557">Systém vás odhlásil a dáta prehliadania boli odstránené</translation>
-<translation id="484462545196658690">Automaticky</translation>
 <translation id="4850669014075537160">Posúvanie</translation>
 <translation id="4850886885716139402">Zobraziť</translation>
 <translation id="4854068532375923088">Povoľte aplikácii Gemini používať kameru</translation>
@@ -1934,7 +1933,6 @@ Ak chcete pokračovať v počítači, prepnite na účet <ph name="OTHER_EMAIL"
 <translation id="693761253105515415">Nastavte vstupný kód</translation>
 <translation id="6938212956536472404">Táto karta sa nedá zdieľať</translation>
 <translation id="6945221475159498467">Vybrať</translation>
-<translation id="6946722113367118030">Zamyslená tvár</translation>
 <translation id="6950522403736391608">Skryté</translation>
 <translation id="6957084631403333422">Vyskúšajte stránku na novej karte s funkciou sústredenia</translation>
 <translation id="695965663642079255">Uložte si platobné údaje a spravujte ich, aby ste mohli platiť rýchlejšie</translation>
@@ -2249,7 +2247,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Odstrániť dáta prehliadania…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Stránka bola pridaná do čitateľského zoznamu vo vašom účte {email}}few{{count} stránky boli pridané do čitateľského zoznamu vo vašom účte {email}}many{{count} pages added to your reading list in your account, {email}}other{{count} stránok bolo pridaných do čitateľského zoznamu vo vašom účte {email}}}</translation>
-<translation id="7948579849190819732">Aktuálna karta</translation>
 <translation id="7952353944614086413">Vaše otvorené karty a skupiny</translation>
 <translation id="7952670906562503188">Chystáte sa odstrániť niekoľko prístupových kódov ({passkey_count}) a zoznam webov a aplikácií, pre ktoré ste nastavili, aby nikdy neukladali prihlasovacie údaje. Účty, ktoré ste vytvorili pre weby a aplikácie, odstránené nebudú.</translation>
 <translation id="7958575506592576831">Informácie o zabezpečení stránky</translation>

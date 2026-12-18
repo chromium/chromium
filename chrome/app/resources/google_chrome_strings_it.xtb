@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Riavvia ChromeOS</translation>
 <translation id="2147218225094845757">Nascondi riquadro laterale</translation>
 <translation id="2151406531797534936">Riavvia subito Chrome</translation>
+<translation id="2156074900444679177">Cerca con Chrome (Canary)</translation>
 <translation id="2163089732491971196">Per usare e salvare i dati di Chrome nel tuo Account Google, inserisci la tua passphrase</translation>
 <translation id="2170098639895543546">Seleziona qualsiasi elemento sulla pagina</translation>
 <translation id="2174917724755363426">Installazione non completata. Vuoi annullarla?</translation>
@@ -659,6 +660,7 @@ Se questa pagina non funziona come previsto, prova a consentire l'ottimizzazione
 <translation id="7419819959108735624">Seleziona un elemento da cercare con Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Una o più estensioni di Chrome stavano accedendo a 1 dispositivo USB}=1{Una o più estensioni di Chrome stanno accedendo a 1 dispositivo USB}other{Una o più estensioni di Chrome stanno accedendo a # dispositivi USB}}</translation>
 <translation id="7426611252293106642">Google Chrome potrebbe non funzionare correttamente perché non è più supportato su questa distribuzione Linux</translation>
+<translation id="7428739545490884944">Cerca con Chrome (Beta)</translation>
 <translation id="7437998757836447326">Esci da Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{La tua organizzazione chiude automaticamente Chrome quando non viene utilizzato per 1 minuto.}other{La tua organizzazione chiude automaticamente Chrome quando non viene utilizzato per # minuti.}}</translation>
 <translation id="7450541714075000668">Testo copiato</translation>
@@ -784,6 +786,7 @@ Non è possibile salvare nuovi preferiti nel tuo account finché non ne elimini 
 <translation id="8496177819998570653">Gestore delle p&amp;assword di Google</translation>
 <translation id="8498858610309223613">È stato appena applicato un aggiornamento di sicurezza speciale per Google Chrome. Riavvia ora e le schede verranno ripristinate.</translation>
 <translation id="8502181052659370">Cerca in questa scheda con Google Lens</translation>
+<translation id="8510716236965023037">Cerca con Chrome (Dev)</translation>
 <translation id="8520489851087523435">Riapri la Ricerca Google nel riquadro laterale</translation>
 <translation id="8521348052903287641">Regola inbound per consentire il traffico mDNS in Google Chrome Dev.</translation>
 <translation id="852529348814672339">Visualizza Chrome in questa lingua</translation>

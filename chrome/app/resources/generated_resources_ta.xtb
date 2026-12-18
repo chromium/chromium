@@ -3975,6 +3975,7 @@
 <translation id="5240247138804326767">காட்சிப் பிரிப்புப் பயன்முறையை ஒழுங்கமை</translation>
 <translation id="5241361816687301119">&amp;ஐசோலேட்டட் விண்டோவில் திற</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" />க்கு ஒத்திசைக்கிறது</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> சாதனத்தில் பதிவுகள் ஒத்திசைவு ஆஃப் செய்யப்பட்டுள்ளது</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> செயலிழந்தது. ஆப்ஸை மறுதொடக்கம் செய்ய இந்த பலூனைக் கிளிக் செய்க.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> ஐத் தேர்ந்தெடுக்கும்</translation>
 <translation id="524751727772074981">Chromeமில் Gemini மூலம் எங்கிருந்தும் எதை வேண்டுமானாலும் கேளுங்கள்</translation>
@@ -5304,6 +5305,7 @@
 <translation id="6738180164164974883">மூன்றாம் தரப்புக் குக்கீகளை அனுமதி</translation>
 <translation id="6739153164244375709">Gemini ஹோஸ்ட் ரென்டரர்</translation>
 <translation id="6739923123728562974">டெஸ்க்டாப் ஷார்ட்கட்டைக் காட்டு</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 நிமி}other{# நிமி}}</translation>
 <translation id="6744397361782514824">இடதுபுறக் காட்சியை மாற்று</translation>
 <translation id="6745569635660688171">பகுதியைத் தேர்ந்தெடுத்து ஸ்கிரீன்ஷாட் எடுத்தல்</translation>
 <translation id="6746124502594467657">கீழே நகர்த்து</translation>
@@ -5681,6 +5683,7 @@
 <translation id="7130680050151101667">இந்தக் கார்டைக் காட்ட வேண்டாம்</translation>
 <translation id="7131040479572660648">உங்கள் தரவை <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> மற்றும் <ph name="WEBSITE_3" /> இல் படித்தல்</translation>
 <translation id="713122686776214250">பக்&amp;கத்தைச் சேர்...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{சாளரம் · 1 பக்கம்}other{சாளரம் · # பக்கங்கள்}}</translation>
 <translation id="7133176876277573225">தளங்களில் வெவ்வேறு பகுதிகளுக்குச் செல்லவும், படிவங்களை நிரப்பவும், நீங்கள் வழங்கும் பிற பணிகளைச் செய்யவும் Gemini Enterprise உங்களுக்கு உதவலாம்.</translation>
 <translation id="7134227297966612037">இந்தப் பக்கம் பற்றிக் கேளுங்கள்</translation>
 <translation id="7134951043985383439">ஆபத்தான ஃபைல் பதிவிறக்கப்பட்டது</translation>

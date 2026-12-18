@@ -133,6 +133,7 @@
 <translation id="2139300032719313227">ChromeOS ৰিষ্টাৰ্ট কৰক</translation>
 <translation id="2147218225094845757">ছাইডৰ পেনেল লুকুৱাওক</translation>
 <translation id="2151406531797534936">অনুগ্ৰহ কৰি Chrome এতিয়া ৰিষ্টাৰ্ট কৰক</translation>
+<translation id="2156074900444679177">Chrome (Canary)ৰ জৰিয়তে সন্ধান কৰক</translation>
 <translation id="2163089732491971196">আপোনাৰ Google একাউণ্টত Chromeৰ ডেটা ব্যৱহাৰ আৰু ছেভ কৰিবলৈ আপোনাৰ পাছফ্ৰে’জ দিয়ক</translation>
 <translation id="2170098639895543546">পৃষ্ঠাখনত যিকোনো বস্তু বাছনি কৰক</translation>
 <translation id="2174917724755363426">ইনষ্টল কৰাটো সম্পূৰ্ণ হোৱা নাই। আপুনি বাতিল কৰিব বিচাৰে বুলি নিশ্চিতনে?</translation>
@@ -668,6 +669,7 @@ Google Chromeএ আপোনাৰ ছেটিংসমূহ পুনৰু�
 <translation id="7419819959108735624">Google Lensৰ জৰিয়তে সন্ধান কৰিবলৈ যিকোনো বস্তু বাছনি কৰক</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{এক বা একাধিক Chromeৰ এক্সটেনশ্বনে ১ টা ইউএছবি ডিভাইচ এক্সেছ কৰি আছিল}=1{এক বা একাধিক Chromeৰ এক্সটেনশ্বনে ১ টা ইউএছবি ডিভাইচ এক্সেছ কৰি আছে}one{এক বা একাধিক Chromeৰ এক্সটেনশ্বনে # টা ইউএছবি ডিভাইচ এক্সেছ কৰি আছে}other{এক বা একাধিক Chromeৰ এক্সটেনশ্বনে # টা ইউএছবি ডিভাইচ এক্সেছ কৰি আছে}}</translation>
 <translation id="7426611252293106642">Google Chromeএ সঠিকভাৱে কাম নকৰিবও পাৰে কাৰণ এইটো আৰু Linux বিতৰণত সমৰ্থিত নহয়</translation>
+<translation id="7428739545490884944">Chrome (বিটা)ৰ জৰিয়তে সন্ধান কৰক</translation>
 <translation id="7437998757836447326">Chromeৰ পৰা ছাইন আউট কৰক</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chrome ১ মিনিটলৈকে ব্যৱহাৰ কৰা নহ’লে আপোনাৰ প্ৰতিষ্ঠানে স্বয়ংক্ৰিয়ভাৱে ইয়াক বন্ধ কৰে।}one{Chrome # মিনিটলৈকে ব্যৱহাৰ কৰা নহ’লে আপোনাৰ প্ৰতিষ্ঠানে স্বয়ংক্ৰিয়ভাৱে ইয়াক বন্ধ কৰে।}other{Chrome # মিনিটলৈকে ব্যৱহাৰ কৰা নহ’লে আপোনাৰ প্ৰতিষ্ঠানে স্বয়ংক্ৰিয়ভাৱে ইয়াক বন্ধ কৰে।}}</translation>
 <translation id="7450541714075000668">পাঠৰ প্ৰতিলিপি কৰা হ’ল</translation>
@@ -794,6 +796,7 @@ Google Chromeএ আপোনাৰ ছেটিংসমূহ পুনৰু�
 <translation id="8496177819998570653">Google P&amp;assword Manager</translation>
 <translation id="8498858610309223613">Google Chromeৰ এটা বিশেষ সুৰক্ষা আপডে’ট এইমাত্ৰ প্ৰয়োগ কৰা হৈছে। এতিয়াই ৰিষ্টাৰ্ট কৰক আৰু আমি আপোনাৰ টেববোৰ পুনঃস্থাপন কৰিম।</translation>
 <translation id="8502181052659370">Google Lensৰ জৰিয়তে এই টেবটো সন্ধান কৰক</translation>
+<translation id="8510716236965023037">Chrome (Dev)ৰ জৰিয়তে সন্ধান কৰক</translation>
 <translation id="8520489851087523435">Google Searchৰ ছাইডৰ পেনেল পুনৰ খোলক</translation>
 <translation id="8521348052903287641">mDNS ট্ৰেফিকক অনুমতি দিবলৈ Google Chrome Devৰ অন্তৰ্গামী নিয়ম।</translation>
 <translation id="852529348814672339">এইটো ভাষাত Chrome দেখুৱাওক</translation>

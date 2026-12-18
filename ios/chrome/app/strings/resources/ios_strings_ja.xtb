@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">フォルダの選択</translation>
 <translation id="454217142158335225">閉じたタブやタブグループは、[最近使ったタブ] または [タブグループ] で再度開くことができます。固定タブは閉じられません。</translation>
 <translation id="4552042254369397518">コピー中…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">その他のパスキー</translation>
 <translation id="4564893319561643483">「<ph name="TITLE" />」を非表示にする</translation>
 <translation id="456502772933839252"><ph name="PAGE_TITLE" /> の共有</translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">保存…</translation>
 <translation id="4840495572919996524">ブックマーク、履歴、パスワードなどの設定は Google アカウントと同期されなくなります。</translation>
 <translation id="484280513275854557">ログアウトして閲覧データを削除しました</translation>
-<translation id="484462545196658690">自動</translation>
 <translation id="4850669014075537160">スクロール</translation>
 <translation id="4850886885716139402">表示</translation>
 <translation id="4854068532375923088">「Gemini」にカメラの使用を許可する</translation>
@@ -1935,7 +1933,6 @@
 <translation id="693761253105515415">パスコードの設定</translation>
 <translation id="6938212956536472404">このタブは共有できません</translation>
 <translation id="6945221475159498467">選択</translation>
-<translation id="6946722113367118030">考えている</translation>
 <translation id="6950522403736391608">非表示</translation>
 <translation id="6957084631403333422">フォーカス モードの新しいタブページを試す</translation>
 <translation id="695965663642079255">お支払い情報を保存、管理して、購入手続きをスムーズに行います</translation>
@@ -2250,7 +2247,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">閲覧履歴データを削除...</translation>
 <translation id="7941578031639087549">{count,plural, =1{アカウント「{email}」のリーディング リストにページを追加しました}other{アカウント「{email}」のリーディング リストに {count} 件のページを追加しました}}</translation>
-<translation id="7948579849190819732">現在のタブ</translation>
 <translation id="7952353944614086413">開いているタブとグループ</translation>
 <translation id="7952670906562503188">{passkey_count} 件のパスキーと、ログイン情報を保存しない設定にしたサイトとアプリの一覧を削除しようとしています。サイトやアプリで作成したアカウントは削除されません。</translation>
 <translation id="7958575506592576831">ページのセキュリティ情報</translation>

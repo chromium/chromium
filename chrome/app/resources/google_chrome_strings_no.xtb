@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Start ChromeOS på nytt</translation>
 <translation id="2147218225094845757">Skjul sidepanelet</translation>
 <translation id="2151406531797534936">Start Chrome på nytt nå</translation>
+<translation id="2156074900444679177">Søk med Chrome (Canary)</translation>
 <translation id="2163089732491971196">For å bruke og lagre Chrome-data i Google-kontoen din, skriv inn passordfrasen din</translation>
 <translation id="2170098639895543546">Velg hva som helst på siden</translation>
 <translation id="2174917724755363426">Installasjonen er ikke fullført. Er du sikker på at du vil avbryte?</translation>
@@ -660,6 +661,7 @@ Hvis denne siden ikke fungerer som forventet, kan du prøve å tillate optimalis
 <translation id="7419819959108735624">Velg hva som helst for å søke med Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 USB-enhet ble brukt av en eller flere Chrome-utvidelser}=1{1 USB-enhet brukes av en eller flere Chrome-utvidelser}other{# USB-enheter brukes av en eller flere Chrome-utvidelser}}</translation>
 <translation id="7426611252293106642">Det kan hende Google Chrome ikke fungerer skikkelig fordi den ikke lenger støttes i denne Linux-distribusjonen</translation>
+<translation id="7428739545490884944">Søk med Chrome (Beta)</translation>
 <translation id="7437998757836447326">Logg av Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Organisasjonen din lukker Chrome-nettleseren automatisk når den ikke har vært i bruk på ett minutt.}other{Organisasjonen din lukker Chrome-nettleseren automatisk når den ikke har vært i bruk på # minutter.}}</translation>
 <translation id="7450541714075000668">Teksten er kopiert</translation>
@@ -786,6 +788,7 @@ Du kan ikke lagre nye bokmerker i kontoen din før du sletter noen. Hvis du logg
 <translation id="8496177819998570653">Google P&amp;assordlagring</translation>
 <translation id="8498858610309223613">En spesiell sikkerhetsoppdatering for Google Chrome ble nettopp installert. Start på nytt nå, så gjenoppretter vi fanene dine.</translation>
 <translation id="8502181052659370">Søk på denne fanen med Google Lens</translation>
+<translation id="8510716236965023037">Søk med Chrome (Dev)</translation>
 <translation id="8520489851087523435">Åpne Google Søk-sidepanelet igjen</translation>
 <translation id="8521348052903287641">Regel for å tillate innkommende mDNS-trafikk i Google Chrome Dev.</translation>
 <translation id="852529348814672339">Vis Chrome på dette språket</translation>

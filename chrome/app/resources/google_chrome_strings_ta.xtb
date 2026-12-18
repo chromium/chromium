@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">ChromeOSஸை மீண்டும் தொடங்குங்கள்</translation>
 <translation id="2147218225094845757">பக்கவாட்டுப் பேனலை மறைக்கும்</translation>
 <translation id="2151406531797534936">Chromeமை இப்போது மீண்டும் தொடங்கவும்</translation>
+<translation id="2156074900444679177">Chrome (Canary) மூலம் தேடலாம்</translation>
 <translation id="2163089732491971196">உங்கள் Google கணக்கில் உள்ள Chrome தரவைப் பயன்படுத்தவும் சேமிக்கவும் உங்கள் கடவுச்சொற்றொடரை டைப் செய்யவும்</translation>
 <translation id="2170098639895543546">இந்தப் பக்கத்தில் எதையும் தேர்ந்தெடுங்கள்</translation>
 <translation id="2174917724755363426">நிறுவல் நிறைவடையவில்லை. நிச்சயமாக ரத்துசெய்ய வேண்டுமா?</translation>
@@ -660,6 +661,7 @@
 <translation id="7419819959108735624">Google Lens மூலம் தேட எதையேனும் தேர்ந்தெடுக்கவும்</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 USB சாதனம் ஒன்று அல்லது அதற்கு மேற்பட்ட Chrome நீட்டிப்புகளால் அணுகப்பட்டது}=1{1 USB சாதனத்தை ஒன்று அல்லது அதற்கு மேற்பட்ட Chrome நீட்டிப்புகள் அணுகுகின்றன}other{# USB சாதனங்களை ஒன்று அல்லது அதற்கு மேற்பட்ட Chrome நீட்டிப்புகள் அணுகுகின்றன}}</translation>
 <translation id="7426611252293106642">இந்த Linux விநியோகத்தில் Google Chrome தற்போது ஆதரிக்கப்படுவதில்லை என்பதால் அது சரியாகச் செயல்படாமல் போகலாம்</translation>
+<translation id="7428739545490884944">Chrome (பீட்டா) மூலம் தேடலாம்</translation>
 <translation id="7437998757836447326">Chrome இலிருந்து வெளியேறுதல்</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chrome ஒரு நிமிடத்திற்குப் பயன்படுத்தப்படாமல் இருந்தால் உங்கள் நிறுவனம் அதைத் தானாக மூடிவிடும்.}other{Chrome # நிமிடங்களுக்குப் பயன்படுத்தப்படாமல் இருந்தால் உங்கள் நிறுவனம் அதைத் தானாக மூடிவிடும்.}}</translation>
 <translation id="7450541714075000668">உரை நகலெடுக்கப்பட்டது</translation>
@@ -786,6 +788,7 @@
 <translation id="8496177819998570653">Google P&amp;assword Manager</translation>
 <translation id="8498858610309223613">Google Chromeமுக்கான சிறப்புப் பாதுகாப்புப் புதுப்பிப்பு சற்றுமுன் இயக்கப்பட்டது. இப்போது Chromeமை மீண்டும் தொடங்கவும், உங்கள் தாவல்களை மீண்டும் காண்பிப்போம்.</translation>
 <translation id="8502181052659370">Google Lens மூலம் இந்தப் பக்கத்தைத் தேடுங்கள்</translation>
+<translation id="8510716236965023037">Chrome (Dev) மூலம் தேடலாம்</translation>
 <translation id="8520489851087523435">Google Search பக்கவாட்டு பேனலை மீண்டும் திறக்கும்</translation>
 <translation id="8521348052903287641">mDNS ட்ராஃபிக்கை அனுமதிக்க, Google Chrome Devக்கான உள்வரும் விதி.</translation>
 <translation id="852529348814672339">Chromeமை இந்த மொழியில் காட்டு</translation>

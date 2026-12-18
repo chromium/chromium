@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">לטעינת הדף מאוחר יותר</translation>
 <translation id="1010225406377140704">אפשר לפנות אל השולח/ת ולבקש קישור חדש</translation>
 <translation id="1011206368273183593">הקבצים בהכנה…</translation>
+<translation id="1014131330798096362">התבנית הזו לא תואמת לדומיין תקין של כתובת אימייל. יכול להיות שהמשתמשים לא יצליחו להיכנס לחשבון או שינותקו ממנו.</translation>
 <translation id="1014509239502131234">מתבצע ביטול של התוצאה</translation>
 <translation id="1015730422737071372">ספק פרטים נוספים</translation>
 <translation id="1016671033299705843">הוספת רישיון הנהיגה באופן מאובטח</translation>
@@ -2197,6 +2198,7 @@
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">מציאות מדומה</translation>
 <translation id="4671339777629075741">‏מעטפה – DL</translation>
+<translation id="4673368870541813206">דף אינטרנט שולח נתונים</translation>
 <translation id="4675391562155186035">‏מפתח גישה • פרופיל Chrome</translation>
 <translation id="467662567472608290">השרת הזה לא הצליח להוכיח שהוא <ph name="DOMAIN" />; אישור האבטחה שלו מכיל שגיאות. ייתכן שהסיבה לכך היא הגדרה שגויה או תוקף המיירט את החיבור שלך.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> רוצה להגיב לאירועי נגישות</translation>
@@ -4459,6 +4461,7 @@ Del</translation>
 <translation id="8406071103346257942">להפסיק להשתמש בנעילת המסך למילוי סיסמאות</translation>
 <translation id="8407618705357144341">‏חיבור ל-Microsoft Entra:</translation>
 <translation id="8409413588194360210">‏רכיבי handler של תשלומים</translation>
+<translation id="8410622133567216434">‏תוכן שנשלח מדפים שנכנסת אליהם באתרים מסוימים (כמו בקשות ברקע, פרטים שמולאו בטפסים או פרומפטים) מועבר ל-Google Cloud או לצדדים שלישיים לצורך ניתוח. יכול להיות שהנתונים ייסרקו כדי לאתר תוכן רגיש או יישמרו לבדיקה של אדמין, לפי מדיניות הארגון שלך.</translation>
 <translation id="8410956920192583322">תשלום חודשי או 4 תשלומים.</translation>
 <translation id="8412145213513410671">קריסות (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">עליך להזין את אותו משפט-סיסמה פעמיים.</translation>

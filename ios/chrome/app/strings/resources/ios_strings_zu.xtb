@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">Khetha ifolda</translation>
 <translation id="454217142158335225">Ungaphinde uvule izinto ezivaliwe kumathebhu akamuva noma ezigabeni zamaqembu amathebhu. Amathebhu aphiniwe akho ngeke avalwe.</translation>
 <translation id="4552042254369397518">Iyakopisha…</translation>
-<translation id="4552089082226364758">Ifuleshi</translation>
 <translation id="4553044860350038560">Okhiye bokudlula abengeziwe</translation>
 <translation id="4564893319561643483">Fihla okuthi "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">Yabelana nge-<ph name="PAGE_TITLE" /></translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">Londoloza…</translation>
 <translation id="4840495572919996524">Amabhukhimakhi akho, umlando, amaphasiwedi, nokuningi ngeke kusavunyelaniswa ku-akhawunti yakho ye-Google.</translation>
 <translation id="484280513275854557">Ukhishwe ngemvume; idatha yopheqululo isuliwe</translation>
-<translation id="484462545196658690">Okuzenzakalelayo</translation>
 <translation id="4850669014075537160">Ukuskrola</translation>
 <translation id="4850886885716139402">Buka</translation>
 <translation id="4854068532375923088">Vumela okuthi “Gemini” kusebenzise ikhamera yakho</translation>
@@ -1935,7 +1933,6 @@ Ukuze uqhubeke kukhompyutha yakho, shintshela ku-<ph name="OTHER_EMAIL" />. Uzot
 <translation id="693761253105515415">Setha ikhodi yokudlula</translation>
 <translation id="6938212956536472404">Le thebhu ayikwazi ukwabiwa</translation>
 <translation id="6945221475159498467">Khetha</translation>
-<translation id="6946722113367118030">Ukucabanga</translation>
 <translation id="6950522403736391608">Ifihliwe</translation>
 <translation id="6957084631403333422">Zama ikhasi lethebhu entsha eligxilile</translation>
 <translation id="695965663642079255">Gcina ulawule nemininingwane yokukhokha ukuze uphume ngokushesha</translation>
@@ -2250,7 +2247,6 @@ Ungaqala kabusha noma nini.</translation>
 <translation id="7938254975914653459">I-FaceTime</translation>
 <translation id="7939856641500914040">Sula Idatha Yopheqululo…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Ikhasi lengezwe ohlwini lwakho lokufunda ku-akhawunti yakho, ye-{email}}one{Amakhasi angu-{count} angezwe ohlwini lwakho lokufunda ku-akhawunti yakho, ye-{email}}other{Amakhasi angu-{count} angezwe ohlwini lwakho lokufunda ku-akhawunti yakho, ye-{email}}}</translation>
-<translation id="7948579849190819732">Ithebhu yamanje</translation>
 <translation id="7952353944614086413">Amathebhu namaqembu akho avuliwe</translation>
 <translation id="7952670906562503188">Usuzosula okhiye bokudlula abangu-{passkey_count}, kanye nohlu lwamasayithi nama-app okhetha ukungalokothi ulondoloze ukungena ngemvume kuwo. Noma iyiphi i-akhawunti oyisungulile yamasayithi nama-app ngeke isulwe.</translation>
 <translation id="7958575506592576831">Ulwazi lekhasi lokuvikela</translation>

@@ -480,6 +480,7 @@
 <translation id="2424805048070062787">المتابعة مع علامة التبويب هذه</translation>
 <translation id="2426805022920575512">اختيار حساب آخر</translation>
 <translation id="2428543302546523788">عرض الروابط عندما يكون "وضع القراءة" مفعَّلاً</translation>
+<translation id="2429624843405543691">‏‫<ph name="TAB_TITLE" />: يعمل Gemini على علامة التبويب هذه</translation>
 <translation id="243275146591958220">إلغاء التنزيل</translation>
 <translation id="2434405374328098816">سبق أن حفظت كلمة مرور لاسم المستخدم "<ph name="USERNAME" />" على <ph name="WEBSITE" />.</translation>
 <translation id="2434918313224755415">يمكنك الانتقال لليمين للتصفُّح في "وضع التصفّح المتخفي".</translation>
@@ -1127,7 +1128,6 @@
 <translation id="4532845899244822526">اختيار مجلد</translation>
 <translation id="454217142158335225">يمكنك إعادة فتح علامات التبويب المغلقة من قسمَي "علامات التبويب الأخيرة" و"مجموعات علامات التبويب". ولن يتم إغلاق علامات التبويب المثبَّتة.</translation>
 <translation id="4552042254369397518">جارٍ النسخ…</translation>
-<translation id="4552089082226364758">الفلاش</translation>
 <translation id="4553044860350038560">المزيد من مفاتيح المرور</translation>
 <translation id="4564893319561643483">إخفاء "<ph name="TITLE" />"</translation>
 <translation id="456502772933839252">جارٍ مشاركة "<ph name="PAGE_TITLE" />"</translation>
@@ -1227,7 +1227,6 @@
 <translation id="483689884442613745">حفظ…</translation>
 <translation id="4840495572919996524">‏لن تتم مزامنة الإشارات المرجعية والسجلّ وكلمات المرور وغيرها مع حسابك على Google بعد الآن.</translation>
 <translation id="484280513275854557">تم تسجيل خروجك من الحساب وحذف بيانات التصفُّح</translation>
-<translation id="484462545196658690">تلقائي</translation>
 <translation id="4850669014075537160">التمرير</translation>
 <translation id="4850886885716139402">عرض</translation>
 <translation id="4854068532375923088">‏السماح لـ Gemini باستخدام الكاميرا</translation>
@@ -1932,7 +1931,6 @@
 <translation id="693761253105515415">يُرجى ضبط رمز مرور</translation>
 <translation id="6938212956536472404">لا يمكن مشاركة علامة التبويب هذه</translation>
 <translation id="6945221475159498467">اختيار</translation>
-<translation id="6946722113367118030">تفكير</translation>
 <translation id="6950522403736391608">مخفي</translation>
 <translation id="6957084631403333422">حان وقت تجربة صفحة علامة تبويب جديدة مركَّزة</translation>
 <translation id="695965663642079255">يمكنك حفظ معلومات الدفع وإدارتها لإتمام عمليات الدفع بسرعة أكبر</translation>
@@ -2247,7 +2245,6 @@
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">حذف بيانات التصفّح…</translation>
 <translation id="7941578031639087549">{count,plural, =1{تمّت إضافة صفحة واحدة إلى "قائمة القراءة" في عنوان حسابك {email}}zero{تمّت إضافة {count} صفحة إلى "قائمة القراءة" في عنوان حسابك {email}}two{تمّت إضافة صفحتَين ({count}) إلى "قائمة القراءة" في عنوان حسابك {email}}few{تمّت إضافة {count} صفحات إلى "قائمة القراءة" في عنوان حسابك {email}}many{تمّت إضافة {count} صفحةً إلى "قائمة القراءة" في عنوان حسابك {email}}other{تمّت إضافة {count} صفحة إلى "قائمة القراءة" في عنوان حسابك {email}}}</translation>
-<translation id="7948579849190819732">علامة التبويب الحالية</translation>
 <translation id="7952353944614086413">علامات التبويب والمجموعات المفتوحة</translation>
 <translation id="7952670906562503188">‏أنت على وشك حذف {passkey_count} من مفاتيح المرور وقائمة المواقع الإلكترونية والتطبيقات التي اخترت عدم حفظ معلومات تسجيل الدخول إليها، ولن يتم حذف أي حساب أنشأته للمواقع الإلكترونية والتطبيقات.</translation>
 <translation id="7958575506592576831">معلومات أمان الصفحة</translation>

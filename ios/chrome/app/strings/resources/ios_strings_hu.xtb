@@ -1127,7 +1127,6 @@
 <translation id="4532845899244822526">Mappa kiválasztása</translation>
 <translation id="454217142158335225">A bezárt elemeket a Nemrég megnyitott lapok vagy a Lapcsoportok szakaszban nyithatja meg újra. A rögzített lapok nem lesznek bezárva.</translation>
 <translation id="4552042254369397518">Másolás…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">További azonosítókulcsok</translation>
 <translation id="4564893319561643483">A(z) „<ph name="TITLE" />” elrejtése</translation>
 <translation id="456502772933839252"><ph name="PAGE_TITLE" /> megosztása…</translation>
@@ -1227,7 +1226,6 @@
 <translation id="483689884442613745">Mentés…</translation>
 <translation id="4840495572919996524">Könyvjelzői, előzményei, jelszavai és más beállításai többé nem lesznek szinkronizálva a Google-fiókjával.</translation>
 <translation id="484280513275854557">A rendszer kijelentkeztette Önt, a böngészési adatok pedig törlődtek</translation>
-<translation id="484462545196658690">Automatikus</translation>
 <translation id="4850669014075537160">Görgetés</translation>
 <translation id="4850886885716139402">Nézet</translation>
 <translation id="4854068532375923088">A kamera használatának engedélyezése a „Gemini” számára</translation>
@@ -1934,7 +1932,6 @@ Ha a számítógépén szeretné folytatni, váltson a következőre: <ph name="
 <translation id="693761253105515415">Biztonsági kód beállítása</translation>
 <translation id="6938212956536472404">Ez a lap nem osztható meg</translation>
 <translation id="6945221475159498467">Kiválasztás</translation>
-<translation id="6946722113367118030">Töprengés</translation>
 <translation id="6950522403736391608">Rejtett</translation>
 <translation id="6957084631403333422">Próbálja ki a fókuszált Új lap oldalt</translation>
 <translation id="695965663642079255">A fizetési adatok mentésével és kezelésével gyorsabban fizethet</translation>
@@ -2249,7 +2246,6 @@ Bármikor újraindíthatja.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Böngészési adatok törlése…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Oldal hozzáadva az Ön fiókjában ({email}) található olvasólistához}other{{count} oldal hozzáadva az Ön fiókjában ({email}) található olvasólistához}}</translation>
-<translation id="7948579849190819732">Jelenlegi lap</translation>
 <translation id="7952353944614086413">Megnyitott lapok és csoportok</translation>
 <translation id="7952670906562503188">{passkey_count} azonosítókulcsot, valamint azon webhelyek és alkalmazások listáját készül törölni, amelyeknél úgy döntött, hogy soha nem menti a bejelentkezési adatokat. A webhelyekhez és alkalmazásokhoz létrehozott fiókok nem törlődnek.</translation>
 <translation id="7958575506592576831">Oldal biztonsági információi</translation>

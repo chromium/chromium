@@ -3960,6 +3960,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5240247138804326767">Organizza visualizzazione divisa</translation>
 <translation id="5241361816687301119">Apri nella &amp;finestra isolata</translation>
 <translation id="5244474230056479698">Sincronizzazione con <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">La sincronizzazione della cronologia è disattivata su <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">Arresto anomalo di <ph name="APP_NAME" />. Fai clic su questo fumetto per riavviare l'applicazione.</translation>
 <translation id="5247243947166567755">Seleziona <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Chiedi qualsiasi cosa, ovunque ti trovi, con Gemini in Chrome</translation>
@@ -5285,6 +5286,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="6738180164164974883">Consenti l'impostazione di cookie di terze parti</translation>
 <translation id="6739153164244375709">Host Renderer di Gemini</translation>
 <translation id="6739923123728562974">Mostra collegamento sul desktop</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}other{# min}}</translation>
 <translation id="6744397361782514824">Passa alla visualizzazione da sinistra</translation>
 <translation id="6745569635660688171">Screenshot di un'area selezionata</translation>
 <translation id="6746124502594467657">Sposta giù</translation>
@@ -5662,6 +5664,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7130680050151101667">Non mostrare questa scheda</translation>
 <translation id="7131040479572660648">Lettura dei dati su <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> e <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Aggiungi pa&amp;gina...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Finestra · 1 scheda}other{Finestra · # schede}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise può aiutarti a navigare tra i siti, compilare moduli o svolgere qualsiasi altra attività tu voglia affidargli.</translation>
 <translation id="7134227297966612037">Chiedi informazioni su questa pagina</translation>
 <translation id="7134951043985383439">File scaricato pericoloso</translation>

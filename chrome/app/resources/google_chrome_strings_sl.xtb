@@ -133,6 +133,7 @@ Nekatere funkcije morda niso na voljo in spremembe nastavitev ne bodo shranjene.
 <translation id="2139300032719313227">Vnovičen zagon sistema Chrome OS</translation>
 <translation id="2147218225094845757">Skrij stransko podokno</translation>
 <translation id="2151406531797534936">Znova zaženite Chrome</translation>
+<translation id="2156074900444679177">Iskanje s Chromom (Canary)</translation>
 <translation id="2163089732491971196">Če želite v računu Google uporabljati in shranjevati podatke iz Chroma, vnesite geslo</translation>
 <translation id="2170098639895543546">Izberite kar koli na strani</translation>
 <translation id="2174917724755363426">Namestitev še ni končana. Ali ste prepričani, da jo želite preklicati?</translation>
@@ -668,6 +669,7 @@ Google Chrome ne more obnoviti vaših nastavitev.</translation>
 <translation id="7419819959108735624">Izberite kar koli za iskanje z Googlom Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Najmanj ena razširitev za Chrome je dostopala do 1 naprave USB}=1{Najmanj ena razširitev za Chrome dostopa do 1 naprave USB}one{Najmanj ena razširitev za Chrome dostopa do # naprave USB}two{Najmanj ena razširitev za Chrome dostopa do # naprav USB}few{Najmanj ena razširitev za Chrome dostopa do # naprav USB}other{Najmanj ena razširitev za Chrome dostopa do # naprav USB}}</translation>
 <translation id="7426611252293106642">Google Chrome morda ne bo deloval pravilno, ker ni več podprt v tej distribuciji Linuxa.</translation>
+<translation id="7428739545490884944">Iskanje s Chromom (Beta)</translation>
 <translation id="7437998757836447326">Odjava iz Chroma</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Organizacija samodejno zapre Chrome, če ga ne uporabljate 1 minuto.}one{Organizacija samodejno zapre Chrome, če ga ne uporabljate # minuto.}two{Organizacija samodejno zapre Chrome, če ga ne uporabljate # minuti.}few{Organizacija samodejno zapre Chrome, če ga ne uporabljate # minute.}other{Organizacija samodejno zapre Chrome, če ga ne uporabljate # minut.}}</translation>
 <translation id="7450541714075000668">Besedilo je kopirano.</translation>
@@ -794,6 +796,7 @@ Novih zaznamkov ni mogoče shraniti v račun, dokler nekaterih ne izbrišete. Č
 <translation id="8496177819998570653">Googlov upravitelj g&amp;esel</translation>
 <translation id="8498858610309223613">Pravkar je bila nameščena posebna varnostna posodobitev za Google Chrome. Znova ga zaženite (vaše zavihke bomo obnovili).</translation>
 <translation id="8502181052659370">Iščite po tem zavihku z Googlom Lens</translation>
+<translation id="8510716236965023037">Iskanje s Chromom (Dev)</translation>
 <translation id="8520489851087523435">Vnovično odpiranje stranskega podokna Iskanja Google</translation>
 <translation id="8521348052903287641">Pravilo za dohodni promet za Google Chrome Dev, ki dovoli promet mDNS.</translation>
 <translation id="852529348814672339">Prikaz Chroma v tem jeziku</translation>

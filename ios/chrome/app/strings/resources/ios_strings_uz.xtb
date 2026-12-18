@@ -1128,7 +1128,6 @@
 <translation id="4532845899244822526">Jildni tanlang</translation>
 <translation id="454217142158335225">Yopilgan obyektlarni oxirgi varaqlar yoki varaqlar guruhi boʻlimlaridan qayta ochish mumkin. Qadalgan varaqlar yopilmaydi.</translation>
 <translation id="4552042254369397518">Nusxalanmoqda…</translation>
-<translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Boshqa kalitlar</translation>
 <translation id="4564893319561643483"><ph name="TITLE" /> panelini yopish</translation>
 <translation id="456502772933839252"><ph name="PAGE_TITLE" /> ulashilmoqda</translation>
@@ -1228,7 +1227,6 @@
 <translation id="483689884442613745">Saqlash…</translation>
 <translation id="4840495572919996524">Bukmarklar, tarix, parollar va boshqa sozlamalaringiz va Google hisobingiz sinxronizatsiyasi uziladi</translation>
 <translation id="484280513275854557">Hisobingizdan chiqasiz va brauzer tarixi tozalanadi</translation>
-<translation id="484462545196658690">Avto</translation>
 <translation id="4850669014075537160">Sahifani aylantirish</translation>
 <translation id="4850886885716139402">Ko‘rish</translation>
 <translation id="4854068532375923088">Gemini kamerangizdan foydalanishiga ruxsat bering</translation>
@@ -1935,7 +1933,6 @@ Kompyuterda davom etish uchun <ph name="OTHER_EMAIL" /> hisobiga almashtiring. B
 <translation id="693761253105515415">Maxfiy kodni belgilang</translation>
 <translation id="6938212956536472404">Bu varaqni ulashish imkonsiz</translation>
 <translation id="6945221475159498467">Tanlash</translation>
-<translation id="6946722113367118030">Oʻychan</translation>
 <translation id="6950522403736391608">Yashirin</translation>
 <translation id="6957084631403333422">Fokuslangan yangi varaq sahifasini sinang</translation>
 <translation id="695965663642079255">Tezroq hisob-kitob qilish uchun toʻlov axborotini saqlang va boshqaring</translation>
@@ -2250,7 +2247,6 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="7938254975914653459">FaceTime</translation>
 <translation id="7939856641500914040">Brauzer maʼlumotlarini oʻchirish…</translation>
 <translation id="7941578031639087549">{count,plural, =1{Hisobingizda ({email}) saqlangan sahifalarga sahifa kiritildi.}other{Hisobingizda ({email}) saqlangan sahifalarga {count} ta sahifa kiritildi.}}</translation>
-<translation id="7948579849190819732">Joriy varaq</translation>
 <translation id="7952353944614086413">Ochiq varaqlar va guruhlar</translation>
 <translation id="7952670906562503188">Quyidagilar oʻchiriladi: {passkey_count} ta kalit va hisob maʼlumotlari hech qachon saqlanmasligi tanlangan sayt va ilovalar roʻyxati. Sayt va ilovalarda yaratilgan hisoblar oʻchirilmaydi.</translation>
 <translation id="7958575506592576831">Sahifa xavfsizligi axboroti</translation>

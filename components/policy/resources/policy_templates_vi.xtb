@@ -1093,20 +1093,6 @@ Trên <ph name="MAC_OS_NAME" />, chính sách này chỉ có trên các phiên b
 Đối với thiết bị được quản lý, khi bạn không đặt chính sách <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> hoặc đặt thành tắt, thì các chính sách này sẽ bị bỏ qua ở cấp trình duyệt. Trên các nền tảng khác không phải là <ph name="PRODUCT_OS_NAME" />, chính sách đó chỉ được hỗ trợ trên trình duyệt đã đăng ký bằng <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> cho <ph name="PRODUCT_NAME" />.
 
 Đối với Hồ sơ được quản lý, khi bạn không đặt chính sách <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> hoặc đặt thành tắt, thì các chính sách này sẽ bị bỏ qua ở cấp Hồ sơ.</translation>
-<translation id="167696939740943514">Chính sách này kiểm soát việc mã hoá tiêu đề RTP theo định nghĩa trong RFC 9335 ("cryptex")
-cho WebRTC.
-
-Nếu bạn đặt chính sách này thành Bật, thì tính năng mã hoá tiêu đề RTP sẽ được thương lượng cho
-WebRTC, trừ phi trang web đặt rtpHeaderEncryptionPolicy thành "tắt".
-
-Nếu bạn đặt chính sách này thành Tắt, thì tính năng mã hoá tiêu đề RTP sẽ không được đề xuất
-hoặc chấp nhận cho WebRTC trừ phi trang web đặt rtpHeaderEncryptionPolicy thành
-"yêu cầu".
-
-Nếu bạn không đặt chính sách này, thì giá trị sẽ được đặt theo quy trình
-phát hành mặc định cho tính năng mã hoá tiêu đề RTP cho WebRTC.
-
-Chính sách này chỉ là biện pháp tạm thời và sẽ bị xoá sau một số mốc quan trọng.</translation>
 <translation id="1678137412645922426">Kiểm soát việc sử dụng <ph name="AES_KL_NAME" /> để mã hoá bộ nhớ của người dùng (nếu có hỗ trợ)</translation>
 <translation id="1682063842123336408">Ổ đĩa cần có dung lượng trống (tính bằng GB) để cài đặt <ph name="PLUGIN_VM_NAME" />.
 

@@ -133,6 +133,7 @@
 <translation id="2139300032719313227">‏ChromeOS کو ری اسٹارٹ کریں</translation>
 <translation id="2147218225094845757">سائیڈ پینل چھپائیں</translation>
 <translation id="2151406531797534936">‏براہ کرم ابھی Chrome دوبارہ شروع کریں</translation>
+<translation id="2156074900444679177">‏‫Chrome (Canary) کے ساتھ تلاش کریں</translation>
 <translation id="2163089732491971196">‏اپنے Google اکاؤنٹ میں Chrome ڈیٹا استعمال کرنے اور اسے محفوظ کرنے کیلئے، اپنا پاس فریز درج کریں</translation>
 <translation id="2170098639895543546">صفحہ پر کچھ بھی منتخب کریں</translation>
 <translation id="2174917724755363426">انسٹالیشن مکمل نہیں ہے۔ کیا آپ واقعی منسوخ کرنا چاہتے ہیں؟</translation>
@@ -667,6 +668,7 @@ Google Chrome آپ کی ترتیبات کو بازیافت کرنے سے قاص�
 <translation id="7419819959108735624">‏‫Google لینز کے ساتھ تلاش کرنے کے لیے کچھ بھی منتخب کریں</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{‏1 USB آلہ تک ایک یا ایک سے زیادہ Chrome ایکسٹینشنز کے ذریعے رسائی حاصل کی جا رہی تھی}=1{‏1 USB آلہ تک ایک یا ایک سے زیادہ Chrome ایکسٹینشنز کے ذریعے رسائی حاصل کی جا رہی ہے}other{‏# USB آلات تک ایک یا ایک سے زیادہ Chrome ایکسٹینشنز کے ذریعے رسائی حاصل کی جا رہی ہے}}</translation>
 <translation id="7426611252293106642">‏ممکن ہے کہ Google Chrome ٹھیک طریقے سے کام نہ کرے کیونکہ یہ اس Linux ڈسٹری بیوشن پر مزید تعاون یافتہ نہیں ہے</translation>
+<translation id="7428739545490884944">‏‫Chrome (بی ٹا) کے ساتھ تلاش کریں</translation>
 <translation id="7437998757836447326">‏Chrome سے سائن آؤٹ کریں</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{‏1 منٹ تک Chrome کا استعمال نہ ہونے پر آپ کی تنظیم خودکار طور پر Chrome کو بند کر دیتی ہے۔}other{‏# منٹ تک Chrome کا استعمال نہ ہونے پر آپ کی تنظیم خودکار طور پر اسے بند کر دیتی ہے۔}}</translation>
 <translation id="7450541714075000668">متن کاپی ہو گیا</translation>
@@ -793,6 +795,7 @@ Google Chrome آپ کی ترتیبات کو بازیافت کرنے سے قاص�
 <translation id="8496177819998570653">‏Google پاس ورڈ مینیجر</translation>
 <translation id="8498858610309223613">‏Google Chrome کے لیے ایک خاص سیکیورٹی اپ ڈیٹ ابھی ابھی لاگو کیا گیا ہے۔ ابھی دوبارہ شروع کریں اور ہم آپ کے ٹیبز کو بحال کر دیں گے۔</translation>
 <translation id="8502181052659370">‏‫Google لینز کے ساتھ اس ٹیب کو تلاش کریں</translation>
+<translation id="8510716236965023037">‏‫Chrome (Dev) کے ساتھ تلاش کریں</translation>
 <translation id="8520489851087523435">‏‫Google تلاش سائیڈ پینل کو دوبارہ کھولیں</translation>
 <translation id="8521348052903287641">‏mDNS ٹریفک کی اجازت دینے کے لیے Google Chrome Dev کے لیے ان باؤنڈ اصول۔</translation>
 <translation id="852529348814672339">‏‫Chrome کو اس زبان میں ڈسپلے کریں</translation>

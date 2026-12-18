@@ -1125,20 +1125,6 @@ Di <ph name="MAC_OS_NAME" />, kebijakan ini hanya tersedia di instance yang dike
 Untuk perangkat terkelola, jika kebijakan <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> tidak disetel atau disetel ke nonaktif, kebijakan ini akan diabaikan di tingkat browser. Di platform selain <ph name="PRODUCT_OS_NAME" />, kebijakan tersebut hanya didukung di browser yang terdaftar dengan <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> untuk <ph name="PRODUCT_NAME" />.
 
 Untuk Profil terkelola, jika kebijakan <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> tidak disetel atau disetel ke nonaktif, kebijakan ini akan diabaikan di tingkat Profil.</translation>
-<translation id="167696939740943514">Kebijakan ini mengontrol enkripsi header RTP sebagaimana ditentukan dalam RFC 9335 ("cryptex")
-untuk WebRTC.
-
-Jika kebijakan ini disetel ke Aktif, enkripsi header RTP akan dinegosiasikan untuk
-WebRTC, kecuali jika situs menyetel rtpHeaderEncryptionPolicy ke "disable".
-
-Jika kebijakan ini disetel ke Nonaktif, enkripsi header RTP tidak akan ditawarkan
-atau diterima untuk WebRTC, kecuali jika situs menyetel rtpHeaderEncryptionPolicy ke
-"require".
-
-Jika kebijakan ini tidak disetel, nilainya akan disetel oleh proses peluncuran default
-untuk enkripsi header RTP bagi WebRTC.
-
-Kebijakan ini merupakan tindakan sementara dan akan dihapus setelah beberapa versi.</translation>
 <translation id="1678137412645922426">Mengontrol penggunaan <ph name="AES_KL_NAME" /> untuk enkripsi penyimpanan pengguna jika didukung</translation>
 <translation id="1682063842123336408">Perlu ruang disk kosong (dalam GB) untuk menginstal <ph name="PLUGIN_VM_NAME" />.
 

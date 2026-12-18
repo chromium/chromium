@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Vrsta papirja</translation>
 <translation id="1142965388643537393">Informacije o potovanju</translation>
 <translation id="1143142264369994168">Podpisnik potrdila</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> je v celozaslonskem načinu – če želite zapreti celozaslonski način in si ogledati prenos, pridržite |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">preveriti, ali ste to res vi, da bo lahko vnesel podatke za plačilo</translation>
 <translation id="1150979032973867961">Strežniku ni uspelo dokazati, da je <ph name="DOMAIN" />; operacijski sistem vašega računalnika ne zaupa njegovemu varnostnemu potrdilu. Razlog za to je lahko napačna konfiguracija ali napadalčevo prestrezanje povezave.</translation>
 <translation id="1151858212483238980">Kartice, shranjene v Google Denarnici, lahko samodejno izpolnite</translation>
@@ -2160,6 +2161,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="459089498662672729">Pravilnik skrbnika ne priporoča lepljenja iz vira <ph name="ORIGIN_NAME" /> na to mesto.</translation>
 <translation id="4592951414987517459">Povezava z domeno <ph name="DOMAIN" /> je šifrirana s sodobno šifrirno zbirko.</translation>
 <translation id="4594403342090139922">&amp;Razveljavi izbris</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> je v celozaslonskem načinu – če ga želite zapreti in si ogledati prenos, pritisnite |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Upravljanje shrambe</translation>
 <translation id="4599572944836204718">Če je kartica shranjena, plačujte hitreje z Googlom Pay. Podatki o kartici so šifrirani v Google Denarnici.</translation>
 <translation id="4603727370377253901">Rezervacije letov</translation>
@@ -2595,6 +2597,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="5286195392366054103">Ta pravilnik ima več kot toliko vzorcev URL-jev: <ph name="MAX_URL_PATTERNS_LIMIT" />. Uporabljenih bo samo prvih toliko vzorcev URL-jev: <ph name="MAX_URL_PATTERNS_LIMIT" />.</translation>
 <translation id="5288108484102287882">Preverjanje vrednosti pravilnika je aktiviralo opozorila</translation>
 <translation id="5289384342738547352">Obravnava več dokumentov</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> je v celozaslonskem načinu – prenos se je začel. Če si ga želite ogledati, pritisnite |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Poišči družinam prijazne restavracije, ki sprejemajo rezervacije. Ponujati morajo otroški meni in imeti morajo sproščeno vzdušje.</translation>
 <translation id="5298618990685278995">prvi osnutek</translation>
 <translation id="5299298092464848405">Napaka pri razčlenjevanju pravilnika</translation>
@@ -3014,6 +3017,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="6008122969617370890">Vrstni red N–1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Googlovo šifriranje ščiti vaše podatke</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> je v celozaslonskem načinu – prenos se je začel. Če si ga želite ogledati, povlecite z vrha in se dotaknite gumba za nazaj</translation>
 <translation id="6014801569448771146">Preverite gesla</translation>
 <translation id="6014851866995737824">Prezrto, ker manjka vrednost »omogoči« ali »onemogoči« za seznam.</translation>
 <translation id="6015796118275082299">Leto</translation>
@@ -3186,6 +3190,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="6287497864845330943">Okno <ph name="WINDOW_NUMBER" /> · št. zavihkov: <ph name="NUM_TABS" /></translation>
 <translation id="628877850550444614">Popust je bil najden</translation>
 <translation id="6289939620939689042">Barva strani</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> je v celozaslonskem načinu – prenos se je začel. Če si ga želite ogledati, pridržite |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Vaš iskalnik v Chromu</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@ Dodatne podrobnosti:
 <translation id="8075588646978457437">Self-Adhesive Paper</translation>
 <translation id="8075736640322370409">Hitro ustvarjanje nove Google Preglednice</translation>
 <translation id="8075898834294118863">Upravljanje nastavitev spletnega mesta</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> je v celozaslonskem načinu – če želite zapreti celozaslonski način in si ogledati prenos, povlecite z vrha in se dotaknite gumba za nazaj</translation>
 <translation id="8076492880354921740">Zavihki</translation>
 <translation id="8077465698530018904">Odstranitev izbrane regije</translation>
 <translation id="8077669823243888800">Kitajska kuverta št. 8</translation>
@@ -4539,6 +4545,7 @@ Dodatne podrobnosti:
 <translation id="854892890027593466">Kuverta C6/C5</translation>
 <translation id="8554010658308662631">Naloži več</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Ponastavi dovoljenje}one{Ponastavi dovoljenja}two{Ponastavi dovoljenja}few{Ponastavi dovoljenja}other{Ponastavi dovoljenja}}</translation>
+<translation id="8556453936280060080">Spletnega mesta <ph name="SITE" /> trenutno ne morete obiskati, ker njegovo potrdilo uporablja šibek ključ. Omrežne napake in napadi so običajno začasni, zato bo ta stran verjetno pozneje delovala.</translation>
 <translation id="8557066899867184262">CVC je na zadnji strani kartice.</translation>
 <translation id="8558347880669160417">Kamera in mikrofon sta tokrat dovoljena</translation>
 <translation id="8559762987265718583">Zasebne povezave z domeno <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> ni mogoče vzpostaviti, ker sta datum in ura (<ph name="DATE_AND_TIME" />) v napravi nepravilna.</translation>
