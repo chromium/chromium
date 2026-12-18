@@ -6,9 +6,13 @@ import type {IconContainerElement, TabGroupsModuleElement} from 'chrome://new-ta
 import {COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_DOT_PREFIX, COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_PREFIX, colorIdToString, NTPPluralStringProxyImpl, tabGroupsDescriptor, TabGroupsProxyImpl} from 'chrome://new-tab-page/lazy_load.js';
 import {Color, TabGroupsPageHandlerRemote as PageHandlerRemote} from 'chrome://new-tab-page/new_tab_page.js';
 import type {TabGroup} from 'chrome://new-tab-page/new_tab_page.js';
+import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
 import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
@@ -582,6 +586,13 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
     });
   });
 
+  test('legacy mode renders no widget overflow menu', async () => {
+    const module = await createModule([createTabGroup({id: 'g1'})]);
+
+    assertFalse(!!module.shadowRoot.querySelector('.widget-more-button'));
+    assertFalse(!!module.shadowRoot.querySelector('#rowActionMenu'));
+  });
+
   suite('WidgetPlatform', () => {
     class WidgetPluralStringProxy extends TestPluralStringProxy {
       override getPluralString(messageName: string, itemCount: number) {
@@ -611,6 +622,40 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
     teardown(() => {
       document.body.toggleAttribute('widget-platform-enabled', false);
     });
+
+    const GROUP_ID_1 = '00000000-0000-4000-8000-000000000001';
+    const GROUP_ID_2 = '00000000-0000-4000-8000-000000000002';
+
+    async function clickRowMenuItem(
+        module: TabGroupsModuleElement, action: string, rowIndex: number) {
+      module.shadowRoot
+          .querySelectorAll<HTMLElement>(
+              '.widget-more-button')[rowIndex]!.click();
+      await microtasksFinished();
+      module.shadowRoot.querySelector<CrActionMenuElement>('#rowActionMenu')!
+          .querySelector<HTMLButtonElement>(
+              `button[data-action="${action}"]`)!.click();
+      await microtasksFinished();
+    }
+
+    async function setRenameValue(
+        module: TabGroupsModuleElement, value: string) {
+      const input =
+          module.shadowRoot.querySelector<CrInputElement>('#renameInput')!;
+      input.value = value;
+      input.dispatchEvent(new CustomEvent('value-changed', {detail: {value}}));
+      await microtasksFinished();
+    }
+
+    function pressEnterInRenameInput(module: TabGroupsModuleElement) {
+      const init: KeyboardEventInit = {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      };
+      module.shadowRoot.querySelector('#renameInput')!.dispatchEvent(
+          new KeyboardEvent('keydown', init));
+    }
 
     test(
         'renders refreshed rows with open dot, closed ring, and columns',
@@ -746,17 +791,390 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
                                '.widget-row-title')!.textContent.trim());
     });
 
+    test('overflow menu closes open group and undo reopens it', async () => {
+      const module = await createModule([
+        createTabGroup({
+          id: GROUP_ID_1,
+          title: 'Active',
+          totalTabCount: 3,
+          isOpen: true,
+          isOpenInCurrentWindow: true,
+        }),
+        createTabGroup({
+          id: GROUP_ID_2,
+          title: 'Saved',
+          totalTabCount: 2,
+          isOpen: false,
+        }),
+      ]);
+      await microtasksFinished();
+
+      const moreButton =
+          module.shadowRoot.querySelector<HTMLElement>('.widget-more-button')!;
+      moreButton.click();
+      await microtasksFinished();
+
+      const menu = module.shadowRoot.querySelector<CrActionMenuElement>(
+          '#rowActionMenu')!;
+      assertTrue(menu.open);
+      const closeItem =
+          menu.querySelector<HTMLButtonElement>('button[data-action="close"]');
+      assertTrue(!!closeItem);
+
+      closeItem.click();
+      await microtasksFinished();
+
+      assertEquals(1, handler.getCallCount('closeTabGroup'));
+      assertDeepEquals(
+          {value: GROUP_ID_1}, handler.getArgs('closeTabGroup')[0]);
+      const undoBanner = module.shadowRoot.querySelector('#undoBanner');
+      assertTrue(!!undoBanner);
+      assertFalse(undoBanner.hasAttribute('role'));
+      assertEquals(
+          'Active closed, 3 tabs',
+          module.shadowRoot.querySelector('#undoText')!.textContent.trim());
+
+      // Focus lands on Undo so keyboard users don't land on a shifted row.
+      const undoButton = module.shadowRoot.querySelector<HTMLButtonElement>(
+          '#undoCloseButton')!;
+      assertEquals(undoButton, module.shadowRoot.activeElement);
+
+      // Closed group now renders with a hollow ring.
+      const firstRow = module.shadowRoot.querySelector('.widget-row')!;
+      assertTrue(
+          firstRow.querySelector('.widget-color-dot')!.classList.contains(
+              'closed-ring'));
+
+      // Clicking Undo calls openTabGroup and hides the banner.
+      undoButton.click();
+      await microtasksFinished();
+
+      assertEquals(1, handler.getCallCount('openTabGroup'));
+      assertEquals(GROUP_ID_1, handler.getArgs('openTabGroup')[0]);
+      assertFalse(!!module.shadowRoot.querySelector('#undoBanner'));
+      assertFalse(module.shadowRoot.querySelector('.widget-color-dot')!
+                      .classList.contains('closed-ring'));
+
+      // Focus moves from the removed Undo button to the reopened row.
+      const activeElement = module.shadowRoot.activeElement;
+      assertTrue(activeElement instanceof HTMLElement);
+      assertTrue(activeElement.classList.contains('widget-row-button'));
+      assertEquals(GROUP_ID_1, activeElement.dataset['id']);
+    });
+
     test(
-        'renders singular footer count, empty tab titles, creates new group',
+        'reopening overflow menu immediately after close keeps items',
         async () => {
-          const module = await createModule([createTabGroup({
-            id: 'g-single',
+          const module = await createModule([
+            createTabGroup({id: GROUP_ID_1, title: 'Active', isOpen: true}),
+          ]);
+
+          const moreButton = module.shadowRoot.querySelector<HTMLElement>(
+              '.widget-more-button')!;
+          moreButton.click();
+          await module.updateComplete;
+
+          const menu = module.shadowRoot.querySelector<CrActionMenuElement>(
+              '#rowActionMenu')!;
+          assertTrue(menu.open);
+
+          const closeEvent = eventToPromise('close', menu);
+          menu.close();
+          moreButton.click();
+          await module.updateComplete;
+          assertTrue(menu.open);
+
+          await closeEvent;
+          await microtasksFinished();
+          assertTrue(menu.open);
+          assertTrue(!!menu.querySelector('button[data-action="close"]'));
+        });
+
+    test('overflow menu renames open group via dialog', async () => {
+      const module = await createModule([
+        createTabGroup({id: GROUP_ID_1, title: 'Old Name', isOpen: true}),
+      ]);
+
+      module.shadowRoot.querySelector<HTMLElement>(
+                           '.widget-more-button')!.click();
+      await microtasksFinished();
+
+      const menu = module.shadowRoot.querySelector<CrActionMenuElement>(
+          '#rowActionMenu')!;
+      menu.querySelector<HTMLButtonElement>(
+              'button[data-action="rename"]')!.click();
+      await microtasksFinished();
+
+      const dialog =
+          module.shadowRoot.querySelector<CrDialogElement>('#renameDialog');
+      assertTrue(!!dialog);
+      const input =
+          module.shadowRoot.querySelector<CrInputElement>('#renameInput')!;
+      assertEquals('Old Name', input.value);
+
+      // Whitespace-only input disables Save.
+      input.value = '   ';
+      input.dispatchEvent(
+          new CustomEvent('value-changed', {detail: {value: '   '}}));
+      await microtasksFinished();
+      const saveButton = module.shadowRoot.querySelector<CrButtonElement>(
+          '#renameConfirmButton')!;
+      assertTrue(saveButton.disabled);
+
+      // Valid trimmed title submits renameTabGroup and updates row title.
+      input.value = '  New Name  ';
+      input.dispatchEvent(
+          new CustomEvent('value-changed', {detail: {value: '  New Name  '}}));
+      await microtasksFinished();
+      assertFalse(saveButton.disabled);
+      saveButton.click();
+      await microtasksFinished();
+
+      assertEquals(1, handler.getCallCount('renameTabGroup'));
+      assertDeepEquals(
+          [{value: GROUP_ID_1}, 'New Name'],
+          handler.getArgs('renameTabGroup')[0]);
+      assertEquals(
+          'New Name',
+          module.shadowRoot.querySelector(
+                               '.widget-row-title')!.textContent.trim());
+      assertFalse(!!module.shadowRoot.querySelector('#renameDialog'));
+    });
+
+    test('rename submits on Enter with collapsed whitespace', async () => {
+      const module = await createModule([
+        createTabGroup({id: GROUP_ID_1, title: 'Work', isOpen: true}),
+      ]);
+      await clickRowMenuItem(module, 'rename', 0);
+
+      const input =
+          module.shadowRoot.querySelector<CrInputElement>('#renameInput')!;
+      assertEquals('256', input.getAttribute('maxlength'));
+      const saveButton = module.shadowRoot.querySelector<CrButtonElement>(
+          '#renameConfirmButton')!;
+
+      // Whitespace-only keeps Save disabled and Enter is ignored.
+      await setRenameValue(module, ' \n  ');
+      assertTrue(saveButton.disabled);
+      pressEnterInRenameInput(module);
+      await microtasksFinished();
+      assertEquals(0, handler.getCallCount('renameTabGroup'));
+      assertTrue(!!module.shadowRoot.querySelector('#renameDialog'));
+
+      // Over-length titles keep Save disabled.
+      await setRenameValue(module, 'a'.repeat(257));
+      assertTrue(saveButton.disabled);
+
+      // Enter submits a normalized title.
+      await setRenameValue(module, '  Renamed\n  Work  ');
+      assertFalse(saveButton.disabled);
+      pressEnterInRenameInput(module);
+      await microtasksFinished();
+
+      assertEquals(1, handler.getCallCount('renameTabGroup'));
+      assertDeepEquals(
+          [{value: GROUP_ID_1}, 'Renamed Work'],
+          handler.getArgs('renameTabGroup')[0]);
+      assertEquals(
+          'Renamed Work',
+          module.shadowRoot.querySelector(
+                               '.widget-row-title')!.textContent.trim());
+      assertFalse(!!module.shadowRoot.querySelector('#renameDialog'));
+    });
+
+    test('rename ignores Enter while composing', async () => {
+      const module = await createModule([
+        createTabGroup({id: GROUP_ID_1, title: 'Work', isOpen: true}),
+      ]);
+      await clickRowMenuItem(module, 'rename', 0);
+      await setRenameValue(module, 'Renamed');
+
+      // Enter used to commit an IME composition must not submit the dialog.
+      const init: KeyboardEventInit = {
+        key: 'Enter',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      };
+      module.shadowRoot.querySelector('#renameInput')!.dispatchEvent(
+          new KeyboardEvent('keydown', init));
+      await microtasksFinished();
+      assertEquals(0, handler.getCallCount('renameTabGroup'));
+      assertTrue(!!module.shadowRoot.querySelector('#renameDialog'));
+    });
+
+    test('does not send non-UUID group ids over Mojo', async () => {
+      // "Fake Data" groups use ids that are not valid UUIDs.
+      const module = await createModule([
+        createTabGroup({id: '0', title: 'Fake', isOpen: true}),
+      ]);
+
+      await clickRowMenuItem(module, 'rename', 0);
+      await setRenameValue(module, 'Renamed');
+      pressEnterInRenameInput(module);
+      await microtasksFinished();
+      assertEquals(0, handler.getCallCount('renameTabGroup'));
+      assertEquals(
+          'Renamed',
+          module.shadowRoot.querySelector(
+                               '.widget-row-title')!.textContent.trim());
+
+      await clickRowMenuItem(module, 'close', 0);
+      assertEquals(0, handler.getCallCount('closeTabGroup'));
+      assertTrue(!!module.shadowRoot.querySelector('#undoBanner'));
+
+      await clickRowMenuItem(module, 'delete', 0);
+      assertEquals(0, handler.getCallCount('deleteTabGroup'));
+
+      // Uppercase canonical UUIDs are normalized to lowercase for Mojo.
+      const upperId = 'ABCDEF01-2345-4678-9ABC-DEF012345678';
+      const upperModule = await createModule([
+        createTabGroup({id: upperId, title: 'Upper', isOpen: true}),
+      ]);
+      await clickRowMenuItem(upperModule, 'close', 0);
+      assertDeepEquals(
+          {value: upperId.toLowerCase()}, handler.getArgs('closeTabGroup')[0]);
+    });
+
+    test('shows Leave group for non-owned shared groups', async () => {
+      const module = await createModule([
+        createTabGroup({
+          id: GROUP_ID_1,
+          title: 'Shared member',
+          isSharedTabGroup: true,
+          isOwner: false,
+        }),
+        createTabGroup({
+          id: GROUP_ID_2,
+          title: 'Shared owner',
+          isSharedTabGroup: true,
+          isOwner: true,
+        }),
+        createTabGroup({
+          id: '00000000-0000-4000-8000-000000000003',
+          title: 'Personal',
+          isSharedTabGroup: false,
+          isOwner: true,
+        }),
+      ]);
+      const menu = module.shadowRoot.querySelector<CrActionMenuElement>(
+          '#rowActionMenu')!;
+      const getDeleteItemText = async (rowIndex: number) => {
+        module.shadowRoot
+            .querySelectorAll<HTMLElement>(
+                '.widget-more-button')[rowIndex]!.click();
+        await microtasksFinished();
+        const text = menu.querySelector('button[data-action="delete"]')
+                         ?.textContent.trim();
+        menu.close();
+        await microtasksFinished();
+        return text;
+      };
+
+      const leaveText =
+          loadTimeData.getString('modulesTabGroupsWidgetLeaveGroup');
+      const deleteText =
+          loadTimeData.getString('modulesTabGroupsWidgetDeleteGroup');
+      assertEquals(leaveText, await getDeleteItemText(0));
+      assertEquals(deleteText, await getDeleteItemText(1));
+      assertEquals(deleteText, await getDeleteItemText(2));
+    });
+
+    test('ignores stale refresh and reconciles undo', async () => {
+      const open = createTabGroup({
+        id: GROUP_ID_1,
+        title: 'Active',
+        isOpen: true,
+        isOpenInCurrentWindow: true,
+      });
+      const saved = createTabGroup({id: GROUP_ID_2, title: 'Saved'});
+      const module = await createModule([open, saved]);
+      await microtasksFinished();
+      const freshResponse = {tabGroups: [open, saved], showZeroState: false};
+
+      // Delete starts a refresh that resolves late.
+      const stale = new PromiseResolver<typeof freshResponse>();
+      handler.setResultFor('getTabGroups', stale.promise);
+      await clickRowMenuItem(module, 'delete', 1);
+      assertEquals(1, handler.getCallCount('deleteTabGroup'));
+
+      // An optimistic Close supersedes the in-flight refresh.
+      await clickRowMenuItem(module, 'close', 0);
+      assertTrue(!!module.shadowRoot.querySelector('#undoBanner'));
+
+      stale.resolve({tabGroups: [open], showZeroState: false});
+      await microtasksFinished();
+      let rows = module.shadowRoot.querySelectorAll<HTMLElement>('.widget-row');
+      assertEquals(2, rows.length);
+      const isClosedRing = (row: HTMLElement) =>
+          row.querySelector('.widget-color-dot')!.classList.contains(
+              'closed-ring');
+      assertTrue(isClosedRing(rows[0]!));
+      assertTrue(!!module.shadowRoot.querySelector('#undoBanner'));
+
+      // A delete whose group survives (confirmation pending) schedules a
+      // refresh on window focus.
+      handler.setPromiseResolveFor('getTabGroups', freshResponse);
+      await clickRowMenuItem(module, 'delete', 1);
+      await clickRowMenuItem(module, 'close', 0);
+      assertTrue(!!module.shadowRoot.querySelector('#undoBanner'));
+
+      // A fresh refresh showing the group open again clears Undo and restores
+      // focus from the removed Undo banner back to the reopened row.
+      module.shadowRoot.querySelector<HTMLElement>('#undoCloseButton')!.focus();
+      handler.setPromiseResolveFor('getTabGroups', freshResponse);
+      window.dispatchEvent(new Event('focus'));
+      await microtasksFinished();
+      rows = module.shadowRoot.querySelectorAll<HTMLElement>('.widget-row');
+      assertFalse(isClosedRing(rows[0]!));
+      assertFalse(!!module.shadowRoot.querySelector('#undoBanner'));
+      assertEquals(
+          rows[0]!.querySelector('.widget-row-button'),
+          module.shadowRoot.activeElement);
+    });
+
+    test('overflow menu deletes closed group and refreshes list', async () => {
+      const module = await createModule([
+        createTabGroup({id: GROUP_ID_1, title: 'Closed Group', isOpen: false}),
+      ]);
+
+      handler.setPromiseResolveFor(
+          'getTabGroups', {tabGroups: [], showZeroState: true});
+
+      module.shadowRoot.querySelector<HTMLElement>(
+                           '.widget-more-button')!.click();
+      await microtasksFinished();
+
+      const menu = module.shadowRoot.querySelector<CrActionMenuElement>(
+          '#rowActionMenu')!;
+      assertFalse(!!menu.querySelector('button[data-action="close"]'));
+      assertFalse(!!menu.querySelector('button[data-action="rename"]'));
+      assertTrue(!!menu.querySelector('button[data-action="reopen"]'));
+      const deleteItem = menu.querySelector<HTMLButtonElement>(
+          'button[data-action="delete"]')!;
+      deleteItem.click();
+      await microtasksFinished();
+
+      assertEquals(1, handler.getCallCount('deleteTabGroup'));
+      assertDeepEquals(
+          {value: GROUP_ID_1}, handler.getArgs('deleteTabGroup')[0]);
+      assertTrue(!!module.shadowRoot.querySelector('#widgetZeroState'));
+    });
+
+    test(
+        'overflow menu reopens closed group, cancels rename, and handles ' +
+            'deferred delete refresh on window focus',
+        async () => {
+          const closedGroup = createTabGroup({
+            id: GROUP_ID_1,
             title: 'Archived',
             isOpen: false,
             tabTitles: [],
-          })]);
+          });
+          const module = await createModule([closedGroup]);
           await microtasksFinished();
 
+          // Singular footer count and empty tab titles column.
           assertEquals(
               '1 group',
               module.shadowRoot.querySelector(
@@ -766,6 +1184,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
               module.shadowRoot.querySelector(
                                    '.widget-col-tabs')!.textContent.trim());
 
+          // Steady-state footer button creates a new group with SteadyState
+          // metric.
           module.shadowRoot
               .querySelector<HTMLButtonElement>(
                   '#widgetCreateNewButton')!.click();
@@ -775,6 +1195,59 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
               1,
               metrics.count(
                   'NewTabPage.TabGroups.CreateNewTabGroup.SteadyState'));
+
+          // Deferred delete: immediate refresh still includes the group (as if
+          // confirmation dialog is open), then focus return triggers a second
+          // refresh that reflects deletion.
+          handler.setPromiseResolveFor(
+              'getTabGroups', {tabGroups: [closedGroup], showZeroState: false});
+          module.shadowRoot.querySelector<HTMLElement>(
+                               '.widget-more-button')!.click();
+          await microtasksFinished();
+          const menu = module.shadowRoot.querySelector<CrActionMenuElement>(
+              '#rowActionMenu')!;
+          menu.querySelector<HTMLButtonElement>(
+                  'button[data-action="delete"]')!.click();
+          await microtasksFinished();
+          assertEquals(1, handler.getCallCount('deleteTabGroup'));
+          assertEquals(
+              1, module.shadowRoot.querySelectorAll('.widget-row').length);
+
+          // Simulate dialog closed and window regaining focus -> refreshes
+          // once.
+          const getCallsBeforeFocus = handler.getCallCount('getTabGroups');
+          handler.setPromiseResolveFor('getTabGroups', {
+            tabGroups: [closedGroup],
+            showZeroState: false,
+          });
+          window.dispatchEvent(new Event('focus'));
+          await microtasksFinished();
+          assertEquals(
+              getCallsBeforeFocus + 1, handler.getCallCount('getTabGroups'));
+
+          // Reopen from overflow menu opens the group and marks it open.
+          module.shadowRoot.querySelector<HTMLElement>(
+                               '.widget-more-button')!.click();
+          await microtasksFinished();
+          menu.querySelector<HTMLButtonElement>(
+                  'button[data-action="reopen"]')!.click();
+          await microtasksFinished();
+          assertEquals(1, handler.getCallCount('openTabGroup'));
+          assertEquals(GROUP_ID_1, handler.getArgs('openTabGroup')[0]);
+
+          // Cancel inside rename dialog closes it without calling rename RPC.
+          module.shadowRoot.querySelector<HTMLElement>(
+                               '.widget-more-button')!.click();
+          await microtasksFinished();
+          menu.querySelector<HTMLButtonElement>(
+                  'button[data-action="rename"]')!.click();
+          await microtasksFinished();
+          const cancelButton = module.shadowRoot.querySelector<CrButtonElement>(
+              '#renameDialog .cancel-button')!;
+          cancelButton.click();
+          await microtasksFinished();
+          assertEquals(0, handler.getCallCount('renameTabGroup'));
+          assertFalse(!!module.shadowRoot.querySelector('#renameDialog'));
         });
 
     test(

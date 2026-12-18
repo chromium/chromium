@@ -27,10 +27,25 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
           </p>
         </div>
       ` : html`
+        ${this.undoClosed_ ? html`
+          <div id="undoBanner">
+            <span class="cookie-mark" aria-hidden="true">
+              <cr-icon class="cookie-bg" icon="tab_groups:cookie"></cr-icon>
+              <cr-icon class="cookie-glyph" icon="tab_groups:tab-group">
+              </cr-icon>
+            </span>
+            <span id="undoText">${this.computeUndoText_()}</span>
+            <button id="undoCloseButton" class="widget-text-button"
+                type="button" @click="${this.onUndoCloseClick_}">
+              ${this.i18n('undo')}
+            </button>
+          </div>
+        ` : ''}
         <div id="widgetList" role="list">
           ${repeat(this.getWidgetTabGroups_(), item => item.id,
               (item, index) => html`
-            <div class="widget-row" role="listitem">
+            <div class="widget-row" role="listitem"
+                ?menu-open="${this.menuGroupId_ === item.id}">
               <button class="widget-row-button" type="button"
                   data-index="${index}" data-id="${item.id}"
                   aria-label="${this.computeWidgetRowAriaLabel_(item)}"
@@ -69,6 +84,11 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
                     this.i18n(
                         item.isOpen ? 'modulesTabGroupsWidgetGoTo' :
                                       'modulesTabGroupsWidgetReopen')}</button>
+                <cr-icon-button class="widget-more-button icon-more-vert"
+                    data-id="${item.id}" aria-haspopup="menu"
+                    aria-label="${this.computeWidgetMoreAriaLabel_(item)}"
+                    @click="${this.onRowMoreClick_}">
+                </cr-icon-button>
               </span>
             </div>
           `)}
@@ -84,6 +104,57 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
         ` : ''}
       </div>
     </div>
+    <cr-action-menu id="rowActionMenu"
+        @close="${this.onRowActionMenuClose_}">
+      ${this.getMenuGroup_() ? html`
+        ${this.getMenuGroup_()!.isOpen ? html`
+          <button class="dropdown-item" data-action="close"
+              @click="${this.onRowMenuActionClick_}">
+            ${this.i18n('modulesTabGroupsWidgetCloseGroup')}
+          </button>
+          <button class="dropdown-item" data-action="rename"
+              @click="${this.onRowMenuActionClick_}">
+            ${this.i18n('modulesTabGroupsWidgetRename')}
+          </button>
+        ` : html`
+          <button class="dropdown-item" data-action="reopen"
+              @click="${this.onRowMenuActionClick_}">
+            ${this.i18n('modulesTabGroupsWidgetReopen')}
+          </button>
+          <button class="dropdown-item" data-action="delete"
+              @click="${this.onRowMenuActionClick_}">
+            ${this.computeDeleteMenuItemText_(this.getMenuGroup_()!)}
+          </button>
+        `}
+      ` : ''}
+    </cr-action-menu>
+    ${this.renameGroup_ ? html`
+      <cr-dialog id="renameDialog" show-on-attach consume-keydown-event
+          @close="${this.onRenameDialogClose_}">
+        <div slot="title">
+          ${this.i18n('modulesTabGroupsWidgetRenameDialogTitle')}
+        </div>
+        <div slot="body">
+          <cr-input id="renameInput"
+              label="${this.i18n('modulesTabGroupsWidgetRenameInputLabel')}"
+              .value="${this.renameValue_}" maxlength="256"
+              @value-changed="${this.onRenameValueChanged_}"
+              @keydown="${this.onRenameInputKeydown_}" autofocus>
+          </cr-input>
+        </div>
+        <div slot="button-container">
+          <cr-button class="cancel-button"
+              @click="${this.onRenameCancelClick_}">
+            ${this.i18n('modulesTabGroupsWidgetCancel')}
+          </cr-button>
+          <cr-button id="renameConfirmButton" class="action-button"
+              ?disabled="${this.isRenameConfirmDisabled_()}"
+              @click="${this.onRenameConfirmClick_}">
+            ${this.i18n('modulesTabGroupsWidgetSave')}
+          </cr-button>
+        </div>
+      </cr-dialog>
+    ` : ''}
   ` : html`${this.showZeroState ? html`
     <div id="zeroTabGroupsContainer" class="tab-groups">
       <div id="zeroTabGroupsImageContainer">

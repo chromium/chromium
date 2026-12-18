@@ -369,7 +369,8 @@ cr-icon {
 }
 
 .widget-row:hover,
-.widget-row:focus-within {
+.widget-row:focus-within,
+.widget-row[menu-open] {
   background-image: linear-gradient(
       var(--color-new-tab-page-module-item-background-hovered),
       var(--color-new-tab-page-module-item-background-hovered));
@@ -521,11 +522,13 @@ cr-icon {
           to right,
           transparent,
           var(--color-new-tab-page-module-item-background) 24px);
-  display: none;
+  display: flex;
   gap: 2px;
   inset-block: 0;
   inset-inline-end: 6px;
+  opacity: 0;
   padding-inline-start: 24px;
+  pointer-events: none;
   position: absolute;
 }
 
@@ -541,9 +544,20 @@ cr-icon {
           var(--color-new-tab-page-module-item-background) 24px);
 }
 
+/* Hidden visually (not via display) so the overflow button stays in the
+ * accessibility tree and tab order. */
 .widget-row:hover .widget-row-actions,
-.widget-row:focus-within .widget-row-actions {
-  display: flex;
+.widget-row:focus-within .widget-row-actions,
+.widget-row[menu-open] .widget-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .widget-row-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .widget-action-button {
@@ -563,6 +577,52 @@ cr-icon {
 
 .widget-action-button:hover {
   background-color: var(--color-new-tab-page-control-background-hovered);
+}
+
+.widget-more-button {
+  --cr-icon-button-fill-color: var(--color-new-tab-page-primary-foreground);
+  --cr-icon-button-hover-background-color:
+      var(--color-new-tab-page-control-background-hovered);
+  --cr-icon-button-icon-size: 16px;
+  --cr-icon-button-size: 28px;
+  margin: 0;
+}
+
+#undoBanner {
+  align-items: center;
+  background-color: var(--color-new-tab-page-button-background);
+  border-radius: 12px;
+  box-sizing: border-box;
+  color: var(--color-new-tab-page-button-foreground);
+  display: flex;
+  flex: none;
+  gap: 10px;
+  height: 38px;
+  padding-inline: 6px 12px;
+}
+
+#undoBanner .cookie-mark {
+  color: var(--color-new-tab-page-primary-foreground);
+}
+
+#undoBanner .cookie-bg {
+  color: var(--color-new-tab-page-module-item-background);
+}
+
+#undoText {
+  color: var(--color-new-tab-page-button-foreground);
+  flex: 1 1 auto;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#undoCloseButton {
+  color: var(--color-new-tab-page-button-foreground);
 }
 
 #widgetZeroState {
@@ -645,12 +705,14 @@ cr-icon {
 
 @media (forced-colors: active) {
   .widget-row,
+  #undoBanner,
   #widgetZeroState {
     outline: var(--cr-border-hcm);
     outline-offset: -1px;
   }
 
-  .widget-row:hover {
+  .widget-row:hover,
+  .widget-row[menu-open] {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
