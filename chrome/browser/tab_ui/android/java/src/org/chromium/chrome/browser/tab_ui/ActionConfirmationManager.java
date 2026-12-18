@@ -82,12 +82,13 @@ public class ActionConfirmationManager {
     }
 
     /**
-     * @param profile The profile to access shared services with.
+     * @param profile The original (non-off-the-record) profile to access shared services with.
      * @param context Used to load android resources.
      * @param modalDialogManager Used to show dialogs.
      */
     public ActionConfirmationManager(
             Profile profile, Context context, ModalDialogManager modalDialogManager) {
+        assert !profile.isOffTheRecord();
         assert modalDialogManager != null;
         mProfile = profile;
         mContext = context;
