@@ -77,7 +77,10 @@ class TestTrackedElementManager
       mojo::PendingReceiver<tracked_element::mojom::TrackedElementManager>
           pending_receiver) {
     receiver_.Bind(std::move(pending_receiver));
+    receiver_.set_disconnect_handler(disconnected_.GetCallback());
   }
+
+  void WaitForDisconnect() { ASSERT_TRUE(disconnected_.Wait()); }
 
   void OnElementHighlightChanged(
       tracked_element::mojom::TrackedElementIdentifierPtr id,
@@ -153,6 +156,7 @@ class TestTrackedElementManager
   }
 
  private:
+  base::test::TestFuture<void> disconnected_;
   mojo::Receiver<tracked_element::mojom::TrackedElementManager> receiver_{this};
   std::vector<std::pair<std::string, bool>> highlight_events_;
   std::vector<std::pair<std::string, bool>> anchored_dialog_events_;
@@ -1124,6 +1128,88 @@ TEST_F(TrackedElementHandlerTest, DestroyHandlerHidesElement) {
   // Destroy handler (simulates WebContents being destroyed).
   handler_.reset();
   EXPECT_FALSE(tracker->IsElementVisible(kTestElementIdentifier1, context));
+}
+
+// Verifies that a WebContents visibility change triggered synchronously from an
+// ElementHidden callback during ~TrackedElementHandler() does not re-enter
+// UpdateAllEffectiveVisibilities() while `elements_` is being destroyed.
+TEST_F(TrackedElementHandlerTest,
+       DestroyHandlerIgnoresReentrantWebContentsVisibilityChange) {
+  handler_remote()->TrackedElementVisibilityChanged(
+      MakeId(kTestElementIdentifier1, kTestSecondaryId1), true, kElementBounds);
+  handler_remote()->TrackedElementVisibilityChanged(
+      MakeId(kTestElementIdentifier2, kTestSecondaryId2), true, kElementBounds);
+  tracked_element_handler_remote_.FlushForTesting();
+
+  auto* const tracker = ui::ElementTracker::GetElementTracker();
+  const ui::ElementContext context = handler()->context();
+  ASSERT_TRUE(tracker->IsElementVisible(kTestElementIdentifier1, context));
+  ASSERT_TRUE(tracker->IsElementVisible(kTestElementIdentifier2, context));
+
+  bool hidden_called = false;
+  auto subscription = tracker->AddElementHiddenCallback(
+      kTestElementIdentifier1, context,
+      base::BindLambdaForTesting([&](ui::TrackedElement* el) {
+        hidden_called = true;
+        // Mirrors closing an anchored Aura widget synchronously and triggering
+        // occlusion recomputation on the still-alive WebContents.
+        web_contents()->WasHidden();
+        EXPECT_TRUE(el->AsA<TrackedElementWebUI>()
+                        ->handler()
+                        ->is_web_contents_visible());
+      }));
+
+  handler_.reset();
+  EXPECT_TRUE(hidden_called);
+  EXPECT_FALSE(tracker->IsElementVisible(kTestElementIdentifier1, context));
+  EXPECT_FALSE(tracker->IsElementVisible(kTestElementIdentifier2, context));
+}
+
+// Verifies that releasing a highlight handle and anchored-dialog registration
+// from an ElementHidden callback during ~TrackedElementHandler() still finds
+// `manager_remote_` alive rather than accessing a destroyed member.
+TEST_F(TrackedElementHandlerTest,
+       DestroyHandlerReleasesHighlightAndAnchoredDialogSafely) {
+  mojo::Remote<tracked_element::mojom::TrackedElementManager> manager_remote;
+  TestTrackedElementManager manager(
+      manager_remote.BindNewPipeAndPassReceiver());
+  handler_remote()->SetManager(manager_remote.Unbind());
+  handler_remote()->TrackedElementVisibilityChanged(
+      MakeId(kTestElementIdentifier1, kTestSecondaryId1), true, kElementBounds);
+  handler_remote()->TrackedElementCanHighlightChanged(
+      MakeId(kTestElementIdentifier1, kTestSecondaryId1), true);
+  tracked_element_handler_remote_.FlushForTesting();
+
+  auto* const tracker = ui::ElementTracker::GetElementTracker();
+  auto* const element =
+      tracker->GetElementInAnyContext(kTestElementIdentifier1);
+  ASSERT_TRUE(element);
+
+  auto highlight =
+      ui::ElementHighlighter::GetElementHighlighter()->AddHighlight(element);
+  ASSERT_TRUE(highlight);
+  TestAnchoredDialog dialog;
+  auto registration =
+      AnchoredDialogRegistry::GetInstance()->Register(element, dialog);
+  ASSERT_TRUE(registration);
+
+  auto subscription = tracker->AddElementHiddenCallback(
+      kTestElementIdentifier1, element->context(),
+      base::BindLambdaForTesting([&](ui::TrackedElement*) {
+        highlight.reset();
+        registration.reset();
+      }));
+
+  handler_.reset();
+  manager.WaitForDisconnect();
+  EXPECT_THAT(manager.TakeHighlightEvents(),
+              testing::ElementsAre(
+                  std::pair(kTestElementIdentifier1.GetName(), true),
+                  std::pair(kTestElementIdentifier1.GetName(), false)));
+  EXPECT_THAT(manager.TakeAnchoredDialogEvents(),
+              testing::ElementsAre(
+                  std::pair(kTestElementIdentifier1.GetName(), true),
+                  std::pair(kTestElementIdentifier1.GetName(), false)));
 }
 
 TEST_F(TrackedElementHandlerTest, VisibilityLockPreventsHiding) {

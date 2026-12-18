@@ -4,6 +4,8 @@
 
 #include "ui/webui/tracked_element/tracked_element_handler.h"
 
+#include <string>
+
 #include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/debug/crash_logging.h"
@@ -108,7 +110,22 @@ TrackedElementHandler::TrackedElementHandler(
   RegisterIdentifiers(identifiers);
 }
 
-TrackedElementHandler::~TrackedElementHandler() = default;
+TrackedElementHandler::~TrackedElementHandler() {
+  // Stop observing WebContents and incoming Mojo calls before destroying
+  // tracked elements so callbacks fired from `~TrackedElementWebUI()` (for
+  // example, closing an anchored bubble and recomputing window occlusion)
+  // cannot re-enter this handler while `elements_` is being torn down.
+  Observe(nullptr);
+  receiver_.reset();
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  help_bubble_handler_.reset();
+
+  // Move `elements_` out before destroying its entries so `elements_` is empty
+  // and all other handler members (such as `manager_remote_`) remain valid
+  // while `~TrackedElementWebUI()` notifies observers.
+  MapType<std::string, SecondaryIdentifierMapType> elements_to_destroy;
+  elements_.swap(elements_to_destroy);
+}
 
 void TrackedElementHandler::BindInterface(
     mojo::PendingReceiver<tracked_element::mojom::TrackedElementHandler>
