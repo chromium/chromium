@@ -148,7 +148,10 @@ import java.util.List;
 
 /** Unit tests for {@link CompositorViewHolder}. */
 @RunWith(BaseRobolectricTestRunner.class)
-@DisableFeatures(ChromeFeatureList.FULLSCREEN_INSETS_API_MIGRATION)
+@DisableFeatures({
+    ChromeFeatureList.FULLSCREEN_INSETS_API_MIGRATION,
+    ChromeFeatureList.CONTROLS_IN_BROWSER
+})
 public class CompositorViewHolderUnitTest {
     // Subclass needed to stub getWindowVisibleDisplayFrame(), set initial dimensions without
     // triggering onSizeChanged(), forward post() to the main looper when detached, and record

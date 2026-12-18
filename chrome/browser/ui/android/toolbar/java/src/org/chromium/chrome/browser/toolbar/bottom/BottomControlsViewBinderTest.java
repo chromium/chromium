@@ -29,6 +29,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.toolbar.R;
@@ -38,6 +39,7 @@ import org.chromium.ui.resources.dynamics.ViewResourceAdapter;
 
 /** Unit tests for {@link BottomControlsViewBinder}. */
 @RunWith(BaseRobolectricTestRunner.class)
+@DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
 public class BottomControlsViewBinderTest {
     /**
      * Returns a mock {@link ViewResourceAdapter}, since the real adapter's cached bitmap is not

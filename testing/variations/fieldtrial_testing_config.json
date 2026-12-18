@@ -6823,6 +6823,24 @@
             ]
         }
     ],
+    "ControlsInBrowser": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "form_factors": [
+                "phone"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "ControlsInBrowser"
+                    ]
+                }
+            ]
+        }
+    ],
     "CookieBindingCookieUpgrade": [
         {
             "platforms": [

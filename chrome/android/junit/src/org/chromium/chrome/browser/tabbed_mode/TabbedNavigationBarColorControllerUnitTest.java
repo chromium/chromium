@@ -41,6 +41,7 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -344,6 +345,7 @@ public class TabbedNavigationBarColorControllerUnitTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testHideNavBarDuringOmniboxSwipe() {
         mNavColorController.setIsBottomChinEnabledForTesting(true);
         Mockito.clearInvocations(mEdgeToEdgeSystemBarColorHelper);

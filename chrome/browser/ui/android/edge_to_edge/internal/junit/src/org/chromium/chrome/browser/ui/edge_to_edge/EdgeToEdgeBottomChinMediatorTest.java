@@ -41,6 +41,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRule;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.cc.input.OffsetTag;
 import org.chromium.chrome.browser.browser_controls.BottomControlsLayer;
@@ -67,6 +68,7 @@ import java.util.Collection;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @RunWith(ParameterizedRobolectricTestRunner.class)
+@DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
 public class EdgeToEdgeBottomChinMediatorTest {
     @Parameters
     public static Collection testCases() {

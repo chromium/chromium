@@ -29,6 +29,7 @@ import org.robolectric.annotation.Config;
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
@@ -41,6 +42,7 @@ import java.util.function.Supplier;
 
 /** Unit tests for {@link StatusIndicatorMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
+@DisableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
 public class StatusIndicatorMediatorTest {
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();

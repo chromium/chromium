@@ -7,13 +7,18 @@ package org.chromium.chrome.browser.browser_controls;
 import android.content.Context;
 
 import org.chromium.base.DeviceInfo;
+import org.chromium.base.FeatureList;
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TriState;
 import org.chromium.base.TriStateUtils;
 import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.build.BuildConfig;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeFeatures;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.display.DisplayUtil;
@@ -31,15 +36,36 @@ public class BrowserControlsUtils {
 
     private static @TriState int sSyncMinHeightWithTotalHeightForTesting;
 
+    // Whether Controls in Browser is enabled, cached once native is initialized.
+    private static @Nullable Boolean sIsBrowserPositioningControls;
+
     /**
      * Returns whether the browser positions the top and bottom browser controls itself instead of
      * the renderer moving them through OffsetTags. When true, only the content OffsetTag is
      * registered. True for Controls-in-Browser.
      */
     public static boolean isBrowserPositioningControls() {
+        if (sIsBrowserPositioningControls != null) return sIsBrowserPositioningControls;
         // TODO(peilinwang): Limit CIB to phones, excluding tablets and other large form factors
         // (desktop, automotive, XR, TV) and make sure the renderer's behavior is consistent.
-        return ChromeFeatureList.sControlsInBrowser.isEnabled();
+        // Read from native rather than a CachedFlag so the browser always agrees with the renderer
+        // and Viz, which read the same base::Feature. Until native is initialized (and in unit
+        // tests, where it never is), ChromeFeatures returns test overrides or the default in tests
+        // from the fieldtrial testing config, which aren't cached.
+        if (!FeatureList.isNativeInitialized()
+                && !BuildConfig.IS_FOR_TEST
+                && !FeatureOverrides.hasTestFeature(ChromeFeatures.ControlsInBrowser.NAME)) {
+            // Production builds have no defaults in tests, so querying the flag before native is
+            // initialized would call into native. Report disabled until native is ready.
+            return false;
+        }
+        boolean enabled = ChromeFeatures.ControlsInBrowser.isEnabled();
+        if (FeatureList.isNativeInitialized()
+                && !FeatureOverrides.hasTestFeature(ChromeFeatures.ControlsInBrowser.NAME)) {
+            sIsBrowserPositioningControls = enabled;
+            ResettersForTesting.register(() -> sIsBrowserPositioningControls = null);
+        }
+        return enabled;
     }
 
     /**
