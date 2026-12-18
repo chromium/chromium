@@ -1423,6 +1423,7 @@ mojom("mojom_core") {
         {
           mojom = "blink.mojom.TransferableMessage"
           cpp = "::blink::BlinkTransferableMessage"
+          forward_declaration = "namespace blink { struct BlinkTransferableMessage; }"
           move_only = true
         },
         {
