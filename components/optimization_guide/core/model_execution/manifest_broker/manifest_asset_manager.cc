@@ -1042,17 +1042,11 @@ void ManifestAssetManager::UpdateRegistrations() {
       // `kInsufficientDiskSpace`), notify the factory now so the solution
       // transitions to `kPendingAssets` while registration is in flight.
       // On initial startup, defer notifying until registration completes (via
-      // `InstallerRegistered()` or `OnAssetReady()`), because the asset may
-      // already be present on disk.
+      // `InstallerRegistered()`), because the asset may already be present on
+      // disk.
       if (solution_factory().IsAssetInitialized(context.asset_id())) {
         NotifyFactory(public_key, context);
       }
-      continue;
-    }
-
-    if (!context.ShouldNotifyFactory()) {
-      // Registration completed recently and we've observed that we have the
-      // right version, but we are waiting for the path from the updater.
       continue;
     }
 
@@ -1112,20 +1106,18 @@ void ManifestAssetManager::OnAssetUninstalled(const std::string& public_key) {
 }
 
 void ManifestAssetManager::InstallerRegistered(const std::string& public_key,
-                                               const std::string& version,
-                                               bool is_already_installed) {
+                                               const std::string& version) {
   TRACE_EVENT("optimization_guide", "ManifestAssetManager::InstallerRegistered",
               perfetto::Flow::FromPointer(this), "public_key", public_key,
-              "version", version, "is_already_installed", is_already_installed);
+              "version", version);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ComponentContext* context = ledger_->GetContext(public_key);
   CHECK(context);  // Any asset that is registered should be in the ledger.
   if (context->state() == ComponentState::kUninstalling) {
     return;
   }
-  if (is_already_installed) {
-    context->SetReadySoon();
-  } else {
+  const bool is_already_installed = context->IsReadyFor(version);
+  if (!is_already_installed) {
     context->SetRegistered();
     OnReadyComponentStateChanged();
   }
@@ -1140,15 +1132,7 @@ void ManifestAssetManager::InstallerRegistered(const std::string& public_key,
   MaybeRecordDemandedInstallStagingFreeDiskSpace(*context, component, version,
                                                  is_already_installed);
   if (component) {
-    if (component->target_version() != version) {
-      // We know we don't have the right version.
-      NotifyFactory(public_key, *context);
-    } else if (!is_already_installed) {
-      // We know we don't have it installed.
-      NotifyFactory(public_key, *context);
-    }
-    // Otherwise, we already have the right version installed, so we can wait
-    // for OnAssetReady.
+    NotifyFactory(public_key, *context);
   }
   UpdateRegistrations();
 }
@@ -1164,6 +1148,8 @@ void ManifestAssetManager::OnAssetReady(const std::string& public_key,
   if (context->state() == ComponentState::kUninstalling) {
     return;
   }
+  const bool was_registering =
+      (context->state() == ComponentState::kRegistering);
   bool is_new_installation =
       (context->state() == ComponentState::kRegistered ||
        context->state() == ComponentState::kOnDemandDownloading);
@@ -1182,7 +1168,11 @@ void ManifestAssetManager::OnAssetReady(const std::string& public_key,
         "OptimizationGuide.OnDeviceModel.NewModelInstalled", model_enum);
   }
 
-  NotifyFactory(public_key, *context);
+  // When `OnAssetReady()` fires during registration, `InstallerRegistered()`
+  // immediately follows and notifies the factory once registration settles.
+  if (!was_registering) {
+    NotifyFactory(public_key, *context);
+  }
   if (is_new_installation && model_enum != OnDeviceBaseModel::kUnknown &&
       previous_install_state !=
           OnDeviceModelControl::ModelInstallState::kInstalled) {
@@ -1241,7 +1231,7 @@ void ManifestAssetManager::OnMeteredConnectionChanged() {
     // is stale so eligibility updates before async disk evaluation finishes.
     if (!disk_space_status_->IsFresh() && component &&
         solution_factory().IsAssetInitialized(context.asset_id()) &&
-        context.ShouldNotifyFactory()) {
+        context.state() != ComponentState::kRegistering) {
       NotifyFactory(public_key, context);
     }
   }

@@ -4,7 +4,11 @@
 
 #include "components/optimization_guide/core/model_execution/manifest_broker/override_manifest_asset_manager_delegate.h"
 
+#include <optional>
+#include <utility>
+
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/task/sequenced_task_runner.h"
@@ -81,18 +85,30 @@ void OverrideManifestAssetManagerDelegate::RegisterOnDemandComponent(
     const std::string& target_version,
     const std::string& component_name) {
   std::string key = public_key_hex + ":" + target_version;
-  auto it = component_overrides_.find(key);
-  bool is_already_installed = it != component_overrides_.end();
-  if (is_already_installed) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&AssetManager::OnAssetReady, asset_manager_,
-                                  public_key_hex, base::Version(target_version),
-                                  it->second));
+  std::optional<base::FilePath> override_dir;
+  if (auto it = component_overrides_.find(key);
+      it != component_overrides_.end()) {
+    override_dir = it->second;
   }
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
-      base::BindOnce(&AssetManager::InstallerRegistered, asset_manager_,
-                     public_key_hex, target_version, is_already_installed));
+      base::BindOnce(
+          [](base::WeakPtr<AssetManager> manager, std::string public_key_hex,
+             std::string target_version,
+             std::optional<base::FilePath> override_dir) {
+            if (!manager) {
+              return;
+            }
+            if (override_dir) {
+              manager->OnAssetReady(
+                  public_key_hex, base::Version(target_version), *override_dir);
+            }
+            if (manager) {
+              manager->InstallerRegistered(public_key_hex, target_version);
+            }
+          },
+          asset_manager_, public_key_hex, target_version,
+          std::move(override_dir)));
 }
 
 void OverrideManifestAssetManagerDelegate::Uninstall(

@@ -128,11 +128,6 @@ bool AssetLedger::ComponentContext::HasValidRequestedVersion() const {
          requested_version_ != kUninstallingVersion;
 }
 
-bool AssetLedger::ComponentContext::ShouldNotifyFactory() const {
-  return state_ != ComponentState::kRegistering &&
-         (state_ != ComponentState::kReady || install_dir_.has_value());
-}
-
 ManifestSolutionFactory::AssetState AssetLedger::ComponentContext::AsAssetState(
     const std::string& version) const {
   if (state_ == ComponentState::kReady && install_dir_.has_value() &&
@@ -242,13 +237,6 @@ void AssetLedger::ComponentContext::SetOnDemandDownloading() {
   CHECK_EQ(state_, ComponentState::kRegistered);
   state_ = ComponentState::kOnDemandDownloading;
   retry_backoff_.OnDownloadStarted();
-}
-
-void AssetLedger::ComponentContext::SetReadySoon() {
-  CHECK(state_ == ComponentState::kReady ||
-        state_ == ComponentState::kRegistering);
-  state_ = ComponentState::kReady;
-  retry_backoff_.Reset();
 }
 
 AssetLedger::ModelInstallState AssetLedger::ComponentContext::SetReady(

@@ -47,7 +47,8 @@ class AssetLedger {
     kRegistered,
     // ManifestAssetManagerDelegate::RequestUpdate called, actively downloading.
     kOnDemandDownloading,
-    // Component is fully downloaded and verified.
+    // Component is fully downloaded and verified; `install_dir_` and `version_`
+    // are always populated in this state.
     kReady,
     // ManifestAssetManagerDelegate::Uninstall called, waiting for completion.
     kUninstalling,
@@ -100,9 +101,6 @@ class AssetLedger {
     // Whether `requested_version_` holds a real version string rather than
     // being empty or holding the "uninstalling" cleanup sentinel.
     bool HasValidRequestedVersion() const;
-    // Whether the component is in a settled state where the factory should be
-    // notified of its current `AssetState`.
-    bool ShouldNotifyFactory() const;
     // Returns an AssetState for whether we have the target_version.
     ManifestSolutionFactory::AssetState AsAssetState(
         const std::string& target_version) const;
@@ -143,7 +141,6 @@ class AssetLedger {
     void SetRegistering(const std::string& target_version);
     void SetRegistered();
     void SetOnDemandDownloading();
-    void SetReadySoon();
     ModelInstallState SetReady(const base::FilePath& install_dir,
                                const base::Version& version);
     void SetUninstalling(Manifest::UninstallReason reason);

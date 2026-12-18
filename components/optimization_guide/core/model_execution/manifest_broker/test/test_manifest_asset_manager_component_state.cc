@@ -293,32 +293,47 @@ void TestManifestAssetManagerComponentState::RunPendingRegistrations(
   if (registration.pending_registration) {
     registration.pending_registration = false;
     bool is_already_installed = false;
+    std::optional<base::Version> ready_version;
+    base::FilePath ready_dir;
     auto it = installed_components_.find(registration.target.public_key_hex);
     if (it != installed_components_.end()) {
       is_already_installed =
           (it->second.target.version == registration.target.version);
-      // Match `ComponentInstaller::FinishRegistration()`: if an older version
-      // is already on disk, notify `OnAssetReady` for it before
-      // `InstallerRegistered(..., /*is_already_installed=*/false)`.
-      if (!is_already_installed && it->second.target.version.has_value() &&
-          manager_) {
-        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE,
-            base::BindOnce(
-                &ManifestAssetManagerDelegate::AssetManager::OnAssetReady,
-                manager_, it->second.target.public_key_hex,
-                *it->second.target.version, it->second.install_dir));
+      if (it->second.target.version.has_value()) {
+        ready_version = *it->second.target.version;
+        ready_dir = it->second.install_dir;
       }
     }
     if (manager_) {
+      // Match `ComponentInstaller::FinishRegistration()`: invoke
+      // `OnAssetReady()` (when a valid version is already on disk) and
+      // `InstallerRegistered()` back-to-back in a single task.
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
           FROM_HERE,
           base::BindOnce(
-              &ManifestAssetManagerDelegate::AssetManager::InstallerRegistered,
+              [](base::WeakPtr<ManifestAssetManagerDelegate::AssetManager>
+                     manager,
+                 std::string public_key_hex,
+                 std::optional<base::Version> ready_version,
+                 base::FilePath ready_dir, std::string target_version) {
+                if (!manager) {
+                  return;
+                }
+                if (ready_version) {
+                  manager->OnAssetReady(public_key_hex, *ready_version,
+                                        ready_dir);
+                }
+                if (manager) {
+                  manager->InstallerRegistered(public_key_hex, target_version);
+                }
+              },
               manager_, registration.target.public_key_hex,
-              registration.target.version->GetString(), is_already_installed));
+              std::move(ready_version), std::move(ready_dir),
+              registration.target.version->GetString()));
     }
-    MaybeCompleteDownload(registration.target.public_key_hex);
+    if (!is_already_installed) {
+      MaybeCompleteDownload(registration.target.public_key_hex);
+    }
   }
   if (registration.pending_uninstall) {
     registration.pending_uninstall = false;

@@ -81,9 +81,7 @@ class MockAssetManager : public AssetManager {
               (override));
   MOCK_METHOD(void,
               InstallerRegistered,
-              (const std::string& public_key,
-               const std::string& version,
-               bool is_already_installed),
+              (const std::string& public_key, const std::string& version),
               (override));
   MOCK_METHOD(void,
               OnUpdateRequestComplete,
@@ -445,7 +443,7 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
     delegate->SetAssetManager(asset_manager.GetWeakPtr());
     base::test::TestFuture<void> registration_future;
     EXPECT_CALL(asset_manager,
-                InstallerRegistered(kValidPublicKeyHex, "1.0.0.0", false))
+                InstallerRegistered(kValidPublicKeyHex, "1.0.0.0"))
         .WillOnce([&]() { registration_future.SetValue(); });
     delegate->RegisterOnDemandComponent(kValidPublicKeyHex, "1.0.0.0",
                                         "gemma4_component");
@@ -518,8 +516,7 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
   auto delegate = CreateManifestAssetManagerDelegate();
   delegate->SetAssetManager(asset_manager.GetWeakPtr());
   base::test::TestFuture<void> registration_future;
-  EXPECT_CALL(asset_manager,
-              InstallerRegistered(kValidPublicKeyHex, "1.0.0.0", false))
+  EXPECT_CALL(asset_manager, InstallerRegistered(kValidPublicKeyHex, "1.0.0.0"))
       .WillOnce([&]() { registration_future.SetValue(); });
   delegate->RegisterOnDemandComponent(kValidPublicKeyHex, "1.0.0.0",
                                       "gemma4_component");
@@ -553,8 +550,7 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
   auto delegate = CreateManifestAssetManagerDelegate();
   delegate->SetAssetManager(asset_manager.GetWeakPtr());
   base::test::TestFuture<void> registration_future;
-  EXPECT_CALL(asset_manager,
-              InstallerRegistered(kValidPublicKeyHex, "1.0.0.0", false))
+  EXPECT_CALL(asset_manager, InstallerRegistered(kValidPublicKeyHex, "1.0.0.0"))
       .WillOnce([&]() { registration_future.SetValue(); });
   delegate->RegisterOnDemandComponent(kValidPublicKeyHex, "1.0.0.0",
                                       "gemma4_component");
@@ -563,6 +559,110 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
 
   delegate->Uninstall(kValidPublicKeyHex);
   EXPECT_EQ(registered_observer, nullptr);
+}
+
+TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
+       NotifiesAssetReadyBeforeInstallerRegisteredWhenAlreadyOnDisk) {
+  base::ScopedPathOverride path_override(DIR_COMPONENT_USER);
+  base::FilePath install_dir;
+  ASSERT_TRUE(base::PathService::Get(DIR_COMPONENT_USER, &install_dir));
+
+  base::FilePath version_dir =
+      install_dir.Append(FILE_PATH_LITERAL("OptGuideManifestModel"))
+          .AppendASCII(kValidPublicKeyHex)
+          .AppendASCII("1.0.0.0");
+  ASSERT_TRUE(base::CreateDirectory(version_dir));
+  ASSERT_TRUE(base::WriteFile(version_dir.AppendASCII("manifest.json"),
+                              R"({"version":"1.0.0.0"})"));
+
+  auto cus = std::make_unique<testing::NiceMock<MockComponentUpdateService>>();
+  EXPECT_CALL(*cus, RegisterComponent(_)).WillOnce(Return(true));
+  TestingBrowserProcess::GetGlobal()->SetComponentUpdater(std::move(cus));
+
+  testing::StrictMock<MockAssetManager> asset_manager;
+  auto delegate = CreateManifestAssetManagerDelegate();
+  delegate->SetAssetManager(asset_manager.GetWeakPtr());
+
+  base::test::TestFuture<void> registered;
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(asset_manager,
+                OnAssetReady(kValidPublicKeyHex, base::Version("1.0.0.0"),
+                             version_dir));
+    EXPECT_CALL(asset_manager,
+                InstallerRegistered(kValidPublicKeyHex, "1.0.0.0"))
+        .WillOnce([&] { registered.SetValue(); });
+  }
+  delegate->RegisterOnDemandComponent(kValidPublicKeyHex, "1.0.0.0",
+                                      "gemma4_component");
+  ASSERT_TRUE(registered.Wait());
+}
+
+TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
+       NotifiesOlderVersionAssetReadyBeforeInstallerRegistered) {
+  base::ScopedPathOverride path_override(DIR_COMPONENT_USER);
+  base::FilePath install_dir;
+  ASSERT_TRUE(base::PathService::Get(DIR_COMPONENT_USER, &install_dir));
+
+  base::FilePath version_dir =
+      install_dir.Append(FILE_PATH_LITERAL("OptGuideManifestModel"))
+          .AppendASCII(kValidPublicKeyHex)
+          .AppendASCII("1.0.0.0");
+  ASSERT_TRUE(base::CreateDirectory(version_dir));
+  ASSERT_TRUE(base::WriteFile(version_dir.AppendASCII("manifest.json"),
+                              R"({"version":"1.0.0.0"})"));
+
+  auto cus = std::make_unique<testing::NiceMock<MockComponentUpdateService>>();
+  EXPECT_CALL(*cus, RegisterComponent(_)).WillOnce(Return(true));
+  TestingBrowserProcess::GetGlobal()->SetComponentUpdater(std::move(cus));
+
+  testing::StrictMock<MockAssetManager> asset_manager;
+  auto delegate = CreateManifestAssetManagerDelegate();
+  delegate->SetAssetManager(asset_manager.GetWeakPtr());
+
+  base::test::TestFuture<void> registered;
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(asset_manager,
+                OnAssetReady(kValidPublicKeyHex, base::Version("1.0.0.0"),
+                             version_dir));
+    EXPECT_CALL(asset_manager,
+                InstallerRegistered(kValidPublicKeyHex, "2.0.0.0"))
+        .WillOnce([&] { registered.SetValue(); });
+  }
+  delegate->RegisterOnDemandComponent(kValidPublicKeyHex, "2.0.0.0",
+                                      "gemma4_component");
+  ASSERT_TRUE(registered.Wait());
+}
+
+TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
+       SkipsAssetReadyWhenRegisterComponentFails) {
+  base::ScopedPathOverride path_override(DIR_COMPONENT_USER);
+  base::FilePath install_dir;
+  ASSERT_TRUE(base::PathService::Get(DIR_COMPONENT_USER, &install_dir));
+
+  base::FilePath version_dir =
+      install_dir.Append(FILE_PATH_LITERAL("OptGuideManifestModel"))
+          .AppendASCII(kValidPublicKeyHex)
+          .AppendASCII("1.0.0.0");
+  ASSERT_TRUE(base::CreateDirectory(version_dir));
+  ASSERT_TRUE(base::WriteFile(version_dir.AppendASCII("manifest.json"),
+                              R"({"version":"1.0.0.0"})"));
+
+  auto cus = std::make_unique<testing::NiceMock<MockComponentUpdateService>>();
+  EXPECT_CALL(*cus, RegisterComponent(_)).WillOnce(Return(false));
+  TestingBrowserProcess::GetGlobal()->SetComponentUpdater(std::move(cus));
+
+  testing::StrictMock<MockAssetManager> asset_manager;
+  auto delegate = CreateManifestAssetManagerDelegate();
+  delegate->SetAssetManager(asset_manager.GetWeakPtr());
+
+  base::test::TestFuture<void> registered;
+  EXPECT_CALL(asset_manager, InstallerRegistered(kValidPublicKeyHex, "1.0.0.0"))
+      .WillOnce([&] { registered.SetValue(); });
+  delegate->RegisterOnDemandComponent(kValidPublicKeyHex, "1.0.0.0",
+                                      "gemma4_component");
+  ASSERT_TRUE(registered.Wait());
 }
 
 TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
@@ -592,7 +692,7 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
 
   base::HistogramTester histogram_tester;
   base::test::TestFuture<void> registered;
-  EXPECT_CALL(asset_manager, InstallerRegistered(kValidPublicKeyHex, _, _))
+  EXPECT_CALL(asset_manager, InstallerRegistered(kValidPublicKeyHex, _))
       .WillOnce([&] { registered.SetValue(); });
   delegate->RegisterOnDemandComponent(kValidPublicKeyHex, "2.0.0.0",
                                       "gemma4_component");
@@ -650,7 +750,7 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
 
   base::HistogramTester histogram_tester;
   base::test::TestFuture<void> registered;
-  EXPECT_CALL(asset_manager, InstallerRegistered(kValidPublicKeyHex, _, _))
+  EXPECT_CALL(asset_manager, InstallerRegistered(kValidPublicKeyHex, _))
       .WillOnce([&] { registered.SetValue(); });
   delegate->RegisterOnDemandComponent(kValidPublicKeyHex, "2.0.0.0",
                                       "gemma4_component");

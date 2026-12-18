@@ -1484,8 +1484,8 @@ TEST_F(ManifestAssetManagerTest,
   // Request uninstallation while registration is still in-flight.
   manifest_broker_state_->SetUseCaseRequested(asset.use_case, false);
 
-  // Now let the registration and OnAssetReady callbacks run; they should not
-  // crash and the component should be uninstalled.
+  // Now let the OnAssetReady() and InstallerRegistered() callbacks run; they
+  // should not crash and the component should be uninstalled.
   component_state_.SetDeferRegistrationCallbacks(false);
   component_state_.RunPendingRegistrations();
   EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
@@ -1529,8 +1529,8 @@ TEST_F(ManifestAssetManagerTest,
   // Request uninstallation of all models while registration is in-flight.
   manifest_broker_state_->UninstallModels();
 
-  // Now let the registration and OnAssetReady callbacks run; they should not
-  // crash and the component should be uninstalled.
+  // Now let the OnAssetReady() and InstallerRegistered() callbacks run; they
+  // should not crash and the component should be uninstalled.
   component_state_.SetDeferRegistrationCallbacks(false);
   component_state_.RunPendingRegistrations();
   EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
@@ -1609,9 +1609,8 @@ TEST_F(ManifestAssetManagerTest,
   }));
   EXPECT_FALSE(future.IsReady());
 
-  // Complete registration: InstallerRegistered(is_already_installed=true)
-  // does not emit a transient kNotDownloaded before OnAssetReady delivers the
-  // install path.
+  // Complete registration: OnAssetReady() delivers the install path before
+  // InstallerRegistered(), so no transient kNotDownloaded is emitted.
   component_state_.RunPendingRegistrations(asset.public_key);
   EXPECT_FALSE(future.Get());
 
@@ -4343,5 +4342,26 @@ TEST_F(ManifestAssetManagerTest,
       18, 1);
 }
 
+TEST_F(ManifestAssetManagerTest,
+       AlreadyInstalledAssetBecomesReadyOnMeteredConnection) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  component_state_.SetInstalled(asset.ToInstallTarget());
+  component_state_.SetConnectionMetered(true);
+  Startup();
+
+  auto& subscriber =
+      model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
+  base::test::TestFuture<base::WeakPtr<ModelClient>> client_future;
+  subscriber.WaitForClient(client_future.GetCallback());
+  EXPECT_TRUE(client_future.Get());
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  EXPECT_FALSE(component_state_.WasBackgroundUpdateRequested(asset.public_key));
+}
 }  // namespace
 }  // namespace optimization_guide

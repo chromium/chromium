@@ -191,8 +191,7 @@ class ManifestAssetManager : public UsageTracker::Observer,
                     const base::FilePath& install_dir) override;
   void OnAssetUninstalled(const std::string& public_key) override;
   void InstallerRegistered(const std::string& public_key,
-                           const std::string& version,
-                           bool is_already_installed) override;
+                           const std::string& version) override;
   void OnUpdateRequestComplete(const std::string& public_key,
                                update_client::Error error) override;
   void OnMeteredConnectionChanged() override;

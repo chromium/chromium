@@ -81,7 +81,12 @@ class ManifestAssetManagerDelegate : public ManifestMonitorDelegate {
    public:
     virtual ~AssetManager() = default;
 
-    // Called when a component has been successfully installed or updated.
+    // Called when a component has been successfully installed or updated, or
+    // during registration if a valid version is already present on disk. When
+    // an existing version is found on disk during registration,
+    // `OnAssetReady()` and `InstallerRegistered()` must be invoked back-to-back
+    // in the same task, with no intervening tasks on the `AssetManager`
+    // sequence.
     virtual void OnAssetReady(const std::string& public_key,
                               const base::Version& version,
                               const base::FilePath& install_dir) = 0;
@@ -90,9 +95,11 @@ class ManifestAssetManagerDelegate : public ManifestMonitorDelegate {
     virtual void OnAssetUninstalled(const std::string& public_key) = 0;
 
     // Called when the component installer has finished registering the asset.
+    // When an existing version is found on disk during registration, this must
+    // be invoked back-to-back after `OnAssetReady()` in the same task, with no
+    // intervening tasks on the `AssetManager` sequence.
     virtual void InstallerRegistered(const std::string& public_key,
-                                     const std::string& version,
-                                     bool is_already_installed) = 0;
+                                     const std::string& version) = 0;
 
     // Called once per `RequestUpdate()` when the update finishes, after
     // `OnAssetReady()` if it installed the asset. Not called if a later

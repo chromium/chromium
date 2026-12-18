@@ -109,25 +109,6 @@ BASE_FEATURE_PARAM(std::string,
                    &kModelManifestChannelFeature,
                    "");
 
-bool IsModelAlreadyInstalled(ComponentUpdateService* cus,
-                             const std::string& extension_id,
-                             const std::string& target_version = "") {
-  CrxUpdateItem update_item;
-  bool success = cus->GetComponentDetails(extension_id, &update_item);
-  if (!success || !update_item.component.has_value() ||
-      !update_item.component->version.IsValid()) {
-    return false;
-  }
-
-  if (target_version.empty()) {
-    return update_item.component->version.CompareToWildcardString("0.0.0.0") >
-           0;
-  }
-
-  return update_item.component->version.CompareToWildcardString(
-             target_version) == 0;
-}
-
 bool GetPublicKeyHashFromHex(const std::string& public_key_hex,
                              std::vector<uint8_t>* public_key_hash) {
   if (!base::HexStringToBytes(public_key_hex, public_key_hash)) {
@@ -795,18 +776,14 @@ class ManifestAssetManagerDelegateImpl final
             public_key_hex, target_version, component_name, asset_manager_));
 
     auto register_callback = base::BindOnce(
-        [](base::WeakPtr<AssetManager> manager, ComponentUpdateService* cus,
+        [](base::WeakPtr<AssetManager> manager,
            const std::string& public_key_hex,
            const std::string& target_version) {
           if (manager) {
-            manager->InstallerRegistered(
-                public_key_hex, target_version,
-                IsModelAlreadyInstalled(
-                    cus, GenerateIdFromPublicKeyHex(public_key_hex),
-                    target_version));
+            manager->InstallerRegistered(public_key_hex, target_version);
           }
         },
-        asset_manager_, cus, public_key_hex, target_version);
+        asset_manager_, public_key_hex, target_version);
 
     installer->Register(cus, std::move(register_callback));
   }
