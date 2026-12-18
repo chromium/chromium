@@ -68,11 +68,10 @@
 #include "chrome/browser/printing/print_preview_dialog_controller.h"
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 #include "components/enterprise/connectors/core/analysis_settings.h"
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/enterprise/data_controls/android_data_controls_dialog.h"
@@ -170,7 +169,7 @@ void CompleteAllowedCopy(
   std::move(callback).Run(format_type, data, std::move(replacement_message));
 }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 void HandleFileData(
     content::WebContents* web_contents,
     enterprise_connectors::ContentAnalysisDelegate::Data dialog_data,
@@ -264,6 +263,13 @@ void PasteIfAllowedByContentAnalysis(
     content::ContentBrowserClient::IsClipboardPasteAllowedCallback callback) {
   CHECK(web_contents, base::NotFatalUntil::M161);
   CHECK(destination.web_contents(), base::NotFatalUntil::M161);
+#if BUILDFLAG(IS_ANDROID)
+  if (!base::FeatureList::IsEnabled(
+          enterprise_connectors::kEnableBulkDataEntryAndroid)) {
+    std::move(callback).Run(std::move(clipboard_paste_data));
+    return;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
 
   // Always allow if the source of the last clipboard commit was this host.
   destination.web_contents()->GetPrimaryMainFrame()->IsClipboardOwner(
@@ -305,6 +311,14 @@ void OnIsClipboardOwnerByContentAnalysis(
 
   bool is_files =
       metadata.format_type == ui::ClipboardFormatType::FilenamesType();
+#if BUILDFLAG(IS_ANDROID)
+  // TODO(crbug.com/428696170): Enable once file upload and drag-and-drop scans
+  // land on Android.
+  if (is_files || metadata.is_drag_and_drop) {
+    std::move(callback).Run(std::move(clipboard_paste_data));
+    return;
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
   enterprise_connectors::AnalysisConnector connector =
       is_files ? enterprise_connectors::AnalysisConnector::FILE_ATTACHED
                : enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY;
@@ -345,7 +359,9 @@ void OnIsClipboardOwnerByContentAnalysis(
                      std::move(callback), access_point);
   }
 }
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 // `data_controls_replacement` is set when a Data Controls rule keeps the copy
 // in managed Chrome; it only applies if the scan doesn't restrict the copy
 // further.
@@ -770,13 +786,13 @@ void OnDataControlsPasteWarning(
     return;
   }
 
-#if BUILDFLAG(IS_ANDROID) || !BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  std::move(callback).Run(std::move(clipboard_paste_data));
-#else
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   PasteIfAllowedByContentAnalysis(
       destination.web_contents(), source, destination, metadata,
       std::move(clipboard_paste_data), std::move(callback));
-#endif  // BUILDFLAG(IS_ANDROID) || !BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#else
+  std::move(callback).Run(std::move(clipboard_paste_data));
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 }
 
 data_controls::Verdict GetPasteVerdict(
@@ -851,13 +867,13 @@ void PasteIfAllowedByDataControls(
     std::move(callback).Run(std::move(clipboard_paste_data));
     return;
   }
-#if BUILDFLAG(IS_ANDROID) || !BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  std::move(callback).Run(std::move(clipboard_paste_data));
-#else
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   PasteIfAllowedByContentAnalysis(
       destination.web_contents(), source, destination, metadata,
       std::move(clipboard_paste_data), std::move(callback));
-#endif  // BUILDFLAG(IS_ANDROID) || !BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#else
+  std::move(callback).Run(std::move(clipboard_paste_data));
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 }
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1241,11 +1257,18 @@ bool IsPastePolicyCheckRequired(const BasicPasteSource& source,
     return true;
   }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
   Profile* profile = Profile::FromBrowserContext(destination.browser_context());
   if (profile) {
     bool is_files =
         metadata.format_type == ui::ClipboardFormatType::FilenamesType();
+#if BUILDFLAG(IS_ANDROID)
+    // TODO(crbug.com/428696170): Enable once file upload and drag-and-drop
+    // scans land on Android.
+    if (is_files || metadata.is_drag_and_drop) {
+      return false;
+    }
+#endif  // BUILDFLAG(IS_ANDROID)
     enterprise_connectors::AnalysisConnector connector =
         is_files ? enterprise_connectors::AnalysisConnector::FILE_ATTACHED
                  : enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY;
@@ -1256,7 +1279,7 @@ bool IsPastePolicyCheckRequired(const BasicPasteSource& source,
       return true;
     }
   }
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
   return false;
 }

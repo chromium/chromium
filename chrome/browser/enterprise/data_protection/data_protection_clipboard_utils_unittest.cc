@@ -67,6 +67,12 @@
 #include "chrome/browser/enterprise/connectors/analysis/copy_warning_delegate_tracker.h"
 #endif
 
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
+#include "chrome/browser/enterprise/connectors/analysis/files_request_handler.h"
+#include "components/enterprise/connectors/core/cloud_content_scanning/clipboard_request_handler.h"
+#endif
+
 namespace enterprise_data_protection {
 
 namespace {
@@ -128,6 +134,11 @@ class DataProtectionClipboardTest : public testing::Test {
   }
 
   void TearDown() override {
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+    enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting();
+    enterprise_connectors::FilesRequestHandler::ResetFactoryForTesting();
+    enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
+#endif
     // Prevent unconsumed staged data from leaking into fixtures in other files
     // sharing the `unit_tests` process.
     ui::ClipboardMonitor::GetInstance()->NotifyClipboardDataChanged();
@@ -308,7 +319,7 @@ class DataProtectionClipboardDistilledURLTest
   std::unique_ptr<content::WebContents> test_web_contents_;
 };
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 // Adds two iframes, focuses the second and returns an endpoint for the first.
 content::ClipboardEndpoint InitiatingFrameEndpointWithSiblingFocused(
     content::WebContents* web_contents) {
@@ -355,7 +366,7 @@ void SetFrameUrlChainCapturingFactory(
             return delegate;
           }));
 }
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
@@ -546,7 +557,7 @@ TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
   EXPECT_EQ(paste_data->text, u"kept");
 }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
        BlockedCopy_PasteAfterSourceTabClosed) {
   policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
@@ -593,6 +604,10 @@ TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
 
 TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
        PasteFrameUrlChainUsesInitiatingFrame) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList bulk_data_entry_feature{
+      enterprise_connectors::kEnableBulkDataEntryAndroid};
+#endif  // BUILDFLAG(IS_ANDROID)
   policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
   enterprise_connectors::test::SetAnalysisConnector(
       profile_->GetPrefs(),
@@ -626,7 +641,9 @@ TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
   ASSERT_EQ(frame_url_chain.size(), 1);
   EXPECT_EQ(frame_url_chain[0], "https://initiating.com/");
 }
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
        AccessPointMatchesDragAndDrop) {
   policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
@@ -704,6 +721,130 @@ TEST_F(DataProtectionPasteIfAllowedByPolicyTest,
   enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting();
 }
 #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+TEST_F(DataProtectionPasteIfAllowedByPolicyTest, BulkDataEntry) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList bulk_data_entry_feature{
+      enterprise_connectors::kEnableBulkDataEntryAndroid};
+#endif  // BUILDFLAG(IS_ANDROID)
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
+  constexpr char kPolicyJson[] = R"(
+      {
+        "service_provider": "google",
+        "enable": [
+          {
+            "url_list": ["*"],
+            "tags": ["dlp"]
+          }
+        ],
+        "block_until_verdict": 1
+      })";
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(),
+      enterprise_connectors::AnalysisConnector::BULK_DATA_ENTRY, kPolicyJson);
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(),
+      enterprise_connectors::AnalysisConnector::FILE_ATTACHED, kPolicyJson);
+
+  bool scan_triggered = false;
+  bool block_scan = true;
+  enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
+      base::BindLambdaForTesting(
+          [&](content::WebContents* web_contents,
+              enterprise_connectors::ContentAnalysisDelegate::Data data,
+              enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
+                  callback,
+              enterprise_connectors::DeepScanAccessPoint access_point) {
+            scan_triggered = true;
+            return enterprise_connectors::test::FakeContentAnalysisDelegate::
+                Create(
+                    base::DoNothing(),
+                    base::BindLambdaForTesting([&](const std::string&,
+                                                   const base::FilePath&) {
+                      if (block_scan) {
+                        return enterprise_connectors::test::
+                            FakeContentAnalysisDelegate::DlpResponse(
+                                enterprise_connectors::ContentAnalysisResponse::
+                                    Result::SUCCESS,
+                                "dlp",
+                                enterprise_connectors::ContentAnalysisResponse::
+                                    Result::TriggeredRule::BLOCK);
+                      }
+                      return enterprise_connectors::test::
+                          FakeContentAnalysisDelegate::SuccessfulResponse(
+                              {"dlp"});
+                    }),
+                    "dm_token", web_contents, std::move(data),
+                    std::move(callback), access_point);
+          }));
+
+  auto source = NoBrowserContextSourceEndpoint();
+  auto destination = DestinationEndpoint();
+  ui::ClipboardMetadata text_metadata = {
+      .size = 100, .format_type = ui::ClipboardFormatType::PlainTextType()};
+  ui::ClipboardMetadata files_metadata = {
+      .size = 100, .format_type = ui::ClipboardFormatType::FilenamesType()};
+  ui::ClipboardMetadata drag_metadata = {
+      .size = 100,
+      .format_type = ui::ClipboardFormatType::PlainTextType(),
+      .is_drag_and_drop = true};
+
+  EXPECT_TRUE(IsPastePolicyCheckRequired(source, destination, text_metadata));
+#if BUILDFLAG(IS_ANDROID)
+  // File paste and drag-and-drop remain unsupported on Android.
+  EXPECT_FALSE(IsPastePolicyCheckRequired(source, destination, files_metadata));
+  EXPECT_FALSE(IsPastePolicyCheckRequired(source, destination, drag_metadata));
+#else
+  EXPECT_TRUE(IsPastePolicyCheckRequired(source, destination, files_metadata));
+  EXPECT_TRUE(IsPastePolicyCheckRequired(source, destination, drag_metadata));
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  {
+    base::test::TestFuture<std::optional<content::ClipboardPasteData>> future;
+    PasteIfAllowedByPolicy(
+        source, destination, drag_metadata,
+        MakeClipboardPasteData(std::string(100, 'a'), "", {}),
+        future.GetCallback());
+#if BUILDFLAG(IS_ANDROID)
+    auto paste_data = future.Get();
+    ASSERT_TRUE(paste_data);
+    EXPECT_EQ(paste_data->text, std::u16string(100, u'a'));
+    EXPECT_FALSE(scan_triggered);
+#else
+    EXPECT_FALSE(future.Get());
+    EXPECT_TRUE(scan_triggered);
+#endif  // BUILDFLAG(IS_ANDROID)
+  }
+
+  scan_triggered = false;
+  {
+    base::test::TestFuture<std::optional<content::ClipboardPasteData>> future;
+    PasteIfAllowedByPolicy(
+        source, destination, text_metadata,
+        MakeClipboardPasteData(std::string(100, 'a'), "", {}),
+        future.GetCallback());
+    EXPECT_FALSE(future.Get());
+    EXPECT_TRUE(scan_triggered);
+  }
+
+  scan_triggered = false;
+  block_scan = false;
+  {
+    base::test::TestFuture<std::optional<content::ClipboardPasteData>> future;
+    PasteIfAllowedByPolicy(
+        source, destination, text_metadata,
+        MakeClipboardPasteData(std::string(100, 'a'), "", {}),
+        future.GetCallback());
+    auto paste_data = future.Get();
+    ASSERT_TRUE(paste_data);
+    EXPECT_EQ(paste_data->text, std::u16string(100, u'a'));
+    EXPECT_TRUE(scan_triggered);
+  }
+
+  enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting();
+}
+#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 TEST_F(DataProtectionIsClipboardCopyAllowedByPolicyTest, Default) {
   auto source = CopyEndpoint(GURL("https://source.com"));
