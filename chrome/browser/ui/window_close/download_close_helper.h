@@ -67,6 +67,13 @@ class DownloadCloseHelper {
   // prompt again if downloads are in progress.
   void ResetConfirmationState();
 
+  // Returns true if the download confirmation dialog is currently open and
+  // awaiting a user response.
+  bool is_waiting_for_response() const {
+    return cancel_download_confirmation_state_ ==
+           CancelDownloadConfirmationState::kWaitingForResponse;
+  }
+
  private:
   enum class CancelDownloadConfirmationState {
     kNotPrompted,         // We have not asked the user.

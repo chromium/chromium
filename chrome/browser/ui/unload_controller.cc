@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/unload_controller.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <utility>
 
@@ -301,7 +303,7 @@ bool UnloadController::RunUnloadEventsHelper(content::WebContents* contents) {
     if (handler_to_show->ShowCustomConfirmation(
             contents,
             base::BindOnce(&UnloadController::OnCustomConfirmationClosed,
-                           custom_confirmation_weak_factory_.GetWeakPtr(),
+                           weak_factory_.GetWeakPtr(),
                            contents->GetWeakPtr()))) {
       return true;
     }
@@ -548,6 +550,8 @@ void UnloadController::CancelWindowClose() {
   // different ways, so is_attempting_to_close_browser() may be false. In that
   // case some of this code might not have an effect, but it's still useful to,
   // for example, call the notification(s).
+  process_pending_tabs_scheduled_ = false;
+  ++synthetic_beforeunload_generation_;
   tabs_needing_before_unload_fired_.clear();
   for (const auto& it : tabs_needing_unload_fired_) {
     DevToolsWindow::OnPageCloseCanceled(it);
@@ -750,6 +754,14 @@ void UnloadController::TabDetachedImpl(content::WebContents* contents) {
   web_contents_collection_.StopObserving(contents);
 }
 
+void UnloadController::ProcessPendingTabsFromTask() {
+  if (!process_pending_tabs_scheduled_) {
+    return;
+  }
+  process_pending_tabs_scheduled_ = false;
+  ProcessPendingTabs(false);
+}
+
 void UnloadController::ProcessPendingTabs(bool skip_beforeunload) {
   if (is_dispatching_unload_) {
     CHECK(!skip_beforeunload);
@@ -757,8 +769,11 @@ void UnloadController::ProcessPendingTabs(bool skip_beforeunload) {
     return;
   }
 
-  // Cancel posted/queued ProcessPendingTabs task if there is any.
-  weak_factory_.InvalidateWeakPtrs();
+  // Cancel any previously scheduled ProcessPendingTabsFromTask() or stale
+  // synthetic beforeunload callback without invalidating unrelated weak
+  // pointers (such as download warning or custom confirmation callbacks).
+  process_pending_tabs_scheduled_ = false;
+  ++synthetic_beforeunload_generation_;
 
   if (!is_attempting_to_close_browser()) {
     // Because we might invoke this after a delay it's possible for the value of
@@ -786,7 +801,13 @@ void UnloadController::ProcessPendingTabs(bool skip_beforeunload) {
     if (tabs_needing_before_unload_fired_.empty()) {
       TransitionTo(State::kUnloadCompleted);
       CHECK(HasCompletedUnloadProcessing());
-      UnloadController::From(browser_)->OnWindowClosing();
+      // Avoid re-entering MaybeWarnBeforeClosing() while a download warning
+      // dialog is already awaiting a response; its callback will resume or
+      // cancel closing.
+      if (force_skip_warning_user_on_close() ||
+          !download_close_helper_.is_waiting_for_response()) {
+        UnloadController::From(browser_)->OnWindowClosing();
+      }
       return;
     }
     TransitionTo(State::kRunningBeforeUnloadForWindowClose);
@@ -823,14 +844,10 @@ void UnloadController::ProcessPendingTabs(bool skip_beforeunload) {
         if (!RunUnloadEventsHelper(web_contents)) {
           base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
               FROM_HERE,
-              base::BindOnce(
-                  [](base::WeakPtr<UnloadController> controller,
-                     base::WeakPtr<content::WebContents> weak_contents) {
-                    if (controller && weak_contents) {
-                      controller->BeforeUnloadFired(weak_contents.get(), true);
-                    }
-                  },
-                  weak_factory_.GetWeakPtr(), web_contents->GetWeakPtr()));
+              base::BindOnce(&UnloadController::OnSyntheticBeforeUnloadFired,
+                             weak_factory_.GetWeakPtr(),
+                             web_contents->GetWeakPtr(),
+                             synthetic_beforeunload_generation_));
         }
       } else {
         // If there's a devtools window attached to |web_contents|,
@@ -952,6 +969,15 @@ void UnloadController::ProcessPendingTabs(bool skip_beforeunload) {
   }
 }
 
+void UnloadController::OnSyntheticBeforeUnloadFired(
+    base::WeakPtr<content::WebContents> web_contents,
+    uint64_t generation) {
+  if (generation != synthetic_beforeunload_generation_ || !web_contents) {
+    return;
+  }
+  BeforeUnloadFired(web_contents.get(), true);
+}
+
 void UnloadController::DispatchUnload(content::WebContents* web_contents) {
   // Null check render_view_host here as this gets called on a PostTask and
   // the tab's render_view_host may have been nulled out.
@@ -994,13 +1020,15 @@ void UnloadController::ClearUnloadState(content::WebContents* web_contents,
     if (process_now) {
       ProcessPendingTabs(false);
     } else {
-      // Do not post a new task if there is already any.
-      if (weak_factory_.HasWeakPtrs()) {
+      // Coalesce multiple asynchronous ProcessPendingTabs() requests.
+      if (process_pending_tabs_scheduled_) {
         return;
       }
+      process_pending_tabs_scheduled_ = true;
       base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE, base::BindOnce(&UnloadController::ProcessPendingTabs,
-                                    weak_factory_.GetWeakPtr(), false));
+          FROM_HERE,
+          base::BindOnce(&UnloadController::ProcessPendingTabsFromTask,
+                         weak_factory_.GetWeakPtr()));
     }
   }
 }

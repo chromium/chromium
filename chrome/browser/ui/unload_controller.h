@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_UNLOAD_CONTROLLER_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <memory>
 #include <set>
@@ -252,6 +253,10 @@ class UnloadController : public WebContentsCollection::Observer,
   bool force_skip_warning_user_on_close_for_testing() const {
     return force_skip_warning_user_on_close();
   }
+  base::WeakPtr<UnloadController> GetWeakPtrForTesting() {
+    return GetWeakPtr();
+  }
+  void CancelWindowCloseForTesting() { CancelWindowClose(); }
 
  private:
   using UnloadListenerSet = std::set<raw_ptr<content::WebContents>>;
@@ -319,9 +324,20 @@ class UnloadController : public WebContentsCollection::Observer,
 
   UnloadListenerSet GetTabsNeedingBeforeUnloadFired() const;
 
+  // Processes pending tabs from an asynchronous task posted by
+  // ClearUnloadState(..., /*process_now=*/false).
+  void ProcessPendingTabsFromTask();
+
   // Processes the next tab(s) that need their beforeunload or unload events
   // fired.
   void ProcessPendingTabs(bool skip_beforeunload);
+
+  // Fires a synthetic beforeunload completion for `web_contents` when a custom
+  // TabUnloadHandler does not dispatch a beforeunload event, provided
+  // `generation` still matches `synthetic_beforeunload_generation_`.
+  void OnSyntheticBeforeUnloadFired(
+      base::WeakPtr<content::WebContents> web_contents,
+      uint64_t generation);
 
   // Fires the unload handlers of `web_contents`, or clears its unload state
   // if it has no RenderViewHost.
@@ -451,6 +467,16 @@ class UnloadController : public WebContentsCollection::Observer,
   // suppressed while `is_dispatching_unload_` was true.
   bool pending_reentrant_process_tabs_ = false;
 
+  // True when an asynchronous ProcessPendingTabsFromTask() task has been
+  // posted via ClearUnloadState(..., /*process_now=*/false) and not yet
+  // executed or superseded.
+  bool process_pending_tabs_scheduled_ = false;
+
+  // Monotonically incremented whenever ProcessPendingTabs() runs or window
+  // close is cancelled so stale synthetic BeforeUnloadFired() tasks are
+  // ignored without invalidating `weak_factory_`.
+  uint64_t synthetic_beforeunload_generation_ = 0;
+
   State state_ = State::kIdle;
 
   // Timestamp when `state_` entered the current `State::kRunningUnload` phase;
@@ -491,11 +517,6 @@ class UnloadController : public WebContentsCollection::Observer,
   bool is_delete_scheduled_ = false;
 
   base::WeakPtrFactory<UnloadController> weak_factory_{this};
-
-  // For custom confirmation callbacks, which must stay valid when
-  // ProcessPendingTabs() invalidates `weak_factory_`.
-  base::WeakPtrFactory<UnloadController> custom_confirmation_weak_factory_{
-      this};
 };
 
 #endif  // CHROME_BROWSER_UI_UNLOAD_CONTROLLER_H_
