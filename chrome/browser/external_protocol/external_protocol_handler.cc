@@ -253,13 +253,16 @@ void OnDefaultSchemeClientWorkerFinished(
     bool is_in_fenced_frame_tree,
     const std::optional<url::Origin>& initiating_origin,
     content::WeakDocumentPtr initiator_document,
+    bool has_initiator_document,
+    std::optional<url::Origin> initial_main_frame_origin,
     ExternalProtocolHandler::Delegate* delegate,
     shell_integration::DefaultWebClientState state,
     const std::u16string& program_name) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 
-  if (delegate)
+  if (delegate) {
     delegate->FinishedProcessingCheck();
+  }
 
   content::WebContents* web_contents = web_contents_getter.Run();
 
@@ -269,8 +272,9 @@ void OnDefaultSchemeClientWorkerFinished(
   bool chrome_is_default_handler = state == shell_integration::IS_DEFAULT;
 
   if (chrome_is_default_handler) {
-    if (delegate)
+    if (delegate) {
       delegate->BlockRequest();
+    }
     return;
   }
 
@@ -285,6 +289,22 @@ void OnDefaultSchemeClientWorkerFinished(
     // Anchor to the outermost WebContents, for e.g. embedded <webview>s.
     web_contents = web_contents->GetOutermostWebContents();
     CHECK(web_contents);
+
+    // Abort if the initiating document or outermost main-frame origin changed
+    // while checking the default scheme client on the worker thread.
+    if (has_initiator_document) {
+      content::RenderFrameHost* rfh =
+          initiator_document.AsRenderFrameHostIfValid();
+      if (!rfh || !rfh->IsActive()) {
+        return;
+      }
+    }
+    if (initial_main_frame_origin.has_value() &&
+        !web_contents->GetPrimaryMainFrame()
+             ->GetLastCommittedOrigin()
+             .IsSameOriginWith(*initial_main_frame_origin)) {
+      return;
+    }
 
     // Skip if the WebContents instance is not prepared to show a dialog.
     if (!web_modal::WebContentsModalDialogManager::FromWebContents(
@@ -651,16 +671,27 @@ void ExternalProtocolHandler::LaunchUrl(
     }
   }
 
+  std::optional<url::Origin> initial_main_frame_origin;
+  if (web_contents) {
+    initial_main_frame_origin = web_contents->GetOutermostWebContents()
+                                    ->GetPrimaryMainFrame()
+                                    ->GetLastCommittedOrigin();
+  }
+
   // Start the check process running. This will send tasks to a worker task
   // runner and when the answer is known will send the result back to
   // OnDefaultSchemeClientWorkerFinished().
   auto worker =
       CreateShellWorker(escaped_url, g_external_protocol_handler_delegate);
+  const bool has_initiator_document =
+      initiator_document.AsRenderFrameHostIfValid() != nullptr;
   auto completion_callback = base::BindOnce(
       &OnDefaultSchemeClientWorkerFinished, escaped_url,
       std::move(web_contents_getter), block_state == UNKNOWN, page_transition,
       has_user_gesture, is_in_fenced_frame_tree, initiating_origin_or_precursor,
-      initiator_document, g_external_protocol_handler_delegate);
+      initiator_document, has_initiator_document,
+      std::move(initial_main_frame_origin),
+      g_external_protocol_handler_delegate);
 #if BUILDFLAG(IS_WIN)
   const bool should_check_windows_local_only =
       base::FeatureList::IsEnabled(features::kLocalOnlyAppProtocolWindows) &&

@@ -22,7 +22,6 @@
 
 using content::WebContents;
 
-
 namespace {
 
 void OnArcHandled(const GURL& url,
@@ -89,10 +88,9 @@ void ExternalProtocolHandler::RunExternalProtocolDialog(
   // Check if ARC version of the dialog is available and run ARC
   // version when possible.
   arc::RunArcExternalProtocolDialog(
-      url, initiating_origin, web_contents->GetWeakPtr(), page_transition,
-      has_user_gesture, is_in_fenced_frame_tree,
+      url, initiating_origin, initiator_document, web_contents->GetWeakPtr(),
+      page_transition, has_user_gesture, is_in_fenced_frame_tree,
       std::make_unique<arc::ArcIntentHelperMojoAsh>(),
-      base::BindOnce(&OnArcHandled, url, initiating_origin,
-                     std::move(initiator_document),
+      base::BindOnce(&OnArcHandled, url, initiating_origin, initiator_document,
                      web_contents->GetWeakPtr()));
 }

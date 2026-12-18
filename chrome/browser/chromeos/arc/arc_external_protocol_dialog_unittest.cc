@@ -5,19 +5,23 @@
 #include "chrome/browser/chromeos/arc/arc_external_protocol_dialog.h"
 
 #include "base/memory/raw_ptr.h"
+#include "base/test/bind.h"
 #include "base/time/time.h"
+#include "chrome/browser/ash/browser_delegate/browser_controller_impl.h"
 #include "chrome/browser/chromeos/arc/arc_web_contents_data.h"
 #include "chrome/test/base/browser_with_test_window_test.h"
 #include "chromeos/ash/experiences/arc/intent_helper/arc_intent_helper_mojo_delegate.h"
 #include "chromeos/ash/experiences/arc/intent_helper/arc_intent_helper_package.h"
 #include "chromeos/ash/experiences/arc/test/fake_arc_icon_cache.h"
 #include "chromeos/ash/experiences/arc/test/fake_arc_intent_helper_mojo.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 using ::testing::Property;
 
@@ -64,6 +68,13 @@ class ArcExternalProtocolDialogTestUtils : public BrowserWithTestWindowTest {
   }
 
   content::WebContents* web_contents() { return web_contents_.get(); }
+
+  void SetIconCache(std::unique_ptr<ArcIconCacheDelegate> icon_cache) {
+    delegate_provider_.reset();
+    arc_icon_cache_ = std::move(icon_cache);
+    delegate_provider_ =
+        std::make_unique<ArcIconCacheDelegateProvider>(arc_icon_cache_.get());
+  }
 
  private:
   // Keep only one |WebContents| at a time.
@@ -977,6 +988,226 @@ MATCHER_P(ProtoEquals, message, "") {
   message.SerializeToString(&expected_serialized);
   arg.SerializeToString(&actual_serialized);
   return expected_serialized == actual_serialized;
+}
+
+// Defers RequestUrlHandlerList() so tests can simulate navigations occurring
+// while the ARC handler lookup IPC is in flight, and counts HandleIntent() and
+// AddPreferredPackage() calls. Stores the callback externally to avoid a
+// self-owning reference cycle with the bound ArcIntentHelperMojoDelegate.
+class DeferredArcIntentHelperMojo : public FakeArcIntentHelperMojo {
+ public:
+  DeferredArcIntentHelperMojo(RequestUrlHandlerListCallback* pending_callback,
+                              int* handle_intent_count,
+                              int* add_preferred_package_count = nullptr)
+      : pending_callback_(pending_callback),
+        handle_intent_count_(handle_intent_count),
+        add_preferred_package_count_(add_preferred_package_count) {}
+
+  bool RequestUrlHandlerList(const std::string& url,
+                             RequestUrlHandlerListCallback callback) override {
+    *pending_callback_ = std::move(callback);
+    return true;
+  }
+
+  bool HandleIntent(const IntentInfo& intent,
+                    const ActivityName& activity) override {
+    ++(*handle_intent_count_);
+    return true;
+  }
+
+  bool AddPreferredPackage(const std::string& package_name) override {
+    if (add_preferred_package_count_) {
+      ++(*add_preferred_package_count_);
+    }
+    return true;
+  }
+
+ private:
+  raw_ptr<RequestUrlHandlerListCallback> pending_callback_;
+  raw_ptr<int> handle_intent_count_;
+  raw_ptr<int> add_preferred_package_count_;
+};
+
+// Replaces FakeArcIconCache (which passes a null ActivityToIconsMap and would
+// crash OnAppIconsReceived()) with an empty map, and optionally defers icon
+// delivery so tests can simulate a navigation committing before
+// ShowArcIntentPicker() runs.
+class DeferredArcIconCache : public FakeArcIconCache {
+ public:
+  explicit DeferredArcIconCache(bool defer = true) : defer_(defer) {}
+
+  GetResult GetActivityIcons(const std::vector<ActivityName>& activities,
+                             OnIconsReadyCallback callback) override {
+    if (!defer_) {
+      std::move(callback).Run(std::make_unique<ActivityToIconsMap>());
+      return GetResult::SUCCEEDED_SYNC;
+    }
+    pending_callback_ = std::move(callback);
+    return GetResult::SUCCEEDED_ASYNC;
+  }
+
+  void RunPendingIconsCallback() {
+    ASSERT_TRUE(pending_callback_);
+    std::move(pending_callback_).Run(std::make_unique<ActivityToIconsMap>());
+  }
+
+ private:
+  bool defer_;
+  OnIconsReadyCallback pending_callback_;
+};
+
+// Intercepts ShowIntentPicker() calls so tests can verify whether the picker
+// was shown and invoke OnIntentPickerClosed() callbacks directly without
+// instantiating a full browser window.
+class RecordingBrowserController : public ash::BrowserControllerImpl {
+ public:
+  bool ShowIntentPicker(base::WeakPtr<content::WebContents> web_contents,
+                        std::vector<apps::IntentPickerAppInfo> app_info,
+                        bool show_stay_in_chrome,
+                        bool show_remember_selection,
+                        apps::IntentPickerBubbleType bubble_type,
+                        base::optional_ref<const url::Origin> initiating_origin,
+                        IntentPickerResponse callback) override {
+    ++show_intent_picker_count_;
+    last_callback_ = std::move(callback);
+    return true;
+  }
+
+  int show_intent_picker_count() const { return show_intent_picker_count_; }
+
+  void RunLastCallback(const std::string& launch_name,
+                       apps::PickerEntryType entry_type,
+                       apps::IntentPickerCloseReason reason,
+                       bool should_persist) {
+    ASSERT_TRUE(last_callback_);
+    std::move(last_callback_)
+        .Run(launch_name, entry_type, reason, should_persist);
+  }
+
+ private:
+  int show_intent_picker_count_ = 0;
+  IntentPickerResponse last_callback_;
+};
+
+class ArcExternalProtocolDialogNavigationTest
+    : public ArcExternalProtocolDialogTestUtils {
+ public:
+  void TearDown() override {
+    pending_handler_list_callback_.Reset();
+    ArcExternalProtocolDialogTestUtils::TearDown();
+  }
+
+ protected:
+  void StartDialog(const GURL& page_url,
+                   int* handle_intent_count,
+                   std::optional<bool>* handled,
+                   int* add_preferred_package_count = nullptr) {
+    CreateTab(/*started_from_arc=*/false);
+    content::WebContentsTester::For(web_contents())
+        ->NavigateAndCommit(page_url);
+
+    auto mojo_delegate = std::make_unique<DeferredArcIntentHelperMojo>(
+        &pending_handler_list_callback_, handle_intent_count,
+        add_preferred_package_count);
+
+    RunArcExternalProtocolDialog(
+        GURL("external-protocol:foo"), url::Origin::Create(page_url),
+        web_contents()->GetPrimaryMainFrame()->GetWeakDocumentPtr(),
+        web_contents()->GetWeakPtr(), ui::PAGE_TRANSITION_LINK,
+        /*has_user_gesture=*/true, /*is_in_fenced_frame_tree=*/false,
+        std::move(mojo_delegate),
+        base::BindLambdaForTesting(
+            [handled](bool result) { *handled = result; }));
+  }
+
+  void RunPendingHandlerListCallback(
+      std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo> handlers) {
+    ASSERT_TRUE(pending_handler_list_callback_);
+    std::move(pending_handler_list_callback_).Run(std::move(handlers));
+  }
+
+  std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo>
+  CreateSingleHandler(bool is_preferred = false) {
+    std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo> handlers;
+    handlers.push_back(Create("App", "com.example.app", "Activity",
+                              is_preferred, /*fallback_url=*/GURL()));
+    return handlers;
+  }
+
+ private:
+  ArcIntentHelperMojoDelegate::RequestUrlHandlerListCallback
+      pending_handler_list_callback_;
+};
+
+TEST_F(ArcExternalProtocolDialogNavigationTest,
+       CrossOriginNavigationDuringHandlerLookupAborts) {
+  RecordingBrowserController browser_controller;
+  int handle_intent_count = 0;
+  std::optional<bool> handled;
+  StartDialog(GURL("https://attacker.example/"), &handle_intent_count,
+              &handled);
+
+  // Navigate to a different origin before ARC replies with handlers.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://trusted.example/"));
+
+  RunPendingHandlerListCallback(CreateSingleHandler(/*is_preferred=*/true));
+
+  EXPECT_EQ(handled, true);
+  EXPECT_EQ(browser_controller.show_intent_picker_count(), 0);
+  EXPECT_EQ(handle_intent_count, 0);
+}
+
+TEST_F(ArcExternalProtocolDialogNavigationTest,
+       CrossOriginNavigationBeforeShowingPickerAbortsPrompt) {
+  RecordingBrowserController browser_controller;
+  auto deferred_icon_cache = std::make_unique<DeferredArcIconCache>();
+  auto* icon_cache_ptr = deferred_icon_cache.get();
+  SetIconCache(std::move(deferred_icon_cache));
+
+  int handle_intent_count = 0;
+  std::optional<bool> handled;
+  StartDialog(GURL("https://attacker.example/"), &handle_intent_count,
+              &handled);
+  RunPendingHandlerListCallback(CreateSingleHandler());
+
+  // Navigate to a different origin before ShowArcIntentPicker() runs.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://trusted.example/"));
+
+  icon_cache_ptr->RunPendingIconsCallback();
+
+  EXPECT_EQ(handled, true);
+  EXPECT_EQ(browser_controller.show_intent_picker_count(), 0);
+  EXPECT_EQ(handle_intent_count, 0);
+}
+
+TEST_F(ArcExternalProtocolDialogNavigationTest,
+       CrossOriginNavigationBeforePickerAcceptAbortsLaunchAndPersist) {
+  RecordingBrowserController browser_controller;
+  SetIconCache(std::make_unique<DeferredArcIconCache>(/*defer=*/false));
+
+  int handle_intent_count = 0;
+  int add_preferred_package_count = 0;
+  std::optional<bool> handled;
+  StartDialog(GURL("https://attacker.example/"), &handle_intent_count, &handled,
+              &add_preferred_package_count);
+  RunPendingHandlerListCallback(CreateSingleHandler());
+
+  ASSERT_EQ(handled, true);
+  ASSERT_EQ(browser_controller.show_intent_picker_count(), 1);
+
+  // Navigate away before the picker callback fires with OPEN_APP.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://trusted.example/"));
+
+  browser_controller.RunLastCallback("com.example.app",
+                                     apps::PickerEntryType::kArc,
+                                     apps::IntentPickerCloseReason::OPEN_APP,
+                                     /*should_persist=*/true);
+
+  EXPECT_EQ(add_preferred_package_count, 0);
+  EXPECT_EQ(handle_intent_count, 0);
 }
 
 }  // namespace arc

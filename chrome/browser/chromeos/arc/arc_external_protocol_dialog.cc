@@ -19,6 +19,8 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/referrer.h"
 #include "ui/base/models/image_model.h"
@@ -32,6 +34,43 @@ using content::WebContents;
 namespace arc {
 
 namespace {
+
+struct InitiationContext {
+  url::Origin initial_main_frame_origin;
+  bool has_initiator_document = false;
+  content::WeakDocumentPtr initiator_document;
+};
+
+// Returns true if |web_contents| is gone, its primary main frame has navigated
+// to a different origin since the external protocol request started, or the
+// initiating document (when known) is no longer active.
+//
+// IntentPickerBubbleView closes itself on cross-origin main-frame navigations
+// once shown, but RunArcExternalProtocolDialog() makes asynchronous IPCs to ARC
+// (RequestUrlHandlerList and GetActivityIcons) before the bubble exists. A page
+// can therefore navigate to a different origin (or a subframe initiator can
+// navigate/detach) while those IPCs are in flight, or before acceptance runs;
+// callers check this helper to avoid prompting or launching on top of a
+// different origin.
+bool HasNavigatedAway(WebContents* web_contents,
+                      const InitiationContext& initiation_context) {
+  if (!web_contents) {
+    return true;
+  }
+  if (!web_contents->GetPrimaryMainFrame()
+           ->GetLastCommittedOrigin()
+           .IsSameOriginWith(initiation_context.initial_main_frame_origin)) {
+    return true;
+  }
+  if (initiation_context.has_initiator_document) {
+    content::RenderFrameHost* rfh =
+        initiation_context.initiator_document.AsRenderFrameHostIfValid();
+    if (!rfh || !rfh->IsActive()) {
+      return true;
+    }
+  }
+  return false;
+}
 
 bool IsCapturableLinkNavigation(ui::PageTransition page_transition,
                                 bool allow_form_submit,
@@ -298,15 +337,26 @@ bool GetAndResetSafeToRedirectToArcWithoutUserConfirmationFlag(
   return true;
 }
 
-// Handles |url| if possible. Returns true if it is actually handled.
+// Handles |url| if possible. Returns true if it is handled (or aborted because
+// the initiating page navigated away).
 bool HandleUrl(
     base::WeakPtr<WebContents> web_contents,
     const GURL& url,
+    const InitiationContext& initiation_context,
     const std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo>& handlers,
     size_t selected_app_index,
     GetActionResult* out_result,
     bool safe_to_bypass_ui,
     ArcIntentHelperMojoDelegate* mojo_delegate) {
+  if (HasNavigatedAway(web_contents.get(), initiation_context)) {
+    LOG(WARNING) << "Aborting ARC external protocol launch because the "
+                    "initiating page navigated away.";
+    if (out_result) {
+      *out_result = GetActionResult::ABORTED;
+    }
+    return true;
+  }
+
   GurlAndActivityInfo url_and_activity_name(
       GURL(),
       ArcIntentHelperMojoDelegate::ActivityName{/*package=*/std::string(),
@@ -329,6 +379,8 @@ bool HandleUrl(
       return true;
     case GetActionResult::ASK_USER:
       break;
+    case GetActionResult::ABORTED:
+      NOTREACHED();
   }
 
   return false;
@@ -387,6 +439,7 @@ size_t GetAppIndex(
 void OnIntentPickerClosed(
     base::WeakPtr<WebContents> web_contents,
     const GURL& url,
+    InitiationContext initiation_context,
     bool safe_to_bypass_ui,
     std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo> handlers,
     std::unique_ptr<ArcIntentHelperMojoDelegate> mojo_delegate,
@@ -424,6 +477,13 @@ void OnIntentPickerClosed(
       CHECK_EQ(apps::PickerEntryType::kArc, entry_type,
                base::NotFatalUntil::M161);
 
+      // Defense-in-depth: IntentPickerBubbleView closes on main-frame
+      // cross-origin navigations, but guard against accept/close races and
+      // subframe |initiator_document| deactivation while the bubble was open.
+      if (HasNavigatedAway(web_contents.get(), initiation_context)) {
+        return;
+      }
+
       if (should_persist) {
         mojo_delegate->AddPreferredPackage(
             handlers[selected_app_index].package_name);
@@ -431,8 +491,9 @@ void OnIntentPickerClosed(
 
       // Launch the selected app.
       // As the current web page is closed, |web_contents| will be invalidated.
-      HandleUrl(web_contents, url, handlers, selected_app_index,
-                /*out_result=*/nullptr, safe_to_bypass_ui, mojo_delegate.get());
+      HandleUrl(web_contents, url, initiation_context, handlers,
+                selected_app_index, /*out_result=*/nullptr, safe_to_bypass_ui,
+                mojo_delegate.get());
       break;
     case apps::IntentPickerCloseReason::PREFERRED_APP_FOUND:
       // We shouldn't be here if a preferred app was found.
@@ -449,9 +510,12 @@ void OnIntentPickerClosed(
                  << ", handlers.size=" << handlers.size();
       [[fallthrough]];
     case apps::IntentPickerCloseReason::DIALOG_DEACTIVATED:
-      // The user didn't select any ARC activity.
-      OnIntentPickerDialogDeactivated(web_contents, safe_to_bypass_ui,
-                                      handlers);
+      // The user didn't select any ARC activity. Do not navigate to a fallback
+      // URL or close the tab if the bubble was closed due to navigating away.
+      if (!HasNavigatedAway(web_contents.get(), initiation_context)) {
+        OnIntentPickerDialogDeactivated(web_contents, safe_to_bypass_ui,
+                                        handlers);
+      }
       break;
   }
 
@@ -461,11 +525,42 @@ void OnIntentPickerClosed(
   }
 }
 
+void ShowArcIntentPicker(
+    base::WeakPtr<WebContents> web_contents,
+    const GURL& url,
+    const std::optional<url::Origin>& initiating_origin,
+    InitiationContext initiation_context,
+    std::vector<apps::IntentPickerAppInfo> app_info,
+    bool show_stay_in_chrome,
+    bool show_remember_selection,
+    bool safe_to_bypass_ui,
+    std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo> handlers,
+    std::unique_ptr<ArcIntentHelperMojoDelegate> mojo_delegate,
+    base::OnceCallback<void(bool)> handled_cb) {
+  // Abort if the tab or initiating document navigated away while waiting on
+  // async ARC lookups (before any bubble exists to observe the navigation).
+  // Report handled=true so callers do not fall back to another dialog.
+  if (HasNavigatedAway(web_contents.get(), initiation_context)) {
+    std::move(handled_cb).Run(/*handled=*/true);
+    return;
+  }
+
+  bool handled = ash::BrowserController::GetInstance()->ShowIntentPicker(
+      web_contents, std::move(app_info), show_stay_in_chrome,
+      show_remember_selection, apps::IntentPickerBubbleType::kExternalProtocol,
+      initiating_origin,
+      base::BindOnce(OnIntentPickerClosed, web_contents, url,
+                     std::move(initiation_context), safe_to_bypass_ui,
+                     std::move(handlers), std::move(mojo_delegate)));
+  std::move(handled_cb).Run(handled);
+}
+
 // Called when ARC returned activity icons for the |handlers|.
 void OnAppIconsReceived(
     base::WeakPtr<WebContents> web_contents,
     const GURL& url,
     const std::optional<url::Origin>& initiating_origin,
+    InitiationContext initiation_context,
     bool safe_to_bypass_ui,
     std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo> handlers,
     std::unique_ptr<ArcIntentHelperMojoDelegate> mojo_delegate,
@@ -488,33 +583,27 @@ void OnAppIconsReceived(
                           handler.package_name, handler.name);
   }
 
-  bool handled = ash::BrowserController::GetInstance()->ShowIntentPicker(
-      web_contents, std::move(app_info), show_stay_in_chrome,
-      /*show_remember_selection=*/true,
-      apps::IntentPickerBubbleType::kExternalProtocol, initiating_origin,
-      base::BindOnce(OnIntentPickerClosed, web_contents, url, safe_to_bypass_ui,
-                     std::move(handlers), std::move(mojo_delegate)));
-  return std::move(handled_cb).Run(handled);
+  ShowArcIntentPicker(
+      web_contents, url, initiating_origin, std::move(initiation_context),
+      std::move(app_info), show_stay_in_chrome,
+      /*show_remember_selection=*/true, safe_to_bypass_ui, std::move(handlers),
+      std::move(mojo_delegate), std::move(handled_cb));
 }
 
 void ShowExternalProtocolDialogWithoutApps(
     base::WeakPtr<WebContents> web_contents,
     const GURL& url,
     const std::optional<url::Origin>& initiating_origin,
+    InitiationContext initiation_context,
     std::unique_ptr<ArcIntentHelperMojoDelegate> mojo_delegate,
     base::OnceCallback<void(bool)> handled_cb) {
   // Try to show the intent picker and fallback to the default dialog otherwise.
-  bool handled = ash::BrowserController::GetInstance()->ShowIntentPicker(
-      web_contents, /*app_info=*/{}, /*show_stay_in_chrome=*/false,
-      /*show_remember_selection=*/false,
-      apps::IntentPickerBubbleType::kExternalProtocol, initiating_origin,
-      base::BindOnce(
-          OnIntentPickerClosed, web_contents, url,
-          /*safe_to_bypass_ui=*/false,
-          std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo>(),
-          std::move(mojo_delegate)));
-
-  return std::move(handled_cb).Run(handled);
+  ShowArcIntentPicker(
+      web_contents, url, initiating_origin, std::move(initiation_context),
+      /*app_info=*/{}, /*show_stay_in_chrome=*/false,
+      /*show_remember_selection=*/false, /*safe_to_bypass_ui=*/false,
+      std::vector<ArcIntentHelperMojoDelegate::IntentHandlerInfo>(),
+      std::move(mojo_delegate), std::move(handled_cb));
 }
 
 // Called when ARC returned a handler list for the |url|.
@@ -522,6 +611,7 @@ void OnUrlHandlerList(
     base::WeakPtr<WebContents> web_contents,
     const GURL& url,
     const std::optional<url::Origin>& initiating_origin,
+    InitiationContext initiation_context,
     bool safe_to_bypass_ui,
     std::unique_ptr<ArcIntentHelperMojoDelegate> mojo_delegate,
     base::OnceCallback<void(bool)> handled_cb,
@@ -536,16 +626,17 @@ void OnUrlHandlerList(
   if (!mojo_delegate->IsArcAvailable() ||
       !ArcIconCacheDelegate::GetInstance() || handlers.empty() ||
       IsChromeOnlyAppCandidate(handlers)) {
-    ShowExternalProtocolDialogWithoutApps(web_contents, url, initiating_origin,
-                                          std::move(mojo_delegate),
-                                          std::move(handled_cb));
+    ShowExternalProtocolDialogWithoutApps(
+        web_contents, url, initiating_origin, std::move(initiation_context),
+        std::move(mojo_delegate), std::move(handled_cb));
     return;
   }
 
   // Check if the |url| should be handled right away without showing the UI.
   GetActionResult result;
-  if (HandleUrl(web_contents, url, handlers, handlers.size(), &result,
-                safe_to_bypass_ui, mojo_delegate.get())) {
+  if (HandleUrl(web_contents, url, initiation_context, handlers,
+                handlers.size(), &result, safe_to_bypass_ui,
+                mojo_delegate.get())) {
     auto* context = web_contents ? web_contents->GetBrowserContext() : nullptr;
     if (context && result == GetActionResult::HANDLE_URL_IN_ARC) {
       apps::IntentHandlingMetrics::RecordExternalProtocolUserInteractionMetrics(
@@ -574,10 +665,11 @@ void OnUrlHandlerList(
     }
   }
   ArcIconCacheDelegate::GetInstance()->GetActivityIcons(
-      activities, base::BindOnce(OnAppIconsReceived, web_contents, url,
-                                 initiating_origin, safe_to_bypass_ui,
-                                 std::move(handlers), std::move(mojo_delegate),
-                                 std::move(handled_cb), show_stay_in_chrome));
+      activities,
+      base::BindOnce(OnAppIconsReceived, web_contents, url, initiating_origin,
+                     std::move(initiation_context), safe_to_bypass_ui,
+                     std::move(handlers), std::move(mojo_delegate),
+                     std::move(handled_cb), show_stay_in_chrome));
 }
 
 }  // namespace
@@ -585,6 +677,7 @@ void OnUrlHandlerList(
 void RunArcExternalProtocolDialog(
     const GURL& url,
     const std::optional<url::Origin>& initiating_origin,
+    content::WeakDocumentPtr initiator_document,
     base::WeakPtr<WebContents> web_contents,
     ui::PageTransition page_transition,
     bool has_user_gesture,
@@ -616,19 +709,33 @@ void RunArcExternalProtocolDialog(
     return std::move(handled_cb).Run(false);
   }
 
+  if (!web_contents || !web_contents->GetBrowserContext() ||
+      web_contents->GetBrowserContext()->IsOffTheRecord()) {
+    return std::move(handled_cb).Run(/*handled=*/false);
+  }
+
+  InitiationContext initiation_context{
+      .initial_main_frame_origin =
+          web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin(),
+      .has_initiator_document =
+          initiator_document.AsRenderFrameHostIfValid() != nullptr,
+      .initiator_document = std::move(initiator_document),
+  };
+
+  // Bail out before mutating ArcWebContentsData or issuing ARC IPCs if the
+  // initiating document is already inactive (e.g., BFCached).
+  if (HasNavigatedAway(web_contents.get(), initiation_context)) {
+    return std::move(handled_cb).Run(/*handled=*/true);
+  }
+
   // Make sure that RequestUrlHandlerList API is supported before resetting
   // user data.
   if (!mojo_delegate->IsRequestUrlHandlerListAvailable()) {
     // RequestUrlHandlerList is either not supported or not yet ready.
-    ShowExternalProtocolDialogWithoutApps(web_contents, url, initiating_origin,
-                                          std::move(mojo_delegate),
-                                          std::move(handled_cb));
+    ShowExternalProtocolDialogWithoutApps(
+        web_contents, url, initiating_origin, std::move(initiation_context),
+        std::move(mojo_delegate), std::move(handled_cb));
     return;
-  }
-
-  if (!web_contents || !web_contents->GetBrowserContext() ||
-      web_contents->GetBrowserContext()->IsOffTheRecord()) {
-    return std::move(handled_cb).Run(/*handled=*/false);
   }
 
   const bool safe_to_bypass_ui =
@@ -640,8 +747,8 @@ void RunArcExternalProtocolDialog(
   mojo_delegate->RequestUrlHandlerList(
       url.spec(),
       base::BindOnce(OnUrlHandlerList, web_contents, url, initiating_origin,
-                     safe_to_bypass_ui, std::move(mojo_delegate),
-                     std::move(handled_cb)));
+                     std::move(initiation_context), safe_to_bypass_ui,
+                     std::move(mojo_delegate), std::move(handled_cb)));
 }
 
 GetActionResult GetActionForTesting(

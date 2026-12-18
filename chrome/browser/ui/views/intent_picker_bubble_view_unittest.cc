@@ -204,6 +204,8 @@ class IntentPickerBubbleViewTest : public ChromeViewsTestBase {
     return last_selection_should_persist_;
   }
 
+  content::WebContents* web_contents() { return web_contents_.get(); }
+
  private:
   content::RenderViewHostTestEnabler rvh_test_enabler_;
   TestingProfile profile_;
@@ -352,12 +354,32 @@ TEST_F(IntentPickerBubbleViewListTest, InitiatingOriginView) {
   const size_t children_with_origin = bubble()->children().size();
   EXPECT_EQ(children_without_origin + 1, children_with_origin);
 
+  // Even when the initiating origin matches the tab's last committed origin,
+  // kExternalProtocol must still render the initiating origin label.
   bubble_widget =
       CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
                        BubbleType::kExternalProtocol,
                        url::Origin::Create(GURL("http://www.google.com")));
   const size_t children_with_same_origin = bubble()->children().size();
-  EXPECT_EQ(children_without_origin, children_with_same_origin);
+  EXPECT_EQ(children_without_origin + 1, children_with_same_origin);
+
+  // Opaque initiating origins must not render a blank "From " label.
+  bubble_widget =
+      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
+                       BubbleType::kExternalProtocol, url::Origin());
+  EXPECT_EQ(children_without_origin, bubble()->children().size());
+
+  // Non-external-protocol bubbles still suppress the label when same-origin.
+  bubble_widget =
+      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
+                       BubbleType::kLinkCapturing,
+                       /*initiating_origin=*/std::nullopt);
+  const size_t link_capturing_without_origin = bubble()->children().size();
+  bubble_widget =
+      CreateBubbleView(/*use_icons=*/false, /*show_stay_in_chrome=*/false,
+                       BubbleType::kLinkCapturing,
+                       url::Origin::Create(GURL("http://www.google.com")));
+  EXPECT_EQ(link_capturing_without_origin, bubble()->children().size());
 }
 
 using IntentPickerBubbleViewLayoutTest = IntentPickerBubbleViewTest;
@@ -684,4 +706,54 @@ TEST_F(IntentPickerBubbleViewGridLayoutTest, ButtonLabels) {
                        /*initiating_origin=*/std::nullopt);
   EXPECT_EQ(l10n_util::GetStringUTF16(IDS_INTENT_PICKER_BUBBLE_VIEW_OPEN),
             bubble()->GetDialogButtonLabel(ui::mojom::DialogButton::kOk));
+}
+
+TEST_F(IntentPickerBubbleViewTest,
+       ExternalProtocolBubbleClosedOnCrossOriginNavigation) {
+  AddDefaultApps();
+  auto bubble_widget = CreateBubbleView(
+      /*use_icons=*/false, /*show_stay_in_chrome=*/false,
+      BubbleType::kExternalProtocol,
+      url::Origin::Create(GURL("http://www.google.com")));
+
+  EXPECT_FALSE(bubble_widget->IsClosed());
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://trusted.example/"));
+
+  EXPECT_TRUE(bubble_widget->IsClosed());
+  EXPECT_EQ(last_close_reason(),
+            apps::IntentPickerCloseReason::DIALOG_DEACTIVATED);
+}
+
+TEST_F(IntentPickerBubbleViewTest,
+       ExternalProtocolBubbleStaysOpenOnSameOriginNavigation) {
+  AddDefaultApps();
+  auto bubble_widget = CreateBubbleView(
+      /*use_icons=*/false, /*show_stay_in_chrome=*/false,
+      BubbleType::kExternalProtocol,
+      url::Origin::Create(GURL("http://www.google.com")));
+
+  ASSERT_FALSE(bubble_widget->IsClosed());
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("http://www.google.com/other"));
+
+  EXPECT_FALSE(bubble_widget->IsClosed());
+  EXPECT_EQ(IntentPickerBubbleView::intent_picker_bubble(), bubble());
+}
+
+TEST_F(IntentPickerBubbleViewTest,
+       LinkCapturingBubbleStaysOpenOnCrossOriginNavigation) {
+  AddDefaultApps();
+  auto bubble_widget = CreateBubbleView(
+      /*use_icons=*/false, /*show_stay_in_chrome=*/false,
+      BubbleType::kLinkCapturing, /*initiating_origin=*/std::nullopt);
+
+  ASSERT_FALSE(bubble_widget->IsClosed());
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://other.example/"));
+
+  EXPECT_FALSE(bubble_widget->IsClosed());
 }

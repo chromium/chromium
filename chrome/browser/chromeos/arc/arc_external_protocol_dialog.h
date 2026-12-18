@@ -14,6 +14,7 @@
 #include "chromeos/ash/experiences/arc/intent_helper/arc_icon_cache_delegate.h"
 #include "chromeos/ash/experiences/arc/intent_helper/arc_intent_helper_mojo_delegate.h"
 #include "components/apps/link_capturing/intent_picker_info.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "ui/base/page_transition_types.h"
 #include "url/origin.h"
 
@@ -38,6 +39,9 @@ enum class GetActionResult {
   // 2) there are two or more browsers (e.g. Chrome and a browser app in ARC)
   // that can handle a fallback URL.
   ASK_USER,
+  // The request was aborted (for example, because the tab or initiating
+  // document navigated away before handling the URL).
+  ABORTED,
 };
 
 // Checks if ARC is supported, running, and in a context where it is allowed to
@@ -47,6 +51,7 @@ enum class GetActionResult {
 void RunArcExternalProtocolDialog(
     const GURL& url,
     const std::optional<url::Origin>& initiating_origin,
+    content::WeakDocumentPtr initiator_document,
     base::WeakPtr<content::WebContents> web_contents,
     ui::PageTransition page_transition,
     bool has_user_gesture,

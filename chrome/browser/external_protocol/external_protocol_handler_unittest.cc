@@ -1083,4 +1083,35 @@ TEST_F(ExternalProtocolHandlerTest,
       messages[0]);
   EXPECT_EQ(std::string::npos, messages[0].find("SECRET_OAUTH_CODE"));
 }
+
+TEST_F(ExternalProtocolHandlerTest,
+       CrossOriginNavigationDuringWorkerCheckAbortsPrompt) {
+  const GURL attacker_url("https://attacker.example/");
+  content::WebContentsTester::For(web_contents_.get())
+      ->NavigateAndCommit(attacker_url);
+
+  ExternalProtocolHandler::SetDelegateForTesting(&delegate_);
+  delegate_.set_block_state(ExternalProtocolHandler::UNKNOWN);
+  delegate_.set_os_state(shell_integration::NOT_DEFAULT);
+  delegate_.set_program_name(u"TestApp");
+
+  ExternalProtocolHandler::LaunchUrl(
+      GURL("custom-scheme:foo"),
+      base::BindRepeating(&ExternalProtocolHandlerTest::GetWebContents,
+                          base::Unretained(this)),
+      ui::PAGE_TRANSITION_LINK, /*has_user_gesture=*/true,
+      /*is_in_fenced_frame_tree=*/false, url::Origin::Create(attacker_url),
+      web_contents_->GetPrimaryMainFrame()->GetWeakDocumentPtr());
+
+  // Navigate to a different origin before the shell worker finishes.
+  content::WebContentsTester::For(web_contents_.get())
+      ->NavigateAndCommit(GURL("https://trusted.example/"));
+
+  run_loop_.Run();
+  ExternalProtocolHandler::SetDelegateForTesting(nullptr);
+
+  EXPECT_TRUE(delegate_.has_finished_processing_check());
+  EXPECT_FALSE(delegate_.has_prompted());
+  EXPECT_FALSE(delegate_.has_launched());
+}
 #endif

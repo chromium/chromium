@@ -666,10 +666,13 @@ IntentPickerBubbleView::IntentPickerBubbleView(
   SetCloseCallback(base::BindOnce(&IntentPickerBubbleView::OnDialogClosed,
                                   base::Unretained(this)));
 
-  // Intent picker bubbles are handled in `intent_picker_helpers`, where they
-  // get closed on each navigation start and should stay open until after
-  // navigation finishes.
-  SetCloseOnMainFrameOriginNavigation(false);
+  // For kLinkCapturing, the bubble is tied to the current page's intent chip
+  // and its callback is invalidated on navigation by IntentPickerTabHelper.
+  // For kExternalProtocol (and any future non-link-capturing bubble type),
+  // close the bubble when the primary main frame navigates to a different
+  // origin so a stale external protocol prompt cannot spoof the new origin.
+  SetCloseOnMainFrameOriginNavigation(bubble_type !=
+                                      BubbleType::kLinkCapturing);
   // Margins are manually added in Initialize().
   set_margins(gfx::Insets());
 }
@@ -714,9 +717,10 @@ void IntentPickerBubbleView::OnAppSelected(std::optional<size_t> index,
 
 void IntentPickerBubbleView::Initialize() {
   const bool show_origin =
-      initiating_origin_ &&
-      !initiating_origin_->IsSameOriginWith(
-          web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
+      initiating_origin_ && !initiating_origin_->opaque() &&
+      (bubble_type_ == BubbleType::kExternalProtocol ||
+       !initiating_origin_->IsSameOriginWith(
+           web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin()));
 
   auto leading_content_type = use_grid_view_
                                   ? views::DialogContentType::kText
