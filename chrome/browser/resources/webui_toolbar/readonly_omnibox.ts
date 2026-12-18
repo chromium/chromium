@@ -117,10 +117,11 @@ class MojoOmniboxInputDelegate implements OmniboxInputDelegate {
       return;
     }
 
+    const altKey = event.altKey || event.getModifierState('AltGraph');
+
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       // Arrow keys navigate suggestions unless modifiers are pressed.
-      if (!event.ctrlKey && !event.altKey && !event.shiftKey &&
-          !event.metaKey) {
+      if (!event.ctrlKey && !altKey && !event.shiftKey && !event.metaKey) {
         event.preventDefault();
       } else {
         return;
@@ -145,7 +146,7 @@ class MojoOmniboxInputDelegate implements OmniboxInputDelegate {
 
     // Page keys navigate selection unless modifiers are pressed.
     if (event.key === 'PageUp' || event.key === 'PageDown') {
-      if (!event.ctrlKey && !event.altKey && !event.shiftKey) {
+      if (!event.ctrlKey && !altKey && !event.shiftKey) {
         event.preventDefault();
       } else {
         return;

@@ -1491,6 +1491,7 @@ suite('ReadonlyOmnibox', function() {
         const arrowModifiersList = [
           {ctrlKey: true},
           {altKey: true},
+          {modifierAltGraph: true},
           {shiftKey: true},
           {metaKey: true},
           {metaKey: true, altKey: true},
@@ -1513,6 +1514,7 @@ suite('ReadonlyOmnibox', function() {
         const pageModifiersList = [
           {ctrlKey: true},
           {altKey: true},
+          {modifierAltGraph: true},
           {shiftKey: true},
         ];
 
