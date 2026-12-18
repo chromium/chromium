@@ -1,0 +1,92 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//third_party/protobuf/proto_library.gni")
+
+proto_library("proto") {
+  testonly = true
+  sources = [ "token_minting_conformance_test.proto" ]
+  generate_python = false
+  generate_descriptor = "token_minting_conformance_test.descriptor"
+  deps = [
+    "//components/sync/protocol",
+    "//third_party/protobuf:timestamp_proto",
+  ]
+  import_dirs = [ "//" ]
+}
+
+if (is_ios) {
+  bundle_data("conformance_descriptor_bundle_data") {
+    testonly = true
+    public_deps = [ ":proto_gen" ]
+    sources = [ "$root_gen_dir/components/sync_tab_context/conformance/token_minting_conformance_test.descriptor" ]
+    outputs = [ "{{bundle_resources_dir}}/gen/components/sync_tab_context/conformance/{{source_file_part}}" ]
+  }
+
+  bundle_data("conformance_vectors_bundle_data") {
+    testonly = true
+    sources = [ "token_minting_conformance_tests.textproto" ]
+    outputs = [ "{{bundle_resources_dir}}/{{source_root_relative_dir}}/{{source_file_part}}" ]
+  }
+}
+
+source_set("test_support") {
+  testonly = true
+
+  sources = [
+    "token_minting_conformance_test_utils.cc",
+    "token_minting_conformance_test_utils.h",
+  ]
+
+  public_deps = [
+    ":proto",
+    "//base",
+    "//testing/gtest",
+  ]
+
+  deps = [
+    "//base/test:proto_test_support",
+    "//components/sync/protocol",
+    "//third_party/tink:aead",
+  ]
+
+  if (is_ios) {
+    deps += [
+      ":conformance_descriptor_bundle_data",
+      ":conformance_vectors_bundle_data",
+    ]
+  } else {
+    data = [
+      "$root_gen_dir/components/sync_tab_context/conformance/token_minting_conformance_test.descriptor",
+      "token_minting_conformance_tests.textproto",
+    ]
+    data_deps = [ ":proto_gen" ]
+  }
+}
+
+source_set("unit_tests") {
+  testonly = true
+
+  sources = [ "token_minting_conformance_unittest.cc" ]
+
+  deps = [
+    ":test_support",
+    "//base",
+    "//base/test:test_support",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
+    "//components/signin/public/identity_manager:test_support",
+    "//components/sync:test_support",
+    "//components/sync/base",
+    "//components/sync/model",
+    "//components/sync/protocol",
+    "//components/sync_tab_context",
+    "//google_apis",
+    "//net",
+    "//services/network:test_support",
+    "//services/network/public/cpp",
+    "//testing/gtest",
+    "//url",
+  ]
+}

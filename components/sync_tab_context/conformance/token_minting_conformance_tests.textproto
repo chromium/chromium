@@ -1,0 +1,1037 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# proto-file: components/sync_tab_context/conformance/token_minting_conformance_test.proto
+# proto-message: sync_tab_context.TokenMintingConformanceTestSuite
+#
+# Shared cross-platform conformance vectors for TabContextContainerAccessToken
+# minting. All key material below is deterministic dummy test data encoded in
+# Tink ProtoKeysetFormat; raw 32-byte key_value for `seed=S` is
+# `bytes(((S * 31 + i * 17) & 0xFF) for i in range(32))`. Pre-minted
+# ephemeral-container tokens use fixed 12-byte nonces noted inline.
+#
+# To add a vector, encode `google.crypto.tink.Keyset` in `ProtoKeysetFormat`
+# with `protoc --encode`. For a pre-minted `container_access_token`, encode
+# `TabContextContainerAccessToken.Payload`, encrypt with AES-256-GCM (empty
+# AAD) using the raw 32-byte key above, prepend the 12-byte nonce, encode the
+# wrapping `TabContextContainerAccessToken`, and octal-escape non-printable
+# bytes.
+#
+# Keep each `container.uuid` unique and non-empty (and distinct from unmatched
+# `container_id` queries) to simplify running the suite in environments that
+# preload all containers into a shared state.
+
+# AES256_GCM_RAW with microsecond-aligned expire_time nanos.
+test_cases {
+  name: "valid_aes256_gcm_raw"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000001"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000001"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/aes256-gcm-raw"
+      # Keyset: primary_key_id=101, AES256_GCM_RAW ENABLED key_id=101 (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      create_time {
+        seconds: 1799996400
+      }
+      expire_time {
+        seconds: 1800000000
+        nanos: 123456000
+      }
+    }
+  }
+  expectation {
+    success {
+      decrypted_token {
+        token_name: "ephemeralKeys/aes256-gcm-raw"
+        token_expire_time {
+          seconds: 1800000000
+          nanos: 123456000
+        }
+        # Single-key Keyset matching primary_key_id=101 (AES256_GCM_RAW, seed=1)
+        payload_decryption_key:
+          "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+          "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+          "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+        decrypted_payload {
+          obfuscated_gaia_id: "100000000000000000001"
+          container_id: "00000000-0000-4000-8000-000000000001"
+          # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+          #   (seed=21)
+          container_key:
+            "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink."
+            "AesGcmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy"
+            "\212\233\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001"
+            "\030\311\001 \001"
+        }
+      }
+    }
+  }
+}
+
+# TINK-prefixed AES256_GCM with whole-second expire_time and omitted
+# create_time.
+test_cases {
+  name: "valid_aes256_gcm_tink_prefix"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000002"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000002"
+      # Keyset: primary_key_id=202, AES256_GCM (TINK) ENABLED key_id=202
+      #   (seed=22)
+      encryption_key:
+        "\010\312\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \252\273\314\335\356\377\020!2CTev\207\230\251\272"
+        "\313\334\355\376\017 1BSdu\206\227\250\271\030\001\020\001\030\312\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/aes256-gcm-tink"
+      # Keyset: primary_key_id=102, AES256_GCM (TINK) ENABLED key_id=102
+      #   (seed=2)
+      tink_key_set:
+        "\010f\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 >O`q\202\223\244\265\306\327\350\371\012\033,=N_p\201"
+        "\222\243\264\305\326\347\370\011\032+<M\030\001\020\001\030f \001"
+      expire_time {
+        seconds: 1800003600
+      }
+    }
+  }
+  expectation {
+    success {
+      decrypted_token {
+        token_name: "ephemeralKeys/aes256-gcm-tink"
+        token_expire_time {
+          seconds: 1800003600
+        }
+        # Single-key Keyset matching primary_key_id=102 (AES256_GCM TINK,
+        #   seed=2)
+        payload_decryption_key:
+          "\010f\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+          "\022\042\032 >O`q\202\223\244\265\306\327\350\371\012\033,=N_p\201"
+          "\222\243\264\305\326\347\370\011\032+<M\030\001\020\001\030f \001"
+        decrypted_payload {
+          obfuscated_gaia_id: "100000000000000000001"
+          container_id: "00000000-0000-4000-8000-000000000002"
+          # Keyset: primary_key_id=202, AES256_GCM (TINK) ENABLED key_id=202
+          #   (seed=22)
+          container_key:
+            "\010\312\001\022a\012X\0120type.googleapis.com/google.crypto.tink."
+            "AesGcmKey\022\042\032 \252\273\314\335\356\377\020!2CTev\207\230"
+            "\251\272\313\334\355\376\017 1BSdu\206\227\250\271\030\001\020\001"
+            "\030\312\001 \001"
+        }
+      }
+    }
+  }
+}
+
+# XCHACHA20_POLY1305 AEAD.
+test_cases {
+  name: "valid_xchacha20_poly1305"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000003"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000003"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/xchacha20-poly1305"
+      # Keyset: primary_key_id=103, XCHACHA20_POLY1305 (TINK) ENABLED key_id=103
+      #   (seed=3)
+      tink_key_set:
+        "\010g\022k\012c\012;type.googleapis.com/google.crypto.tink.XChaCha20"
+        "Poly1305Key\022\042\032 ]n\177\220\241\262\303\324\345\366\007\030):"
+        "K\134m~\217\240\261\302\323\344\365\006\027(9J[l\030\001\020\001\030"
+        "g \001"
+      expire_time {
+        seconds: 1800007200
+      }
+    }
+  }
+  expectation {
+    success {
+      decrypted_token {
+        token_name: "ephemeralKeys/xchacha20-poly1305"
+        token_expire_time {
+          seconds: 1800007200
+        }
+        # Single-key Keyset matching primary_key_id=103
+        #   (XCHACHA20_POLY1305 TINK, seed=3)
+        payload_decryption_key:
+          "\010g\022k\012c\012;type.googleapis.com/google.crypto.tink.XChaCha20"
+          "Poly1305Key\022\042\032 ]n\177\220\241\262\303\324\345\366\007\030):"
+          "K\134m~\217\240\261\302\323\344\365\006\027(9J[l\030\001\020\001\030"
+          "g \001"
+        decrypted_payload {
+          obfuscated_gaia_id: "100000000000000000001"
+          container_id: "00000000-0000-4000-8000-000000000003"
+          # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+          #   (seed=21)
+          container_key:
+            "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink."
+            "AesGcmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy"
+            "\212\233\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001"
+            "\030\311\001 \001"
+        }
+      }
+    }
+  }
+}
+
+# Multi-key ephemeral keyset where primary_key_id (1002) is not at index 0.
+test_cases {
+  name: "valid_multi_key_ephemeral_selects_primary"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000004"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000004"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/multi-key-primary"
+      # Keyset: primary_key_id=1002
+      #   key[0]: AES256_GCM_RAW ENABLED  key_id=1001 (seed=11)
+      #   key[1]: AES256_GCM_RAW ENABLED  key_id=1002 (seed=12) [PRIMARY]
+      #   key[2]: AES256_GCM_RAW DISABLED key_id=1003 (seed=13)
+      tink_key_set:
+        "\010\352\007\022a\012X\0120type.googleapis.com/google.crypto.tink.Ae"
+        "sGcmKey\022\042\032 Ufw\210\231\252\273\314\335\356\377\020!2CTev"
+        "\207\230\251\272\313\334\355\376\017 1BSd\030\001\020\001\030\351"
+        "\007 \003\022a\012X\0120type.googleapis.com/google.crypto.tink.AesGc"
+        "mKey\022\042\032 t\205\226\247\270\311\332\353\374\015\036/@Qbs\204"
+        "\225\246\267\310\331\352\373\014\035.?Par\203\030\001\020\001\030"
+        "\352\007 \003\022a\012X\0120type.googleapis.com/google.crypto.tink.A"
+        "esGcmKey\022\042\032 \223\244\265\306\327\350\371\012\033,=N_p\201"
+        "\222\243\264\305\326\347\370\011\032+<M^o\200\221\242\030\001\020"
+        "\002\030\353\007 \003"
+      expire_time {
+        seconds: 1800010800
+      }
+    }
+  }
+  expectation {
+    success {
+      decrypted_token {
+        token_name: "ephemeralKeys/multi-key-primary"
+        token_expire_time {
+          seconds: 1800010800
+        }
+        # Single-key Keyset containing only primary key_id=1002 (AES256_GCM_RAW,
+        #   seed=12)
+        payload_decryption_key:
+          "\010\352\007\022a\012X\0120type.googleapis.com/google.crypto.tink.Ae"
+          "sGcmKey\022\042\032 t\205\226\247\270\311\332\353\374\015\036/@Qbs"
+          "\204\225\246\267\310\331\352\373\014\035.?Par\203\030\001\020\001"
+          "\030\352\007 \003"
+        decrypted_payload {
+          obfuscated_gaia_id: "100000000000000000001"
+          container_id: "00000000-0000-4000-8000-000000000004"
+          # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+          #   (seed=21)
+          container_key:
+            "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink."
+            "AesGcmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy"
+            "\212\233\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001"
+            "\030\311\001 \001"
+        }
+      }
+    }
+  }
+}
+
+# Rotated multi-key container keyset preserved in Payload.container_key.
+test_cases {
+  name: "valid_multi_key_container_keyset"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000005"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000005"
+      # Keyset: primary_key_id=301
+      #   key[0]: AES256_GCM (TINK) ENABLED key_id=301 (seed=31) [PRIMARY]
+      #   key[1]: AES256_GCM (TINK) ENABLED key_id=302 (seed=32)
+      encryption_key:
+        "\010\255\002\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \301\322\343\364\005\026'8IZk|\215\236\257\300\321"
+        "\342\363\004\025&7HYj{\214\235\256\277\320\030\001\020\001\030\255\002"
+        " \001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \340\361\002\023$5FWhy\212\233\254\275\316\337\360\001"
+        "\022#4EVgx\211\232\253\274\315\336\357\030\001\020\001\030\256\002 "
+        "\001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/multi-key-container"
+      # Keyset: primary_key_id=104, AES256_GCM_RAW ENABLED key_id=104 (seed=4)
+      tink_key_set:
+        "\010h\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 |\215\236\257\300\321\342\363\004\025&7HYj{\214\235\256"
+        "\277\320\341\362\003\024%6GXiz\213\030\001\020\001\030h \003"
+      expire_time {
+        seconds: 1800014400
+      }
+    }
+  }
+  expectation {
+    success {
+      decrypted_token {
+        token_name: "ephemeralKeys/multi-key-container"
+        token_expire_time {
+          seconds: 1800014400
+        }
+        # Single-key Keyset matching primary_key_id=104 (AES256_GCM_RAW, seed=4)
+        payload_decryption_key:
+          "\010h\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+          "\022\042\032 |\215\236\257\300\321\342\363\004\025&7HYj{\214\235\256"
+          "\277\320\341\362\003\024%6GXiz\213\030\001\020\001\030h \003"
+        decrypted_payload {
+          obfuscated_gaia_id: "100000000000000000001"
+          container_id: "00000000-0000-4000-8000-000000000005"
+          # Keyset: primary_key_id=301
+          #   key[0]: AES256_GCM (TINK) ENABLED key_id=301 (seed=31) [PRIMARY]
+          #   key[1]: AES256_GCM (TINK) ENABLED key_id=302 (seed=32)
+          container_key:
+            "\010\255\002\022a\012X\0120type.googleapis.com/google.crypto.tink."
+            "AesGcmKey\022\042\032 \301\322\343\364\005\026'8IZk|\215\236\257"
+            "\300\321\342\363\004\025&7HYj{\214\235\256\277\320\030\001\020\001"
+            "\030\255\002 \001\022a\012X\0120type.googleapis.com/google.crypto."
+            "tink.AesGcmKey\022\042\032 \340\361\002\023$5FWhy\212\233\254\275"
+            "\316\337\360\001\022#4EVgx\211\232\253\274\315\336\357\030\001\020"
+            "\001\030\256\002 \001"
+        }
+      }
+    }
+  }
+}
+
+# High-bit uint32 key_id (>= 0x80000000) to catch signedness bugs in TINK
+# prefix.
+test_cases {
+  name: "valid_high_bit_key_id"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000006"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000006"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/high-bit-key-id"
+      # Keyset: primary_key_id=3735928559 (0xDEADBEEF), AES256_GCM (TINK)
+      #   ENABLED (seed=5)
+      tink_key_set:
+        "\010\357\375\266\365\015\022d\012X\0120type.googleapis.com/google.cr"
+        "ypto.tink.AesGcmKey\022\042\032 \233\254\275\316\337\360\001\022#4EV"
+        "gx\211\232\253\274\315\336\357\000\021\0423DUfw\210\231\252\030\001"
+        "\020\001\030\357\375\266\365\015 \001"
+      expire_time {
+        seconds: 1800018000
+      }
+    }
+  }
+  expectation {
+    success {
+      decrypted_token {
+        token_name: "ephemeralKeys/high-bit-key-id"
+        token_expire_time {
+          seconds: 1800018000
+        }
+        # Single-key Keyset matching primary_key_id=3735928559 (0xDEADBEEF,
+        #   seed=5)
+        payload_decryption_key:
+          "\010\357\375\266\365\015\022d\012X\0120type.googleapis.com/google.cr"
+          "ypto.tink.AesGcmKey\022\042\032 \233\254\275\316\337\360\001\022#4EV"
+          "gx\211\232\253\274\315\336\357\000\021\0423DUfw\210\231\252\030\001"
+          "\020\001\030\357\375\266\365\015 \001"
+        decrypted_payload {
+          obfuscated_gaia_id: "100000000000000000001"
+          container_id: "00000000-0000-4000-8000-000000000006"
+          # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+          #   (seed=21)
+          container_key:
+            "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink."
+            "AesGcmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy"
+            "\212\233\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001"
+            "\030\311\001 \001"
+        }
+      }
+    }
+  }
+}
+
+# Ephemeral container carrying a pre-minted access token (no ephemeral-key RPC).
+test_cases {
+  name: "valid_ephemeral_container_access_token"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000007"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000007"
+      # Serialized TabContextContainerAccessToken:
+      #   name="ephemeralKeys/pre-minted"
+      #   expire_time=(1800021600s, 654321000ns)
+      #   encrypted_payload: AES256_GCM_RAW(key_id=101, seed=1, iv=01..0c,
+      #     aad="") for container 00000000-0000-4000-8000-000000000007,
+      #     wrapping container_key key_id=201 (seed=21).
+      container_access_token:
+        "\012\030ephemeralKeys/pre-minted\022\301\001\001\002\003\004\005\006"
+        "\007\010\011\012\013\0141w\020\236\315\270C(\246)\355\247#*F/Gpk\213"
+        "\333\344M\221/\364@\270\216\302\031\261cD2?\035\226\244\240\225\023s"
+        "\211\015\314\274C\030\012\314\005\207\031\333=\000\210\203\024\274\206"
+        "!\036\247\202\365Yj\202,7?\332\221 \357\365ol\264\353\000\222\353\013a"
+        "o\243\343\256\346\216=\302J=(\261\216\3612\232%\003Y}\300T\340\3414;A"
+        "\211\006`-,.\200\213\035\316k\022\241\202)\327\225\216NJ\247.(\313\246"
+        "\273\017\265\214\247,\345s\321\327\213\037(\030\325\344\244\325\023"
+        "\244\203\214W\204%\036\211$\315\230C\216mt\031l\366h\372\2757\330\032"
+        "\014\010\340\314\250\332\006\020\350\312\200\270\002"
+    }
+  }
+  expectation {
+    success {
+      decrypted_token {
+        token_name: "ephemeralKeys/pre-minted"
+        token_expire_time {
+          seconds: 1800021600
+          nanos: 654321000
+        }
+        # Single-key Keyset matching primary_key_id=101 (AES256_GCM_RAW, seed=1)
+        payload_decryption_key:
+          "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+          "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+          "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+        decrypted_payload {
+          obfuscated_gaia_id: "100000000000000000001"
+          container_id: "00000000-0000-4000-8000-000000000007"
+          # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+          #   (seed=21)
+          container_key:
+            "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink."
+            "AesGcmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy"
+            "\212\233\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001"
+            "\030\311\001 \001"
+        }
+      }
+    }
+  }
+}
+
+# Ephemeral container carrying an opaque valid protobuf with only an unknown
+# field (field 99 = "future"), returned verbatim without calling the
+# ephemeral-key endpoint.
+test_cases {
+  name: "valid_ephemeral_token_unknown_fields_only"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000009"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000009"
+      # Unknown protobuf field 99 (length-delimited string "future").
+      container_access_token: "\232\006\006future"
+    }
+  }
+  expectation {
+    success {
+      exact_token: "\232\006\006future"
+    }
+  }
+}
+
+# Container with both encryption_key and container_access_token prefers minting
+# a fresh token from encryption_key instead of returning the pre-minted token.
+test_cases {
+  name: "valid_container_prefers_encryption_key_over_access_token"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000008"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000008"
+      # Pre-minted token distinct from the freshly minted token below; must
+      # not be returned because encryption_key is present.
+      #   name="ephemeralKeys/pre-minted-ignored", expire_time=(1800025200s)
+      #   encrypted_payload: AES256_GCM_RAW(key_id=101, seed=1, iv=02..0d,
+      #     aad="") for container 00000000-0000-4000-8000-000000000008,
+      #     wrapping container_key key_id=201 (seed=21).
+      container_access_token:
+        "\012 ephemeralKeys/pre-minted-ignored\022\301\001\002\003\004\005\006"
+        "\007\010\011\012\013\014\015\305\200\320s\020 \014~\341\365\235\023+{"
+        "\3350I\263\042\357G\235c\212\2035c'^\304\231\015\305\036=n\274z\364"
+        "\323_\2533\244)X\023\305\224\230%\243\236qSS\236\253\364;E\243\313\351"
+        "\0233\262-\020\342i\240\276\016%\242U\026\213`.#\343x\225\007\367\035*"
+        "\242\0124a\033}h\307\261\026\366\320\216-&g\371z\004\035Z}\022\231\344"
+        "\001\375\360\026%+\350\367\225\036`d\0235\237^\032R\343]Hw@lR\013\001"
+        "\230\363\2327\276\267\315\271\004\330B\274`\345\031\032\220q\334\005"
+        "\025\215\254\005\307\372t\371\266\244\315Mvp\300\015\216\255\357\375"
+        "\032\006\010\360\350\250\332\006"
+      # Keyset: primary_key_id=202, AES256_GCM (TINK) ENABLED key_id=202
+      #   (seed=22)
+      encryption_key:
+        "\010\312\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \252\273\314\335\356\377\020!2CTev\207\230\251\272"
+        "\313\334\355\376\017 1BSdu\206\227\250\271\030\001\020\001\030\312\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/fresh-over-pre-minted"
+      # Keyset: primary_key_id=101, AES256_GCM_RAW ENABLED key_id=101 (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800028800
+      }
+    }
+  }
+  expectation {
+    success {
+      decrypted_token {
+        token_name: "ephemeralKeys/fresh-over-pre-minted"
+        token_expire_time {
+          seconds: 1800028800
+        }
+        # Single-key Keyset matching primary_key_id=101 (AES256_GCM_RAW,
+        #   seed=1)
+        payload_decryption_key:
+          "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+          "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+          "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+        decrypted_payload {
+          obfuscated_gaia_id: "100000000000000000001"
+          container_id: "00000000-0000-4000-8000-000000000008"
+          # Keyset: primary_key_id=202, AES256_GCM (TINK) ENABLED key_id=202
+          #   (seed=22)
+          container_key:
+            "\010\312\001\022a\012X\0120type.googleapis.com/google.crypto.tink."
+            "AesGcmKey\022\042\032 \252\273\314\335\356\377\020!2CTev\207\230"
+            "\251\272\313\334\355\376\017 1BSdu\206\227\250\271\030\001\020\001"
+            "\030\312\001 \001"
+        }
+      }
+    }
+  }
+}
+
+test_cases {
+  name: "failure_empty_container_key"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000101"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000101"
+      # Empty container key.
+      encryption_key: ""
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/valid-placeholder"
+      # Keyset: primary_key_id=101, key[0]: AES256_GCM_RAW ENABLED key_id=101
+      #   (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_empty_container_id"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: ""
+    container {
+      uuid: "00000000-0000-4000-8000-000000000100"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/valid-placeholder"
+      # Keyset: primary_key_id=101, key[0]: AES256_GCM_RAW ENABLED key_id=101
+      #   (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_empty_obfuscated_gaia_id"
+  input {
+    obfuscated_gaia_id: ""
+    container_id: "00000000-0000-4000-8000-000000000102"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000102"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/valid-placeholder"
+      # Keyset: primary_key_id=101, key[0]: AES256_GCM_RAW ENABLED key_id=101
+      #   (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_corrupt_response_bytes"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000103"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000103"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    # Truncated/invalid protobuf varint.
+    raw_corrupt_response_bytes: "\377\377\377\377\377\001"
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_empty_ephemeral_key_name"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000104"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000104"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: ""
+      # Keyset: primary_key_id=101, key[0]: AES256_GCM_RAW ENABLED key_id=101
+      #   (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_missing_expire_time"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000105"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000105"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/missing-expire-time"
+      # Keyset: primary_key_id=101, AES256_GCM_RAW ENABLED key_id=101 (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_empty_tink_key_set"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000106"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000106"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/empty-key-set"
+      tink_key_set: ""
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_corrupt_tink_key_set"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000107"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000107"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/corrupt-key-set"
+      # Truncated/invalid protobuf varint.
+      tink_key_set: "\377\377\377\377\377\001"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_disabled_primary_key"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000108"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000108"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/disabled-primary"
+      # Keyset: primary_key_id=501, AES256_GCM_RAW DISABLED key_id=501 (seed=41)
+      tink_key_set:
+        "\010\365\003\022a\012X\0120type.googleapis.com/google.crypto.tink.Ae"
+        "sGcmKey\022\042\032 \367\010\031*;L]n\177\220\241\262\303\324\345"
+        "\366\007\030):K\134m~\217\240\261\302\323\344\365\006\030\001\020"
+        "\002\030\365\003 \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_missing_primary_key"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000109"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000109"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/missing-primary"
+      # Keyset: primary_key_id=999 (absent); only key_id=502 ENABLED (seed=42)
+      tink_key_set:
+        "\010\347\007\022a\012X\0120type.googleapis.com/google.crypto.tink.Ae"
+        "sGcmKey\022\042\032 \026'8IZk|\215\236\257\300\321\342\363\004\025&7"
+        "HYj{\214\235\256\277\320\341\362\003\024%\030\001\020\001\030\366"
+        "\003 \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_non_aead_key_type"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000110"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000110"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/hmac-non-aead"
+      # Keyset: primary_key_id=601, HMAC_SHA256_128BITTAG (TINK) ENABLED
+      #   (seed=51)
+      tink_key_set:
+        "\010\331\004\022e\012\134\012.type.googleapis.com/google.crypto.tink"
+        ".HmacKey\022(\022\004\010\003\020\020\032 ->O`q\202\223\244\265\306"
+        "\327\350\371\012\033,=N_p\201\222\243\264\305\326\347\370\011\032+<"
+        "\030\001\020\001\030\331\004 \001"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_empty_container_access_token"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000111"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000111"
+      container_access_token: ""
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/valid-placeholder"
+      # Keyset: primary_key_id=101, key[0]: AES256_GCM_RAW ENABLED key_id=101
+      #   (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_empty_container"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000112"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000112"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/valid-placeholder"
+      # Keyset: primary_key_id=101, key[0]: AES256_GCM_RAW ENABLED key_id=101
+      #   (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_missing_container"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000113"
+    ephemeral_key {
+      name: "ephemeralKeys/valid-placeholder"
+      # Keyset: primary_key_id=101, key[0]: AES256_GCM_RAW ENABLED key_id=101
+      #   (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+test_cases {
+  name: "failure_container_id_mismatch"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000114"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000115"
+      # Keyset: primary_key_id=201, AES256_GCM (TINK) ENABLED key_id=201
+      #   (seed=21)
+      encryption_key:
+        "\010\311\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \213\234\255\276\317\340\361\002\023$5FWhy\212\233"
+        "\254\275\316\337\360\001\022#4EVgx\211\232\030\001\020\001\030\311\001"
+        " \001"
+    }
+    ephemeral_key {
+      name: "ephemeralKeys/valid-placeholder"
+      # Keyset: primary_key_id=101, key[0]: AES256_GCM_RAW ENABLED key_id=101
+      #   (seed=1)
+      tink_key_set:
+        "\010e\022`\012X\0120type.googleapis.com/google.crypto.tink.AesGcmKey"
+        "\022\042\032 \0370ARct\205\226\247\270\311\332\353\374\015\036/@Qbs"
+        "\204\225\246\267\310\331\352\373\014\035.\030\001\020\001\030e \003"
+      expire_time {
+        seconds: 1800000000
+      }
+    }
+  }
+  expectation {
+    failure {}
+  }
+}
+
+# When both encryption_key and container_access_token are present and the
+# ephemeral-key response is invalid, fail rather than falling back to the
+# pre-minted token.
+test_cases {
+  name: "failure_both_key_and_token_corrupt_response"
+  input {
+    obfuscated_gaia_id: "100000000000000000001"
+    container_id: "00000000-0000-4000-8000-000000000116"
+    container {
+      uuid: "00000000-0000-4000-8000-000000000116"
+      # Valid pre-minted token distinct from encryption_key below; must not
+      # be returned on fetch failure.
+      #   name="ephemeralKeys/pre-minted-ignored-on-failure",
+      #     expire_time=(1800025200s)
+      #   encrypted_payload: AES256_GCM_RAW(key_id=101, seed=1, iv=03..0e,
+      #     aad="") for container 00000000-0000-4000-8000-000000000116,
+      #     wrapping container_key key_id=201 (seed=21).
+      container_access_token:
+        "\012+ephemeralKeys/pre-minted-ignored-on-failure\022\301\001\003\004"
+        "\005\006\007\010\011\012\013\014\015\016(\303\210\264\203w\003\023FN,-"
+        "\326\035qp\243\022\304K2 V\225ra\321`\230\027\313G\376R\366\237iYG\346"
+        "g\363*\246\007\333\313N\242\034p\033\035;g-\235g@<\356}\232a\004\213"
+        "\205\033\247#\366\227\323J\254\375e\367'c@E\232l\213\347\320\207\222"
+        "\243\260\205\031\253g\233\345S\261\222\345\367 )\257u={\324*R\013}\315"
+        "\365\303|\356\006&[A>@8\010\0212\222mV\357\254I\375\276\342\311\023"
+        "\352r<\346\315o\230\177! \266\013\335\343\200\270\325\366!j\277\202v6a"
+        "\020\247\207\213!\242}B\321\013\325\016v\356\334\030\345\032\006\010"
+        "\360\350\250\332\006"
+      # Keyset: primary_key_id=202, AES256_GCM (TINK) ENABLED key_id=202
+      #   (seed=22)
+      encryption_key:
+        "\010\312\001\022a\012X\0120type.googleapis.com/google.crypto.tink.AesG"
+        "cmKey\022\042\032 \252\273\314\335\356\377\020!2CTev\207\230\251\272"
+        "\313\334\355\376\017 1BSdu\206\227\250\271\030\001\020\001\030\312\001"
+        " \001"
+    }
+    # Truncated/invalid protobuf varint.
+    raw_corrupt_response_bytes: "\377\377\377\377\377\001"
+  }
+  expectation {
+    failure {}
+  }
+}

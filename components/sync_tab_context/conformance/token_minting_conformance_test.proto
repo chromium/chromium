@@ -1,0 +1,101 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+syntax = "proto2";
+
+package sync_tab_context;
+
+option java_multiple_files = true;
+option java_package = "org.chromium.components.sync_tab_context.conformance";
+option optimize_for = LITE_RUNTIME;
+option objc_class_prefix = "GCR";
+
+import "components/sync/protocol/encrypted_tab_context_container_specifics.proto";
+import "components/sync/protocol/tab_context_container_access_token.proto";
+import "google/protobuf/timestamp.proto";
+
+// Wire-compatible with `EphemeralKey`
+// (google/internal/chrome/sync/ephemeralkeys/v1/service.proto) and
+// `GenerateEphemeralKeyResponse`
+// (components/sync_tab_context/proto/ephemeral_key_service.proto).
+message SampleEphemeralKey {
+  optional string name = 1;
+  reserved 2;  // Deprecated agile_symmetric_key_set.
+  reserved "agile_symmetric_key_set";
+  // Serialized Tink AEAD keyset in `ProtoKeysetFormat`.
+  optional bytes tink_key_set = 3;
+  optional google.protobuf.Timestamp create_time = 4;
+  optional google.protobuf.Timestamp expire_time = 5;
+}
+
+message TokenMintingConformanceTestCase {
+  message Input {
+    // Caller's obfuscated Gaia ID. Empty indicates no signed-in account / a
+    // missing Gaia ID (isolated runners skip sign-in; shared-session runners
+    // forward the empty string verbatim so the account check rejects it).
+    optional string obfuscated_gaia_id = 1;
+    // Container ID passed to the client's token-minting API (distinct from
+    // `container.uuid` so vectors can cover missing containers or mismatches).
+    // Must be a lowercase UUID in valid cases, or empty ("") in failure cases
+    // targeting a missing ID.
+    optional string container_id = 2;
+    // Synced container record available to the client, if any. Omit for
+    // missing-container cases. Permanent containers populate `encryption_key`;
+    // ephemeral containers populate `container_access_token`.
+    optional sync_pb.EncryptedTabContextContainerSpecifics container = 3;
+    // Simulated ephemeral-key endpoint response. Omit when no ephemeral key is
+    // needed (e.g. ephemeral containers returning a pre-minted
+    // `container_access_token`); runners should fail or reject any unexpected
+    // ephemeral-key request when omitted.
+    oneof server_response {
+      SampleEphemeralKey ephemeral_key = 4;
+      bytes raw_corrupt_response_bytes = 5;
+    }
+  }
+
+  message Expectation {
+    message Success {
+      message DecryptedToken {
+        optional string token_name = 1;
+        // Compared for presence as well as exact `seconds` and `nanos`.
+        optional google.protobuf.Timestamp token_expire_time = 2;
+
+        // Single-key Tink AEAD keyset in `ProtoKeysetFormat` used by the test
+        // runner to decrypt `TabContextContainerAccessToken.encrypted_payload`
+        // with empty associated data.
+        optional bytes payload_decryption_key = 3;
+
+        // Compared field-by-field (not as raw serialized bytes):
+        // `deprecated_container_key` must be unset, and `container_key`,
+        // `obfuscated_gaia_id`, and `container_id` must each be present and
+        // equal to the expected value.
+        optional sync_pb.TabContextContainerAccessToken.Payload
+            decrypted_payload = 4;
+      }
+
+      oneof matcher {
+        DecryptedToken decrypted_token = 1;
+        // Exact serialized token bytes expected verbatim (for opaque
+        // pre-minted tokens without known fields to decrypt).
+        bytes exact_token = 2;
+      }
+    }
+
+    // Expects token retrieval/minting to fail (return an error or no token).
+    message Failure {}
+
+    oneof outcome {
+      Success success = 1;
+      Failure failure = 2;
+    }
+  }
+
+  optional string name = 1;
+  optional Input input = 2;
+  optional Expectation expectation = 3;
+}
+
+message TokenMintingConformanceTestSuite {
+  repeated TokenMintingConformanceTestCase test_cases = 1;
+}
