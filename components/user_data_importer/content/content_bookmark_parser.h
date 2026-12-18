@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_USER_DATA_IMPORTER_CONTENT_CONTENT_BOOKMARK_PARSER_H_
 #define COMPONENTS_USER_DATA_IMPORTER_CONTENT_CONTENT_BOOKMARK_PARSER_H_
 
+#include <cstdint>
+
 #include "base/sequence_checker.h"
 #include "components/user_data_importer/common/importer_data_types.h"
 #include "components/user_data_importer/mojom/bookmark_html_parser.mojom.h"
@@ -14,7 +16,7 @@
 namespace base {
 class File;
 class FilePath;
-}
+}  // namespace base
 
 namespace user_data_importer {
 namespace mojom {
@@ -35,18 +37,28 @@ class ContentBookmarkParser : public BookmarkParser {
   // BookmarkParser:
   // Reads the file contents and then launches the actual parsing on the utility
   // process. Preferably, this method should be called on the background thread.
+  // Once the parse request is sent, `callback` runs with kParsingFailed if the
+  // parser service disconnects before replying, or synchronously from the
+  // destructor if `this` is destroyed before the reply arrives.
   void Parse(const base::FilePath& file,
              BookmarkParsingCallback callback) override;
 
-  // Same as the Parse() above, but reads from a base::File.
+  // Same as the Parse() above, including the `callback` contract, but reads
+  // from a base::File.
   void Parse(base::File file, BookmarkParsingCallback callback);
 
   void SetServiceForTesting(
       mojo::PendingRemote<user_data_importer::mojom::BookmarkHtmlParser>
           parser);
 
+  // Lowers the size cap so tests can cover inputs without a known length, such
+  // as pipes, without writing 25 MiB through them.
+  void SetMaxFileSizeForTesting(int64_t max_file_size_bytes);
+
  private:
-  void ParseImpl(std::string raw_html,
+  // `read_succeeded` is the result of reading the file into `raw_html`.
+  void ParseImpl(bool read_succeeded,
+                 std::string raw_html,
                  BookmarkParser::BookmarkParsingCallback callback);
 
   void OnParseFinished(
@@ -59,6 +71,9 @@ class ContentBookmarkParser : public BookmarkParser {
   // HTML parser to use for testing. If set, `html_parser_remote_` will be bound
   // to this instead of being launched in a utility process.
   mojo::PendingRemote<mojom::BookmarkHtmlParser> html_parser_for_testing_;
+
+  // Files larger than this are rejected with kTooBig.
+  int64_t max_file_size_bytes_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

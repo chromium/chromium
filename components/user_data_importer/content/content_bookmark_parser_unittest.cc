@@ -8,14 +8,18 @@
 
 #include <array>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_file.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "components/user_data_importer/content/content_bookmark_parser_in_utility_process.h"
 #include "components/user_data_importer/content/fake_bookmark_html_parser.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -26,6 +30,12 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/favicon_size.h"
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#include <poll.h>
+
+#include "base/posix/eintr_wrapper.h"
+#endif
 
 namespace user_data_importer {
 
@@ -117,6 +127,91 @@ TEST_F(ContentBookmarkParserTest, ParseInvalidBaseFile) {
             result.error());
 }
 
+TEST_F(ContentBookmarkParserTest, ParseTooBigFile) {
+  // One byte over the 25 MiB cap in content_bookmark_parser.cc. SetLength()
+  // extends the file without writing data, so this stays fast.
+  constexpr int64_t kOversizeBytes = 25 * 1024 * 1024 + 1;
+  base::FilePath file_path = temp_dir_.GetPath().AppendASCII("bookmarks.html");
+  {
+    base::File file(file_path,
+                    base::File::FLAG_CREATE | base::File::FLAG_WRITE);
+    ASSERT_TRUE(file.IsValid());
+    ASSERT_TRUE(file.SetLength(kOversizeBytes));
+  }
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> path_future;
+  parser_->Parse(file_path, path_future.GetCallback());
+  ASSERT_FALSE(path_future.Get().has_value());
+  EXPECT_EQ(BookmarkParser::BookmarkParsingError::kTooBig,
+            path_future.Get().error());
+
+  base::File file(file_path, base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(file.IsValid());
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> file_future;
+  parser_->Parse(std::move(file), file_future.GetCallback());
+  ASSERT_FALSE(file_future.Get().has_value());
+  EXPECT_EQ(BookmarkParser::BookmarkParsingError::kTooBig,
+            file_future.Get().error());
+}
+
+TEST_F(ContentBookmarkParserTest, ParseFileAtExactCap) {
+  base::FilePath file_path = temp_dir_.GetPath().AppendASCII("bookmarks.html");
+  std::string file_content = "<html><body>...</body></html>";
+  ASSERT_TRUE(base::WriteFile(file_path, file_content));
+  parser_->SetMaxFileSizeForTesting(static_cast<int64_t>(file_content.size()));
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> path_future;
+  parser_->Parse(file_path, path_future.GetCallback());
+  EXPECT_TRUE(path_future.Get().has_value());
+
+  base::File file(file_path, base::File::FLAG_OPEN | base::File::FLAG_READ);
+  ASSERT_TRUE(file.IsValid());
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> file_future;
+  parser_->Parse(std::move(file), file_future.GetCallback());
+  EXPECT_TRUE(file_future.Get().has_value());
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(ContentBookmarkParserTest, ParsePipeAtExactCap) {
+  std::string file_content = "<html><body>...</body></html>";
+  base::ScopedFD read_fd, write_fd;
+  ASSERT_TRUE(base::CreatePipe(&read_fd, &write_fd));
+  ASSERT_TRUE(base::WriteFileDescriptor(write_fd.get(), file_content));
+  // Close the write end so the read sees EOF right after the last byte.
+  write_fd.reset();
+  parser_->SetMaxFileSizeForTesting(static_cast<int64_t>(file_content.size()));
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
+  parser_->Parse(base::File(std::move(read_fd)), future.GetCallback());
+  EXPECT_TRUE(future.Get().has_value());
+}
+
+TEST_F(ContentBookmarkParserTest, ParseTooBigPipe) {
+  // A pipe has no length, so only the bounded read can detect the overflow.
+  // `write_fd` stays open: the read stops once it has one byte more than the
+  // cap, before it would wait for EOF.
+  std::string file_content = "<html><body>...</body></html>";
+  base::ScopedFD read_fd, write_fd;
+  ASSERT_TRUE(base::CreatePipe(&read_fd, &write_fd));
+  ASSERT_TRUE(base::WriteFileDescriptor(write_fd.get(), file_content));
+  parser_->SetMaxFileSizeForTesting(static_cast<int64_t>(file_content.size()) -
+                                    1);
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
+  parser_->Parse(base::File(std::move(read_fd)), future.GetCallback());
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(BookmarkParser::BookmarkParsingError::kTooBig,
+            future.Get().error());
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+  // `Parse()` must close the read end, which reports an error on the writer.
+  pollfd write_poll = {.fd = write_fd.get(), .events = POLLOUT};
+  ASSERT_EQ(1, HANDLE_EINTR(poll(&write_poll, 1, /*timeout=*/0)));
+  EXPECT_TRUE(write_poll.revents & (POLLERR | POLLHUP));
+#endif
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
 TEST_F(ContentBookmarkParserTest, ReencodeFaviconsInUtilityProcess) {
   mojo::Remote<mojom::BookmarkHtmlParser> remote;
   ContentBookmarkParserInUtilityProcess parser_in_utility(
@@ -171,6 +266,42 @@ TEST_F(ContentBookmarkParserTest, ReencodeFaviconsInUtilityProcess) {
   ASSERT_FALSE(decoded_bmp.isNull());
   EXPECT_EQ(1, decoded_bmp.width());
   EXPECT_EQ(1, decoded_bmp.height());
+}
+
+TEST_F(ContentBookmarkParserTest, ParseFailsWhenParserDisconnects) {
+  base::FilePath file_path = temp_dir_.GetPath().AppendASCII("bookmarks.html");
+  std::string file_content = "<html><body>...</body></html>";
+  ASSERT_TRUE(base::WriteFile(file_path, file_content));
+
+  // Close the service end of the pipe so the request is never answered.
+  receiver_.reset();
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
+  parser_->Parse(file_path, future.GetCallback());
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(BookmarkParser::BookmarkParsingError::kParsingFailed,
+            future.Get().error());
+}
+
+TEST_F(ContentBookmarkParserTest, ParseFailsWhenParserDestroyedMidRequest) {
+  base::FilePath file_path = temp_dir_.GetPath().AppendASCII("bookmarks.html");
+  std::string file_content = "<html><body>...</body></html>";
+  ASSERT_TRUE(base::WriteFile(file_path, file_content));
+
+  base::test::TestFuture<BookmarkParser::BookmarkParsingResult> future;
+  parser_->Parse(file_path, future.GetCallback());
+  // The request is sent but unanswered: the fake cannot reply until its
+  // receiver gets a chance to run.
+  EXPECT_FALSE(future.IsReady());
+
+  parser_.reset();
+
+  // Checked without running a loop, so this verifies the callback ran
+  // synchronously from the destructor.
+  ASSERT_TRUE(future.IsReady());
+  ASSERT_FALSE(future.Get().has_value());
+  EXPECT_EQ(BookmarkParser::BookmarkParsingError::kParsingFailed,
+            future.Get().error());
 }
 
 }  // namespace user_data_importer
