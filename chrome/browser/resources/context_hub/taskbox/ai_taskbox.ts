@@ -109,6 +109,10 @@ export class AiTaskboxElement extends CrLitElement {
   protected readonly launchpadEnabled_: boolean =
       loadTimeData.valueExists('kLaunchpad') &&
       loadTimeData.getBoolean('kLaunchpad');
+  private readonly userGivenName_: string =
+      loadTimeData.valueExists('userGivenName') ?
+      loadTimeData.getString('userGivenName').trim() :
+      '';
 
   private listenerIds_: number[] = [];
   private updateTimerId_: number|null = null;
@@ -514,17 +518,23 @@ export class AiTaskboxElement extends CrLitElement {
   }
 
   protected getGreetingParts_(): GreetingParts {
+    const greetingPrefix =
+        this.userGivenName_ ? `Hi ${this.userGivenName_}! ` : '';
     if (this.isInitialGenerating_()) {
-      return {prefix: 'Finding your to-dos...'};
+      return {prefix: `${greetingPrefix}Finding your to-dos...`};
     }
     const count = this.getTodosCount_();
     if (count === 0) {
-      return this.hasGmailGenerationError_ ?
-          {prefix: 'Your to-dos'} :
-          {prefix: 'You have ', countText: '0 to-dos'};
+      if (this.hasGmailGenerationError_) {
+        return {
+          prefix: this.userGivenName_ ? `Hi ${this.userGivenName_}!` :
+                                        'Your to-dos',
+        };
+      }
+      return {prefix: `${greetingPrefix}You have `, countText: '0 to-dos'};
     }
     return {
-      prefix: 'You have ',
+      prefix: `${greetingPrefix}You have `,
       countText: `${count} ${count === 1 ? 'to-do' : 'to-dos'}`,
       suffix: ' to catch up on',
     };

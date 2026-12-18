@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/context_hub/context_hub_ui.h"
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -24,11 +25,35 @@
 #include "chrome/browser/launchpad/features.h"                    // nogncheck
 #include "chrome/browser/launchpad/launchpad_service.h"           // nogncheck
 #include "chrome/browser/launchpad/launchpad_task.h"              // nogncheck
+#include "chrome/browser/signin/identity_manager_factory.h"       // nogncheck
 #include "chrome/browser/ui/webui/favicon_source.h"               // nogncheck
 #include "chrome/browser/ui/webui/launchpad/launchpad_page_handler.h"  // nogncheck
 #include "chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h"  // nogncheck
 #include "components/favicon_base/favicon_url_parser.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "content/public/browser/url_data_source.h"
+
+namespace {
+
+std::string GetUserGivenName(Profile* profile) {
+  const signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager) {
+    return std::string();
+  }
+  const CoreAccountInfo primary_account =
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  if (primary_account.IsEmpty()) {
+    return std::string();
+  }
+  const AccountInfo account_info =
+      identity_manager->FindExtendedAccountInfo(primary_account);
+  return std::string(account_info.GetGivenName().value_or(""));
+}
+
+}  // namespace
 #endif
 
 bool ContextHubUIConfig::IsWebUIEnabled(
@@ -66,12 +91,16 @@ ContextHubUI::ContextHubUI(content::WebUI* web_ui)
                     launchpad::features::kGeneralFeedbackFormUrl.Get());
   source->AddString("kTaskLevelFeedbackFormUrl",
                     launchpad::features::kTaskLevelFeedbackFormUrl.Get());
+  // TODO(crbug.com/598615095): Observe IdentityManager changes to push
+  // userGivenName updates live to Context Hub and NTP.
+  source->AddString("userGivenName", GetUserGivenName(profile));
 #else
   source->AddBoolean("kLaunchpad", false);
   source->AddBoolean("can_act_on_web", false);
   source->AddString("kBugReportUrl", "");
   source->AddString("kGeneralFeedbackFormUrl", "");
   source->AddString("kTaskLevelFeedbackFormUrl", "");
+  source->AddString("userGivenName", "");
 #endif
   source->AddBoolean(
       "kSmartSearch",

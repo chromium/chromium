@@ -90,6 +90,7 @@ suite('AiTaskboxLaunchpad', () => {
     loadTimeData.overrideValues({
       kLaunchpad: true,
       can_act_on_web: false,
+      userGivenName: '',
     });
     handler = TestMock.fromClass(PageHandlerRemote);
     const {instance, remote} = browserProxyFactory.createForTest(handler);
@@ -2440,4 +2441,72 @@ suite('AiTaskboxLaunchpad', () => {
               '--todo-item-animations-disabled', '1');
         }
       });
+
+  test(
+      'personalizes greeting with trimmed userGivenName across states',
+      async () => {
+        loadTimeData.overrideValues({userGivenName: '  Alex  '});
+        const resolver = new PromiseResolver<{
+          tasks: LaunchpadTask[],
+          metadata: TasksGenerationMetadata,
+        }>();
+        handler.setResultFor('getTasks', resolver.promise);
+
+        await createTaskbox();
+
+        // Initial generating state.
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({isGenerating: true}));
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(
+            'Hi Alex! Finding your to-dos...',
+            $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
+
+        // 0 to-dos without error.
+        resolver.resolve({tasks: [], metadata: createMetadata()});
+        callbackRemote.onTasksGenerationStateChanged(
+            createMetadata({isGenerating: false}));
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(
+            'Hi Alex! You have 0 to-dos',
+            $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
+
+        // 0 to-dos with generation error.
+        handler.setResultFor(
+            'generateTasks', Promise.resolve({success: false}));
+        $<CrIconButtonElement>('#refreshButton')!.click();
+        await microtasksFinished();
+        assertEquals(
+            'Hi Alex!',
+            $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
+
+        // Singular and plural non-zero to-dos.
+        callbackRemote.onTasksChanged([createLaunchpadTask({id: 'task-1'})]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(
+            'Hi Alex! You have 1 to-do to catch up on',
+            $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
+
+        callbackRemote.onTasksChanged([
+          createLaunchpadTask({id: 'task-1'}),
+          createLaunchpadTask({id: 'task-2'}),
+        ]);
+        await callbackRemote.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(
+            'Hi Alex! You have 2 to-dos to catch up on',
+            $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
+      });
+
+  test('ignores whitespace-only userGivenName in greeting', async () => {
+    loadTimeData.overrideValues({userGivenName: '   '});
+    await createTaskbox();
+
+    assertEquals(
+        'You have 0 to-dos',
+        $('.greeting-title')!.textContent.replace(/\s+/g, ' ').trim());
+  });
 });

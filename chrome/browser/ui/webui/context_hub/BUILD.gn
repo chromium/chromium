@@ -190,9 +190,12 @@ source_set("context_hub") {
     deps += [
       "//chrome/browser/launchpad",
       "//chrome/browser/launchpad:types",
+      "//chrome/browser/signin",
       "//chrome/browser/ui/webui:favicon_source",
       "//chrome/browser/ui/webui/launchpad",
       "//chrome/browser/ui/webui/sanitized_image:sanitized_image_source",
+      "//components/signin/public/base",
+      "//components/signin/public/identity_manager",
     ]
   }
 }
