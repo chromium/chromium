@@ -128,6 +128,10 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupAimTest, PopupContextualEntrypoint) {
           "mocha.run();");
 }
 
+IN_PROC_BROWSER_TEST_F(OmniboxPopupAimTest, ContextMenuExpander) {
+  RunTest("omnibox_popup/context_menu_expander_test.js", "mocha.run();");
+}
+
 // TODO(crbug.com/519692372): Investigate why this fails on ChromeOS.
 // TODO(crbug.com/532163956): Flaky on Linux Debug.
 #if BUILDFLAG(IS_CHROMEOS) || (BUILDFLAG(IS_LINUX) && !defined(NDEBUG))

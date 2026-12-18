@@ -12,6 +12,7 @@ build_webui("build") {
   generate_grdp = true
 
   ts_files = [
+    "context_menu_expander.ts",
     "omnibox_popup_contextual_entrypoint.html.ts",
     "omnibox_popup_contextual_entrypoint.ts",
     "omnibox_popup_contextual_entrypoint_button.html.ts",
