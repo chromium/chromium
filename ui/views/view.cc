@@ -15,6 +15,7 @@
 #include <ranges>
 #include <sstream>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -692,7 +693,10 @@ void View::SetVisible(bool visible) {
     GetViewAccessibility().UpdateInvisibleByInheritanceRecursive(this,
                                                                  !visible);
 
-    AdvanceFocusIfNecessary();
+    // Return early if advancing focus deleted this view.
+    if (!AdvanceFocusIfNecessary()) {
+      return;
+    }
 
     // Notify the parent.
     if (parent_) {
@@ -2162,7 +2166,10 @@ void View::SetFocusBehavior(FocusBehavior focus_behavior) {
   // ancestor if it is set to be focusable.
   GetViewAccessibility().SetHasFocusableAncestorRecursive(focus_behavior_ !=
                                                           FocusBehavior::NEVER);
-  AdvanceFocusIfNecessary();
+  // Return early if advancing focus deleted this view.
+  if (!AdvanceFocusIfNecessary()) {
+    return;
+  }
 
   OnPropertyChanged(&focus_behavior_, PropertyEffects::kNone);
 }
@@ -3782,7 +3789,8 @@ void View::UpdateEnabledInViewsSubtreeState() {
   }
   enabled_in_views_subtree_ = new_state;
   GetViewAccessibility().SetIsEnabled(enabled_in_views_subtree_);
-  AdvanceFocusIfNecessary();
+  // TODO(crbug.com/591945985): Handle deletion of this view or its ancestors.
+  std::ignore = AdvanceFocusIfNecessary();
   internal::ScopedChildrenLock lock(this);
   for (views::View* child : std::views::reverse(children_)) {
     child->UpdateEnabledInViewsSubtreeState();
@@ -4151,20 +4159,25 @@ void View::SetFocusSiblings(View* view, Views::const_iterator pos) {
   }
 }
 
-void View::AdvanceFocusIfNecessary() {
+bool View::AdvanceFocusIfNecessary() {
   // Focus should only be advanced if this is the focused view and has become
   // unfocusable. If the view is still focusable or is not focused, we can
   // return early avoiding further unnecessary checks. Focusability check is
   // performed first as it tends to be faster.
   if (GetViewAccessibility().ViewAccessibility::IsAccessibilityFocusable() ||
       !HasFocus()) {
-    return;
+    return true;
   }
 
   FocusManager* focus_manager = GetFocusManager();
-  if (focus_manager) {
-    focus_manager->AdvanceFocusIfNecessary();
+  if (!focus_manager) {
+    return true;
   }
+
+  // Tolerate unsupported deletion of this view while advancing focus.
+  ViewTracker tracker(this);
+  focus_manager->AdvanceFocusIfNecessary();
+  return tracker.view();
 }
 
 // System events ---------------------------------------------------------------

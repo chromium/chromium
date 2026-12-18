@@ -2362,8 +2362,8 @@ class VIEWS_EXPORT View : public ui::LayerDelegate,
   void SetFocusSiblings(View* view, Views::const_iterator pos);
 
   // Helper function to advance focus, in case the currently focused view has
-  // become unfocusable.
-  void AdvanceFocusIfNecessary();
+  // become unfocusable. Returns false if `this` was synchronously deleted.
+  [[nodiscard]] bool AdvanceFocusIfNecessary();
 
   // System events -------------------------------------------------------------
 

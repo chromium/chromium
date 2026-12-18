@@ -84,6 +84,7 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_observer.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/views_features.h"
 #include "ui/views/widget/native_widget.h"
@@ -5477,6 +5478,64 @@ TEST_F(ViewTest, AdvanceFocusIfNecessaryForUnfocusableView) {
   // focused.
   view1->SetFocusBehavior(View::FocusBehavior::NEVER);
   EXPECT_EQ(view2, focus_manager->GetFocusedView());
+}
+
+// Hiding a focused view or making it unfocusable advances focus, which may
+// synchronously delete it. Code should defer deletion, but View should tolerate
+// it.
+class ViewFocusAdvanceDeletionTest : public ViewTest {
+ protected:
+  // Focuses a view, runs `make_unfocusable` on it, and checks that it was
+  // deleted when focus advanced to its sibling.
+  void TestDeletion(base::OnceCallback<void(View*)> make_unfocusable) {
+    class FocusCallbackObserver : public ViewObserver {
+     public:
+      explicit FocusCallbackObserver(base::OnceClosure on_focus)
+          : on_focus_(std::move(on_focus)) {}
+
+      // ViewObserver:
+      void OnViewFocused(View* observed_view) override {
+        std::move(on_focus_).Run();
+      }
+
+     private:
+      base::OnceClosure on_focus_;
+    };
+
+    auto widget = std::make_unique<ActiveWidget>();
+    widget->Init(CreateParams(Widget::InitParams::CLIENT_OWNS_WIDGET,
+                              Widget::InitParams::TYPE_POPUP));
+    View* root = widget->GetRootView();
+    View* view1 = root->AddChildView(std::make_unique<View>());
+    view1->SetFocusBehavior(View::FocusBehavior::ALWAYS);
+    View* view2 = root->AddChildView(std::make_unique<View>());
+    view2->SetFocusBehavior(View::FocusBehavior::ALWAYS);
+
+    // Delete `view1` when focus advances to `view2` (unsupported, see above).
+    FocusCallbackObserver observer(
+        base::BindLambdaForTesting([&] { root->RemoveChildViewT(view1); }));
+    base::ScopedObservation<View, ViewObserver> observation(&observer);
+    observation.Observe(view2);
+
+    FocusManager* focus_manager = widget->GetFocusManager();
+    ASSERT_TRUE(focus_manager);
+    focus_manager->SetFocusedView(view1);
+    ASSERT_EQ(view1, focus_manager->GetFocusedView());
+
+    ViewTracker tracker(view1);
+    std::move(make_unfocusable).Run(view1);
+    EXPECT_FALSE(tracker.view());
+    EXPECT_EQ(view2, focus_manager->GetFocusedView());
+  }
+};
+
+TEST_F(ViewFocusAdvanceDeletionTest, SetVisible) {
+  TestDeletion(base::BindOnce([](View* view) { view->SetVisible(false); }));
+}
+
+TEST_F(ViewFocusAdvanceDeletionTest, SetFocusBehavior) {
+  TestDeletion(base::BindOnce(
+      [](View* view) { view->SetFocusBehavior(View::FocusBehavior::NEVER); }));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
