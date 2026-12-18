@@ -957,29 +957,6 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   HeapHashSet<WeakMember<InspectorAccessibilityAgent>> agents_;
 
-  struct AXEventParams final : public GarbageCollected<AXEventParams> {
-    AXEventParams(AXObject* target,
-                  ax::mojom::blink::Event event_type,
-                  ax::mojom::blink::EventFrom event_from,
-                  ax::mojom::blink::Action event_from_action,
-                  const BlinkAXEventIntentsSet& intents)
-        : target(target),
-          event_type(event_type),
-          event_from(event_from),
-          event_from_action(event_from_action) {
-      for (const auto& intent : intents) {
-        event_intents.insert(intent.key, intent.value);
-      }
-    }
-    Member<AXObject> target;
-    ax::mojom::blink::Event event_type;
-    ax::mojom::blink::EventFrom event_from;
-    ax::mojom::blink::Action event_from_action;
-    BlinkAXEventIntentsSet event_intents;
-
-    void Trace(Visitor* visitor) const { visitor->Trace(target); }
-  };
-
   typedef HeapVector<Member<TreeUpdateParams>> TreeUpdateCallbackQueue;
 
   bool IsImmediateProcessingRequired(TreeUpdateParams* tree_update) const;

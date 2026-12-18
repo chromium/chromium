@@ -6,6 +6,8 @@
 
 #include <stddef.h>
 
+#include <optional>
+
 #include "base/check_deref.h"
 #include "build/build_config.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -146,7 +148,6 @@ static ui::AXTreeID GetAXTreeID(LocalFrame* local_frame) {
 }
 
 bool BlinkAXTreeSource::GetTreeData(ui::AXTreeData* tree_data) const {
-  CHECK(frozen_);
   const AXObject* root = GetRoot();
   tree_data->doctype = "html";
   tree_data->loaded = root->IsLoaded();
@@ -235,8 +236,7 @@ bool BlinkAXTreeSource::GetTreeData(ui::AXTreeData* tree_data) const {
 }
 
 void BlinkAXTreeSource::Freeze() {
-  CHECK(!frozen_);
-  frozen_ = true;
+  CHECK(!root_);
 
   // The root cannot be null.
   root_ = ax_object_cache_->Root();
@@ -246,20 +246,17 @@ void BlinkAXTreeSource::Freeze() {
 }
 
 void BlinkAXTreeSource::Thaw() {
-  CHECK(frozen_);
-  frozen_ = false;
+  CHECK(root_);
   root_ = nullptr;
   focus_ = nullptr;
 }
 
 const AXObject* BlinkAXTreeSource::GetRoot() const {
-  CHECK(frozen_);
   CHECK(root_);
   return root_;
 }
 
 const AXObject* BlinkAXTreeSource::GetFocusedObject() const {
-  CHECK(frozen_);
   CHECK(focus_);
   return focus_;
 }
