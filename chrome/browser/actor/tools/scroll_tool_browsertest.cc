@@ -544,7 +544,7 @@ IN_PROC_BROWSER_TEST_F(ActorScrollToolBrowserTest,
   ExpectErrorResult(result, mojom::ActionResultCode::kScrollOffsetDidNotChange);
 }
 
-// ScrollPageToolRequest (page/document granularity) tests.
+// ScrollPageToolRequest (line/page/document granularity) tests.
 
 using Granularity = ScrollPageToolRequest::Granularity;
 using Direction = ScrollPageToolRequest::Direction;
@@ -582,9 +582,9 @@ class ActorScrollPageToolBrowserTest : public ActorToolsTest {
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     ActorToolsTest::SetUpCommandLine(command_line);
-    // Page/document scrolls are user scrolls, which animate when smooth
-    // scrolling is enabled. Disable it so offsets can be checked as soon as
-    // the action completes.
+    // These scrolls are user scrolls, which animate when smooth scrolling is
+    // enabled. Disable it so offsets can be checked as soon as the action
+    // completes.
     command_line->AppendSwitch(switches::kDisableSmoothScrolling);
   }
 
@@ -629,6 +629,41 @@ IN_PROC_BROWSER_TEST_F(ActorScrollPageToolBrowserTest, PageDownAndUpViewport) {
     ExpectOkResult(result);
     EXPECT_EQ(0, Eval(kViewportScrollY));
   }
+}
+
+// A line scroll of the viewport moves by a small step, much less than a page,
+// and a line scroll back returns to the top.
+IN_PROC_BROWSER_TEST_F(ActorScrollPageToolBrowserTest, LineDownAndUpViewport) {
+  const int client_height = Eval(kViewportClientHeight);
+  {
+    ActResultFuture result;
+    Scroll(/*content_node_id=*/std::nullopt, Granularity::kLine,
+           Direction::kDown, result);
+    ExpectOkResult(result);
+    const int scroll_y = Eval(kViewportScrollY);
+    EXPECT_GT(scroll_y, 0);
+    EXPECT_LT(scroll_y, client_height / 4);
+  }
+  {
+    ActResultFuture result;
+    Scroll(/*content_node_id=*/std::nullopt, Granularity::kLine, Direction::kUp,
+           result);
+    ExpectOkResult(result);
+    EXPECT_EQ(0, Eval(kViewportScrollY));
+  }
+}
+
+// A line scroll of an element scrolls that element and not the viewport.
+IN_PROC_BROWSER_TEST_F(ActorScrollPageToolBrowserTest, LineScrollElement) {
+  const int scroller = GetDOMNodeId(*main_frame(), "#scroller").value();
+  ActResultFuture result;
+  Scroll(scroller, Granularity::kLine, Direction::kDown, result);
+  ExpectOkResult(result);
+  const int scroll_top = Eval(kScrollerScrollTop);
+  EXPECT_GT(scroll_top, 0);
+  // A line step is 40 DIPs. A page step would be most of the client height.
+  EXPECT_LE(scroll_top, 40);
+  EXPECT_EQ(0, Eval(kViewportScrollY));
 }
 
 // A horizontal page scroll of the viewport, and a page scroll back returns to
@@ -707,7 +742,8 @@ IN_PROC_BROWSER_TEST_F(ActorScrollPageToolBrowserTest, AtEndDoesNotChain) {
   const int max_scroll_top = Eval(kScrollerMaxScrollTop);
   ASSERT_EQ(max_scroll_top, Eval(kScrollerScrollTop));
 
-  for (Granularity granularity : {Granularity::kPage, Granularity::kDocument}) {
+  for (Granularity granularity :
+       {Granularity::kLine, Granularity::kPage, Granularity::kDocument}) {
     ActResultFuture result;
     Scroll(scroller, granularity, Direction::kDown, result);
     ExpectErrorResult(result,
@@ -766,8 +802,8 @@ IN_PROC_BROWSER_TEST_F(ActorScrollPageToolSmoothScrollBrowserTest, PageDown) {
   EXPECT_LE(EvalInt(web_contents(), kViewportScrollY), client_height);
 }
 
-// A page scroll of a scroll-snap container lands on a snap point rather than
-// scrolling by the plain page step.
+// A page or line scroll of a scroll-snap container lands on a snap point
+// rather than scrolling by the plain page or line step.
 IN_PROC_BROWSER_TEST_F(ActorScrollPageToolBrowserTest, PageScrollSnaps) {
   // A 200px tall mandatory snap container with a snap point every 120px. A
   // plain page step would scroll by 175px (87.5% of 200px), but page-scroll
@@ -810,6 +846,14 @@ IN_PROC_BROWSER_TEST_F(ActorScrollPageToolBrowserTest, PageScrollSnaps) {
     Scroll(snapper, Granularity::kPage, Direction::kUp, result);
     ExpectOkResult(result);
     EXPECT_EQ(120, Eval(kSnapperScrollTop));
+  }
+  // A line scroll goes to the next snap point in its direction, as an arrow
+  // key does, and not by the plain line step.
+  {
+    ActResultFuture result;
+    Scroll(snapper, Granularity::kLine, Direction::kDown, result);
+    ExpectOkResult(result);
+    EXPECT_EQ(240, Eval(kSnapperScrollTop));
   }
   EXPECT_EQ(0, Eval(kViewportScrollY));
 }

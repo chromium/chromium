@@ -3077,9 +3077,9 @@ class ToolControllerScrollPageBrowserTest : public ToolControllerBrowserTest {
   // ToolControllerBrowserTest:
   void SetUpCommandLine(base::CommandLine* command_line) override {
     ToolControllerBrowserTest::SetUpCommandLine(command_line);
-    // Page/document scrolls are user scrolls, which animate when smooth
-    // scrolling is enabled. Disable it so offsets can be checked as soon as
-    // the tool call completes.
+    // These scrolls are user scrolls, which animate when smooth scrolling is
+    // enabled. Disable it so offsets can be checked as soon as the tool call
+    // completes.
     command_line->AppendSwitch(switches::kDisableSmoothScrolling);
   }
 
@@ -3163,6 +3163,21 @@ IN_PROC_BROWSER_TEST_F(ToolControllerScrollPageBrowserTest,
   EXPECT_EQ(0, EvalInt("window.scrollY"));
 }
 
+// A line scroll of the viewport moves by a small step, much less than a page,
+// and a line scroll back returns to the top.
+IN_PROC_BROWSER_TEST_F(ToolControllerScrollPageBrowserTest,
+                       LineDownAndUpViewport) {
+  const int client_height = EvalInt("document.scrollingElement.clientHeight");
+
+  EXPECT_TRUE(ScrollPage("line", "down", /*selector=*/std::nullopt).Ok());
+  const int scroll_y = EvalInt("window.scrollY");
+  EXPECT_GT(scroll_y, 0);
+  EXPECT_LT(scroll_y, client_height / 4);
+
+  EXPECT_TRUE(ScrollPage("line", "up", /*selector=*/std::nullopt).Ok());
+  EXPECT_EQ(0, EvalInt("window.scrollY"));
+}
+
 // A document scroll of the viewport goes to the end, then back to the start.
 IN_PROC_BROWSER_TEST_F(ToolControllerScrollPageBrowserTest,
                        DocumentDownAndUpViewport) {
@@ -3236,7 +3251,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerScrollPageBrowserTest, InvalidArguments) {
                 MakeNodeId(/*selector=*/std::nullopt))},
       {"Invalid granularity",
        base::DictValue()
-           .Set(actor::ScrollPageToolRequest::kGranularityParam, "line")
+           .Set(actor::ScrollPageToolRequest::kGranularityParam, "pixel")
            .Set(actor::ScrollPageToolRequest::kDirectionParam, "down")
            .Set(actor::ScrollPageToolRequest::kDomNodeIdParam,
                 MakeNodeId(/*selector=*/std::nullopt))},

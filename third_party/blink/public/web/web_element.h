@@ -262,18 +262,18 @@ class BLINK_EXPORT WebElement : public WebNode {
   using ScrollByGranularityCallback =
       base::OnceCallback<void(ScrollByGranularityResult)>;
 
-  // Performs a user scroll of this element's scroller by a page, or to its
-  // start/end, in `direction`, the way the PageUp/PageDown/Home/End keys do:
-  // scroll snap points are honored, and the scroll animates if smooth
-  // scrolling is enabled. If this is the document's scrolling element, the
-  // viewport is scrolled. Only this element's scroller is scrolled; the scroll
-  // never chains to ancestor scrollers.
+  // Performs a user scroll of this element's scroller by a line, by a page, or
+  // to its start/end, in `direction`, the way the arrow, PageUp/PageDown and
+  // Home/End keys do: scroll snap points are honored, and the scroll animates
+  // if smooth scrolling is enabled. If this is the document's scrolling
+  // element, the viewport is scrolled. Only this element's scroller is
+  // scrolled; the scroll never chains to ancestor scrollers.
   //
   // `on_finish` is run once the scroll has completed (which may be after an
   // animation), or immediately if nothing could be scrolled. When the scroll
   // goes to a snap point, `on_finish` runs as soon as the snap scroll starts.
   //
-  // `granularity` must be kScrollByPage or kScrollByDocument.
+  // `granularity` must be kScrollByLine, kScrollByPage or kScrollByDocument.
   void UserScrollByGranularity(mojom::ScrollDirectionPhysical direction,
                                ui::ScrollGranularity granularity,
                                ScrollByGranularityCallback on_finish);

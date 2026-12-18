@@ -379,6 +379,9 @@ ToolResponse DisqualificationReasonToToolError(
 std::optional<actor::ScrollPageToolRequest::Granularity> ParseScrollGranularity(
     std::string_view granularity) {
   using Granularity = actor::ScrollPageToolRequest::Granularity;
+  if (granularity == "line") {
+    return Granularity::kLine;
+  }
   if (granularity == "page") {
     return Granularity::kPage;
   }

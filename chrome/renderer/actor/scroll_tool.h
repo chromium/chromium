@@ -41,7 +41,7 @@ class ScrollTool : public ToolBase {
   std::string DebugString() const override;
 
  private:
-  // Executes a page/document granularity scroll of `scrolling_element`.
+  // Executes a line/page/document granularity scroll of `scrolling_element`.
   void ExecuteByGranularity(blink::WebElement& scrolling_element,
                             ToolFinishedCallback callback);
   // Called when the scroll started by ExecuteByGranularity() completes.
@@ -54,14 +54,14 @@ class ScrollTool : public ToolBase {
   struct ScrollerAndDistance {
     blink::WebElement scroller;
     // The offset to scroll by, in physical pixels. Only set for pixel
-    // (distance) scrolls; page/document scroll amounts are determined by Blink.
+    // (distance) scrolls; granularity scroll amounts are determined by Blink.
     std::optional<gfx::Vector2dF> scroll_by_offset;
   };
 
   mojom::ScrollActionPtr action_;
   std::optional<ScrollerAndDistance> validated_scroller_and_distance_;
 
-  // Page/document scrolls may animate and complete asynchronously, after which
+  // Granularity scrolls may animate and complete asynchronously, after which
   // this tool may have been destroyed.
   base::WeakPtrFactory<ScrollTool> weak_ptr_factory_{this};
 };

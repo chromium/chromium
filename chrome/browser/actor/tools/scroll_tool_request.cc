@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/scroll_tool_request.h"
 
+#include <array>
 #include <optional>
 #include <string_view>
 
@@ -43,15 +44,17 @@ constexpr std::string_view kDomNodeIdParamDescription =
 // Default description for the `scroll_page` tool.
 constexpr std::string_view kScrollPageToolDescription =
     "Scrolls the page or a specific scrollable element in the given direction "
-    "by one page, or all the way to its start or end.";
+    "by a line, by one page, or all the way to its start or end.";
 
 // Description for the `granularity` parameter of the `scroll_page` tool.
 constexpr std::string_view kGranularityParamDescription =
-    "The units to scroll by. \"page\" scrolls by one page of the scroller. "
-    "\"document\" scrolls to the start or end of the scroller.";
+    "The units to scroll by. \"line\" scrolls by a small step, like an arrow "
+    "key. \"page\" scrolls by one page of the scroller. \"document\" scrolls "
+    "to the start or end of the scroller.";
 
 // Allowed values for the `granularity` parameter of the `scroll_page` tool.
-constexpr std::string_view kGranularityParamValues[] = {"page", "document"};
+constexpr auto kGranularityParamValues =
+    std::to_array<std::string_view>({"line", "page", "document"});
 
 blink::mojom::ScrollDirectionPhysical ToMojoDirection(
     ScrollToolRequest::Direction direction) {
@@ -159,6 +162,10 @@ mojom::ToolActionPtr ScrollPageToolRequest::ToMojoToolAction(
   auto scroll = mojom::ScrollAction::New();
   scroll->direction = ToMojoDirection(direction_);
   switch (granularity_) {
+    case Granularity::kLine:
+      scroll->amount = mojom::ScrollAmount::NewGranularity(
+          ::ui::ScrollGranularity::kScrollByLine);
+      break;
     case Granularity::kPage:
       scroll->amount = mojom::ScrollAmount::NewGranularity(
           ::ui::ScrollGranularity::kScrollByPage);

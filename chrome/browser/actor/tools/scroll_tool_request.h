@@ -60,11 +60,12 @@ class ScrollToolRequest : public PageToolRequest {
   float distance_;
 };
 
-// Scrolls an element or viewport in the page by a page, or to its start/end,
-// the way the PageUp/PageDown/Home/End keys would. This is executed by the same
-// renderer tool as ScrollToolRequest, but the scroll amount is determined in
-// the renderer from the scroller's size, and the scroll may animate if smooth
-// scrolling is enabled. Use ScrollToolRequest to scroll by a specific distance.
+// Scrolls an element or viewport in the page by a line, by a page, or to its
+// start/end, the way the arrow, PageUp/PageDown and Home/End keys would. This
+// is executed by the same renderer tool as ScrollToolRequest, but the scroll
+// amount is determined in the renderer from the scroller's size, and the scroll
+// may animate if smooth scrolling is enabled. Use ScrollToolRequest to scroll
+// by a specific distance.
 class ScrollPageToolRequest : public PageToolRequest {
  public:
   static constexpr char kName[] = "ScrollPage";
@@ -81,6 +82,8 @@ class ScrollPageToolRequest : public PageToolRequest {
   using Direction = ScrollToolRequest::Direction;
 
   enum class Granularity {
+    // Scroll by a line, like the arrow keys. A small step.
+    kLine,
     // Scroll by a page of the scroller, like PageUp/PageDown.
     kPage,
     // Scroll to the start/end of the scroller, like Home/End.

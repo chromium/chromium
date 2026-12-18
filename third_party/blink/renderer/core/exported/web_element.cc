@@ -785,12 +785,17 @@ void WebElement::UserScrollByGranularity(
   }
 
   // This mirrors the per-scroller logic of ScrollManager::LogicalScroll() for
-  // PageUp/PageDown (page) and Home/End (document) key presses, minus chaining
-  // to ancestor scrollers. Snap points are handled first; snapping has no
-  // completion callback, so report success as soon as the snap scroll starts.
+  // arrow (line), PageUp/PageDown (page) and Home/End (document) key presses,
+  // minus chaining to ancestor scrollers. Snap points are handled first;
+  // snapping has no completion callback, so report success as soon as the snap
+  // scroll starts.
   cc::ScrollSourceType source_type;
   bool snapped;
   switch (granularity) {
+    case ui::ScrollGranularity::kScrollByLine:
+      source_type = cc::ScrollSourceType::kRelativeScroll;
+      snapped = scrollable_area->SnapForDirection(direction);
+      break;
     case ui::ScrollGranularity::kScrollByPage:
       source_type = cc::ScrollSourceType::kRelativeScroll;
       snapped = scrollable_area->SnapForPageScroll(direction);

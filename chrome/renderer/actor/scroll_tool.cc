@@ -99,8 +99,9 @@ void ScrollTool::Execute(ToolFinishedCallback callback) {
 void ScrollTool::ExecuteByGranularity(WebElement& scrolling_element,
                                       ToolFinishedCallback callback) {
   gfx::Vector2dF start_offset_css = scrolling_element.GetScrollOffset();
-  // This performs a user scroll (like PageUp/PageDown/Home/End), which may
-  // animate. The tool finishes once the scroll has completed.
+  // This performs a user scroll (like the arrow keys or
+  // PageUp/PageDown/Home/End), which may animate. The tool finishes once the
+  // scroll has completed.
   scrolling_element.UserScrollByGranularity(
       action_->direction, action_->amount->get_granularity(),
       base::BindOnce(&ScrollTool::OnScrollByGranularityFinished,
@@ -163,8 +164,10 @@ ValidationResult ScrollTool::Validate() {
                    /*requires_page_stabilization=*/false, "Negative Distance"));
   }
 
-  // Only page and document granularity scrolls are supported.
+  // Only line, page and document granularity scrolls are supported.
   if (action_->amount->is_granularity() &&
+      action_->amount->get_granularity() !=
+          ui::ScrollGranularity::kScrollByLine &&
       action_->amount->get_granularity() !=
           ui::ScrollGranularity::kScrollByPage &&
       action_->amount->get_granularity() !=
@@ -262,7 +265,7 @@ ValidationResult ScrollTool::Validate() {
     }
   }
 
-  // Page/document scroll amounts are determined by Blink when the scroll is
+  // Granularity scroll amounts are determined by Blink when the scroll is
   // performed; only pixel scrolls have an offset to compute here.
   std::optional<gfx::Vector2dF> offset_physical;
   if (action_->amount->is_distance()) {
