@@ -3796,6 +3796,30 @@
             ]
         }
     ],
+    "BackForwardCacheCCNSIgnoreUnchangedCookies": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "IgnoreUnchangedCookiesAndExemptEmptyOpaqueFetch_20261217",
+                    "enable_features": [
+                        "BackForwardCacheCCNSExemptEmptyOpaqueFetch",
+                        "BackForwardCacheCCNSIgnoreUnchangedCookies"
+                    ],
+                    "disable_features": [
+                        "BackForwardCacheCCNSAllowlist"
+                    ]
+                }
+            ]
+        }
+    ],
     "BackForwardCacheMemoryControls": [
         {
             "platforms": [
