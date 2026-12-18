@@ -54,6 +54,7 @@
 #import "components/variations/synthetic_trials_active_group_id_provider.h"
 #import "components/variations/variations_ids_provider.h"
 #import "components/webui/flags/pref_service_flags_storage.h"
+#import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/application_context/model/application_context_impl.h"
 #import "ios/chrome/browser/crash_report/model/crash_helper.h"
 #import "ios/chrome/browser/first_run/model/first_run.h"
@@ -197,6 +198,12 @@ void IOSChromeMainParts::ApplyFeatureList() {
 
   // Initialize //base features that depend on the `FeatureList`.
   base::features::Init();
+
+  // Allow tests to append command-line switches after `FeatureList` is
+  // initialized (so helpers like `EmbeddedTestServer` do not trigger early
+  // feature access) and before browser threads are created (so mutating
+  // `command_line` is race-free).
+  tests_hook::AppendCommandLineSwitches(command_line);
 
   if (IsDefaultBottomOmniboxOnIOSEnabled()) {
     // Set the default value after the feature list is started as the pref is

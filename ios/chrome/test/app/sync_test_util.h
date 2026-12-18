@@ -18,6 +18,7 @@
 #include "url/gurl.h"
 
 namespace base {
+class CommandLine;
 class Uuid;
 }  // namespace base
 namespace synced_sessions {
@@ -36,9 +37,16 @@ class SavedTabGroupTab;
 
 namespace chrome_test_util {
 
-// Starts the process-wide `FakeGCMServer` and appends `--gcm-*` command-line
-// switches so `GCMDriverDesktop` connects to it when profiles load.
-void SetUpFakeGCMServer();
+// Binds the process-wide `FakeGCMServer` sockets and appends `--gcm-*`
+// command-line switches to `command_line` so `GCMDriverDesktop` connects to it
+// when profiles load. Must be called during early startup before browser
+// threads are created, followed by `StartFakeGCMServer()` once thread creation
+// is allowed.
+void InitializeFakeGCMServer(base::CommandLine* command_line);
+
+// Starts the process-wide `FakeGCMServer` background IO threads.
+// `InitializeFakeGCMServer()` must be called first.
+void StartFakeGCMServer();
 
 // Whether or not the fake sync server has already been setup by
 // `SetUpFakeSyncServer()`.

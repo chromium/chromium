@@ -11,7 +11,6 @@
 
 #import "base/base64.h"
 #import "base/check.h"
-#import "base/command_line.h"
 #import "base/files/file_path.h"
 #import "base/functional/bind.h"
 #import "base/memory/ptr_util.h"
@@ -111,28 +110,44 @@ class FakeGCMServerContext {
   FakeGCMServerContext(const FakeGCMServerContext&) = delete;
   FakeGCMServerContext& operator=(const FakeGCMServerContext&) = delete;
 
-  gcm::FakeGCMServer& server() { return fake_gcm_server_; }
+  // Binds listening sockets and appends `--gcm-*` switches to `command_line`
+  // before browser threads are created. Must not create threads or post tasks.
+  void InitializeAndAppendSwitches(base::CommandLine* command_line) {
+    CHECK(command_line);
+    CHECK(!initialized_);
+    initialized_ = true;
+    CHECK(embedded_test_server_.InitializeAndListen());
+    CHECK(fake_gcm_server_.InitializeAndListen());
+    fake_gcm_server_.RegisterRequestHandler(embedded_test_server_);
+    fake_gcm_server_.AppendCommandLineSwitches(command_line,
+                                               embedded_test_server_);
+  }
+
+  // Starts the background server IO threads once thread creation is allowed.
+  void Start() {
+    CHECK(initialized_);
+    CHECK(!started_);
+    started_ = true;
+    base::FilePath user_data_dir;
+    CHECK(base::PathService::Get(ios::DIR_USER_DATA, &user_data_dir));
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_sync_primitives;
+    fake_gcm_server_.Start(user_data_dir.AppendASCII("FakeGCMServer"));
+    embedded_test_server_.StartAcceptingConnections();
+  }
+
+  gcm::FakeGCMServer& server() {
+    CHECK(started_);
+    return fake_gcm_server_;
+  }
 
  private:
   friend class base::NoDestructor<FakeGCMServerContext>;
 
-  FakeGCMServerContext() {
-    base::FilePath user_data_dir;
-    CHECK(base::PathService::Get(ios::DIR_USER_DATA, &user_data_dir));
-    base::ScopedAllowBaseSyncPrimitivesForTesting allow_sync_primitives;
-    CHECK(embedded_test_server_.InitializeAndListen());
-    CHECK(fake_gcm_server_.InitializeAndListen());
-    fake_gcm_server_.RegisterRequestHandler(embedded_test_server_);
-    fake_gcm_server_.Start(user_data_dir.AppendASCII("FakeGCMServer"));
-    embedded_test_server_.StartAcceptingConnections();
-    // TODO(crbug.com/582626795): Avoid mutating `base::CommandLine` after
-    // threads have started.
-    fake_gcm_server_.AppendCommandLineSwitches(
-        base::CommandLine::ForCurrentProcess(), embedded_test_server_);
-  }
-
+  FakeGCMServerContext() = default;
   ~FakeGCMServerContext() = default;
 
+  bool initialized_ = false;
+  bool started_ = false;
   net::test_server::EmbeddedTestServer embedded_test_server_;
   gcm::FakeGCMServer fake_gcm_server_;
 };
@@ -330,8 +345,12 @@ std::string GetLocalDeviceCacheGuid() {
 
 namespace chrome_test_util {
 
-void SetUpFakeGCMServer() {
-  FakeGCMServerContext::GetInstance();
+void InitializeFakeGCMServer(base::CommandLine* command_line) {
+  FakeGCMServerContext::GetInstance().InitializeAndAppendSwitches(command_line);
+}
+
+void StartFakeGCMServer() {
+  FakeGCMServerContext::GetInstance().Start();
 }
 
 bool IsFakeSyncServerSetUp() {

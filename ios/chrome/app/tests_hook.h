@@ -36,6 +36,7 @@ class ContextualSearchService;
 }  // namespace contextual_search
 
 namespace base {
+class CommandLine;
 class TimeDelta;
 }  // namespace base
 
@@ -221,6 +222,12 @@ GetOverriddenBulkLeakCheckService();
 // real instance will be used if this hook returns a nullptr.
 std::unique_ptr<password_manager::RecipientsFetcher>
 GetOverriddenRecipientsFetcher();
+
+// Allows tests to append switches to `command_line` during early startup after
+// `FeatureList` is initialized and before browser threads are created.
+// Switches affecting `local_state_` or `FeatureList` are not supported here.
+// Must not create threads or post tasks.
+void AppendCommandLineSwitches(base::CommandLine* command_line);
 
 // Global integration tests setup.
 void SetUpTestsIfPresent();

@@ -129,6 +129,7 @@ std::unique_ptr<password_manager::RecipientsFetcher>
 GetOverriddenRecipientsFetcher() {
   return nullptr;
 }
+void AppendCommandLineSwitches(base::CommandLine* command_line) {}
 void SetUpTestsIfPresent() {
   CWTWebDriverAppInterface* appInterface =
       [[CWTWebDriverAppInterface alloc] init];

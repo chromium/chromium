@@ -422,9 +422,13 @@ GetOverriddenRecipientsFetcher() {
   return std::make_unique<password_manager::FakeRecipientsFetcher>(status);
 }
 
+void AppendCommandLineSwitches(base::CommandLine* command_line) {
+  chrome_test_util::InitializeFakeGCMServer(command_line);
+}
+
 void SetUpTestsIfPresent() {
   base::test::AllowCheckIsTestForTesting();
-  chrome_test_util::SetUpFakeGCMServer();
+  chrome_test_util::StartFakeGCMServer();
 }
 
 void RunTestsIfPresent() {

@@ -149,6 +149,8 @@ GetOverriddenRecipientsFetcher() {
   return nullptr;
 }
 
+void AppendCommandLineSwitches(base::CommandLine* command_line) {}
+
 void SetUpTestsIfPresent() {
   base::test::AllowCheckIsTestForTesting();
 }
