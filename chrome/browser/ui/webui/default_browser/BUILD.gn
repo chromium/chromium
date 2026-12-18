@@ -35,6 +35,7 @@ source_set("default_browser_modal") {
     "//chrome/common",
     "//components/strings:components_strings",
     "//content/public/browser",
+    "//mojo/public/cpp/bindings",
     "//ui/base",
     "//ui/base/interaction",
     "//ui/gfx",

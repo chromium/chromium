@@ -178,7 +178,6 @@
 #endif  // BUILDFLAG(IS_MAC)
 
 #if !BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/default_browser/default_browser_features.h"
 #include "chrome/browser/ui/webui/default_browser/default_browser_modal.mojom.h"
 #include "chrome/browser/ui/webui/default_browser/default_browser_modal_ui.h"
 #endif
@@ -507,24 +506,12 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
 #endif  // BUILDFLAG(IS_MAC)
 
 #if !BUILDFLAG(IS_CHROMEOS)
-  // The DefaultBrowserModalUI is only displayed for modal default browser
-  // prompts. Only expose this Mojo interface when the modal dialog prompt
-  // surface (with or without settings illustration) is enabled. The raw
-  // surface param is checked rather than `GetDefaultBrowserPromptSurface()` to
-  // avoid enrolling clients in the `kDefaultBrowserStickyModal` experiment
-  // before a prompt is shown.
-  if (default_browser::IsDefaultBrowserPromptSurfacesEnabled()) {
-    auto prompt_surface =
-        default_browser::kDefaultBrowserPromptSurfaceParam.Get();
-    if (prompt_surface == default_browser::DefaultBrowserPromptSurface::
-                              kModalDialogWithoutSettingsIllustration ||
-        prompt_surface == default_browser::DefaultBrowserPromptSurface::
-                              kModalDialogWithSettingsIllustration) {
-      RegisterWebUIControllerInterfaceBinder<
-          default_browser_modal::mojom::PageHandlerFactory,
-          DefaultBrowserModalUI>(map);
-    }
-  }
+  // Register unconditionally so prompt surface flags are not evaluated on every
+  // RenderFrameHost; `DefaultBrowserModalUI::BindInterface()` enforces the
+  // feature check via `mojo::ReportBadMessage()`.
+  RegisterWebUIControllerInterfaceBinder<
+      default_browser_modal::mojom::PageHandlerFactory, DefaultBrowserModalUI>(
+      map);
 #endif
 
 #if BUILDFLAG(IS_WIN)

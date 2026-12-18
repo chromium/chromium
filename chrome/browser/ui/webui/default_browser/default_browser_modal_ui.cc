@@ -25,6 +25,7 @@
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/url_constants.h"
+#include "mojo/public/cpp/bindings/message.h"
 #include "net/base/url_util.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/webui_util.h"
@@ -106,8 +107,8 @@ DefaultBrowserModalUI::DefaultBrowserModalUI(content::WebUI* web_ui)
   source->AddBoolean("isModal", is_modal);
   // Only query the sticky modal experiment for the real modal dialog. Pages
   // opened directly (e.g. by navigating to the URL) must not bind the Mojo
-  // interface, which is only registered when the modal prompt surface is
-  // enabled, nor enroll the client in the experiment.
+  // interface, which is rejected in `BindInterface()` when the modal prompt
+  // surface is disabled, nor enroll the client in the experiment.
   source->AddBoolean(
       "isStickyModal",
       is_modal && default_browser::IsDefaultBrowserModalSticky());
@@ -127,6 +128,10 @@ void DefaultBrowserModalUI::CreatePageHandler(
 void DefaultBrowserModalUI::BindInterface(
     mojo::PendingReceiver<default_browser_modal::mojom::PageHandlerFactory>
         receiver) {
+  if (!default_browser::IsDefaultBrowserModalPromptSurfaceEnabled()) {
+    mojo::ReportBadMessage("Default browser modal prompt is disabled.");
+    return;
+  }
   factory_receiver_.reset();
   factory_receiver_.Bind(std::move(receiver));
 }

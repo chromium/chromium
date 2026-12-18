@@ -48,11 +48,24 @@ TEST(DefaultBrowserFeaturesTest, IsDefaultBrowserPromptSurfacesEnabled) {
   }
 #if BUILDFLAG(IS_WIN)
   {
+    // On Windows 10, `kDefaultBrowserPromptSurfaces` alone does not enable
+    // prompt surfaces; `kDefaultBrowserPromptSurfacesWin10` must be enabled.
     base::test::ScopedOSInfoOverride win10_os(
         base::test::ScopedOSInfoOverride::Type::kWin10Pro);
     base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeature(kDefaultBrowserPromptSurfaces);
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{kDefaultBrowserPromptSurfaces},
+        /*disabled_features=*/{kDefaultBrowserPromptSurfacesWin10});
     EXPECT_FALSE(IsDefaultBrowserPromptSurfacesEnabled());
+  }
+  {
+    base::test::ScopedOSInfoOverride win10_os(
+        base::test::ScopedOSInfoOverride::Type::kWin10Pro);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{kDefaultBrowserPromptSurfacesWin10},
+        /*disabled_features=*/{kDefaultBrowserPromptSurfaces});
+    EXPECT_TRUE(IsDefaultBrowserPromptSurfacesEnabled());
   }
 #endif
 }
@@ -141,6 +154,16 @@ TEST(DefaultBrowserFeaturesTest, IsDefaultBrowserModalSticky) {
     feature_list.InitAndDisableFeature(kDefaultBrowserStickyModal);
     EXPECT_FALSE(IsDefaultBrowserModalSticky());
   }
+#if BUILDFLAG(IS_WIN)
+  {
+    base::test::ScopedOSInfoOverride win10_os(
+        base::test::ScopedOSInfoOverride::Type::kWin10Pro);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{kDefaultBrowserStickyModal, {{"IsSticky", "true"}}}}, {});
+    EXPECT_FALSE(IsDefaultBrowserModalSticky());
+  }
+#endif
 }
 
 TEST(DefaultBrowserFeaturesTest, IsDefaultBrowserChangedOsNotificationEnabled) {
@@ -329,6 +352,52 @@ TEST(DefaultBrowserFeaturesTest, GetDefaultBrowserPromptSurface) {
               DefaultBrowserPromptSurface::kInfobar);
 #endif
   }
+#if BUILDFLAG(IS_WIN)
+  {
+    base::test::ScopedOSInfoOverride win10_os(
+        base::test::ScopedOSInfoOverride::Type::kWin10Pro);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(kDefaultBrowserPromptSurfacesWin10);
+    DefaultBrowserPromptSurface surface = GetDefaultBrowserPromptSurface();
+    EXPECT_TRUE(
+        surface ==
+            DefaultBrowserPromptSurface::kModalDialogWithSettingsIllustration ||
+        surface == DefaultBrowserPromptSurface::
+                       kModalDialogWithoutSettingsIllustration);
+  }
+  {
+    base::test::ScopedOSInfoOverride win10_os(
+        base::test::ScopedOSInfoOverride::Type::kWin10Pro);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{kDefaultBrowserPromptSurfacesWin10, {}},
+         {kDefaultBrowserPromptSurfaces, {{"prompt_surface", "bubble_dialog"}}},
+         {kDefaultBrowserSetterSelection, {{"setter_option", "visual_guide"}}}},
+        {});
+    DefaultBrowserPromptSurface surface = GetDefaultBrowserPromptSurface();
+    EXPECT_TRUE(
+        surface ==
+            DefaultBrowserPromptSurface::kModalDialogWithSettingsIllustration ||
+        surface == DefaultBrowserPromptSurface::
+                       kModalDialogWithoutSettingsIllustration);
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(
+        std::string("scoped_feature_list_trial_for_") +
+        kDefaultBrowserPromptSurfaces.name));
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(
+        std::string("scoped_feature_list_trial_for_") +
+        kDefaultBrowserSetterSelection.name));
+  }
+  {
+    base::test::ScopedOSInfoOverride win10_os(
+        base::test::ScopedOSInfoOverride::Type::kWin10Pro);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatures(
+        /*enabled_features=*/{kDefaultBrowserPromptSurfaces},
+        /*disabled_features=*/{kDefaultBrowserPromptSurfacesWin10});
+    EXPECT_EQ(GetDefaultBrowserPromptSurface(),
+              DefaultBrowserPromptSurface::kInfobar);
+  }
+#endif
 }
 
 // Tests that the sticky modal experiment is only activated once a modal dialog
@@ -365,6 +434,96 @@ TEST(DefaultBrowserFeaturesTest,
     EXPECT_FALSE(base::FieldTrialList::IsTrialActive(sticky_trial_name));
 #endif
   }
+#if BUILDFLAG(IS_WIN)
+  {
+    base::test::ScopedOSInfoOverride win10_os(
+        base::test::ScopedOSInfoOverride::Type::kWin10Pro);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{kDefaultBrowserPromptSurfacesWin10, {}},
+         {kDefaultBrowserStickyModal, {{"IsSticky", "true"}}}},
+        {});
+    GetDefaultBrowserPromptSurface();
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(sticky_trial_name));
+  }
+#endif
+}
+
+TEST(DefaultBrowserFeaturesTest, IsDefaultBrowserModalPromptSurfaceEnabled) {
+#if BUILDFLAG(IS_WIN)
+  const std::string prompt_surfaces_trial_name =
+      std::string("scoped_feature_list_trial_for_") +
+      kDefaultBrowserPromptSurfaces.name;
+  const std::string sticky_trial_name =
+      std::string("scoped_feature_list_trial_for_") +
+      kDefaultBrowserStickyModal.name;
+  {
+    base::test::ScopedOSInfoOverride win11_os(
+        base::test::ScopedOSInfoOverride::Type::kWin11Pro);
+    {
+      base::test::ScopedFeatureList feature_list;
+      feature_list.InitWithFeaturesAndParameters(
+          {{kDefaultBrowserPromptSurfaces,
+            {{"prompt_surface", "modal_dialog_with_settings_illustration"}}},
+           {kDefaultBrowserStickyModal, {{"IsSticky", "true"}}}},
+          {});
+      EXPECT_TRUE(IsDefaultBrowserModalPromptSurfaceEnabled());
+      EXPECT_FALSE(base::FieldTrialList::IsTrialActive(sticky_trial_name));
+    }
+    {
+      base::test::ScopedFeatureList feature_list;
+      feature_list.InitWithFeaturesAndParameters(
+          {{kDefaultBrowserPromptSurfaces,
+            {{"prompt_surface", "bubble_dialog"}}}},
+          {});
+      EXPECT_FALSE(IsDefaultBrowserModalPromptSurfaceEnabled());
+    }
+    {
+      base::test::ScopedFeatureList feature_list;
+      feature_list.InitAndDisableFeature(kDefaultBrowserPromptSurfaces);
+      EXPECT_FALSE(IsDefaultBrowserModalPromptSurfaceEnabled());
+    }
+  }
+  {
+    base::test::ScopedOSInfoOverride win10_os(
+        base::test::ScopedOSInfoOverride::Type::kWin10Pro);
+    {
+      // Win10 enabled with Win11 feature set to bubble_dialog still enables
+      // the modal surface without activating Win11 or sticky trials.
+      base::test::ScopedFeatureList feature_list;
+      feature_list.InitWithFeaturesAndParameters(
+          {{kDefaultBrowserPromptSurfacesWin10, {}},
+           {kDefaultBrowserPromptSurfaces,
+            {{"prompt_surface", "bubble_dialog"}}},
+           {kDefaultBrowserStickyModal, {{"IsSticky", "true"}}}},
+          {});
+      EXPECT_TRUE(IsDefaultBrowserModalPromptSurfaceEnabled());
+      EXPECT_FALSE(
+          base::FieldTrialList::IsTrialActive(prompt_surfaces_trial_name));
+      EXPECT_FALSE(base::FieldTrialList::IsTrialActive(sticky_trial_name));
+    }
+    {
+      // Win10 enabled with Win11 feature disabled still enables the modal.
+      base::test::ScopedFeatureList feature_list;
+      feature_list.InitWithFeatures(
+          /*enabled_features=*/{kDefaultBrowserPromptSurfacesWin10},
+          /*disabled_features=*/{kDefaultBrowserPromptSurfaces});
+      EXPECT_TRUE(IsDefaultBrowserModalPromptSurfaceEnabled());
+    }
+    {
+      base::test::ScopedFeatureList feature_list;
+      feature_list.InitWithFeaturesAndParameters(
+          {{kDefaultBrowserPromptSurfaces,
+            {{"prompt_surface", "modal_dialog_with_settings_illustration"}}}},
+          {kDefaultBrowserPromptSurfacesWin10});
+      EXPECT_FALSE(IsDefaultBrowserModalPromptSurfaceEnabled());
+      EXPECT_FALSE(
+          base::FieldTrialList::IsTrialActive(prompt_surfaces_trial_name));
+    }
+  }
+#else
+  EXPECT_FALSE(IsDefaultBrowserModalPromptSurfaceEnabled());
+#endif
 }
 
 }  // namespace default_browser

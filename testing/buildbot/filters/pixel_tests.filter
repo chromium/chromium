@@ -51,6 +51,7 @@ CryptoModulePasswordDialogTest.*
 *DataControlsDialogUiTest.*
 DashboardKombuchaInteractiveUITest.*
 DeepScanningFailureModalDialogTest.*
+DefaultBrowserModalWin10PixelTest.*
 DiscountBubbleViewBrowserTest.*
 DiceMigrationServicePixelBrowserTest.*
 *DiceWebSigninInterceptionBubblePixelTest.InvokeUi_*

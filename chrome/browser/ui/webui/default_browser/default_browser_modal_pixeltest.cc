@@ -24,15 +24,28 @@ constexpr char kScreenshotBaselineCL[] = "7705256";
 
 class DefaultBrowserModalPixelTest : public InteractiveBrowserTest {
  protected:
+#if BUILDFLAG(IS_WIN)
+  explicit DefaultBrowserModalPixelTest(
+      base::test::ScopedOSInfoOverride::Type os_type =
+          base::test::ScopedOSInfoOverride::Type::kWin11Pro)
+      : os_info_override_(os_type) {}
+#else
   DefaultBrowserModalPixelTest() = default;
+#endif
   ~DefaultBrowserModalPixelTest() override = default;
 
   void SetUp() override {
-    feature_list_.InitAndEnableFeatureWithParameters(
-        default_browser::kDefaultBrowserPromptSurfaces,
-        {{"prompt_surface", "modal_dialog_without_settings_illustration"}});
-
+    InitFeatures();
     InteractiveBrowserTest::SetUp();
+  }
+
+  virtual void InitFeatures() {
+    feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{default_browser::kDefaultBrowserPromptSurfaces,
+          {{"prompt_surface", "modal_dialog_without_settings_illustration"}}}},
+        /*disabled_features=*/
+        {default_browser::kDefaultBrowserPromptSurfacesWin10});
   }
 
   void TearDownOnMainThread() override {
@@ -51,12 +64,12 @@ class DefaultBrowserModalPixelTest : public InteractiveBrowserTest {
                                 /*activate_on_show=*/true);
   }
 
+  base::test::ScopedFeatureList feature_list_;
+
  private:
 #if BUILDFLAG(IS_WIN)
-  base::test::ScopedOSInfoOverride win11_os_{
-      base::test::ScopedOSInfoOverride::Type::kWin11Pro};
+  base::test::ScopedOSInfoOverride os_info_override_;
 #endif
-  base::test::ScopedFeatureList feature_list_;
 
   views::ScopedWidget dialog_widget_;
 };
@@ -88,5 +101,36 @@ IN_PROC_BROWSER_TEST_F(DefaultBrowserModalPixelTest,
           /*screenshot_name=*/"DefaultBrowserModalWithSettingsIllustration",
           kScreenshotBaselineCL)));
 }
+
+#if BUILDFLAG(IS_WIN)
+class DefaultBrowserModalWin10PixelTest : public DefaultBrowserModalPixelTest {
+ protected:
+  DefaultBrowserModalWin10PixelTest()
+      : DefaultBrowserModalPixelTest(
+            base::test::ScopedOSInfoOverride::Type::kWin10Pro21H1) {}
+
+  void InitFeatures() override {
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/
+        {default_browser::kDefaultBrowserPromptSurfacesWin10},
+        /*disabled_features=*/
+        {default_browser::kDefaultBrowserPromptSurfaces});
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(DefaultBrowserModalWin10PixelTest,
+                       ShowAndVerifyUiWithSettingsIllustration) {
+  RunTestSequence(SetOnIncompatibleAction(
+                      OnIncompatibleAction::kIgnoreAndContinue,
+                      "Screenshots not supported in all testing environments."),
+                  Do([this]() { ShowUi(/*use_settings_illustration=*/true); }),
+                  InAnyContext(WaitForShow(kDefaultBrowserModalDialogId)),
+                  InSameContext(ScreenshotSurface(
+                      kDefaultBrowserModalDialogId,
+                      /*screenshot_name=*/
+                      "DefaultBrowserModalWin10WithSettingsIllustration",
+                      /*baseline_cl=*/"8982594")));
+}
+#endif
 
 }  // namespace default_browser

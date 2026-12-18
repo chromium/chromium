@@ -39,9 +39,26 @@ bool IsWin11OrGreater() {
 #endif
 }
 
-// Whether `setter_type` can run on this platform. The guided setters work
-// with the Windows 11 Settings "Default apps" page. They are built on every
-// desktop platform, so this check is what keeps them from running elsewhere.
+bool IsModalPromptSurface(DefaultBrowserPromptSurface surface) {
+  return surface == DefaultBrowserPromptSurface::
+                        kModalDialogWithSettingsIllustration ||
+         surface == DefaultBrowserPromptSurface::
+                        kModalDialogWithoutSettingsIllustration;
+}
+
+DefaultBrowserPromptSurface GetConfiguredPromptSurface() {
+  if (!IsDefaultBrowserPromptSurfacesEnabled()) {
+    return DefaultBrowserPromptSurface::kInfobar;
+  }
+  return IsWin11OrGreater() ? kDefaultBrowserPromptSurfaceParam.Get()
+                            : DefaultBrowserPromptSurface::
+                                  kModalDialogWithSettingsIllustration;
+}
+
+// Whether `setter_type` can run on this platform. The guided setters require
+// the Windows 11 Settings "Default apps" page; `GetDefaultBrowserSetterType()`
+// already returns early below Windows 11 to avoid trial activation, so this
+// serves as a defensive guard.
 bool IsSetterTypeSupported(DefaultBrowserSetterType setter_type) {
   switch (setter_type) {
     case DefaultBrowserSetterType::kShellIntegration:
@@ -61,8 +78,20 @@ bool IsDefaultBrowserChangedOsNotificationEnabled() {
 }
 
 bool IsDefaultBrowserPromptSurfacesEnabled() {
-  return IsWin11OrGreater() &&
-         base::FeatureList::IsEnabled(kDefaultBrowserPromptSurfaces);
+#if BUILDFLAG(IS_WIN)
+  // Windows 10 is Chrome's minimum supported Windows version, so the false
+  // branch of `IsWin11OrGreater()` targets Windows 10 (and Windows Server
+  // 2016-2022, whose version enums also compare below `WIN11`).
+  return IsWin11OrGreater()
+             ? base::FeatureList::IsEnabled(kDefaultBrowserPromptSurfaces)
+             : base::FeatureList::IsEnabled(kDefaultBrowserPromptSurfacesWin10);
+#else
+  return false;
+#endif
+}
+
+bool IsDefaultBrowserModalPromptSurfaceEnabled() {
+  return IsModalPromptSurface(GetConfiguredPromptSurface());
 }
 
 bool IsPerformDefaultBrowserCheckValidationsEnabled() {
@@ -72,6 +101,9 @@ bool IsPerformDefaultBrowserCheckValidationsEnabled() {
 
 bool IsDefaultBrowserModalSticky() {
 #if BUILDFLAG(IS_WIN)
+  if (!IsWin11OrGreater()) {
+    return false;
+  }
   // When the visual guided setter is selected, disable sticky modal because
   // the visual guide opens its own dedicated full-tab stage.
   if (GetDefaultBrowserSetterType() == DefaultBrowserSetterType::kVisualGuide) {
@@ -101,19 +133,10 @@ bool IsDefaultBrowserMonitorUrlAssociationsEnabled() {
 }
 
 DefaultBrowserPromptSurface GetDefaultBrowserPromptSurface() {
-  if (!IsDefaultBrowserPromptSurfacesEnabled()) {
-    return DefaultBrowserPromptSurface::kInfobar;
-  }
-
-  DefaultBrowserPromptSurface prompt_surface =
-      kDefaultBrowserPromptSurfaceParam.Get();
-  // Only query `kDefaultBrowserStickyModal` once the prompt surface has been
-  // determined to be a modal dialog, so that clients are only enrolled in the
-  // sticky modal experiment when they would be shown the modal dialog.
-  if ((prompt_surface ==
-           DefaultBrowserPromptSurface::kModalDialogWithSettingsIllustration ||
-       prompt_surface == DefaultBrowserPromptSurface::
-                             kModalDialogWithoutSettingsIllustration) &&
+  DefaultBrowserPromptSurface prompt_surface = GetConfiguredPromptSurface();
+  // Only query `kDefaultBrowserStickyModal` for a modal dialog on Windows 11+
+  // so only clients that can be shown the sticky modal are enrolled.
+  if (IsWin11OrGreater() && IsModalPromptSurface(prompt_surface) &&
       base::FeatureList::IsEnabled(kDefaultBrowserStickyModal)) {
     prompt_surface =
         kWithSettingsIllustration.Get()
@@ -161,6 +184,11 @@ DefaultBrowserPromptSurface GetDefaultBrowserPromptSurface() {
 }
 
 DefaultBrowserSetterType GetDefaultBrowserSetterType() {
+  // All non-shell-integration setters require Windows 11; return early so
+  // other platforms do not activate `kDefaultBrowserSetterSelection`.
+  if (!IsWin11OrGreater()) {
+    return DefaultBrowserSetterType::kShellIntegration;
+  }
   if (!base::FeatureList::IsEnabled(kDefaultBrowserSetterSelection)) {
     return DefaultBrowserSetterType::kShellIntegration;
   }
@@ -200,6 +228,9 @@ BASE_FEATURE_ENUM_PARAM(
     "prompt_surface",
     DefaultBrowserPromptSurface::kModalDialogWithSettingsIllustration,
     kDefaultBrowserPromptSurfaceOptions);
+
+BASE_FEATURE(kDefaultBrowserPromptSurfacesWin10,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDefaultBrowserStickyModal, base::FEATURE_DISABLED_BY_DEFAULT);
 

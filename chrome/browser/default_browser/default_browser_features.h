@@ -27,8 +27,18 @@ enum class DefaultBrowserPromptSurface {
 // enabled.
 bool IsDefaultBrowserChangedOsNotificationEnabled();
 
-// Returns whether the experimental default browser prompt surfaces are enabled.
+// Returns whether the experimental default browser prompt surfaces are enabled
+// (`kDefaultBrowserPromptSurfaces` on Windows 11+,
+// `kDefaultBrowserPromptSurfacesWin10` on Windows 10).
 bool IsDefaultBrowserPromptSurfacesEnabled();
+
+// Returns whether a modal dialog default browser prompt surface is enabled
+// (with or without settings illustration). On Windows 11+, checks the raw
+// surface param of `kDefaultBrowserPromptSurfaces` rather than calling
+// `GetDefaultBrowserPromptSurface()` to avoid enrolling clients in
+// `kDefaultBrowserStickyModal` before a prompt is shown. On Windows 10, returns
+// whether `kDefaultBrowserPromptSurfacesWin10` is enabled.
+bool IsDefaultBrowserModalPromptSurfaceEnabled();
 
 // Returns whether default browser check validations are enabled.
 bool IsPerformDefaultBrowserCheckValidationsEnabled();
@@ -47,13 +57,16 @@ bool IsVisualGuidedSetterDockingEnabled();
 bool IsDefaultBrowserMonitorUrlAssociationsEnabled();
 
 // Returns the UI surface to use for Default Browser Prompt. Defaults to Infobar
-// when the `kDefaultBrowserPromptSurfaces` feature is disabled.
+// when the platform's prompt surfaces feature (`kDefaultBrowserPromptSurfaces`
+// on Windows 11+, `kDefaultBrowserPromptSurfacesWin10` on Windows 10) is
+// disabled.
 DefaultBrowserPromptSurface GetDefaultBrowserPromptSurface();
 
-// Returns the type of setter to use for the Default Browser interaction. It
-// will default to `kShellIntegration` when the feature is disabled, or when the
-// selected setter is not supported on this platform (the guided setters are
-// Windows 11 only).
+// Returns the type of setter to use for the Default Browser interaction. Below
+// Windows 11, returns `kShellIntegration` without querying
+// `kDefaultBrowserSetterSelection` (the guided setters are Windows 11 only).
+// Also falls back to `kShellIntegration` when the feature is disabled or the
+// selected setter is unsupported on this platform.
 DefaultBrowserSetterType GetDefaultBrowserSetterType();
 
 // Returns the URL for the visual guided setter.
@@ -65,8 +78,12 @@ BASE_DECLARE_FEATURE(kDefaultBrowserPromptSurfaces);
 BASE_DECLARE_FEATURE_PARAM(DefaultBrowserPromptSurface,
                            kDefaultBrowserPromptSurfaceParam);
 
-// Enables the sticky modal default browser prompt experiment. Only takes effect
-// when `kDefaultBrowserPromptSurfaces` selects a modal dialog prompt surface.
+// Enables the default browser modal prompt on Windows 10.
+BASE_DECLARE_FEATURE(kDefaultBrowserPromptSurfacesWin10);
+
+// Enables the sticky modal default browser prompt experiment on Windows 11+.
+// Only takes effect when `kDefaultBrowserPromptSurfaces` selects a modal dialog
+// prompt surface; ignored on Windows 10.
 BASE_DECLARE_FEATURE(kDefaultBrowserStickyModal);
 
 // Parameter for whether the modal dialog prompt should remain open (sticky)
