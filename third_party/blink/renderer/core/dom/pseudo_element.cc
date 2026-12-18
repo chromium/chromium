@@ -713,7 +713,7 @@ void PseudoElement::AttachLayoutTree(AttachContext& context) {
         StyleContainmentScope* scope =
             tree.FindOrCreateEnclosingScopeForElement(*this);
         scope->AttachItem(*To<LayoutQuote>(child));
-        tree.UpdateOutermostDirtyScope(scope);
+        tree.UpdateOutermostDirtyScope(scope, GetDocument());
       }
       if (auto* layout_counter = DynamicTo<LayoutCounter>(child)) {
         if (context.counters_context.AttachmentRootIsDocumentElement()) {

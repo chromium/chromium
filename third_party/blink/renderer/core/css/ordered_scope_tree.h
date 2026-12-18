@@ -6,6 +6,8 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_ORDERED_SCOPE_TREE_H_
 
 #include "third_party/blink/renderer/core/css/ordered_scope.h"
+#include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
@@ -129,10 +131,10 @@ class OrderedScopeTree : public GarbageCollected<OrderedScopeTree<T>> {
 
     // Mark parent dirty if items or children were moved.
     if (parent_has_changed) {
-      UpdateOutermostDirtyScope(parent_scope);
+      UpdateOutermostDirtyScope(parent_scope, element.GetDocument());
     }
     // Always mark new scope as dirty to update subscriptions.
-    UpdateOutermostDirtyScope(new_scope);
+    UpdateOutermostDirtyScope(new_scope, element.GetDocument());
     return new_scope;
   }
 
@@ -148,6 +150,10 @@ class OrderedScopeTree : public GarbageCollected<OrderedScopeTree<T>> {
     RemoveScopeForElementInternal(element, /*reattach_to_parent=*/false);
   }
 
+  bool NeedsUpdate() const { return outermost_dirty_scope_ != nullptr; }
+
+  void ClearDirtyScope() { outermost_dirty_scope_ = nullptr; }
+
   // Updates all items starting from the outermost dirty scope.
   void UpdateItems() {
     if (outermost_dirty_scope_) {
@@ -157,13 +163,24 @@ class OrderedScopeTree : public GarbageCollected<OrderedScopeTree<T>> {
   }
 
   // Marks a scope as needing updates. Tracks the outermost dirty scope.
-  void UpdateOutermostDirtyScope(ScopeType* scope) {
-    if (!outermost_dirty_scope_) {
-      outermost_dirty_scope_ = scope;
+  void UpdateOutermostDirtyScope(ScopeType* scope, Document& document) {
+    if (!scope) {
       return;
     }
-    outermost_dirty_scope_ = blink::ordered_scope_internal::FindCommonAncestor(
-        outermost_dirty_scope_.Get(), scope);
+    if (document.GetStyleEngine().InScrollMarkersAttachment()) {
+      // We don't support updates after layout, and scroll-markers are special
+      // that they attach LayoutObjects during layout. Need to just ignore
+      // updating quotes in ::scroll-markers for now.
+      return;
+    }
+    if (!outermost_dirty_scope_) {
+      outermost_dirty_scope_ = scope;
+    } else {
+      outermost_dirty_scope_ =
+          blink::ordered_scope_internal::FindCommonAncestor(
+              outermost_dirty_scope_.Get(), scope);
+    }
+    document.ScheduleLayoutTreeUpdateIfNeeded();
   }
 
   void Trace(Visitor* visitor) const {
@@ -210,7 +227,7 @@ class OrderedScopeTree : public GarbageCollected<OrderedScopeTree<T>> {
       return;
     }
     ScopeType* scope = it->value.Get();
-    UpdateOutermostDirtyScope(scope->Parent());
+    UpdateOutermostDirtyScope(scope->Parent(), element.GetDocument());
     if (reattach_to_parent) {
       scope->ReattachToParent();
     } else {
