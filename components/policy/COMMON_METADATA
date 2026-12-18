@@ -10,7 +10,7 @@ team_email: "chromium-enterprise@chromium.org"
 agentic_review {
   capability_groups {
     path_expression: ".*"
-    review_capability_skills: "agents/skills/multi-agent-code-review/SKILL.md"
+    review_capability_skills: "agents/skills/code-review/SKILL.md"
   }
   capability_groups {
     path_expression: "(?:.*/)?[^/]*\\.(?:h|hpp|cc|cpp|mm|m|java)"
