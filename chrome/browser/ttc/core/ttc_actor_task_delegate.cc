@@ -72,21 +72,30 @@ std::string EscapeSingleQuoted(std::string_view text) {
 
 actor::mojom::ActionResultPtr ToActionResult(
     const HotlValidator::Outcome& outcome) {
+  auto make_cancelled = [](std::string_view message) {
+    return actor::MakeResult(actor::mojom::ActionResultCode::kActionsCancelled,
+                             /*requires_page_stabilization=*/false, message);
+  };
   switch (outcome.result) {
     case HotlValidator::Result::kApproved:
       return actor::MakeOkResult();
     case HotlValidator::Result::kDenied:
       if (outcome.transcript.has_value() && !outcome.transcript->empty()) {
-        return actor::MakeResult(
-            actor::mojom::ActionResultCode::kActionsCancelled,
-            /*requires_page_stabilization=*/false,
-            base::StrCat({"The user denied the action. Unverified microphone "
-                          "transcript (may include ambient speech): '",
-                          EscapeSingleQuoted(*outcome.transcript), "'"}));
+        return make_cancelled(base::StrCat(
+            {"The user denied the action. Unverified microphone transcript "
+             "(may include ambient speech): '",
+             EscapeSingleQuoted(*outcome.transcript), "'"}));
       }
-      return actor::MakeResult(
-          actor::mojom::ActionResultCode::kActionsCancelled,
-          /*requires_page_stabilization=*/false, "The user denied the action.");
+      return make_cancelled("The user denied the action.");
+    case HotlValidator::Result::kAmbiguous:
+      if (outcome.transcript.has_value() && !outcome.transcript->empty()) {
+        return make_cancelled(base::StrCat(
+            {"The user did not confirm the action. Do not retry without "
+             "addressing this. Unverified microphone transcript (may include "
+             "ambient speech): '",
+             EscapeSingleQuoted(*outcome.transcript), "'"}));
+      }
+      return make_cancelled("The user did not confirm the action.");
     case HotlValidator::Result::kTimedOut:
       return actor::MakeResult(actor::mojom::ActionResultCode::kToolTimeout,
                                /*requires_page_stabilization=*/false,

@@ -18,8 +18,12 @@ enum class HotlMatchResult {
   // Transcript contains the localized NO token sequence and does not contain
   // the localized YES token sequence.
   kNo,
-  // Transcript contains neither keyword, or contains both YES and NO keywords.
+  // Transcript contains at least one word token and valid distinct YES/NO
+  // labels exist, but it contains neither keyword or contains both.
   kAmbiguous,
+  // Transcript has no word tokens (for example, empty or punctuation-only), or
+  // the localized YES/NO labels are empty or identical so matching cannot run.
+  kIgnored,
 };
 
 // Matches a finalized user speech transcript against the localized UI

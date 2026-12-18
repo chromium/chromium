@@ -44,22 +44,26 @@ TEST(HotlTranscriptMatcherTest, RejectsSubstringsAndAmbiguousInput) {
             HotlMatchResult::kAmbiguous);
   EXPECT_EQ(MatchHotlTranscriptForTesting(u"not now", u"Yes", u"No"),
             HotlMatchResult::kAmbiguous);
-  EXPECT_EQ(MatchHotlTranscriptForTesting(u"", u"Yes", u"No"),
-            HotlMatchResult::kAmbiguous);
-  EXPECT_EQ(MatchHotlTranscriptForTesting(u"...?!", u"Yes", u"No"),
-            HotlMatchResult::kAmbiguous);
   EXPECT_EQ(MatchHotlTranscriptForTesting(u"Yes no wait", u"Yes", u"No"),
             HotlMatchResult::kAmbiguous);
+  EXPECT_EQ(MatchHotlTranscriptForTesting(u"", u"Yes", u"No"),
+            HotlMatchResult::kIgnored);
+  EXPECT_EQ(MatchHotlTranscriptForTesting(u"...?!", u"Yes", u"No"),
+            HotlMatchResult::kIgnored);
+  EXPECT_EQ(MatchHotlTranscriptForTesting(u".", u"Yes", u"No"),
+            HotlMatchResult::kIgnored);
+  EXPECT_EQ(MatchHotlTranscriptForTesting(u"\u2026", u"Yes", u"No"),
+            HotlMatchResult::kIgnored);
 }
 
-// A bad label must never let a transcript approve the action.
-TEST(HotlTranscriptMatcherTest, InvalidLabelsAreAmbiguous) {
+// A bad label must never let a transcript approve or abort the action.
+TEST(HotlTranscriptMatcherTest, InvalidLabelsAreIgnored) {
   EXPECT_EQ(MatchHotlTranscriptForTesting(u"yes", u"", u"No"),
-            HotlMatchResult::kAmbiguous);
+            HotlMatchResult::kIgnored);
   EXPECT_EQ(MatchHotlTranscriptForTesting(u"no", u"Yes", u"  "),
-            HotlMatchResult::kAmbiguous);
+            HotlMatchResult::kIgnored);
   EXPECT_EQ(MatchHotlTranscriptForTesting(u"yes", u"Yes", u"YES"),
-            HotlMatchResult::kAmbiguous);
+            HotlMatchResult::kIgnored);
 }
 
 TEST(HotlTranscriptMatcherTest, MatchesMultiWordLabelsInOrder) {

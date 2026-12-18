@@ -38,12 +38,13 @@ class HotlValidator {
   enum class Result {
     kApproved,
     kDenied,
+    kAmbiguous,
     kTimedOut,
   };
   struct Outcome {
     Result result = Result::kDenied;
-    // Sanitized, non-empty UTF-8 spoken transcript when a spoken denial
-    // produced `result`.
+    // Sanitized, non-empty UTF-8 spoken transcript when a spoken denial or
+    // ambiguous utterance produced `result`.
     std::optional<std::string> transcript;
 
     bool operator==(const Outcome&) const = default;
@@ -107,6 +108,8 @@ class HotlValidator {
   void OnCapturedAudio(base::span<const int16_t> pcm_data,
                        const media::AudioParameters& params);
   void OnTranscript(std::u16string_view transcript, bool is_final);
+  void AppendAmbiguousTranscript(std::string_view segment);
+  void OnAmbiguousDebounceTimeout();
   void OnSpeechError();
   void OnTimeout();
 
@@ -121,6 +124,10 @@ class HotlValidator {
   raw_ptr<Conversation> conversation_ = nullptr;
   ResultCallback callback_;
   base::OneShotTimer timeout_;
+  base::OneShotTimer ambiguous_debounce_timer_;
+  // Sanitized, length-bounded ambiguous speech accumulated while
+  // `ambiguous_debounce_timer_` waits for follow-up speech.
+  std::string pending_ambiguous_transcript_;
   // Non-null while voice answers are active, which is also while the
   // conversation's audio sink points to `this`.
   std::unique_ptr<HotlSpeechRecognizer> recognizer_;

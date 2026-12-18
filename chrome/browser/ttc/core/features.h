@@ -66,6 +66,13 @@ inline constexpr base::FeatureParam<base::TimeDelta>
                                 "playback_drain_tail_guard",
                                 base::Milliseconds(250)};
 
+// Finch-configurable delay after a finalized ambiguous confirmation utterance
+// before aborting confirmation, allowing hesitation fillers and multi-segment
+// corrections to finish before handing control back to the model.
+inline constexpr base::FeatureParam<base::TimeDelta>
+    kHotlAmbiguousSpeechDebounce{&kTtcHotlClickConfirmation,
+                                 "ambiguous_speech_debounce", base::Seconds(1)};
+
 // Warns the user with a toast when the system output is muted or very quiet,
 // so that they know why they don't hear the model. Only ChromeOS reads the
 // output volume so far; other platforms never warn.

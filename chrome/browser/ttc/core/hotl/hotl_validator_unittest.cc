@@ -377,28 +377,143 @@ TEST_F(HotlValidatorSpeechTest, SpokenNoDeniesAndSanitizesTranscript) {
   EXPECT_TRUE(base::IsStringUTF8(*truncated_outcome.transcript));
 }
 
-TEST_F(HotlValidatorSpeechTest, AmbiguousSpeechKeepsListening) {
+TEST_F(HotlValidatorSpeechTest, AmbiguousSpeechAbortsWithSanitizedTranscript) {
   base::test::TestFuture<HotlValidator::Outcome> future;
   auto validator = StartSpeechValidator(future.GetCallback());
 
-  recognizer_->SendTranscript(u"zebra 4921");
-
+  // Empty, whitespace-only, control-character-only, and punctuation-only
+  // transcripts are ignored and do not resolve the confirmation.
+  recognizer_->SendTranscript(u"");
+  recognizer_->SendTranscript(u"   ");
+  recognizer_->SendTranscript(u"\u3000\t\n");
+  recognizer_->SendTranscript(std::u16string(u"\n\r\0", 3));
+  recognizer_->SendTranscript(u".");
+  recognizer_->SendTranscript(u"?");
+  recognizer_->SendTranscript(u"\u2026");
+  task_environment_.FastForwardBy(kHotlAmbiguousSpeechDebounce.Get());
   EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(recognizer_);
   EXPECT_TRUE(audio_sink_);
+
+  recognizer_->SendTranscript(u"\u3000zebra\n4921\t");
+  task_environment_.FastForwardBy(kHotlAmbiguousSpeechDebounce.Get() -
+                                  base::Milliseconds(1));
+  EXPECT_FALSE(future.IsReady());
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+
+  EXPECT_EQ(future.Get(),
+            (HotlValidator::Outcome{.result = HotlValidator::Result::kAmbiguous,
+                                    .transcript = "zebra 4921"}));
+  EXPECT_FALSE(recognizer_);
+  EXPECT_FALSE(audio_sink_);
   const std::vector<ActorJournalRecorder::Entry> matched =
       recorder_.GetEntries("TtcHotlTranscriptMatched");
-  ASSERT_THAT(matched, SizeIs(1));
-  EXPECT_THAT(matched[0].details, ElementsAre(Pair("result", "ambiguous")));
+  ASSERT_THAT(matched, SizeIs(8));
+  EXPECT_THAT(matched[4].details, ElementsAre(Pair("result", "ignored")));
+  EXPECT_THAT(matched[7].details, ElementsAre(Pair("result", "ambiguous")));
+  ExpectResolved("ambiguous", "speech");
+
+  // Long ambiguous transcripts are truncated cleanly at a UTF-8 byte boundary.
+  base::test::TestFuture<HotlValidator::Outcome> truncated;
+  validator = StartSpeechValidator(truncated.GetCallback());
+  recognizer_->SendTranscript(std::u16string(300, u'\u00e9'));
+  task_environment_.FastForwardBy(kHotlAmbiguousSpeechDebounce.Get());
+  const HotlValidator::Outcome truncated_outcome = truncated.Get();
+  EXPECT_EQ(truncated_outcome.result, HotlValidator::Result::kAmbiguous);
+  ASSERT_TRUE(truncated_outcome.transcript.has_value());
+  EXPECT_LE(truncated_outcome.transcript->size(), 512u);
+  EXPECT_GT(truncated_outcome.transcript->size(), 256u);
+  EXPECT_TRUE(base::IsStringUTF8(*truncated_outcome.transcript));
+}
+
+TEST_F(HotlValidatorSpeechTest,
+       AmbiguousDebounceAllowsFillerBeforeYesAndConcatenatesSegments) {
+  const base::TimeDelta debounce = kHotlAmbiguousSpeechDebounce.Get();
+  ASSERT_TRUE(debounce.is_positive());
+
+  // A hesitation filler followed by "yes" within the debounce window approves.
+  base::test::TestFuture<HotlValidator::Outcome> approved;
+  auto validator = StartSpeechValidator(approved.GetCallback());
+  recognizer_->SendTranscript(u"um", /*is_final=*/true);
+  task_environment_.FastForwardBy(debounce - base::Milliseconds(1));
+  EXPECT_FALSE(approved.IsReady());
 
   recognizer_->SendTranscript(
-      l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_YES));
+      l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_YES), /*is_final=*/true);
+  EXPECT_EQ(
+      approved.Get(),
+      (HotlValidator::Outcome{.result = HotlValidator::Result::kApproved}));
+
+  // Pause-split ambiguous segments concatenate and non-empty partials extend
+  // the debounce window until speech finishes.
+  base::test::TestFuture<HotlValidator::Outcome> combined;
+  validator = StartSpeechValidator(combined.GetCallback());
+  recognizer_->SendTranscript(u"actually", /*is_final=*/true);
+  task_environment_.FastForwardBy(debounce / 2);
+  recognizer_->SendTranscript(u"click the", /*is_final=*/false);
+  task_environment_.FastForwardBy(debounce - base::Milliseconds(1));
+  EXPECT_FALSE(combined.IsReady());
+
+  recognizer_->SendTranscript(u"click the second one", /*is_final=*/true);
+  task_environment_.FastForwardBy(debounce - base::Milliseconds(1));
+  EXPECT_FALSE(combined.IsReady());
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_EQ(
+      combined.Get(),
+      (HotlValidator::Outcome{.result = HotlValidator::Result::kAmbiguous,
+                              .transcript = "actually click the second one"}));
+}
+
+TEST_F(HotlValidatorSpeechTest,
+       ConfirmationTimeoutFlushesPendingAmbiguousTranscript) {
+  const base::TimeDelta timeout = kHotlConfirmationTimeout.Get();
+  const base::TimeDelta half_debounce = kHotlAmbiguousSpeechDebounce.Get() / 2;
+  ASSERT_GT(timeout, half_debounce);
+
+  base::test::TestFuture<HotlValidator::Outcome> future;
+  auto validator = StartSpeechValidator(future.GetCallback());
+
+  task_environment_.FastForwardBy(timeout - half_debounce);
+  recognizer_->SendTranscript(u"click the blue one", /*is_final=*/true);
+  EXPECT_FALSE(future.IsReady());
+
+  // Reaching the overall timeout resolves the buffered ambiguous speech rather
+  // than discarding it as a silent timeout.
+  task_environment_.FastForwardBy(half_debounce);
+  EXPECT_EQ(future.Get(),
+            (HotlValidator::Outcome{.result = HotlValidator::Result::kAmbiguous,
+                                    .transcript = "click the blue one"}));
+  ExpectResolved("ambiguous", "speech");
+}
+
+TEST_F(HotlValidatorSpeechTest, ZeroAmbiguousDebounceResolvesImmediately) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(
+      kTtcHotlClickConfirmation, {{"ambiguous_speech_debounce", "0s"}});
+
+  base::test::TestFuture<HotlValidator::Outcome> future;
+  auto validator = StartSpeechValidator(future.GetCallback());
+  recognizer_->SendTranscript(u"zebra 4921", /*is_final=*/true);
+  EXPECT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get(),
+            (HotlValidator::Outcome{.result = HotlValidator::Result::kAmbiguous,
+                                    .transcript = "zebra 4921"}));
+}
+
+TEST_F(HotlValidatorSpeechTest,
+       SpeechErrorDuringAmbiguousDebounceKeepsConfirmationOpen) {
+  base::test::TestFuture<HotlValidator::Outcome> future;
+  auto validator = StartSpeechValidator(future.GetCallback());
+
+  recognizer_->SendTranscript(u"actually", /*is_final=*/true);
+  recognizer_->Fail();
+  task_environment_.FastForwardBy(kHotlAmbiguousSpeechDebounce.Get());
+  EXPECT_FALSE(future.IsReady());
+
+  validator->Answer(/*approved=*/true);
   EXPECT_EQ(
       future.Get(),
       (HotlValidator::Outcome{.result = HotlValidator::Result::kApproved}));
-  EXPECT_FALSE(audio_sink_);
-  ExpectTranscriptResults({"ambiguous", "yes"});
-  ExpectResolved("approved", "speech");
 }
 
 TEST_F(HotlValidatorSpeechTest,
@@ -413,6 +528,7 @@ TEST_F(HotlValidatorSpeechTest,
       l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_YES), /*is_final=*/false);
   recognizer_->SendTranscript(
       l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_NO), /*is_final=*/false);
+  recognizer_->SendTranscript(u"wait", /*is_final=*/false);
 
   EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(recognizer_);
@@ -421,9 +537,10 @@ TEST_F(HotlValidatorSpeechTest,
 
   const std::vector<ActorJournalRecorder::Entry> partials =
       recorder_.GetEntries("TtcHotlTranscriptPartial");
-  ASSERT_THAT(partials, SizeIs(2));
+  ASSERT_THAT(partials, SizeIs(3));
   EXPECT_THAT(partials[0].details, IsEmpty());
   EXPECT_THAT(partials[1].details, IsEmpty());
+  EXPECT_THAT(partials[2].details, IsEmpty());
 
   recognizer_->SendTranscript(
       l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_YES), /*is_final=*/true);
@@ -443,12 +560,18 @@ TEST_F(HotlValidatorSpeechTest, DebugToolsLogsRawPartialAndFinalTranscripts) {
 
   recognizer_->SendTranscript(u"ye", /*is_final=*/false);
   recognizer_->SendTranscript(u"wait S\u00ed", /*is_final=*/true);
+  task_environment_.FastForwardBy(kHotlAmbiguousSpeechDebounce.Get());
+  EXPECT_EQ(first.Get(),
+            (HotlValidator::Outcome{.result = HotlValidator::Result::kAmbiguous,
+                                    .transcript = "wait S\xc3\xad"}));
+
+  base::test::TestFuture<HotlValidator::Outcome> second;
+  validator = StartSpeechValidator(second.GetCallback());
   const std::u16string yes =
       l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_YES);
   recognizer_->SendTranscript(yes, /*is_final=*/true);
-
   EXPECT_EQ(
-      first.Get(),
+      second.Get(),
       (HotlValidator::Outcome{.result = HotlValidator::Result::kApproved}));
 
   const std::vector<ActorJournalRecorder::Entry> partials =
@@ -468,11 +591,11 @@ TEST_F(HotlValidatorSpeechTest, DebugToolsLogsRawPartialAndFinalTranscripts) {
           Pair("result", "yes"), Pair("transcript", base::UTF16ToUTF8(yes))));
 
   // Verify denied final transcript also logs raw text and "no" result.
-  base::test::TestFuture<HotlValidator::Outcome> second;
-  validator = StartSpeechValidator(second.GetCallback());
+  base::test::TestFuture<HotlValidator::Outcome> third;
+  validator = StartSpeechValidator(third.GetCallback());
   const std::u16string no = l10n_util::GetStringUTF16(IDS_TTC_CONFIRMATION_NO);
   recognizer_->SendTranscript(no, /*is_final=*/true);
-  EXPECT_EQ(second.Get(),
+  EXPECT_EQ(third.Get(),
             (HotlValidator::Outcome{.result = HotlValidator::Result::kDenied,
                                     .transcript = base::UTF16ToUTF8(no)}));
 

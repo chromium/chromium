@@ -287,7 +287,7 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
-                       SpeechAnswersApproveAndDenyAfterAmbiguousSpeech) {
+                       SpeechAnswersApproveDenyAndAbortOnAmbiguousSpeech) {
   LoadButtonPage();
   SessionControllerImpl& controller = StartSession();
   RefreshPageContext();
@@ -303,6 +303,8 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
                     "en-US"));
           }));
 
+  // Partial transcripts do not resolve confirmation, while a final "yes"
+  // approves and executes the click.
   base::test::TestFuture<ToolResponse> approved;
   ProcessToolCall(&controller, MakeClickRequest(), approved.GetCallback());
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kYesButtonElementId),
@@ -313,15 +315,12 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   ASSERT_TRUE(on_transcript_);
   EXPECT_EQ(GetClickCount(), 0);
 
-  on_transcript_.Run(u"let me check first", /*is_final=*/true);
-  ASSERT_TRUE(on_transcript_);
-  EXPECT_EQ(GetClickCount(), 0);
-
   on_transcript_.Run(u"yes", /*is_final=*/true);
   EXPECT_TRUE(approved.Take().Ok());
   EXPECT_EQ(GetClickCount(), 1);
   EXPECT_FALSE(IsConfirmationVisible());
 
+  // Final "no" denies the click and includes the spoken transcript.
   base::test::TestFuture<ToolResponse> denied;
   ProcessToolCall(&controller, MakeClickRequest(), denied.GetCallback());
   ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kNoButtonElementId),
@@ -332,6 +331,29 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
       denied, actor::mojom::ActionResultCode::kActionsCancelled,
       "The user denied the action. Unverified microphone transcript (may "
       "include ambient speech): 'no'");
+  EXPECT_EQ(GetClickCount(), 1);
+  EXPECT_FALSE(IsConfirmationVisible());
+
+  // The preceding denied click marked the current model turn failed in
+  // ToolController, so start a fresh turn before dispatching the next click.
+  controller.OnModelTurnStarted();
+  // Final ambiguous speech aborts after the debounce window instead of waiting
+  // for the 10-second timeout and passes the transcript back in the tool error.
+  base::test::TestFuture<ToolResponse> ambiguous;
+  ProcessToolCall(&controller, MakeClickRequest(), ambiguous.GetCallback());
+  ASSERT_NE(WaitForConfirmationButton(TtcConfirmationView::kYesButtonElementId),
+            nullptr);
+  ASSERT_TRUE(on_transcript_);
+  on_transcript_.Run(u"let me", /*is_final=*/false);
+  ASSERT_TRUE(on_transcript_);
+  on_transcript_.Run(u"let me check first", /*is_final=*/true);
+  EXPECT_FALSE(ambiguous.IsReady());
+  ExpectToolError(
+      ambiguous, actor::mojom::ActionResultCode::kActionsCancelled,
+      "The user did not confirm the action. Do not retry without addressing "
+      "this. Unverified microphone transcript (may include ambient speech): "
+      "'let me check first'");
+  EXPECT_FALSE(on_transcript_);
   EXPECT_EQ(GetClickCount(), 1);
   EXPECT_FALSE(IsConfirmationVisible());
 }

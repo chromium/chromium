@@ -349,6 +349,21 @@ TEST_F(HotlManagerTest, ForwardsSpokenOutcomeTranscriptAndNotifiesObservers) {
 
   EXPECT_FALSE(manager_.HasPendingConfirmation());
   EXPECT_EQ(denied.Get(), expected);
+
+  base::test::TestFuture<HotlValidator::Outcome> ambiguous;
+  EXPECT_CALL(hotl_observer, OnHotlConfirmationRequested(args)).Times(1);
+  manager_.RequestConfirmation(args, ambiguous.GetCallback());
+  ASSERT_TRUE(pending_callback);
+  EXPECT_TRUE(manager_.HasPendingConfirmation());
+
+  EXPECT_CALL(hotl_observer, OnHotlConfirmationEnded()).Times(1);
+  const HotlValidator::Outcome expected_ambiguous{
+      .result = HotlValidator::Result::kAmbiguous,
+      .transcript = "actually click the second one"};
+  std::move(pending_callback).Run(expected_ambiguous);
+
+  EXPECT_FALSE(manager_.HasPendingConfirmation());
+  EXPECT_EQ(ambiguous.Get(), expected_ambiguous);
 }
 
 }  // namespace

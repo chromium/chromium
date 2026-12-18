@@ -374,7 +374,8 @@ TEST_F(TtcActorTaskDelegateTest,
                                  "target_bounds", bounds.ToString())))))));
 }
 
-TEST_F(TtcActorTaskDelegateTest, SpokenDenialIncludesTranscriptInActionResult) {
+TEST_F(TtcActorTaskDelegateTest,
+       SpokenDenialAndAmbiguousSpeechIncludeTranscriptInActionResult) {
   base::test::ScopedFeatureList enabled;
   enabled.InitAndEnableFeature(kTtcHotlClickConfirmation);
   controller_->session_view().StopObservingHotlForTesting();
@@ -410,9 +411,10 @@ TEST_F(TtcActorTaskDelegateTest, SpokenDenialIncludesTranscriptInActionResult) {
       .Run(HotlValidator::Outcome{.result = HotlValidator::Result::kDenied,
                                   .transcript = "no, don't click \\that"});
 
-  actor::mojom::ActionResultPtr result = denied.Take();
-  EXPECT_EQ(result->code, actor::mojom::ActionResultCode::kActionsCancelled);
-  EXPECT_EQ(result->message,
+  actor::mojom::ActionResultPtr denied_result = denied.Take();
+  EXPECT_EQ(denied_result->code,
+            actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_EQ(denied_result->message,
             "The user denied the action. Unverified microphone transcript "
             "(may include ambient speech): 'no, don\\'t click \\\\that'");
 
@@ -430,6 +432,40 @@ TEST_F(TtcActorTaskDelegateTest, SpokenDenialIncludesTranscriptInActionResult) {
   EXPECT_EQ(empty_result->code,
             actor::mojom::ActionResultCode::kActionsCancelled);
   EXPECT_EQ(empty_result->message, "The user denied the action.");
+
+  base::test::TestFuture<actor::mojom::ActionResultPtr> ambiguous;
+  delegate().DidToolValidation(controller_->GetActorTaskId(),
+                               MakeClick(actor::ActorSurfaceHandle::From(tab)),
+                               ambiguous.GetCallback());
+  ASSERT_TRUE(pending_callback);
+  std::move(pending_callback)
+      .Run(HotlValidator::Outcome{
+          .result = HotlValidator::Result::kAmbiguous,
+          .transcript = "actually, let's click the second one"});
+
+  actor::mojom::ActionResultPtr ambiguous_result = ambiguous.Take();
+  EXPECT_EQ(ambiguous_result->code,
+            actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_EQ(
+      ambiguous_result->message,
+      "The user did not confirm the action. Do not retry without addressing "
+      "this. Unverified microphone transcript (may include ambient speech): "
+      "'actually, let\\'s click the second one'");
+
+  base::test::TestFuture<actor::mojom::ActionResultPtr> empty_ambiguous;
+  delegate().DidToolValidation(controller_->GetActorTaskId(),
+                               MakeClick(actor::ActorSurfaceHandle::From(tab)),
+                               empty_ambiguous.GetCallback());
+  ASSERT_TRUE(pending_callback);
+  std::move(pending_callback)
+      .Run(HotlValidator::Outcome{.result = HotlValidator::Result::kAmbiguous,
+                                  .transcript = ""});
+
+  actor::mojom::ActionResultPtr empty_ambiguous_result = empty_ambiguous.Take();
+  EXPECT_EQ(empty_ambiguous_result->code,
+            actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_EQ(empty_ambiguous_result->message,
+            "The user did not confirm the action.");
 }
 #endif
 

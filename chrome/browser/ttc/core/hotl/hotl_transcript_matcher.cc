@@ -50,10 +50,10 @@ HotlMatchResult MatchHotlTranscriptForTesting(
       TokenizeCaseFolded(localized_yes);
   const std::vector<std::u16string> no_tokens =
       TokenizeCaseFolded(localized_no);
-  // A bad label must never let a transcript approve the action.
+  // A bad label or zero-word transcript must never approve or abort the action.
   if (transcript_tokens.empty() || yes_tokens.empty() || no_tokens.empty() ||
       yes_tokens == no_tokens) {
-    return HotlMatchResult::kAmbiguous;
+    return HotlMatchResult::kIgnored;
   }
 
   const bool has_yes =
