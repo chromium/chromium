@@ -1425,16 +1425,16 @@ class ComputedStyle final : public ComputedStyleBase {
            BorderBottomWidth() == o.BorderBottomWidth();
   }
 
-  int BorderBlockEndWidth() const {
+  [[nodiscard]] int BorderBlockEndWidth() const {
     return PhysicalBorderWidthToLogical().BlockEnd();
   }
-  int BorderBlockStartWidth() const {
+  [[nodiscard]] int BorderBlockStartWidth() const {
     return PhysicalBorderWidthToLogical().BlockStart();
   }
-  int BorderInlineEndWidth() const {
+  [[nodiscard]] int BorderInlineEndWidth() const {
     return PhysicalBorderWidthToLogical().InlineEnd();
   }
-  int BorderInlineStartWidth() const {
+  [[nodiscard]] int BorderInlineStartWidth() const {
     return PhysicalBorderWidthToLogical().InlineStart();
   }
 

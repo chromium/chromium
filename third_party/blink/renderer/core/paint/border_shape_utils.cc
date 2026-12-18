@@ -68,7 +68,6 @@ DerivedStroke RelevantSideForBorderShape(const ComputedStyle& style) {
 
   BorderEdgeArray edges;
   style.GetBorderEdgeInfo(edges);
-  style.BorderBlockStartWidth();
   PhysicalToLogical<BorderEdge> logical_edges(
       style.GetWritingDirection(), edges[static_cast<unsigned>(BoxSide::kTop)],
       edges[static_cast<unsigned>(BoxSide::kRight)],
