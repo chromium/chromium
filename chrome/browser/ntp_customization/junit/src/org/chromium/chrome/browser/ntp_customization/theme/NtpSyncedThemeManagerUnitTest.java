@@ -24,7 +24,6 @@ import static org.mockito.Mockito.when;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType.CHROME_COLOR;
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType.THEME_COLLECTION;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 
@@ -41,7 +40,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.build.annotations.Nullable;
@@ -82,15 +80,12 @@ public class NtpSyncedThemeManagerUnitTest {
 
     private NtpSyncedThemeManager mNtpSyncedThemeManager;
     private NtpCustomizationConfigManager mConfigManagerSpy;
-    private Context mContext;
     // The bridges native hands out for mProfile and mOtherProfile.
     private NtpSyncedThemeBridge mBridge;
     private NtpSyncedThemeBridge mOtherBridge;
 
     @Before
     public void setUp() {
-        // The manager uses ContextUtils.getApplicationContext(), which Robolectric wraps.
-        mContext = ContextUtils.getApplicationContext();
         when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpCustomizationUtils.setNetworkImageFetcherForTesting(mImageFetcher);
         NtpSyncedThemeBridgeJni.setInstanceForTesting(mNatives);
@@ -321,9 +316,7 @@ public class NtpSyncedThemeManagerUnitTest {
         // Theme commits reach the new profile's bridge.
         NtpCustomizationConfigManager.getInstance()
                 .onBackgroundDataChanged(
-                        mContext,
-                        /* backgroundData= */ null,
-                        /* shouldNotifySyncedThemeManager= */ true);
+                        /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ true);
         verify(mNatives).resetCustomBackgroundInfo(mOtherProfile);
     }
 
@@ -359,13 +352,13 @@ public class NtpSyncedThemeManagerUnitTest {
         mNtpSyncedThemeManager = createInitializedManager();
 
         configManager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ true);
+                /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ true);
         verify(mNatives).resetCustomBackgroundInfo(any());
 
         mNtpSyncedThemeManager.destroy();
         clearInvocations(mNatives);
         configManager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ true);
+                /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ true);
         verify(mNatives, never()).resetCustomBackgroundInfo(any());
     }
 

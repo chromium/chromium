@@ -1489,7 +1489,6 @@ public class RootUiCoordinator
                     instanceof TransitiveTopInsetProvider transitiveTopInsetProvider) {
                 var topInsetCoordinator =
                         new TopInsetCoordinator(
-                                mActivity,
                                 mActivityTabProvider.asObservable(),
                                 mWindowAndroid.getInsetObserver(),
                                 mLayoutStateProviderOneShotSupplier);

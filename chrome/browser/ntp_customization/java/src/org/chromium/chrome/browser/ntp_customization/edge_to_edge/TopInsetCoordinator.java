@@ -4,7 +4,6 @@
 
 package org.chromium.chrome.browser.ntp_customization.edge_to_edge;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.view.View;
 
@@ -67,14 +66,12 @@ public class TopInsetCoordinator implements InsetObserver.WindowInsetsConsumer, 
     /**
      * Instantiate the coordinator to handle drawing page into the Status bar area.
      *
-     * @param context The Activity context.
      * @param tabSupplier The supplier of current Tab instance.
      * @param insetObserver The {@link InsetObserver} that manages insets changes on the
      *     CoordinatorView.
      * @param layoutStateProviderSupplier The supplier of {@link LayoutStateProvider}.
      */
     public TopInsetCoordinator(
-            Context context,
             NullableObservableSupplier<Tab> tabSupplier,
             InsetObserver insetObserver,
             OneshotSupplier<LayoutStateProvider> layoutStateProviderSupplier) {
@@ -164,7 +161,7 @@ public class TopInsetCoordinator implements InsetObserver.WindowInsetsConsumer, 
                     }
                 };
         NtpCustomizationConfigManager manager = NtpCustomizationConfigManager.getInstance();
-        manager.addListener(mHomepageStateListener, context, /* skipNotify= */ false);
+        manager.addListener(mHomepageStateListener, /* skipNotify= */ false);
 
         mWindowInsetsConsumer = this::onApplyWindowInsets;
         mInsetObserver.addInsetsConsumer(

@@ -587,7 +587,7 @@ public class CrossDeviceSettingImporterUnitTest {
                             PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
             initializeCrossDeviceSettingImporter().applyThemeSettings(theme);
 
-            verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(theme));
+            verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(theme));
             verify(observer).applyThemeChanges();
         } finally {
             NtpThemeStateProvider.getInstance().removeObserver(observer);
@@ -606,7 +606,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* ntpBackgroundColorDark= */ 0xFFAABBCC);
         initializeCrossDeviceSettingImporter().applyThemeSettings(theme);
 
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(theme));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(theme));
         verify(mNtpCustomizationConfigManager)
                 .maybeSaveUserSelectedBackgroundTypeToSharedPreference();
     }
@@ -1531,7 +1531,7 @@ public class CrossDeviceSettingImporterUnitTest {
         initializeCrossDeviceSettingImporter().onTabChangeOrGainFocus(mTab);
 
         verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(remoteTheme));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(remoteTheme));
         verify(mNtpCustomizationConfigManager)
                 .maybeSaveUserSelectedBackgroundTypeToSharedPreference();
     }
@@ -1565,7 +1565,7 @@ public class CrossDeviceSettingImporterUnitTest {
         appliedSnackbar.getController().onAction(null);
 
         // Previous theme restored.
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(localTheme));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(localTheme));
         // Themes sync disabled because candidate was Android and theme actually changed.
         verify(mSyncService).setSelectedType(UserSelectableType.THEMES, false);
         assertEquals(1, mUserActionTester.getActionCount("Android.CrossDeviceSettingImport.Undo"));
@@ -1610,9 +1610,8 @@ public class CrossDeviceSettingImporterUnitTest {
         redoSnackbar.getController().onAction(null);
 
         verify(mSyncService, never()).setSelectedType(eq(UserSelectableType.THEMES), anyBoolean());
-        verify(mNtpCustomizationConfigManager, never())
-                .maybeApplyBackgroundUpdateFromDeviceSync(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).maybeApplyBackgroundUpdateFromDeviceSync();
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
     }
 
     @Test
@@ -1636,7 +1635,7 @@ public class CrossDeviceSettingImporterUnitTest {
         appliedSnackbar.getController().onAction(null);
 
         // Previous theme restored (null for default).
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), isNull());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(isNull());
         // Sync is NOT disabled for Desktop themes.
         verify(mSyncService, never()).setSelectedType(UserSelectableType.THEMES, false);
         assertEquals(1, mUserActionTester.getActionCount("Android.CrossDeviceSettingImport.Undo"));
@@ -1714,7 +1713,7 @@ public class CrossDeviceSettingImporterUnitTest {
         initializeCrossDeviceSettingImporter().onTabChangeOrGainFocus(mTab);
 
         verify(mSnackbarManager).showSnackbar(any());
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(remoteTheme));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(remoteTheme));
     }
 
     @Test
@@ -1741,7 +1740,7 @@ public class CrossDeviceSettingImporterUnitTest {
         // Themes affect non-NTP pages via the omnibox, so cross-platform theme changes show
         // snackbar.
         verify(mSnackbarManager).showSnackbar(any());
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(remoteTheme));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(remoteTheme));
     }
 
     @Test
@@ -1767,7 +1766,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
         // Same-platform theme syncs automatically in background, so no snackbar.
         verify(mSnackbarManager, never()).showSnackbar(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
     }
 
     @Test
@@ -1823,7 +1822,7 @@ public class CrossDeviceSettingImporterUnitTest {
         initializeCrossDeviceSettingImporter().onTabChangeOrGainFocus(mTab);
 
         verify(mSnackbarManager, never()).showSnackbar(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         watcher.assertExpected();
     }
 
@@ -1842,7 +1841,7 @@ public class CrossDeviceSettingImporterUnitTest {
         initializeCrossDeviceSettingImporter().onTabChangeOrGainFocus(mTab);
 
         verify(mSnackbarManager, never()).showSnackbar(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         watcher.assertExpected();
     }
 
@@ -1939,7 +1938,7 @@ public class CrossDeviceSettingImporterUnitTest {
         importer.onTabChangeOrGainFocus(mTab);
 
         verify(mSnackbarManager, never()).showSnackbar(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         assertEquals(
                 1,
                 mUserActionTester.getActionCount(
@@ -1976,7 +1975,7 @@ public class CrossDeviceSettingImporterUnitTest {
         importer.onTabChangeOrGainFocus(mTab);
 
         verify(mSnackbarManager, never()).showSnackbar(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         assertEquals(
                 0,
                 mUserActionTester.getActionCount(
@@ -2017,7 +2016,7 @@ public class CrossDeviceSettingImporterUnitTest {
         assertEquals(
                 mActivity.getString(R.string.apply), mSnackbarCaptor.getValue().getActionText());
         // Crucially: onBackgroundDataChanged must NOT be called with a null bitmap!
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
     }
 
     @Test
@@ -2121,7 +2120,7 @@ public class CrossDeviceSettingImporterUnitTest {
         restoredUndoSnackbar.getController().onAction(null);
         // Continuous Android theme sync is disabled and theme is reverted to initial null state.
         verify(mSyncService).setSelectedType(UserSelectableType.THEMES, false);
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), isNull());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(isNull());
         verify(mSnackbarManager, times(3)).showSnackbar(mSnackbarCaptor.capture());
         Snackbar redoSnackbar = mSnackbarCaptor.getValue();
 
@@ -2157,7 +2156,7 @@ public class CrossDeviceSettingImporterUnitTest {
         ArgumentCaptor<NtpBackgroundDataBase> appliedThemeCaptor =
                 ArgumentCaptor.forClass(NtpBackgroundDataBase.class);
         verify(mNtpCustomizationConfigManager, times(2))
-                .onBackgroundDataChanged(any(), appliedThemeCaptor.capture());
+                .onBackgroundDataChanged(appliedThemeCaptor.capture());
         NtpBackgroundDataThemeCollection appliedRedoTheme =
                 (NtpBackgroundDataThemeCollection) appliedThemeCaptor.getValue();
         assertEquals(downloadedBitmap, appliedRedoTheme.getBitmap());
@@ -2237,7 +2236,7 @@ public class CrossDeviceSettingImporterUnitTest {
         ArgumentCaptor<NtpBackgroundDataBase> appliedThemeCaptor =
                 ArgumentCaptor.forClass(NtpBackgroundDataBase.class);
         verify(mNtpCustomizationConfigManager, atLeastOnce())
-                .onBackgroundDataChanged(any(), appliedThemeCaptor.capture());
+                .onBackgroundDataChanged(appliedThemeCaptor.capture());
         NtpBackgroundDataThemeCollection appliedRedoTheme =
                 (NtpBackgroundDataThemeCollection) appliedThemeCaptor.getValue();
         assertEquals(PlatformType.DESKTOP, appliedRedoTheme.getPlatformType());
@@ -2297,7 +2296,7 @@ public class CrossDeviceSettingImporterUnitTest {
                 .thenReturn(downloadedAndroidTheme);
 
         undoSnackbar.getController().onAction(null);
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), isNull());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(isNull());
 
         verify(mSnackbarManager, times(2)).showSnackbar(mSnackbarCaptor.capture());
         Snackbar redoSnackbar = mSnackbarCaptor.getValue();
@@ -2306,7 +2305,7 @@ public class CrossDeviceSettingImporterUnitTest {
         // Because the two non-null primary colors differed, desktopInFlightTheme was not enriched
         // with downloadedAndroidTheme's bitmap, so Redo instead triggers a cross-OS image fetch
         // rather than calling onBackgroundDataChanged synchronously (only 1 call from Undo).
-        verify(mNtpCustomizationConfigManager, times(1)).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, times(1)).onBackgroundDataChanged(any());
     }
 
     @Test
@@ -2343,7 +2342,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
         // Redo now has to apply the desktop theme. Its image was never downloaded, and the bitmap
         // of the local image must not be used for it, so Redo fetches the desktop image.
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         verify(mImageFetcher).fetchImage(any(), any());
     }
 
@@ -2366,9 +2365,8 @@ public class CrossDeviceSettingImporterUnitTest {
 
         initializeCrossDeviceSettingImporter().applyThemeSettings(androidThemeWithNullBitmap);
 
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
-        verify(mNtpCustomizationConfigManager)
-                .maybeApplyBackgroundUpdateFromDeviceSync(eq(mActivity));
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
+        verify(mNtpCustomizationConfigManager).maybeApplyBackgroundUpdateFromDeviceSync();
     }
 
     @Test
@@ -2413,8 +2411,7 @@ public class CrossDeviceSettingImporterUnitTest {
         importer.onTabChangeOrGainFocus(mTab);
 
         // 1. Cross-OS iOS color theme is applied and Undo snackbar is shown.
-        verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mActivity), eq(crossOsIosColor));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(crossOsIosColor));
         // Simulate onBackgroundDataChanged's clearPendingSyncedBackgroundAndSharedPreference()
         // clearing the staged synced theme in NtpCustomizationConfigManager.
         when(mNtpCustomizationConfigManager.getSyncedNtpBackgroundData()).thenReturn(null);
@@ -2426,8 +2423,7 @@ public class CrossDeviceSettingImporterUnitTest {
         undoSnackbar.getController().onAction(null);
         verify(mSyncService, never()).setSelectedType(eq(UserSelectableType.THEMES), anyBoolean());
         assertFalse(stagedAndroidTheme.isBitmapSaved());
-        verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mActivity), eq(stagedAndroidTheme));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(stagedAndroidTheme));
     }
 
     @Test
@@ -2459,10 +2455,9 @@ public class CrossDeviceSettingImporterUnitTest {
         importer.onTabChangeOrGainFocus(mTab);
 
         verify(mCrossDeviceThemeTracker, never()).getThemeForOsTypeAndFormFactor(any(), any());
-        verify(mNtpCustomizationConfigManager)
-                .maybeApplyBackgroundUpdateFromDeviceSync(eq(mActivity));
+        verify(mNtpCustomizationConfigManager).maybeApplyBackgroundUpdateFromDeviceSync();
         verify(mNtpCustomizationConfigManager, never())
-                .onBackgroundDataChanged(eq(mActivity), eq(incomingAndroidTheme));
+                .onBackgroundDataChanged(eq(incomingAndroidTheme));
         // Simulate maybeApplyBackgroundUpdateFromDeviceSync clearing the staged synced theme.
         when(mNtpCustomizationConfigManager.getSyncedNtpBackgroundData()).thenReturn(null);
         verify(mSnackbarManager, times(1)).showSnackbar(mSnackbarCaptor.capture());
@@ -2470,7 +2465,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
         // User clicks Undo -> reverts to prior local theme (null) and disables THEMES sync.
         undoSnackbar.getController().onAction(null);
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(mActivity), isNull());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(isNull());
         verify(mSyncService).setSelectedType(UserSelectableType.THEMES, false);
 
         // User clicks Redo -> re-enables THEMES sync and re-applies incomingAndroidTheme via
@@ -2479,8 +2474,7 @@ public class CrossDeviceSettingImporterUnitTest {
         Snackbar redoSnackbar = mSnackbarCaptor.getValue();
         redoSnackbar.getController().onAction(null);
         verify(mSyncService).setSelectedType(UserSelectableType.THEMES, true);
-        verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mActivity), eq(incomingAndroidTheme));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(incomingAndroidTheme));
     }
 
     @Test
@@ -2508,9 +2502,8 @@ public class CrossDeviceSettingImporterUnitTest {
         importer.onTabChangeOrGainFocus(mTab);
 
         verify(mHomeModulesConfigManager).setPrefAllCardsEnabled(false);
-        verify(mNtpCustomizationConfigManager, never())
-                .maybeApplyBackgroundUpdateFromDeviceSync(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).maybeApplyBackgroundUpdateFromDeviceSync();
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         verify(mSnackbarManager, times(1)).showSnackbar(mSnackbarCaptor.capture());
         Snackbar undoSnackbar = mSnackbarCaptor.getValue();
 
@@ -2518,7 +2511,7 @@ public class CrossDeviceSettingImporterUnitTest {
         undoSnackbar.getController().onAction(null);
         verify(mHomeModulesConfigManager).setPrefAllCardsEnabled(true);
         verify(mSyncService, never()).setSelectedType(UserSelectableType.THEMES, false);
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
     }
 
     /**
@@ -2606,7 +2599,7 @@ public class CrossDeviceSettingImporterUnitTest {
         // 2. Click Apply -> triggers image fetch.
         applySnackbar.getController().onAction(null);
         verify(mImageFetcher).fetchImage(any(), mBitmapCallbackCaptor.capture());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
 
         // 3. Deliver fetched bitmap -> shows Undo snackbar and applies resolved theme.
         mBitmapCallbackCaptor.getValue().onResult(fetchedBitmap);
@@ -2618,7 +2611,7 @@ public class CrossDeviceSettingImporterUnitTest {
         ArgumentCaptor<NtpBackgroundDataBase> appliedThemeCaptor =
                 ArgumentCaptor.forClass(NtpBackgroundDataBase.class);
         verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mActivity), appliedThemeCaptor.capture());
+                .onBackgroundDataChanged(appliedThemeCaptor.capture());
         NtpBackgroundDataThemeCollection appliedTheme =
                 (NtpBackgroundDataThemeCollection) appliedThemeCaptor.getValue();
         assertEquals(PlatformType.DESKTOP, appliedTheme.getPlatformType());
@@ -2663,7 +2656,7 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager, times(2)).showSnackbar(mSnackbarCaptor.capture());
         Snackbar undoSnackbar = mSnackbarCaptor.getValue();
         undoSnackbar.getController().onAction(null);
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(mActivity), isNull());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(isNull());
 
         // 3. Click Redo -> re-applies resolved theme without re-fetching image.
         verify(mSnackbarManager, times(3)).showSnackbar(mSnackbarCaptor.capture());
@@ -2716,7 +2709,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
         // Prefs applied and Undo snackbar shown, but background was not clobbered.
         verify(mHomeModulesConfigManager).setPrefAllCardsEnabled(false);
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         verify(mSnackbarManager, times(2)).showSnackbar(mSnackbarCaptor.capture());
         assertEquals(
                 mActivity.getString(R.string.undo), mSnackbarCaptor.getValue().getActionText());
@@ -2755,7 +2748,7 @@ public class CrossDeviceSettingImporterUnitTest {
         // Preferences auto-apply immediately with Undo snackbar; no image fetch or Offer Apply.
         verify(mHomeModulesConfigManager).setPrefAllCardsEnabled(false);
         verify(mImageFetcher, never()).fetchImage(any(), any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         verify(mSnackbarManager, times(1)).showSnackbar(mSnackbarCaptor.capture());
         assertEquals(
                 mActivity.getString(R.string.undo), mSnackbarCaptor.getValue().getActionText());
@@ -2803,7 +2796,7 @@ public class CrossDeviceSettingImporterUnitTest {
         // immediately with Undo snackbar without re-downloading or re-applying the wallpaper.
         verify(mHomeModulesConfigManager).setPrefAllCardsEnabled(false);
         verify(mImageFetcher, never()).fetchImage(any(), any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         verify(mSnackbarManager, times(1)).showSnackbar(mSnackbarCaptor.capture());
         assertEquals(
                 mActivity.getString(R.string.undo), mSnackbarCaptor.getValue().getActionText());
@@ -2845,7 +2838,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
         // 3. Deliver bitmap after destroy -> no-op.
         mBitmapCallbackCaptor.getValue().onResult(fetchedBitmap);
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         verify(mSnackbarManager, times(1)).showSnackbar(any());
     }
 
@@ -2898,7 +2891,7 @@ public class CrossDeviceSettingImporterUnitTest {
         mBitmapCallbackCaptor.getValue().onResult(fetchedBitmap);
         verify(mImageFetcher).destroy();
         verify(mHomeModulesConfigManager).setPrefAllCardsEnabled(false);
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(mActivity), any());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any());
         verify(mSnackbarManager, times(2)).showSnackbar(mSnackbarCaptor.capture());
         assertEquals(
                 mActivity.getString(R.string.undo), mSnackbarCaptor.getValue().getActionText());

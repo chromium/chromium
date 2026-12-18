@@ -329,7 +329,7 @@ public class NtpThemeCollectionsCoordinatorUnitTest {
                         /* primaryColor= */ null,
                         "fileIdHash",
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(uploadImageData);
 
         mCoordinator.onBackgroundTypeChanged();
 
@@ -341,8 +341,7 @@ public class NtpThemeCollectionsCoordinatorUnitTest {
         mCoordinator.setNtpSingleThemeCollectionCoordinatorForTesting(
                 mNtpSingleThemeCollectionCoordinator);
 
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(/* backgroundData= */ null);
         mCoordinator.onBackgroundTypeChanged();
 
         verify(mNtpSingleThemeCollectionCoordinator).cancelLoadingState();
@@ -361,7 +360,7 @@ public class NtpThemeCollectionsCoordinatorUnitTest {
                         PlatformType.ANDROID,
                         /* isChromeColorDailyRefreshEnabled= */ false,
                         colorInfo);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
 
         mCoordinator.onBackgroundTypeChanged();
 
@@ -391,7 +390,7 @@ public class NtpThemeCollectionsCoordinatorUnitTest {
                         /* primaryColor= */ null,
                         /* fileIdHash= */ null,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
 
         mCoordinator.onBackgroundTypeChanged();
 

@@ -312,10 +312,9 @@ public class NtpCustomizationConfigManager {
      * Adds a {@link HomepageStateListener} to receive updates when the home modules state changes.
      *
      * @param listener The listener instance to add.
-     * @param context The Application context.
      * @param skipNotify Whether to skip being notified immediately.
      */
-    public void addListener(HomepageStateListener listener, Context context, boolean skipNotify) {
+    public void addListener(HomepageStateListener listener, boolean skipNotify) {
         mHomepageStateListeners.addObserver(listener);
         if (skipNotify) return;
 
@@ -365,27 +364,22 @@ public class NtpCustomizationConfigManager {
     /**
      * Called when users selected a new NTP background theme.
      *
-     * @param context The application context.
      * @param backgroundData The selected NTP background theme data.
      */
-    public void onBackgroundDataChanged(
-            Context context, @Nullable NtpBackgroundDataBase backgroundData) {
-        onBackgroundDataChanged(
-                context, backgroundData, /* shouldNotifySyncedThemeManager= */ true);
+    public void onBackgroundDataChanged(@Nullable NtpBackgroundDataBase backgroundData) {
+        onBackgroundDataChanged(backgroundData, /* shouldNotifySyncedThemeManager= */ true);
     }
 
     /**
      * Called when users selected a new NTP background theme, or when an incoming sync update is
      * applied.
      *
-     * @param context The application context.
      * @param backgroundData The selected NTP background theme data.
      * @param shouldNotifySyncedThemeManager True if the change should be committed to native via
      *     {@link NtpSyncedThemeManager} (e.g. for local user selection), false if it is from
      *     incoming sync.
      */
     public void onBackgroundDataChanged(
-            Context context,
             @Nullable NtpBackgroundDataBase backgroundData,
             boolean shouldNotifySyncedThemeManager) {
         clearPendingSyncedBackgroundAndSharedPreference(backgroundData);
@@ -406,7 +400,7 @@ public class NtpCustomizationConfigManager {
 
             if (backgroundData instanceof NtpBackgroundDataColor
                     || backgroundData.getBackgroundType() == NtpBackgroundType.COLOR_FROM_HEX) {
-                onBackgroundColorChanged(context, backgroundData);
+                onBackgroundColorChanged(backgroundData);
             } else if (backgroundData instanceof NtpBackgroundDataUploadImage uploadImageData) {
                 onUploadedImageSelected(uploadImageData);
             } else if (backgroundData
@@ -490,8 +484,7 @@ public class NtpCustomizationConfigManager {
      * (CustomBackgroundInfo, matrices, and primary color) to SharedPreferences and disk, and cache
      * the synced theme data in {@code mSyncedNtpBackgroundData} here without modifying the active
      * in-memory state ({@code mNtpBackgroundData}). The cached {@code mSyncedNtpBackgroundData} is
-     * applied by {@link #maybeApplyBackgroundUpdateFromDeviceSync(Context)} when the NTP becomes
-     * active.
+     * applied by {@link #maybeApplyBackgroundUpdateFromDeviceSync()} when the NTP becomes active.
      *
      * @param themeCollectionData The synced background theme collection data.
      */
@@ -675,10 +668,9 @@ public class NtpCustomizationConfigManager {
      * chosen: save the selected background color to the SharedPreference. 2) If resting to Chrome's
      * default color: delete the color key from the SharedPreference.
      *
-     * @param context : The current Activity context.
      * @param backgroundData : The selected NTP background theme data.
      */
-    private void onBackgroundColorChanged(Context context, NtpBackgroundDataBase backgroundData) {
+    private void onBackgroundColorChanged(NtpBackgroundDataBase backgroundData) {
         NtpThemeColorInfo colorInfo =
                 NtpThemeColorUtils.getNtpThemeColorInfoFromNtpBackgroundData(backgroundData);
         assert colorInfo != null;
@@ -695,14 +687,14 @@ public class NtpCustomizationConfigManager {
         mNtpBackgroundData = backgroundData;
 
         if (mBackgroundType == NtpBackgroundType.CHROME_COLOR) {
-            cleanupImageInfoAndNotifyBackgroundColorChangeImpl(context, oldType);
+            cleanupImageInfoAndNotifyBackgroundColorChangeImpl(oldType);
 
             assert backgroundData instanceof NtpBackgroundDataColor;
             saveChromeColorInfoToSharedPreference((NtpBackgroundDataColor) backgroundData);
         }
 
         if (colorInfo instanceof NtpThemeColorFromHexInfo colorFromHexInfo) {
-            cleanupImageInfoAndNotifyBackgroundColorChangeImpl(context, oldType);
+            cleanupImageInfoAndNotifyBackgroundColorChangeImpl(oldType);
 
             NtpCustomizationUtils.saveThemeColorFromHexInfoToSharedPreference(colorFromHexInfo);
         }
@@ -733,9 +725,9 @@ public class NtpCustomizationConfigManager {
     }
 
     private void cleanupImageInfoAndNotifyBackgroundColorChangeImpl(
-            Context context, @NtpBackgroundType int oldType) {
+            @NtpBackgroundType int oldType) {
         cleanupBackgroundImage(oldType);
-        notifyBackgroundColorChanged(context, /* fromInitialization= */ false, oldType);
+        notifyBackgroundColorChanged(/* fromInitialization= */ false, oldType);
     }
 
     /**
@@ -781,14 +773,13 @@ public class NtpCustomizationConfigManager {
     /**
      * Notifies the NTP's background color is changed.
      *
-     * @param context Used to get a color based on the theme.
      * @param fromInitialization Whether the update of the background comes from the initialization
      *     of the {@link NtpCustomizationConfigManager}, i.e,loading the image from the device.
      * @param oldType The previously set background type for NTP.
      */
     @VisibleForTesting
     public void notifyBackgroundColorChanged(
-            Context context, boolean fromInitialization, @NtpBackgroundType int oldType) {
+            boolean fromInitialization, @NtpBackgroundType int oldType) {
         NtpThemeColorInfo ntpThemeColorInfo =
                 NtpThemeColorUtils.getNtpThemeColorInfoFromNtpBackgroundData(mNtpBackgroundData);
         for (HomepageStateListener listener : mHomepageStateListeners) {
@@ -954,14 +945,12 @@ public class NtpCustomizationConfigManager {
      * Called when the NTP comes to the foreground. Applies the synced theme that replaced the
      * persisted theme since the Activity was created, if any, and recreates the Activity so that
      * its dynamic colors follow.
-     *
-     * @param context The context used for applying background data.
      */
-    public void maybeApplyBackgroundUpdateFromDeviceSync(Context context) {
+    public void maybeApplyBackgroundUpdateFromDeviceSync() {
         if (mIsPersistedThemeReplacedBySync) {
             // Applies the staged synced background, or resets to default if there is none.
             onBackgroundDataChanged(
-                    context, mSyncedNtpBackgroundData, /* shouldNotifySyncedThemeManager= */ false);
+                    mSyncedNtpBackgroundData, /* shouldNotifySyncedThemeManager= */ false);
             maybeSaveUserSelectedBackgroundTypeToSharedPreference();
             // Recreate the Activity to safely apply the new image AND the new OS-level dynamic
             // theme colors together.

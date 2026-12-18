@@ -46,7 +46,6 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
      */
     private static final double MVT_CUSTOMIZATION_IPH_TILE_SCORE_THRESHOULD = 1.3;
 
-    private final Context mContext;
     private final Resources mResources;
     private final UiConfig mUiConfig;
     private final View mMvTilesContainerLayout;
@@ -78,7 +77,6 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
             boolean isLff,
             @Nullable Runnable snapshotTileGridChangedRunnable,
             @Nullable Runnable tileCountChangedRunnable) {
-        mContext = context;
         mResources = context.getResources();
         mUiConfig = uiConfig;
         mRenderer = renderer;
@@ -122,7 +120,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
                     }
                 };
         NtpCustomizationConfigManager.getInstance()
-                .addListener(mMvtVisibilityListener, mContext, /* skipNotify= */ false);
+                .addListener(mMvtVisibilityListener, /* skipNotify= */ false);
     }
 
     /** Called to initialize this mediator when native is ready. */

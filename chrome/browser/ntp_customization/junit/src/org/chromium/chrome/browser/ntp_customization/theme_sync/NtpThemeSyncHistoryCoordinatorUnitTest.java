@@ -127,7 +127,7 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
         doAnswer(
                         invocation -> {
-                            NtpBackgroundDataBase data = invocation.getArgument(1);
+                            NtpBackgroundDataBase data = invocation.getArgument(0);
                             if (data instanceof NtpBackgroundDataThemeCollection themeData) {
                                 if (!themeData.isBitmapSaved()) {
                                     Bitmap bitmap = themeData.getBitmap();
@@ -150,7 +150,7 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
                             return null;
                         })
                 .when(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mContext), any());
+                .onBackgroundDataChanged(any());
 
         mNtpBackgroundDataManager =
                 new NtpBackgroundDataManager(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
@@ -400,7 +400,7 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         adapter.setSelectedPosition(position, /* isFromClick= */ true);
 
         // Verify delegate isn't notified.
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
     }
 
     @Test
@@ -423,7 +423,7 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         int position = 0;
         adapter.setSelectedPosition(position, /* isFromClick= */ true);
 
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(mContext), any());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any());
         verify(mBottomSheetDelegate).onNewColorSelected(eq(true));
 
         clearInvocations(mNtpCustomizationConfigManager, mBottomSheetDelegate);
@@ -1087,8 +1087,7 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
 
     private void assertBackgroundDataChangedImpl(
             NtpBackgroundDataBase expectedData, boolean expectedRecreate) {
-        verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mContext), eq(expectedData));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(expectedData));
         verify(mBottomSheetDelegate).onNewColorSelected(eq(expectedRecreate));
     }
 

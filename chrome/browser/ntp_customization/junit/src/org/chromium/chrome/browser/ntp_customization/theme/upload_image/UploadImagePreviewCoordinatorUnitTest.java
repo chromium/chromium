@@ -751,7 +751,7 @@ public class UploadImagePreviewCoordinatorUnitTest {
 
             ArgumentCaptor<NtpBackgroundDataBase> captor =
                     ArgumentCaptor.forClass(NtpBackgroundDataBase.class);
-            verify(configManager).onBackgroundDataChanged(eq(mActivity), captor.capture());
+            verify(configManager).onBackgroundDataChanged(captor.capture());
             assertTrue(captor.getValue() instanceof NtpBackgroundDataUploadImage);
             NtpBackgroundDataUploadImage uploadImage =
                     (NtpBackgroundDataUploadImage) captor.getValue();

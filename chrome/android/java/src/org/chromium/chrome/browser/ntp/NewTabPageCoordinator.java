@@ -2186,7 +2186,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
                     }
                 };
         getNtpCustomizationConfigManager()
-                .addListener(mHomepageStateListener, mActivity, /* skipNotify= */ false);
+                .addListener(mHomepageStateListener, /* skipNotify= */ false);
     }
 
     private void onBackgroundChangedImpl(boolean applyWhiteBackgroundOnSearchBox) {

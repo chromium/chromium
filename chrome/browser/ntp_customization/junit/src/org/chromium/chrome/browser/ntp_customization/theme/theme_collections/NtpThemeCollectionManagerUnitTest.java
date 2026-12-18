@@ -150,8 +150,7 @@ public class NtpThemeCollectionManagerUnitTest {
         verify(mOnThemeImageSelectedCallback).onResult(eq(bitmap));
         ArgumentCaptor<NtpBackgroundDataThemeCollection> captor =
                 ArgumentCaptor.forClass(NtpBackgroundDataThemeCollection.class);
-        verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mContext), captor.capture());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(captor.capture());
         assertEquals(bitmap, captor.getValue().getBitmap());
         assertEquals(info, captor.getValue().getCustomBackgroundInfo());
         assertNotNull(captor.getValue().getBackgroundImageInfo());
@@ -219,7 +218,7 @@ public class NtpThemeCollectionManagerUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         verify(mOnThemeImageSelectedCallback, never()).onResult(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
     }
 
     @Test
@@ -253,8 +252,7 @@ public class NtpThemeCollectionManagerUnitTest {
         verify(mOnThemeImageSelectedCallback).onResult(eq(bitmap));
         ArgumentCaptor<NtpBackgroundDataThemeCollection> captor =
                 ArgumentCaptor.forClass(NtpBackgroundDataThemeCollection.class);
-        verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mContext), captor.capture());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(captor.capture());
         assertEquals(bitmap, captor.getValue().getBitmap());
         assertEquals(info, captor.getValue().getCustomBackgroundInfo());
         assertNotNull(captor.getValue().getBackgroundImageInfo());
@@ -284,7 +282,7 @@ public class NtpThemeCollectionManagerUnitTest {
         mNtpThemeCollectionManager.destroy();
         mBitmapCallbackCaptor.getValue().onResult(bitmap);
         verify(mOnThemeImageSelectedCallback, never()).onResult(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
     }
 
     // --- Tests for tracking and canceling pending selections and in-flight downloads ---
@@ -373,13 +371,12 @@ public class NtpThemeCollectionManagerUnitTest {
 
         completeDownload(firstCallback);
         verify(mOnThemeImageSelectedCallback, never()).onResult(any());
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
 
         completeDownload(secondCallback);
         ArgumentCaptor<NtpBackgroundDataThemeCollection> dataCaptor =
                 ArgumentCaptor.forClass(NtpBackgroundDataThemeCollection.class);
-        verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mContext), dataCaptor.capture());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(dataCaptor.capture());
         assertEquals(expectedSecondInfo, dataCaptor.getValue().getCustomBackgroundInfo());
         verify(mOnThemeImageSelectedCallback).onResult(any());
     }

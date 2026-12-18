@@ -2880,12 +2880,12 @@ public class EdgeToEdgeControllerTest {
         clearInvocations(mInsetObserver);
 
         configManager.notifyBackgroundColorChanged(
-                mActivity, /* fromInitialization= */ true, NtpBackgroundType.DEFAULT);
+                /* fromInitialization= */ true, NtpBackgroundType.DEFAULT);
         assertEquals(dataColor.getNtpThemeColorFromHexInfo(), configManager.getNtpThemeColorInfo());
         verify(mInsetObserver, never()).retriggerOnApplyWindowInsets();
 
         configManager.notifyBackgroundColorChanged(
-                mActivity, /* fromInitialization= */ false, NtpBackgroundType.DEFAULT);
+                /* fromInitialization= */ false, NtpBackgroundType.DEFAULT);
         assertEquals(dataColor.getNtpThemeColorFromHexInfo(), configManager.getNtpThemeColorInfo());
         verify(mInsetObserver).retriggerOnApplyWindowInsets();
     }

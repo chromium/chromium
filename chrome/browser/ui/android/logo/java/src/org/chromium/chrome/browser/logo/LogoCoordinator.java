@@ -161,7 +161,7 @@ public class LogoCoordinator {
         // Skips being notified from NtpCustomizationConfigManager since the drawable has been
         // tinted if necessary when the initial logo view is shown.
         NtpCustomizationConfigManager.getInstance()
-                .addListener(mHomepageStateListener, context, /* skipNotify= */ true);
+                .addListener(mHomepageStateListener, /* skipNotify= */ true);
     }
 
     /**

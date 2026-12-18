@@ -92,14 +92,14 @@ public class LogoCoordinatorUnitTest {
         when(policyManager.isNtpCustomBackgroundEnabled()).thenReturn(false);
 
         createLogoCoordinator();
-        verify(mNtpCustomizationConfigManager, never()).addListener(any(), any(), anyBoolean());
+        verify(mNtpCustomizationConfigManager, never()).addListener(any(), anyBoolean());
     }
 
     @Test
     public void testMaybeInitHomepageStateListener_enabledByPolicy() {
         createLogoCoordinator();
         verify(mNtpCustomizationConfigManager)
-                .addListener(mHomepageStateListenerCaptor.capture(), eq(mContext), eq(true));
+                .addListener(mHomepageStateListenerCaptor.capture(), eq(true));
     }
 
     @Test
@@ -110,7 +110,7 @@ public class LogoCoordinatorUnitTest {
         when(mLogoMediator.isDefaultGoogleLogoShown()).thenReturn(false);
         createLogoCoordinator();
         verify(mNtpCustomizationConfigManager)
-                .addListener(mHomepageStateListenerCaptor.capture(), eq(mContext), eq(true));
+                .addListener(mHomepageStateListenerCaptor.capture(), eq(true));
 
         mHomepageStateListenerCaptor
                 .getValue()
@@ -132,7 +132,7 @@ public class LogoCoordinatorUnitTest {
         when(mLogoMediator.isDefaultGoogleLogoShown()).thenReturn(true);
         createLogoCoordinator();
         verify(mNtpCustomizationConfigManager)
-                .addListener(mHomepageStateListenerCaptor.capture(), eq(mContext), eq(true));
+                .addListener(mHomepageStateListenerCaptor.capture(), eq(true));
 
         mHomepageStateListenerCaptor
                 .getValue()
@@ -164,10 +164,9 @@ public class LogoCoordinatorUnitTest {
         when(mLogoMediator.isDefaultGoogleLogoShown()).thenReturn(true);
         @NtpThemeColorId int colorInfoId = NtpThemeColorId.NTP_COLORS_BLUE;
         NtpThemeColorInfo colorInfo = NtpThemeColorUtils.createNtpThemeColorInfo(colorInfoId);
-
         createLogoCoordinator();
         verify(mNtpCustomizationConfigManager)
-                .addListener(mHomepageStateListenerCaptor.capture(), eq(mContext), eq(true));
+                .addListener(mHomepageStateListenerCaptor.capture(), eq(true));
 
         // Test case that a new color is selected.
         mHomepageStateListenerCaptor
@@ -216,7 +215,7 @@ public class LogoCoordinatorUnitTest {
         when(mLogoMediator.isDefaultGoogleLogoShown()).thenReturn(true);
         createLogoCoordinator();
         verify(mNtpCustomizationConfigManager)
-                .addListener(mHomepageStateListenerCaptor.capture(), eq(mContext), eq(true));
+                .addListener(mHomepageStateListenerCaptor.capture(), eq(true));
 
         mHomepageStateListenerCaptor
                 .getValue()
@@ -245,7 +244,7 @@ public class LogoCoordinatorUnitTest {
     public void testDestroyRemovesListener() {
         mLogoCoordinator = createLogoCoordinator();
         verify(mNtpCustomizationConfigManager)
-                .addListener(mHomepageStateListenerCaptor.capture(), eq(mContext), eq(true));
+                .addListener(mHomepageStateListenerCaptor.capture(), eq(true));
         mLogoCoordinator.destroy();
         verify(mNtpCustomizationConfigManager)
                 .removeListener(mHomepageStateListenerCaptor.getValue());

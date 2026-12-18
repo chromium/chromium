@@ -170,7 +170,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC})
     public void testOnBackgroundDataChanged_Color() {
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.DEFAULT);
         clearInvocations(mListener);
 
@@ -183,7 +183,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* isChromeColorDailyRefreshEnabled= */ false,
                         colorInfo);
 
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, dataColor);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(dataColor);
 
         // Verify it triggers color change.
         verify(mListener)
@@ -207,7 +207,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* isChromeColorDailyRefreshEnabled= */ false,
                         defaultColorInfo);
 
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, defaultDataColor);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(defaultDataColor);
 
         // Verify it triggers reset.
         verify(mListener).onBackgroundReset(eq(NtpBackgroundType.CHROME_COLOR));
@@ -218,7 +218,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     @DisableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testOnUploadedImageSelected_persistsStateAndNotifiesListener() {
         int initialBackgroundType = mNtpCustomizationConfigManager.getBackgroundType();
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
 
         NtpBackgroundDataUploadImage uploadImageData =
                 new NtpBackgroundDataUploadImage(
@@ -228,7 +228,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* primaryColor= */ null,
                         null,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(uploadImageData);
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertNotNull(
@@ -290,7 +290,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         primaryColor,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(uploadImageData);
         RobolectricUtil.runAllBackgroundAndUi();
 
         if (primaryColor == null) {
@@ -323,7 +323,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                 /* fromInitialization= */ true,
                 /* oldType= */ NtpBackgroundType.DEFAULT);
 
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ true);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ true);
 
         // Verifies that the listener isn't notified immediately with skipNotify being true.
         verify(mListener, never())
@@ -343,7 +343,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         mNtpCustomizationConfigManager.onBackgroundImageChanged(
                 mBitmap, mBackgroundImageInfo, /* oldBackgroundType= */ NtpBackgroundType.DEFAULT);
 
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
 
         // Verifies that the listener should be called back immediately with
         // fromInitialization=true.
@@ -362,7 +362,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     public void testAddListener_notifiesImmediatelyWithDefaultType() {
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.DEFAULT);
 
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
 
         // Verifies that the listener should be notified immediately.
         verify(mListener).onBackgroundReset(/* oldType= */ eq(NtpBackgroundType.DEFAULT));
@@ -380,7 +380,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         NtpCustomizationConfigManager invalidManager = createConfigManager();
         assertEquals(NtpBackgroundType.DEFAULT, invalidManager.getBackgroundType());
         verify(mNtpThemeDailyRefreshManager).discardPendingDailyRefresh();
-        invalidManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        invalidManager.addListener(mListener, /* skipNotify= */ false);
         verify(mListener, never())
                 .onBackgroundColorChanged(any(), anyBoolean(), anyInt(), anyInt());
         verify(mListener).onBackgroundReset(NtpBackgroundType.DEFAULT);
@@ -392,9 +392,9 @@ public class NtpCustomizationConfigManagerUnitTest {
                 new NtpThemeColorFromHexInfo(backgroundColor, primaryColor);
         NtpBackgroundDataCustomizedColor backgroundData =
                 new NtpBackgroundDataCustomizedColor(PlatformType.ANDROID, colorFromHexInfo);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
 
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
 
         // Verifies that the listener should be called back immediately with
         // fromInitialization=true.
@@ -424,7 +424,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
         ColorUtils.setInNightModeForTesting(true);
         NtpCustomizationConfigManager manager = createConfigManager();
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
+        manager.addListener(mListener, /* skipNotify= */ false);
 
         assertEquals(savedHexInfo, manager.getNtpThemeColorInfo());
         assertEquals(backgroundColorDark, manager.getBackgroundColor(mContext));
@@ -473,7 +473,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     public void testRemoveListener_stopsReceivingUpdates_onBackgroundChanged() {
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(
                 NtpBackgroundType.IMAGE_FROM_DISK);
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
         mNtpCustomizationConfigManager.removeListener(mListener);
 
         // Triggers a change that would normally notify the listener.
@@ -489,13 +489,12 @@ public class NtpCustomizationConfigManagerUnitTest {
     @Test
     public void testRemoveListener_stopsReceivingUpdates_onBackgroundReset() {
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.DEFAULT);
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
         mNtpCustomizationConfigManager.removeListener(mListener);
 
         // Triggers a change that would normally notify the listener.
         clearInvocations(mListener);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(/* backgroundData= */ null);
 
         // Verifies the listener is removed.
         verify(mListener, never()).onBackgroundReset(anyInt());
@@ -504,7 +503,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     @Test
     public void testAddAndRemoveMvtVisibilityListener() {
         // Verifies the listener added is notified when the visibility if changed.
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
         mNtpCustomizationConfigManager.setPrefIsMvtToggleOn(/* isMvtToggleOn= */ true);
         verify(mListener).onMvtToggleChanged();
 
@@ -520,7 +519,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     public void testSetAndGetPrefMvtVisibility() {
         // Verifies setPrefIsMvtVisible() sets the ChromeSharedPreferences properly and
         // getPrefIsMvtVisible() gets the right value.
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
         mNtpCustomizationConfigManager.setPrefIsMvtToggleOn(/* isMvtToggleOn= */ false);
         assertFalse(
                 ChromeSharedPreferences.getInstance()
@@ -547,7 +546,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     public void testOnBackgroundColorChanged() {
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
         clearInvocations(mListener);
 
         int colorInfoId = NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE;
@@ -569,7 +568,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.DEFAULT);
 
         // Test case for choosing a new customized color.
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundDataColor);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundDataColor);
         assertEquals(backgroundColor, mNtpCustomizationConfigManager.getBackgroundColor(mContext));
         assertEquals(colorInfoId, NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
         verify(mListener)
@@ -582,8 +581,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         clearInvocations(mListener);
 
         // Test case for resetting to the default color.
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(/* backgroundData= */ null);
         assertEquals(defaultColor, mNtpCustomizationConfigManager.getBackgroundColor(mContext));
         assertNull(mNtpCustomizationConfigManager.getNtpThemeColorInfo());
 
@@ -600,7 +598,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     @Test
     public void testOnBackgroundColorChanged_colorFromHexString() {
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
         clearInvocations(mListener);
 
         @ColorInt int backgroundColor = Color.RED;
@@ -613,7 +611,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         // Test case for choosing a new customized color.
         NtpBackgroundDataCustomizedColor backgroundData =
                 new NtpBackgroundDataCustomizedColor(PlatformType.ANDROID, colorFromHexInfo);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
         assertEquals(
                 Integer.valueOf(backgroundColor),
                 NtpCustomizationUtils.getBackgroundColorFromSharedPreference());
@@ -644,7 +642,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         PlatformType.ANDROID,
                         /* isChromeColorDailyRefreshEnabled= */ false,
                         colorInfo);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
         assertEquals(colorInfoId, NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
         SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
         assertFalse(prefsManager.contains(NTP_CUSTOMIZATION_LAST_DAILY_REFRESH_TIMESTAMP));
@@ -656,7 +654,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         PlatformType.ANDROID,
                         /* isChromeColorDailyRefreshEnabled= */ true,
                         colorInfo);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData2);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData2);
         assertEquals(colorInfoId, NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
         assertTrue(prefsManager.contains(NTP_CUSTOMIZATION_LAST_DAILY_REFRESH_TIMESTAMP));
         assertNotEquals(0, NtpCustomizationUtils.getDailyRefreshTimestampToSharedPreference());
@@ -670,7 +668,7 @@ public class NtpCustomizationConfigManagerUnitTest {
             mNtpCustomizationConfigManager.setNtpBackgroundDataManagerForTesting(
                     mNtpBackgroundDataManager);
         }
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
 
         NtpBackgroundDataUploadImage uploadImageData =
                 new NtpBackgroundDataUploadImage(
@@ -680,7 +678,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* primaryColor= */ null,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(uploadImageData);
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(
                 NtpBackgroundType.IMAGE_FROM_DISK,
@@ -692,8 +690,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         assertTrue(imageFile.exists());
 
         // Test case for resetting to the default color.
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(/* backgroundData= */ null);
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertEquals(NtpBackgroundType.DEFAULT, mNtpCustomizationConfigManager.getBackgroundType());
@@ -739,7 +736,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     @Test
     public void testOnThemeCollectionImageSelected() {
         int initialBackgroundType = mNtpCustomizationConfigManager.getBackgroundType();
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
         CustomBackgroundInfo customBackgroundInfo =
                 new CustomBackgroundInfo(
                         JUnitTestGURLs.NTP_URL,
@@ -755,7 +752,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* primaryColor= */ null,
                         /* fileIdHash= */ null,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
 
         // Verifies the listener was notified with the correct parameters.
         verify(mListener)
@@ -802,7 +799,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* primaryColor= */ null,
                         /* fileIdHash= */ null,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
         SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
         assertFalse(prefsManager.contains(NTP_CUSTOMIZATION_LAST_DAILY_REFRESH_TIMESTAMP));
         verify(mNtpSyncedThemeManager, never()).maybeFetchNextThemeCollectionImage();
@@ -824,7 +821,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* primaryColor= */ null,
                         /* fileIdHash= */ null,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
         assertTrue(prefsManager.contains(NTP_CUSTOMIZATION_LAST_DAILY_REFRESH_TIMESTAMP));
         assertNotEquals(0, NtpCustomizationUtils.getDailyRefreshTimestampToSharedPreference());
         // Native reads the collection from prefs, so commit must happen before pre-fetching.
@@ -861,7 +858,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         primaryColor,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
         RobolectricUtil.runAllBackgroundAndUi();
 
         if (primaryColor == null) {
@@ -939,7 +936,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
         backgroundData.setIsBitmapSaved(isBitmapSaved);
 
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertEquals(expectedSaved, expectedSavedFile.exists());
@@ -954,7 +951,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         mNtpCustomizationConfigManager.onBackgroundImageChanged(
                 mBitmap, mBackgroundImageInfo, NtpBackgroundType.DEFAULT);
 
-        mNtpCustomizationConfigManager.addListener(mListener, mContext, /* skipNotify= */ false);
+        mNtpCustomizationConfigManager.addListener(mListener, /* skipNotify= */ false);
 
         // Verifies that the listener should be called back immediately with
         // fromInitialization=true.
@@ -989,7 +986,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* primaryColor= */ null,
                         /* fileIdHash= */ null,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
         assertEquals(
                 customBackgroundInfo, mNtpCustomizationConfigManager.getCustomBackgroundInfo());
     }
@@ -1027,7 +1024,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         eq(ProfileManager.DEFAULT_PROFILE_BASE_NAME));
 
         // 5. Add a listener and simulate the bitmap becoming available.
-        configManager.addListener(mListener, mContext, /* skipNotify= */ true);
+        configManager.addListener(mListener, /* skipNotify= */ true);
         mBitmapCallbackCaptor.getValue().onResult(mBitmap);
         RobolectricUtil.runAllBackgroundAndUi();
 
@@ -1143,7 +1140,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                 ThreadUtils.runOnUiThreadBlocking(NtpCustomizationConfigManager::new);
         manager.setNtpBackgroundDataManagerForTesting(mNtpBackgroundDataManager);
 
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
+        manager.addListener(mListener, /* skipNotify= */ false);
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for async read operation.
 
         verify(mListener)
@@ -1245,7 +1242,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
         // No synced data has been received.
         verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
         verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
         verify(mNtpBackgroundDataManager, never())
                 .saveUserSelectedBackgroundTypeToSharedPreference(any());
@@ -1256,8 +1253,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     public void testMaybeApplyBackgroundUpdateFromDeviceSync_colorOnlyChange_reapplies() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
         CustomBackgroundInfo info = createTestCustomBackgroundInfo();
-        manager.onBackgroundDataChanged(
-                mContext, createTestThemeCollectionDataWithColor(info, Color.RED));
+        manager.onBackgroundDataChanged(createTestThemeCollectionDataWithColor(info, Color.RED));
         RobolectricUtil.runAllBackgroundAndUi();
 
         // Sync delivers the same image with a different primary color.
@@ -1266,7 +1262,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         manager.onSyncedThemeCollectionImageChanged(syncedData);
         RobolectricUtil.runAllBackgroundAndUi();
 
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
 
         // equals() ignores the color, but the color change must still be applied.
         verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
@@ -1328,7 +1324,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* primaryColor= */ null,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        manager.onBackgroundDataChanged(mContext, uploadImageData);
+        manager.onBackgroundDataChanged(uploadImageData);
         RobolectricUtil.runAllBackgroundAndUi();
 
         // Verify pending sync was cleared and its unused image cleaned up.
@@ -1358,7 +1354,7 @@ public class NtpCustomizationConfigManagerUnitTest {
                         /* primaryColor= */ Color.BLUE,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        manager.onBackgroundDataChanged(mContext, sameThemeWithColor);
+        manager.onBackgroundDataChanged(sameThemeWithColor);
         RobolectricUtil.runAllBackgroundAndUi();
 
         // The image is the one being applied, so it must not be cleaned up, and the pending sync
@@ -1366,7 +1362,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mNtpBackgroundDataManager, never()).maybeDeleteUnusedImageFiles(any());
         assertNull(manager.getSyncedNtpBackgroundData());
 
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
         verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
     }
 
@@ -1389,7 +1385,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         // Selecting the same daily refresh collection locally picks another image, so the pending
         // image is cleaned up.
         manager.onBackgroundDataChanged(
-                mContext,
                 new NtpBackgroundDataThemeCollection(
                         PlatformType.ANDROID,
                         new CustomBackgroundInfo(
@@ -1431,7 +1426,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         assertCustomizedImageMetadataCleared(imageFile);
         verifyImageFileCleanupRequested(themeCollectionData);
 
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
         RobolectricUtil.runAllBackgroundAndUi();
 
         verify(mListener)
@@ -1446,7 +1441,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testOnSyncedDefaultThemeReset() throws IOException {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.onBackgroundDataChanged(mContext, createTestColorData());
+        manager.onBackgroundDataChanged(createTestColorData());
         RobolectricUtil.runAllBackgroundAndUi();
         clearInvocations(mListener);
         assertTrue(hasPref(NTP_CUSTOMIZATION_THEME_COLOR_ID));
@@ -1473,7 +1468,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         // The active in-memory state isn't changed until the synced reset is applied.
         assertEquals(NtpBackgroundType.CHROME_COLOR, manager.getBackgroundType());
 
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
         RobolectricUtil.runAllBackgroundAndUi();
 
         verify(mListener).onBackgroundReset(eq(NtpBackgroundType.CHROME_COLOR));
@@ -1494,7 +1489,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         // The active in-memory state isn't changed until the synced theme is applied.
         assertEquals(NtpBackgroundType.DEFAULT, manager.getBackgroundType());
 
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
 
         assertEquals(customizedColorData, manager.getNtpBackgroundData());
         verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
@@ -1506,12 +1501,12 @@ public class NtpCustomizationConfigManagerUnitTest {
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testOnSyncedCustomizedColorChanged_sameColor_isIgnored() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.onBackgroundDataChanged(mContext, createTestHexColorData());
+        manager.onBackgroundDataChanged(createTestHexColorData());
 
         manager.onSyncedCustomizedColorChanged(createTestHexColorData());
 
         assertNull(manager.getSyncedNtpBackgroundData());
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
         verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
     }
 
@@ -1519,7 +1514,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testOnSyncedChromeColorChanged_clearsActiveHexColorData() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.onBackgroundDataChanged(mContext, createTestHexColorData());
+        manager.onBackgroundDataChanged(createTestHexColorData());
         assertHexColorDataPersisted();
 
         manager.onSyncedChromeColorChanged(createTestColorData());
@@ -1537,7 +1532,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         CustomBackgroundInfo info = createTestCustomBackgroundInfo();
         NtpBackgroundDataThemeCollection themeCollectionData =
                 createTestThemeCollectionDataWithColor(info, Color.RED);
-        manager.onBackgroundDataChanged(mContext, themeCollectionData);
+        manager.onBackgroundDataChanged(themeCollectionData);
         RobolectricUtil.runAllBackgroundAndUi();
         String filePath = NtpCustomizationUtils.getBackgroundImageFilePathFromSharedPreference();
         assertNotNull(filePath);
@@ -1604,8 +1599,8 @@ public class NtpCustomizationConfigManagerUnitTest {
 
         // Showing the NTP applies the staged synced theme and recreates the Activity so its
         // dynamic colors follow.
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.addListener(mListener, /* skipNotify= */ false);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
 
         assertEquals(greenColorData, manager.getNtpBackgroundData());
         assertNull(manager.getSyncedNtpBackgroundData());
@@ -1613,7 +1608,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
         // Showing the NTP again doesn't recreate the Activity again.
         clearInvocations(mNtpThemeStateProvider);
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
         verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
     }
 
@@ -1633,8 +1628,8 @@ public class NtpCustomizationConfigManagerUnitTest {
                 NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE,
                 NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
 
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.addListener(mListener, /* skipNotify= */ false);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
 
         assertEquals(createTestColorData(), manager.getNtpBackgroundData());
         verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
@@ -1655,8 +1650,8 @@ public class NtpCustomizationConfigManagerUnitTest {
         assertPersistedBackgroundType(NtpBackgroundType.DEFAULT);
 
         // Showing the NTP applies the synced reset and recreates the Activity.
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.addListener(mListener, /* skipNotify= */ false);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
 
         assertEquals(NtpBackgroundType.DEFAULT, manager.getBackgroundType());
         assertNull(manager.getNtpBackgroundData());
@@ -1690,7 +1685,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
         // A local selection replaces the persisted background, so a daily refresh computed from
         // the previous background must not be saved over it.
-        manager.onBackgroundDataChanged(mContext, createTestColorData());
+        manager.onBackgroundDataChanged(createTestColorData());
         RobolectricUtil.runAllBackgroundAndUi();
 
         verify(mNtpThemeDailyRefreshManager).discardPendingDailyRefresh();
@@ -1701,7 +1696,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     public void testThemeCollectionToUploadImage_clearsThemeCollectionAndDailyRefreshData() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
         manager.onBackgroundDataChanged(
-                mContext, createTestThemeCollectionData(createTestCustomBackgroundInfo()));
+                createTestThemeCollectionData(createTestCustomBackgroundInfo()));
         RobolectricUtil.runAllBackgroundAndUi();
         SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
         prefs.writeString(NTP_CUSTOMIZATION_BACKGROUND_INFO_FOR_DAILY_REFRESH, "info");
@@ -1709,7 +1704,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         prefs.writeLong(NTP_CUSTOMIZATION_LAST_DAILY_REFRESH_TIMESTAMP, 100L);
 
         manager.onBackgroundDataChanged(
-                mContext,
                 createTestUploadImageData(mBitmap, /* primaryColor= */ null, OTHER_FILE_ID_HASH));
         RobolectricUtil.runAllBackgroundAndUi();
 
@@ -1726,12 +1720,11 @@ public class NtpCustomizationConfigManagerUnitTest {
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testChromeColorToHexColor_clearsChromeColorData() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.onBackgroundDataChanged(
-                mContext, createTestColorData(/* isDailyRefreshEnabled= */ true));
+        manager.onBackgroundDataChanged(createTestColorData(/* isDailyRefreshEnabled= */ true));
         assertTrue(hasPref(NTP_CUSTOMIZATION_THEME_COLOR_ID));
         assertTrue(hasPref(NTP_CUSTOMIZATION_CHROME_COLOR_DAILY_REFRESH_ENABLED));
 
-        manager.onBackgroundDataChanged(mContext, createTestHexColorData());
+        manager.onBackgroundDataChanged(createTestHexColorData());
 
         assertHexColorDataPersisted();
         assertPersistedBackgroundType(NtpBackgroundType.COLOR_FROM_HEX);
@@ -1744,10 +1737,10 @@ public class NtpCustomizationConfigManagerUnitTest {
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testHexColorToChromeColor_clearsHexColorData() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.onBackgroundDataChanged(mContext, createTestHexColorData());
+        manager.onBackgroundDataChanged(createTestHexColorData());
         assertHexColorDataPersisted();
 
-        manager.onBackgroundDataChanged(mContext, createTestColorData());
+        manager.onBackgroundDataChanged(createTestColorData());
 
         assertPersistedBackgroundType(NtpBackgroundType.CHROME_COLOR);
         assertHexColorDataCleared();
@@ -1757,10 +1750,10 @@ public class NtpCustomizationConfigManagerUnitTest {
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testHexColorToDefault_clearsHexColorData() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.onBackgroundDataChanged(mContext, createTestHexColorData());
+        manager.onBackgroundDataChanged(createTestHexColorData());
         assertHexColorDataPersisted();
 
-        manager.onBackgroundDataChanged(mContext, /* backgroundData= */ null);
+        manager.onBackgroundDataChanged(/* backgroundData= */ null);
 
         assertPersistedBackgroundType(NtpBackgroundType.DEFAULT);
         assertHexColorDataCleared();
@@ -1771,11 +1764,11 @@ public class NtpCustomizationConfigManagerUnitTest {
     public void testImageToDefault_clearsFilePath() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
         manager.onBackgroundDataChanged(
-                mContext, createTestThemeCollectionData(createTestCustomBackgroundInfo()));
+                createTestThemeCollectionData(createTestCustomBackgroundInfo()));
         RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(hasPref(NTP_CUSTOMIZATION_BACKGROUND_IMAGE_FILE_PATH));
 
-        manager.onBackgroundDataChanged(mContext, /* backgroundData= */ null);
+        manager.onBackgroundDataChanged(/* backgroundData= */ null);
 
         assertPrefsRemoved(NTP_CUSTOMIZATION_BACKGROUND_IMAGE_FILE_PATH);
         assertNull(NtpCustomizationUtils.getCustomBackgroundInfoFromSharedPreference());
@@ -1789,7 +1782,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
         NtpBackgroundDataColor colorData = createTestColorData(/* isDailyRefreshEnabled= */ true);
 
-        manager.onBackgroundDataChanged(mContext, colorData);
+        manager.onBackgroundDataChanged(colorData);
 
         assertPersistedChromeColor(colorData);
         assertTrue(NtpCustomizationUtils.getIsChromeColorDailyRefreshEnabledFromSharedPreference());
@@ -1802,7 +1795,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
         NtpCustomizationUtils.setIsChromeColorDailyRefreshEnabledToSharedPreference(true);
 
-        manager.onBackgroundDataChanged(mContext, createTestColorData());
+        manager.onBackgroundDataChanged(createTestColorData());
 
         assertFalse(
                 NtpCustomizationUtils.getIsChromeColorDailyRefreshEnabledFromSharedPreference());
@@ -1833,10 +1826,10 @@ public class NtpCustomizationConfigManagerUnitTest {
     private void testOnBackgroundDataChangedWithoutBitmapImpl(
             NtpBackgroundDataImageBase imageData) {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.onBackgroundDataChanged(mContext, createTestColorData());
+        manager.onBackgroundDataChanged(createTestColorData());
         clearInvocations(mNtpSyncedThemeManager);
 
-        manager.onBackgroundDataChanged(mContext, imageData);
+        manager.onBackgroundDataChanged(imageData);
 
         // Verifies that it resets to the default background, both locally and for the
         // NtpSyncedThemeManager.
@@ -1856,7 +1849,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
 
         manager.onBackgroundDataChanged(
-                mContext,
                 new NtpBackgroundDataColor(
                         PlatformType.ANDROID,
                         /* isChromeColorDailyRefreshEnabled= */ false,
@@ -1879,7 +1871,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         File imageFile = setupCustomizedImageState();
 
         // Resets to default before the pending synced theme is applied.
-        manager.onBackgroundDataChanged(mContext, /* backgroundData= */ null);
+        manager.onBackgroundDataChanged(/* backgroundData= */ null);
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertEquals(NtpBackgroundType.DEFAULT, manager.getBackgroundType());
@@ -1897,7 +1889,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         assertTrue(hasPref(NTP_CUSTOMIZATION_THEME_COLOR_ID));
 
         // Resets to default before the pending synced theme is applied.
-        manager.onBackgroundDataChanged(mContext, /* backgroundData= */ null);
+        manager.onBackgroundDataChanged(/* backgroundData= */ null);
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertEquals(NtpBackgroundType.DEFAULT, manager.getBackgroundType());
@@ -1932,7 +1924,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         assertTrue(syncedImageFile.exists());
 
         // The pending synced theme is applied later.
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertEquals(NtpBackgroundType.THEME_COLLECTION, manager.getBackgroundType());
@@ -2086,7 +2078,7 @@ public class NtpCustomizationConfigManagerUnitTest {
     @EnableFeatures(ChromeFeatureList.NEW_TAB_PAGE_CUSTOMIZATION_THEME_SYNC)
     public void testMaybeApplyBackgroundUpdateFromDeviceSync_syncedDefaultReset() {
         NtpCustomizationConfigManager manager = createConfigManagerWithListener();
-        manager.onBackgroundDataChanged(mContext, createTestColorData());
+        manager.onBackgroundDataChanged(createTestColorData());
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(NtpBackgroundType.CHROME_COLOR, manager.getBackgroundType());
 
@@ -2095,7 +2087,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         // The active in-memory state isn't changed until the NTP is shown.
         assertEquals(NtpBackgroundType.CHROME_COLOR, manager.getBackgroundType());
 
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertEquals(NtpBackgroundType.DEFAULT, manager.getBackgroundType());
@@ -2115,14 +2107,13 @@ public class NtpCustomizationConfigManagerUnitTest {
                         PlatformType.ANDROID,
                         /* isChromeColorDailyRefreshEnabled= */ false,
                         colorInfo);
-        manager.onBackgroundDataChanged(
-                mContext, colorData, /* shouldNotifySyncedThemeManager= */ true);
+        manager.onBackgroundDataChanged(colorData, /* shouldNotifySyncedThemeManager= */ true);
         RobolectricUtil.runAllBackgroundAndUi();
         verify(mNtpSyncedThemeManager).onThemeCommitted(eq(colorData));
 
         clearInvocations(mNtpSyncedThemeManager);
         manager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ false);
+                /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         verify(mNtpSyncedThemeManager, never()).onThemeCommitted(any());
     }
@@ -2135,7 +2126,6 @@ public class NtpCustomizationConfigManagerUnitTest {
         assertNull(mNtpCustomizationConfigManager.getOriginalBitmapForTesting());
 
         mNtpCustomizationConfigManager.onBackgroundDataChanged(
-                mContext,
                 createTestUploadImageData(mBitmap, /* primaryColor= */ null, "file_id_hash"),
                 /* shouldNotifySyncedThemeManager= */ false);
         mNtpCustomizationConfigManager.onBackgroundImageLoadedFromDisk(
@@ -2266,7 +2256,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         // the policy theme initialized in the constructor and preserve persisted user prefs.
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, true);
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
+        manager.addListener(mListener, /* skipNotify= */ false);
 
         NtpThemeColorFromHexInfo expectedPolicyInfo =
                 NtpCustomizationPolicyManager.createPolicyThemeColorInfo(seedColor);
@@ -2324,7 +2314,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         // extracted primary color as user COLOR_FROM_HEX.
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.IS_DSE_GOOGLE, true);
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
+        manager.addListener(mListener, /* skipNotify= */ false);
 
         NtpThemeColorFromHexInfo expectedPolicyInfo =
                 NtpCustomizationPolicyManager.createPolicyThemeColorInfo(seedColor);
@@ -2346,7 +2336,7 @@ public class NtpCustomizationConfigManagerUnitTest {
 
     private NtpCustomizationConfigManager createConfigManagerWithListener() {
         NtpCustomizationConfigManager manager = createConfigManager();
-        manager.addListener(mListener, mContext, /* skipNotify= */ false);
+        manager.addListener(mListener, /* skipNotify= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
         return manager;
     }
@@ -2432,7 +2422,7 @@ public class NtpCustomizationConfigManagerUnitTest {
         verify(mNtpThemeStateProvider, never()).notifyApplyThemeChanges();
         verify(mNtpSyncedThemeManager, never()).maybeFetchNextThemeCollectionImage();
 
-        manager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+        manager.maybeApplyBackgroundUpdateFromDeviceSync();
 
         verify(mNtpThemeStateProvider).notifyApplyThemeChanges();
         verify(mNtpBackgroundDataManager)

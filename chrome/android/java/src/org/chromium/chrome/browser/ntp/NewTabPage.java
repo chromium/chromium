@@ -792,8 +792,7 @@ public class NewTabPage
             return;
         }
 
-        NtpCustomizationConfigManager.getInstance()
-                .maybeApplyBackgroundUpdateFromDeviceSync(mActivity);
+        NtpCustomizationConfigManager.getInstance().maybeApplyBackgroundUpdateFromDeviceSync();
     }
 
     /**

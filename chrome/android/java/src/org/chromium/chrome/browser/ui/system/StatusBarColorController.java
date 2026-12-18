@@ -345,8 +345,7 @@ public class StatusBarColorController
                         updateBackgroundColorForNtp(mDefaultBackgroundColorForNtp);
                     }
                 };
-        ntpCustomizationConfigManager.addListener(
-                mHomepageStateListener, mActivity, /* skipNotify= */ false);
+        ntpCustomizationConfigManager.addListener(mHomepageStateListener, /* skipNotify= */ false);
     }
 
     /** Called when the background image of the NTP has changed. */

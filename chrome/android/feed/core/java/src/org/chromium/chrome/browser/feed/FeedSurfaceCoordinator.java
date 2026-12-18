@@ -521,7 +521,7 @@ public class FeedSurfaceCoordinator
                         }
                     };
 
-            configManager.addListener(mHomepageStateListener, activity, /* skipNotify= */ false);
+            configManager.addListener(mHomepageStateListener, /* skipNotify= */ false);
         } else {
             setBackgroundColor(mDefaultBackgroundColor);
         }

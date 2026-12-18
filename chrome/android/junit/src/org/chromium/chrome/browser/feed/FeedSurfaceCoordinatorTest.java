@@ -482,7 +482,7 @@ public class FeedSurfaceCoordinatorTest {
                         /* primaryColor= */ null,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        configManager.onBackgroundDataChanged(mActivity, uploadImageData);
+        configManager.onBackgroundDataChanged(uploadImageData);
 
         // Verifies the coordinator delegates the setBackground call to the custom view.
         verify(mBackgroundImageCoordinator)
@@ -499,7 +499,7 @@ public class FeedSurfaceCoordinatorTest {
                 new NtpBackgroundDataCustomizedColor(
                         PlatformType.ANDROID,
                         new NtpThemeColorFromHexInfo(backgroundColor, Color.RED));
-        configManager.onBackgroundDataChanged(mActivity, colorData);
+        configManager.onBackgroundDataChanged(colorData);
 
         assertEquals(backgroundColor, ((ColorDrawable) mRecyclerView.getBackground()).getColor());
         verify(mBackgroundImageCoordinator).clearBackground();

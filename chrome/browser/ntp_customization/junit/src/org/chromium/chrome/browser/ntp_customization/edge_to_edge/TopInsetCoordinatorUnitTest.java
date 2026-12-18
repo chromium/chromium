@@ -19,7 +19,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -28,7 +27,6 @@ import android.view.View;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.After;
 import org.junit.Before;
@@ -53,7 +51,6 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType;
-import org.chromium.chrome.browser.ntp_customization.R;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorFromHexInfo;
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataCustomizedColor;
@@ -92,15 +89,11 @@ public class TopInsetCoordinatorUnitTest {
 
     private final View mView = new View(ContextUtils.getApplicationContext());
 
-    private Context mContext;
     private NtpCustomizationConfigManager mNtpCustomizationConfigManager;
     private TopInsetCoordinator mTopInsetCoordinator;
 
     @Before
     public void setUp() {
-        mContext = ApplicationProvider.getApplicationContext();
-        mContext.setTheme(R.style.Theme_BrowserUI_DayNight);
-
         when(mNtpTab.getUrl()).thenReturn(JUnitTestGURLs.NTP_URL);
         when(mNtpTab.isNativePage()).thenReturn(true);
         when(mNtpTab.getNativePage()).thenReturn(mNativePage);
@@ -117,8 +110,7 @@ public class TopInsetCoordinatorUnitTest {
         mNtpCustomizationConfigManager = new NtpCustomizationConfigManager();
         NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
         mTopInsetCoordinator =
-                new TopInsetCoordinator(
-                        mContext, mTabSupplier, mInsetObserver, mLayoutStateProviderSupplier);
+                new TopInsetCoordinator(mTabSupplier, mInsetObserver, mLayoutStateProviderSupplier);
         mTopInsetCoordinator.addObserver(mObserver);
 
         mWindowInsetsCompat = createWindowInsetsCompat(TOP_PADDING);
@@ -234,8 +226,7 @@ public class TopInsetCoordinatorUnitTest {
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.DEFAULT);
         mTabSupplier.set(mNtpTab);
         clearInvocations(mInsetObserver);
-        new TopInsetCoordinator(
-                mContext, mTabSupplier, mInsetObserver, mLayoutStateProviderSupplier);
+        new TopInsetCoordinator(mTabSupplier, mInsetObserver, mLayoutStateProviderSupplier);
         verify(mInsetObserver, never()).retriggerOnApplyWindowInsets();
 
         // 2. Verify it IS called if background type is NOT DEFAULT and tab is NTP.
@@ -243,8 +234,7 @@ public class TopInsetCoordinatorUnitTest {
                 NtpBackgroundType.IMAGE_FROM_DISK);
         mTabSupplier.set(mNtpTab);
         clearInvocations(mInsetObserver);
-        new TopInsetCoordinator(
-                mContext, mTabSupplier, mInsetObserver, mLayoutStateProviderSupplier);
+        new TopInsetCoordinator(mTabSupplier, mInsetObserver, mLayoutStateProviderSupplier);
         verify(mInsetObserver).retriggerOnApplyWindowInsets();
 
         // 3. Verify it's NOT called if background type is NOT DEFAULT but tab is NOT NTP.
@@ -252,8 +242,7 @@ public class TopInsetCoordinatorUnitTest {
                 NtpBackgroundType.IMAGE_FROM_DISK);
         mTabSupplier.set(mNonNtpTab1);
         clearInvocations(mInsetObserver);
-        new TopInsetCoordinator(
-                mContext, mTabSupplier, mInsetObserver, mLayoutStateProviderSupplier);
+        new TopInsetCoordinator(mTabSupplier, mInsetObserver, mLayoutStateProviderSupplier);
         verify(mInsetObserver, never()).retriggerOnApplyWindowInsets();
     }
 
@@ -316,14 +305,14 @@ public class TopInsetCoordinatorUnitTest {
         mNtpCustomizationConfigManager.setNtpBackgroundDataForTesting(dataColor);
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.CHROME_COLOR);
         mNtpCustomizationConfigManager.notifyBackgroundColorChanged(
-                mContext, /* fromInitialization= */ true, NtpBackgroundType.DEFAULT);
+                /* fromInitialization= */ true, NtpBackgroundType.DEFAULT);
         assertEquals(
                 dataColor.getNtpThemeColorFromHexInfo(),
                 mNtpCustomizationConfigManager.getNtpThemeColorInfo());
         verify(mInsetObserver, never()).retriggerOnApplyWindowInsets();
 
         mNtpCustomizationConfigManager.notifyBackgroundColorChanged(
-                mContext, /* fromInitialization= */ false, NtpBackgroundType.DEFAULT);
+                /* fromInitialization= */ false, NtpBackgroundType.DEFAULT);
         assertEquals(
                 dataColor.getNtpThemeColorFromHexInfo(),
                 mNtpCustomizationConfigManager.getNtpThemeColorInfo());

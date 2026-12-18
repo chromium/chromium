@@ -317,8 +317,7 @@ public class NtpThemeCoordinatorUnitTest {
 
         ArgumentCaptor<NtpBackgroundDataBase> captor =
                 ArgumentCaptor.forClass(NtpBackgroundDataBase.class);
-        verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(spyContext), captor.capture());
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(captor.capture());
         assertTrue(captor.getValue() instanceof NtpBackgroundDataUploadImage);
         NtpBackgroundDataUploadImage uploadImage = (NtpBackgroundDataUploadImage) captor.getValue();
         assertEquals(expectedFileIdHash, uploadImage.getFileIdHash());

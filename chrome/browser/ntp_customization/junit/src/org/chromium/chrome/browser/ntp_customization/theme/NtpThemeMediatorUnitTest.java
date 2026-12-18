@@ -153,7 +153,7 @@ public class NtpThemeMediatorUnitTest {
                         histogramName, BottomSheetType.CHROME_DEFAULT);
 
         mMediator.handleChromeDefaultSectionClick(mView);
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(mContext), eq(null));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(null));
         verify(mNtpThemeCollectionManager).cancelPendingSelection();
         histogramWatcher.assertExpected();
     }
@@ -443,6 +443,6 @@ public class NtpThemeMediatorUnitTest {
 
         mMediator.handleChromeDefaultSectionClick(mView);
         verify(mBottomSheetDelegate).onNewColorSelected(/* isDifferentColor= */ eq(true));
-        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(mContext), eq(null));
+        verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(eq(null));
     }
 }

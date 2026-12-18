@@ -404,8 +404,7 @@ public class UploadImagePreviewCoordinator implements InsetObserver.WindowInsets
 
         // #onBackgroundDataChanged() will pick the primary color for the uploadImageData to
         // make it non-null.
-        NtpCustomizationConfigManager.getInstance()
-                .onBackgroundDataChanged(mActivity, uploadImageData);
+        NtpCustomizationConfigManager.getInstance().onBackgroundDataChanged(uploadImageData);
 
         // Records metrics before the callback closes the bottom sheet.
         NtpCustomizationMetricsUtils.recordThemeUploadImagePreviewInteractions(

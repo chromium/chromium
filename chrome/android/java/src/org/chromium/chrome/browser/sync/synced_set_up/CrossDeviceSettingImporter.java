@@ -1605,7 +1605,7 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             // maybeApplyBackgroundUpdateFromDeviceSync checks for mismatch, promotes
             // mSyncedNtpBackgroundData with shouldNotifyThemeSyncObserver=false (avoiding echoing
             // the remote theme back to Sync), and clears mSyncedNtpBackgroundData.
-            configManager.maybeApplyBackgroundUpdateFromDeviceSync(mContext);
+            configManager.maybeApplyBackgroundUpdateFromDeviceSync();
             return;
         }
         if (themeToApply instanceof NtpBackgroundDataImageBase imageBase
@@ -1615,7 +1615,7 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             return;
         }
 
-        configManager.onBackgroundDataChanged(mContext, themeToApply);
+        configManager.onBackgroundDataChanged(themeToApply);
         // Persist the user's selected background type so the imported theme survives app restarts.
         if (themeToApply != null) {
             configManager.maybeSaveUserSelectedBackgroundTypeToSharedPreference();

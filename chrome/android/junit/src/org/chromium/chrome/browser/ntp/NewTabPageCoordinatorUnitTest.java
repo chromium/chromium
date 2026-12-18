@@ -2793,7 +2793,7 @@ public class NewTabPageCoordinatorUnitTest {
                         observedTopInsetInEarlyListener.add(mCoordinator.getTopInset());
                     }
                 };
-        configManager.addListener(earlyListener, mActivity, /* skipNotify= */ true);
+        configManager.addListener(earlyListener, /* skipNotify= */ true);
 
         createCoordinator(/* isLff= */ false);
 
@@ -2804,9 +2804,7 @@ public class NewTabPageCoordinatorUnitTest {
 
         // 1. Live switch: DEFAULT -> CHROME_COLOR.
         configManager.onBackgroundDataChanged(
-                mActivity,
-                createBlueChromeColorData(),
-                /* shouldNotifySyncedThemeManager= */ false);
+                createBlueChromeColorData(), /* shouldNotifySyncedThemeManager= */ false);
 
         assertEquals(List.of(true), observedSupportsEdgeToEdgeInEarlyListener);
         assertEquals(List.of(systemTopInset), observedTopInsetInEarlyListener);
@@ -2818,7 +2816,7 @@ public class NewTabPageCoordinatorUnitTest {
         observedSupportsEdgeToEdgeInEarlyListener.clear();
         observedTopInsetInEarlyListener.clear();
         configManager.onBackgroundDataChanged(
-                mActivity, /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ false);
+                /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ false);
 
         assertEquals(List.of(false), observedSupportsEdgeToEdgeInEarlyListener);
         assertEquals(List.of(0), observedTopInsetInEarlyListener);
@@ -2845,7 +2843,7 @@ public class NewTabPageCoordinatorUnitTest {
                         /* fileIdHash= */ "test_file_id_hash",
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         configManager.onBackgroundDataChanged(
-                mActivity, uploadImageData, /* shouldNotifySyncedThemeManager= */ false);
+                uploadImageData, /* shouldNotifySyncedThemeManager= */ false);
 
         assertEquals(List.of(true), observedSupportsEdgeToEdgeInEarlyListener);
         assertEquals(List.of(systemTopInset), observedTopInsetInEarlyListener);
@@ -2857,7 +2855,7 @@ public class NewTabPageCoordinatorUnitTest {
         observedSupportsEdgeToEdgeInEarlyListener.clear();
         observedTopInsetInEarlyListener.clear();
         configManager.onBackgroundDataChanged(
-                mActivity, /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ false);
+                /* backgroundData= */ null, /* shouldNotifySyncedThemeManager= */ false);
 
         assertEquals(List.of(false), observedSupportsEdgeToEdgeInEarlyListener);
         assertEquals(List.of(0), observedTopInsetInEarlyListener);
@@ -2871,7 +2869,7 @@ public class NewTabPageCoordinatorUnitTest {
         mCoordinator.destroy();
         assertEquals(0, configManager.getListenersSizeForTesting());
         configManager.onBackgroundDataChanged(
-                mActivity, uploadImageData, /* shouldNotifySyncedThemeManager= */ false);
+                uploadImageData, /* shouldNotifySyncedThemeManager= */ false);
         assertFalse(mCoordinator.useLightIconTint());
     }
 
@@ -3012,9 +3010,7 @@ public class NewTabPageCoordinatorUnitTest {
     private void applyChromeColorTheme() {
         NtpCustomizationConfigManager configManager = NtpCustomizationConfigManager.getInstance();
         configManager.onBackgroundDataChanged(
-                mActivity,
-                createBlueChromeColorData(),
-                /* shouldNotifySyncedThemeManager= */ false);
+                createBlueChromeColorData(), /* shouldNotifySyncedThemeManager= */ false);
     }
 
     private void clickButtonAndVerifyClickMetric(

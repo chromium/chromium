@@ -185,7 +185,6 @@ public class NtpChromeColorsCoordinator implements ThemeBottomSheetObserver {
         // Saves the current color again with the new setting, so that the setting is stored with
         // the color in native preferences and synced to other devices.
         configManager.onBackgroundDataChanged(
-                mContext,
                 new NtpBackgroundDataColor(
                         PlatformType.ANDROID, isChecked, colorData.getNtpThemeColorInfo()));
         // The color with and without daily refresh are different entries in the theme history. The
@@ -214,8 +213,7 @@ public class NtpChromeColorsCoordinator implements ThemeBottomSheetObserver {
             mLastClickedColorInfo = ntpThemeColorInfo;
         }
 
-        NtpCustomizationConfigManager.getInstance()
-                .onBackgroundDataChanged(mContext, backgroundData);
+        NtpCustomizationConfigManager.getInstance().onBackgroundDataChanged(backgroundData);
 
         mOnChromeColorSelectedCallback.run();
     }

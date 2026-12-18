@@ -374,7 +374,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         PlatformType.ANDROID,
                         /* isChromeColorDailyRefreshEnabled= */ false,
                         colorInfo);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
 
         createCoordinator();
         assertEquals(
@@ -499,7 +499,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         PlatformType.ANDROID,
                         /* isChromeColorDailyRefreshEnabled= */ false,
                         colorInfo);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
 
         createCoordinator();
         // Verifies the primary color of the chrome color bottom sheet matches the current color
@@ -526,7 +526,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         /* primaryColor= */ null,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(uploadImageData);
 
         // Reshows the chrome color bottom sheet and chooses the original color info.
         mCoordinator.prepareToShow();
@@ -569,7 +569,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         /* primaryColor= */ null,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(uploadImageData);
 
         // Verifies that if the background type is no longer Chrome color before prepareToShow() is
         // called, the daily refresh toggle is turned off even though it was on for the Chrome
@@ -606,7 +606,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         /* primaryColor= */ null,
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(uploadImageData);
 
         mCoordinator.onBackgroundTypeChanged();
 
@@ -618,8 +618,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
         setupChromeColorSelectionState();
 
         // Changes the NTP background to the default background
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(/* backgroundData= */ null);
         mCoordinator.onBackgroundTypeChanged();
 
         verifyChromeColorSelectionCleared();
@@ -648,7 +647,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         /* primaryColor= */ null,
                         /* fileIdHash= */ null,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
 
         mCoordinator.onBackgroundTypeChanged();
 
@@ -683,7 +682,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
                 new NtpBackgroundDataColor(
                         PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, isChecked);
         verify(mNtpCustomizationConfigManager)
-                .onBackgroundDataChanged(eq(mContext), argThat(expectedColor::isIdentical));
+                .onBackgroundDataChanged(argThat(expectedColor::isIdentical));
         verify(mNtpCustomizationConfigManager)
                 .maybeSaveUserSelectedBackgroundTypeToSharedPreference();
     }
@@ -710,7 +709,7 @@ public class NtpChromeColorsCoordinatorUnitTest {
         assertEquals(
                 isCurrentColorDailyRefreshEnabled,
                 mPropertyModel.get(NtpChromeColorsProperties.IS_DAILY_REFRESH_SWITCH_CHECKED));
-        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any(), any());
+        verify(mNtpCustomizationConfigManager, never()).onBackgroundDataChanged(any());
         assertEquals(syncedColor, mNtpCustomizationConfigManager.getSyncedNtpBackgroundData());
         assertEquals(
                 !isCurrentColorDailyRefreshEnabled,
@@ -751,7 +750,6 @@ public class NtpChromeColorsCoordinatorUnitTest {
                 NtpThemeColorUtils.createNtpThemeColorInfo(
                         NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(
-                mContext,
                 new NtpBackgroundDataColor(PlatformType.ANDROID, isDailyRefreshEnabled, colorInfo));
     }
 

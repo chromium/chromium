@@ -207,8 +207,7 @@ public class NtpThemeMediator {
             // Chrome resumes following OS dynamic colors.
             mBottomSheetDelegate.onNewColorSelected(/* isDifferentColor= */ true);
         }
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(
-                mContext, /* backgroundData= */ null);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(/* backgroundData= */ null);
     }
 
     @VisibleForTesting

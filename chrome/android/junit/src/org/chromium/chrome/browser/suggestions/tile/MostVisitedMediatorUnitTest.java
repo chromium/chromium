@@ -159,7 +159,7 @@ public class MostVisitedMediatorUnitTest {
     public void testOnMvtToggleChanged() {
         createMediator();
         verify(mNtpCustomizationConfigManager)
-                .addListener(mHomepageStateListenerCaptor.capture(), eq(mContext), eq(false));
+                .addListener(mHomepageStateListenerCaptor.capture(), eq(false));
         NtpCustomizationConfigManager.HomepageStateListener listener =
                 mHomepageStateListenerCaptor.getValue();
 
@@ -390,7 +390,7 @@ public class MostVisitedMediatorUnitTest {
     @Test
     public void testAddAndRemoveListener() {
         createMediator();
-        verify(mNtpCustomizationConfigManager).addListener(any(), eq(mContext), eq(false));
+        verify(mNtpCustomizationConfigManager).addListener(any(), eq(false));
 
         mMediator.destroy();
         verify(mNtpCustomizationConfigManager).removeListener(any());

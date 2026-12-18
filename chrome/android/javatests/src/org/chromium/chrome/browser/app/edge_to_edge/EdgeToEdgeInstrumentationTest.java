@@ -697,7 +697,6 @@ public class EdgeToEdgeInstrumentationTest {
                 () ->
                         NtpCustomizationConfigManager.getInstance()
                                 .onBackgroundDataChanged(
-                                        mActivity,
                                         new NtpBackgroundDataColor(
                                                 PlatformType.ANDROID,
                                                 NtpThemeColorId.NTP_COLORS_BLUE,
@@ -828,7 +827,6 @@ public class EdgeToEdgeInstrumentationTest {
                 () ->
                         NtpCustomizationConfigManager.getInstance()
                                 .onBackgroundDataChanged(
-                                        mActivity,
                                         new NtpBackgroundDataColor(
                                                 PlatformType.ANDROID,
                                                 NtpThemeColorId.NTP_COLORS_BLUE,

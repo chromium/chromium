@@ -365,7 +365,7 @@ public class EdgeToEdgeControllerImpl
                         }
                     };
             NtpCustomizationConfigManager manager = NtpCustomizationConfigManager.getInstance();
-            manager.addListener(mHomepageStateListener, activity, /* skipNotify= */ false);
+            manager.addListener(mHomepageStateListener, /* skipNotify= */ false);
         }
 
         if (sideUiStateProviderSupplier != null) {

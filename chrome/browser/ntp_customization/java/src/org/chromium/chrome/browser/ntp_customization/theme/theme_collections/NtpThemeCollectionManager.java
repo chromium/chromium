@@ -199,7 +199,7 @@ public class NtpThemeCollectionManager {
                         /* primaryColor= */ null,
                         fileId,
                         mProfileBaseName);
-        mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
+        mNtpCustomizationConfigManager.onBackgroundDataChanged(backgroundData);
         mOnThemeImageSelectedCallback.onResult(bitmap);
     }
 

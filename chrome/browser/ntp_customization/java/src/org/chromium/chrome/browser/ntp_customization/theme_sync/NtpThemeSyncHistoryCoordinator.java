@@ -462,8 +462,7 @@ public class NtpThemeSyncHistoryCoordinator {
             }
         }
 
-        NtpCustomizationConfigManager.getInstance()
-                .onBackgroundDataChanged(mContext, backgroundData);
+        NtpCustomizationConfigManager.getInstance().onBackgroundDataChanged(backgroundData);
 
         if (updateOtherPlatformThemeData) {
             // Updates the date in shared preference as the bitmap is saved on the device.
@@ -499,8 +498,7 @@ public class NtpThemeSyncHistoryCoordinator {
         themeCollectionData.setBitmap(bitmap);
         buildDefaultForThemeCollectionData(themeCollectionData);
 
-        NtpCustomizationConfigManager.getInstance()
-                .onBackgroundDataChanged(mContext, themeCollectionData);
+        NtpCustomizationConfigManager.getInstance().onBackgroundDataChanged(themeCollectionData);
     }
 
     private void buildDefaultForThemeCollectionData(

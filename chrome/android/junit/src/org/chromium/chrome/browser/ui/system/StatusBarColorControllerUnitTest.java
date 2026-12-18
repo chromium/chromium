@@ -323,7 +323,6 @@ public class StatusBarColorControllerUnitTest {
         // Verifies subsequent color updates propagate through the listener.
         @ColorInt int updatedNtpBackground = Color.RED;
         ntpCustomizationConfigManager.onBackgroundDataChanged(
-                mActivity,
                 new NtpBackgroundDataCustomizedColor(
                         PlatformType.ANDROID,
                         new NtpThemeColorFromHexInfo(updatedNtpBackground, Color.BLUE)));
