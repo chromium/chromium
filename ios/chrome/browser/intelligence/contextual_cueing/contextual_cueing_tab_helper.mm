@@ -274,11 +274,19 @@ bool ContextualCueingTabHelper::BeginCuePresentation() {
 }
 
 void ContextualCueingTabHelper::RecordCueDismissed() {
-  EndCuePresentationAsDismissed(/*record_interaction=*/true);
+  // Tearing down the UI of a cue that was invalidated programmatically (e.g.
+  // Gemini opened from another entry point, or the tab was hidden) can still
+  // notify this method. `InvalidateCue()` resets `cue_` before removing the UI
+  // so that those notifications are not recorded as a dismissal.
+  if (cue_.has_value() && shown_cue_metrics_state_.has_value()) {
+    RecordCapTrackerDismissal(*shown_cue_metrics_state_);
+    RecordTerminalCueInteraction(ContextualCueingInteraction::kCueDismissed);
+  }
+  EndCuePresentation();
 }
 
 void ContextualCueingTabHelper::RecordCueTimedOut() {
-  EndCuePresentationAsDismissed(/*record_interaction=*/false);
+  EndCuePresentation();
 }
 
 void ContextualCueingTabHelper::RecordCueSettingsSheetOpened() {
@@ -286,7 +294,7 @@ void ContextualCueingTabHelper::RecordCueSettingsSheetOpened() {
   // records an interaction for a presentation it was not opened from.
   settings_sheet_metrics_state_ =
       cue_.has_value() ? shown_cue_metrics_state_ : std::nullopt;
-  EndCuePresentationAsDismissed(/*record_interaction=*/false);
+  EndCuePresentation();
 }
 
 void ContextualCueingTabHelper::RecordCueClicked() {
@@ -320,6 +328,9 @@ void ContextualCueingTabHelper::RecordCueSuggestionsSettings() {
 }
 
 void ContextualCueingTabHelper::RecordCueSettingsSheetDismissed() {
+  if (settings_sheet_metrics_state_.has_value()) {
+    RecordCapTrackerDismissal(*settings_sheet_metrics_state_);
+  }
   RecordSettingsSheetInteraction(ContextualCueingInteraction::kCueDismissed);
 }
 
@@ -1232,30 +1243,28 @@ void ContextualCueingTabHelper::LogCueClickedToPrivateInsights() {
   LogToPrivateInsights(web_state_, ContextualCueLogEvent::CLICKED, *snapshot);
 }
 
-void ContextualCueingTabHelper::EndCuePresentationAsDismissed(
-    bool record_interaction) {
-  // Tearing down the UI of a cue that was invalidated programmatically (e.g.
-  // Gemini opened from another entry point, or the tab was hidden) can still
-  // notify this method. `InvalidateCue()` resets `cue_` before removing the UI
-  // so that those notifications are not recorded as a dismissal.
-  if (cue_.has_value() && shown_cue_metrics_state_.has_value()) {
-    ShownCueMetricsState state = *shown_cue_metrics_state_;
-    if (state.form_factor == CueFormFactor::kAnchoredMessage) {
-      ContextualCueingCapTrackerService* cap_service = GetCapTrackerService();
-      if (cap_service && web_state_) {
-        cap_service->RecordCueDismissed(web_state_->GetLastCommittedURL(),
-                                        state.category);
-      }
-    }
-    if (record_interaction) {
-      RecordTerminalCueInteraction(ContextualCueingInteraction::kCueDismissed);
-    } else {
-      shown_cue_metrics_state_.reset();
-    }
+void ContextualCueingTabHelper::RecordCapTrackerDismissal(
+    const ShownCueMetricsState& state) {
+  if (state.form_factor != CueFormFactor::kAnchoredMessage) {
+    return;
+  }
+  ContextualCueingCapTrackerService* cap_service = GetCapTrackerService();
+  if (cap_service && web_state_) {
+    cap_service->RecordCueDismissed(web_state_->GetLastCommittedURL(),
+                                    state.category);
+  }
+}
+
+void ContextualCueingTabHelper::EndCuePresentation() {
+  // Preserve `shown_cue_metrics_state_` after `InvalidateCue()` has already
+  // reset `cue_` so programmatic UI teardown cannot drop metrics state for an
+  // in-flight click.
+  if (cue_.has_value()) {
+    shown_cue_metrics_state_.reset();
   }
 
-  // Only SHOWN and CLICKED are logged to Private Insights on iOS. A dismissal
-  // still ends the presentation, so a later click is not attributed to it.
+  // Only SHOWN and CLICKED are logged to Private Insights on iOS. Ending the
+  // presentation clears the snapshot so a later click is not attributed to it.
   shown_cue_snapshot_.reset();
   DismissFeatureEngagementPromo();
 }

@@ -3712,8 +3712,8 @@ TEST_F(ContextualCueingTabHelperTest, DismissalAfterInvalidationIsNotRecorded) {
             ContextualCueUiType::kMessage);
 }
 
-// Tests that a cue that timed out counts as a dismissal for the cap tracker but
-// is not recorded as a dismissal interaction, and ends the presentation.
+// Tests that a cue that timed out is not recorded as a dismissal for either the
+// cap tracker or interaction metrics, and ends the presentation.
 TEST_F(ContextualCueingTabHelperTest, TimedOutCueIsNotRecordedAsDismissed) {
   base::HistogramTester histogram_tester;
   web_state_->SetCurrentURL(GURL("https://example.com/product"));
@@ -3726,6 +3726,7 @@ TEST_F(ContextualCueingTabHelperTest, TimedOutCueIsNotRecordedAsDismissed) {
   ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   tab_helper->RecordCueTimedOut();
+  EXPECT_FALSE(tab_helper->HasActiveCuePresentationForTesting());
   // The presentation ended, so a later dismissal is not recorded either.
   tab_helper->RecordCueDismissed();
 
@@ -3734,7 +3735,13 @@ TEST_F(ContextualCueingTabHelperTest, TimedOutCueIsNotRecordedAsDismissed) {
       ContextualCueingCapTrackerServiceFactory::GetForProfile(profile_.get());
   EXPECT_EQ(cap_service->GetCueUiTypeForCategory(
                 page_content_annotations::CategoryType::kShopping),
-            ContextualCueUiType::kOmniboxChip);
+            ContextualCueUiType::kMessage);
+  for (size_t i = 0; i <= cap_service->config().min_page_count_between_nudges;
+       ++i) {
+    cap_service->RecordPageNavigation();
+  }
+  EXPECT_EQ(cap_service->CanShowNudge(GURL("https://other.com/page")),
+            ContextualCueingDecision::kNotEnoughTimeSinceLastCue);
 }
 
 // Tests that swiping away a banner that is still shown after a navigation
@@ -3943,9 +3950,9 @@ TEST_F(ContextualCueingTabHelperTest,
 }
 
 // Tests that opening the settings sheet from a banner ends the cue
-// presentation as a cap dismissal without recording an interaction, and that
-// "Edit prompt" is then recorded once as the interaction of that presentation,
-// without counting as a click.
+// presentation without recording a dismissal for either the cap tracker or
+// interaction metrics, and that "Edit prompt" is then recorded once as the
+// interaction of that presentation, without counting as a click.
 TEST_F(ContextualCueingTabHelperTest,
        SettingsSheetEditPromptRecordsInteractionOnly) {
   base::HistogramTester histogram_tester;
@@ -3975,13 +3982,23 @@ TEST_F(ContextualCueingTabHelperTest,
       ContextualCueingCapTrackerServiceFactory::GetForProfile(profile_.get());
   EXPECT_EQ(cap_service->GetCueUiTypeForCategory(
                 page_content_annotations::CategoryType::kEducation),
-            ContextualCueUiType::kOmniboxChip);
+            ContextualCueUiType::kMessage);
+  for (size_t i = 0; i <= cap_service->config().min_page_count_between_nudges;
+       ++i) {
+    cap_service->RecordPageNavigation();
+  }
+  EXPECT_EQ(cap_service->CanShowNudge(GURL("https://other.com/page")),
+            ContextualCueingDecision::kNotEnoughTimeSinceLastCue);
 
-  // Only the first action taken in the sheet is recorded.
+  // Only the first action taken in the sheet is recorded, so a trailing sheet
+  // dismissal after "Edit prompt" does not notify the cap tracker either.
   tab_helper->RecordCueEditPrompt();
   tab_helper->RecordCueEditPrompt();
   tab_helper->RecordCueSettingsSheetDismissed();
 
+  EXPECT_EQ(cap_service->GetCueUiTypeForCategory(
+                page_content_annotations::CategoryType::kEducation),
+            ContextualCueUiType::kMessage);
   histogram_tester.ExpectUniqueSample(
       kContextualCueInteractionHistogram,
       ContextualCueingInteraction::kCueEditPrompt, 1);
@@ -3995,7 +4012,7 @@ TEST_F(ContextualCueingTabHelperTest,
 
 // Tests that "Manage suggestions" and dismissing the settings sheet are
 // recorded as the interaction of the cue presentation the sheet was opened
-// from.
+// from, and that dismissing the sheet also counts as a cap-tracker dismissal.
 TEST_F(ContextualCueingTabHelperTest,
        SettingsSheetOutcomeRecordsInteractionForOpeningCue) {
   web_state_->SetCurrentURL(GURL("https://example.com/product"));
@@ -4004,6 +4021,8 @@ TEST_F(ContextualCueingTabHelperTest,
   tab_helper->SetContextualCueForTesting(CreatePresentableCue());
   SetCueState(tab_helper, ContextualCueUiType::kMessage,
               page_content_annotations::CategoryType::kShopping);
+  ContextualCueingCapTrackerService* cap_service =
+      ContextualCueingCapTrackerServiceFactory::GetForProfile(profile_.get());
 
   {
     base::HistogramTester histogram_tester;
@@ -4011,6 +4030,9 @@ TEST_F(ContextualCueingTabHelperTest,
     tab_helper->RecordCueSettingsSheetOpened();
     tab_helper->RecordCueSuggestionsSettings();
 
+    EXPECT_EQ(cap_service->GetCueUiTypeForCategory(
+                  page_content_annotations::CategoryType::kShopping),
+              ContextualCueUiType::kMessage);
     histogram_tester.ExpectUniqueSample(
         kContextualCueInteractionInfobarHistogram,
         ContextualCueingInteraction::kCueSuggestionsSettings, 1);
@@ -4025,15 +4047,25 @@ TEST_F(ContextualCueingTabHelperTest,
     tab_helper->RecordCueSettingsSheetOpened();
     tab_helper->RecordCueSettingsSheetDismissed();
 
+    EXPECT_EQ(cap_service->GetCueUiTypeForCategory(
+                  page_content_annotations::CategoryType::kShopping),
+              ContextualCueUiType::kOmniboxChip);
+    for (size_t i = 0; i <= cap_service->config().min_page_count_between_nudges;
+         ++i) {
+      cap_service->RecordPageNavigation();
+    }
+    EXPECT_EQ(cap_service->CanShowNudge(GURL("https://other.com/page")),
+              ContextualCueingDecision::kNotEnoughTimeSinceLastDismissal);
     histogram_tester.ExpectUniqueSample(
         kContextualCueInteractionInfobarHistogram,
         ContextualCueingInteraction::kCueDismissed, 1);
   }
 }
 
-// Tests that settings sheet outcomes record nothing when the sheet was not
-// opened from an active cue presentation, when a new cue was shown since, or
-// when the sheet went away without the user acting on it.
+// Tests that settings sheet outcomes record nothing (neither interaction
+// metrics nor cap-tracker dismissal) when the sheet was not opened from an
+// active cue presentation, when a new cue was shown since, or when the sheet
+// went away without the user acting on it.
 TEST_F(ContextualCueingTabHelperTest,
        SettingsSheetOutcomeWithoutOpeningCueIsNotRecorded) {
   base::HistogramTester histogram_tester;
@@ -4060,6 +4092,11 @@ TEST_F(ContextualCueingTabHelperTest,
   tab_helper->RecordCueSettingsSheetDismissed();
 
   histogram_tester.ExpectTotalCount(kContextualCueInteractionHistogram, 0);
+  ContextualCueingCapTrackerService* cap_service =
+      ContextualCueingCapTrackerServiceFactory::GetForProfile(profile_.get());
+  EXPECT_EQ(cap_service->GetCueUiTypeForCategory(
+                page_content_annotations::CategoryType::kShopping),
+            ContextualCueUiType::kMessage);
 }
 
 }  // namespace contextual_cueing
