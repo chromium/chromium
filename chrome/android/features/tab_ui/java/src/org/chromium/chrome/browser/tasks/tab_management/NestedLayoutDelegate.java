@@ -133,7 +133,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
             if (ensureGroupHeaderExists(tab, groupId, newIndex)) {
                 newIndex++;
             }
-            mMediator.updateTabGroupTitle(groupId.getToken());
+            mMediator.updateTabGroupTitle(groupId);
 
             if (newIndex == TabList.INVALID_TAB_INDEX
                     || mMediator.getCurrentTabModelChecked().getTabGroupCollapsed(groupId)) {
@@ -159,7 +159,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
             }
             TabGroupId tabGroupId = tab.getTabGroupId();
             if (tabGroupId != null) {
-                mMediator.updateTabGroupTitle(tabGroupId.getToken());
+                mMediator.updateTabGroupTitle(tabGroupId);
             }
         }
     }
@@ -169,7 +169,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
         TabModel tabModel = mMediator.getCurrentTabModelChecked();
         TabGroupId tabGroupId = tab.getTabGroupId();
         if (tabGroupId != null && tabModel.containsTabGroup(tabGroupId)) {
-            mMediator.updateTabGroupTitle(tabGroupId.getToken());
+            mMediator.updateTabGroupTitle(tabGroupId);
         }
 
         super.onTabClose(tab);
@@ -339,12 +339,12 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
         }
 
         if (newTabGroupId != null) {
-            mMediator.updateTabGroupTitle(newTabGroupId.getToken());
+            mMediator.updateTabGroupTitle(newTabGroupId);
         }
         if (oldTabGroupId != null
                 && !oldTabGroupId.equals(newTabGroupId)
                 && !isRemovingTabGroup(oldTabGroupId)) {
-            mMediator.updateTabGroupTitle(oldTabGroupId.getToken());
+            mMediator.updateTabGroupTitle(oldTabGroupId);
         }
     }
 

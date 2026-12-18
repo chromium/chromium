@@ -52,7 +52,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -1381,8 +1380,7 @@ public class ArchivedTabsDialogCoordinatorTest {
                 createSavedTabGroup(SYNC_GROUP_ID1, GROUP_TITLE1, SYNC_GROUP_COLOR1, 1, true);
         SavedTabGroup savedTabGroupLocalIdSet =
                 createSavedTabGroup(SYNC_GROUP_ID1, GROUP_TITLE1, SYNC_GROUP_COLOR1, 1, true);
-        savedTabGroupLocalIdSet.localId =
-                new LocalTabGroupId(TabGroupId.fromRawToken(new Token(123L, 123L)));
+        savedTabGroupLocalIdSet.localId = new LocalTabGroupId(TabGroupId.generateNew());
 
         addArchivedTab(new GURL("https://google.com"), "test 1");
         addArchivedTab(new GURL("https://google.com"), "test 2");

@@ -1092,7 +1092,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
         if (mIsAnimatingSupplier.get() || SysUtils.isLowEndDevice()) return null;
 
         TabListCoordinator coordinator = mTabListCoordinator;
-        int index = coordinator.getIndexFromTabGroupId(tabGroupId.getToken());
+        int index = coordinator.getIndexFromTabGroupId(tabGroupId);
         if (index == TabModel.INVALID_TAB_INDEX) return null;
 
         ViewHolder sourceViewHolder =
@@ -1197,7 +1197,7 @@ public class TabSwitcherPaneCoordinator implements BackPressHandler {
     }
 
     private int getIndexFromTabGroupId(TabGroupId tabGroupId) {
-        return mTabListCoordinator.getIndexFromTabGroupId(tabGroupId.getToken());
+        return mTabListCoordinator.getIndexFromTabGroupId(tabGroupId);
     }
 
     private void updateBottomPadding() {

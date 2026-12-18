@@ -541,7 +541,7 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     // once all surfaces use TabListDataProvider.
     @Override
     public void didChangeTabGroupTitle(TabGroupId tabGroupId, @Nullable String newTitle) {
-        mMediator.updateTabGroupTitle(tabGroupId.getToken());
+        mMediator.updateTabGroupTitle(tabGroupId);
     }
 
     @Override

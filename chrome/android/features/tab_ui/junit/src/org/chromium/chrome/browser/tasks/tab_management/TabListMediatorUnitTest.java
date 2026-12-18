@@ -106,7 +106,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -314,7 +313,7 @@ public class TabListMediatorUnitTest {
     private static final int POSITION2 = 1;
     private static final String COLLABORATION_ID1 = "A";
     private static final String GROUP_TITLE = "My Group";
-    private static final Token TAB_GROUP_ID = new Token(829L, 283L);
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     private static final String SYNC_GROUP_ID1 = "sync_group_id1";
     private static final String SYNC_GROUP_ID2 = "sync_group_id2";
     private static final @TabGroupColorId int SYNC_GROUP_COLOR1 = TabGroupColorId.BLUE;
@@ -328,7 +327,7 @@ public class TabListMediatorUnitTest {
     private static final TabListEditorItemSelectionId ITEM4_ID =
             TabListEditorItemSelectionId.createTabGroupSyncId(SYNC_GROUP_ID1);
     private static final TabListEditorItemSelectionId ITEM_GROUP_ID =
-            TabListEditorItemSelectionId.createTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID));
+            TabListEditorItemSelectionId.createTabGroupId(TAB_GROUP_ID);
 
     public static final PropertyKey[] TAB_GRID_SELECTABLE_KEYS =
             new PropertyKey[] {
@@ -759,7 +758,7 @@ public class TabListMediatorUnitTest {
         createTabGroup(tabs, TAB_GROUP_ID);
 
         // Mock that we have a stored title stored with reference to root ID of tab1.
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
         assertThat(mModelList.get(0).model.get(TabProperties.TITLE), equalTo(TAB1_TITLE));
 
         mTabObserverCaptor.getValue().onTitleUpdated(mTab1);
@@ -775,9 +774,9 @@ public class TabListMediatorUnitTest {
         List<Tab> tabs = List.of(mTab1, newTab);
         createTabGroup(tabs, TAB_GROUP_ID);
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
         assertThat(mModelList.get(0).model.get(TabProperties.TITLE), equalTo(TAB1_TITLE));
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab1.getTabGroupId()));
+        mMediator.updateTabGroupTitle(mTab1.getTabGroupId());
 
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TITLE),
@@ -786,9 +785,9 @@ public class TabListMediatorUnitTest {
 
     @Test
     public void updatesTitle_OnTabGroupTitleChange_Tab_GroupedLayout() {
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
         assertThat(mModelList.get(0).model.get(TabProperties.TITLE), equalTo(TAB1_TITLE));
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab1.getTabGroupId()));
+        mMediator.updateTabGroupTitle(mTab1.getTabGroupId());
 
         // Ignored as the tab is not in a group.
         assertThat(mModelList.get(0).model.get(TabProperties.TITLE), equalTo(TAB1_TITLE));
@@ -800,8 +799,8 @@ public class TabListMediatorUnitTest {
         List<Tab> tabs = List.of(mTab1, newTab);
         createTabGroup(tabs, TAB_GROUP_ID);
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), "");
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab1.getTabGroupId()));
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, "");
+        mMediator.updateTabGroupTitle(mTab1.getTabGroupId());
         assertThat(mModelList.get(0).model.get(TabProperties.TITLE), equalTo("2 tabs"));
     }
 
@@ -811,10 +810,9 @@ public class TabListMediatorUnitTest {
         List<Tab> tabs = List.of(mTab1, newTab);
         createTabGroup(tabs, TAB_GROUP_ID);
 
-        mTabModel.setTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
+        mTabModel.setTabGroupColor(TAB_GROUP_ID, TabGroupColorId.BLUE);
         PropertyModel model = mModelList.get(0).model;
-        mMediator.updateTabGroupProperties(
-                model, TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
+        mMediator.updateTabGroupProperties(model, TAB_GROUP_ID, TabGroupColorId.BLUE);
         mMediator.updateFaviconForTab(model, mTab1, null, null);
 
         assertNull(mModelList.get(0).model.get(TabProperties.FAVICON_FETCHER));
@@ -829,10 +827,9 @@ public class TabListMediatorUnitTest {
         List<Tab> tabs = List.of(mTab1, newTab);
         createTabGroup(tabs, TAB_GROUP_ID);
 
-        mTabModel.setTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
+        mTabModel.setTabGroupColor(TAB_GROUP_ID, TabGroupColorId.BLUE);
         PropertyModel modelToUpdate = mModelList.get(0).model;
-        mMediator.updateTabGroupProperties(
-                modelToUpdate, TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
+        mMediator.updateTabGroupProperties(modelToUpdate, TAB_GROUP_ID, TabGroupColorId.BLUE);
         mMediator.updateFaviconForTab(modelToUpdate, mTab1, null, null);
 
         PropertyModel model = mModelList.get(0).model;
@@ -849,10 +846,9 @@ public class TabListMediatorUnitTest {
         List<Tab> tabs = List.of(mTab1, newTab);
         createTabGroup(tabs, TAB_GROUP_ID);
 
-        mTabModel.setTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
+        mTabModel.setTabGroupColor(TAB_GROUP_ID, TabGroupColorId.BLUE);
         PropertyModel modelToUpdate = mModelList.get(0).model;
-        mMediator.updateTabGroupProperties(
-                modelToUpdate, TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
+        mMediator.updateTabGroupProperties(modelToUpdate, TAB_GROUP_ID, TabGroupColorId.BLUE);
         mMediator.updateFaviconForTab(modelToUpdate, mTab1, null, null);
 
         PropertyModel model = mModelList.get(0).model;
@@ -872,11 +868,8 @@ public class TabListMediatorUnitTest {
         PropertyModel model = mModelList.get(0).model;
         model.set(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER, mTabGroupColorViewProvider);
 
-        when(mTabModel.getGroupLastShownTabId(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(TAB1_ID);
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab2, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTabModel.getGroupLastShownTabId(TAB_GROUP_ID)).thenReturn(TAB1_ID);
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
 
         assertNull(model.get(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER));
         verify(mTabGroupColorViewProvider).destroy();
@@ -888,13 +881,12 @@ public class TabListMediatorUnitTest {
 
         PropertyModel model = mModelList.get(0).model;
         model.set(CARD_TYPE, TAB_GROUP);
-        model.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        model.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
         model.set(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER, mTabGroupColorViewProvider);
 
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.UNGROUP);
+                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
 
         verify(mTabGroupColorViewProvider).destroy();
     }
@@ -903,8 +895,8 @@ public class TabListMediatorUnitTest {
     public void clearTabGroupProperties_ResetsCardTypeToTab() {
         PropertyModel model = mModelList.get(0).model;
         model.set(CARD_TYPE, TAB_GROUP);
-        model.set(TabProperties.TAB_GROUP_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
-        model.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        model.set(TabProperties.TAB_GROUP_ID, TAB_GROUP_ID);
+        model.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
         model.set(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER, mTabGroupColorViewProvider);
 
         mMediator.clearTabGroupProperties(model);
@@ -920,10 +912,9 @@ public class TabListMediatorUnitTest {
     public void testUpdateColorForChildTabs() {
         PropertyModel childModel = mModelList.get(0).model;
         PropertyModel ungroupedModel = mModelList.get(1).model;
-        childModel.set(TabProperties.TAB_GROUP_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        childModel.set(TabProperties.TAB_GROUP_ID, TAB_GROUP_ID);
 
-        mMediator.updateColorForChildTabs(
-                TabGroupId.fromRawToken(TAB_GROUP_ID), TabGroupColorId.BLUE);
+        mMediator.updateColorForChildTabs(TAB_GROUP_ID, TabGroupColorId.BLUE);
 
         var provider = childModel.get(TabProperties.TAB_GROUP_COLOR_VIEW_PROVIDER);
         assertNotNull(provider);
@@ -1096,7 +1087,7 @@ public class TabListMediatorUnitTest {
     public void updatesFaviconFetcher_Navigation_NoOpGroupedLayout() {
         mModelList.get(0).model.set(TabProperties.FAVICON_FETCHER, null);
         assertNull(mModelList.get(0).model.get(TabProperties.FAVICON_FETCHER));
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
 
         when(mNavigationHandle.isSameDocument()).thenReturn(false);
         when(mNavigationHandle.getUrl()).thenReturn(TAB2_URL);
@@ -1317,8 +1308,7 @@ public class TabListMediatorUnitTest {
                         mModelList.get(0).model.get(TabProperties.TAB_ID),
                         /* triggeringMotion= */ null);
 
-        verify(mTabListItemOnClickListenerProvider)
-                .onTabGroupClicked(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        verify(mTabListItemOnClickListenerProvider).onTabGroupClicked(TAB_GROUP_ID);
         verify(mOpenGroupActionListener).run(mItemView1, TAB1_ID, /* triggeringMotion= */ null);
     }
 
@@ -1336,8 +1326,7 @@ public class TabListMediatorUnitTest {
                         mModelList.get(0).model.get(TabProperties.TAB_ID),
                         /* triggeringMotion= */ null);
 
-        verify(mTabListItemOnClickListenerProvider)
-                .onTabGroupClicked(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        verify(mTabListItemOnClickListenerProvider).onTabGroupClicked(TAB_GROUP_ID);
         verify(mOpenGroupActionListener).run(mItemView1, TAB1_ID, /* triggeringMotion= */ null);
     }
 
@@ -1590,8 +1579,7 @@ public class TabListMediatorUnitTest {
                         TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         verify(mGridLayoutManager).removeView(mItemView2);
         verify(mTracker).notifyEvent(eq(EventConstants.TAB_DRAG_AND_DROP_TO_GROUP));
-        verify(mTabGroupCreationDialogManager)
-                .showDialog(TabGroupId.fromRawToken(TAB_GROUP_ID), mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(TAB_GROUP_ID, mTabModel);
     }
 
     // Regression test for https://crbug.com/40871078
@@ -1613,7 +1601,7 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(tabs, null, false);
         assertThat(mModelList.size(), equalTo(4));
 
-        Token tabGroupId2 = new Token(99L, 88L);
+        TabGroupId tabGroupId2 = TabGroupId.generateNew();
         stubMergeOntoTab(mTab1, TAB_GROUP_ID);
         stubMergeOntoTab(tab3, tabGroupId2);
 
@@ -1687,10 +1675,8 @@ public class TabListMediatorUnitTest {
         verify(mGridLayoutManager).removeView(mItemView3);
         verify(mTracker, times(3)).notifyEvent(eq(EventConstants.TAB_DRAG_AND_DROP_TO_GROUP));
         // Only the two drops between standalone tabs created a group.
-        verify(mTabGroupCreationDialogManager)
-                .showDialog(TabGroupId.fromRawToken(TAB_GROUP_ID), mTabModel);
-        verify(mTabGroupCreationDialogManager)
-                .showDialog(TabGroupId.fromRawToken(tabGroupId2), mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(TAB_GROUP_ID, mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(tabGroupId2, mTabModel);
 
         createTabGroup(List.of(mTab1, mTab2, tab3, tab4), TAB_GROUP_ID);
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab3, /* isDestinationTab= */ false);
@@ -1715,7 +1701,7 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(tabs, null, false);
         assertThat(mModelList.size(), equalTo(4));
 
-        Token tabGroupId2 = new Token(99L, 88L);
+        TabGroupId tabGroupId2 = TabGroupId.generateNew();
         stubMergeOntoTab(mTab1, TAB_GROUP_ID);
         stubMergeOntoTab(tab3, tabGroupId2);
 
@@ -1789,36 +1775,27 @@ public class TabListMediatorUnitTest {
         verify(mGridLayoutManager).removeView(mItemView3);
         verify(mTracker, times(3)).notifyEvent(eq(EventConstants.TAB_DRAG_AND_DROP_TO_GROUP));
         // Only the two drops between standalone tabs created a group.
-        verify(mTabGroupCreationDialogManager)
-                .showDialog(TabGroupId.fromRawToken(TAB_GROUP_ID), mTabModel);
-        verify(mTabGroupCreationDialogManager)
-                .showDialog(TabGroupId.fromRawToken(tabGroupId2), mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(TAB_GROUP_ID, mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(tabGroupId2, mTabModel);
 
         // Merge Group 2 (tab3, tab4) into Group 1 (mTab1, mTab2).
         // 1. tab3 moves from tabGroupId2 into TAB_GROUP_ID.
         createTabGroup(List.of(mTab1, mTab2, tab3), TAB_GROUP_ID);
         createTabGroup(List.of(tab4), tabGroupId2);
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(tab3, TabGroupId.fromRawToken(tabGroupId2));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(tab3, tabGroupId2);
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab3, /* isDestinationTab= */ false);
 
         // 2. tab4 moves from tabGroupId2 into TAB_GROUP_ID, dissolving tabGroupId2.
         createTabGroup(List.of(mTab1, mTab2, tab3, tab4), TAB_GROUP_ID);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId2)))
-                .thenReturn(List.of());
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(tab4, TabGroupId.fromRawToken(tabGroupId2));
+        when(mTabModel.getTabsInGroup(tabGroupId2)).thenReturn(List.of());
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(tab4, tabGroupId2);
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab4, /* isDestinationTab= */ false);
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(
-                        TabGroupId.fromRawToken(tabGroupId2), DidRemoveTabGroupReason.MERGE);
+                .didRemoveTabGroup(tabGroupId2, DidRemoveTabGroupReason.MERGE);
 
         assertThat(mModelList.size(), equalTo(1));
-        assertThat(
-                mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)), equalTo(0));
+        assertThat(mModelList.indexFromTabGroupId(TAB_GROUP_ID), equalTo(0));
     }
 
     @Test
@@ -1903,8 +1880,7 @@ public class TabListMediatorUnitTest {
         setUpTabListMediator(TabListMediatorType.VERTICAL_TABS, TabListMode.VERTICAL);
 
         createTabGroup(List.of(mTab1, mTab2), TAB_GROUP_ID);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
         mModelList.clear();
 
         mTabModelObserverCaptor
@@ -1954,8 +1930,8 @@ public class TabListMediatorUnitTest {
     public void tabAddition_GroupedLayout_Skip() {
         // Add a new tab to the group with mTab2.
         Tab newTab = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(newTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(newTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         mockTabIndexes(mTab1, mTab2, newTab);
         assertThat(mModelList.size(), equalTo(2));
 
@@ -2048,7 +2024,7 @@ public class TabListMediatorUnitTest {
         createTabGroup(List.of(mTab1, mTab2), TAB_GROUP_ID);
         Tab newTab = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
         // newTab is of another group.
-        when(newTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(new Token(111L, 222L)));
+        when(newTab.getTabGroupId()).thenReturn(TabGroupId.generateNew());
         assertThat(mModelList.size(), equalTo(2));
 
         mTabModelObserverCaptor
@@ -2071,11 +2047,11 @@ public class TabListMediatorUnitTest {
         // Create a new tab to add to the group.
         int newTabId = 789;
         Tab newTab = prepareTab(newTabId, "New Tab", JUnitTestGURLs.EXAMPLE_URL);
-        when(newTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(newTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
 
         // Update the mock to include the new tab.
         List<Tab> tabs = List.of(mTab1, tab3, newTab);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
         when(mTabModel.getTabById(newTabId)).thenReturn(newTab);
         mockTabIndexes(mTab1, tab3, newTab);
         when(mTabModel.getRelatedTabList(newTabId)).thenReturn(tabs);
@@ -2093,7 +2069,7 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(4));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID),
-                equalTo(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                equalTo(TAB_GROUP_ID));
         assertThat(mModelList.get(1).model.get(TabProperties.TAB_ID), equalTo(TAB1_ID));
         assertThat(mModelList.get(2).model.get(TabProperties.TAB_ID), equalTo(TAB3_ID));
         assertThat(mModelList.get(3).model.get(TabProperties.TAB_ID), equalTo(newTabId));
@@ -2107,11 +2083,11 @@ public class TabListMediatorUnitTest {
 
         int newTabId = 789;
         Tab newTab = prepareTab(newTabId, "New Tab", JUnitTestGURLs.EXAMPLE_URL);
-        when(newTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(newTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
 
         // Update the mock to include the new tab.
         List<Tab> tabs = List.of(mTab1, tab3, newTab);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
         when(mTabModel.getTabById(newTabId)).thenReturn(newTab);
         mockTabIndexes(mTab1, tab3, newTab);
         when(mTabModel.getRelatedTabList(newTabId)).thenReturn(tabs);
@@ -2130,7 +2106,7 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(1));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID),
-                equalTo(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                equalTo(TAB_GROUP_ID));
     }
 
     @Test
@@ -2296,7 +2272,7 @@ public class TabListMediatorUnitTest {
         // Assume that moveTab in TabModel is finished.
         mockTabIndexes(mTab2, mTab1);
 
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(new Token(1, 1)));
+        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.generateNew());
 
         assertThat(mModelList.size(), equalTo(2));
         assertThat(mModelList.get(1).model.get(TabProperties.TAB_ID), equalTo(TAB2_ID));
@@ -2318,10 +2294,7 @@ public class TabListMediatorUnitTest {
         mockTabIndexes(mTab2, mTab1);
 
         // Mock UI still thinking the tab is grouped.
-        mModelList
-                .get(1)
-                .model
-                .set(TabProperties.TAB_GROUP_ID, TabGroupId.fromRawToken(new Token(1, 1)));
+        mModelList.get(1).model.set(TabProperties.TAB_GROUP_ID, TabGroupId.generateNew());
 
         assertThat(mModelList.size(), equalTo(2));
         assertThat(mModelList.get(1).model.get(TabProperties.TAB_ID), equalTo(TAB2_ID));
@@ -2343,10 +2316,7 @@ public class TabListMediatorUnitTest {
         mockTabIndexes(mTab2, mTab1);
 
         // Mock UI still thinking the tab is grouped via group card.
-        mModelList
-                .get(1)
-                .model
-                .set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromRawToken(new Token(1, 1)));
+        mModelList.get(1).model.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.generateNew());
 
         assertThat(mModelList.size(), equalTo(2));
         assertThat(mModelList.get(1).model.get(TabProperties.TAB_ID), equalTo(TAB2_ID));
@@ -2377,37 +2347,27 @@ public class TabListMediatorUnitTest {
         assertEquals(1, mModelList.size());
         PropertyModel groupCardModel = mModelList.get(0).model;
         assertEquals(TAB1_ID, groupCardModel.get(TabProperties.TAB_ID));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                groupCardModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, groupCardModel.get(TabProperties.TAB_GROUP_HEADER_ID));
 
         // Ungroup mTab2 (non-representative).
         when(mTab2.getTabGroupId()).thenReturn(null);
         mockTabIndexes(mTab1, mTab2);
         mockRepresentativeTabs(mTab1, mTab2);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(1);
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(1);
         mTabModelObserverCaptor.getValue().didMoveTab(mTab2, POSITION2, POSITION1);
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab2, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
 
         // Group now only has mTab1, but in TabModel it's already ungrouped.
         when(mTab1.getTabGroupId()).thenReturn(null);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(0);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(false);
-        when(mTabModel.getGroupLastShownTabId(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(Tab.INVALID_TAB_ID);
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(0);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
+        when(mTabModel.getGroupLastShownTabId(TAB_GROUP_ID)).thenReturn(Tab.INVALID_TAB_ID);
 
         // Move the remaining representative tab.
         mTabModelObserverCaptor.getValue().didMoveTab(mTab1, POSITION2, POSITION1);
 
         // Call didMoveTabOutOfGroup for the last tab.
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
 
         // Verify model list now contains two standalone tabs.
         assertEquals(2, mModelList.size());
@@ -2430,22 +2390,16 @@ public class TabListMediatorUnitTest {
         assertEquals(1, mModelList.size());
         PropertyModel groupCardModel = mModelList.get(0).model;
         assertEquals(TAB_GROUP, groupCardModel.get(CARD_TYPE));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                groupCardModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, groupCardModel.get(TabProperties.TAB_GROUP_HEADER_ID));
 
         // Ungroup mTab2.
         when(mTab2.getTabGroupId()).thenReturn(null);
         when(mTabModel.isTabInTabGroup(mTab2)).thenReturn(false);
         mockTabIndexes(mTab1, mTab2);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1));
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(1);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1));
         mTabModelObserverCaptor.getValue().didMoveTab(mTab2, POSITION2, POSITION1);
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab2, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
 
         // Card for mTab2 is added, group card for TAB_GROUP_ID remains.
         assertEquals(2, mModelList.size());
@@ -2453,24 +2407,18 @@ public class TabListMediatorUnitTest {
         // Group dissolves when mTab1 is also ungrouped.
         when(mTab1.getTabGroupId()).thenReturn(null);
         when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(false);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(0);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of());
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(0);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of());
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
 
         // Move mTab1 and notify didMoveTabOutOfGroup.
         mTabModelObserverCaptor.getValue().didMoveTab(mTab1, POSITION2, POSITION1);
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
 
         // didRemoveTabGroup removes the TAB_GROUP card.
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.UNGROUP);
+                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
 
         // Verify model list now contains two standalone tabs.
         assertEquals(2, mModelList.size());
@@ -2509,17 +2457,14 @@ public class TabListMediatorUnitTest {
 
         Tab childTab = prepareTab(TAB1_ID, TAB1_TITLE, TAB1_URL);
         when(mTabModel.isTabInTabGroup(childTab)).thenReturn(true);
-        when(childTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(childTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         when(mTabModel.getRelatedTabList(TAB1_ID)).thenReturn(List.of(childTab));
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(childTab));
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(childTab));
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
 
         // Force the group to be expanded so resetWithListOfTabs inserts both the header and the
         // child.
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
 
         // Reset the mediator. It will process childTab, realize it's part of a group,
         // insert the header card first, and then since it's expanded, insert the child card.
@@ -2527,17 +2472,14 @@ public class TabListMediatorUnitTest {
 
         // The first card should be the group header.
         PropertyModel headerModel = mModelList.get(0).model;
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                headerModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, headerModel.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertNull(headerModel.get(TabProperties.TAB_GROUP_ID));
         assertEquals(TAB_GROUP, headerModel.get(CARD_TYPE));
         assertEquals(TAB1_ID, headerModel.get(TabProperties.TAB_ID));
 
         // The second card should be the child tab.
         PropertyModel childModel = mModelList.get(1).model;
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID), childModel.get(TabProperties.TAB_GROUP_ID));
+        assertEquals(TAB_GROUP_ID, childModel.get(TabProperties.TAB_GROUP_ID));
         assertNull(childModel.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertEquals(TAB, childModel.get(CARD_TYPE));
         assertEquals(TAB1_ID, childModel.get(TabProperties.TAB_ID));
@@ -2691,16 +2633,14 @@ public class TabListMediatorUnitTest {
 
         createTabGroup(List.of(mTab2), TAB_GROUP_ID);
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(mTab2);
 
         assertThat(mModelList.size(), equalTo(1));
         assertThat(mModelList.get(0).model.get(TabProperties.TAB_ID), equalTo(TAB1_ID));
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         mTabModelObserverCaptor.getValue().tabClosureUndone(mTab2);
 
         assertThat(mModelList.size(), equalTo(2));
@@ -2718,7 +2658,7 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(3));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID),
-                equalTo(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                equalTo(TAB_GROUP_ID));
         assertThat(mModelList.get(1).model.get(TabProperties.TAB_ID), equalTo(TAB1_ID));
         assertThat(mModelList.get(2).model.get(TabProperties.TAB_ID), equalTo(TAB3_ID));
 
@@ -2726,22 +2666,17 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(2)); // Header, tab1
 
         // Simulate closing last tab in group. This should also remove the header.
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(mTab1);
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.CLOSE);
         assertThat(mModelList.size(), equalTo(0));
 
         // Simulate undoing the closure of the group.
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1));
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(CUSTOMIZED_DIALOG_TITLE1);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1));
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn(CUSTOMIZED_DIALOG_TITLE1);
 
         mTabModelObserverCaptor.getValue().tabClosureUndone(mTab1);
 
@@ -2749,15 +2684,14 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(2));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID),
-                equalTo(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                equalTo(TAB_GROUP_ID));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TITLE),
                 equalTo(CUSTOMIZED_DIALOG_TITLE1));
         assertThat(mModelList.get(1).model.get(TabProperties.TAB_ID), equalTo(TAB1_ID));
 
         // Undo tab3
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1, tab3));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1, tab3));
 
         mTabModelObserverCaptor.getValue().tabClosureUndone(tab3);
 
@@ -2765,7 +2699,7 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(3));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID),
-                equalTo(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                equalTo(TAB_GROUP_ID));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TITLE),
                 equalTo(CUSTOMIZED_DIALOG_TITLE1));
@@ -2780,28 +2714,22 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(1));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID),
-                equalTo(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                equalTo(TAB_GROUP_ID));
 
         // Simulate closing the collapsed group.
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(mTab1);
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(tab3);
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.CLOSE);
         assertThat(mModelList.size(), equalTo(0));
 
         // Simulate undoing the closure of the group.
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1));
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(true);
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(CUSTOMIZED_DIALOG_TITLE1);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1));
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(true);
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn(CUSTOMIZED_DIALOG_TITLE1);
 
         mTabModelObserverCaptor.getValue().tabClosureUndone(mTab1);
 
@@ -2809,21 +2737,20 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(1));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID),
-                equalTo(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                equalTo(TAB_GROUP_ID));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TITLE),
                 equalTo(CUSTOMIZED_DIALOG_TITLE1));
 
         // Undo tab3.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1, tab3));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1, tab3));
         mTabModelObserverCaptor.getValue().tabClosureUndone(tab3);
 
         // Verify it still only has one header and no child tabs.
         assertThat(mModelList.size(), equalTo(1));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID),
-                equalTo(TabGroupId.fromRawToken(TAB_GROUP_ID)));
+                equalTo(TAB_GROUP_ID));
         assertThat(
                 mModelList.get(0).model.get(TabProperties.TITLE),
                 equalTo(CUSTOMIZED_DIALOG_TITLE1));
@@ -2967,12 +2894,8 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.size(), equalTo(2));
         assertEquals(TAB_GROUP, mModelList.get(0).model.get(CARD_TYPE));
         assertEquals(TAB_GROUP, mModelList.get(1).model.get(CARD_TYPE));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                mModelList.get(1).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(1).model.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertNull(mModelList.get(0).model.get(TabProperties.SHOPPING_PERSISTED_TAB_DATA_FETCHER));
         assertNull(mModelList.get(1).model.get(TabProperties.SHOPPING_PERSISTED_TAB_DATA_FETCHER));
     }
@@ -2991,14 +2914,11 @@ public class TabListMediatorUnitTest {
         when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(true);
         when(mTabModel.isTabInTabGroup(mTab2)).thenReturn(true);
         when(mTab2.getTabGroupId()).thenReturn(newGroupId);
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(1);
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(1);
         when(mTabModel.getTabCountForGroup(newGroupId)).thenReturn(1);
         when(mTabModel.containsTabGroup(newGroupId)).thenReturn(true);
 
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab2, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
 
         assertEquals(2, mModelList.size());
         // Verify that mTab2's new card was created as a Tab Group Header card!
@@ -3017,9 +2937,7 @@ public class TabListMediatorUnitTest {
         // Assume undo grouping mTab2 with mTab1.
         mockTabIndexes(mTab1, mTab2, tab3);
 
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab2, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
 
         assertThat(mModelList.size(), equalTo(3));
         assertThat(mMediator.getIndexFromTabId(TAB1_ID), equalTo(0));
@@ -3039,9 +2957,7 @@ public class TabListMediatorUnitTest {
         mockTabIndexes(mTab1, mTab2, tab3);
         when(mTabModel.isTabInTabGroup(tab3)).thenReturn(false);
 
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(tab3, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(tab3, TAB_GROUP_ID);
 
         assertThat(mModelList.size(), equalTo(3));
         assertThat(mMediator.getIndexFromTabId(TAB1_ID), equalTo(0));
@@ -3061,9 +2977,7 @@ public class TabListMediatorUnitTest {
         mockTabIndexes(mTab1, mTab2, tab3);
         when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(false);
 
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
 
         assertThat(mModelList.size(), equalTo(3));
         assertThat(mMediator.getIndexFromTabId(TAB1_ID), equalTo(0));
@@ -3113,11 +3027,9 @@ public class TabListMediatorUnitTest {
         when(mTabModel.isTabInTabGroup(tab4)).thenReturn(true);
         when(mTabModel.getTabAt(2)).thenReturn(tab3);
         when(mTabModel.getTabAt(3)).thenReturn(tab4);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(tab3, tab4));
-        when(tab4.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(2);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(tab3, tab4));
+        when(tab4.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(2);
         mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(tab4, groupId1);
         assertThat(mModelList.size(), equalTo(2));
 
@@ -3135,7 +3047,7 @@ public class TabListMediatorUnitTest {
         // Assume there are 4 tabs in TabModel, tab3, tab4, just grouped with mTab1, mTab2.
         Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
         Tab tab4 = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
-        Token groupId1 = new Token(1L, 1L);
+        TabGroupId groupId1 = TabGroupId.generateNew();
         createTabGroup(List.of(mTab1, mTab2, tab3, tab4), groupId1);
         when(mTabModel.iterator()).thenAnswer(_ -> List.of(mTab1, mTab2, tab3, tab4).iterator());
         when(mTabModel.getCount()).thenReturn(4);
@@ -3149,14 +3061,11 @@ public class TabListMediatorUnitTest {
         createTabGroup(List.of(mTab1, mTab2, tab4), groupId1);
         createTabGroup(List.of(tab3), TAB_GROUP_ID);
         mockTabIndexes(mTab1, mTab2, tab4, tab3);
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(tab3, TabGroupId.fromRawToken(groupId1));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(tab3, groupId1);
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab3, /* isDestinationTab= */ true);
         assertThat(mModelList.size(), equalTo(2));
-        assertThat(mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(groupId1)), equalTo(0));
-        assertThat(
-                mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)), equalTo(1));
+        assertThat(mModelList.indexFromTabGroupId(groupId1), equalTo(0));
+        assertThat(mModelList.indexFromTabGroupId(TAB_GROUP_ID), equalTo(1));
 
         // Undo tab 4.
         createTabGroup(List.of(mTab1, mTab2), groupId1);
@@ -3165,17 +3074,14 @@ public class TabListMediatorUnitTest {
         when(mTabModel.indexOf(tab4)).thenReturn(3);
         when(mTabModel.getTabAt(2)).thenReturn(tab3);
         when(mTabModel.getTabAt(3)).thenReturn(tab4);
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(tab4, TabGroupId.fromRawToken(groupId1));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(tab4, groupId1);
         assertThat(mModelList.size(), equalTo(2));
 
         mTabGroupObserverCaptor.getValue().didMergeTabToGroup(tab4, /* isDestinationTab= */ false);
 
         assertThat(mModelList.size(), equalTo(2));
-        assertThat(mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(groupId1)), equalTo(0));
-        assertThat(
-                mModelList.indexFromTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)), equalTo(1));
+        assertThat(mModelList.indexFromTabGroupId(groupId1), equalTo(0));
+        assertThat(mModelList.indexFromTabGroupId(TAB_GROUP_ID), equalTo(1));
         assertThat(mMediator.getIndexFromTabId(TAB1_ID), equalTo(0));
         assertThat(mMediator.getIndexFromTabId(TAB2_ID), equalTo(0));
         assertThat(mMediator.getIndexFromTabId(TAB3_ID), equalTo(1));
@@ -3379,8 +3285,8 @@ public class TabListMediatorUnitTest {
         List<Tab> tabs = List.of(mTab1, newTab);
         createTabGroup(tabs, TAB_GROUP_ID);
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab1.getTabGroupId()));
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
+        mMediator.updateTabGroupTitle(mTab1.getTabGroupId());
 
         assertThat(
                 mModelList.get(POSITION1).model.get(TabProperties.TITLE),
@@ -3402,8 +3308,8 @@ public class TabListMediatorUnitTest {
 
         createTabGroup(List.of(mTab1), TAB_GROUP_ID);
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab1.getTabGroupId()));
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
+        mMediator.updateTabGroupTitle(mTab1.getTabGroupId());
 
         assertThat(
                 mModelList.get(POSITION1).model.get(TabProperties.TITLE),
@@ -3829,7 +3735,7 @@ public class TabListMediatorUnitTest {
 
         // Make item 0 a collapsed tab group header.
         PropertyModel model0 = mModelList.get(0).model;
-        model0.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        model0.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
         model0.set(TabProperties.TITLE, "Shopping");
         model0.set(TabProperties.IS_COLLAPSED, true);
 
@@ -3884,7 +3790,7 @@ public class TabListMediatorUnitTest {
 
         // GTS default mediator is GROUPED.
         PropertyModel model0 = mModelList.get(0).model;
-        model0.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        model0.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
         model0.set(TabProperties.IS_COLLAPSED, true);
 
         mMediator.setupAccessibilityDelegate(mTabGridAccessibilityHelper);
@@ -3918,7 +3824,7 @@ public class TabListMediatorUnitTest {
         when(mItemView1.getParent()).thenReturn(mRecyclerView);
         when(mRecyclerView.getChildAdapterPosition(mItemView1)).thenReturn(0);
         PropertyModel model0 = mModelList.get(0).model;
-        model0.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        model0.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
 
         mMediator.setupAccessibilityDelegate(mTabGridAccessibilityHelper);
         View.AccessibilityDelegate delegate = mMediator.getAccessibilityDelegateForTesting();
@@ -4515,9 +4421,8 @@ public class TabListMediatorUnitTest {
         createTabGroup(Collections.singletonList(mTab1), TAB_GROUP_ID);
         when(mTabModel.isIncognito()).thenReturn(false);
         // Mock that we have a stored color stored with reference to root ID of tab1.
-        when(mTabModel.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(COLOR_2);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(COLOR_2);
+        when(mTabModel.getTabGroupColor(TAB_GROUP_ID)).thenReturn(COLOR_2);
+        when(mTabModel.getTabGroupColorWithFallback(TAB_GROUP_ID)).thenReturn(COLOR_2);
 
         // Test a group of three.
         Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
@@ -4568,8 +4473,8 @@ public class TabListMediatorUnitTest {
         targetString =
                 String.format(
                         "Expand %s tab group with 2 tabs, color Grey.", CUSTOMIZED_DIALOG_TITLE1);
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab1.getTabGroupId()));
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
+        mMediator.updateTabGroupTitle(mTab1.getTabGroupId());
         assertThat(
                 mModelList
                         .get(POSITION2)
@@ -4772,8 +4677,8 @@ public class TabListMediatorUnitTest {
                         group1.size(),
                         mResources.getString(colorDesc));
         // Check that a customized title provides a different content description.
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab2.getTabGroupId()));
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
+        mMediator.updateTabGroupTitle(mTab2.getTabGroupId());
         assertThat(
                 mModelList
                         .get(POSITION2)
@@ -4807,8 +4712,8 @@ public class TabListMediatorUnitTest {
                         CUSTOMIZED_DIALOG_TITLE1,
                         2);
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab1.getTabGroupId()));
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
+        mMediator.updateTabGroupTitle(mTab1.getTabGroupId());
         assertThat(
                 mModelList
                         .get(0)
@@ -4847,8 +4752,8 @@ public class TabListMediatorUnitTest {
                 String.format(
                         "Open the tab group action menu for tab group %s, color %s.",
                         CUSTOMIZED_DIALOG_TITLE1, mResources.getString(colorDesc));
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
-        mMediator.updateTabGroupTitle(TabGroupId.toOptionalToken(mTab1.getTabGroupId()));
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
+        mMediator.updateTabGroupTitle(mTab1.getTabGroupId());
         assertThat(
                 mModelList
                         .get(POSITION1)
@@ -4876,9 +4781,7 @@ public class TabListMediatorUnitTest {
 
         PropertyModel groupCardModel = mModelList.get(1).model;
         assertEquals(TAB_GROUP, groupCardModel.get(CARD_TYPE));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                groupCardModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, groupCardModel.get(TabProperties.TAB_GROUP_HEADER_ID));
 
         // Child tab3 is active: group card should show as selected via isTabSelected.
         assertTrue(groupCardModel.get(TabProperties.IS_SELECTED));
@@ -4889,7 +4792,7 @@ public class TabListMediatorUnitTest {
                 TabGroupColorPickerUtils.getTabGroupColorPickerItemColorAccessibilityString(
                         defaultColor);
 
-        // Content description string verification (updateDescriptionString token lookup).
+        // Content description string verification (updateDescriptionString TabGroupId lookup).
         assertEquals(
                 String.format(
                         "Expand tab group with 2 tabs, color %s.", mResources.getString(colorDesc)),
@@ -4897,8 +4800,8 @@ public class TabListMediatorUnitTest {
                         .get(TabProperties.CONTENT_DESCRIPTION_TEXT_RESOLVER)
                         .resolve(mContext));
 
-        // Action button description string verification (updateActionButtonDescriptionString token
-        // lookup).
+        // Action button description string verification (updateActionButtonDescriptionString
+        // TabGroupId lookup).
         String expectedActionString =
                 String.format(
                         "Open the tab group action menu for tab group 2 tabs, color %s.",
@@ -4909,7 +4812,7 @@ public class TabListMediatorUnitTest {
                         .get(TabProperties.ACTION_BUTTON_DESCRIPTION_TEXT_RESOLVER)
                         .resolve(mContext));
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
         mMediator.updateTabGroupTitle(TAB_GROUP_ID);
 
         assertEquals(
@@ -5179,7 +5082,7 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.get(1).model.get(TabProperties.IS_SELECTED), equalTo(false));
         assertThat(mModelList.get(2).model.get(TabProperties.IS_SELECTED), equalTo(false));
 
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         ThumbnailFetcher fetcher2 = mModelList.get(1).model.get(TabProperties.THUMBNAIL_FETCHER);
         mModelList
                 .get(1)
@@ -5363,8 +5266,7 @@ public class TabListMediatorUnitTest {
                 mModelList.get(0).model.get(TabProperties.THUMBNAIL_FETCHER);
         assertEquals(2, mModelList.size());
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         when(mTab1.isClosing()).thenReturn(false);
 
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(tab3);
@@ -5390,10 +5292,8 @@ public class TabListMediatorUnitTest {
                 mModelList.get(0).model.get(TabProperties.THUMBNAIL_FETCHER);
         assertEquals(2, mModelList.size());
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of());
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of());
         when(mTab1.isClosing()).thenReturn(true);
 
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(tab3);
@@ -5419,8 +5319,7 @@ public class TabListMediatorUnitTest {
 
         assertEquals(2, mModelList.size());
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
 
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(mTab1);
 
@@ -5446,16 +5345,14 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(null, null, false);
         mMediator.resetWithListOfTabs(List.of(mTab1, mTab2), null, true);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         when(mTab1.isClosing()).thenReturn(false);
 
         String titleBefore = mModelList.get(0).model.get(TabProperties.TITLE);
 
         // Change what the title editor will return after closure.
-        when(mTabModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn("1 tab");
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1));
+        when(mTabModel.getTabGroupTitle(TAB_GROUP_ID)).thenReturn("1 tab");
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1));
 
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(tab3);
 
@@ -5497,17 +5394,14 @@ public class TabListMediatorUnitTest {
         Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
         List<Tab> tabs = List.of(mTab1, tab3);
         createTabGroup(tabs, TAB_GROUP_ID);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
 
         mMediator.resetWithListOfTabs(null, null, false);
         mMediator.resetWithListOfTabs(List.of(mTab1, mTab2), null, true);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         when(mTab1.isClosing()).thenReturn(false);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(tab3));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(tab3));
 
         assertEquals(TAB1_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertEquals(1, mModelList.indexFromTabId(TAB1_ID));
@@ -5837,13 +5731,12 @@ public class TabListMediatorUnitTest {
 
         // Setup mTab2 and tab3 as an expanded group.
         Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         createTabGroup(List.of(mTab2, tab3), tabGroupId);
         when(mTab2.getIsPinned()).thenReturn(false);
         when(tab3.getIsPinned()).thenReturn(false);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(tabGroupId))).thenReturn(false);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(List.of(mTab2, tab3));
+        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(false);
+        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(List.of(mTab2, tab3));
 
         mockTabIndexes(mTab1, mTab2, tab3);
 
@@ -5866,7 +5759,7 @@ public class TabListMediatorUnitTest {
         assertEquals(CardProperties.ModelType.TAB_GROUP, mModelList.get(1).model.get(CARD_TYPE));
 
         // Backend merges mTab1 into the group.
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(tabGroupId));
+        when(mTab1.getTabGroupId()).thenReturn(tabGroupId);
         when(mTabModel.getRelatedTabList(TAB2_ID)).thenReturn(List.of(mTab2, tab3, mTab1));
         mockTabIndexes(mTab2, tab3, mTab1);
 
@@ -5887,13 +5780,12 @@ public class TabListMediatorUnitTest {
         mMediator.initWithNative(mProfile);
 
         // Setup mTab1 and mTab2 as an expanded group.
-        Token tabGroupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.generateNew();
         createTabGroup(List.of(mTab1, mTab2), tabGroupId);
         when(mTab1.getIsPinned()).thenReturn(false);
         when(mTab2.getIsPinned()).thenReturn(false);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(tabGroupId))).thenReturn(false);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(false);
+        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(List.of(mTab1, mTab2));
 
         mockTabIndexes(mTab1, mTab2);
 
@@ -5912,9 +5804,7 @@ public class TabListMediatorUnitTest {
         when(mTabModel.getRelatedTabList(TAB1_ID)).thenReturn(List.of(mTab1));
         mockTabIndexes(mTab2, mTab1);
 
-        mTabGroupObserverCaptor
-                .getValue()
-                .didMoveTabOutOfGroup(mTab2, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mTabGroupObserverCaptor.getValue().didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
 
         // UI after move out: [0] Tab 2 (pinned), [1] Group Header, [2] Tab 1.
         assertEquals(3, mModelList.size());
@@ -6035,20 +5925,15 @@ public class TabListMediatorUnitTest {
         // Assert that the callback performs as expected.
         assertNotNull(mModelList.get(POSITION1).model.get(TabProperties.TAB_ACTION_BUTTON_DATA));
         when(mIncognitoTabModel.getTabAt(0)).thenReturn(mTab1);
-        when(mIncognitoTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(tabs);
-        when(mIncognitoTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mIncognitoTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
+        when(mIncognitoTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         mMediator.onTabGroupMenuItemClicked(
                 R.id.ungroup_tab,
                 TAB_GROUP_ID,
                 /* collaborationId= */ null,
                 /* listViewTouchTracker= */ null);
         verify(mIncognitoTabUngrouper)
-                .ungroupTabGroup(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* trailing= */ false,
-                        /* allowDialog= */ true);
+                .ungroupTabGroup(TAB_GROUP_ID, /* trailing= */ false, /* allowDialog= */ true);
     }
 
     @Test
@@ -6069,10 +5954,8 @@ public class TabListMediatorUnitTest {
         // Assert that the callback performs as expected.
         assertNotNull(mModelList.get(POSITION1).model.get(TabProperties.TAB_ACTION_BUTTON_DATA));
         when(mIncognitoTabModel.getTabAt(0)).thenReturn(mTab1);
-        when(mIncognitoTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(tabs);
-        when(mIncognitoTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mIncognitoTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
+        when(mIncognitoTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
         mMediator.onTabGroupMenuItemClicked(
                 R.id.delete_tab_group,
                 TAB_GROUP_ID,
@@ -6081,9 +5964,7 @@ public class TabListMediatorUnitTest {
         verify(mIncognitoTabRemover)
                 .closeTabs(
                         eq(
-                                TabClosureParams.forCloseTabGroup(
-                                                mIncognitoTabModel,
-                                                TabGroupId.fromRawToken(TAB_GROUP_ID))
+                                TabClosureParams.forCloseTabGroup(mIncognitoTabModel, TAB_GROUP_ID)
                                         .allowUndo(true)
                                         .hideTabGroups(false)
                                         .build()),
@@ -6159,7 +6040,7 @@ public class TabListMediatorUnitTest {
         // Assert that the callback performs as expected.
         assertNotNull(mModelList.get(POSITION1).model.get(TabProperties.TAB_ACTION_BUTTON_DATA));
         when(mTabModel.getTabAt(0)).thenReturn(mTab1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
         mMediator.onTabGroupMenuItemClicked(
                 R.id.close_tab_group,
                 TAB_GROUP_ID,
@@ -6168,8 +6049,7 @@ public class TabListMediatorUnitTest {
         verify(mTabRemover)
                 .closeTabs(
                         eq(
-                                TabClosureParams.forCloseTabGroup(
-                                                mTabModel, TabGroupId.fromRawToken(TAB_GROUP_ID))
+                                TabClosureParams.forCloseTabGroup(mTabModel, TAB_GROUP_ID)
                                         .allowUndo(true)
                                         .hideTabGroups(true)
                                         .build()),
@@ -6179,8 +6059,7 @@ public class TabListMediatorUnitTest {
 
     @Test
     public void testOnTabGroupMenuItemClicked_GroupDoesNotExist() {
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
 
         mMediator.onTabGroupMenuItemClicked(
                 R.id.edit_group_name,
@@ -6194,10 +6073,9 @@ public class TabListMediatorUnitTest {
     @Test
     public void testDataProvider_GroupMenuUngroup_UsesGroupOwnerTabModel() {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
-        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
-        when(mIncognitoTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(true);
-        when(mTabListDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
+        when(mIncognitoTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
+        when(mTabListDataProvider.getTabModelForTabGroupId(TAB_GROUP_ID))
                 .thenReturn(mIncognitoTabModel);
 
         mMediator.onTabGroupMenuItemClicked(
@@ -6207,21 +6085,17 @@ public class TabListMediatorUnitTest {
                 /* listViewTouchTracker= */ null);
 
         verify(mIncognitoTabUngrouper)
-                .ungroupTabGroup(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* trailing= */ false,
-                        /* allowDialog= */ true);
+                .ungroupTabGroup(TAB_GROUP_ID, /* trailing= */ false, /* allowDialog= */ true);
         verifyNoInteractions(mTabUngrouper);
     }
 
     @Test
     public void testDataProvider_GroupMenuClose_UsesGroupOwnerTabModel() {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
-        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
-        when(mTabListDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
+        when(mTabListDataProvider.getTabModelForTabGroupId(TAB_GROUP_ID))
                 .thenReturn(mIncognitoTabModel);
-        when(mIncognitoTabModel.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab1, mTab2));
+        when(mIncognitoTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab1, mTab2));
 
         mMediator.onTabGroupMenuItemClicked(
                 R.id.close_tab_group,
@@ -6232,9 +6106,7 @@ public class TabListMediatorUnitTest {
         verify(mIncognitoTabRemover)
                 .closeTabs(
                         eq(
-                                TabClosureParams.forCloseTabGroup(
-                                                mIncognitoTabModel,
-                                                TabGroupId.fromRawToken(TAB_GROUP_ID))
+                                TabClosureParams.forCloseTabGroup(mIncognitoTabModel, TAB_GROUP_ID)
                                         .allowUndo(true)
                                         .hideTabGroups(true)
                                         .build()),
@@ -6247,7 +6119,7 @@ public class TabListMediatorUnitTest {
     public void testDataProvider_GroupMenuItemClicked_NoOwnerTabModel_DoesNothing() {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
         // The current TabModel holds the group, but the provider doesn't (e.g. after stop()).
-        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(true);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(true);
 
         mMediator.onTabGroupMenuItemClicked(
                 R.id.ungroup_tab,
@@ -6272,7 +6144,7 @@ public class TabListMediatorUnitTest {
         List<Tab> groupTabs1 = List.of(tab3, tab4);
         createTabGroup(groupTabs1, TAB_GROUP_ID);
 
-        Token otherGroupId = new Token(74893L, 8490L);
+        TabGroupId otherGroupId = TabGroupId.generateNew();
         // Mock that tab5 and tab6 are in the same group.
         List<Tab> groupTabs2 = List.of(tab5, tab6);
         createTabGroup(groupTabs2, otherGroupId);
@@ -6330,7 +6202,7 @@ public class TabListMediatorUnitTest {
         List<Tab> groupTabs1 = List.of(tab3, tab4);
         createTabGroup(groupTabs1, TAB_GROUP_ID, 2);
 
-        Token otherGroupId = new Token(74893L, 8490L);
+        TabGroupId otherGroupId = TabGroupId.generateNew();
         // Mock that tab5 and tab6 are in the same group and group root id is TAB5_ID.
         List<Tab> groupTabs2 = List.of(tab5, tab6);
         createTabGroup(groupTabs2, otherGroupId, 3);
@@ -6503,7 +6375,7 @@ public class TabListMediatorUnitTest {
 
         PropertyModel model = mModelList.get(0).model;
         model.set(CARD_TYPE, TAB_GROUP);
-        model.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        model.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
         model.set(TabProperties.USE_SHRINK_CLOSE_ANIMATION, true);
 
         var callback = mMediator.getOnMaybeTabClosedCallback(TAB1_ID);
@@ -6556,8 +6428,7 @@ public class TabListMediatorUnitTest {
         mModelList.get(0).model.set(TabProperties.USE_SHRINK_CLOSE_ANIMATION, true);
         var callback = mMediator.getOnMaybeTabClosedCallback(TAB1_ID);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(mTab1);
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(newTab);
 
@@ -6631,7 +6502,7 @@ public class TabListMediatorUnitTest {
                         (_) -> "Alice changed");
 
         Map<TabGroupId, TabCardLabelData> dataMap = new HashMap<>();
-        dataMap.put(TabGroupId.fromRawToken(TAB_GROUP_ID), tabCardLabelData);
+        dataMap.put(TAB_GROUP_ID, tabCardLabelData);
 
         mMediator.updateTabGroupCardLabels(dataMap);
 
@@ -6645,7 +6516,7 @@ public class TabListMediatorUnitTest {
                         .get(TabProperties.CONTENT_DESCRIPTION_TEXT_RESOLVER)
                         .resolve(mContext));
 
-        mTabModel.setTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID), CUSTOMIZED_DIALOG_TITLE1);
+        mTabModel.setTabGroupTitle(TAB_GROUP_ID, CUSTOMIZED_DIALOG_TITLE1);
         String targetString2 =
                 "Expand shared Cool Tabs tab group with 2 tabs, color Grey, with label Alice"
                         + " changed.";
@@ -6657,7 +6528,7 @@ public class TabListMediatorUnitTest {
                         .get(TabProperties.CONTENT_DESCRIPTION_TEXT_RESOLVER)
                         .resolve(mContext));
 
-        dataMap.replace(TabGroupId.fromRawToken(TAB_GROUP_ID), null);
+        dataMap.replace(TAB_GROUP_ID, null);
         mMediator.updateTabGroupCardLabels(dataMap);
         String targetString3 = "Expand shared Cool Tabs tab group with 2 tabs, color Grey.";
         assertEquals(
@@ -6765,9 +6636,7 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         PropertyModel originalModel = mModelList.get(0).model;
         assertEquals(TAB_GROUP, originalModel.get(CARD_TYPE));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                originalModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, originalModel.get(TabProperties.TAB_GROUP_HEADER_ID));
 
         mMediator.prepareHiding();
         mMediator.softCleanup();
@@ -6775,9 +6644,8 @@ public class TabListMediatorUnitTest {
         // Ungroup the 1-tab group while GTS is hidden.
         when(mTab1.getTabGroupId()).thenReturn(null);
         when(mTabModel.isTabInTabGroup(mTab1)).thenReturn(false);
-        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(Collections.emptyList());
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(Collections.emptyList());
         when(mTabModel.getRelatedTabList(TAB1_ID)).thenReturn(List.of(mTab1));
 
         mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
@@ -6801,21 +6669,17 @@ public class TabListMediatorUnitTest {
         List<Tab> tabs = List.of(mTab1, mTab2);
         mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         PropertyModel originalModel = mModelList.get(0).model;
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                originalModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, originalModel.get(TabProperties.TAB_GROUP_HEADER_ID));
 
         mMediator.prepareHiding();
-        Token newTabGroupId = new Token(900L, 901L);
+        TabGroupId newTabGroupId = TabGroupId.generateNew();
         createTabGroup(List.of(mTab1), newTabGroupId);
         mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
 
         PropertyModel reopenedModel = mModelList.get(0).model;
         assertNotSame(originalModel, reopenedModel);
         assertEquals(TAB_GROUP, reopenedModel.get(CARD_TYPE));
-        assertEquals(
-                TabGroupId.fromRawToken(newTabGroupId),
-                reopenedModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(newTabGroupId, reopenedModel.get(TabProperties.TAB_GROUP_HEADER_ID));
     }
 
     @Test
@@ -7783,8 +7647,7 @@ public class TabListMediatorUnitTest {
         ThumbnailFetcher originalFetcher = groupModel.get(TabProperties.THUMBNAIL_FETCHER);
         assertNotNull(originalFetcher);
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(Collections.emptyList());
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(Collections.emptyList());
         mMediator.updateThumbnailFetcher(groupModel, TAB1_ID);
 
         assertSame(originalFetcher, groupModel.get(TabProperties.THUMBNAIL_FETCHER));
@@ -7819,10 +7682,8 @@ public class TabListMediatorUnitTest {
         assertEquals(2, mModelList.size());
 
         // Update mocks to reflect only tab3 remaining in the group.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(tab3));
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(1);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(tab3));
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(1);
 
         // Simulate closing the last child tab (tab3).
         mTabModelObserverCaptor.getValue().didRemoveTabForClosure(tab3);
@@ -7830,18 +7691,14 @@ public class TabListMediatorUnitTest {
         assertEquals(1, mModelList.size());
 
         // Update mocks to reflect the group no longer existing.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(new ArrayList<>());
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(0);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(new ArrayList<>());
+        when(mTabModel.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(0);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
 
         // Simulate the TabGroupModelFilter triggering group removal didRemoveTabGroup observer.
         mTabGroupObserverCaptor
                 .getValue()
-                .didRemoveTabGroup(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.UNGROUP);
+                .didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
 
         // Verify that the Group Header card is also removed, leaving the list empty.
         assertEquals(0, mModelList.size());
@@ -7938,39 +7795,31 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(tabs, null, false);
 
         // Mock tab model collapse state.
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
 
         var histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.VerticalTabs.TabGroupCollapsed", true);
 
         // Toggle expansion (from expanded (false) to collapsed (true)).
-        mMediator.toggleTabGroupExpansion(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mMediator.toggleTabGroupExpansion(TAB_GROUP_ID);
 
         verify(mTabModel)
-                .setTabGroupCollapsed(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isCollapsed= */ true,
-                        /* animate= */ false);
+                .setTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ true, /* animate= */ false);
 
         histogramWatcher.assertExpected();
 
         // Test expand.
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(true);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(true);
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         "Android.VerticalTabs.TabGroupCollapsed", false);
 
         // Toggle expansion (from collapsed (true) to expanded (false)).
-        mMediator.toggleTabGroupExpansion(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mMediator.toggleTabGroupExpansion(TAB_GROUP_ID);
 
         verify(mTabModel)
-                .setTabGroupCollapsed(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isCollapsed= */ false,
-                        /* animate= */ false);
+                .setTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ false, /* animate= */ false);
 
         histogramWatcher.assertExpected();
     }
@@ -7978,14 +7827,14 @@ public class TabListMediatorUnitTest {
     @Test
     public void testToggleTabGroupExpansion_UnknownGroupIsNoOp() {
         setUpTabListMediator(TabListMediatorType.VERTICAL_TABS, TabListMode.VERTICAL);
-        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
 
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectNoRecords("Android.VerticalTabs.TabGroupCollapsed")
                         .build();
 
-        mMediator.toggleTabGroupExpansion(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mMediator.toggleTabGroupExpansion(TAB_GROUP_ID);
 
         verify(mTabModel, never()).setTabGroupCollapsed(any(), anyBoolean(), anyBoolean());
         histogramWatcher.assertExpected();
@@ -7994,19 +7843,15 @@ public class TabListMediatorUnitTest {
     @Test
     public void testDataProvider_ToggleTabGroupExpansion_UsesGroupOwnerTabModel() {
         setUpProviderMediator(TabListLayoutType.GROUPED, /* supportsModifierMultiSelect= */ false);
-        when(mTabModel.containsTabGroup(TabGroupId.fromRawToken(TAB_GROUP_ID))).thenReturn(false);
-        when(mTabListDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabModel.containsTabGroup(TAB_GROUP_ID)).thenReturn(false);
+        when(mTabListDataProvider.getTabModelForTabGroupId(TAB_GROUP_ID))
                 .thenReturn(mIncognitoTabModel);
-        when(mIncognitoTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mIncognitoTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
 
-        mMediator.toggleTabGroupExpansion(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        mMediator.toggleTabGroupExpansion(TAB_GROUP_ID);
 
         verify(mIncognitoTabModel)
-                .setTabGroupCollapsed(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isCollapsed= */ true,
-                        /* animate= */ false);
+                .setTabGroupCollapsed(TAB_GROUP_ID, /* isCollapsed= */ true, /* animate= */ false);
         verify(mTabModel, never()).setTabGroupCollapsed(any(), anyBoolean(), anyBoolean());
     }
 
@@ -8193,36 +8038,34 @@ public class TabListMediatorUnitTest {
      * Makes a merge onto {@code destinationTab} put it in {@code tabGroupId}, like the real
      * TabModel does, so the group creation dialog is shown for that group.
      */
-    private void stubMergeOntoTab(Tab destinationTab, Token tabGroupId) {
+    private void stubMergeOntoTab(Tab destinationTab, TabGroupId tabGroupId) {
         doAnswer(
                         invocation -> {
-                            when(destinationTab.getTabGroupId())
-                                    .thenReturn(TabGroupId.fromOptionalToken(tabGroupId));
+                            when(destinationTab.getTabGroupId()).thenReturn(tabGroupId);
                             return null;
                         })
                 .when(mTabModel)
                 .mergeListOfTabsToGroup(any(), eq(destinationTab), anyInt());
     }
 
-    private void createTabGroup(List<Tab> tabs, Token tabGroupId) {
+    private void createTabGroup(List<Tab> tabs, @Nullable TabGroupId tabGroupId) {
         createTabGroup(tabs, tabGroupId, /* index= */ null);
     }
 
-    private void createTabGroup(List<Tab> tabs, Token tabGroupId, @Nullable Integer index) {
-        when(mTabModel.getTabCountForGroup(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(tabs.size());
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(tabs);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(tabGroupId))).thenReturn(true);
+    private void createTabGroup(
+            List<Tab> tabs, @Nullable TabGroupId tabGroupId, @Nullable Integer index) {
+        when(mTabModel.getTabCountForGroup(tabGroupId)).thenReturn(tabs.size());
+        when(mTabModel.containsTabGroup(tabGroupId)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(tabGroupId)).thenReturn(tabs);
+        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(true);
         int firstTabId = tabs.get(0).getId();
-        when(mTabModel.getGroupLastShownTabId(TabGroupId.fromOptionalToken(tabGroupId)))
-                .thenReturn(firstTabId);
+        when(mTabModel.getGroupLastShownTabId(tabGroupId)).thenReturn(firstTabId);
         for (int i = 0; i < tabs.size(); i++) {
             Tab tab = tabs.get(i);
             when(mTabModel.getIndexOfTabInGroup(tab)).thenReturn(i);
             when(mTabModel.getRelatedTabList(tab.getId())).thenReturn(tabs);
             when(mTabModel.isTabInTabGroup(tab)).thenReturn(true);
-            when(tab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(tabGroupId));
+            when(tab.getTabGroupId()).thenReturn(tabGroupId);
             if (index != null) {
                 when(mTabModel.representativeIndexOf(tab)).thenReturn(index);
             }
@@ -8234,11 +8077,11 @@ public class TabListMediatorUnitTest {
                 model.set(TabProperties.TAB_GROUP_CARD_COLOR, TabGroupColorId.GREY);
                 model.set(TabProperties.TAB_GROUP_ID, null);
             }
-            model.set(TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromOptionalToken(tabGroupId));
+            model.set(TabProperties.TAB_GROUP_HEADER_ID, tabGroupId);
             @TabListLayoutType int layoutType = mTabListConfig.layoutType;
             boolean isCollapsed =
                     layoutType != TabListLayoutType.NESTED
-                            || mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(tabGroupId));
+                            || mTabModel.getTabGroupCollapsed(tabGroupId);
             model.set(TabProperties.IS_COLLAPSED, isCollapsed);
             if (layoutType == TabListLayoutType.GROUPED
                     && ChromeFeatureList.sAndroidTabUiRefactor.isEnabled()) {
@@ -8256,11 +8099,9 @@ public class TabListMediatorUnitTest {
         List<Tab> tabs = List.of(mTab1, tab3);
         createTabGroup(tabs, TAB_GROUP_ID);
 
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(isCollapsed);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(COLOR_2);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(isCollapsed);
+        when(mTabModel.getTabGroupColorWithFallback(TAB_GROUP_ID)).thenReturn(COLOR_2);
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(mTab1);
         when(mTabModel.getTabById(TAB3_ID)).thenReturn(tab3);
         mockTabIndexes(mTab1, tab3);
@@ -8406,8 +8247,8 @@ public class TabListMediatorUnitTest {
         if (isGrouped) {
             when(mTabModel.getRelatedTabList(eq(TAB1_ID))).thenReturn(List.of(mTab1, mTab2));
             when(mTabModel.getRelatedTabList(eq(TAB2_ID))).thenReturn(List.of(mTab1, mTab2));
-            when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-            when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+            when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+            when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         } else {
             when(mTabModel.getRelatedTabList(eq(TAB1_ID))).thenReturn(List.of(mTab1));
             when(mTabModel.getRelatedTabList(eq(TAB2_ID))).thenReturn(List.of(mTab2));
@@ -8439,7 +8280,7 @@ public class TabListMediatorUnitTest {
         // Assert that the callback performs as expected.
         assertNotNull(mModelList.get(POSITION1).model.get(TabProperties.TAB_ACTION_BUTTON_DATA));
         when(mTabModel.getTabAt(0)).thenReturn(mTab1);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID))).thenReturn(tabs);
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(tabs);
 
         // Act
         mMediator.onTabGroupMenuItemClicked(
@@ -8451,8 +8292,7 @@ public class TabListMediatorUnitTest {
         verify(mTabRemover)
                 .closeTabs(
                         eq(
-                                TabClosureParams.forCloseTabGroup(
-                                                mTabModel, TabGroupId.fromRawToken(TAB_GROUP_ID))
+                                TabClosureParams.forCloseTabGroup(mTabModel, TAB_GROUP_ID)
                                         .allowUndo(shouldAllowUndo)
                                         .hideTabGroups(shouldHideTabGroups)
                                         .build()),
@@ -8478,8 +8318,7 @@ public class TabListMediatorUnitTest {
         initAndAssertAllProperties();
         PropertyModel groupCardModel = mModelList.get(1).model;
         groupCardModel.set(CARD_TYPE, TAB_GROUP);
-        groupCardModel.set(
-                TabProperties.TAB_GROUP_HEADER_ID, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        groupCardModel.set(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID);
 
         assertEquals(1, mMediator.getIndexFromTabGroupId(TAB_GROUP_ID));
     }
@@ -8489,8 +8328,7 @@ public class TabListMediatorUnitTest {
     public void testGetIndexFromTabGroupId_FallsBackToFirstTabInGroup() {
         initAndAssertAllProperties();
         // No group card exists, but the group's first tab is shown as a representative tab card.
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(mTab2));
+        when(mTabModel.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(mTab2));
 
         assertEquals(1, mMediator.getIndexFromTabGroupId(TAB_GROUP_ID));
     }
@@ -8501,7 +8339,7 @@ public class TabListMediatorUnitTest {
 
         assertEquals(
                 TabModel.INVALID_TAB_INDEX,
-                mMediator.getIndexFromTabGroupId(new Token(12345L, 6789L)));
+                mMediator.getIndexFromTabGroupId(TabGroupId.generateNew()));
     }
 
     // TabListDataProvider consumer tests.
@@ -8665,19 +8503,14 @@ public class TabListMediatorUnitTest {
                 List.of(mTab1, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
 
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ true);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
 
         mDataObserver.onDataReset(List.of(groupItem, createTabItem(TAB2_ID)));
 
         assertEquals(2, mModelList.size());
         PropertyModel groupModel = mModelList.get(0).model;
         assertTrue(TabProperties.isTabGroupHeader(groupModel));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                groupModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, groupModel.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertEquals(TAB2_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
     }
 
@@ -8867,10 +8700,7 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, otherModelTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ true);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID), groupItem));
 
         assertEquals(1, mMediator.getGroupHeaderIndexForTabId(TAB3_ID));
@@ -8879,15 +8709,13 @@ public class TabListMediatorUnitTest {
     @Test
     public void testDataProvider_GetTabModelForCard_GroupHeader_UsesGroupModel() {
         setUpProviderMediator(TabListLayoutType.NESTED, /* supportsModifierMultiSelect= */ false);
-        when(mTabListDataProvider.getTabModelForTabGroupId(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabListDataProvider.getTabModelForTabGroupId(TAB_GROUP_ID))
                 .thenReturn(mIncognitoTabModel);
         PropertyModel headerModel =
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB_GROUP)
                         .with(TabProperties.TAB_ID, TAB1_ID)
-                        .with(
-                                TabProperties.TAB_GROUP_HEADER_ID,
-                                TabGroupId.fromRawToken(TAB_GROUP_ID))
+                        .with(TabProperties.TAB_GROUP_HEADER_ID, TAB_GROUP_ID)
                         .build();
 
         assertEquals(mIncognitoTabModel, mMediator.getTabModelForCard(headerModel));
@@ -8902,7 +8730,7 @@ public class TabListMediatorUnitTest {
                 new PropertyModel.Builder(TabProperties.ALL_KEYS_TAB_GRID)
                         .with(CARD_TYPE, TAB)
                         .with(TabProperties.TAB_ID, TAB3_ID)
-                        .with(TabProperties.TAB_GROUP_ID, TabGroupId.fromRawToken(TAB_GROUP_ID))
+                        .with(TabProperties.TAB_GROUP_ID, TAB_GROUP_ID)
                         .build();
 
         assertEquals(mIncognitoTabModel, mMediator.getTabModelForCard(tabModel));
@@ -9033,10 +8861,7 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ true);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
         List<TabListItem> items = List.of(groupItem, createTabItem(TAB2_ID));
         mDataObserver.onDataReset(items);
         PropertyModel groupModel = mModelList.get(0).model;
@@ -9047,9 +8872,7 @@ public class TabListMediatorUnitTest {
         assertEquals(2, mModelList.size());
         assertSame(groupModel, mModelList.get(0).model);
         assertSame(tabModel, mModelList.get(1).model);
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                groupModel.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, groupModel.get(TabProperties.TAB_GROUP_HEADER_ID));
     }
 
     @Test
@@ -9060,15 +8883,11 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ true);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
         List<TabListItem> items = List.of(groupItem, createTabItem(TAB2_ID));
         mDataObserver.onDataReset(items);
         // The current TabModel still reports GREY, but the provider's model has the group as BLUE.
-        when(mTabListDataProvider.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(TabGroupColorId.BLUE);
+        when(mTabListDataProvider.getTabGroupColor(TAB_GROUP_ID)).thenReturn(TabGroupColorId.BLUE);
 
         mDataObserver.onDataReset(items);
 
@@ -9080,7 +8899,7 @@ public class TabListMediatorUnitTest {
     @Test
     public void testDataProvider_Flat_GroupedTab_DoesNotReadGroupColor() {
         setUpProviderMediator(TabListLayoutType.FLAT, /* supportsModifierMultiSelect= */ false);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         List<TabListItem> items = List.of(createTabItem(TAB1_ID), createTabItem(TAB2_ID));
@@ -9121,10 +8940,7 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ true);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
         List<TabListItem> items = List.of(groupItem);
         mDataObserver.onDataReset(items);
         PropertyModel groupModel = mModelList.get(0).model;
@@ -9216,9 +9032,7 @@ public class TabListMediatorUnitTest {
                 List.of(
                         createTabItem(TAB1_ID),
                         new TabGroupItem(
-                                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                                /* isSelected= */ false,
-                                /* isCollapsed= */ true)));
+                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)));
 
         assertEquals(2, mModelList.size());
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
@@ -9232,8 +9046,7 @@ public class TabListMediatorUnitTest {
         Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
         Tab tab4 = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
         createTabGroup(List.of(tab3, tab4), TAB_GROUP_ID);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(false);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, tab3, tab4), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
 
@@ -9241,9 +9054,7 @@ public class TabListMediatorUnitTest {
                 List.of(
                         createTabItem(TAB1_ID),
                         new TabGroupItem(
-                                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                                /* isSelected= */ false,
-                                /* isCollapsed= */ true)));
+                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)));
 
         // The card follows the provider's item, not the TabModel.
         assertTrue(mModelList.get(1).model.get(TabProperties.IS_COLLAPSED));
@@ -9312,10 +9123,7 @@ public class TabListMediatorUnitTest {
                 /* tabGroupSyncIds= */ null,
                 /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ false);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ false);
         mDataObserver.onDataReset(List.of(groupItem, createTabItem(TAB2_ID)));
 
         // Simulates expanding the group into its member tabs.
@@ -9342,23 +9150,18 @@ public class TabListMediatorUnitTest {
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID)));
         // Only the provider knows the group's tabs, as when the group is in another TabModel.
         when(mTabModel.getTabsInGroup(any())).thenReturn(List.of());
-        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(tab3, tab4));
+        when(mTabListDataProvider.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(tab3, tab4));
 
         mDataObserver.onItemsInserted(
                 List.of(
                         new TabGroupItem(
-                                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                                /* isSelected= */ false,
-                                /* isCollapsed= */ true)),
+                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)),
                 createTabItem(TAB1_ID));
 
         assertEquals(2, mModelList.size());
         assertEquals(TAB1_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                mModelList.get(1).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(1).model.get(TabProperties.TAB_GROUP_HEADER_ID));
         verify(tab3).addObserver(mTabObserverCaptor.getValue());
         verify(tab4).addObserver(mTabObserverCaptor.getValue());
     }
@@ -9376,9 +9179,7 @@ public class TabListMediatorUnitTest {
         mDataObserver.onItemsInserted(
                 List.of(
                         new TabGroupItem(
-                                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                                /* isSelected= */ false,
-                                /* isCollapsed= */ true)),
+                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)),
                 createTabItem(TAB1_ID));
 
         assertEquals(2, mModelList.size());
@@ -9469,10 +9270,7 @@ public class TabListMediatorUnitTest {
                 /* tabGroupSyncIds= */ null,
                 /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ true);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true);
         mDataObserver.onDataReset(
                 List.of(createTabItem(TAB1_ID), createTabItem(TAB2_ID), groupItem));
 
@@ -9480,9 +9278,7 @@ public class TabListMediatorUnitTest {
 
         assertEquals(3, mModelList.size());
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(0).model));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertEquals(TAB1_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
         assertEquals(TAB2_ID, mModelList.get(2).model.get(TabProperties.TAB_ID));
     }
@@ -9498,10 +9294,7 @@ public class TabListMediatorUnitTest {
                 /* tabGroupSyncIds= */ null,
                 /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ false);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ false);
         mDataObserver.onDataReset(
                 List.of(
                         groupItem,
@@ -9519,9 +9312,7 @@ public class TabListMediatorUnitTest {
         assertEquals(5, mModelList.size());
         assertEquals(TAB1_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                mModelList.get(1).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(1).model.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertEquals(TAB3_ID, mModelList.get(2).model.get(TabProperties.TAB_ID));
         assertEquals(TAB4_ID, mModelList.get(3).model.get(TabProperties.TAB_ID));
         assertEquals(TAB2_ID, mModelList.get(4).model.get(TabProperties.TAB_ID));
@@ -9607,7 +9398,7 @@ public class TabListMediatorUnitTest {
                 List.of(mTab1, mTab2), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID), createTabItem(TAB2_ID)));
         // Simulates mTab1 merging into an existing group that mTab2 represents.
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         clearInvocations(mTab1);
 
         mDataObserver.onItemsRemoved(List.of(createTabItem(TAB1_ID)));
@@ -9626,7 +9417,7 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, otherModelTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID), createTabItem(TAB3_ID)));
-        when(otherModelTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(otherModelTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         clearInvocations(otherModelTab);
 
         mDataObserver.onItemsRemoved(List.of(createTabItem(TAB3_ID)));
@@ -9644,7 +9435,7 @@ public class TabListMediatorUnitTest {
         // The tab is gone from the TabModel, so it's found through the observer manager and
         // detached even though it looks grouped.
         when(mTabModel.getTabById(TAB1_ID)).thenReturn(null);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         clearInvocations(mTab1);
 
         mDataObserver.onItemsRemoved(List.of(createTabItem(TAB1_ID)));
@@ -9664,10 +9455,7 @@ public class TabListMediatorUnitTest {
                 /* tabGroupSyncIds= */ null,
                 /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ false);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ false);
         mDataObserver.onDataReset(
                 List.of(
                         groupItem,
@@ -9739,7 +9527,7 @@ public class TabListMediatorUnitTest {
                 setupGroupCardInProviderMediator(
                         TabListLayoutType.GROUPED, /* isCollapsed= */ true);
         // Only the provider's model has the title, not the current TabModel.
-        when(mTabListDataProvider.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabListDataProvider.getTabGroupTitle(TAB_GROUP_ID))
                 .thenReturn(CUSTOMIZED_DIALOG_TITLE1);
         assertThat(
                 mModelList.get(1).model.get(TabProperties.TITLE),
@@ -9757,8 +9545,7 @@ public class TabListMediatorUnitTest {
         TabGroupItem groupItem =
                 setupGroupCardInProviderMediator(
                         TabListLayoutType.GROUPED, /* isCollapsed= */ true);
-        when(mTabListDataProvider.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(TabGroupColorId.BLUE);
+        when(mTabListDataProvider.getTabGroupColor(TAB_GROUP_ID)).thenReturn(TabGroupColorId.BLUE);
         assertThat(
                 mModelList.get(1).model.get(TabProperties.TAB_GROUP_CARD_COLOR),
                 not(equalTo(TabGroupColorId.BLUE)));
@@ -9823,7 +9610,7 @@ public class TabListMediatorUnitTest {
         Tab tab4 = mTabModel.getTabById(TAB4_ID);
         assertThat(mModelList.get(1).model.get(TabProperties.TITLE), equalTo("2 tabs"));
         // Simulates mTab2 joining the group.
-        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabListDataProvider.getTabsInGroup(TAB_GROUP_ID))
                 .thenReturn(List.of(tab3, tab4, mTab2));
 
         mDataObserver.onItemUpdated(groupItem, PayloadType.GROUP_MEMBERSHIP);
@@ -9847,8 +9634,7 @@ public class TabListMediatorUnitTest {
         Tab tab4 = mTabModel.getTabById(TAB4_ID);
         // Simulates tab4 closing (pending undo): it keeps its group id but leaves the group's tabs.
         // Only the provider sees it leave. The current TabModel still lists it.
-        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(tab3));
+        when(mTabListDataProvider.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(tab3));
         clearInvocations(mTab1, tab3, tab4);
 
         mDataObserver.onItemUpdated(groupItem, PayloadType.GROUP_MEMBERSHIP);
@@ -9863,8 +9649,7 @@ public class TabListMediatorUnitTest {
     public void testDataProvider_GroupCardDescriptions_EmptyWhenProviderHasNoTabs() {
         setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
         // The current TabModel still has the group's tabs, but the provider has none.
-        when(mTabListDataProvider.getTabCountForGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(0);
+        when(mTabListDataProvider.getTabCountForGroup(TAB_GROUP_ID)).thenReturn(0);
         PropertyModel groupModel = mModelList.get(1).model;
 
         assertEquals(
@@ -9882,9 +9667,8 @@ public class TabListMediatorUnitTest {
         setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
         // The current TabModel reports GREY and no title, but the provider's model has the group
         // as BLUE with a title.
-        when(mTabListDataProvider.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(TabGroupColorId.BLUE);
-        when(mTabListDataProvider.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabListDataProvider.getTabGroupColor(TAB_GROUP_ID)).thenReturn(TabGroupColorId.BLUE);
+        when(mTabListDataProvider.getTabGroupTitle(TAB_GROUP_ID))
                 .thenReturn(CUSTOMIZED_DIALOG_TITLE1);
         String blueDesc =
                 mResources.getString(
@@ -9913,7 +9697,7 @@ public class TabListMediatorUnitTest {
         setupGroupCardInProviderMediator(TabListLayoutType.GROUPED, /* isCollapsed= */ true);
         // The card has no title yet, and only the provider's model has the group's title.
         mModelList.get(1).model.set(TabProperties.TITLE, "");
-        when(mTabListDataProvider.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID)))
+        when(mTabListDataProvider.getTabGroupTitle(TAB_GROUP_ID))
                 .thenReturn(CUSTOMIZED_DIALOG_TITLE1);
         when(mItemView1.getContext()).thenReturn(mContext);
         when(mItemView1.getParent()).thenReturn(mRecyclerView);
@@ -9952,17 +9736,13 @@ public class TabListMediatorUnitTest {
         // Only the provider has the group, as when it's in another TabModel.
         when(mTabModel.containsTabGroup(any())).thenReturn(false);
         when(mTabModel.getTabsInGroup(any())).thenReturn(List.of());
-        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(tab3, tab4));
-        when(mTabListDataProvider.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(COLOR_2);
+        when(mTabListDataProvider.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(tab3, tab4));
+        when(mTabListDataProvider.getTabGroupColor(TAB_GROUP_ID)).thenReturn(COLOR_2);
 
         mDataObserver.onItemsInserted(
                 List.of(
                         new TabGroupItem(
-                                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                                /* isSelected= */ false,
-                                /* isCollapsed= */ true)),
+                                TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true)),
                 createTabItem(TAB1_ID));
 
         assertThat(
@@ -9976,7 +9756,7 @@ public class TabListMediatorUnitTest {
                 .fetch(new Size(100, 100), /* isSelected= */ false, d -> {});
         verify(mThumbnailProvider, atLeastOnce())
                 .getTabThumbnailWithCallback(metadataCaptor.capture(), any(), anyBoolean(), any());
-        assertEquals(TabGroupId.fromRawToken(TAB_GROUP_ID), metadataCaptor.getValue().tabGroupId);
+        assertEquals(TAB_GROUP_ID, metadataCaptor.getValue().tabGroupId);
         assertEquals(List.of(TAB4_ID), metadataCaptor.getValue().actingTabIds);
         assertEquals(Integer.valueOf(COLOR_2), metadataCaptor.getValue().tabGroupColor);
     }
@@ -10030,8 +9810,7 @@ public class TabListMediatorUnitTest {
         TabListGroupMenuCoordinator menuCoordinator = mMediator.getTabListGroupMenuCoordinator();
         assertNotNull(menuCoordinator);
         ModelList menuItems = new ModelList();
-        menuCoordinator.configureMenuItemsForTesting(
-                menuItems, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        menuCoordinator.configureMenuItemsForTesting(menuItems, TAB_GROUP_ID);
 
         assertEquals(3, menuItems.size());
         assertEquals(
@@ -10141,8 +9920,7 @@ public class TabListMediatorUnitTest {
         when(mTabListRecyclerView.getRectOfCurrentThumbnail(1)).thenReturn(groupRect);
         // The current TabModel only knows tab3. The provider's group also has tab4.
         when(mTabModel.getTabsInGroup(any())).thenReturn(List.of(tab3));
-        when(mTabListDataProvider.getTabsInGroup(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(List.of(tab3, tab4));
+        when(mTabListDataProvider.getTabsInGroup(TAB_GROUP_ID)).thenReturn(List.of(tab3, tab4));
         TreeMap<Integer, List<PropertyModel>> resultMap = new TreeMap<>();
 
         mMediator.getOrderOfTabsForQuickDeleteAnimation(
@@ -10162,14 +9940,13 @@ public class TabListMediatorUnitTest {
         assertEquals(1, mModelList.size());
         assertNull(mModelList.get(0).model.get(TabProperties.TAB_GROUP_ID));
         // Simulates mTab1 joining a group whose children stay visible in the nested layout.
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTabListDataProvider.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(COLOR_2);
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTabListDataProvider.getTabGroupColor(TAB_GROUP_ID)).thenReturn(COLOR_2);
 
         mDataObserver.onItemUpdated(createTabItem(TAB1_ID), PayloadType.GROUP_MEMBERSHIP);
 
         PropertyModel model = mModelList.get(0).model;
-        assertEquals(TabGroupId.fromRawToken(TAB_GROUP_ID), model.get(TabProperties.TAB_GROUP_ID));
+        assertEquals(TAB_GROUP_ID, model.get(TabProperties.TAB_GROUP_ID));
         assertThat(model.get(TabProperties.TAB_GROUP_CARD_COLOR), equalTo(COLOR_2));
         // The child stays a tab card rather than turning into a group header.
         assertEquals(TAB, model.get(CARD_TYPE));
@@ -10182,14 +9959,11 @@ public class TabListMediatorUnitTest {
         setUpProviderMediator(TabListLayoutType.NESTED, /* supportsModifierMultiSelect= */ false);
         mMediator.resetWithListOfTabs(
                 List.of(mTab1), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTabListDataProvider.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(COLOR_2);
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTabListDataProvider.getTabGroupColor(TAB_GROUP_ID)).thenReturn(COLOR_2);
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID)));
         assertEquals(1, mModelList.size());
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                mModelList.get(0).model.get(TabProperties.TAB_GROUP_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(0).model.get(TabProperties.TAB_GROUP_ID));
         // Simulates mTab1 moving out of the group.
         when(mTab1.getTabGroupId()).thenReturn(null);
 
@@ -10213,13 +9987,12 @@ public class TabListMediatorUnitTest {
         mDataObserver.onDataReset(List.of(createTabItem(TAB3_ID)));
         assertNull(mModelList.get(0).model.get(TabProperties.TAB_GROUP_ID));
 
-        when(otherModelTab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTabListDataProvider.getTabGroupColor(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(COLOR_2);
+        when(otherModelTab.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTabListDataProvider.getTabGroupColor(TAB_GROUP_ID)).thenReturn(COLOR_2);
         mDataObserver.onItemUpdated(createTabItem(TAB3_ID), PayloadType.GROUP_MEMBERSHIP);
 
         PropertyModel model = mModelList.get(0).model;
-        assertEquals(TabGroupId.fromRawToken(TAB_GROUP_ID), model.get(TabProperties.TAB_GROUP_ID));
+        assertEquals(TAB_GROUP_ID, model.get(TabProperties.TAB_GROUP_ID));
         assertThat(model.get(TabProperties.TAB_GROUP_CARD_COLOR), equalTo(COLOR_2));
 
         when(otherModelTab.getTabGroupId()).thenReturn(null);
@@ -10274,19 +10047,13 @@ public class TabListMediatorUnitTest {
         groupCardModel.set(TabProperties.IS_SELECTED, false);
 
         mDataObserver.onItemUpdated(
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ true,
-                        /* isCollapsed= */ true),
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ true, /* isCollapsed= */ true),
                 PayloadType.SELECTION);
 
         assertTrue(groupCardModel.get(TabProperties.IS_SELECTED));
 
         mDataObserver.onItemUpdated(
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        /* isCollapsed= */ true),
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, /* isCollapsed= */ true),
                 PayloadType.SELECTION);
 
         assertFalse(groupCardModel.get(TabProperties.IS_SELECTED));
@@ -10348,10 +10115,7 @@ public class TabListMediatorUnitTest {
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, mTab2, newTab), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ true,
-                        /* isCollapsed= */ true);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ true, /* isCollapsed= */ true);
 
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID), groupItem));
 
@@ -10527,10 +10291,9 @@ public class TabListMediatorUnitTest {
         Tab incognitoTab = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
         List<Tab> tabs = new ArrayList<>(List.of(mTab1, mTab2, tab3));
         stubTabModelWithTabs(mTabModel, tabs);
-        TabGroupId tabGroupId = TabGroupId.fromRawToken(TAB_GROUP_ID);
-        when(mTab1.getTabGroupId()).thenReturn(tabGroupId);
-        when(mTab2.getTabGroupId()).thenReturn(tabGroupId);
-        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(true);
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(true);
 
         GroupedTabListDataProvider provider =
                 new GroupedTabListDataProvider(
@@ -10549,9 +10312,9 @@ public class TabListMediatorUnitTest {
         assertEquals(TAB3_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
 
         // Expand inserts the children after the header: [Group, TAB1, TAB2, TAB3].
-        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(false);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(false);
         groupObserver.didChangeTabGroupCollapsed(
-                tabGroupId, /* isCollapsed= */ false, /* animate= */ false);
+                TAB_GROUP_ID, /* isCollapsed= */ false, /* animate= */ false);
         assertEquals(4, mModelList.size());
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(0).model));
         assertEquals(TAB1_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
@@ -10563,7 +10326,7 @@ public class TabListMediatorUnitTest {
         tabs.clear();
         tabs.addAll(List.of(tab3, mTab1, mTab2));
         groupObserver.onTabGroupMoved(
-                tabGroupId, /* tabModelOldIndex= */ 0, /* tabModelNewIndex= */ 1);
+                TAB_GROUP_ID, /* tabModelOldIndex= */ 0, /* tabModelNewIndex= */ 1);
         assertEquals(4, mModelList.size());
         assertEquals(TAB3_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
@@ -10571,9 +10334,9 @@ public class TabListMediatorUnitTest {
         assertEquals(TAB2_ID, mModelList.get(3).model.get(TabProperties.TAB_ID));
 
         // Collapse removes the children: [TAB3, Group].
-        when(mTabModel.getTabGroupCollapsed(tabGroupId)).thenReturn(true);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(true);
         groupObserver.didChangeTabGroupCollapsed(
-                tabGroupId, /* isCollapsed= */ true, /* animate= */ false);
+                TAB_GROUP_ID, /* isCollapsed= */ true, /* animate= */ false);
         assertEquals(2, mModelList.size());
         assertEquals(TAB3_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertTrue(TabProperties.isTabGroupHeader(mModelList.get(1).model));
@@ -10612,32 +10375,27 @@ public class TabListMediatorUnitTest {
         assertEquals(3, mModelList.size());
 
         // Merging TAB1 and TAB2 replaces both tab cards with one group card: [Group, TAB3].
-        when(mTab1.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        when(mTab2.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID));
+        when(mTab1.getTabGroupId()).thenReturn(TAB_GROUP_ID);
+        when(mTab2.getTabGroupId()).thenReturn(TAB_GROUP_ID);
         groupObserver.didMergeTabToGroup(mTab1, /* isDestinationTab= */ true);
         groupObserver.didMergeTabToGroup(mTab2, /* isDestinationTab= */ false);
         assertEquals(2, mModelList.size());
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertEquals(TAB3_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
 
         // Ungrouping TAB2 adds its tab card back after the group: [Group, TAB2, TAB3].
         when(mTab2.getTabGroupId()).thenReturn(null);
-        groupObserver.didMoveTabOutOfGroup(mTab2, TabGroupId.fromRawToken(TAB_GROUP_ID));
+        groupObserver.didMoveTabOutOfGroup(mTab2, TAB_GROUP_ID);
         assertEquals(3, mModelList.size());
-        assertEquals(
-                TabGroupId.fromRawToken(TAB_GROUP_ID),
-                mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
+        assertEquals(TAB_GROUP_ID, mModelList.get(0).model.get(TabProperties.TAB_GROUP_HEADER_ID));
         assertEquals(TAB2_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
         assertEquals(TAB3_ID, mModelList.get(2).model.get(TabProperties.TAB_ID));
 
         // Ungrouping the last tab dissolves the group: [TAB1, TAB2, TAB3].
         when(mTab1.getTabGroupId()).thenReturn(null);
-        groupObserver.onTabGroupRemoving(TabGroupId.fromRawToken(TAB_GROUP_ID));
-        groupObserver.didMoveTabOutOfGroup(mTab1, TabGroupId.fromRawToken(TAB_GROUP_ID));
-        groupObserver.didRemoveTabGroup(
-                TabGroupId.fromRawToken(TAB_GROUP_ID), DidRemoveTabGroupReason.UNGROUP);
+        groupObserver.onTabGroupRemoving(TAB_GROUP_ID);
+        groupObserver.didMoveTabOutOfGroup(mTab1, TAB_GROUP_ID);
+        groupObserver.didRemoveTabGroup(TAB_GROUP_ID, DidRemoveTabGroupReason.UNGROUP);
         assertEquals(3, mModelList.size());
         assertEquals(TAB1_ID, mModelList.get(0).model.get(TabProperties.TAB_ID));
         assertEquals(TAB2_ID, mModelList.get(1).model.get(TabProperties.TAB_ID));
@@ -10869,16 +10627,12 @@ public class TabListMediatorUnitTest {
         Tab tab3 = prepareTab(TAB3_ID, TAB3_TITLE, TAB3_URL);
         Tab tab4 = prepareTab(TAB4_ID, TAB4_TITLE, TAB4_URL);
         createTabGroup(List.of(tab3, tab4), TAB_GROUP_ID);
-        when(mTabModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID)))
-                .thenReturn(isCollapsed);
+        when(mTabModel.getTabGroupCollapsed(TAB_GROUP_ID)).thenReturn(isCollapsed);
         mMediator.resetWithListOfTabs(
                 List.of(mTab1, tab3, tab4), /* tabGroupSyncIds= */ null, /* quickMode= */ false);
         mDataObserver.onDataReset(List.of(createTabItem(TAB1_ID)));
         TabGroupItem groupItem =
-                new TabGroupItem(
-                        TabGroupId.fromRawToken(TAB_GROUP_ID),
-                        /* isSelected= */ false,
-                        isCollapsed);
+                new TabGroupItem(TAB_GROUP_ID, /* isSelected= */ false, isCollapsed);
         mDataObserver.onItemsInserted(List.of(groupItem), createTabItem(TAB1_ID));
         assertEquals(2, mModelList.size());
         return groupItem;
