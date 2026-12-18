@@ -198,15 +198,7 @@ class Host : public GlicSharingManagerProvider {
     // constructors and only observe `ContentsCreated()` during `Reload()`.
     virtual void ContentsCreated() {}
 
-    // TODO(b/534807813): Remove dead WebUiStateChanged / primary_webui_state_
-    // plumbing (no longer notified by Host).
-    // Called when the WebUI state changes in the glic WebUI.
-    // If the glic WebUI is destroyed, the webUI state is returned to
-    // kUninitialized.
-    virtual void WebUiStateChanged(mojom::WebUiState state) {}
-
-    // Called when the client failed to become usable. Unlike
-    // WebUiStateChanged() this describes the cause rather than the panel.
+    // Called when the client failed to become usable, describing the cause.
     virtual void ClientLoadErrorOccurred(const ClientLoadError& error) {}
 
     // Called when the client load state changes.
@@ -385,14 +377,6 @@ class Host : public GlicSharingManagerProvider {
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
-
-  // TODO(b/534807813): Remove dead primary_webui_state_ plumbing (always
-  // kUninitialized).
-  // Returns the current WebUI state, or kUninitialized if there is no active
-  // glic WebUI.
-  const mojom::WebUiState& GetPrimaryWebUiState() const {
-    return primary_webui_state_;
-  }
 
   // The load state of the glic client. `kReady` if and only if
   // `web_client_state()` is `kResponsive` or `kUnresponsive`.
@@ -577,7 +561,6 @@ class Host : public GlicSharingManagerProvider {
   std::optional<PanelWillOpenOptions> pending_panel_open_options_;
   base::flat_map<mojom::AdditionalContextSource, mojom::AdditionalContextPtr>
       pending_additional_contexts_;
-  mojom::WebUiState primary_webui_state_ = mojom::WebUiState::kUninitialized;
   // Whether the current client load has failed; set by `SetClientLoadFailed()`
   // and cleared by `ClearClientLoadFailed()`.
   bool client_load_failed_ = false;

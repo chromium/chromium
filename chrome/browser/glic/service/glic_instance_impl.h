@@ -441,7 +441,6 @@ class GlicInstanceImpl : public GlicInstance,
   void ClientReadyToShow(const mojom::OpenPanelInfo& open_info) override;
   void ContentsCreated() override;
   void WebClientDisconnected() override;
-  void WebUiStateChanged(mojom::WebUiState state) override;
   void ClientLoadErrorOccurred(const ClientLoadError& error) override;
   void ContextAccessIndicatorChanged(bool enabled) override;
   void PanelUserInteraction() override;

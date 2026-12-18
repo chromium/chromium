@@ -367,19 +367,7 @@ enum class GlicInstanceEvent {
   kResumeActorTask = 24,
   kInterruptActorTask = 25,
   kUninterruptActorTask = 26,
-  kWebUiStateUninitialized = 27,
-  kWebUiStateBeginLoad = 28,
-  kWebUiStateShowLoading = 29,
-  kWebUiStateHoldLoading = 30,
-  kWebUiStateFinishLoading = 31,
-  kWebUiStateError = 32,
-  kWebUiStateOffline = 33,
-  kWebUiStateUnavailable = 34,
-  kWebUiStateReady = 35,
-  kWebUiStateUnresponsive = 36,
-  kWebUiStateSignIn = 37,
-  kWebUiStateGuestError = 38,
-  kWebUiStateDisabledByAdmin = 39,
+  // Values 27-39 were obsolete WebUI state events (removed with webview).
   kUnbindEmbedder = 40,
   kUserInputSubmitted = 41,
   kFocusedTabContextRequested = 42,
@@ -390,10 +378,10 @@ enum class GlicInstanceEvent {
   kReaction = 46,
   kShown = 47,
   kOpen = 48,
-  kWebUiStateWarmed = 49,
+  // kWebUiStateWarmed = 49 - Obsolete (removed with webview).
   // kOpen2 = 50 - Only used in Canary M150
-  kWebUiStateLocationMismatch = 51,
-  kWebUiStateIneligibleAccount = 52,
+  // kWebUiStateLocationMismatch = 51 - Obsolete (removed with webview).
+  // kWebUiStateIneligibleAccount = 52 - Obsolete (removed with webview).
   kClientReady = 53,
   // Logged for all tab context requests (including focused tab requests, which
   // also log kFocusedTabContextRequested).
@@ -402,11 +390,11 @@ enum class GlicInstanceEvent {
   kResponseStoppedByUser = 56,
   kResponseStoppedOther = 57,
   kResponseStoppedSuccess = 58,
-  kWebUiStateGuestLoaded = 59,
+  // kWebUiStateGuestLoaded = 59 - Obsolete (removed with webview).
   kInputFocused = 60,
-  kWebUiStatePendingProviderChangeGeminiToGeic = 61,
-  kWebUiStateProviderSwitchNoticeGeicToGemini = 62,
-  kMaxValue = kWebUiStateProviderSwitchNoticeGeicToGemini,
+  // Values 61-62 were obsolete WebUI state events (removed with webview); do
+  // not reuse.
+  kMaxValue = kInputFocused,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicInstanceEvent)
 

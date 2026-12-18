@@ -10,6 +10,7 @@
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/public/widget/glic_side_panel_coordinator_android.h"
+#include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -291,7 +292,8 @@ IN_PROC_BROWSER_TEST_F(GlicAndroidPeekBrowserTest,
             GlicSidePanelCoordinator::State::kPeek);
   EXPECT_TRUE(instance->IsShowing());
   EXPECT_NE(instance->GetEmbedderForTab(active_tab), nullptr);
-  histogram_tester.ExpectTotalCount("Glic.PanelWebUiState.FinishState3", 0);
+  histogram_tester.ExpectBucketCount("Glic.Instance.EventCounts",
+                                     GlicInstanceEvent::kClose, 0);
 
   int visibility_change_count = 0;
   auto subscription =
@@ -305,9 +307,10 @@ IN_PROC_BROWSER_TEST_F(GlicAndroidPeekBrowserTest,
   EXPECT_FALSE(instance->IsShowing());
 
   // Verify that closing from peek mode notified global visibility observers
-  // (such as Java's GlicButtonStateController) and recorded FinishState3.
+  // (such as Java's GlicButtonStateController) and recorded the close event.
   EXPECT_GT(visibility_change_count, 0);
-  histogram_tester.ExpectTotalCount("Glic.PanelWebUiState.FinishState3", 1);
+  histogram_tester.ExpectBucketCount("Glic.Instance.EventCounts",
+                                     GlicInstanceEvent::kClose, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicAndroidPeekBrowserTest,

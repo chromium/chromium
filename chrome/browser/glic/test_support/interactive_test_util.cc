@@ -32,19 +32,6 @@ GlicInstanceCoordinatorStateObserver::~GlicInstanceCoordinatorStateObserver() =
 DEFINE_STATE_IDENTIFIER_VALUE(GlicInstanceCoordinatorStateObserver,
                               kGlicInstanceCoordinatorState);
 
-GlicAppStateObserver::GlicAppStateObserver(Host* host)
-    : ObservationStateObserver(host) {
-  WebUiStateChanged(host->GetPrimaryWebUiState());
-}
-
-GlicAppStateObserver::~GlicAppStateObserver() = default;
-
-void GlicAppStateObserver::WebUiStateChanged(mojom::WebUiState state) {
-  OnStateObserverStateChanged(state);
-}
-
-DEFINE_STATE_IDENTIFIER_VALUE(GlicAppStateObserver, kGlicAppState);
-
 WaitingStateObserver::WaitingStateObserver() {
   OnStateObserverStateChanged(true);
 }

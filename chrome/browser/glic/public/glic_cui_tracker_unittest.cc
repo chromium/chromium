@@ -191,18 +191,6 @@ TEST_F(GlicCuiTrackerTest, FreImpressionTrackerAbandonsOnCloseOrHide) {
                                      1);
 }
 
-TEST_F(GlicCuiTrackerTest, FreImpressionTrackerFailsOnWebUiError) {
-  {
-    GlicFreImpressionCuiTracker tracker;
-    EXPECT_TRUE(tracker.OnEvent(GlicInstanceEvent::kWebUiStateError));
-  }
-
-  histogram_tester_.ExpectUniqueSample("Glic.CUI.FreImpression.Outcome",
-                                       GlicCuiOutcome::kFailed, 1);
-  histogram_tester_.ExpectTotalCount("Glic.CUI.FreImpression.Latency.Failed",
-                                     1);
-}
-
 TEST_F(GlicCuiTrackerTest,
        ResponseCompletionTrackerResolvesOnResponseStoppedSuccess) {
   {
@@ -241,18 +229,6 @@ TEST_F(GlicCuiTrackerTest,
                                        GlicCuiOutcome::kAbandoned, 1);
   histogram_tester_.ExpectTotalCount(
       "Glic.CUI.ResponseCompletion.Latency.Abandoned", 1);
-}
-
-TEST_F(GlicCuiTrackerTest, ResponseCompletionTrackerFailsOnWebUiError) {
-  {
-    GlicResponseCompletionCuiTracker tracker;
-    EXPECT_TRUE(tracker.OnEvent(GlicInstanceEvent::kWebUiStateError));
-  }
-
-  histogram_tester_.ExpectUniqueSample("Glic.CUI.ResponseCompletion.Outcome",
-                                       GlicCuiOutcome::kFailed, 1);
-  histogram_tester_.ExpectTotalCount(
-      "Glic.CUI.ResponseCompletion.Latency.Failed", 1);
 }
 
 TEST_F(GlicCuiTrackerTest,

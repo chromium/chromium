@@ -22,16 +22,8 @@ std::optional<GlicCuiOutcome> GlicFreImpressionCuiTracker::GetEventOutcome(
       // first (e.g., Message-First FRE). Resolve as kUnknownCancel so user
       // typing time does not pollute upfront FRE rendering latency.
       return GlicCuiOutcome::kUnknownCancel;
-    case GlicInstanceEvent::kWebUiStateError:
-    case GlicInstanceEvent::kWebUiStateOffline:
-    case GlicInstanceEvent::kWebUiStateUnavailable:
-    case GlicInstanceEvent::kWebUiStateUnresponsive:
-    case GlicInstanceEvent::kWebUiStateGuestError:
-    case GlicInstanceEvent::kWebUiStateDisabledByAdmin:
-    case GlicInstanceEvent::kWebUiStateLocationMismatch:
-    case GlicInstanceEvent::kWebUiStateIneligibleAccount:
-    case GlicInstanceEvent::kWebUiStatePendingProviderChangeGeminiToGeic:
-      return GlicCuiOutcome::kFailed;
+    // TODO(b/534807813): Resolve as kFailed on client load errors (previously
+    // triggered by removed WebUiState error events).
     case GlicInstanceEvent::kClose:
     case GlicInstanceEvent::kInstanceHidden:
       return GlicCuiOutcome::kAbandoned;

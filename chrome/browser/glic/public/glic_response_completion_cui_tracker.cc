@@ -23,15 +23,8 @@ std::optional<GlicCuiOutcome> GlicResponseCompletionCuiTracker::GetEventOutcome(
       // A new submission supersedes a turn that is still pending.
       return GlicCuiOutcome::kUnknownCancel;
     case GlicInstanceEvent::kResponseStoppedOther:
-    case GlicInstanceEvent::kWebUiStateError:
-    case GlicInstanceEvent::kWebUiStateOffline:
-    case GlicInstanceEvent::kWebUiStateUnavailable:
-    case GlicInstanceEvent::kWebUiStateUnresponsive:
-    case GlicInstanceEvent::kWebUiStateGuestError:
-    case GlicInstanceEvent::kWebUiStateDisabledByAdmin:
-    case GlicInstanceEvent::kWebUiStateLocationMismatch:
-    case GlicInstanceEvent::kWebUiStateIneligibleAccount:
-    case GlicInstanceEvent::kWebUiStatePendingProviderChangeGeminiToGeic:
+      // TODO(b/534807813): Also resolve as kFailed on client load errors
+      // (previously triggered by removed WebUiState error events).
       return GlicCuiOutcome::kFailed;
     case GlicInstanceEvent::kResponseStoppedByUser:
     case GlicInstanceEvent::kClose:

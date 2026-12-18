@@ -1186,13 +1186,6 @@ void GlicInstanceMetrics::OnInstanceHidden() {
 void GlicInstanceMetrics::OnClose(bool is_active_embedder) {
   base::RecordAction(base::UserMetricsAction("Glic.Instance.Close"));
   LogEvent(GlicInstanceEvent::kClose);
-  metric_reporter_.RecordEnumeration("PanelWebUiState.FinishState3",
-                                     last_web_ui_state_);
-  if (!GlicEnabling::HasConsentedForProfile(profile_)) {
-    // Not split: consumer FRE/opt-in only; GEiC FRE tracked in b/571507463.
-    base::UmaHistogramEnumeration("Glic.Fre.PanelWebUiState.FinishState",
-                                  last_web_ui_state_);
-  }
   if (is_active_embedder) {
     RecordFreDecision(FreDecision::kPanelClosed);
     // The only place (besides instance destruction) that records a ZSS close.
@@ -1545,6 +1538,10 @@ void GlicInstanceMetrics::OnClientLoadError(const ClientLoadError& error) {
   if (native_fre_state_ != NativeFreState::kWaitingForAccept) {
     CancelNativeFreWait();
   }
+  // TODO(b/534807813): Consider wiring client load errors to CUI failure
+  // tracking (previously driven by now-removed WebUiState error events),
+  // excluding non-error prompts like kSignIn, kProviderSwitchNotice, and
+  // kAssistantChoicePrompt.
 #if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
   metrics::structured::events::v2::glic::ClientLoadError event;
   event.SetReason(ToStructuredClientLoadErrorReason(error.reason));
@@ -1566,151 +1563,6 @@ void GlicInstanceMetrics::OnClientLoadError(const ClientLoadError& error) {
   }
   metrics::structured::StructuredMetricsClient::Record(std::move(event));
 #endif
-}
-
-void GlicInstanceMetrics::OnWebUiStateChanged(mojom::WebUiState state) {
-#if BUILDFLAG(STRUCTURED_METRICS_ENABLED)
-  if (active_invocation_id_.has_value()) {
-    metrics::structured::StructuredMetricsClient::Record(
-        metrics::structured::events::v2::glic::InvokeWebUiStateReached()
-            .SetInvocationId(*active_invocation_id_)
-            .SetWebUiState(static_cast<int>(state)));
-  }
-#endif
-
-  last_web_ui_state_ = state;
-  switch (state) {
-    case mojom::WebUiState::kUninitialized:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.Uninitialized"));
-      LogEvent(GlicInstanceEvent::kWebUiStateUninitialized);
-      break;
-    case mojom::WebUiState::kBeginLoad:
-      web_ui_load_start_time_ = base::TimeTicks::Now();
-      base::RecordAction(
-          base::UserMetricsAction("Glic.Instance.WebUiStateChanged.BeginLoad"));
-      LogEvent(GlicInstanceEvent::kWebUiStateBeginLoad);
-      break;
-    case mojom::WebUiState::kShowLoading:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.ShowLoading"));
-      LogEvent(GlicInstanceEvent::kWebUiStateShowLoading);
-      break;
-    case mojom::WebUiState::kHoldLoading:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.HoldLoading"));
-      LogEvent(GlicInstanceEvent::kWebUiStateHoldLoading);
-      break;
-    case mojom::WebUiState::kFinishLoading:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.FinishLoading"));
-      LogEvent(GlicInstanceEvent::kWebUiStateFinishLoading);
-      break;
-    case mojom::WebUiState::kError:
-      base::RecordAction(
-          base::UserMetricsAction("Glic.Instance.WebUiStateChanged.Error"));
-      LogEvent(GlicInstanceEvent::kWebUiStateError);
-      break;
-    case mojom::WebUiState::kOffline:
-      base::RecordAction(
-          base::UserMetricsAction("Glic.Instance.WebUiStateChanged.Offline"));
-      LogEvent(GlicInstanceEvent::kWebUiStateOffline);
-      break;
-    case mojom::WebUiState::kUnavailable:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.Unavailable"));
-      LogEvent(GlicInstanceEvent::kWebUiStateUnavailable);
-      break;
-    case mojom::WebUiState::kIneligibleAccount:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.IneligibleAccount"));
-      LogEvent(GlicInstanceEvent::kWebUiStateIneligibleAccount);
-      break;
-    case mojom::WebUiState::kReady: {
-      base::RecordAction(
-          base::UserMetricsAction("Glic.Instance.WebUiStateChanged.Ready"));
-      LogEvent(GlicInstanceEvent::kWebUiStateReady);
-      if (!web_ui_load_start_time_.is_null()) {
-        base::TimeDelta load_time =
-            base::TimeTicks::Now() - web_ui_load_start_time_;
-        std::string_view visibility_suffix =
-            (visibility_tracker_ && visibility_tracker_->state())
-                ? ".Visible"
-                : ".Nonvisible";
-        metric_reporter_.RecordCustomTimes(
-            base::StrCat({"Instance.WebUiLoadTime", visibility_suffix}),
-            load_time, base::Milliseconds(1), base::Seconds(60), 50);
-
-        if (profile_ && !has_consented_) {
-          has_consented_ = GlicEnabling::HasConsentedForProfile(profile_);
-          if (!has_consented_) {
-            // Not split: consumer FRE/opt-in only; GEiC FRE tracked in
-            // b/571507463.
-            base::UmaHistogramCustomTimes(
-                base::StrCat(
-                    {"Glic.Onboarding.WebUiLoadTime", visibility_suffix}),
-                load_time, base::Milliseconds(1), base::Seconds(60), 50);
-          }
-        }
-
-        if (initial_invocation_source_.has_value()) {
-          metric_reporter_.RecordCustomTimes(
-              base::StrCat({"InvocationSource.",
-                            GetInvocationSourceString(
-                                initial_invocation_source_.value()),
-                            ".WebUiLoadTime", visibility_suffix}),
-              load_time, base::Milliseconds(1), base::Seconds(60), 50);
-        }
-        web_ui_load_start_time_ = base::TimeTicks();
-      }
-      break;
-    }
-    case mojom::WebUiState::kUnresponsive:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.Unresponsive"));
-      LogEvent(GlicInstanceEvent::kWebUiStateUnresponsive);
-      break;
-    case mojom::WebUiState::kSignIn:
-      base::RecordAction(
-          base::UserMetricsAction("Glic.Instance.WebUiStateChanged.SignIn"));
-      LogEvent(GlicInstanceEvent::kWebUiStateSignIn);
-      break;
-    case mojom::WebUiState::kGuestError:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.GuestError"));
-      LogEvent(GlicInstanceEvent::kWebUiStateGuestError);
-      break;
-    case mojom::WebUiState::kDisabledByAdmin:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.DisabledByAdmin"));
-      LogEvent(GlicInstanceEvent::kWebUiStateDisabledByAdmin);
-      break;
-    case mojom::WebUiState::kWarmed:
-      base::RecordAction(
-          base::UserMetricsAction("Glic.Instance.WebUiStateChanged.Warmed"));
-      LogEvent(GlicInstanceEvent::kWebUiStateWarmed);
-      break;
-    case mojom::WebUiState::kLocationMismatch:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.LocationMismatch"));
-      LogEvent(GlicInstanceEvent::kWebUiStateLocationMismatch);
-      break;
-    case mojom::WebUiState::kGuestLoaded:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.GuestLoaded"));
-      LogEvent(GlicInstanceEvent::kWebUiStateGuestLoaded);
-      break;
-    case mojom::WebUiState::kPendingProviderChangeGeminiToGeic:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.PendingProviderChangeGeminiToGeic"));
-      LogEvent(GlicInstanceEvent::kWebUiStatePendingProviderChangeGeminiToGeic);
-      break;
-    case mojom::WebUiState::kProviderSwitchNoticeGeicToGemini:
-      base::RecordAction(base::UserMetricsAction(
-          "Glic.Instance.WebUiStateChanged.ProviderSwitchNoticeGeicToGemini"));
-      LogEvent(GlicInstanceEvent::kWebUiStateProviderSwitchNoticeGeicToGemini);
-      break;
-  }
 }
 
 void GlicInstanceMetrics::OnClientReady() {

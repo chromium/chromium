@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_GLIC_TEST_SUPPORT_INTERACTIVE_TEST_UTIL_H_
 #define CHROME_BROWSER_GLIC_TEST_SUPPORT_INTERACTIVE_TEST_UTIL_H_
 
-#include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/interactive_test.h"
@@ -38,19 +36,6 @@ class GlicInstanceCoordinatorStateObserver
 
 DECLARE_STATE_IDENTIFIER_VALUE(GlicInstanceCoordinatorStateObserver,
                                kGlicInstanceCoordinatorState);
-
-// Observers the glic app internal state.
-class GlicAppStateObserver
-    : public ui::test::
-          ObservationStateObserver<mojom::WebUiState, Host, Host::Observer> {
- public:
-  explicit GlicAppStateObserver(Host* host);
-  ~GlicAppStateObserver() override;
-  // Host::Observer
-  void WebUiStateChanged(mojom::WebUiState state) override;
-};
-
-DECLARE_STATE_IDENTIFIER_VALUE(GlicAppStateObserver, kGlicAppState);
 
 // True when the timer is not running. Use `Start()` to start the timer.
 class WaitingStateObserver : public ui::test::StateObserver<bool> {

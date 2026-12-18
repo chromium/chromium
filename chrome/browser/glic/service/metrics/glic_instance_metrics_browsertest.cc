@@ -230,38 +230,6 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
-                       SubmitQueryCuiOutcome_Failure) {
-  base::HistogramTester histogram_tester;
-
-  auto* glic_service = GlicKeyedServiceFactory::GetGlicKeyedService(
-      PlatformBrowserTest::browser()->GetProfile());
-  glic_service->ToggleUI(PlatformBrowserTest::browser(),
-                         /*prevent_close=*/false,
-                         mojom::InvocationSource::kOsButton);
-  ASSERT_OK(WaitForGlicClient());
-
-  tabs::TabInterface* tab =
-      PlatformBrowserTest::browser()->GetActiveTabInterface();
-  auto* instance =
-      static_cast<GlicInstanceImpl*>(glic_service->GetInstanceForTab(tab));
-  ASSERT_TRUE(instance);
-
-  instance->instance_metrics().OnUserInputSubmitted(
-      mojom::WebClientMode::kText, mojom::PromptType::kUnspecified);
-  instance->WebUiStateChanged(mojom::WebUiState::kError);
-
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return histogram_tester.GetBucketCount("Glic.CUI.SubmitQuery.Outcome",
-                                           GlicCuiOutcome::kFailed) == 1;
-  }));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return histogram_tester.GetBucketCount(
-               "Glic.CUI.ResponseCompletion.Outcome",
-               GlicCuiOutcome::kFailed) == 1;
-  }));
-}
-
-IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
                        SubmitQueryCuiOutcome_Abandoned) {
   base::HistogramTester histogram_tester;
 

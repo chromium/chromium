@@ -68,7 +68,6 @@ class GlicE2ETest : public InteractiveBrowserTestMixin<signin::test::LiveTest>,
   void PreRunTestOnMainThread() override;
 
   // Host::Observer implementation:
-  void WebUiStateChanged(glic::mojom::WebUiState state) override;
   void ClientLoadStateChanged(ClientLoadState state) override;
 
   MultiStep WaitForAndInstrumentFre();
@@ -110,8 +109,8 @@ class GlicE2ETest : public InteractiveBrowserTestMixin<signin::test::LiveTest>,
     test_account_label_ = test_account_label;
   }
 
-  // Used in tests that expect Glic loading to fail with one of the error states
-  // (error pages) that are monitored by WebUiStateChanged and cause an early
+  // Used in tests that expect Glic loading to fail with an error state
+  // monitored by ClientLoadStateChanged that would otherwise cause an early
   // failure.
   void set_expects_error(bool expects_error) { expects_error_ = expects_error; }
 

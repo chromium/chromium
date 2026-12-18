@@ -406,15 +406,6 @@ TEST_F(GlicInstanceMetricsTest, SubmitQueryCuiOutcomeRecorded) {
                                        GlicCuiOutcome::kSuccess, 1);
 }
 
-TEST_F(GlicInstanceMetricsTest, SubmitQueryCuiOutcomeRecorded_Failed) {
-  metrics_.OnVisibilityChanged(true);
-  metrics_.OnUserInputSubmitted(mojom::WebClientMode::kText,
-                                mojom::PromptType::kUnspecified);
-  metrics_.OnWebUiStateChanged(mojom::WebUiState::kError);
-  histogram_tester_.ExpectUniqueSample("Glic.CUI.SubmitQuery.Outcome",
-                                       GlicCuiOutcome::kFailed, 1);
-}
-
 TEST_F(GlicInstanceMetricsTest, SubmitQueryCuiOutcomeRecorded_Abandoned) {
   metrics_.OnVisibilityChanged(true);
   metrics_.OnUserInputSubmitted(mojom::WebClientMode::kText,
@@ -943,83 +934,6 @@ TEST_F(GlicInstanceMetricsTest, LogEvent_LogsUnderInitialEntrypointIfReopened) {
       GlicInstanceEvent::kTurnCompleted, 0);
   histogram_tester_.ExpectBucketCount("Glic.InvocationSource.OsButton.HadEvent",
                                       GlicInstanceEvent::kTurnCompleted, 0);
-}
-
-TEST_F(GlicInstanceMetricsTest, WebUiLoadTime_Visible) {
-  ShowOptions show_options{FloatingShowOptions{}};
-  metrics_.OnOpen(mojom::InvocationSource::kTopChromeButton, show_options);
-  metrics_.OnVisibilityChanged(true);
-
-  metrics_.OnWebUiStateChanged(mojom::WebUiState::kBeginLoad);
-  task_environment_.FastForwardBy(base::Milliseconds(300));
-  metrics_.OnWebUiStateChanged(mojom::WebUiState::kReady);
-
-  histogram_tester_.ExpectUniqueTimeSample(
-      "Glic.Instance.WebUiLoadTime.Visible", base::Milliseconds(300), 1);
-  histogram_tester_.ExpectUniqueTimeSample(
-      "Glic.InvocationSource.TopChromeButton.WebUiLoadTime.Visible",
-      base::Milliseconds(300), 1);
-}
-
-TEST_F(GlicInstanceMetricsTest, WebUiLoadTime_Nonvisible) {
-  ShowOptions show_options{FloatingShowOptions{}};
-  metrics_.OnOpen(mojom::InvocationSource::kTopChromeButton, show_options);
-  // Do not call OnVisibilityChanged(true) so it defaults to nonvisible.
-
-  metrics_.OnWebUiStateChanged(mojom::WebUiState::kBeginLoad);
-  task_environment_.FastForwardBy(base::Milliseconds(150));
-  metrics_.OnWebUiStateChanged(mojom::WebUiState::kReady);
-
-  histogram_tester_.ExpectUniqueTimeSample(
-      "Glic.Instance.WebUiLoadTime.Nonvisible", base::Milliseconds(150), 1);
-  histogram_tester_.ExpectUniqueTimeSample(
-      "Glic.InvocationSource.TopChromeButton.WebUiLoadTime.Nonvisible",
-      base::Milliseconds(150), 1);
-}
-
-TEST_F(GlicInstanceMetricsTest, WebUiLoadTime_Onboarding) {
-  TestingProfile profile;
-
-  // Set GlicCompletedFre pref to kNotStarted (unconsented)
-  profile.GetPrefs()->SetInteger(
-      prefs::kGlicCompletedFre,
-      static_cast<int>(prefs::FreStatus::kNotStarted));
-
-  // Create a new GlicInstanceMetrics with the profile
-  GlicInstanceMetrics onboarding_metrics(&profile_metrics_service_, &profile);
-
-  ShowOptions show_options{FloatingShowOptions{}};
-  onboarding_metrics.OnOpen(mojom::InvocationSource::kTopChromeButton,
-                            show_options);
-  onboarding_metrics.OnVisibilityChanged(true);
-
-  onboarding_metrics.OnWebUiStateChanged(mojom::WebUiState::kBeginLoad);
-  task_environment_.FastForwardBy(base::Milliseconds(300));
-  onboarding_metrics.OnWebUiStateChanged(mojom::WebUiState::kReady);
-
-  // Verify Glic.Onboarding.WebUiLoadTime.Visible is logged
-  histogram_tester_.ExpectUniqueTimeSample(
-      "Glic.Onboarding.WebUiLoadTime.Visible", base::Milliseconds(300), 1);
-
-  // Now test the consented case
-  profile.GetPrefs()->SetInteger(
-      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
-
-  GlicInstanceMetrics consented_metrics(&profile_metrics_service_, &profile);
-
-  consented_metrics.OnOpen(mojom::InvocationSource::kTopChromeButton,
-                           show_options);
-  consented_metrics.OnVisibilityChanged(true);
-
-  consented_metrics.OnWebUiStateChanged(mojom::WebUiState::kBeginLoad);
-  task_environment_.FastForwardBy(base::Milliseconds(200));
-
-  base::HistogramTester new_histogram_tester;
-  consented_metrics.OnWebUiStateChanged(mojom::WebUiState::kReady);
-
-  // Verify Glic.Onboarding.WebUiLoadTime.Visible is NOT logged
-  new_histogram_tester.ExpectTotalCount("Glic.Onboarding.WebUiLoadTime.Visible",
-                                        0);
 }
 
 TEST_F(GlicInstanceMetricsTest, ValidResponseFlow_DoesNotLogError) {
@@ -2679,22 +2593,6 @@ TEST_F(GlicInstanceMetricsGeicTest,
       "Glic.Instance.PanelPresentationTime.SidePanel", 0);
 }
 
-TEST_F(GlicInstanceMetricsGeicTest, WebUiLoadTime_Geic) {
-  ShowOptions show_options{FloatingShowOptions{}};
-  geic_metrics_->OnOpen(mojom::InvocationSource::kTopChromeButton,
-                        show_options);
-  geic_metrics_->OnVisibilityChanged(true);
-
-  geic_metrics_->OnWebUiStateChanged(mojom::WebUiState::kBeginLoad);
-  task_environment_.FastForwardBy(base::Milliseconds(300));
-  geic_metrics_->OnWebUiStateChanged(mojom::WebUiState::kReady);
-
-  histogram_tester_.ExpectUniqueTimeSample(
-      "Glic.Enterprise.Instance.WebUiLoadTime.Visible", base::Milliseconds(300),
-      1);
-  histogram_tester_.ExpectTotalCount("Glic.Instance.WebUiLoadTime.Visible", 1);
-}
-
 TEST_F(GlicInstanceMetricsGeicTest, TurnResponseStartTime_Geic) {
   ShowOptions show_options{FloatingShowOptions{}};
   geic_metrics_->OnOpen(mojom::InvocationSource::kTopChromeButton,
@@ -2730,17 +2628,6 @@ TEST_F(GlicInstanceMetricsGeicTest, TurnDuration_Geic) {
   histogram_tester_.ExpectUniqueTimeSample(
       "Glic.Enterprise.Turn.Duration.Actor", base::Milliseconds(500), 1);
   histogram_tester_.ExpectTotalCount("Glic.Turn.Duration.Actor", 1);
-}
-TEST_F(GlicInstanceMetricsGeicTest, PanelWebUiStateFinishState3_Geic) {
-  ShowOptions show_options{FloatingShowOptions{}};
-  geic_metrics_->OnOpen(mojom::InvocationSource::kTopChromeButton,
-                        show_options);
-  geic_metrics_->OnWebUiStateChanged(mojom::WebUiState::kReady);
-  geic_metrics_->OnClose();
-  histogram_tester_.ExpectUniqueSample(
-      "Glic.Enterprise.PanelWebUiState.FinishState3", mojom::WebUiState::kReady,
-      1);
-  histogram_tester_.ExpectTotalCount("Glic.PanelWebUiState.FinishState3", 1);
 }
 
 class GlicInstanceProviderMetricsTest
@@ -4873,7 +4760,6 @@ TEST_F(GlicInstanceMetricsTest,
 
   histogram_tester_.ExpectTotalCount(
       "Glic.Instance.TimeToDismissWhileLoading.SidePanel", 0);
-  histogram_tester_.ExpectTotalCount("Glic.Fre.PanelWebUiState.FinishState", 1);
 
   // Load error after accept suppresses AcceptToChatActionable.
   metrics_.OnWillShow(show_options, /*has_conversation_id=*/false);

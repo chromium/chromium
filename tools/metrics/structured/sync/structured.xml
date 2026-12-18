@@ -3995,10 +3995,9 @@
         started, before any of its tasks ran. For invocations that end with
         kClientLoadError this tells a failure the invocation inherited from an
         earlier show of the panel (LOAD_ERROR), which it would terminate on
-        synchronously and so without any InvokeWebUiStateReached or
-        ClientLoadError event of its own, apart from one it watched happen
-        (LOADING, or READY if the client was lost mid-invocation). Absent for
-        invocations rejected before they start.
+        synchronously and so without any ClientLoadError event of its own, apart
+        from one it watched happen (LOADING, or READY if the client was lost
+        mid-invocation). Absent for invocations rejected before they start.
       </summary>
     </metric>
     <metric name="ClientLoadErrorReason" type="GlicClientLoadErrorReason">
@@ -4076,8 +4075,7 @@
         (READY; see WebClientState for whether it finished initializing).
         LOADING is also reported while an error panel replaces the guest; see
         ClientLoadState and ClientLoadErrorReason for those. Absent when the
-        host is hibernated, when the client is hosted in a webview (which does
-        not track this state), and for invocations rejected before they start.
+        host is hibernated and for invocations rejected before they start.
       </summary>
     </metric>
     <metric name="PanelVisible" type="int">
@@ -4092,23 +4090,6 @@
         the exception: GlicInstanceImpl::DidCloseFor() cancels them before it
         deactivates the closing embedder, so they still record 1. Absent for
         invocations rejected before they start.
-      </summary>
-    </metric>
-  </event>
-
-  <event name="InvokeWebUiStateReached">
-    <summary>
-      Recorded each time the WebUI transitions states for the current invocation.
-    </summary>
-    <metric name="InvocationId" type="int">
-      <summary>
-        A unique identifier generated for this specific invocation.
-      </summary>
-    </metric>
-    <metric name="WebUiState" type="int">
-      <summary>
-        The new state of the WebUI, mapped from GlicInstanceEvent (e.g.,
-        kWebUiStateShowLoading).
       </summary>
     </metric>
   </event>

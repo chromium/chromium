@@ -301,14 +301,6 @@ chromium-metrics-reviews@google.com.
       summary="recorded periodically to provide a steady-state view."/>
 </variants>
 
-<variants name="Visibility">
-  <variant name="Nonvisible"
-      summary="the instance was not visible (e.g., pre-warmed) when the
-               metric was recorded"/>
-  <variant name="Visible"
-      summary="the instance was visible when the metric was recorded"/>
-</variants>
-
 <variants name="WebClientMode">
   <variant name="Audio" summary="audio input mode"/>
   <variant name="Text" summary="text input mode"/>
@@ -597,29 +589,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   </summary>
 </histogram>
 
-<histogram name="Glic.Contents.WebUiCrash.TerminationStatus"
-    enum="TerminationStatus" expires_after="2027-06-13">
-  <owner>birnie@google.com</owner>
-  <owner>harringtond@chromium.org</owner>
-  <summary>
-    Records the termination status of the Glic WebUI process. Logged by the glic
-    host when the WebUI process associated with Glic is terminated for any
-    reason. Previously recorded as Glic.Session.WebUiCrash.TerminationStatus.
-  </summary>
-</histogram>
-
-<histogram name="Glic.CookieSynchronization.FailureByTrigger"
-    enum="GlicCookieSyncTrigger" expires_after="2027-04-23">
-  <owner>harringtond@chromium.org</owner>
-  <owner>carlosk@chromium.org</owner>
-  <summary>
-    Records the trigger that initiated a failed cookie synchronization operation
-    for Glic. Recorded when the multilogin operation completes with failure in
-    OnAuthFinished, or when it times out in OnTimeout, for each trigger that
-    requested a sync.
-  </summary>
-</histogram>
-
 <histogram name="Glic.CookieSynchronization.Latency.Error" units="ms"
     expires_after="2027-04-23">
   <owner>harringtond@chromium.org</owner>
@@ -650,17 +619,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     Records the result of Glic cookie synchronization operation. Recorded when
     the operation completes with success or failure, or upon destruction when a
     sync is in progress.
-  </summary>
-</histogram>
-
-<histogram name="Glic.CookieSynchronization.SuccessByTrigger"
-    enum="GlicCookieSyncTrigger" expires_after="2027-04-23">
-  <owner>harringtond@chromium.org</owner>
-  <owner>carlosk@chromium.org</owner>
-  <summary>
-    Records the trigger that initiated a successful cookie synchronization
-    operation for Glic. Recorded when the multilogin operation completes with
-    success in OnAuthFinished, for each trigger that requested a sync.
   </summary>
 </histogram>
 
@@ -717,14 +675,13 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     Glic when the user has not yet consented: Success when the opt-in impression
     is shown (including when already rendered in a background-warmed instance
     prior to open); Abandoned when the user closes or hides the Glic panel
-    before the opt-in impression is shown; Failed when the WebUI enters an
-    error, offline, unavailable, unresponsive, guest-error, disabled-by-admin,
-    location-mismatch, or ineligible-account state before the impression is
-    shown; UnknownCancel when a deferred FRE flow focuses or submits the prompt
-    input before showing the opt-in impression; and Superseded if a new open
-    starts while a previous tracker is still active. Before M159, a success that
-    took longer than 60 s was recorded as Failed Latency; from M159 a slow
-    success is Success (its duration is in the Latency histograms).
+    before the opt-in impression is shown; Failed is not currently recorded
+    (pending b/534807813); UnknownCancel when a deferred FRE flow focuses or
+    submits the prompt input before showing the opt-in impression; and
+    Superseded if a new open starts while a previous tracker is still active.
+    Before M159, a success that took longer than 60 s was recorded as Failed
+    Latency; from M159 a slow success is Success (its duration is in the Latency
+    histograms).
   </summary>
 </histogram>
 
@@ -1096,36 +1053,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   </summary>
 </histogram>
 
-<histogram name="Glic.Fre.PanelWebUiState" enum="WebUiState"
-    expires_after="2027-06-25">
-  <owner>sanaakbani@google.com</owner>
-  <owner>glic-dev@google.com</owner>
-  <summary>
-    Record the panel webui state any time it changes, but only when in the
-    unconsented state.
-  </summary>
-</histogram>
-
-<histogram name="Glic.Fre.PanelWebUiState.Error"
-    enum="PanelWebUiStateErrorReason" expires_after="2027-06-25">
-  <owner>sanaakbani@google.com</owner>
-  <owner>glic-dev@google.com</owner>
-  <summary>
-    Records the reason the WebUi entered the error state, but only when in the
-    unconsented state. Recorded just before the WebUI enters the error state.
-  </summary>
-</histogram>
-
-<histogram name="Glic.Fre.PanelWebUiState.FinishState" enum="WebUiState"
-    expires_after="2027-06-25">
-  <owner>sanaakbani@google.com</owner>
-  <owner>glic-dev@google.com</owner>
-  <summary>
-    Record the current state when the panel is closed, but only when in the
-    unconsented state.
-  </summary>
-</histogram>
-
 <histogram name="Glic.Fre.Shown.FlowSource" enum="GlicOptInFlowSource"
     expires_after="2027-05-18">
   <owner>sauski@google.com</owner>
@@ -1464,18 +1391,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   </token>
 </histogram>
 
-<histogram name="Glic.Onboarding.WebUiLoadTime.{Visibility}" units="ms"
-    expires_after="2027-05-09">
-  <owner>sanaakbani@google.com</owner>
-  <owner>basiaz@google.com</owner>
-  <summary>
-    Measures the time it takes for the Glic WebUI to load, specifically for
-    users in the unconsented state. This is recorded when the WebUI transitions
-    to the `kReady` state.
-  </summary>
-  <token key="Visibility" variants="Visibility"/>
-</histogram>
-
 <histogram name="Glic.OsEntrypoint.Settings.Shortcut" enum="BooleanEnabled"
     expires_after="2027-04-11">
   <owner>agale@chromium.org</owner>
@@ -1673,30 +1588,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   </summary>
   <token key="PdfExtractionType" variants="PdfExtractionType"/>
   <token key="PdfType" variants="PdfType"/>
-</histogram>
-
-<histogram name="Glic.PanelWebUiState" enum="WebUiState"
-    expires_after="2027-06-13">
-  <owner>erikchen@chromium.org</owner>
-  <owner>iwells@google.com</owner>
-  <summary>Record the panel webui state any time it changes.</summary>
-</histogram>
-
-<histogram name="Glic.PanelWebUiState.Error" enum="PanelWebUiStateErrorReason"
-    expires_after="2027-05-02">
-  <owner>birnie@google.com</owner>
-  <owner>perrier@google.com</owner>
-  <summary>
-    Records the reason the WebUi entered the error state. Recorded just before
-    the WebUI enters the error state.
-  </summary>
-</histogram>
-
-<histogram name="Glic.PanelWebUiState.FinishState2" enum="WebUiState"
-    expires_after="2026-07-26">
-  <owner>dewittj@google.com</owner>
-  <owner>iwells@google.com</owner>
-  <summary>Record the current state when the panel is closed.</summary>
 </histogram>
 
 <histogram name="Glic.Paste.AttemptedFormat.{CopySource}"
@@ -3406,20 +3297,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
-<histogram name="Glic{GlicProvider}.Instance.WebUiLoadTime.{Visibility}"
-    units="ms" expires_after="2027-05-09">
-  <owner>birnie@google.com</owner>
-  <owner>perrier@google.com</owner>
-  <summary>
-    Measures the time it takes for the Glic WebUI to load, from the `kBeginLoad`
-    state to the `kReady` state. This is recorded for both user-visible loads
-    and non-visible pre-warming loads, distinguished by the {Visibility}
-    variant. Scope: {GlicProvider}.
-  </summary>
-  <token key="Visibility" variants="Visibility"/>
-  <token key="GlicProvider" variants="GlicProvider"/>
-</histogram>
-
 <histogram name="Glic{GlicProvider}.Instance.ZoomChangeCount" units="count"
     expires_after="2027-05-30">
   <owner>cuianthony@chromium.org</owner>
@@ -3621,24 +3498,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 
-<histogram
-    name="Glic{GlicProvider}.InvocationSource.{InvocationSource}.WebUiLoadTime.{Visibility}"
-    units="ms" expires_after="2027-05-09">
-  <owner>birnie@google.com</owner>
-  <owner>perrier@google.com</owner>
-  <summary>
-    Measures the time it takes for the Glic WebUI to load, from the `kBeginLoad`
-    state to the `kReady` state. This is recorded for both user-visible loads
-    and non-visible pre-warming loads, distinguished by the {InvocationSource}
-    this instance was created with and {Visibility} variant. In M151, the
-    default invocation source was fixed to no longer be the TopChromeButton.
-    Scope: {GlicProvider}.
-  </summary>
-  <token key="InvocationSource" variants="GlicInvocationSource"/>
-  <token key="Visibility" variants="Visibility"/>
-  <token key="GlicProvider" variants="GlicProvider"/>
-</histogram>
-
 <histogram name="Glic{GlicProvider}.MaybeReplaceNavigation.Result"
     enum="Boolean" expires_after="2027-01-17">
   <owner>liberato@chromium.org</owner>
@@ -3782,17 +3641,6 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     <variant name="SignIn" summary="sign-in error panel"/>
     <variant name="Unavailable" summary="unavailable error panel"/>
   </token>
-  <token key="GlicProvider" variants="GlicProvider"/>
-</histogram>
-
-<histogram name="Glic{GlicProvider}.PanelWebUiState.FinishState3"
-    enum="WebUiState" expires_after="2027-05-02">
-  <owner>birnie@google.com</owner>
-  <owner>perrier@google.com</owner>
-  <summary>
-    Record the current state when the panel is closed for multi instance
-    supported clients. Scope: {GlicProvider}.
-  </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>
 

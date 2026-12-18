@@ -21,7 +21,6 @@
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/host/client_load_error.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
-#include "chrome/browser/glic/host/glic_webui.mojom.h"
 #include "chrome/browser/glic/public/glic_cui_tracker.h"
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/service/glic_state_tracker.h"
@@ -306,9 +305,6 @@ class GlicInstanceMetrics {
 
   // Called when GlicInstanceImpl::InterruptActorTask is called.
   void InterruptActorTask();
-
-  // Called when GlicInstanceImpl::WebUiStateChanged is called.
-  void OnWebUiStateChanged(mojom::WebUiState state);
 
   // Called when the client failed to become usable. Records the
   // Glic.ClientLoadError structured metrics event, joined to the in-flight
@@ -669,8 +665,6 @@ class GlicInstanceMetrics {
   mojom::WebClientMode web_client_mode_ = mojom::WebClientMode::kUnknown;
   base::EnumSet<mojom::WebClientMode> inputs_modes_used_;
 
-  // The last web ui state received.
-  mojom::WebUiState last_web_ui_state_ = mojom::WebUiState::kUninitialized;
   // Latest conversation status reported by the current web client; reset when
   // the web client is cleared.
   std::optional<mojom::ConversationStatus::Tag> last_conversation_status_;
@@ -690,7 +684,6 @@ class GlicInstanceMetrics {
   bool did_open_ = false;
   InvocationLoadState invocation_load_state_;
   std::array<GuestMilestoneSlot, kGuestMilestoneCount> guest_milestones_{};
-  base::TimeTicks web_ui_load_start_time_;
   base::TimeTicks client_ready_time_;
   base::TimeTicks open_start_time_;
   bool was_client_ready_on_open_ = false;
@@ -727,7 +720,6 @@ class GlicInstanceMetrics {
   // reopen of the same guest; reset in OnGuestReset().
   bool guest_reported_opt_in_impression_ = false;
   std::optional<FreAttempt> fre_attempt_;
-  bool has_consented_ = false;
   // Set by OnUserInputHeldForOnboarding(); consumed by the next
   // OnUserInputSubmitted() on this open, cleared when the panel closes.
   bool held_input_pending_ = false;

@@ -37,7 +37,6 @@ namespace {
   (void)glic::prefs::kGlicTabContextEnabled;
   (void)glic::prefs::kGlicDefaultTabContextEnabled;
   (void)internal::kGlicInstanceCoordinatorState;
-  (void)internal::kGlicAppState;
 
   // Test Utilities from glic_test_util.h
   (void)&glic::GetOnlyGlicInstance;

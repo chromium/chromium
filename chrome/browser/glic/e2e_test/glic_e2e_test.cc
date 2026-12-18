@@ -480,40 +480,6 @@ void GlicE2ETest::OnActiveInstanceChanged(GlicInstance* new_instance) {
   }
 }
 
-void GlicE2ETest::WebUiStateChanged(glic::mojom::WebUiState state) {
-  if (expects_error_) {
-    return;
-  }
-  switch (state) {
-    // Errors that should cause an early bail.
-    case glic::mojom::WebUiState::kError:
-    case glic::mojom::WebUiState::kUnresponsive:
-    case glic::mojom::WebUiState::kGuestError:
-    case glic::mojom::WebUiState::kDisabledByAdmin:
-    case glic::mojom::WebUiState::kLocationMismatch:
-    case glic::mojom::WebUiState::kIneligibleAccount:
-    case glic::mojom::WebUiState::kOffline:
-    case glic::mojom::WebUiState::kUnavailable:
-    case glic::mojom::WebUiState::kPendingProviderChangeGeminiToGeic:
-    case glic::mojom::WebUiState::kProviderSwitchNoticeGeicToGemini: {
-      FailEarly(base::StringPrintf("Glic WebUI entered error state: %d",
-                                   static_cast<int>(state)));
-      break;
-    }
-    // Valid states for Glic where no early bail is needed.
-    case glic::mojom::WebUiState::kUninitialized:
-    case glic::mojom::WebUiState::kBeginLoad:
-    case glic::mojom::WebUiState::kShowLoading:
-    case glic::mojom::WebUiState::kHoldLoading:
-    case glic::mojom::WebUiState::kFinishLoading:
-    case glic::mojom::WebUiState::kGuestLoaded:
-    case glic::mojom::WebUiState::kReady:
-    case glic::mojom::WebUiState::kWarmed:
-    case glic::mojom::WebUiState::kSignIn:
-      break;
-  }
-}
-
 void GlicE2ETest::ClientLoadStateChanged(ClientLoadState state) {
   if (expects_error_ || state != ClientLoadState::kError) {
     return;

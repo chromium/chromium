@@ -2178,12 +2178,6 @@ void GlicInstanceImpl::WebClientDisconnected() {
   has_input_submitted_in_current_web_client_ = false;
 }
 
-void GlicInstanceImpl::WebUiStateChanged(mojom::WebUiState state) {
-  TRACE_EVENT_INSTANT("glic", "GlicInstanceImpl::WebUiStateChanged",
-                      perfetto::Flow::FromPointer(this), "state", state);
-  instance_metrics_.OnWebUiStateChanged(state);
-}
-
 void GlicInstanceImpl::ClientLoadErrorOccurred(const ClientLoadError& error) {
   TRACE_EVENT_INSTANT("glic", "GlicInstanceImpl::ClientLoadErrorOccurred",
                       perfetto::Flow::FromPointer(this), "reason",

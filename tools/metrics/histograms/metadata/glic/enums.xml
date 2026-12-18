@@ -246,16 +246,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/glic/host/glic_cookie_synchronizer.h:GlicCookieSyncResult) -->
 
-<enum name="GlicCookieSyncTrigger">
-  <int value="0" label="CheckAuthBeforeLoad"/>
-  <int value="1" label="CheckAuthBeforeLoadForced"/>
-  <int value="2" label="OnPrimaryAccountChanged"/>
-  <int value="3" label="OnRefreshTokenUpdated"/>
-  <int value="4" label="MaybeSyncCookiesOnError"/>
-  <int value="5" label="GlicClient"/>
-  <int value="6" label="InstanceCreated"/>
-</enum>
-
 <!-- LINT.IfChange(GlicCuiOutcome) -->
 
 <enum name="GlicCuiOutcome">
@@ -830,19 +820,19 @@ chromium-metrics-reviews@google.com.
   <int value="24" label="Resume Actor Task"/>
   <int value="25" label="Interrupt Actor Task"/>
   <int value="26" label="Uninterrupt Actor Task"/>
-  <int value="27" label="WebUI State Uninitialized"/>
-  <int value="28" label="WebUI State Begin Load"/>
-  <int value="29" label="WebUI State Show Loading"/>
-  <int value="30" label="WebUI State Hold Loading"/>
-  <int value="31" label="WebUI State Finish Loading"/>
-  <int value="32" label="WebUI State Error"/>
-  <int value="33" label="WebUI State Offline"/>
-  <int value="34" label="WebUI State Unavailable"/>
-  <int value="35" label="WebUI State Ready"/>
-  <int value="36" label="WebUI State Unresponsive"/>
-  <int value="37" label="WebUI State Sign In"/>
-  <int value="38" label="WebUI State Guest Error"/>
-  <int value="39" label="WebUI State Disabled By Admin"/>
+  <int value="27" label="(Obsolete) WebUI State Uninitialized"/>
+  <int value="28" label="(Obsolete) WebUI State Begin Load"/>
+  <int value="29" label="(Obsolete) WebUI State Show Loading"/>
+  <int value="30" label="(Obsolete) WebUI State Hold Loading"/>
+  <int value="31" label="(Obsolete) WebUI State Finish Loading"/>
+  <int value="32" label="(Obsolete) WebUI State Error"/>
+  <int value="33" label="(Obsolete) WebUI State Offline"/>
+  <int value="34" label="(Obsolete) WebUI State Unavailable"/>
+  <int value="35" label="(Obsolete) WebUI State Ready"/>
+  <int value="36" label="(Obsolete) WebUI State Unresponsive"/>
+  <int value="37" label="(Obsolete) WebUI State Sign In"/>
+  <int value="38" label="(Obsolete) WebUI State Guest Error"/>
+  <int value="39" label="(Obsolete) WebUI State Disabled By Admin"/>
   <int value="40" label="Unbind Embedder From Instance"/>
   <int value="41" label="User Input Submitted"/>
   <int value="42" label="Focused Tab Context Requested"/>
@@ -852,20 +842,22 @@ chromium-metrics-reviews@google.com.
   <int value="46" label="Reaction Logged on Response"/>
   <int value="47" label="Shown"/>
   <int value="48" label="Open"/>
-  <int value="49" label="WebUI State Warmed"/>
+  <int value="49" label="(Obsolete) WebUI State Warmed"/>
   <int value="50" label="(Obsolete) Open2"/>
-  <int value="51" label="WebUI State Location Mismatch"/>
-  <int value="52" label="WebUI State Ineligible Account"/>
+  <int value="51" label="(Obsolete) WebUI State Location Mismatch"/>
+  <int value="52" label="(Obsolete) WebUI State Ineligible Account"/>
   <int value="53" label="Client Ready"/>
   <int value="54" label="Tab Context Requested"/>
   <int value="55" label="Opt-In Impression"/>
   <int value="56" label="Response Stopped By User"/>
   <int value="57" label="Response Stopped Other"/>
   <int value="58" label="Response Stopped Success"/>
-  <int value="59" label="WebUI State Guest Loaded"/>
+  <int value="59" label="(Obsolete) WebUI State Guest Loaded"/>
   <int value="60" label="Input Focused"/>
-  <int value="61" label="WebUI State Pending Provider Change Gemini To GEiC"/>
-  <int value="62" label="WebUI State Provider Switch Notice GEiC To Gemini"/>
+  <int value="61"
+      label="(Obsolete) WebUI State Pending Provider Change Gemini To GEiC"/>
+  <int value="62"
+      label="(Obsolete) WebUI State Provider Switch Notice GEiC To Gemini"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/service/metrics/metrics_types.h:GlicInstanceEvent) -->
@@ -1885,20 +1877,6 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Awaiting notifyPanelWillOpen()"/>
 </enum>
 
-<enum name="PanelWebUiStateErrorReason">
-  <int value="0" label="Webview Error"/>
-  <int value="1" label="Load Error"/>
-  <int value="2" label="Cookie Sync Error"/>
-  <int value="3" label="Timeout Waiting For NotifyPanelWillOpen"/>
-  <int value="4" label="Timeout Loading Client"/>
-  <int value="5" label="Timeout Warmed"/>
-  <int value="6" label="Client Error"/>
-  <int value="7" label="(Obsolete) Close Debug View">
-    (Obsolete) Recorded when the error panel's debug view was closed. The debug
-    view was removed in 09/2026.
-  </int>
-</enum>
-
 <!-- LINT.IfChange(PdfRequestStates) -->
 
 <enum name="PdfRequestStates">
@@ -2044,38 +2022,6 @@ chromium-metrics-reviews@google.com.
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/glic/host/glic_web_client_responsiveness_monitor.h:WebClientUnresponsiveState) -->
-
-<!-- LINT.IfChange(WebUiState) -->
-
-<enum name="WebUiState">
-  <int value="0" label="Glic app controller not started"/>
-  <int value="1" label="Begin loading web client; no visible UI"/>
-  <int value="2" label="Display loading panel"/>
-  <int value="3"
-      label="Web client is ready, but wait for minimum loading timer"/>
-  <int value="4" label="Loading panel waiting for web client or timeout"/>
-  <int value="5" label="'Something went wrong' error panel is displayed"/>
-  <int value="6" label="Connection offline panel is displayed"/>
-  <int value="7" label="Glic is not available for profile"/>
-  <int value="8" label="Web view is displaying the application"/>
-  <int value="9" label="The panel is unresponsive"/>
-  <int value="10" label="The sign-in panel is displayed"/>
-  <int value="11"
-      label="Web view is displayed, but it is displaying an error page"/>
-  <int value="12" label="Glic is disabled by the administrator"/>
-  <int value="13" label="Web contents is warmed"/>
-  <int value="14" label="Glic is unavailable due to country location mismatch"/>
-  <int value="15" label="Glic is unavailable due to account capabilities"/>
-  <int value="16"
-      label="Web view is displayed while waiting for web client or timeout"/>
-  <int value="17"
-      label="A pending Gemini to GEiC provider change needs a browser
-             relaunch"/>
-  <int value="18"
-      label="The provider was switched from GEiC to Gemini for the user"/>
-</enum>
-
-<!-- LINT.ThenChange(//chrome/browser/glic/host/glic_webui.mojom:WebUiState) -->
 
 </enums>
 
