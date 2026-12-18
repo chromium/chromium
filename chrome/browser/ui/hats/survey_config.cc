@@ -100,10 +100,6 @@ std::vector<hats::SurveyConfig> GetAllSurveyConfigs() {
   survey_configs.emplace_back(&features::kHaTSDesktopDevToolsIssuesCOEP,
                               "devtools-issues-coep",
                               "1DbEs89FS0ugnJ3q1cK0Nx6T99yT");
-  survey_configs.emplace_back(
-      &features::
-          kHappinessTrackingSurveysForDesktopDevToolsIssuesCookiesSameSite,
-      "devtools-issues-cookies-samesite", "w9JqqpmEr0ugnJ3q1cK0NezVg4iK");
   survey_configs.emplace_back(&features::kHaTSDesktopDevToolsIssuesHeavyAd,
                               "devtools-issues-heavy-ad",
                               "bAeiT5J4P0ugnJ3q1cK0Ra6jg7s8");
