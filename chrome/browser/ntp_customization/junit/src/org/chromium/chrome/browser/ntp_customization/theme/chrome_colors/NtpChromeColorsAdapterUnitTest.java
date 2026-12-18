@@ -56,7 +56,7 @@ public class NtpChromeColorsAdapterUnitTest {
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_BrowserUI_DayNight);
-        mColorInfoList = NtpThemeColorUtils.createThemeColorListForTesting(mContext);
+        mColorInfoList = NtpThemeColorUtils.createThemeColorListForTesting();
         mAdapter =
                 new NtpChromeColorsAdapter(
                         mContext, mColorInfoList, mOnItemClickCallback, /* selectedPosition= */ 0);

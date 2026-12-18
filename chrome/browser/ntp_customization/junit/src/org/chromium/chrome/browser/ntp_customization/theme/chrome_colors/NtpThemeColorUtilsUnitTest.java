@@ -87,44 +87,29 @@ public class NtpThemeColorUtilsUnitTest {
     @Test
     public void testInitColorsListAndFindPrimaryColorIndex_primaryColorNull() {
         verifyInitColorsListAndFindPrimaryColorIndexReturnCorrectIndex(
-                /* primaryColorInfo= */ null,
-                RecyclerView.NO_POSITION,
-                /* expectedSize= */ COLOR_LIST_SIZE);
+                /* primaryColorInfo= */ null, RecyclerView.NO_POSITION);
     }
 
     @Test
     public void testInitColorsListAndFindPrimaryColorIndex_primaryColorExist() {
         verifyInitColorsListAndFindPrimaryColorIndexReturnCorrectIndex(
                 NtpThemeColorUtils.createNtpThemeColorInfo(NtpThemeColorId.NTP_COLORS_AQUA),
-                /* expectedIndex= */ 1,
-                /* expectedSize= */ COLOR_LIST_SIZE);
+                /* expectedIndex= */ 1);
     }
 
     @Test
-    public void testInitColorsListAndFindPrimaryColorIndex_customPrimaryColorWithBackgroundColor() {
-        @ColorInt int primaryColor = ContextCompat.getColor(mContext, R.color.default_red);
-        @ColorInt int backgroundColor = Color.GREEN;
-        NtpCustomizationUtils.setBackgroundColorToSharedPreference(backgroundColor);
+    public void testInitColorsListAndFindPrimaryColorIndex_customColor_notAddedToList() {
+        // Use a preset's primary color to verify custom colors never match a preset swatch.
+        @ColorInt
+        int primaryColor = ContextCompat.getColor(mContext, R.color.ntp_color_aqua_primary);
 
         verifyInitColorsListAndFindPrimaryColorIndexReturnCorrectIndex(
-                new NtpThemeColorFromHexInfo(backgroundColor, primaryColor),
-                /* expectedIndex= */ COLOR_LIST_SIZE,
-                /* expectedSize= */ COLOR_LIST_SIZE + 1);
-    }
-
-    @Test
-    public void testInitColorsListAndFindPrimaryColorIndex_customColorWithWhiteBackgroundColor() {
-        @ColorInt int primaryColor = ContextCompat.getColor(mContext, R.color.default_red);
-        verifyInitColorsListAndFindPrimaryColorIndexReturnCorrectIndex(
-                new NtpThemeColorFromHexInfo(Color.WHITE, primaryColor),
-                /* expectedIndex= */ COLOR_LIST_SIZE,
-                /* expectedSize= */ COLOR_LIST_SIZE + 1);
+                new NtpThemeColorFromHexInfo(Color.WHITE, primaryColor), RecyclerView.NO_POSITION);
     }
 
     @Test
     public void testInitColorsListAndFindPrimaryColorIndex_colorListNotEmpty() {
-        List<NtpThemeColorInfo> colorList =
-                NtpThemeColorUtils.createThemeColorListForTesting(mContext);
+        List<NtpThemeColorInfo> colorList = NtpThemeColorUtils.createThemeColorListForTesting();
         int originalSize = NtpThemeColorId.NUM_ENTRIES - 1;
         assertEquals(originalSize, colorList.size());
         NtpThemeColorInfo primaryColor =
@@ -132,15 +117,23 @@ public class NtpThemeColorUtilsUnitTest {
 
         // Verifies the colorList remains unchanged, and the index of the matched info is returned.
         int index =
-                NtpThemeColorUtils.initColorsListAndFindPrimaryColorIndex(
-                        mContext, colorList, primaryColor);
+                NtpThemeColorUtils.initColorsListAndFindPrimaryColorIndex(colorList, primaryColor);
         assertEquals(originalSize, colorList.size());
         assertEquals(NtpThemeColorId.NTP_COLORS_AQUA - 1, index);
+
+        // Custom colors never match a preset swatch, even with the same light primary color.
+        @ColorInt
+        int aquaPrimaryColor = ContextCompat.getColor(mContext, R.color.ntp_color_aqua_primary);
+        index =
+                NtpThemeColorUtils.initColorsListAndFindPrimaryColorIndex(
+                        colorList, new NtpThemeColorFromHexInfo(Color.WHITE, aquaPrimaryColor));
+        assertEquals(originalSize, colorList.size());
+        assertEquals(RecyclerView.NO_POSITION, index);
 
         // Tests the case when the given color info is null.
         index =
                 NtpThemeColorUtils.initColorsListAndFindPrimaryColorIndex(
-                        mContext, colorList, null);
+                        colorList, /* primaryColorInfo= */ null);
         assertEquals(originalSize, colorList.size());
         assertEquals(RecyclerView.NO_POSITION, index);
     }
@@ -176,83 +169,6 @@ public class NtpThemeColorUtilsUnitTest {
         int aquaPrimaryColorResId =
                 NtpThemeColorUtils.getNtpThemePrimaryColorResId(NtpThemeColorId.NTP_COLORS_AQUA);
         assertEquals(R.color.ntp_color_aqua_primary, aquaPrimaryColorResId);
-    }
-
-    @Test
-    public void testIsPrimaryColorMatched_primaryColorFromHex() {
-        @ColorInt
-        int primaryColor = ContextCompat.getColor(mContext, R.color.ntp_color_aqua_primary);
-        @ColorInt int backgroundColor = ContextCompat.getColor(mContext, R.color.default_red);
-        NtpThemeColorFromHexInfo primaryColorInfo =
-                new NtpThemeColorFromHexInfo(backgroundColor, primaryColor);
-
-        NtpThemeColorInfo lightBlueInfo =
-                NtpThemeColorUtils.createNtpThemeColorInfo(NtpThemeColorId.NTP_COLORS_AQUA);
-
-        assertEquals(
-                false, NtpThemeColorUtils.isPrimaryColorMatched(mContext, primaryColorInfo, null));
-        assertEquals(
-                true,
-                NtpThemeColorUtils.isPrimaryColorMatched(
-                        mContext, primaryColorInfo, lightBlueInfo));
-        assertEquals(
-                true,
-                NtpThemeColorUtils.isPrimaryColorMatched(
-                        mContext, primaryColorInfo, primaryColorInfo));
-
-        // Test with another hex info with the same primary color.
-        @ColorInt
-        int anotherBackgroundColor =
-                ContextCompat.getColor(mContext, R.color.default_bg_color_blue);
-        NtpThemeColorFromHexInfo samePrimaryHexInfo =
-                new NtpThemeColorFromHexInfo(anotherBackgroundColor, primaryColor);
-        assertEquals(
-                true,
-                NtpThemeColorUtils.isPrimaryColorMatched(
-                        mContext, primaryColorInfo, samePrimaryHexInfo));
-
-        // Test with another hex info with a different primary color.
-        @ColorInt int anotherPrimaryColor = ContextCompat.getColor(mContext, R.color.default_green);
-        NtpThemeColorFromHexInfo differentPrimaryHexInfo =
-                new NtpThemeColorFromHexInfo(backgroundColor, anotherPrimaryColor);
-        assertEquals(
-                false,
-                NtpThemeColorUtils.isPrimaryColorMatched(
-                        mContext, primaryColorInfo, differentPrimaryHexInfo));
-    }
-
-    @Test
-    public void testIsPrimaryColorMatched_primaryColorFromPreBuildColors() {
-        NtpThemeColorInfo primaryColorInfo =
-                NtpThemeColorUtils.createNtpThemeColorInfo(NtpThemeColorId.NTP_COLORS_AQUA);
-        NtpThemeColorInfo lightBlueInfo =
-                NtpThemeColorUtils.createNtpThemeColorInfo(NtpThemeColorId.NTP_COLORS_AQUA);
-        NtpThemeColorInfo blueInfo =
-                NtpThemeColorUtils.createNtpThemeColorInfo(NtpThemeColorId.NTP_COLORS_BLUE);
-
-        assertEquals(
-                false, NtpThemeColorUtils.isPrimaryColorMatched(mContext, primaryColorInfo, null));
-        assertEquals(
-                false,
-                NtpThemeColorUtils.isPrimaryColorMatched(mContext, primaryColorInfo, blueInfo));
-        assertEquals(
-                true,
-                NtpThemeColorUtils.isPrimaryColorMatched(
-                        mContext, primaryColorInfo, lightBlueInfo));
-
-        @ColorInt
-        int primaryColor = ContextCompat.getColor(mContext, R.color.ntp_color_aqua_primary);
-        @ColorInt int backgroundColor = Color.GREEN;
-        NtpThemeColorFromHexInfo anotherHexColorInfo =
-                new NtpThemeColorFromHexInfo(backgroundColor, primaryColor);
-        assertEquals(
-                true,
-                NtpThemeColorUtils.isPrimaryColorMatched(
-                        mContext, primaryColorInfo, anotherHexColorInfo));
-        assertEquals(
-                true,
-                NtpThemeColorUtils.isPrimaryColorMatched(
-                        mContext, primaryColorInfo, primaryColorInfo));
     }
 
     @Test
@@ -401,13 +317,13 @@ public class NtpThemeColorUtilsUnitTest {
     }
 
     private void verifyInitColorsListAndFindPrimaryColorIndexReturnCorrectIndex(
-            @Nullable NtpThemeColorInfo primaryColorInfo, int expectedIndex, int expectedSize) {
+            @Nullable NtpThemeColorInfo primaryColorInfo, int expectedIndex) {
         List<NtpThemeColorInfo> colorList = new ArrayList<>();
 
         int index =
                 NtpThemeColorUtils.initColorsListAndFindPrimaryColorIndex(
-                        mContext, colorList, primaryColorInfo);
-        assertEquals(expectedSize, colorList.size());
+                        colorList, primaryColorInfo);
+        assertEquals(COLOR_LIST_SIZE, colorList.size());
         assertEquals(expectedIndex, index);
     }
 

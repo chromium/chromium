@@ -38,6 +38,7 @@ import org.chromium.ui.text.EmptyTextWatcher;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /** Coordinator for the NTP appearance chrome colors bottom sheet in the NTP customization. */
 @NullMarked
@@ -147,7 +148,7 @@ public class NtpChromeColorsCoordinator implements ThemeBottomSheetObserver {
         // Initializes the state of the color list recyclerview.
         int primaryColorIndex =
                 NtpThemeColorUtils.initColorsListAndFindPrimaryColorIndex(
-                        mContext, mChromeColorsList, currentColorInfo);
+                        mChromeColorsList, currentColorInfo);
         if (mNtpChromeColorsAdapter == null) {
             mNtpChromeColorsAdapter =
                     new NtpChromeColorsAdapter(
@@ -199,9 +200,7 @@ public class NtpChromeColorsCoordinator implements ThemeBottomSheetObserver {
      */
     @VisibleForTesting
     void onItemClicked(NtpThemeColorInfo ntpThemeColorInfo) {
-        mDelegate.onNewColorSelected(
-                !NtpThemeColorUtils.isPrimaryColorMatched(
-                        mContext, mPrimaryColorInfo, ntpThemeColorInfo));
+        mDelegate.onNewColorSelected(!Objects.equals(mPrimaryColorInfo, ntpThemeColorInfo));
 
         NtpBackgroundDataBase backgroundData;
         if (ntpThemeColorInfo instanceof NtpThemeColorFromHexInfo colorFromHexInfo) {

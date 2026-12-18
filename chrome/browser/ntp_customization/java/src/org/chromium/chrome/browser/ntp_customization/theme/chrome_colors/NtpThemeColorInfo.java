@@ -139,6 +139,8 @@ public class NtpThemeColorInfo {
     public boolean equals(@Nullable Object obj) {
         if (obj == null) return false;
 
+        if (obj instanceof NtpThemeColorFromHexInfo) return false;
+
         if (obj instanceof NtpThemeColorInfo info) {
             return id == info.id && primaryColorResId == info.primaryColorResId;
         }

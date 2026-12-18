@@ -109,23 +109,23 @@ public class NtpThemeColorUtils {
     }
 
     /**
-     * Initializes a list of NtpThemeColorInfo and add them to the provided list {@link
-     * chromeColorsList}. Returns the index of the info whose primary color matches the given
-     * primary color.
+     * Initializes a list of NtpThemeColorInfo and adds them to {@code chromeColorsList}. Returns
+     * the index of the info that matches {@code primaryColorInfo}, or RecyclerView.NO_POSITION if
+     * none matches. The list holds only the preset Chrome colors.
      *
-     * @param context The Activity context.
      * @param chromeColorsList The list to update.
      * @param primaryColorInfo The primary color to find from the list.
      */
     public static int initColorsListAndFindPrimaryColorIndex(
-            Context context,
             List<NtpThemeColorInfo> chromeColorsList,
             @Nullable NtpThemeColorInfo primaryColorInfo) {
         if (!chromeColorsList.isEmpty()) {
-            return findMatchedIndex(context, chromeColorsList, primaryColorInfo);
+            if (primaryColorInfo == null) return RecyclerView.NO_POSITION;
+
+            int index = chromeColorsList.indexOf(primaryColorInfo);
+            return index != -1 ? index : RecyclerView.NO_POSITION;
         }
 
-        boolean hasPrimaryColor = primaryColorInfo != null;
         int primaryColorIndex = RecyclerView.NO_POSITION;
 
         for (int i = NtpThemeColorInfo.NtpThemeColorId.DEFAULT + 1;
@@ -134,76 +134,13 @@ public class NtpThemeColorUtils {
             var info = NtpThemeColorUtils.createNtpThemeColorInfo(i);
             if (info == null) continue;
 
-            if (hasPrimaryColor && isPrimaryColorMatched(context, primaryColorInfo, info)) {
+            if (info.equals(primaryColorInfo)) {
                 primaryColorIndex = i - 1;
             }
             chromeColorsList.add(info);
         }
 
-        // Handles the case of manually inputted primary and background colors. This color doesn't
-        // have a prebuilt color id.
-        if (primaryColorIndex == RecyclerView.NO_POSITION
-                && hasPrimaryColor
-                && primaryColorInfo instanceof NtpThemeColorFromHexInfo) {
-            chromeColorsList.add(primaryColorInfo);
-            return chromeColorsList.size() - 1;
-        }
-
         return primaryColorIndex;
-    }
-
-    /**
-     * If the primaryColorInfo matches any color info in the list, returns its index. Otherwise
-     * returns RecyclerView.NO_POSITION.
-     *
-     * @param context The application context.
-     * @param chromeColorsList The chrome colors list which has been build.
-     * @param primaryColorInfo The current color info to match.
-     */
-    private static int findMatchedIndex(
-            Context context,
-            List<NtpThemeColorInfo> chromeColorsList,
-            @Nullable NtpThemeColorInfo primaryColorInfo) {
-        if (primaryColorInfo == null) return RecyclerView.NO_POSITION;
-
-        for (int i = 0; i < chromeColorsList.size(); i++) {
-            if (isPrimaryColorMatched(context, primaryColorInfo, chromeColorsList.get(i))) {
-                return i;
-            }
-        }
-        return RecyclerView.NO_POSITION;
-    }
-
-    /**
-     * Returns whether the given ntpThemeColorInfo's primary color matches the primary color of the
-     * primaryColorInfo.
-     *
-     * @param context Used to get color.
-     * @param primaryColorInfo The ColorInfo for the primary color.
-     * @param ntpThemeColorInfo The ColorInfo to compare.
-     */
-    public static boolean isPrimaryColorMatched(
-            Context context,
-            @Nullable NtpThemeColorInfo primaryColorInfo,
-            @Nullable NtpThemeColorInfo ntpThemeColorInfo) {
-        if (primaryColorInfo == null || ntpThemeColorInfo == null) return false;
-
-        if (primaryColorInfo instanceof NtpThemeColorFromHexInfo primaryColorFromHexInfo) {
-            if (ntpThemeColorInfo instanceof NtpThemeColorFromHexInfo ntpThemeColorFromHexInfo) {
-                return primaryColorFromHexInfo.primaryColorLight
-                        == ntpThemeColorFromHexInfo.primaryColorLight;
-            }
-
-            return primaryColorFromHexInfo.primaryColorLight
-                    == context.getColor(ntpThemeColorInfo.primaryColorResId);
-        }
-
-        if (ntpThemeColorInfo instanceof NtpThemeColorFromHexInfo ntpThemeColorFromHexInfo) {
-            return context.getColor(primaryColorInfo.primaryColorResId)
-                    == ntpThemeColorFromHexInfo.primaryColorLight;
-        }
-
-        return ntpThemeColorInfo.primaryColorResId == primaryColorInfo.primaryColorResId;
     }
 
     /**
@@ -324,14 +261,11 @@ public class NtpThemeColorUtils {
         return new LayerDrawable(layers);
     }
 
-    /**
-     * Creates a list of predefined theme color info.
-     *
-     * @param context The Activity context.
-     */
-    public static List<NtpThemeColorInfo> createThemeColorListForTesting(Context context) {
+    /** Creates a list of predefined theme color info. */
+    public static List<NtpThemeColorInfo> createThemeColorListForTesting() {
         List<NtpThemeColorInfo> colorList = new ArrayList<>();
-        NtpThemeColorUtils.initColorsListAndFindPrimaryColorIndex(context, colorList, null);
+        NtpThemeColorUtils.initColorsListAndFindPrimaryColorIndex(
+                colorList, /* primaryColorInfo= */ null);
         return colorList;
     }
 }

@@ -109,6 +109,7 @@ public class NtpThemeColorInfoUnitTest {
         NtpThemeColorFromHexInfo hexInfo1 =
                 new NtpThemeColorFromHexInfo(backgroundColor, primaryColor);
         assertNotEquals(aquaInfo, hexInfo);
+        assertNotEquals(new NtpThemeColorInfo(NtpThemeColorId.DEFAULT), hexInfo);
         assertEquals(hexInfo, hexInfo1);
     }
 
