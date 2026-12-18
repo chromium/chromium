@@ -5,15 +5,10 @@
 #include "remoting/base/corp_auth_util.h"
 
 #include "base/check.h"
+#include "remoting/base/corp_service_client.h"
 #include "remoting/base/oauth_token_manager.h"
 
 namespace remoting {
-namespace {
-
-constexpr char kOAuthScope[] =
-    "https://www.googleapis.com/auth/chromoting.me2me.host";
-
-}  // namespace
 
 std::unique_ptr<OAuthTokenGetterImpl> CreateCorpTokenGetter(
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
@@ -27,7 +22,7 @@ std::unique_ptr<OAuthTokenGetterImpl> CreateCorpTokenGetter(
       std::make_unique<OAuthTokenGetter::OAuthAuthorizationCredentials>(
           service_account_email, refresh_token,
           /* is_service_account= */ true,
-          std::vector<std::string>{kOAuthScope}),
+          std::vector<std::string>{kCorpOAuthScope}),
       url_loader_factory,
       /* auto_refresh= */ false);
 }

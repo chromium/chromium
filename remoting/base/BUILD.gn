@@ -560,6 +560,7 @@ source_set("unit_tests") {
     "auto_thread_unittest.cc",
     "capabilities_unittest.cc",
     "compound_buffer_unittest.cc",
+    "corp_session_authz_service_client_factory_unittest.cc",
     "ecdh_key_exchange_unittest.cc",
     "email_utils_unittest.cc",
     "fifo_buffer_test_base.h",

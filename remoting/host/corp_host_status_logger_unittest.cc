@@ -5,13 +5,22 @@
 #include "remoting/host/corp_host_status_logger.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
+#include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "net/http/http_request_headers.h"
+#include "remoting/base/buildflags.h"
+#include "remoting/base/fake_oauth_token_getter.h"
 #include "remoting/base/local_session_policies_provider.h"
 #include "remoting/base/logging_service_client.h"
+#include "remoting/base/oauth_token_getter.h"
+#include "remoting/base/oauth_token_info.h"
 #include "remoting/base/session_policies.h"
 #include "remoting/proto/logging_service.h"
 #include "remoting/protocol/authenticator.h"
@@ -20,13 +29,23 @@
 #include "remoting/protocol/session_authz_authenticator.h"
 #include "remoting/protocol/session_authz_reauthorizer.h"
 #include "remoting/protocol/session_observer.h"
+#include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(REMOTING_INTERNAL)
+#include "base/strings/strcat.h"
+#include "remoting/base/internal_headers.h"
+#endif
 
 namespace remoting {
 namespace {
 
 using testing::_;
+#if BUILDFLAG(REMOTING_INTERNAL)
+using testing::EndsWith;
+#endif
 using testing::Return;
 using testing::ReturnRef;
 
@@ -251,6 +270,63 @@ TEST_F(CorpHostStatusLoggerTest,
 
   logger_as_observer_->OnSessionStateChange(session_,
                                             protocol::Session::State::FAILED);
+}
+
+TEST(CorpHostStatusLoggerFactoryTest,
+     CreateForRemoteAccessUsesProvidedTokenGetter) {
+  base::test::TaskEnvironment task_environment;
+  network::TestURLLoaderFactory test_url_loader_factory;
+  LocalSessionPoliciesProvider local_session_policies_provider;
+  local_session_policies_provider.set_local_policies(
+      FakeLocalSessionPolicies());
+  FakeOAuthTokenGetter token_getter(
+      OAuthTokenGetter::SUCCESS,
+      OAuthTokenInfo("fake_access_token", "fake_robot@example.com"));
+
+  std::unique_ptr<CorpHostStatusLogger> logger =
+      CorpHostStatusLogger::CreateForRemoteAccess(
+          test_url_loader_factory.GetSafeWeakWrapper(),
+          &local_session_policies_provider, token_getter.GetWeakPtr());
+  ASSERT_NE(logger, nullptr);
+
+  protocol::MockSession session;
+  protocol::MockAuthenticator authenticator;
+  protocol::SessionAuthzAuthenticator session_authz_authenticator(
+      protocol::CredentialsType::CORP_SESSION_AUTHZ, nullptr,
+      base::NullCallback());
+  session_authz_authenticator.SetSessionIdForTesting(kFakeSessionId);
+  session_authz_authenticator.SetHostTokenForTesting(kFakeHostToken);
+
+  EXPECT_CALL(session, authenticator())
+      .WillRepeatedly(ReturnRef(authenticator));
+  EXPECT_CALL(session, error()).WillOnce(Return(ErrorCode::OK));
+  EXPECT_CALL(authenticator, credentials_type())
+      .WillOnce(Return(session_authz_authenticator.credentials_type()));
+  EXPECT_CALL(authenticator, implementing_authenticator())
+      .WillOnce(
+          ReturnRef(session_authz_authenticator.implementing_authenticator()));
+  EXPECT_CALL(authenticator, state())
+      .WillRepeatedly(Return(protocol::Authenticator::State::ACCEPTED));
+  EXPECT_CALL(authenticator, GetSessionPolicies())
+      .WillRepeatedly(Return(nullptr));
+
+  static_cast<protocol::SessionObserver*>(logger.get())
+      ->OnSessionStateChange(session, protocol::Session::State::CLOSED);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return test_url_loader_factory.NumPending() == 1; }));
+
+  const network::TestURLLoaderFactory::PendingRequest* pending_request =
+      test_url_loader_factory.GetPendingRequest(0);
+  ASSERT_NE(pending_request, nullptr);
+  EXPECT_EQ(pending_request->request.headers.GetHeader(
+                net::HttpRequestHeaders::kAuthorization),
+            std::optional<std::string>("Bearer fake_access_token"));
+#if BUILDFLAG(REMOTING_INTERNAL)
+  EXPECT_THAT(pending_request->request.url.path(),
+              EndsWith(base::StrCat(
+                  {internal::GetRemoteAccessLoggingPath(), ":",
+                   internal::GetReportSessionDisconnectedRequestVerb()})));
+#endif
 }
 
 }  // namespace remoting

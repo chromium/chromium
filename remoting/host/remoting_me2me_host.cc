@@ -60,7 +60,7 @@
 #include "remoting/base/branding.h"
 #include "remoting/base/buildflags.h"
 #include "remoting/base/cloud_session_authz_service_client_factory.h"
-#include "remoting/base/corp_auth_util.h"
+#include "remoting/base/corp_service_client.h"
 #include "remoting/base/corp_session_authz_service_client_factory.h"
 #include "remoting/base/cpu_utils.h"
 #include "remoting/base/errors.h"
@@ -70,6 +70,7 @@
 #include "remoting/base/is_google_email.h"
 #include "remoting/base/local_session_policies_provider.h"
 #include "remoting/base/logging.h"
+#include "remoting/base/oauth_token_getter.h"
 #include "remoting/base/oauth_token_getter_proxy.h"
 #include "remoting/base/oauth_token_manager.h"
 #include "remoting/base/protobuf_http_client.h"
@@ -244,6 +245,11 @@ class DesktopSessionManagerClient
   mojo::AssociatedRemote<mojom::DesktopSessionManager> remote_;
 };
 #endif  // BUILDFLAG(REMOTING_MULTI_PROCESS)
+
+// Sentinel offline reason used to restart the host without reporting an offline
+// reason to the directory when OAuth credentials change.
+constexpr char kHostOfflineReasonOAuthCredentialsChanged[] =
+    "OAUTH_CREDENTIALS_CHANGED";
 
 }  // namespace
 
@@ -562,12 +568,19 @@ class HostProcess : public ConfigWatcher::Delegate,
   // Used to specify which window to stream, if enabled.
   webrtc::WindowId window_id_ = 0;
 
-  // Must outlive |ftl_signal_strategy_| and |ftl_signaling_connector_|.
-  std::unique_ptr<OAuthTokenGetterImpl> oauth_token_getter_;
+  // Kept alive across `oauth_token_getter_`, `corp_oauth_token_getter_`,
+  // `ftl_signal_strategy_`, `heartbeat_sender_`, `corp_host_status_logger_`,
+  // and `host_` so their scoped views do not drop token requests (views hold a
+  // WeakPtr to the manager for memory safety).
+  std::unique_ptr<OAuthTokenManager> oauth_token_manager_;
+
+  // Must outlive `heartbeat_sender_` and `host_`.
+  std::unique_ptr<OAuthTokenGetter> oauth_token_getter_;
 
   // Corp-scoped OAuthTokenGetter used for Corp API requests (e.g.
-  // IceConfigFetcherCorp). Must outlive `host_`.
-  std::unique_ptr<OAuthTokenGetterImpl> corp_oauth_token_getter_;
+  // CorpSessionAuthzServiceClientFactory, CorpHostStatusLogger, and
+  // IceConfigFetcherCorp). Must outlive `corp_host_status_logger_` and `host_`.
+  std::unique_ptr<OAuthTokenGetter> corp_oauth_token_getter_;
 
   // Must outlive |heartbeat_sender_| and |host_|.
   std::unique_ptr<InstanceIdentityTokenGetter> instance_identity_token_getter_;
@@ -810,12 +823,15 @@ void HostProcess::OnConfigParsed(base::DictValue config) {
 
   HOST_LOG << "Applying new host configuration.";
 
-  config_ = std::move(config);
-  if (!ApplyConfig(config_)) {
+  const std::string previous_service_account_email = service_account_email_;
+  const std::string previous_oauth_refresh_token = oauth_refresh_token_;
+
+  if (!ApplyConfig(config)) {
     LOG(ERROR) << "Failed to apply the configuration.";
     ShutdownHost(kInvalidHostConfigurationExitCode);
     return;
   }
+  config_ = std::move(config);
 
   if (state_ == HOST_STARTING) {
     StartHostIfReady();
@@ -824,6 +840,21 @@ void HostProcess::OnConfigParsed(base::DictValue config) {
     DCHECK_EQ(policy_state_, POLICY_LOADED);
     ApplyHostDomainListPolicy();
     ApplyAllowRemoteAccessConnections();
+    if (state_ != HOST_STARTED) {
+      return;
+    }
+
+    // TODO(crbug.com/595716990): When the host persists rotated refresh tokens
+    // to its own config file, distinguish self-writes from external credential
+    // updates so rotation does not restart the host and drop active sessions.
+    if (service_account_email_ != previous_service_account_email ||
+        oauth_refresh_token_ != previous_oauth_refresh_token) {
+      HOST_LOG << "OAuth credentials changed; restarting host.";
+      // Restart synchronously without reporting an offline reason because the
+      // previous OAuth token may already be revoked.
+      RestartHost(kHostOfflineReasonOAuthCredentialsChanged);
+      return;
+    }
 
     // TODO(sergeyu): Here we assume that PIN is the only part of the config
     // that may change while the service is running. Change ApplyConfig() to
@@ -1033,8 +1064,8 @@ void HostProcess::CreateAuthenticatorFactory() {
              (is_corp_host_ && !allow_pin_auth_.value_or(false))) {
     auth_config->AddSessionAuthzAuth(
         base::MakeRefCounted<CorpSessionAuthzServiceClientFactory>(
-            context_->url_loader_factory(), service_account_email_,
-            oauth_refresh_token_));
+            context_->url_loader_factory(),
+            corp_oauth_token_getter_->GetWeakPtr()));
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
     if (!cert_watcher_) {
@@ -1538,6 +1569,11 @@ bool HostProcess::ApplyConfig(const base::DictValue& config) {
                                 << kServiceAccountConfigPath << "`";
                      return false;
                    });
+  if (service_account_email.empty()) {
+    LOG(ERROR) << "Host config has an empty value for path: `"
+               << kServiceAccountConfigPath << "`";
+    return false;
+  }
   service_account_email_ = service_account_email;
 
   // Retrieve robot account credentials for session signaling.
@@ -1547,6 +1583,11 @@ bool HostProcess::ApplyConfig(const base::DictValue& config) {
                                 << kOAuthRefreshTokenConfigPath << "`";
                      return false;
                    });
+  if (oauth_refresh_token.empty()) {
+    LOG(ERROR) << "Host config has an empty value for path: `"
+               << kOAuthRefreshTokenConfigPath << "`";
+    return false;
+  }
   oauth_refresh_token_ = oauth_refresh_token;
 
   // Retrieve the host_owner field value.
@@ -1902,24 +1943,20 @@ void HostProcess::InitializeSignaling() {
   DCHECK(!host_id_.empty());  // ApplyConfig() should already have been run.
   DCHECK(!ftl_signal_strategy_);
   DCHECK(!corp_signal_strategy_);
+  CHECK(!oauth_token_manager_);
   DCHECK(!oauth_token_getter_);
   CHECK(!corp_oauth_token_getter_);
   DCHECK(!ftl_signaling_connector_);
   DCHECK(!heartbeat_sender_);
 
-  auto oauth_credentials =
-      std::make_unique<OAuthTokenGetter::OAuthAuthorizationCredentials>(
-          service_account_email_, oauth_refresh_token_,
-          /* is_service_account */ true);
-  // Unretained is sound because we own the OAuthTokenGetterImpl, and the
-  // callback will never be invoked once it is destroyed.
-  oauth_token_getter_ = std::make_unique<OAuthTokenGetterImpl>(
-      std::move(oauth_credentials), context_->url_loader_factory(), false);
-  if (is_corp_host_) {
-    corp_oauth_token_getter_ =
-        CreateCorpTokenGetter(context_->url_loader_factory(),
-                              service_account_email_, oauth_refresh_token_);
-  }
+  oauth_token_manager_ = std::make_unique<OAuthTokenManager>(
+      OAuthTokenManager::Credentials(service_account_email_,
+                                     oauth_refresh_token_,
+                                     /*is_service_account=*/true),
+      context_->url_loader_factory());
+  oauth_token_getter_ = oauth_token_manager_->CreateTokenGetter();
+  corp_oauth_token_getter_ =
+      oauth_token_manager_->CreateTokenGetter({kCorpOAuthScope});
 
   zombie_host_detector_ = std::make_unique<ZombieHostDetector>(base::BindOnce(
       &HostProcess::OnZombieStateDetected, base::Unretained(this)));
@@ -1937,9 +1974,7 @@ void HostProcess::InitializeSignaling() {
 #endif
 
   ftl_signal_strategy_ = std::make_unique<FtlSignalStrategy>(
-      std::make_unique<OAuthTokenGetterProxy>(
-          oauth_token_getter_->GetWeakPtr()),
-      context_->url_loader_factory(),
+      oauth_token_manager_->CreateTokenGetter(), context_->url_loader_factory(),
       std::make_unique<FtlHostDeviceIdProvider>(host_id_),
       zombie_host_detector_.get());
   ftl_signaling_connector_ = std::make_unique<FtlSignalingConnector>(
@@ -2107,7 +2142,7 @@ void HostProcess::StartHost() {
         enable_user_interface_);
     corp_host_status_logger_ = CorpHostStatusLogger::CreateForRemoteAccess(
         context_->url_loader_factory(), &local_session_policies_provider_,
-        service_account_email_, oauth_refresh_token_);
+        corp_oauth_token_getter_->GetWeakPtr());
     corp_host_status_logger_->StartObserving(*session_manager);
   }
 
@@ -2345,10 +2380,15 @@ void HostProcess::GoOffline(const std::string& host_offline_reason) {
       // reason will make the host appear to be offline.
       host_offline_reason ==
           ExitCodeToString(kTerminatedByAgentProcessBroker) ||
-      host_offline_reason == kHostOfflineReasonSuspended) {
+      host_offline_reason == kHostOfflineReasonSuspended ||
+      // The previous OAuth token may already be revoked; restart immediately
+      // with the new credentials rather than sending an offline reason that
+      // could fail authentication and permanently stop the host.
+      host_offline_reason == kHostOfflineReasonOAuthCredentialsChanged) {
     OnHostOfflineReasonAck(true);
     return;
-  } else if (!config_.empty()) {
+  } else if (!config_.empty() && !host_id_.empty() &&
+             !service_account_email_.empty() && !oauth_refresh_token_.empty()) {
     if (!ftl_signal_strategy_) {
       InitializeSignaling();
     }
@@ -2372,15 +2412,16 @@ void HostProcess::OnHostOfflineReasonAck(bool success) {
 
   HOST_LOG << "SendHostOfflineReason " << (success ? "succeeded." : "failed.");
   heartbeat_sender_.reset();
-  oauth_token_getter_.reset();
-  corp_oauth_token_getter_.reset();
-  instance_identity_token_getter_.reset();
   ftl_signaling_connector_.reset();
   ftl_echo_message_listener_.reset();
   ftl_signal_strategy_.reset();
-  corp_signal_strategy_.reset();
   corp_signaling_connector_.reset();
+  corp_signal_strategy_.reset();
   zombie_host_detector_.reset();
+  corp_oauth_token_getter_.reset();
+  oauth_token_getter_.reset();
+  oauth_token_manager_.reset();
+  instance_identity_token_getter_.reset();
 
   if (state_ == HOST_GOING_OFFLINE_TO_RESTART) {
     SetState(HOST_STARTING);

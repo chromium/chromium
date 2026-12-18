@@ -6,7 +6,6 @@
 #define REMOTING_HOST_CORP_HOST_STATUS_LOGGER_H_
 
 #include <memory>
-#include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -31,8 +30,7 @@ class CorpHostStatusLogger final : public protocol::SessionObserver {
   static std::unique_ptr<CorpHostStatusLogger> CreateForRemoteAccess(
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       const LocalSessionPoliciesProvider* local_session_policies_provider,
-      const std::string& service_account_email,
-      const std::string& refresh_token);
+      base::WeakPtr<OAuthTokenGetter> oauth_token_getter);
   static std::unique_ptr<CorpHostStatusLogger> CreateForRemoteSupport(
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       const LocalSessionPoliciesProvider* local_session_policies_provider,

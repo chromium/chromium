@@ -34,6 +34,10 @@ namespace internal {
 struct GenerateIceConfigResponseStruct;
 }  // namespace internal
 
+// OAuth scope required for authenticated requests to Corp backend APIs.
+inline constexpr char kCorpOAuthScope[] =
+    "https://www.googleapis.com/auth/chromoting.me2me.host";
+
 // A helper class that communicates with backend services using the Corp API.
 class CorpServiceClient {
  public:

@@ -5,44 +5,26 @@
 #include "remoting/base/corp_session_authz_service_client_factory.h"
 
 #include <memory>
-#include <vector>
+#include <utility>
 
 #include "base/check.h"
 #include "base/task/sequenced_task_runner.h"
-#include "remoting/base/corp_auth_util.h"
 #include "remoting/base/corp_session_authz_service_client.h"
 #include "remoting/base/oauth_token_getter_proxy.h"
-#include "remoting/base/oauth_token_manager.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace remoting {
 
 CorpSessionAuthzServiceClientFactory::CorpSessionAuthzServiceClientFactory(
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    const std::string& service_account_email,
-    const std::string& refresh_token) {
-  oauth_token_getter_for_service_account_ = CreateCorpTokenGetter(
-      url_loader_factory, service_account_email, refresh_token);
-  InitializeFactory(url_loader_factory,
-                    oauth_token_getter_for_service_account_->GetWeakPtr());
-}
-
-CorpSessionAuthzServiceClientFactory::CorpSessionAuthzServiceClientFactory(
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
     base::WeakPtr<OAuthTokenGetter> oauth_token_getter,
-    std::string_view support_id) {
-  support_id_ = support_id;
-  InitializeFactory(url_loader_factory, oauth_token_getter);
-}
-
-void CorpSessionAuthzServiceClientFactory::InitializeFactory(
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    base::WeakPtr<OAuthTokenGetter> oauth_token_getter) {
-  DCHECK(url_loader_factory);
-
-  url_loader_factory_ = url_loader_factory;
-  oauth_token_getter_ = oauth_token_getter;
-  oauth_token_getter_task_runner_ =
-      base::SequencedTaskRunner::GetCurrentDefault();
+    std::string_view support_id)
+    : url_loader_factory_(std::move(url_loader_factory)),
+      oauth_token_getter_(std::move(oauth_token_getter)),
+      oauth_token_getter_task_runner_(
+          base::SequencedTaskRunner::GetCurrentDefault()),
+      support_id_(support_id) {
+  CHECK(url_loader_factory_);
 }
 
 CorpSessionAuthzServiceClientFactory::~CorpSessionAuthzServiceClientFactory() =
