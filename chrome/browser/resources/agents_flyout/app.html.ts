@@ -31,6 +31,15 @@ ${this.conversations_.length ? html`
     `)}
   </ul>
 ` : nothing}
+${this.shouldShowEmptyState_() ? html`
+  <div id="emptyState">
+    <div class="empty-icon-container" aria-hidden="true">
+      <cr-icon class="empty-icon" icon="cr:check-circle"></cr-icon>
+    </div>
+    <div class="empty-title">$i18n{emptyTitle}</div>
+    <div class="empty-subtitle">$i18n{emptySubtitle}</div>
+  </div>
+` : nothing}
 <!--_html_template_end_-->`;
   // clang-format on
 }

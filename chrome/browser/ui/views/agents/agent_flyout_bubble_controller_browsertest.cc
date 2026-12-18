@@ -275,6 +275,46 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ShowEmptyStateForSingleAgent) {
+  AgentFlyoutBubbleController controller(browser());
+  controller.Show(anchor(), kExtensionIdA);
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  content::WebContents* web_contents = controller.bubble_manager_for_testing()
+                                           ->GetContentsWrapper()
+                                           ->web_contents();
+  EXPECT_EQ(true, content::EvalJs(
+                      web_contents,
+                      "!!document.querySelector('agents-flyout-app').shadowRoot"
+                      ".querySelector('#emptyState')"));
+  EXPECT_EQ(
+      false,
+      content::EvalJs(web_contents,
+                      "!!document.querySelector('agents-flyout-app').shadowRoot"
+                      ".querySelector('#conversations')"));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
+                       ShowEmptyStateForAllAgents) {
+  AgentFlyoutBubbleController controller(browser());
+  controller.ShowAll(anchor());
+  ASSERT_TRUE(WaitForVisible(controller));
+
+  content::WebContents* web_contents = controller.bubble_manager_for_testing()
+                                           ->GetContentsWrapper()
+                                           ->web_contents();
+  EXPECT_EQ(true, content::EvalJs(
+                      web_contents,
+                      "!!document.querySelector('agents-flyout-app').shadowRoot"
+                      ".querySelector('#emptyState')"));
+  EXPECT_EQ(
+      false,
+      content::EvalJs(web_contents,
+                      "!!document.querySelector('agents-flyout-app').shadowRoot"
+                      ".querySelector('#conversations')"));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest,
                        ActivatingShowCanActivate) {
   AgentFlyoutBubbleController controller(browser());
   controller.Show(anchor(), kExtensionIdA);

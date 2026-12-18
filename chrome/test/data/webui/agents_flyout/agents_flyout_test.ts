@@ -73,6 +73,14 @@ suite('AgentsFlyoutApp', function() {
   test('NoAgents', async function() {
     await createApp([]);
     assertFalse(!!app.shadowRoot.querySelector('#conversations'));
+    const emptyState = app.shadowRoot.querySelector('#emptyState');
+    assertTrue(!!emptyState);
+    assertEquals(
+        loadTimeData.getString('emptyTitle'),
+        emptyState.querySelector('.empty-title')!.textContent.trim());
+    assertEquals(
+        loadTimeData.getString('emptySubtitle'),
+        emptyState.querySelector('.empty-subtitle')!.textContent.trim());
   });
 
   function createConversationsWithEveryStatus(): Conversation[] {
@@ -205,6 +213,7 @@ suite('AgentsFlyoutApp', function() {
       createAgent({extensionId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'}),
     ]);
     assertFalse(!!app.shadowRoot.querySelector('#conversations'));
+    assertTrue(!!app.shadowRoot.querySelector('#emptyState'));
   });
 
   test('ShowsOnlySelectedAgentConversations', async function() {
@@ -314,9 +323,41 @@ suite('AgentsFlyoutApp', function() {
         ['New', 'Also new', 'Old', 'No date', 'Invalid date'], getTitles());
   });
 
+  test('ShowsEmptyStateWhenNoConversationsAreShown', async function() {
+    setExtensionId('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    await createApp([createAgent({
+      conversations: [
+        createConversation(
+            {title: 'Seen finished', status: ConversationStatus.kFinished}),
+        createConversation(
+            {title: 'Seen failed', status: ConversationStatus.kFailed}),
+      ],
+    })]);
+    assertFalse(!!app.shadowRoot.querySelector('#conversations'));
+    assertTrue(!!app.shadowRoot.querySelector('#emptyState'));
+  });
+
+  test('DoesNotShowEmptyStateBeforeAgentsLoad', async function() {
+    handler.setAgents([createAgent()]);
+    handler.deferGetAgents();
+    app = document.createElement('agents-flyout-app');
+    document.body.appendChild(app);
+    await handler.whenCalled('getAgents');
+    await microtasksFinished();
+
+    assertFalse(!!app.shadowRoot.querySelector('#conversations'));
+    assertFalse(!!app.shadowRoot.querySelector('#emptyState'));
+
+    handler.resolveGetAgents();
+    await handler.whenCalled('showUI');
+    assertTrue(!!app.shadowRoot.querySelector('#conversations'));
+    assertFalse(!!app.shadowRoot.querySelector('#emptyState'));
+  });
+
   test('OmitsEmptyConversationList', async function() {
     await createApp([createAgent({conversations: []})]);
     assertFalse(!!app.shadowRoot.querySelector('#conversations'));
+    assertTrue(!!app.shadowRoot.querySelector('#emptyState'));
   });
 
   test('ClickingConversationNotifiesHandler', async function() {

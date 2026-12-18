@@ -35,10 +35,12 @@ export class AgentsFlyoutAppElement extends CrLitElement {
   static override get properties() {
     return {
       conversations_: {type: Array},
+      hasLoaded_: {type: Boolean},
     };
   }
 
   protected accessor conversations_: FlyoutConversation[] = [];
+  private accessor hasLoaded_: boolean = false;
 
   private eventTracker_: EventTracker = new EventTracker();
   // Incremented for each fetch so that a superseded fetch is ignored.
@@ -83,11 +85,16 @@ export class AgentsFlyoutAppElement extends CrLitElement {
         extensionId === null ?
             agents :
             agents.filter(agent => agent.extensionId === extensionId));
+    this.hasLoaded_ = true;
     await this.updateComplete;
     if (requestId !== this.fetchRequestId_ || !this.isConnected) {
       return;
     }
     handler.showUI();
+  }
+
+  protected shouldShowEmptyState_(): boolean {
+    return this.hasLoaded_ && this.conversations_.length === 0;
   }
 
   protected onConversationClick_(e: Event) {

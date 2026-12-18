@@ -9193,6 +9193,12 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_FLYOUT_STATUS_FAILED" desc="Placeholder status label shown under a conversation in the agents flyout that stopped because of an error." translateable="false">
           Something went wrong
         </message>
+        <message name="IDS_AGENTS_FLYOUT_EMPTY_TITLE" desc="Placeholder heading shown in the agents flyout when there are no conversations to display." translateable="false">
+          No active tasks
+        </message>
+        <message name="IDS_AGENTS_FLYOUT_EMPTY_SUBTITLE" desc="Placeholder body text shown in the agents flyout when there are no conversations to display." translateable="false">
+          Tasks that are running, need your input, or finished recently will appear here.
+        </message>
         <!-- TODO(crbug.com/593046030): Make these strings translatable once final copy is ready. -->
         <message name="IDS_AGENTS_INSTALL_DIALOG_SUBTITLE" desc="Placeholder subtitle of the custom install dialog shown when installing an agent extension." translateable="false">
           The best of <ph name="AGENT_NAME">$1<ex>Example Agent</ex></ph>, right in your browser.
