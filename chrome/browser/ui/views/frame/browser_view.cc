@@ -234,6 +234,7 @@
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_preload_manager.h"
+#include "chrome/browser/ui/window_close/tab_close_policy.h"
 #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
 #include "chrome/browser/ui/window_sizer/window_sizer.h"
@@ -3013,6 +3014,10 @@ bool BrowserView::IsTabStripEditable() const {
   return tab_strip_view()->IsTabStripEditable();
 }
 
+bool BrowserView::IsTabStripCloseable() const {
+  return !tab_strip_view() || tab_strip_view()->IsTabStripCloseable();
+}
+
 void BrowserView::DisableTabStripEditingForTesting() {
   tab_strip_view()->DisableTabStripEditingForTesting();  // IN-TEST
 }
@@ -4633,7 +4638,7 @@ bool BrowserView::RotatePaneFocusFromView(views::View* focused_view,
 views::CloseRequestResult BrowserView::OnWindowCloseRequested() {
   // You cannot close a frame for which there is an active originating drag
   // session.
-  if (tab_strip_view() && !tab_strip_view()->IsTabStripCloseable()) {
+  if (TabClosePolicy::IsBlockedByTabDrag(browser_)) {
     UnloadController::From(browser_)->NotifyWindowCloseCancelled(
         BrowserWindowInterface::ClosingStatus::kDeniedByUser);
     return views::CloseRequestResult::kCannotClose;

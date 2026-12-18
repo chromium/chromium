@@ -350,8 +350,6 @@ class UnloadController : public WebContentsCollection::Observer,
       base::WeakPtr<content::WebContents> web_contents,
       bool confirmed);
 
-  bool IsUnclosableApp() const;
-
   // Tracks the lifecycle state of browser window / batched shutdown unload
   // processing.
   //

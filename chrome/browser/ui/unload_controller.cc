@@ -31,12 +31,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/web_applications/app_browser_controller.h"
-#include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
-#include "chrome/browser/web_applications/policy/web_app_policy_manager.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/browser/web_applications/web_app_tab_helper.h"
-#include "chrome/common/chrome_features.h"
+#include "chrome/browser/ui/window_close/tab_close_policy.h"
 #include "components/keep_alive_registry/keep_alive_registry.h"
 #include "components/performance_manager/public/priority/priority.h"
 #include "components/sessions/core/session_id.h"
@@ -44,7 +39,6 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
@@ -56,11 +50,6 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/constants.h"
 #endif  // (ENABLE_EXTENSIONS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
-#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 DEFINE_USER_DATA(UnloadController);
 
@@ -218,21 +207,8 @@ bool UnloadController::RunUnloadListenerBeforeClosing(
 }
 
 bool UnloadController::IsTabClosable(const tabs::TabInterface* tab) const {
-  if (force_skip_warning_user_on_close_) {
-    return true;
-  }
-  if (!tab || !web_app::AppBrowserController::IsWebApp(browser_.get())) {
-    return true;
-  }
-  const webapps::AppId* app_id =
-      web_app::WebAppTabHelper::GetAppId(tab->GetContents());
-  if (!app_id) {
-    return true;
-  }
-  web_app::WebAppProvider* provider =
-      web_app::WebAppProvider::GetForWebContents(tab->GetContents());
-  return !provider ||
-         !provider->policy_manager().IsPreventCloseEnabled(*app_id);
+  return TabClosePolicy::CanCloseTab(
+      browser_, tab, /*bypass_policy=*/force_skip_warning_user_on_close_);
 }
 
 void UnloadController::BeforeUnloadFired(content::WebContents* web_contents,
@@ -284,30 +260,9 @@ bool UnloadController::CanCloseContents(content::WebContents* contents) const {
       return false;
   }
 
-  if (!web_app::IsTabClosable(
-          browser_->tab_strip_model(),
-          browser_->tab_strip_model()->GetIndexOfWebContents(contents))) {
-    return false;
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Tabs cannot be closed when the app is locked for OnTask. Only relevant for
-  // non-web browser scenarios.
-  if (features::IsUseUnifiedLockedStateControllerEnabled()) {
-    if (!chromeos::LockedStateController::From(browser_)
-             ->GetCapabilities()
-             .allow_tab_modification) {
-      return false;
-    }
-  } else {
-    if (ash::boca::OnTaskLockedController::From(browser_)
-            ->is_locked_for_on_task()) {
-      return false;
-    }
-  }
-#endif
-
-  return true;
+  const tabs::TabInterface* const tab =
+      contents ? tabs::TabInterface::MaybeGetFromContents(contents) : nullptr;
+  return TabClosePolicy::CanCloseTabIndividually(browser_, tab);
 }
 
 bool UnloadController::ShouldRunUnloadEventsHelper(
@@ -464,7 +419,8 @@ bool UnloadController::BeforeUnloadFired(content::WebContents* contents,
 
 BrowserWindowInterface::ClosingStatus
 UnloadController::GetBrowserClosingStatus() const {
-  if (IsUnclosableApp()) {
+  if (!force_skip_warning_user_on_close_ &&
+      TabClosePolicy::IsPreventCloseEnabledForWindow(browser_)) {
     return BrowserWindowInterface::ClosingStatus::kDeniedByPolicy;
   }
 
@@ -1094,22 +1050,6 @@ void UnloadController::OnCustomConfirmationClosed(
   } else {
     BeforeUnloadFired(web_contents.get(), false);
   }
-}
-
-bool UnloadController::IsUnclosableApp() const {
-  if (!web_app::AppBrowserController::IsWebApp(browser_.get())) {
-    return false;
-  }
-
-  content::WebContents* const active_web_contents =
-      browser_->tab_strip_model()->GetActiveWebContents();
-  if (!active_web_contents) {
-    return false;
-  }
-  auto* const app_controller = web_app::AppBrowserController::From(browser_);
-  return web_app::WebAppProvider::GetForWebContents(active_web_contents)
-      ->policy_manager()
-      .IsPreventCloseEnabled(app_controller->app_id());
 }
 
 UnloadController::WarnBeforeClosingResult

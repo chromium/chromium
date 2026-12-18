@@ -321,6 +321,10 @@ class BrowserWindow : public ui::BaseWindow {
   // Returns whether the tab strip is editable (for extensions).
   virtual bool IsTabStripEditable() const = 0;
 
+  // Returns whether the tab strip allows the window to be closed (false while
+  // an originating tab drag session is active, unless moving the last tab).
+  virtual bool IsTabStripCloseable() const;
+
   // Forces the tab strip into a not editable state for testing.
   virtual void DisableTabStripEditingForTesting() = 0;
 

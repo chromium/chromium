@@ -578,6 +578,7 @@ class BrowserView : public BrowserWindow,
       ui::mojom::WindowOpenDisposition disposition) override;
   void FocusAppMenu() override;
   bool IsTabStripEditable() const override;
+  bool IsTabStripCloseable() const override;
   void DisableTabStripEditingForTesting() override;
   bool IsToolbarVisible() const override;
   bool IsToolbarShowing() const override;

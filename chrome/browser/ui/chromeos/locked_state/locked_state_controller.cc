@@ -132,6 +132,13 @@ LockedStateController* LockedStateController::From(
   return Get(browser_window_interface->GetUnownedUserDataHost());
 }
 
+// static
+const LockedStateController* LockedStateController::From(
+    const BrowserWindowInterface* browser_window_interface) {
+  CHECK(features::IsUseUnifiedLockedStateControllerEnabled());
+  return Get(browser_window_interface->GetUnownedUserDataHost());
+}
+
 LockedStateController::LockedStateController(
     BrowserWindowInterface* browser_window_interface)
     : browser_window_interface_(browser_window_interface),

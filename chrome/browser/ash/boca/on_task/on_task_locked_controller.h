@@ -17,6 +17,8 @@ class OnTaskLockedController {
 
   static OnTaskLockedController* From(
       BrowserWindowInterface* browser_window_interface);
+  static const OnTaskLockedController* From(
+      const BrowserWindowInterface* browser_window_interface);
 
   using LockedForOnTaskUpdatedCallbackList =
       base::RepeatingCallbackList<void(bool)>;

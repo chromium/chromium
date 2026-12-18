@@ -12,11 +12,9 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/user_metrics.h"
-#include "build/build_config.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
-#include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
@@ -42,7 +40,7 @@
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_button_controller.h"
 #include "chrome/browser/ui/waap/window_creation.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
-#include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
+#include "chrome/browser/ui/window_close/tab_close_policy.h"
 #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
 #include "chrome/common/chrome_switches.h"
 #include "components/contextual_tasks/public/features.h"
@@ -64,11 +62,6 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
-#include "chrome/common/chrome_features.h"
-#endif
 
 namespace {
 
@@ -436,29 +429,14 @@ void BrowserTabStripModelDelegate::CloseTab(
     CloseTabSource source,
     base::OnceCallback<void(CloseTabSource)> on_approved) {
   TabStripModel* model = browser_->GetTabStripModel();
-  std::optional<int> maybe_tab_index = model->GetIndexOfTab(tab_interface);
-  if (!maybe_tab_index.has_value()) {
-    return;
-  }
-  int tab_index = maybe_tab_index.value();
-
-  if (!web_app::IsTabClosable(model, tab_index)) {
+  int tab_index = model->GetIndexOfTab(tab_interface);
+  if (tab_index == TabStripModel::kNoTab) {
     return;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Tabs cannot be closed when the app is in locked fullscreen, which is
-  // available only on ChromeOS.
-  if (features::IsUseUnifiedLockedStateControllerEnabled()) {
-    if (!chromeos::LockedStateController::From(browser_)
-             ->GetCapabilities()
-             .allow_tab_modification) {
-      return;
-    }
-  } else if (platform_util::IsBrowserLockedFullscreen(browser_)) {
+  if (!TabClosePolicy::CanCloseTabIndividually(browser_, tab_interface)) {
     return;
   }
-#endif
 
   if (base::FeatureList::IsEnabled(
           contextual_tasks::kContextualTasksCloseTabExpandsSidePanel)) {

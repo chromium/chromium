@@ -25,7 +25,8 @@ bool IsPinnedHomeTab(const TabStripModel* tab_strip_model,
                      const tabs::TabInterface* tab);
 
 // Returns whether a tab is closable for tabbed apps.
-bool IsTabClosable(const TabStripModel* tab_strip_model, int index);
+bool IsTabClosable(const TabStripModel* tab_strip_model,
+                   const tabs::TabInterface* tab);
 
 // Returns whether the browser has a home tab and the given URL is within the
 // home tab scope.

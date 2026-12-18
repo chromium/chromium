@@ -118,3 +118,7 @@ BrowserWindow* BrowserWindow::FromBrowser(BrowserWindowInterface* browser) {
   return const_cast<BrowserWindow*>(
       FromBrowser(static_cast<const BrowserWindowInterface*>(browser)));
 }
+
+bool BrowserWindow::IsTabStripCloseable() const {
+  return true;
+}

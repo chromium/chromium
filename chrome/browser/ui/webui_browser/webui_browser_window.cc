@@ -51,6 +51,7 @@
 #include "chrome/browser/ui/webui_browser/webui_browser_ui.h"
 #include "chrome/browser/ui/webui_browser/webui_browser_web_contents_delegate.h"
 #include "chrome/browser/ui/webui_browser/webui_stub_location_bar.h"
+#include "chrome/browser/ui/window_close/tab_close_policy.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
 #include "chrome/browser/ui/zoom/browser_window_zoom_observer.h"
 #include "chrome/common/channel_info.h"
@@ -1030,6 +1031,11 @@ bool WebUIBrowserWindow::IsTabStripEditable() const {
   return true;
 }
 
+bool WebUIBrowserWindow::IsTabStripCloseable() const {
+  // TODO(webium): don't close a window during tab dragging.
+  return true;
+}
+
 void WebUIBrowserWindow::DisableTabStripEditingForTesting() {
   NOTIMPLEMENTED_LOG_ONCE();
 }
@@ -1362,11 +1368,11 @@ void WebUIBrowserWindow::Restore() {
 
 void WebUIBrowserWindow::OnWindowCloseRequested(
     views::Widget::ClosedReason close_reason) {
-  // TODO(webium): don't close a window during tab dragging.
-
-  // Give beforeunload handlers, the user, or policy the chance to cancel the
-  // close before we hide the window below.
-  if (!UnloadController::From(browser_)->HandleBeforeClose()) {
+  // You cannot close a frame for which there is an active originating drag
+  // session, and give beforeunload handlers, the user, or policy the chance to
+  // cancel the close before we hide the window below.
+  if (TabClosePolicy::IsBlockedByTabDrag(browser_) ||
+      !UnloadController::From(browser_)->HandleBeforeClose()) {
     // Need to reset the synchronous close callback after each Close() call as
     // it's reset once used.  Close() is generally called twice during shutdown.
     widget_->MakeCloseSynchronous(base::BindOnce(

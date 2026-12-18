@@ -35,8 +35,9 @@ bool IsPinnedHomeTab(const TabStripModel* tab_strip_model,
   return IsPinnedHomeTab(tab_strip_model, tab.Get());
 }
 
-bool IsTabClosable(const TabStripModel* tab_strip_model, int index) {
-  return !IsPinnedHomeTab(tab_strip_model, index) ||
+bool IsTabClosable(const TabStripModel* tab_strip_model,
+                   const tabs::TabInterface* tab) {
+  return !IsPinnedHomeTab(tab_strip_model, tab) ||
          tab_strip_model->count() == 1;
 }
 

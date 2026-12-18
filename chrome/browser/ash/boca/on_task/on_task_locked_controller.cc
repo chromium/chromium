@@ -31,6 +31,13 @@ OnTaskLockedController* OnTaskLockedController::From(
   return Get(browser_window_interface->GetUnownedUserDataHost());
 }
 
+// static
+const OnTaskLockedController* OnTaskLockedController::From(
+    const BrowserWindowInterface* browser_window_interface) {
+  CHECK(!::features::IsUseUnifiedLockedStateControllerEnabled());
+  return Get(browser_window_interface->GetUnownedUserDataHost());
+}
+
 base::CallbackListSubscription
 OnTaskLockedController::AddLockedForOnTaskUpdatedCallback(
     LockedForOnTaskUpdatedCallbackList::CallbackType callback) {

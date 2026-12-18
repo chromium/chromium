@@ -929,6 +929,7 @@ source_set("browser_view") {
     "//chrome/browser/ui/waap:window_metrics_manager",
     "//chrome/browser/ui/web_applications",
     "//chrome/browser/ui/webui/top_chrome",
+    "//chrome/browser/ui/window_close:tab_close_policy",
     "//chrome/browser/ui/window_feature_controller",
     "//chrome/browser/ui/window_metadata",
     "//chrome/browser/ui/window_sizer",

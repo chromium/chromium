@@ -65,6 +65,8 @@ class LockedStateController {
 
   static LockedStateController* From(
       BrowserWindowInterface* browser_window_interface);
+  static const LockedStateController* From(
+      const BrowserWindowInterface* browser_window_interface);
 
   enum class CommandType {
     kUnknown,
