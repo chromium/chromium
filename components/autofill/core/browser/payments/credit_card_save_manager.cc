@@ -280,10 +280,8 @@ bool CreditCardSaveManager::AttemptToOfferCardLocalSave(
           SaveCardPromptOffer::kNotShownMaxStrikesReached;
       break;
     case CreditCardSaveStrikeDatabase::kRequiredDelayNotPassed:
-      show_save_prompt_ = false;
-      save_card_prompt_offer_decision_ =
-          SaveCardPromptOffer::kNotShownRequiredDelay;
-      break;
+      NOTREACHED()
+          << "Credit card strike database does not enforce a required delay.";
   }
   OfferCardLocalSave(submission_source);
   return show_save_prompt_.value_or(false);
@@ -634,10 +632,8 @@ bool CreditCardSaveManager::AttemptToOfferCardUploadSave(
           SaveCardPromptOffer::kNotShownMaxStrikesReached;
       break;
     case CreditCardSaveStrikeDatabase::kRequiredDelayNotPassed:
-      show_save_prompt_ = false;
-      save_card_prompt_offer_decision_ =
-          SaveCardPromptOffer::kNotShownRequiredDelay;
-      break;
+      NOTREACHED()
+          << "Credit card strike database does not enforce a required delay.";
   }
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
