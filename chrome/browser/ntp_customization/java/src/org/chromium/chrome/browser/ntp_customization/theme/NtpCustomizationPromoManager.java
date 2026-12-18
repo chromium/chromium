@@ -58,6 +58,10 @@ public class NtpCustomizationPromoManager {
                     ProfileKeyedMap.noRequiredCleanupAction());
 
     private final Profile mProfile;
+
+    // The number of NTPs that have been opened for this profile, including NTPs opened in its
+    // off-the-record profiles.
+    private int mNtpOpenedCount;
     private @SnackBarState int mState = SnackBarState.NOT_SET;
 
     // Caches the task Id of the window (activity) in which the theme tip bottom sheet was shown,
@@ -84,15 +88,18 @@ public class NtpCustomizationPromoManager {
         mProfile = profile;
     }
 
+    /** Increments the number of NTPs that have been opened for this profile. */
+    public void incrementNtpOpenedCount() {
+        mNtpOpenedCount++;
+    }
+
     /**
      * Returns whether to trigger the NTP theme tip bottom sheet showing.
      *
      * @param windowAndroid The instance of {@link WindowAndroid}
      * @param isLff Whether the current device is a large form factor (LFF) device.
-     * @param ntpOpenedCount The number of times that a NTP has been opened.
      */
-    public boolean canTriggerCustomizationBottomSheet(
-            WindowAndroid windowAndroid, boolean isLff, int ntpOpenedCount) {
+    public boolean canTriggerCustomizationBottomSheet(WindowAndroid windowAndroid, boolean isLff) {
         CommandLine commandLine = CommandLine.getInstance();
         if (commandLine.hasSwitch(ChromeSwitches.DISABLE_NTP_THEME_PROMO_BOTTOM_SHEET_FOR_TESTING)
                 || commandLine.hasSwitch(ChromeSwitches.NO_FIRST_RUN)) {
@@ -119,7 +126,7 @@ public class NtpCustomizationPromoManager {
 
         // Triggers the bottom sheet if this bottom sheet hasn't been shown before and this isn't
         // the first time that a NTP is open. The bottom sheet is shown once per lifetime.
-        if (ntpOpenedCount <= 1 || NtpCustomizationUtils.isThemeTipBottomSheetShown(mProfile)) {
+        if (mNtpOpenedCount <= 1 || NtpCustomizationUtils.isThemeTipBottomSheetShown(mProfile)) {
             return false;
         }
 
@@ -247,9 +254,13 @@ public class NtpCustomizationPromoManager {
         }
     }
 
-    /** Drops all instances, so that the next {@link #getForProfile} starts from scratch. */
+    /**
+     * Drops all instances now and after the test, so that the next {@link #getForProfile} starts
+     * from scratch.
+     */
     public static void resetForTesting() {
         sProfileMap.destroy();
+        ResettersForTesting.register(sProfileMap::destroy);
     }
 
     public @SnackBarState int getStateForTesting() {
@@ -266,5 +277,9 @@ public class NtpCustomizationPromoManager {
 
     public void setTaskIdForRecreateForTesting(int taskId) {
         mTaskIdForRecreate = taskId;
+    }
+
+    public void setNtpOpenedCountForTesting(int count) {
+        mNtpOpenedCount = count;
     }
 }

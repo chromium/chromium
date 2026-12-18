@@ -319,6 +319,7 @@ public class NewTabPageCoordinatorUnitTest {
         when(mBrowserControlsVisibilityManager.getBottomControlsHeight()).thenReturn(100);
 
         NtpCustomizationConfigManager.setInstanceForTesting(new NtpCustomizationConfigManager());
+        NtpCustomizationPromoManager.resetForTesting();
         createCoordinator();
     }
 
@@ -541,6 +542,24 @@ public class NewTabPageCoordinatorUnitTest {
 
         verify(customizationCoordinator).showBottomSheet();
         assertTrue(NtpCustomizationUtils.isThemeTipBottomSheetShown(mProfile));
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testMaybeTriggerCustomizationBottomSheet_triggersFromSecondNtp() {
+        NtpCustomizationCoordinator customizationCoordinator = setUpThemeTipTrigger();
+        ChromeFeatureList.sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet.setForTesting(
+                false);
+        // Drops the counts of the NTPs created during the setup.
+        NtpCustomizationPromoManager.resetForTesting();
+
+        createCoordinator();
+        mCoordinator.maybeTriggerCustomizationBottomSheet();
+        verify(customizationCoordinator, never()).showBottomSheet();
+
+        createCoordinator();
+        mCoordinator.maybeTriggerCustomizationBottomSheet();
+        verify(customizationCoordinator).showBottomSheet();
     }
 
     @Test

@@ -27,7 +27,6 @@ import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
 import org.chromium.base.CallbackController;
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.TriState;
@@ -85,7 +84,6 @@ import org.chromium.chrome.browser.omnibox.fusebox.InputStateUtils;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
 import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
@@ -147,11 +145,6 @@ import java.util.function.Supplier;
 @NullMarked
 public class NewTabPageCoordinator implements ModuleDelegateHost {
     private static final String TAG = "NewTabPageLayout";
-    // Counts of the number of NTPs that have been visible to users, per regular profile.
-    private static final ProfileKeyedMap<int[]> sCountMap =
-            new ProfileKeyedMap<>(
-                    ProfileKeyedMap.ProfileSelection.REDIRECTED_TO_ORIGINAL,
-                    ProfileKeyedMap.noRequiredCleanupAction());
 
     private final NewTabPageManager mManager;
     private final Activity mActivity;
@@ -379,8 +372,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
                     }
                 };
         mModel.set(NewTabPageLayoutProperties.DELEGATE, layoutDelegate);
-        sCountMap.getForProfile(mProfile, p -> new int[1])[0]++;
-        ResettersForTesting.register(sCountMap::destroy);
+        getNtpCustomizationPromoManager().incrementNtpOpenedCount();
 
         // TODO(crbug.com/517393491): Refactor to a reusable component to apply to other UiConfigs.
         mSideUiObserver =
@@ -1348,11 +1340,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
      * defers it instead of dropping it.
      */
     void maybeTriggerCustomizationBottomSheet() {
-        int[] entry = sCountMap.getForProfile(mProfile);
-        int count = entry != null ? entry[0] : 0;
         if (!BottomBarEducationCoordinator.hasEducationShownThisSession(mProfile)
                 && getNtpCustomizationPromoManager()
-                        .canTriggerCustomizationBottomSheet(mWindowAndroid, mIsLff, count)) {
+                        .canTriggerCustomizationBottomSheet(mWindowAndroid, mIsLff)) {
             triggerCustomizationBottomSheet();
         }
     }
@@ -2247,11 +2237,6 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
 
     public @Nullable ViewGroup getHomeModulesContainerForTesting() {
         return mHomeModulesContainer;
-    }
-
-    public static void setCountForTesting(Profile profile, int count) {
-        sCountMap.getForProfile(profile, p -> new int[1])[0] = count;
-        ResettersForTesting.register(sCountMap::destroy);
     }
 
     void setSearchBoxCoordinatorForTesting(SearchBoxCoordinator searchBoxCoordinator) {

@@ -137,28 +137,26 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
         NtpCustomizationConfigManager.setInstanceForTesting(configManager);
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.CHROME_COLOR);
+        mManager.setNtpOpenedCountForTesting(NTP_OPENED_COUNT_FOR_BOTTOM_SHEET);
 
         // Case 1: Background type is not DEFAULT.
         assertFalse(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
 
-        // Case 2: Background type is DEFAULT, but ntpOpenedCount is 1.
+        // Case 2: Background type is DEFAULT, but only one NTP has been opened.
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
+        mManager.setNtpOpenedCountForTesting(1);
         assertFalse(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 1));
+                mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
 
-        // Case 3: Background type is DEFAULT, ntpOpenedCount is 2, and not shown before.
-        assertTrue(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+        // Case 3: Background type is DEFAULT, two NTPs have been opened, and not shown before.
+        mManager.setNtpOpenedCountForTesting(NTP_OPENED_COUNT_FOR_BOTTOM_SHEET);
+        assertTrue(mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
 
-        // Case 4: Background type is DEFAULT, ntpOpenedCount is 2, but already shown.
+        // Case 4: Background type is DEFAULT, two NTPs have been opened, but already shown.
         NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(mProfile, 100);
         assertFalse(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
 
         NtpCustomizationUtils.resetThemeTipBottomSheetShownTimestampForTesting(mProfile);
 
@@ -166,8 +164,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         long sixDaysAgo = TimeUtils.currentTimeMillis() - Duration.ofDays(6).toMillis();
         NtpCustomizationUtils.setLastApplyThemeTimestampToSharedPreference(sixDaysAgo);
         assertFalse(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
 
         // Case 6: Outside cool down period (last applied 8 days ago).
         long eightDaysAgo = TimeUtils.currentTimeMillis() - Duration.ofDays(8).toMillis();
@@ -176,9 +173,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         assertEquals(
                 eightDaysAgo,
                 NtpCustomizationUtils.getLastApplyThemeTimestampFromSharedPreference());
-        assertTrue(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+        assertTrue(mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
 
         // Reset for other tests.
         NtpCustomizationUtils.resetSharedPreferenceForTesting();
@@ -193,11 +188,35 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationConfigManager.setInstanceForTesting(configManager);
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
 
-        // The bottom sheet is forced even though it has already been shown.
+        // The bottom sheet is forced even though no NTP has been opened before and it has already
+        // been shown.
         NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(mProfile, 100);
-        assertTrue(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+        assertTrue(mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
+    }
+
+    @Test
+    public void testIncrementNtpOpenedCount() {
+        NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
+        NtpCustomizationConfigManager.setInstanceForTesting(configManager);
+        when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
+        Profile otherProfile = mock(Profile.class);
+        when(otherProfile.getOriginalProfile()).thenReturn(otherProfile);
+
+        // The bottom sheet isn't triggered on the first NTP.
+        mManager.incrementNtpOpenedCount();
+        assertFalse(
+                mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
+
+        // NTPs opened in another profile don't count towards this profile.
+        NtpCustomizationPromoManager otherManager =
+                NtpCustomizationPromoManager.getForProfile(otherProfile);
+        otherManager.incrementNtpOpenedCount();
+        otherManager.incrementNtpOpenedCount();
+        assertFalse(
+                mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
+
+        mManager.incrementNtpOpenedCount();
+        assertTrue(mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
     }
 
     @Test
@@ -398,9 +417,8 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
         NtpCustomizationConfigManager.setInstanceForTesting(configManager);
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
-        assertFalse(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ true, /* ntpOpenedCount= */ 2));
+        mManager.setNtpOpenedCountForTesting(NTP_OPENED_COUNT_FOR_BOTTOM_SHEET);
+        assertFalse(mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ true));
 
         // 2. Hides the NTP theme IPH.
         when(mTab.isIncognitoBranded()).thenReturn(false);
@@ -431,9 +449,8 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
         NtpCustomizationConfigManager.setInstanceForTesting(configManager);
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
-        assertTrue(
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ true, /* ntpOpenedCount= */ 2));
+        mManager.setNtpOpenedCountForTesting(NTP_OPENED_COUNT_FOR_BOTTOM_SHEET);
+        assertTrue(mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ true));
 
         // Verifies that when isNtpThemeEditableByUser returns true and all other conditions
         // are satisfied, canShowCustomizationIph returns true
@@ -473,13 +490,11 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
         NtpCustomizationConfigManager.setInstanceForTesting(configManager);
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
+        mManager.setNtpOpenedCountForTesting(NTP_OPENED_COUNT_FOR_BOTTOM_SHEET);
 
         assertEquals(
                 expectedCanTrigger,
-                mManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid,
-                        /* isLff= */ false,
-                        /* ntpOpenedCount= */ NTP_OPENED_COUNT_FOR_BOTTOM_SHEET));
+                mManager.canTriggerCustomizationBottomSheet(mWindowAndroid, /* isLff= */ false));
 
         NtpCustomizationConfigManager.setInstanceForTesting(null);
     }
