@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_COCOA_APPLESCRIPT_CONSTANTS_APPLESCRIPT_H_
 
 #import <Foundation/Foundation.h>
+#include <MacTypes.h>
 
 // The constants that are used to designate the properties of AppleScript
 // scriptable items.
@@ -31,6 +32,12 @@ extern NSString* const kNormalWindowMode;
 
 // To indicate a window in incognito mode.
 extern NSString* const kIncognitoWindowMode;
+
+// Apple Event class code for a tab.
+inline constexpr FourCharCode kTabClassCode = 'CrTb';
+
+// Command argument key for `to` insertion locations (`move`, `duplicate`).
+extern NSString* const kToLocationArgument;
 
 }  // namespace AppleScript
 

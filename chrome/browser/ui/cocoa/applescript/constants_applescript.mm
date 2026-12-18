@@ -4,6 +4,8 @@
 
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 
+#import <Foundation/Foundation.h>
+
 namespace AppleScript {
 
 NSString* const kWindowsProperty = @"appleScriptWindows";
@@ -19,5 +21,7 @@ NSString* const kBookmarkItemsProperty = @"bookmarkItems";
 NSString* const kNormalWindowMode = @"normal";
 
 NSString* const kIncognitoWindowMode = @"incognito";
+
+NSString* const kToLocationArgument = @"ToLocation";
 
 }  // namespace AppleScript

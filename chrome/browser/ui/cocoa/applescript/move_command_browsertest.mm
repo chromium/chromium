@@ -180,7 +180,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   ASSERT_TRUE(move_desc);
   EXPECT_NSEQ(@"ChromeMoveCommand", move_desc.commandClassName);
   EXPECT_EQ(FourCharCode{keyAEInsertHere},
-            [move_desc appleEventCodeForArgumentWithName:@"ToLocation"]);
+            [move_desc appleEventCodeForArgumentWithName:kToLocationArgument]);
 
   const GURL url1 = embedded_test_server()->GetURL("/title1.html");
   const GURL url2 = embedded_test_server()->GetURL("/title2.html");
@@ -623,7 +623,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
       window1.objectSpecifier.keyClassDescription;
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
 
   // Range specifier: `move (tabs 1 thru 2 of window 1) to end of tabs of
@@ -733,7 +733,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     NSScriptCommand* cmd = [move_desc createCommandInstance];
     cmd.directParameter = @[ @[], @[] ];
     cmd.arguments = @{
-      @"ToLocation" : [[NSPositionalSpecifier alloc]
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionEnd
            objectSpecifier:MakeTabsPropertySpecifier(window2)],
     };
@@ -770,7 +770,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     cmd.receiversSpecifier =
         make_url_whose(window1.objectSpecifier, GURL("https://no-match.test/"));
     cmd.arguments = @{
-      @"ToLocation" : [[NSPositionalSpecifier alloc]
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionEnd
            objectSpecifier:MakeTabsPropertySpecifier(window2)],
     };
@@ -787,7 +787,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     NSScriptCommand* cmd = [move_desc createCommandInstance];
     cmd.receiversSpecifier = make_url_whose(window1.objectSpecifier, url2);
     cmd.arguments = @{
-      @"ToLocation" : [[NSPositionalSpecifier alloc]
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionEnd
            objectSpecifier:MakeTabsPropertySpecifier(window2)],
     };
@@ -829,7 +829,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     NSScriptCommand* cmd = [move_desc createCommandInstance];
     cmd.receiversSpecifier = make_url_whose(all_windows_spec, url1);
     cmd.arguments = @{
-      @"ToLocation" : [[NSPositionalSpecifier alloc]
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionBeginning
            objectSpecifier:MakeTabsPropertySpecifier(window2)],
     };
@@ -881,7 +881,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
       NSScriptCommand* cmd = [move_desc createCommandInstance];
       cmd.receiversSpecifier = MakeTabIndexSpecifier(window2, 4);
       cmd.arguments = @{
-        @"ToLocation" :
+        kToLocationArgument :
             [[NSPositionalSpecifier alloc] initWithPosition:NSPositionBefore
                                             objectSpecifier:anchor_range],
       };
@@ -899,7 +899,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
       NSScriptCommand* cmd = [move_desc createCommandInstance];
       cmd.receiversSpecifier = MakeTabIndexSpecifier(window2, 0);
       cmd.arguments = @{
-        @"ToLocation" :
+        kToLocationArgument :
             [[NSPositionalSpecifier alloc] initWithPosition:NSPositionAfter
                                             objectSpecifier:anchor_range],
       };
@@ -914,7 +914,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     NSScriptCommand* empty_anchor_cmd = [move_desc createCommandInstance];
     empty_anchor_cmd.receiversSpecifier = MakeTabIndexSpecifier(window2, 0);
     empty_anchor_cmd.arguments = @{
-      @"ToLocation" : [[NSPositionalSpecifier alloc]
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionBefore
            objectSpecifier:make_url_whose(window2.objectSpecifier,
                                           GURL("https://no-match.test/"))],
@@ -1343,7 +1343,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
       NSScriptCommand* deep_cmd = [move_desc createCommandInstance];
       deep_cmd.directParameter = deep_param;
       deep_cmd.arguments = @{
-        @"ToLocation" : [[NSPositionalSpecifier alloc]
+        kToLocationArgument : [[NSPositionalSpecifier alloc]
             initWithPosition:NSPositionEnd
              objectSpecifier:MakeTabsPropertySpecifier(window2)],
       };
@@ -1358,7 +1358,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     NSScriptCommand* cmd = [move_desc createCommandInstance];
     cmd.directParameter = [[TabAppleScript alloc] init];
     cmd.arguments = @{
-      @"ToLocation" : [[NSPositionalSpecifier alloc]
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionEnd
            objectSpecifier:MakeTabsPropertySpecifier(window2)],
     };
@@ -1481,7 +1481,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
     NSScriptCommand* chrome_cmd = [move_desc createCommandInstance];
     chrome_cmd.directParameter = @[ profile1_spec ];
     chrome_cmd.arguments = @{
-      @"ToLocation" :
+      kToLocationArgument :
           [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
                                           objectSpecifier:profiles_spec],
     };
@@ -1491,7 +1491,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
         [[NSMoveCommand alloc] initWithCommandDescription:move_desc];
     stock_cmd.directParameter = @[ profile1_spec ];
     stock_cmd.arguments = @{
-      @"ToLocation" :
+      kToLocationArgument :
           [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
                                           objectSpecifier:profiles_spec],
     };
@@ -1517,13 +1517,13 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
        ]) {
     NSScriptCommand* chrome_cmd = [move_desc createCommandInstance];
     chrome_cmd.directParameter = @[];
-    chrome_cmd.arguments = @{@"ToLocation" : make_location()};
+    chrome_cmd.arguments = @{kToLocationArgument : make_location()};
     id chrome_result = [chrome_cmd executeCommand];
 
     NSMoveCommand* stock_cmd =
         [[NSMoveCommand alloc] initWithCommandDescription:move_desc];
     stock_cmd.directParameter = @[];
-    stock_cmd.arguments = @{@"ToLocation" : make_location()};
+    stock_cmd.arguments = @{kToLocationArgument : make_location()};
     id stock_result = [stock_cmd executeCommand];
 
     EXPECT_EQ(stock_cmd.scriptErrorNumber, chrome_cmd.scriptErrorNumber);
@@ -1541,7 +1541,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
     NSScriptCommand* chrome_cmd = [move_desc createCommandInstance];
     chrome_cmd.directParameter = deep_empty;
     chrome_cmd.arguments = @{
-      @"ToLocation" : [[NSPositionalSpecifier alloc]
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionBefore
            objectSpecifier:window1.objectSpecifier],
     };
@@ -1551,7 +1551,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
         [[NSMoveCommand alloc] initWithCommandDescription:move_desc];
     stock_cmd.directParameter = deep_empty;
     stock_cmd.arguments = @{
-      @"ToLocation" : [[NSPositionalSpecifier alloc]
+      kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionBefore
            objectSpecifier:window1.objectSpecifier],
     };

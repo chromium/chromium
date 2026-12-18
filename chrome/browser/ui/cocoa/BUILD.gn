@@ -73,6 +73,8 @@ source_set("cocoa") {
     "applescript/move_command.mm",
     "applescript/profile_applescript.mm",
     "applescript/tab_applescript.mm",
+    "applescript/tab_command_utils.h",
+    "applescript/tab_command_utils.mm",
     "applescript/window_applescript.mm",
     "apps/quit_with_apps_controller_mac.cc",
     "apps/titlebar_background_view.mm",

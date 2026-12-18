@@ -312,7 +312,7 @@ TabAppleScript* ExecuteCreateTabCommand(NSPositionalSpecifier* location,
   NSScriptCommand* command = [command_desc createCommandInstance];
   command.arguments = @{
     @"Location" : location,
-    @"ObjectClass" : @(FourCharCode{'CrTb'}),
+    @"ObjectClass" : @(kTabClassCode),
     @"KeyDictionary" : properties,
   };
 
@@ -362,9 +362,9 @@ int ExecuteCreateTabWithPropertyEvent(WindowAppleScript* window,
                                       targetDescriptor:nil
                                               returnID:kAutoGenerateReturnID
                                          transactionID:kAnyTransactionID];
-  [event
-      setParamDescriptor:[NSAppleEventDescriptor descriptorWithTypeCode:'CrTb']
-              forKeyword:keyAEObjectClass];
+  [event setParamDescriptor:[NSAppleEventDescriptor
+                                descriptorWithTypeCode:kTabClassCode]
+                 forKeyword:keyAEObjectClass];
   [event setParamDescriptor:location_desc forKeyword:keyAEInsertHere];
   [event setParamDescriptor:properties_record forKeyword:keyAEPropData];
 
@@ -492,7 +492,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Loading) {
 
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
   ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"loading", 'ldng');
 
@@ -555,7 +555,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PlayingAudio) {
   // Verify the SDEF metadata for `playing audio`.
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
   ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"playingAudio",
                                         'CrAu');
@@ -635,7 +635,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   // Verify the SDEF metadata for `muted`.
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
   EXPECT_EQ(FourCharCode{'CrMu'},
             [tab_class_desc appleEventCodeForKey:@"muted"]);
@@ -776,7 +776,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
   // Verify the SDEF metadata for `pinned`.
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
   EXPECT_EQ(FourCharCode{'CrPn'},
             [tab_class_desc appleEventCodeForKey:@"pinned"]);
@@ -1109,7 +1109,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SharingAudioAndVideo) {
 
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
   ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"sharingAudio",
                                         'CrSA');
@@ -1221,7 +1221,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SharingScreen) {
 
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
   ExpectReadOnlyBooleanPropertyMetadata(tab_class_desc, @"sharingScreen",
                                         'CrSS');
@@ -1358,7 +1358,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Index) {
   // Verify the SDEF metadata for `index`.
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
   EXPECT_EQ(FourCharCode{pIndex},
             [tab_class_desc appleEventCodeForKey:@"index"]);
@@ -1463,7 +1463,7 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Window) {
   // Verify the SDEF metadata for `window`.
   NSScriptClassDescription* tab_class_desc =
       [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:'CrTb'];
+          classDescriptionWithAppleEventCode:kTabClassCode];
   ASSERT_TRUE(tab_class_desc);
   EXPECT_EQ(FourCharCode{cWindow},
             [tab_class_desc appleEventCodeForKey:@"window"]);

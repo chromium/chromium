@@ -12,6 +12,7 @@
 #include "base/base_paths.h"
 #include "base/files/file_path.h"
 #include "base/path_service.h"
+#import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 // SPI to load a script suite from a raw .sdef file.
@@ -81,13 +82,10 @@
 namespace AppleScript {
 
 bool EnsureAppleScriptSuiteLoaded() {
-  // A randomly-selected class from the Chromium .sdef file to verify that it
-  // was correctly loaded.
-  constexpr FourCharCode kTabClass = 'CrTb';
-
-  // If this was already loaded, great!
+  // Look up a class from the Chromium .sdef file to verify that it was
+  // correctly loaded. If it was already loaded, great!
   if ([NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:kTabClass]) {
+          classDescriptionWithAppleEventCode:kTabClassCode]) {
     return true;
   }
 
@@ -107,7 +105,7 @@ bool EnsureAppleScriptSuiteLoaded() {
       [[TestSDEFRegistry alloc] initWithSDEFData:sdef_data];
   [NSScriptSuiteRegistry setSharedScriptSuiteRegistry:registry];
 
-  return [registry classDescriptionWithAppleEventCode:kTabClass] != nil;
+  return [registry classDescriptionWithAppleEventCode:kTabClassCode] != nil;
 }
 
 NSAppleEventDescriptor* DispatchAppleEvent(NSAppleEventDescriptor* event) {
