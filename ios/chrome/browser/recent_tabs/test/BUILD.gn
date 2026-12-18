@@ -37,7 +37,6 @@ source_set("eg2_tests") {
   deps = [
     ":eg_test_support+eg2",
     "//base/test:test_support",
-    "//build:branding_buildflags",
     "//components/policy:policy_code_generate",
     "//components/policy/core/common:common_constants",
     "//components/strings",
