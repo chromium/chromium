@@ -76,6 +76,12 @@ export function afterNextPaint(callback: () => void): void {
   });
 }
 
+// Matches ECMAScript `\s` plus U+0085 (NEL), covering all characters in
+// `base::kWhitespaceUTF16` / `base::IsUnicodeWhitespace()` so
+// `AutocompleteInput::Init()` cannot trim a leading character skipped here
+// (while keeping U+FEFF matched to stay consistent with `trim()`).
+const WHITESPACE_REGEX = /[\s\u0085]/;
+
 // LINT.IfChange(StripJavascriptSchemas)
 export function stripJavascriptSchemas(text: string): string {
   const kJsPrefix = 'javascript:';
@@ -84,7 +90,7 @@ export function stripJavascriptSchemas(text: string): string {
   // Find the index of the first character that isn't whitespace, a control
   // character, or a part of a JavaScript: scheme.
   while (i < text.length) {
-    if (/\s/.test(text.charAt(i)) || text.charCodeAt(i) < 0x20) {
+    if (WHITESPACE_REGEX.test(text.charAt(i)) || text.charCodeAt(i) < 0x20) {
       i++;
     } else {
       if (text.substring(i, i + kJsPrefix.length).toLowerCase() !== kJsPrefix) {
@@ -116,16 +122,15 @@ export function sanitizeTextForPaste(text: string): string {
     return '';
   }
 
-  if (/^\s+$/.test(text)) {
+  let end = 0;
+  while (end < text.length && WHITESPACE_REGEX.test(text.charAt(end))) {
+    end++;
+  }
+  if (end === text.length) {
     // Convert all-whitespace to single space.
     return ' ';
   }
-
   let output = '';
-  let end = 0;
-  while (end < text.length && /\s/.test(text.charAt(end))) {
-    end++;
-  }
   // Because `end` points at the first non-whitespace character, the loop
   // below will skip leading whitespace.
 
@@ -140,7 +145,7 @@ export function sanitizeTextForPaste(text: string): string {
   while (true) {
     // Copy this non-whitespace sequence.
     let begin = end;
-    while (end < text.length && !/\s/.test(text.charAt(end))) {
+    while (end < text.length && !WHITESPACE_REGEX.test(text.charAt(end))) {
       end++;
     }
     output += text.substring(begin, end);
@@ -149,7 +154,7 @@ export function sanitizeTextForPaste(text: string): string {
     if (end < text.length) {
       // There is a whitespace sequence; see if it contains CR/LF.
       begin = end;
-      while (end < text.length && /\s/.test(text.charAt(end)) &&
+      while (end < text.length && WHITESPACE_REGEX.test(text.charAt(end)) &&
              text.charAt(end) !== '\n' && text.charAt(end) !== '\r') {
         end++;
       }
@@ -163,7 +168,7 @@ export function sanitizeTextForPaste(text: string): string {
     }
 
     // `end` either points at the end of the string or a CR/LF.
-    while (end < text.length && /\s/.test(text.charAt(end))) {
+    while (end < text.length && WHITESPACE_REGEX.test(text.charAt(end))) {
       end++;
     }
     if (end === text.length) {

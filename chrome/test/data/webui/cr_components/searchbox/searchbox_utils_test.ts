@@ -27,6 +27,8 @@ suite('SearchboxUtilsTest', () => {
           'alert(1)', stripJavascriptSchemas('\t\n javascript:alert(1)'));
       assertEquals(
           'alert(1)', stripJavascriptSchemas('\x01\x1fjavascript:alert(1)'));
+      assertEquals(
+          'alert(1)', stripJavascriptSchemas('\u0085javascript:alert(1)'));
     });
 
     test('nested javascript schemas', () => {
@@ -38,6 +40,9 @@ suite('SearchboxUtilsTest', () => {
       assertEquals(
           'alert(1)',
           stripJavascriptSchemas('javascript:\x01javascript:alert(1)'));
+      assertEquals(
+          'alert(1)',
+          stripJavascriptSchemas('javascript:\u0085javascript:alert(1)'));
     });
   });
 
@@ -47,12 +52,16 @@ suite('SearchboxUtilsTest', () => {
       assertEquals(' ', sanitizeTextForPaste(' '));
       assertEquals(' ', sanitizeTextForPaste('   '));
       assertEquals(' ', sanitizeTextForPaste('\t\n '));
+      assertEquals(' ', sanitizeTextForPaste('\u0085'));
     });
 
     test('basic string sanitization', () => {
       assertEquals('hello world', sanitizeTextForPaste('hello world'));
       assertEquals('hello world', sanitizeTextForPaste('  hello world  '));
       assertEquals('hello   world', sanitizeTextForPaste('hello   world'));
+      assertEquals('hello', sanitizeTextForPaste('\u0085hello\u0085'));
+      assertEquals(
+          'hello\u0085world', sanitizeTextForPaste('hello\u0085world'));
     });
 
     test('newline and carriage return handling', () => {
@@ -66,6 +75,9 @@ suite('SearchboxUtilsTest', () => {
       assertEquals(
           'hello world foo bar',
           sanitizeTextForPaste('hello world\r\nfoo bar'));
+      assertEquals(
+          'hello\u0085world foo',
+          sanitizeTextForPaste('hello\u0085world\nfoo'));
     });
 
     test('javascript schema stripping on paste', () => {
@@ -73,6 +85,19 @@ suite('SearchboxUtilsTest', () => {
       assertEquals(
           'alert(1)',
           sanitizeTextForPaste('  javascript:javascript:alert(1)\n'));
+      assertEquals(
+          'alert(1)', sanitizeTextForPaste('\u0085javascript:alert(1)'));
+      assertEquals(
+          'alert(1)', sanitizeTextForPaste(' \u0085javascript:alert(1)'));
+      assertEquals(
+          'alert(1)',
+          sanitizeTextForPaste('javascript:\u0085javascript:alert(1)'));
+      assertEquals(
+          'alert(1)', sanitizeTextForPaste('\u0085java\nscript:alert(1)'));
+      assertEquals(
+          'alert(1)', sanitizeTextForPaste('java\n\u0085script:alert(1)'));
+      assertEquals(
+          'alert(1)', sanitizeTextForPaste('java\u0085\nscript:alert(1)'));
     });
   });
 
