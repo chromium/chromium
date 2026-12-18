@@ -134,6 +134,14 @@ void AssertGestureIPHInvisible(NSString* description) {
 }
 
 void WaitForTabGridDisappearance() {
+  // TODO(crbug.com/595152776): Replace this sleep once tab grid transition
+  // completion (`TabGridCoordinator.transitionInProgress` or
+  // `SceneController.activatingBrowser`) is exposed to EG2. A visibility wait
+  // cannot be used today because `GridToTabAnimation` updates
+  // `animatedView.frame` in the model tree on frame 0 and runs a 0.5s spring
+  // animation without `UIViewAnimationOptionAllowUserInteraction`, so
+  // visibility matchers return early while taps are still swallowed, and
+  // leaving EarlGrey sync enabled conflicts with the animating gestural IPH.
   base::PlatformThread::Sleep(kWaitForTabGridAnimationTime);
 }
 

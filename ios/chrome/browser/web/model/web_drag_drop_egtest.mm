@@ -15,8 +15,8 @@ namespace {
 // web view.
 bool LongPressLinkAndDragDropToWebView() {
   // Offset for dropping items onto the web view to avoid ending the drag within
-  // the context menu bounds.
-  CGVector kLowerRightWindowOffset = {0.85, 0.85};
+  // the context menu bounds or on a trailing vertical sidebar.
+  constexpr CGVector kLowerRightWindowOffset = {0.65, 0.85};
   return chrome_test_util::LongPressLinkAndDragToView(
       @"link", /*src_window_number=*/0, /*dst_accessibility_identifier=*/nil,
       /*dst_window_number=*/0, kLowerRightWindowOffset);

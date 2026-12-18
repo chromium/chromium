@@ -635,6 +635,9 @@ void ReloadFromOmnibox() {
   [ChromeEarlGreyUI openTabGrid];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::TabGridCellAtIndex(0)]
       performAction:grey_tap()];
+  // This is needed because of a race condition with animating the closure of
+  // the tab grid.
+  WaitForTabGridDisappearance();
   // Checks visibility and tap "back" button to dismiss the IPH.
   AssertGestureIPHVisibleWithDismissAction(
       @"Toolbar swipe IPH should be visible when the user switches to an "

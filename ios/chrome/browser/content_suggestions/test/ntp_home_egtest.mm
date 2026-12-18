@@ -390,14 +390,13 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
          usingSearchAction:grey_scrollInDirection(kGREYDirectionDown, 100.0f)
       onElementWithMatcher:chrome_test_util::NTPCollectionView()]
       performAction:grey_tap()];
-  [[EarlGrey
-      selectElementWithMatcher:chrome_test_util::HeaderWithAccessibilityLabelId(
-                                   IDS_IOS_CONTENT_SUGGESTIONS_RECENT_TABS)]
+  [[EarlGrey selectElementWithMatcher:
+                 chrome_test_util::NavigationBarTitleWithAccessibilityLabelId(
+                     IDS_IOS_CONTENT_SUGGESTIONS_RECENT_TABS)]
       assertWithMatcher:grey_sufficientlyVisible()];
 
-  [[[EarlGrey selectElementWithMatcher:grey_accessibilityID(
-                                           kTableViewNavigationDismissButtonId)]
-      inRoot:grey_kindOfClassName(@"UINavigationBar")]
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kTableViewNavigationDismissButtonId)]
       performAction:grey_tap()];
 
   // Check the History.

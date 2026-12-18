@@ -586,6 +586,10 @@ using chrome_test_util::SettingsSignInRowMatcher;
               grey_accessibilityID(
                   kConsistencySigninPrimaryButtonAccessibilityIdentifier),
               grey_sufficientlyVisible(), nil)] performAction:grey_tap()];
+  // Dismiss the sign-in confirmation snackbar so it does not cover the
+  // secondary History Sync button on shorter screens.
+  [SigninEarlGreyUI dismissSigninConfirmationSnackbarForIdentity:fakeIdentity1
+                                                   assertVisible:NO];
   // Verify that the History Sync Opt-In screen is shown.
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::HistoryOptInPromoMatcher()]
