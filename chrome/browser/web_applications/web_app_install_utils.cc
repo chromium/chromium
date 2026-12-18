@@ -307,8 +307,8 @@ void PopulateTrustedIconsFromDownloadedBitmapsAndMetadata(
 
   // Third, resize existing icons if any and populate `output_size_to_bitmaps`
   // with the bitmaps whose sizes are not populated previously.
-  OrderedSizeToBitmap sizes_to_icons = ConstrainBitmapsToSizes(
-      square_icons_matching_infos, web_app::SizesToGenerate());
+  OrderedSizeToBitmap sizes_to_icons =
+      ConstrainBitmapsToSizes(square_icons_matching_infos);
   for (auto& [size, icon] : sizes_to_icons) {
     output_size_to_bitmaps.try_emplace(size, std::move(icon));
   }
@@ -423,7 +423,7 @@ void PopulateProductIcons(WebAppInstallInfo* web_app_info,
   // TODO(crbug.com/40661228): Don't resize before writing to disk, it's
   // not necessary and would simplify this code path to remove.
   OrderedSizeToBitmap size_to_icons = ResizeIconsAndGenerateMissing(
-      square_icons_any, SizesToGenerate(), icon_letter,
+      square_icons_any, /*sizes_to_generate=*/std::nullopt, icon_letter,
       &web_app_info->is_generated_icon);
 
   for (auto& item : size_to_icons) {

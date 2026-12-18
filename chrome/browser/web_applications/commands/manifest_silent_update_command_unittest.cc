@@ -1238,7 +1238,7 @@ TEST_F(ManifestSilentUpdateCommandTest,
   EXPECT_TRUE(pending_update_info->has_was_ignored());
   EXPECT_FALSE(pending_update_info->was_ignored());
 
-  // There are 6 sizes that will be generated as per SizesToGenerate() in the
+  // There are 6 sizes that will be generated as per `kSizesToGenerate` in the
   // web app icon manager. With the new icon of size 30, that will be 7
   // downloaded icon sizes in total.
   EXPECT_THAT(GetStoredIconSizesForPurpose(

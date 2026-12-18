@@ -113,7 +113,7 @@ ui::ImageModel CreateImageModelFromBundleMetadata(
   return ui::ImageModel::FromImageSkia(icon_image);
 }
 
-// As per `PopulateTrustedIconBitmaps()` and `web_app::SizesToGenerate()`,
+// As per `PopulateTrustedIconBitmaps()` and `web_app::kSizesToGenerate`,
 // `kIconSize` is guaranteed to exist in `bitmaps`.
 SkBitmap GetIconBitmapFromBundleMetadataToUseInDialog(
     const SignedWebBundleMetadata& metadata) {

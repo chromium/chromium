@@ -122,7 +122,7 @@ class TrustedIconInstallUnitTest : public WebAppTest {
 
   void CorruptIconFilesOnDisk(const webapps::AppId& app_id) {
     base::ScopedAllowBlockingForTesting allow_blocking;
-    for (const SquareSizePx& size : web_app::SizesToGenerate()) {
+    for (const SquareSizePx& size : kSizesToGenerate) {
       base::FilePath icon_path =
           provider().icon_manager().GetIconFilePathForTesting(
               app_id, IconPurpose::ANY, size);

@@ -733,7 +733,7 @@ IN_PROC_BROWSER_TEST_P(FetchManifestAndInstallCommandTestWithSVG,
       FallbackBehavior::kCraftedManifestOnly);
   loop.Run();
 
-  for (const int& icon_size : web_app::SizesToGenerate()) {
+  for (const int& icon_size : kSizesToGenerate) {
     SkColor small_icon_color = IconManagerReadAppIconPixel(
         provider().icon_manager(), installed_app_id, icon_size,
         /*x=*/icon_size / 2, /*y=*/icon_size / 2);

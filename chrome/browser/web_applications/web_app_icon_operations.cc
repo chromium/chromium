@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <optional>
-#include <set>
 #include <variant>
 #include <vector>
 
@@ -41,7 +40,8 @@ void PopulateIconUrlsForSizeAnyIfNeeded(
     const base::flat_set<GURL>& icon_urls_to_download_if_any,
     SizeSet icon_sizes_found,
     bool is_app_icon = false) {
-  std::set<SquareSizePx> sizes_to_generate = web_app::SizesToGenerate();
+  base::flat_set<SquareSizePx> sizes_to_generate(kSizesToGenerate.begin(),
+                                                 kSizesToGenerate.end());
 
   // There isn't a lot of use-cases where we need to account for the 16x16 icon
   // except for the main app shortcut icon, which is why we also need to

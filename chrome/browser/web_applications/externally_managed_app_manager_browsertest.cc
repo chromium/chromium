@@ -521,12 +521,12 @@ IN_PROC_BROWSER_TEST_F(ExternallyManagedAppManagerBrowserTest,
   // Add a redirect to a different origin, so a placeholder is installed.
   GURL app_url(
       embedded_test_server()->GetURL("/server-redirect?" + final_url.spec()));
-  // 192 is chosen to not be part of web_app_icon_generator.h:SizesToGenerate().
+  // 192 is chosen to not be part of
+  // `web_app_icon_generator.h:kSizesToGenerate`.
   GURL icon_url = embedded_test_server()->GetURL("/banners/192x192-green.png");
   const SquareSizePx kIconSize = 192;
   const SkColor kIconColor = SK_ColorGREEN;
-  const auto kGeneratedSizes = SizesToGenerate();
-  EXPECT_TRUE(kGeneratedSizes.find(kIconSize) == kGeneratedSizes.end());
+  EXPECT_FALSE(kSizesToGenerate.contains(kIconSize));
 
   ExternalInstallOptions options =
       CreateInstallOptions(app_url, ExternalInstallSource::kExternalPolicy);
@@ -545,7 +545,7 @@ IN_PROC_BROWSER_TEST_F(ExternallyManagedAppManagerBrowserTest,
       registrar().IsPlaceholderApp(app_id.value(), WebAppManagement::kPolicy));
   SortedSizesPx downloaded_sizes =
       registrar().GetAppTrustedIconSizesFallbackToUntrusted(app_id.value());
-  EXPECT_EQ(1u + kGeneratedSizes.size(), downloaded_sizes.size());
+  EXPECT_EQ(1u + kSizesToGenerate.size(), downloaded_sizes.size());
   EXPECT_TRUE(downloaded_sizes.find(kIconSize) != downloaded_sizes.end());
   EXPECT_EQ(kIconColor,
             IconManagerReadAppIconPixel(provider()->icon_manager(),
@@ -586,13 +586,13 @@ IN_PROC_BROWSER_TEST_F(ExternallyManagedAppManagerBrowserTest,
   // Add a redirect to a different origin, so a placeholder is installed.
   GURL app_url(
       embedded_test_server()->GetURL("/server-redirect?" + final_url.spec()));
-  // 192 is chosen to not be part of web_app_icon_generator.h:SizesToGenerate().
+  // 192 is chosen to not be part of
+  // `web_app_icon_generator.h:kSizesToGenerate`.
   GURL icon_url = embedded_test_server()->GetURL(kIconRelativeUrl);
 
   const SquareSizePx kIconSize = 192;
   const SkColor kIconColor = SK_ColorGREEN;
-  const auto kGeneratedSizes = SizesToGenerate();
-  EXPECT_TRUE(kGeneratedSizes.find(kIconSize) == kGeneratedSizes.end());
+  EXPECT_FALSE(kSizesToGenerate.contains(kIconSize));
 
   ExternalInstallOptions options =
       CreateInstallOptions(app_url, ExternalInstallSource::kExternalPolicy);
@@ -611,7 +611,7 @@ IN_PROC_BROWSER_TEST_F(ExternallyManagedAppManagerBrowserTest,
       registrar().IsPlaceholderApp(app_id.value(), WebAppManagement::kPolicy));
   SortedSizesPx downloaded_sizes =
       registrar().GetAppTrustedIconSizesFallbackToUntrusted(app_id.value());
-  EXPECT_EQ(1u + kGeneratedSizes.size(), downloaded_sizes.size());
+  EXPECT_EQ(1u + kSizesToGenerate.size(), downloaded_sizes.size());
   EXPECT_TRUE(downloaded_sizes.find(kIconSize) != downloaded_sizes.end());
   EXPECT_EQ(kIconColor,
             IconManagerReadAppIconPixel(provider()->icon_manager(),

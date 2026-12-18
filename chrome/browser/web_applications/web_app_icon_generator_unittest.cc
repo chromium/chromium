@@ -4,6 +4,8 @@
 
 #include "chrome/browser/web_applications/web_app_icon_generator.h"
 
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -222,6 +224,23 @@ TEST_F(WebAppIconGeneratorTest, ConstrainBitmapsToSizes) {
   }
 }
 
+TEST_F(WebAppIconGeneratorTest, ConstrainBitmapsToDefaultSizes) {
+  std::vector<SkBitmap> bitmaps = {
+      CreateSquareIcon(32, SK_ColorGREEN),
+      CreateSquareIcon(144, SK_ColorYELLOW),
+  };
+
+  OrderedSizeToBitmap results = ConstrainBitmapsToSizes(bitmaps);
+
+  EXPECT_EQ(kSizesToGenerate.size(), results.size());
+  ValidateBitmapSizeAndColor(results[32], 32, SK_ColorGREEN);
+  ValidateBitmapSizeAndColor(results[48], 48, SK_ColorYELLOW);
+  ValidateBitmapSizeAndColor(results[64], 64, SK_ColorYELLOW);
+  ValidateBitmapSizeAndColor(results[96], 96, SK_ColorYELLOW);
+  ValidateBitmapSizeAndColor(results[128], 128, SK_ColorYELLOW);
+  ValidateBitmapSizeAndColor(results[256], 256, SK_ColorYELLOW);
+}
+
 TEST_F(WebAppIconGeneratorTest, LinkedAppIconsAreNotChanged) {
   std::vector<SkBitmap> icons;
 
@@ -306,6 +325,21 @@ TEST_F(WebAppIconGeneratorTest, AllIconsGeneratedWhenNotDownloaded) {
                                             TestSizesToGenerate(), 3, 0);
 }
 
+TEST_F(WebAppIconGeneratorTest, AllDefaultIconsGeneratedWhenNotDownloaded) {
+  std::vector<SkBitmap> downloaded;
+  const std::set<int> default_sizes(kSizesToGenerate.begin(),
+                                    kSizesToGenerate.end());
+
+  bool is_generated_icon = false;
+  OrderedSizeToBitmap size_map = ResizeIconsAndGenerateMissing(
+      downloaded, /*sizes_to_generate=*/std::nullopt, u"T", &is_generated_icon);
+  EXPECT_TRUE(is_generated_icon);
+
+  ValidateIconsGeneratedAndResizedCorrectly(
+      downloaded, size_map, default_sizes,
+      static_cast<int>(kSizesToGenerate.size()), 0);
+}
+
 TEST_F(WebAppIconGeneratorTest, IconResizedFromLargerAndSmaller) {
   std::vector<SkBitmap> downloaded;
 
@@ -342,7 +376,7 @@ TEST_F(WebAppIconGeneratorTest, IconsResizedWhenOnlyAGigantorOneIsProvided) {
 }
 
 TEST_F(WebAppIconGeneratorTest, GenerateIcons) {
-  std::set<int> sizes = SizesToGenerate();
+  std::set<int> sizes(kSizesToGenerate.begin(), kSizesToGenerate.end());
   constexpr SkColor bg_color = SK_ColorDKGRAY;
 
   // The |+| character guarantees that there is some letter_color area at the

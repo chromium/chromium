@@ -173,7 +173,7 @@ TEST_F(ShortcutSubManagerConfigureTest, FallbackToManifestIconsNoTrusted) {
 
   // Instead of the specific trusted icons of 2 sizes being used, the test will
   // use all possible sizes that are used by the manifest icons (AKA
-  // web_app::SizesToGenerate() + one size of k512).
+  // `web_app::kSizesToGenerate` + one size of `k512`).
   ASSERT_THAT(state.value().shortcut().title(), testing::Eq("Test App"));
   EXPECT_EQ(7, state.value().shortcut().icon_data_any_size());
 

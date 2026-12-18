@@ -4,12 +4,14 @@
 
 #include "chrome/browser/web_applications/web_app_icon_generator.h"
 
+#include <set>
 #include <string>
 #include <utility>
 
 #include "base/i18n/case_conversion.h"
 #include "base/strings/utf_string_conversion_utils.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "chrome/browser/shortcuts/shortcut_icon_generator.h"
 #include "chrome/grit/platform_locale_settings.h"
@@ -45,29 +47,34 @@ void GenerateIcon(OrderedSizeToBitmap* bitmaps,
   (*bitmaps)[output_size] = shortcuts::GenerateBitmap(output_size, icon_letter);
 }
 
-void GenerateIcons(const std::set<SquareSizePx>& generate_sizes,
-                   std::u16string_view icon_letter,
-                   OrderedSizeToBitmap* bitmap_map) {
-  for (SquareSizePx size : generate_sizes)
+template <typename F>
+void ForEachSize(base::optional_ref<const std::set<SquareSizePx>> sizes,
+                 F&& func) {
+  if (sizes.has_value()) {
+    for (SquareSizePx size : *sizes) {
+      func(size);
+    }
+  } else {
+    for (SquareSizePx size : kSizesToGenerate) {
+      func(size);
+    }
+  }
+}
+
+void GenerateIcons(
+    base::optional_ref<const std::set<SquareSizePx>> generate_sizes,
+    std::u16string_view icon_letter,
+    OrderedSizeToBitmap* bitmap_map) {
+  ForEachSize(generate_sizes, [&](SquareSizePx size) {
     GenerateIcon(bitmap_map, size, icon_letter);
+  });
 }
 
 }  // namespace
 
-std::set<SquareSizePx> SizesToGenerate() {
-  return std::set<SquareSizePx>({
-      icon_size::k32,
-      icon_size::k64,
-      icon_size::k48,
-      icon_size::k96,
-      icon_size::k128,
-      icon_size::k256,
-  });
-}
-
 OrderedSizeToBitmap ConstrainBitmapsToSizes(
     const std::vector<SkBitmap>& bitmaps,
-    const std::set<SquareSizePx>& sizes) {
+    base::optional_ref<const std::set<SquareSizePx>> sizes) {
   OrderedSizeToBitmap output_bitmaps;
   std::vector<std::pair<SquareSizePx, SkBitmap>> ordered_bitmaps_vector;
   ordered_bitmaps_vector.reserve(bitmaps.size());
@@ -78,7 +85,7 @@ OrderedSizeToBitmap ConstrainBitmapsToSizes(
   OrderedSizeToBitmap ordered_bitmaps(std::move(ordered_bitmaps_vector));
 
   if (!ordered_bitmaps.empty()) {
-    for (const auto& size : sizes) {
+    ForEachSize(sizes, [&](SquareSizePx size) {
       // Find the closest not-smaller bitmap, or failing that use the largest
       // icon available.
       auto bitmaps_it = ordered_bitmaps.lower_bound(size);
@@ -93,7 +100,7 @@ OrderedSizeToBitmap ConstrainBitmapsToSizes(
             output_bitmaps[size], skia::ImageOperations::RESIZE_LANCZOS3, size,
             size);
       }
-    }
+    });
   }
 
   return output_bitmaps;
@@ -101,7 +108,7 @@ OrderedSizeToBitmap ConstrainBitmapsToSizes(
 
 OrderedSizeToBitmap ResizeIconsAndGenerateMissing(
     const std::vector<SkBitmap>& icons,
-    const std::set<SquareSizePx>& sizes_to_generate,
+    base::optional_ref<const std::set<SquareSizePx>> sizes_to_generate,
     std::u16string_view icon_letter,
     bool* is_generated_icon) {
   CHECK(is_generated_icon, base::NotFatalUntil::M162);
@@ -135,7 +142,7 @@ OrderedSizeToBitmap GenerateIcons(std::u16string_view app_name) {
       shortcuts::GenerateIconLetterFromName(app_name);
 
   OrderedSizeToBitmap icons;
-  for (SquareSizePx size : SizesToGenerate()) {
+  for (SquareSizePx size : kSizesToGenerate) {
     icons[size] = shortcuts::GenerateBitmap(size, icon_letter);
   }
   return icons;

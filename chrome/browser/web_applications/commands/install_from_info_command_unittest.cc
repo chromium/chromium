@@ -178,7 +178,7 @@ TEST_F(InstallFromInfoCommandTest, TrustedInstallPopulatesTrustedIcons) {
   ASSERT_TRUE(web_app);
   // The exact number of icons that should exist in the web app system should
   // be expected here.
-  EXPECT_EQ(web_app::SizesToGenerate().size(),
+  EXPECT_EQ(kSizesToGenerate.size(),
             web_app->stored_trusted_icon_sizes(IconPurpose::ANY).size());
 }
 

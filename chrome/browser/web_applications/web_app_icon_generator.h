@@ -5,11 +5,14 @@
 #ifndef CHROME_BROWSER_WEB_APPLICATIONS_WEB_APP_ICON_GENERATOR_H_
 #define CHROME_BROWSER_WEB_APPLICATIONS_WEB_APP_ICON_GENERATOR_H_
 
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/containers/fixed_flat_set.h"
+#include "base/types/optional_ref.h"
 #include "build/build_config.h"
 #include "chrome/browser/web_applications/model/web_app_icon_types.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -51,24 +54,33 @@ inline constexpr int kInstallIconSize = icon_size::k48;
 inline constexpr int kLauncherIconSize = icon_size::k128;
 #endif
 
-// Returns icon sizes to be generated from downloaded icons.
-std::set<SquareSizePx> SizesToGenerate();
+// Icon sizes to be generated from downloaded icons.
+inline constexpr auto kSizesToGenerate = base::MakeFixedFlatSet<SquareSizePx>({
+    icon_size::k32,
+    icon_size::k48,
+    icon_size::k64,
+    icon_size::k96,
+    icon_size::k128,
+    icon_size::k256,
+});
 
-// This finds the closest not-smaller bitmap in |bitmaps| for each size in
-// |sizes| and resizes it to that size. This returns a map of sizes to bitmaps
-// which contains only bitmaps of a size in |sizes| and at most one bitmap of
-// each size.
+// This finds the closest not-smaller bitmap in `bitmaps` for each size in
+// `sizes` (or `kSizesToGenerate` if `sizes` is not provided) and resizes it to
+// that size. This returns a map of sizes to bitmaps which contains only bitmaps
+// of a size in `sizes` (or `kSizesToGenerate`) and at most one bitmap of each
+// size.
 OrderedSizeToBitmap ConstrainBitmapsToSizes(
     const std::vector<SkBitmap>& bitmaps,
-    const std::set<SquareSizePx>& sizes);
+    base::optional_ref<const std::set<SquareSizePx>> sizes = std::nullopt);
 
-// Resize icons to the accepted sizes, and generate any that are missing.
-// Note that |icon_letter| is the first letter of app name if available
+// Resize icons to the accepted sizes (using `kSizesToGenerate` if
+// `sizes_to_generate` is not provided), and generate any that are missing.
+// Note that `icon_letter` is the first letter of app name if available
 // otherwise the first letter of app url.
-// Output: |is_generated_icon| represents whether the icons were generated.
+// Output: `is_generated_icon` represents whether the icons were generated.
 OrderedSizeToBitmap ResizeIconsAndGenerateMissing(
     const std::vector<SkBitmap>& icons,
-    const std::set<SquareSizePx>& sizes_to_generate,
+    base::optional_ref<const std::set<SquareSizePx>> sizes_to_generate,
     std::u16string_view icon_letter,
     bool* is_generated_icon);
 

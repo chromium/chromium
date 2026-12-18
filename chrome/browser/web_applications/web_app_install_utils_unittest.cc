@@ -179,7 +179,7 @@ TEST(WebAppInstallUtils, PopulateProductIcons_MaskableIcons) {
 
   PopulateProductIcons(&web_app_info, &icons_map);
 
-  EXPECT_EQ(SizesToGenerate().size(), web_app_info.icon_bitmaps.any.size());
+  EXPECT_EQ(kSizesToGenerate.size(), web_app_info.icon_bitmaps.any.size());
   // Expect only icon at URL 1 to be used and resized as.
   for (const auto& icon_bitmap : web_app_info.icon_bitmaps.any) {
     EXPECT_EQ(SK_ColorWHITE, icon_bitmap.second.getColor(0, 0));
@@ -207,7 +207,7 @@ TEST(WebAppInstallUtils, PopulateProductIcons_MaskableIconsOnly) {
   PopulateProductIcons(&web_app_info, &icons_map);
 
   // Expect to fall back to using icon from icons_map.
-  EXPECT_EQ(SizesToGenerate().size(), web_app_info.icon_bitmaps.any.size());
+  EXPECT_EQ(kSizesToGenerate.size(), web_app_info.icon_bitmaps.any.size());
   for (const auto& icon_bitmap : web_app_info.icon_bitmaps.any) {
     EXPECT_EQ(SK_ColorWHITE, icon_bitmap.second.getColor(0, 0));
   }
@@ -226,7 +226,7 @@ TEST(WebAppInstallUtils, PopulateProductIconsNoWebAppIconData_WithShortcuts) {
   PopulateProductIcons(&web_app_info, &icons_map);
 
   // Expect to fall back to using icon from icons_map.
-  EXPECT_EQ(SizesToGenerate().size(), web_app_info.icon_bitmaps.any.size());
+  EXPECT_EQ(kSizesToGenerate.size(), web_app_info.icon_bitmaps.any.size());
   for (const auto& icon_bitmap : web_app_info.icon_bitmaps.any) {
     EXPECT_EQ(SK_ColorWHITE, icon_bitmap.second.getColor(0, 0));
   }
@@ -270,7 +270,7 @@ TEST(WebAppInstallUtils, PopulateProductIcons_IsGeneratedIcon) {
     AddIconToIconsMap(GURL("http://www.example.org/icon512.png"),
                       icon_size::k512, SK_ColorMAGENTA, &icons_map);
 
-    // Does downsizing of the biggest icon which is not in `SizesToGenerate()`.
+    // Does downsizing of the biggest icon which is not in `kSizesToGenerate`.
     PopulateProductIcons(&web_app_info, &icons_map);
 
     EXPECT_FALSE(web_app_info.is_generated_icon);

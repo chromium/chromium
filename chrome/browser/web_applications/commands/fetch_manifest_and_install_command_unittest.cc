@@ -383,9 +383,8 @@ TEST_F(FetchManifestAndInstallCommandTest, SuccessWithManifestTrustedIcons) {
   apps::IconInfo trusted_icon = prefer_maskable ? icon_info3 : icon_info2;
   IconPurpose trusted_icon_purpose =
       prefer_maskable ? IconPurpose::MASKABLE : IconPurpose::ANY;
-  std::set<SquareSizePx> sizes = web_app::SizesToGenerate();
-  sizes.emplace(icon_size::k512);
-  SortedSizesPx sizes_to_use(sizes.begin(), sizes.end());
+  SortedSizesPx sizes_to_use(kSizesToGenerate.begin(), kSizesToGenerate.end());
+  sizes_to_use.emplace(icon_size::k512);
   EXPECT_TRUE(provider()->icon_manager().HasTrustedIcons(
       kWebAppId, trusted_icon_purpose, sizes_to_use));
 
