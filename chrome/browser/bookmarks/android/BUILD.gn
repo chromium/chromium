@@ -118,6 +118,7 @@ android_resources("java_resources") {
 }
 
 android_library("java") {
+  assert_no_deps = [ "//chrome/android:chrome_java__header" ]
   sources = [
     "java/src/org/chromium/chrome/browser/app/bookmarks/BookmarkActivity.java",
     "java/src/org/chromium/chrome/browser/app/bookmarks/BookmarkEditActivity.java",
@@ -345,6 +346,7 @@ java_cpp_enum("java_enum_srcjar") {
 
 android_library("test_support_java") {
   testonly = true
+  assert_no_deps = [ "//chrome/android:chrome_java__header" ]
   sources = [
     "junit/src/org/chromium/chrome/browser/bookmarks/FakeBookmarkModel.java",
   ]
