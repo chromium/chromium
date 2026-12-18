@@ -99,7 +99,7 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
     composeboxSource: string = loadTimeData.valueExists('composeboxSource') ?
         loadTimeData.getString('composeboxSource') :
         'Unknown';
-    accessor virtualFocusEnabled: boolean = false;
+    accessor virtualFocusEnabled: boolean = true;
     accessor searchboxAriaDescription: string = '';
     accessor dropdownIsVisible: boolean = false;
     // Tracks the latest query sent for autocompletion. Used to filter out
