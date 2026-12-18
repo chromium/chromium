@@ -1079,37 +1079,37 @@ class PromoStateProviderCoordinator
   // signin::IdentityManager::Observer:
   void OnPrimaryAccountChanged(
       const signin::PrimaryAccountChangeEvent& event_details) override {
-    for (signin::ConsentLevel consent_level :
-         {signin::ConsentLevel::kSignin, signin::ConsentLevel::kSync}) {
-      switch (event_details.GetEventTypeFor(consent_level)) {
-        case signin::PrimaryAccountChangeEvent::Type::kSet: {
-          // Setting any consent level should remove any promo that is showing.
-          Collapse();
+    switch (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin)) {
+      case signin::PrimaryAccountChangeEvent::Type::kSet: {
+        // Signing in should remove any promo that is showing.
+        Collapse();
 
-          std::optional<signin_metrics::AccessPoint> access_point =
-              event_details.GetSetPrimaryAccountAccessPoint();
-          CHECK(access_point.has_value());
-          if (access_point ==
-              signin_metrics::AccessPoint::kAvatarPillExpandPromo) {
-            // Enabling sync through this access point is not possible - so this
-            // cannot double record.
-            // We need to use `last_gaia_id_promo_used_` here because since the
-            // user is now signed in, we can no longer differentiate whether the
-            // user was signed out or web signed in at the time of using the
-            // promo.
-            signin::RecordAvatarButtonPromoAcceptedAtPromoShownCount(
-                signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo,
-                last_gaia_id_promo_used_, *profile_->GetPrefs());
-          }
-          break;
+        std::optional<signin_metrics::AccessPoint> access_point =
+            event_details.GetSetPrimaryAccountAccessPoint();
+        CHECK(access_point.has_value());
+        if (access_point ==
+            signin_metrics::AccessPoint::kAvatarPillExpandPromo) {
+          // We need to use `last_gaia_id_promo_used_` here because since the
+          // user is now signed in, we can no longer differentiate whether the
+          // user was signed out or web signed in at the time of using the
+          // promo.
+          signin::RecordAvatarButtonPromoAcceptedAtPromoShownCount(
+              signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo,
+              last_gaia_id_promo_used_, *profile_->GetPrefs());
         }
-        case signin::PrimaryAccountChangeEvent::Type::kCleared:
-          // Clearing any consent level should remove any promo that is showing.
-          Collapse();
-          break;
-        case signin::PrimaryAccountChangeEvent::Type::kNone:
-          break;
+        break;
       }
+      case signin::PrimaryAccountChangeEvent::Type::kCleared:
+        // Signing out should remove any promo that is showing.
+        Collapse();
+        break;
+      case signin::PrimaryAccountChangeEvent::Type::kNone:
+        if (event_details.GetEventTypeFor(signin::ConsentLevel::kSync) ==
+            signin::PrimaryAccountChangeEvent::Type::kCleared) {
+          // Revoking sync consent should remove any promo that is showing.
+          Collapse();
+        }
+        break;
     }
   }
 
