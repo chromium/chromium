@@ -237,8 +237,6 @@ void StorageManagerImpl::OnFlushCompleted(
 }
 
 void StorageManagerImpl::TakeFromInMemory(Events* output) {
-  LogInMemoryEventsAtUpload(event_buffer_.Size());
-
   // Copy the events out of the buffer. We have to copy here because the events
   // stored in |events_buffer_| are allocated on an arena.
   output->MergeFrom(event_buffer_.Serialize());
@@ -292,8 +290,6 @@ void StorageManagerImpl::DropFlushedUntilUnderQuota() {
     dropped.push_back(key);
     delta -= key.size;
   }
-
-  LogDeletedBuffersWhenOverQuota(dropped.size());
 
   // Deletes the keys asynchronously.
   flushed_map_.DeleteKeys(dropped);

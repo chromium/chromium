@@ -93,10 +93,6 @@ enum class RecordStatus {
 // Logs Storage Managers result when flushing a buffer.
 void LogStorageManagerFlushStatus(StorageManagerFlushStatus status);
 
-// Logs the number of flushed buffers that were deleted when disk quota is
-// reached.
-void LogDeletedBuffersWhenOverQuota(int count);
-
 // Logs the number of bytes the disk quota has been exceeded. This should be
 // proportional to the number of buffers deleted.
 void LogDiskQuotaExceededDelta(int delta_kb);
@@ -106,9 +102,6 @@ void LogDiskQuotaExceededDelta(int delta_kb);
 // With the current implementation, this is implying that this is the number of
 // buffers read when creating the uploaded log.
 void LogFlushedBuffersAtUpload(int count);
-
-// Logs the number of in-memory events when an upload occurs.
-void LogInMemoryEventsAtUpload(int count);
 
 // Logs the max disk size in kb that the Storage Manager can consume.
 void LogMaxDiskSizeKb(int size_kb);

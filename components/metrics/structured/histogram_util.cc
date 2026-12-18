@@ -73,11 +73,6 @@ void LogStorageManagerFlushStatus(StorageManagerFlushStatus status) {
                                 status);
 }
 
-void LogDeletedBuffersWhenOverQuota(int count) {
-  base::UmaHistogramCounts100(
-      "StructuredMetrics.StorageManager.DeletedBuffersWhenOverQuota", count);
-}
-
 void LogDiskQuotaExceededDelta(int delta_kb) {
   base::UmaHistogramCounts100(
       "StructuredMetrics.StorageManager.DiskQuotaExceededDelta", delta_kb);
@@ -86,11 +81,6 @@ void LogDiskQuotaExceededDelta(int delta_kb) {
 void LogFlushedBuffersAtUpload(int count) {
   base::UmaHistogramCounts100(
       "StructuredMetrics.StorageManager.FlushedBuffersAtUpload", count);
-}
-
-void LogInMemoryEventsAtUpload(int count) {
-  base::UmaHistogramCounts100(
-      "StructuredMetrics.StorageManager.InMemoryEventsAtUpload", count);
 }
 
 void LogMaxDiskSizeKb(int size_kb) {

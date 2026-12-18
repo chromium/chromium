@@ -181,17 +181,6 @@ found in the LICENSE file.
   </summary>
 </histogram>
 
-<histogram name="StructuredMetrics.StorageManager.DeletedBufferWhenOverQuota"
-    units="buffers" expires_after="2025-05-21">
-  <owner>andrewbregger@google.com</owner>
-  <owner>troywang@google.com</owner>
-  <owner>chromeos-data-eng@google.com</owner>
-  <summary>
-    The number of flushed event buffers that were deleted when our disk quota
-    was exceeded. Recorded when flushed event buffers are deleted.
-  </summary>
-</histogram>
-
 <histogram name="StructuredMetrics.StorageManager.DiskQuotaExceededDelta"
     units="KB" expires_after="2026-08-09">
   <owner>andrewbregger@google.com</owner>
@@ -227,17 +216,6 @@ found in the LICENSE file.
     flushed since the last upload. If that behaivor changes then a new histogram
     needs to be created for the number of read buffers. This is recorded when
     events are uploaded.
-  </summary>
-</histogram>
-
-<histogram name="StructuredMetrics.StorageManager.InMemoryEventsAtUpload"
-    units="events" expires_after="2025-05-21">
-  <owner>andrewbregger@google.com</owner>
-  <owner>troywang@google.com</owner>
-  <owner>chromeos-data-eng@google.com</owner>
-  <summary>
-    The number of in-memory events read when an upload occurs. This is recorded
-    when events are uploaded.
   </summary>
 </histogram>
 
