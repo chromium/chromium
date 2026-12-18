@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 #include <numeric>
 #include <tuple>
 
@@ -59,59 +58,57 @@ const skcms_Matrix3x3 kOklab_to_LMS = {
      {1.0000000546724109177f, -0.089484182094965759684f,
       -1.2914855378640917399f}}};
 
-// Projects the XYZD65 color into a polyhedron circumscribing the theoretical
-// limit of SDR additive color spaces whose physically realizable primaries sum
-// to D65 white. Matches css_oklab_gamut_map_to_linear_srgb in Skia with
-// constants for XYZD65 instead of sRGB.
-skcms::Vector3 GamutMapXYZD65(const skcms::Vector3& xyz) {
-  // Linear HDR headroom (1.0 for SDR).
-  constexpr float kH = 1.0f;
-  constexpr skcms::Vector3 kWhiteXYZD65 = {
-      {0.95045593f, 1.00000000f, 1.08905775f}};
-  constexpr std::array<skcms::Vector3, 6> kXYZD65ToSpectralV6 = {{
-      {{0.00686548f, -0.00733600f, 0.91896932f}},
-      {{0.84514087f, -0.08803424f, 0.26147841f}},
-      {{1.08261205f, 0.09546695f, -0.11426574f}},
-      {{0.92470951f, 0.29267290f, -0.15753851f}},
-      {{0.57520230f, 0.58520510f, -0.12112262f}},
-      {{-0.49034458f, 1.36118672f, 0.09628892f}},
+// Maps (l, a, b) at constant lightness and hue into the double-cone
+// circumscribing the SDR spectral gamut limit. Matches
+// $css_oklab_gamut_map_to_linear_srgb in
+// third_party/skia/src/sksl/sksl_shared.sksl.
+std::tuple<float, float, float> OklabGamutMap(float l, float a, float b) {
+  if (l <= 0.0f) {
+    return {0.0f, 0.0f, 0.0f};
+  }
+  if (l >= 1.0f) {
+    return {1.0f, 0.0f, 0.0f};
+  }
+
+  static constexpr std::array<std::array<float, 2>, 8> kLower = {{
+      {1.50671432f, 0.53383772f},
+      {0.24775410f, 3.99751142f},
+      {-0.36275295f, 3.14867461f},
+      {-1.19178219f, 0.88080151f},
+      {-1.26916896f, 0.21279442f},
+      {-0.89765026f, -0.61513399f},
+      {-0.31954772f, -1.04975289f},
+      {1.10310833f, -0.18416736f},
   }};
-  constexpr skcms::Vector3 kXYZD65ToLinearizedOklabL3 = {
-      {0.19773798f, 0.81036345f, 0.00155668f}};
-
-  float vmin = std::numeric_limits<float>::infinity();
-  float vmax = -std::numeric_limits<float>::infinity();
-  for (const auto& q : kXYZD65ToSpectralV6) {
-    const float v = skcms::Vector3_dot(q, xyz);
-    vmin = std::min(vmin, v);
-    vmax = std::max(vmax, v);
-  }
-  if (vmin >= 0.0f && vmax <= kH) {
-    return xyz;
-  }
-
-  const float g = skcms::Vector3_dot(kXYZD65ToLinearizedOklabL3, xyz);
-  if (g <= 0.0f) {
-    return skcms::Vector3{{0.0f, 0.0f, 0.0f}};
-  }
-  if (g >= kH) {
-    return skcms::Vector3{{kH * kWhiteXYZD65.vals[0], kH * kWhiteXYZD65.vals[1],
-                           kH * kWhiteXYZD65.vals[2]}};
-  }
-
-  float t = 1.0f;
-  if (vmin < 0.0f) {
-    t = std::min(t, g / (g - vmin));
-  }
-  if (vmax > kH) {
-    t = std::min(t, (kH - g) / (vmax - g));
-  }
-  const float gray_weight = (1.0f - t) * g;
-  return skcms::Vector3{{
-      gray_weight * kWhiteXYZD65.vals[0] + t * xyz.vals[0],
-      gray_weight * kWhiteXYZD65.vals[1] + t * xyz.vals[1],
-      gray_weight * kWhiteXYZD65.vals[2] + t * xyz.vals[2],
+  static constexpr std::array<std::array<float, 2>, 8> kUpper = {{
+      {0.51590791f, 0.12026696f},
+      {0.51328124f, 0.23514515f},
+      {0.47984972f, 0.26037812f},
+      {-0.29551781f, -0.09795548f},
+      {-0.12617839f, -1.57852088f},
+      {-0.03008193f, -1.52621772f},
+      {0.11143582f, -1.20619335f},
+      {0.43469095f, -0.24867798f},
   }};
+
+  float k_denom = 0.0f;
+  for (const auto& [bx, by] : kLower) {
+    k_denom = std::max(k_denom, bx * a + by * b);
+  }
+  float w_denom = 0.0f;
+  for (const auto& [tx, ty] : kUpper) {
+    w_denom = std::max(w_denom, tx * a + ty * b);
+  }
+
+  float alpha = 1.0f;
+  if (k_denom > l) {
+    alpha = l / k_denom;
+  }
+  const float one_minus_l = 1.0f - l;
+  if (w_denom > one_minus_l) {
+    alpha = std::min(alpha, one_minus_l / w_denom);
+  }
+  return {l, a * alpha, b * alpha};
 }
 
 std::tuple<float, float, float> ToTuple(const skcms::Vector3& v) {
@@ -168,6 +165,9 @@ std::tuple<float, float, float> OklabToXYZD50(float l,
                                               float a,
                                               float b,
                                               bool gamut_map) {
+  if (gamut_map) {
+    std::tie(l, a, b) = OklabGamutMap(l, a, b);
+  }
   // See definition of Oklab space at.
   // https://bottosson.github.io/posts/oklab/
   const skcms::Vector3 lab_input{{l, a, b}};
@@ -177,10 +177,8 @@ std::tuple<float, float, float> OklabToXYZD50(float l,
       lms.vals[1] * lms.vals[1] * lms.vals[1],
       lms.vals[2] * lms.vals[2] * lms.vals[2],
   }};
-  auto xyz_d65 = skcms::Matrix3x3_apply_inverse(kXYZD65_to_LMS, lms_cubed);
-  if (gamut_map) {
-    xyz_d65 = GamutMapXYZD65(xyz_d65);
-  }
+  const auto xyz_d65 =
+      skcms::Matrix3x3_apply_inverse(kXYZD65_to_LMS, lms_cubed);
   // Oklab's LMS matrix is defined with respect to D65 primaries, and needs
   // chromatic adaptation to D50.
   const auto xyz = skcms::Matrix3x3_apply(getXYDZ65toXYZD50matrix(), xyz_d65);

@@ -358,13 +358,7 @@ TEST(ColorConversions, HWBToSRGB) {
 }
 
 TEST(ColorConversions, OklabGamutMap) {
-  auto to_linear_srgb = [](std::tuple<float, float, float> xyz) {
-    return skcms::Matrix3x3_apply_inverse(
-        SkNamedGamut::kSRGB,
-        skcms::Vector3{{std::get<0>(xyz), std::get<1>(xyz), std::get<2>(xyz)}});
-  };
-
-  // Colors inside sRGB and Rec.2020 stay inside the spectral volume verbatim.
+  // Colors inside sRGB and Rec.2020 stay inside the double-cone verbatim.
   const skcms::Vector3 rec2020_red = skcms::Matrix3x3_apply(
       SkNamedGamut::kRec2020, skcms::Vector3{{1.0f, 0.0f, 0.0f}});
   const skcms::Vector3 rec2020_green = skcms::Matrix3x3_apply(
@@ -373,6 +367,7 @@ TEST(ColorConversions, OklabGamutMap) {
       SkNamedGamut::kRec2020, skcms::Vector3{{0.0f, 0.0f, 1.0f}});
   const std::tuple<float, float, float> in_volume_inputs[] = {
       {0.0f, 0.0f, 0.0f},
+      {1.0f, 0.0f, 0.0f},
       {0.627955f, 0.224863f, 0.125846f},
       XYZD50ToOklab(rec2020_red.vals[0], rec2020_red.vals[1],
                     rec2020_red.vals[2]),
@@ -386,24 +381,26 @@ TEST(ColorConversions, OklabGamutMap) {
               OklabToXYZD50(l, a, b, /*gamut_map=*/false));
   }
 
-  // Out-of-spectral colors project toward gray onto the polyhedron boundary.
-  const ColorTest out_of_volume_linear_srgb[] = {
-      {{0.5f, 0.5f, 0.5f}, {0.9072f, -0.1083f, 0.0676f}},
-      {{0.5f, -0.5f, 0.2f}, {-0.2174f, 0.2917f, -0.0154f}},
-      {{0.9f, 0.4f, -0.4f}, {0.8638f, 0.6426f, 1.0466f}},
-      // Above headroom clamps to D65 white.
-      {{1.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}},
-      {{1.2f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}},
-      // Negative lightness clamps to black.
-      {{-0.2f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
+  // Out-of-volume colors attenuate (a, b) at constant L onto the double-cone.
+  const ColorTest out_of_volume[] = {
+      {{0.5f, 0.5f, 0.5f}, {0.5f, 0.117778f, 0.117778f}},
+      {{0.5f, -0.5f, 0.2f}, {0.5f, -0.308219f, 0.123288f}},
+      {{0.9f, 0.4f, -0.4f}, {0.9f, 0.066839f, -0.066839f}},
+      // Exceeds both cones; upper cone is tighter.
+      {{0.5f, 0.0f, -0.5f}, {0.5f, 0.0f, -0.316752f}},
+      // L outside (0, 1) clamps to white or black regardless of chroma.
+      {{1.2f, 0.5f, -0.5f}, {1.0f, 0.0f, 0.0f}},
+      {{0.0f, 0.5f, -0.5f}, {0.0f, 0.0f, 0.0f}},
+      {{-0.2f, 0.5f, -0.5f}, {0.0f, 0.0f, 0.0f}},
   };
-  for (const auto& test : out_of_volume_linear_srgb) {
+  for (const auto& test : out_of_volume) {
     const auto [l, a, b] = test.input;
-    const auto [er, eg, eb] = test.expected;
-    const skcms::Vector3 actual = to_linear_srgb(OklabToXYZD50(l, a, b, true));
-    EXPECT_NEAR(actual.vals[0], er, 0.001f);
-    EXPECT_NEAR(actual.vals[1], eg, 0.001f);
-    EXPECT_NEAR(actual.vals[2], eb, 0.001f);
+    const auto [el, ea, eb] = test.expected;
+    const auto [x, y, z] = OklabToXYZD50(l, a, b, /*gamut_map=*/true);
+    const auto [al, aa, ab] = XYZD50ToOklab(x, y, z);
+    EXPECT_NEAR(al, el, 0.0001f);
+    EXPECT_NEAR(aa, ea, 0.0001f);
+    EXPECT_NEAR(ab, eb, 0.0001f);
   }
 }
 
