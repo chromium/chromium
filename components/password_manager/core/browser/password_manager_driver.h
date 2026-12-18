@@ -92,8 +92,9 @@ class PasswordManagerDriver {
 
   // Tells the renderer to fill the given `value` into the triggering field.
   // Also includes the `FieldPropertiesFlags` used to update the
-  // `FieldPropertiesMask` of the filled field. It invokes `success_callback`
-  // with true if the filling could be performed and false otherwise.
+  // `FieldPropertiesMask` of the filled field. Asynchronously invokes
+  // `success_callback` with whether the field was filled; false if the driver
+  // refuses to fill. The callback may be dropped if the renderer disconnects.
   virtual void FillField(autofill::FieldRendererId triggering_field_id,
                          const std::u16string& value,
                          autofill::FieldPropertiesFlags field_flags,

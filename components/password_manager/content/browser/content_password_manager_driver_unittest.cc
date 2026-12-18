@@ -25,6 +25,7 @@
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
 #include "components/autofill/core/browser/logging/stub_log_manager.h"
 #include "components/autofill/core/common/aliases.h"
+#include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/password_form_fill_data.h"
 #include "components/autofill/core/common/signatures.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -1100,6 +1101,201 @@ TEST_F(ContentPasswordManagerDriverKillSwitchDisabledTest,
   credentialless_fake_agent.FlushForTesting();
   histogram_tester.ExpectTotalCount(
       "PasswordManager.DriverFillCheckResult.FillChangePasswordForm", 0);
+}
+
+TEST_F(ContentPasswordManagerDriverTest, FillFieldNotSentWhenFillingDisabled) {
+  const GURL url("https://example.com");
+  NavigateAndCommit(url);
+  ContentPasswordManagerDriver driver(main_rfh(), &password_manager_client_);
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<bool> future;
+
+  EXPECT_CALL(
+      password_manager_client_,
+      IsFillingEnabled(url::Origin::Create(url), testing::Optional(url)))
+      .WillOnce(Return(false));
+  EXPECT_CALL(fake_agent_, FillField).Times(0);
+
+  driver.FillField(autofill::FieldRendererId(1), u"secret",
+                   autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                   future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  fake_agent_.FlushForTesting();
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.DriverFillCheckResult.FillField",
+      ContentPasswordManagerDriver::DriverFillCheckResult::kTargetFrameDisabled,
+      1);
+}
+
+TEST_F(ContentPasswordManagerDriverBackForwardCacheTest,
+       FillFieldNotSentWhenFrameInactive) {
+  FakePasswordAutofillAgent old_fake_agent;
+  auto [old_rfh, driver] = CreateBackForwardCachedDriver(old_fake_agent);
+  ASSERT_TRUE(old_rfh);
+  ASSERT_FALSE(old_rfh->IsActive());
+
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<bool> future;
+  EXPECT_CALL(password_manager_client_, IsFillingEnabled).Times(0);
+  EXPECT_CALL(old_fake_agent, FillField).Times(0);
+
+  driver->FillField(autofill::FieldRendererId(1), u"secret",
+                    autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                    future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  old_fake_agent.FlushForTesting();
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.DriverFillCheckResult.FillField",
+      ContentPasswordManagerDriver::DriverFillCheckResult::kFrameInactive, 1);
+}
+
+TEST_F(ContentPasswordManagerDriverTest, FillFieldSentWhenFillingEnabled) {
+  const GURL url("https://example.com");
+  NavigateAndCommit(url);
+  ContentPasswordManagerDriver driver(main_rfh(), &password_manager_client_);
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<bool> future;
+
+  EXPECT_CALL(
+      password_manager_client_,
+      IsFillingEnabled(url::Origin::Create(url), testing::Optional(url)))
+      .WillOnce(Return(true));
+  EXPECT_CALL(
+      fake_agent_,
+      FillField(autofill::FieldRendererId(1), std::u16string(u"secret"),
+                static_cast<autofill::FieldPropertiesMask>(
+                    autofill::FieldPropertiesFlags::kAutofilledActorLogin),
+                _))
+      .WillOnce(base::test::RunOnceCallback<3>(true));
+
+  driver.FillField(autofill::FieldRendererId(1), u"secret",
+                   autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                   future.GetCallback());
+  EXPECT_TRUE(future.Get());
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.DriverFillCheckResult.FillField",
+      ContentPasswordManagerDriver::DriverFillCheckResult::kAllowed, 1);
+}
+
+TEST_F(ContentPasswordManagerDriverTest,
+       FillFieldNotSentInSubframeWhenMainFrameFillingDisabled) {
+  const GURL main_url("https://example.com");
+  const GURL subframe_url("https://accounts.example.com");
+  NavigateAndCommit(main_url);
+
+  FakePasswordAutofillAgent child_fake_agent;
+  content::RenderFrameHost* child_rfh =
+      AppendChildFrame(main_rfh(), subframe_url, child_fake_agent);
+
+  ContentPasswordManagerDriver driver(child_rfh, &password_manager_client_);
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(password_manager_client_,
+              IsFillingEnabled(url::Origin::Create(subframe_url),
+                               testing::Optional(subframe_url)))
+      .WillOnce(Return(true));
+  EXPECT_CALL(password_manager_client_,
+              IsFillingEnabled(url::Origin::Create(main_url),
+                               testing::Eq(std::nullopt)))
+      .WillOnce(Return(false));
+  EXPECT_CALL(child_fake_agent, FillField).Times(0);
+
+  base::test::TestFuture<bool> future;
+  driver.FillField(autofill::FieldRendererId(1), u"secret",
+                   autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                   future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  child_fake_agent.FlushForTesting();
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.DriverFillCheckResult.FillField",
+      ContentPasswordManagerDriver::DriverFillCheckResult::kMainFrameDisabled,
+      1);
+}
+
+// The driver has no bound agent for frames that
+// `IsRenderFrameHostSupported()` rejects, such as credentialless iframes. The
+// callback must still run so that callers do not wait for a reply forever.
+TEST_F(ContentPasswordManagerDriverTest,
+       FillFieldCallbackRunsForUnsupportedFrame) {
+  NavigateAndCommit(GURL("https://example.com"));
+  FakePasswordAutofillAgent credentialless_fake_agent;
+  content::RenderFrameHost* credentialless_rfh =
+      AppendChildFrame(main_rfh(), GURL("https://example.com/credentialless"),
+                       credentialless_fake_agent, /*credentialless=*/true);
+  ContentPasswordManagerDriver driver(credentialless_rfh,
+                                      &password_manager_client_);
+  ASSERT_FALSE(driver.IsRenderFrameHostSupported());
+
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<bool> future;
+  EXPECT_CALL(password_manager_client_, IsFillingEnabled).Times(0);
+  EXPECT_CALL(credentialless_fake_agent, FillField).Times(0);
+
+  driver.FillField(autofill::FieldRendererId(1), u"secret",
+                   autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                   future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  credentialless_fake_agent.FlushForTesting();
+  histogram_tester.ExpectUniqueSample(
+      "PasswordManager.DriverFillCheckResult.FillField",
+      ContentPasswordManagerDriver::DriverFillCheckResult::kAgentUnavailable,
+      1);
+}
+
+TEST_F(ContentPasswordManagerDriverKillSwitchDisabledTest,
+       FillFieldSentWhenKillSwitchDisabled) {
+  NavigateAndCommit(GURL("https://example.com"));
+  ContentPasswordManagerDriver driver(main_rfh(), &password_manager_client_);
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<bool> future;
+
+  EXPECT_CALL(password_manager_client_, IsFillingEnabled).Times(0);
+  EXPECT_CALL(
+      fake_agent_,
+      FillField(autofill::FieldRendererId(1), std::u16string(u"secret"),
+                static_cast<autofill::FieldPropertiesMask>(
+                    autofill::FieldPropertiesFlags::kAutofilledActorLogin),
+                _))
+      .WillOnce(base::test::RunOnceCallback<3>(true));
+
+  driver.FillField(autofill::FieldRendererId(1), u"secret",
+                   autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                   future.GetCallback());
+  EXPECT_TRUE(future.Get());
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.DriverFillCheckResult.FillField", 0);
+}
+
+// Running the callback for an unsupported frame does not depend on the kill
+// switch: with it disabled the driver still reports failure instead of
+// dropping the callback, and never consults `IsFillingEnabled()`.
+TEST_F(ContentPasswordManagerDriverKillSwitchDisabledTest,
+       FillFieldCallbackRunsForUnsupportedFrame) {
+  NavigateAndCommit(GURL("https://example.com"));
+  FakePasswordAutofillAgent credentialless_fake_agent;
+  content::RenderFrameHost* credentialless_rfh =
+      AppendChildFrame(main_rfh(), GURL("https://example.com/credentialless"),
+                       credentialless_fake_agent, /*credentialless=*/true);
+  ContentPasswordManagerDriver driver(credentialless_rfh,
+                                      &password_manager_client_);
+  ASSERT_FALSE(driver.IsRenderFrameHostSupported());
+
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<bool> future;
+  EXPECT_CALL(password_manager_client_, IsFillingEnabled).Times(0);
+  EXPECT_CALL(credentialless_fake_agent, FillField).Times(0);
+
+  driver.FillField(autofill::FieldRendererId(1), u"secret",
+                   autofill::FieldPropertiesFlags::kAutofilledActorLogin,
+                   future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(future.Get());
+  credentialless_fake_agent.FlushForTesting();
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.DriverFillCheckResult.FillField", 0);
 }
 
 TEST_F(ContentPasswordManagerDriverTest, SetFrameAndFormMetaDataOfForm) {

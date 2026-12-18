@@ -1577,9 +1577,14 @@ chromium-metrics-reviews@google.com.
     renderer. Recorded once per {FillMethod} call when
     kPasswordCheckFillingEnabledBeforeFill is enabled.
   </summary>
+<!-- LINT.IfChange(DriverFillMethod) -->
+
   <token key="FillMethod">
     <variant name="FillChangePasswordForm" summary="FillChangePasswordForm()"/>
+    <variant name="FillField" summary="FillField()"/>
   </token>
+<!-- LINT.ThenChange(//components/password_manager/content/browser/content_password_manager_driver.cc:DriverFillMethod) -->
+
 </histogram>
 
 <histogram name="PasswordManager.DynamicFormChanges" units="units"

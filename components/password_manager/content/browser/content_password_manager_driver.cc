@@ -71,6 +71,14 @@ DriverId GenerateDriverId() {
   return id_generator.GenerateNextId();
 }
 
+// Histogram `<token key="FillMethod">` suffix names for
+// `PasswordManager.DriverFillCheckResult.{FillMethod}`.
+// LINT.IfChange(DriverFillMethod)
+constexpr std::string_view kFillChangePasswordFormMethod =
+    "FillChangePasswordForm";
+constexpr std::string_view kFillFieldMethod = "FillField";
+// LINT.ThenChange(//tools/metrics/histograms/metadata/password/histograms.xml:DriverFillMethod)
+
 }  // namespace
 
 ContentPasswordManagerDriver::ContentPasswordManagerDriver(
@@ -290,10 +298,16 @@ void ContentPasswordManagerDriver::FillField(
     const std::u16string& value,
     autofill::FieldPropertiesFlags field_flags,
     base::OnceCallback<void(bool)> success_callback) {
-  if (const auto& agent = GetPasswordAutofillAgent()) {
-    agent->FillField(triggering_field_id, value, field_flags,
-                     std::move(success_callback));
+  CHECK(success_callback);
+  autofill::mojom::PasswordAutofillAgent* agent =
+      GetPasswordAutofillAgentForFilling(kFillFieldMethod);
+  if (!agent) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(success_callback), false));
+    return;
   }
+  agent->FillField(triggering_field_id, value, field_flags,
+                   std::move(success_callback));
 }
 
 void ContentPasswordManagerDriver::TriggerPasswordRecoverySuggestions(
@@ -320,7 +334,7 @@ void ContentPasswordManagerDriver::FillChangePasswordForm(
         form_data_callback) {
   CHECK(form_data_callback);
   autofill::mojom::PasswordAutofillAgent* agent =
-      GetPasswordAutofillAgentForFilling("FillChangePasswordForm");
+      GetPasswordAutofillAgentForFilling(kFillChangePasswordFormMethod);
   if (!agent) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(form_data_callback), std::nullopt));

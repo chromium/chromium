@@ -24,9 +24,11 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/password_manager/password_manager_test_base.h"
 #include "chrome/browser/password_manager/password_manager_test_util.h"
@@ -62,6 +64,9 @@
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "components/password_manager/content/browser/content_password_manager_driver_factory.h"
@@ -90,11 +95,13 @@
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/ssl_status.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_features.h"
@@ -4924,6 +4931,86 @@ IN_PROC_BROWSER_TEST_F(PasswordManagerBrowserTest,
 
   EXPECT_EQ(nullptr, BrowserElements::From(incognito)->GetElement(
                          kSyncPassphrasePasswordFieldId));
+}
+
+// Calls `ContentPasswordManagerDriver::FillField()`, which Desktop manual
+// fallback and Actor Login use to fill a single field, against the real
+// `ChromePasswordManagerClient`.
+class PasswordManagerDriverFillFieldBrowserTest
+    : public PasswordManagerBrowserTest {
+ protected:
+  // Navigates to an HTTPS page with a sign-in form, waits until the password
+  // manager has parsed the form and remembers the renderer id of its password
+  // field.
+  void NavigateToSignInForm() {
+    page_url_ = https_test_server().GetURL("/password/simple_password.html");
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url_));
+    const PasswordFormCache* form_cache =
+        ChromePasswordManagerClient::FromWebContents(WebContents())
+            ->GetPasswordManager()
+            ->GetPasswordFormCache();
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      auto form_managers = form_cache->GetFormManagers();
+      return !form_managers.empty() &&
+             form_managers[0]->GetParsedObservedForm();
+    }));
+    password_field_id_ = form_cache->GetFormManagers()[0]
+                             ->GetParsedObservedForm()
+                             ->password_element_renderer_id;
+    ASSERT_TRUE(password_field_id_);
+  }
+
+  // Makes `IsFillingEnabled()` false for the committed page: grants the user
+  // site setting that allows mixed scripts on it and marks it as having run
+  // active mixed content.
+  void MarkPageAsRanMixedContent() {
+    HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
+        ->SetContentSettingDefaultScope(page_url_, GURL(),
+                                        ContentSettingsType::MIXEDSCRIPT,
+                                        CONTENT_SETTING_ALLOW);
+    content::NavigationEntry* entry =
+        WebContents()->GetController().GetLastCommittedEntry();
+    ASSERT_TRUE(entry);
+    entry->GetSSL().content_status |= content::SSLStatus::RAN_INSECURE_CONTENT;
+    ASSERT_FALSE(
+        ChromePasswordManagerClient::FromWebContents(WebContents())
+            ->IsFillingEnabled(RenderFrameHost()->GetLastCommittedOrigin(),
+                               RenderFrameHost()->GetLastCommittedURL()));
+  }
+
+  // Asks the driver to fill the password field with `value` and returns the
+  // result that the driver reports.
+  bool FillPasswordField(const std::u16string& value) {
+    ContentPasswordManagerDriver* driver =
+        ContentPasswordManagerDriver::GetForRenderFrameHost(RenderFrameHost());
+    CHECK(driver);
+    base::test::TestFuture<bool> future;
+    driver->FillField(password_field_id_, value,
+                      autofill::FieldPropertiesFlags::
+                          kAutofilledPasswordFormFilledViaManualFallback,
+                      future.GetCallback());
+    return future.Get();
+  }
+
+ private:
+  GURL page_url_;
+  autofill::FieldRendererId password_field_id_;
+};
+
+IN_PROC_BROWSER_TEST_F(PasswordManagerDriverFillFieldBrowserTest, FillsField) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToSignInForm());
+
+  EXPECT_TRUE(FillPasswordField(u"secret"));
+  CheckElementValue("password_field", "secret");
+}
+
+IN_PROC_BROWSER_TEST_F(PasswordManagerDriverFillFieldBrowserTest,
+                       BlockedAfterActiveMixedContent) {
+  ASSERT_NO_FATAL_FAILURE(NavigateToSignInForm());
+  ASSERT_NO_FATAL_FAILURE(MarkPageAsRanMixedContent());
+
+  EXPECT_FALSE(FillPasswordField(u"secret"));
+  CheckElementValue("password_field", "");
 }
 
 }  // namespace
