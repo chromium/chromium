@@ -1574,7 +1574,6 @@ interface OffscreenCanvasRenderingContext2D
     method fillGlyphRuns
     method fillRect
     method fillText
-    method fillTextCluster
     method getContextAttributes
     method getImageData
     method getLineDash
@@ -1603,7 +1602,6 @@ interface OffscreenCanvasRenderingContext2D
     method strokeGlyphRuns
     method strokeRect
     method strokeText
-    method strokeTextCluster
     method transform
     method translate
     setter direction
@@ -2156,15 +2154,6 @@ interface TaskSignal : AbortSignal
     getter priority
     method constructor
     setter onprioritychange
-interface TextCluster
-    attribute @@toStringTag
-    getter align
-    getter baseline
-    getter end
-    getter start
-    getter x
-    getter y
-    method constructor
 interface TextDecoder
     attribute @@toStringTag
     getter encoding
@@ -2212,10 +2201,6 @@ interface TextMetrics
     getter ideographicBaseline
     getter width
     method constructor
-    method getActualBoundingBox
-    method getIndexFromOffset
-    method getSelectionRects
-    method getTextClusters
 interface TimestampTrigger
     attribute @@toStringTag
     getter timestamp

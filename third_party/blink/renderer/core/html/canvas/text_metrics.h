@@ -27,37 +27,32 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_HTML_CANVAS_TEXT_METRICS_H_
 
 #include "third_party/blink/renderer/bindings/core/v8/v8_baselines.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_canvas_text_align.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_canvas_text_baseline.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_text_cluster_options.h"
 #include "third_party/blink/renderer/core/core_export.h"
-#include "third_party/blink/renderer/core/html/canvas/shaped_text.h"
-#include "third_party/blink/renderer/core/html/canvas/text_cluster.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
-#include "third_party/blink/renderer/platform/fonts/font.h"
-#include "third_party/blink/renderer/platform/fonts/shaping/shape_result.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
-#include "third_party/blink/renderer/platform/text/text_direction.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
+
+namespace gfx {
+class RectF;
+}  // namespace gfx
 
 namespace blink {
 
-class DOMRectReadOnly;
-class ExceptionState;
+class ShapedText;
 class SimpleFontData;
-class TextClusterOptions;
 
 class CORE_EXPORT TextMetrics final : public ScriptWrappable {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
-  // Computes the metrics of the whole `shaped_text`, and keeps a reference to
-  // it for the shaping-based queries below.
-  explicit TextMetrics(ShapedText& shaped_text);
+  // Computes the metrics of the whole `shaped_text`.
+  explicit TextMetrics(const ShapedText& shaped_text);
   // Computes the metrics of the [start, end) range of `shaped_text`, such as a
   // glyph run at `run_x` (relative to the alignment point) with advance
   // `run_width`. The vertical metrics use `font_data`, or the primary font if
   // null, relative to the primary font's textBaseline anchor.
-  TextMetrics(ShapedText& shaped_text,
+  TextMetrics(const ShapedText& shaped_text,
               uint32_t start,
               uint32_t end,
               double run_x,
@@ -82,37 +77,14 @@ class CORE_EXPORT TextMetrics final : public ScriptWrappable {
   static float GetFontBaseline(const V8CanvasTextBaseline::Enum,
                                const SimpleFontData&);
 
-  unsigned getIndexFromOffset(double x);
-
-  const HeapVector<Member<DOMRectReadOnly>> getSelectionRects(
-      uint32_t start,
-      uint32_t end,
-      ExceptionState& exception_state);
-  DOMRectReadOnly* getActualBoundingBox(uint32_t start,
-                                        uint32_t end,
-                                        ExceptionState& exception_state);
-  HeapVector<Member<TextCluster>> getTextClusters(
-      uint32_t start,
-      uint32_t end,
-      const TextClusterOptions* options,
-      ExceptionState& exception_state);
-  HeapVector<Member<TextCluster>> getTextClusters(
-      const TextClusterOptions* options);
-
-  const Font* GetFont() const { return shaped_text_->GetFont(); }
-
   void Trace(Visitor*) const override;
 
  private:
-  void InitFromShapedText();
+  // Sets the vertical metrics of `font_data`, relative to the textBaseline
+  // anchor, which is `baseline_y` above the alphabetic baseline.
   void PopulateVerticalMetrics(const SimpleFontData& font_data,
-                               const gfx::RectF& glyph_bounds);
-
-  HeapVector<Member<TextCluster>> getTextClustersImpl(
-      uint32_t start,
-      uint32_t end,
-      const TextClusterOptions* options,
-      ExceptionState* exception_state);
+                               const gfx::RectF& glyph_bounds,
+                               float baseline_y);
 
   // x-direction
   double width_ = 0.0;
@@ -125,11 +97,7 @@ class CORE_EXPORT TextMetrics final : public ScriptWrappable {
   double actual_bounding_box_descent_ = 0.0;
   double em_height_ascent_ = 0.0;
   double em_height_descent_ = 0.0;
-  float baseline_y = 0.0;
   Member<Baselines> baselines_;
-
-  // Needed for selection rects, bounding boxes and caret position.
-  const Member<ShapedText> shaped_text_;
 };
 
 }  // namespace blink

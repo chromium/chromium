@@ -64,7 +64,6 @@
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink-forward.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_canvas_text_align.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_canvas_text_baseline.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_text_cluster_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_element_elementimage.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_canvas_direction.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_canvas_font_kerning.h"
@@ -88,7 +87,6 @@
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/canvas/image_data.h"
 #include "third_party/blink/renderer/core/html/canvas/shaped_text.h"
-#include "third_party/blink/renderer/core/html/canvas/text_cluster.h"
 #include "third_party/blink/renderer/core/html/canvas/text_metrics.h"
 #include "third_party/blink/renderer/core/html/canvas/unique_font_selector.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
@@ -2097,43 +2095,6 @@ void BaseRenderingContext2D::fillText(const String& text,
                    text.length(), &max_width);
 }
 
-void BaseRenderingContext2D::fillTextCluster(const TextCluster* text_cluster,
-                                             double x,
-                                             double y) {
-  fillTextCluster(text_cluster, x, y, /*cluster_options=*/nullptr);
-}
-
-void BaseRenderingContext2D::fillTextCluster(
-    const TextCluster* text_cluster,
-    double x,
-    double y,
-    const TextClusterOptions* cluster_options) {
-  DCHECK(text_cluster);
-  V8CanvasTextAlign::Enum cluster_align = text_cluster->align().AsEnum();
-  V8CanvasTextBaseline::Enum cluster_baseline =
-      text_cluster->baseline().AsEnum();
-  double cluster_x = text_cluster->x();
-  double cluster_y = text_cluster->y();
-  if (cluster_options != nullptr) {
-    if (cluster_options->hasX()) {
-      cluster_x = cluster_options->x();
-    }
-    if (cluster_options->hasY()) {
-      cluster_y = cluster_options->y();
-    }
-    if (cluster_options->hasAlign()) {
-      cluster_align = cluster_options->align().AsEnum();
-    }
-    if (cluster_options->hasBaseline()) {
-      cluster_baseline = cluster_options->baseline().AsEnum();
-    }
-  }
-  DrawTextInternal(text_cluster->text(), cluster_x + x, cluster_y + y,
-                   CanvasRenderingContext2DState::kFillPaintType, cluster_align,
-                   cluster_baseline, text_cluster->start(), text_cluster->end(),
-                   nullptr, text_cluster->textMetrics()->GetFont());
-}
-
 void BaseRenderingContext2D::strokeText(const String& text,
                                         double x,
                                         double y) {
@@ -2151,44 +2112,6 @@ void BaseRenderingContext2D::strokeText(const String& text,
   DrawTextInternal(text, x, y, CanvasRenderingContext2DState::kStrokePaintType,
                    state.GetTextAlign(), state.GetTextBaseline(), 0,
                    text.length(), &max_width);
-}
-
-void BaseRenderingContext2D::strokeTextCluster(const TextCluster* text_cluster,
-                                               double x,
-                                               double y) {
-  strokeTextCluster(text_cluster, x, y, /*cluster_options=*/nullptr);
-}
-
-void BaseRenderingContext2D::strokeTextCluster(
-    const TextCluster* text_cluster,
-    double x,
-    double y,
-    const TextClusterOptions* cluster_options) {
-  DCHECK(text_cluster);
-  V8CanvasTextAlign::Enum cluster_align = text_cluster->align().AsEnum();
-  V8CanvasTextBaseline::Enum cluster_baseline =
-      text_cluster->baseline().AsEnum();
-  double cluster_x = text_cluster->x();
-  double cluster_y = text_cluster->y();
-  if (cluster_options != nullptr) {
-    if (cluster_options->hasX()) {
-      cluster_x = cluster_options->x();
-    }
-    if (cluster_options->hasY()) {
-      cluster_y = cluster_options->y();
-    }
-    if (cluster_options->hasAlign()) {
-      cluster_align = cluster_options->align().AsEnum();
-    }
-    if (cluster_options->hasBaseline()) {
-      cluster_baseline = cluster_options->baseline().AsEnum();
-    }
-  }
-  DrawTextInternal(text_cluster->text(), cluster_x + x, cluster_y + y,
-                   CanvasRenderingContext2DState::kStrokePaintType,
-                   cluster_align, cluster_baseline, text_cluster->start(),
-                   text_cluster->end(), nullptr,
-                   text_cluster->textMetrics()->GetFont());
 }
 
 void BaseRenderingContext2D::fillGlyphRun(const GlyphRun* glyph_run,

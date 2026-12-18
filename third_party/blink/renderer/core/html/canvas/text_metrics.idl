@@ -28,13 +28,6 @@
 enum CanvasTextAlign {"start", "end", "left", "right", "center"};
 enum CanvasTextBaseline {"top", "hanging", "middle", "alphabetic", "ideographic", "bottom"};
 
-dictionary TextClusterOptions {
-  CanvasTextAlign align;
-  CanvasTextBaseline baseline;
-  double x;
-  double y;
-};
-
 [Exposed=(Window,Worker)]
 interface TextMetrics {
     // x-direction
@@ -52,14 +45,4 @@ interface TextMetrics {
     [RuntimeEnabled=TextMetricsBaselines] readonly attribute double ideographicBaseline;
     [RuntimeEnabled=ExtendedTextMetrics, MeasureAs=ExtendedTextMetrics] readonly attribute double emHeightAscent;
     [RuntimeEnabled=ExtendedTextMetrics, MeasureAs=ExtendedTextMetrics] readonly attribute double emHeightDescent;
-
-    // For editing, to get the text offset at a point
-    [RuntimeEnabled=ExtendedTextMetrics, MeasureAs=ExtendedTextMetrics] unsigned long getIndexFromOffset(double x);
-
-    // For selection
-    [RuntimeEnabled=ExtendedTextMetrics, RaisesException, MeasureAs=ExtendedTextMetrics] sequence<DOMRectReadOnly> getSelectionRects([EnforceRange] unsigned long start, [EnforceRange] unsigned long end);
-    // For bounding box
-    [RuntimeEnabled=ExtendedTextMetrics, RaisesException, MeasureAs=ExtendedTextMetrics] DOMRectReadOnly getActualBoundingBox([EnforceRange] unsigned long start, [EnforceRange] unsigned long end);
-    [RuntimeEnabled=ExtendedTextMetrics, RaisesException, MeasureAs=ExtendedTextMetrics] sequence<TextCluster> getTextClusters([EnforceRange] unsigned long start, [EnforceRange] unsigned long end, optional TextClusterOptions options = {});
-    [RuntimeEnabled=ExtendedTextMetrics, MeasureAs=ExtendedTextMetrics] sequence<TextCluster> getTextClusters(optional TextClusterOptions options = {});
 };

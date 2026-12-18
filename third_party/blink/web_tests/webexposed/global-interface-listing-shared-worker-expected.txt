@@ -1506,7 +1506,6 @@ Starting worker: resources/global-interface-listing-worker.js
 [Worker]     method fillGlyphRuns
 [Worker]     method fillRect
 [Worker]     method fillText
-[Worker]     method fillTextCluster
 [Worker]     method getContextAttributes
 [Worker]     method getImageData
 [Worker]     method getLineDash
@@ -1535,7 +1534,6 @@ Starting worker: resources/global-interface-listing-worker.js
 [Worker]     method strokeGlyphRuns
 [Worker]     method strokeRect
 [Worker]     method strokeText
-[Worker]     method strokeTextCluster
 [Worker]     method transform
 [Worker]     method translate
 [Worker]     setter direction
@@ -2051,15 +2049,6 @@ Starting worker: resources/global-interface-listing-worker.js
 [Worker]     getter priority
 [Worker]     method constructor
 [Worker]     setter onprioritychange
-[Worker] interface TextCluster
-[Worker]     attribute @@toStringTag
-[Worker]     getter align
-[Worker]     getter baseline
-[Worker]     getter end
-[Worker]     getter start
-[Worker]     getter x
-[Worker]     getter y
-[Worker]     method constructor
 [Worker] interface TextDecoder
 [Worker]     attribute @@toStringTag
 [Worker]     getter encoding
@@ -2107,10 +2096,6 @@ Starting worker: resources/global-interface-listing-worker.js
 [Worker]     getter ideographicBaseline
 [Worker]     getter width
 [Worker]     method constructor
-[Worker]     method getActualBoundingBox
-[Worker]     method getIndexFromOffset
-[Worker]     method getSelectionRects
-[Worker]     method getTextClusters
 [Worker] interface TimestampTrigger
 [Worker]     attribute @@toStringTag
 [Worker]     getter timestamp

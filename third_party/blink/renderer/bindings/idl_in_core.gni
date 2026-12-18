@@ -392,7 +392,6 @@ static_idl_files_in_core = [
   "//third_party/blink/renderer/core/html/canvas/image_encode_options.idl",
   "//third_party/blink/renderer/core/html/canvas/predefined_color_space.idl",
   "//third_party/blink/renderer/core/html/canvas/shaped_text.idl",
-  "//third_party/blink/renderer/core/html/canvas/text_cluster.idl",
   "//third_party/blink/renderer/core/html/canvas/text_metrics.idl",
   "//third_party/blink/renderer/core/html/canvas/update_element_geometry_options.idl",
   "//third_party/blink/renderer/core/html/closewatcher/close_watcher.idl",

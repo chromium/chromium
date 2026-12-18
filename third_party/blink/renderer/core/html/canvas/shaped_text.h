@@ -109,15 +109,6 @@ class CORE_EXPORT ShapedText final : public ScriptWrappable {
     Member<const SimpleFontData> font_data;
   };
 
-  // Returns the minimal clusters intersecting [start, end). For out of range
-  // indexes, throws an IndexSizeError and returns an empty vector.
-  // `exception_state` may be null only when the range is known to be valid;
-  // out of range indexes then CHECK-fail. No range is valid for an empty text.
-  HeapVector<ClusterData> CollectClustersForRange(
-      uint32_t start,
-      uint32_t end,
-      ExceptionState* exception_state) const;
-
   // Returns the union of the glyph bounds for [start, end), relative to the
   // text origin (not adjusted for textAlign/textBaseline). Does not validate
   // the range: callers must check it against the text length first.
@@ -127,7 +118,6 @@ class CORE_EXPORT ShapedText final : public ScriptWrappable {
   const PlainTextNode* GetPlainTextNode() const { return node_.Get(); }
   const String& GetText() const { return text_; }
   TextDirection Direction() const { return direction_; }
-  V8CanvasTextAlign::Enum ContextTextAlign() const { return ctx_text_align_; }
   V8CanvasTextBaseline::Enum ContextTextBaseline() const {
     return ctx_text_baseline_;
   }
@@ -158,6 +148,15 @@ class CORE_EXPORT ShapedText final : public ScriptWrappable {
       uint32_t end,
       ExceptionState* exception_state);
 
+  // Returns the minimal clusters intersecting [start, end). For out of range
+  // indexes, throws an IndexSizeError and returns an empty vector.
+  // `exception_state` may be null only when the range is known to be valid;
+  // out of range indexes then CHECK-fail. No range is valid for an empty text.
+  HeapVector<ClusterData> CollectClustersForRange(
+      uint32_t start,
+      uint32_t end,
+      ExceptionState* exception_state) const;
+
   // x-direction
   double width_ = 0.0;
   // Delta needed for handling textAlign correctly.
@@ -174,8 +173,7 @@ class CORE_EXPORT ShapedText final : public ScriptWrappable {
   TextDirection direction_ = TextDirection::kLtr;
   String text_;
 
-  // Values from the canvas context at the moment the text was shaped.
-  V8CanvasTextAlign::Enum ctx_text_align_ = V8CanvasTextAlign::Enum::kStart;
+  // The context's textBaseline at the moment the text was shaped.
   V8CanvasTextBaseline::Enum ctx_text_baseline_ =
       V8CanvasTextBaseline::Enum::kAlphabetic;
 

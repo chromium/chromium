@@ -233,16 +233,12 @@ void ShapedText::Update(const Font* font,
   text_align_dx_ = 0.0f;
   if (align == V8CanvasTextAlign::Enum::kCenter) {
     text_align_dx_ = real_width / 2.0f;
-    ctx_text_align_ = V8CanvasTextAlign::Enum::kCenter;
   } else if (align == V8CanvasTextAlign::Enum::kRight ||
              (align == V8CanvasTextAlign::Enum::kStart &&
               direction == TextDirection::kRtl) ||
              (align == V8CanvasTextAlign::Enum::kEnd &&
               direction != TextDirection::kRtl)) {
     text_align_dx_ = real_width;
-    ctx_text_align_ = V8CanvasTextAlign::Enum::kRight;
-  } else {
-    ctx_text_align_ = V8CanvasTextAlign::Enum::kLeft;
   }
   ctx_text_baseline_ = baseline;
 

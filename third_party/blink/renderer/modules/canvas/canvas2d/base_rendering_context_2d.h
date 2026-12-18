@@ -84,8 +84,6 @@ class GlyphRun;
 class ImageData;
 class ImageDataSettings;
 class ShapedText;
-class TextCluster;
-class TextClusterOptions;
 class TextMetrics;
 class V8CanvasFontStretch;
 class V8CanvasTextRendering;
@@ -258,20 +256,6 @@ class MODULES_EXPORT BaseRenderingContext2D
   void strokeText(const String& text, double x, double y, double max_width);
   TextMetrics* measureText(const String& text);
   ShapedText* shapeText(const String& text);
-  // Renders a TextCluster returned by TextMetrics::getTextClusters(). If
-  // possible, the align, baseline, and font from the TextCluster will be used.
-  // The x and y parameters are added to the values from the TextCluster to
-  // position the cluster.
-  void fillTextCluster(const TextCluster* text_cluster, double x, double y);
-  void fillTextCluster(const TextCluster* text_cluster,
-                       double x,
-                       double y,
-                       const TextClusterOptions* cluster_options);
-  void strokeTextCluster(const TextCluster* text_cluster, double x, double y);
-  void strokeTextCluster(const TextCluster* text_cluster,
-                         double x,
-                         double y,
-                         const TextClusterOptions* cluster_options);
   void fillGlyphRun(const GlyphRun* glyph_run, double x, double y);
   void strokeGlyphRun(const GlyphRun* glyph_run, double x, double y);
   void fillGlyphRuns(const HeapVector<Member<GlyphRun>>& glyph_runs,
