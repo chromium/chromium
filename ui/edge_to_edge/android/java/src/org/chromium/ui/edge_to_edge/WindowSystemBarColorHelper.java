@@ -21,6 +21,7 @@ public class WindowSystemBarColorHelper extends BaseSystemBarColorHelper {
         mWindow = window;
 
         mStatusBarColor = mWindow.getStatusBarColor();
+        mStatusBarIconContrastColor = mStatusBarColor;
         mNavBarColor = mWindow.getNavigationBarColor();
         mNavBarDividerColor = mWindow.getNavigationBarDividerColor();
     }

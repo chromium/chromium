@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<html style="background-color: #ffffff;">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>E2E Cover Dark Theme Light Background</title>
+  <style>
+    body {
+      height: 10000px;
+      margin: 0;
+      background-color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <!-- Keep >200 visible characters and a bounded rAF tick loop (matching
+       theme_color_test.html, see crbug.com/558454129) so post-resize
+       CompositorFrames deterministically trigger DidFirstVisuallyNonEmptyPaint
+       and DidChangeThemeColor. -->
+  Top scalp contrast test. This test page includes more than two hundred
+  characters of visible text content so that Blink LocalFrameView exceeds
+  kVisualCharacterThreshold (200) during initial text layout and
+  deterministically triggers DidFirstVisuallyNonEmptyPaint and
+  DidChangeThemeColor.
+  <span id="tick">0</span>
+  <script>
+    let frame = 0;
+    function step() {
+      document.getElementById('tick').textContent = String(++frame);
+      if (frame < 120) {
+        requestAnimationFrame(step);
+      }
+    }
+    requestAnimationFrame(step);
+  </script>
+</body>
+</html>

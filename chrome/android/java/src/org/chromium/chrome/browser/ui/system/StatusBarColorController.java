@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.ui.system;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -45,16 +47,19 @@ import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
+import org.chromium.chrome.browser.theme.ThemeUtils;
 import org.chromium.chrome.browser.theme.TopUiThemeColorProvider;
 import org.chromium.chrome.browser.toolbar.top.TopToolbarCoordinator;
 import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
 import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderUtils;
+import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeUtils;
 import org.chromium.chrome.browser.ui.theme.ChromeSemanticColorUtils;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.widget.scrim.ScrimProperties;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.edge_to_edge.EdgeToEdgeSupplier;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeSystemBarColorHelper;
 import org.chromium.ui.edge_to_edge.StatusBarColorUtils;
 import org.chromium.ui.util.ColorUtils;
@@ -100,6 +105,13 @@ public class StatusBarColorController
     private final TopUiThemeColorProvider mTopUiThemeColor;
     private final EdgeToEdgeSystemBarColorHelper mEdgeToEdgeSystemBarColorHelper;
     private final BrowserControlsStateProvider mBrowserControlsStateProvider;
+    private final MonotonicObservableSupplier<EdgeToEdgeController> mEdgeToEdgeControllerSupplier;
+    private final EdgeToEdgeSupplier.ChangeObserver mEdgeToEdgeChangeObserver =
+            (bottomInset, isDrawingToEdge, isPageOptInToEdge) -> {
+                if (shouldUpdateForScrolledOffPageBackground()) {
+                    updateStatusBarColor();
+                }
+            };
     private final @ColorInt int mStandardDefaultThemeColor;
     private final @ColorInt int mIncognitoDefaultThemeColor;
     private final @ColorInt int mActiveOmniboxDefaultColor;
@@ -123,6 +135,10 @@ public class StatusBarColorController
     private @Nullable TabModelSelector mTabModelSelector;
     private CallbackController mCallbackController = new CallbackController();
     private @Nullable Tab mCurrentTab;
+    private @Nullable EdgeToEdgeController mEdgeToEdgeController;
+    private @Nullable Callback<EdgeToEdgeController> mEdgeToEdgeControllerCallback;
+    private boolean mAreTopControlsScrolledOff;
+    private boolean mIsUsingScrolledOffPageBackground;
     private boolean mIsIncognitoBranded;
     private boolean mIsOmniboxFocused;
     private boolean mAreSuggestionsScrolled;
@@ -144,8 +160,42 @@ public class StatusBarColorController
 
     private @Nullable HomepageStateListener mHomepageStateListener;
 
+    private final BrowserControlsStateProvider.Observer mBrowserControlsObserver =
+            new BrowserControlsStateProvider.Observer() {
+                @Override
+                public void onControlsOffsetChanged(
+                        int topOffset,
+                        int topControlsMinHeightOffset,
+                        boolean topControlsMinHeightChanged,
+                        int bottomOffset,
+                        int bottomControlsMinHeightOffset,
+                        boolean bottomControlsMinHeightChanged,
+                        boolean requestNewFrame,
+                        boolean isVisibilityForced) {
+                    maybeUpdateStatusBarColorForTopControlsScroll();
+                }
+
+                @Override
+                public void onTopControlsHeightChanged(
+                        int topControlsHeight, int topControlsMinHeight) {
+                    maybeUpdateStatusBarColorForTopControlsScroll();
+                }
+
+                @Override
+                public void onControlsPositionChanged(@ControlsPosition int controlsPosition) {
+                    maybeUpdateStatusBarColorForTopControlsScroll();
+                }
+            };
+
     private final LayoutStateObserver mLayoutStateObserver =
             new LayoutStateObserver() {
+                @Override
+                public void onStartedShowing(@LayoutType int layoutType) {
+                    if (shouldUpdateForScrolledOffPageBackground()) {
+                        updateStatusBarColor();
+                    }
+                }
+
                 @Override
                 public void onFinishedHiding(@LayoutType int layoutType) {
                     if (layoutType != LayoutType.HUB) {
@@ -169,6 +219,7 @@ public class StatusBarColorController
      * @param desktopWindowStateManager Instance to retrieve desktop window information.
      * @param overviewColorSupplier Notifies when the overview color changes.
      * @param browserControlsStateProvider Provides the state of the browser controls.
+     * @param edgeToEdgeControllerSupplier Supplies the {@link EdgeToEdgeController}.
      */
     public StatusBarColorController(
             Activity activity,
@@ -181,7 +232,8 @@ public class StatusBarColorController
             EdgeToEdgeSystemBarColorHelper edgeToEdgeSystemBarColorHelper,
             @Nullable DesktopWindowStateManager desktopWindowStateManager,
             NonNullObservableSupplier<Integer> overviewColorSupplier,
-            BrowserControlsStateProvider browserControlsStateProvider) {
+            BrowserControlsStateProvider browserControlsStateProvider,
+            MonotonicObservableSupplier<EdgeToEdgeController> edgeToEdgeControllerSupplier) {
         mActivity = activity;
         mWindow = activity.getWindow();
         mIsTablet = isTablet;
@@ -189,6 +241,7 @@ public class StatusBarColorController
         mAllowToolbarColorOnTablets = false;
         mOverviewColorSupplier = overviewColorSupplier;
         mBrowserControlsStateProvider = browserControlsStateProvider;
+        mEdgeToEdgeControllerSupplier = edgeToEdgeControllerSupplier;
 
         mStandardDefaultThemeColor =
                 ChromeColors.getDefaultThemeColor(activity, /* isIncognito= */ false);
@@ -223,6 +276,13 @@ public class StatusBarColorController
                     }
 
                     @Override
+                    public void onBackgroundColorChanged(Tab tab, @ColorInt int color) {
+                        if (mIsUsingScrolledOffPageBackground) {
+                            updateStatusBarColor();
+                        }
+                    }
+
+                    @Override
                     public void onSSLStateUpdated(Tab tab) {
                         updateStatusBarColor();
                     }
@@ -236,7 +296,8 @@ public class StatusBarColorController
                         // #onDidChangeThemeColor
                         // might not get called.
                         if (mShouldUpdateStatusBarColorForNtp
-                                || newShouldUpdateStatusBarColorForNtp) {
+                                || newShouldUpdateStatusBarColorForNtp
+                                || shouldUpdateForScrolledOffPageBackground()) {
                             updateStatusBarColor();
                         }
                         mShouldUpdateStatusBarColorForNtp = newShouldUpdateStatusBarColorForNtp;
@@ -303,6 +364,25 @@ public class StatusBarColorController
         mDesktopWindowStateManager = desktopWindowStateManager;
         if (mDesktopWindowStateManager != null) {
             mIsTopResumedActivity = !mDesktopWindowStateManager.isInUnfocusedDesktopWindow();
+        }
+        if (EdgeToEdgeUtils.isTopEdgeToEdgeEnabled()) {
+            mEdgeToEdgeControllerCallback =
+                    mCallbackController.makeCancelable(
+                            (EdgeToEdgeController controller) -> {
+                                if (mEdgeToEdgeController != null) {
+                                    mEdgeToEdgeController.unregisterObserver(
+                                            mEdgeToEdgeChangeObserver);
+                                }
+                                mEdgeToEdgeController = controller;
+                                mEdgeToEdgeController.registerObserver(mEdgeToEdgeChangeObserver);
+                                if (shouldUpdateForScrolledOffPageBackground()) {
+                                    updateStatusBarColor();
+                                }
+                            });
+            mEdgeToEdgeControllerSupplier.addSyncObserverAndPostIfNonNull(
+                    mEdgeToEdgeControllerCallback);
+            mAreTopControlsScrolledOff = areTopControlsScrolledOff();
+            mBrowserControlsStateProvider.addObserver(mBrowserControlsObserver);
         }
         mOverviewColorSupplier.addSyncObserverAndPostIfNonNull(mOverviewColorObserver);
     }
@@ -379,6 +459,15 @@ public class StatusBarColorController
         if (mCallbackController != null) {
             mCallbackController.destroy();
             mCallbackController = null;
+        }
+        if (mEdgeToEdgeControllerCallback != null) {
+            mBrowserControlsStateProvider.removeObserver(mBrowserControlsObserver);
+            if (mEdgeToEdgeController != null) {
+                mEdgeToEdgeController.unregisterObserver(mEdgeToEdgeChangeObserver);
+                mEdgeToEdgeController = null;
+            }
+            mEdgeToEdgeControllerSupplier.removeObserver(mEdgeToEdgeControllerCallback);
+            mEdgeToEdgeControllerCallback = null;
         }
         mOverviewColorSupplier.removeObserver(mOverviewColorObserver);
         if (mHomepageStateListener != null) {
@@ -498,20 +587,18 @@ public class StatusBarColorController
     public void updateStatusBarColor() {
         @ColorInt int unscrimmedColor = calculateUnscrimmedStatusBarColor();
         @ColorInt int scrimmedColor = applyCurrentScrimToColor(unscrimmedColor);
-        boolean isTopScalpEnabled =
-                EdgeToEdgeUtils.isTopEdgeToEdgeEnabled()
-                        && EdgeToEdgeUtils.isEdgelessTopInsetSupported(mActivity);
+        boolean topScalpEnabled = isTopScalpEnabled();
         // When the top scalp draws the status bar area, the scrim view already draws over the
         // scalp, so pass the unscrimmed color to avoid darkening it twice, while still computing
         // status bar icon contrast from the scrimmed color.
-        @ColorInt int statusBarColor = isTopScalpEnabled ? unscrimmedColor : scrimmedColor;
-        boolean forceLightIconsForNtp =
-                mForceLightIconColorForNtp && isStandardNtp() && !mIsOmniboxFocused;
-        boolean forceLightIconsForTopScalpScrim =
-                isTopScalpEnabled
-                        && mScrimColor != Color.TRANSPARENT
-                        && ColorUtils.shouldUseLightForegroundOnBackground(scrimmedColor);
-        boolean forceLightIconColor = forceLightIconsForNtp || forceLightIconsForTopScalpScrim;
+        @ColorInt int statusBarColor = topScalpEnabled ? unscrimmedColor : scrimmedColor;
+        mIsUsingScrolledOffPageBackground = shouldUseScrolledOffPageBackground(topScalpEnabled);
+        @ColorInt
+        int iconContrastColor =
+                mIsUsingScrolledOffPageBackground
+                        ? getScrolledOffPageIconContrastColor()
+                        : statusBarColor;
+        boolean forceLightIconColor = shouldForceLightIconColor(topScalpEnabled, scrimmedColor);
 
         // TaskDescription.Builder#setBackgroundColor is only supported on Android T+ (where 0 /
         // Color.TRANSPARENT means no custom Recents background color is set).
@@ -527,12 +614,99 @@ public class StatusBarColorController
 
             backgroundColor = ColorUtils.getOpaqueColor(tabStripColor);
         }
-        setStatusBarColor(
+        StatusBarColorUtils.setStatusBarColor(
                 mEdgeToEdgeSystemBarColorHelper,
                 mActivity,
                 statusBarColor,
+                iconContrastColor,
                 forceLightIconColor,
                 backgroundColor);
+    }
+
+    private boolean isTopScalpEnabled() {
+        return EdgeToEdgeUtils.isTopEdgeToEdgeEnabled()
+                && EdgeToEdgeUtils.isEdgelessTopInsetSupported(mActivity);
+    }
+
+    /**
+     * Returns whether status bar icons should be forced to light.
+     *
+     * <p>When {@code mIsUsingScrolledOffPageBackground} is true, {@link
+     * #getScrolledOffPageIconContrastColor()} already incorporates {@code mScrimColor}, so icon
+     * contrast is derived directly from that color instead of forcing light icons for the top scalp
+     * scrim.
+     */
+    private boolean shouldForceLightIconColor(
+            boolean isTopScalpEnabled, @ColorInt int scrimmedColor) {
+        boolean forceLightIconsForNtp =
+                mForceLightIconColorForNtp && isStandardNtp() && !mIsOmniboxFocused;
+        boolean forceLightIconsForTopScalpScrim =
+                !mIsUsingScrolledOffPageBackground
+                        && isTopScalpEnabled
+                        && Color.alpha(mScrimColor) != 0
+                        && ColorUtils.shouldUseLightForegroundOnBackground(scrimmedColor);
+        return forceLightIconsForNtp || forceLightIconsForTopScalpScrim;
+    }
+
+    private boolean shouldUpdateForScrolledOffPageBackground() {
+        return mIsUsingScrolledOffPageBackground
+                || shouldUseScrolledOffPageBackground(isTopScalpEnabled());
+    }
+
+    private void maybeUpdateStatusBarColorForTopControlsScroll() {
+        boolean isScrolledOff = areTopControlsScrolledOff();
+        if (mAreTopControlsScrolledOff == isScrolledOff) return;
+        mAreTopControlsScrolledOff = isScrolledOff;
+        if (shouldUpdateForScrolledOffPageBackground()) {
+            updateStatusBarColor();
+        }
+    }
+
+    private boolean areTopControlsScrolledOff() {
+        int topControlsHeight = mBrowserControlsStateProvider.getTopControlsHeight();
+        return topControlsHeight > 0
+                && mBrowserControlsStateProvider.getTopControlsMinHeight() == 0
+                && mBrowserControlsStateProvider.getTopControlOffset() <= -topControlsHeight;
+    }
+
+    /**
+     * Returns whether status bar icon contrast should follow the exposed web page background
+     * instead of the top scalp color because top browser controls and the scrollable top scalp are
+     * scrolled completely off-screen.
+     */
+    private boolean shouldUseScrolledOffPageBackground(boolean isTopScalpEnabled) {
+        if (!isTopScalpEnabled || mIsOmniboxFocused || !areTopControlsScrolledOff()) {
+            return false;
+        }
+        if (mEdgeToEdgeController == null
+                || !mEdgeToEdgeController.isDrawingToTopEdge()
+                || mEdgeToEdgeController.tabShouldDrawFullTopEdgeToEdge()) {
+            return false;
+        }
+        if (mCurrentTab == null
+                || mCurrentTab.isDestroyed()
+                || mCurrentTab.isNativePage()
+                || !mCurrentTab.isTabInBrowser()) {
+            return false;
+        }
+        if (mStatusIndicatorColor != UNDEFINED_STATUS_BAR_COLOR
+                || mStatusBarColorProvider.getBaseStatusBarColor(mCurrentTab)
+                        != UNDEFINED_STATUS_BAR_COLOR
+                || Color.alpha(mOverviewColorSupplier.get()) > 0) {
+            return false;
+        }
+        return mLayoutStateProvider == null
+                || mLayoutStateProvider.getActiveLayoutType() == LayoutType.BROWSING;
+    }
+
+    /**
+     * Returns the scrimmed opaque background color of the current tab for status bar icon contrast
+     * when {@link #shouldUseScrolledOffPageBackground(boolean)} is true.
+     */
+    private @ColorInt int getScrolledOffPageIconContrastColor() {
+        assumeNonNull(mCurrentTab);
+        return applyCurrentScrimToColor(
+                ColorUtils.getOpaqueColor(ThemeUtils.getBackgroundColor(mCurrentTab)));
     }
 
     /**
@@ -642,32 +816,6 @@ public class StatusBarColorController
             Activity activity,
             @ColorInt int color) {
         StatusBarColorUtils.setStatusBarColor(edgeToEdgeSystemBarColorHelper, activity, color);
-    }
-
-    /**
-     * Set device status bar to a given color. Also, set the status bar icons to a dark color if
-     * needed.
-     *
-     * @param edgeToEdgeSystemBarColorHelper The interface that draws system bar color for Edge to
-     *     Edge.
-     * @param activity The current Activity.
-     * @param color The color that the status bar should be set to.
-     * @param forceLightIconColor Force to use light icon color.
-     * @param taskDescriptionBackgroundColor The background color for the task description on
-     *     Android T+ (or {@link Color#TRANSPARENT} if unset).
-     */
-    static void setStatusBarColor(
-            @Nullable EdgeToEdgeSystemBarColorHelper edgeToEdgeSystemBarColorHelper,
-            Activity activity,
-            @ColorInt int color,
-            boolean forceLightIconColor,
-            @ColorInt int taskDescriptionBackgroundColor) {
-        StatusBarColorUtils.setStatusBarColor(
-                edgeToEdgeSystemBarColorHelper,
-                activity,
-                color,
-                forceLightIconColor,
-                taskDescriptionBackgroundColor);
     }
 
     /**

@@ -16,6 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -31,6 +32,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -43,9 +45,11 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.LayoutManager;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
@@ -64,12 +68,15 @@ import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
 import org.chromium.chrome.browser.theme.TopUiThemeColorProvider;
 import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderUtils;
+import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController.StatusBarColorProvider;
 import org.chromium.chrome.browser.ui.theme.ChromeSemanticColorUtils;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.ui.base.TestActivity;
+import org.chromium.ui.edge_to_edge.EdgeToEdgeSupplier;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeSystemBarColorHelper;
+import org.chromium.ui.edge_to_edge.StatusBarColorUtils;
 import org.chromium.ui.util.ColorUtils;
 
 /* Unit tests for StatusBarColorController behavior. */
@@ -88,10 +95,18 @@ public class StatusBarColorControllerUnitTest {
     @Mock private EdgeToEdgeSystemBarColorHelper mSystemBarColorHelper;
     @Mock private DesktopWindowStateManager mDesktopWindowStateManager;
     @Mock private BrowserControlsStateProvider mBrowserControlsStateProvider;
+    @Mock private EdgeToEdgeController mEdgeToEdgeController;
     @Mock private Tab mNtpTab;
+    @Mock private Tab mWebTab;
     @Mock private NewTabPage mNewTabPage;
     @Mock private LayoutManager mLayoutManager1;
     @Mock private LayoutManager mLayoutManager2;
+
+    @Captor
+    private ArgumentCaptor<BrowserControlsStateProvider.Observer> mBrowserControlsObserverCaptor;
+
+    @Captor private ArgumentCaptor<EdgeToEdgeSupplier.ChangeObserver> mEdgeToEdgeObserverCaptor;
+    @Captor private ArgumentCaptor<TabObserver> mTabObserverCaptor;
 
     private MonotonicObservableSupplier<LayoutManager> mLayoutManagerSupplier =
             ObservableSuppliers.alwaysNull();
@@ -99,6 +114,8 @@ public class StatusBarColorControllerUnitTest {
     private final ActivityTabProvider mActivityTabProvider = new ActivityTabProvider();
     private final SettableNonNullObservableSupplier<Integer> mOverviewColorSupplier =
             ObservableSuppliers.createNonNull(Color.TRANSPARENT);
+    private final SettableMonotonicObservableSupplier<EdgeToEdgeController>
+            mEdgeToEdgeControllerSupplier = ObservableSuppliers.createMonotonic();
     private StatusBarColorController mStatusBarColorController;
     private Activity mActivity;
 
@@ -128,7 +145,7 @@ public class StatusBarColorControllerUnitTest {
     public void testSetStatusBarColor_EdgeToEdgeEnabled_UseLightIconColor() {
         when(mSystemBarColorHelper.canSetStatusBarColor()).thenReturn(true);
 
-        StatusBarColorController.setStatusBarColor(
+        StatusBarColorUtils.setStatusBarColor(
                 mSystemBarColorHelper,
                 mActivity,
                 Color.BLUE,
@@ -136,7 +153,7 @@ public class StatusBarColorControllerUnitTest {
                 Color.TRANSPARENT);
         verify(mSystemBarColorHelper).setStatusBarColor(Color.BLUE, true);
 
-        StatusBarColorController.setStatusBarColor(
+        StatusBarColorUtils.setStatusBarColor(
                 mSystemBarColorHelper,
                 mActivity,
                 Color.RED,
@@ -466,6 +483,166 @@ public class StatusBarColorControllerUnitTest {
                 mStatusBarColorController.getStatusBarColorWithoutStatusIndicator());
     }
 
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
+    public void testTopScalpScrolledOff_UpdatesAndRestoresIconContrast() {
+        setUpViewportFitCoverTopScalp(/* topControlsHeight= */ 268);
+        verify(mSystemBarColorHelper, atLeastOnce()).setStatusBarColor(Color.BLACK, false);
+
+        // Visible / mid-scroll callbacks and offsets do not flip icons yet.
+        clearInvocations(mSystemBarColorHelper);
+        mEdgeToEdgeObserverCaptor.getValue().onToEdgeChange(0, true, true);
+        mTabObserverCaptor.getValue().onBackgroundColorChanged(mWebTab, Color.RED);
+        scrollTopControlsTo(-100);
+        verifyNoInteractions(mSystemBarColorHelper);
+
+        // Fully scrolled off: scalp stays BLACK while icon contrast uses WHITE page background.
+        scrollTopControlsTo(-268);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, Color.WHITE, false);
+
+        // Background color updates propagate while scrolled off.
+        clearInvocations(mSystemBarColorHelper);
+        when(mWebTab.getBackgroundColor()).thenReturn(Color.DKGRAY);
+        mTabObserverCaptor.getValue().onBackgroundColorChanged(mWebTab, Color.DKGRAY);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, Color.DKGRAY, false);
+
+        // Scrolling back on restores icon contrast to the scalp/toolbar color.
+        clearInvocations(mSystemBarColorHelper);
+        scrollTopControlsTo(-200);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, false);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
+    public void testTopScalpScrolledOff_BottomControlsMode() {
+        when(mBrowserControlsStateProvider.getControlsPosition())
+                .thenReturn(ControlsPosition.BOTTOM);
+        when(mTopUiThemeColorProvider.getThemeColorOrFallback(any(), anyInt()))
+                .thenReturn(Color.BLACK);
+        setUpViewportFitCoverTopScalp(/* topControlsHeight= */ 100);
+        clearInvocations(mSystemBarColorHelper);
+
+        scrollTopControlsTo(-100);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, Color.WHITE, false);
+
+        clearInvocations(mSystemBarColorHelper);
+        when(mBrowserControlsStateProvider.getControlsPosition()).thenReturn(ControlsPosition.TOP);
+        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(268);
+        mBrowserControlsObserverCaptor.getValue().onControlsPositionChanged(ControlsPosition.TOP);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, false);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
+    public void testTopScalpScrolledOff_ScrimWhileScrolledOff() {
+        setUpViewportFitCoverTopScalp(/* topControlsHeight= */ 268);
+        scrollTopControlsTo(-268);
+        clearInvocations(mSystemBarColorHelper);
+
+        @ColorInt int darkScrim = ColorUtils.setAlphaComponentWithFloat(Color.BLACK, 0.65f);
+        mStatusBarColorController.onScrimColorChanged(darkScrim);
+        verify(mSystemBarColorHelper)
+                .setStatusBarColor(
+                        Color.BLACK, ColorUtils.overlayColor(Color.WHITE, darkScrim), false);
+
+        clearInvocations(mSystemBarColorHelper);
+        mStatusBarColorController.onScrimColorChanged(Color.TRANSPARENT);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, Color.WHITE, false);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
+    public void testTopScalpScrolledOff_HigherPriorityStatesWin() {
+        setUpViewportFitCoverTopScalp(/* topControlsHeight= */ 268);
+        scrollTopControlsTo(-268);
+
+        // Non-cover / not drawing to top edge.
+        clearInvocations(mSystemBarColorHelper);
+        when(mEdgeToEdgeController.isDrawingToTopEdge()).thenReturn(false);
+        mEdgeToEdgeObserverCaptor.getValue().onToEdgeChange(0, false, false);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, false);
+        when(mEdgeToEdgeController.isDrawingToTopEdge()).thenReturn(true);
+        mEdgeToEdgeObserverCaptor.getValue().onToEdgeChange(0, true, true);
+
+        // Omnibox focused.
+        clearInvocations(mSystemBarColorHelper);
+        mStatusBarColorController.onUrlFocusChange(true);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, false);
+        mStatusBarColorController.onUrlFocusChange(false);
+
+        // Non-browser tab (e.g., CCT / WebAPK) and locked top controls (minHeight > 0).
+        clearInvocations(mSystemBarColorHelper);
+        when(mWebTab.isTabInBrowser()).thenReturn(false);
+        mStatusBarColorController.updateStatusBarColor();
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, false);
+        when(mWebTab.isTabInBrowser()).thenReturn(true);
+        mStatusBarColorController.updateStatusBarColor();
+
+        clearInvocations(mSystemBarColorHelper);
+        when(mBrowserControlsStateProvider.getTopControlsMinHeight()).thenReturn(100);
+        mBrowserControlsObserverCaptor.getValue().onTopControlsHeightChanged(268, 100);
+        verify(mSystemBarColorHelper).setStatusBarColor(Color.BLACK, false);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @DisableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET)
+    public void testTopScalpObserversNotRegisteredWhenDisabled() {
+        mEdgeToEdgeControllerSupplier.set(mEdgeToEdgeController);
+        initialize(/* isTablet= */ false, /* isInDesktopWindow= */ false);
+        verify(mBrowserControlsStateProvider, never()).addObserver(any());
+        verify(mEdgeToEdgeController, never()).registerObserver(any());
+        assertFalse(mEdgeToEdgeControllerSupplier.hasObservers());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
+    public void testOnDestroy_UnregistersBrowserControlsAndEdgeToEdgeObservers() {
+        mEdgeToEdgeControllerSupplier.set(mEdgeToEdgeController);
+        initialize(/* isTablet= */ false, /* isInDesktopWindow= */ false);
+
+        verify(mBrowserControlsStateProvider).addObserver(mBrowserControlsObserverCaptor.capture());
+        verify(mEdgeToEdgeController).registerObserver(mEdgeToEdgeObserverCaptor.capture());
+        assertTrue(mEdgeToEdgeControllerSupplier.hasObservers());
+
+        mStatusBarColorController.onDestroy();
+        verify(mBrowserControlsStateProvider)
+                .removeObserver(mBrowserControlsObserverCaptor.getValue());
+        verify(mEdgeToEdgeController).unregisterObserver(mEdgeToEdgeObserverCaptor.getValue());
+        assertFalse(mEdgeToEdgeControllerSupplier.hasObservers());
+    }
+
+    private void setUpViewportFitCoverTopScalp(int topControlsHeight) {
+        when(mSystemBarColorHelper.canSetStatusBarColor()).thenReturn(true);
+        when(mStatusBarColorProvider.getBaseStatusBarColor(any()))
+                .thenReturn(StatusBarColorController.UNDEFINED_STATUS_BAR_COLOR);
+        when(mEdgeToEdgeController.isDrawingToTopEdge()).thenReturn(true);
+        when(mWebTab.isTabInBrowser()).thenReturn(true);
+        when(mWebTab.getBackgroundColor()).thenReturn(Color.WHITE);
+        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(topControlsHeight);
+
+        initialize(/* isTablet= */ false, /* isInDesktopWindow= */ false);
+        mEdgeToEdgeControllerSupplier.set(mEdgeToEdgeController);
+        mActivityTabProvider.setForTesting(mWebTab);
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        mStatusBarColorController.onToolbarColorChanged(Color.BLACK);
+        verify(mBrowserControlsStateProvider).addObserver(mBrowserControlsObserverCaptor.capture());
+        verify(mEdgeToEdgeController).registerObserver(mEdgeToEdgeObserverCaptor.capture());
+        verify(mWebTab).addObserver(mTabObserverCaptor.capture());
+    }
+
+    private void scrollTopControlsTo(int topOffset) {
+        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(topOffset);
+        mBrowserControlsObserverCaptor
+                .getValue()
+                .onControlsOffsetChanged(topOffset, 0, false, 0, 0, false, false, false);
+    }
+
     private void initialize(boolean isTablet, boolean isInDesktopWindow) {
         initialize(isTablet, isInDesktopWindow, /* supportEdgeToEdge= */ false);
     }
@@ -485,7 +662,8 @@ public class StatusBarColorControllerUnitTest {
                         mSystemBarColorHelper,
                         mDesktopWindowStateManager,
                         mOverviewColorSupplier,
-                        mBrowserControlsStateProvider);
+                        mBrowserControlsStateProvider,
+                        mEdgeToEdgeControllerSupplier);
         mStatusBarColorController.maybeInitializeForCustomizedNtp(supportEdgeToEdge);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
     }

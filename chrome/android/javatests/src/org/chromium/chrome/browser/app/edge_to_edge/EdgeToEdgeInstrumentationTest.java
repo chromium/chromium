@@ -18,6 +18,7 @@ import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
+import android.view.WindowInsetsController;
 
 import androidx.core.graphics.Insets;
 import androidx.test.filters.MediumTest;
@@ -44,10 +45,13 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UserActionTester;
+import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.compositor.layouts.Layout.Orientation;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.fullscreen.FullscreenManagerTestUtils;
 import org.chromium.chrome.browser.hub.HubContainerView;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -59,6 +63,8 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.status_indicator.StatusIndicatorCoordinator;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabBrowserControlsConstraintsHelper;
+import org.chromium.chrome.browser.tab.TabStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
 import org.chromium.chrome.browser.ui.RootUiCoordinator;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerImpl;
@@ -76,12 +82,14 @@ import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
 import org.chromium.chrome.test.util.ActivityTestUtils;
+import org.chromium.chrome.test.util.browser.ThemeTestUtils;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.scrim.ScrimProperties;
 import org.chromium.content_public.browser.test.util.UiUtils;
 import org.chromium.net.test.EmbeddedTestServer;
 import org.chromium.ui.UiSwitches;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.edge_to_edge.EdgeToEdgeSystemBarColorHelper;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.test.util.DeviceRestriction;
 import org.chromium.ui.test.util.RenderTestRule;
@@ -126,6 +134,8 @@ public class EdgeToEdgeInstrumentationTest {
             "/chrome/test/data/android/edge_to_edge/viewport-fit-auto.html";
     private static final String TEST_COVER_PAGE =
             "/chrome/test/data/android/edge_to_edge/viewport-fit-cover.html";
+    private static final String TEST_COVER_DARK_THEME_LIGHT_BG_PAGE =
+            "/chrome/test/data/android/edge_to_edge/viewport-fit-cover-dark-theme-light-bg.html";
     private static final String TEST_CONTAIN_PAGE =
             "/chrome/test/data/android/edge_to_edge/viewport-fit-contain.html";
 
@@ -914,5 +924,76 @@ public class EdgeToEdgeInstrumentationTest {
                     Criteria.checkThat(contentView.getPaddingTop(), is(0));
                     Criteria.checkThat(toolbarView.getPaddingTop(), is(systemTopInset));
                 });
+    }
+
+    /**
+     * Verifies that on a viewport-fit=cover page with a dark theme-color and light page background,
+     * scrolling top browser controls and the top scalp off-screen updates status bar icon contrast
+     * to dark icons without changing the top scalp fill color, and scrolling back restores light
+     * icons.
+     */
+    @Test
+    @MediumTest
+    @CommandLineFlags.Add(ChromeSwitches.DISABLE_MINIMUM_SHOW_DURATION)
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/true")
+    // TODO(crbug.com/489060623): Update when FullscreenManagerTestUtils supports scroll snap
+    // animation.
+    @DisableFeatures(ChromeFeatureList.BROWSER_CONTROLS_SCROLL_SNAP_ANIMATION)
+    public void testTopScalp_viewportFitCover_statusBarIconContrastOnScrollOff() throws Exception {
+        assertTrue(
+                "Top edge-to-edge (top scalp) should be enabled for this test.",
+                EdgeToEdgeUtils.isTopEdgeToEdgeEnabled()
+                        && EdgeToEdgeUtils.isEdgelessTopInsetSupported(mActivity));
+        ThreadUtils.runOnUiThreadBlocking(
+                TabStateBrowserControlsVisibilityDelegate::disablePageLoadDelayForTests);
+        FullscreenManagerTestUtils.disableBrowserOverrides();
+
+        mPage =
+                mPage.loadWebPageProgrammatically(
+                        mTestServer.getURL(TEST_COVER_DARK_THEME_LIGHT_BG_PAGE));
+        Tab tab = mPage.getTab();
+
+        ThemeTestUtils.waitForThemeColor(mActivity, Color.BLACK);
+        EdgeToEdgeSystemBarColorHelper colorHelper =
+                mActivity.getEdgeToEdgeManager().getEdgeToEdgeSystemBarColorHelper();
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(mEdgeToEdgeController.isDrawingToTopEdge(), is(true));
+                    Criteria.checkThat(
+                            TabBrowserControlsConstraintsHelper.getConstraints(tab),
+                            is(BrowserControlsState.BOTH));
+                    Criteria.checkThat(tab.getBackgroundColor(), is(Color.WHITE));
+                    Criteria.checkThat(colorHelper.getStatusBarColor(), is(Color.BLACK));
+                    checkLightStatusBarAppearance(/* expected= */ false);
+                });
+
+        // Scroll top controls and the top scalp completely off-screen: page background (#FFFFFF) is
+        // exposed behind the status bar, so icons should flip to dark while scalp stays BLACK.
+        FullscreenManagerTestUtils.waitForBrowserControlsToBeMoveable(
+                mActivity, /* showControls= */ false);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(colorHelper.getStatusBarColor(), is(Color.BLACK));
+                    checkLightStatusBarAppearance(/* expected= */ true);
+                });
+
+        // Scroll top controls and the top scalp back on-screen: light icons should be restored.
+        FullscreenManagerTestUtils.scrollBrowserControls(mActivity, /* show= */ true);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(colorHelper.getStatusBarColor(), is(Color.BLACK));
+                    checkLightStatusBarAppearance(/* expected= */ false);
+                });
+    }
+
+    private void checkLightStatusBarAppearance(boolean expected) {
+        WindowInsetsController controller =
+                mActivity.getWindow().getDecorView().getWindowInsetsController();
+        Criteria.checkThat(controller != null, is(true));
+        Criteria.checkThat(
+                (controller.getSystemBarsAppearance()
+                                & WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
+                        != 0,
+                is(expected));
     }
 }

@@ -34,6 +34,22 @@ public interface SystemBarColorHelper extends Destroyable {
         setStatusBarColor(color);
     }
 
+    /**
+     * Set the status bar color while specifying a separate background color to compute status bar
+     * icon contrast from (e.g., when a scrollable system bar background has scrolled off-screen and
+     * underlying content is visible behind the status bar icons).
+     *
+     * @param color The status bar color.
+     * @param iconContrastColor The background color behind the status bar icons used to determine
+     *     icon contrast when {@code forceLightIconColor} is false.
+     * @param forceLightIconColor Whether to use light status bar icon color without checking {@code
+     *     iconContrastColor}.
+     */
+    default void setStatusBarColor(
+            @ColorInt int color, @ColorInt int iconContrastColor, boolean forceLightIconColor) {
+        setStatusBarColor(color, forceLightIconColor);
+    }
+
     /** Set the navigation bar color. */
     void setNavigationBarColor(@ColorInt int color);
 

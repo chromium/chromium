@@ -7,6 +7,8 @@ package org.chromium.ui.edge_to_edge;
 import android.graphics.Color;
 import android.view.Window;
 
+import androidx.annotation.ColorInt;
+
 import org.chromium.base.Callback;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.OneshotSupplier;
@@ -54,6 +56,7 @@ public class EdgeToEdgeSystemBarColorHelper extends BaseSystemBarColorHelper {
         // Initial values. By default, read the values from window.
         mIsActivityEdgeToEdge = !doesContentFitWindowSupplier.get();
         mStatusBarColor = mWindowColorHelper.getStatusBarColor();
+        mStatusBarIconContrastColor = mStatusBarColor;
         mNavBarColor = mWindowColorHelper.getNavigationBarColor();
         mNavBarDividerColor = mWindowColorHelper.getNavigationBarDividerColor();
 
@@ -135,7 +138,12 @@ public class EdgeToEdgeSystemBarColorHelper extends BaseSystemBarColorHelper {
         if (mForceLightStatusBarColor) {
             updateStatusBarWithLightIconColor(mWindow.getDecorView());
         } else {
-            updateStatusBarIconColor(mWindow.getDecorView(), mStatusBarColor);
+            @ColorInt
+            int iconContrastColor =
+                    Color.alpha(windowStatusBarColor) == 0
+                            ? mStatusBarIconContrastColor
+                            : windowStatusBarColor;
+            updateStatusBarIconColor(mWindow.getDecorView(), iconContrastColor);
         }
     }
 

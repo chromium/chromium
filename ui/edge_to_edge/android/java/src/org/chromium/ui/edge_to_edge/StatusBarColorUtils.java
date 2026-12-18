@@ -94,6 +94,37 @@ public final class StatusBarColorUtils {
             @ColorInt int color,
             boolean forceLightIconColor,
             @ColorInt int taskDescriptionBackgroundColor) {
+        setStatusBarColor(
+                edgeToEdgeSystemBarColorHelper,
+                activity,
+                color,
+                color,
+                forceLightIconColor,
+                taskDescriptionBackgroundColor);
+    }
+
+    /**
+     * Set device status bar to a given color while computing status bar icon contrast from a
+     * separate background color when needed.
+     *
+     * @param edgeToEdgeSystemBarColorHelper The interface that draws system bar color for Edge to
+     *     Edge.
+     * @param activity The current Activity.
+     * @param color The color that the status bar should be set to.
+     * @param iconContrastColor The background color behind the status bar icons used by {@code
+     *     edgeToEdgeSystemBarColorHelper} to determine icon contrast when {@code
+     *     forceLightIconColor} is false.
+     * @param forceLightIconColor Force to use light icon color.
+     * @param taskDescriptionBackgroundColor The background color for {@link
+     *     ActivityManager.TaskDescription} on Android T+ (or {@link Color#TRANSPARENT} if unset).
+     */
+    public static void setStatusBarColor(
+            @Nullable EdgeToEdgeSystemBarColorHelper edgeToEdgeSystemBarColorHelper,
+            Activity activity,
+            @ColorInt int color,
+            @ColorInt int iconContrastColor,
+            boolean forceLightIconColor,
+            @ColorInt int taskDescriptionBackgroundColor) {
         Window window = activity.getWindow();
         final View root = window.getDecorView().getRootView();
         boolean needsDarkStatusBarIcons = !ColorUtils.shouldUseLightForegroundOnBackground(color);
@@ -101,7 +132,12 @@ public final class StatusBarColorUtils {
         // bar. Otherwise fall back to writing the window directly, matching legacy Tabbed Chrome.
         if (edgeToEdgeSystemBarColorHelper != null
                 && edgeToEdgeSystemBarColorHelper.canSetStatusBarColor()) {
-            edgeToEdgeSystemBarColorHelper.setStatusBarColor(color, forceLightIconColor);
+            if (iconContrastColor == color) {
+                edgeToEdgeSystemBarColorHelper.setStatusBarColor(color, forceLightIconColor);
+            } else {
+                edgeToEdgeSystemBarColorHelper.setStatusBarColor(
+                        color, iconContrastColor, forceLightIconColor);
+            }
         } else {
             UiUtils.setStatusBarIconColor(root, needsDarkStatusBarIcons);
             UiUtils.setStatusBarColor(window, color);

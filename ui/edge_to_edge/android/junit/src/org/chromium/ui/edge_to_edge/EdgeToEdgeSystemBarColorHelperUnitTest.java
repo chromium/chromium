@@ -270,6 +270,117 @@ public class EdgeToEdgeSystemBarColorHelperUnitTest {
         verify(mWindowInsetsController, never()).setSystemBarsAppearance(anyInt(), anyInt());
     }
 
+    @Test
+    public void testSetStatusBarColor_iconContrastColorDecoupledFromDelegateColor() {
+        mDelegateHelperSupplier.set(mDelegateColorHelper);
+        initEdgeToEdgeColorHelper();
+
+        mEdgeToEdgeColorHelper.setStatusBarColor(Color.BLACK, /* forceLightIconColor= */ false);
+        verify(mDelegateColorHelper).setStatusBarColor(Color.BLACK);
+        verify(mWindowInsetsController).setSystemBarsAppearance(0, APPEARANCE_LIGHT_STATUS_BARS);
+
+        clearInvocations(mDelegateColorHelper, mWindowInsetsController);
+        mEdgeToEdgeColorHelper.setStatusBarColor(
+                Color.BLACK, Color.WHITE, /* forceLightIconColor= */ false);
+        verify(mDelegateColorHelper).setStatusBarColor(Color.BLACK);
+        verify(mDelegateColorHelper, never()).setStatusBarColor(Color.WHITE);
+        assertEquals(Color.BLACK, mEdgeToEdgeColorHelper.getStatusBarColor());
+        assertEquals(Color.WHITE, mEdgeToEdgeColorHelper.getStatusBarIconContrastColorForTesting());
+        verify(mWindowInsetsController)
+                .setSystemBarsAppearance(
+                        APPEARANCE_LIGHT_STATUS_BARS, APPEARANCE_LIGHT_STATUS_BARS);
+
+        clearInvocations(mDelegateColorHelper, mWindowInsetsController);
+        mEdgeToEdgeColorHelper.setStatusBarColor(Color.BLACK, /* forceLightIconColor= */ false);
+        verify(mDelegateColorHelper).setStatusBarColor(Color.BLACK);
+        verify(mDelegateColorHelper, never()).setStatusBarColor(Color.WHITE);
+        assertEquals(Color.BLACK, mEdgeToEdgeColorHelper.getStatusBarColor());
+        assertEquals(Color.BLACK, mEdgeToEdgeColorHelper.getStatusBarIconContrastColorForTesting());
+        verify(mWindowInsetsController).setSystemBarsAppearance(0, APPEARANCE_LIGHT_STATUS_BARS);
+    }
+
+    @Test
+    public void testSetStatusBarColor_iconContrastColor_reverseDarkPageOnLightScalp() {
+        mDelegateHelperSupplier.set(mDelegateColorHelper);
+        initEdgeToEdgeColorHelper();
+
+        mEdgeToEdgeColorHelper.setStatusBarColor(
+                Color.WHITE, Color.BLACK, /* forceLightIconColor= */ false);
+        verify(mDelegateColorHelper).setStatusBarColor(Color.WHITE);
+        verify(mDelegateColorHelper, never()).setStatusBarColor(Color.BLACK);
+        assertEquals(Color.WHITE, mEdgeToEdgeColorHelper.getStatusBarColor());
+        assertEquals(Color.BLACK, mEdgeToEdgeColorHelper.getStatusBarIconContrastColorForTesting());
+        verify(mWindowInsetsController).setSystemBarsAppearance(0, APPEARANCE_LIGHT_STATUS_BARS);
+    }
+
+    @Test
+    public void testSetStatusBarColor_iconContrastColor_forceLightOverridesContrastColor() {
+        mDelegateHelperSupplier.set(mDelegateColorHelper);
+        initEdgeToEdgeColorHelper();
+
+        mEdgeToEdgeColorHelper.setStatusBarColor(
+                Color.BLACK, Color.WHITE, /* forceLightIconColor= */ true);
+        verify(mWindowInsetsController).setSystemBarsAppearance(0, APPEARANCE_LIGHT_STATUS_BARS);
+    }
+
+    @Test
+    public void testSetStatusBarColor_iconContrastColor_deduplicatesIdenticalCalls() {
+        mDelegateHelperSupplier.set(mDelegateColorHelper);
+        initEdgeToEdgeColorHelper();
+
+        mEdgeToEdgeColorHelper.setStatusBarColor(
+                Color.BLACK, Color.WHITE, /* forceLightIconColor= */ false);
+        verify(mWindowInsetsController)
+                .setSystemBarsAppearance(
+                        APPEARANCE_LIGHT_STATUS_BARS, APPEARANCE_LIGHT_STATUS_BARS);
+
+        clearInvocations(mWindowInsetsController);
+        mEdgeToEdgeColorHelper.setStatusBarColor(
+                Color.BLACK, Color.WHITE, /* forceLightIconColor= */ false);
+        verify(mWindowInsetsController, never()).setSystemBarsAppearance(anyInt(), anyInt());
+    }
+
+    @Test
+    public void testSetStatusBarColor_iconContrastColor_usesWindowColorWhenNullDelegate() {
+        // Without a delegate helper, the window paints an opaque Color.BLACK status bar, so icon
+        // contrast must match Color.BLACK rather than the decoupled Color.WHITE contrast color.
+        initEdgeToEdgeColorHelper();
+
+        mEdgeToEdgeColorHelper.setStatusBarColor(
+                Color.BLACK, Color.WHITE, /* forceLightIconColor= */ false);
+        verify(mWindow).setStatusBarColor(Color.BLACK);
+        verify(mWindowInsetsController).setSystemBarsAppearance(0, APPEARANCE_LIGHT_STATUS_BARS);
+    }
+
+    @Test
+    public void testSetStatusBarColor_iconContrastColor_usesWindowColorWhenLeavingEdgeToEdge() {
+        mDelegateHelperSupplier.set(mDelegateColorHelper);
+        initEdgeToEdgeColorHelper();
+
+        mEdgeToEdgeColorHelper.setStatusBarColor(
+                Color.BLACK, Color.WHITE, /* forceLightIconColor= */ false);
+        verify(mWindowInsetsController)
+                .setSystemBarsAppearance(
+                        APPEARANCE_LIGHT_STATUS_BARS, APPEARANCE_LIGHT_STATUS_BARS);
+
+        // Switching out of edge-to-edge paints opaque Color.BLACK onto the window status bar; icon
+        // contrast must revert to light icons for Color.BLACK.
+        clearInvocations(mWindow, mWindowInsetsController);
+        mShouldContentFitsWindowInsetsSupplier.set(true);
+        verify(mWindow).setStatusBarColor(Color.BLACK);
+        verify(mWindowInsetsController).setSystemBarsAppearance(0, APPEARANCE_LIGHT_STATUS_BARS);
+
+        // Switching back into edge-to-edge restores the transparent window status bar and decoupled
+        // dark icons for Color.WHITE.
+        clearInvocations(mWindow, mWindowInsetsController);
+        doReturn(Color.BLACK).when(mWindow).getStatusBarColor();
+        mShouldContentFitsWindowInsetsSupplier.set(false);
+        verify(mWindow).setStatusBarColor(Color.TRANSPARENT);
+        verify(mWindowInsetsController)
+                .setSystemBarsAppearance(
+                        APPEARANCE_LIGHT_STATUS_BARS, APPEARANCE_LIGHT_STATUS_BARS);
+    }
+
     private void initEdgeToEdgeColorHelper() {
         mEdgeToEdgeColorHelper =
                 new EdgeToEdgeSystemBarColorHelper(

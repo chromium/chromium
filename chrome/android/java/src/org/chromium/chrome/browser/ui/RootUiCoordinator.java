@@ -733,7 +733,8 @@ public class RootUiCoordinator
                         edgeToEdgeManager.getEdgeToEdgeSystemBarColorHelper(),
                         mDesktopWindowStateManager,
                         mOverviewColorSupplier,
-                        mBrowserControlsManager);
+                        mBrowserControlsManager,
+                        mEdgeToEdgeControllerSupplier);
         mPageZoomManager =
                 new PageZoomManager(
                         new PageZoomManagerDelegate() {

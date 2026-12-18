@@ -18,6 +18,7 @@ import org.chromium.ui.util.ColorUtils;
 @NullMarked
 public abstract class BaseSystemBarColorHelper implements SystemBarColorHelper {
     protected @ColorInt int mStatusBarColor = Color.TRANSPARENT;
+    protected @ColorInt int mStatusBarIconContrastColor = Color.TRANSPARENT;
     protected @ColorInt int mNavBarColor = Color.TRANSPARENT;
     protected @ColorInt int mNavBarDividerColor = Color.TRANSPARENT;
 
@@ -26,20 +27,30 @@ public abstract class BaseSystemBarColorHelper implements SystemBarColorHelper {
 
     @Override
     public void setStatusBarColor(@ColorInt int color) {
-        setStatusBarColorImpl(color, /* forceLightIconColor= */ false);
+        setStatusBarColorImpl(color, color, /* forceLightIconColor= */ false);
     }
 
     @Override
     public void setStatusBarColor(@ColorInt int color, boolean forceLightIconColor) {
-        setStatusBarColorImpl(color, forceLightIconColor);
+        setStatusBarColorImpl(color, color, forceLightIconColor);
     }
 
-    private void setStatusBarColorImpl(@ColorInt int color, boolean forceLightIconColor) {
-        if (color == getStatusBarColor() && mForceLightStatusBarColor == forceLightIconColor) {
+    @Override
+    public void setStatusBarColor(
+            @ColorInt int color, @ColorInt int iconContrastColor, boolean forceLightIconColor) {
+        setStatusBarColorImpl(color, iconContrastColor, forceLightIconColor);
+    }
+
+    private void setStatusBarColorImpl(
+            @ColorInt int color, @ColorInt int iconContrastColor, boolean forceLightIconColor) {
+        if (color == getStatusBarColor()
+                && mStatusBarIconContrastColor == iconContrastColor
+                && mForceLightStatusBarColor == forceLightIconColor) {
             return;
         }
 
         mStatusBarColor = color;
+        mStatusBarIconContrastColor = iconContrastColor;
         mForceLightStatusBarColor = forceLightIconColor;
         applyStatusBarColor();
     }
@@ -64,19 +75,29 @@ public abstract class BaseSystemBarColorHelper implements SystemBarColorHelper {
         return mStatusBarColor;
     }
 
+    /**
+     * Return the current status bar icon contrast color tracked by this instance, so unit tests can
+     * inspect the exact contrast color directly in addition to the binary light/dark {@link
+     * android.view.WindowInsetsController} appearance output.
+     */
+    @ColorInt
+    int getStatusBarIconContrastColorForTesting() {
+        return mStatusBarIconContrastColor;
+    }
+
     /** Return the current nav bar color tracked by this instance. */
     public @ColorInt int getNavigationBarColor() {
         return mNavBarColor;
     }
 
     /**
-     * Sets the status bar icons to dark or light based on the luminance of mStatusBarColor to
-     * ensure enough contrast.
+     * Sets the status bar icons to dark or light based on the luminance of {@code
+     * iconContrastColor} to ensure enough contrast.
      */
-    protected static void updateStatusBarIconColor(View rootView, @ColorInt int statusBarColor) {
+    protected static void updateStatusBarIconColor(View rootView, @ColorInt int iconContrastColor) {
         UiUtils.setStatusBarIconColor(
                 rootView,
-                ColorUtils.isHighLuminance(ColorUtils.calculateLuminance(statusBarColor)));
+                ColorUtils.isHighLuminance(ColorUtils.calculateLuminance(iconContrastColor)));
     }
 
     /** Sets the status bar icons to light. */
