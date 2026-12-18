@@ -35,6 +35,45 @@ namespace signin {
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 enum class AccountSwitchingPromoResult;
 
+// Result of the once-per-cold-startup eligibility evaluation for the Desktop
+// Smart Account Switching promo.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(AccountSwitchingPromoShouldShowResult)
+enum class AccountSwitchingPromoShouldShowResult {
+  kEligible = 0,
+  kSigninDisallowed = 1,
+  kSigninCookiesDisallowed = 2,
+  kSignoutDisallowed = 3,
+  kForceSigninEnabled = 4,
+  kProfileCreationDisallowed = 5,
+  kSwitchBackWindowActive = 6,
+  // Returned by the shared eligibility evaluator when a promo fetch, promo
+  // bubble, or switch is already active; not expected on normal cold startup.
+  kPromoOrSwitchInProgress = 7,
+  kNoPrimaryAccount = 8,
+  kPrimaryAccountHasSyncConsent = 9,
+  kPrimaryAccountAuthError = 10,
+  kPrimaryAccountIneligible = 11,
+  kPrimaryAccountSyncError = 12,
+  kPrimaryAccountSigninGracePeriod = 13,
+  kGlobalIgnoreCapReached = 14,
+  kGlobalIgnoreCooldown = 15,
+  kGlobalExplicitDismissalCooldown = 16,
+  kPostSwitchCooldown = 17,
+  kNoSwitchingCandidate = 18,
+  kCandidateAccountAuthError = 19,
+  kCandidateAccountIneligible = 20,
+  kCandidateSignedInOnOtherProfile = 21,
+  kProfileSeparationRequired = 22,
+  kPairSuppressedBySwitch = 23,
+  kPairExplicitDismissalCapReached = 24,
+  kMaxValue = kPairExplicitDismissalCapReached,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingPromoShouldShowResult)
+
 // Reason a displayed Desktop Smart Account Switching prompt bubble closed
 // without the user clicking the accept or decline button.
 //
@@ -106,6 +145,11 @@ enum class AccountSwitchingSwitchBackEvent {
   kMaxValue = kSwitchFailed,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/signin/enums.xml:AccountSwitchingSwitchBackEvent)
+
+// Records the result of the once-per-cold-startup eligibility evaluation for
+// the Desktop Smart Account Switching promo.
+void RecordAccountSwitchingPromoShouldShowResult(
+    AccountSwitchingPromoShouldShowResult result);
 
 // Records the outcome of attempting to present the Desktop Smart Account
 // Switching prompt bubble.

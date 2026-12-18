@@ -387,6 +387,38 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/signin/account_switching_manager.h:AccountSwitchingPromoResult) -->
 
+<!-- LINT.IfChange(AccountSwitchingPromoShouldShowResult) -->
+
+<enum name="AccountSwitchingPromoShouldShowResult">
+  <int value="0" label="Eligible"/>
+  <int value="1" label="Sign-in disallowed"/>
+  <int value="2" label="Sign-in cookies disallowed"/>
+  <int value="3" label="Sign-out disallowed"/>
+  <int value="4" label="Force sign-in enabled"/>
+  <int value="5" label="Profile creation disallowed"/>
+  <int value="6" label="Switch-back window active"/>
+  <int value="7" label="Promo or switch in progress"/>
+  <int value="8" label="No primary account"/>
+  <int value="9" label="Primary account has Sync consent"/>
+  <int value="10" label="Primary account auth error"/>
+  <int value="11" label="Primary account ineligible"/>
+  <int value="12" label="Primary account Sync error"/>
+  <int value="13" label="Primary account sign-in grace period"/>
+  <int value="14" label="Global ignore cap reached"/>
+  <int value="15" label="Global ignore cooldown"/>
+  <int value="16" label="Global explicit dismissal cooldown"/>
+  <int value="17" label="Post-switch cooldown"/>
+  <int value="18" label="No switching candidate"/>
+  <int value="19" label="Candidate account auth error"/>
+  <int value="20" label="Candidate account ineligible"/>
+  <int value="21" label="Candidate signed in on other profile"/>
+  <int value="22" label="Profile separation required"/>
+  <int value="23" label="Pair suppressed by switch"/>
+  <int value="24" label="Pair explicit dismissal cap reached"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.h:AccountSwitchingPromoShouldShowResult) -->
+
 <!-- LINT.IfChange(AccountSwitchingSelectionOutcome) -->
 
 <enum name="AccountSwitchingSelectionOutcome">
