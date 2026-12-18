@@ -92,8 +92,7 @@ in_files: specifies the list of files to process with respect to the
           |in_folder|.
 template: html_to_wrapper only. Valid values are:
           - "lit" (default)
-          - "polymer" (Polymer is deprecated and unsupported for new non-CrOS
-             code)
+          - "polymer" (only supported on ChromeOS)
           - "native" (use when wrapping the HTML template of a native web
              component)
           - "detect" (use when there are multiple types of web components, e.g.
@@ -931,9 +930,9 @@ static_files: Optional parameter. List of
 web_component_files:  List of TS files that hold Web Component definitions with
                       equivalent .html template files. These can be native, Lit,
                       or Polymer Web Components (note that Polymer is
-                      deprecated for non-CrOS WebUIs, and for Lit Web
-                      Components, checking in .html.ts files directly and
-                      passing them in |ts_files| is preferred). Optional
+                      only supported on ChromeOS WebUIs, and for
+                      Lit Web Components, checking in .html.ts files directly
+                      and passing them in |ts_files| is preferred). Optional
                       parameter.
 
 ts_files:  List of TS files that are not Web Components, or Web Component files

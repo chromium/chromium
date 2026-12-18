@@ -15,7 +15,7 @@ This guide follows and builds on:
 * [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html)
 * [Google JavaScript Style Guide](https://google.github.io/styleguide/jsguide.html)
 * [WebUI Lit Style Guide](../../docs/webui/webui_lit_style_guide.md)
-* [Google Polymer Style Guide](http://go/polymer-style) (ChromeOS Ash and legacy code only)
+* [Google Polymer Style Guide](http://go/polymer-style) (ChromeOS Ash only)
 
 *** aside
 Note: Concerns for browser compatibility are usually not relevant for
@@ -555,14 +555,11 @@ are two types of ESLint checks:
     * Use `@type` (instead of `@return` or `@param`) for JSDoc annotations on
       getters/setters
 
-## Polymer
+## Polymer (ChromeOS-only UIs)
 
 ***note
-Polymer is deprecated and unsupported for new non-CrOS WebUI development. Lit
-is required for any new WebUI pages and custom elements (enforced by presubmit,
-with a few exceptions; see the Lit section below for additional detail). The
-guide below applies only to ChromeOS Ash WebUIs and to maintaining existing
-Polymer code prior to migration.
+This guide applies only to ChromeOS Ash WebUIs. Cross-platform WebUIs use Lit;
+see section below.
 ***
 
 Also see the [Google Polymer Style Guide](http://go/polymer-style).
@@ -670,17 +667,6 @@ https://www.polymer-project.org/2.0/docs/devguide/templates#dom-if):
     https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/hidden)
     yields better performance, than adding a custom `dom-if` element.
 
-* Do not add new dependencies on `iron-` or `paper-` Polymer elements, styles,
-  and behaviors. These are being removed from Chromium. In many cases, Lit-based
-  equivalents already exist in `ui/webui/resources/cr_elements` (e.g.
-  `cr-icon` and `cr-iconset` should be used instead of `iron-icon` and
-  `iron-iconset-svg`, `cr-collapse` should be used instead of `iron-collapse`,
-  and `cr-lazy-list` / `cr-infinite-list` should be used instead of
-  `iron-list`). In other cases, there is a native solution which should be used
-  instead of the Polymer solution (e.g. use `window.matchMedia()` instead of
-  `iron-media-query`). Contact the WebUI OWNERS if you are unsure what to use
-  instead of a specific Polymer feature.
-
 * Do not add iron-icons dependency to third_party/polymer/.
   * Polymer provides icons via the `iron-icons` library, but importing each of the iconsets means importing hundreds of SVGs, which is unnecessary because Chrome uses only a small subset.
   * Alternatives:
@@ -689,23 +675,11 @@ https://www.polymer-project.org/2.0/docs/devguide/templates#dom-if):
   * You may copy the SVG code from [iron-icons files](https://github.com/PolymerElements/iron-icons/blob/master/iron-icons.js).
 
 ## Lit
-Lit is required for new non-CrOS WebUI development, as Polymer is deprecated and
-unsupported. Lit must be used for any new WebUI pages and any new custom
-elements being added to existing pages, with the following exceptions:
-
-* New custom elements in the Password Manager UI that need to interact with the
-  `prefs` mechanism can use Polymer, since this mechanism relies heavily on
-  subproperty observation.
-* ChromeOS Ash WebUIs (`chrome/browser/resources/ash/`,
-  `chrome/browser/resources/chromeos/`, and `ash/webui/`).
-
-Further guidance on Lit use in Chromium can be found in the
+Guidance on Lit use in Chromium can be found in the
 [WebUI Lit Style Guide](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/webui_lit_style_guide.md)
 (general Lit patterns, style rules, and testing) and
 [Using Lit in Chromium WebUI Development](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/webui_using_lit.md)
-(Chromium WebUI's `CrLitElement` customizations and build/file conventions). For
-migrating remaining Polymer elements to Lit, see
-[Polymer to Lit Migrations](https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/polymer_to_lit_migration.md).
+(Chromium WebUI's `CrLitElement` customizations and build/file conventions).
 
 ## Grit processing
 

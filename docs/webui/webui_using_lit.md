@@ -8,8 +8,6 @@ This documentation focuses on Chromium WebUI's Lit customizations and build
 infrastructure (`CrLitElement`, file layout, `accessor`, and i18n markers).
 For general Lit coding standards, lifecycle/template patterns, styles, and
 testing guidance, see the [WebUI Lit Style Guide](webui_lit_style_guide.md).
-For migrating remaining Polymer elements to Lit, see
-[Polymer to Lit Migrations](polymer_to_lit_migration.md).
 
 It assumes familiarity with the following:
 

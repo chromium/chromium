@@ -8,7 +8,5 @@ You **MUST** read and follow the guidelines in these files:
     `accessor`, i18n markers): @../../../docs/webui/webui_using_lit.md
 *   For Lit style rules, naming conventions, lifecycle/template guidelines,
     styles, and testing: @../../../docs/webui/webui_lit_style_guide.md
-*   For migrating remaining Polymer elements to Lit:
-    @../../../docs/webui/polymer_to_lit_migration.md
 
 For general WebUI documentation, refer to: //docs/webui

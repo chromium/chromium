@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-/** @fileoverview Utility functions to help use prefs in Polymer controls. */
+/** @fileoverview Utility functions to help use prefs in Settings controls. */
 
 import {assertNotReached} from 'chrome://resources/js/assert.js';
 

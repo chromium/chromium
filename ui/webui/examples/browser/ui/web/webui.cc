@@ -29,8 +29,6 @@ void EnableTrustedTypesCSP(content::WebUIDataSource* source) {
       "webui-test-script webui-test-html "
       // Add TrustedTypes policy for creating the PDF plugin.
       "print-preview-plugin-loader "
-      // Add TrustedTypes policies necessary for using Polymer.
-      "polymer-html-literal polymer-template-event-attribute-policy "
       // Add TrustedTypes policies necessary for using Desktop's Lit bundle.
       "lit-html-desktop;");
 }

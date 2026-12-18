@@ -17,8 +17,6 @@ metadata:
   - For Lit style rules, naming conventions, lifecycle/template guidelines,
     styles, and testing:
     [docs/webui/webui_lit_style_guide.md](//src/docs/webui/webui_lit_style_guide.md)
-  - For migrating remaining Polymer elements to Lit:
-    [docs/webui/polymer_to_lit_migration.md](//src/docs/webui/polymer_to_lit_migration.md)
 - Adhering to the Chrome Design System. Reference component specs for relevant
   components using the `chrome-components` skill. Ensure code follows the
   guidelines for each component.

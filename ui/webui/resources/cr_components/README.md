@@ -1,5 +1,4 @@
-This directory contains complex Lit web components for Web UI (as well as some
-legacy Polymer components; no new Polymer components may be added). They may be
+This directory contains complex Lit web components for Web UI. They may be
 shared between Settings, login, stand alone dialogs, etc.
 
 These components are allowed to use I18nMixinLit. The Web UI hosting these

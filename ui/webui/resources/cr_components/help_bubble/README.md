@@ -2,7 +2,7 @@
 
 [Backend documentation can be found here.](/components/user_education/webui/webui_help_bubble.md)
 
-Allows a WebUI page to support Polymer-based, blue material design ("Navi")
+Allows a WebUI page to support Lit-based, blue material design ("Navi")
 [HelpBubble](/components/user_education/common/help_bubble/help_bubble.h)s that can be shown in the course of a
 [Feature Promo](/components/user_education/common/feature_promo/feature_promo_controller.h) or
 [Tutorial](/components/user_education/common/tutorial/tutorial.h).
@@ -24,10 +24,11 @@ proceed here when you reach the appropriate step.
 
 Once you have performed setup on the backend:
 
- * Add [HelpBubbleMixin](./help_bubble_mixin.ts) to your Polymer component.
+ * Add [HelpBubbleMixinLit](./help_bubble_mixin_lit.ts) to your Lit component.
 
- * In your component's `ready()` or `connectedCallback()` method, call
-   `HelpBubbleMixin.registerHelpBubble()` one or more times.
+ * In your component's `firstUpdated()` (or `connectedCallback()` after
+   `super.connectedCallback()`) method, call `this.registerHelpBubble()` one or
+   more times.
 
    * The first parameter should be the name of an
      [ElementIdentifier](/ui/base/interaction/element_identifier.h) you
@@ -63,8 +64,7 @@ relaxed or removed in the near future):
 
  * Whether the native code believes that a help bubble can be shown in your
    component is based on the visibility of the corresponding anchor HTML element
-   - the one with the ID you passed to
-   `HelpBubbleMixin.registerHelpBubble()`.
+   - the one with the ID you passed to `this.registerHelpBubble()`.
 
    * Visibility is not determined relative to the current viewport but rather to
      the entire page. The viewport will automatically scroll to display the
