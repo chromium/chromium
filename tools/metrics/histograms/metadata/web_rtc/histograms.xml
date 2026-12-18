@@ -1018,6 +1018,17 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="WebRTC.Call.RetiredEncoderQueueFlushTimeMs" units="ms"
+    expires_after="2027-06-30">
+  <owner>handellm@chromium.org</owner>
+  <owner>hbos@chromium.org</owner>
+  <summary>
+    Time the network thread blocks in the Call destructor flushing retired video
+    encoder task queues that were still draining. Recorded once on Call
+    destruction when at least one retired encoder queue is still draining.
+  </summary>
+</histogram>
+
 <histogram name="WebRTC.Call.RtcpBitrateReceivedInBps" units="bits/s"
     expires_after="2027-04-25">
   <owner>holmer@chromium.org</owner>
@@ -1063,6 +1074,18 @@ chromium-metrics-reviews@google.com.
     Average video bitrate received during a call, counted from first packet
     received until Call instance is destroyed. Only mesured for calls that are
     at least 10 seconds long.
+  </summary>
+</histogram>
+
+<histogram name="WebRTC.Call.VideoSendStreamDestroyTimeMs" units="ms"
+    expires_after="2027-06-30">
+  <owner>handellm@chromium.org</owner>
+  <owner>hbos@chromium.org</owner>
+  <summary>
+    Time the network thread is blocked in Call::DestroyVideoSendStream,
+    including stopping the video stream encoder while encoder release runs
+    asynchronously on a retired encoder queue. Recorded once each time a video
+    send stream is destroyed.
   </summary>
 </histogram>
 
