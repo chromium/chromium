@@ -1,6 +1,1 @@
-monorail: {
-  component: "Internals>Preload>PrefetchProxy"
-}
-buganizer_public: {
-  component_id: 1456735
-}
+mixins: "//content/browser/preloading/prefetch/COMMON_METADATA"

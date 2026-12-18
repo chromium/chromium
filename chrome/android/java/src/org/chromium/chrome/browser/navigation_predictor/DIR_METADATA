@@ -1,1 +1,1 @@
-mixins: "//chrome/browser/preloading/COMMON_METADATA"
+mixins: "//content/browser/preloading/COMMON_METADATA"
