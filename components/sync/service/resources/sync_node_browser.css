@@ -17,10 +17,11 @@
 
 #sync-node-tree-container {
   box-sizing: border-box;
+  flex-shrink: 0;
   height: 100%;
   /* min-width and max-width are used by the split pane. */
   max-width: 50%;
-  min-width: 200px;
+  min-width: 50px;
   overflow: auto;
   padding-inline-start: 10px;
   width: 200px;
@@ -66,4 +67,34 @@
 
 #node-details tr:nth-child(odd) {
   background: rgb(239, 243, 255);
+}
+
+@media (max-width: 600px) {
+  #sync-node-browser-container {
+    flex-direction: column;
+    height: auto;
+  }
+
+  #sync-node-tree-container {
+    border-bottom: 1px solid rgb(160, 160, 160);
+    height: auto;
+    max-height: 40dvh;
+    /* min-width and max-width clamp any inline width set by cr-splitter. */
+    max-width: 100%;
+    min-width: 100%;
+  }
+
+  #sync-node-splitter {
+    display: none;
+  }
+
+  #node-details td:last-child {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  #node-details pre {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
 }

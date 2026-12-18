@@ -237,15 +237,6 @@ document.addEventListener('DOMContentLoaded', () => {
       document.querySelector<HTMLInputElement>('#sort-by-recency-checkbox');
   assert(sortCheckbox);
   sortCheckbox.addEventListener('change', refresh);
-  const splitter = document.querySelector<HTMLElement>('#sync-node-splitter');
-  assert(splitter);
-  splitter.addEventListener('resize', () => {
-    const treeElement =
-        document.querySelector<HTMLElement>('#sync-node-tree-container');
-    assert(treeElement);
-    const newWidth = parseFloat(treeElement.style.width);
-    treeElement.style.minWidth = Math.max(newWidth, 50) + 'px';
-  });
 
   // Automatically trigger a refresh the first time this tab is selected.
   const tabBox = document.querySelector('cr-tab-box');

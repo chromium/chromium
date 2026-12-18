@@ -7,8 +7,9 @@ import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import {getRequiredElement} from 'chrome://resources/js/util.js';
 import {getAboutInfoForTest} from 'chrome://sync-internals/about.js';
 import {setAllNodesForTest} from 'chrome://sync-internals/chrome_sync.js';
+import type {SyncNodeMap} from 'chrome://sync-internals/chrome_sync.js';
 import {setupSyncResultsListForTest} from 'chrome://sync-internals/search.js';
-import {assertEquals, assertFalse, assertGE, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertGE, assertGT, assertLE, assertLT, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 
 /**
  * Checks aboutInfo's details section for the specified field.
@@ -206,6 +207,24 @@ const NETWORK_EVENT_DETAILS_2 = {
   'type': 'GetUpdates Response',
 };
 
+function selectSyncBrowserTab() {
+  const syncBrowserTab = getRequiredElement('sync-browser-tab');
+  const tabs = Array.from(document.querySelectorAll('div[slot=\'tab\']'));
+  getRequiredElement('sync-page')
+      .setAttribute('selected-index', tabs.indexOf(syncBrowserTab).toString());
+}
+
+function dragSplitter(splitter: HTMLElement, deltaX: number) {
+  const startX = 200;
+  const endX = startX + Math.round(deltaX);
+  splitter.dispatchEvent(new MouseEvent(
+      'mousedown', {button: 0, cancelable: true, clientX: startX}));
+  splitter.dispatchEvent(new MouseEvent(
+      'mousemove', {button: 0, cancelable: true, clientX: endX}));
+  splitter.dispatchEvent(
+      new MouseEvent('mouseup', {button: 0, cancelable: true, clientX: endX}));
+}
+
 suite('SyncInternals', function() {
   test('Uninitialized', function() {
     assertNotEquals(null, getAboutInfoForTest());
@@ -373,6 +392,78 @@ suite('SyncInternals', function() {
     assertEquals(
         getRequiredElement('node-browser-refresh-time').textContent,
         'TestCanary');
+  });
+
+  test('NodeBrowserWideDetailsConstrained', function() {
+    const nodes: SyncNodeMap = structuredClone(HARD_CODED_ALL_NODES);
+    nodes[0]!.nodes[1]!.SPECIFICS = {autofill: {value: 'x'.repeat(2000)}};
+    setAllNodesForTest(nodes);
+    selectSyncBrowserTab();
+
+    const tree = getRequiredElement<CrTreeElement>('sync-node-tree');
+    const typeRoot = tree.items[0]!;
+    typeRoot.toggleAttribute('expanded', true);
+    const leaf = typeRoot.items[0];
+    assertTrue(!!leaf);
+    tree.selectedItem = leaf;
+
+    const tabBox = getRequiredElement('sync-page');
+    assertTrue(!!tabBox.shadowRoot);
+    const tabPanels = tabBox.shadowRoot.getElementById('tabpanels');
+    assertTrue(!!tabPanels);
+    const details = getRequiredElement('node-details');
+    const treeContainer = getRequiredElement('sync-node-tree-container');
+    assertLE(
+        Math.round(details.getBoundingClientRect().right),
+        Math.round(tabPanels.getBoundingClientRect().right));
+
+    if (window.matchMedia('(max-width: 600px)').matches) {
+      assertEquals(
+          'column',
+          getComputedStyle(getRequiredElement('sync-node-browser-container'))
+              .flexDirection);
+      assertLE(
+          Math.abs(
+              details.getBoundingClientRect().width -
+              treeContainer.getBoundingClientRect().width),
+          1);
+    } else {
+      assertLE(Math.abs(treeContainer.getBoundingClientRect().width - 200), 1);
+      assertGT(details.scrollWidth, details.clientWidth);
+    }
+  });
+
+  test('NodeBrowserSplitterResize', function() {
+    if (window.matchMedia('(max-width: 600px)').matches) {
+      return;
+    }
+    setAllNodesForTest(HARD_CODED_ALL_NODES);
+    selectSyncBrowserTab();
+
+    const container = getRequiredElement('sync-node-browser-container');
+    const treeContainer = getRequiredElement('sync-node-tree-container');
+    const splitter = getRequiredElement('sync-node-splitter');
+    const width = () => treeContainer.getBoundingClientRect().width;
+    const maxWidth = container.getBoundingClientRect().width / 2;
+
+    assertLE(Math.abs(width() - 200), 1);
+
+    // Grow and clamp at 50% of the container width.
+    if (maxWidth > 250) {
+      dragSplitter(splitter, (maxWidth - 200) / 2);
+      assertGT(width(), 200);
+      assertLE(width(), maxWidth + 1);
+    }
+    dragSplitter(splitter, container.getBoundingClientRect().width);
+    assertLE(Math.abs(width() - maxWidth), 1);
+
+    // Shrink below the initial 200px width, then clamp at the 50px floor.
+    dragSplitter(splitter, -(width() - 100));
+    assertLT(width(), 200);
+    assertGT(width(), 50);
+
+    dragSplitter(splitter, -(width() - 20));
+    assertLE(Math.abs(width() - 50), 1);
   });
 
   test('DumpSyncEventsToText', function() {

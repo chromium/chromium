@@ -58,6 +58,15 @@ IN_PROC_BROWSER_TEST_F(SyncInternalsWebUITest, NodeBrowserRefreshOnTabSelect) {
   RunTestCase("NodeBrowserRefreshOnTabSelect");
 }
 
+IN_PROC_BROWSER_TEST_F(SyncInternalsWebUITest,
+                       NodeBrowserWideDetailsConstrained) {
+  RunTestCase("NodeBrowserWideDetailsConstrained");
+}
+
+IN_PROC_BROWSER_TEST_F(SyncInternalsWebUITest, NodeBrowserSplitterResize) {
+  RunTestCase("NodeBrowserSplitterResize");
+}
+
 IN_PROC_BROWSER_TEST_F(SyncInternalsWebUITest, DumpSyncEventsToText) {
   RunTestCase("DumpSyncEventsToText");
 }
