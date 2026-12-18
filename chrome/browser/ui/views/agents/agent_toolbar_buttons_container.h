@@ -28,6 +28,7 @@ class BoxLayout;
 namespace agents {
 
 class AgentButtonBase;
+class AgentNotificationCenterButtonBase;
 
 // Holds one agent button per agent, and the window's agent flyout so that at
 // most one flyout is open or loading at a time. Self-contained so that it can
@@ -40,6 +41,12 @@ class AgentToolbarButtonsContainer : public views::View,
   enum class Style {
     kToolbar,
     kTabStrip,
+  };
+
+  // Which end of the agent buttons the notification center button sits at.
+  enum class NotificationCenterButtonEdge {
+    kLeading,
+    kTrailing,
   };
 
   AgentToolbarButtonsContainer(BrowserWindowInterface* browser,
@@ -61,6 +68,9 @@ class AgentToolbarButtonsContainer : public views::View,
 
   // Sets the bubble arrow alignment used by the flyout bubble.
   void SetFlyoutArrow(views::BubbleBorder::Arrow arrow);
+
+  // Moves the notification center button to `edge`.
+  void SetNotificationCenterButtonEdge(NotificationCenterButtonEdge edge);
 
   // Shows the flyout for `button`'s agent, anchored to `button`, replacing any
   // other agent's flyout, and marks that agent's completed conversations seen.
@@ -134,6 +144,9 @@ class AgentToolbarButtonsContainer : public views::View,
   // Applies `active_side_panel_extension_id_` to all current buttons.
   void UpdateActiveSidePanelButton();
 
+  // Moves the notification center button to `notification_center_button_edge_`.
+  void UpdateNotificationCenterButtonPosition();
+
   const raw_ptr<BrowserWindowInterface> browser_;
   const raw_ref<AgentService> agent_service_;
   const Style style_;
@@ -143,6 +156,12 @@ class AgentToolbarButtonsContainer : public views::View,
   // Non-owning pointers to the child views owned by this View. Cleared before
   // RemoveAllChildViews().
   std::vector<raw_ptr<AgentButtonBase>> buttons_;
+  // Child view showing a status across all agents' conversations. Cleared
+  // before RemoveAllChildViews().
+  raw_ptr<AgentNotificationCenterButtonBase> notification_center_button_ =
+      nullptr;
+  NotificationCenterButtonEdge notification_center_button_edge_ =
+      NotificationCenterButtonEdge::kLeading;
   AgentFlyoutBubbleController flyout_;
   std::optional<extensions::ExtensionId> active_side_panel_extension_id_;
   base::ScopedObservation<AgentService, AgentService::Observer>

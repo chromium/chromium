@@ -21,6 +21,8 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
+#include "chrome/browser/ui/views/agents/agent_notification_center_tab_strip_button.h"
+#include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
@@ -189,6 +191,81 @@ TEST_F(AgentToolbarButtonsContainerTest, AddsAndRemovesButtonsWithAgents) {
   service_->SetAgentsForTesting({});
   EXPECT_TRUE(GetButtons(container).empty());
   EXPECT_FALSE(container->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, NotificationCenterButtonStartsHidden) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_FALSE(GetButtons<AgentNotificationCenterToolbarButton>(container)[0]
+                   ->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonIsFirstByDefault) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_TRUE(views::IsViewClass<AgentNotificationCenterToolbarButton>(
+      container->children().front()));
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonIsLastAtTrailingEdge) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  container->SetNotificationCenterButtonEdge(
+      AgentToolbarButtonsContainer::NotificationCenterButtonEdge::kTrailing);
+  EXPECT_TRUE(views::IsViewClass<AgentNotificationCenterToolbarButton>(
+      container->children().back()));
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonMovesBackToLeadingEdge) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  container->SetNotificationCenterButtonEdge(
+      AgentToolbarButtonsContainer::NotificationCenterButtonEdge::kTrailing);
+  container->SetNotificationCenterButtonEdge(
+      AgentToolbarButtonsContainer::NotificationCenterButtonEdge::kLeading);
+  EXPECT_TRUE(views::IsViewClass<AgentNotificationCenterToolbarButton>(
+      container->children().front()));
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonStaysAtTrailingEdgeWhenAgentsChange) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  container->SetNotificationCenterButtonEdge(
+      AgentToolbarButtonsContainer::NotificationCenterButtonEdge::kTrailing);
+  std::vector<Agent> agents;
+  agents.emplace_back(kExtensionIdB);
+  service_->SetAgentsForTesting(std::move(agents));
+  EXPECT_TRUE(views::IsViewClass<AgentNotificationCenterToolbarButton>(
+      container->children().back()));
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonSurvivesAgentButtonRebuild) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentNotificationCenterToolbarButton* notification_center_button =
+      GetButtons<AgentNotificationCenterToolbarButton>(container)[0];
+  std::vector<Agent> agents;
+  agents.emplace_back(kExtensionIdB);
+  service_->SetAgentsForTesting(std::move(agents));
+  EXPECT_EQ(notification_center_button,
+            GetButtons<AgentNotificationCenterToolbarButton>(container)[0]);
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       UpdateButtonBordersAppliesToNotificationCenterButton) {
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  container->UpdateButtonBorders(gfx::Insets::VH(6, 0));
+  EXPECT_EQ(gfx::Insets::VH(6, 0),
+            GetButtons<AgentNotificationCenterTabStripButton>(container)[0]
+                ->GetInsets());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       TabStripStyleUsesTabStripNotificationCenterButton) {
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  EXPECT_EQ(
+      1u, GetButtons<AgentNotificationCenterTabStripButton>(container).size());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, UpdatesButtonsInPlace) {

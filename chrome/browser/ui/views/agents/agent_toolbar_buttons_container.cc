@@ -10,10 +10,14 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/agents/agent_button_base.h"
+#include "chrome/browser/ui/views/agents/agent_notification_center_button_base.h"
+#include "chrome/browser/ui/views/agents/agent_notification_center_tab_strip_button.h"
+#include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "extensions/common/extension_id.h"
@@ -51,14 +55,26 @@ AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
       between_child_spacing));
   layout_manager_->set_cross_axis_alignment(
       views::BoxLayout::CrossAxisAlignment::kCenter);
+  if (style_ == Style::kTabStrip) {
+    notification_center_button_ =
+        AddChildView(std::make_unique<AgentNotificationCenterTabStripButton>(
+            browser_, views::Button::PressedCallback(), base::DoNothing()));
+  } else {
+    notification_center_button_ =
+        AddChildView(std::make_unique<AgentNotificationCenterToolbarButton>(
+            views::Button::PressedCallback(), base::DoNothing()));
+  }
+  notification_center_button_->GetLabelButton()->SetVisible(false);
   UpdateButtons();
   UpdateVisibility();
   agent_service_observation_.Observe(&agent_service);
 }
 
 AgentToolbarButtonsContainer::~AgentToolbarButtonsContainer() {
-  // The buttons refer to this container, so destroy them first.
+  // Clear the raw pointers before destroying the buttons, since the agent
+  // buttons refer to this container.
   buttons_.clear();
+  notification_center_button_ = nullptr;
   RemoveAllChildViews();
 }
 
@@ -83,12 +99,22 @@ void AgentToolbarButtonsContainer::UpdateButtonBorders(
   for (AgentButtonBase* button : buttons_) {
     button->UpdateButtonBorder(button_border_insets_);
   }
+  notification_center_button_->UpdateButtonBorder(button_border_insets_);
   PreferredSizeChanged();
 }
 
 void AgentToolbarButtonsContainer::SetFlyoutArrow(
     views::BubbleBorder::Arrow arrow) {
   flyout_.SetArrow(arrow);
+}
+
+void AgentToolbarButtonsContainer::SetNotificationCenterButtonEdge(
+    NotificationCenterButtonEdge edge) {
+  if (notification_center_button_edge_ == edge) {
+    return;
+  }
+  notification_center_button_edge_ = edge;
+  UpdateNotificationCenterButtonPosition();
 }
 
 void AgentToolbarButtonsContainer::ShowFlyout(AgentButtonBase* button,
@@ -173,7 +199,9 @@ void AgentToolbarButtonsContainer::OnBoundsChanged(
 }
 
 void AgentToolbarButtonsContainer::UpdateVisibility() {
-  SetVisible(can_show_ && !children().empty());
+  SetVisible(can_show_ &&
+             (!buttons_.empty() ||
+              notification_center_button_->GetLabelButton()->GetVisible()));
 }
 
 void AgentToolbarButtonsContainer::MaybeCloseFlyoutWhenHidden() {
@@ -201,8 +229,11 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
   }
   // The flyout may be anchored to a button that is about to be removed.
   CloseFlyout();
-  buttons_.clear();
-  RemoveAllChildViews();
+  // Remove only the agent buttons, so that the notification center button
+  // stays.
+  for (raw_ptr<AgentButtonBase>& button : std::exchange(buttons_, {})) {
+    RemoveChildViewT(button.ExtractAsDangling()->GetLabelButton());
+  }
   for (const Agent& agent : agents) {
     if (style_ == Style::kTabStrip) {
       auto* button = AddChildView(
@@ -217,6 +248,7 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
       buttons_.push_back(button);
     }
   }
+  UpdateNotificationCenterButtonPosition();
   UpdateVisibility();
   UpdateActiveSidePanelButton();
   PreferredSizeChanged();
@@ -227,6 +259,18 @@ void AgentToolbarButtonsContainer::UpdateActiveSidePanelButton() {
     button->SetSidePanelActive(active_side_panel_extension_id_.has_value() &&
                                button->extension_id() ==
                                    *active_side_panel_extension_id_);
+  }
+}
+
+void AgentToolbarButtonsContainer::UpdateNotificationCenterButtonPosition() {
+  switch (notification_center_button_edge_) {
+    case NotificationCenterButtonEdge::kLeading:
+      ReorderChildView(notification_center_button_->GetLabelButton(), 0);
+      return;
+    case NotificationCenterButtonEdge::kTrailing:
+      ReorderChildView(notification_center_button_->GetLabelButton(),
+                       children().size());
+      return;
   }
 }
 

@@ -35,6 +35,7 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
+#include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
@@ -1081,6 +1082,20 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   EXPECT_EQ(*default_index, *toolbar->GetIndexOf(toolbar_container));
   EXPECT_EQ(views::BubbleBorder::TOP_RIGHT,
             toolbar_container->flyout_for_testing().arrow());
+}
+
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
+                       NotificationCenterButtonIsLastWhenLeftOfOmnibox) {
+  BrowserWindowInterface* browser = SetTwoAgents();
+  browser->GetProfile()->GetPrefs()->SetInteger(
+      agents::prefs::kAgentsEntryPointPosition,
+      static_cast<int>(agents::prefs::EntryPointPosition::kLeftOfOmnibox));
+  views::test::RunScheduledLayout(
+      BrowserView::GetBrowserViewForBrowser(browser));
+  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser);
+  ASSERT_TRUE(container);
+  EXPECT_TRUE(views::IsViewClass<agents::AgentNotificationCenterToolbarButton>(
+      container->children().back()));
 }
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,

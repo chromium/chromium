@@ -278,6 +278,21 @@ bool IsGlicLeftOfProfile() {
                  kLeftOfProfileChipWithBackground;
 }
 
+// Returns the edge of the agent buttons closest to the center of the window,
+// where the agent notification center button sits.
+agents::AgentToolbarButtonsContainer::NotificationCenterButtonEdge
+GetNotificationCenterButtonEdge(agents::prefs::EntryPointPosition position) {
+  switch (position) {
+    case agents::prefs::EntryPointPosition::kLeftOfOmnibox:
+      return agents::AgentToolbarButtonsContainer::
+          NotificationCenterButtonEdge::kTrailing;
+    case agents::prefs::EntryPointPosition::kRightOfOmnibox:
+    case agents::prefs::EntryPointPosition::kTabStrip:
+      return agents::AgentToolbarButtonsContainer::
+          NotificationCenterButtonEdge::kLeading;
+  }
+}
+
 }  // namespace
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1298,12 +1313,14 @@ void ToolbarView::UpdateAgentButtonsVisibility() {
     tabstrip_container->SetCanShow(show_in_tabstrip);
   }
   agent_buttons_container_->SetCanShow(!show_in_tabstrip);
+  const agents::prefs::EntryPointPosition position =
+      agents::prefs::GetEntryPointPosition(browser_->GetProfile()->GetPrefs());
+  agent_buttons_container_->SetNotificationCenterButtonEdge(
+      GetNotificationCenterButtonEdge(position));
 
   if (!show_in_tabstrip && location_bar_view_) {
     const bool left_of_omnibox =
-        agents::prefs::GetEntryPointPosition(
-            browser_->GetProfile()->GetPrefs()) ==
-        agents::prefs::EntryPointPosition::kLeftOfOmnibox;
+        position == agents::prefs::EntryPointPosition::kLeftOfOmnibox;
     agent_buttons_container_->SetFlyoutArrow(
         left_of_omnibox ? views::BubbleBorder::TOP_LEFT
                         : views::BubbleBorder::TOP_RIGHT);
