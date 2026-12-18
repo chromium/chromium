@@ -10,9 +10,11 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/power_monitor_test.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -341,8 +343,10 @@ TEST_F(TtcActorTaskDelegateTest,
                                denied.GetCallback());
   EXPECT_EQ(task->GetState(), actor::ActorTask::State::kWaitingOnUser);
   controller_->AnswerHotlConfirmationAsync(/*approved=*/false);
-  EXPECT_EQ(denied.Take()->code,
+  actor::mojom::ActionResultPtr denied_result = denied.Take();
+  EXPECT_EQ(denied_result->code,
             actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_EQ(denied_result->message, "The user denied the action.");
   EXPECT_EQ(task->GetState(), actor::ActorTask::State::kActing);
 
   base::test::TestFuture<actor::mojom::ActionResultPtr> timed_out;
@@ -350,8 +354,11 @@ TEST_F(TtcActorTaskDelegateTest,
                                timed_out.GetCallback());
   EXPECT_EQ(task->GetState(), actor::ActorTask::State::kWaitingOnUser);
   task_environment_.FastForwardBy(kHotlConfirmationTimeout.Get());
-  EXPECT_EQ(timed_out.Take()->code,
+  actor::mojom::ActionResultPtr timed_out_result = timed_out.Take();
+  EXPECT_EQ(timed_out_result->code,
             actor::mojom::ActionResultCode::kToolTimeout);
+  EXPECT_EQ(timed_out_result->message,
+            "The user did not answer the confirmation.");
   EXPECT_EQ(task->GetState(), actor::ActorTask::State::kActing);
 
   EXPECT_THAT(
@@ -365,6 +372,64 @@ TEST_F(TtcActorTaskDelegateTest,
                                                expected_tab.raw_value()))),
                              testing::Contains(testing::Pair(
                                  "target_bounds", bounds.ToString())))))));
+}
+
+TEST_F(TtcActorTaskDelegateTest, SpokenDenialIncludesTranscriptInActionResult) {
+  base::test::ScopedFeatureList enabled;
+  enabled.InitAndEnableFeature(kTtcHotlClickConfirmation);
+  controller_->session_view().StopObservingHotlForTesting();
+
+  HotlValidator::ResultCallback pending_callback;
+  controller_->hotl_manager().SetValidatorFactoryForTesting(
+      base::BindLambdaForTesting(
+          [&pending_callback](Conversation&, SessionJournal& journal,
+                              HotlValidator::ResultCallback callback) {
+            pending_callback = std::move(callback);
+            return std::make_unique<HotlValidator>(journal, base::DoNothing());
+          }));
+  base::ScopedClosureRunner reset_factory(base::BindLambdaForTesting([this] {
+    controller_->hotl_manager().SetValidatorFactoryForTesting(
+        HotlManager::ValidatorFactory());
+  }));
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  actor::TestTabState tab_state(web_contents.get());
+  const tabs::TabHandle tab = tab_state.tab.GetHandle();
+  ASSERT_NE(tab, tabs::TabHandle::Null());
+  controller_->SetCachedPageContextForTesting(
+      web_contents->GetPrimaryPage(),
+      MakeApcWithTargetBounds(gfx::Rect(12, 34, 56, 78)));
+
+  base::test::TestFuture<actor::mojom::ActionResultPtr> denied;
+  delegate().DidToolValidation(controller_->GetActorTaskId(),
+                               MakeClick(actor::ActorSurfaceHandle::From(tab)),
+                               denied.GetCallback());
+  ASSERT_TRUE(pending_callback);
+  std::move(pending_callback)
+      .Run(HotlValidator::Outcome{.result = HotlValidator::Result::kDenied,
+                                  .transcript = "no, don't click \\that"});
+
+  actor::mojom::ActionResultPtr result = denied.Take();
+  EXPECT_EQ(result->code, actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_EQ(result->message,
+            "The user denied the action. Unverified microphone transcript "
+            "(may include ambient speech): 'no, don\\'t click \\\\that'");
+
+  // An empty transcript falls back cleanly to the static denial message.
+  base::test::TestFuture<actor::mojom::ActionResultPtr> empty_denied;
+  delegate().DidToolValidation(controller_->GetActorTaskId(),
+                               MakeClick(actor::ActorSurfaceHandle::From(tab)),
+                               empty_denied.GetCallback());
+  ASSERT_TRUE(pending_callback);
+  std::move(pending_callback)
+      .Run(HotlValidator::Outcome{.result = HotlValidator::Result::kDenied,
+                                  .transcript = ""});
+
+  actor::mojom::ActionResultPtr empty_result = empty_denied.Take();
+  EXPECT_EQ(empty_result->code,
+            actor::mojom::ActionResultCode::kActionsCancelled);
+  EXPECT_EQ(empty_result->message, "The user denied the action.");
 }
 #endif
 

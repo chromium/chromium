@@ -73,7 +73,7 @@ class HotlManager : public SessionController::Observer {
       HotlValidator::ResultCallback callback);
   void AnswerConfirmation(uint64_t confirmation_id, bool approved);
   void OnConfirmationResolved(HotlValidator::ResultCallback callback,
-                              HotlValidator::Result result);
+                              HotlValidator::Outcome outcome);
   void CancelPendingConfirmation(std::string_view reason);
 
   const raw_ref<SessionController> session_controller_;

@@ -5,6 +5,8 @@
 #include "chrome/browser/ttc/core/ttc_actor_task_delegate.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -12,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/notreached.h"
+#include "base/strings/strcat.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -55,11 +58,32 @@ void PostValidationResult(
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-actor::mojom::ActionResultPtr ToActionResult(HotlValidator::Result result) {
-  switch (result) {
+std::string EscapeSingleQuoted(std::string_view text) {
+  std::string escaped;
+  escaped.reserve(text.size());
+  for (char ch : text) {
+    if (ch == '\\' || ch == '\'') {
+      escaped.push_back('\\');
+    }
+    escaped.push_back(ch);
+  }
+  return escaped;
+}
+
+actor::mojom::ActionResultPtr ToActionResult(
+    const HotlValidator::Outcome& outcome) {
+  switch (outcome.result) {
     case HotlValidator::Result::kApproved:
       return actor::MakeOkResult();
     case HotlValidator::Result::kDenied:
+      if (outcome.transcript.has_value() && !outcome.transcript->empty()) {
+        return actor::MakeResult(
+            actor::mojom::ActionResultCode::kActionsCancelled,
+            /*requires_page_stabilization=*/false,
+            base::StrCat({"The user denied the action. Unverified microphone "
+                          "transcript (may include ambient speech): '",
+                          EscapeSingleQuoted(*outcome.transcript), "'"}));
+      }
       return actor::MakeResult(
           actor::mojom::ActionResultCode::kActionsCancelled,
           /*requires_page_stabilization=*/false, "The user denied the action.");
@@ -262,11 +286,11 @@ void TtcActorTaskDelegate::DidToolValidation(actor::TaskId task_id,
       HotlConfirmationArgs{.tab = tab, .target_bounds = *target_bounds},
       base::BindOnce(
           [](base::WeakPtr<actor::ActorTask> task,
-             ToolValidationCallback callback, HotlValidator::Result result) {
+             ToolValidationCallback callback, HotlValidator::Outcome outcome) {
             if (task) {
               task->Uninterrupt(actor::ActorTask::State::kActing);
             }
-            PostValidationResult(std::move(callback), ToActionResult(result));
+            PostValidationResult(std::move(callback), ToActionResult(outcome));
           },
           task ? task->GetWeakPtr() : nullptr, std::move(callback)));
 #endif

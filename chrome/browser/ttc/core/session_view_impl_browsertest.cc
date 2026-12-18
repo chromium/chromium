@@ -836,7 +836,7 @@ class SessionViewImplConfirmationBrowserTest
   }
 
   void RequestConfirmationOnActiveTab(
-      base::test::TestFuture<HotlValidator::Result>& future) {
+      base::test::TestFuture<HotlValidator::Outcome>& future) {
     // clang-format off
     RunTestSequence(
       Do([&]() {
@@ -853,8 +853,8 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplConfirmationBrowserTest,
                        ConfirmationYesApprovesAndNoDenies) {
   actor::ActorJournalRecorder recorder(
       actor::ActorKeyedService::Get(profile())->GetJournal());
-  base::test::TestFuture<HotlValidator::Result> approved;
-  base::test::TestFuture<HotlValidator::Result> denied;
+  base::test::TestFuture<HotlValidator::Outcome> approved;
+  base::test::TestFuture<HotlValidator::Outcome> denied;
 
   // clang-format off
   RunTestSequence(
@@ -869,7 +869,7 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplConfirmationBrowserTest,
     InAnyContext(WaitForHide(TtcConfirmationView::kYesButtonElementId))
   );
   // clang-format on
-  EXPECT_EQ(approved.Get(), HotlValidator::Result::kApproved);
+  EXPECT_EQ(approved.Get().result, HotlValidator::Result::kApproved);
 
   RequestConfirmationOnActiveTab(denied);
   // clang-format off
@@ -879,7 +879,7 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplConfirmationBrowserTest,
     InAnyContext(WaitForHide(TtcConfirmationView::kNoButtonElementId))
   );
   // clang-format on
-  EXPECT_EQ(denied.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(denied.Get().result, HotlValidator::Result::kDenied);
   EXPECT_THAT(
       recorder.GetEntries("TtcHotlPromptShown"),
       testing::ElementsAre(
@@ -896,7 +896,7 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplConfirmationBrowserTest,
                        ConfirmationMissingOrInactiveTabFailsClosed) {
   actor::ActorJournalRecorder recorder(
       actor::ActorKeyedService::Get(profile())->GetJournal());
-  base::test::TestFuture<HotlValidator::Result> missing_tab;
+  base::test::TestFuture<HotlValidator::Outcome> missing_tab;
   // clang-format off
   RunTestSequence(
     StartSession(),
@@ -905,28 +905,28 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplConfirmationBrowserTest,
   // clang-format on
 
   RequestConfirmation(tabs::TabHandle(), missing_tab.GetCallback());
-  EXPECT_EQ(missing_tab.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(missing_tab.Get().result, HotlValidator::Result::kDenied);
 
-  base::test::TestFuture<HotlValidator::Result> empty_bounds;
+  base::test::TestFuture<HotlValidator::Outcome> empty_bounds;
   RequestConfirmation(browser()->GetActiveTabInterface()->GetHandle(),
                       empty_bounds.GetCallback(), gfx::Rect());
-  EXPECT_EQ(empty_bounds.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(empty_bounds.Get().result, HotlValidator::Result::kDenied);
 
   tabs::TabHandle background_tab =
       browser()->GetActiveTabInterface()->GetHandle();
   ASSERT_TRUE(AddTabAtIndex(1, GURL("about:blank"), ui::PAGE_TRANSITION_TYPED));
   ASSERT_FALSE(background_tab.Get()->IsActivated());
 
-  base::test::TestFuture<HotlValidator::Result> inactive_tab;
+  base::test::TestFuture<HotlValidator::Outcome> inactive_tab;
   RequestConfirmation(background_tab, inactive_tab.GetCallback());
-  EXPECT_EQ(inactive_tab.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(inactive_tab.Get().result, HotlValidator::Result::kDenied);
 
   tabs::TabHandle active_tab = browser()->GetActiveTabInterface()->GetHandle();
   BrowserWindowInterface* popup = CreateBrowserForPopup(profile());
   ui_test_utils::WaitForBrowserSetLastActive(popup);
-  base::test::TestFuture<HotlValidator::Result> inactive_window;
+  base::test::TestFuture<HotlValidator::Outcome> inactive_window;
   RequestConfirmation(active_tab, inactive_window.GetCallback());
-  EXPECT_EQ(inactive_window.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(inactive_window.Get().result, HotlValidator::Result::kDenied);
   EXPECT_THAT(
       recorder.GetEntries("TtcHotlPromptShown"),
       testing::AllOf(testing::SizeIs(4),
@@ -952,7 +952,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Subframe navigation leaves the prompt open; primary main-frame navigation
   // cancels it.
-  base::test::TestFuture<HotlValidator::Result> on_navigate;
+  base::test::TestFuture<HotlValidator::Outcome> on_navigate;
   RequestConfirmationOnActiveTab(on_navigate);
   ASSERT_TRUE(content::ExecJs(
       browser()->GetTabStripModel()->GetActiveWebContents(),
@@ -961,17 +961,17 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(on_navigate.IsReady());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title2.html")));
-  EXPECT_EQ(on_navigate.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(on_navigate.Get().result, HotlValidator::Result::kDenied);
 
   // Switching tabs cancels the confirmation.
-  base::test::TestFuture<HotlValidator::Result> on_tab_switch;
+  base::test::TestFuture<HotlValidator::Outcome> on_tab_switch;
   RequestConfirmationOnActiveTab(on_tab_switch);
   ASSERT_TRUE(AddTabAtIndex(1, embedded_test_server()->GetURL("/title1.html"),
                             ui::PAGE_TRANSITION_TYPED));
-  EXPECT_EQ(on_tab_switch.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(on_tab_switch.Get().result, HotlValidator::Result::kDenied);
 
   // Renderer termination cancels the confirmation.
-  base::test::TestFuture<HotlValidator::Result> on_crash;
+  base::test::TestFuture<HotlValidator::Outcome> on_crash;
   RequestConfirmationOnActiveTab(on_crash);
   {
     content::ScopedAllowRendererCrashes allow_crashes;
@@ -981,23 +981,23 @@ IN_PROC_BROWSER_TEST_F(
         ->GetPrimaryMainFrame()
         ->GetProcess()
         ->Shutdown(content::RESULT_CODE_KILLED);
-    EXPECT_EQ(on_crash.Get(), HotlValidator::Result::kDenied);
+    EXPECT_EQ(on_crash.Get().result, HotlValidator::Result::kDenied);
   }
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), embedded_test_server()->GetURL("/title1.html")));
 
   // Activating another window (including a popup) cancels the confirmation.
-  base::test::TestFuture<HotlValidator::Result> on_popup;
+  base::test::TestFuture<HotlValidator::Outcome> on_popup;
   RequestConfirmationOnActiveTab(on_popup);
   BrowserWindowInterface* popup = CreateBrowserForPopup(profile());
   ui_test_utils::WaitForBrowserSetLastActive(popup);
-  EXPECT_EQ(on_popup.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(on_popup.Get().result, HotlValidator::Result::kDenied);
   CloseBrowserSynchronously(popup);
   ui_test_utils::WaitForBrowserSetLastActive(browser());
 
   // Ending the session hides an open confirmation cleanly without chiming
   // again.
-  base::test::TestFuture<HotlValidator::Result> on_end;
+  base::test::TestFuture<HotlValidator::Outcome> on_end;
   RequestConfirmationOnActiveTab(on_end);
   const int chimes_before_end = chime_count_;
   // clang-format off

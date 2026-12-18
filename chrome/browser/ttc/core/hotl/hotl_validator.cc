@@ -4,12 +4,21 @@
 
 #include "chrome/browser/ttc/core/hotl/hotl_validator.h"
 
+#include <stddef.h>
+#include <stdint.h>
+
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/char_iterator.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversion_utils.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/ttc/core/features.h"
@@ -17,10 +26,43 @@
 #include "chrome/browser/ttc/core/hotl/hotl_transcript_matcher.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/ttc/app/public/conversation.h"
+#include "third_party/icu/source/common/unicode/uchar.h"
 
 namespace ttc {
 
 namespace {
+
+constexpr size_t kMaxTranscriptBytes = 512;
+
+// Replaces Unicode control characters (Cc) with spaces, strips format
+// characters (Cf, such as bidi overrides and zero-width characters) and
+// invalid code points, collapses whitespace, and bounds UTF-8 byte length
+// across the speech-service IPC boundary.
+std::string SanitizeTranscript(std::u16string_view transcript) {
+  std::u16string cleaned;
+  cleaned.reserve(transcript.size());
+  for (base::i18n::UTF16CharIterator iter(transcript); !iter.end();
+       iter.Advance()) {
+    const UChar32 cp = iter.get();
+    if (!base::IsValidCodepoint(cp)) {
+      continue;
+    }
+    const int8_t category = u_charType(cp);
+    if (category == U_CONTROL_CHAR) {
+      cleaned.push_back(u' ');
+      continue;
+    }
+    if (category == U_FORMAT_CHAR) {
+      continue;
+    }
+    base::WriteUnicodeCharacter(cp, &cleaned);
+  }
+  const std::string utf8 = base::UTF16ToUTF8(base::CollapseWhitespace(
+      cleaned, /*trim_sequences_with_line_breaks=*/true));
+  return std::string(base::TrimWhitespaceASCII(
+      base::TruncateUTF8ToByteSize(utf8, kMaxTranscriptBytes),
+      base::TRIM_TRAILING));
+}
 
 std::string_view MatchResultToString(HotlMatchResult result) {
   switch (result) {
@@ -163,8 +205,10 @@ void HotlValidator::OnTranscript(std::u16string_view transcript,
   }
 
   const HotlMatchResult result = MatchHotlTranscript(transcript);
-  // Only journal raw transcript text when debug tools are enabled because
-  // local confirmation audio can contain unrelated ambient speech.
+  // Keep raw text out of `TtcHotlTranscriptMatched` unless debug tools are
+  // enabled so local-only HOTL speech (such as approvals) is not journaled by
+  // default. Spoken denials are returned in `Outcome::transcript` and forwarded
+  // in the tool response (which is journaled like other `ToolResponse` frames).
   actor::JournalDetailsBuilder details;
   details.Add("result", MatchResultToString(result));
   if (include_raw_transcript) {
@@ -175,9 +219,14 @@ void HotlValidator::OnTranscript(std::u16string_view transcript,
     case HotlMatchResult::kYes:
       Resolve(Result::kApproved, Source::kSpeech);
       return;
-    case HotlMatchResult::kNo:
-      Resolve(Result::kDenied, Source::kSpeech);
+    case HotlMatchResult::kNo: {
+      std::string sanitized = SanitizeTranscript(transcript);
+      Resolve(Result::kDenied, Source::kSpeech,
+              sanitized.empty()
+                  ? std::nullopt
+                  : std::optional<std::string>(std::move(sanitized)));
       return;
+    }
     case HotlMatchResult::kAmbiguous:
       // The user may say other words before the answer. Keep listening.
       return;
@@ -194,8 +243,11 @@ void HotlValidator::OnTimeout() {
   Resolve(Result::kTimedOut, Source::kTimeout);
 }
 
-void HotlValidator::Resolve(Result result, Source source) {
+void HotlValidator::Resolve(Result result,
+                            Source source,
+                            std::optional<std::string> transcript) {
   CHECK(callback_);
+  DCHECK(!transcript.has_value() || !transcript->empty());
   StopSpeech();
   timeout_.Stop();
   journal_event_->EndEntry(actor::JournalDetailsBuilder()
@@ -205,7 +257,8 @@ void HotlValidator::Resolve(Result result, Source source) {
   journal_event_.reset();
   ResultCallback callback = std::move(callback_);
   // Run the callback last because it may destroy `this`.
-  std::move(callback).Run(result);
+  std::move(callback).Run(
+      Outcome{.result = result, .transcript = std::move(transcript)});
 }
 
 }  // namespace ttc

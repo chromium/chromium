@@ -40,7 +40,15 @@ class HotlValidator {
     kDenied,
     kTimedOut,
   };
-  using ResultCallback = base::OnceCallback<void(Result)>;
+  struct Outcome {
+    Result result = Result::kDenied;
+    // Sanitized, non-empty UTF-8 spoken transcript when a spoken denial
+    // produced `result`.
+    std::optional<std::string> transcript;
+
+    bool operator==(const Outcome&) const = default;
+  };
+  using ResultCallback = base::OnceCallback<void(Outcome)>;
 
   // Configuration for accepting voice answers in addition to buttons and the
   // timeout. `recognizer` listens for `locale` (a non-empty BCP-47 tag matching
@@ -61,7 +69,7 @@ class HotlValidator {
     std::string locale;
   };
 
-  // Starts a confirmation and runs `callback` once with its result. Accepts
+  // Starts a confirmation and runs `callback` once with its outcome. Accepts
   // button answers and the timeout, plus voice answers when
   // `recognizer_options` is set. `journal` must outlive `this`.
   HotlValidator(
@@ -103,8 +111,10 @@ class HotlValidator {
   void OnTimeout();
 
   // Stops speech and the timer, ends the async journal slice, and runs
-  // `callback_` with `result`. `callback_` may destroy `this`.
-  void Resolve(Result result, Source source);
+  // `callback_` with the resulting outcome. `callback_` may destroy `this`.
+  void Resolve(Result result,
+               Source source,
+               std::optional<std::string> transcript = std::nullopt);
 
   const raw_ref<SessionJournal> journal_;
   std::unique_ptr<SessionJournal::PendingAsyncEvent> journal_event_;

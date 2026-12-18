@@ -256,6 +256,7 @@ source_set("impl") {
     "//third_party/abseil-cpp:absl",
     "//third_party/blink/public/common:headers",
     "//third_party/blink/public/mojom:mojom_platform_headers",
+    "//third_party/icu",
     "//ui/base",
     "//ui/base/idle",
     "//ui/gfx",

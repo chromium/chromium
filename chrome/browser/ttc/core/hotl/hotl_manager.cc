@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
+#include "chrome/browser/ttc/core/hotl/hotl_validator.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/services/speech/buildflags/buildflags.h"
 #include "components/actor/core/journal_details_builder.h"
@@ -50,7 +51,8 @@ void HotlManager::RequestConfirmation(const HotlConfirmationArgs& args,
                                           actor::JournalDetailsBuilder()
                                               .Add("reason", "session_finished")
                                               .Build());
-    std::move(callback).Run(HotlValidator::Result::kDenied);
+    std::move(callback).Run(
+        HotlValidator::Outcome{.result = HotlValidator::Result::kDenied});
     return;
   }
   CHECK(!validator_);
@@ -125,11 +127,11 @@ void HotlManager::AnswerConfirmation(uint64_t confirmation_id, bool approved) {
 }
 
 void HotlManager::OnConfirmationResolved(HotlValidator::ResultCallback callback,
-                                         HotlValidator::Result result) {
+                                         HotlValidator::Outcome outcome) {
   answer_queued_ = false;
   validator_.reset();
   observers_.Notify(&HotlObserver::OnHotlConfirmationEnded);
-  std::move(callback).Run(result);
+  std::move(callback).Run(std::move(outcome));
 }
 
 void HotlManager::CancelPendingConfirmation(std::string_view reason) {

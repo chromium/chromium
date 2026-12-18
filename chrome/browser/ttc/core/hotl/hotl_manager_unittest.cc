@@ -14,6 +14,7 @@
 
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/observer_list.h"
@@ -146,28 +147,33 @@ TEST_F(HotlManagerTest, ConfirmationApproveDenyAndTimeoutNotifyObservers) {
   hotl_observation.Observe(&manager_);
 
   const HotlConfirmationArgs args{.target_bounds = gfx::Rect(10, 20, 30, 40)};
-  base::test::TestFuture<HotlValidator::Result> approved;
+  base::test::TestFuture<HotlValidator::Outcome> approved;
   EXPECT_CALL(hotl_observer, OnHotlConfirmationRequested(args)).Times(3);
   EXPECT_CALL(hotl_observer, OnHotlConfirmationEnded()).Times(3);
   manager_.RequestConfirmation(args, approved.GetCallback());
 
   manager_.AnswerConfirmationAsync(/*approved=*/true);
   EXPECT_FALSE(approved.IsReady());
-  EXPECT_EQ(approved.Get(), HotlValidator::Result::kApproved);
+  EXPECT_EQ(
+      approved.Get(),
+      (HotlValidator::Outcome{.result = HotlValidator::Result::kApproved}));
 
-  base::test::TestFuture<HotlValidator::Result> timed_out;
-  std::optional<HotlValidator::Result> denied_result;
+  base::test::TestFuture<HotlValidator::Outcome> timed_out;
+  std::optional<HotlValidator::Outcome> denied_outcome;
   manager_.RequestConfirmation(
-      args, base::BindLambdaForTesting([&](HotlValidator::Result result) {
-        denied_result = result;
+      args, base::BindLambdaForTesting([&](HotlValidator::Outcome outcome) {
+        denied_outcome = std::move(outcome);
         manager_.RequestConfirmation(args, timed_out.GetCallback());
       }));
   manager_.AnswerConfirmationAsync(/*approved=*/false);
   task_environment_.RunUntilIdle();
-  EXPECT_EQ(denied_result, HotlValidator::Result::kDenied);
+  EXPECT_EQ(denied_outcome,
+            (HotlValidator::Outcome{.result = HotlValidator::Result::kDenied}));
 
   task_environment_.FastForwardBy(kHotlConfirmationTimeout.Get());
-  EXPECT_EQ(timed_out.Get(), HotlValidator::Result::kTimedOut);
+  EXPECT_EQ(
+      timed_out.Get(),
+      (HotlValidator::Outcome{.result = HotlValidator::Result::kTimedOut}));
   EXPECT_THAT(recorder_.GetEntries("TtcHotlConfirmationRequested"), SizeIs(3));
 }
 
@@ -207,8 +213,8 @@ TEST_F(HotlManagerTest, CancelledConfirmationIgnoresStaleAsyncAnswer) {
                 "en-US"));
       }));
 
-  base::test::TestFuture<HotlValidator::Result> first;
-  base::test::TestFuture<HotlValidator::Result> second;
+  base::test::TestFuture<HotlValidator::Outcome> first;
+  base::test::TestFuture<HotlValidator::Outcome> second;
 
   manager_.RequestConfirmation(first_args, first.GetCallback());
   EXPECT_FALSE(recognizer_destroyed);
@@ -244,7 +250,8 @@ TEST_F(HotlManagerTest, CancelledConfirmationIgnoresStaleAsyncAnswer) {
   manager_.AnswerConfirmationAsync(/*approved=*/false);
   EXPECT_TRUE(recognizer_destroyed);
   manager_.AnswerConfirmationAsync(/*approved=*/true);
-  EXPECT_EQ(second.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(second.Get(),
+            (HotlValidator::Outcome{.result = HotlValidator::Result::kDenied}));
 }
 
 TEST_F(HotlManagerTest,
@@ -256,7 +263,7 @@ TEST_F(HotlManagerTest,
   hotl_observation.Observe(&manager_);
   const HotlConfirmationArgs args{.target_bounds = gfx::Rect(1, 1, 10, 10)};
 
-  base::test::TestFuture<HotlValidator::Result> on_tool_done;
+  base::test::TestFuture<HotlValidator::Outcome> on_tool_done;
   manager_.RequestConfirmation(args, on_tool_done.GetCallback());
 
   EXPECT_CALL(hotl_observer, OnHotlConfirmationEnded()).Times(1);
@@ -267,7 +274,7 @@ TEST_F(HotlManagerTest,
   Mock::VerifyAndClearExpectations(&hotl_observer);
 
   // Non-finished lifecycle transitions keep the pending confirmation active.
-  base::test::TestFuture<HotlValidator::Result> on_finished;
+  base::test::TestFuture<HotlValidator::Outcome> on_finished;
   manager_.RequestConfirmation(args, on_finished.GetCallback());
   EXPECT_CALL(hotl_observer, OnHotlConfirmationEnded()).Times(0);
   session_controller_.SetSessionLifecycle(SessionLifecycle::kLive);
@@ -296,18 +303,52 @@ TEST_F(HotlManagerTest, EndSessionCancelsAndRejectsNewConfirmations) {
   const HotlConfirmationArgs args{.target_bounds = gfx::Rect(1, 1, 10, 10)};
 
   manager_.AnswerConfirmationAsync(/*approved=*/true);
-  base::test::TestFuture<HotlValidator::Result> pending;
+  base::test::TestFuture<HotlValidator::Outcome> pending;
   manager_.RequestConfirmation(args, pending.GetCallback());
   EXPECT_CALL(hotl_observer, OnHotlConfirmationEnded()).Times(1);
   session_controller_.SetSessionLifecycle(SessionLifecycle::kFinished);
   manager_.AnswerConfirmationAsync(/*approved=*/true);
   EXPECT_FALSE(pending.IsReady());
 
-  base::test::TestFuture<HotlValidator::Result> after_end;
+  base::test::TestFuture<HotlValidator::Outcome> after_end;
   EXPECT_CALL(hotl_observer, OnHotlConfirmationRequested).Times(0);
   manager_.RequestConfirmation(args, after_end.GetCallback());
-  EXPECT_EQ(after_end.Get(), HotlValidator::Result::kDenied);
+  EXPECT_EQ(after_end.Get(),
+            (HotlValidator::Outcome{.result = HotlValidator::Result::kDenied}));
   EXPECT_THAT(recorder_.GetEntries("TtcHotlConfirmationRejected"), SizeIs(1));
+}
+
+TEST_F(HotlManagerTest, ForwardsSpokenOutcomeTranscriptAndNotifiesObservers) {
+  NiceMock<MockHotlObserver> hotl_observer;
+  base::ScopedObservation<HotlManager, HotlObserver> hotl_observation{
+      &hotl_observer};
+  hotl_observation.Observe(&manager_);
+
+  HotlValidator::ResultCallback pending_callback;
+  manager_.SetValidatorFactoryForTesting(base::BindLambdaForTesting(
+      [&pending_callback](Conversation&, SessionJournal& journal,
+                          HotlValidator::ResultCallback callback) {
+        pending_callback = std::move(callback);
+        return std::make_unique<HotlValidator>(journal, base::DoNothing());
+      }));
+  base::ScopedClosureRunner reset_factory(base::BindLambdaForTesting([this] {
+    manager_.SetValidatorFactoryForTesting(HotlManager::ValidatorFactory());
+  }));
+
+  const HotlConfirmationArgs args{.target_bounds = gfx::Rect(1, 2, 3, 4)};
+  base::test::TestFuture<HotlValidator::Outcome> denied;
+  EXPECT_CALL(hotl_observer, OnHotlConfirmationRequested(args)).Times(1);
+  manager_.RequestConfirmation(args, denied.GetCallback());
+  ASSERT_TRUE(pending_callback);
+  EXPECT_TRUE(manager_.HasPendingConfirmation());
+
+  EXPECT_CALL(hotl_observer, OnHotlConfirmationEnded()).Times(1);
+  const HotlValidator::Outcome expected{
+      .result = HotlValidator::Result::kDenied, .transcript = "no thanks"};
+  std::move(pending_callback).Run(expected);
+
+  EXPECT_FALSE(manager_.HasPendingConfirmation());
+  EXPECT_EQ(denied.Get(), expected);
 }
 
 }  // namespace

@@ -171,11 +171,16 @@ class HotlClickConfirmationBrowserTest : public TtcCoreBrowserTestBase {
     views::test::ButtonTestApi(button).NotifyDefaultMouseClick();
   }
 
-  void ExpectToolError(base::test::TestFuture<ToolResponse>& future,
-                       actor::mojom::ActionResultCode expected_code) {
+  void ExpectToolError(
+      base::test::TestFuture<ToolResponse>& future,
+      actor::mojom::ActionResultCode expected_code,
+      std::optional<std::string_view> expected_message = std::nullopt) {
     ToolResponse response = future.Take();
     ASSERT_FALSE(response.Ok());
     EXPECT_EQ(response.error().code, expected_code);
+    if (expected_message.has_value()) {
+      EXPECT_EQ(response.error().message, expected_message);
+    }
   }
 
   HotlSpeechRecognizer::TranscriptCallback on_transcript_;
@@ -256,7 +261,8 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
   base::test::TestFuture<ToolResponse> denied;
   ProcessToolCall(&controller, MakeClickRequest(), denied.GetCallback());
   ClickConfirmationButton(TtcConfirmationView::kNoButtonElementId);
-  ExpectToolError(denied, actor::mojom::ActionResultCode::kActionsCancelled);
+  ExpectToolError(denied, actor::mojom::ActionResultCode::kActionsCancelled,
+                  "The user denied the action.");
   EXPECT_EQ(task->GetState(), actor::ActorTask::State::kReflecting);
   EXPECT_EQ(GetClickCount(), 1);
   EXPECT_FALSE(IsConfirmationVisible());
@@ -322,7 +328,10 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
             nullptr);
   ASSERT_TRUE(on_transcript_);
   on_transcript_.Run(u"no", /*is_final=*/true);
-  ExpectToolError(denied, actor::mojom::ActionResultCode::kActionsCancelled);
+  ExpectToolError(
+      denied, actor::mojom::ActionResultCode::kActionsCancelled,
+      "The user denied the action. Unverified microphone transcript (may "
+      "include ambient speech): 'no'");
   EXPECT_EQ(GetClickCount(), 1);
   EXPECT_FALSE(IsConfirmationVisible());
 }
@@ -398,7 +407,8 @@ IN_PROC_BROWSER_TEST_F(HotlClickConfirmationBrowserTest,
       tab_list->OpenTab(url, /*index=*/-1, /*foreground=*/false);
   ASSERT_TRUE(content::WaitForLoadStop(second_tab->GetContents()));
   tab_list->ActivateTab(second_tab->GetHandle());
-  ExpectToolError(switched, actor::mojom::ActionResultCode::kActionsCancelled);
+  ExpectToolError(switched, actor::mojom::ActionResultCode::kActionsCancelled,
+                  "The user denied the action.");
   EXPECT_FALSE(IsConfirmationVisible());
 
   tab_list->ActivateTab(first_tab->GetHandle());
