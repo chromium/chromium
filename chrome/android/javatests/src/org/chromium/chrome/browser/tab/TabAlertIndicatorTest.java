@@ -17,6 +17,7 @@ import android.os.Build;
 
 import androidx.test.espresso.intent.Intents;
 import androidx.test.espresso.intent.matcher.IntentMatchers;
+import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 
 import org.hamcrest.Matchers;
@@ -271,7 +272,7 @@ public class TabAlertIndicatorTest {
     }
 
     @Test
-    @SmallTest
+    @MediumTest
     // Web Picture-in-Picture requires Android 11+.
     @DisableIf.Build(sdk_is_less_than = Build.VERSION_CODES.R)
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/583907929
@@ -294,7 +295,7 @@ public class TabAlertIndicatorTest {
     }
 
     @Test
-    @SmallTest
+    @MediumTest
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/583907929
     public void testAlertStatePriority() throws TimeoutException {
         // MUTED
@@ -406,7 +407,7 @@ public class TabAlertIndicatorTest {
     }
 
     @Test
-    @SmallTest
+    @MediumTest
     public void testMediaStateHistogram() throws TimeoutException {
         // Expect AUDIBLE
         HistogramWatcher watcher =
