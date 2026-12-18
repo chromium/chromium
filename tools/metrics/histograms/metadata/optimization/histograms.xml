@@ -2241,6 +2241,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="OptimizationGuide.OnDeviceModel.NoticeBubbleAction"
+    enum="OnDeviceAiNoticeBubbleAction" expires_after="2027-06-11">
+  <owner>wittman@chromium.org</owner>
+  <owner>msw@chromium.org</owner>
+  <owner>holte@chromium.org</owner>
+  <summary>
+    Records the user outcome for each impression of the on-device AI omnibox
+    notice bubble (Settings button, Got it button, or any non-button dismissal
+    such as Escape, close button, deactivation, tab switch, or window close).
+    Recorded exactly once per bubble shown via
+    `AIPageActionController::ShowBubble()`.
+  </summary>
+</histogram>
+
 <histogram name="OptimizationGuide.OnDeviceModel.StagingFreeDiskSpace"
     units="MB" expires_after="2027-05-20">
   <owner>zekunjiang@google.com</owner>

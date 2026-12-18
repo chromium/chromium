@@ -148,6 +148,16 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/on_device_model_names.h:OnDeviceBaseModelEnum) -->
 
+<!-- LINT.IfChange(OnDeviceAiNoticeBubbleAction) -->
+
+<enum name="OnDeviceAiNoticeBubbleAction">
+  <int value="0" label="Settings clicked"/>
+  <int value="1" label="Got it clicked"/>
+  <int value="2" label="Dismissed"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ai/ai_page_action_controller.h:OnDeviceAiNoticeBubbleAction) -->
+
 <!-- LINT.IfChange(OnDeviceAiUserSettingState) -->
 
 <enum name="OnDeviceAiUserSettingState">

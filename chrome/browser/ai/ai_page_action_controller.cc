@@ -10,9 +10,9 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/global_features.h"
@@ -127,16 +127,69 @@ bool HasReplacedFoundationalModel(const OnDeviceModelControl& model_control) {
   return false;
 }
 
-// Opens the on-device AI settings subpage in `tab`'s browser window.
-void OnSettingsClicked(base::WeakPtr<tabs::TabInterface> tab) {
-  if (tab && tab->GetBrowserWindowInterface()) {
-    chrome::ShowSettingsSubPage(
-        tab->GetBrowserWindowInterface(),
-        base::FeatureList::IsEnabled(::features::kOnDeviceModelAdvancedSettings)
-            ? chrome::kOnDeviceAiSubpage
-            : chrome::kExperimentalAISettingsSubPage);
+// Owns bubble teardown state and ensures each bubble impression emits exactly
+// one OptimizationGuide.OnDeviceModel.NoticeBubbleAction sample. Using a
+// DialogModelDelegate with a destroying-callback fallback covers every
+// non-button exit path (Escape, close button, deactivation, tab switch, or
+// window shutdown) without depending on a single close callback.
+class OnDeviceAiBubbleDelegate : public ui::DialogModelDelegate {
+ public:
+  OnDeviceAiBubbleDelegate(base::WeakPtr<tabs::TabInterface> tab,
+                           base::WeakPtr<actions::ActionItem> action_item,
+                           page_actions::ScopedPageActionActivity activity)
+      : tab_(std::move(tab)),
+        action_item_(std::move(action_item)),
+        activity_(std::move(activity)) {}
+
+  OnDeviceAiBubbleDelegate(const OnDeviceAiBubbleDelegate&) = delete;
+  OnDeviceAiBubbleDelegate& operator=(const OnDeviceAiBubbleDelegate&) = delete;
+  ~OnDeviceAiBubbleDelegate() override = default;
+
+  void OnSettingsClicked() {
+    // Record before opening Settings because ShowSettingsSubPage() can
+    // synchronously deactivate and destroy the bubble.
+    RecordAction(AIPageActionController::NoticeBubbleAction::kSettingsClicked);
+    if (BrowserWindowInterface* const browser =
+            tab_ ? tab_->GetBrowserWindowInterface() : nullptr) {
+      chrome::ShowSettingsSubPage(
+          browser, base::FeatureList::IsEnabled(
+                       ::features::kOnDeviceModelAdvancedSettings)
+                       ? chrome::kOnDeviceAiSubpage
+                       : chrome::kExperimentalAISettingsSubPage);
+    }
   }
-}
+
+  void OnGotItClicked() {
+    RecordAction(AIPageActionController::NoticeBubbleAction::kGotItClicked);
+  }
+
+  void OnDialogDestroying() {
+    RecordAction(AIPageActionController::NoticeBubbleAction::kDismissed);
+    if (action_item_) {
+      action_item_->SetIsShowingBubble(false);
+    }
+    if (page_actions::PageActionController* const controller =
+            tab_ ? page_actions::PageActionController::From(tab_.get())
+                 : nullptr) {
+      controller->HideSuggestionChip(kActionOnDeviceAi);
+    }
+  }
+
+ private:
+  void RecordAction(AIPageActionController::NoticeBubbleAction action) {
+    if (action_recorded_) {
+      return;
+    }
+    action_recorded_ = true;
+    base::UmaHistogramEnumeration(
+        "OptimizationGuide.OnDeviceModel.NoticeBubbleAction", action);
+  }
+
+  base::WeakPtr<tabs::TabInterface> tab_;
+  base::WeakPtr<actions::ActionItem> action_item_;
+  page_actions::ScopedPageActionActivity activity_;
+  bool action_recorded_ = false;
+};
 
 }  // namespace
 
@@ -257,33 +310,29 @@ void AIPageActionController::ShowBubble(actions::ActionItem* action_item) {
   page_actions::ScopedPageActionActivity activity =
       page_action_controller->AddActivity(kActionOnDeviceAi);
 
-  ui::DialogModel::Builder dialog_builder;
+  auto bubble_delegate = std::make_unique<OnDeviceAiBubbleDelegate>(
+      tab->GetWeakPtr(), action_item->GetAsWeakPtr(), std::move(activity));
+  OnDeviceAiBubbleDelegate* const bubble_delegate_ptr = bubble_delegate.get();
+
+  ui::DialogModel::Builder dialog_builder(std::move(bubble_delegate));
   dialog_builder.SetInternalName("OnDeviceAiBubble")
       .SetTitle(title)
       .AddParagraph(
           ui::DialogModelLabel(is_updated ? IDS_ON_DEVICE_AI_UPDATED_BUBBLE_BODY
                                           : IDS_ON_DEVICE_AI_ADDED_BUBBLE_BODY),
           std::u16string(), kOnDeviceAiBubbleElementId)
-      .AddCancelButton(base::BindOnce(&OnSettingsClicked, tab->GetWeakPtr()),
-                       ui::DialogModel::Button::Params().SetLabel(
-                           l10n_util::GetStringUTF16(IDS_SETTINGS_SETTINGS)))
-      .AddOkButton(base::DoNothing(),
+      .AddCancelButton(
+          base::BindOnce(&OnDeviceAiBubbleDelegate::OnSettingsClicked,
+                         base::Unretained(bubble_delegate_ptr)),
+          ui::DialogModel::Button::Params().SetLabel(
+              l10n_util::GetStringUTF16(IDS_SETTINGS_SETTINGS)))
+      .AddOkButton(base::BindOnce(&OnDeviceAiBubbleDelegate::OnGotItClicked,
+                                  base::Unretained(bubble_delegate_ptr)),
                    ui::DialogModel::Button::Params().SetLabel(
                        l10n_util::GetStringUTF16(IDS_SETTINGS_GOT_IT)))
-      .SetDialogDestroyingCallback(base::BindOnce(
-          [](base::WeakPtr<tabs::TabInterface> tab,
-             base::WeakPtr<actions::ActionItem> item,
-             page_actions::ScopedPageActionActivity activity) {
-            if (item) {
-              item->SetIsShowingBubble(false);
-            }
-            if (auto* controller =
-                    tab ? page_actions::PageActionController::From(tab.get())
-                        : nullptr) {
-              controller->HideSuggestionChip(kActionOnDeviceAi);
-            }
-          },
-          tab->GetWeakPtr(), action_item->GetAsWeakPtr(), std::move(activity)));
+      .SetDialogDestroyingCallback(
+          base::BindOnce(&OnDeviceAiBubbleDelegate::OnDialogDestroying,
+                         base::Unretained(bubble_delegate_ptr)));
   if (!is_updated) {
     auto feature_row =
         views::Builder<views::BoxLayoutView>()

@@ -9,6 +9,7 @@
 #include "base/check.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
@@ -29,12 +30,16 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/image_view.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -280,6 +285,58 @@ IN_PROC_BROWSER_TEST_F(AIPageActionControllerBrowserTest,
   EXPECT_FALSE(chip().ShouldShowSuggestionChip());
   EXPECT_FALSE(chip().IsChipShowing());
   EXPECT_FALSE(chip().IsLabelVisible());
+}
+
+IN_PROC_BROWSER_TEST_F(AIPageActionControllerBrowserTest, NoticeBubbleAction) {
+  constexpr char kHistogram[] =
+      "OptimizationGuide.OnDeviceModel.NoticeBubbleAction";
+  using Action = AIPageActionController::NoticeBubbleAction;
+
+  controller().OnModelInstalled(OnDeviceBaseModel::kGemma4);
+  controller().OnModelSessionCreated(OnDeviceBaseModel::kGemma4,
+                                     browser()->GetActiveTabInterface());
+
+  // "Got it" button click.
+  {
+    base::HistogramTester histogram_tester;
+    ASSERT_TRUE(ClickChip());
+    CloseBubble(/*accept=*/true);
+    histogram_tester.ExpectUniqueSample(kHistogram, Action::kGotItClicked, 1);
+  }
+
+  // Escape key dismissal.
+  {
+    base::HistogramTester histogram_tester;
+    views::DialogDelegate* const dialog = ClickChip();
+    ASSERT_TRUE(dialog);
+    EXPECT_FALSE(dialog->EscShouldCancelDialog());
+    views::test::WidgetDestroyedWaiter waiter(dialog->GetWidget());
+    ASSERT_TRUE(dialog->GetWidget()->GetFocusManager()->ProcessAccelerator(
+        ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE)));
+    waiter.Wait();
+    histogram_tester.ExpectUniqueSample(kHistogram, Action::kDismissed, 1);
+  }
+
+  // Deactivation dismissal.
+  {
+    base::HistogramTester histogram_tester;
+    views::DialogDelegate* const dialog = ClickChip();
+    ASSERT_TRUE(dialog);
+    views::test::WidgetDestroyedWaiter waiter(dialog->GetWidget());
+    dialog->GetWidget()->CloseWithReason(
+        views::Widget::ClosedReason::kLostFocus);
+    waiter.Wait();
+    histogram_tester.ExpectUniqueSample(kHistogram, Action::kDismissed, 1);
+  }
+
+  // "Settings" button click (last because it navigates to Settings).
+  {
+    base::HistogramTester histogram_tester;
+    ASSERT_TRUE(ClickChip());
+    CloseBubble(/*accept=*/false);
+    histogram_tester.ExpectUniqueSample(kHistogram, Action::kSettingsClicked,
+                                        1);
+  }
 }
 
 }  // namespace

@@ -264,6 +264,8 @@ if (!is_android) {
         "//chrome/browser/ui/webui/settings",
         "//ui/base",
         "//ui/base/interaction",
+        "//ui/events:event_constants",
+        "//ui/events:events_base",
         "//ui/views",
         "//ui/views:test_support",
         "//url",

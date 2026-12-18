@@ -37,6 +37,18 @@ DECLARE_ELEMENT_IDENTIFIER_VALUE(kOnDeviceAiBubbleElementId);
 class AIPageActionController
     : public optimization_guide::OnDeviceModelControl::Observer {
  public:
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(OnDeviceAiNoticeBubbleAction)
+  enum class NoticeBubbleAction {
+    kSettingsClicked = 0,
+    kGotItClicked = 1,
+    kDismissed = 2,
+    kMaxValue = kDismissed,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceAiNoticeBubbleAction)
+
   DECLARE_USER_DATA(AIPageActionController);
 
   explicit AIPageActionController(BrowserWindowInterface& browser);
