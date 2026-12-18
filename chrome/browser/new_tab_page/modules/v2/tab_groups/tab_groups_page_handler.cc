@@ -4,17 +4,24 @@
 
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups_page_handler.h"
 
+#include <algorithm>
+#include <utility>
+
+#include "base/feature_list.h"
 #include "base/i18n/message_formatter.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/grit/generated_resources.h"
@@ -47,6 +54,17 @@ enum class TimeDimension {
   kMaxValue = kWeeks,
 };
 
+bool IsGroupOpenInCurrentWindow(const tab_groups::SavedTabGroup& group,
+                                BrowserWindowInterface* current_browser) {
+  if (!current_browser || !group.local_group_id().has_value()) {
+    return false;
+  }
+  const TabStripModel* tab_strip_model = current_browser->GetTabStripModel();
+  return tab_strip_model && tab_strip_model->SupportsTabGroups() &&
+         tab_strip_model->group_model()->ContainsTabGroup(
+             *group.local_group_id());
+}
+
 ntp::tab_groups::mojom::TabGroupPtr MakeTabGroup(
     const std::string& id,
     const std::string& title,
@@ -55,7 +73,10 @@ ntp::tab_groups::mojom::TabGroupPtr MakeTabGroup(
     const std::vector<GURL>& urls,
     int total_tabs,
     tab_groups::TabGroupColorId color_id,
-    bool is_shared_tab_group) {
+    bool is_shared_tab_group,
+    bool is_open,
+    bool is_open_in_current_window,
+    std::vector<std::string> tab_titles) {
   auto group = ntp::tab_groups::mojom::TabGroup::New();
   group->id = id;
   group->title = title;
@@ -68,6 +89,9 @@ ntp::tab_groups::mojom::TabGroupPtr MakeTabGroup(
   }
   group->total_tab_count = total_tabs;
   group->is_shared_tab_group = is_shared_tab_group;
+  group->is_open = is_open;
+  group->is_open_in_current_window = is_open && is_open_in_current_window;
+  group->tab_titles = std::move(tab_titles);
   return group;
 }
 
@@ -161,12 +185,44 @@ TabGroupsPageHandler::GetMostRecentTabGroups(
 
   groups = FilterActiveGroup(groups);
 
-  // Sort the remaining groups by update time (most recent first).
-  std::sort(groups.begin(), groups.end(),
-            [](const tab_groups::SavedTabGroup* a,
-               const tab_groups::SavedTabGroup* b) {
-              return a->update_time() > b->update_time();
-            });
+  if (ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
+    // Open groups first (current window, then other windows), then closed
+    // groups; most recently updated first within each tier. Ties are broken by
+    // GUID so that the order is deterministic.
+    auto* current_browser = webui::GetBrowserWindowInterface(web_contents_);
+    // Pair each group with whether it is open in the current window, so that
+    // the window is only queried once per group rather than once per
+    // comparison.
+    std::vector<std::pair<const tab_groups::SavedTabGroup*, bool>> entries;
+    entries.reserve(groups.size());
+    for (const tab_groups::SavedTabGroup* group : groups) {
+      entries.emplace_back(group,
+                           IsGroupOpenInCurrentWindow(*group, current_browser));
+    }
+    std::sort(entries.begin(), entries.end(), [](const auto& a, const auto& b) {
+      const bool a_open = a.first->local_group_id().has_value();
+      const bool b_open = b.first->local_group_id().has_value();
+      if (a_open != b_open) {
+        return a_open;
+      }
+      if (a.second != b.second) {
+        return a.second;
+      }
+      if (a.first->update_time() != b.first->update_time()) {
+        return a.first->update_time() > b.first->update_time();
+      }
+      return a.first->saved_guid() < b.first->saved_guid();
+    });
+    std::transform(entries.begin(), entries.end(), groups.begin(),
+                   [](const auto& entry) { return entry.first; });
+  } else {
+    // Sort the remaining groups by update time (most recent first).
+    std::sort(groups.begin(), groups.end(),
+              [](const tab_groups::SavedTabGroup* a,
+                 const tab_groups::SavedTabGroup* b) {
+                return a->update_time() > b->update_time();
+              });
+  }
 
   // Truncate the list to at most |count| groups.
   size_t size = std::min(count, groups.size());
@@ -215,10 +271,24 @@ std::vector<ntp::tab_groups::mojom::TabGroupPtr>
 TabGroupsPageHandler::GetSavedTabGroups() {
   std::vector<const tab_groups::SavedTabGroup*> groups =
       tab_group_service_->ReadAllGroups();
+  const bool widget_platform_enabled =
+      ntp::IsWidgetPlatformEnabled(profile_->GetPrefs());
+  // The legacy NTP module is capped by `kNtpTabGroupsModuleMaxGroupCountParam`.
+  // The widget platform instead uses `kWidgetPlatformMaxGroupCount`, which
+  // supports up to a 4-column, 3-row tab groups widget without truncating
+  // early.
+  static constexpr size_t kWidgetPlatformMaxGroupCount = 19;
+  const size_t max_count =
+      widget_platform_enabled
+          ? kWidgetPlatformMaxGroupCount
+          : base::saturated_cast<size_t>(
+                ntp_features::kNtpTabGroupsModuleMaxGroupCountParam.Get());
   std::vector<const tab_groups::SavedTabGroup*> most_recent_groups =
-      GetMostRecentTabGroups(
-          groups, ntp_features::kNtpTabGroupsModuleMaxGroupCountParam.Get());
+      GetMostRecentTabGroups(groups, max_count);
   std::vector<ntp::tab_groups::mojom::TabGroupPtr> tab_groups_mojom;
+  BrowserWindowInterface* const current_browser =
+      widget_platform_enabled ? webui::GetBrowserWindowInterface(web_contents_)
+                              : nullptr;
 
   for (const auto group : most_recent_groups) {
     // Compose a list of up to |kMaxFavicons| URLs.
@@ -229,6 +299,21 @@ TabGroupsPageHandler::GetSavedTabGroups() {
         tabs.begin(), tabs.begin() + list_size,
         std::back_inserter(favicon_urls),
         [](const tab_groups::SavedTabGroupTab& tab) { return tab.url(); });
+
+    // Tab titles are only consumed by the widget platform.
+    std::vector<std::string> tab_titles;
+    if (widget_platform_enabled) {
+      static constexpr size_t kMaxTabTitles = 3;
+      tab_titles.reserve(std::min(kMaxTabTitles, tabs.size()));
+      for (const tab_groups::SavedTabGroupTab& tab : tabs) {
+        if (tab_titles.size() >= kMaxTabTitles) {
+          break;
+        }
+        if (!tab.title().empty()) {
+          tab_titles.push_back(base::UTF16ToUTF8(tab.title()));
+        }
+      }
+    }
 
     // Set default name for unnamed groups, e.g., "1 tab", "3 tabs".
     std::string title =
@@ -241,11 +326,16 @@ TabGroupsPageHandler::GetSavedTabGroups() {
         base::UTF16ToUTF8(GetElapsedTimeText(group->update_time()));
     std::optional<std::string> device_name =
         GetDeviceName(group->last_updater_cache_guid());
+    const bool is_open =
+        widget_platform_enabled && group->local_group_id().has_value();
+    const bool is_open_in_current_window =
+        is_open && IsGroupOpenInCurrentWindow(*group, current_browser);
 
     tab_groups_mojom.push_back(
         MakeTabGroup(group->saved_guid().AsLowercaseString(), title,
                      update_time, device_name, favicon_urls, tabs.size(),
-                     group->color(), group->is_shared_tab_group()));
+                     group->color(), group->is_shared_tab_group(), is_open,
+                     is_open_in_current_window, std::move(tab_titles)));
   }
 
   return tab_groups_mojom;
@@ -264,36 +354,65 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
   if (data_type_param.empty()) {
     // Fetch real Tab Groups data.
     tab_groups_mojom = GetSavedTabGroups();
+    // On the widget platform, also show the zero state when the only saved
+    // group is the active tab's group, which is filtered out.
+    if (tab_groups_mojom.empty() &&
+        ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
+      should_show_zero_state = true;
+    }
   } else {
     // Generate fake data.
     if (data_type_param.find("Fake Data") != std::string::npos) {
+      const bool widget_platform_enabled =
+          ntp::IsWidgetPlatformEnabled(profile_->GetPrefs());
       tab_groups_mojom.push_back(MakeTabGroup(
           "0", "Tab Group 1 (3 tabs total)", "Recently used", "Test Device",
           std::vector<GURL>{GURL("https://www.google.com"),
                             GURL("https://www.google.com"),
                             GURL("https://www.google.com")},
-          3, tab_groups::TabGroupColorId::kBlue, false));
+          3, tab_groups::TabGroupColorId::kBlue, false,
+          /*is_open=*/widget_platform_enabled,
+          /*is_open_in_current_window=*/widget_platform_enabled,
+          widget_platform_enabled
+              ? std::vector<std::string>{"Google", "Docs", "Calendar"}
+              : std::vector<std::string>{}));
 
       tab_groups_mojom.push_back(MakeTabGroup(
-          "0", "Tab Group 2 (4 tabs total)", "Used 1 day ago", "Test Device",
+          widget_platform_enabled ? "1" : "0", "Tab Group 2 (4 tabs total)",
+          "Used 1 day ago", "Test Device",
           std::vector<GURL>{
               GURL("https://www.google.com"), GURL("https://www.google.com"),
               GURL("https://www.google.com"), GURL("https://www.google.com")},
-          4, tab_groups::TabGroupColorId::kPurple, true));
+          4, tab_groups::TabGroupColorId::kPurple, true,
+          /*is_open=*/widget_platform_enabled,
+          /*is_open_in_current_window=*/false,
+          widget_platform_enabled
+              ? std::vector<std::string>{"Mail", "Chat", "Drive"}
+              : std::vector<std::string>{}));
 
       tab_groups_mojom.push_back(MakeTabGroup(
-          "0", "Tab Group 3 (8 tabs total)", "Used 1 week ago", "Test Device",
+          widget_platform_enabled ? "2" : "0", "Tab Group 3 (8 tabs total)",
+          "Used 1 week ago", "Test Device",
           std::vector<GURL>{
               GURL("https://www.google.com"), GURL("https://www.google.com"),
               GURL("https://www.google.com"), GURL("https://www.google.com")},
-          8, tab_groups::TabGroupColorId::kYellow, false));
+          8, tab_groups::TabGroupColorId::kYellow, false, /*is_open=*/false,
+          /*is_open_in_current_window=*/false,
+          widget_platform_enabled
+              ? std::vector<std::string>{"Travel", "Flights", "Hotels"}
+              : std::vector<std::string>{}));
 
       tab_groups_mojom.push_back(MakeTabGroup(
-          "0", "Tab Group 4 (199 tabs total)", "Used 2 weeks ago", std::nullopt,
+          widget_platform_enabled ? "3" : "0", "Tab Group 4 (199 tabs total)",
+          "Used 2 weeks ago", std::nullopt,
           std::vector<GURL>{
               GURL("https://www.google.com"), GURL("https://www.google.com"),
               GURL("https://www.google.com"), GURL("https://www.google.com")},
-          199, tab_groups::TabGroupColorId::kGreen, true));
+          199, tab_groups::TabGroupColorId::kGreen, true, /*is_open=*/false,
+          /*is_open_in_current_window=*/false,
+          widget_platform_enabled
+              ? std::vector<std::string>{"Specs", "Design", "Notes"}
+              : std::vector<std::string>{}));
     } else if (data_type_param.find("Fake Zero State") != std::string::npos) {
       // No-op: return empty vector to invoke the zero state card.
     }

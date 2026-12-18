@@ -5,19 +5,23 @@
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups_page_handler.h"
 
 #include <memory>
+#include <string_view>
 
 #include "base/containers/to_vector.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
@@ -29,6 +33,9 @@
 #include "components/sync_device_info/fake_device_info_sync_service.h"
 #include "components/sync_device_info/fake_device_info_tracker.h"
 #include "components/sync_device_info/test_device_info_builder.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -255,6 +262,7 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
     saved_tab_groups_.clear();
     fake_device_info_sync_service_ = nullptr;
     handler_.reset();
+    tab_strip_model_->CloseAllTabs();
     tab_strip_model_.reset();
     mock_service_ = nullptr;
     ChromeRenderViewHostTestHarness::TearDown();
@@ -355,6 +363,8 @@ class TabGroupsPageHandlerTest : public ChromeRenderViewHostTestHarness {
   raw_ptr<tab_groups::MockTabGroupSyncService> mock_service_;
   testing::NiceMock<MockBrowserWindowInterface> mock_browser_window_interface_;
   TestTabStripModelDelegate test_tab_strip_model_delegate_;
+  const tabs::TabModel::PreventFeatureInitializationForTesting
+      prevent_feature_init_;
   std::unique_ptr<TabStripModel> tab_strip_model_;
   mojo::PendingRemote<ntp::tab_groups::mojom::PageHandler> page_handler_remote_;
   std::unique_ptr<TabGroupsPageHandler> handler_;
@@ -661,4 +671,320 @@ TEST_F(TabGroupsPageHandlerTest, GetFakeZeroStateTabGroups) {
   ASSERT_TRUE(tab_groups_mojom.has_value());
   EXPECT_TRUE(tab_groups_mojom->empty());
   EXPECT_TRUE(should_show_zero_state);
+}
+
+TEST_F(TabGroupsPageHandlerTest,
+       GetSavedTabGroups_WidgetPlatformOpenFirstSortingAndTabTitles) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  // Create an open tab group in the current window and keep an ungrouped tab
+  // active so FilterActiveGroup() does not remove it.
+  tab_strip_model()->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/false);
+  const tab_groups::TabGroupId current_window_group_id =
+      tab_strip_model()->AddToNewGroup({0});
+  tab_strip_model()->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/true);
+
+  std::vector<tab_groups::SavedTabGroup> groups;
+
+  // Newer closed group (should still sort after open groups).
+  std::vector<tab_groups::SavedTabGroupTab> closed_tabs;
+  closed_tabs.emplace_back(GURL("https://a.com/"), u"",
+                           base::Uuid::GenerateRandomV4(), 0);
+  closed_tabs.emplace_back(GURL("https://b.com/"), u"Tab 1",
+                           base::Uuid::GenerateRandomV4(), 1);
+  closed_tabs.emplace_back(GURL("https://c.com/"), u"Tab 2",
+                           base::Uuid::GenerateRandomV4(), 2);
+  closed_tabs.emplace_back(GURL("https://d.com/"), u"Tab 3",
+                           base::Uuid::GenerateRandomV4(), 3);
+  closed_tabs.emplace_back(GURL("https://e.com/"), u"Tab 4",
+                           base::Uuid::GenerateRandomV4(), 4);
+  groups.emplace_back(u"Closed Recent", tab_groups::TabGroupColorId::kGreen,
+                      std::move(closed_tabs), 0);
+  groups.back().SetUpdateTime(base::Time::Now() - base::Minutes(5));
+
+  // Open group in another window (newer than current-window group, but should
+  // sort after current-window open groups and ahead of closed groups).
+  std::vector<tab_groups::SavedTabGroupTab> open_other_tabs;
+  open_other_tabs.emplace_back(GURL("https://f.com/"), u"Open Other Tab",
+                               base::Uuid::GenerateRandomV4(), 0);
+  groups.emplace_back(u"Open Other Window", tab_groups::TabGroupColorId::kBlue,
+                      std::move(open_other_tabs), 1,
+                      /*saved_guid=*/std::nullopt,
+                      /*local_group_id=*/tab_groups::TabGroupId::GenerateNew());
+  groups.back().SetUpdateTime(base::Time::Now() - base::Days(1));
+
+  // Oldest open group, but open in the current window (should sort first).
+  std::vector<tab_groups::SavedTabGroupTab> open_here_tabs;
+  open_here_tabs.emplace_back(GURL("https://here.com/"), u"Current Window Tab",
+                              base::Uuid::GenerateRandomV4(), 0);
+  groups.emplace_back(u"Open Current Window", tab_groups::TabGroupColorId::kRed,
+                      std::move(open_here_tabs), 2,
+                      /*saved_guid=*/std::nullopt,
+                      /*local_group_id=*/current_window_group_id);
+  groups.back().SetUpdateTime(base::Time::Now() - base::Days(3));
+
+  // Add four more closed groups to verify the widget platform fetches >4.
+  for (int i = 0; i < 4; ++i) {
+    std::vector<tab_groups::SavedTabGroupTab> extra_tabs;
+    extra_tabs.emplace_back(GURL("https://extra.com/"), u"Extra",
+                            base::Uuid::GenerateRandomV4(), 0);
+    groups.emplace_back(u"Extra " + base::NumberToString16(i),
+                        tab_groups::TabGroupColorId::kGrey,
+                        std::move(extra_tabs), 3 + i);
+    groups.back().SetUpdateTime(base::Time::Now() - base::Days(10 + i));
+  }
+
+  std::vector<const tab_groups::SavedTabGroup*> groups_ptr;
+  for (const auto& group : groups) {
+    groups_ptr.push_back(&group);
+  }
+  EXPECT_CALL(*service(), ReadAllGroups())
+      .WillRepeatedly(testing::Return(groups_ptr));
+
+  auto result = RunGetTabGroups();
+  ASSERT_TRUE(result.has_value());
+  ASSERT_EQ(7u, result->size());
+
+  // Open in current window sorts first even though its update_time is oldest.
+  EXPECT_EQ("Open Current Window", result.value()[0]->title);
+  EXPECT_TRUE(result.value()[0]->is_open);
+  EXPECT_TRUE(result.value()[0]->is_open_in_current_window);
+  EXPECT_THAT(result.value()[0]->tab_titles,
+              testing::ElementsAre("Current Window Tab"));
+
+  // Open in another window sorts second.
+  EXPECT_EQ("Open Other Window", result.value()[1]->title);
+  EXPECT_TRUE(result.value()[1]->is_open);
+  EXPECT_FALSE(result.value()[1]->is_open_in_current_window);
+  EXPECT_THAT(result.value()[1]->tab_titles,
+              testing::ElementsAre("Open Other Tab"));
+
+  // Closed group sorts next, skipping empty titles and capping at 3 titles.
+  EXPECT_EQ("Closed Recent", result.value()[2]->title);
+  EXPECT_FALSE(result.value()[2]->is_open);
+  EXPECT_FALSE(result.value()[2]->is_open_in_current_window);
+  EXPECT_THAT(result.value()[2]->tab_titles,
+              testing::ElementsAre("Tab 1", "Tab 2", "Tab 3"));
+}
+
+// Tests that the widget platform caps the number of groups at 19, regardless
+// of `kNtpTabGroupsModuleMaxGroupCountParam`.
+TEST_F(TabGroupsPageHandlerTest,
+       GetSavedTabGroups_WidgetPlatformMaxGroupCount) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{ntp_features::kNtpTabGroupsModule,
+        {{ntp_features::kNtpTabGroupsModuleMaxGroupCountParam.name, "4"}}},
+       {ntp_features::kNtpWidgetPlatform, {}}},
+      {});
+
+  // Create 21 closed groups, from most to least recently updated.
+  std::vector<tab_groups::SavedTabGroup> groups;
+  for (int i = 0; i < 21; ++i) {
+    groups.emplace_back(u"Group " + base::NumberToString16(i),
+                        tab_groups::TabGroupColorId::kGrey,
+                        std::vector<tab_groups::SavedTabGroupTab>{});
+    groups.back().SetUpdateTime(base::Time::Now() - base::Days(i));
+  }
+  std::vector<const tab_groups::SavedTabGroup*> groups_ptr;
+  for (const auto& group : groups) {
+    groups_ptr.push_back(&group);
+  }
+  EXPECT_CALL(*service(), ReadAllGroups())
+      .WillRepeatedly(testing::Return(groups_ptr));
+
+  auto result = RunGetTabGroups();
+  ASSERT_TRUE(result.has_value());
+  ASSERT_EQ(19u, result->size());
+  EXPECT_EQ("Group 0", result.value().front()->title);
+  EXPECT_EQ("Group 18", result.value().back()->title);
+}
+
+// Tests that groups which are otherwise equally ranked are ordered by GUID,
+// independently of the order in which the service returns them.
+TEST_F(TabGroupsPageHandlerTest,
+       GetSavedTabGroups_WidgetPlatformDeterministicTieBreak) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  static constexpr std::string_view kFirstGuid =
+      "00000000-0000-4000-8000-000000000001";
+  static constexpr std::string_view kSecondGuid =
+      "00000000-0000-4000-8000-000000000002";
+  const base::Time update_time = base::Time::Now() - base::Hours(1);
+
+  std::vector<tab_groups::SavedTabGroup> groups;
+  for (std::string_view guid : {kSecondGuid, kFirstGuid}) {
+    groups.emplace_back(u"Group Title", tab_groups::TabGroupColorId::kGrey,
+                        std::vector<tab_groups::SavedTabGroupTab>{},
+                        /*position=*/std::nullopt,
+                        base::Uuid::ParseLowercase(guid));
+    groups.back().SetUpdateTime(update_time);
+  }
+
+  for (const auto& groups_ptr :
+       {std::vector<const tab_groups::SavedTabGroup*>{&groups[0], &groups[1]},
+        std::vector<const tab_groups::SavedTabGroup*>{&groups[1],
+                                                      &groups[0]}}) {
+    EXPECT_CALL(*service(), ReadAllGroups())
+        .WillRepeatedly(testing::Return(groups_ptr));
+
+    auto result = RunGetTabGroups();
+    ASSERT_TRUE(result.has_value());
+    ASSERT_EQ(2u, result->size());
+    EXPECT_EQ(kFirstGuid, result.value()[0]->id);
+    EXPECT_EQ(kSecondGuid, result.value()[1]->id);
+    testing::Mock::VerifyAndClearExpectations(service());
+  }
+}
+
+// Tests that widget-only metadata (tab titles and open-state flags) is not
+// populated when the widget platform is disabled.
+TEST_F(TabGroupsPageHandlerTest,
+       GetSavedTabGroups_NoWidgetMetadataWithoutWidgetPlatform) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({ntp_features::kNtpTabGroupsModule},
+                                {ntp_features::kNtpWidgetPlatform});
+
+  tab_strip_model()->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/false);
+  const tab_groups::TabGroupId open_group_id =
+      tab_strip_model()->AddToNewGroup({0});
+  tab_strip_model()->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/true);
+
+  std::vector<tab_groups::SavedTabGroupTab> tabs;
+  tabs.emplace_back(GURL("https://www.google.com"), u"Google",
+                    base::Uuid::GenerateRandomV4(), std::nullopt);
+  tab_groups::SavedTabGroup open_group(
+      u"Open Group", tab_groups::TabGroupColorId::kBlue, tabs,
+      /*position=*/std::nullopt, /*saved_guid=*/std::nullopt,
+      /*local_group_id=*/open_group_id);
+  std::vector<const tab_groups::SavedTabGroup*> groups_ptr = {&open_group};
+  EXPECT_CALL(*service(), ReadAllGroups())
+      .WillRepeatedly(testing::Return(groups_ptr));
+
+  auto result = RunGetTabGroups();
+  ASSERT_TRUE(result.has_value());
+  ASSERT_EQ(1u, result->size());
+  EXPECT_FALSE(result.value()[0]->is_open);
+  EXPECT_FALSE(result.value()[0]->is_open_in_current_window);
+  EXPECT_TRUE(result.value()[0]->tab_titles.empty());
+}
+
+// Tests that the zero state is shown on the widget platform when the only
+// saved group is filtered out for being the active tab's group.
+TEST_F(TabGroupsPageHandlerTest,
+       GetSavedTabGroups_WidgetPlatformZeroStateWhenAllGroupsFiltered) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  tab_strip_model()->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/true);
+  const tab_groups::TabGroupId active_group_id =
+      tab_strip_model()->AddToNewGroup({0});
+
+  std::vector<tab_groups::SavedTabGroup> groups;
+  groups.emplace_back(u"Active Group", tab_groups::TabGroupColorId::kGrey,
+                      std::vector<tab_groups::SavedTabGroupTab>{},
+                      /*position=*/std::nullopt, /*saved_guid=*/std::nullopt,
+                      /*local_group_id=*/active_group_id);
+  std::vector<const tab_groups::SavedTabGroup*> groups_ptr = {&groups[0]};
+  EXPECT_CALL(*service(), ReadAllGroups())
+      .WillRepeatedly(testing::Return(groups_ptr));
+
+  base::test::TestFuture<TabGroupsOptional, bool> future;
+  handler()->GetTabGroups(future.GetCallback());
+
+  const auto& [tab_groups_mojom, should_show_zero_state] = future.Get();
+  ASSERT_TRUE(tab_groups_mojom.has_value());
+  EXPECT_TRUE(tab_groups_mojom->empty());
+  EXPECT_TRUE(should_show_zero_state);
+}
+
+TEST_F(TabGroupsPageHandlerTest,
+       GetSavedTabGroups_WidgetPlatformZeroStateWhenEmpty) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {});
+
+  EXPECT_CALL(*service(), ReadAllGroups())
+      .WillRepeatedly(
+          testing::Return(std::vector<const tab_groups::SavedTabGroup*>{}));
+
+  base::test::TestFuture<TabGroupsOptional, bool> future;
+  handler()->GetTabGroups(future.GetCallback());
+
+  const auto& [tab_groups_mojom, should_show_zero_state] = future.Get();
+  ASSERT_TRUE(tab_groups_mojom.has_value());
+  EXPECT_TRUE(tab_groups_mojom->empty());
+  EXPECT_TRUE(should_show_zero_state);
+}
+
+// Tests that when modules visibility is managed by enterprise policy, the
+// handler falls back to legacy behavior even when the widget platform is
+// enabled.
+TEST_F(TabGroupsPageHandlerTest,
+       GetTabGroups_PolicyManagedModulesUsesLegacyBehavior) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {ntp_features::kNtpTabGroupsModule, ntp_features::kNtpWidgetPlatform},
+      {ntp_features::kNtpTabGroupsModuleZeroState});
+  profile()->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                     base::Value(true));
+
+  EXPECT_CALL(*service(), ReadAllGroups())
+      .WillRepeatedly(
+          testing::Return(std::vector<const tab_groups::SavedTabGroup*>{}));
+  {
+    base::test::TestFuture<TabGroupsOptional, bool> future;
+    handler()->GetTabGroups(future.GetCallback());
+    const auto& [tab_groups_mojom, should_show_zero_state] = future.Get();
+    ASSERT_TRUE(tab_groups_mojom.has_value());
+    EXPECT_TRUE(tab_groups_mojom->empty());
+    EXPECT_FALSE(should_show_zero_state);
+  }
+  testing::Mock::VerifyAndClearExpectations(service());
+
+  tab_strip_model()->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/false);
+  const tab_groups::TabGroupId open_group_id =
+      tab_strip_model()->AddToNewGroup({0});
+  tab_strip_model()->AppendWebContents(
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr),
+      /*foreground=*/true);
+
+  std::vector<tab_groups::SavedTabGroupTab> tabs;
+  tabs.emplace_back(GURL("https://www.google.com"), u"Google",
+                    base::Uuid::GenerateRandomV4(), std::nullopt);
+  tab_groups::SavedTabGroup open_group(
+      u"Open Group", tab_groups::TabGroupColorId::kBlue, tabs,
+      /*position=*/std::nullopt, /*saved_guid=*/std::nullopt,
+      /*local_group_id=*/open_group_id);
+  std::vector<const tab_groups::SavedTabGroup*> groups_ptr = {&open_group};
+  EXPECT_CALL(*service(), ReadAllGroups())
+      .WillRepeatedly(testing::Return(groups_ptr));
+
+  auto result = RunGetTabGroups();
+  ASSERT_TRUE(result.has_value());
+  ASSERT_EQ(1u, result->size());
+  EXPECT_FALSE(result.value()[0]->is_open);
+  EXPECT_FALSE(result.value()[0]->is_open_in_current_window);
+  EXPECT_TRUE(result.value()[0]->tab_titles.empty());
 }

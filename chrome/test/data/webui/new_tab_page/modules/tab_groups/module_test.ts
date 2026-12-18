@@ -58,6 +58,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         ],
         totalTabCount: 4,
         isSharedTabGroup: true,
+        isOpen: false,
+        isOpenInCurrentWindow: false,
+        tabTitles: [],
       },
       {
         id: '0',
@@ -73,6 +76,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         ],
         totalTabCount: 8,
         isSharedTabGroup: false,
+        isOpen: false,
+        isOpenInCurrentWindow: false,
+        tabTitles: [],
       },
       {
         id: '0',
@@ -88,6 +94,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         ],
         totalTabCount: 188,
         isSharedTabGroup: true,
+        isOpen: false,
+        isOpenInCurrentWindow: false,
+        tabTitles: [],
       },
     ];
     const module = await createModule(tabGroups);
@@ -164,6 +173,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       faviconUrls: ['https://www.google.com'],
       totalTabCount: 1,
       isSharedTabGroup: false,
+      isOpen: false,
+      isOpenInCurrentWindow: false,
+      tabTitles: [],
     }]);
 
     // Assert.
@@ -196,6 +208,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       ],
       totalTabCount: 4,
       isSharedTabGroup: false,
+      isOpen: false,
+      isOpenInCurrentWindow: false,
+      tabTitles: [],
     }]);
 
     // Assert.
@@ -226,6 +241,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       ],
       totalTabCount: 8,
       isSharedTabGroup: false,
+      isOpen: false,
+      isOpenInCurrentWindow: false,
+      tabTitles: [],
     }]);
 
     // Assert.
@@ -259,6 +277,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       ],
       totalTabCount: 188,
       isSharedTabGroup: false,
+      isOpen: false,
+      isOpenInCurrentWindow: false,
+      tabTitles: [],
     }]);
 
     // Assert.
@@ -287,6 +308,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       faviconUrls: ['https://www.google.com'],
       totalTabCount: 1,
       isSharedTabGroup: false,
+      isOpen: false,
+      isOpenInCurrentWindow: false,
+      tabTitles: [],
     }]);
 
     // Assert.
@@ -327,6 +351,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       faviconUrls: ['https://www.google.com'],
       totalTabCount: 1,
       isSharedTabGroup: false,
+      isOpen: false,
+      isOpenInCurrentWindow: false,
+      tabTitles: [],
     }]);
     assertTrue(!!module);
 
@@ -354,6 +381,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       faviconUrls: ['https://www.google.com'],
       totalTabCount: 1,
       isSharedTabGroup: false,
+      isOpen: false,
+      isOpenInCurrentWindow: false,
+      tabTitles: [],
     }]);
     assertTrue(!!module);
 
@@ -386,6 +416,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         faviconUrls: ['https://www.google.com'],
         totalTabCount: 1,
         isSharedTabGroup: false,
+        isOpen: false,
+        isOpenInCurrentWindow: false,
+        tabTitles: [],
       },
       {
         id: '1',
@@ -396,6 +429,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         faviconUrls: [],
         totalTabCount: 0,
         isSharedTabGroup: false,
+        isOpen: false,
+        isOpenInCurrentWindow: false,
+        tabTitles: [],
       },
     ]);
     assertTrue(!!module);
@@ -442,6 +478,9 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         faviconUrls: [],
         totalTabCount: 2,
         isSharedTabGroup: true,
+        isOpen: false,
+        isOpenInCurrentWindow: false,
+        tabTitles: [],
       },
     ]);
     assertTrue(!!module);

@@ -26,6 +26,13 @@ struct TabGroup {
   array<url.mojom.Url> favicon_urls;
   // Whether the tab group is shared.
   bool is_shared_tab_group;
+  // Whether the tab group is currently open in a browser window.
+  bool is_open;
+  // Whether the tab group is currently open in the browser window hosting this
+  // NTP. Always false when `is_open` is false.
+  bool is_open_in_current_window;
+  // Titles of up to the first three tabs with non-empty titles.
+  array<string> tab_titles;
 };
 
 // Browser-side handler for requests from NTP Module UI.
