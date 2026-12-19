@@ -5164,6 +5164,7 @@ TEST_F(ThreeTierCoreAffinitySchedulerTest,
 TEST_F(MainThreadSchedulerImplTest,
        PrioritizeCompositorDuringEarlyLoading_DisabledByDefault) {
   StartEarlyLoading();
+  AdvanceTimeWithTask(base::Milliseconds(16));
 
   Vector<String> run_order;
   PostTestTasks(&run_order, "D1 C1 D2 C2 R1 P1");
@@ -5178,25 +5179,99 @@ TEST_F(MainThreadSchedulerImplTest, PrioritizeCompositorDuringEarlyLoading) {
 
   StartEarlyLoading();
 
-  // During kEarlyLoading, compositor tasks run above normal-priority tasks but
-  // strictly below input (P1) and render-blocking tasks (R1).
+  // Before the first BeginMainFrame, compositor_frame_interval is 0ms so the
+  // first completed task immediately prioritizes compositor tasks above
+  // normal-priority tasks while staying strictly below input (P1) and
+  // render-blocking tasks (R1).
+  AdvanceTimeWithTask(base::Milliseconds(1));
+
   Vector<String> run_order;
   PostTestTasks(&run_order, "D1 C1 D2 R1 C2 P1");
   base::RunLoop().RunUntilIdle();
   EXPECT_THAT(run_order,
               testing::ElementsAre("P1", "R1", "C1", "C2", "D1", "D2"));
 
-  // Once FCP occurs and the scheduler transitions to UseCase::kLoading,
-  // compositor tasks return to normal priority.
-  ON_CALL(*page_scheduler_, IsWaitingForMainFrameContentfulPaint)
-      .WillByDefault(Return(false));
-  scheduler_->OnMainFramePaint();
-  ASSERT_EQ(UseCase::kLoading, ForceUpdatePolicyAndGetCurrentUseCase());
+  // A main frame resets compositor priority to normal and records the 16ms
+  // frame interval, preventing continuous rAF loops from starving normal tasks.
+  run_order.clear();
+  PostTestTasks(&run_order, "CM");
+  base::RunLoop().RunUntilIdle();
 
   run_order.clear();
   PostTestTasks(&run_order, "D1 C1 D2 C2");
   base::RunLoop().RunUntilIdle();
   EXPECT_THAT(run_order, testing::ElementsAre("D1", "C1", "D2", "C2"));
+
+  // Below one frame interval (16ms), compositor tasks remain at normal
+  // priority.
+  AdvanceTimeWithTask(base::Milliseconds(15));
+  run_order.clear();
+  PostTestTasks(&run_order, "D1 C1 D2 C2");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_THAT(run_order, testing::ElementsAre("D1", "C1", "D2", "C2"));
+
+  // Reaching one frame interval re-elevates compositor tasks to
+  // kVeryHighPriority for the next frame.
+  AdvanceTimeWithTask(base::Milliseconds(1));
+  run_order.clear();
+  PostTestTasks(&run_order, "D1 C1 D2 C2");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_THAT(run_order, testing::ElementsAre("C1", "C2", "D1", "D2"));
+
+  // Once FCP occurs and the scheduler transitions to UseCase::kLoading, a
+  // single frame interval no longer elevates compositor tasks.
+  ON_CALL(*page_scheduler_, IsWaitingForMainFrameContentfulPaint)
+      .WillByDefault(Return(false));
+  scheduler_->OnMainFramePaint();
+  run_order.clear();
+  PostTestTasks(&run_order, "CM");
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(UseCase::kLoading, ForceUpdatePolicyAndGetCurrentUseCase());
+
+  AdvanceTimeWithTask(base::Milliseconds(16));
+  run_order.clear();
+  PostTestTasks(&run_order, "D1 C1 D2 C2");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_THAT(run_order, testing::ElementsAre("D1", "C1", "D2", "C2"));
+}
+
+TEST_F(MainThreadSchedulerImplTest,
+       PrioritizeCompositorDuringEarlyLoading_ThrottledFrameIntervalCapped) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kPrioritizeCompositorDuringEarlyLoading);
+
+  StartEarlyLoading();
+
+  // Simulate a throttled frame sink (e.g., 5Hz = 200ms) whose interval exceeds
+  // kDefaultRenderingStarvationThreshold (100ms).
+  compositor_task_runner_->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        viz::BeginFrameArgs args = viz::BeginFrameArgs::Create(
+            BEGINFRAME_FROM_HERE, 0, next_begin_frame_number_++, Now(),
+            base::TimeTicks(), base::Milliseconds(200),
+            viz::BeginFrameArgs::NORMAL);
+        widget_scheduler_->WillBeginFrame(args);
+        widget_scheduler_->DidCommitFrameToCompositor();
+      }));
+  base::RunLoop().RunUntilIdle();
+
+  // Below kDefaultRenderingStarvationThreshold, compositor tasks remain at
+  // normal priority.
+  AdvanceTimeWithTask(
+      MainThreadSchedulerImpl::kDefaultRenderingStarvationThreshold -
+      base::Milliseconds(1));
+  Vector<String> run_order;
+  PostTestTasks(&run_order, "D1 C1 D2 C2");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_THAT(run_order, testing::ElementsAre("D1", "C1", "D2", "C2"));
+
+  // Reaching kDefaultRenderingStarvationThreshold still elevates compositor
+  // tasks rather than waiting for the 200ms frame interval.
+  AdvanceTimeWithTask(base::Milliseconds(1));
+  run_order.clear();
+  PostTestTasks(&run_order, "D1 C1 D2 C2");
+  base::RunLoop().RunUntilIdle();
+  EXPECT_THAT(run_order, testing::ElementsAre("C1", "C2", "D1", "D2"));
 }
 
 TEST_F(MainThreadSchedulerImplTest,
@@ -5207,7 +5282,7 @@ TEST_F(MainThreadSchedulerImplTest,
   StartEarlyLoading();
 
   // Starvation by normal tasks (kRenderingStarved -> kVeryHighPriority)
-  // reconciles cleanly with kEarlyLoading's kVeryHighPriority.
+  // elevates compositor tasks above normal tasks but below render-blocking.
   AdvanceTimeWithTask(
       MainThreadSchedulerImpl::kDefaultRenderingStarvationThreshold);
   ASSERT_EQ(UseCase::kEarlyLoading, ForceUpdatePolicyAndGetCurrentUseCase());
@@ -5218,9 +5293,8 @@ TEST_F(MainThreadSchedulerImplTest,
   EXPECT_THAT(run_order, testing::ElementsAre("R1", "C1", "C2", "D1", "D2"));
 
   // Starvation by render-blocking tasks (kRenderingStarvedByRenderBlocking ->
-  // kExtremelyHighPriority) takes precedence over kEarlyLoading's
-  // kVeryHighPriority so compositor tasks interleave with render-blocking
-  // tasks.
+  // kExtremelyHighPriority) takes precedence over kRenderingStarved so
+  // compositor tasks interleave with render-blocking tasks.
   SimulateRenderBlockingTask(
       MainThreadSchedulerImpl::kRenderBlockingStarvationThreshold);
   ASSERT_EQ(UseCase::kEarlyLoading, ForceUpdatePolicyAndGetCurrentUseCase());
@@ -5231,7 +5305,7 @@ TEST_F(MainThreadSchedulerImplTest,
   EXPECT_THAT(run_order, testing::ElementsAre("C1", "R1", "C2", "D1", "D2"));
 
   // Discrete input (kWaitingForInputResponse -> kHighestPriority) takes
-  // precedence over both kEarlyLoading and render-blocking tasks.
+  // precedence over both kRenderingStarved and render-blocking tasks.
   run_order.clear();
   PostTestTasks(&run_order, "D1 CM1 R1 PD1 R2");
   base::RunLoop().RunUntilIdle();

@@ -3077,8 +3077,23 @@ void MainThreadSchedulerImpl::UpdateRenderingPrioritizationStateOnTaskCompleted(
       main_thread_only().main_frame_prioritization_state =
           RenderingPrioritizationState::kRenderingStarvedByRenderBlocking;
     } else {
+      base::TimeDelta rendering_starvation_threshold =
+          kDefaultRenderingStarvationThreshold;
+      if (current_use_case() == UseCase::kEarlyLoading &&
+          base::FeatureList::IsEnabled(
+              kPrioritizeCompositorDuringEarlyLoading)) {
+        // During early loading (pre-FCP), shorten the rendering starvation
+        // threshold from kDefaultRenderingStarvationThreshold (100ms) to one
+        // frame interval (0ms before the first BeginMainFrame, capped at
+        // kDefaultRenderingStarvationThreshold for throttled frame sinks) so
+        // BeginMainFrame preempts normal-priority tasks without starving them
+        // when continuous rAF callbacks run before FCP.
+        rendering_starvation_threshold =
+            std::min(kDefaultRenderingStarvationThreshold,
+                     main_thread_only().compositor_frame_interval);
+      }
       if (task_timing.end_time() - main_thread_only().last_frame_time >=
-          kDefaultRenderingStarvationThreshold) {
+          rendering_starvation_threshold) {
         main_thread_only().main_frame_prioritization_state =
             RenderingPrioritizationState::kRenderingStarved;
       }
@@ -3117,14 +3132,8 @@ MainThreadSchedulerImpl::ComputeCompositorPriorityFromUseCase() const {
       // handling over other tasks.
       return TaskPriority::kHighestPriority;
 
-    case UseCase::kEarlyLoading:
-      if (base::FeatureList::IsEnabled(
-              kPrioritizeCompositorDuringEarlyLoading)) {
-        return TaskPriority::kVeryHighPriority;
-      }
-      [[fallthrough]];
-
     case UseCase::kNone:
+    case UseCase::kEarlyLoading:
     case UseCase::kLoading:
       return std::nullopt;
   }
