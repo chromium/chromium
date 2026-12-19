@@ -43,7 +43,6 @@ from blinkpy.tool.commands.command import HelpPrintingOptionParser
 from blinkpy.tool.commands.help_command import HelpCommand
 from blinkpy.tool.commands.optimize_baselines import OptimizeBaselines
 from blinkpy.tool.commands.pretty_diff import PrettyDiff
-from blinkpy.tool.commands.queries import CrashLog
 from blinkpy.tool.commands.queries import PrintBaselines
 from blinkpy.tool.commands.queries import PrintExpectations
 from blinkpy.tool.commands.rebaseline import Rebaseline
@@ -73,7 +72,6 @@ class BlinkTool(Host):
         io_pool = ThreadPoolExecutor(max_workers=RebaselineCL.MAX_WORKERS)
         self.commands = [
             AnalyzeBaselines(),
-            CrashLog(),
             OptimizeBaselines(),
             PrettyDiff(),
             PrintBaselines(),

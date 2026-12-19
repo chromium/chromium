@@ -36,26 +36,9 @@ import re
 from optparse import make_option
 
 from blinkpy.common.path_finder import WEB_TESTS_LAST_COMPONENT
-from blinkpy.common.system.crash_logs import CrashLogs
 from blinkpy.tool.commands.command import Command
 from blinkpy.web_tests.command_line import platform_options
 from blinkpy.web_tests.models.test_expectations import TestExpectations
-
-
-class CrashLog(Command):
-    name = 'crash-log'
-    help_text = 'Print the newest crash log for the given process'
-    show_in_main_help = True
-    long_help = """Finds the newest crash log matching the given process name
-and PID and prints it to stdout."""
-    argument_names = 'PROCESS_NAME [PID]'
-
-    def execute(self, options, args, tool):
-        crash_logs = CrashLogs(tool)
-        pid = None
-        if len(args) > 1:
-            pid = int(args[1])
-        print(crash_logs.find_newest_log(args[0], pid))
 
 
 class PrintExpectations(Command):

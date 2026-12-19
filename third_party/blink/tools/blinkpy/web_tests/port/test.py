@@ -32,7 +32,6 @@ import time
 
 from blinkpy.common import exit_codes
 from blinkpy.common.memoized import memoized
-from blinkpy.common.system.crash_logs import CrashLogs
 from blinkpy.web_tests.models.test_configuration import TestConfiguration
 from blinkpy.web_tests.models.typ_types import FileSystemForwardingTypHost
 from blinkpy.web_tests.port.base import Port, VirtualTestSuite
@@ -1144,13 +1143,6 @@ class TestDriver(Driver):
             crashed_process_name = 'WebProcess'
             crashed_pid = 2
             crash_log = b'web process crash log'
-
-        if crashed_process_name:
-            crash_logs = CrashLogs(self._port.host)
-            crash_log = (
-                crash_logs.find_newest_log(crashed_process_name, None)
-                or crash_log
-            )
 
         if 'crash-reftest.html' in test_name:
             crashed_process_name = self._port.driver_name()
