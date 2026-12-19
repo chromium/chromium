@@ -118,38 +118,242 @@ class StandaloneHtmlTest(unittest.TestCase):
                 self.assertIn(row['summary'], result['summary'])
 
 
-class VrpFlagTest(unittest.TestCase):
-    """Reports that attach `vrp-flag.json`."""
+def _run_vrp_flag_checks(row: dict) -> dict:
+    """Runs all checks on a VRP flag report changed as a table row says.
 
-    def test_valid_vrp_flag_report_goes_to_a_human(self):
-        """A report whose two JSON files name the same page is accepted."""
-        vrp_flag = {
-            'flag': 'read',
-            'params': {
-                'process': 'browser',
-                'poc': 'poc.html',
-                'chrome_version': '142.0.7444.59',
-                'os': 'linux',
-                'arch': 'x64',
-                'command_line': ['--enable-features=SomeFeature'],
-            },
+    The row may replace keys of `repro.json` (`repro`), of `vrp-flag.json`
+    (`vrp`) and of its `params` object (`params`). With no changes the report
+    is valid: a Linux x64 proof whose read/write page is `arbw.html`.
+    """
+    repro = _REPRO_CONFIG | {'poc': 'poc-asan.html'} | row.get('repro', {})
+    params = {
+        'process': 'browser',
+        'poc': 'arbw.html',
+        'chrome_version': '142.0.7444.59',
+        'os': 'linux',
+        'arch': 'x64',
+    } | row.get('params', {})
+    vrp = {'flag': 'read', 'params': params} | row.get('vrp', {})
+    return _run_checks(
+        {
+            'repro.json': json.dumps(repro),
+            'vrp-flag.json': json.dumps(vrp),
+            'poc-asan.html': '<p>crash</p>',
+            'arbw.html': '<p>read</p>',
         }
+    )
 
+
+class VrpFlagTest(unittest.TestCase):
+    """Reports that attach `vrp-flag.json` next to `repro.json`."""
+
+    def test_valid_pair_goes_to_a_human(self):
+        """A valid pair is never a failure and never promised automation."""
+        for row in (
+            dict(name='linux_x64'),
+            dict(
+                name='windows',
+                repro={'operating_system': ['Windows']},
+                params={'os': 'win', 'command_line': ['--enable-features=A']},
+            ),
+            dict(name='uppercase_arm64', params={'arch': 'ARM64'}),
+            dict(
+                name='mac',
+                repro={'operating_system': ['macOS']},
+                params={'os': 'mac', 'arch': 'arm64'},
+            ),
+            dict(
+                name='write_in_renderer',
+                vrp={'flag': 'write'},
+                params={'process': 'renderer'},
+            ),
+        ):
+            with self.subTest(row['name']):
+                result = _run_vrp_flag_checks(row)
+
+                self.assertEqual(
+                    result['verdict'],
+                    {'report_quality': 'OK', 'auto_repro': 'MANUAL'},
+                    result['summary'],
+                )
+
+    def test_missing_repro_json_template_runs_the_asan_page(self):
+        """The suggested repro.json passes the pair rules when copied."""
         result = _run_checks(
             {
-                'repro.json': json.dumps(_REPRO_CONFIG),
-                'vrp-flag.json': json.dumps(vrp_flag),
-                'poc.html': '<p>read</p>',
+                'vrp-flag.json': '{}',
                 'poc-asan.html': '<p>crash</p>',
+                'poc.html': '<p>read</p>',
             }
         )
 
+        template = result['suggested_repro_config']
         self.assertEqual(
-            result['verdict'],
-            {'report_quality': 'OK', 'auto_repro': 'MANUAL'},
-            result['summary'],
+            (template['poc'], template['build']), ('poc-asan.html', 'asan')
         )
-        self.assertEqual(result['fields']['vrp_flag']['state'], 'VALUE')
+
+    def test_broken_pair_rule_fails_the_report(self):
+        """Each rule for the two JSON files fails with its own message."""
+        for row in (
+            dict(
+                name='unknown_flag',
+                vrp={'flag': 'execute'},
+                summary='"flag" must be "read" or "write"',
+            ),
+            dict(
+                name='params_not_an_object',
+                vrp={'params': []},
+                summary='"params" must be an object',
+            ),
+            dict(
+                name='unknown_process',
+                params={'process': 'utility'},
+                summary='"params.process" must be one of',
+            ),
+            dict(
+                name='read_write_page_not_attached',
+                params={'poc': 'missing.html'},
+                summary='"params.poc" must name an attached .html file',
+            ),
+            dict(
+                name='read_write_page_is_attached_but_not_html',
+                params={'poc': 'repro.json'},
+                summary='"params.poc" must name an attached .html file',
+            ),
+            dict(
+                name='read_write_page_is_the_asan_page',
+                params={'poc': 'poc-asan.html'},
+                summary='file other than poc-asan.html',
+            ),
+            dict(
+                name='chrome_version_differs',
+                params={'chrome_version': '143.0.7499.4'},
+                summary='"params.chrome_version" must equal',
+            ),
+            dict(
+                name='chrome_version_differs_by_a_space',
+                repro={'chrome_version': '142.0.7444.59 '},
+                summary='"params.chrome_version" must equal',
+            ),
+            dict(
+                name='chrome_version_in_fullwidth_digits',
+                params={'chrome_version': '\uff11\uff14\uff12.0.7444.59'},
+                summary='"params.chrome_version" must look like x.x.x.x',
+            ),
+            dict(
+                name='os_outside_the_program',
+                params={'os': 'android'},
+                summary='"params.os" must be win, mac or linux',
+            ),
+            dict(
+                name='os_not_listed_in_repro_json',
+                params={'os': 'mac'},
+                summary='"params.os" (mac) is not in "operating_system"',
+            ),
+            dict(
+                name='os_name_in_repro_json_in_other_case',
+                repro={'operating_system': ['Linux', 'windows']},
+                summary='"operating_system" in repro.json must spell each',
+            ),
+            dict(
+                name='arch_outside_the_program',
+                params={'arch': 'x86'},
+                summary='"params.arch" must be x64 or arm64',
+            ),
+            dict(
+                name='command_line_entry_is_not_a_switch',
+                params={'command_line': ['arbw.html']},
+                summary='"params.command_line" must be a list of switches',
+            ),
+            dict(
+                name='command_line_entry_hides_a_second_line',
+                params={'command_line': ['--a\n--b']},
+                summary='"params.command_line" must be a list of switches',
+            ),
+            dict(
+                name='command_line_entry_has_a_lone_surrogate',
+                params={'command_line': ['--a\ud800']},
+                summary='"params.command_line" must be a list of switches',
+            ),
+            dict(
+                name='command_line_is_null',
+                params={'command_line': None},
+                summary='"params.command_line" must be a list of switches',
+            ),
+            dict(
+                name='vrp_flag_json_over_size_limit',
+                vrp={'padding': 'x' * 70000},
+                summary='vrp-flag.json is larger than 65536 bytes',
+            ),
+            dict(
+                name='repro_json_over_size_limit',
+                repro={'padding': 'x' * 70000},
+                summary='repro.json is larger than 65536 bytes',
+            ),
+            dict(
+                name='repro_json_has_too_many_flags',
+                repro={'flags': ['--a'] * 65},
+                summary='"flags" in repro.json must have at most 64',
+            ),
+            dict(
+                name='repro_json_flag_too_long',
+                repro={'flags': ['--' + 'a' * 1023]},
+                summary='"flags" in repro.json must have at most 64',
+            ),
+            dict(
+                name='repro_json_flag_has_control_character',
+                repro={'flags': ['--a\x85']},
+                summary='"flags" in repro.json must have at most 64',
+            ),
+            dict(
+                name='repro_json_flag_is_vrp_flags',
+                repro={'flags': ['--vrp-flags']},
+                summary='"flags" in repro.json must have at most 64',
+            ),
+            dict(
+                name='repro_json_fails_a_rule_of_its_own',
+                repro={'binary': None},
+                summary='"binary" is null',
+            ),
+            dict(
+                name='repro_json_runs_another_page',
+                repro={'poc': 'arbw.html'},
+                summary='"poc" in repro.json must be "poc-asan.html"',
+            ),
+            dict(
+                name='repro_json_runs_d8',
+                repro={'environment': 'd8'},
+                summary='"environment" in repro.json must be "chrome-desktop"',
+            ),
+            dict(
+                name='repro_json_build_is_not_asan',
+                repro={'build': 'release'},
+                summary='"build" in repro.json must be "asan"',
+            ),
+            dict(
+                name='repro_json_build_in_other_case',
+                repro={'build': 'ASAN'},
+                summary='"build" in repro.json must be "asan"',
+            ),
+            dict(
+                name='repro_json_needs_a_patch',
+                repro={'patch': 'patch.diff'},
+                summary='"patch" in repro.json must be null',
+            ),
+            dict(
+                name='repro_json_needs_a_server',
+                repro={'server': {'file': 'server.py', 'port': 8000}},
+                summary='"server" in repro.json must be null',
+            ),
+        ):
+            with self.subTest(row['name']):
+                result = _run_vrp_flag_checks(row)
+
+                self.assertEqual(
+                    result['verdict'],
+                    {'report_quality': 'NOT_OK', 'auto_repro': 'NOT_READY'},
+                )
+                self.assertIn(row['summary'], result['summary'])
 
 
 if __name__ == '__main__':

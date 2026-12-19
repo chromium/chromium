@@ -12,6 +12,7 @@ pre-filled template for the researcher to complete.
 
 from collections.abc import Iterable, Mapping, Sequence
 import importlib
+import json
 import re
 import sys
 from typing import Any
@@ -172,14 +173,27 @@ STEPS_HEADER_RE = re.compile(
 )
 VRP_FLAG_KINDS = ('read', 'write')
 VRP_PROCESSES = ('browser', 'network', 'gpu', 'renderer')
-VRP_OS_ALIASES = (
-    ('win', 'Windows'),
-    ('mac', 'macOS'),
-    ('linux', 'Linux'),
-    ('android', 'Android'),
-    ('chromeos', 'ChromeOS'),
+# `params.os` values, with the name `operating_system` uses for the same OS.
+VRP_OS_NAMES = {'win': 'Windows', 'mac': 'macOS', 'linux': 'Linux'}
+VRP_ARCHES = ('x64', 'arm64')
+# Values that the ASan crash PoC of a VRP flag report must have in the config.
+VRP_REPRO_RULES = (
+    ('poc', common.VRP_ASAN_POC_NAME),
+    ('environment', 'chrome-desktop'),
+    ('build', 'asan'),
+    ('patch', None),
+    ('server', None),
 )
-VRP_ASAN_POC = 'poc-asan.html'
+# Unicode control characters (category Cc), such as a newline or a NUL byte,
+# and lone surrogates (category Cs), which cannot be encoded as text.
+CONTROL_CHAR_RE = re.compile(r'[\x00-\x1f\x7f-\x9f\ud800-\udfff]')
+# Limits of Chrome's report intake for the two JSON files of a VRP flag report
+# and for "flags". A report over a limit is rejected there, so it fails here.
+VRP_MAX_JSON_BYTES = 64 * 1024
+VRP_MAX_FLAGS = 64
+VRP_MAX_FLAG_LENGTH = 1024
+# `\d` also matches digits of other scripts, which the intake rejects.
+VRP_CHROME_VERSION_RE = re.compile(r'[0-9]+(?:\.[0-9]+){3}')
 _CONFIG = common.CONFIG_FILE_NAME
 
 
@@ -1106,13 +1120,18 @@ def _check_context(
 def _vrp_flag_problems(
     data: Mapping[str, Any], values: Mapping[str, Any], names: frozenset[str]
 ) -> list[str]:
-    """Lists problems in the fields of vrp-flag.json.
+    """Lists problems in vrp-flag.json and in how it fits repro.json.
 
-    The rules come from docs/security/vrp-faq.md. The file must agree with
-    repro.json on the PoC name and the Chrome version.
+    A VRP flag report has two pages, each described by one file: repro.json
+    runs the ASan crash PoC and vrp-flag.json names the page that proves the
+    controlled read or write. Both must describe the same Chrome version and
+    operating system, and neither page may need a patch or a server. Chrome's
+    report intake compares the values exactly as written, so values that the
+    other repro.json checks accept in any spelling (`ASAN`, `linux`) fail
+    here.
 
     Returns:
-        A list of problem messages; empty when the file is valid.
+        A list of problem messages; empty when the pair is valid.
     """
     problems: list[str] = []
     if data.get('flag') not in VRP_FLAG_KINDS:
@@ -1123,32 +1142,69 @@ def _vrp_flag_problems(
     if params.get('process') not in VRP_PROCESSES:
         problems.append(f'"params.process" must be one of {VRP_PROCESSES}')
     poc = params.get('poc')
-    if not isinstance(poc, str) or poc not in names:
-        problems.append('"params.poc" must name an attached file')
-    elif poc != values['poc']:
+    if (
+        not isinstance(poc, str)
+        or not poc.endswith('.html')
+        or poc not in names
+        or poc == common.VRP_ASAN_POC_NAME
+    ):
         problems.append(
-            f'"params.poc" ({_quote(poc)}) must equal "poc" in {_CONFIG}'
+            '"params.poc" must name an attached .html file other than'
+            f' {common.VRP_ASAN_POC_NAME}'
         )
     version = params.get('chrome_version')
-    if not isinstance(version, str) or not CHROME_VERSION_RE.fullmatch(version):
+    if not isinstance(version, str) or not VRP_CHROME_VERSION_RE.fullmatch(
+        version
+    ):
         problems.append('"params.chrome_version" must look like x.x.x.x')
     elif version != values['chrome_version']:
         problems.append(
             f'"params.chrome_version" must equal "chrome_version" in {_CONFIG}'
         )
     os_name = params.get('os')
-    os_names = dict(VRP_OS_ALIASES) | dict(CANONICAL_OS_PAIRS)
-    if not isinstance(os_name, str) or os_name.lower() not in os_names:
+    systems = values['operating_system']
+    if not isinstance(os_name, str) or os_name not in VRP_OS_NAMES:
+        problems.append('"params.os" must be win, mac or linux')
+    elif VRP_OS_NAMES[os_name] not in systems:
         problems.append(
-            '"params.os" must be win, mac, linux, android, or chromeos'
+            f'"params.os" ({os_name}) is not in "operating_system" in {_CONFIG}'
         )
-    if params.get('arch') not in ARCHES:
-        problems.append(f'"params.arch" must be one of {ARCHES}')
-    command_line = params.get('command_line')
+    if not set(systems) <= {name for _, name in CANONICAL_OS_PAIRS}:
+        problems.append(
+            f'"operating_system" in {_CONFIG} must spell each name exactly'
+            ' (Linux, Windows, macOS)'
+        )
+    arch = params.get('arch')
+    if not isinstance(arch, str) or arch.lower() not in VRP_ARCHES:
+        problems.append('"params.arch" must be x64 or arm64')
+    command_line = params.get('command_line', [])
     if not isinstance(command_line, list) or not all(
-        isinstance(item, str) for item in command_line
+        isinstance(item, str)
+        and item.startswith('-')
+        and not CONTROL_CHAR_RE.search(item)
+        for item in command_line
     ):
-        problems.append('"params.command_line" must be a list of strings')
+        problems.append(
+            '"params.command_line" must be a list of switches that start'
+            ' with "-"'
+        )
+    for key, required in VRP_REPRO_RULES:
+        if values[key] != required:
+            problems.append(
+                f'"{key}" in {_CONFIG} must be {json.dumps(required)}'
+            )
+    flags = values['flags']
+    if len(flags) > VRP_MAX_FLAGS or any(
+        len(flag) > VRP_MAX_FLAG_LENGTH
+        or CONTROL_CHAR_RE.search(flag)
+        or 'vrp-flags' in flag
+        for flag in flags
+    ):
+        problems.append(
+            f'"flags" in {_CONFIG} must have at most {VRP_MAX_FLAGS} switches'
+            f' of at most {VRP_MAX_FLAG_LENGTH} characters, without control'
+            ' characters and without --vrp-flags'
+        )
     return problems
 
 
@@ -1156,54 +1212,47 @@ def _check_vrp_flag(
     submission: common.Submission,
     values: Mapping[str, Any],
     names: frozenset[str],
-    contents: Mapping[str, str],
 ) -> list[common.Check]:
     """Checks the optional VRP flag proof file (vrp-flag.json).
 
     Attaching the file is enough to mark a VRP flag report; no config key
-    names it. Such reports are always checked by a human, so the result is
-    marked manual. The ASan build PoC (poc-asan.html) must also be attached.
-    Returns no results when the file is not attached.
+    names it. A broken rule fails the report. A valid proof is reproduced by
+    a human, which is not a failure. Returns no results when the file is not
+    attached.
     """
     vrp_file = common.VRP_FLAG_FILE_NAME
-    if vrp_file not in names:
+    loaded = common.load_vrp_flag(submission)
+    if loaded is None:
         return []
-    problems: list[str] = []
-    data, error = common.parse_json_object(contents[vrp_file])
-    if data is None:
-        problems.append(f'{vrp_file}: {error}')
-    else:
-        problems += _vrp_flag_problems(data, values, names)
-    if VRP_ASAN_POC not in names:
-        problems.append(f'attach {VRP_ASAN_POC} (the ASan build PoC)')
-    checks = [
-        _manual(
-            'config.vrp_flag',
-            'VRP flag reports are verified by a human, not automatically.',
-        )
+    data, error = loaded
+    problems = (
+        [f'{vrp_file}: {error}']
+        if data is None
+        else _vrp_flag_problems(data, values, names)
+    )
+    problems += [
+        f'{item.name} is larger than {VRP_MAX_JSON_BYTES} bytes'
+        for item in submission.files
+        if item.name in (vrp_file, _CONFIG)
+        and item.size_bytes > VRP_MAX_JSON_BYTES
     ]
     if problems:
         submission.set_field('vrp_flag', common.INVALID, None)
-        checks.append(
-            common.Check(
-                'config.vrp_flag',
-                common.FAIL,
-                '; '.join(problems) + '.',
-                fix='Follow the vrp-flag.json format in the Chrome VRP FAQ.',
-                axis=common.AXIS_QUALITY,
-            )
+        return _fail_both(
+            'config.vrp_flag',
+            '; '.join(problems) + '.',
+            'Follow the VRP flag proof rules in references/repro_config.md.',
         )
-    else:
-        submission.set_field('vrp_flag', common.VALUE, vrp_file)
-        checks.append(
-            common.Check(
-                'config.vrp_flag',
-                common.PASS,
-                f'{vrp_file} is valid.',
-                axis=common.AXIS_QUALITY,
-            )
-        )
-    return checks
+    submission.set_field('vrp_flag', common.VALUE, vrp_file)
+    return [
+        common.Check(
+            'config.vrp_flag',
+            common.PASS,
+            f'{vrp_file} is valid and fits {_CONFIG}.',
+            axis=common.AXIS_QUALITY,
+        ),
+        _manual('config.vrp_flag', 'VRP flag proofs are verified by a human.'),
+    ]
 
 
 def _known(submission: common.Submission, key: str) -> tuple[bool, Any]:
@@ -1252,6 +1301,10 @@ def _suggest_config(submission: common.Submission) -> dict[str, Any]:
         (n for n in ('poc.html', 'index.html', 'poc.js') if n in names),
         None if has_server else '<poc.html|poc.js>',
     )
+    # A VRP flag report must run its ASan crash PoC, so suggest exactly that.
+    is_vrp_flag = common.load_vrp_flag(submission) is not None
+    if is_vrp_flag:
+        default_poc = common.VRP_ASAN_POC_NAME
     ok, server_file = _known(submission, 'server')
     if not ok:
         server_file = 'server.py' if has_server else None
@@ -1259,7 +1312,9 @@ def _suggest_config(submission: common.Submission) -> dict[str, Any]:
         'version': common.CONFIG_VERSION,
         'environment': env,
         'binary': pick('binary', dict(ENVIRONMENT_BINARIES).get(env)),
-        'build': pick('build', '<asan|release|dcheck>'),
+        'build': pick(
+            'build', 'asan' if is_vrp_flag else '<asan|release|dcheck>'
+        ),
         # Drop sandbox-off and SwiftShader switches so copying the template
         # fixes them.
         'flags': [
@@ -1415,7 +1470,7 @@ def _run_check(submission: common.Submission) -> list[common.Check]:
     checks += _check_versions(submission, values)
     checks += _check_crash_log(submission, values, names, contents)
     checks += _check_context(submission, values, submission.report)
-    checks += _check_vrp_flag(submission, values, names, contents)
+    checks += _check_vrp_flag(submission, values, names)
 
     # Record which kind of PoC runs. A server takes priority over `poc`.
     poc = (values['poc'] or '').lower()

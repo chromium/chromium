@@ -66,7 +66,7 @@ Rules worth knowing:
 | HTTP server                | `server.py`                                        |
 | Reproduction aid           | `patch.diff`                                       |
 | Proposed fix (triage only) | Any `.diff` / `.patch` with whole-word `fix`       |
-| VRP flag proof             | `vrp-flag.json` + `poc-asan.html`                  |
+| VRP flag proof             | `vrp-flag.json`, `poc-asan.html`, `poc.html`       |
 | Anything else              | Flat descriptive names; no archives, no folders    |
 
 ## Manual environments
@@ -124,9 +124,12 @@ Changes for other setups (keep the other keys):
  "poc_delivery": "adb reverse tcp:8000 tcp:8000"}
 ```
 
-VRP flag proof (routed to a human): attach `poc-asan.html` and `vrp-flag.json`
-in the Chrome VRP FAQ format. No config key is needed; the checker validates the
-file and routes the report to a human.
+VRP flag proof: attach four files. `repro.json` describes the ASan crash PoC,
+which is always named `poc-asan.html`, as it describes the PoC of any other
+report. Its `flags` holds only the switches that page needs: leave out
+`--enable-blink-features=MojoJS` when the crash reproduces without it.
+`vrp-flag.json` names the page that proves the controlled read or write in
+`params.poc`; name that page `poc.html`. No config key names `vrp-flag.json`.
 
 ```json
 {
@@ -142,5 +145,24 @@ file and routes the report to a human.
 }
 ```
 
-`params.poc` and `params.chrome_version` must match `repro.json`. `process` is
-`browser`, `network`, `gpu`, or `renderer`.
+Rules for a VRP flag proof (any broken rule fails both axes):
+
+- `flag` is `read` or `write`. `params.process` is `browser`, `network`, `gpu`,
+  or `renderer`.
+- `params.poc` is an attached `.html` file other than `poc-asan.html`. The VRP
+  FAQ asks for `poc.html`; another name is not a failure.
+- `params.os` is `win`, `mac`, or `linux`, and `operating_system` in
+  `repro.json` lists the same system (`win` = `Windows`, `mac` = `macOS`,
+  `linux` = `Linux`), with every name spelled exactly as in the keys table.
+- `params.arch` is `x64` or `arm64`, in any letter case.
+- `params.chrome_version` equals `chrome_version` in `repro.json`, character for
+  character.
+- `params.command_line` is a list of switches that each start with `-`. It may
+  be empty or left out.
+- `repro.json` has `"poc": "poc-asan.html"`, `"environment": "chrome-desktop"`,
+  `"build": "asan"` (lowercase), `"patch": null`, and `"server": null`. Its
+  `flags` has at most 64 switches of at most 1024 characters, and no
+  `--vrp-flags`.
+- Each of the two JSON files is at most 64 KiB.
+- A valid proof goes to a human (`auto_repro: MANUAL`). A proof with a failed
+  `auto_repro` check is `NOT_READY`.
