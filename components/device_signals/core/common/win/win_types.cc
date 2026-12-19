@@ -8,9 +8,7 @@
 
 namespace device_signals {
 
-bool AvProduct::operator==(const AvProduct& other) const {
-  return display_name == other.display_name && state == other.state;
-}
+bool AvProduct::operator==(const AvProduct& other) const = default;
 
 base::Value AvProduct::ToValue() const {
   base::DictValue values;
@@ -19,9 +17,7 @@ base::Value AvProduct::ToValue() const {
   return base::Value(std::move(values));
 }
 
-bool InstalledHotfix::operator==(const InstalledHotfix& other) const {
-  return hotfix_id == other.hotfix_id;
-}
+bool InstalledHotfix::operator==(const InstalledHotfix& other) const = default;
 
 base::Value InstalledHotfix::ToValue() const {
   base::DictValue values;

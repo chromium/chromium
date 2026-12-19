@@ -155,10 +155,7 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItem : public base::SupportsUserData {
     ReceivedSlice(int64_t offset, int64_t received_bytes, bool finished)
         : offset(offset), received_bytes(received_bytes), finished(finished) {}
 
-    bool operator==(const ReceivedSlice& rhs) const {
-      return offset == rhs.offset && received_bytes == rhs.received_bytes &&
-             finished == rhs.finished;
-    }
+    bool operator==(const ReceivedSlice& rhs) const = default;
 
     int64_t offset;
     int64_t received_bytes;

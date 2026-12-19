@@ -17,8 +17,6 @@ Position::Position(Position&& other) noexcept = default;
 Position& Position::operator=(const Position& other) = default;
 Position& Position::operator=(Position&& other) noexcept = default;
 
-bool operator==(const Position& a, const Position& b) {
-  return a.index() == b.index() && a.path() == b.path();
-}
+bool operator==(const Position& a, const Position& b) = default;
 
 }  // namespace tabs_api

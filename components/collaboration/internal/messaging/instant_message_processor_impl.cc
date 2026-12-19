@@ -27,10 +27,7 @@ struct MessageAggregationKey {
   CollaborationEvent event;
   std::optional<data_sharing::GroupId> collaboration_id;
 
-  bool operator==(const MessageAggregationKey& other) const {
-    return level == other.level && event == other.event &&
-           collaboration_id == other.collaboration_id;
-  }
+  bool operator==(const MessageAggregationKey& other) const = default;
 };
 
 struct MessageAggregationKeyHash {

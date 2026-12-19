@@ -15,9 +15,6 @@ UkmInfo::UkmInfo(DownloadSource download_source, int64_t ukm_download_id)
 
 UkmInfo::~UkmInfo() = default;
 
-bool UkmInfo::operator==(const UkmInfo& other) const {
-  return download_source == other.download_source &&
-         ukm_download_id == other.ukm_download_id;
-}
+bool UkmInfo::operator==(const UkmInfo& other) const = default;
 
 }  // namespace download

@@ -31,12 +31,7 @@ class BookmarkIdTuple {
   const base::Uuid& uuid() const { return uuid_; }
   int64_t id() const { return id_; }
 
-  bool operator==(const BookmarkIdTuple& other) const {
-    return id_ == other.id_ && uuid_ == other.uuid_;
-  }
-  bool operator!=(const BookmarkIdTuple& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const BookmarkIdTuple& other) const = default;
   bool operator<(const BookmarkIdTuple& other) const {
     if (id_ != other.id_) {
       return id_ < other.id_;

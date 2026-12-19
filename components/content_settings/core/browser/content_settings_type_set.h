@@ -39,9 +39,7 @@ class ContentSettingsTypeSet {
   // types. Avoid usage if possible.
   ContentSettingsType GetTypeOrDefault() const { return type_; }
 
-  bool operator==(const ContentSettingsTypeSet other) const {
-    return type_ == other.type_;
-  }
+  bool operator==(const ContentSettingsTypeSet& other) const = default;
 
  private:
   ContentSettingsType type_;

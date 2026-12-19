@@ -18,8 +18,6 @@ Path::Path(Path&&) noexcept = default;
 Path& Path::operator=(const Path&) = default;
 Path& Path::operator=(Path&&) noexcept = default;
 
-bool operator==(const Path& a, const Path& b) {
-  return a.components_ == b.components_;
-}
+bool operator==(const Path& a, const Path& b) = default;
 
 }  // namespace tabs_api

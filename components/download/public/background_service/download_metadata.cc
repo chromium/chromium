@@ -50,10 +50,8 @@ DownloadMetaData::DownloadMetaData() : current_size(0u), paused(false) {}
 
 DownloadMetaData::DownloadMetaData(const DownloadMetaData& other) = default;
 
-bool DownloadMetaData::operator==(const DownloadMetaData& other) const {
-  return guid == other.guid && current_size == other.current_size &&
-         completion_info == other.completion_info && paused == other.paused;
-}
+bool DownloadMetaData::operator==(const DownloadMetaData& other) const =
+    default;
 
 DownloadMetaData::~DownloadMetaData() = default;
 

@@ -12,9 +12,9 @@ namespace device_signals {
 struct UserContext {
   // GAIA ID of the user.
   GaiaId user_id;
-};
 
-bool operator==(const UserContext& l, const UserContext& r);
+  friend bool operator==(const UserContext& l, const UserContext& r);
+};
 
 }  // namespace device_signals
 

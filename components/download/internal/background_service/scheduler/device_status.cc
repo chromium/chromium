@@ -80,10 +80,6 @@ Criteria::Criteria(bool requires_battery_charging,
       requires_unmetered_network(requires_unmetered_network),
       optimal_battery_percentage(optimal_battery_percentage) {}
 
-bool Criteria::operator==(const Criteria& other) const {
-  return requires_battery_charging == other.requires_battery_charging &&
-         requires_unmetered_network == other.requires_unmetered_network &&
-         optimal_battery_percentage == other.optimal_battery_percentage;
-}
+bool Criteria::operator==(const Criteria& other) const = default;
 
 }  // namespace download

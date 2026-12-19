@@ -17,10 +17,6 @@ Logger::Entry::Entry(base::Time event_time,
       source_line(source_line),
       message(message) {}
 
-bool Logger::Entry::operator==(const Entry& other) const {
-  return event_time == other.event_time && log_source == other.log_source &&
-         source_file == other.source_file && source_line == other.source_line &&
-         message == other.message;
-}
+bool Logger::Entry::operator==(const Entry& other) const = default;
 
 }  // namespace data_sharing

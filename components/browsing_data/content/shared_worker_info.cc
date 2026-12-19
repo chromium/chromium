@@ -19,11 +19,8 @@ SharedWorkerInfo::SharedWorkerInfo(const SharedWorkerInfo& other) = default;
 
 SharedWorkerInfo::~SharedWorkerInfo() = default;
 
-bool SharedWorkerInfo::operator==(const SharedWorkerInfo& other) const {
-  return std::tie(worker, name, storage_key, same_site_cookies) ==
-         std::tie(other.worker, other.name, other.storage_key,
-                  other.same_site_cookies);
-}
+bool SharedWorkerInfo::operator==(const SharedWorkerInfo& other) const =
+    default;
 
 bool SharedWorkerInfo::operator<(const SharedWorkerInfo& other) const {
   return std::tie(worker, name, storage_key, same_site_cookies) <

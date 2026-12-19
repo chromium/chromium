@@ -173,9 +173,7 @@ bool operator<(const GroupData& lhs, const GroupData& rhs) {
   return lhs.group_token.group_id < rhs.group_token.group_id;
 }
 
-bool operator==(const GroupToken& lhs, const GroupToken& rhs) {
-  return lhs.group_id == rhs.group_id && lhs.access_token == rhs.access_token;
-}
+bool operator==(const GroupToken& lhs, const GroupToken& rhs) = default;
 
 bool operator<(const GroupToken& lhs, const GroupToken& rhs) {
   return std::tie(lhs.group_id, lhs.access_token) <

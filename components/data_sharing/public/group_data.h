@@ -106,6 +106,8 @@ struct GroupToken {
 
   ~GroupToken();
 
+  friend bool operator==(const GroupToken& lhs, const GroupToken& rhs);
+
   bool IsValid() const;
 
   GroupId group_id;
@@ -246,7 +248,6 @@ enum class SyncBridgeUpdateType {
 bool operator<(const GroupData& lhs, const GroupData& rhs);
 
 // Used to allow storing GroupToken in arrays.
-bool operator==(const GroupToken& lhs, const GroupToken& rhs);
 bool operator<(const GroupToken& lhs, const GroupToken& rhs);
 
 }  // namespace data_sharing

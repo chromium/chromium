@@ -8,9 +8,7 @@
 
 namespace tabs_api {
 
-bool operator==(const NodeId& a, const NodeId& b) {
-  return a.Type() == b.Type() && a.Id() == b.Id();
-}
+bool operator==(const NodeId& a, const NodeId& b) = default;
 
 NodeId NodeId::FromTabHandle(const tabs::TabHandle& handle) {
   return NodeId(Type::kContent, base::NumberToString(handle.raw_value()));

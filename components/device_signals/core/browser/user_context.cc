@@ -6,8 +6,6 @@
 
 namespace device_signals {
 
-bool operator==(const UserContext& l, const UserContext& r) {
-  return l.user_id == r.user_id;
-}
+bool operator==(const UserContext& l, const UserContext& r) = default;
 
 }  // namespace device_signals

@@ -85,10 +85,7 @@ bool TabInfo::operator==(const TabInfo& other) const {
   return true;
 }
 
-bool TabContextState::operator==(const TabContextState& other) const {
-  return attached == other.attached && restored == other.restored &&
-         deselected == other.deselected;
-}
+bool TabContextState::operator==(const TabContextState& other) const = default;
 
 bool TabContextState::ContainsTab(SessionID tab_id) const {
   if (!tab_id.is_valid()) {

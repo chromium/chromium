@@ -40,11 +40,7 @@ FileSystemItem& FileSystemItem::operator=(const FileSystemItem&) = default;
 
 FileSystemItem::~FileSystemItem() = default;
 
-bool FileSystemItem::operator==(const FileSystemItem& other) const {
-  return file_path == other.file_path && presence == other.presence &&
-         sha256_hash == other.sha256_hash &&
-         executable_metadata == other.executable_metadata;
-}
+bool FileSystemItem::operator==(const FileSystemItem& other) const = default;
 
 GetFileSystemInfoOptions::GetFileSystemInfoOptions() = default;
 
@@ -56,11 +52,7 @@ GetFileSystemInfoOptions& GetFileSystemInfoOptions::operator=(
 GetFileSystemInfoOptions::~GetFileSystemInfoOptions() = default;
 
 bool GetFileSystemInfoOptions::operator==(
-    const GetFileSystemInfoOptions& other) const {
-  return file_path == other.file_path &&
-         compute_sha256 == other.compute_sha256 &&
-         compute_executable_metadata == other.compute_executable_metadata;
-}
+    const GetFileSystemInfoOptions& other) const = default;
 
 GetCertificateOptions::GetCertificateOptions() = default;
 GetCertificateOptions::GetCertificateOptions(const GetCertificateOptions&) =
@@ -97,8 +89,7 @@ std::optional<base::Value> CrowdStrikeSignals::ToValue() const {
   return base::Value(std::move(dict_value));
 }
 
-bool CrowdStrikeSignals::operator==(const CrowdStrikeSignals& other) const {
-  return agent_id == other.agent_id && customer_id == other.customer_id;
-}
+bool CrowdStrikeSignals::operator==(const CrowdStrikeSignals& other) const =
+    default;
 
 }  // namespace device_signals
