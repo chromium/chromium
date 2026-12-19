@@ -634,21 +634,6 @@ _BANNED_CPP_TEST_FUNCTIONS: Sequence[BanRule] = (
 
 _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
     BanRule(
-        r'/\b(TimeTicks::UnixEpoch|SetSharedUnixEpoch)\b',
-        (
-            'base::TimeTicks::UnixEpoch() and base::TimeTicks::SetSharedUnixEpoch()',
-            'are deprecated and being removed (crbug.com/355423207). TimeTicks can',
-            'be suspended while a process is suspended, so it has no stable relation',
-            'to wall-clock time. Use base::Time instead.',
-        ),
-        True,
-        excluded_paths=(
-            r'base/time/time\.(h|cc)',
-            r'base/allocator/partition_allocator/.*/time/time\.(h|cc)',
-            _THIRD_PARTY_EXCEPT_BLINK,
-        ),
-    ),
-    BanRule(
         '%#0',
         (
             'Zero-padded values that use "#" to add prefixes don\'t exhibit ',
@@ -1936,21 +1921,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         ),
     ),
     BanRule(
-        'std::random_shuffle',
-        (
-            'std::random_shuffle is deprecated in C++14, and removed in C++17. Use',
-            'base::RandomShuffle instead.',
-        ),
-        True,
-        (),
-    ),
-    BanRule(
-        'ios/web/public/test/http_server',
-        ('web::HTTPserver is deprecated use net::EmbeddedTestServer instead.',),
-        False,
-        (),
-    ),
-    BanRule(
         'GetAddressOf',
         (
             'Improper use of Microsoft::WRL::ComPtr<T>::GetAddressOf() has been ',
@@ -2548,17 +2518,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         treat_as_error=False,
     ),
     BanRule(
-        pattern='TestWithBrowserView',
-        explanation=(
-            'Do not use TestWithBrowserView. See '
-            'docs/chrome_browser_design_principles.md for details. If you want '
-            'to write a test that has both a Browser and a BrowserView, create '
-            'a browser_test. If you want to write a unit_test, your code must '
-            'not reference Browser*.',
-        ),
-        treat_as_error=False,
-    ),
-    BanRule(
         pattern='CreateBrowserWithTestWindow',
         explanation=(
             'Do not use CreateBrowserWithTestWindow. See '
@@ -2695,14 +2654,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         treat_as_error=False,
         surface_as_gerrit_lint=True,
         excluded_paths=(r'.*test\.cc$',),
-    ),
-    BanRule(
-        pattern='PageActionIconView',
-        explanation=(
-            'PageActionIconView will soon be removed. Use PageActionView instead. '
-            'See chrome/browser/ui/views/page_action/README.md for details.',
-        ),
-        treat_as_error=False,
     ),
     BanRule(
         pattern=(r'/\bkIgnoreCertificateErrors\b'),
