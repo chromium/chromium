@@ -5,16 +5,20 @@
 #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
 
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/run_until.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
+#include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_line_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
+#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
@@ -31,6 +35,7 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/views/view_utils.h"
@@ -304,6 +309,153 @@ IN_PROC_BROWSER_TEST_P(SplitTabViewTest, HoverSynchronizesAcrossSplitTabs) {
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return !tab1->IsHoverAnimationActive() && !tab2->IsHoverAnimationActive();
   }));
+}
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// Verifies that horizontal split tabs enforce the 6px bottom hover-card overlap
+// deadzone on Linux/ChromeOS and recover hover when moving above it, while
+// vertical split tabs hover immediately at the bottom edge.
+IN_PROC_BROWSER_TEST_P(SplitTabViewTest, BottomHoverCardOverlapDeadzone) {
+  constexpr int kHoverCardOverlap = 6;
+  TabHoverCardController::set_disable_animations_for_testing(true);
+  base::ScopedClosureRunner reset_animations(base::BindOnce(
+      &TabHoverCardController::set_disable_animations_for_testing, false));
+  AppendSplitTab();
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
+  RunScheduledLayouts();
+  hover_card_controller()->UpdateHoverCard(nullptr,
+                                           HoverCardUpdateType::kEvent);
+
+  auto* const split_node = unpinned_collection_node()->GetChildNodeOfType(
+      TabCollectionNode::Type::SPLIT);
+  ASSERT_NE(split_node, nullptr);
+  auto* const split_view = views::AsViewClass<SplitTabView>(split_node->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+  auto* const tab1 = views::AsViewClass<TabView>(split_view->children()[0]);
+  ASSERT_NE(tab1, nullptr);
+  ASSERT_GT(tab1->height(), kHoverCardOverlap);
+  split_view->HideHover(TabStyle::HideHoverStyle::kImmediate);
+  ASSERT_FALSE(split_view->IsHovering());
+  ASSERT_FALSE(tab1->IsHovering());
+  ASSERT_FALSE(hover_card_controller()->IsHoverCardVisible());
+
+  views::View* const tab1_view = tab1;
+  const int mid_x = tab1->width() / 2;
+  const gfx::Point tab_bottom(mid_x, tab1->height() - 1);
+  const gfx::Point split_bottom(mid_x, split_view->height() - 1);
+  split_view->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered,
+                                            split_bottom, split_bottom,
+                                            ui::EventTimeForNow(), 0, 0));
+  tab1_view->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered,
+                                           tab_bottom, tab_bottom,
+                                           ui::EventTimeForNow(), 0, 0));
+
+  // Vertical split tabs have no bottom overlap deadzone, so entering the bottom
+  // edge hovers immediately.
+  if (!is_horizontal()) {
+    EXPECT_TRUE(split_view->IsHovering());
+    EXPECT_TRUE(tab1->IsHovering());
+    EXPECT_TRUE(hover_card_controller()->IsHoverCardVisible());
+    EXPECT_EQ(hover_card_controller()->target_tab(), tab1);
+    return;
+  }
+
+  EXPECT_FALSE(split_view->IsHovering());
+  EXPECT_FALSE(tab1->IsHovering());
+  EXPECT_FALSE(hover_card_controller()->IsHoverCardVisible());
+
+  // Moving upward to the top boundary of the 6px deadzone still suppresses
+  // hover.
+  const gfx::Point split_deadzone_top(mid_x,
+                                      split_view->height() - kHoverCardOverlap);
+  const gfx::Point tab_deadzone_top(mid_x, tab1->height() - kHoverCardOverlap);
+  split_view->OnMouseMoved(
+      ui::MouseEvent(ui::EventType::kMouseMoved, split_deadzone_top,
+                     split_deadzone_top, ui::EventTimeForNow(), 0, 0));
+  tab1_view->OnMouseMoved(ui::MouseEvent(ui::EventType::kMouseMoved,
+                                         tab_deadzone_top, tab_deadzone_top,
+                                         ui::EventTimeForNow(), 0, 0));
+
+  EXPECT_FALSE(split_view->IsHovering());
+  EXPECT_FALSE(tab1->IsHovering());
+  EXPECT_FALSE(hover_card_controller()->IsHoverCardVisible());
+
+  // Crossing above the 6px boundary recovers hover and shows the hover card via
+  // `TabView::OnMouseMoved()`.
+  const gfx::Point above_deadzone(mid_x,
+                                  tab1->height() - kHoverCardOverlap - 1);
+  tab1_view->OnMouseMoved(ui::MouseEvent(ui::EventType::kMouseMoved,
+                                         above_deadzone, above_deadzone,
+                                         ui::EventTimeForNow(), 0, 0));
+
+  EXPECT_TRUE(split_view->IsHovering());
+  EXPECT_TRUE(tab1->IsHovering());
+  EXPECT_TRUE(hover_card_controller()->IsHoverCardVisible());
+  EXPECT_EQ(hover_card_controller()->target_tab(), tab1);
+
+  // Reset hover and exercise `SplitTabView::OnMouseMoved()` deadzone recovery
+  // independently of child `TabView` hover propagation.
+  split_view->HideHover(TabStyle::HideHoverStyle::kImmediate);
+  ASSERT_FALSE(split_view->IsHovering());
+  const gfx::Point split_above_deadzone(
+      mid_x, split_view->height() - kHoverCardOverlap - 1);
+  split_view->OnMouseMoved(
+      ui::MouseEvent(ui::EventType::kMouseMoved, split_above_deadzone,
+                     split_above_deadzone, ui::EventTimeForNow(), 0, 0));
+
+  EXPECT_TRUE(split_view->IsHovering());
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+
+IN_PROC_BROWSER_TEST_P(SplitTabViewTest,
+                       SplitMouseExitResetsChildTabMouseHoverState) {
+  TabHoverCardController::set_disable_animations_for_testing(true);
+  base::ScopedClosureRunner reset_animations(base::BindOnce(
+      &TabHoverCardController::set_disable_animations_for_testing, false));
+  AppendSplitTab();
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
+  RunScheduledLayouts();
+  hover_card_controller()->UpdateHoverCard(nullptr,
+                                           HoverCardUpdateType::kEvent);
+
+  auto* const split_node = unpinned_collection_node()->GetChildNodeOfType(
+      TabCollectionNode::Type::SPLIT);
+  ASSERT_NE(split_node, nullptr);
+  auto* const split_view = views::AsViewClass<SplitTabView>(split_node->view());
+  ASSERT_NE(split_view, nullptr);
+  ASSERT_EQ(split_view->children().size(), 2u);
+  auto* const tab1 = views::AsViewClass<TabView>(split_view->children()[0]);
+  ASSERT_NE(tab1, nullptr);
+  split_view->HideHover(TabStyle::HideHoverStyle::kImmediate);
+
+  views::View* const tab1_view = tab1;
+  const gfx::Point center(tab1->width() / 2, tab1->height() / 2);
+  tab1_view->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered, center,
+                                           center, ui::EventTimeForNow(), 0,
+                                           0));
+  ASSERT_TRUE(split_view->IsHovering());
+  ASSERT_TRUE(hover_card_controller()->IsHoverCardVisible());
+
+  // Exiting `SplitTabView` without a child `OnMouseExited` resets `tab1`'s
+  // `mouse_hovered_` so the next `OnMouseMoved` re-triggers hover & hover card.
+  split_view->OnMouseExited(ui::MouseEvent(ui::EventType::kMouseExited, center,
+                                           center, ui::EventTimeForNow(), 0,
+                                           0));
+  hover_card_controller()->UpdateHoverCard(nullptr,
+                                           HoverCardUpdateType::kEvent);
+  ASSERT_FALSE(split_view->IsHovering());
+
+  tab1_view->OnMouseMoved(ui::MouseEvent(ui::EventType::kMouseMoved, center,
+                                         center, ui::EventTimeForNow(), 0, 0));
+
+  EXPECT_TRUE(split_view->IsHovering());
+  EXPECT_TRUE(hover_card_controller()->IsHoverCardVisible());
+  EXPECT_EQ(hover_card_controller()->target_tab(), tab1);
 }
 
 IN_PROC_BROWSER_TEST_P(SplitTabViewTest,

@@ -9,14 +9,18 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/check_op.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
+#include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "ui/base/class_property.h"
 #include "ui/compositor/layer.h"
 #include "ui/events/event.h"
+#include "ui/events/event_constants.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -126,4 +130,30 @@ void SynthesizeMouseMoveWithoutHoverCardUpdate(
         hover_card_controller->ScopedSuppressHoverCardShow());
   }
   widget->SynthesizeMouseMoveEvent();
+}
+
+bool ShouldIgnoreTabHoverEvent(const views::View& view,
+                               TabStripOrientation orientation,
+                               const ui::MouseEvent& event) {
+  // Windows synthesizes mouse events during touch drags, and system-DnD-based
+  // tab dragging can also deliver mouse events. Ignore those for hover updates.
+  if ((event.flags() & ui::EF_FROM_TOUCH) ||
+      !CHECK_DEREF(view.GetWidget()).IsMouseEventsEnabled() ||
+      TabDragController::IsActive()) {
+    return true;
+  }
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  // Move the hit test area for hovering up so that it is not overlapped by tab
+  // hover cards when they are shown.
+  // TODO(crbug.com/41467565): Once Linux/CrOS widget transparency is solved,
+  // remove that case.
+  constexpr int kHoverCardOverlap = 6;
+  if (orientation == TabStripOrientation::kHorizontal &&
+      event.location().y() >= view.height() - kHoverCardOverlap) {
+    return true;
+  }
+#endif
+
+  return false;
 }

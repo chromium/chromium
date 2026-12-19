@@ -322,6 +322,12 @@ source_set("unit_tests") {
     "//ui/views:test_support",
     "//url",
   ]
+  if (use_aura) {
+    deps += [
+      "//ui/aura",
+      "//ui/aura:test_support",
+    ]
+  }
 }
 
 source_set("interactive_ui_tests") {
