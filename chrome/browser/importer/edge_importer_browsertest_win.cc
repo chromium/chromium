@@ -15,7 +15,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/win/registry.h"
-#include "base/win/windows_version.h"
 #include "chrome/browser/importer/external_process_importer_host.h"
 #include "chrome/browser/importer/importer_progress_observer.h"
 #include "chrome/browser/importer/importer_unittest_utils.h"
@@ -134,17 +133,6 @@ bool DecompressDatabase(const base::FilePath& data_path) {
   return base::WriteFile(output_file, gzip_data);
 }
 
-const char kDummyFaviconImageData[] =
-    "\x42\x4D"           // Magic signature 'BM'
-    "\x1E\x00\x00\x00"   // File size
-    "\x00\x00\x00\x00"   // Reserved
-    "\x1A\x00\x00\x00"   // Offset of the pixel data
-    "\x0C\x00\x00\x00"   // Header Size
-    "\x01\x00\x01\x00"   // Size: 1x1
-    "\x01\x00"           // Reserved
-    "\x18\x00"           // 24-bits
-    "\x00\xFF\x00\x00";  // The pixel
-
 }  // namespace
 
 // These tests need to be browser tests in order to be able to run the OOP
@@ -230,54 +218,6 @@ IN_PROC_BROWSER_TEST_F(EdgeImporterBrowserTest, EdgeImporter) {
   user_data_importer::SourceProfile source_profile;
   source_profile.importer_type = user_data_importer::TYPE_EDGE;
   source_profile.source_path = temp_path.AppendASCII("edge_profile");
-
-  host->StartImportSettings(source_profile, browser()->GetProfile(),
-                            user_data_importer::FAVORITES, observer.get());
-  loop.Run();
-}
-
-IN_PROC_BROWSER_TEST_F(EdgeImporterBrowserTest, EdgeImporterLegacyFallback) {
-  // We only do legacy fallback on versions < Version::WIN10_TH2.
-  if (base::win::GetVersion() >= base::win::Version::WIN10_TH2)
-    return;
-
-  const BookmarkInfo kEdgeBookmarks[] = {
-      {false, 0, {}, L"Google", "http://www.google.com/"}};
-  std::vector<BookmarkInfo> bookmark_entries(std::begin(kEdgeBookmarks),
-                                             std::end(kEdgeBookmarks));
-  const FaviconGroup kEdgeFaviconGroup[] = {
-      {L"http://www.google.com/favicon.ico", L"http://www.google.com/"}};
-  std::vector<FaviconGroup> favicon_groups(std::begin(kEdgeFaviconGroup),
-                                           std::end(kEdgeFaviconGroup));
-
-  base::FilePath data_path;
-  ASSERT_TRUE(base::PathService::Get(chrome::DIR_TEST_DATA, &data_path));
-  data_path = data_path.AppendASCII("edge_profile");
-
-  {
-    base::ScopedAllowBlockingForTesting allow_blocking;
-    ASSERT_TRUE(base::CopyDirectory(data_path, temp_dir_.GetPath(), true));
-    ASSERT_TRUE(importer::IsEdgeFavoritesLegacyMode());
-  }
-
-  // Starts to import the above settings.
-  // Deletes itself.
-  base::RunLoop loop;
-  ExternalProcessImporterHost* host = new ExternalProcessImporterHost;
-  scoped_refptr<TestObserver> observer(new TestObserver(
-      bookmark_entries, favicon_groups, loop.QuitWhenIdleClosure()));
-  host->set_observer(observer.get());
-
-  user_data_importer::SourceProfile source_profile;
-  source_profile.importer_type = user_data_importer::TYPE_EDGE;
-  base::FilePath source_path = temp_dir_.GetPath().AppendASCII("edge_profile");
-  {
-    base::ScopedAllowBlockingForTesting allow_blocking;
-    ASSERT_TRUE(base::WriteFile(
-        source_path.AppendASCII("Favorites\\Google.url:favicon:$DATA"),
-        kDummyFaviconImageData));
-  }
-  source_profile.source_path = source_path;
 
   host->StartImportSettings(source_profile, browser()->GetProfile(),
                             user_data_importer::FAVORITES, observer.get());

@@ -12,7 +12,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/win/registry.h"
-#include "base/win/windows_version.h"
 #include "chrome/common/importer/importer_test_registry_overrider_win.h"
 
 namespace {
@@ -70,10 +69,9 @@ bool IsEdgeFavoritesLegacyMode() {
 
   if (key.ReadValueDW(L"FavoritesESEEnabled", &ese_enabled) == ERROR_SUCCESS)
     return !ese_enabled;
-  // If the registry key is missing, check the Windows version.
-  // Edge switched to ESE in Windows 10 Build 10565 (somewhere between
-  // Windows 10 RTM and Windows 10 November 1511 Update).
-  return base::win::GetVersion() < base::win::Version::WIN10_TH2;
+  // If the registry key is missing, ESE is the default since Windows 10 TH2
+  // (Build 10565).
+  return false;
 }
 
 bool EdgeImporterCanImport() {
