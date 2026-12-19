@@ -361,6 +361,11 @@ BASE_FEATURE(kWebGPUUseHLSL2021, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebGPUUseDedicatedTransferBuffer,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// When enabled, a single DawnInstance is created lazily and shared by all
+// WebGPU contexts serviced by the GPU process, instead of creating a new
+// DawnInstance for each context.
+BASE_FEATURE(kWebGPUSingleDawnInstance, base::FEATURE_DISABLED_BY_DEFAULT);
+
 #if BUILDFLAG(IS_ANDROID)
 
 // Blocklists meant for DrDc.
