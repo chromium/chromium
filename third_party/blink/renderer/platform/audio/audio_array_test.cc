@@ -127,6 +127,36 @@ TEST(AudioBusTest, TryCreateBySampleRateConvertingInvalidSampleRate) {
             nullptr);
 }
 
+TEST(AudioBusTest, TryCreateBySampleRateConvertingMinimumLength) {
+  scoped_refptr<AudioBus> empty = AudioBus::Create(2, 0);
+  empty->SetSampleRate(48000);
+  EXPECT_EQ(AudioBus::TryCreateBySampleRateConverting(empty.get(), true, 48000),
+            nullptr);
+  EXPECT_EQ(
+      AudioBus::TryCreateBySampleRateConverting(empty.get(), false, 44100),
+      nullptr);
+
+  scoped_refptr<AudioBus> bus = AudioBus::Create(1, 1);
+  bus->SetSampleRate(48000);
+
+  scoped_refptr<AudioBus> silent =
+      AudioBus::TryCreateBySampleRateConverting(bus.get(), false, 44100);
+  ASSERT_NE(silent, nullptr);
+  EXPECT_EQ(silent->length(), 1u);
+
+  bus->Channel(0)->MutableSpan()[0] = 0.5f;
+  scoped_refptr<AudioBus> resampled =
+      AudioBus::TryCreateBySampleRateConverting(bus.get(), false, 44100);
+  ASSERT_NE(resampled, nullptr);
+  EXPECT_EQ(resampled->length(), 1u);
+
+  bus->SetSampleRate(audio_utilities::MaxAudioBufferSampleRate());
+  resampled = AudioBus::TryCreateBySampleRateConverting(
+      bus.get(), false, audio_utilities::MinAudioBufferSampleRate());
+  ASSERT_NE(resampled, nullptr);
+  EXPECT_EQ(resampled->length(), 1u);
+}
+
 namespace {
 
 class FakeAudioDecodePlatform : public TestingPlatformSupport {

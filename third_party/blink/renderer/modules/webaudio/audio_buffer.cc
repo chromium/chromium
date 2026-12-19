@@ -148,7 +148,10 @@ AudioBuffer* AudioBuffer::CreateUninitialized(unsigned number_of_channels,
 }
 
 AudioBuffer* AudioBuffer::CreateFromAudioBus(AudioBus* bus) {
-  if (!bus) {
+  if (!bus ||
+      !audio_utilities::IsValidAudioBufferSampleRate(bus->SampleRate()) ||
+      bus->NumberOfChannels() > BaseAudioContext::MaxNumberOfChannels() ||
+      !bus->NumberOfChannels() || !bus->length()) {
     return nullptr;
   }
   AudioBuffer* buffer = MakeGarbageCollected<AudioBuffer>(bus);

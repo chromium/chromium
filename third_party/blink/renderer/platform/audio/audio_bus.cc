@@ -626,6 +626,10 @@ scoped_refptr<AudioBus> AudioBus::TryCreateBySampleRateConverting(
     return nullptr;
   }
 
+  if (!source_bus->length()) {
+    return nullptr;
+  }
+
   double source_sample_rate = source_bus->SampleRate();
   double destination_sample_rate = new_sample_rate;
   double sample_rate_ratio = source_sample_rate / destination_sample_rate;
@@ -654,7 +658,9 @@ scoped_refptr<AudioBus> AudioBus::TryCreateBySampleRateConverting(
   if (!base::IsValueInRangeForNumericType<int>(destination_length_double)) {
     return nullptr;
   }
-  int destination_length = static_cast<int>(destination_length_double);
+  // A non-empty source always produces at least one frame.
+  int destination_length =
+      std::max(static_cast<int>(destination_length_double), 1);
 
   if (source_bus->IsSilent()) {
     scoped_refptr<AudioBus> silent_bus =

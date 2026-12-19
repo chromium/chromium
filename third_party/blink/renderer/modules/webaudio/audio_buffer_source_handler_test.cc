@@ -599,6 +599,67 @@ TEST_F(AudioBufferSourceHandlerTestBase, LoopSingleSampleBuffer) {
   }
 }
 
+TEST(AudioBufferTest, CreateFromAudioBusRejectsInvalidBus) {
+  test::TaskEnvironment task_environment;
+
+  scoped_refptr<AudioBus> empty = AudioBus::Create(1, 0);
+  empty->SetSampleRate(48000.0f);
+  EXPECT_EQ(AudioBuffer::CreateFromAudioBus(empty.get()), nullptr);
+
+  scoped_refptr<AudioBus> no_channels = AudioBus::Create(0, 1);
+  no_channels->SetSampleRate(48000.0f);
+  EXPECT_EQ(AudioBuffer::CreateFromAudioBus(no_channels.get()), nullptr);
+
+  scoped_refptr<AudioBus> no_sample_rate = AudioBus::Create(1, 1);
+  EXPECT_EQ(AudioBuffer::CreateFromAudioBus(no_sample_rate.get()), nullptr);
+
+  scoped_refptr<AudioBus> valid = AudioBus::Create(1, 1);
+  valid->SetSampleRate(48000.0f);
+  AudioBuffer* buffer = AudioBuffer::CreateFromAudioBus(valid.get());
+  ASSERT_NE(buffer, nullptr);
+  EXPECT_EQ(buffer->length(), 1u);
+  EXPECT_EQ(buffer->numberOfChannels(), 1u);
+  EXPECT_FLOAT_EQ(buffer->sampleRate(), 48000.0f);
+}
+
+TEST_F(AudioBufferSourceHandlerTestBase, EmptyBufferRendersSilence) {
+  V8TestingScope scope;
+
+  // Constructed directly since the factories reject empty buffers.
+  auto env = CreateEnvironmentWithBuffer(
+      scope, MakeGarbageCollected<AudioBuffer>(1, 0, 48000.0f));
+  env.node->playbackRate()->setValue(0.0f);
+  env.handler.Start(0, ASSERT_NO_EXCEPTION);
+
+  scoped_refptr<DeferredTaskHandler> task_handler =
+      &env.context->GetDeferredTaskHandler();
+  scoped_refptr<AudioBufferSourceHandler> handler = &env.handler;
+
+  RunOnAudioThread(
+      audio_thread_.get(),
+      CrossThreadBindOnce(
+          [](scoped_refptr<DeferredTaskHandler> task_handler,
+             scoped_refptr<AudioBufferSourceHandler> handler) {
+            task_handler->SetAudioThreadToCurrentThread();
+            DeferredTaskHandler::GraphAutoLocker locker(*task_handler);
+
+            std::ranges::fill(
+                handler->Output(0).Bus()->Channel(0)->MutableSpan(), 1.0f);
+
+            handler->Process(kRenderQuantumFrames);
+
+            EXPECT_TRUE(handler->HasFinished());
+            AudioBus* output_bus = handler->Output(0).Bus();
+            EXPECT_TRUE(output_bus->IsSilent());
+            base::span<const float> output = output_bus->Channel(0)->Span();
+            ASSERT_EQ(output.size(), kRenderQuantumFrames);
+            for (size_t i = 0; i < output.size(); ++i) {
+              EXPECT_EQ(output[i], 0.0f) << "Sample " << i;
+            }
+          },
+          std::move(task_handler), std::move(handler)));
+}
+
 TEST_F(AudioBufferSourceHandlerTestBase,
        LoopInvertedBoundsFallbackToWholeBuffer) {
   V8TestingScope scope;

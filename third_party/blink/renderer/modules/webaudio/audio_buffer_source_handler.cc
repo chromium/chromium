@@ -254,7 +254,7 @@ AudioBufferSourceHandler::ProcessFastPath(AudioBus& bus,
     double temp_read_index = read_index;
 
     if (delta_frames <= 0) {
-      Finish();
+      RenderSilenceAndFinish(bus, write_index, frames_to_process);
       break;
     }
 
@@ -389,7 +389,7 @@ AudioBufferSourceHandler::ProcessInterpolatedPath(AudioBus& bus,
     // Wrap-around, retaining sub-sample position since virtualReadIndex is
     // floating-point.
     if (virtual_delta_frames <= 0) {
-      Finish();
+      RenderSilenceAndFinish(bus, write_index, frames_remaining);
       break;
     }
 
@@ -467,6 +467,12 @@ bool AudioBufferSourceHandler::RenderFromBuffer(
   const double virtual_start_frame = virtual_loop_start_frame_;
   const double virtual_end_frame = virtual_loop_end_frame_;
   const double virtual_delta_frames = virtual_end_frame - virtual_start_frame;
+
+  // An empty buffer or playback range has nothing to render.
+  if (!buffer_length || virtual_delta_frames <= 0) {
+    Finish();
+    return false;
+  }
 
   double computed_playback_rate = ComputePlaybackRate();
   if (std::abs(computed_playback_rate) > virtual_delta_frames) {
