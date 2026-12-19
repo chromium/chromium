@@ -36,6 +36,7 @@ import android.view.View;
 import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -385,6 +386,24 @@ public class FuseboxViewBinderUnitTest {
         doReturn(new RenderedIcon(mNativeIconBitmap, isMultiColor))
                 .when(mIconBridgeJni)
                 .getIcon(any(), anyInt(), anyInt());
+    }
+
+    /** Returns fresh data so the model rebinds the tool even on consecutive opens. */
+    private static PopupButtonData createHighlightedTool() {
+        return new PopupButtonData.Builder()
+                .setType(PopupButtonType.TOOL)
+                .setHighlighted(true)
+                .build();
+    }
+
+    /**
+     * Attaches the popup content view to {@code popupHost} and returns the highlighted tool row.
+     */
+    private View attachPopupWithHighlightedTool(ViewGroup popupHost) {
+        mModel.set(FuseboxProperties.POPUP_TOOL_BUTTON_DATA_LIST, List.of(createHighlightedTool()));
+        mModel.set(FuseboxProperties.POPUP_STATE, PopupState.FLOATING);
+        popupHost.addView(mPopup.mScrollView);
+        return getDynamicToolButton(0);
     }
 
     /** Shows a single tool button with {@code iconId} and returns its icon view. */
@@ -1024,6 +1043,38 @@ public class FuseboxViewBinderUnitTest {
                 FuseboxProperties.POPUP_TOOL_BUTTON_DATA_LIST,
                 List.of(builder.setHighlighted(false).build()));
         assertTrue(ViewHighlighterTestUtils.checkHighlightOff(getDynamicToolButton(0)));
+    }
+
+    @Test
+    public void toolButtonHighlighted_restoredOnPopupReopen() {
+        Activity activity = mActivityController.get();
+        FrameLayout popupHost = new FrameLayout(activity);
+        activity.setContentView(popupHost);
+        View button = attachPopupWithHighlightedTool(popupHost);
+        assertTrue(ViewHighlighterTestUtils.checkHighlightOn(button));
+
+        mModel.set(FuseboxProperties.POPUP_STATE, PopupState.HIDDEN);
+        popupHost.removeView(mPopup.mScrollView);
+        assertTrue(ViewHighlighterTestUtils.checkHighlightOff(button));
+
+        View reusedButton = attachPopupWithHighlightedTool(popupHost);
+        assertSame(button, reusedButton);
+        assertTrue(ViewHighlighterTestUtils.checkHighlightOn(reusedButton));
+        // A pulse can still report that it is running after its overlay was removed.
+        assertEquals(Boolean.TRUE, reusedButton.getTag(R.id.highlight_drawable_overlay_added));
+    }
+
+    @Test
+    public void pinnedToolButtonHighlighted_clearedOnPopupHidden() {
+        mModel.set(
+                FuseboxProperties.POPUP_PINNED_TOOL_BUTTON_DATA_LIST,
+                List.of(createHighlightedTool()));
+        mModel.set(FuseboxProperties.POPUP_STATE, PopupState.BOTTOM);
+        View buttonView = mPopup.mPinnedToolsContainer.getChildAt(0);
+        assertTrue(ViewHighlighterTestUtils.checkHighlightOn(buttonView));
+
+        mModel.set(FuseboxProperties.POPUP_STATE, PopupState.HIDDEN);
+        assertTrue(ViewHighlighterTestUtils.checkHighlightOff(buttonView));
     }
 
     @Test

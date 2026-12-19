@@ -299,6 +299,14 @@ class FuseboxViewBinder {
     private static void updatePopupState(PropertyModel model, FuseboxViewHolder view) {
         @PopupState int previousState = view.popup.getPopupState();
         @PopupState int targetState = model.get(FuseboxProperties.POPUP_STATE);
+        if (targetState == PopupState.HIDDEN) {
+            // Dismissing the popup strips the overlay while leaving R.id.highlight_state true
+            // (ViewHighlighter#attachViewAsHighlight), preventing the highlight from restarting on
+            // reused views. Clearing here puts the tag out of sync with PopupButtonData, so the
+            // next show must rebind the button lists to restore any active highlight.
+            clearChildHighlights(view.popup.mPinnedToolsContainer);
+            clearChildHighlights(view.popup.mAccordionContainer);
+        }
         view.popup.setPopupState(targetState);
 
         KeyboardVisibilityDelegate keyboardDelegate =
@@ -312,6 +320,12 @@ class FuseboxViewBinder {
             if (focusedView != null) {
                 keyboardDelegate.showKeyboard(focusedView);
             }
+        }
+    }
+
+    private static void clearChildHighlights(ViewGroup container) {
+        for (int i = 0; i < container.getChildCount(); i++) {
+            ViewHighlighter.turnOffHighlight(container.getChildAt(i));
         }
     }
 
