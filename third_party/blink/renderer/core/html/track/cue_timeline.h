@@ -89,6 +89,11 @@ class CORE_EXPORT CueTimeline final : public GarbageCollected<CueTimeline> {
  private:
   FRIEND_TEST_ALL_PREFIXES(CueTimelineTest,
                            CueEventTimerFiredWithPosterFlagSet);
+  FRIEND_TEST_ALL_PREFIXES(CueTimelineTest,
+                           UpdatePastAndFutureNodesDoesNotMutateElementId);
+  FRIEND_TEST_ALL_PREFIXES(
+      CueTimelineTest,
+      CueTimestampEventTimerReentrancyDoesNotInvalidateActiveCues);
 
   HTMLMediaElement& MediaElement() const { return *media_element_; }
 

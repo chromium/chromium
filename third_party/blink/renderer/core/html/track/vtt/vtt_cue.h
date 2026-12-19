@@ -45,6 +45,7 @@ namespace blink {
 
 class Document;
 class ExecutionContext;
+class HTMLMediaElement;
 class V8UnionAutoKeywordOrDouble;
 class VTTCueBox;
 class VTTRegion;
@@ -193,6 +194,7 @@ class CORE_EXPORT VTTCue final : public TextTrackCue {
  private:
   Document& GetDocument() const;
 
+  bool IsRenderableFor(const HTMLMediaElement* media_element) const;
   VTTCueBox* GetDisplayTree();
 
   void CueDidChange(

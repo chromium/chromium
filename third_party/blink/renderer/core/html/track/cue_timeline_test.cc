@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/core/html/track/cue_timeline.h"
 
+#include <optional>
+
+#include "base/check.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/css/css_primitive_value.h"
 #include "third_party/blink/renderer/core/css/css_property_names.h"
@@ -11,6 +14,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/dom/id_target_observer.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
@@ -18,6 +22,7 @@
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/core/html/track/text_track.h"
 #include "third_party/blink/renderer/core/html/track/text_track_container.h"
+#include "third_party/blink/renderer/core/html/track/text_track_cue.h"
 #include "third_party/blink/renderer/core/html/track/text_track_cue_list.h"
 #include "third_party/blink/renderer/core/html/track/text_track_list.h"
 #include "third_party/blink/renderer/core/html/track/vtt/vtt_cue.h"
@@ -29,12 +34,15 @@
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
+#include "third_party/blink/renderer/platform/heap/process_heap.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/media/media_player_client.h"
 #include "third_party/blink/renderer/platform/testing/empty_web_media_player.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
 
@@ -118,6 +126,161 @@ void FocusInsideFirstCueBox(Document& document, HTMLVideoElement& video) {
   document.UpdateStyleAndLayout(DocumentUpdateReason::kTest);
   inner->Focus();
   ASSERT_EQ(document.FocusedElement(), inner);
+}
+
+class [[nodiscard]] ScopedHeapVectorPromptlyFreeForTesting {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedHeapVectorPromptlyFreeForTesting()
+      : was_enabled_(ProcessHeap::IsHeapVectorPromptlyFreeEnabled()) {
+    ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(/*enabled=*/true);
+  }
+  ScopedHeapVectorPromptlyFreeForTesting(
+      const ScopedHeapVectorPromptlyFreeForTesting&) = delete;
+  ScopedHeapVectorPromptlyFreeForTesting& operator=(
+      const ScopedHeapVectorPromptlyFreeForTesting&) = delete;
+  ~ScopedHeapVectorPromptlyFreeForTesting() {
+    ProcessHeap::SetHeapVectorPromptlyFreeEnabledForTesting(was_enabled_);
+  }
+
+ private:
+  const bool was_enabled_;
+};
+
+class CountingIdTargetObserver final : public IdTargetObserver {
+ public:
+  CountingIdTargetObserver(IdTargetObserverRegistry& registry,
+                           const AtomicString& id)
+      : IdTargetObserver(registry, id) {}
+
+  void IdTargetChanged() override { ++count_; }
+  int Count() const { return count_; }
+
+ private:
+  int count_ = 0;
+};
+
+class ReentrantTextTrackCue final : public TextTrackCue {
+ public:
+  ReentrantTextTrackCue(Document& document, double start, double end)
+      : TextTrackCue(start, end), document_(&document) {}
+
+  void Arm(TextTrack* track_to_grow,
+           wtf_size_t extra_cues_to_add,
+           TextTrackCue* cue_to_remove,
+           TextTrack* transfer_target,
+           ReentrantTextTrackCue* cue_to_transfer,
+           const HeapVector<Member<ReentrantTextTrackCue>>& survivors) {
+    track_to_grow_ = track_to_grow;
+    extra_cues_to_add_ = extra_cues_to_add;
+    cue_to_remove_ = cue_to_remove;
+    transfer_target_ = transfer_target;
+    cue_to_transfer_ = cue_to_transfer;
+    survivors_ = survivors;
+    is_armed_ = true;
+  }
+
+  void UpdateDisplay(HTMLDivElement&) override {}
+
+  void UpdatePastAndFutureNodes(double movie_time) override {
+    EXPECT_TRUE(IsActive());
+    ++update_count_;
+    last_movie_time_ = movie_time;
+    if (!is_armed_) {
+      return;
+    }
+    is_armed_ = false;
+    did_trigger_ = true;
+
+    track_to_grow_->removeCue(cue_to_remove_, ASSERT_NO_EXCEPTION);
+    transfer_target_->addCue(cue_to_transfer_);
+    // Grow `currently_active_cues_` past its current capacity so
+    // TimeMarchesOn() reallocates and promptly frees the old backing buffer.
+    for (wtf_size_t i = 0; i < extra_cues_to_add_; ++i) {
+      track_to_grow_->addCue(VTTCue::Create(*document_, 0.0, 5.0, "extra"));
+    }
+
+    // Reset counters bumped by the nested TimeMarchesOn() calls above so the
+    // test observes only the remainder of the outer loop.
+    cue_to_transfer_->ResetUpdates();
+    for (ReentrantTextTrackCue* survivor : survivors_) {
+      survivor->ResetUpdates();
+    }
+  }
+
+  std::optional<double> GetNextIntraCueTime(double) const override {
+    return std::nullopt;
+  }
+
+  void RemoveDisplayTree(RemovalNotification) override {}
+
+  ExecutionContext* GetExecutionContext() const override {
+    return document_->GetExecutionContext();
+  }
+
+#ifndef NDEBUG
+  String ToString() const override {
+    return String::FromLiteral<"ReentrantTextTrackCue">();
+  }
+#endif
+
+  void ResetUpdates() {
+    update_count_ = 0;
+    last_movie_time_ = std::nullopt;
+  }
+  int UpdateCount() const { return update_count_; }
+  std::optional<double> LastMovieTime() const { return last_movie_time_; }
+  bool DidTrigger() const { return did_trigger_; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(document_);
+    visitor->Trace(track_to_grow_);
+    visitor->Trace(cue_to_remove_);
+    visitor->Trace(transfer_target_);
+    visitor->Trace(cue_to_transfer_);
+    visitor->Trace(survivors_);
+    TextTrackCue::Trace(visitor);
+  }
+
+ private:
+  Member<Document> document_;
+  Member<TextTrack> track_to_grow_;
+  wtf_size_t extra_cues_to_add_ = 0;
+  Member<TextTrackCue> cue_to_remove_;
+  Member<TextTrack> transfer_target_;
+  Member<ReentrantTextTrackCue> cue_to_transfer_;
+  HeapVector<Member<ReentrantTextTrackCue>> survivors_;
+  bool is_armed_ = false;
+  bool did_trigger_ = false;
+  int update_count_ = 0;
+  std::optional<double> last_movie_time_;
+};
+
+HTMLVideoElement* CreateReadyVideo(Document& document,
+                                   TestLocalFrameClient& frame_client,
+                                   double current_time) {
+  auto* video = MakeGarbageCollected<HTMLVideoElement>(document);
+  document.body()->AppendChild(video);
+  video->SetSrc(AtomicString("http://example.com/foo.mp4"));
+  test::RunPendingTasks();
+  MediaPlayerClient* client = frame_client.client();
+  CHECK(client);
+  client->ReadyStateChanged();
+  video->setCurrentTime(current_time);
+  client->TimeChanged();
+  return video;
+}
+
+// Returns Member<Element> rather than Member<VTTElement> because
+// VTTElement::Trace() is not CORE_EXPORT, so HeapVector<Member<VTTElement>>
+// fails to link in component builds.
+HeapVector<Member<Element>> CollectVTTElements(ContainerNode& root) {
+  HeapVector<Member<Element>> elements;
+  for (VTTElement& element : Traversal<VTTElement>::DescendantsOf(root)) {
+    elements.push_back(&element);
+  }
+  return elements;
 }
 
 }  // namespace
@@ -634,6 +797,192 @@ TEST(CueTimelineTest,
   track.Clear();
   video.Clear();
   frame_client.Clear();
+  page_holder.reset();
+  test::RunPendingTasks();
+}
+
+// Regression test for crbug.com/592798693: Updating :past/:future nodes must
+// not mutate VTTElement id attributes (which can synchronously notify
+// IdTargetObserver), while cue ids must still be populated and updated when
+// building the display tree.
+TEST(CueTimelineTest, UpdatePastAndFutureNodesDoesNotMutateElementId) {
+  test::TaskEnvironment task_environment;
+
+  Persistent<TestLocalFrameClient> frame_client =
+      MakeGarbageCollected<TestLocalFrameClient>();
+  auto page_holder = std::make_unique<DummyPageHolder>(gfx::Size(800, 600),
+                                                       nullptr, frame_client);
+  Document& document = page_holder->GetDocument();
+
+  Persistent<HTMLVideoElement> video =
+      CreateReadyVideo(document, *frame_client, 0.5);
+
+  Persistent<TextTrack> track = video->addTextTrack(
+      V8TextTrackKind(V8TextTrackKind::Enum::kSubtitles), AtomicString("t1"),
+      AtomicString("en"), ASSERT_NO_EXCEPTION);
+  track->SetModeEnum(TextTrackMode::kShowing);
+
+  auto* cue = VTTCue::Create(document, 0.0, 5.0,
+                             "<b>past</b><00:00:01.000><i>future</i>");
+  cue->setId(AtomicString("initial"));
+  track->addCue(cue);
+  ASSERT_TRUE(cue->IsActive());
+
+  ShadowRoot* shadow_root = video->UserAgentShadowRoot();
+  ASSERT_NE(shadow_root, nullptr);
+  auto* backdrop = Traversal<VTTCueBackgroundBox>::FirstWithin(*shadow_root);
+  ASSERT_NE(backdrop, nullptr);
+
+  HeapVector<Member<Element>> elements = CollectVTTElements(*backdrop);
+  ASSERT_EQ(elements.size(), 2u);
+  EXPECT_EQ(elements[0]->GetIdAttribute(), "initial");
+  EXPECT_EQ(elements[1]->GetIdAttribute(), "initial");
+  EXPECT_TRUE(To<VTTElement>(*elements[0]).IsPastNode());
+  EXPECT_FALSE(To<VTTElement>(*elements[1]).IsPastNode());
+
+  IdTargetObserverRegistry& registry =
+      shadow_root->EnsureIdTargetObserverRegistry();
+  auto* initial_observer = MakeGarbageCollected<CountingIdTargetObserver>(
+      registry, AtomicString("initial"));
+  auto* shadow_observer = MakeGarbageCollected<CountingIdTargetObserver>(
+      registry, AtomicString("shadow"));
+
+  elements[0]->SetIdAttribute(AtomicString("shadow"));
+  ASSERT_EQ(initial_observer->Count(), 1);
+  ASSERT_EQ(shadow_observer->Count(), 1);
+
+  // Neither the intra-cue timestamp timer nor a seek-driven TimeMarchesOn()
+  // update may overwrite the element id or notify IdTargetObserver.
+  video->GetCueTimeline().CueTimestampEventTimerFired(nullptr);
+  EXPECT_EQ(initial_observer->Count(), 1);
+  EXPECT_EQ(shadow_observer->Count(), 1);
+  EXPECT_EQ(elements[0]->GetIdAttribute(), "shadow");
+
+  video->setCurrentTime(1.5);
+  frame_client->client()->TimeChanged();
+  ASSERT_EQ(video->currentTime(), 1.5);
+  video->GetCueTimeline().CueTimestampEventTimerFired(nullptr);
+
+  EXPECT_EQ(initial_observer->Count(), 1);
+  EXPECT_EQ(shadow_observer->Count(), 1);
+  EXPECT_EQ(elements[0]->GetIdAttribute(), "shadow");
+  EXPECT_TRUE(To<VTTElement>(*elements[0]).IsPastNode());
+  EXPECT_TRUE(To<VTTElement>(*elements[1]).IsPastNode());
+
+  initial_observer->Unregister();
+  shadow_observer->Unregister();
+
+  cue->setId(AtomicString("updated"));
+  elements = CollectVTTElements(*backdrop);
+  ASSERT_EQ(elements.size(), 2u);
+  EXPECT_EQ(elements[0]->GetIdAttribute(), "updated");
+  EXPECT_EQ(elements[1]->GetIdAttribute(), "updated");
+
+  cue->setId(g_empty_atom);
+  elements = CollectVTTElements(*backdrop);
+  ASSERT_EQ(elements.size(), 2u);
+  EXPECT_FALSE(elements[0]->HasID());
+  EXPECT_FALSE(elements[1]->HasID());
+
+  track->SetModeEnum(TextTrackMode::kHidden);
+  cue->setId(AtomicString("while-hidden"));
+  track->SetModeEnum(TextTrackMode::kShowing);
+  elements = CollectVTTElements(*backdrop);
+  ASSERT_EQ(elements.size(), 2u);
+  EXPECT_EQ(elements[0]->GetIdAttribute(), "while-hidden");
+  EXPECT_EQ(elements[1]->GetIdAttribute(), "while-hidden");
+
+  cue->setText("<u>replaced</u>");
+  elements = CollectVTTElements(*backdrop);
+  ASSERT_EQ(elements.size(), 1u);
+  EXPECT_EQ(elements[0]->GetIdAttribute(), "while-hidden");
+
+  track->SetModeEnum(TextTrackMode::kDisabled);
+  track = nullptr;
+  video = nullptr;
+  frame_client = nullptr;
+  page_holder.reset();
+  test::RunPendingTasks();
+}
+
+// Regression test for crbug.com/592798693: Re-entrantly growing, removing from,
+// or transferring cues out of `currently_active_cues_` during
+// UpdateActiveCuePastAndFutureNodes() must not read a promptly freed backing
+// buffer or update removed/transferred cues.
+TEST(CueTimelineTest,
+     CueTimestampEventTimerReentrancyDoesNotInvalidateActiveCues) {
+  test::TaskEnvironment task_environment;
+  ScopedHeapVectorPromptlyFreeForTesting enable_promptly_free;
+
+  Persistent<TestLocalFrameClient> frame_client =
+      MakeGarbageCollected<TestLocalFrameClient>();
+  auto page_holder = std::make_unique<DummyPageHolder>(gfx::Size(800, 600),
+                                                       nullptr, frame_client);
+  Document& document = page_holder->GetDocument();
+
+  Persistent<HTMLVideoElement> video1 =
+      CreateReadyVideo(document, *frame_client, 0.5);
+  Persistent<HTMLVideoElement> video2 =
+      CreateReadyVideo(document, *frame_client, 2.0);
+
+  Persistent<TextTrack> track1 = video1->addTextTrack(
+      V8TextTrackKind(V8TextTrackKind::Enum::kSubtitles), AtomicString("t1"),
+      AtomicString("en"), ASSERT_NO_EXCEPTION);
+  Persistent<TextTrack> track2 = video2->addTextTrack(
+      V8TextTrackKind(V8TextTrackKind::Enum::kSubtitles), AtomicString("t2"),
+      AtomicString("en"), ASSERT_NO_EXCEPTION);
+  track1->SetModeEnum(TextTrackMode::kShowing);
+  track2->SetModeEnum(TextTrackMode::kShowing);
+
+  constexpr wtf_size_t kInitialCueCount = 8;
+  for (wtf_size_t i = 0; i < kInitialCueCount; ++i) {
+    track1->addCue(
+        MakeGarbageCollected<ReentrantTextTrackCue>(document, 0.0, 5.0));
+  }
+
+  const CueList& active = video1->GetCueTimeline().CurrentlyActiveCues();
+  ASSERT_EQ(active.size(), kInitialCueCount);
+  const wtf_size_t old_capacity = active.capacity();
+  const wtf_size_t extra_cues = old_capacity + 16;
+
+  auto* trigger = static_cast<ReentrantTextTrackCue*>(active[0].Get());
+  auto* to_remove = static_cast<ReentrantTextTrackCue*>(active[1].Get());
+  auto* to_transfer = static_cast<ReentrantTextTrackCue*>(active[2].Get());
+  HeapVector<Member<ReentrantTextTrackCue>> survivors;
+  survivors.reserve(kInitialCueCount - 3);
+  for (wtf_size_t i = 3; i < kInitialCueCount; ++i) {
+    survivors.push_back(static_cast<ReentrantTextTrackCue*>(active[i].Get()));
+  }
+
+  for (TextTrackCue* cue : active) {
+    static_cast<ReentrantTextTrackCue*>(cue)->ResetUpdates();
+  }
+  trigger->Arm(track1, extra_cues, to_remove, track2, to_transfer, survivors);
+
+  video1->GetCueTimeline().CueTimestampEventTimerFired(nullptr);
+
+  EXPECT_TRUE(trigger->DidTrigger());
+  EXPECT_GT(video1->GetCueTimeline().CurrentlyActiveCues().capacity(),
+            old_capacity);
+  EXPECT_EQ(video1->GetCueTimeline().CurrentlyActiveCues().size(),
+            kInitialCueCount - 2 + extra_cues);
+  EXPECT_FALSE(to_remove->IsActive());
+  EXPECT_EQ(to_remove->UpdateCount(), 0);
+  EXPECT_TRUE(to_transfer->IsActive());
+  EXPECT_EQ(to_transfer->track(), track2);
+  EXPECT_EQ(to_transfer->UpdateCount(), 0);
+  for (const ReentrantTextTrackCue* survivor : survivors) {
+    EXPECT_EQ(survivor->UpdateCount(), 1);
+    EXPECT_EQ(survivor->LastMovieTime(), 0.5);
+  }
+
+  track1->SetModeEnum(TextTrackMode::kDisabled);
+  track2->SetModeEnum(TextTrackMode::kDisabled);
+  track1 = nullptr;
+  track2 = nullptr;
+  video1 = nullptr;
+  video2 = nullptr;
+  frame_client = nullptr;
   page_holder.reset();
   test::RunPendingTasks();
 }

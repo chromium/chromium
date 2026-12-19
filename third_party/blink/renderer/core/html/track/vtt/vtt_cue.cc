@@ -833,9 +833,6 @@ void VTTCue::UpdatePastAndFutureNodes(double movie_time) {
 
     if (auto* child_vtt_element = DynamicTo<VTTElement>(child)) {
       child_vtt_element->SetIsPastNode(is_past_node);
-      // Make an element id match a cue id for style matching purposes.
-      if (!id().empty())
-        To<Element>(child).SetIdAttribute(id());
     }
   }
 }
@@ -868,6 +865,12 @@ std::optional<double> VTTCue::GetNextIntraCueTime(double movie_time) const {
   return std::nullopt;
 }
 
+bool VTTCue::IsRenderableFor(const HTMLMediaElement* media_element) const {
+  const TextTrack* current_track = track();
+  return IsActive() && current_track && current_track->IsRendered() &&
+         current_track->MediaElement() == media_element;
+}
+
 VTTCueBox* VTTCue::GetDisplayTree() {
   DCHECK(track() && track()->IsRendered() && IsActive());
 
@@ -881,15 +884,18 @@ VTTCueBox* VTTCue::GetDisplayTree() {
   if (!display_tree_should_change_)
     return display_tree_.Get();
 
+  const HTMLMediaElement* media_element = track()->MediaElement();
+
+  // RemoveChildren() may synchronously dispatch blur/focusout events or notify
+  // IdTargetObserver, which can deactivate, move, or rebuild this cue.
   cue_background_box_->RemoveChildren();
-  if (!IsActive() || !track() || !track()->IsRendered()) {
+  if (!IsRenderableFor(media_element)) {
     return nullptr;
   }
+  if (!display_tree_should_change_) {
+    return display_tree_;
+  }
   CreateVTTNodeTree();
-  NodeCloningData data{CloneOption::kIncludeDescendants};
-  cue_background_box_->CloneChildNodesFrom(*vtt_node_tree_, data,
-                                           /*fallback_registry*/ nullptr);
-
   if (!region()) {
     VTTDisplayParameters display_parameters = CalculateDisplayParameters();
     display_tree_->ApplyCSSProperties(display_parameters);
@@ -898,7 +904,31 @@ VTTCueBox* VTTCue::GetDisplayTree() {
                                           CSSValueID::kRelative);
   }
 
+  NodeCloningData data{CloneOption::kIncludeDescendants};
   display_tree_should_change_ = false;
+  if (id().empty()) {
+    cue_background_box_->CloneChildNodesFrom(*vtt_node_tree_, data,
+                                             /*fallback_registry*/ nullptr);
+  } else {
+    // Populate element ids on a disconnected fragment so IdTargetObserver
+    // cannot run synchronously during traversal or in
+    // UpdatePastAndFutureNodes().
+    auto* fragment = DocumentFragment::Create(GetDocument());
+    fragment->CloneChildNodesFrom(*vtt_node_tree_, data,
+                                  /*fallback_registry*/ nullptr);
+    // Make an element id match a cue id for style matching purposes.
+    for (VTTElement& vtt_element :
+         Traversal<VTTElement>::DescendantsOf(*fragment)) {
+      vtt_element.SetIdAttribute(id());
+    }
+    cue_background_box_->AppendChild(fragment);
+    // Appending elements with ids into a connected tree can synchronously
+    // notify IdTargetObserver and re-entrantly mutate, deactivate, or move
+    // this cue.
+    if (!IsRenderableFor(media_element) || display_tree_should_change_) {
+      return nullptr;
+    }
+  }
 
   return display_tree_.Get();
 }

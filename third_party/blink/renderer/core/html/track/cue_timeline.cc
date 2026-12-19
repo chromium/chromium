@@ -481,11 +481,15 @@ void CueTimeline::TimeMarchesOn() {
 }
 
 void CueTimeline::UpdateActiveCuePastAndFutureNodes() {
-  double const movie_time = MediaElement().currentTime();
+  HTMLMediaElement& media_element = MediaElement();
+  double const movie_time = media_element.currentTime();
+  // Snapshot the list in case UpdatePastAndFutureNodes() re-entrantly mutates
+  // `currently_active_cues_`.
+  const CueList active_cues = currently_active_cues_;
 
-  for (const auto& cue : currently_active_cues_) {
-    DCHECK(cue->IsActive());
-    if (!cue->track() || !cue->track()->IsRendered()) {
+  for (TextTrackCue* cue : active_cues) {
+    if (!cue->IsActive() || !cue->track() || !cue->track()->IsRendered() ||
+        cue->track()->MediaElement() != &media_element) {
       continue;
     }
 
