@@ -202,6 +202,23 @@
       "type": "shell",
       "command": "${workspaceFolder}/tools/clang/scripts/generate_compdb.py",
       "args": ["-p", "${config:chrome.outputDir}", ">", "${workspaceFolder}/compile_commands.json"]
+    },
+    // Prepares an output directory for rust-analyzer.
+    //
+    // If rust-analyzer is giving you weird outputs, try re-running this.
+    {
+      "label": "12-refresh_rust_analyzer",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "${workspaceFolder}/build/rust/rust_analyzer/refresh.py",
+        "${config:chrome.outputDir}"
+      ],
+      // The default problem matcher doesn't make sense here, so remove it.
+      "problemMatcher": [],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      }
     }
   ]
 }
