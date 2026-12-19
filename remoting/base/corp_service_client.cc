@@ -15,7 +15,6 @@
 #include "base/strings/stringize_macros.h"
 #include "net/http/http_request_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
-#include "remoting/base/corp_auth_util.h"
 #include "remoting/base/internal_headers.h"
 #include "remoting/base/oauth_token_getter.h"
 #include "remoting/base/protobuf_http_request.h"
@@ -36,15 +35,6 @@ CorpServiceClient::CorpServiceClient(
     : http_client_(ServiceUrls::GetInstance()->remoting_corp_endpoint(),
                    /*oauth_token_getter=*/nullptr,
                    url_loader_factory) {}
-
-CorpServiceClient::CorpServiceClient(
-    const std::string& refresh_token,
-    const std::string& service_account_email,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory)
-    : CorpServiceClient(url_loader_factory,
-                        CreateCorpTokenGetter(url_loader_factory,
-                                              service_account_email,
-                                              refresh_token)) {}
 
 CorpServiceClient::CorpServiceClient(
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,

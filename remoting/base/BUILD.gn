@@ -185,8 +185,6 @@ static_library("base") {
     "compound_buffer.h",
     "compute_engine_service_client.cc",
     "compute_engine_service_client.h",
-    "corp_auth_util.cc",
-    "corp_auth_util.h",
     "corp_logging_service_client.cc",
     "corp_logging_service_client.h",
     "corp_service_client.cc",
