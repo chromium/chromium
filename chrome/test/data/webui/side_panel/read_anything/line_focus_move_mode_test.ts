@@ -89,6 +89,15 @@ suite('LineFocusMoveMode', () => {
     return {scroller, container};
   }
 
+  // Adds a styled <p> with one text line per entry in `lines`.
+  function createLinesContainer(lines: string[]): HTMLElement {
+    const container = document.createElement('p');
+    applyContainerStyles(container);
+    container.textContent = lines.join('\n');
+    document.body.appendChild(container);
+    return container;
+  }
+
   function createEmptyContainer(): HTMLElement {
     const container = document.createElement('p');
     document.body.appendChild(container);
@@ -321,6 +330,27 @@ suite('LineFocusMoveMode', () => {
           [{node: ReadAloudNode.create(container), start: 0, length: 5}]);
 
       assertDeepEquals(topsBefore.map(top => top + 100), getTextBoundsTops());
+    });
+
+    test('onWordBoundary updates currentLineIndex after arrow snap', () => {
+      const {container} = createScrolledContainer();
+      const singleWindow =
+          new LineFocusWindowStyleMode(LineFocusStyle.SMALL_WINDOW, model);
+      const windowMoveMode = new LineFocusStaticMoveMode(
+          model, singleWindow, delegate, textBoundsTracker);
+      windowMoveMode.onActivated(container, defaultHeight);
+      windowMoveMode.onScrollEnd(0);
+      nodeStore.setDomNode(container, 1);
+
+      // Simulate an arrow-key snap to line 0.
+      model.setCurrentLineIndex(0);
+      const node = ReadAloudNode.create(container);
+      windowMoveMode.onWordBoundary(
+          createWordSegment(node, 'for a reason.', 'reason'));
+      windowMoveMode.onScrollEnd(0);
+
+      assertEquals(2, model.getCurrentLineIndex());
+      assertEquals(model.getTextBounds()[2]!.top, model.getTop());
     });
 
     test(
@@ -1365,10 +1395,8 @@ suite('LineFocusMoveMode', () => {
         () => {
           const lines =
               Array.from({length: 10}, (_, i) => `Line ${i} first second`);
-          const container = document.createElement('p');
-          applyContainerStyles(container);
-          container.textContent = lines.join('\n');
-          const {scroller} = createScrollableContainer(100, 0, 200, container);
+          const {scroller, container} = createScrollableContainer(
+              100, 0, 200, createLinesContainer(lines));
           nodeStore.setDomNode(container, 1);
           // Simulate a partial instant scroll so line 5 stays off-screen until
           // scrollend, checking the line's position is saved before the
@@ -1404,6 +1432,33 @@ suite('LineFocusMoveMode', () => {
           assertEquals(1, scrollCallCount);
           assertEquals(1, getSpeechLines());
           assertFalse(notifiedContentPositionChange);
+        });
+
+    test(
+        'onWordBoundary updates currentLineIndex and window without mouse move',
+        () => {
+          const lines = Array.from({length: 5}, (_, i) => `Line ${i} text`);
+          const container = createLinesContainer(lines);
+          nodeStore.setDomNode(container, 1);
+
+          const singleWindow =
+              new LineFocusWindowStyleMode(LineFocusStyle.SMALL_WINDOW, model);
+          const singleWindowMode = new LineFocusCursorMoveMode(
+              model, singleWindow, delegate, textBoundsTracker);
+          singleWindowMode.onActivated(container, defaultHeight);
+          assertEquals(0, model.getCurrentLineIndex());
+
+          const node = ReadAloudNode.create(container);
+          singleWindowMode.onWordBoundary(
+              createWordSegment(node, lines[2]!, 'text'));
+          assertEquals(2, model.getCurrentLineIndex());
+          assertEquals(model.getTextBounds()[2]!.top, model.getTop());
+
+          // Switching to a multi-line window stays anchored to the spoken line.
+          const multiWindowMode = createWindowMode();
+          multiWindowMode.onActivated(container, defaultHeight);
+          assertEquals(2, model.getCurrentLineIndex());
+          assertEquals(windowMode.getDesiredCenter(2), model.getFocalPoint());
         });
 
     test('onMouseMove adds mouse distance', () => {

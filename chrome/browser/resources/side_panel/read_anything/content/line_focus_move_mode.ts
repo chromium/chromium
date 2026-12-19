@@ -138,8 +138,8 @@ export abstract class LineFocusMoveMode {
     this.textBoundsTracker_.syncOrRemeasure();
     this.clampCurrentLineIndex_();
     const rect = rects[0]!;
-    const targetRect =
-        getLineForRect(rect, this.model_.getTextBounds()) ?? rect;
+    const bounds = this.model_.getTextBounds();
+    const targetRect = getLineForRect(rect, bounds) ?? rect;
     // Compute the line's document-space Y before moveToRect() so synchronous
     // instant scrolls (e.g. in cursor mode) do not shift scroller_.scrollTop
     // first.
@@ -151,6 +151,12 @@ export abstract class LineFocusMoveMode {
     if (isScrollingToTargetLine) {
       return;
     }
+    // Set before moveToRect() so recentering and the window bounds use the
+    // spoken line.
+    const targetIndex = bounds.indexOf(targetRect);
+    this.model_.setCurrentLineIndex(
+        targetIndex === -1 ? null :
+                             this.styleMode_.clampLineIndex(targetIndex));
     if (Math.abs(
             this.model_.getFocalPoint() -
             this.styleMode_.getFocalPointForRect(targetRect)) >
