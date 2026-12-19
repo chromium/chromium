@@ -65,7 +65,7 @@ TEST(CriticalUserJourneyRegistryTest,
   constexpr size_t kMaxHistogramStep = 5;
 
   CriticalUserJourneyRegistry registry;
-  registry.AddJourneys();
+  RegisterPlatformCriticalUserJourneys(registry);
 
   for (const auto& journey : registry.journeys()) {
     EXPECT_LE(journey->steps().size(), kMaxHistogramStep)
@@ -74,10 +74,17 @@ TEST(CriticalUserJourneyRegistryTest,
   }
 }
 
+TEST(CriticalUserJourneyRegistryTest, RegisterPlatformJourneys) {
+  CriticalUserJourneyRegistry registry;
+  RegisterPlatformCriticalUserJourneys(registry);
+  EXPECT_EQ(registry.journeys().empty(),
+            static_cast<bool>(BUILDFLAG(IS_ANDROID)));
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 TEST(CriticalUserJourneyRegistryTest, TopChromeExitBranchesUseExpectedDwell) {
   CriticalUserJourneyRegistry registry;
-  registry.AddJourneys();
+  RegisterPlatformCriticalUserJourneys(registry);
 
   struct ExitBranchSpec {
     std::string_view journey_name;

@@ -36,14 +36,17 @@ source_set("impl") {
 
   deps = [
     ":critical_user_journeys",
-    "//chrome/browser/browsing_data",
-    "//chrome/browser/ui:browser_element_identifiers",
-    "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/hats",
   ]
 
-  if (!is_android) {
+  if (is_android) {
+    sources += [ "critical_user_journey_registry_android.cc" ]
+  } else {
+    sources += [ "critical_user_journey_registry_desktop.cc" ]
     deps += [
+      "//chrome/browser/browsing_data",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/toolbar",
       "//chrome/browser/ui/webui/settings",
       "//pdf:buildflags",

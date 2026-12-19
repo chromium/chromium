@@ -22,7 +22,7 @@ The `CriticalUserJourneyService` is the central orchestrator of the framework. A
 *   **Cleanup:** Ensuring active sessions are terminated and resources are freed when the profile is destroyed.
 
 ### 2. CriticalUserJourneyRegistry
-The `CriticalUserJourneyRegistry` serves as the single source of truth for all journey *definitions*. During service initialization, journeys are registered here. The registry allows the service to efficiently look up which journey should be started when a specific `ui::ElementIdentifier` or event is observed in the UI.
+The `CriticalUserJourneyRegistry` stores journey *definitions*. During service creation, `CriticalUserJourneyServiceFactory` populates a registry via `RegisterPlatformCriticalUserJourneys()` (implemented in `critical_user_journey_registry_desktop.cc` on desktop and `critical_user_journey_registry_android.cc` on Android) and passes it to `CriticalUserJourneyService`.
 
 ### 3. CriticalUserJourney (The Definition)
 A `CriticalUserJourney` is a static "blueprint" for a specific user task. It is created using a `Builder` pattern and defines:
@@ -139,11 +139,12 @@ std::unique_ptr<metrics::CriticalUserJourney> CreateMyFeatureJourney() {
 ```
 
 ### 4. Register the Journey
-Register your journey via `CriticalUserJourneyRegistry::AddJourneys`. Doing so allows all external dependencies to bubble into a single location. The service will automatically skip registration if the journey's feature flag is disabled.
+Register your journey in `RegisterPlatformCriticalUserJourneys()` inside `critical_user_journey_registry_desktop.cc` for desktop or `critical_user_journey_registry_android.cc` for Android. Doing so keeps platform-specific dependencies out of `CriticalUserJourneyService`. The service will automatically skip registering triggers if the journey's feature flag is disabled.
 
 ```cpp
-void CriticalUserJourneyRegistry::AddJourneys() {
-  AddJourney(CreateMyFeatureJourney());
+void RegisterPlatformCriticalUserJourneys(
+    CriticalUserJourneyRegistry& registry) {
+  registry.AddJourney(CreateMyFeatureJourney());
   // ... other registrations
 }
 ```

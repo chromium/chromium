@@ -132,7 +132,7 @@ class CriticalUserJourneyProductionJourneysTest : public testing::Test {
 TEST_F(CriticalUserJourneyProductionJourneysTest,
        SettingsGlowupJourneysHaveDistinctNamesAndOneBasedSteps) {
   CriticalUserJourneyRegistry registry;
-  registry.AddJourneys();
+  RegisterPlatformCriticalUserJourneys(registry);
 
   std::vector<std::string> settings_journey_names;
   for (const auto& journey : registry.journeys()) {
@@ -736,7 +736,7 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
 TEST_F(CriticalUserJourneyProductionJourneysTest,
        ShareUrlJourneyEntryPointsUsePlainEnglishStrings) {
   CriticalUserJourneyRegistry registry;
-  registry.AddJourneys();
+  RegisterPlatformCriticalUserJourneys(registry);
 
   const CriticalUserJourney* share_url_journey = nullptr;
   for (const auto& journey : registry.journeys()) {

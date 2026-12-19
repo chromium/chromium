@@ -268,9 +268,6 @@ class CriticalUserJourneyRegistry {
   // Adds a journey to the registry.
   void AddJourney(std::unique_ptr<CriticalUserJourney> journey);
 
-  // Populates the registry with all defined journeys.
-  void AddJourneys();
-
   // Returns all registered journeys.
   const std::vector<std::unique_ptr<CriticalUserJourney>>& journeys() const {
     return journeys_;
@@ -279,6 +276,12 @@ class CriticalUserJourneyRegistry {
  private:
   std::vector<std::unique_ptr<CriticalUserJourney>> journeys_;
 };
+
+// Registers platform-specific Critical User Journeys with `registry`.
+// Implemented per platform in `critical_user_journey_registry_android.cc` and
+// `critical_user_journey_registry_desktop.cc`.
+void RegisterPlatformCriticalUserJourneys(
+    CriticalUserJourneyRegistry& registry);
 
 }  // namespace metrics
 

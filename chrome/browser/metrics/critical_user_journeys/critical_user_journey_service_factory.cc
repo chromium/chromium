@@ -44,7 +44,7 @@ CriticalUserJourneyServiceFactory::BuildServiceInstanceForBrowserContext(
   }
 
   auto registry = std::make_unique<CriticalUserJourneyRegistry>();
-  registry->AddJourneys();
+  RegisterPlatformCriticalUserJourneys(*registry);
 
   return std::make_unique<CriticalUserJourneyService>(
       Profile::FromBrowserContext(context), std::move(registry));
