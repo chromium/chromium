@@ -887,7 +887,7 @@ IN_PROC_BROWSER_TEST_F(MediaStreamDevicesControllerTest, WebContentsDestroyed) {
   request.render_frame_id = 0;
   request.render_process_id = 0;
 
-  RequestPermissions(nullptr, request);
+  RequestPermissions(GetWebContents(), request);
   ASSERT_EQ(0, prompt_factory()->TotalRequestCount());
 
   VerifyResultState(

@@ -38,6 +38,12 @@
 #include "chrome/browser/permissions/system/system_media_capture_permissions_mac.h"
 #endif
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/media/webrtc/capture_policy_utils.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
+#include "components/session_manager/core/session_manager.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 using content::BrowserThread;
 
 using MediaResponseCallback =
@@ -103,6 +109,26 @@ void UpdatePageSpecificContentSettings(
       microphone_camera_state);
 }
 
+// Returns true if a capture request from `web_contents` may proceed in the
+// current session. On ChromeOS, this is the case if
+// `capture_policy::IsActiveUserSessionOrNotRequired()` returns true, or if the
+// request comes from the Shimless RMA diagnostics app while the session is in
+// the `RMA` state.
+bool IsCaptureAllowedForSession(content::WebContents* web_contents) {
+#if BUILDFLAG(IS_CHROMEOS)
+  if (capture_policy::IsActiveUserSessionOrNotRequired(web_contents)) {
+    return true;
+  }
+  const auto* session_manager = session_manager::SessionManager::Get();
+  return web_contents && session_manager &&
+         session_manager->session_state() ==
+             session_manager::SessionState::RMA &&
+         ash::IsShimlessRmaAppBrowserContext(web_contents->GetBrowserContext());
+#else
+  return true;
+#endif  // BUILDFLAG(IS_CHROMEOS)
+}
+
 }  // namespace
 
 struct PermissionBubbleMediaAccessHandler::PendingAccessRequest {
@@ -164,6 +190,14 @@ void PermissionBubbleMediaAccessHandler::HandleRequest(
     content::MediaResponseCallback callback,
     const extensions::Extension* extension) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+
+  if (!IsCaptureAllowedForSession(web_contents)) {
+    std::move(callback).Run(
+        blink::mojom::StreamDevicesSet(),
+        blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+        /*ui=*/nullptr);
+    return;
+  }
 
   // Ensure we are observing the deletion of |web_contents|.
   web_contents_collection_.StartObserving(web_contents);
@@ -245,6 +279,14 @@ void PermissionBubbleMediaAccessHandler::ProcessQueuedAccessRequest(
   DCHECK(!it->second.empty());
 
   const int64_t request_id = it->second.begin()->first;
+  if (!IsCaptureAllowedForSession(web_contents)) {
+    OnAccessRequestResponse(
+        web_contents, request_id, blink::mojom::StreamDevicesSet(),
+        blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+        /*ui=*/nullptr);
+    return;
+  }
+
   const content::MediaStreamRequest& request =
       it->second.begin()->second.request;
 
@@ -295,6 +337,15 @@ void PermissionBubbleMediaAccessHandler::OnMediaStreamRequestResponse(
     ContentSetting video_setting) {
   if (pending_requests_.find(web_contents) == pending_requests_.end()) {
     // WebContents has been destroyed. Don't need to do anything.
+    return;
+  }
+
+  if (result == blink::mojom::MediaStreamRequestResult::OK &&
+      !IsCaptureAllowedForSession(web_contents)) {
+    OnAccessRequestResponse(
+        web_contents, request_id, blink::mojom::StreamDevicesSet(),
+        blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+        /*ui=*/nullptr);
     return;
   }
 

@@ -472,8 +472,12 @@ TEST_F(GlicViewTest, RequestMediaAccessPermission_RoutesToDispatcher) {
   base::test::TestFuture<blink::mojom::MediaStreamRequestResult> future;
   web_contents->GetDelegate()->RequestMediaAccessPermission(
       web_contents.get(), request, BindResultToFuture(future));
-  EXPECT_EQ(future.Get(),
-            blink::mojom::MediaStreamRequestResult::INVALID_SECURITY_ORIGIN);
+  // On ChromeOS, the test profile does not belong to the active user.
+  EXPECT_EQ(
+      future.Get(),
+      BUILDFLAG(IS_CHROMEOS)
+          ? blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM
+          : blink::mojom::MediaStreamRequestResult::INVALID_SECURITY_ORIGIN);
 }
 
 TEST_F(GlicViewPwcTest, RequestMediaAccessPermission_ForwardsFromPwc) {
@@ -500,8 +504,12 @@ TEST_F(GlicViewPwcTest, RequestMediaAccessPermission_ForwardsFromPwc) {
   base::test::TestFuture<blink::mojom::MediaStreamRequestResult> future;
   pwc()->web_contents()->GetDelegate()->RequestMediaAccessPermission(
       pwc()->web_contents(), request, BindResultToFuture(future));
-  EXPECT_EQ(future.Get(),
-            blink::mojom::MediaStreamRequestResult::INVALID_SECURITY_ORIGIN);
+  // On ChromeOS, the test profile does not belong to the active user.
+  EXPECT_EQ(
+      future.Get(),
+      BUILDFLAG(IS_CHROMEOS)
+          ? blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM
+          : blink::mojom::MediaStreamRequestResult::INVALID_SECURITY_ORIGIN);
 }
 
 class TestFileSelectListener : public content::FileSelectListener {

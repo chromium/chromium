@@ -597,6 +597,7 @@ source_set("unit_tests") {
       "capture_access_handler_test_utils_chromeos.h",
       "chrome_screen_enumerator_ash_unittest.cc",
       "desktop_media_list_ash_unittest.cc",
+      "permission_bubble_media_access_handler_chromeos_unittest.cc",
     ]
     deps += [
       "//chrome/browser/ash/login/users",

@@ -56,7 +56,7 @@ inline static constexpr char kManagedMultiScreenCaptureAllowedForUrls[] =
     "profile.managed_multi_screen_capture_allowed_for_urls";
 
 // Kill switch for requiring an active ChromeOS user session before admitting
-// desktop capture and getDisplayMedia requests.
+// desktop capture, getDisplayMedia and getUserMedia requests.
 // TODO(crbug.com/592980699): Remove after rollout.
 BASE_DECLARE_FEATURE(kDesktopCaptureRequireActiveUserSession);
 

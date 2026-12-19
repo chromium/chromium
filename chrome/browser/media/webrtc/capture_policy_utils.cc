@@ -25,6 +25,7 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/user_browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "media/base/media_switches.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -354,7 +355,8 @@ bool IsActiveUserSessionOrNotRequired(content::WebContents* web_contents) {
   if (!base::FeatureList::IsEnabled(kDesktopCaptureRequireActiveUserSession)) {
     return true;
   }
-  return web_contents && IsActiveUserSession(web_contents->GetBrowserContext());
+  return web_contents &&
+         IsActiveUserSession(content::GetUserBrowserContext(*web_contents));
 #else
   return true;
 #endif  // BUILDFLAG(IS_CHROMEOS)
