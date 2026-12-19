@@ -421,7 +421,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kDisableScrollbarOfFadingEdgeScrollView,
     &kDownloadToolbarButtonForDesktop,
     &kEdgeToEdgeAutomotive,
-    &kEdgeToEdgeBottomChin,
     &kEdgeToEdgeEverywhereFullRollout,
     &kEdgeToEdgeExtraLogs,
     &kEdgeToEdgeMonitorConfigurations,
@@ -940,7 +939,6 @@ BASE_FEATURE(kDisableScrollbarOfFadingEdgeScrollView, base::FEATURE_ENABLED_BY_D
 BASE_FEATURE(kDiscardPageWithCrashedSubframePolicy, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kDownloadToolbarButtonForDesktop, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kEdgeToEdgeAutomotive, base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(kEdgeToEdgeBottomChin, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kEdgeToEdgeEverywhereFullRollout, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kEdgeToEdgeExtraLogs, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kEdgeToEdgeMonitorConfigurations, base::FEATURE_ENABLED_BY_DEFAULT);
