@@ -29,7 +29,6 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
-#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -147,70 +146,15 @@ void NodeIterator::UpdateForNodeRemoval(Node& removed_node,
   if (!will_remove_reference_node && !will_remove_reference_node_ancestor)
     return;
 
-  if (RuntimeEnabledFeatures::NodeIteratorRemovalFixEnabled()) {
-    if (reference_node.is_pointer_before_node) {
-      if (Node* next =
-              NodeTraversal::NextSkippingChildren(removed_node, root())) {
-        reference_node.node = next;
-        return;
-      }
-      reference_node.is_pointer_before_node = false;
-    }
-    reference_node.node = NodeTraversal::Previous(removed_node, root());
-    return;
-  }
-
   if (reference_node.is_pointer_before_node) {
-    Node* node = NodeTraversal::Next(removed_node, root());
-    if (node) {
-      // Move out from under the node being removed if the new reference
-      // node is a descendant of the node being removed.
-      while (node && node->IsDescendantOf(&removed_node))
-        node = NodeTraversal::Next(*node, root());
-      if (node)
-        reference_node.node = node;
-    } else {
-      node = NodeTraversal::Previous(removed_node, root());
-      if (node) {
-        // Move out from under the node being removed if the reference node is
-        // a descendant of the node being removed.
-        if (will_remove_reference_node_ancestor) {
-          while (node && node->IsDescendantOf(&removed_node))
-            node = NodeTraversal::Previous(*node, root());
-        }
-        if (node) {
-          // Removing last node.
-          // Need to move the pointer after the node preceding the
-          // new reference node.
-          reference_node.node = node;
-          reference_node.is_pointer_before_node = false;
-        }
-      }
+    if (Node* next =
+            NodeTraversal::NextSkippingChildren(removed_node, root())) {
+      reference_node.node = next;
+      return;
     }
-  } else {
-    Node* node = NodeTraversal::Previous(removed_node, root());
-    if (node) {
-      // Move out from under the node being removed if the reference node is
-      // a descendant of the node being removed.
-      if (will_remove_reference_node_ancestor) {
-        while (node && node->IsDescendantOf(&removed_node))
-          node = NodeTraversal::Previous(*node, root());
-      }
-      if (node)
-        reference_node.node = node;
-    } else {
-      // FIXME: This branch doesn't appear to have any web tests.
-      node = NodeTraversal::Next(removed_node, root());
-      // Move out from under the node being removed if the reference node is
-      // a descendant of the node being removed.
-      if (will_remove_reference_node_ancestor) {
-        while (node && node->IsDescendantOf(&removed_node))
-          node = NodeTraversal::Previous(*node, root());
-      }
-      if (node)
-        reference_node.node = node;
-    }
+    reference_node.is_pointer_before_node = false;
   }
+  reference_node.node = NodeTraversal::Previous(removed_node, root());
 }
 
 void NodeIterator::Trace(Visitor* visitor) const {
