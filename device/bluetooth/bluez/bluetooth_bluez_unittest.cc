@@ -5441,4 +5441,165 @@ TEST_F(BluetoothBlueZTest, GetSupportedRoles) {
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+TEST_F(BluetoothBlueZTest, StopThenStartDiscoveryInProgressError) {
+  GetAdapter();
+  ASSERT_TRUE(SetPoweredBlocking(true));
+
+  TestBluetoothAdapterObserver observer(adapter_);
+  base::test::RepeatingTestFuture<void> discovering_changed;
+  observer.RegisterDiscoveringChangedWatcher(discovering_changed.GetCallback());
+
+  // 1. Start an active LE discovery session (simulates prior Chrome scan).
+  std::unique_ptr<BluetoothDiscoverySession> session1 =
+      StartDiscoverySessionWithFilterBlocking(
+          std::make_unique<BluetoothDiscoveryFilter>(
+              device::BLUETOOTH_TRANSPORT_LE));
+  ASSERT_TRUE(session1);
+  discovering_changed.Take();
+  ASSERT_TRUE(adapter_->IsDiscovering());
+
+  // 2. Simulate BlueZ's pending MGMT_OP_STOP_DISCOVERY window: the next
+  //    StartDiscovery call fails once with org.bluez.Error.InProgress, then
+  //    subsequent calls succeed.
+  fake_bluetooth_adapter_client_->MakeStartDiscoveryFail(
+      bluetooth_device::kErrorInProgress, "Operation already in progress");
+
+  // 3. Stop the active session and immediately start a new LE discovery
+  //    session (as happens when caBLEv2 starts right after a StopDiscovery).
+  session1.reset();
+
+  std::unique_ptr<BluetoothDiscoverySession> session2;
+  bool start_failed = false;
+  base::RunLoop loop;
+  adapter_->StartDiscoverySessionWithFilter(
+      std::make_unique<BluetoothDiscoveryFilter>(
+          device::BLUETOOTH_TRANSPORT_LE),
+      /*client_name=*/"caBLE",
+      base::BindLambdaForTesting(
+          [&](std::unique_ptr<BluetoothDiscoverySession> session) {
+            session2 = std::move(session);
+            loop.Quit();
+          }),
+      base::BindLambdaForTesting([&]() {
+        start_failed = true;
+        loop.Quit();
+      }));
+  loop.Run();
+
+  // Without a fix, BluetoothAdapterBlueZ fails immediately with
+  // org.bluez.Error.InProgress instead of recovering, so these fail.
+  EXPECT_FALSE(start_failed);
+  ASSERT_TRUE(session2);
+  EXPECT_TRUE(session2->IsActive());
+  // 1 call for session1, 1 failed InProgress call for session2, and 1 retry.
+  EXPECT_EQ(3, fake_bluetooth_adapter_client_->start_discovery_call_count());
+}
+
+// Verifies StartDiscovery fails after exhausting all InProgress retries.
+TEST_F(BluetoothBlueZTest, StartDiscoveryRetryExhaustion) {
+  GetAdapter();
+
+  ASSERT_TRUE(SetPoweredBlocking(true));
+
+  // Fail the initial attempt plus all 5 retries (6 total InProgress errors).
+  fake_bluetooth_adapter_client_->MakeStartDiscoveryFail(
+      bluetooth_device::kErrorInProgress, "Operation already in progress",
+      /*count=*/6);
+
+  base::RunLoop loop;
+  adapter_->StartDiscoverySession(
+      /*client_name=*/std::string(),
+      base::BindLambdaForTesting(
+          [&](std::unique_ptr<BluetoothDiscoverySession> session) {
+            DiscoverySessionCallback(std::move(session));
+            loop.Quit();
+          }),
+      GetErrorCallback(loop.QuitClosure()));
+  loop.Run();
+
+  EXPECT_EQ(6, fake_bluetooth_adapter_client_->start_discovery_call_count());
+  EXPECT_EQ(0, callback_count_);
+  EXPECT_EQ(1, error_callback_count_);
+  EXPECT_FALSE(adapter_->IsDiscovering());
+}
+
+// Verifies a pending StartDiscovery retry is aborted if the adapter is removed.
+TEST_F(BluetoothBlueZTest, StartDiscoveryRetryAbortedOnAdapterRemoval) {
+  GetAdapter();
+  ASSERT_TRUE(SetPoweredBlocking(true));
+
+  // Trigger a pending 100ms retry on the first attempt, then remove the adapter
+  // right after the InProgress error runs and schedules the retry.
+  fake_bluetooth_adapter_client_->MakeStartDiscoveryFail(
+      bluetooth_device::kErrorInProgress, "Operation already in progress");
+  bool adapter_removed = false;
+  fake_bluetooth_adapter_client_->SetAfterStartDiscoveryErrorCallback(
+      base::BindLambdaForTesting([&]() {
+        fake_bluetooth_adapter_client_->SetPresent(false);
+        ASSERT_FALSE(adapter_->IsPresent());
+        adapter_removed = true;
+      }));
+
+  base::RunLoop loop;
+
+  adapter_->StartDiscoverySession(
+      /*client_name=*/std::string(),
+      base::BindLambdaForTesting(
+          [&](std::unique_ptr<BluetoothDiscoverySession> session) {
+            DiscoverySessionCallback(std::move(session));
+            loop.Quit();
+          }),
+      GetErrorCallback(loop.QuitClosure()));
+
+  loop.Run();
+
+  EXPECT_TRUE(adapter_removed);
+  EXPECT_EQ(1, fake_bluetooth_adapter_client_->start_discovery_call_count());
+  EXPECT_EQ(0, callback_count_);
+  EXPECT_EQ(1, error_callback_count_);
+  EXPECT_FALSE(adapter_->IsDiscovering());
+}
+
+// Verifies a pending StartDiscovery retry is aborted if the adapter changes.
+TEST_F(BluetoothBlueZTest, StartDiscoveryRetryAbortedOnAdapterSwap) {
+  GetAdapter();
+
+  ASSERT_TRUE(SetPoweredBlocking(true));
+
+  // Trigger a pending 100ms retry on the first adapter, then swap to a second
+  // adapter right after the InProgress error runs and schedules the retry.
+  fake_bluetooth_adapter_client_->MakeStartDiscoveryFail(
+      bluetooth_device::kErrorInProgress, "Operation already in progress");
+  bool adapter_swapped = false;
+  fake_bluetooth_adapter_client_->SetAfterStartDiscoveryErrorCallback(
+      base::BindLambdaForTesting([&]() {
+        fake_bluetooth_adapter_client_->SetPresent(false);
+        fake_bluetooth_adapter_client_->SetSecondPresent(true);
+        ASSERT_TRUE(adapter_->IsPresent());
+        EXPECT_EQ(FakeBluetoothAdapterClient::kSecondAdapterAddress,
+                  adapter_->GetAddress());
+        adapter_swapped = true;
+      }));
+
+  base::RunLoop loop;
+
+  adapter_->StartDiscoverySession(
+      /*client_name=*/std::string(),
+      base::BindLambdaForTesting(
+          [&](std::unique_ptr<BluetoothDiscoverySession> session) {
+            DiscoverySessionCallback(std::move(session));
+            loop.Quit();
+          }),
+      GetErrorCallback(loop.QuitClosure()));
+
+  // The pending retry must bail out because object_path_ changed.
+  loop.Run();
+
+  EXPECT_TRUE(adapter_swapped);
+  EXPECT_EQ(1, fake_bluetooth_adapter_client_->start_discovery_call_count());
+  EXPECT_EQ(0, callback_count_);
+  EXPECT_EQ(1, error_callback_count_);
+  EXPECT_FALSE(adapter_->IsDiscovering());
+}
+
 }  // namespace bluez

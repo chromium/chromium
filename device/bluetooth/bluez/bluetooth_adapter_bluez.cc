@@ -90,6 +90,13 @@ const char kGattApplicationObjectPath[] = "/gatt_application";
 
 const char kDeviceNameArcTouch[] = "Arc Touch BT Mouse";
 
+// Maximum number of retries and delay when BlueZ returns
+// org.bluez.Error.InProgress for StartDiscovery (for example, while a prior
+// StopDiscovery's MGMT_OP_STOP_DISCOVERY is still completing in the kernel).
+constexpr int kMaxStartDiscoveryInProgressRetries = 5;
+constexpr base::TimeDelta kStartDiscoveryInProgressRetryDelay =
+    base::Milliseconds(100);
+
 #if BUILDFLAG(IS_CHROMEOS)
 // This root path identifies the application registering low energy scanners
 // through D-Bus.
@@ -1969,10 +1976,48 @@ void BluetoothAdapterBlueZ::OnStartDiscovery(
   }
 }
 
-void BluetoothAdapterBlueZ::OnStartDiscoveryError(
+void BluetoothAdapterBlueZ::StartDiscoveryWithRetry(
+    const dbus::ObjectPath& expected_object_path,
     DiscoverySessionResultCallback callback,
+    int retries_remaining) {
+  if (dbus_is_shutdown_ || !IsPresent() ||
+      object_path_ != expected_object_path) {
+    std::move(callback).Run(
+        true, UMABluetoothDiscoverySessionOutcome::ADAPTER_REMOVED);
+    return;
+  }
+
+  auto split_callback = base::SplitOnceCallback(std::move(callback));
+  bluez::BluezDBusManager::Get()->GetBluetoothAdapterClient()->StartDiscovery(
+      object_path_,
+      base::BindOnce(&BluetoothAdapterBlueZ::OnStartDiscovery,
+                     weak_ptr_factory_.GetWeakPtr(),
+                     std::move(split_callback.first)),
+      base::BindOnce(&BluetoothAdapterBlueZ::OnStartDiscoveryError,
+                     weak_ptr_factory_.GetWeakPtr(), expected_object_path,
+                     std::move(split_callback.second), retries_remaining));
+}
+
+void BluetoothAdapterBlueZ::OnStartDiscoveryError(
+    const dbus::ObjectPath& expected_object_path,
+    DiscoverySessionResultCallback callback,
+    int retries_remaining,
     const std::string& error_name,
     const std::string& error_message) {
+  if (error_name == bluetooth_device::kErrorInProgress &&
+      retries_remaining > 0 && !dbus_is_shutdown_ && IsPresent() &&
+      object_path_ == expected_object_path) {
+    BLUETOOTH_LOG(EVENT) << object_path_.value()
+                         << ": StartDiscovery returned InProgress; retrying ("
+                         << retries_remaining << " retries remaining)";
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE,
+        base::BindOnce(&BluetoothAdapterBlueZ::StartDiscoveryWithRetry,
+                       weak_ptr_factory_.GetWeakPtr(), expected_object_path,
+                       std::move(callback), retries_remaining - 1),
+        kStartDiscoveryInProgressRetryDelay);
+    return;
+  }
   BLUETOOTH_LOG(ERROR) << object_path_.value()
                        << ": Failed to start discovery: " << error_name << ": "
                        << error_message;
@@ -2000,15 +2045,8 @@ void BluetoothAdapterBlueZ::OnStopDiscoveryError(
 
 void BluetoothAdapterBlueZ::OnPreSetDiscoveryFilter(
     DiscoverySessionResultCallback callback) {
-  auto split_callback = base::SplitOnceCallback(std::move(callback));
-  bluez::BluezDBusManager::Get()->GetBluetoothAdapterClient()->StartDiscovery(
-      object_path_,
-      base::BindOnce(&BluetoothAdapterBlueZ::OnStartDiscovery,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     std::move(split_callback.first)),
-      base::BindOnce(&BluetoothAdapterBlueZ::OnStartDiscoveryError,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     std::move(split_callback.second)));
+  StartDiscoveryWithRetry(object_path_, std::move(callback),
+                          kMaxStartDiscoveryInProgressRetries);
 }
 
 void BluetoothAdapterBlueZ::OnPreSetDiscoveryFilterError(

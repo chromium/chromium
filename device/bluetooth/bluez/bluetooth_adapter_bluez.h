@@ -460,9 +460,18 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterBlueZ final
       base::OnceClosure callback,
       DiscoverySessionErrorCallback error_callback);
 
+  // Calls BlueZ `StartDiscovery`, retrying with a short delay if BlueZ returns
+  // `org.bluez.Error.InProgress` (e.g., while a prior `StopDiscovery` is still
+  // completing in the kernel).
+  void StartDiscoveryWithRetry(const dbus::ObjectPath& expected_object_path,
+                               DiscoverySessionResultCallback callback,
+                               int retries_remaining);
+
   // Called by dbus:: on completion of the D-Bus method call to start discovery.
   void OnStartDiscovery(DiscoverySessionResultCallback callback);
-  void OnStartDiscoveryError(DiscoverySessionResultCallback callback,
+  void OnStartDiscoveryError(const dbus::ObjectPath& expected_object_path,
+                             DiscoverySessionResultCallback callback,
+                             int retries_remaining,
                              const std::string& error_name,
                              const std::string& error_message);
 

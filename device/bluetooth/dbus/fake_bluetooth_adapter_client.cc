@@ -129,16 +129,29 @@ FakeBluetoothAdapterClient::GetProperties(const dbus::ObjectPath& object_path) {
 void FakeBluetoothAdapterClient::StartDiscovery(
     const dbus::ObjectPath& object_path,
     ResponseCallback callback) {
+  ++start_discovery_call_count_;
+
   if (object_path != dbus::ObjectPath(kAdapterPath)) {
     PostDelayedTask(
         base::BindOnce(std::move(callback), Error(kNoResponseError, "")));
     return;
   }
 
-  if (set_start_discovery_should_fail_) {
-    set_start_discovery_should_fail_ = false;
-    PostDelayedTask(
-        base::BindOnce(std::move(callback), Error(kUnknownAdapterError, "")));
+  if (fail_start_discovery_count_ > 0) {
+    --fail_start_discovery_count_;
+    std::string error_name = start_discovery_error_name_;
+    std::string error_message = start_discovery_error_message_;
+    if (fail_start_discovery_count_ == 0) {
+      start_discovery_error_name_ = kUnknownAdapterError;
+      start_discovery_error_message_.clear();
+    }
+    base::OnceClosure task =
+        base::BindOnce(std::move(callback), Error(error_name, error_message));
+    if (after_start_discovery_error_callback_) {
+      task = std::move(task).Then(
+          std::move(after_start_discovery_error_callback_));
+    }
+    PostDelayedTask(std::move(task));
     return;
   }
 
@@ -228,7 +241,21 @@ void FakeBluetoothAdapterClient::MakeSetDiscoveryFilterFail() {
 }
 
 void FakeBluetoothAdapterClient::MakeStartDiscoveryFail() {
-  set_start_discovery_should_fail_ = true;
+  MakeStartDiscoveryFail(kUnknownAdapterError, "", /*count=*/1);
+}
+
+void FakeBluetoothAdapterClient::MakeStartDiscoveryFail(
+    const std::string& error_name,
+    const std::string& error_message,
+    int count) {
+  fail_start_discovery_count_ = count;
+  start_discovery_error_name_ = error_name;
+  start_discovery_error_message_ = error_message;
+}
+
+void FakeBluetoothAdapterClient::SetAfterStartDiscoveryErrorCallback(
+    base::OnceClosure callback) {
+  after_start_discovery_error_callback_ = std::move(callback);
 }
 
 void FakeBluetoothAdapterClient::SetDiscoverySimulation(bool enabled) {

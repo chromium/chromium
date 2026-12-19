@@ -84,6 +84,16 @@ class DEVICE_BLUETOOTH_EXPORT FakeBluetoothAdapterClient
 
   // Make StartDiscovery fail when called next time.
   void MakeStartDiscoveryFail();
+  void MakeStartDiscoveryFail(const std::string& error_name,
+                              const std::string& error_message = "",
+                              int count = 1);
+
+  // Sets a one-shot callback to run immediately after a simulated
+  // StartDiscovery error response has been delivered to its caller.
+  void SetAfterStartDiscoveryErrorCallback(base::OnceClosure callback);
+
+  // Returns the number of times StartDiscovery has been called.
+  int start_discovery_call_count() const { return start_discovery_call_count_; }
 
   // Sets whether discovery simulation should be enabled or not.
   void SetDiscoverySimulation(bool enabled);
@@ -146,8 +156,18 @@ class DEVICE_BLUETOOTH_EXPORT FakeBluetoothAdapterClient
   // When set, next call to SetDiscoveryFilter would fail.
   bool set_discovery_filter_should_fail_ = false;
 
-  // When set, next call to StartDiscovery would fail.
-  bool set_start_discovery_should_fail_ = false;
+  // Number of times StartDiscovery has been called.
+  int start_discovery_call_count_ = 0;
+
+  // Number of remaining StartDiscovery calls that should fail.
+  int fail_start_discovery_count_ = 0;
+
+  std::string start_discovery_error_name_ = kUnknownAdapterError;
+  std::string start_discovery_error_message_;
+
+  // Optional one-shot callback run immediately after a simulated StartDiscovery
+  // error response is delivered.
+  base::OnceClosure after_start_discovery_error_callback_;
 
   // When set, enables discovery simulation.
   bool enable_discovery_simulation_ = true;
