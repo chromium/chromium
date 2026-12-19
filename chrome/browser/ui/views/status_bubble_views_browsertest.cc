@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/status_bubble_views.h"
 
+#include <string_view>
 #include <utility>
 
 #include "base/memory/scoped_refptr.h"
@@ -37,6 +38,7 @@ class StatusBubbleViewsTest : public InProcessBrowserTest {
   gfx::Animation* GetShowHideAnimationForTesting() {
     return GetBubble()->GetShowHideAnimationForTest();
   }
+  std::u16string_view GetBubbleText() { return GetBubble()->GetTextForTest(); }
   void SetTaskRunners(
       scoped_refptr<base::SequencedTaskRunner> task_runner,
       scoped_refptr<base::SequencedTaskRunner> best_effort_task_runner) {
@@ -165,3 +167,107 @@ IN_PROC_BROWSER_TEST_F(StatusBubbleViewsTest, ShowHideDestroyShow) {
   ResetTaskRunners();
 }
 #endif
+
+IN_PROC_BROWSER_TEST_F(StatusBubbleViewsTest, SetURLDefersPopupCreation) {
+  auto task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  auto best_effort_task_runner =
+      base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  SetTaskRunners(task_runner, best_effort_task_runner);
+
+  StatusBubble* bubble = GetBubble();
+  ASSERT_TRUE(bubble);
+  EXPECT_FALSE(GetWidget());
+
+  // Setting a URL while hidden must not create the native popup synchronously.
+  bubble->SetURL(GURL("http://www.foo.com"));
+  EXPECT_FALSE(GetWidget());
+  EXPECT_TRUE(task_runner->HasPendingTask());
+
+  // Once the show delay elapses, the popup is created, shown, and starts
+  // fading in immediately with the elided URL text.
+  task_runner->RunPendingTasks();
+  views::Widget* widget = GetWidget();
+  ASSERT_TRUE(widget);
+  EXPECT_TRUE(widget->IsVisible());
+  EXPECT_NE(GetBubbleText().find(u"foo.com"), std::u16string_view::npos);
+  ASSERT_TRUE(GetShowHideAnimationForTesting());
+  EXPECT_TRUE(GetShowHideAnimationForTesting()->is_animating());
+
+  ResetTaskRunners();
+}
+
+IN_PROC_BROWSER_TEST_F(StatusBubbleViewsTest,
+                       SetURLClearedBeforeShowDelayNeverCreatesPopup) {
+  auto task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  auto best_effort_task_runner =
+      base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  SetTaskRunners(task_runner, best_effort_task_runner);
+
+  StatusBubble* bubble = GetBubble();
+  ASSERT_TRUE(bubble);
+  EXPECT_FALSE(GetWidget());
+
+  bubble->SetURL(GURL("http://www.foo.com"));
+  EXPECT_FALSE(GetWidget());
+
+  // Clearing the URL before the show delay expires cancels popup creation.
+  bubble->SetURL(GURL());
+  task_runner->RunPendingTasks();
+  EXPECT_FALSE(GetWidget());
+
+  ResetTaskRunners();
+}
+
+IN_PROC_BROWSER_TEST_F(StatusBubbleViewsTest,
+                       HideBeforeShowDelayNeverCreatesPopup) {
+  auto task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  auto best_effort_task_runner =
+      base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  SetTaskRunners(task_runner, best_effort_task_runner);
+
+  StatusBubble* bubble = GetBubble();
+  ASSERT_TRUE(bubble);
+  EXPECT_FALSE(GetWidget());
+
+  bubble->SetURL(GURL("http://www.foo.com"));
+  EXPECT_FALSE(GetWidget());
+
+  // Hiding before the show delay expires cancels popup creation.
+  bubble->Hide();
+  task_runner->RunPendingTasks();
+  EXPECT_FALSE(GetWidget());
+
+  ResetTaskRunners();
+}
+
+IN_PROC_BROWSER_TEST_F(StatusBubbleViewsTest,
+                       SetStatusWhileURLShowPendingShowsImmediately) {
+  auto task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  auto best_effort_task_runner =
+      base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  SetTaskRunners(task_runner, best_effort_task_runner);
+
+  StatusBubble* bubble = GetBubble();
+  ASSERT_TRUE(bubble);
+  EXPECT_FALSE(GetWidget());
+
+  bubble->SetURL(GURL("http://www.foo.com"));
+  EXPECT_FALSE(GetWidget());
+
+  // SetStatus() still creates and shows the popup immediately and cancels the
+  // pending deferred URL show timer.
+  bubble->SetStatus(u"Loading...");
+  views::Widget* widget = GetWidget();
+  ASSERT_TRUE(widget);
+  EXPECT_TRUE(widget->IsVisible());
+  EXPECT_EQ(GetBubbleText(), u"Loading...");
+
+  task_runner->RunPendingTasks();
+  EXPECT_EQ(GetBubbleText(), u"Loading...");
+
+  // Clearing status text falls back to displaying the hovered URL.
+  bubble->SetStatus(std::u16string());
+  EXPECT_NE(GetBubbleText().find(u"foo.com"), std::u16string_view::npos);
+
+  ResetTaskRunners();
+}

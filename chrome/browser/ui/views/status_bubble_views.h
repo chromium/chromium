@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -114,6 +115,12 @@ class StatusBubbleViews : public StatusBubble {
   // Cancel all waiting expansion animations in the timer.
   void CancelExpandTimer();
 
+  // Manages the deferred InitPopup() timer used by SetURL() when no popup
+  // exists yet, avoiding native widget creation during the initial show delay.
+  void StartShowTimer();
+  void OnShowTimer();
+  void CancelShowTimer();
+
   // Get the standard width for a status bubble in the current frame size.
   int GetStandardStatusBubbleWidth();
 
@@ -126,6 +133,7 @@ class StatusBubbleViews : public StatusBubble {
 
   gfx::Animation* GetShowHideAnimationForTest();
   bool IsDestroyPopupTimerRunningForTest();
+  std::u16string_view GetTextForTest() const;
 
   // The status text we want to display when there are no URLs to display.
   std::u16string status_text_;
@@ -177,6 +185,9 @@ class StatusBubbleViews : public StatusBubble {
 
   // Times expansion of status bubble when URL is too long for standard width.
   base::WeakPtrFactory<StatusBubbleViews> expand_timer_factory_{this};
+
+  // Defers InitPopup() for SetURL() until kShowDelay elapses.
+  base::WeakPtrFactory<StatusBubbleViews> show_timer_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_STATUS_BUBBLE_VIEWS_H_

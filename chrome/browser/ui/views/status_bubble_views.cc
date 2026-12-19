@@ -173,6 +173,10 @@ class StatusBubbleViews::StatusView : public views::View {
   // |text| and shows the bubble.
   void AnimateForText(std::u16string_view text);
 
+  // Sets the bubble text to `text`, shows the popup inactive, and begins the
+  // fade-in animation immediately (used when `kShowDelay` has already elapsed).
+  void StartFadeIn(std::u16string_view text);
+
   // Show the bubble instantly.
   void ShowInstantly();
 
@@ -292,6 +296,15 @@ void StatusView::AnimateForText(std::u16string_view text) {
     SetText(text);
     StartShowing();
   }
+}
+
+void StatusView::StartFadeIn(std::u16string_view text) {
+  CancelDestroyTimer();
+  CancelTimer();
+  SetText(text);
+  GetWidget()->ShowInactive();
+  state_ = BubbleState::kFadingIn;
+  StartFade(0.0f, 1.0f, kShowFadeDuration);
 }
 
 void StatusView::SetStyle(BubbleStyle style) {
@@ -815,7 +828,10 @@ void StatusBubbleViews::InitPopup() {
 }
 
 void StatusBubbleViews::DestroyPopup() {
+  CancelShowTimer();
   CancelExpandTimer();
+  is_expanded_ = false;
+  url_text_.clear();
   expand_view_.reset();
   view_ = nullptr;
   // Move |popup_| to the stack to avoid reentrancy issues with CloseNow().
@@ -889,9 +905,14 @@ void StatusBubbleViews::SetStatus(const std::u16string& status_text) {
     return;
   }
 
+  CancelShowTimer();
   InitPopup();
   if (status_text_.empty()) {
-    view_->AnimateForText(url_text_);
+    if (url_text_.empty() && !url_.is_empty()) {
+      SetURL(url_);
+    } else {
+      view_->AnimateForText(url_text_);
+    }
   } else {
     view_->SetText(status_text_);
     SetBubbleWidth(GetStandardStatusBubbleWidth());
@@ -901,12 +922,25 @@ void StatusBubbleViews::SetStatus(const std::u16string& status_text) {
 
 void StatusBubbleViews::SetURL(const GURL& url) {
   url_ = url;
+  CancelShowTimer();
   if (size_.IsEmpty()) {
     return;  // We have no bounds, don't attempt to show the popup.
   }
 
-  if (url.is_empty() && status_text_.empty() && !popup_) {
-    return;
+  if (!popup_) {
+    url_text_.clear();
+    if (url.is_empty() && status_text_.empty()) {
+      return;
+    }
+    if (!url.is_empty()) {
+      // Defer creating the native popup widget (and eliding the URL) until
+      // kShowDelay elapses so transient hovers and tab-switch mouse-move IPCs
+      // do not pay synchronous native popup/compositor creation cost.
+      if (IsFrameVisible()) {
+        StartShowTimer();
+      }
+      return;
+    }
   }
 
   InitPopup();
@@ -971,6 +1005,10 @@ void StatusBubbleViews::SetURL(const GURL& url) {
 }
 
 void StatusBubbleViews::Hide() {
+  CancelShowTimer();
+  CancelExpandTimer();
+  is_expanded_ = false;
+  url_ = GURL();
   status_text_ = std::u16string();
   url_text_ = std::u16string();
   if (view_) {
@@ -999,6 +1037,8 @@ void StatusBubbleViews::MouseMovedAt(const gfx::Point& location,
         view_->GetState() != StatusView::BubbleState::kPreFadeOut) {
       AvoidMouse(location);
     }
+  } else if (show_timer_factory_.HasWeakPtrs()) {
+    StartShowTimer();
   }
 }
 
@@ -1137,10 +1177,61 @@ void StatusBubbleViews::CancelExpandTimer() {
   }
 }
 
+void StatusBubbleViews::StartShowTimer() {
+  CancelShowTimer();
+  task_runner_->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(&StatusBubbleViews::OnShowTimer,
+                     show_timer_factory_.GetWeakPtr()),
+      kShowDelay);
+}
+
+void StatusBubbleViews::OnShowTimer() {
+  if (size_.IsEmpty() || url_.is_empty() || !IsFrameVisible()) {
+    return;
+  }
+
+  InitPopup();
+
+  std::u16string full_size_elided_url =
+      url_formatter::ElideUrl(url_, GetFont(), GetMaxStatusBubbleWidth());
+  int url_width = GetWidthForURL(full_size_elided_url);
+  int unexpanded_width = std::min(url_width, GetStandardStatusBubbleWidth());
+
+  is_expanded_ = false;
+  url_text_ = url_formatter::ElideUrl(url_, GetFont(), unexpanded_width);
+  SetBubbleWidth(unexpanded_width);
+
+  CancelExpandTimer();
+  if (url_formatter::FormatUrl(url_).length() > url_text_.length()) {
+    task_runner_->PostDelayedTask(
+        FROM_HERE,
+        base::BindOnce(&StatusBubbleViews::ExpandBubble,
+                       expand_timer_factory_.GetWeakPtr()),
+        base::Milliseconds(kExpandHoverDelayMS) - kShowDelay);
+  }
+
+  // An URL is always treated as a left-to-right string. On right-to-left UIs
+  // we need to explicitly mark the URL as LTR to make sure it is displayed
+  // correctly.
+  view_->StartFadeIn(
+      base::i18n::GetDisplayStringInLTRDirectionality(url_text_));
+}
+
+void StatusBubbleViews::CancelShowTimer() {
+  if (show_timer_factory_.HasWeakPtrs()) {
+    show_timer_factory_.InvalidateWeakPtrs();
+  }
+}
+
 gfx::Animation* StatusBubbleViews::GetShowHideAnimationForTest() {
   return view_ ? view_->animation() : nullptr;
 }
 
 bool StatusBubbleViews::IsDestroyPopupTimerRunningForTest() {
   return view_ && view_->IsDestroyPopupTimerRunning();
+}
+
+std::u16string_view StatusBubbleViews::GetTextForTest() const {
+  return view_ ? view_->GetText() : std::u16string_view();
 }
