@@ -55,9 +55,10 @@ class CheckTestCase(unittest_utils.CheckoutTestCase):
         self.write_build_files()
 
         # What the fake compiler does. Dicts in the output are printed as
-        # JSON, like diagnostics.
+        # JSON, like diagnostics. The dep-info is written to a file.
         self.compiler_exit_code = 0
         self.compiler_output = []
+        self.compiler_dep_info = None
         # Recorded by `fake_run`.
         self.commands = []
         self.compiler_env = None
@@ -93,6 +94,10 @@ class CheckTestCase(unittest_utils.CheckoutTestCase):
         self.compiler_working_dir = os.getcwd()
         scratch_dir = command[command.index('--out-dir') + 1]
         self.compiler_scratch_files = os.listdir(scratch_dir)
+        if self.compiler_dep_info is not None:
+            unittest_utils.write_file(
+                os.path.join(scratch_dir, 'app.d'), self.compiler_dep_info
+            )
         stderr = '\n'.join(
             json.dumps(line) if isinstance(line, dict) else line
             for line in self.compiler_output
@@ -134,7 +139,7 @@ class CheckTest(CheckTestCase):
             '../../app/lib.rs',
             '@obj/app/app.rsp.rust',
             # Added by us.
-            '--emit=metadata',
+            '--emit=metadata,dep-info',
             '--out-dir',
             scratch_dir,
             '--error-format=json',
@@ -180,6 +185,74 @@ class CheckTest(CheckTestCase):
             diagnostic['children'][0]['spans'][0]['file_name'],
             os.path.join(self.out, 'gen', 'app', 'bindings.rs'),
         )
+
+    def test_shows_error_in_macro_at_first_location_in_crate(self):
+        """See `check._point_into_crate`."""
+
+        def make_span(file_name, byte_start, expanded_from=None):
+            """`expanded_from` is (macro name, span of the macro call)."""
+            span = {
+                'file_name': file_name,
+                'byte_start': byte_start,
+                'byte_end': byte_start + 1,
+                'is_primary': False,
+                'label': None,
+                'expansion': None,
+            }
+            if expanded_from:
+                macro, call = expanded_from
+                span['expansion'] = {'span': call, 'macro_decl_name': macro}
+            return span
+
+        # First chain: another crate's macro, used inside a `for` loop in one
+        # of this crate's macros, which is called from lib.rs.
+        call = make_span('../../app/lib.rs', 50)
+        for_loop = make_span('../../app/my macros.rs', 20, ('wrap!', call))
+        in_macro = make_span(
+            '../../app/my macros.rs',
+            30,
+            ('desugaring of `for` loop', for_loop),
+        )
+        in_other_crate = make_span(
+            '../../other/lib.rs', 0, ('other::expect_eq!', in_macro)
+        )
+        # Second chain: a proc macro, whose output is at the call itself.
+        proc_macro_call = make_span('../../app/lib.rs', 70)
+        generated = make_span(
+            '../../app/lib.rs', 70, ('pm::make!', proc_macro_call)
+        )
+        in_other_crate['is_primary'] = True
+        generated['is_primary'] = True
+        error = _make_diagnostic('mismatched types')
+        error['spans'] = [in_other_crate, generated]
+        self.compiler_exit_code = 1
+        self.compiler_output = [error]
+        # In the compiler's dep-info format.
+        self.compiler_dep_info = (
+            'libapp.rmeta: ../../app/lib.rs ../../app/my\\ macros.rs\n'
+            '\n'
+            '../../app/lib.rs:\n'
+            '../../app/my\\ macros.rs:\n'
+        )
+
+        # Only the `wrap!` call gets a label: not the `for` loop, and not the
+        # proc macro call, since that's where the error already is.
+        first, second, labeled = self.run_check()[0]['spans']
+        self.assertEqual(
+            first['file_name'], os.path.join(self.src, 'other', 'lib.rs')
+        )
+        last_in_chain = first['expansion']['span']
+        self.assertEqual(
+            last_in_chain['file_name'],
+            os.path.join(self.src, 'app', 'my macros.rs'),
+        )
+        self.assertEqual(last_in_chain['byte_start'], 30)
+        self.assertIsNone(last_in_chain['expansion'])
+        self.assertIsNone(second['expansion'])
+        self.assertEqual(labeled['file_name'], self.crate_root)
+        self.assertEqual(labeled['byte_start'], 50)
+        self.assertEqual(labeled['label'], 'in this expansion of `wrap!`')
+        self.assertFalse(labeled['is_primary'])
 
     def test_says_how_to_build_crate_that_was_never_built(self):
         os.remove(os.path.join(self.out, self.flags_file))

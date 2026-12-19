@@ -50,6 +50,7 @@ _NEEDS_BUILD_CODE = 'chromium::needs_build'
 
 Diagnostic = dict[str, Any]
 Span = dict[str, Any]
+SpanLocation = tuple[str, int, int]
 
 
 def find_flags_file(label: str) -> str | None:
@@ -100,7 +101,8 @@ def _run_compiler(
         [
             os.path.join(sysroot, 'bin', compiler),
             *flags,
-            '--emit=metadata',
+            # dep-info lists the crate's source files (`_read_source_files`).
+            '--emit=metadata,dep-info',
             '--out-dir',
             scratch_dir,
             '--error-format=json',
@@ -175,6 +177,93 @@ def _parse_diagnostics(
         elif message_type == 'diagnostic':
             diagnostics.append(_make_paths_absolute(message, out_dir))
     return diagnostics, other_lines
+
+
+def _read_source_files(scratch_dir: str, out_dir: str) -> set[str]:
+    """Return the absolute paths of the crate's source files.
+
+    Returns an empty set if the compiler failed before writing dep-info."""
+    source_files: set[str] = set()
+    dep_info_files = glob.glob(os.path.join(glob.escape(scratch_dir), '*.d'))
+    for dep_info_file in dep_info_files:
+        with open(dep_info_file, encoding='utf-8', errors='replace') as f:
+            lines = f.read().splitlines()
+        for line in lines:
+            # Each source file gets a line that is just `<path>:`.
+            if line.endswith(':') and not line.startswith('#'):
+                # Spaces in the path are written as `\ `.
+                path = line[:-1].replace('\\ ', ' ')
+                source_files.add(os.path.normpath(os.path.join(out_dir, path)))
+    return source_files
+
+
+def _span_location(span: Span) -> SpanLocation:
+    """Return the span's key components as a tuple which can be used as a
+    unique identifier."""
+    return (span['file_name'], span['byte_start'], span['byte_end'])
+
+
+def _point_into_crate(diagnostic: Diagnostic, source_files: set[str]) -> None:
+    """Adjust macro-expansion errors so rust-analyzer highlights code inside
+    `source_files` instead of the outermost macro call.
+
+    Note that this mutates the diagnostic in place.
+    """
+    # Spans from inside a macro expansion have an `expansion` list that traces
+    # the steps which led to their generation. rust-analyzer picks the first one
+    # in the project root, but since we use a fake root
+    # (`//.cache/rust-analyzer`) we need to do that part ourselves. By default
+    # rust-analyzer picks the last location, so we identify which location we
+    # want to be "primary" (highlighted), and remove all later ones.
+
+    # The macro calls we dropped. We add them back as separate spans, which
+    # rust-analyzer shows as links under the error. They're stored by location
+    # because several spans can come from the same call.
+    macro_hints: dict[SpanLocation, Span] = {}
+
+    for span in diagnostic['spans']:
+        if not span.get('is_primary'):
+            continue
+
+        # The span, then each macro call it came from, innermost first.
+        chain = [span]
+        while chain[-1].get('expansion'):
+            chain.append(chain[-1]['expansion']['span'])
+
+        # Find the first one in this crate.
+        first_in_this_crate = None
+        for i, node in enumerate(chain):
+            if node.get('file_name') in source_files:
+                first_in_this_crate = i
+                break
+        if first_in_this_crate is None:
+            continue
+
+        # Record the calls we're about to drop.
+        error_location = _span_location(chain[first_in_this_crate])
+        for node in chain[first_in_this_crate:-1]:
+            expansion = node['expansion']
+            call = expansion['span']
+            macro_name = expansion.get('macro_decl_name') or ''
+            # The compiler also reports things like `for` loops as
+            # expansions, so skip anything that isn't named like a macro, or
+            # is at the same location as the error.
+            is_macro = macro_name.endswith('!') or macro_name.startswith('#[')
+            if is_macro and _span_location(call) != error_location:
+                macro_hints.setdefault(
+                    _span_location(call),
+                    dict(
+                        call,
+                        is_primary=False,
+                        label=f'in this expansion of `{macro_name}`',
+                        expansion=None,
+                    ),
+                )
+
+        # By wiping the expansion field, we lose our links to the later spans.
+        chain[first_in_this_crate]['expansion'] = None
+
+    diagnostic['spans'].extend(macro_hints.values())
 
 
 def _get_error_code(diagnostic: Diagnostic) -> str | None:
@@ -301,6 +390,10 @@ def check(paths: project.Paths, label: str) -> list[Diagnostic]:
         reasons = [str(d.get('message')) for d in errors + unlocated]
         reasons += other_lines + [f'exit code {exit_code}']
         raise project.UserError(f'{label} could not be checked: {reasons[0]}')
+
+    source_files = _read_source_files(scratch_dir, out_dir)
+    for diagnostic in located:
+        _point_into_crate(diagnostic, source_files)
     return located
 
 
