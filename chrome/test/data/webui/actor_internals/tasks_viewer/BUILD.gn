@@ -5,7 +5,10 @@
 import("//chrome/test/data/webui/build_webui_tests.gni")
 
 build_webui_tests("build") {
-  cc_test_files = [ "tasks_viewer_browsertest.cc" ]
+  cc_test_files = [
+    "tasks_viewer_browsertest.cc",
+    "tasks_viewer_focus_interactive_uitest.cc",
+  ]
 
   files = [ "tasks_viewer_app_test.ts" ]
 
@@ -15,6 +18,7 @@ build_webui_tests("build") {
 
   ts_deps = [
     "//chrome/browser/resources/actor_internals/tasks_viewer:build_ts",
+    "//ui/webui/resources/cr_elements:build_ts",
     "//ui/webui/resources/mojo:build_ts",
   ]
 }
