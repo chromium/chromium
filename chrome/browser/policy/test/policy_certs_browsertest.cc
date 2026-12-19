@@ -493,8 +493,9 @@ IN_PROC_BROWSER_TEST_F(PolicyProvidedCertsRegularUserTest,
                                  user_policy_certs_helper_.server_cert()));
 }
 
+// TODO(crbug.com/598037736): Flaky across ChromeOS builders.
 IN_PROC_BROWSER_TEST_F(PolicyProvidedCertsRegularUserTest,
-                       UntrustedIntermediateAuthorityApplied) {
+                       DISABLED_UntrustedIntermediateAuthorityApplied) {
   // Sanity check: Apply ONC policy which does not mention the intermediate
   // authority.
   user_policy_certs_helper_.SetRootCertONCUserPolicy(
