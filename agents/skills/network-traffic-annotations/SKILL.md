@@ -146,17 +146,19 @@ vpython3 tools/traffic_annotation/scripts/auditor/auditor.py --build-path=out/<b
 
 #### Pre-conditions
 
-The `auditor.py` script cannot run if you are not running on Linux, Windows or
-macOS. On a macOS host, only Mac build directories are supported (iOS ones are
-not). Notice that Cider-G (Cog) workspaces on Linux are supported even without a
-`.git` directory.
+The `auditor.py` script cannot run under these conditions. If any of these
+conditions are true, `auditor.py` will fail with an explanation of why. If any
+of these are true, you MUST abort immediately and inform the user:
 
-If `auditor.py` cannot run on the current host OS, or the only build directory
-available on a macOS host is an iOS one, you MUST abort immediately and inform
-the user of their two options:
+- You are not running inside a Git repository.
+- You are not running on Linux, Windows, or macOS.
+- You are on a macOS host, and the only build directory available is an iOS
+  build directory (only Mac build directories are supported on macOS).
 
-- Patch their change onto a Linux (including Cider-G), Windows or macOS machine,
-  so they can run `auditor.py` locally.
+If you abort, the user has two options:
+
+- Patch their change into a Git repository (on Linux, Windows, or macOS), so
+  they can run `auditor.py` locally.
 - Upload their CL to Gerrit, and do a CQ dry run.
 
 Inform the user of their options, and don't do anything else.
