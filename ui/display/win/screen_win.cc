@@ -28,7 +28,6 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/trace_event/trace_event.h"
 #include "base/win/win_util.h"
-#include "base/win/windows_version.h"
 #include "components/device_event_log/device_event_log.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "ui/display/display.h"
@@ -239,27 +238,13 @@ gfx::DisplayColorSpaces GetDisplayColorSpacesForHdr(
   // the brightness of (1,1,1) is 80 nits.
   const auto scrgb_linear = gfx::ColorSpace::CreateSCRGBLinear80Nits();
 
-  // This will map to DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, with sRGB's
-  // (1,1,1) mapping to the specified number of nits.
-  const auto hdr10 = gfx::ColorSpace::CreateHDR10();
-
   // Use HDR color spaces only when there is WCG or HDR content on the screen.
-  constexpr bool kNeedsAlpha = true;
   for (const auto& usage : {gfx::ContentColorUsage::kWideColorGamut,
                             gfx::ContentColorUsage::kHDR}) {
-    // Using RGBA F16 backbuffers required by SCRGB linear causes stuttering on
-    // Windows RS3, but RGB10A2 with HDR10 color space works fine (see
-    // https://crbug.com/937108#c92).
-    if (base::win::GetVersion() > base::win::Version::WIN10_RS3) {
+    for (bool needs_alpha : {false, true}) {
       color_spaces.SetOutputColorSpaceAndFormat(
-          usage, !kNeedsAlpha, scrgb_linear, viz::SinglePlaneFormat::kRGBA_F16);
-    } else {
-      color_spaces.SetOutputColorSpaceAndFormat(
-          usage, !kNeedsAlpha, hdr10, viz::SinglePlaneFormat::kRGBA_1010102);
+          usage, needs_alpha, scrgb_linear, viz::SinglePlaneFormat::kRGBA_F16);
     }
-    // Use RGBA F16 backbuffers for HDR if alpha channel is required.
-    color_spaces.SetOutputColorSpaceAndFormat(
-        usage, kNeedsAlpha, scrgb_linear, viz::SinglePlaneFormat::kRGBA_F16);
   }
   return color_spaces;
 }
@@ -303,7 +288,7 @@ Display CreateDisplayFromDisplayInfo(
 
   // DisplayColorSpaces is created using the forced color profile if present, or
   // from the ICC profile provided by |color_profile_reader| for SDR content,
-  // and HDR10 or scRGB linear for HDR and WCG content if HDR is enabled.
+  // and scRGB linear for HDR and WCG content if HDR is enabled.
   gfx::DisplayColorSpaces color_spaces;
   if (HasForceDisplayColorProfile()) {
     color_spaces = GetForcedDisplayColorSpaces();
