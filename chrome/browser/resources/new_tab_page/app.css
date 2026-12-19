@@ -209,8 +209,13 @@ cr-most-visited {
   height: 100vh;
 }
 
-:host([show-composebox_]) #rhsContent,
-:host([show-voice-search-scrim_]) #rhsContent {
+/* Without Realbox Next, #scrim is outside #rhsContent. Drop the stacking
+ * context of #rhsContent so that its children, like the composebox, can paint
+ * above #scrim. With Realbox Next, #scrim is inside #rhsContent; keeping the
+ * stacking context lets clicks reach the #rhsContent scrollbar instead of the
+ * position: fixed #scrim. */
+:host(:not([ntp-realbox-next-enabled_])[show-composebox_]) #rhsContent,
+:host(:not([ntp-realbox-next-enabled_])[show-voice-search-scrim_]) #rhsContent {
   z-index: unset;
 }
 
@@ -398,9 +403,12 @@ ntp-lens-upload-dialog {
 #scrim {
   background: var(--color-composebox-scrim-background);
   inset: 0;
+  /* 100cqw = width of the rhsWrapper (query container), so the scrim covers
+   * the RHS but not the LHS. */
+  inset-inline-start: calc(100% - 100cqw);
   opacity: var(--ntp-scrim-opacity_);
-  position: absolute;
-  transition: all 250ms ease;
+  position: fixed;
+  transition: background-color 250ms ease, opacity 250ms ease;
   z-index: 1;
 }
 

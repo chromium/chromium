@@ -5207,6 +5207,157 @@ suite('NewTabPageAppTest', () => {
               parseInt(getComputedStyle(attribution).zIndex, 10));
         });
 
+    suite('Scrim', () => {
+      let originalRealboxNext: boolean;
+
+      suiteSetup(() => {
+        // #rhsContent only contains the scrim with Realbox Next.
+        originalRealboxNext = loadTimeData.getBoolean('ntpRealboxNextEnabled');
+        loadTimeData.overrideValues({ntpRealboxNextEnabled: true});
+      });
+
+      suiteTeardown(() => {
+        loadTimeData.overrideValues(
+            {ntpRealboxNextEnabled: originalRealboxNext});
+      });
+
+      async function showScrim(): Promise<HTMLElement> {
+        const searchbox = $$(app, '#searchbox');
+        assertTrue(!!searchbox);
+        searchbox.dispatchEvent(new CustomEvent(
+            'open-composebox', {detail: {text: '', files: []}}));
+        await microtasksFinished();
+        const scrim = getScrim();
+        assertTrue(!!scrim);
+        assertFalse(scrim.hidden);
+        return scrim;
+      }
+
+      // Makes the RHS content taller than the RHS, then scrolls it down by the
+      // height of the RHS.
+      function scrollRhsContent() {
+        const rhsContent = $$<HTMLElement>(app, '#rhsContent');
+        assertTrue(!!rhsContent);
+        $$<HTMLElement>(app, '#contentBottomSpacer')!.style.height =
+            `${2 * rhsContent.clientHeight}px`;
+        rhsContent.scrollTop = rhsContent.clientHeight;
+        assertGT(rhsContent.scrollTop, 0);
+      }
+
+      test(
+          'scrim fills the window when scrolled and feature disabled',
+          async () => {
+            await setThreadsRailEnabled(false);
+            const scrim = await showScrim();
+
+            scrollRhsContent();
+
+            const viewportRect = getViewportRect();
+            const scrimRect = scrim.getBoundingClientRect();
+            assertNear(0, scrimRect.left, LAYOUT_TOLERANCE_PX);
+            assertNear(0, scrimRect.top, LAYOUT_TOLERANCE_PX);
+            assertNear(
+                viewportRect.width, scrimRect.width, LAYOUT_TOLERANCE_PX);
+            assertNear(
+                viewportRect.height, scrimRect.height, LAYOUT_TOLERANCE_PX);
+          });
+
+      test(
+          'scrim fills the RHS when scrolled and feature enabled', async () => {
+            await setThreadsRailEnabled(true);
+            setLhsWidth(200);
+            const scrim = await showScrim();
+
+            scrollRhsContent();
+
+            const viewportRect = getViewportRect();
+            const scrimRect = scrim.getBoundingClientRect();
+            assertNear(200, scrimRect.left, LAYOUT_TOLERANCE_PX);
+            assertNear(0, scrimRect.top, LAYOUT_TOLERANCE_PX);
+            assertNear(
+                viewportRect.right, scrimRect.right, LAYOUT_TOLERANCE_PX);
+            assertNear(
+                viewportRect.height, scrimRect.height, LAYOUT_TOLERANCE_PX);
+          });
+
+      test(
+          'scrim fills the RHS in RTL when scrolled and feature enabled',
+          async () => {
+            document.documentElement.dir = 'rtl';
+            await setThreadsRailEnabled(true);
+            setLhsWidth(200);
+            const scrim = await showScrim();
+
+            scrollRhsContent();
+
+            const viewportRect = getViewportRect();
+            const scrimRect = scrim.getBoundingClientRect();
+            assertNear(0, scrimRect.left, LAYOUT_TOLERANCE_PX);
+            assertNear(0, scrimRect.top, LAYOUT_TOLERANCE_PX);
+            assertNear(
+                viewportRect.width - 200, scrimRect.right, LAYOUT_TOLERANCE_PX);
+            assertNear(
+                viewportRect.height, scrimRect.height, LAYOUT_TOLERANCE_PX);
+          });
+
+      test('scrim follows the LHS width without transitioning', async () => {
+        await setThreadsRailEnabled(true);
+        setLhsWidth(200);
+        const scrim = await showScrim();
+        // Enable the scrim's transitions, but keep resizing the LHS instantly.
+        document.documentElement.style.removeProperty(
+            '--cr-animations-disabled');
+        $$<HTMLElement>(app, '#lhsWrapper')!.style.transition = 'none';
+        assertNear(
+            200, scrim.getBoundingClientRect().left, LAYOUT_TOLERANCE_PX);
+
+        setLhsWidth(64);
+
+        assertNear(64, scrim.getBoundingClientRect().left, LAYOUT_TOLERANCE_PX);
+      });
+
+      // Without outside clicks, the composebox makes #scrim inert, so it can't
+      // take clicks from anything it covers.
+      suite('OutsideClick', () => {
+        let originalOutsideClick: boolean;
+
+        suiteSetup(() => {
+          originalOutsideClick =
+              loadTimeData.getBoolean('composeboxRealboxOutsideClick');
+          loadTimeData.overrideValues({composeboxRealboxOutsideClick: true});
+        });
+
+        suiteTeardown(() => {
+          loadTimeData.overrideValues(
+              {composeboxRealboxOutsideClick: originalOutsideClick});
+        });
+
+        test('RHS scrollbar receives clicks when composebox open', async () => {
+          await setThreadsRailEnabled(true);
+          // Give #rhsContent a non-overlay vertical scrollbar on every
+          // platform, like the default scrollbars on Windows and Linux.
+          const scrollbarStyle = new CSSStyleSheet();
+          scrollbarStyle.replaceSync(
+              '#rhsContent::-webkit-scrollbar { width: 15px; }');
+          app.shadowRoot.adoptedStyleSheets =
+              [...app.shadowRoot.adoptedStyleSheets, scrollbarStyle];
+          await showScrim();
+          scrollRhsContent();
+
+          const rhsContent = $$<HTMLElement>(app, '#rhsContent')!;
+          const rect = rhsContent.getBoundingClientRect();
+          const scrollbarWidth =
+              rhsContent.offsetWidth - rhsContent.clientWidth;
+          assertGT(scrollbarWidth, 0);
+          // Hit-test the middle of the scrollbar, at the right edge in LTR.
+          assertEquals(
+              rhsContent,
+              app.shadowRoot.elementFromPoint(
+                  rect.right - scrollbarWidth / 2, rect.top + rect.height / 2));
+        });
+      });
+    });
+
     suite('Modules', () => {
       suiteSetup(() => {
         loadTimeData.overrideValues({modulesEnabled: true});
