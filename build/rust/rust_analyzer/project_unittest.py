@@ -7,6 +7,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -62,6 +63,7 @@ class ProjectTestCase(unittest_utils.CheckoutTestCase):
             self.out,
             self.src,
             self.paths.stamp_file,
+            self.paths.cfg_cache_file,
         )
 
     def write_rust_project(self, crates):
@@ -113,6 +115,108 @@ class OutDirTest(ProjectTestCase):
 
 
 class FixUpRustProjectTest(ProjectTestCase):
+    def test_describes_standard_library_separately(self):
+        """GN lists the standard library's crates with the others, once per
+        toolchain. The default toolchain's copy should end up in
+        `sysroot_project`."""
+        core_rs = _STD_DIR + '/core/src/lib.rs'
+        std_rs = _STD_DIR + '/std/src/lib.rs'
+        crates = [
+            # A host toolchain's copy, which GN can list first.
+            self.make_crate('//build/rust/std/rules:core', core_rs),
+            self.make_crate(
+                '//build/rust/std/rules:std', std_rs, [(0, 'core')]
+            ),
+            self.make_crate('//a:a', 'a/lib.rs', [(0, 'core'), (1, 'std')]),
+            # The default toolchain's copy.
+            self.make_crate('//build/rust/std/rules:core', core_rs),
+            self.make_crate(
+                '//build/rust/std/rules:std', std_rs, [(3, 'core')]
+            ),
+            self.make_crate(
+                '//b:b', 'b/lib.rs', [(3, 'core'), (4, 'std'), (2, 'a')]
+            ),
+        ]
+        # Non-default toolchains build into `<toolchain name>/gen/...`.
+        for crate in crates[:3]:
+            crate['env']['OUT_DIR'] = 'clang_x64/' + crate['env']['OUT_DIR']
+        for crate in crates[3:]:
+            crate['target'] = 'aarch64-apple-darwin'
+        for crate in crates:
+            # Only the last two can affect which cfgs are set.
+            crate['compiler_args'] = [
+                '--edition=2021',
+                '-Cmetadata=' + crate['label'],
+                '--target=' + crate['target'],
+                '-Cpanic=abort',
+            ]
+
+        commands = []
+
+        def fake_run(command, **_kwargs):
+            commands.append(command)
+            return subprocess.CompletedProcess(
+                command, 0, 'panic="abort"\nunix\n', ''
+            )
+
+        self.replace(project.subprocess, 'run', fake_run)
+        sysroot = os.path.join(self.src, *_TOOLCHAIN_DIR.split('/'))
+        rustc = os.path.join(
+            sysroot, 'bin', 'rustc.exe' if sys.platform == 'win32' else 'rustc'
+        )
+        unittest_utils.write_file(rustc)
+        fixed_up_rust_project = self.fix_up(crates)
+        # The answers are cached, so `rustc` doesn't run again.
+        self.assertEqual(self.fix_up(crates), fixed_up_rust_project)
+        # It was asked once for each distinct set of flags.
+        targets = ('x86_64-unknown-linux-gnu', 'aarch64-apple-darwin')
+        self.assertCountEqual(
+            commands,
+            [
+                [rustc, '--print', 'cfg', '--target=' + target, '-Cpanic=abort']
+                for target in targets
+            ],
+        )
+
+        # The paths don't have GN's `..` in them any more.
+        self.assertEqual(fixed_up_rust_project['sysroot'], sysroot)
+        self.assertEqual(
+            fixed_up_rust_project['sysroot_src'],
+            os.path.join(self.src, *_STD_DIR.split('/')),
+        )
+
+        std_crates = fixed_up_rust_project['sysroot_project']['crates']
+        self.assertEqual(
+            [crate['display_name'] for crate in std_crates], ['core', 'std']
+        )
+        self.assertEqual(std_crates[1]['deps'], [{'crate': 0, 'name': 'core'}])
+        self.assertEqual(std_crates[1]['target'], 'aarch64-apple-darwin')
+        # The cfgs that the compiler sets are shared by crates with the same
+        # flags. The standard library has its own copy of the groups.
+        cfg_groups = {
+            f'--target={target} -Cpanic=abort': ['panic="abort"', 'unix']
+            for target in targets
+        }
+        self.assertEqual(fixed_up_rust_project['cfg_groups'], cfg_groups)
+        self.assertEqual(
+            fixed_up_rust_project['sysroot_project']['cfg_groups'], cfg_groups
+        )
+        self.assertEqual(
+            std_crates[1]['cfg_groups'],
+            ['--target=aarch64-apple-darwin -Cpanic=abort'],
+        )
+
+        regular_crates = fixed_up_rust_project['crates']
+        self.assertEqual(
+            [crate['label'] for crate in regular_crates], ['//a:a', '//b:b']
+        )
+        self.assertEqual(regular_crates[0]['deps'], [])
+        self.assertEqual(regular_crates[1]['deps'], [{'crate': 0, 'name': 'a'}])
+        self.assertEqual(
+            regular_crates[0]['cfg_groups'],
+            ['--target=x86_64-unknown-linux-gnu -Cpanic=abort'],
+        )
+
     def test_marks_workspace_members(self):
         members = [
             self.make_crate('//base:base', 'base/lib.rs'),

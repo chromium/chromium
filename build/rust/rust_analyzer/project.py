@@ -22,6 +22,7 @@ refresh.py also uses this file as a library.
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from typing import Any
 
@@ -65,6 +66,9 @@ class Paths:
         # rust-analyzer reloads the project when this file changes. It's
         # also referenced by the `filesToWatch` editor setting.
         self.stamp_file = os.path.join(self.state_dir, 'reload.stamp')
+        # Caches the output of `rustc --print cfg`, so that we don't have to
+        # run it again on every save.
+        self.cfg_cache_file = os.path.join(self.state_dir, 'compiler_cfgs.json')
 
     def resolve_out_dir(self, out_dir_name: str) -> str:
         """Return the absolute path of the build directory recorded as
@@ -208,6 +212,92 @@ def _drop_missing_crates(crates: list[Crate]) -> list[Crate]:
     ]
 
 
+def _in_default_toolchain(crate: Crate) -> bool:
+    # Non-default toolchains build into `<toolchain name>/gen/...`.
+    return crate.get('env', {}).get('OUT_DIR', '').startswith('gen/')
+
+
+def _split_off_std_crates(
+    crates: list[Crate], sysroot_src: str
+) -> tuple[list[Crate], list[Crate]]:
+    """Split `crates` into the standard library's crates and the rest. GN
+    lists the standard library once per toolchain, so we only keep the
+    default toolchain's copy."""
+    std_crates: list[Crate] = []
+    other_crates: list[Crate] = []
+    for crate in crates:
+        if not _is_under(os.path.normpath(crate['root_module']), sysroot_src):
+            other_crates.append(crate)
+        elif _in_default_toolchain(crate):
+            std_crates.append(crate)
+        # Drop the remaining, duplicate std crates.
+    return std_crates, other_crates
+
+
+def _get_cfg_flags(crate: Crate) -> list[str]:
+    """Return the non- `--cfg` compiler flags that can affect which cfgs
+    are set for `crate`."""
+    return [
+        arg
+        for arg in crate.get('compiler_args', ())
+        if arg.startswith(('-C', '-Z', '--target='))
+        # `-Cmetadata` is different for every crate, and has no effect here.
+        and not arg.startswith('-Cmetadata=')
+    ]
+
+
+def _get_cfg_groups(
+    crates: list[Crate], sysroot: str, out_dir: str, cache_file: str
+) -> dict[str, list[str]]:
+    """Return the cfgs that the compiler sets by itself for each distinct set
+    of flags that `crates` are built with.
+
+    The return value maps the name of each group to its cfgs. The name is the
+    group's flags joined by spaces.
+
+    At the time of writing, chromium uses 13 different possible groups."""
+    rustc = os.path.join(
+        sysroot, 'bin', 'rustc.exe' if sys.platform == 'win32' else 'rustc'
+    )
+    if not os.path.exists(rustc):
+        return {}
+    # The cache is a dictionary `{rustc_id: {flags: cfgs}}`. Note that `flags`
+    # includes `--target`, so we can share the cache between out dirs.
+    rustc_stat = os.stat(rustc)
+    rustc_id = f'{rustc} {rustc_stat.st_size} {rustc_stat.st_mtime_ns}'
+    try:
+        with open(cache_file, encoding='utf-8') as f:
+            cached = json.load(f)[rustc_id]
+    except (OSError, ValueError, KeyError, TypeError):
+        cached = {}
+
+    cfg_groups: dict[str, list[str]] = {}
+    for flags in map(_get_cfg_flags, crates):
+        # The group name is just the concatenation of its flags.
+        name = ' '.join(flags)
+        if name in cfg_groups:
+            continue
+        if name in cached:
+            cfg_groups[name] = cached[name]
+            continue
+        # Flags can name files relative to the build directory.
+        result = subprocess.run(
+            [rustc, '--print', 'cfg', *flags],
+            cwd=out_dir,
+            capture_output=True,
+            encoding='utf-8',
+            check=True,
+        )
+        cfg_groups[name] = result.stdout.splitlines()
+
+    # This also drops any groups that the project no longer uses.
+    if cfg_groups != cached:
+        os.makedirs(os.path.dirname(cache_file), exist_ok=True)
+        with open(cache_file, 'w', encoding='utf-8') as f:
+            json.dump({rustc_id: cfg_groups}, f)
+    return cfg_groups
+
+
 def _renumber_crates(crates: list[Crate]) -> list[Crate]:
     """Return copies of `crates` whose deps refer to crates by position in
     this list.
@@ -229,7 +319,11 @@ def _renumber_crates(crates: list[Crate]) -> list[Crate]:
 
 
 def fix_up_rust_project(
-    rust_project: dict[str, Any], out_dir: str, src_root: str, stamp_file: str
+    rust_project: dict[str, Any],
+    out_dir: str,
+    src_root: str,
+    stamp_file: str,
+    cfg_cache_file: str,
 ) -> dict[str, Any]:
     """Return a copy of `rust_project` (the JSON file) that rust-analyzer can
     use. `out_dir` must be absolute, with symlinks resolved.
@@ -237,7 +331,9 @@ def fix_up_rust_project(
     Specifically, this:
     - Drops crates whose `root_module` file is missing from disk and renumbers
       the remaining crate indices.
-    - Normalizes the `sysroot` path.
+    - Normalizes the `sysroot` and `sysroot_src` paths.
+    - Adds the cfgs that the compiler sets for each crate's flags.
+    - Moves the standard library's crates into `sysroot_project`.
     - Marks crates outside the vendored crates directory and `sysroot` as
       workspace members.
     - Gives workspace members `build` metadata pointing at `stamp_file` and
@@ -258,13 +354,38 @@ def fix_up_rust_project(
     ]
     crates = _drop_missing_crates(crates)
     non_member_dirs = [os.path.join(src_root, _VENDORED_CRATES_DIR)]
-    # GN writes `sysroot` with `..` in it.
+    # GN writes `sysroot` and `sysroot_src` with `..` in them.
     if rust_project.get('sysroot'):
         # The toolchain directory. It also has a few libraries that
         # Chromium builds, like Crubit's support code.
         sysroot = os.path.normpath(rust_project['sysroot'])
         fixed_up_rust_project['sysroot'] = sysroot
         non_member_dirs.append(sysroot)
+        # Annotate each crate with the cfg group it uses.
+        cfg_groups = _get_cfg_groups(crates, sysroot, out_dir, cfg_cache_file)
+        if cfg_groups:
+            fixed_up_rust_project['cfg_groups'] = cfg_groups
+            for crate in crates:
+                crate['cfg_groups'] = [' '.join(_get_cfg_flags(crate))]
+    std_crates: list[Crate] = []
+    if rust_project.get('sysroot_src'):
+        sysroot_src = os.path.normpath(rust_project['sysroot_src'])
+        fixed_up_rust_project['sysroot_src'] = sysroot_src
+        std_crates, crates = _split_off_std_crates(crates, sysroot_src)
+    # If there aren't any, rust-analyzer will find the prebuilt stdlib itself.
+    if std_crates:
+        # rust-analyzer only treats crates as the standard library if they're
+        # in `sysroot_project`.
+        for crate in std_crates:
+            # rust-analyzer identifies `core`, `std`, etc. by name.
+            crate['display_name'] = crate['label'].rpartition(':')[2]
+        fixed_up_rust_project['sysroot_project'] = {
+            'cfg_groups': fixed_up_rust_project.get('cfg_groups', {}),
+            'crates': [
+                _fix_up_crate(crate, out_dir, non_member_dirs, stamp_file)
+                for crate in _renumber_crates(std_crates)
+            ],
+        }
     fixed_up_rust_project['crates'] = [
         _fix_up_crate(crate, out_dir, non_member_dirs, stamp_file)
         for crate in _renumber_crates(crates)
@@ -301,6 +422,7 @@ def sync_rust_analyzer(paths: Paths, out_dir_name: str) -> dict[str, Any]:
         paths.resolve_out_dir(out_dir_name),
         paths.src_root,
         paths.stamp_file,
+        paths.cfg_cache_file,
     )
     project_json = json.dumps(fixed_up_rust_project, sort_keys=True)
     project_hash = hashlib.sha256(project_json.encode('utf-8')).hexdigest()[:16]
