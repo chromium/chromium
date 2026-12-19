@@ -4,7 +4,7 @@
 
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
-import {assertEquals, assertFalse, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertGT, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {hasStyle, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AvatarToolbarButtonState, BrowserProxyImpl, IconTable, IconType, ToolbarAppElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {AvatarButtonElement, IconFromTableElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -284,20 +284,44 @@ suite('AvatarButtonTest', function() {
     assertTrue(chip.hasAttribute('outset-focus-ring'));
   });
 
-  // The labelled guest chip has a border. Like native ToolbarButton's border,
-  // toolbar-chip-button paints it around the visible pill, without changing
-  // the button's size.
+  // The labelled guest chip has a border painted with the live theme token from
+  // colors.css. Like native ToolbarButton's border, toolbar-chip-button paints
+  // it around the visible pill, without changing the button's size.
   test('GuestBorderIsPaintedOnPill', async function() {
-    avatar.style.setProperty(
-        '--cr-toolbar-button-border-color', 'rgb(1, 2, 3)');
-    const chip = avatar.$.button;
-    assertTrue(hasStyle(chip.$.background, 'border-top-style', 'none'));
+    const colorsCssLink = document.createElement('link');
+    colorsCssLink.rel = 'stylesheet';
+    colorsCssLink.href = 'chrome://theme/colors.css?sets=ui,chrome';
+    try {
+      await new Promise<void>((resolve, reject) => {
+        colorsCssLink.onload = () => resolve();
+        colorsCssLink.onerror = () =>
+            reject(new Error('Failed to load chrome://theme/colors.css'));
+        document.head.appendChild(colorsCssLink);
+      });
 
-    await setState({state: AvatarToolbarButtonState.kGuestSession});
-    assertTrue(chip.hasAttribute('has-border'));
-    assertTrue(
-        hasStyle(chip.$.background, 'border-top', '1px solid rgb(1, 2, 3)'));
-    assertEquals(BUTTON_HEIGHT, chip.getBoundingClientRect().height);
+      const chip = avatar.$.button;
+      assertTrue(hasStyle(chip.$.background, 'border-top-style', 'none'));
+
+      await setState({state: AvatarToolbarButtonState.kGuestSession});
+      assertTrue(chip.hasAttribute('has-border'));
+      assertNotEquals(
+          '',
+          getComputedStyle(avatar)
+              .getPropertyValue('--color-toolbar-button-border')
+              .trim());
+      assertTrue(hasStyle(chip.$.background, 'border-top-style', 'solid'));
+      assertTrue(hasStyle(chip.$.background, 'border-top-width', '1px'));
+      assertNotEquals(
+          'rgba(0, 0, 0, 0)',
+          getComputedStyle(chip.$.background).borderTopColor);
+      assertEquals(BUTTON_HEIGHT, chip.getBoundingClientRect().height);
+
+      avatar.style.setProperty('--color-toolbar-button-border', 'rgb(1, 2, 3)');
+      assertTrue(
+          hasStyle(chip.$.background, 'border-top', '1px solid rgb(1, 2, 3)'));
+    } finally {
+      colorsCssLink.remove();
+    }
   });
 
   test('RequestLayout', async function() {

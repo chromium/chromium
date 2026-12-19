@@ -47,7 +47,7 @@
  * the button in touch mode. Like native ToolbarButton's border, it takes no
  * extra space. */
 #button[has-border] {
-  --toolbar-chip-border: 1px solid var(--cr-toolbar-button-border-color);
+  --toolbar-chip-border: 1px solid var(--color-toolbar-button-border);
 }
 
 #icon,
