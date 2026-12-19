@@ -702,12 +702,12 @@ class PDFiumEngine : public DocumentLoader::Client,
     return searchifier_.get();
   }
 
-  // Tells if the page is in `progressive_paints_`
-  bool IsPageScheduledForPaint(uint32_t page_index) const;
-
   // Unloads the page if it is not visible or prevented from unloading.
   void MaybeUnloadPage(int page_index);
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+
+  // Tells if the page is in `progressive_paints_`
+  bool IsPageScheduledForPaint(uint32_t page_index) const;
 
   void UnsupportedFeature(const std::string& feature);
 

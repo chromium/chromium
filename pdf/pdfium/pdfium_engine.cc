@@ -5915,6 +5915,13 @@ void PDFiumEngine::OnHasSearchifyText() {
   }
 }
 
+void PDFiumEngine::MaybeUnloadPage(int page_index) {
+  if (!IsPageVisible(page_index)) {
+    pages_[page_index]->Unload();
+  }
+}
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+
 bool PDFiumEngine::IsPageScheduledForPaint(uint32_t page_index) const {
   for (const std::unique_ptr<ProgressivePaint>& paint : progressive_paints_) {
     if (paint->page_index() == page_index) {
@@ -5923,13 +5930,6 @@ bool PDFiumEngine::IsPageScheduledForPaint(uint32_t page_index) const {
   }
   return false;
 }
-
-void PDFiumEngine::MaybeUnloadPage(int page_index) {
-  if (!IsPageVisible(page_index)) {
-    pages_[page_index]->Unload();
-  }
-}
-#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 bool PDFiumEngine::HasMeaningfulText() {
   if (!document_loaded_) {

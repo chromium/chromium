@@ -55,7 +55,6 @@ static_library("renderer") {
     "//pdf:pdf_view_web_plugin",
     "//printing:printing_base",
     "//printing/buildflags",
-    "//services/screen_ai/buildflags",
     "//services/strings",
     "//skia",
     "//third_party/blink/public:blink",
@@ -74,6 +73,7 @@ static_library("renderer") {
     "//mojo/public/cpp/bindings",
     "//pdf:structs",
     "//pdf/mojom",
+    "//services/screen_ai/buildflags",
     "//ui/accessibility",
     "//ui/gfx/geometry",
   ]
@@ -82,7 +82,7 @@ static_library("renderer") {
     deps += [ "//components/printing/renderer" ]
   }
   if (enable_screen_ai_service) {
-    deps += [ "//services/screen_ai/public/mojom" ]
+    public_deps += [ "//services/screen_ai/public/mojom" ]
   }
 }
 

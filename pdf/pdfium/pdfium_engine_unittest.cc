@@ -271,6 +271,7 @@ std::u16string DoubleClickOnText(PDFiumEngine& engine,
   return base::UTF8ToUTF16(engine.GetSelectedText());
 }
 
+#if BUILDFLAG(ENABLE_PDF_INK2)
 std::u16string UTF16BEBlobToString(base::span<const unsigned char> blob) {
   if (blob.empty()) {
     return u"";
@@ -312,6 +313,7 @@ TestFont GetTestEmojiFont() {
       .font_id = static_cast<FontId>(typeface->uniqueID()),
   };
 }
+#endif  // BUILDFLAG(ENABLE_PDF_INK2)
 
 // Counts pixels in `bitmap` matching each non-white color.
 base::flat_map<SkColor, int> CountNonWhiteColors(const SkBitmap& bitmap) {
