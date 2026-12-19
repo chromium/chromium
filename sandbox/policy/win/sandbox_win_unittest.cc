@@ -24,7 +24,6 @@
 #include "base/types/expected.h"
 #include "base/win/security_descriptor.h"
 #include "base/win/sid.h"
-#include "base/win/windows_version.h"
 #include "build/build_config.h"
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 #include "sandbox/policy/sandbox_type.h"
@@ -251,9 +250,6 @@ class SandboxWinTest : public ::testing::Test {
 }  // namespace
 
 TEST_F(SandboxWinTest, AppContainerAccessCheckFail) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1) {
-    return;
-  }
   base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
   auto result = CreateAppContainerProfile(
       command_line, true, sandbox::mojom::Sandbox::kMediaFoundationCdm);
@@ -262,9 +258,6 @@ TEST_F(SandboxWinTest, AppContainerAccessCheckFail) {
 }
 
 TEST_F(SandboxWinTest, AppContainerCheckProfile) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1) {
-    return;
-  }
   constexpr wchar_t kInternetClient[] = L"internetClient";
   constexpr wchar_t kPrivateNetworkClientServer[] =
       L"privateNetworkClientServer";

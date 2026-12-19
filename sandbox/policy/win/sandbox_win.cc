@@ -55,7 +55,6 @@
 #include "base/win/windows_version.h"
 #include "build/build_config.h"
 #include "crypto/obsolete/sha1.h"
-#include "sandbox/features.h"
 #include "sandbox/policy/features.h"
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 #include "sandbox/policy/sandbox_type.h"
@@ -327,13 +326,6 @@ BOOL WINAPI DuplicateHandlePatch(HANDLE source_process_handle,
   return TRUE;
 }
 #endif
-
-bool IsAppContainerEnabled() {
-  if (!sandbox::features::IsAppContainerSandboxSupported())
-    return false;
-
-  return base::FeatureList::IsEnabled(features::kRendererAppContainer);
-}
 
 std::string_view GetAppContainerNameFromType(Sandbox sandbox_type) {
   switch (sandbox_type) {
@@ -746,7 +738,7 @@ void SandboxWin::AddBaseHandleClosePolicy(TargetConfig* config) {
 ResultCode SandboxWin::AddAppContainerPolicy(TargetConfig* config,
                                              base::wcstring_view sid) {
   DCHECK(!config->IsConfigured());
-  if (IsAppContainerEnabled()) {
+  if (base::FeatureList::IsEnabled(features::kRendererAppContainer)) {
     ResultCode result = config->SetLowBox(sid);
     if (result != SBOX_ALL_OK) {
       return result;
@@ -769,9 +761,7 @@ ResultCode SandboxWin::AddWin32kLockdownPolicy(TargetConfig* config) {
   if (result != SBOX_ALL_OK)
     return result;
 
-  // winmm.dll, used by timeGetTime, depends on user32 and gdi32 until RS1.
-  if (base::win::GetVersion() <= base::win::Version::WIN10_TH2 ||
-      !base::FeatureList::IsEnabled(features::kWinSboxNoFakeGdiInit)) {
+  if (!base::FeatureList::IsEnabled(features::kWinSboxNoFakeGdiInit)) {
     return config->SetFakeGdiInit();
   }
   return SBOX_ALL_OK;
@@ -784,8 +774,6 @@ ResultCode SandboxWin::AddAppContainerProfileToConfig(
     std::string_view appcontainer_id,
     TargetConfig* config) {
   DCHECK(!config->IsConfigured());
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return SBOX_ALL_OK;
   std::wstring profile_name =
       GetAppContainerProfileName(appcontainer_id, sandbox_type);
 
@@ -820,9 +808,6 @@ ResultCode SandboxWin::AddAppContainerProfileToConfig(
 bool SandboxWin::IsAppContainerEnabledForSandbox(
     const base::CommandLine& command_line,
     Sandbox sandbox_type) {
-  if (!sandbox::features::IsAppContainerSandboxSupported())
-    return false;
-
   if (sandbox_type == Sandbox::kMediaFoundationCdm)
     return true;
 
