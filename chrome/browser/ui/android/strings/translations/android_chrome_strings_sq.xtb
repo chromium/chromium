@@ -857,6 +857,7 @@ Vetëm dikush me frazën tënde të kalimit mund të lexojë të dhënat e tua t
 <translation id="4335835283689002019">Shfletimi i sigurt është joaktiv</translation>
 <translation id="4340891501470176587">Identifikohu në Chrome për të marrë faqeshënuesit, fjalëkalimet dhe më shumë në të gjitha pajisjet e tua</translation>
 <translation id="4343250402091037179">Për të kërkuar një sajt ose pjesë specifike të Chrome, shkruaj shkurtoren e saj në shiritin e adresave, të ndjekur nga shkurtorja jote e preferuar e tastierës.</translation>
+<translation id="4349691813584114052">Skedat nuk mund të rihapen</translation>
 <translation id="4351244548802238354">Mbyll dialogun</translation>
 <translation id="4352287748243729941">Të përdoret fjalëkalimi yt i <ph name="PROVIDER" />?</translation>
 <translation id="4355272626458588338">Mund të kthehesh te një faqe që është e rëndësishme për ty duke shtuar një faqeshënues</translation>
@@ -1564,6 +1565,7 @@ Për shembull, disa uebsajte mund t'i përgjigjen kësaj kërkese duke të tregu
 <translation id="6965382102122355670">Në rregull</translation>
 <translation id="6965978654500191972">Pajisja</translation>
 <translation id="6968350777423863208">{NUMBER_OF_TABS,plural, =1{Shiko <ph name="TABS_COUNT_ONE" /> skedë me aktivitet të ri në grupet e ndara të skedave}other{Shiko <ph name="TABS_COUNT_MANY" /> skeda me aktivitet të ri në grupet e ndara të skedave}}</translation>
+<translation id="6970220839340059505">Skeda nuk mund të rihapet</translation>
 <translation id="6971555615916967190">Preferencat e "Modalitetit të leximit" janë hapur në gjysmë lartësi</translation>
 <translation id="6971862865055170158">Mos e mirato</translation>
 <translation id="6976223255612495095"><ph name="TAB_TITLE" />, skedë e re ose e përditësuar</translation>

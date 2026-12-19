@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Hiq kartën.</translation>
 <translation id="4861953997778766866">Të gjithë mund të bëjnë ndryshime te grupet e skedave të ndara</translation>
 <translation id="4871719318659334896">Mbyll grupin</translation>
+<translation id="4873349390401707819">Shto skeda te kërkimi yt</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Restauro dhe hap <ph name="TITLE_OF_GROUP" /> grup skedash me <ph name="TABS_COUNT_ONE" /> skedë, ngjyra <ph name="COLOR_NAME" />.}other{Restauro dhe hap <ph name="TITLE_OF_GROUP" /> grup skedash me <ph name="TABS_COUNT_MANY" /> skeda, ngjyra <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Hap</translation>
 <translation id="4894777338623123366">Ekrani i skedës po ndahet</translation>

@@ -876,6 +876,7 @@ Faqeshënuesit e rinj nuk mund të ruhen në llogarinë tënde derisa të fshish
 <translation id="93760716455950538">Rinis Chrome OS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Anulo ndarjen e skedës me "Kërko në Google"}other{Anulo ndarjen e # skedave me "Kërko në Google"}}</translation>
 <translation id="945522503751344254">Dërgo komente</translation>
+<translation id="977913350136942227">Mbyll "Lenten e Google"</translation>
 <translation id="983803489796659991">Instalimi dështoi sepse serveri i përditësimit nuk ka të dhëna të hash-it për aplikacionin.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> mund të kalojë nga një profil i Chrome te një tjetër</translation>
 </translationbundle>
