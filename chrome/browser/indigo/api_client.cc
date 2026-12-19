@@ -27,6 +27,7 @@
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/blink/public/common/mime_util/mime_util.h"
+#include "url/url_constants.h"
 
 namespace indigo {
 
@@ -156,7 +157,8 @@ class GenerateRequest : public google_apis::UrlFetchRequestBase {
       }
       std::string mime_type;
       std::string charset;
-      if (!net::DataURL::Parse(url, &mime_type, &charset, nullptr)) {
+      if (!url.SchemeIs(url::kDataScheme) ||
+          !net::DataURL::Parse(url, &mime_type, &charset, nullptr)) {
         return complete(base::unexpected(GenerateImageError{"Not a data URL: " +
                                                             *url_string}),
                         IndigoApiStatus::kInvalidResponse);

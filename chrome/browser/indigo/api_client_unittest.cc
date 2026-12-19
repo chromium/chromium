@@ -410,6 +410,30 @@ TEST_F(IndigoApiClientTest, GenerateInvalidDataUrl) {
             "Not a data URL: https://not-a-data-url.com");
 }
 
+TEST_F(IndigoApiClientTest, GenerateNonDataSchemeWithComma) {
+  identity_test_env_.MakePrimaryAccountAvailable("test@example.com",
+                                                 signin::ConsentLevel::kSignin);
+
+  ApiClient client(identity_test_env_.identity_manager(),
+                   shared_url_loader_factory_);
+
+  // net::DataURL::Parse does not enforce the data: scheme, so an opaque URL
+  // whose content resembles a data URL must still be rejected.
+  test_url_loader_factory_.AddResponse(
+      kTestGenerateUrl,
+      R"({"result": {"generatedImageUrl": "javascript:image/png;base64,YWJj"}})");
+
+  base::test::TestFuture<base::expected<GeneratedImage, GenerateImageError>>
+      future;
+  client.Generate(kTestBytes, future.GetCallback());
+  WaitForAccessTokenRequestIfNecessaryAndRespondWithToken();
+
+  auto result = future.Get();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error().message,
+            "Not a data URL: javascript:image/png;base64,YWJj");
+}
+
 TEST_F(IndigoApiClientTest, GenerateUnsupportedMimeType) {
   identity_test_env_.MakePrimaryAccountAvailable("test@example.com",
                                                  signin::ConsentLevel::kSignin);
