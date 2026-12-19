@@ -25,6 +25,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -116,6 +117,18 @@ public class AppRatingPromoControllerTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
+    public void testMaybeShowPromo_Desktop() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        Assert.assertEquals(
+                "Promo should not be shown on desktop.",
+                PromoResult.NOT_SHOWN,
+                maybeShowPromo(ALLOWED_COUNTRY));
+        verify(mSegmentationService, never()).getClassificationResult(any(), any(), any(), any());
+        verify(mAppRatingManager, never()).requestAndShowReviewFlow(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     public void testMaybeShowPromo_DisallowedCountry() {
         Assert.assertEquals(
                 "Promo should not be shown outside of Canada.",
@@ -150,8 +163,9 @@ public class AppRatingPromoControllerTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT + ":bypass_checks/true")
     public void testMaybeShowPromo_BypassChecks() {
-        // Even if it was already shown and in a disallowed country, bypass_checks should trigger
-        // it.
+        // Even if it was already shown, on desktop, and in a disallowed country, bypass_checks
+        // should trigger it.
+        DeviceInfo.setIsDesktopForTesting(true);
         when(mPrefService.getBoolean(Pref.APP_RATING_PROMPT_SHOWN)).thenReturn(true);
 
         Assert.assertEquals(PromoResult.SHOWN, maybeShowPromo(DISALLOWED_COUNTRY));
