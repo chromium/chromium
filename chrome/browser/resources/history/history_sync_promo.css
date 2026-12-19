@@ -30,6 +30,12 @@
   width: 100%;
 }
 
+<if expr="not is_android">
+:host-context([history-page-refresh-enabled]) #promo {
+  margin-block: var(--first-card-padding-top) var(--card-padding-between);
+}
+</if>
+
 #close {
   --cr-icon-button-margin-end: 0;
   position: absolute;
