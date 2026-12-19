@@ -50,7 +50,6 @@ if (current_cpu == "x86" || current_cpu == "x64") {
 }
 
 xnn_defines += [
-  "XNN_ENABLE_ACE=0",
   "XNN_ENABLE_AVXVNNIINT8=0",
   "XNN_ENABLE_AVX512F=0",
   "XNN_ENABLE_AVX256SKX=0",
@@ -66,6 +65,5 @@ xnn_defines += [
   "XNN_ENABLE_ARM_SME=0",
   "XNN_ENABLE_ARM_SME2=0",
   "XNN_ENABLE_ARM_SME_ACLE=0",
-  "XNN_ENABLE_ARM_SVE2=0",
   "XNN_ENABLE_WASM_REVECTORIZE=0",
 ]
