@@ -303,7 +303,6 @@ public class TabbedRootUiCoordinatorTest {
 
     @Test
     @MediumTest
-    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     @CommandLineFlags.Remove({ChromeSwitches.DISABLE_STARTUP_PROMOS})
     @CommandLineFlags.Add({"variations-override-country=ca"})
@@ -334,7 +333,6 @@ public class TabbedRootUiCoordinatorTest {
 
     @Test
     @MediumTest
-    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
     @EnableFeatures(ChromeFeatureList.ANDROID_APP_RATING_PROMPT)
     @CommandLineFlags.Remove({ChromeSwitches.DISABLE_STARTUP_PROMOS})
     @CommandLineFlags.Add({"variations-override-country=ca"})
