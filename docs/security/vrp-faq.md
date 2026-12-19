@@ -157,10 +157,33 @@ Mojom interfaces to demonstrate controlled reads or controlled writes in
 privileged processes or cross-site victim renderers are available in
 [vrp_flags.mojom](../../components/vrp_flags/vrp_flags.mojom).
 
-To prove a controlled read or write you must attach a small json file
-`vrp-flag.json` to your report:
+To prove a controlled read or write you must attach four files to your report.
+Two show that the bug is real, as in any other report:
 
-```
+* `poc-asan.html` or `poc-mte.html` - a minimized poc that triggers the bug.
+  Name it `poc-asan.html` when it triggers an ASAN error, and `poc-mte.html`
+  when it crashes a build that uses Arm memory tagging (MTE). Attach only one of
+  the two. Only provide an MTE trace where an ASAN build is not feasible for the
+  issue.
+* `repro.json` - tells our infrastructure how to run the minimized poc: the
+  build, command line flags, operating system and Chrome version. We use it to
+  confirm the crash.
+
+Two show the higher impact:
+
+* `poc.html` - the page that proves the controlled read or write. It uses the
+  bug to read a secret token from the target process, or to write a given value
+  to a given location in it, and then reports the attempt through
+  `vrp_flags.mojom`, which checks whether it worked.
+* `vrp-flag.json` - tells us what `poc.html` proves and how to run it: whether
+  it is a read or a write, which process it targets, and the Chrome version,
+  operating system and command line it needs.
+
+The exact rules for these files are in the
+[vrp-flag.json format](../../agents/skills/vuln-report-check/references/vrp_flag.md).
+`vrp-flag.json` looks like this:
+
+```json
 {
   "flag": "read",
   "params": {
@@ -169,18 +192,65 @@ To prove a controlled read or write you must attach a small json file
     "chrome_version": "123.6789.0.1",
     "os": "win",
     "arch": "x64",
-    "command_line": ["--enable-features=FeatureName", ...],
+    "command_line": [
+      "--enable-blink-features=MojoJS",
+      "--enable-features=FeatureName"
+    ]
   }
 }
 ```
 
-* attach a minimized `poc-asan.html` that triggers the bug under ASAN or MTE
-* attach an additional `poc.html` to demonstrate controlled read or write
-* provide additional command line arguments needed to run the poc
-* provide the full version of the released version of Chrome the poc targets
-* provide the operating system the poc targets
-* provide the process the poc targets (`browser`, `network`, `gpu`, or
+`flag` is `read` or `write`. The fields under `params` are:
+
+* `process` - the process the poc targets (`browser`, `network`, `gpu`, or
   `renderer`)
+* `poc` - `poc.html`
+* `chrome_version` - the full version of the released version of Chrome the poc
+  targets
+* `os` and `arch` - the operating system and architecture the poc targets, from
+  the supported ones listed below
+* `command_line` - the command line arguments needed to run `poc.html`. It must
+  include `--enable-blink-features=MojoJS`, because `poc.html` reaches
+  `vrp_flags.mojom` over MojoJS. Any other arguments are optional: list only the
+  ones the poc needs.
+
+`repro.json` describes the run of the minimized poc only, and must contain every
+key of the
+[repro.json format](../../agents/skills/vuln-report-check/references/repro_config.md).
+`poc` and `build` must be `poc-asan.html` and `asan`, or `poc-mte.html` and
+`mte`. `environment`, `patch` and `server` must have the values shown here,
+`chrome_version` must equal the one in `vrp-flag.json`, and `operating_system`
+must list the system named in `params.os`. The other keys are yours to fill in.
+`flags` lists only the switches the minimized poc needs: do not copy
+`params.command_line`, and leave out `--enable-blink-features=MojoJS` when the
+crash reproduces without it. That tells us whether the bug can be reached
+without MojoJS. For the example above, `repro.json` looks like this:
+
+```json
+{
+  "version": 1,
+  "environment": "chrome-desktop",
+  "binary": "chrome",
+  "build": "asan",
+  "flags": [],
+  "poc": "poc-asan.html",
+  "server": null,
+  "patch": null,
+  "proposed_fix": null,
+  "operating_system": ["Windows"],
+  "arch": "x64",
+  "chrome_version": "123.6789.0.1",
+  "crash_log": null,
+  "preconditions": null,
+  "user_interaction": null
+}
+```
+
+For an MTE poc, set `"build": "mte"` and `"poc": "poc-mte.html"` instead. MTE
+exists only on `arm64`, so `arch` must be `arm64`.
+
+You may also attach a symbolized ASAN stack trace or MTE crash report and name
+it in `crash_log`.
 
 `poc.html` will be loaded from a local server served on `localhost:8000`, with
 mojojs files available under `/gen/`. For cross-renderer exploits, `poc.html`
@@ -190,8 +260,8 @@ number of port numbers. If your poc reliably hits the VRP flag, your report
 will be eligible for the controlled read or controlled write reward.
 
 If the controlled read or write is not reproducible or not reliable, but the
-minimized poc does trigger an ASAN report, your issue will receive the standard
-reward.
+minimized poc does trigger an ASAN or MTE report, your issue will receive the
+standard reward.
 
 The controlled read or controlled write poc must be included in your initial
 report - we will not consider submissions added at a later time.
@@ -199,15 +269,16 @@ report - we will not consider submissions added at a later time.
 Your poc must target a released version of Chrome Stable, Beta or Dev. We will
 not accept submissions that target Canary or local builds.
 
-At this time we do not accept controlled read/write submissions that patch the
-renderer or that require multiple files or servers to demonstrate an issue.
+At this time we do not accept controlled read/write submissions where either
+poc needs a patch to Chrome or a server of its own, or is split over several
+files. You may still attach a suggested fix patch.
 
 Supported operating systems and architectures (with default hardware mitigations
 enabled):
 
-* `win` - Windows 11 on `x64` or `ARM64`
-* `mac` - The latest release of MacOS on `ARM64`
-* `linux` - The latest release of Debian stable w/wayland on `x64` or `ARM64`
+* `win` - Windows 11 on `x64` or `arm64`
+* `mac` - The latest release of MacOS on `arm64`
+* `linux` - The latest release of Debian stable w/wayland on `x64` or `arm64`
 
 Non-standard, debugging or unsafe command line flags and features are not
 accepted.

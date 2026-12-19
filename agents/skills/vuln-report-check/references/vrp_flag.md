@@ -13,7 +13,8 @@ describes the program; this file is the exact format the checker applies.
 | `poc.html`                        | Page that proves the controlled read or write                    |
 | `vrp-flag.json`                   | What `poc.html` proves and how to run it                         |
 
-Attach only one crash PoC. Attaching `vrp-flag.json` is what marks a VRP flag
+Attach only one crash PoC. Use an MTE crash PoC only where an ASan build is not
+feasible for the issue. Attaching `vrp-flag.json` is what marks a VRP flag
 report; no `repro.json` key names it.
 
 ## `vrp-flag.json`
