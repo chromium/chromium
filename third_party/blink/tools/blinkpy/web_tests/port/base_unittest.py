@@ -889,37 +889,6 @@ class PortTest(LoggingTestCase):
         )
         self.assertIsNone(port_c.flag_specific_config_name())
 
-    def test_flag_specific_config_name_from_options_and_file(self):
-        flag_file = MOCK_WEB_TESTS + 'additional-driver-flag.setting'
-
-        port_a = self.make_port(options=optparse.Values({}))
-        port_a.host.filesystem.write_text_file(flag_file, '--aa')
-        self.assertEqual(port_a._specified_additional_driver_flags(), ['--aa'])
-        # Additional driver flags don't affect flag_specific_config_name.
-        self.assertIsNone(port_a.flag_specific_config_name())
-
-        port_b = self.make_port(
-            options=optparse.Values({'additional_driver_flag': ['--bb']})
-        )
-        port_b.host.filesystem.write_text_file(flag_file, '--aa')
-        self.assertEqual(
-            port_b._specified_additional_driver_flags(), ['--aa', '--bb']
-        )
-        self.assertIsNone(port_a.flag_specific_config_name())
-
-        port_c = self.make_port(
-            options=optparse.Values(
-                {'additional_driver_flag': ['--bb', '--cc']}
-            )
-        )
-        port_c.host.filesystem.write_text_file(flag_file, '--bb --dd')
-        # We don't remove duplicated flags at this time.
-        self.assertEqual(
-            port_c._specified_additional_driver_flags(),
-            ['--bb', '--dd', '--bb', '--cc'],
-        )
-        self.assertIsNone(port_a.flag_specific_config_name())
-
     def _write_flag_specific_config(self, port):
         port.host.filesystem.write_text_file(
             port.host.filesystem.join(

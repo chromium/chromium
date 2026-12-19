@@ -425,17 +425,10 @@ class Port(object):
     def _specified_additional_driver_flags(self):
         """Returns the list of additional driver flags specified by the user in
         the following ways, concatenated:
-        1. Flags in web_tests/additional-driver-flag.setting.
-        2. flags expanded from --flag-specific=<name> based on flag-specific config.
-        3. Zero or more flags passed by --additional-driver-flag.
+        1. flags expanded from --flag-specific=<name> based on flag-specific config.
+        2. Zero or more flags passed by --additional-driver-flag.
         """
         flags = []
-        flag_file = self._filesystem.join(
-            self.web_tests_dir(), 'additional-driver-flag.setting'
-        )
-        if self._filesystem.exists(flag_file):
-            flags = self._filesystem.read_text_file(flag_file).split()
-
         flag_specific_option = self.flag_specific_config_name()
         if flag_specific_option:
             flags += self.flag_specific_configs()[flag_specific_option][0]
