@@ -10,6 +10,9 @@ It is also run by the "12-refresh_rust_analyzer" task in VSCode. Its job is to:
 
 1. Re-run `gn gen` with `--export-rust-project` in the build directory.
 2. Build all proc macros in that directory.
+3. Tell rust-analyzer to reload the project if anything changed (except for
+   proc macros, which require a restart or the "Rebuild proc macros..."
+   command in VSCode).
 
 It needs to be re-run after a toolchain update, or if someone runs `gn gen`
 or `gn args` by hand without `--export-rust-project`.
@@ -71,7 +74,8 @@ def get_proc_macro_libraries(
 
 def refresh(paths: project.Paths, out_dir_name: str) -> None:
     """Regenerate `rust-project.json` and build the proc macros in the build
-    directory recorded as `out_dir_name`."""
+    directory recorded as `out_dir_name`, then tell rust-analyzer to reload
+    if anything changed."""
     out_dir = paths.resolve_out_dir(out_dir_name)
     print(f'Refreshing rust-analyzer for {out_dir_name}.', flush=True)
 
@@ -101,9 +105,25 @@ def refresh(paths: project.Paths, out_dir_name: str) -> None:
         )
         build_failed = subprocess.call(build_command) != 0
 
+    # The stamp file is created the first time rust-analyzer loads the project.
+    never_loaded = project.read_stamp_file(paths) is None
+    if not never_loaded:
+        # We do this even if the build failed, so that rust-analyzer picks up
+        # the project that `gn gen` just wrote.
+        project.sync_rust_analyzer(paths, out_dir_name)
     if build_failed:
         raise project.UserError('Not everything could be built.')
     print('Done.')
+    if never_loaded:
+        print(
+            'rust-analyzer will start watching for changes the next time you '
+            'open a Rust file (or re-open an already-open one).'
+        )
+    else:
+        print(
+            'If a proc macro was rebuilt, restart rust-analyzer to use the '
+            'new version.'
+        )
 
 
 def _parse_args() -> argparse.Namespace:

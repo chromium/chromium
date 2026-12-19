@@ -123,6 +123,12 @@ class RefreshTest(unittest_utils.CheckoutTestCase):
             'gn --root=../.. --export-rust-project gen .',
         )
 
+        # A stamp file means rust-analyzer has loaded the project, so a
+        # refresh should also tell it to reload.
+        unittest_utils.write_file(self.paths.stamp_file, 'old-stamp\n')
+        self.run_refresh()
+        self.assertNotEqual(project.read_stamp_file(self.paths), 'old-stamp')
+
     def test_errors(self):
         self.gn_fails = True
         with self.assertRaisesRegex(project.UserError, 'gn gen failed'):
