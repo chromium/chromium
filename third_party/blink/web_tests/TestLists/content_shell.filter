@@ -186,9 +186,6 @@ external/wpt/html/semantics/popovers/popover-anchor-nested-display.tentative.htm
 external/wpt/html/semantics/popovers/popover-focus.html
 external/wpt/html/semantics/popovers/popover-hidden-display.html
 external/wpt/html/semantics/popovers/popover-open-overflow-display.tentative.html
-external/wpt/html/semantics/scripting-1/the-script-element/module/dynamic-import/delay-load-event.html
-external/wpt/html/semantics/scripting-1/the-script-element/module/dynamic-import/microtasks/basic.any.html
-external/wpt/html/semantics/scripting-1/the-script-element/moving-between-documents/*
 external/wpt/html/semantics/text-level-semantics/the-bdi-element/*
 external/wpt/html/webappapis/scripting/processing-model-2/runtime-error-in-setInterval.html
 external/wpt/html/webappapis/scripting/processing-model-2/runtime-error-in-setTimeout.html
@@ -419,10 +416,6 @@ virtual/threaded-composited-iframes/external/wpt/is-input-pending/tentative/*
 virtual/threaded-prefer-compositing/external/wpt/css/cssom-view/range-bounding-client-rect-with-display-contents.html
 virtual/threaded-prefer-compositing/external/wpt/css/cssom-view/scrollTop-display-change.html
 virtual/threaded-prefer-compositing/external/wpt/css/cssom-view/smooth-scroll-nonstop.html
-virtual/threaded-preload-scanner/external/wpt/html/semantics/scripting-1/the-script-element/module/dynamic-import/delay-load-event.html
-virtual/threaded-preload-scanner/external/wpt/html/semantics/scripting-1/the-script-element/module/dynamic-import/microtasks/basic.any.html
-virtual/threaded-preload-scanner/external/wpt/html/semantics/scripting-1/the-script-element/moving-between-documents/after-prepare-*
-virtual/threaded-preload-scanner/external/wpt/html/semantics/scripting-1/the-script-element/moving-between-documents/ordering/*
 # Mirrors the non-virtual permissions-policy/bluetooth-* entries above: the
 # Web Bluetooth test API (navigator.bluetooth.test) is only available in
 # content shell.
