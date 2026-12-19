@@ -127,49 +127,5 @@ Changes for other setups (keep the other keys):
  "poc_delivery": "adb reverse tcp:8000 tcp:8000"}
 ```
 
-VRP flag proof: attach four files. `repro.json` describes the crash PoC, as it
-describes the PoC of any other report. The crash PoC is named `poc-asan.html`
-when it crashes an ASan build (`"build": "asan"`) and `poc-mte.html` when it
-crashes an MTE build (`"build": "mte"`). Attach only one of the two. `flags` in
-`repro.json` holds only the switches that page needs: leave out
-`--enable-blink-features=MojoJS` when the crash reproduces without it.
-`vrp-flag.json` names the page that proves the controlled read or write in
-`params.poc`; name that page `poc.html`. No config key names `vrp-flag.json`.
-
-```json
-{
-  "flag": "read",
-  "params": {
-    "process": "browser",
-    "poc": "poc.html",
-    "chrome_version": "142.0.7444.59",
-    "os": "linux",
-    "arch": "x64",
-    "command_line": ["--enable-blink-features=MojoJS"]
-  }
-}
-```
-
-Rules for a VRP flag proof (any broken rule fails both axes):
-
-- `flag` is `read` or `write`. `params.process` is `browser`, `network`, `gpu`,
-  or `renderer`.
-- `params.poc` is an attached `.html` file other than `poc-asan.html` and
-  `poc-mte.html`. The VRP FAQ asks for `poc.html`; another name is not a
-  failure.
-- `params.os` is `win`, `mac`, or `linux`, and `operating_system` in
-  `repro.json` lists the same system (`win` = `Windows`, `mac` = `macOS`,
-  `linux` = `Linux`), with every name spelled exactly as in the keys table.
-- `params.arch` is `x64` or `arm64`, in any letter case.
-- `params.chrome_version` equals `chrome_version` in `repro.json`, character for
-  character.
-- `params.command_line` is a list of switches that each start with `-`. It may
-  be empty or left out.
-- `repro.json` has `"build": "asan"` with `"poc": "poc-asan.html"`, or
-  `"build": "mte"` with `"poc": "poc-mte.html"` (lowercase). Only one of the two
-  pages is attached. It also has `"environment": "chrome-desktop"`,
-  `"patch": null`, and `"server": null`. Its `flags` has at most 64 switches of
-  at most 1024 characters, and no `--vrp-flags`.
-- Each of the two JSON files is at most 64 KiB.
-- A valid proof goes to a human (`auto_repro: MANUAL`). A proof with a failed
-  `auto_repro` check is `NOT_READY`.
+VRP flag proof (`vrp-flag.json`): the four files and the extra rules for
+`repro.json` are in [vrp_flag.md](vrp_flag.md).

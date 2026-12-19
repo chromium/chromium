@@ -178,6 +178,8 @@ VRP_OS_NAMES = {'win': 'Windows', 'mac': 'macOS', 'linux': 'Linux'}
 VRP_ARCHES = ('x64', 'arm64')
 # Values that the crash PoC of a VRP flag report must have in the config. Its
 # "poc" and "build" depend on each other: see `common.VRP_CRASH_POC_NAMES`.
+# The VRP flag rules are also written in references/vrp_flag.md and in
+# docs/security/vrp-faq.md; change all three together.
 VRP_REPRO_RULES = (
     ('environment', 'chrome-desktop'),
     ('patch', None),
@@ -1270,7 +1272,7 @@ def _check_vrp_flag(
         return _fail_both(
             'config.vrp_flag',
             '; '.join(problems) + '.',
-            'Follow the VRP flag proof rules in references/repro_config.md.',
+            'Follow the VRP flag proof rules in references/vrp_flag.md.',
         )
     submission.set_field('vrp_flag', common.VALUE, vrp_file)
     return [

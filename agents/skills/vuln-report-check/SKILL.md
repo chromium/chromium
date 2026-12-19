@@ -38,7 +38,8 @@ a valid report that a human will reproduce, never a failure.
    ([format](references/repro_config.md)); if it is missing, run the checker
    anyway and offer the template it prints. The report text may be at most 8,000
    characters; longer reports are not accepted, so logs and crash traces go in
-   attachments.
+   attachments. A report that proves a controlled read or write also attaches
+   `vrp-flag.json` ([format](references/vrp_flag.md)).
 
 2. **Run the checker** (Python 3.10+, standard library only):
 
@@ -74,14 +75,15 @@ a valid report that a human will reproduce, never a failure.
 
 Load only what you need:
 
-| File                                          | Load when                                                  |
-| --------------------------------------------- | ---------------------------------------------------------- |
-| [repro_config.md](references/repro_config.md) | Always: config keys, attachment names, manual environments |
-| [report.md](references/report.md)             | `--report` was passed                                      |
-| [poc_html.md](references/poc_html.md)         | An HTML PoC check is `unknown`                             |
-| [poc_js.md](references/poc_js.md)             | A d8 (`poc.js`) check is `unknown`                         |
-| [poc_py.md](references/poc_py.md)             | A `server.py` check is `unknown`                           |
-| [patch_diff.md](references/patch_diff.md)     | A `.diff` / `.patch` check is `unknown`                    |
+| File                                          | Load when                                                    |
+| --------------------------------------------- | ------------------------------------------------------------ |
+| [repro_config.md](references/repro_config.md) | Always: config keys, attachment names, manual environments   |
+| [vrp_flag.md](references/vrp_flag.md)         | `vrp-flag.json` is attached, or the report claims a VRP flag |
+| [report.md](references/report.md)             | `--report` was passed                                        |
+| [poc_html.md](references/poc_html.md)         | An HTML PoC check is `unknown`                               |
+| [poc_js.md](references/poc_js.md)             | A d8 (`poc.js`) check is `unknown`                           |
+| [poc_py.md](references/poc_py.md)             | A `server.py` check is `unknown`                             |
+| [patch_diff.md](references/patch_diff.md)     | A `.diff` / `.patch` check is `unknown`                      |
 
 ## 4. Output
 
