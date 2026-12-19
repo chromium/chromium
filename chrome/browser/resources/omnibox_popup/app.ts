@@ -8,6 +8,7 @@ import 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup_contextual_entryp
 import '/strings.m.js';
 
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
+import type {ContextualEntrypointAndMenuElement} from '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import {SearchboxBrowserProxy} from '//resources/cr_components/searchbox/searchbox_browser_proxy.js';
 import type {SearchboxDropdownElement} from '//resources/cr_components/searchbox/searchbox_dropdown.js';
 import {kDefaultSelection} from '//resources/cr_components/searchbox/searchbox_match.js';
@@ -221,12 +222,17 @@ export class OmniboxPopupAppElement extends SearchboxSelectionMixin
     }
   }
 
-  private getContextualEntrypointButton_():
-      OmniboxPopupContextualEntrypointButtonElement|null {
+  private getContextualEntrypoint_(): OmniboxPopupContextualEntrypointElement|
+      null {
     return this.shadowRoot
-               .querySelector<OmniboxPopupContextualEntrypointElement>(
-                   'omnibox-popup-contextual-entrypoint')
-               ?.getContextEntrypointElement() ??
+        .querySelector<OmniboxPopupContextualEntrypointElement>(
+            'omnibox-popup-contextual-entrypoint');
+  }
+
+  private getContextualEntrypointButton_():
+      OmniboxPopupContextualEntrypointButtonElement|
+      ContextualEntrypointAndMenuElement|null {
+    return this.getContextualEntrypoint_()?.getContextEntrypointElement() ??
         null;
   }
 
@@ -286,7 +292,7 @@ export class OmniboxPopupAppElement extends SearchboxSelectionMixin
   // element with popup-focus).
   private openCurrentSelection_(disposition: WindowOpenDisposition) {
     if (this.isContextEntrypointVirtualFocused()) {
-      this.getContextualEntrypointButton_()?.showContextMenu();
+      this.getContextualEntrypoint_()?.openContextMenu();
     } else if (selectionIsNativelySupported(this.selection)) {
       this.searchboxBrowserProxy_.handler.openPopupSelectionWithDisposition(
           this.result_?.sequenceId || 0, this.selection, disposition);

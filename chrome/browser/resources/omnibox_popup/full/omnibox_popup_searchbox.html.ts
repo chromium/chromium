@@ -98,7 +98,9 @@ export function getHtml(this: OmniboxPopupSearchboxElement) {
     </cr-searchbox-dropdown>
     <omnibox-popup-contextual-entrypoint
         .dropdownIsVisible="${this.dropdownIsVisible}"
-        @mousedown="${this.onNonInputMousedown_}">
+        .webuiShadowEnabled="${this.webuiShadowEnabled_}"
+        @mousedown="${this.onNonInputMousedown_}"
+        @context-menu-closed="${this.onContextMenuClosed_}">
     </omnibox-popup-contextual-entrypoint>
   </div>
 </div>`;

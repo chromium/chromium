@@ -3,11 +3,13 @@
 // found in the LICENSE file.
 
 import '//resources/cr_components/composebox/composebox_lens_search.js';
+import '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import '//resources/cr_components/composebox/current_tab_chip.js';
 import './omnibox_popup_contextual_entrypoint_button.js';
 
-import {getLoadTimeBoolean} from '//resources/cr_components/composebox/common.js';
+import {getLoadTimeBoolean, hasAllowedInputs, TabSuggestionsState} from '//resources/cr_components/composebox/common.js';
 import type {ComposeboxLensSearchElement} from '//resources/cr_components/composebox/composebox_lens_search.js';
+import {ContextualEntrypointAndMenuElement} from '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import type {CurrentTabChipElement} from '//resources/cr_components/composebox/current_tab_chip.js';
 import {HelpBubbleMixinLit} from '//resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 import {SearchboxBrowserProxy} from '//resources/cr_components/searchbox/searchbox_browser_proxy.js';
@@ -19,8 +21,9 @@ import type {TabInfo} from '//resources/mojo/components/omnibox/browser/searchbo
 import {InputType} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {InputState} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 
+import {ContextMenuExpander} from './context_menu_expander.js';
 import {browserProxyFactory} from './omnibox_popup.mojom-webui.js';
-import type {BrowserProxy} from './omnibox_popup.mojom-webui.js';
+import type {BrowserProxy, ContextMenuAction} from './omnibox_popup.mojom-webui.js';
 import {getCss} from './omnibox_popup_contextual_entrypoint.css.js';
 import {getHtml} from './omnibox_popup_contextual_entrypoint.html.js';
 import type {OmniboxPopupContextualEntrypointButtonElement} from './omnibox_popup_contextual_entrypoint_button.js';
@@ -54,6 +57,9 @@ export class OmniboxPopupContextualEntrypointElement extends
       isLensIconEligible: {type: Boolean},
       isContentSharingEnabled: {type: Boolean},
       isAimPopupEligible: {type: Boolean},
+      // True when the popup draws its own shadow in WebUI, so the body is
+      // transparent and growing it to fit the WebUI menu stays seamless.
+      webuiShadowEnabled: {type: Boolean},
       searchboxLayoutMode_: {
         type: String,
         reflect: true,
@@ -67,6 +73,9 @@ export class OmniboxPopupContextualEntrypointElement extends
       currentTabForChip_: {type: Object},
       isCurrentTabChipShown_: {type: Boolean},
       applyContextButtonBackground_: {type: Boolean},
+      tabSuggestions_: {type: Array},
+      tabSuggestionsState_: {type: Number},
+      recentTabId_: {type: Number},
     };
   }
 
@@ -76,6 +85,7 @@ export class OmniboxPopupContextualEntrypointElement extends
   accessor isLensIconEligible: boolean = false;
   accessor isContentSharingEnabled: boolean = false;
   accessor isAimPopupEligible: boolean = false;
+  accessor webuiShadowEnabled: boolean = false;
 
   protected accessor searchboxLayoutMode_: string =
       loadTimeData.getString('searchboxLayoutMode');
@@ -87,6 +97,16 @@ export class OmniboxPopupContextualEntrypointElement extends
   protected accessor applyContextButtonBackground_: boolean = false;
   protected readonly isOblongShape_: boolean =
       loadTimeData.getBoolean('contextButtonShapeIsOblong');
+  protected accessor tabSuggestions_: TabInfo[] = [];
+  protected accessor tabSuggestionsState_: TabSuggestionsState =
+      TabSuggestionsState.NOT_STARTED;
+  protected accessor recentTabId_: number|null = null;
+
+  private readonly webuiContextMenuEnabled_: boolean =
+      getLoadTimeBoolean('webuiContextMenuEnabled', false);
+  private menuExpander_: ContextMenuExpander = new ContextMenuExpander();
+  // Identifies the latest tab suggestions request, to drop stale responses.
+  private tabSuggestionsRequest_: number = 0;
 
   private isComposeboxChipEnabled_: boolean =
       loadTimeData.getBoolean('composeboxShowChip');
@@ -171,11 +191,18 @@ export class OmniboxPopupContextualEntrypointElement extends
     if (this.isLensIconIphEnabled_) {
       document.addEventListener('visibilitychange', this.onVisibilityChange_);
     }
+    if (this.webuiContextMenuEnabled_) {
+      document.addEventListener(
+          'visibilitychange', this.onVisibilityChangeForMenu_);
+    }
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     document.removeEventListener('visibilitychange', this.onVisibilityChange_);
+    document.removeEventListener(
+        'visibilitychange', this.onVisibilityChangeForMenu_);
+    this.menuExpander_.dispose();
     for (const listenerId of this.popupListenerIds_) {
       this.browserProxy_.callbackRouter.removeListener(listenerId);
     }
@@ -222,6 +249,12 @@ export class OmniboxPopupContextualEntrypointElement extends
         changedPrivateProperties.has('isLensIconShown_')) {
       this.updateLensIconIphAnchor_();
     }
+    // Removing the menu, e.g. when the entrypoint or the allowed inputs
+    // change, doesn't report that it closed.
+    if (this.webuiContextMenuEnabled_ &&
+        (!this.showContextEntrypoint_ || !this.showWebUIContextMenu_())) {
+      this.menuExpander_.dispose();
+    }
   }
 
   // The popup's page is hidden, not destroyed, when the popup closes, so the
@@ -249,13 +282,23 @@ export class OmniboxPopupContextualEntrypointElement extends
   }
 
   getContextEntrypointElement(): OmniboxPopupContextualEntrypointButtonElement
-      |null {
+      |ContextualEntrypointAndMenuElement|null {
     if (this.showContextEntrypoint) {
       return this.shadowRoot
-          .querySelector<OmniboxPopupContextualEntrypointButtonElement>(
-              '#context');
+          .querySelector<OmniboxPopupContextualEntrypointButtonElement|
+                         ContextualEntrypointAndMenuElement>('#context');
     }
     return null;
+  }
+
+  /** Opens the context menu from the entrypoint, e.g. with the keyboard. */
+  openContextMenu() {
+    const entrypoint = this.getContextEntrypointElement();
+    if (entrypoint instanceof ContextualEntrypointAndMenuElement) {
+      entrypoint.openMenu();
+    } else {
+      entrypoint?.showContextMenu();
+    }
   }
 
   getContextualChipElement(): (CurrentTabChipElement|
@@ -278,7 +321,28 @@ export class OmniboxPopupContextualEntrypointElement extends
     return null;
   }
 
-  protected shouldHideEntrypointButton_(): boolean {
+  // The WebUI menu replaces the button that opens the native menu when the
+  // feature is enabled and the host draws its shadow in WebUI (so growing the
+  // document stays transparent). Either renders only when the button isn't
+  // hidden and inputs are allowed.
+  private isWebuiContextMenuActive_(): boolean {
+    return this.webuiContextMenuEnabled_ && this.webuiShadowEnabled;
+  }
+
+  private showEntrypointButton_(): boolean {
+    return !this.shouldHideEntrypointButton_() &&
+        hasAllowedInputs(this.inputState);
+  }
+
+  protected showWebUIContextMenu_(): boolean {
+    return this.isWebuiContextMenuActive_() && this.showEntrypointButton_();
+  }
+
+  protected showNativeContextMenuEntrypoint_(): boolean {
+    return !this.isWebuiContextMenuActive_() && this.showEntrypointButton_();
+  }
+
+  private shouldHideEntrypointButton_(): boolean {
     return this.searchboxLayoutMode_ === 'Compact';
   }
 
@@ -345,6 +409,137 @@ export class OmniboxPopupContextualEntrypointElement extends
 
   private onShow_() {
     this.refreshCurrentTabForChip_();
+    // Make the menu fetch fresh tab suggestions the next time it opens, and
+    // drop any request still in flight.
+    ++this.tabSuggestionsRequest_;
+    // Skip the assignment when there's nothing to clear, since it would
+    // re-render the menu on every popup show.
+    if (this.tabSuggestions_.length > 0) {
+      this.tabSuggestions_ = [];
+    }
+    this.recentTabId_ = null;
+    this.tabSuggestionsState_ = TabSuggestionsState.NOT_STARTED;
+  }
+
+  // ===========================================================================
+  // WebUI context menu (`kWebUIOmniboxPopupWebUIContextMenu`)
+  // ===========================================================================
+
+  private onVisibilityChangeForMenu_ = () => {
+    // The popup's page is hidden, not destroyed, when the popup closes. Close
+    // the menu so it doesn't keep the popup grown. The menu element also
+    // cancels an open that's still waiting for tab suggestions, which the
+    // expander doesn't know about yet.
+    if (document.visibilityState === 'hidden') {
+      const entrypoint = this.getContextEntrypointElement();
+      if (entrypoint instanceof ContextualEntrypointAndMenuElement) {
+        entrypoint.closeMenu();
+      }
+      this.menuExpander_.dispose();
+    }
+  };
+
+  protected onWebUIContextMenuEntrypointClick_(e: Event) {
+    // The menu element opens itself; don't let the event reach hosts that
+    // would open the native menu too.
+    e.stopPropagation();
+  }
+
+  protected async onWebUIMenuRequestTabSuggestionsLoad_() {
+    const request = ++this.tabSuggestionsRequest_;
+    this.tabSuggestionsState_ = TabSuggestionsState.LOADING;
+    let tabs: TabInfo[] = [];
+    try {
+      ({tabs} = await this.searchboxBrowserProxy_.handler.getRecentTabs());
+    } catch {
+      // Show the menu without tabs rather than keep it waiting.
+    }
+    if (request !== this.tabSuggestionsRequest_) {
+      return;
+    }
+    this.recentTabId_ = tabs.find(t => t.recentTab)?.tabId ?? null;
+    this.tabSuggestions_ = tabs;
+    this.tabSuggestionsState_ = TabSuggestionsState.LOADED;
+  }
+
+  protected onWebUIContextMenuOpened_(e: Event) {
+    const target = e.currentTarget as ContextualEntrypointAndMenuElement;
+    // The menu can finish opening after the popup was hidden, since it waits
+    // for its own updates first. Don't grow the hidden popup.
+    if (document.visibilityState !== 'visible') {
+      target.closeMenu();
+      return;
+    }
+    this.menuExpander_.onMenuOpened(target);
+  }
+
+  protected onWebUIContextMenuClosed_() {
+    this.menuExpander_.onMenuClosed();
+  }
+
+  protected onWebUIMenuAddTabContext_(e: CustomEvent<{id: number}>) {
+    // Adding a tab opens the AI Mode popup, which reports upload errors.
+    this.searchboxBrowserProxy_.handler
+        .addTabContext(
+            e.detail.id, /*delayUpload=*/ false,
+            TabAttachmentSource.kContextMenu)
+        .catch(() => {});
+  }
+
+  protected async onWebUIMenuGetTabPreview_(e: CustomEvent<{
+    tabId: number,
+    onPreviewFetched: (previewDataUrl: string) => void,
+  }>) {
+    let previewDataUrl: string|null = null;
+    try {
+      ({previewDataUrl} =
+           await this.searchboxBrowserProxy_.handler.getTabPreview(
+               e.detail.tabId));
+    } catch {
+      // Show the tab without a preview.
+    }
+    e.detail.onPreviewFetched(previewDataUrl || '');
+  }
+
+  protected async onWebUIMenuWaitForTabLoad_(e: CustomEvent<{
+    tabId: number,
+    onTabLoaded: (faviconDataUrl?: string) => void,
+  }>) {
+    e.stopPropagation();
+    let faviconUrl: string|undefined;
+    try {
+      const {faviconDataUrl} =
+          await this.searchboxBrowserProxy_.handler.waitForTabFaviconLoad(
+              e.detail.tabId);
+      faviconUrl = faviconDataUrl || undefined;
+    } catch {
+      // Keep the default favicon.
+    }
+    e.detail.onTabLoaded(faviconUrl);
+  }
+
+  private executeMenuAction_(action: ContextMenuAction) {
+    this.browserProxy_.handler.executeContextMenuAction(action);
+  }
+
+  protected onWebUIMenuOpenImageUpload_() {
+    this.executeMenuAction_({inputType: InputType.kLensImage});
+  }
+
+  protected onWebUIMenuOpenFileUpload_() {
+    this.executeMenuAction_({inputType: InputType.kLensFile});
+  }
+
+  protected onWebUIMenuOpenDriveUpload_() {
+    this.executeMenuAction_({inputType: InputType.kDrive});
+  }
+
+  protected onWebUIMenuToolClick_(e: CustomEvent<{toolMode: number}>) {
+    this.executeMenuAction_({tool: e.detail.toolMode});
+  }
+
+  protected onWebUIMenuModelClick_(e: CustomEvent<{model: number}>) {
+    this.executeMenuAction_({model: e.detail.model});
   }
 }
 

@@ -5,6 +5,7 @@
 import {isMac} from '//resources/js/platform.js';
 import {MatchesUpdate, MetricsReporterImpl, OmniboxEscapeAction, omniboxPopupBrowserProxyFactory, OmniboxPopupPageHandlerRemote, PlaceholderType, sanitizeTextForPaste, SearchboxBrowserProxy, stripJavascriptSchemas, UrlDeemphasisMode, ZPS_PENDING_MAX_FOCUS_RING_DELAY_MS} from 'chrome://omnibox-popup.top-chrome/omnibox_popup_full.js';
 import type {OmniboxInputState, OmniboxPopupContextualEntrypointButtonElement, OmniboxPopupPageRemote, OmniboxPopupSearchboxElement, UrlEmphasis} from 'chrome://omnibox-popup.top-chrome/omnibox_popup_full.js';
+import type {ContextualEntrypointAndMenuElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import {KeywordModeEntryMethod} from 'chrome://resources/cr_components/searchbox/keyword_mode_manager.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {MetricsReporter} from 'chrome://resources/js/metrics_reporter/metrics_reporter.js';
@@ -7612,11 +7613,87 @@ suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
          const point = await handler.whenCalled('showContextMenu');
          const entrypointButton = searchbox.getContextualEntrypointButton();
          assertTrue(!!entrypointButton);
+         assertTrue('getAnchorPoint' in entrypointButton);
          assertDeepEquals(entrypointButton.getAnchorPoint(), point);
          assertEquals(
              0, testProxy.handler.getCallCount('openAutocompleteMatch'));
        }
      });
+
+ test('WebUIMenuOpenedFromKeyboardReturnsFocusToInput', async () => {
+   const originalValues = {
+     webuiContextMenuEnabled:
+         loadTimeData.getBoolean('webuiContextMenuEnabled'),
+     omniboxFullWebUIShadowEnabled:
+         loadTimeData.getBoolean('omniboxFullWebUIShadowEnabled'),
+   };
+   loadTimeData.overrideValues({
+     webuiContextMenuEnabled: true,
+     omniboxFullWebUIShadowEnabled: true,
+   });
+   try {
+     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+     const localSearchbox = document.createElement('omnibox-popup-searchbox');
+     localSearchbox.dropdownIsVisible = true;
+     document.body.appendChild(localSearchbox);
+     testProxy.initVisibilityPrefs();
+     testProxy.page.updateAimPopupEligibility(true);
+     await microtasksFinished();
+
+     const entrypoint =
+         $$(localSearchbox, 'omnibox-popup-contextual-entrypoint');
+     assertTrue(!!entrypoint);
+     const menu = $$<ContextualEntrypointAndMenuElement>(
+         entrypoint, 'cr-composebox-contextual-entrypoint-and-menu');
+     assertTrue(!!menu);
+     menu.menuOpenDelayMs = 0;
+
+     // The entrypoint only has virtual focus; DOM focus stays in the input.
+     localSearchbox.$.input.focus();
+     const entrypointSelection = {
+       line: -1,
+       state: SelectionLineState.kFocusedButtonContextEntrypoint,
+       actionIndex: 0,
+     };
+     localSearchbox.setSelection(entrypointSelection);
+     await microtasksFinished();
+     assertTrue(menu.hasVirtualFocus);
+
+     const opened = eventToPromise('context-menu-opened', menu);
+     await localSearchbox.handleKeyNavigation(
+         new KeyboardEvent('keydown', {key: 'Enter', cancelable: true}));
+     await opened;
+     assertTrue(menu.$.menu.open);
+     assertEquals(0, handler.getCallCount('showContextMenu'));
+
+     const closed = eventToPromise('context-menu-closed', menu);
+     menu.closeMenu();
+     await closed;
+     await microtasksFinished();
+
+     assertEquals(
+         localSearchbox.$.input, localSearchbox.shadowRoot.activeElement);
+     assertDeepEquals(entrypointSelection, localSearchbox.selection);
+
+     // Hiding the popup closes the menu without focusing the hidden input.
+     const reopened = eventToPromise('context-menu-opened', menu);
+     await localSearchbox.handleKeyNavigation(
+         new KeyboardEvent('keydown', {key: 'Enter', cancelable: true}));
+     await reopened;
+     Object.defineProperty(
+         document, 'visibilityState', {value: 'hidden', configurable: true});
+     const closedWhileHidden = eventToPromise('context-menu-closed', menu);
+     document.dispatchEvent(new Event('visibilitychange'));
+     await closedWhileHidden;
+     await microtasksFinished();
+     assertNotEquals(
+         localSearchbox.$.input, localSearchbox.shadowRoot.activeElement);
+   } finally {
+     // Restore the real `document.visibilityState`.
+     delete (document as {visibilityState?: string}).visibilityState;
+     loadTimeData.overrideValues(originalValues);
+   }
+ });
 
  test('EnterKeyWithVirtualFocusOnLensSearchIconOpensLensSearch', async () => {
    document.body.innerHTML = window.trustedTypes!.emptyHTML;

@@ -8,6 +8,7 @@ import '//resources/cr_components/searchbox/searchbox_compose_button.js';
 import 'chrome://omnibox-popup.top-chrome/shared/omnibox_popup_contextual_entrypoint.js';
 
 import type {ComposeboxLensSearchElement} from '//resources/cr_components/composebox/composebox_lens_search.js';
+import type {ContextualEntrypointAndMenuElement} from '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import type {CurrentTabChipElement} from '//resources/cr_components/composebox/current_tab_chip.js';
 import {KeywordModeEntryMethod} from '//resources/cr_components/searchbox/keyword_mode_manager.js';
 import {SearchboxBrowserProxy} from '//resources/cr_components/searchbox/searchbox_browser_proxy.js';
@@ -709,7 +710,7 @@ export class OmniboxPopupSearchboxElement extends
   }
 
   getContextualEntrypointButton(): OmniboxPopupContextualEntrypointButtonElement
-      |null {
+      |ContextualEntrypointAndMenuElement|null {
     const entrypoint = this.getContextualEntrypoint_();
     return entrypoint ? entrypoint.getContextEntrypointElement() : null;
   }
@@ -758,7 +759,9 @@ export class OmniboxPopupSearchboxElement extends
       // these buttons must not announce themselves too.
       const entrypoint = this.getContextualEntrypointButton();
       if (entrypoint) {
-        entrypoint.announcesVirtualFocus = false;
+        if ('announcesVirtualFocus' in entrypoint) {
+          entrypoint.announcesVirtualFocus = false;
+        }
         entrypoint.hasVirtualFocus = this.isContextEntrypointVirtualFocused();
       }
 
@@ -869,7 +872,17 @@ export class OmniboxPopupSearchboxElement extends
   }
 
   override openContextMenu(): void {
-    this.getContextualEntrypointButton()?.showContextMenu();
+    this.getContextualEntrypoint_()?.openContextMenu();
+  }
+
+  // Closing the WebUI menu moves focus to its entrypoint. Move it back to the
+  // input, where the omnibox handles typing, Tab and Escape, as it stays with
+  // the native menu. The selection stays on the entrypoint.
+  protected onContextMenuClosed_() {
+    // Hiding the popup also closes the menu; don't focus the hidden popup.
+    if (document.visibilityState === 'visible') {
+      this.$.input.focus();
+    }
   }
 
   override getSelectionA11yLabel(
