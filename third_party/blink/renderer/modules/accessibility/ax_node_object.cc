@@ -50,6 +50,8 @@
 #include "third_party/blink/public/strings/grit/blink_strings.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_image_bitmap_options.h"
 #include "third_party/blink/renderer/core/accessibility/ax_utilities_generated.h"
+#include "third_party/blink/renderer/core/accessibility/blink_ax_event_intent.h"
+#include "third_party/blink/renderer/core/accessibility/scoped_blink_ax_event_intent.h"
 #include "third_party/blink/renderer/core/css/counter_style_map.h"
 #include "third_party/blink/renderer/core/css/css_resolution_units.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser.h"
@@ -768,6 +770,18 @@ void AXNodeObject::AlterSliderOrSpinButtonValue(bool increase) {
     return;
   if (!IsSlider() && !IsSpinButton())
     return;
+
+  // Mark the value change of an <input type=number> as a spin button step, as
+  // TextFieldInputType::SpinButtonStepUp() and SpinButtonStepDown() do for its
+  // arrow keys. Otherwise it is reported as a text edit.
+  std::optional<ScopedBlinkAXEventIntent> intent;
+  if (IsNativeSpinButton()) {
+    intent.emplace(
+        BlinkAXEventIntent(
+            increase ? ax::mojom::blink::Command::kSpinButtonIncrement
+                     : ax::mojom::blink::Command::kSpinButtonDecrement),
+        GetDocument());
+  }
 
   float value;
   if (!ValueForRange(&value)) {
