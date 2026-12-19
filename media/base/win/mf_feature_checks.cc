@@ -17,8 +17,7 @@ bool SupportMediaFoundationPlayback() {
 }
 
 bool SupportMediaFoundationClearPlayback() {
-  return base::win::GetVersion() >= base::win::Version::WIN10_RS3 &&
-         base::FeatureList::IsEnabled(kMediaFoundationClearPlayback);
+  return base::FeatureList::IsEnabled(kMediaFoundationClearPlayback);
 }
 
 bool SupportMediaFoundationEncryptedPlayback() {
