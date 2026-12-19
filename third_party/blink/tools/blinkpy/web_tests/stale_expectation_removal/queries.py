@@ -282,11 +282,3 @@ WITH
     def _ShouldSkipOverResult(self, result: queries_module.QueryResult) -> bool:
         # WebGPU web tests are currently unsupported for various reasons.
         return 'wpt_internal/webgpu/' in result['test_id']
-
-    def _StripPrefixFromTestId(self, test_id: str) -> str:
-        # Web test IDs provided by ResultDB are the test name known by the test
-        # runner prefixed by one of the known prefixes.
-        for prefix in KNOWN_TEST_ID_PREFIXES:
-            if test_id.startswith(prefix):
-                return test_id.replace(prefix, '')
-        raise RuntimeError('Unable to strip prefix from test ID %s' % test_id)

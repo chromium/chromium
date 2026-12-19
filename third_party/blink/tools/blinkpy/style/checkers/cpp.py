@@ -46,118 +46,6 @@ from blinkpy.common.system.filesystem import FileSystem
 
 from functools import total_ordering
 
-# Headers that we consider STL headers.
-_STL_HEADERS = frozenset(
-    [
-        'algobase.h',
-        'algorithm',
-        'alloc.h',
-        'bitset',
-        'deque',
-        'exception',
-        'function.h',
-        'functional',
-        'hash_map',
-        'hash_map.h',
-        'hash_set',
-        'hash_set.h',
-        'iterator',
-        'list',
-        'list.h',
-        'map',
-        'memory',
-        'pair.h',
-        'pthread_alloc',
-        'queue',
-        'set',
-        'set.h',
-        'sstream',
-        'stack',
-        'stl_alloc.h',
-        'stl_relops.h',
-        'type_traits.h',
-        'utility',
-        'vector',
-        'vector.h',
-    ]
-)
-
-# Non-STL C++ system headers.
-_CPP_HEADERS = frozenset(
-    [
-        'algo.h',
-        'builtinbuf.h',
-        'bvector.h',
-        'cassert',
-        'cctype',
-        'cerrno',
-        'cfloat',
-        'ciso646',
-        'climits',
-        'clocale',
-        'cmath',
-        'complex',
-        'complex.h',
-        'csetjmp',
-        'csignal',
-        'cstdarg',
-        'cstddef',
-        'cstdio',
-        'cstdlib',
-        'cstring',
-        'ctime',
-        'cwchar',
-        'cwctype',
-        'defalloc.h',
-        'deque.h',
-        'editbuf.h',
-        'exception',
-        'fstream',
-        'fstream.h',
-        'hashtable.h',
-        'heap.h',
-        'indstream.h',
-        'iomanip',
-        'iomanip.h',
-        'ios',
-        'iosfwd',
-        'iostream',
-        'iostream.h',
-        'istream.h',
-        'iterator.h',
-        'limits',
-        'map.h',
-        'multimap.h',
-        'multiset.h',
-        'numeric',
-        'ostream.h',
-        'parsestream.h',
-        'pfstream.h',
-        'PlotFile.h',
-        'procbuf.h',
-        'pthread_alloc.h',
-        'rope',
-        'rope.h',
-        'ropeimpl.h',
-        'SFile.h',
-        'slist',
-        'slist.h',
-        'stack.h',
-        'stdexcept',
-        'stdiostream.h',
-        'streambuf.h',
-        'stream.h',
-        'strfile.h',
-        'string',
-        'strstream',
-        'strstream.h',
-        'tempbuf.h',
-        'tree.h',
-        'typeinfo',
-        'valarray',
-    ]
-)
-
 # Assertion macros.  These are defined in base/logging.h and
 # testing/base/gunit.h.  Note that the _M versions need to come first
 # for substring matching to work.
@@ -299,31 +187,6 @@ def _find_in_lines(regex, lines, start_position, not_found_position):
         current_line = lines[current_row]
 
 
-def _rfind_in_lines(regex, lines, start_position, not_found_position):
-    """Does a reverse find starting at start position and going backwards until
-    a match is found.
-
-    Returns the position where the regex ended.
-    """
-    # Put the regex in a group and proceed it with a greedy expression that
-    # matches anything to ensure that we get the last possible match in a line.
-    last_in_line_regex = r'.*(' + regex + ')'
-    current_row = start_position.row
-
-    # Start with the given row and trim off everything past what may be matched.
-    current_line = lines[start_position.row][: start_position.column]
-    while True:
-        found_match = match(last_in_line_regex, current_line)
-        if found_match:
-            return Position(current_row, found_match.end(1))
-
-        # A match was not found so continue backward.
-        current_row -= 1
-        if current_row < 0:
-            return not_found_position
-        current_line = lines[current_row]
-
-
 def up_to_unmatched_closing_paren(s):
     """Splits a string into two parts up to first unmatched ')'.
 
@@ -356,21 +219,8 @@ class _IncludeState(dict):
     filename and line number on which that file was included.
     """
 
-    # self._section will move monotonically through this set. If it ever
-    # needs to move backwards, check_next_include_order will raise an error.
-    _INITIAL_SECTION = 0
-    _PRIMARY_SECTION = 1
-    _OTHER_SECTION = 2
-
-    _SECTION_NAMES = {
-        _INITIAL_SECTION: '... nothing.',
-        _PRIMARY_SECTION: 'a header this file implements.',
-        _OTHER_SECTION: 'other header.',
-    }
-
     def __init__(self):
         dict.__init__(self)
-        self._section = self._INITIAL_SECTION
         self._visited_primary_section = False
         self.header_types = dict()
 
@@ -426,12 +276,6 @@ class SingleLineView(object):
         self.single_line = _RE_PATTERN_CLEANSE_MULTIPLE_STRINGS.sub(
             '""', self.single_line
         )
-
-        # Keep the row lengths, so we can calculate the original row number
-        # given a column in the single line (adding 1 due to the space added
-        # during the join).
-        self._row_lengths = [len(line) + 1 for line in trimmed_lines]
-        self._starting_row = start_position.row
 
 
 class _FunctionState(object):
@@ -537,10 +381,6 @@ class _FunctionState(object):
     def end(self):
         """Stop analyzing function body."""
         self.in_a_function = False
-
-
-class _IncludeError(Exception):
-    """Indicates a problem with the include order in a file."""
 
 
 class FileInfo:

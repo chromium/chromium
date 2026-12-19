@@ -88,7 +88,6 @@ class PrintExpectations(Command):
         ] + platform_options(use_globs=True)
 
         super(PrintExpectations, self).__init__(options=options)
-        self._expectation_models = {}
 
     def execute(self, options, args, tool):
         if not options.paths and not args and not options.all:

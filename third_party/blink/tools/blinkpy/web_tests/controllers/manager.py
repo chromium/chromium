@@ -411,9 +411,6 @@ class Manager(object):
 
         return self.WEBSOCKET_SUBDIR + self._port.TEST_PATH_SEPARATOR in test
 
-    def _http_tests(self, test_names):
-        return set(test for test in test_names if self._is_http_test(test))
-
     def _is_perf_test(self, test):
         return (
             self.PERF_SUBDIR == test

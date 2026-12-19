@@ -168,7 +168,6 @@ def parse_options(argv):
 class MockDRT(object):
     def __init__(self, options, args, host, stdin, stdout, stderr):
         self._options = options
-        self._args = args
         self._host = host
         self._stdout = stdout
         self._stdin = stdin

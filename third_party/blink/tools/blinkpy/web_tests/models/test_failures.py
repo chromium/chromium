@@ -91,10 +91,6 @@ class AbstractTestResultType(object):
         if expected_driver_output:
             self.has_stderr |= expected_driver_output.has_stderr()
 
-    def _artifact_is_text(self, path):
-        ext = self.filesystem.splitext(path)[1]
-        return ext != '.png' and ext != '.wav'
-
     def _write_to_artifacts(
         self, typ_artifacts, artifact_name, path, content, force_overwrite
     ):

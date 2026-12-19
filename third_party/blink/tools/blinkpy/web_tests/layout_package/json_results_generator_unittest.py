@@ -37,19 +37,6 @@ class JSONGeneratorTest(unittest.TestCase):
         self.builder_name = 'DUMMY_BUILDER_NAME'
         self.build_number = 'DUMMY_BUILDER_NUMBER'
 
-        # For archived results.
-        self._json = None
-        self._num_runs = 0
-        self._tests_set = set([])
-        self._test_timings = {}
-        self._failed_count_map = {}
-
-        self._PASS_count = 0
-        self._DISABLED_count = 0
-        self._FLAKY_count = 0
-        self._FAILS_count = 0
-        self._fixable_count = 0
-
     def test_strip_json_wrapper(self):
         json = b"['contents']"
         self.assertEqual(

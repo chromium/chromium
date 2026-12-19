@@ -90,20 +90,6 @@ class FakePrinter(object):
         pass
 
 
-class LockCheckingRunner(WebTestRunner):
-    def __init__(self, port, options, printer, tester, sink):
-        super(LockCheckingRunner, self).__init__(
-            options,
-            port,
-            printer,
-            port.results_directory(),
-            lambda test_name: False,
-            sink,
-        )
-        self._finished_list_called = False
-        self._tester = tester
-
-
 # TODO(crbug.com/926841): Debug running this test on Swarming on Windows.
 # Ensure that all child processes are always cleaned up.
 @unittest.skipIf(sys.platform == 'win32', 'may not clean up child processes')
@@ -125,8 +111,13 @@ class WebTestRunnerTests(unittest.TestCase):
 
         host = MockHost()
         port = port or host.port_factory.get(options.platform, options=options)
-        return LockCheckingRunner(
-            port, options, FakePrinter(), self, CreateTestResultSink(port)
+        return WebTestRunner(
+            options,
+            port,
+            FakePrinter(),
+            port.results_directory(),
+            lambda test_name: False,
+            CreateTestResultSink(port),
         )
 
     def _run_tests(self, runner, tests):
@@ -137,7 +128,6 @@ class WebTestRunnerTests(unittest.TestCase):
     def test_interrupt_if_at_failure_limits(self):
         runner = self._runner()
         runner._exit_after_n_failures = 0
-        runner._exit_after_n_crashes_or_times = 0
         test_names = ['passes/text.html', 'passes/image.html']
         runner._test_inputs = [
             TestInput(test_name, timeout_ms=6000) for test_name in test_names

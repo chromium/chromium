@@ -29,7 +29,6 @@
 
 import argparse
 import logging
-import math
 import optparse  # noqa: F401
 
 from blinkpy.web_tests.models import test_expectations
@@ -195,12 +194,6 @@ class Printer(object):
     ):
         tests = tests_with_result_type_callback(result_type)
         self._print_debug('Expect: %5d %-8s' % (len(tests), result_type_str))
-
-    def _num_digits(self, num):
-        ndigits = 1
-        if len(num):
-            ndigits = int(math.log10(len(num))) + 1
-        return ndigits
 
     def print_results(self, run_time, run_results):
         self.print_timing_statistics(run_time, run_results)

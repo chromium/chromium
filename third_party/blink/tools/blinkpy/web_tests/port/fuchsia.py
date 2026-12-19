@@ -54,15 +54,8 @@ def _import_fuchsia_runner():
         0, os.path.join(get_chromium_src_dir(), 'build/fuchsia/test')
     )
 
-    global \
-        SDK_ROOT, \
-        SDK_TOOLS_DIR, \
-        get_ssh_address, \
-        run_continuous_ffx_command, \
-        run_ffx_command
+    global get_ssh_address, run_continuous_ffx_command, run_ffx_command
     from common import (
-        SDK_ROOT,
-        SDK_TOOLS_DIR,
         get_ssh_address,
         run_continuous_ffx_command,
         run_ffx_command,
@@ -184,8 +177,6 @@ class FuchsiaPort(base.Port):
 
         self._target_host = target_host
         self._zircon_logger = None
-        self._symbolizer = os.path.join(SDK_TOOLS_DIR, 'symbolizer')
-        self._build_id_dir = os.path.join(SDK_ROOT, '.build-id')
 
     def _driver_class(self):
         return ChromiumFuchsiaDriver

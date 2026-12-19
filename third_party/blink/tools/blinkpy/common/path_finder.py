@@ -192,11 +192,8 @@ WPT_RESOURCE_SCRIPTS = {
 
 
 class PathFinder(object):
-    def __init__(self, filesystem, sys_path=None, env_path=None):
+    def __init__(self, filesystem):
         self._filesystem = filesystem
-        self._dirsep = filesystem.sep
-        self._sys_path = sys_path or sys.path
-        self._env_path = env_path or os.environ['PATH'].split(os.pathsep)
 
     @memoized
     def chromium_base(self):

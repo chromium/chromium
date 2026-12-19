@@ -66,10 +66,6 @@ from blinkpy.tool.commands.command import (
 from blinkpy.tool.grammar import pluralize
 from blinkpy.web_tests import command_line
 from blinkpy.web_tests.models import test_failures, testharness_results
-from blinkpy.web_tests.models.test_expectations import (
-    SystemConfigurationEditor,
-    TestExpectations,
-)
 from blinkpy.web_tests.models.typ_types import RESULT_TAGS, ResultType
 from blinkpy.web_tests.port.base import Port
 
@@ -206,12 +202,6 @@ class AbstractRebaseliningCommand(Command):
         # output_filename takes extensions starting with '.'.
         return self._host_port.output_filename(
             test_name, test_failures.FILENAME_SUFFIX_ACTUAL, '.' + suffix
-        )
-
-    def _file_name_for_expected_result(self, test_name, suffix):
-        # output_filename takes extensions starting with '.'.
-        return self._host_port.output_filename(
-            test_name, test_failures.FILENAME_SUFFIX_EXPECTED, '.' + suffix
         )
 
 
@@ -543,60 +533,6 @@ class AbstractParallelRebaselineCommand(AbstractRebaseliningCommand):
             command.append('--verbose')
         command.extend(sorted(tests))
         return command
-
-    def _update_expectations_files(self, lines_to_remove):
-        tests = list(lines_to_remove.keys())
-        to_remove = collections.defaultdict(set)
-        all_versions = frozenset(
-            [
-                config.version.lower()
-                for config in self._host_port.all_test_configurations()
-            ]
-        )
-        # This is so we remove lines for builders that skip this test.
-        # For example, Android skips most tests and we don't want to leave
-        # stray [ Android ] lines in TestExpectations.
-        # This is only necessary for "blink_tool.py rebaseline".
-        for port_name in self._tool.port_factory.all_port_names():
-            port = self._tool.port_factory.get(port_name)
-            for test in tests:
-                if (
-                    port.test_configuration().version.lower() in all_versions
-                    and port.skips_test(test)
-                ):
-                    to_remove[test].add(
-                        port.test_configuration().version.lower()
-                    )
-
-        # Get configurations to remove based on builders for each test
-        for test, port_names in lines_to_remove.items():
-            for port_name in port_names:
-                port = self._tool.port_factory.get(port_name)
-                if port.test_configuration().version.lower() in all_versions:
-                    to_remove[test].add(
-                        port.test_configuration().version.lower()
-                    )
-
-        if self._dry_run:
-            for test, versions in to_remove.items():
-                _log.debug(
-                    'Would have removed expectations for %s: %s',
-                    test,
-                    ', '.join(sorted(versions)),
-                )
-            return
-
-        path = port.path_to_generic_test_expectations_file()
-        test_expectations = TestExpectations(
-            self._host_port,
-            expectations_dict={
-                path: self._tool.filesystem.read_text_file(path)
-            },
-        )
-        system_remover = SystemConfigurationEditor(test_expectations)
-        for test, versions in to_remove.items():
-            system_remover.remove_os_versions(test, versions)
-        system_remover.update_expectations()
 
     def _run_in_message_pool(self, worker_factory, commands):
         num_workers = min(self.MAX_WORKERS, self._tool.executive.cpu_count())

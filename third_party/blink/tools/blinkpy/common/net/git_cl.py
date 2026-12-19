@@ -10,7 +10,6 @@ manage changelists and try jobs associated with them.
 import collections
 import enum
 import logging
-import re
 from typing import Mapping, NamedTuple, Optional, Set
 
 from blinkpy.common.checkout.git import Git
@@ -392,35 +391,6 @@ class GitCL:
         return self.bb_client.search_builds(
             predicate, ['builder.builder', 'status', 'tags', 'number', 'id']
         )
-
-    @staticmethod
-    def _build(result_dict):
-        """Converts a parsed try result dict to a Build object."""
-        builder_name = result_dict['builder_name']
-        url = result_dict['url']
-        if url is None:
-            return Build(builder_name, None)
-
-        # LUCI jobs
-        # TODO(martiniss): Switch to using build number once `git cl
-        # try-results` uses buildbucket v2 API.
-        tags = result_dict.get('tags', [])
-        for tag in tags:
-            if tag.startswith("build_address:"):
-                build_number = tag.split('/')[-1]
-                return Build(builder_name, int(build_number))
-
-        # BuildBot jobs
-        match = re.match(r'.*/builds/(\d+)/?$', url)
-        if match:
-            build_number = match.group(1)
-            return Build(builder_name, int(build_number))
-
-        # Swarming tasks
-        match = re.match(r'.*/task/([0-9a-f]+)(/?|\?.*)$', url)
-        assert match, '%s did not match expected format' % url
-        task_id = match.group(1)
-        return Build(builder_name, task_id)
 
     @staticmethod
     def all_finished(try_results):

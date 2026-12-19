@@ -651,9 +651,6 @@ class WPTExpectationsUpdater:
                 files.append(rel_path)
         return files
 
-    def _list_add_files(self):
-        return self._list_files('A')
-
     def _list_modified_files(self):
         return self._list_files('M')
 

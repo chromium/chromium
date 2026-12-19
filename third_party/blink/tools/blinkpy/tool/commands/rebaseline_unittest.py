@@ -265,13 +265,6 @@ class BaseTestCase(unittest.TestCase):
     def _remove(self, path):
         self.tool.filesystem.remove(self._expand(path))
 
-    def _zero_out_test_expectations(self):
-        for port_name in self.tool.port_factory.all_port_names():
-            port = self.tool.port_factory.get(port_name)
-            for path in port.default_expectations_files():
-                self._write(path, '')
-        self.tool.filesystem.written_files = {}
-
     def _setup_mock_build_data(self):
         for builder in ['MOCK Win7', 'MOCK Win7 (dbg)', 'MOCK Mac10.11']:
             self.tool.results_fetcher.set_results(

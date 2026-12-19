@@ -29,9 +29,6 @@ class WebTestQueriesUnittest(unittest.TestCase):
         self._querier_instance = queries.WebTestsBigQueryQuerier(
             1, 'project', result_processor
         )
-        self._querier_instance._submitted_builds = set(
-            ['build-1234', 'build-2345']
-        )
         self._subprocess_patcher = mock.patch(
             'flake_suppressor_common.queries.subprocess.run'
         )

@@ -1484,14 +1484,6 @@ class Port(object):
         ]
     )
 
-    def _has_supported_extension_for_all(self, filename):
-        extension = self._filesystem.splitext(filename)[1]
-        if 'inspector-protocol' in filename and extension == '.js':
-            return True
-        if 'devtools' in filename and extension == '.js':
-            return True
-        return extension in self.supported_file_extensions
-
     def _has_supported_extension(self, filename):
         """Returns True if filename is one of the file extensions we want to run a test on."""
         extension = self._filesystem.splitext(filename)[1]

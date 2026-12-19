@@ -573,29 +573,6 @@ class CppStyleTest(CppStyleTestBase):
         )
         self.assertEqual(position.__str__(), '(3, 4)')
 
-    def test_rfind_in_lines(self):
-        not_found_position = cpp_style.Position(10, 11)
-        start_position = cpp_style.Position(2, 2)
-        lines = ['ab', 'ace', 'test']
-        self.assertEqual(
-            not_found_position,
-            cpp_style._rfind_in_lines(
-                'st', lines, start_position, not_found_position
-            ),
-        )
-        self.assertTrue(
-            cpp_style.Position(1, 1)
-            == cpp_style._rfind_in_lines(
-                'a', lines, start_position, not_found_position
-            )
-        )
-        self.assertEqual(
-            cpp_style.Position(2, 2),
-            cpp_style._rfind_in_lines(
-                '(te|a)', lines, start_position, not_found_position
-            ),
-        )
-
     def test_close_expression(self):
         self.assertEqual(
             cpp_style.Position(1, -1),
