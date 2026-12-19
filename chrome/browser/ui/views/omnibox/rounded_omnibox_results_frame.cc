@@ -93,12 +93,14 @@ views::Widget* GetImmersiveFullscreenWidgetForEvent(
   // widget, the tab widget. Send the rest of the events to the tab widget. This
   // will allow for tab strip interaction in the area covered by the shadow and
   // accurate tab hover card dismissal.
-  if (browser_view->tab_overlay_widget()) {
+  if (browser_view->tab_overlay_widget() &&
+      browser_view->tab_overlay_widget()->IsVisible()) {
     return browser_view->tab_overlay_widget();
   }
 
-  // If immersive fullscreen with tabs is not enabled, send events to the
-  // overlay widget for tab strip interaction in the area covered by the shadow.
+  // If the tab overlay widget is not shown (e.g. horizontal tabs are not in a
+  // separate overlay, or vertical tabs are active), send events to the overlay
+  // widget for interaction in the area covered by the shadow.
   return browser_view->overlay_widget();
 }
 #endif

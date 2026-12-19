@@ -428,6 +428,10 @@ source_set("browser_tests") {
   if (use_ozone) {
     deps += [ "//ui/ozone" ]
   }
+
+  if (is_mac) {
+    sources += [ "rounded_omnibox_results_frame_mac_browsertest.cc" ]
+  }
 }
 
 if (!is_chromeos_device) {
