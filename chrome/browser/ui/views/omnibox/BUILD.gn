@@ -431,6 +431,7 @@ source_set("browser_tests") {
 
   if (is_mac) {
     sources += [ "rounded_omnibox_results_frame_mac_browsertest.cc" ]
+    deps += [ "//chrome/browser/ui/tabs" ]
   }
 }
 

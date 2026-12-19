@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "content/public/test/browser_test.h"
@@ -237,6 +238,87 @@ IN_PROC_BROWSER_TEST_F(RoundedOmniboxResultsFrameMacBrowserTest,
   EXPECT_EQ(1, overlay_recorder.press_count());
   EXPECT_EQ(0, tab_overlay_recorder.press_count());
   EXPECT_EQ(1, browser_recorder.press_count());
+}
+
+// Verifies that when vertical tabs are active and `tab_overlay_widget()` is
+// hidden, shadow events over the vertical tab strip below `overlay_widget()`
+// route to the browser widget, while events within `overlay_widget()` (e.g.
+// when the overlay hovers over the vertical tab strip in autohide mode) stay
+// routed to `overlay_widget()`.
+IN_PROC_BROWSER_TEST_F(
+    RoundedOmniboxResultsFrameMacBrowserTest,
+    VerticalTabStripShadowEventsRouteToBrowserWidgetBelowOverlay) {
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  views::Widget* overlay_widget = browser_view->overlay_widget();
+  views::Widget* tab_overlay_widget = browser_view->tab_overlay_widget();
+  ASSERT_TRUE(overlay_widget);
+  ASSERT_TRUE(tab_overlay_widget);
+
+  auto* state_controller =
+      tabs::VerticalTabStripStateController::From(browser());
+  ASSERT_TRUE(state_controller);
+  state_controller->SetVerticalTabsEnabled(true);
+  RunScheduledLayouts();
+  ASSERT_TRUE(browser_view->ShouldDrawVerticalTabStrip());
+
+  views::View* vertical_tab_strip = browser_view->tab_strip_view();
+  ASSERT_TRUE(vertical_tab_strip);
+  ASSERT_TRUE(vertical_tab_strip->IsDrawn());
+  ASSERT_EQ(vertical_tab_strip->GetWidget(), browser_view->GetWidget());
+  const gfx::Rect vts_bounds = vertical_tab_strip->GetBoundsInScreen();
+  ASSERT_GT(vts_bounds.width(), 0);
+  ASSERT_GT(vts_bounds.height(), 80);
+
+  const gfx::Rect overlay_bounds(vts_bounds.x(), vts_bounds.y(),
+                                 vts_bounds.width(), 40);
+  const gfx::Point below_overlay_point(vts_bounds.CenterPoint().x(),
+                                       overlay_bounds.bottom());
+  const gfx::Point inside_overlay_point(vts_bounds.CenterPoint().x(),
+                                        overlay_bounds.bottom() - 1);
+  ASSERT_TRUE(vts_bounds.Contains(below_overlay_point));
+  ASSERT_TRUE(overlay_bounds.Contains(inside_overlay_point));
+  ASSERT_FALSE(browser_view->GetLocationBar()->BoundsInScreen().Contains(
+      below_overlay_point));
+  ASSERT_FALSE(browser_view->GetLocationBar()->BoundsInScreen().Contains(
+      inside_overlay_point));
+
+  gfx::Point contents_check = below_overlay_point;
+  views::View::ConvertPointFromScreen(browser_view->contents_container(),
+                                      &contents_check);
+  ASSERT_FALSE(
+      browser_view->contents_container()->HitTestPoint(contents_check));
+  contents_check = inside_overlay_point;
+  views::View::ConvertPointFromScreen(browser_view->contents_container(),
+                                      &contents_check);
+  ASSERT_FALSE(
+      browser_view->contents_container()->HitTestPoint(contents_check));
+
+  overlay_widget->SetBounds(overlay_bounds);
+  overlay_widget->Show();
+  overlay_widget->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(overlay_widget->IsVisible());
+  ASSERT_EQ(overlay_widget->GetWindowBoundsInScreen(), overlay_bounds);
+  ASSERT_EQ(overlay_widget->GetContentsView()->size(), overlay_bounds.size());
+  ASSERT_FALSE(tab_overlay_widget->IsVisible());
+
+  ScopedOverlayHitTarget overlay_hit_target(overlay_widget);
+  ScopedMousePressRecorder overlay_recorder(overlay_widget);
+  ScopedMousePressRecorder tab_overlay_recorder(tab_overlay_widget);
+  ScopedMousePressRecorder browser_recorder(browser_view->GetWidget());
+  PopupHarness popup = CreatePopupAttachedToOverlay(
+      browser_view, browser_view->GetBoundsInScreen());
+
+  DispatchMouseClickAtScreenPoint(popup.frame, below_overlay_point);
+
+  EXPECT_EQ(1, browser_recorder.press_count());
+  EXPECT_EQ(0, overlay_recorder.press_count());
+  EXPECT_EQ(0, tab_overlay_recorder.press_count());
+
+  DispatchMouseClickAtScreenPoint(popup.frame, inside_overlay_point);
+
+  EXPECT_EQ(1, browser_recorder.press_count());
+  EXPECT_EQ(1, overlay_recorder.press_count());
+  EXPECT_EQ(0, tab_overlay_recorder.press_count());
 }
 
 }  // namespace

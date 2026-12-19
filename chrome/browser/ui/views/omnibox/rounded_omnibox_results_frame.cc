@@ -65,22 +65,20 @@ views::Widget* GetImmersiveFullscreenWidgetForEvent(
     return nullptr;
   }
 
-  {
-    // If the event is located in the location bar send the event to the overlay
-    // widget to handle text selection.
-    gfx::Point event_location = this_event->location();
-    views::View::ConvertPointToScreen(this_view, &event_location);
-    gfx::Rect bounds = browser_view->GetLocationBar()->BoundsInScreen();
-    if (bounds.Contains(event_location)) {
-      return browser_view->overlay_widget();
-    }
+  gfx::Point screen_location = this_event->location();
+  views::View::ConvertPointToScreen(this_view, &screen_location);
+
+  // If the event is located in the location bar send the event to the overlay
+  // widget to handle text selection.
+  if (browser_view->GetLocationBar()->BoundsInScreen().Contains(
+          screen_location)) {
+    return browser_view->overlay_widget();
   }
 
   {
     // If the event is located in the content view send the event to the browser
     // widget.
-    gfx::Point event_location = this_event->location();
-    views::View::ConvertPointToScreen(this_view, &event_location);
+    gfx::Point event_location = screen_location;
     views::View::ConvertPointFromScreen(browser_view->contents_container(),
                                         &event_location);
     if (browser_view->contents_container()->HitTestPoint(event_location)) {
@@ -98,9 +96,29 @@ views::Widget* GetImmersiveFullscreenWidgetForEvent(
     return browser_view->tab_overlay_widget();
   }
 
+  // When vertical tabs are active, the vertical tab strip stays in the browser
+  // widget below the toolbar overlay rather than in an overlay widget. Route
+  // shadow events over the unobstructed vertical tab strip (below the overlay
+  // widget, including in autohide mode where the overlay hovers over the
+  // browser widget) to the browser widget.
+  if (browser_view->ShouldDrawVerticalTabStrip() &&
+      screen_location.y() >=
+          browser_view->overlay_widget()->GetWindowBoundsInScreen().bottom()) {
+    if (views::View* tab_strip = browser_view->tab_strip_view();
+        tab_strip && tab_strip->IsDrawn() &&
+        tab_strip->GetWidget() == browser_view->GetWidget()) {
+      gfx::Point event_location = screen_location;
+      views::View::ConvertPointFromScreen(tab_strip, &event_location);
+      if (tab_strip->HitTestPoint(event_location)) {
+        return browser_view->GetWidget();
+      }
+    }
+  }
+
   // If the tab overlay widget is not shown (e.g. horizontal tabs are not in a
-  // separate overlay, or vertical tabs are active), send events to the overlay
-  // widget for interaction in the area covered by the shadow.
+  // separate overlay, or the event is over the toolbar overlay with vertical
+  // tabs active), send remaining events to the overlay widget for interaction
+  // in the area covered by the shadow.
   return browser_view->overlay_widget();
 }
 #endif
