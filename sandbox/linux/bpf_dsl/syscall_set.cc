@@ -64,9 +64,7 @@ bool SyscallSet::IsValid(uint32_t num) {
   return false;
 }
 
-bool operator==(const SyscallSet& lhs, const SyscallSet& rhs) {
-  return (lhs.set_ == rhs.set_);
-}
+bool operator==(const SyscallSet& lhs, const SyscallSet& rhs) = default;
 
 SyscallSet::Iterator::Iterator(Set set, bool done)
     : set_(set), done_(done), num_(0) {

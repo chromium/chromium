@@ -8,8 +8,6 @@
 #include <memory>
 #include <utility>
 
-#include "sandbox/sandbox_export.h"
-
 namespace sandbox {
 namespace cons {
 
@@ -119,18 +117,12 @@ class ListIterator {
     return *this;
   }
 
-  friend bool operator==(const ListIterator& lhs, const ListIterator& rhs) {
-    return lhs.list_ == rhs.list_;
-  }
+  friend bool operator==(const ListIterator& lhs,
+                         const ListIterator& rhs) = default;
 
  private:
   List<T> list_;
 };
-
-template <typename T>
-bool operator!=(const ListIterator<T>& lhs, const ListIterator<T>& rhs) {
-  return !(lhs == rhs);
-}
 
 }  // namespace cons
 }  // namespace sandbox

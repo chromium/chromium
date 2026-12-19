@@ -57,17 +57,16 @@ class SANDBOX_EXPORT SyscallSet {
   // number.
   static bool IsValid(uint32_t num);
 
+  friend SANDBOX_EXPORT bool operator==(const SyscallSet& lhs,
+                                        const SyscallSet& rhs);
+
  private:
   enum class Set { ALL, VALID_ONLY, INVALID_ONLY };
 
   explicit SyscallSet(Set set) : set_(set) {}
 
   Set set_;
-
-  friend bool operator==(const SyscallSet&, const SyscallSet&);
 };
-
-SANDBOX_EXPORT bool operator==(const SyscallSet& lhs, const SyscallSet& rhs);
 
 // Iterator provides C++ input iterator semantics for traversing a
 // SyscallSet.
