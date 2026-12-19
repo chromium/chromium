@@ -27,6 +27,7 @@
 -GpuRasterPixelTest.DrawRectPlaybackRect
 -GpuRasterPixelTest.DrawRectQueryMiddleOfDisplayList
 -GpuRasterPixelTest.DrawRectScaleTransformOptions
+-GpuRasterPixelTest.DrawTextAfterOversizedOp
 -GpuRasterPixelTest.DrawTextBlobPersistentShaderCache
 -GpuRasterPixelTest.DrawTextMultipleRasterCHROMIUM
 -GpuRasterPixelTest.RecordShaderDoesNotReuseDestroyedSharedImage

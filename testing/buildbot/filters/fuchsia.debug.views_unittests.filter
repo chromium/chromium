@@ -18,3 +18,12 @@
 
 # SwiftShader LLVM JIT crash on the vk::Queue thread. https://crbug.com/581012628
 -InteractiveViewsTestTest.*
+
+# SwiftShader LLVM 10 JIT 0x14 crash. https://crbug.com/40194695
+-DialogClientViewTest.AddInputProtectionPolicy
+-DialogClientViewTest.TriggerInputProtectionOnActivation
+-InteractionTestUtilViewsTest.SelectDropdownItem_*
+-TouchSelectionControllerImplTest.DestroyedWhile*DoesNotCrash
+-WindowActivationInputProtectionPolicyTest.OnAnyActivation_HostWidgetActivation_TriggersProtection
+-WindowActivationInputProtectionPolicyTest.OnAnyActivation_TargetWidgetActivation_TriggersProtection
+-WindowActivationInputProtectionPolicyTest.OnAnyActivation_UnparentedAnchoredBubble_TriggersProtection
