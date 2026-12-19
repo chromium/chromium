@@ -405,7 +405,7 @@ class DefaultBrowserStepController : public ProfileManagementStepController {
                          ->GetAs<IntroUI>();
     CHECK(intro_ui);
     if (can_pin) {
-      intro_ui->SetCanPinToTaskbar(can_pin);
+      intro_ui->SetCanPinToTaskbar();
     }
     intro_ui->SetDefaultBrowserCallback(DefaultBrowserCallback(
         base::BindOnce(&DefaultBrowserStepController::OnStepCompleted,

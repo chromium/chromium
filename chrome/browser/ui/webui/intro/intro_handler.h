@@ -5,7 +5,7 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_INTRO_INTRO_HANDLER_H_
 #define CHROME_BROWSER_UI_WEBUI_INTRO_INTRO_HANDLER_H_
 
-#include <string_view>
+#include <string>
 
 #include "base/functional/callback_forward.h"
 #include "components/policy/core/common/cloud/cloud_policy_store.h"
@@ -25,8 +25,7 @@ class IntroHandler : public content::WebUIMessageHandler {
   explicit IntroHandler(
       base::RepeatingCallback<void(IntroChoice)> intro_callback,
       base::OnceCallback<void(DefaultBrowserChoice)> default_browser_callback,
-      bool is_device_managed,
-      std::string_view source_name);
+      bool is_device_managed);
 
   IntroHandler(const IntroHandler&) = delete;
   IntroHandler& operator=(const IntroHandler&) = delete;
@@ -35,13 +34,13 @@ class IntroHandler : public content::WebUIMessageHandler {
 
   // content::WebUIMessageHandler:
   void RegisterMessages() override;
-  void OnJavascriptAllowed() override;
+  void OnJavascriptDisallowed() override;
   void ResetIntroButtons();
   void ResetDefaultBrowserButtons();
 
   // This updates the strings displayed in the set as default page of the first
   // run experience to indicate that it will also pin Chrome to the taskbar.
-  void SetCanPinToTaskbar(bool can_pin);
+  void SetCanPinToTaskbar();
 
  private:
   // Handles "continueWithAccount" message from the page. No arguments.
@@ -62,6 +61,11 @@ class IntroHandler : public content::WebUIMessageHandler {
   // their default browser.
   void HandleSetAsDefaultBrowser(const base::ListValue& args);
 
+  // Handles "getCanPinToTaskbar" message from the page. Expects a callback ID
+  // argument and resolves with whether or not pinning Chrome to the taskbar is
+  // offered.
+  void HandleGetCanPinToTaskbar(const base::ListValue& args);
+
   // Handles "skipDefaultBrowser" message from the page. No arguments.
   // This message is sent when the user skips the prompt to set Chrome as their
   // default browser.
@@ -76,8 +80,7 @@ class IntroHandler : public content::WebUIMessageHandler {
   const bool is_device_managed_ = false;
   std::unique_ptr<policy::CloudPolicyStore::Observer> policy_store_observer_;
 
-  // Name of the WebUIDataSource to update.
-  std::string source_name_;
+  bool can_pin_to_taskbar_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_INTRO_INTRO_HANDLER_H_

@@ -32,10 +32,12 @@ export class AppElement extends AppElementBase {
   static override get properties() {
     return {
       anyButtonClicked_: {type: Boolean},
+      canPinToTaskbar_: {type: Boolean},
     };
   }
 
   private accessor anyButtonClicked_: boolean = false;
+  private accessor canPinToTaskbar_: boolean|null = null;
   private browserProxy_: DefaultBrowserBrowserProxy =
       DefaultBrowserBrowserProxyImpl.getInstance();
 
@@ -43,6 +45,15 @@ export class AppElement extends AppElementBase {
     super.connectedCallback();
     this.addWebUiListener(
         'reset-default-browser-buttons', this.resetButtons_.bind(this));
+    this.addWebUiListener(
+        'can-pin-to-taskbar', this.onCanPinToTaskbar_.bind(this));
+    this.browserProxy_.getCanPinToTaskbar().then(canPin => {
+      if (canPin) {
+        this.onCanPinToTaskbar_();
+      } else if (this.canPinToTaskbar_ === null) {
+        this.canPinToTaskbar_ = false;
+      }
+    });
   }
 
   protected onConfirmDefaultBrowserClick_() {
@@ -59,11 +70,25 @@ export class AppElement extends AppElementBase {
     this.anyButtonClicked_ = false;
   }
 
+  private onCanPinToTaskbar_() {
+    this.canPinToTaskbar_ = true;
+  }
+
   protected getTitle() {
-    return loadTimeData.getString('defaultBrowserTitle');
+    if (this.canPinToTaskbar_ === null) {
+      return '';
+    }
+    return loadTimeData.getString(
+        this.canPinToTaskbar_ ? 'defaultBrowserAndPinningTitle' :
+                                'defaultBrowserTitle');
   }
   protected getSubtitle() {
-    return loadTimeData.getString('defaultBrowserSubtitle');
+    if (this.canPinToTaskbar_ === null) {
+      return '';
+    }
+    return loadTimeData.getString(
+        this.canPinToTaskbar_ ? 'defaultBrowserAndPinningSubtitle' :
+                                'defaultBrowserSubtitle');
   }
 
   /**

@@ -5,30 +5,12 @@
 import 'chrome://intro/default_browser/app_refresh.js';
 
 import type {AppRefreshElement} from 'chrome://intro/default_browser/app_refresh.js';
-import type {DefaultBrowserBrowserProxy} from 'chrome://intro/default_browser/browser_proxy.js';
 import {DefaultBrowserBrowserProxyImpl} from 'chrome://intro/default_browser/browser_proxy.js';
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import {assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-class TestDefaultBrowserBrowserProxy extends TestBrowserProxy implements
-    DefaultBrowserBrowserProxy {
-  constructor() {
-    super([
-      'setAsDefaultBrowser',
-      'skipDefaultBrowser',
-    ]);
-  }
-
-  setAsDefaultBrowser() {
-    this.methodCalled('setAsDefaultBrowser');
-  }
-
-  skipDefaultBrowser() {
-    this.methodCalled('skipDefaultBrowser');
-  }
-}
+import {TestDefaultBrowserBrowserProxy} from './test_default_browser_browser_proxy.js';
 
 suite('DefaultBrowserRefreshTest', function() {
   let app: AppRefreshElement;

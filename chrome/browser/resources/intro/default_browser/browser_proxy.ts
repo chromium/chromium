@@ -7,7 +7,12 @@
  * to interact with the browser.
  */
 
+import {sendWithPromise} from 'chrome://resources/js/cr.js';
+
 export interface DefaultBrowserBrowserProxy {
+  // Returns whether pinning Chrome to the taskbar is offered.
+  getCanPinToTaskbar(): Promise<boolean>;
+
   // Called when the user clicks on the "Set as default" button.
   setAsDefaultBrowser(): void;
 
@@ -17,6 +22,10 @@ export interface DefaultBrowserBrowserProxy {
 
 export class DefaultBrowserBrowserProxyImpl implements
     DefaultBrowserBrowserProxy {
+  getCanPinToTaskbar() {
+    return sendWithPromise<boolean>('getCanPinToTaskbar');
+  }
+
   setAsDefaultBrowser() {
     chrome.send('setAsDefaultBrowser');
   }

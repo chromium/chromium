@@ -18,6 +18,10 @@ IN_PROC_BROWSER_TEST_F(IntroBrowserTest, SignInPromo) {
   RunTest("intro/sign_in_promo_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(IntroBrowserTest, DefaultBrowser) {
+  RunTest("intro/default_browser_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(IntroBrowserTest, IntroApp) {
   RunTest("intro/intro_app_test.js", "mocha.run()");
 }

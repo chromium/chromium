@@ -12,11 +12,13 @@ build_webui_tests("build") {
 
   files = [
     "default_browser_refresh_test.ts",
+    "default_browser_test.ts",
     "finish_or_continue_test.ts",
     "intro_app_test.ts",
     "sign_in_celebration_test.ts",
     "sign_in_promo_refresh_test.ts",
     "sign_in_promo_test.ts",
+    "test_default_browser_browser_proxy.ts",
     "test_intro_browser_proxy.ts",
     "test_intro_mojo_browser_proxy.ts",
     "test_match_media_proxy.ts",

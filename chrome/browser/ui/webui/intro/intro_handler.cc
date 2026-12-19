@@ -4,24 +4,20 @@
 
 #include "chrome/browser/ui/webui/intro/intro_handler.h"
 
+#include "base/check.h"
 #include "base/functional/bind.h"
-#include "chrome/browser/profiles/profile.h"
+#include "base/values.h"
 #include "chrome/browser/ui/webui/intro/intro_ui.h"
 #include "chrome/browser/ui/webui/intro/policy_store_observer.h"
-#include "chrome/grit/branded_strings.h"
 #include "content/public/browser/web_ui.h"
-#include "content/public/browser/web_ui_data_source.h"
-#include "ui/base/l10n/l10n_util.h"
 
 IntroHandler::IntroHandler(
     base::RepeatingCallback<void(IntroChoice)> intro_callback,
     base::OnceCallback<void(DefaultBrowserChoice)> default_browser_callback,
-    bool is_device_managed,
-    std::string_view source_name)
+    bool is_device_managed)
     : intro_callback_(std::move(intro_callback)),
       default_browser_callback_(std::move(default_browser_callback)),
-      is_device_managed_(is_device_managed),
-      source_name_(source_name) {
+      is_device_managed_(is_device_managed) {
   CHECK(intro_callback_, base::NotFatalUntil::M162);
   CHECK(default_browser_callback_, base::NotFatalUntil::M162);
 }
@@ -46,17 +42,17 @@ void IntroHandler::RegisterMessages() {
       base::BindRepeating(&IntroHandler::HandleSetAsDefaultBrowser,
                           base::Unretained(this)));
   web_ui()->RegisterMessageCallback(
+      "getCanPinToTaskbar",
+      base::BindRepeating(&IntroHandler::HandleGetCanPinToTaskbar,
+                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
       "skipDefaultBrowser",
       base::BindRepeating(&IntroHandler::HandleSkipDefaultBrowser,
                           base::Unretained(this)));
 }
 
-void IntroHandler::OnJavascriptAllowed() {
-  if (!is_device_managed_) {
-    return;
-  }
-  policy_store_observer_ = std::make_unique<PolicyStoreObserver>(base::BindOnce(
-      &IntroHandler::FireManagedDisclaimerUpdate, base::Unretained(this)));
+void IntroHandler::OnJavascriptDisallowed() {
+  policy_store_observer_.reset();
 }
 
 void IntroHandler::HandleContinueWithAccount(const base::ListValue& args) {
@@ -78,6 +74,11 @@ void IntroHandler::ResetIntroButtons() {
 void IntroHandler::HandleInitializeMainView(const base::ListValue& args) {
   CHECK(args.empty());
   AllowJavascript();
+  if (is_device_managed_ && !policy_store_observer_) {
+    policy_store_observer_ = std::make_unique<PolicyStoreObserver>(
+        base::BindOnce(&IntroHandler::FireManagedDisclaimerUpdate,
+                       base::Unretained(this)));
+  }
 }
 
 void IntroHandler::HandleSetAsDefaultBrowser(const base::ListValue& args) {
@@ -86,6 +87,16 @@ void IntroHandler::HandleSetAsDefaultBrowser(const base::ListValue& args) {
     std::move(default_browser_callback_)
         .Run(DefaultBrowserChoice::kClickSetAsDefault);
   }
+}
+
+void IntroHandler::HandleGetCanPinToTaskbar(const base::ListValue& args) {
+  if (args.size() != 1 || !args[0].is_string()) {
+    return;
+  }
+
+  AllowJavascript();
+  ResolveJavascriptCallback(args[0].GetString(),
+                            base::Value(can_pin_to_taskbar_));
 }
 
 void IntroHandler::HandleSkipDefaultBrowser(const base::ListValue& args) {
@@ -101,17 +112,13 @@ void IntroHandler::ResetDefaultBrowserButtons() {
   }
 }
 
-void IntroHandler::SetCanPinToTaskbar(bool can_pin) {
-  if (can_pin) {
-    base::DictValue update;
-    update.Set(
-        "defaultBrowserTitle",
-        l10n_util::GetStringUTF16(IDS_FRE_DEFAULT_BROWSER_AND_PINNING_TITLE));
-    update.Set("defaultBrowserSubtitle",
-               l10n_util::GetStringUTF16(
-                   IDS_FRE_DEFAULT_BROWSER_AND_PINNING_SUBTITLE));
-    content::WebUIDataSource::Update(Profile::FromWebUI(web_ui()), source_name_,
-                                     std::move(update));
+void IntroHandler::SetCanPinToTaskbar() {
+  if (can_pin_to_taskbar_) {
+    return;
+  }
+  can_pin_to_taskbar_ = true;
+  if (IsJavascriptAllowed()) {
+    FireWebUIListener("can-pin-to-taskbar");
   }
 }
 

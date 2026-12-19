@@ -124,6 +124,10 @@ IntroUI::IntroUI(content::WebUI* web_ui)
       // Strings for default browser promo subpage.
       {"defaultBrowserTitle", IDS_FRE_DEFAULT_BROWSER_TITLE_NEW},
       {"defaultBrowserSubtitle", IDS_FRE_DEFAULT_BROWSER_SUBTITLE_NEW},
+      {"defaultBrowserAndPinningTitle",
+       IDS_FRE_DEFAULT_BROWSER_AND_PINNING_TITLE},
+      {"defaultBrowserAndPinningSubtitle",
+       IDS_FRE_DEFAULT_BROWSER_AND_PINNING_SUBTITLE},
       {"defaultBrowserIllustrationAltText",
        IDS_FRE_DEFAULT_BROWSER_ILLUSTRATION_ALT_TEXT},
       {"defaultBrowserSetAsDefault", IDS_FRE_DEFAULT_BROWSER_SET_AS_DEFAULT},
@@ -283,7 +287,7 @@ IntroUI::IntroUI(content::WebUI* web_ui)
       base::BindRepeating(&IntroUI::HandleSigninChoice, base::Unretained(this)),
       base::BindOnce(&IntroUI::HandleDefaultBrowserChoice,
                      base::Unretained(this)),
-      is_device_managed, chrome::kChromeUIIntroHost);
+      is_device_managed);
   intro_handler_ = intro_handler.get();
   web_ui->AddMessageHandler(std::move(intro_handler));
 }
@@ -330,8 +334,8 @@ void IntroUI::HandleDefaultBrowserChoice(DefaultBrowserChoice choice) {
   }
 }
 
-void IntroUI::SetCanPinToTaskbar(bool can_pin) {
-  intro_handler_->SetCanPinToTaskbar(can_pin);
+void IntroUI::SetCanPinToTaskbar() {
+  intro_handler_->SetCanPinToTaskbar();
 }
 
 void IntroUI::SetSignInCelebrationFinishedCallback(

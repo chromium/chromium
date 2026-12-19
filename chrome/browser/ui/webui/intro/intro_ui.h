@@ -91,7 +91,7 @@ class IntroUI : public ui::MojoWebUIController,
 
   void SetSigninChoiceCallback(IntroSigninChoiceCallback callback);
   void SetDefaultBrowserCallback(DefaultBrowserCallback callback);
-  void SetCanPinToTaskbar(bool can_pin);
+  void SetCanPinToTaskbar();
 
   // Prepares the information to be given to the handler once ready.
   void SetSignInCelebrationFinishedCallback(
