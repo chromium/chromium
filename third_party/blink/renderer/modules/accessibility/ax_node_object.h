@@ -62,8 +62,6 @@ class MODULES_EXPORT AXNodeObject final : public AXObject {
   // Call to force-load inline text boxes for the current subtree.
   void LoadInlineTextBoxes() override;
 
-  ScrollableArea* GetScrollableAreaIfScrollable() const final;
-
  protected:
 #if DCHECK_IS_ON()
   bool initialized_ = false;
@@ -327,6 +325,8 @@ class MODULES_EXPORT AXNodeObject final : public AXObject {
   bool OnNativeIncrementAction() final;
   bool OnNativeDecrementAction() final;
   bool OnNativeSetSequentialFocusNavigationStartingPointAction() final;
+
+  ScrollableArea* GetScrollableAreaIfScrollable() const final;
 
   // Notifications that this object may have changed.
   void HandleAriaExpandedChanged() override;

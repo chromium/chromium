@@ -251,10 +251,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
     AXObject* current_;
   };
 
- protected:
-  explicit AXObject(AXObjectCacheImpl&, bool is_node_object = false);
-
- public:
   // Tag used to construct a mock alert AXObject for a native HTML validation
   // message popup.
   struct ValidationMessageTag {};
@@ -316,7 +312,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool ChildrenNeedToUpdateCachedValues() const {
     return child_cached_values_need_update_;
   }
-  void CheckCanAccessCachedValues() const;
 
   // The AXObjectCacheImpl that owns this object, and its unique ID within this
   // cache.
@@ -519,7 +514,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   typedef HeapVector<IgnoredReason> IgnoredReasons;
   virtual bool ComputeIsIgnored(IgnoredReasons* = nullptr) const;
-  bool ShouldIgnoreForHiddenOrInert(IgnoredReasons* = nullptr) const;
   bool IsInert() const { return cached_is_inert_; }
   bool IsInert();
   bool IsAriaHiddenRoot() const;
@@ -527,8 +521,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool IsAriaHidden();
   const AXObject* AriaHiddenRoot() const;
   bool ComputeIsInert(IgnoredReasons* = nullptr) const;
-  bool ComputeIsAriaHidden(IgnoredReasons* = nullptr) const;
-  bool IsBlockedByAriaModalDialog(IgnoredReasons* = nullptr) const;
   bool IsDescendantOfDisabledNode() const {
     return cached_is_descendant_of_disabled_node_;
   }
@@ -536,10 +528,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool ComputeIsIgnoredButIncludedInTree();
   const AXObject* GetAtomicTextFieldAncestor(int max_levels_to_check = 3) const;
   const AXObject* DatetimeAncestor() const;
-  bool ComputeIsDescendantOfDisabledNode();
-  // Some objects, such as table header containers, could be the children of
-  // more than one object but have only one primary parent.
-  bool IsExcludedByFormControlsFilter() const;
 
   void SetIsOnScreen(bool visibility) {
     has_cached_is_on_screen_ = true;
@@ -737,8 +725,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
     *text_underline_style = ax::mojom::blink::TextDecorationStyle::kNone;
   }
 
-  virtual bool IsDescendantOfLandmarkDisallowedElement() const;
-
   virtual AXObjectVector RadioButtonsInGroup() const {
     return AXObjectVector();
   }
@@ -754,14 +740,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // Walk the AXObjects on the same line.
   virtual AXObject* NextOnLine() const;
   virtual AXObject* PreviousOnLine() const;
-
-  // Searches the object's ancestors for an aria-invalid attribute of type
-  // spelling or grammar, and returns a document marker representing the value
-  // of this attribute. As an optimization, goes up until the deepest line
-  // breaking object which, in most cases, is the paragraph containing this
-  // object.
-  std::optional<const DocumentMarker::MarkerType>
-  GetAriaSpellingOrGrammarMarker() const;
 
   // For all inline text objects: Returns the horizontal pixel offset of each
   // character in the object's text, rounded to the nearest integer. Negative
@@ -917,22 +895,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
       const String&,
       bool ignore_form_and_region = false);
 
-  // Determines if the role has a required parent context (e.g., a listitem
-  // requires a list, an option requires a listbox), and if so, whether the
-  // element is legally contained in that context (either in the DOM or via
-  // aria-owns). Returns true if the context is satisfied or if the role has
-  // no required context.
-  bool HasRequiredParentContext(ax::mojom::blink::Role role) const;
-
-  // Parses the explicit role attribute and returns the first valid ARIA role
-  // token that satisfies its required parent context. Falls back to subsequent
-  // tokens in the string, or returns Role::kUnknown if none satisfy the
-  // required context (triggering fallback to the host element's native role).
-  // Matches CORE-AAM: https://w3c.github.io/core-aam/#roleMappingComputedRole
-  ax::mojom::blink::Role FirstValidRoleInRoleStringWithContext(
-      const String& role_str,
-      bool ignore_form_and_region = false) const;
-
   // Return the equivalent ARIA name for an enumerated role, or g_null_atom.
   static const AtomicString& AriaRoleName(ax::mojom::blink::Role);
 
@@ -946,23 +908,13 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   static const String RoleName(ax::mojom::blink::Role,
                                bool* is_internal = nullptr);
 
-  // Get the role to be used in StringAttribute::kRole, which is used in the
-  // xml-roles object attribute.
-  const AtomicString& GetRoleStringForSerialization(ui::AXNodeData* node_data) const;
-
   // Returns the first object (using pre-order search) that has the given role
   // in the subtree rooted at this object.
   AXObject* FirstObjectWithRole(ax::mojom::blink::Role role) const;
 
-  // ARIA attributes.
-  bool ElementHasAnyAriaAttribute(
-      bool does_undo_role_presentation = false) const;
   virtual AXObject* ActiveDescendant() const { return nullptr; }
   virtual String AutoComplete() const { return String(); }
   virtual AXObjectVector ErrorMessage() const { return AXObjectVector(); }
-  virtual AXObjectVector ErrorMessageFromHTML() const {
-    return AXObjectVector();
-  }
   virtual AXObjectVector RelationVectorFromAria(
       const QualifiedName& attr_name) const {
     return AXObjectVector();
@@ -1054,7 +1006,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   // Helpers for menulist, aka <select size=1>.
   bool IsMenuList() const;
-  bool ComputeIsInMenuListSubtree();
   bool IsInMenuListSubtree() const { return cached_is_in_menu_list_subtree_; }
   bool IsInMenuListSubtree();
   // Find first ancestor or |this| that matches.
@@ -1356,14 +1307,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   void ShowAXTreeForThis() const;
 #endif
 
-#if EXPENSIVE_DCHECKS_ARE_ON()
-  // Check that all objects in the subtree, even unincluded ones, are flagged as
-  // being part of a name or description, so that the algorithm for determining
-  // whether ignored objects should be included can return true for hidden nodes
-  // needed for label or description computations.
-  void CheckSubtreeIsForLabelOrDescription(const AXObject*) const;
-#endif
-
   // Get or create the first ancestor that's not accessibility ignored.
   // Works for all nodes.
   AXObject* ParentObjectUnignored() const;
@@ -1514,48 +1457,8 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // For a row or column.
   virtual AXObject* HeaderObject() const { return nullptr; }
 
-  // If this object itself scrolls, return its ScrollableArea.
-  virtual ScrollableArea* GetScrollableAreaIfScrollable() const {
-    return nullptr;
-  }
-
   // Modify or take an action on an object. Returns true if handled.
   bool PerformAction(const ui::AXActionData&);
-
-  // These are actions, just like the actions above, and they allow us
-  // to keep track of nodes that gain or lose accessibility focus, but
-  // this isn't exposed to the open web so they're explicitly marked as
-  // internal so it's clear that these should not dispatch DOM events.
-  virtual bool InternalSetAccessibilityFocusAction();
-  virtual bool InternalClearAccessibilityFocusAction();
-
-  // Native implementations of actions. These all return true if handled.
-  virtual bool OnNativeDecrementAction();
-  bool OnNativeClickAction();
-  virtual bool OnNativeBlurAction();
-  virtual bool OnNativeFocusAction();
-  virtual bool OnNativeIncrementAction();
-  bool OnNativeScrollToGlobalPointAction(const gfx::Point&) const;
-  // Scrolls this object's full bounding box
-  // (`LayoutObject::AbsoluteBoundingBoxRect()`) into view using the requested
-  // scroll alignments.
-  bool OnNativeScrollToMakeVisibleAction(
-      mojom::blink::ScrollAlignment horizontal_scroll_alignment,
-      mojom::blink::ScrollAlignment vertical_scroll_alignment) const;
-  // Scrolls `target_rect` into view using the requested scroll alignments.
-  // `target_rect` is relative to the object's own top-left origin, so it is
-  // offset by `LayoutObject::LocalBoundingBoxRectForAccessibility().origin()`
-  // (which is `(0, 0)` for `LayoutBox` and `(inline_x, inline_y)` in the
-  // containing block for `LayoutInline` and `LayoutText`) and mapped to
-  // absolute coordinates via `LayoutObject::LocalToAbsoluteRect()`.
-  bool OnNativeScrollToMakeVisibleWithSubFocusAction(
-      const gfx::Rect& target_rect,
-      mojom::blink::ScrollAlignment horizontal_scroll_alignment,
-      mojom::blink::ScrollAlignment vertical_scroll_alignment) const;
-  virtual bool OnNativeSetSequentialFocusNavigationStartingPointAction();
-  virtual bool OnNativeSetValueAction(const String&);
-  bool OnNativeShowContextMenuAction();
-  bool OnNativeKeyboardAction(const ax::mojom::Action action);
 
   // Notifications that this object may have changed.
   // TODO(accessibility): Remove virtual -- the only override is in a unit test.
@@ -1584,9 +1487,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool IsHiddenForTextAlternativeCalculation(
       const AXObject* aria_label_or_description_root) const;
 
-  // Extra checks that occur right before a node is evaluated for serialization.
-  void PreSerializationConsistencyCheck() const;
-
   // Returns a string representation of this object.
   // Must only be used after `init()`has been called.
   virtual String ToString(bool verbose = true) const;
@@ -1599,14 +1499,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool ShouldLoadInlineTextBoxes() const;
 
  protected:
-  AXID id_;
-  // Any parent, regardless of whether it's ignored or not included in the tree.
-  Member<AXObject> parent_;
-  // Only children that are included in tree, maybe rename to children_in_tree_.
-  AXObjectVector children_;
-
-  // The final role, taking into account the ARIA role and native role.
-  ax::mojom::blink::Role role_;
+  explicit AXObject(AXObjectCacheImpl&, bool is_node_object = false);
 
   virtual void AddChildren();
 
@@ -1714,6 +1607,81 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   }
 #endif
 
+  bool ShouldIgnoreForHiddenOrInert(IgnoredReasons* = nullptr) const;
+  // Some objects, such as table header containers, could be the children of
+  // more than one object but have only one primary parent.
+  bool IsExcludedByFormControlsFilter() const;
+  bool ElementHasAnyAriaAttribute(
+      bool does_undo_role_presentation = false) const;
+  virtual bool IsDescendantOfLandmarkDisallowedElement() const;
+
+  // Searches the object's ancestors for an aria-invalid attribute of type
+  // spelling or grammar, and returns a document marker representing the value
+  // of this attribute. As an optimization, goes up until the deepest line
+  // breaking object which, in most cases, is the paragraph containing this
+  // object.
+  std::optional<const DocumentMarker::MarkerType>
+  GetAriaSpellingOrGrammarMarker() const;
+  virtual AXObjectVector ErrorMessageFromHTML() const {
+    return AXObjectVector();
+  }
+  // If this object itself scrolls, return its ScrollableArea.
+  virtual ScrollableArea* GetScrollableAreaIfScrollable() const {
+    return nullptr;
+  }
+
+  // These are actions, just like the actions above, and they allow us
+  // to keep track of nodes that gain or lose accessibility focus, but
+  // this isn't exposed to the open web so they're explicitly marked as
+  // internal so it's clear that these should not dispatch DOM events.
+  virtual bool InternalSetAccessibilityFocusAction();
+  virtual bool InternalClearAccessibilityFocusAction();
+
+  // Native implementations of actions. These all return true if handled.
+  virtual bool OnNativeDecrementAction();
+  bool OnNativeClickAction();
+  virtual bool OnNativeBlurAction();
+  virtual bool OnNativeFocusAction();
+  virtual bool OnNativeIncrementAction();
+  bool OnNativeScrollToGlobalPointAction(const gfx::Point&) const;
+  // Scrolls this object's full bounding box
+  // (`LayoutObject::AbsoluteBoundingBoxRect()`) into view using the requested
+  // scroll alignments.
+  bool OnNativeScrollToMakeVisibleAction(
+      mojom::blink::ScrollAlignment horizontal_scroll_alignment,
+      mojom::blink::ScrollAlignment vertical_scroll_alignment) const;
+  // Scrolls `target_rect` into view using the requested scroll alignments.
+  // `target_rect` is relative to the object's own top-left origin, so it is
+  // offset by `LayoutObject::LocalBoundingBoxRectForAccessibility().origin()`
+  // (which is `(0, 0)` for `LayoutBox` and `(inline_x, inline_y)` in the
+  // containing block for `LayoutInline` and `LayoutText`) and mapped to
+  // absolute coordinates via `LayoutObject::LocalToAbsoluteRect()`.
+  bool OnNativeScrollToMakeVisibleWithSubFocusAction(
+      const gfx::Rect& target_rect,
+      mojom::blink::ScrollAlignment horizontal_scroll_alignment,
+      mojom::blink::ScrollAlignment vertical_scroll_alignment) const;
+  virtual bool OnNativeSetSequentialFocusNavigationStartingPointAction();
+  virtual bool OnNativeSetValueAction(const String&);
+  bool OnNativeShowContextMenuAction();
+  bool OnNativeKeyboardAction(const ax::mojom::Action action);
+
+  AXID id_;
+  // Any parent, regardless of whether it's ignored or not included in the tree.
+  Member<AXObject> parent_;
+  // Only children that are included in tree, maybe rename to children_in_tree_.
+  AXObjectVector children_;
+
+  // The final role, taking into account the ARIA role and native role.
+  ax::mojom::blink::Role role_;
+
+#if DCHECK_IS_ON()
+  bool is_computing_role_ = false;
+#endif
+#if AX_FAIL_FAST_BUILD()
+  bool is_adding_children_ = false;
+  mutable bool is_computing_text_from_descendants_ = false;
+#endif
+
  private:
   void SetParentInternal(AXObject* parent) {
     parent_ = parent;
@@ -1749,79 +1717,6 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // Such a popover gets a minimum role of tooltip instead of group.
   bool HasRichHintMinimumRole() const;
 
-  Member<AXObject> cached_live_region_root_;
-  mutable gfx::RectF cached_local_bounding_box_;
-
-  Member<AXObjectCacheImpl> ax_object_cache_;
-
-#if BUILDFLAG(IS_ANDROID)
-  int paint_order_ = 0;
-#endif
-
-  // Keep bitfields contiguous to minimize padding.
-  // Whether this is an AXNodeObject.
-  bool is_node_object_ : 1 = false;
-  // Whether this is a mock alert object for a native validation message popup.
-  bool is_validation_message_ : 1 = false;
-  bool has_dirty_descendants_ : 1 = false;
-  // When true, actions may use more expensive layout-based computations.
-  // e.g. DefaultActionVerb::kClickInHitTest.
-  bool use_layout_based_action_ : 1 = false;
-
-  bool children_dirty_ : 1 = false;
-  // True if any child AXObject has set its `parent_` to this object since the
-  // last `ClearChildren()` call.
-  bool may_have_attached_children_ : 1 = false;
-
-  // Do the rest of the cached_* member variables need to be recomputed?
-  bool cached_values_need_update_ : 1 = true;
-  // Do children need to recompute their cached values?
-  bool child_cached_values_need_update_ : 1 = false;
-
-  // The following cached attribute values (the ones starting with cached_**)
-  // are only valid if cached_values_need_update_ is false.
-  // Objects are marked ignored at construction time (and thus by default they
-  // not included in the tree), so that if object becomes included in Init()
-  // or in a future page update, the included node count will be incremented via
-  // AXObjectCacheImpl::UpdateIncludedNodeCount().
-  bool cached_is_ignored_ : 1 = true;
-  bool cached_is_ignored_but_included_in_tree_ : 1 = false;
-  bool cached_is_inert_ : 1 = false;
-  bool cached_is_aria_hidden_ : 1 = false;
-  bool cached_is_hidden_via_style_ : 1 = false;
-  bool cached_is_used_for_label_or_description_ : 1;
-  bool cached_is_descendant_of_disabled_node_ : 1 = false;
-  bool cached_can_set_focus_attribute_ : 1 = false;
-  bool cached_is_in_menu_list_subtree_ : 1 = false;
-  // True if this object is inside the originating element for an inactive
-  // ::scroll-marker in tabs mode (non-::column case).
-  bool cached_is_ignored_as_inside_inactive_scroll_marker_tab_ : 1 = false;
-  bool always_load_inline_text_boxes_ : 1 = false;  // Used for Android only.
-  mutable bool is_cached_local_bounding_box_valid_ : 1 = false;
-  bool has_cached_is_on_screen_ : 1 = false;
-  bool cached_is_on_screen_ : 1 = false;
-  bool has_cached_values_dirty_reason_ : 1 = false;
-
-  // Valid only when `has_cached_values_dirty_reason_` is true.
-  TreeUpdateReason cached_values_dirty_reason_{};
-
- protected:
-#if !defined(NDEBUG)
-  // Keep track of what the object used to be, to make it easier to debug
-  // situations involving detached objects.
-  String detached_object_debug_info_;
-#endif
-#if DCHECK_IS_ON()
-  bool is_initializing_ = false;
-  bool is_computing_role_ = false;
-  bool is_updating_cached_values_ = false;
-#endif
-#if AX_FAIL_FAST_BUILD()
-  bool is_adding_children_ = false;
-  mutable bool is_computing_text_from_descendants_ = false;
-#endif
-
- private:
   bool IsCheckable() const;
   static bool IsNativeCheckboxInMixedState(const Node*);
   const ComputedStyle* GetComputedStyle() const;
@@ -1895,7 +1790,106 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   // updates the cache.
   void SetChildTree(const ui::AXTreeID& child_tree_id);
 
+  void CheckCanAccessCachedValues() const;
+  bool ComputeIsAriaHidden(IgnoredReasons* = nullptr) const;
+  bool IsBlockedByAriaModalDialog(IgnoredReasons* = nullptr) const;
+  bool ComputeIsDescendantOfDisabledNode();
+  // Determines if the role has a required parent context (e.g., a listitem
+  // requires a list, an option requires a listbox), and if so, whether the
+  // element is legally contained in that context (either in the DOM or via
+  // aria-owns). Returns true if the context is satisfied or if the role has
+  // no required context.
+  bool HasRequiredParentContext(ax::mojom::blink::Role role) const;
+  // Parses the explicit role attribute and returns the first valid ARIA role
+  // token that satisfies its required parent context. Falls back to subsequent
+  // tokens in the string, or returns Role::kUnknown if none satisfy the
+  // required context (triggering fallback to the host element's native role).
+  // Matches CORE-AAM: https://w3c.github.io/core-aam/#roleMappingComputedRole
+  ax::mojom::blink::Role FirstValidRoleInRoleStringWithContext(
+      const String& role_str,
+      bool ignore_form_and_region = false) const;
+  // Get the role to be used in StringAttribute::kRole, which is used in the
+  // xml-roles object attribute.
+  const AtomicString& GetRoleStringForSerialization(
+      ui::AXNodeData* node_data) const;
+  bool ComputeIsInMenuListSubtree();
+#if EXPENSIVE_DCHECKS_ARE_ON()
+  // Check that all objects in the subtree, even unincluded ones, are flagged as
+  // being part of a name or description, so that the algorithm for determining
+  // whether ignored objects should be included can return true for hidden nodes
+  // needed for label or description computations.
+  void CheckSubtreeIsForLabelOrDescription(const AXObject*) const;
+#endif
+  // Extra checks that occur right before a node is evaluated for serialization.
+  void PreSerializationConsistencyCheck() const;
+
   static unsigned number_of_live_ax_objects_;
+
+  Member<AXObject> cached_live_region_root_;
+  mutable gfx::RectF cached_local_bounding_box_;
+
+  Member<AXObjectCacheImpl> ax_object_cache_;
+
+#if BUILDFLAG(IS_ANDROID)
+  int paint_order_ = 0;
+#endif
+
+  // Keep bitfields contiguous to minimize padding.
+  // Whether this is an AXNodeObject.
+  bool is_node_object_ : 1 = false;
+  // Whether this is a mock alert object for a native validation message popup.
+  bool is_validation_message_ : 1 = false;
+  bool has_dirty_descendants_ : 1 = false;
+  // When true, actions may use more expensive layout-based computations.
+  // e.g. DefaultActionVerb::kClickInHitTest.
+  bool use_layout_based_action_ : 1 = false;
+
+  bool children_dirty_ : 1 = false;
+  // True if any child AXObject has set its `parent_` to this object since the
+  // last `ClearChildren()` call.
+  bool may_have_attached_children_ : 1 = false;
+
+  // Do the rest of the cached_* member variables need to be recomputed?
+  bool cached_values_need_update_ : 1 = true;
+  // Do children need to recompute their cached values?
+  bool child_cached_values_need_update_ : 1 = false;
+
+  // The following cached attribute values (the ones starting with cached_**)
+  // are only valid if cached_values_need_update_ is false.
+  // Objects are marked ignored at construction time (and thus by default they
+  // not included in the tree), so that if object becomes included in Init()
+  // or in a future page update, the included node count will be incremented via
+  // AXObjectCacheImpl::UpdateIncludedNodeCount().
+  bool cached_is_ignored_ : 1 = true;
+  bool cached_is_ignored_but_included_in_tree_ : 1 = false;
+  bool cached_is_inert_ : 1 = false;
+  bool cached_is_aria_hidden_ : 1 = false;
+  bool cached_is_hidden_via_style_ : 1 = false;
+  bool cached_is_used_for_label_or_description_ : 1;
+  bool cached_is_descendant_of_disabled_node_ : 1 = false;
+  bool cached_can_set_focus_attribute_ : 1 = false;
+  bool cached_is_in_menu_list_subtree_ : 1 = false;
+  // True if this object is inside the originating element for an inactive
+  // ::scroll-marker in tabs mode (non-::column case).
+  bool cached_is_ignored_as_inside_inactive_scroll_marker_tab_ : 1 = false;
+  bool always_load_inline_text_boxes_ : 1 = false;  // Used for Android only.
+  mutable bool is_cached_local_bounding_box_valid_ : 1 = false;
+  bool has_cached_is_on_screen_ : 1 = false;
+  bool cached_is_on_screen_ : 1 = false;
+  bool has_cached_values_dirty_reason_ : 1 = false;
+
+  // Valid only when `has_cached_values_dirty_reason_` is true.
+  TreeUpdateReason cached_values_dirty_reason_{};
+
+#if DCHECK_IS_ON()
+  bool is_initializing_ = false;
+  bool is_updating_cached_values_ = false;
+#endif
+#if !defined(NDEBUG)
+  // Keep track of what the object used to be, to make it easier to debug
+  // situations involving detached objects.
+  String detached_object_debug_info_;
+#endif
 
   FRIEND_TEST_ALL_PREFIXES(AccessibilityTest, GetParentNodeForComputeParent);
   FRIEND_TEST_ALL_PREFIXES(AccessibilityTest, NodesRequiringCacheUpdate);
