@@ -95,12 +95,7 @@ class StrongAlias {
 
   constexpr explicit operator const UnderlyingType&() const& { return value_; }
 
-  constexpr bool operator==(const StrongAlias& other) const {
-    return value_ == other.value_;
-  }
-  constexpr bool operator!=(const StrongAlias& other) const {
-    return value_ != other.value_;
-  }
+  bool operator==(const StrongAlias& other) const = default;
   constexpr bool operator<(const StrongAlias& other) const {
     return value_ < other.value_;
   }

@@ -173,9 +173,8 @@ class BasicUntaggedAddr {
     return static_cast<ptrdiff_t>(address_ - other.address_);
   }
 
-  PA_ALWAYS_INLINE constexpr bool operator==(BasicUntaggedAddr other) const {
-    return address_ == other.address_;
-  }
+  PA_ALWAYS_INLINE constexpr bool operator==(
+      const BasicUntaggedAddr& other) const = default;
   PA_ALWAYS_INLINE constexpr bool operator<(BasicUntaggedAddr other) const {
     return address_ < other.address_;
   }

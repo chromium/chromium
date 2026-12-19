@@ -115,13 +115,7 @@ class ScopedTypeRef {
     object_ = object;
   }
 
-  bool operator==(const ScopedTypeRef& that) const {
-    return object_ == that.object_;
-  }
-
-  bool operator!=(const ScopedTypeRef& that) const {
-    return object_ != that.object_;
-  }
+  bool operator==(const ScopedTypeRef& that) const = default;
 
   operator element_type() const { return object_; }
 

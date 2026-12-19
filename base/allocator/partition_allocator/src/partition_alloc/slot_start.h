@@ -78,9 +78,8 @@ class internal::SlotSpanStart {
       size_t n,
       size_t slot_size) const;
 
-  PA_ALWAYS_INLINE constexpr bool operator==(SlotSpanStart other) const {
-    return value() == other.value();
-  }
+  PA_ALWAYS_INLINE constexpr bool operator==(const SlotSpanStart& other) const =
+      default;
   PA_ALWAYS_INLINE constexpr bool operator==(uintptr_t other) const {
     return value() == other;
   }
@@ -176,9 +175,8 @@ class SlotStart {
 #endif
   }
 
-  PA_ALWAYS_INLINE constexpr bool operator==(SlotStart other) const {
-    return tagged_address_ == other.tagged_address_;
-  }
+  PA_ALWAYS_INLINE constexpr bool operator==(const SlotStart& other) const =
+      default;
 };
 
 static_assert(sizeof(SlotStart) == sizeof(void*));
@@ -262,9 +260,8 @@ class UntaggedSlotStart {
     return SlotStart::Unchecked(addr_.LoadTagFromMemory());
   }
 
-  PA_ALWAYS_INLINE constexpr bool operator==(UntaggedSlotStart other) const {
-    return addr_ == other.addr_;
-  }
+  PA_ALWAYS_INLINE constexpr bool operator==(
+      const UntaggedSlotStart& other) const = default;
   PA_ALWAYS_INLINE constexpr bool operator==(
       tagging::UntaggedAddr other) const {
     return addr_ == other;

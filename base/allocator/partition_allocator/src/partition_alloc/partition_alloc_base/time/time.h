@@ -463,12 +463,7 @@ class TimeBase {
   }
 
   // Comparison operators
-  constexpr bool operator==(const TimeBase<TimeClass>& other) const {
-    return us_ == other.us_;
-  }
-  constexpr bool operator!=(const TimeBase<TimeClass>& other) const {
-    return us_ != other.us_;
-  }
+  constexpr bool operator==(const TimeBase<TimeClass>& other) const = default;
   constexpr bool operator<(const TimeBase<TimeClass>& other) const {
     return us_ < other.us_;
   }

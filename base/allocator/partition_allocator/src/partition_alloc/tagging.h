@@ -137,9 +137,8 @@ struct TagExclusionMask {
       TagExclusionMask other) const {
     return TagExclusionMask{static_cast<uint16_t>(mask_ | other.mask_)};
   }
-  PA_ALWAYS_INLINE constexpr bool operator==(TagExclusionMask other) const {
-    return mask_ == other.mask_;
-  }
+  PA_ALWAYS_INLINE constexpr bool operator==(
+      const TagExclusionMask& other) const = default;
 };
 
 static_assert(std::is_trivially_copyable_v<TagExclusionMask>);

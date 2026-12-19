@@ -43,8 +43,7 @@ class PlatformThreadRef {
   constexpr PlatformThreadRef() = default;
   explicit constexpr PlatformThreadRef(RefType id) : id_(id) {}
 
-  bool operator==(PlatformThreadRef other) const { return id_ == other.id_; }
-  bool operator!=(PlatformThreadRef other) const { return id_ != other.id_; }
+  bool operator==(const PlatformThreadRef& other) const = default;
 
   bool is_null() const { return id_ == 0; }
 
