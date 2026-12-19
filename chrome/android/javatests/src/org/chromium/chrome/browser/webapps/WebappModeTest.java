@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.hamcrest.Matchers;
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -27,7 +28,6 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.UrlUtils;
-import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.ShortcutHelper;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
@@ -36,6 +36,9 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeApplicationTestUtils;
 import org.chromium.chrome.test.util.browser.webapps.WebappTestHelper;
 
@@ -69,6 +72,10 @@ public class WebappModeTest {
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXB"
                 + "IWXMAAAsTAAALEwEAmpwYAAAAB3RJTUUH3wQIFB4cxOfiSQAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdG"
                 + "ggR0lNUFeBDhcAAAAMSURBVAjXY2AUawEAALcAnI/TkI8AAAAASUVORK5CYII=";
+
+    @Rule
+    public FreshCtaTransitTestRule mTabbedActivityTestRule =
+            ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
     private Intent createIntent(String id, String url, String title, String icon, boolean addMac) {
         Intent intent = WebappTestHelper.createMinimalWebappIntent(id, url);
@@ -295,19 +302,11 @@ public class WebappModeTest {
         // Modify the icon in the intent to invalidate the MAC.
         intent.putExtra(WebappConstants.EXTRA_ICON, WEBAPP_ICON + "_modified");
 
-        // Fire intent.
-        ApplicationProvider.getApplicationContext().startActivity(intent);
-        ChromeApplicationTestUtils.waitUntilChromeInForeground();
-
-        // Verify that we did NOT launch WebappActivity (it should open in tab instead).
-        // We poll until ChromeTabbedActivity is launched.
-        CriteriaHelper.pollUiThread(
-                () -> {
-                    Activity lastActivity = ApplicationStatus.getLastTrackedFocusedActivity();
-                    return lastActivity instanceof ChromeTabbedActivity;
-                },
-                5000,
-                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+        // Fire intent and verify that it falls back to opening WEBAPP_1_URL in a
+        // ChromeTabbedActivity tab instead of launching WebappActivity.
+        mTabbedActivityTestRule
+                .startWithIntentTo(intent)
+                .arriveAt(WebPageStation.newBuilder().initForEntryPointUrl(WEBAPP_1_URL).build());
     }
 
     private WebappActivity startWebappActivity(String id, String url, String title, String icon) {
