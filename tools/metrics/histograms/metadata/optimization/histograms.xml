@@ -1047,14 +1047,14 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="OptimizationGuide.HintsFetcher.GetHintsRequest.HostCount.{RequestContext}"
-    units="total host count" expires_after="2026-12-21">
+    units="total host count" expires_after="2027-12-18">
   <owner>holte@chromium.org</owner>
   <owner>wittman@chromium.org</owner>
   <owner>catliu@chromium.org</owner>
   <summary>
     Records the number of hosts selected for sending a hint request using
-    {RequestContext} of the OptmizationGuide HintsFetcher. This will be captured
-    when any hint request is initiated.
+    {RequestContext} of the OptimizationGuide HintsFetcher. This will be
+    captured when any hint request is initiated.
   </summary>
   <token key="RequestContext" variants="RequestContext"/>
 </histogram>
