@@ -405,7 +405,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling fuzztest
   # and whatever else without interference from each other.
-  'fuzztest_revision': '5b98bd53fec7ee369c342904e2834173134f29a9',
+  'fuzztest_revision': '3cbb3e4d11a48369b4f6f82fd5e195738c71140c',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling domato
   # and whatever else without interference from each other.
