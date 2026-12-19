@@ -583,10 +583,10 @@ _BANNED_IOS_OBJC_FUNCTIONS = (
         ),
     ),
     BanRule(
-        r'public (RefCounted)?BrowserStateKeyedServiceFactory',
+        r'/public (Refcounted)?BrowserStateKeyedServiceFactory',
         (
             'KeyedService factories in //ios/chrome/browser should inherit from',
-            '(Refcounted)?ProfileKeyedServieFactoryIOS, not directory from',
+            '(Refcounted)?ProfileKeyedServiceFactoryIOS, not directly from',
             '(Refcounted)?BrowserStateKeyedServiceFactory.',
         ),
         treat_as_error=True,
