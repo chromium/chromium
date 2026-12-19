@@ -27,11 +27,20 @@ mojom("mojo_bindings") {
           mojom = "browser_actuator_internals.mojom.DownstreamDeliveryStatus"
           cpp = "::stream_transport::DownstreamDeliveryStatus"
         },
+        {
+          mojom = "browser_actuator_internals.mojom.ClientSessionStartStatus"
+          cpp = "::stream_transport::ClientSessionStartStatus"
+        },
+        {
+          mojom = "browser_actuator_internals.mojom.ClientSessionStartSummary"
+          cpp = "::stream_transport::ClientSessionStartSnapshot"
+        },
       ]
       traits_headers = [ "browser_actuator_internals_mojom_traits.h" ]
       traits_sources = [ "browser_actuator_internals_mojom_traits.cc" ]
       traits_public_deps = [
         "//base",
+        "//components/stream_transport/internal:client_session_start_recorder",
         "//components/stream_transport/internal:session_stream_recorder",
         "//mojo/public/cpp/base",
       ]
@@ -64,6 +73,7 @@ source_set("internals") {
     "//components/browser_actuator/public",
     "//components/browser_actuator/public:feature_list",
     "//components/browser_actuator/public/proto:auto_password_change_proto",
+    "//components/stream_transport/internal:client_session_start_recorder",
     "//components/stream_transport/internal:session_stream_recorder",
     "//components/stream_transport/public:service",
     "//content/public/common",
@@ -97,6 +107,7 @@ source_set("unit_tests") {
     "//components/browser_actuator/public:feature_list",
     "//components/browser_actuator/public/proto:auto_password_change_proto",
     "//components/browser_actuator/test_support",
+    "//components/stream_transport/internal:client_session_start_recorder",
     "//components/stream_transport/internal:session_stream_recorder",
     "//components/stream_transport/internal/proto",
     "//components/stream_transport/public",

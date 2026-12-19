@@ -13,6 +13,8 @@
 namespace mojo {
 
 using browser_actuator_internals::mojom::MessageDirection;
+using stream_transport::ClientSessionStartSnapshot;
+using stream_transport::ClientSessionStartStatus;
 using stream_transport::DownstreamDeliveryStatus;
 using stream_transport::SessionEventSnapshot;
 using stream_transport::SessionSnapshot;
@@ -112,6 +114,59 @@ bool StructTraits<browser_actuator_internals::mojom::SessionSummaryDataView,
   out->total_downstream_messages = data.total_downstream_messages();
   out->total_upstream_messages = data.total_upstream_messages();
   out->total_events = data.total_events();
+  return true;
+}
+
+// static
+browser_actuator_internals::mojom::ClientSessionStartStatus
+EnumTraits<browser_actuator_internals::mojom::ClientSessionStartStatus,
+           ClientSessionStartStatus>::ToMojom(ClientSessionStartStatus input) {
+  switch (input) {
+    case ClientSessionStartStatus::kPending:
+      return browser_actuator_internals::mojom::ClientSessionStartStatus::
+          kPending;
+    case ClientSessionStartStatus::kGraduated:
+      return browser_actuator_internals::mojom::ClientSessionStartStatus::
+          kGraduated;
+    case ClientSessionStartStatus::kAborted:
+      return browser_actuator_internals::mojom::ClientSessionStartStatus::
+          kAborted;
+  }
+  NOTREACHED();
+}
+
+// static
+std::optional<ClientSessionStartStatus>
+EnumTraits<browser_actuator_internals::mojom::ClientSessionStartStatus,
+           ClientSessionStartStatus>::
+    FromMojom(
+        browser_actuator_internals::mojom::ClientSessionStartStatus input) {
+  switch (input) {
+    case browser_actuator_internals::mojom::ClientSessionStartStatus::kPending:
+      return ClientSessionStartStatus::kPending;
+    case browser_actuator_internals::mojom::ClientSessionStartStatus::
+        kGraduated:
+      return ClientSessionStartStatus::kGraduated;
+    case browser_actuator_internals::mojom::ClientSessionStartStatus::kAborted:
+      return ClientSessionStartStatus::kAborted;
+  }
+  return std::nullopt;
+}
+
+// static
+bool StructTraits<
+    browser_actuator_internals::mojom::ClientSessionStartSummaryDataView,
+    ClientSessionStartSnapshot>::
+    Read(browser_actuator_internals::mojom::ClientSessionStartSummaryDataView
+             data,
+         ClientSessionStartSnapshot* out) {
+  if (!data.ReadSessionId(&out->session_id) || !data.ReadStatus(&out->status) ||
+      !data.ReadCreatedWallTime(&out->created_wall_time) ||
+      !data.ReadCompletedWallTime(&out->completed_wall_time) ||
+      !data.ReadEvents(&out->events)) {
+    return false;
+  }
+  out->http_response_code = data.http_response_code();
   return true;
 }
 

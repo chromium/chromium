@@ -44,13 +44,24 @@
   margin: 0;
 }
 
-#empty-state {
+#empty-state,
+.empty-state {
   color: var(--cr-secondary-text-color);
   font-style: italic;
   padding: 16px 0;
 }
 
-#sessions-list {
+.client-starts-section {
+  margin-bottom: 16px;
+}
+
+.client-starts-title,
+.sessions-title {
+  margin-bottom: 12px;
+}
+
+#sessions-list,
+#client-starts-list {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -211,6 +222,7 @@
   color: var(--google-grey-700);
 }
 
+.badge.pending,
 .badge.starting,
 .badge.running {
   background-color: var(--google-blue-50);
@@ -218,12 +230,14 @@
   color: var(--google-blue-700);
 }
 
+.badge.graduated,
 .badge.succeeded {
   background-color: var(--google-green-50);
   border-color: var(--google-green-300);
   color: var(--google-green-700);
 }
 
+.badge.aborted,
 .badge.failed {
   background-color: rgba(var(--google-red-500-rgb), 0.12);
   border-color: var(--google-red-300);
@@ -365,6 +379,7 @@ details.message-details summary {
     color: var(--google-grey-300);
   }
 
+  .badge.pending,
   .badge.starting,
   .badge.running {
     background-color: rgba(var(--google-blue-300-rgb), 0.2);
@@ -372,12 +387,14 @@ details.message-details summary {
     color: var(--google-blue-300);
   }
 
+  .badge.graduated,
   .badge.succeeded {
     background-color: rgba(var(--google-green-300-rgb), 0.2);
     border-color: rgba(var(--google-green-300-rgb), 0.4);
     color: var(--google-green-300);
   }
 
+  .badge.aborted,
   .badge.failed,
   .error-banner {
     background-color: rgba(var(--google-red-300-rgb), 0.2);

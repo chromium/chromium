@@ -12,6 +12,7 @@
 
 #include "base/time/time.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom-shared.h"
+#include "components/stream_transport/internal/client_session_start_recorder.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "components/stream_transport/internal/transport_message_observer.h"
 #include "mojo/public/cpp/bindings/enum_traits.h"
@@ -90,6 +91,49 @@ struct StructTraits<browser_actuator_internals::mojom::SessionSummaryDataView,
   static bool Read(
       browser_actuator_internals::mojom::SessionSummaryDataView data,
       stream_transport::SessionSnapshot* out);
+};
+
+template <>
+struct EnumTraits<browser_actuator_internals::mojom::ClientSessionStartStatus,
+                  stream_transport::ClientSessionStartStatus> {
+  static browser_actuator_internals::mojom::ClientSessionStartStatus ToMojom(
+      stream_transport::ClientSessionStartStatus input);
+  static std::optional<stream_transport::ClientSessionStartStatus> FromMojom(
+      browser_actuator_internals::mojom::ClientSessionStartStatus input);
+};
+
+template <>
+struct StructTraits<
+    browser_actuator_internals::mojom::ClientSessionStartSummaryDataView,
+    stream_transport::ClientSessionStartSnapshot> {
+  static const std::string& session_id(
+      const stream_transport::ClientSessionStartSnapshot& s) {
+    return s.session_id;
+  }
+  static stream_transport::ClientSessionStartStatus status(
+      const stream_transport::ClientSessionStartSnapshot& s) {
+    return s.status;
+  }
+  static int32_t http_response_code(
+      const stream_transport::ClientSessionStartSnapshot& s) {
+    return s.http_response_code;
+  }
+  static base::Time created_wall_time(
+      const stream_transport::ClientSessionStartSnapshot& s) {
+    return s.created_wall_time;
+  }
+  static const std::optional<base::Time>& completed_wall_time(
+      const stream_transport::ClientSessionStartSnapshot& s) {
+    return s.completed_wall_time;
+  }
+  static const std::vector<stream_transport::SessionEventSnapshot>& events(
+      const stream_transport::ClientSessionStartSnapshot& s) {
+    return s.events;
+  }
+
+  static bool Read(
+      browser_actuator_internals::mojom::ClientSessionStartSummaryDataView data,
+      stream_transport::ClientSessionStartSnapshot* out);
 };
 
 }  // namespace mojo

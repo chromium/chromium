@@ -72,6 +72,36 @@ struct SessionSummary {
   uint32 total_events;
 };
 
+// Lifecycle state of a recorded client-initiated session start attempt (seq=1
+// dispatched before stream registration).
+enum ClientSessionStartStatus {
+  // Initial seq=1 upstream message is in flight awaiting server response.
+  kPending,
+  // Server acknowledged seq=1 and the session registered on the stream.
+  kGraduated,
+  // Start failed, was cancelled, or hit a local limit before registration.
+  kAborted,
+};
+
+// One recorded client-initiated session start attempt, separate from
+// stream-registered sessions returned by GetSessionHistory().
+struct ClientSessionStartSummary {
+  // Unique identifier of the session start attempt.
+  string session_id;
+  // Current or terminal lifecycle state of the start attempt.
+  ClientSessionStartStatus status;
+  // HTTP response status code (or negative error code) for the initial seq=1
+  // request, or 0 while still in flight or unknown.
+  int32 http_response_code = 0;
+  // Wall-clock time when the initial seq=1 message was dispatched.
+  mojo_base.mojom.JSTime created_wall_time;
+  // Wall-clock time when the start graduated or aborted. Null while pending.
+  mojo_base.mojom.JSTime? completed_wall_time;
+  // Recorded pre-graduation upstream events (initial seq=1 message and any
+  // unregistered cleanup message such as CloseSession), oldest first.
+  array<RecordedEvent> events;
+};
+
 // Visibility mode requested for newly created task surfaces.
 enum TaskIngressExecutionMode {
   kUnspecified,
@@ -135,6 +165,12 @@ interface BrowserActuatorInternalsUI {
   // number of events per session (500) and the byte length of each
   // `message` (8 KB).
   GetSessionHistory() => (array<SessionSummary> sessions);
+
+  // Returns every recorded client-initiated session start attempt (seq=1
+  // dispatched before stream registration), newest first. The recorder retains
+  // a bounded FIFO history (32 attempts), and the browser caps the byte length
+  // of each event `message` (8 KB).
+  GetClientSessionStarts() => (array<ClientSessionStartSummary> starts);
 
   // Exports the recorded sessions matching `session_ids` as a
   // pretty-printed JSON string without event count or message byte caps, for

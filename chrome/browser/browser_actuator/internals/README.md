@@ -67,14 +67,24 @@ Supported `--browser-actuator-fake-task-client=<scenario>` values:
         transitions (`Idle`, `Starting`, `Running`, `Succeeded`, `Failed`,
         `Cancelled`), ordered **Worklog** steps, and diagnostic error messages.
     -   Clicking **Cancel Task** requests cancellation of an active task.
-    -   Session history automatically refreshes whenever task ingress state
-        changes arrive, or when clicking **Refresh Sessions**.
+    -   Client-initiated starts and session history automatically refresh
+        whenever task ingress state changes arrive, or when clicking **Refresh
+        Sessions**.
+-   **Client-Initiated Starts**:
+    -   Backed by `ClientSessionStartRecorder`
+        (`BrowserActuatorInternalsUI.GetClientSessionStarts`), showing a
+        bounded FIFO history (up to 32 attempts, newest first) of pre-graduation
+        client-initiated `seq=1` starts separately from stream-registered
+        sessions.
+    -   Each card displays its `session_id`, status (`Pending`, `Graduated`, or
+        `Aborted`), HTTP response status (or error code), created and completed
+        wall times, and collapsible pre-graduation upstream events (`seq=1` and
+        any unregistered cleanup `CloseSession` message).
 -   **Session History & Transport Diagnostics**:
     -   **Session History** (`SessionStreamRecorderFactory`) covers
         stream-registered sessions from the moment they are registered on the
-        stream; pre-graduation client-initiated `seq=1` starts are tracked in
-        `crbug.com/592884498`. Each downstream message is recorded before the
-        upstream replies it triggers.
+        stream. Each downstream message is recorded before the upstream replies
+        it triggers.
     -   Known payload protos (including task ingress upstream/downstream
         payloads) are unpacked into structured JSON inside
         `proto_payload.value`, falling back to raw Base64 when a payload cannot
@@ -111,5 +121,5 @@ out/Default/browser_tests --gtest_filter="BrowserActuatorInternalsUIBrowserTest*
 out/Default/unit_tests --gtest_filter="BrowserActuatorInternals*"
 
 # Component unit tests (verifies task ingress payload decoding and stream session recording)
-out/Default/components_unittests --gtest_filter="TaskIngressTransportHandler*:SessionStreamRecorder*"
+out/Default/components_unittests --gtest_filter="TaskIngressTransportHandler*:SessionStreamRecorder*:ClientSessionStartRecorderTest.*"
 ```

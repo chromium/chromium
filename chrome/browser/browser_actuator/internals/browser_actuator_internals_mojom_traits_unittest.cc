@@ -9,6 +9,7 @@
 
 #include "base/time/time.h"
 #include "chrome/browser/browser_actuator/internals/browser_actuator_internals.mojom.h"
+#include "components/stream_transport/internal/client_session_start_recorder.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -147,6 +148,69 @@ TEST(BrowserActuatorInternalsMojomTraitsTest, CountsSaturateAtUint32Max) {
   EXPECT_EQ(output.total_upstream_messages,
             std::numeric_limits<uint32_t>::max());
   EXPECT_EQ(output.total_events, std::numeric_limits<uint32_t>::max());
+}
+
+TEST(BrowserActuatorInternalsMojomTraitsTest,
+     ClientSessionStartStatusEnumTraits) {
+  for (auto status : {stream_transport::ClientSessionStartStatus::kPending,
+                      stream_transport::ClientSessionStartStatus::kGraduated,
+                      stream_transport::ClientSessionStartStatus::kAborted}) {
+    auto mojom_status = mojo::EnumTraits<
+        mojom::ClientSessionStartStatus,
+        stream_transport::ClientSessionStartStatus>::ToMojom(status);
+    auto round_trip = mojo::EnumTraits<
+        mojom::ClientSessionStartStatus,
+        stream_transport::ClientSessionStartStatus>::FromMojom(mojom_status);
+    ASSERT_TRUE(round_trip.has_value());
+    EXPECT_EQ(*round_trip, status);
+  }
+}
+
+TEST(BrowserActuatorInternalsMojomTraitsTest,
+     ClientSessionStartSummaryRoundTrip) {
+  for (int http_code : {0, 200, 503, -106}) {
+    stream_transport::ClientSessionStartSnapshot input;
+    input.session_id = "start_1";
+    input.status = http_code == 200
+                       ? stream_transport::ClientSessionStartStatus::kGraduated
+                       : stream_transport::ClientSessionStartStatus::kAborted;
+    input.http_response_code = http_code;
+    input.created_wall_time =
+        base::Time::FromMillisecondsSinceUnixEpoch(500'000);
+    input.completed_wall_time = input.created_wall_time + base::Seconds(2);
+    input.events.push_back(MakeEvent(/*is_downstream=*/false));
+
+    stream_transport::ClientSessionStartSnapshot output;
+    ASSERT_TRUE(
+        mojo::test::SerializeAndDeserialize<mojom::ClientSessionStartSummary>(
+            input, output));
+    EXPECT_EQ(output.session_id, "start_1");
+    EXPECT_EQ(output.status, input.status);
+    EXPECT_EQ(output.http_response_code, http_code);
+    EXPECT_EQ(output.created_wall_time, input.created_wall_time);
+    EXPECT_EQ(output.completed_wall_time, input.completed_wall_time);
+    ASSERT_EQ(output.events.size(), 1u);
+    EXPECT_FALSE(output.events[0].is_downstream);
+  }
+}
+
+TEST(BrowserActuatorInternalsMojomTraitsTest,
+     PendingClientSessionStartHasNoCompletedTime) {
+  stream_transport::ClientSessionStartSnapshot input;
+  input.session_id = "pending_start";
+  input.status = stream_transport::ClientSessionStartStatus::kPending;
+  input.created_wall_time = base::Time::FromMillisecondsSinceUnixEpoch(500'000);
+
+  stream_transport::ClientSessionStartSnapshot output;
+  output.completed_wall_time = base::Time::Now();
+  ASSERT_TRUE(
+      mojo::test::SerializeAndDeserialize<mojom::ClientSessionStartSummary>(
+          input, output));
+  EXPECT_EQ(output.status,
+            stream_transport::ClientSessionStartStatus::kPending);
+  EXPECT_EQ(output.http_response_code, 0);
+  EXPECT_FALSE(output.completed_wall_time.has_value());
+  EXPECT_TRUE(output.events.empty());
 }
 
 }  // namespace

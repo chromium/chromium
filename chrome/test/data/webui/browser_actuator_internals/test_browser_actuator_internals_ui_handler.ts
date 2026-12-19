@@ -2,13 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {BrowserActuatorInternalsUIInterface, SessionSummary, StartTaskIngressRequest, TaskIngressStatusSnapshot} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
+import type {BrowserActuatorInternalsUIInterface, ClientSessionStartSummary, SessionSummary, StartTaskIngressRequest, TaskIngressStatusSnapshot} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 
 export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
     implements BrowserActuatorInternalsUIInterface {
   private sessions_: SessionSummary[] = [];
+  private clientSessionStarts_: ClientSessionStartSummary[] = [];
   private exportedJson_: string = '';
   private taskIngressStatus_: TaskIngressStatusSnapshot|null = null;
   private taskIngressStateResolver_: PromiseResolver<{
@@ -19,6 +20,7 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
   constructor() {
     super([
       'getSessionHistory',
+      'getClientSessionStarts',
       'exportSessionHistory',
       'showActorTaskUi',
       'hideActorTaskUi',
@@ -30,6 +32,10 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
 
   setSessions(sessions: SessionSummary[]) {
     this.sessions_ = sessions;
+  }
+
+  setClientSessionStarts(starts: ClientSessionStartSummary[]) {
+    this.clientSessionStarts_ = starts;
   }
 
   setExportedJson(json: string) {
@@ -54,6 +60,11 @@ export class TestBrowserActuatorInternalsUiHandler extends TestBrowserProxy
   getSessionHistory(): Promise<{sessions: SessionSummary[]}> {
     this.methodCalled('getSessionHistory');
     return Promise.resolve({sessions: this.sessions_});
+  }
+
+  getClientSessionStarts(): Promise<{starts: ClientSessionStartSummary[]}> {
+    this.methodCalled('getClientSessionStarts');
+    return Promise.resolve({starts: this.clientSessionStarts_});
   }
 
   exportSessionHistory(sessionIds: string[]): Promise<{json: string}> {

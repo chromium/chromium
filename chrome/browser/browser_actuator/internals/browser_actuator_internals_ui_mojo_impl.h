@@ -24,7 +24,9 @@ class WebContents;
 }  // namespace content
 
 namespace stream_transport {
+class ClientSessionStartRecorder;
 class SessionStreamRecorderFactory;
+class TransportService;
 }  // namespace stream_transport
 
 namespace browser_actuator {
@@ -53,6 +55,8 @@ class BrowserActuatorInternalsUIMojoImpl
 
   // browser_actuator_internals::mojom::BrowserActuatorInternalsUI:
   void GetSessionHistory(GetSessionHistoryCallback callback) override;
+  void GetClientSessionStarts(
+      GetClientSessionStartsCallback callback) override;
   void ExportSessionHistory(const std::vector<std::string>& session_ids,
                             ExportSessionHistoryCallback callback) override;
   void ShowActorTaskUi() override;
@@ -64,8 +68,10 @@ class BrowserActuatorInternalsUIMojoImpl
   void CancelTaskIngress(CancelTaskIngressCallback callback) override;
 
  private:
-  const stream_transport::SessionStreamRecorderFactory* GetRecorderFactory()
-      const;
+  stream_transport::TransportService* GetTransportService();
+  const stream_transport::SessionStreamRecorderFactory* GetRecorderFactory();
+  const stream_transport::ClientSessionStartRecorder*
+  GetClientSessionStartRecorder();
   void OnTaskIngressStatusChanged(
       browser_actuator_internals::mojom::TaskIngressStatusSnapshotPtr status);
 

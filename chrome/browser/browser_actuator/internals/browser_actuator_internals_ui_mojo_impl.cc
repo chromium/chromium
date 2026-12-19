@@ -15,6 +15,7 @@
 #include "chrome/browser/browser_actuator/internals/actor_task_ui_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/stream_transport/transport_service_factory.h"
+#include "components/stream_transport/internal/client_session_start_recorder.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "components/stream_transport/public/transport_service.h"
 
@@ -82,6 +83,21 @@ void BrowserActuatorInternalsUIMojoImpl::GetSessionHistory(
       recorder_factory->GetAllSessions(kMaxEventsPerSession, kMaxMessageBytes));
 }
 
+void BrowserActuatorInternalsUIMojoImpl::GetClientSessionStarts(
+    GetClientSessionStartsCallback callback) {
+  const stream_transport::ClientSessionStartRecorder* start_recorder =
+      GetClientSessionStartRecorder();
+  if (!start_recorder) {
+    std::move(callback).Run({});
+    return;
+  }
+
+  // `ClientSessionStartSnapshot` is typemapped to
+  // `mojom::ClientSessionStartSummary`; see
+  // browser_actuator_internals_mojom_traits.h.
+  std::move(callback).Run(start_recorder->GetAllStarts(kMaxMessageBytes));
+}
+
 void BrowserActuatorInternalsUIMojoImpl::ExportSessionHistory(
     const std::vector<std::string>& session_ids,
     ExportSessionHistoryCallback callback) {
@@ -130,13 +146,25 @@ void BrowserActuatorInternalsUIMojoImpl::CancelTaskIngress(
   std::move(callback).Run();
 }
 
+stream_transport::TransportService*
+BrowserActuatorInternalsUIMojoImpl::GetTransportService() {
+  return profile_
+             ? stream_transport::TransportServiceFactory::GetForProfile(
+                   profile_)
+             : nullptr;
+}
+
 const stream_transport::SessionStreamRecorderFactory*
-BrowserActuatorInternalsUIMojoImpl::GetRecorderFactory() const {
-  stream_transport::TransportService* transport_service =
-      profile_
-          ? stream_transport::TransportServiceFactory::GetForProfile(profile_)
-          : nullptr;
+BrowserActuatorInternalsUIMojoImpl::GetRecorderFactory() {
+  stream_transport::TransportService* transport_service = GetTransportService();
   return transport_service ? transport_service->GetStreamRecorderFactory()
+                           : nullptr;
+}
+
+const stream_transport::ClientSessionStartRecorder*
+BrowserActuatorInternalsUIMojoImpl::GetClientSessionStartRecorder() {
+  stream_transport::TransportService* transport_service = GetTransportService();
+  return transport_service ? transport_service->GetClientSessionStartRecorder()
                            : nullptr;
 }
 

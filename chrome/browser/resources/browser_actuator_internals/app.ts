@@ -14,19 +14,8 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
-import type {
-  RecordedEvent,
-  SessionSummary,
-  TaskIngressStatusSnapshot,
-} from './browser_actuator_internals.mojom-webui.js';
-import {
-  browserProxyFactory,
-  DownstreamDeliveryStatus,
-  MessageDirection,
-  TaskIngressExecutionMode,
-  TaskIngressRunStateFieldTags,
-  whichTaskIngressRunState,
-} from './browser_actuator_internals.mojom-webui.js';
+import type {ClientSessionStartSummary, RecordedEvent, SessionSummary, TaskIngressStatusSnapshot} from './browser_actuator_internals.mojom-webui.js';
+import {browserProxyFactory, ClientSessionStartStatus, DownstreamDeliveryStatus, MessageDirection, TaskIngressExecutionMode, TaskIngressRunStateFieldTags, whichTaskIngressRunState} from './browser_actuator_internals.mojom-webui.js';
 
 // TODO(crbug.com/567639192): Truncate only individual `proto_payload` values in
 // the backend so transport envelope metadata (sequence numbers, capabilities,
@@ -57,6 +46,7 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
   static override get properties() {
     return {
       sessions_: {type: Array},
+      clientSessionStarts_: {type: Array},
       taskIngressLoaded_: {type: Boolean},
       taskIngressAvailable_: {type: Boolean},
       taskIngressStatus_: {type: Object},
@@ -73,6 +63,7 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
     'actorTaskUiSupported',
   );
   protected accessor sessions_: SessionSummary[] = [];
+  protected accessor clientSessionStarts_: ClientSessionStartSummary[] = [];
   protected accessor taskIngressLoaded_: boolean = false;
   protected accessor taskIngressAvailable_: boolean = false;
   protected accessor taskIngressStatus_: TaskIngressStatusSnapshot = {
@@ -89,6 +80,7 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
 
   private listenerIds_: number[] = [];
   private sessionsRequestId_: number = 0;
+  private clientSessionStartsRequestId_: number = 0;
   private taskIngressStateRequestId_: number = 0;
   private receivedStatusPush_: boolean = false;
 
@@ -101,6 +93,7 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
       ),
     );
     void this.refreshSessions_();
+    void this.refreshClientSessionStarts_();
     void this.loadTaskIngressState_();
   }
 
@@ -167,7 +160,10 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
   }
 
   protected async onRefreshClick_() {
-    await this.refreshSessions_();
+    await Promise.all([
+      this.refreshSessions_(),
+      this.refreshClientSessionStarts_(),
+    ]);
   }
 
   protected async onStartTaskClick_() {
@@ -226,6 +222,7 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
     this.taskIngressStatus_ = status;
     if (nextStateTag !== previousStateTag) {
       void this.refreshSessions_();
+      void this.refreshClientSessionStarts_();
     }
   }
 
@@ -254,6 +251,20 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
       return;
     }
     this.sessions_ = sessions;
+  }
+
+  private async refreshClientSessionStarts_() {
+    const requestId = ++this.clientSessionStartsRequestId_;
+    const {starts} = await browserProxyFactory
+      .getInstance()
+      .handler.getClientSessionStarts();
+    if (
+      !this.isConnected ||
+      requestId !== this.clientSessionStartsRequestId_
+    ) {
+      return;
+    }
+    this.clientSessionStarts_ = starts;
   }
 
   protected onShowActorTaskUiClick_() {
@@ -285,15 +296,34 @@ export class BrowserActuatorInternalsAppElement extends CrLitElement {
       : 'upstream';
   }
 
+  protected getClientStartStatusBadge_(
+    status: ClientSessionStartStatus,
+  ): {label: string, cssClass: string} {
+    switch (status) {
+      case ClientSessionStartStatus.kPending:
+        return {label: 'Pending', cssClass: 'pending'};
+      case ClientSessionStartStatus.kGraduated:
+        return {label: 'Graduated', cssClass: 'graduated'};
+      case ClientSessionStartStatus.kAborted:
+        return {label: 'Aborted', cssClass: 'aborted'};
+      default:
+        assertNotReachedCase(status);
+    }
+  }
+
+  protected formatHttpResponseCode_(httpResponseCode: number): string {
+    if (httpResponseCode === 0) {
+      return 'Pending/Unknown';
+    }
+    if (httpResponseCode < 0) {
+      return `Error (${httpResponseCode})`;
+    }
+    return `HTTP ${httpResponseCode}`;
+  }
+
   protected getStatusLabel_(event: RecordedEvent): string {
     if (event.direction === MessageDirection.kUpstream) {
-      if (event.httpResponseCode === 0) {
-        return 'Pending/Unknown';
-      }
-      if (event.httpResponseCode < 0) {
-        return `Error (${event.httpResponseCode})`;
-      }
-      return `HTTP ${event.httpResponseCode}`;
+      return this.formatHttpResponseCode_(event.httpResponseCode);
     }
 
     switch (event.downstreamStatus) {

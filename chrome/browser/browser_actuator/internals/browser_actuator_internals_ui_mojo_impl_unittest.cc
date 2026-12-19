@@ -37,6 +37,7 @@
 #include "components/browser_actuator/public/features.h"
 #include "components/browser_actuator/public/proto/auto_password_change.pb.h"
 #include "components/browser_actuator/test_support/fake_browser_actuator_task_client.h"
+#include "components/stream_transport/internal/client_session_start_recorder.h"
 #include "components/stream_transport/internal/proto/transport_messages.pb.h"
 #include "components/stream_transport/internal/session_stream_recorder.h"
 #include "components/stream_transport/internal/transport_message_observer.h"
@@ -284,6 +285,131 @@ TEST_F(BrowserActuatorInternalsUIMojoImplTest,
   EXPECT_EQ(sessions[0].events[1].http_response_code, -1);
   EXPECT_EQ(sessions[0].events[1].downstream_status,
             stream_transport::DownstreamDeliveryStatus::kUnknown);
+}
+
+TEST_F(BrowserActuatorInternalsUIMojoImplTest,
+       GetClientSessionStartsReturnsEmptyWithNoStarts) {
+  base::test::TestFuture<
+      std::vector<stream_transport::ClientSessionStartSnapshot>>
+      future;
+  ui_remote_->GetClientSessionStarts(
+      future.GetCallback<
+          const std::vector<stream_transport::ClientSessionStartSnapshot>&>());
+  EXPECT_TRUE(future.Get().empty());
+}
+
+TEST_F(BrowserActuatorInternalsUIMojoImplTest,
+       GetClientSessionStartsReturnsEmptyWhenProfileIsNull) {
+  mojo::Remote<browser_actuator_internals::mojom::BrowserActuatorInternalsUI>
+      remote;
+  MockBrowserActuatorInternalsPage page;
+  auto impl = std::make_unique<BrowserActuatorInternalsUIMojoImpl>(
+      remote.BindNewPipeAndPassReceiver(), page.BindAndPassRemote(),
+      /*profile=*/nullptr, /*web_contents=*/nullptr);
+
+  base::test::TestFuture<
+      std::vector<stream_transport::ClientSessionStartSnapshot>>
+      future;
+  remote->GetClientSessionStarts(
+      future.GetCallback<
+          const std::vector<stream_transport::ClientSessionStartSnapshot>&>());
+  EXPECT_TRUE(future.Get().empty());
+}
+
+TEST_F(BrowserActuatorInternalsUIMojoImplTest,
+       GetClientSessionStartsReturnsEmptyWhenInternalsDisabled) {
+  base::test::ScopedFeatureList disabled_internals;
+  disabled_internals.InitWithFeatures(
+      /*enabled_features=*/{kBrowserActuator},
+      /*disabled_features=*/{kBrowserActuatorInternals});
+  std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
+
+  mojo::Remote<browser_actuator_internals::mojom::BrowserActuatorInternalsUI>
+      remote;
+  MockBrowserActuatorInternalsPage page;
+  auto impl = std::make_unique<BrowserActuatorInternalsUIMojoImpl>(
+      remote.BindNewPipeAndPassReceiver(), page.BindAndPassRemote(),
+      profile.get(), /*web_contents=*/nullptr);
+
+  base::test::TestFuture<
+      std::vector<stream_transport::ClientSessionStartSnapshot>>
+      future;
+  remote->GetClientSessionStarts(
+      future.GetCallback<
+          const std::vector<stream_transport::ClientSessionStartSnapshot>&>());
+  EXPECT_TRUE(future.Get().empty());
+}
+
+TEST_F(BrowserActuatorInternalsUIMojoImplTest,
+       GetClientSessionStartsReturnsRecordedStartsAndTruncatesMessages) {
+  stream_transport::TransportService* transport_service =
+      stream_transport::TransportServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(transport_service, nullptr);
+  stream_transport::ClientSessionStartRecorder* recorder =
+      transport_service->GetClientSessionStartRecorder();
+  ASSERT_NE(recorder, nullptr);
+
+  auto make_upstream = [](std::string_view session_id, int64_t seq,
+                          std::string_view payload) {
+    ActuatorUpstreamMessage msg;
+    msg.set_session_id(std::string(session_id));
+    msg.set_client_sequence_number(seq);
+    if (!payload.empty()) {
+      auto* tp = msg.add_typed_payloads();
+      tp->set_payload_type(ACTUATOR_UPSTREAM_PAYLOAD_TYPE_ACTUATION);
+      tp->mutable_proto_payload()->set_value(std::string(payload));
+    }
+    return msg;
+  };
+
+  // 1. Graduated start (oldest).
+  ActuatorUpstreamMessage grad_msg = make_upstream("grad_s1", 1, "small");
+  recorder->OnUpstreamMessage("grad_s1", grad_msg, /*http_response_code=*/0);
+  recorder->OnUpstreamMessage("grad_s1", grad_msg, /*http_response_code=*/200);
+  recorder->OnClientSessionStartGraduated("grad_s1");
+
+  // 2. Aborted start with oversized payload (should truncate at 8 KB).
+  ActuatorUpstreamMessage abort_msg =
+      make_upstream("abort_s2", 1, std::string(10 * 1024, 'a'));
+  recorder->OnUpstreamMessage("abort_s2", abort_msg, /*http_response_code=*/0);
+  recorder->OnUpstreamMessage("abort_s2", abort_msg,
+                              /*http_response_code=*/503);
+  recorder->OnClientSessionStartAborted("abort_s2");
+
+  // 3. Pending start (newest).
+  ActuatorUpstreamMessage pend_msg = make_upstream("pend_s3", 1, "inflight");
+  recorder->OnUpstreamMessage("pend_s3", pend_msg, /*http_response_code=*/0);
+
+  base::test::TestFuture<
+      std::vector<stream_transport::ClientSessionStartSnapshot>>
+      future;
+  ui_remote_->GetClientSessionStarts(
+      future.GetCallback<
+          const std::vector<stream_transport::ClientSessionStartSnapshot>&>());
+  const std::vector<stream_transport::ClientSessionStartSnapshot>& starts =
+      future.Get();
+
+  ASSERT_EQ(starts.size(), 3u);
+  EXPECT_EQ(starts[0].session_id, "pend_s3");
+  EXPECT_EQ(starts[0].status,
+            stream_transport::ClientSessionStartStatus::kPending);
+  EXPECT_EQ(starts[0].http_response_code, 0);
+  EXPECT_FALSE(starts[0].completed_wall_time.has_value());
+
+  EXPECT_EQ(starts[1].session_id, "abort_s2");
+  EXPECT_EQ(starts[1].status,
+            stream_transport::ClientSessionStartStatus::kAborted);
+  EXPECT_EQ(starts[1].http_response_code, 503);
+  EXPECT_TRUE(starts[1].completed_wall_time.has_value());
+  ASSERT_EQ(starts[1].events.size(), 1u);
+  EXPECT_TRUE(starts[1].events[0].message_truncated);
+  EXPECT_LE(starts[1].events[0].message.size(), 8u * 1024u);
+
+  EXPECT_EQ(starts[2].session_id, "grad_s1");
+  EXPECT_EQ(starts[2].status,
+            stream_transport::ClientSessionStartStatus::kGraduated);
+  EXPECT_EQ(starts[2].http_response_code, 200);
+  EXPECT_TRUE(starts[2].completed_wall_time.has_value());
 }
 
 TEST_F(BrowserActuatorInternalsUIMojoImplTest,

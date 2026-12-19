@@ -1,5 +1,6 @@
 include_rules = [
   # The internals page is the only consumer of recorded session history.
+  "+components/stream_transport/internal/client_session_start_recorder.h",
   "+components/stream_transport/internal/session_stream_recorder.h",
   "+components/stream_transport/internal/transport_message_observer.h",
 ]

@@ -183,6 +183,170 @@ export function getHtml(this: BrowserActuatorInternalsAppElement) {
   }
 </section>
 
+<section id="client-session-starts-section" class="client-starts-section">
+  <h2 class="section-title client-starts-title">
+    Client-Initiated Starts (${this.clientSessionStarts_.length})
+  </h2>
+  ${
+    this.clientSessionStarts_.length === 0
+      ? html`
+    <div id="client-starts-empty-state" class="empty-state">
+      No client-initiated session starts recorded yet.
+    </div>
+  `
+      : html`
+    <div id="client-starts-list">
+      ${this.clientSessionStarts_.map(
+        (start) => html`
+        <div class="card client-start-card"
+            data-session-id="${start.sessionId}">
+          <div class="session-header">
+            <span class="session-id">Session: ${start.sessionId}</span>
+            <span
+                class="badge ${
+                  this.getClientStartStatusBadge_(start.status).cssClass
+                }">
+              ${this.getClientStartStatusBadge_(start.status).label}
+            </span>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-tile">
+              <div class="stat-label">HTTP Status</div>
+              <div class="stat-value">
+                <span class="http-status">
+                  ${this.formatHttpResponseCode_(start.httpResponseCode)}
+                </span>
+              </div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Created</div>
+              <div class="stat-value">
+                <span class="created-time">
+                  ${this.formatTime_(start.createdWallTime)}
+                </span>
+              </div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">Completed</div>
+              <div class="stat-value">
+                ${
+                  start.completedWallTime !== null
+                    ? html`
+                  <span class="completed-time">
+                    ${this.formatTime_(start.completedWallTime)}
+                  </span>
+                `
+                    : html`
+                  &mdash;
+                `
+                }
+              </div>
+            </div>
+          </div>
+          ${
+            start.events.length > 0
+              ? html`
+            <details class="events">
+              <summary class="events-summary">
+                ${`Events (${start.events.length})`}
+              </summary>
+              <table class="events-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Direction</th>
+                    <th>Payload Types</th>
+                    <th>Status</th>
+                    <th>Message</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${start.events.map(
+                    (event) => html`
+                    <tr class="event-row">
+                      <td class="event-time">
+                        ${this.formatTime_(event.timestamp)}
+                      </td>
+                      <td class="event-direction">
+                        <span
+                            class="direction-pill ${this.getDirectionClass_(
+                              event.direction,
+                            )}">
+                          ${this.getDirectionLabel_(event.direction)}
+                        </span>
+                      </td>
+                      <td class="event-payload-types">
+                        ${event.payloadTypes.join(', ')}
+                      </td>
+                      <td class="event-status">
+                        ${this.getStatusLabel_(event)}
+                      </td>
+                      <td class="event-message">
+                        ${
+                          event.message.length > 80
+                            ? html`
+                          <details class="message-details">
+                            <summary>
+                              <span class="message-text">
+                                ${event.message.slice(0, 80)}...
+                              </span>
+                              ${
+                                event.messageTruncated
+                                  ? html`
+                                <span class="truncated-marker">
+                                  ${TRUNCATED_LABEL}
+                                </span>
+                              `
+                                  : ''
+                              }
+                            </summary>
+                            <pre class="message-full">${event.message}</pre>
+                            ${
+                              event.messageTruncated
+                                ? html`
+                              <div class="truncated-note">
+                                ${TRUNCATED_NOTE}
+                              </div>
+                            `
+                                : ''
+                            }
+                          </details>
+                        `
+                            : html`
+                          <span class="message-text">${event.message}</span>
+                          ${
+                            event.messageTruncated
+                              ? html`
+                            <span class="truncated-marker">
+                              ${TRUNCATED_LABEL}
+                            </span>
+                          `
+                              : ''
+                          }
+                        `
+                        }
+                      </td>
+                    </tr>
+                  `,
+                  )}
+                </tbody>
+              </table>
+            </details>
+          `
+              : ''
+          }
+        </div>
+      `,
+      )}
+    </div>
+  `
+  }
+</section>
+
+<section id="sessions-section" class="sessions-section">
+  <h2 class="section-title sessions-title">
+    Session History (${this.sessions_.length})
+  </h2>
 ${
   this.sessions_.length === 0
     ? html`
@@ -346,6 +510,7 @@ ${
   </div>
 `
 }
+</section>
 
 <cr-toast id="copyToast" duration="3000">
   <div>Copied to clipboard</div>

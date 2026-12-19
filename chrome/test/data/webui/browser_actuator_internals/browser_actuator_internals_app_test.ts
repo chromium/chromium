@@ -5,17 +5,8 @@
 import 'chrome://browser-actuator-internals/app.js';
 
 import type {BrowserActuatorInternalsAppElement} from 'chrome://browser-actuator-internals/app.js';
-import type {
-  BrowserActuatorInternalsPageRemote,
-  RecordedEvent,
-  SessionSummary,
-} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
-import {
-  browserProxyFactory,
-  DownstreamDeliveryStatus,
-  MessageDirection,
-  TaskIngressExecutionMode,
-} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
+import type {BrowserActuatorInternalsPageRemote, ClientSessionStartSummary, RecordedEvent, SessionSummary} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
+import {browserProxyFactory, ClientSessionStartStatus, DownstreamDeliveryStatus, MessageDirection, TaskIngressExecutionMode} from 'chrome://browser-actuator-internals/browser_actuator_internals.mojom-webui.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -38,6 +29,20 @@ function makeEvent(overrides: Partial<RecordedEvent> = {}): RecordedEvent {
     messageTruncated: false,
     httpResponseCode: 0,
     downstreamStatus: DownstreamDeliveryStatus.kUnknown,
+    ...overrides,
+  };
+}
+
+function makeClientStart(
+  overrides: Partial<ClientSessionStartSummary> = {},
+): ClientSessionStartSummary {
+  return {
+    sessionId: 'start-1',
+    status: ClientSessionStartStatus.kPending,
+    httpResponseCode: 0,
+    createdWallTime: new Date('2026-09-22T01:00:00.000Z'),
+    completedWallTime: null,
+    events: [makeEvent({direction: MessageDirection.kUpstream})],
     ...overrides,
   };
 }
@@ -71,12 +76,15 @@ suite('BrowserActuatorInternalsAppTest', () => {
 
   async function render(
     sessions: SessionSummary[] = [],
+    starts: ClientSessionStartSummary[] = [],
   ): Promise<BrowserActuatorInternalsAppElement> {
     handler.setSessions(sessions);
+    handler.setClientSessionStarts(starts);
     app = document.createElement('browser-actuator-internals-app');
     document.body.appendChild(app);
     await Promise.all([
       handler.whenCalled('getSessionHistory'),
+      handler.whenCalled('getClientSessionStarts'),
       handler.whenCalled('getTaskIngressState'),
     ]);
     await microtasksFinished();
@@ -820,5 +828,138 @@ suite('BrowserActuatorInternalsAppTest', () => {
     await microtasksFinished();
 
     assertEquals(1, handler.getCallCount('getSessionHistory'));
+    assertEquals(1, handler.getCallCount('getClientSessionStarts'));
+  });
+
+  test('RendersEmptyClientSessionStartsState', async () => {
+    await render([], []);
+    assertEquals(
+        'Client-Initiated Starts (0)',
+        getText(app.shadowRoot, '.client-starts-title'),
+    );
+    assertTrue(!!app.shadowRoot.querySelector('#client-starts-empty-state'));
+    assertEquals(
+        0,
+        app.shadowRoot.querySelectorAll('.client-start-card').length,
+    );
+    assertEquals(
+        'Session History (0)',
+        getText(app.shadowRoot, '.sessions-title'),
+    );
+  });
+
+  test('RendersClientSessionStartsCards', async () => {
+    await render([], [
+      makeClientStart({
+        sessionId: 'start-pend',
+        status: ClientSessionStartStatus.kPending,
+        httpResponseCode: 0,
+        completedWallTime: null,
+        events: [makeEvent({
+          direction: MessageDirection.kUpstream,
+          payloadTypes: ['TaskIngress'],
+          message: '{"client_sequence_number":"1"}',
+        })],
+      }),
+      makeClientStart({
+        sessionId: 'start-grad',
+        status: ClientSessionStartStatus.kGraduated,
+        httpResponseCode: 200,
+        completedWallTime: new Date('2026-09-22T01:00:05.000Z'),
+        events: [],
+      }),
+      makeClientStart({
+        sessionId: 'start-abort',
+        status: ClientSessionStartStatus.kAborted,
+        httpResponseCode: -106,
+        completedWallTime: new Date('2026-09-22T01:00:10.000Z'),
+      }),
+    ]);
+
+    assertEquals(
+        'Client-Initiated Starts (3)',
+        getText(app.shadowRoot, '.client-starts-title'),
+    );
+    assertEquals(
+        null, app.shadowRoot.querySelector('#client-starts-empty-state'));
+    const cards = app.shadowRoot.querySelectorAll('.client-start-card');
+    assertEquals(3, cards.length);
+    assertEquals(0, app.shadowRoot.querySelectorAll('.session-card').length);
+
+    // Pending
+    assertTrue(getText(cards[0]!, '.session-id').includes('start-pend'));
+    assertEquals('Pending', getText(cards[0]!, '.badge'));
+    assertTrue(
+        cards[0]!.querySelector('.badge')!.classList.contains('pending'));
+    assertEquals('Pending/Unknown', getText(cards[0]!, '.http-status'));
+    assertEquals(null, cards[0]!.querySelector('.completed-time'));
+    assertEquals('Events (1)', getText(cards[0]!, '.events-summary'));
+    assertEquals('TaskIngress', getText(cards[0]!, '.event-payload-types'));
+
+    // Graduated
+    assertTrue(getText(cards[1]!, '.session-id').includes('start-grad'));
+    assertEquals('Graduated', getText(cards[1]!, '.badge'));
+    assertTrue(
+        cards[1]!.querySelector('.badge')!.classList.contains('graduated'),
+    );
+    assertEquals('HTTP 200', getText(cards[1]!, '.http-status'));
+    assertTrue(!!cards[1]!.querySelector('.completed-time'));
+    assertEquals(null, cards[1]!.querySelector('details.events'));
+
+    // Aborted with negative error code
+    assertTrue(getText(cards[2]!, '.session-id').includes('start-abort'));
+    assertEquals('Aborted', getText(cards[2]!, '.badge'));
+    assertTrue(
+        cards[2]!.querySelector('.badge')!.classList.contains('aborted'));
+    assertEquals('Error (-106)', getText(cards[2]!, '.http-status'));
+  });
+
+  test('RefreshAndStatusChangeReloadClientSessionStarts', async () => {
+    handler.setTaskIngressState({
+      state: {idle: {}},
+      worklogSteps: [],
+    });
+    await render([], []);
+    assertEquals(
+        0,
+        app.shadowRoot.querySelectorAll('.client-start-card').length,
+    );
+
+    handler.resetResolver('getSessionHistory');
+    handler.resetResolver('getClientSessionStarts');
+    handler.setClientSessionStarts([
+      makeClientStart({sessionId: 'start-after-refresh'}),
+    ]);
+    app.shadowRoot.querySelector<CrButtonElement>('#refresh-btn')!.click();
+    await Promise.all([
+      handler.whenCalled('getSessionHistory'),
+      handler.whenCalled('getClientSessionStarts'),
+    ]);
+    await microtasksFinished();
+    assertEquals(
+        1,
+        app.shadowRoot.querySelectorAll('.client-start-card').length,
+    );
+
+    handler.resetResolver('getSessionHistory');
+    handler.resetResolver('getClientSessionStarts');
+    handler.setClientSessionStarts([
+      makeClientStart({sessionId: 'start-after-push-2'}),
+      makeClientStart({sessionId: 'start-after-refresh'}),
+    ]);
+    pageRemote.onTaskIngressStatusChanged({
+      state: {starting: {}},
+      worklogSteps: [],
+    });
+    await pageRemote.$.flushForTesting();
+    await Promise.all([
+      handler.whenCalled('getSessionHistory'),
+      handler.whenCalled('getClientSessionStarts'),
+    ]);
+    await microtasksFinished();
+    assertEquals(
+        2,
+        app.shadowRoot.querySelectorAll('.client-start-card').length,
+    );
   });
 });
