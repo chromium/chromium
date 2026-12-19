@@ -21,6 +21,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/media/cast_remoting_connector.h"
+#include "chrome/browser/media/mirroring_service_process_watcher.h"
 #include "chrome/browser/media/router/discovery/access_code/access_code_cast_feature.h"
 #include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
@@ -266,12 +267,13 @@ void CastMirroringServiceHost::Start(
 
   // Launch and connect to the Mirroring Service. The process will run until
   // |mirroring_service_| is reset.
+  service_process_watcher_ = std::make_unique<MirroringServiceProcessWatcher>();
+  content::ServiceProcessHost::Options options;
+  options.WithDisplayName("Mirroring Service")
+      .WithExtraCommandLineSwitches(extra_switches);
   content::ServiceProcessHost::Launch(
       mirroring_service_.BindNewPipeAndPassReceiver(),
-      content::ServiceProcessHost::Options()
-          .WithDisplayName("Mirroring Service")
-          .WithExtraCommandLineSwitches(extra_switches)
-          .Pass());
+      service_process_watcher_->Watch(options).Pass());
   mojo::PendingRemote<mojom::ResourceProvider> provider;
   resource_provider_receiver_.Bind(provider.InitWithNewPipeAndPassReceiver());
   mirroring_service_->Start(
@@ -558,6 +560,12 @@ void CastMirroringServiceHost::StopMirroringSession() {
   resource_provider_receiver_.reset();
   RevokeCaptureCapabilities();
   mirroring_service_.reset();
+  // Closing `mirroring_service_` asks the process to exit. Kill it if it is
+  // still running after a short delay.
+  if (service_process_watcher_) {
+    MirroringServiceProcessWatcher::OnSessionStopped(
+        std::move(service_process_watcher_));
+  }
   web_contents_audio_muter_.reset();
   audio_stream_factory_.reset();
   gpu_client_.reset();

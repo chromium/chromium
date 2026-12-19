@@ -129,6 +129,10 @@ source_set("unittests") {
     ]
   }
 
+  if (!is_android) {
+    sources += [ "mirroring_service_process_watcher_unittest.cc" ]
+  }
+
   if (enable_extensions) {
     sources += [ "cast_mirroring_service_host_unittest.cc" ]
     deps += [
@@ -305,6 +309,7 @@ source_set("media") {
       "cast_mirroring_service_host.h",
       "cast_mirroring_service_host_factory.h",
       "mirroring_service_host.h",
+      "mirroring_service_process_watcher.h",
       "offscreen_tab.h",
     ]
     public_deps += [
@@ -456,6 +461,7 @@ source_set("impl") {
       "cast_mirroring_service_host.cc",
       "cast_mirroring_service_host_factory.cc",
       "mirroring_service_host.cc",
+      "mirroring_service_process_watcher.cc",
       "offscreen_tab.cc",
     ]
     deps += [

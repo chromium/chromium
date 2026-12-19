@@ -51,6 +51,8 @@ class ScreenCaptureNotificationUI;
 
 namespace mirroring {
 
+class MirroringServiceProcessWatcher;
+
 // CastMirroringServiceHost starts/stops a mirroring session through Mirroring
 // Service, and provides the resources to the Mirroring Service as requested.
 class CastMirroringServiceHost final : public MirroringServiceHost,
@@ -199,6 +201,10 @@ class CastMirroringServiceHost final : public MirroringServiceHost,
 
   // Connection to the remote mojom::MirroringService implementation.
   mojo::Remote<mojom::MirroringService> mirroring_service_;
+
+  // Tracks the process that runs `mirroring_service_`. Handed off when the
+  // session stops, so it can outlive `this`.
+  std::unique_ptr<MirroringServiceProcessWatcher> service_process_watcher_;
 
   // The GpuClient associated with the Mirroring Service's GPU connection, if
   // any.
