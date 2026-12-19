@@ -13,9 +13,9 @@
 :host {
   --cr-icon-button-focus-outline-color: var(
       --color-bookmark-manager-item-outline);
-  --iron-icon-fill-color: var(--google-grey-700);
+  --iron-icon-fill-color: var(--color-bookmark-manager-item-text);
   align-items: center;
-  color: inherit;
+  color: var(--color-bookmark-manager-item-text);
   display: flex;
   flex-direction: row;
   height: 40px;
@@ -26,67 +26,7 @@
 }
 
 :host([is-selected-item_]) {
-  --iron-icon-fill-color: var(--google-blue-600);
-  background-color: var(--highlight-color);
-}
-
-:host-context([webui-refresh-2026]) {
-  &:host {
-    --iron-icon-fill-color: var(--color-bookmark-manager-item-text);
-    color: var(--color-bookmark-manager-item-text);
-  }
-
-  &:host([is-selected-item_]) {
-    background-color: var(--color-bookmark-manager-item-background-selected);
-  }
-
-  &:host(:focus-visible) {
-    outline: solid 2px var(--cr-focus-outline-color);
-    outline-offset: -2px;
-  }
-
-  #website-title {
-    color: var(--color-bookmark-manager-item-title);
-  }
-
-  #website-url {
-    color: var(--color-bookmark-manager-item-text);
-  }
-
-  cr-icon-button {
-    --cr-icon-button-fill-color: var(--color-bookmark-manager-item-text);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    &:host([is-selected-item_]),
-    &:host([is-selected-item_]) .folder-icon {
-      --cr-icon-button-focus-outline-color: var(
-          --color-bookmark-manager-item-outline);
-      --iron-icon-fill-color: var(--color-bookmark-manager-item-text);
-      color: var(--color-bookmark-manager-item-text);
-    }
-
-    &:host([is-selected-item_]) #website-title {
-      color: var(--color-bookmark-manager-item-title);
-    }
-
-    &:host([is-selected-item_]) cr-icon-button {
-      --cr-icon-button-fill-color: var(--color-bookmark-manager-item-text);
-    }
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :host([is-selected-item_]),
-  :host([is-selected-item_]) .folder-icon {
-    --cr-icon-button-focus-outline-color: white;
-    --iron-icon-fill-color: var(--google-grey-500);
-    color: var(--google-grey-700);
-  }
-
-  :host([is-selected-item_]) {
-    --iron-icon-fill-color: black;
-  }
+  background-color: var(--color-bookmark-manager-item-background-selected);
 }
 
 <if expr="is_macosx">
@@ -102,7 +42,7 @@
 }
 
 #website-title {
-  color: var(--cr-primary-text-color);
+  color: var(--color-bookmark-manager-item-title);
   flex: 1;
   margin-inline-start: 20px;
   text-decoration: none;
@@ -112,25 +52,12 @@
   flex: 0 auto;
 }
 
-@media (prefers-color-scheme: dark) {
-  :host([is-selected-item_]) #website-title {
-    color: var(--google-grey-900);
-  }
-}
-
 #website-url {
-  /* Transparent version of --cr-secondary-text-color */
-  color: rgba(0, 0, 0, 0.54);
+  color: var(--color-bookmark-manager-item-text);
   display: none;
   flex: 1;
   margin-inline-start: 20px;
   min-width: 100px;
-}
-
-@media (prefers-color-scheme: dark) {
-  #website-url {
-    color: var(--google-grey-800);
-  }
 }
 
 :host([is-selected-item_]) #website-url {
@@ -142,18 +69,18 @@
 }
 
 cr-icon-button {
-  margin-inline-start: 0;
+  --cr-icon-button-fill-color: var(--color-bookmark-manager-item-text);
   margin-inline-end: 12px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :host([is-selected-item_]) cr-icon-button {
-    --cr-icon-button-fill-color: var(--google-grey-700);
-  }
+  margin-inline-start: 0;
 }
 
 :host(:focus) {
   z-index: 1;
+}
+
+:host(:focus-visible) {
+  outline: solid 2px var(--cr-focus-outline-color);
+  outline-offset: -2px;
 }
 
 .elided-text {

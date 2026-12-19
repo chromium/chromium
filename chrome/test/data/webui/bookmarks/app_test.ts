@@ -4,8 +4,6 @@
 
 import type {BookmarksAppElement, MojoRootNode} from 'chrome://bookmarks/bookmarks.js';
 import {ACCOUNT_HEADING_NODE_ID, BookmarksApiProxyImpl, HIDE_FOCUS_RING_ATTRIBUTE, LOCAL_HEADING_NODE_ID, LOCAL_STORAGE_FOLDER_STATE_KEY, LOCAL_STORAGE_TREE_WIDTH_KEY, normalizeMojoNode, PermanentFolderType, ROOT_NODE_ID} from 'chrome://bookmarks/bookmarks.js';
-import {COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -129,57 +127,6 @@ suite('<bookmarks-app>', function() {
     pressAndReleaseKeyOn(document.body, 0, isMac ? 'meta' : 'ctrl', 'f');
     await searchField.updateComplete;
     assertEquals(searchInput, getDeepActiveElement());
-  });
-});
-
-suite('WebuiRefresh2026', function() {
-  const WEBUI_REFRESH_ATTR = 'webui-refresh-2026';
-  let app: BookmarksAppElement;
-  let store: TestStore;
-  let testBookmarksApiProxy: TestBookmarksApiProxy;
-
-  setup(function() {
-    window.localStorage.clear();
-    testBookmarksApiProxy = new TestBookmarksApiProxy();
-    BookmarksApiProxyImpl.setInstance(testBookmarksApiProxy);
-
-    store = new TestStore({});
-    store.acceptInitOnce();
-    store.replaceSingleton();
-    testBookmarksApiProxy.setGetTree(createRoot([
-      createFolder(
-          '1',
-          [
-            createFolder('11', []),
-          ],
-          {
-            permanentFolderType: PermanentFolderType.kBookmarkBar,
-          }),
-    ]));
-  });
-
-  teardown(function() {
-    replaceBody(document.createElement('div'));
-  });
-
-  async function createApp() {
-    app = document.createElement('bookmarks-app');
-    replaceBody(app);
-    return microtasksFinished();
-  }
-
-  test('Enabled', async () => {
-    loadTimeData.overrideValues({webuiRefresh2026: WEBUI_REFRESH_ATTR});
-    await createApp();
-
-    assertNotEquals(null, document.body.querySelector(COLORS_CSS_SELECTOR));
-  });
-
-  test('Disabled', async () => {
-    loadTimeData.overrideValues({webuiRefresh2026: ''});
-    await createApp();
-
-    assertEquals(null, document.body.querySelector(COLORS_CSS_SELECTOR));
   });
 });
 

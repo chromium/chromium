@@ -1,14 +1,16 @@
 <!doctype html>
 <html dir="$i18n{textdirection}" lang="$i18n{language}" class="loading"
-    $i18n{webuiRefresh2026} $i18n{roundedIconsAttribute} $i18n{webuiRoundedIconsAttribute}>
+    $i18n{roundedIconsAttribute} $i18n{webuiRoundedIconsAttribute}>
 <head>
   <meta charset="utf8">
   <meta name="color-scheme" content="light dark">
   <base href="chrome://bookmarks">
   <title>$i18n{title}</title>
   <link rel="stylesheet" href="chrome://resources/css/md_colors.css">
+  <link rel="stylesheet" href="chrome://theme/colors.css?sets=ui,chrome">
   <style>
     html {
+      background: var(--color-webui-page-background);
       /* Remove 300ms delay for 'click' event, when using touch interface. */
       touch-action: manipulation;
     }
@@ -18,16 +20,6 @@
       height: 100%;
       margin: 0;
       overflow: hidden;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      html {
-        background: var(--md-background-color);
-      }
-    }
-
-    html[webui-refresh-2026] {
-      background: var(--color-webui-page-background);
     }
 
     /* LINT.IfChange(DragImageSpec) */
