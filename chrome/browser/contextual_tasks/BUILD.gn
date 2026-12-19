@@ -484,6 +484,7 @@ source_set("ui_impl") {
     ":user_data",
     "//base",
     "//chrome/browser:browser_process",
+    "//chrome/browser:file_select_helper",
     "//chrome/browser:global_features",
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/companion/text_finder",
@@ -581,7 +582,6 @@ source_set("ui_impl") {
     ]
     deps += [
       "//chrome/app:command_ids",
-      "//chrome/browser:file_select_helper",
       "//chrome/browser/pdf",
       "//chrome/browser/resources/contextual_tasks:resources",
       "//chrome/browser/resources/webui_toolbar_shared:resources",
@@ -993,6 +993,8 @@ source_set("unit_tests") {
     "//ui/base/interaction:test_support",
     "//ui/base/unowned_user_data",
     "//ui/display:test_support",
+    "//ui/shell_dialogs",
+    "//ui/shell_dialogs:test_support",
     "//ui/webui:buildflags",
     "//ui/webui/tracked_element",
   ]
@@ -1020,8 +1022,6 @@ source_set("unit_tests") {
       "//components/omnibox/browser:test_support",
       "//components/passage_embeddings/core",
       "//services/network/public/cpp",
-      "//ui/shell_dialogs",
-      "//ui/shell_dialogs:test_support",
       "//ui/views",
       "//ui/views:test_support",
     ]

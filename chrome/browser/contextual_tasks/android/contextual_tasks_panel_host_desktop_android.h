@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_ANDROID_CONTEXTUAL_TASKS_PANEL_HOST_DESKTOP_ANDROID_H_
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/scoped_observation.h"
@@ -20,9 +21,15 @@ class SidePanelEntry;
 class SidePanelEntryScope;
 class SidePanelUI;
 
+namespace blink::mojom {
+class FileChooserParams;
+}  // namespace blink::mojom
+
 namespace content {
+class FileSelectListener;
+class RenderFrameHost;
 class WebContents;
-}
+}  // namespace content
 
 namespace contextual_tasks {
 
@@ -72,6 +79,9 @@ class ContextualTasksPanelHostDesktopAndroid
           navigation_handle_callback) override;
   bool HandleKeyboardEvent(content::WebContents* source,
                            const input::NativeWebKeyboardEvent& event) override;
+  void RunFileChooser(content::RenderFrameHost* render_frame_host,
+                      scoped_refptr<content::FileSelectListener> listener,
+                      const blink::mojom::FileChooserParams& params) override;
 
  private:
   void MaybeRegisterEntry();

@@ -7,9 +7,15 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/time/time.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
@@ -24,6 +30,7 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
@@ -40,12 +47,14 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+#include "ui/shell_dialogs/fake_select_file_dialog.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -505,6 +514,83 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
   EXPECT_EQ(wc2->GetDelegate(), panel_host_.get());
   panel_host_.reset();
   EXPECT_EQ(wc2->GetDelegate(), nullptr);
+}
+
+class TestFileSelectListener : public content::FileSelectListener {
+ public:
+  explicit TestFileSelectListener(base::OnceClosure on_canceled)
+      : on_canceled_(std::move(on_canceled)) {}
+
+  // content::FileSelectListener:
+  void FileSelected(std::vector<blink::mojom::FileChooserFileInfoPtr> files,
+                    const base::FilePath& base_dir,
+                    blink::mojom::FileChooserParams::Mode mode) override {}
+  void FileSelectionCanceled() override {
+    canceled_ = true;
+    if (on_canceled_) {
+      std::move(on_canceled_).Run();
+    }
+  }
+
+  bool canceled() const { return canceled_; }
+
+ private:
+  ~TestFileSelectListener() override = default;
+
+  base::OnceClosure on_canceled_;
+  bool canceled_ = false;
+};
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
+       RunFileChooser_OpensFileDialogWhenPanelOpen) {
+  base::RunLoop run_loop;
+  ui::FakeSelectFileDialog::ScopedFactory factory;
+  factory.SetOpenCallback(run_loop.QuitClosure());
+
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateSearchWebContents();
+  panel_host_->SetWebContents(web_contents.get());
+  ON_CALL(*mock_side_panel_ui_, IsSidePanelEntryShowing(_))
+      .WillByDefault(Return(true));
+
+  auto listener =
+      base::MakeRefCounted<TestFileSelectListener>(run_loop.QuitClosure());
+  blink::mojom::FileChooserParams params;
+  params.mode = blink::mojom::FileChooserParams::Mode::kOpen;
+  web_contents->GetDelegate()->RunFileChooser(
+      web_contents->GetPrimaryMainFrame(), listener, params);
+  run_loop.Run();
+
+  EXPECT_FALSE(listener->canceled());
+  ui::FakeSelectFileDialog* dialog = factory.GetLastDialog();
+  ASSERT_NE(dialog, nullptr);
+
+  // Close the dialog so FileSelectHelper releases its self-reference.
+  dialog->CallFileSelectionCanceled();
+  EXPECT_TRUE(listener->canceled());
+  panel_host_->SetWebContents(nullptr);
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
+       RunFileChooser_CancelsWhenPanelClosed) {
+  ui::FakeSelectFileDialog::ScopedFactory factory;
+
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateSearchWebContents();
+  panel_host_->SetWebContents(web_contents.get());
+  ON_CALL(*mock_side_panel_ui_, IsSidePanelEntryShowing(_))
+      .WillByDefault(Return(false));
+
+  auto listener = base::MakeRefCounted<TestFileSelectListener>(
+      base::OnceClosure());
+  blink::mojom::FileChooserParams params;
+  params.mode = blink::mojom::FileChooserParams::Mode::kOpen;
+  web_contents->GetDelegate()->RunFileChooser(
+      web_contents->GetPrimaryMainFrame(), listener, params);
+
+  EXPECT_TRUE(listener->canceled());
+  EXPECT_EQ(factory.GetLastDialog(), nullptr);
+  panel_host_->SetWebContents(nullptr);
 }
 
 }  // namespace

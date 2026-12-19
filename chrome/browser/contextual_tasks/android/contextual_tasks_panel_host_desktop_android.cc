@@ -7,11 +7,13 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/memory/scoped_refptr.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_container_type.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/co_browse_views_bridge.h"
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_client_type.h"
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_toast.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
+#include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -27,9 +29,11 @@
 #include "components/input/native_web_keyboard_event.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
@@ -313,6 +317,24 @@ content::WebContents* ContextualTasksPanelHostDesktopAndroid::OpenURLFromTab(
                                     std::move(navigation_handle_callback));
   }
   return nullptr;
+}
+
+void ContextualTasksPanelHostDesktopAndroid::RunFileChooser(
+    content::RenderFrameHost* render_frame_host,
+    scoped_refptr<content::FileSelectListener> listener,
+    const blink::mojom::FileChooserParams& params) {
+  // ThinWebView keeps `web_contents_` visible even when the side panel is
+  // closed or replaced, so gate file-chooser prompts on the panel being open.
+  if (!IsPanelOpenForContextualTask()) {
+    if (listener) {
+      listener->FileSelectionCanceled();
+    }
+    return;
+  }
+  // Show the native file picker for `<input type="file">` in the hosted page.
+  // The default `WebContentsDelegate` implementation cancels the request.
+  FileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
+                                   params);
 }
 
 bool ContextualTasksPanelHostDesktopAndroid::HandleKeyboardEvent(
