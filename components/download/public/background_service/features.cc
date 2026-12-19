@@ -22,11 +22,11 @@ BASE_FEATURE(kPausePredictionModelDownloadsDuringNavigation,
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kNavigationPostponeResumeDelay,
                    &kPausePredictionModelDownloadsDuringNavigation,
-                   base::Seconds(2));
+                   base::Milliseconds(500));
 
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kMaxNavigationPostponeDelay,
                    &kPausePredictionModelDownloadsDuringNavigation,
-                   base::Seconds(15));
+                   base::Seconds(6));
 
 }  // namespace download

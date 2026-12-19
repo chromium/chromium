@@ -7,11 +7,12 @@
 
 #include "base/memory/weak_ptr.h"
 #include "components/download/public/background_service/navigation_monitor.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents_observer.h"
 
 namespace download {
 
-// Forwards navigation events to download service.
+// Forwards foreground page loading events to download service.
 // Each DownloadNavigationObserver is associated with a particular WebContents.
 class DownloadNavigationObserver : public content::WebContentsObserver {
  public:
@@ -28,6 +29,11 @@ class DownloadNavigationObserver : public content::WebContentsObserver {
   // content::WebContentsObserver implementation.
   void DidStartLoading() override;
   void DidStopLoading() override;
+  void OnVisibilityChanged(content::Visibility visibility) override;
+
+  // Synchronizes `is_reported_loading_` with `is_loading_ && is_visible_` and
+  // notifies `navigation_monitor_` on transitions.
+  void UpdateReportedLoading();
 
   // Notifies |navigation_monitor_| about navigation events.
   void NotifyNavigationEvent(NavigationEvent navigation_event);
@@ -37,10 +43,11 @@ class DownloadNavigationObserver : public content::WebContentsObserver {
   // destroyed.
   base::WeakPtr<NavigationMonitor> navigation_monitor_;
 
-  // Tracks whether this observer has reported an unmatched
-  // `NavigationEvent::START_NAVIGATION` so destruction always balances it
-  // with `NavigationEvent::NAVIGATION_COMPLETE`.
   bool is_loading_ = false;
+  bool is_visible_ = false;
+  // Tracks whether this observer has reported an unmatched `START_NAVIGATION`
+  // so destruction always balances it with `NAVIGATION_COMPLETE`.
+  bool is_reported_loading_ = false;
 };
 
 }  // namespace download

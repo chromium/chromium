@@ -31,8 +31,10 @@ BASE_DECLARE_FEATURE(kPausePredictionModelDownloadsDuringNavigation);
 COMPONENT_EXPORT(COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE)
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kNavigationPostponeResumeDelay);
 
-// Maximum total duration an individual download may be postponed by
-// `kPausePredictionModelDownloadsDuringNavigation` during continuous browsing.
+// Maximum duration from `Entry::create_time` (including initial service startup
+// delay such as `network_startup_delay`) that an individual download may be
+// postponed by `kPausePredictionModelDownloadsDuringNavigation` during
+// continuous browsing.
 COMPONENT_EXPORT(COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE)
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kMaxNavigationPostponeDelay);
 

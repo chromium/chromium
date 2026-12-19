@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,6 +20,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/strings/string_util.h"
@@ -64,6 +66,11 @@ void TransitTo(Entry* entry, Entry::State new_state, Model* model) {
     return;
   entry->state = new_state;
   model->Update(*entry);
+}
+
+bool IsEligibleForNavigationPostpone(const Entry& entry) {
+  return entry.scheduling_params.priority == SchedulingParams::Priority::HIGH &&
+         entry.scheduling_params.pause_on_navigation;
 }
 
 // Helper function to post the callback once again before starting a download.
@@ -562,6 +569,7 @@ void ControllerImpl::OnDownloadCreated(const DriverEntry& download) {
     return;
   }
 
+  pending_driver_starts_.erase(download.guid);
   ClearNavigationPostponeState(download.guid);
 
   entry->url_chain = download.url_chain;
@@ -573,6 +581,17 @@ void ControllerImpl::OnDownloadCreated(const DriverEntry& download) {
   DCHECK(client);
   client->OnDownloadStarted(download.guid, download.url_chain,
                             download.response_headers);
+
+  // Re-sync driver state if the live download is still in progress, in case
+  // `PauseDownload()` or a criteria change arrived while `driver_->Start()`
+  // was awaiting `OnDownloadCreated()`. Avoid touching interrupted or finished
+  // entries whose failure or completion notification is already queued.
+  if (std::optional<DriverEntry> driver_entry = driver_->Find(download.guid);
+      driver_entry.has_value() &&
+      driver_entry->state == DriverEntry::State::IN_PROGRESS &&
+      !driver_entry->done) {
+    UpdateDriverStateWithGuid(download.guid);
+  }
 }
 
 void ControllerImpl::OnDownloadFailed(const DriverEntry& download,
@@ -585,6 +604,8 @@ void ControllerImpl::OnDownloadFailed(const DriverEntry& download,
     HandleExternalDownload(download.guid, false);
     return;
   }
+
+  pending_driver_starts_.erase(download.guid);
 
   if (!download.done && failure_type == FailureType::RECOVERABLE &&
       CanResumeOrRetryEntry(*entry)) {
@@ -613,6 +634,8 @@ void ControllerImpl::OnDownloadSucceeded(const DriverEntry& download) {
     HandleExternalDownload(download.guid, false);
     return;
   }
+
+  pending_driver_starts_.erase(download.guid);
 
   HandleCompleteDownload(CompletionType::SUCCEED, download.guid);
 }
@@ -862,6 +885,11 @@ void ControllerImpl::StartHardRecoveryAttempt() {
   startup_status_.Reset();
   controller_state_ = State::RECOVERING;
 
+  navigation_postpone_resume_callback_.Cancel();
+  navigation_postpone_cap_callbacks_.clear();
+  navigation_postpone_exempt_guids_.clear();
+  pending_driver_starts_.clear();
+
   driver_->HardRecover();
   model_->HardRecover();
   file_monitor_->HardRecover(
@@ -1054,6 +1082,13 @@ void ControllerImpl::ResolveInitialRequestStates() {
       TransitTo(entry, new_state, model_.get());
     }
 
+    if (new_state != Entry::State::COMPLETE &&
+        IsEligibleForNavigationPostpone(*entry)) {
+      // Restored downloads were already scheduled or deferred in a prior
+      // session, so exempt them from re-postponement on startup.
+      navigation_postpone_exempt_guids_.insert(entry->guid);
+    }
+
     // Given the new correct state, update the DriverEntry to reflect the Entry.
     switch (new_state) {
       case Entry::State::NEW:        // Intentional fallthrough.
@@ -1120,11 +1155,15 @@ void ControllerImpl::UpdateDriverState(Entry* entry) {
 
   if ((entry->state != Entry::State::ACTIVE &&
        entry->state != Entry::State::PAUSED) ||
-      pending_uploads_.find(entry->guid) != pending_uploads_.end()) {
+      pending_uploads_.contains(entry->guid)) {
     return;
   }
 
   std::optional<DriverEntry> driver_entry = driver_->Find(entry->guid);
+  if (!driver_entry.has_value() &&
+      pending_driver_starts_.contains(entry->guid)) {
+    return;
+  }
 
   // Check if the DriverEntry is in a finished state already.  If so we need to
   // clean up our Entry and finish the download.
@@ -1336,6 +1375,12 @@ void ControllerImpl::OnDownloadReadyToStart(const std::string& guid,
     HandleCompleteDownload(CompletionType::FAIL, guid);
     return;
   }
+  if (IsEligibleForNavigationPostpone(*entry)) {
+    // Exempt immediately on driver handoff so a navigation starting before
+    // `OnDownloadCreated()` cannot postpone an already-started entry.
+    navigation_postpone_exempt_guids_.insert(guid);
+  }
+  pending_driver_starts_.insert(guid);
   driver_->Start(entry->request_params, entry->guid, target_file_path,
                  params.post_body,
                  net::NetworkTrafficAnnotationTag(entry->traffic_annotation));
@@ -1433,6 +1478,7 @@ void ControllerImpl::HandleCompleteDownload(CompletionType type,
     return;
   }
 
+  pending_driver_starts_.erase(guid);
   ClearNavigationPostponeState(guid);
 
   auto driver_entry = driver_->Find(guid);
@@ -1668,7 +1714,6 @@ void ControllerImpl::OnNavigationPostponeResume() {
   for (const auto& [guid, callback] : navigation_postpone_cap_callbacks_) {
     postponed_guids.push_back(guid);
   }
-  navigation_postpone_cap_callbacks_.clear();
 
   for (const std::string& guid : postponed_guids) {
     UpdateDriverStateWithGuid(guid);
@@ -1685,13 +1730,13 @@ void ControllerImpl::OnNavigationPostponeTimeout(const std::string& guid) {
     return;
   }
 
-  navigation_postpone_expired_guids_.insert(guid);
+  navigation_postpone_exempt_guids_.insert(guid);
   UpdateDriverStateWithGuid(guid);
 }
 
 void ControllerImpl::ClearNavigationPostponeState(const std::string& guid) {
   navigation_postpone_cap_callbacks_.erase(guid);
-  navigation_postpone_expired_guids_.erase(guid);
+  navigation_postpone_exempt_guids_.erase(guid);
   if (navigation_postpone_cap_callbacks_.empty()) {
     navigation_postpone_resume_callback_.Cancel();
   }
@@ -1718,7 +1763,7 @@ bool ControllerImpl::ShouldBlockDownloadOnNavigation(Entry* entry,
 
   // Entries that hit the bounded postpone cap already queried the feature when
   // first postponed, so returning early preserves ACTIVATE_ON_QUERY symmetry.
-  if (navigation_postpone_expired_guids_.contains(entry->guid)) {
+  if (navigation_postpone_exempt_guids_.contains(entry->guid)) {
     return false;
   }
 
@@ -1727,8 +1772,7 @@ bool ControllerImpl::ShouldBlockDownloadOnNavigation(Entry* entry,
   // last so ACTIVATE_ON_QUERY trials enroll only colliding sessions
   // symmetrically across arms.
   if (!new_download || already_blocked ||
-      entry->scheduling_params.priority != SchedulingParams::Priority::HIGH ||
-      !entry->scheduling_params.pause_on_navigation ||
+      !IsEligibleForNavigationPostpone(*entry) ||
       !base::FeatureList::IsEnabled(
           kPausePredictionModelDownloadsDuringNavigation)) {
     return false;
@@ -1740,12 +1784,22 @@ bool ControllerImpl::ShouldBlockDownloadOnNavigation(Entry* entry,
   }
 
   if (!navigation_postpone_cap_callbacks_.contains(entry->guid)) {
+    base::TimeDelta remaining = max_delay;
+    if (!entry->create_time.is_null()) {
+      const base::TimeDelta elapsed =
+          std::max(base::TimeDelta(), base::Time::Now() - entry->create_time);
+      remaining = max_delay - elapsed;
+    }
+    if (remaining <= base::TimeDelta()) {
+      navigation_postpone_exempt_guids_.insert(entry->guid);
+      return false;
+    }
     base::CancelableOnceClosure& callback =
         navigation_postpone_cap_callbacks_[entry->guid];
     callback.Reset(base::BindOnce(&ControllerImpl::OnNavigationPostponeTimeout,
                                   weak_ptr_factory_.GetWeakPtr(), entry->guid));
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE, callback.callback(), max_delay);
+        FROM_HERE, callback.callback(), remaining);
   }
   return true;
 }

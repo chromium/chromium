@@ -9,6 +9,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "components/download/public/background_service/navigation_monitor.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
@@ -39,6 +40,7 @@ class DownloadNavigationObserverTest
  public:
   void SetUp() override {
     content::RenderViewHostTestHarness::SetUp();
+    web_contents()->WasShown();
     navigation_monitor_ =
         std::make_unique<testing::StrictMock<MockNavigationMonitor>>();
     observer_ = std::make_unique<DownloadNavigationObserver>(
@@ -108,6 +110,63 @@ TEST_F(DownloadNavigationObserverTest,
 
   navigation_monitor_.reset();
   observer_.reset();
+}
+
+TEST_F(DownloadNavigationObserverTest,
+       HiddenWebContentsDoesNotReportLoadingUntilVisible) {
+  web_contents()->WasHidden();
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://example.com/"), web_contents());
+  navigation->SetKeepLoading(true);
+  navigation->Commit();
+  testing::Mock::VerifyAndClearExpectations(navigation_monitor_.get());
+
+  EXPECT_CALL(*navigation_monitor_,
+              OnNavigationEvent(NavigationEvent::START_NAVIGATION));
+  web_contents()->WasShown();
+  testing::Mock::VerifyAndClearExpectations(navigation_monitor_.get());
+
+  EXPECT_CALL(*navigation_monitor_,
+              OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE));
+  navigation->StopLoading();
+}
+
+TEST_F(DownloadNavigationObserverTest,
+       HidingLoadingWebContentsCompletesNavigation) {
+  EXPECT_CALL(*navigation_monitor_,
+              OnNavigationEvent(NavigationEvent::START_NAVIGATION));
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://example.com/"), web_contents());
+  navigation->SetKeepLoading(true);
+  navigation->Commit();
+  testing::Mock::VerifyAndClearExpectations(navigation_monitor_.get());
+
+  EXPECT_CALL(*navigation_monitor_,
+              OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE));
+  web_contents()->WasHidden();
+  testing::Mock::VerifyAndClearExpectations(navigation_monitor_.get());
+
+  navigation->StopLoading();
+}
+
+TEST_F(DownloadNavigationObserverTest,
+       ConstructedWhileAlreadyVisibleAndLoadingReportsStartAndStop) {
+  observer_.reset();
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://example.com/"), web_contents());
+  navigation->SetKeepLoading(true);
+  navigation->Commit();
+
+  EXPECT_CALL(*navigation_monitor_,
+              OnNavigationEvent(NavigationEvent::START_NAVIGATION));
+  observer_ = std::make_unique<DownloadNavigationObserver>(
+      web_contents(), navigation_monitor_.get());
+  testing::Mock::VerifyAndClearExpectations(navigation_monitor_.get());
+
+  EXPECT_CALL(*navigation_monitor_,
+              OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE));
+  navigation->StopLoading();
 }
 
 }  // namespace

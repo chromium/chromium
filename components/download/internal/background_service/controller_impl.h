@@ -317,11 +317,20 @@ class ControllerImpl : public Controller,
   // unrelated driver updates do not start postponed entries before it fires.
   base::CancelableOnceClosure navigation_postpone_resume_callback_;
   // Active `kMaxNavigationPostponeDelay` timers keyed by postponed entry GUID.
+  // Entries stay here through the post-navigation settle delay until they
+  // start, expire, pause, cancel, or complete so transient gaps preserve the
+  // original deadline.
   std::map<std::string, base::CancelableOnceClosure>
       navigation_postpone_cap_callbacks_;
-  // Entries moved out of `navigation_postpone_cap_callbacks_` when their cap
-  // timer fires so continuous browsing cannot re-postpone or re-enroll them.
-  std::set<std::string> navigation_postpone_expired_guids_;
+  // Entries exempt from navigation postponement (expired, restored from a
+  // prior session, exceeded their creation-time budget, or handed off to the
+  // driver awaiting `OnDownloadCreated()`), avoiding re-postponement and
+  // cross-session re-enrollment.
+  std::set<std::string> navigation_postpone_exempt_guids_;
+  // Entries handed off to `driver_->Start()` that have not yet received
+  // `OnDownloadCreated()` or `OnDownloadFailed()`, preventing mid-gap driver
+  // updates from retrying or re-postponing while `driver_->Find()` is empty.
+  std::set<std::string> pending_driver_starts_;
 
   // Only used to post tasks on the same thread.
   base::WeakPtrFactory<ControllerImpl> weak_ptr_factory_{this};
