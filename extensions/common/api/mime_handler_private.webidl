@@ -41,15 +41,6 @@ dictionary PdfPluginAttributes {
 callback GetStreamDetailsCallback = undefined (StreamInfo streamInfo);
 callback SetShowBeforeUnloadDialogCallback = undefined ();
 
-// |streamUrl|: Unique ID for the instance that should perform the save.
-callback OnSaveListener = undefined (DOMString streamUrl);
-
-interface OnSaveEvent : ExtensionEvent {
-  static undefined addListener(OnSaveListener listener);
-  static undefined removeListener(OnSaveListener listener);
-  static boolean hasListener(OnSaveListener listener);
-};
-
 // Mime handler API.
 [nodoc]
 interface MimeHandlerPrivate {
@@ -69,9 +60,6 @@ interface MimeHandlerPrivate {
   static undefined setShowBeforeUnloadDialog(
       boolean showDialog,
       optional SetShowBeforeUnloadDialogCallback callback);
-
-  // Fired when the browser wants the listener to perform a save.
-  static attribute OnSaveEvent onSave;
 };
 
 partial interface Browser {
