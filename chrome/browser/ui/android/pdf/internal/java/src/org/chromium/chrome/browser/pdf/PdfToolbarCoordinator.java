@@ -427,12 +427,27 @@ public class PdfToolbarCoordinator implements View.OnClickListener {
      * @param title The title of the document.
      */
     public void onDocumentLoaded(int pageCount, String title) {
-        mDefaultZoomLevel = -1f;
+        onDocumentLoaded(pageCount, title, /* resetViewState= */ true);
+    }
+
+    /**
+     * Called when the PDF document is successfully loaded.
+     *
+     * @param pageCount The total page count of the document.
+     * @param title The title of the document.
+     * @param resetViewState Whether to reset the normalized default zoom level and
+     *     two-pages-per-row layout state (true for new document loads, false for in-place reloads
+     *     of the same document).
+     */
+    public void onDocumentLoaded(int pageCount, String title, boolean resetViewState) {
+        if (resetViewState) {
+            mDefaultZoomLevel = -1f;
+            // Manually reset two-pages-per-row state since PdfView defaults to single-page view
+            // on load and does not provide a callback when pages-per-row resets.
+            resetTwoPagesPerRow();
+        }
         mModel.set(PdfToolbarProperties.TOTAL_PAGE_COUNT, pageCount);
         mModel.set(PdfToolbarProperties.TITLE, title);
-        // Manually reset two-pages-per-row state since PdfView defaults to single-page view
-        // on load and does not provide a callback when pages-per-row resets.
-        resetTwoPagesPerRow();
     }
 
     /**
@@ -543,5 +558,9 @@ public class PdfToolbarCoordinator implements View.OnClickListener {
 
     public @Nullable ListMenu getDownloadListMenuForTesting() {
         return mDownloadListMenu;
+    }
+
+    boolean isTwoPagesPerRowActiveForTesting() {
+        return mModel.get(PdfToolbarProperties.TWO_PAGES_PER_ROW_ACTIVE);
     }
 }

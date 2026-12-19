@@ -594,6 +594,24 @@ public class PdfToolbarCoordinatorUnitTest {
     }
 
     @Test
+    public void testOnDocumentLoaded_withoutResetViewState_preservesDefaultZoomAndTwoPagesPerRow() {
+        mPdfToolbarCoordinator.setDefaultZoomLevel(0.6f);
+        ListView listView = openMoreMenu();
+        listView.getAdapter().getView(0, null, listView).performClick();
+        assertTrue(mPdfToolbarCoordinator.isTwoPagesPerRowActiveForTesting());
+
+        mPdfToolbarCoordinator.onDocumentLoaded(
+                /* pageCount= */ 20, "updated.pdf", /* resetViewState= */ false);
+
+        TextView pageCount = mPdfPageView.findViewById(R.id.page_count);
+        TextView title = mPdfPageView.findViewById(R.id.pdf_title);
+        assertEquals("20", pageCount.getText().toString());
+        assertEquals("updated.pdf", title.getText().toString());
+        assertEquals(0.6f, mPdfToolbarCoordinator.getDefaultZoomLevel(), 0.001f);
+        assertTrue(mPdfToolbarCoordinator.isTwoPagesPerRowActiveForTesting());
+    }
+
+    @Test
     public void testAdaptiveHiding() {
         View downloadButton = mPdfPageView.findViewById(R.id.download_button);
         View fitToPageButton = mPdfPageView.findViewById(R.id.fit_to_page_button);

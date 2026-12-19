@@ -44,6 +44,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
@@ -1886,6 +1887,241 @@ public class PdfCoordinatorUnitTest {
         fragment.onPdfViewCreated(pdfView);
 
         verify(mockDelegate, never()).onDocumentLoaded(anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testOnLoadDocumentSuccess_CallsDocumentLoadedWithDocumentParam() {
+        PdfActionsDelegate mockDelegate = Mockito.mock(PdfActionsDelegate.class);
+        PdfCoordinator.ChromePdfViewerFragment fragment =
+                new PdfCoordinator.ChromePdfViewerFragment(mockDelegate);
+
+        PdfView pdfView = new PdfView(mActivity);
+        ShadowPdfView shadowPdfView = Shadow.extract(pdfView);
+        // PdfViewerFragment attaches the document to PdfView only after onLoadDocumentSuccess()
+        // returns, so getPdfDocument() is still null during the callback.
+        shadowPdfView.mPdfDocument = null;
+        fragment.onPdfViewCreated(pdfView);
+
+        PdfDocument mockDocument = Mockito.mock(PdfDocument.class);
+        when(mockDocument.getPageCount()).thenReturn(12);
+
+        fragment.onLoadDocumentSuccess(mockDocument);
+
+        verify(mockDelegate, times(1)).onDocumentLoaded(12);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testOnLoadDocumentSuccess_DocumentClosedException() {
+        PdfActionsDelegate mockDelegate = Mockito.mock(PdfActionsDelegate.class);
+        PdfCoordinator.ChromePdfViewerFragment fragment =
+                new PdfCoordinator.ChromePdfViewerFragment(mockDelegate);
+
+        PdfDocument mockDocument = Mockito.mock(PdfDocument.class);
+        when(mockDocument.getPageCount()).thenThrow(new PdfDocument.DocumentClosedException());
+
+        fragment.onLoadDocumentSuccess(mockDocument);
+
+        verify(mockDelegate, never()).onDocumentLoaded(anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testOnLoadDocumentSuccess_NullDelegate_NoException() {
+        PdfCoordinator.ChromePdfViewerFragment fragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        PdfDocument mockDocument = Mockito.mock(PdfDocument.class);
+        when(mockDocument.getPageCount()).thenReturn(12);
+
+        fragment.onLoadDocumentSuccess(mockDocument);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testOnLoadDocumentSuccess_V2Disabled_DoesNotCallDocumentLoaded() {
+        PdfActionsDelegate mockDelegate = Mockito.mock(PdfActionsDelegate.class);
+        PdfCoordinator.ChromePdfViewerFragment fragment =
+                new PdfCoordinator.ChromePdfViewerFragment(mockDelegate);
+
+        PdfDocument mockDocument = Mockito.mock(PdfDocument.class);
+        when(mockDocument.getPageCount()).thenReturn(12);
+
+        fragment.onLoadDocumentSuccess(mockDocument);
+
+        verify(mockDelegate, never()).onDocumentLoaded(anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testOnLoadDocumentSuccess_InPlaceReloadPreservesDefaultZoomAndLayoutState() {
+        createPdfCoordinator();
+        PdfDocument firstDoc = Mockito.mock(PdfDocument.class);
+        when(firstDoc.getPageCount()).thenReturn(5);
+
+        mPdfCoordinator.mChromePdfViewerFragment.onLoadDocumentSuccess(firstDoc);
+
+        TextView pageCount = mPdfCoordinator.getView().findViewById(R.id.page_count);
+        assertEquals("5", pageCount.getText().toString());
+
+        mPdfCoordinator.getToolbarCoordinatorForTesting().setDefaultZoomLevel(0.6f);
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        // Activate two-pages-per-row via toolbar overflow menu to verify layout state preservation.
+        View moreMenuButton = mPdfCoordinator.getView().findViewById(R.id.more_menu_button);
+        moreMenuButton.performClick();
+        ListView listView =
+                mPdfCoordinator
+                        .getToolbarCoordinatorForTesting()
+                        .getListMenuForTesting()
+                        .getContentView()
+                        .findViewById(R.id.menu_list);
+        String twoPageViewLabel = mActivity.getString(R.string.pdf_two_page_view);
+        for (int i = 0; i < listView.getAdapter().getCount(); i++) {
+            View itemView = listView.getAdapter().getView(i, null, listView);
+            TextView itemText = itemView.findViewById(R.id.menu_item_text);
+            if (itemText != null && twoPageViewLabel.equals(itemText.getText().toString())) {
+                itemView.performClick();
+                break;
+            }
+        }
+        assertTrue(
+                mPdfCoordinator
+                        .getToolbarCoordinatorForTesting()
+                        .isTwoPagesPerRowActiveForTesting());
+
+        // Simulate an in-place reload of the same document (e.g. after saving edits).
+        PdfDocument reloadedDoc = Mockito.mock(PdfDocument.class);
+        when(reloadedDoc.getPageCount()).thenReturn(5);
+        mPdfCoordinator.mChromePdfViewerFragment.onLoadDocumentSuccess(reloadedDoc);
+
+        assertEquals(
+                "In-place reload must not reset normalized default zoom level",
+                0.6f,
+                mPdfCoordinator.getToolbarCoordinatorForTesting().getDefaultZoomLevel(),
+                0.001f);
+        assertTrue(
+                "In-place reload must not reset two-pages-per-row layout state",
+                mPdfCoordinator
+                        .getToolbarCoordinatorForTesting()
+                        .isTwoPagesPerRowActiveForTesting());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void
+            testOnLoadDocumentSuccess_ReusedFragmentNextDocumentUpdatesPageCountAndIgnoresStale()
+                    throws Exception {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        createPdfCoordinator();
+
+        Uri firstUri = mPdfCoordinator.getUri();
+        PdfDocument firstDoc = Mockito.mock(PdfDocument.class);
+        when(firstDoc.getUri()).thenReturn(firstUri);
+        when(firstDoc.getPageCount()).thenReturn(3);
+        mPdfCoordinator.mChromePdfViewerFragment.onLoadDocumentSuccess(firstDoc);
+
+        TextView pageCount = mPdfCoordinator.getView().findViewById(R.id.page_count);
+        TextView toolbarTitle = mPdfCoordinator.getView().findViewById(R.id.pdf_title);
+        assertEquals("3", pageCount.getText().toString());
+        assertEquals(PDF_TITLE, toolbarTitle.getText().toString());
+        mPdfCoordinator.getToolbarCoordinatorForTesting().setDefaultZoomLevel(0.6f);
+
+        // Navigate to a second PDF on the reused fragment.
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf");
+        mPdfCoordinator.resetLoadState();
+
+        File nextFile = File.createTempFile("second_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        ChromeFileProvider.setGeneratedUriForTesting(Uri.parse("content://test/second.pdf"));
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "second.pdf");
+        ShadowLooper.idleMainLooper();
+        Uri secondUri = mPdfCoordinator.getUri();
+        assertNotNull(secondUri);
+        assertNotEquals(firstUri, secondUri);
+
+        // A stale callback from the first document must not latch or overwrite the toolbar state.
+        PdfDocument staleFirstDoc = Mockito.mock(PdfDocument.class);
+        when(staleFirstDoc.getUri()).thenReturn(firstUri);
+        when(staleFirstDoc.getPageCount()).thenReturn(99);
+        mPdfCoordinator.mChromePdfViewerFragment.onLoadDocumentSuccess(staleFirstDoc);
+        assertEquals("3", pageCount.getText().toString());
+
+        PdfDocument secondDoc = Mockito.mock(PdfDocument.class);
+        when(secondDoc.getUri()).thenReturn(secondUri);
+        when(secondDoc.getPageCount()).thenReturn(9);
+        mPdfCoordinator.mChromePdfViewerFragment.onLoadDocumentSuccess(secondDoc);
+
+        assertEquals("9", pageCount.getText().toString());
+        assertEquals("second.pdf", toolbarTitle.getText().toString());
+        assertEquals(
+                -1f,
+                mPdfCoordinator.getToolbarCoordinatorForTesting().getDefaultZoomLevel(),
+                0.001f);
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testRestoredFragmentSameUri_InPlaceReloadPreservesDefaultZoom() {
+        PdfCoordinator.skipLoadPdfForTesting(false);
+        TestChromePdfViewerFragment existingFragment = new TestChromePdfViewerFragment();
+        Uri expectedUri = Uri.parse(TEST_CONTENT_URI);
+        existingFragment.setFilePath(TEST_CONTENT_URI);
+        existingFragment.setFileName(PDF_TITLE);
+        existingFragment.setLoadedUrl(PDF_URL);
+        existingFragment.setDocumentUri(expectedUri);
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(existingFragment, String.valueOf(TAB_ID))
+                .commitNow();
+        PdfView pdfView = new PdfView(mActivity);
+        pdfView.layout(0, 0, /* width= */ 500, /* height= */ PDF_CONTENT_HEIGHT);
+        ShadowPdfView shadowPdfView = Shadow.extract(pdfView);
+        setupMockPdfDocumentForPageInfo(shadowPdfView, 400, 200);
+        existingFragment.onPdfViewCreated(pdfView);
+
+        // Restoring the coordinator triggers maybeSetupPdfView() -> setDefaultZoom(), then view
+        // attach runs loadPdfInternal() with the same URI.
+        mPdfCoordinator =
+                new PdfCoordinator(
+                        mNativePageHost,
+                        mProfile,
+                        mActivity,
+                        TEST_CONTENT_URI,
+                        PDF_TITLE,
+                        mTab,
+                        PDF_URL,
+                        mPdfFragmentViewTracker);
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        contentView.addView(mPdfCoordinator.getView());
+        ShadowLooper.idleMainLooper();
+
+        float defaultZoomAfterRestore =
+                mPdfCoordinator.getToolbarCoordinatorForTesting().getDefaultZoomLevel();
+        assertTrue("Default zoom should be initialized after restore", defaultZoomAfterRestore > 0);
+        assertFalse(
+                "loadPdfInternal() for matching URI must not reset initial zoom pass",
+                mPdfCoordinator.mIsInitialZoomPass);
+
+        // A subsequent in-place reload (e.g. after saving edits) must preserve the default zoom.
+        PdfDocument reloadedDoc = Mockito.mock(PdfDocument.class);
+        when(reloadedDoc.getUri()).thenReturn(expectedUri);
+        when(reloadedDoc.getPageCount()).thenReturn(5);
+        mPdfCoordinator.mChromePdfViewerFragment.onLoadDocumentSuccess(reloadedDoc);
+
+        assertEquals(
+                defaultZoomAfterRestore,
+                mPdfCoordinator.getToolbarCoordinatorForTesting().getDefaultZoomLevel(),
+                0.001f);
     }
 
     @Test

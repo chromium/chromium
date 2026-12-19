@@ -787,7 +787,6 @@ public class PdfCoordinator
                 return;
             }
             mIsPdfViewSetup = true;
-            // TODO(crbug.com/498644542): call getPageCount() within onLoadDocumentSuccess()
             mDelegate.loadPdfSelectionCoordinator(mPdfView);
             final PdfView capturedView = mPdfView;
             final PdfActionsDelegate delegate = mDelegate;
@@ -796,42 +795,9 @@ public class PdfCoordinator
             // the PDF document may already be loaded. Trigger the callbacks immediately if so.
             if (capturedView.getPdfDocument() != null) {
                 maybeRestorePosition();
-                try {
-                    delegate.onDocumentLoaded(capturedView.getPdfDocument().getPageCount());
-                } catch (PdfDocument.DocumentClosedException e) {
-                    Log.w(TAG, "Failed to get page count", e);
-                }
+                notifyDocumentLoaded(delegate, capturedView.getPdfDocument());
                 delegate.onViewportChanged(
                         capturedView.getFirstVisiblePage(), capturedView.getZoom());
-            } else {
-                // Add a one-time listener to track total page count and remove itself afterwards.
-                // This listener is necessary because getPdfDocument() can return null up until the
-                // viewport is changed.
-                capturedView.addOnViewportChangedListener(
-                        new PdfView.OnViewportChangedListener() {
-                            @Override
-                            public void onViewportChanged(
-                                    int firstVisiblePage,
-                                    int visiblePagesCount,
-                                    SparseArray pageLocations,
-                                    float zoomLevel) {
-                                if (capturedView.getPdfDocument() != null) {
-                                    // Post to the UI thread to avoid removing the listener while
-                                    // androidx.pdf.view.PdfView is notifying its listeners, which
-                                    // can throw an IndexOutOfBoundsException error.
-                                    ThreadUtils.postOnUiThread(
-                                            () ->
-                                                    capturedView.removeOnViewportChangedListener(
-                                                            this));
-                                    try {
-                                        delegate.onDocumentLoaded(
-                                                capturedView.getPdfDocument().getPageCount());
-                                    } catch (PdfDocument.DocumentClosedException e) {
-                                        Log.w(TAG, "Failed to get page count", e);
-                                    }
-                                }
-                            }
-                        });
             }
 
             // Add a persistent listener to track page changes.
@@ -1443,18 +1409,41 @@ public class PdfCoordinator
             return true;
         }
 
+        private static void notifyDocumentLoaded(
+                PdfActionsDelegate delegate, PdfDocument pdfDocument) {
+            try {
+                delegate.onDocumentLoaded(pdfDocument.getPageCount());
+            } catch (PdfDocument.DocumentClosedException e) {
+                Log.w(TAG, "Failed to get page count", e);
+            }
+        }
+
         @Override
         public void onLoadDocumentSuccess(PdfDocument pdfDocument) {
             super.onLoadDocumentSuccess(pdfDocument);
             scheduleInitialPageScroll();
             if (!PdfUtils.isInlinePdfV2Enabled()) {
                 maybeHideToolBoxForUnsupportedEdit();
-            } else if (!PdfUtils.isInlinePdfV2EditEnabled()) {
-                hideToolBox();
-            }
-            if (PdfUtils.isInlinePdfV2Enabled() && mPdfView != null) {
-                mPdfView.setFormFillingEnabled(
-                        PdfUtils.isInlinePdfV2FormFillingEnabled() && !mIsEditModeFromToolbar);
+            } else {
+                if (mDelegate != null) {
+                    // Use the pdfDocument parameter directly rather than mPdfView.getPdfDocument(),
+                    // because PdfViewerFragment attaches the document to PdfView only after
+                    // onLoadDocumentSuccess() returns. Ignore callbacks whose URI does not match
+                    // the currently expected document (e.g. a stale emission during fragment
+                    // reuse).
+                    Uri expectedUri = mDelegate.getUri();
+                    Uri loadedUri = pdfDocument.getUri();
+                    if (loadedUri == null || expectedUri == null || loadedUri.equals(expectedUri)) {
+                        notifyDocumentLoaded(mDelegate, pdfDocument);
+                    }
+                }
+                if (!PdfUtils.isInlinePdfV2EditEnabled()) {
+                    hideToolBox();
+                }
+                if (mPdfView != null) {
+                    mPdfView.setFormFillingEnabled(
+                            PdfUtils.isInlinePdfV2FormFillingEnabled() && !mIsEditModeFromToolbar);
+                }
             }
 
             if (mDocumentLoadStartTimestamp <= 0) {
@@ -2446,9 +2435,9 @@ public class PdfCoordinator
                 sLastPdfLoadTimestamp = currentTime;
                 mProgressBar.setVisibility(View.GONE);
                 int previousLoadedGeneration = mLoadedDocumentGeneration;
+                boolean previousIsInitialZoomPass = mIsInitialZoomPass;
+                boolean previousIsDefaultZoomPending = mIsDefaultZoomPending;
                 try {
-                    mIsInitialZoomPass = true;
-                    mIsDefaultZoomPending = false;
                     if (mIsFragmentRestored) {
                         mIsFragmentRestored = false;
                         PdfUtils.recordRecoveredFragmentUriMatches(
@@ -2456,6 +2445,8 @@ public class PdfCoordinator
                     }
                     boolean loadedCurrentDocument = false;
                     if (!mUri.equals(mChromePdfViewerFragment.getDocumentUri())) {
+                        mIsInitialZoomPass = true;
+                        mIsDefaultZoomPending = false;
                         mLoadedDocumentGeneration = mDocumentGeneration;
                         mChromePdfViewerFragment.setDocumentUri(mUri);
                         mRenderedDocumentUrl = mUrl;
@@ -2493,6 +2484,8 @@ public class PdfCoordinator
                     }
                 } catch (IllegalArgumentException e) {
                     mLoadedDocumentGeneration = previousLoadedGeneration;
+                    mIsInitialZoomPass = previousIsInitialZoomPass;
+                    mIsDefaultZoomPending = previousIsDefaultZoomPending;
                     Log.e(TAG, "Load pdf fails due to invalid uri.", e);
                 } finally {
                     mIsPdfLoaded = true;
@@ -2946,7 +2939,8 @@ public class PdfCoordinator
     public void onDocumentLoaded(int pageCount) {
         if (mLoadedDocumentGeneration != mDocumentGeneration) return;
         if (mToolbarCoordinator != null && mTitle != null) {
-            mToolbarCoordinator.onDocumentLoaded(pageCount, mTitle);
+            mToolbarCoordinator.onDocumentLoaded(
+                    pageCount, mTitle, /* resetViewState= */ mIsInitialZoomPass);
         }
     }
 
