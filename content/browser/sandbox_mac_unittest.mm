@@ -4,6 +4,7 @@
 
 #include "sandbox/policy/mac/sandbox_mac.h"
 
+#import <AVFAudio/AVFAudio.h>
 #import <Cocoa/Cocoa.h>
 #import <Foundation/Foundation.h>
 #include <fcntl.h>
@@ -43,6 +44,7 @@
 #include "sandbox/mac/sandbox_serializer.h"
 #include "sandbox/mac/seatbelt.h"
 #include "sandbox/mac/seatbelt_exec.h"
+#include "sandbox/mac/system_services.h"
 #include "sandbox/policy/mac/params.h"
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 #include "sandbox/policy/switches.h"
@@ -121,6 +123,7 @@ class SandboxMacTest : public base::MultiProcessTest {
         sandbox::mojom::Sandbox::kRenderer,
         sandbox::mojom::Sandbox::kService,
         sandbox::mojom::Sandbox::kServiceWithJit,
+        sandbox::mojom::Sandbox::kTts,
         sandbox::mojom::Sandbox::kUtility,
     };
 
@@ -299,6 +302,51 @@ MULTIPROCESS_TEST_MAIN(ProxyResolverProcess) {
 TEST_F(SandboxMacTest, ProxyResolverInitializesSandbox) {
   ExecuteWithParams("ProxyResolverProcess",
                     sandbox::mojom::Sandbox::kProxyResolver);
+}
+
+MULTIPROCESS_TEST_MAIN(TtsProcess) {
+  base::FilePath home_dir = base::GetHomeDir();
+  base::FilePath darwin_temp_dir =
+      base::GetDarwinUserDirectory(base::DarwinUserDirectory::kUserTemp);
+  CHECK(!home_dir.empty());
+  CHECK(!darwin_temp_dir.empty());
+
+  CheckCreateSeatbeltServer();
+  sandbox::DisableLaunchServices();
+
+  auto check_write_denied = [](const base::FilePath& path) {
+    base::File file(path, base::File::FLAG_CREATE | base::File::FLAG_WRITE);
+    CHECK(!file.IsValid());
+    CHECK_EQ(file.error_details(), base::File::FILE_ERROR_ACCESS_DENIED);
+  };
+
+  // Verify that the TTS sandbox denies creating files in both the home
+  // directory and the Darwin user temporary directory.
+  check_write_denied(home_dir.Append("b821a7d3-9c12-43ef-81a9-7c1b49d2a190"));
+  check_write_denied(
+      darwin_temp_dir.Append("b821a7d3-9c12-43ef-81a9-7c1b49d2a190"));
+
+  // Verify that the AVFAudio objects the service uses can be created inside
+  // the `Sandbox::kTts` Seatbelt profile. Nothing is synthesized, as that would
+  // take a voice and an audio output device, which bots may not have. The voice
+  // lookup may return nil for the same reason.
+  AVSpeechSynthesizer* synthesizer = [[AVSpeechSynthesizer alloc] init];
+  CHECK(synthesizer != nil);
+  AVSpeechUtterance* utterance =
+      [AVSpeechUtterance speechUtteranceWithString:@"hello"];
+  CHECK(utterance != nil);
+  (void)[AVSpeechSynthesisVoice
+      voiceWithIdentifier:@"com.apple.voice.compact.en-US.Samantha"];
+
+  return 0;
+}
+
+// Verifies that the kTts seatbelt profile compiles, blocks filesystem writes,
+// and lets the AVFAudio speech objects be created. It does not verify that
+// speech can be synthesized under the profile.
+TEST_F(SandboxMacTest, TtsInitializesSandbox) {
+  ExecuteWithParams("TtsProcess", sandbox::mojom::Sandbox::kTts,
+                    /*append_temp_dir_suffix=*/false);
 }
 
 constexpr char kTestHelperBundleIdPrefix[] = "org.chromium.test.gpu_cache.";

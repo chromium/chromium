@@ -19,6 +19,7 @@ sb_files = [
   "screen_ai.sb",
   "speech_recognition.sb",
   "on_device_translation.sb",
+  "tts.sb",
   "utility.sb",
   "webnn_model_compilation.sb",
 ]

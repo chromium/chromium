@@ -86,9 +86,12 @@ constexpr char kHardwareVideoEncodingSandbox[] = "hardware_video_encoding";
 
 #if BUILDFLAG(IS_CHROMEOS)
 constexpr char kImeSandbox[] = "ime";
-constexpr char kTtsSandbox[] = "tts";
 constexpr char kNearbySandbox[] = "nearby";
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+constexpr char kTtsSandbox[] = "tts";
+#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
 constexpr char kOnDeviceTranslationSandbox[] = "on_device_translation";
@@ -163,9 +166,11 @@ void SetCommandLineFlagsForSandboxType(base::CommandLine* command_line,
 #endif
 #if BUILDFLAG(IS_CHROMEOS)
     case Sandbox::kIme:
-    case Sandbox::kTts:
     case Sandbox::kNearby:
 #endif  // BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+    case Sandbox::kTts:
+#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
 #if BUILDFLAG(IS_MAC)
     case Sandbox::kMirroring:
 #endif  // BUILDFLAG(IS_MAC)
@@ -327,11 +332,13 @@ std::string StringFromUtilitySandboxType(Sandbox sandbox_type) {
 #if BUILDFLAG(IS_CHROMEOS)
     case Sandbox::kIme:
       return kImeSandbox;
-    case Sandbox::kTts:
-      return kTtsSandbox;
     case Sandbox::kNearby:
       return kNearbySandbox;
 #endif  // BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+    case Sandbox::kTts:
+      return kTtsSandbox;
+#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
       // The following are not utility processes so should not occur.
     case Sandbox::kRenderer:
     case Sandbox::kGpu:
@@ -458,13 +465,15 @@ sandbox::mojom::Sandbox UtilitySandboxTypeFromString(
   if (sandbox_string == kImeSandbox) {
     return Sandbox::kIme;
   }
-  if (sandbox_string == kTtsSandbox) {
-    return Sandbox::kTts;
-  }
   if (sandbox_string == kNearbySandbox) {
     return Sandbox::kNearby;
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+  if (sandbox_string == kTtsSandbox) {
+    return Sandbox::kTts;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
   NOTREACHED()
       << "Command line does not provide a valid sandbox configuration: "
       << sandbox_string;

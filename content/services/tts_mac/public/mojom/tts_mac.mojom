@@ -1,0 +1,65 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module tts_mac.mojom;
+
+import "sandbox/policy/mojom/context.mojom";
+import "sandbox/policy/mojom/sandbox.mojom";
+
+// Parameters describing a single speech utterance whose SSML markup (if any)
+// has already been stripped via `TtsController::StripSSML()` (which parses
+// untrusted XML out-of-process in the sandboxed `DataDecoder` service).
+struct TtsUtteranceRequest {
+  // UTF-8 plain text to synthesize.
+  string text;
+
+  // AVSpeechSynthesisVoice identifier, or empty to use the system default.
+  string native_voice_identifier;
+
+  // Web Speech continuous parameters, or negative if unset.
+  double rate;
+  double pitch;
+  double volume;
+};
+
+// Receives asynchronous playback lifecycle events for a single active
+// utterance. Implemented by `content::TtsSynthesizerHostMac` in the browser
+// process (`1:1` pipe per `Speak()` call).
+interface TtsEventObserver {
+  // Invoked when `AVSpeechSynthesizer` begins speaking the utterance.
+  OnStarted();
+
+  // Invoked when `AVSpeechSynthesizer` reaches a word boundary at UTF-16 code
+  // unit range `[char_index, char_index + char_length)` in `text`.
+  OnWordBoundary(uint32 char_index, uint32 char_length);
+
+  // Invoked when the utterance finishes normally. Terminal event.
+  OnFinished();
+
+  // Invoked when synthesis fails or cancels unexpectedly. Terminal event.
+  OnError();
+};
+
+// Sandboxed utility-process service that synthesizes speech with macOS
+// `AVSpeechSynthesizer`, so that utterance text is not handed to
+// `TextToSpeech.framework` in the browser process. Only synthesis is hosted
+// here: the browser process still enumerates voices itself (see
+// `TtsPlatformImplMacBackgroundWorker` in content/browser/speech/tts_mac.h).
+[ServiceSandbox=sandbox.mojom.Sandbox.kTts,
+ RequireContext=sandbox.mojom.Context.kBrowser]
+interface TtsService {
+  // Starts speaking `utterance` (stopping any prior utterance first) and sends
+  // progress events to `observer`.
+  Speak(TtsUtteranceRequest utterance,
+        pending_remote<TtsEventObserver> observer);
+
+  // Immediately stops any active or paused utterance.
+  Stop();
+
+  // Pauses the active utterance at an immediate boundary.
+  Pause();
+
+  // Resumes the active utterance if paused.
+  Resume();
+};

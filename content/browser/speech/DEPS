@@ -4,6 +4,7 @@ include_rules = [
   "+components/optimization_guide/public/mojom",
   "+components/speech",
   "+components/soda",
+  "+content/services/tts_mac/public/mojom",
   "+media/mojo/mojom",
   "+google_apis",  # Exception to general rule, see content/DEPS for details.
 ]

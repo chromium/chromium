@@ -2411,10 +2411,12 @@ test("content_browsertests") {
       "../browser/renderer_host/unbounded_element_mac_browsertest.mm",
       "../browser/scheduler/responsiveness/native_event_observer_browsertest.mm",
       "../browser/site_per_process_mac_browsertest.mm",
+      "../browser/speech/tts_mac_browsertest.mm",
       "../renderer/render_view_browsertest_mac.mm",
     ]
     deps += [
       "//components/remote_cocoa/app_shim",
+      "//content/services/tts_mac/public/mojom",
       "//third_party/ocmock",
       "//ui/base:features",
       "//ui/events/devices",
@@ -3182,6 +3184,7 @@ test("content_unittests") {
       "../browser/renderer_host/text_input_client_mac_unittest.mm",
       "../browser/sandbox_mac_unittest.mm",
       "../browser/speech/tts_mac_unittest.mm",
+      "../browser/speech/tts_synthesizer_host_mac_unittest.cc",
       "../browser/web_contents/web_contents_view_mac_unittest.mm",
       "../browser/web_contents/web_drag_dest_mac_unittest.mm",
       "../browser/web_contents/web_drag_source_mac_unittest.mm",
@@ -3548,6 +3551,10 @@ test("content_unittests") {
   }
 
   if (is_mac) {
+    deps += [
+      "//content/services/tts_mac:tests",
+      "//content/services/tts_mac/public/mojom",
+    ]
     data_deps += [ "//device/fido/strings:fido_test_strings" ]
   }
 
@@ -3706,6 +3713,7 @@ test("content_unittests") {
       "//components/remote_cocoa/common:mojo",
       "//device/fido:icloud_keychain_test_support",
       "//sandbox/mac:seatbelt",
+      "//sandbox/mac:system_services",
       "//third_party/ocmock",
       "//ui/accelerated_widget_mac",
       "//ui/base",

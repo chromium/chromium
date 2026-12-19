@@ -1,0 +1,58 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+assert(is_mac)
+
+source_set("tts_mac") {
+  sources = [
+    "tts_service_mac.h",
+    "tts_service_mac.mm",
+  ]
+
+  configs += [ "//content:content_implementation" ]
+
+  frameworks = [
+    "AVFAudio.framework",
+    "Foundation.framework",
+  ]
+
+  public_deps = [
+    "//base",
+    "//content:export",
+    "//content/services/tts_mac/public/mojom",
+    "//mojo/public/cpp/bindings",
+  ]
+}
+
+# See comment at the top of //content/BUILD.gn for how this works.
+group("for_content_tests") {
+  visibility = [ ":tests" ]
+  if (!is_component_build) {
+    public_deps = [ ":tts_mac" ]
+  } else {
+    public_deps = [ "//content/public/common" ]
+  }
+}
+
+source_set("tests") {
+  testonly = true
+
+  if (is_component_build) {
+    check_includes = false
+  }
+
+  sources = [ "tts_service_mac_unittest.cc" ]
+
+  public_deps = [
+    ":for_content_tests",
+    "//content/services/tts_mac/public/mojom",
+  ]
+
+  deps = [
+    "//base",
+    "//base/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//testing/gtest",
+  ]
+}

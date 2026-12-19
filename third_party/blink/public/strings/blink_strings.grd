@@ -639,6 +639,12 @@ below:
         <ph name="QUANTITY">$1<ex>42.0</ex></ph> PB
       </message>
 
+      <if expr="is_macosx">
+        <message name="IDS_TTS_SERVICE_DISPLAY_NAME" desc="The display name (in Chrome Task Manager, etc.) of the service process used for out-of-process text-to-speech synthesis.">
+          Text-to-Speech Service
+        </message>
+      </if>
+
     </messages>
   </release>
 </grit>
