@@ -156,6 +156,7 @@ public class ChromeProvidedSharingOptionsProvider extends ChromeProvidedSharingO
 
         Drawable icon = AppCompatResources.getDrawable(mActivity, option.icon);
         if (icon != null) {
+            icon = icon.mutate();
             icon.setTint(SemanticColorUtils.getDefaultIconColor(mActivity));
         }
 

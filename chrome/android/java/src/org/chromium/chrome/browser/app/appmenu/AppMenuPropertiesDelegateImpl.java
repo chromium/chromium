@@ -648,7 +648,9 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
                         R.string.accessibility_btn_refresh,
                         R.string.refresh,
                         0);
-        Drawable icon = AppCompatResources.getDrawable(mContext, R.drawable.btn_reload_stop);
+        Drawable icon =
+                assumeNonNull(AppCompatResources.getDrawable(mContext, R.drawable.btn_reload_stop));
+        icon = icon.mutate();
         DrawableCompat.setTintList(
                 icon, mContext.getColorStateList(R.color.default_icon_color_tint_list));
         reloadButton.set(AppMenuItemProperties.ICON, icon);

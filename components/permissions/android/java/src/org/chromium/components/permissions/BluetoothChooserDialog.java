@@ -202,6 +202,7 @@ public class BluetoothChooserDialog
         Drawable drawable =
                 assumeNonNull(
                         TraceEventVectorDrawableCompat.create(res, icon, mContext.getTheme()));
+        drawable = drawable.mutate();
         DrawableCompat.setTintList(
                 drawable, mContext.getColorStateList(R.color.item_chooser_row_icon_color));
         return drawable;

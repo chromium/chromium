@@ -83,6 +83,7 @@ public class FaviconHelper {
                             useDarkIcon
                                     ? R.color.default_icon_color_baseline
                                     : R.color.default_icon_color_light);
+            drawable = drawable.mutate();
             drawable.setTint(tintColor);
             drawable.draw(c);
             return tintedBitmap;

@@ -861,6 +861,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
             icon = AppCompatResources.getDrawable(mContext, itemState.icon);
         }
         if (icon != null && itemState.iconTintId != Resources.ID_NULL) {
+            icon = icon.mutate();
             DrawableCompat.setTint(icon, mContext.getColor(itemState.iconTintId));
         }
         model.set(AppMenuItemProperties.ICON, icon);

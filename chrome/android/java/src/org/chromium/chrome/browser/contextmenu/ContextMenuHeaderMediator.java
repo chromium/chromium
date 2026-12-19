@@ -246,6 +246,7 @@ class ContextMenuHeaderMediator implements View.OnClickListener {
         Drawable drawable =
                 ApiCompatibilityUtils.getDrawable(
                         mContext.getResources(), R.drawable.ic_videocam_fill_24dp);
+        drawable = drawable.mutate();
         drawable.setColorFilter(
                 SemanticColorUtils.getDefaultIconColor(mContext), PorterDuff.Mode.SRC_IN);
         Bitmap bitmap =

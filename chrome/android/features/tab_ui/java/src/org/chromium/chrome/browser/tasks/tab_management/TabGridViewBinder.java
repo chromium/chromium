@@ -505,7 +505,7 @@ public class TabGridViewBinder {
                         context, isIncognito, isSelected));
 
         // The check should be invisible if not selected.
-        Drawable drawable = actionButton.getDrawable();
+        Drawable drawable = actionButton.getDrawable().mutate();
         drawable.setAlpha(isSelected ? 255 : 0);
         ImageViewCompat.setImageTintList(
                 actionButton,

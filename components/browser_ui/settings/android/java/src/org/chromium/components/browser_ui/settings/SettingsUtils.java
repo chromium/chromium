@@ -81,6 +81,7 @@ public class SettingsUtils {
     public static Drawable getTintedIcon(
             Context context, @DrawableRes int resId, @ColorRes int colorId) {
         Drawable icon = AppCompatResources.getDrawable(context, resId);
+        icon = icon.mutate();
         // DrawableCompat.setTint() doesn't work well on BitmapDrawables on older versions.
         icon.setColorFilter(
                 context.getColorStateList(colorId).getDefaultColor(), PorterDuff.Mode.SRC_IN);

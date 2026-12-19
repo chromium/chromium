@@ -96,9 +96,9 @@ public class TabCardLabelView extends LinearLayout {
 
         Context context = getContext();
         if (labelType == TabCardLabelType.ACTIVITY_UPDATE) {
-            DrawableCompat.wrap(getBackground())
+            DrawableCompat.wrap(getBackground().mutate())
                     .setTint(MaterialColors.getColor(context, R.attr.colorSecondaryContainer, TAG));
-            DrawableCompat.wrap(mIconView.getBackground())
+            DrawableCompat.wrap(mIconView.getBackground().mutate())
                     .setTint(MaterialColors.getColor(context, R.attr.colorSurface, TAG));
             Drawable drawable =
                     UiUtils.getTintedDrawable(
@@ -113,7 +113,7 @@ public class TabCardLabelView extends LinearLayout {
             mIconView.setUnavailableDrawable(insetDrawable);
             mIconView.setWaitingDrawable(insetDrawable);
         } else if (labelType == TabCardLabelType.PRICE_DROP) {
-            DrawableCompat.wrap(getBackground())
+            DrawableCompat.wrap(getBackground().mutate())
                     .setTint(context.getColor(R.color.price_indicator_bg_color));
             mIconView.setUnavailableDrawable(null);
             mIconView.setWaitingDrawable(null);

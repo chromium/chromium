@@ -313,6 +313,7 @@ public class ChipView extends LinearLayout {
         if (iconId != INVALID_ICON_ID) {
             Drawable icon = AppCompatResources.getDrawable(getContext(), iconId);
             if (icon != null && iconTint != null) {
+                icon = icon.mutate();
                 DrawableCompat.setTintList(icon, iconTint);
             }
 
@@ -379,6 +380,7 @@ public class ChipView extends LinearLayout {
             // Do not set tint on the `mStartIcon` because the tint in the `ImageView` cannot be
             // fully reset: `ImageView::setImageTintList(null)` will always reset the original tint
             // of the `Drawable` the `ImageView` is displaying.
+            drawable = drawable.mutate();
             DrawableCompat.setTintList(drawable, mPrimaryText.getTextColors());
         }
         mStartIcon.setImageDrawable(drawable);
@@ -619,6 +621,7 @@ public class ChipView extends LinearLayout {
     public void setIconTint(ColorStateList tint) {
         Drawable icon = mStartIcon.getDrawable();
         if (icon != null) {
+            icon = icon.mutate();
             DrawableCompat.setTintList(icon, tint);
         }
     }

@@ -132,6 +132,7 @@ public class GlicActorLoginPermissionsFragment extends ChromeBaseSettingsFragmen
             Drawable offlineIcon =
                     AppCompatResources.getDrawable(getContext(), R.drawable.ic_error_24dp);
             if (offlineIcon != null) {
+                offlineIcon = offlineIcon.mutate();
                 offlineIcon.setTint(SemanticColorUtils.getDefaultIconColor(getContext()));
                 mEmptyCard.setIconDrawable(offlineIcon);
             }
