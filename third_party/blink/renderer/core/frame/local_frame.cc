@@ -3341,7 +3341,7 @@ void LocalFrame::SetFrameColorOverlay(SkColor color) {
   }
 
   frame_color_overlay_ = MakeGarbageCollected<FrameOverlay>(
-      this, std::make_unique<FrameColorOverlay>(color));
+      this, MakeGarbageCollected<FrameColorOverlay>(color));
 }
 
 void LocalFrame::UpdateFrameColorOverlayPrePaint() {

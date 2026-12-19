@@ -29,8 +29,6 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_FRAME_OVERLAY_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_FRAME_OVERLAY_H_
 
-#include <memory>
-
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/graphics/paint/display_item_client.h"
@@ -49,7 +47,7 @@ class PropertyTreeState;
 class CORE_EXPORT FrameOverlay : public GarbageCollected<FrameOverlay>,
                                  public DisplayItemClient {
  public:
-  class Delegate {
+  class Delegate : public GarbageCollected<Delegate> {
    public:
     virtual ~Delegate() = default;
 
@@ -63,10 +61,15 @@ class CORE_EXPORT FrameOverlay : public GarbageCollected<FrameOverlay>,
     // Service any animations managed by the delegate.
     virtual void ServiceScriptedAnimations(
         base::TimeTicks monotonic_frame_begin_time) {}
+
+    // Called when the owning FrameOverlay is destroyed.
+    virtual void Dispose() {}
+
+    virtual void Trace(Visitor*) const {}
   };
 
   // |Destroy()| should be called when it is no longer used.
-  FrameOverlay(LocalFrame*, std::unique_ptr<FrameOverlay::Delegate>);
+  FrameOverlay(LocalFrame*, Delegate*);
   ~FrameOverlay() override;
   void Destroy();
 
@@ -77,7 +80,7 @@ class CORE_EXPORT FrameOverlay : public GarbageCollected<FrameOverlay>,
   // FrameOverlay is always the same size as the viewport.
   gfx::Size Size() const;
 
-  const Delegate* GetDelegate() const { return delegate_.get(); }
+  const Delegate* GetDelegate() const { return delegate_.Get(); }
   const LocalFrame& Frame() const { return *frame_; }
 
   // Services any animations that the overlay may be managing.
@@ -92,7 +95,7 @@ class CORE_EXPORT FrameOverlay : public GarbageCollected<FrameOverlay>,
 
  private:
   Member<LocalFrame> frame_;
-  std::unique_ptr<FrameOverlay::Delegate> delegate_;
+  Member<Delegate> delegate_;
 
 #if DCHECK_IS_ON()
   bool is_destroyed_ = false;

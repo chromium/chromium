@@ -26,7 +26,6 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_PAGE_VALIDATION_MESSAGE_CLIENT_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_PAGE_VALIDATION_MESSAGE_CLIENT_IMPL_H_
 
-#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/page/page.h"
@@ -60,7 +59,7 @@ class CORE_EXPORT ValidationMessageClientImpl final
   void Trace(Visitor*) const override;
 
   ValidationMessageOverlayDelegate* GetDelegateForTesting() const {
-    return overlay_delegate_;
+    return overlay_delegate_.Get();
   }
 
  private:
@@ -89,10 +88,7 @@ class CORE_EXPORT ValidationMessageClientImpl final
   Member<DisallowNewWrapper<HeapTaskRunnerTimer<ValidationMessageClientImpl>>>
       timer_;
   Member<FrameOverlay> overlay_;
-  // Raw pointer. This pointer is valid unless overlay_ is nullptr.
-  raw_ptr<ValidationMessageOverlayDelegate,
-          UnprotectedInRelease | DanglingUntriaged>
-      overlay_delegate_ = nullptr;
+  Member<ValidationMessageOverlayDelegate> overlay_delegate_;
   bool allow_initial_empty_anchor_ = false;
 };
 

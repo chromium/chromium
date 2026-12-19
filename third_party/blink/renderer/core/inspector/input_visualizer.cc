@@ -5,8 +5,6 @@
 #include "third_party/blink/renderer/core/inspector/input_visualizer.h"
 
 #include <algorithm>
-#include <memory>
-#include <utility>
 
 #include "base/numerics/safe_conversions.h"
 #include "cc/paint/paint_flags.h"
@@ -20,7 +18,7 @@
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
-#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 
@@ -49,19 +47,20 @@ class InputVisualizerOverlayDelegate final : public FrameOverlay::Delegate {
   void PaintFrameOverlay(const FrameOverlay& frame_overlay,
                          GraphicsContext& context,
                          const gfx::Size& view_size) const override {
-    if (visualizer_) {
-      visualizer_->PaintFrameOverlay(frame_overlay, context, view_size);
-    }
+    visualizer_->PaintFrameOverlay(frame_overlay, context, view_size);
   }
 
-  void Invalidate() override {
-    if (visualizer_) {
-      visualizer_->Invalidate();
-    }
+  void Invalidate() override { visualizer_->Invalidate(); }
+
+  void Dispose() override { visualizer_ = nullptr; }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(visualizer_);
+    FrameOverlay::Delegate::Trace(visitor);
   }
 
  private:
-  WeakPersistent<InputVisualizer> visualizer_;
+  Member<InputVisualizer> visualizer_;
 };
 
 }  // namespace
@@ -125,7 +124,7 @@ void InputVisualizer::OnPointerDown(const gfx::PointF& position_in_widget,
 void InputVisualizer::EnsureFrameOverlay() {
   if (!frame_overlay_ && frame_) {
     frame_overlay_ = MakeGarbageCollected<FrameOverlay>(
-        frame_, std::make_unique<InputVisualizerOverlayDelegate>(*this));
+        frame_, MakeGarbageCollected<InputVisualizerOverlayDelegate>(*this));
   }
 }
 

@@ -63,26 +63,22 @@ TEST_P(ValidationMessageOverlayDelegateTest,
   Element* anchor = GetElementById("anchor");
   ASSERT_TRUE(anchor);
 
-  auto delegate = std::make_unique<ValidationMessageOverlayDelegate>(
+  auto* delegate = MakeGarbageCollected<ValidationMessageOverlayDelegate>(
       GetPage(), *anchor, "Test message", TextDirection::kLtr, "Sub-message",
       TextDirection::kLtr);
-  ValidationMessageOverlayDelegate* delegate_ptr = delegate.get();
 
-  auto* overlay =
-      MakeGarbageCollected<FrameOverlay>(&GetFrame(), std::move(delegate));
-  ValidationMessageOverlayDelegate::CreatePage(delegate_ptr->GetWeakPtr(),
-                                               *overlay);
+  auto* overlay = MakeGarbageCollected<FrameOverlay>(&GetFrame(), delegate);
+  delegate->CreatePage(*overlay);
   ASSERT_TRUE(GetFrame().View()->UpdateAllLifecyclePhasesExceptPaint(
       DocumentUpdateReason::kTest));
 
   // Trigger the overlay animations.
-  delegate_ptr->UpdateFrameViewState(*overlay);
-  delegate_ptr->UpdateFrameViewState(*overlay);
+  delegate->UpdateFrameViewState(*overlay);
+  delegate->UpdateFrameViewState(*overlay);
 
   // Now find the related animations, and make sure they weren't composited.
   Document* internal_document =
-      To<LocalFrame>(delegate_ptr->GetPageForTesting()->MainFrame())
-          ->GetDocument();
+      To<LocalFrame>(delegate->GetPageForTesting()->MainFrame())->GetDocument();
   HeapVector<Member<Animation>> animations =
       internal_document->GetDocumentAnimations().getAnimations(
           *internal_document);

@@ -4,8 +4,6 @@
 
 #include "third_party/blink/renderer/core/frame/frame_overlay.h"
 
-#include <memory>
-
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/widget/device_emulation_params.h"
@@ -74,7 +72,7 @@ class FrameOverlayTest : public testing::Test, public PaintTestConfigurations {
   FrameOverlay* CreateSolidYellowOverlay() {
     return MakeGarbageCollected<FrameOverlay>(
         GetWebView()->MainFrameImpl()->GetFrame(),
-        std::make_unique<SolidColorOverlay>(
+        MakeGarbageCollected<SolidColorOverlay>(
             Color::FromSkColor(SK_ColorYELLOW)));
   }
 

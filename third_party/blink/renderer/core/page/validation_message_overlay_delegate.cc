@@ -4,9 +4,6 @@
 
 #include "third_party/blink/renderer/core/page/validation_message_overlay_delegate.h"
 
-#include <memory>
-
-#include "base/memory/ptr_util.h"
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -83,15 +80,25 @@ ValidationMessageOverlayDelegate::ValidationMessageOverlayDelegate(
       message_dir_(message_dir),
       sub_message_dir_(sub_message_dir) {}
 
-ValidationMessageOverlayDelegate::~ValidationMessageOverlayDelegate() {
-  weak_ptr_factory_.InvalidateWeakPtrsAndDoom();
+void ValidationMessageOverlayDelegate::Dispose() {
+  anchor_ = nullptr;
   if (page_) {
     // This function can be called in EventDispatchForbiddenScope for the main
     // document, and the following operations dispatch some events. It's safe
     // because the page can't listen the events.
     EventDispatchForbiddenScope::AllowUserAgentEvents allow_events;
-    page_->WillBeDestroyed();
+    page_.Release()->WillBeDestroyed();
   }
+  chrome_client_ = nullptr;
+  main_page_ = nullptr;
+}
+
+void ValidationMessageOverlayDelegate::Trace(Visitor* visitor) const {
+  visitor->Trace(page_);
+  visitor->Trace(chrome_client_);
+  visitor->Trace(main_page_);
+  visitor->Trace(anchor_);
+  FrameOverlay::Delegate::Trace(visitor);
 }
 
 LocalFrameView& ValidationMessageOverlayDelegate::FrameView() const {
@@ -122,7 +129,6 @@ void ValidationMessageOverlayDelegate::ServiceScriptedAnimations(
 
 void ValidationMessageOverlayDelegate::UpdateFrameViewState(
     const FrameOverlay& overlay) {
-  auto weak_this = GetWeakPtr();
   gfx::Size view_size = overlay.Size();
   if (FrameView().Size() != view_size) {
     FrameView().Resize(view_size);
@@ -132,8 +138,8 @@ void ValidationMessageOverlayDelegate::UpdateFrameViewState(
   AdjustBubblePosition(intersection.IsEmpty()
                            ? gfx::Rect(gfx::Point(), view_size)
                            : intersection);
-  // AdjustBubblePosition() may re-entrantly destroy this delegate.
-  if (!weak_this) {
+  // AdjustBubblePosition() may re-entrantly dispose this delegate.
+  if (!page_) {
     return;
   }
 
@@ -144,34 +150,26 @@ void ValidationMessageOverlayDelegate::UpdateFrameViewState(
   FrameView().UpdateAllLifecyclePhases(DocumentUpdateReason::kOverlay);
 }
 
-// static
-void ValidationMessageOverlayDelegate::CreatePage(
-    base::WeakPtr<ValidationMessageOverlayDelegate> delegate,
-    const FrameOverlay& overlay) {
-  CHECK(delegate);
-  CHECK(!delegate->page_);
+void ValidationMessageOverlayDelegate::CreatePage(const FrameOverlay& overlay) {
+  CHECK(!page_);
 
   // TODO(tkent): Can we share code with WebPagePopupImpl and
   // InspectorOverlayAgent?
   gfx::Size view_size = overlay.Size();
-  delegate->chrome_client_ =
-      MakeGarbageCollected<ValidationMessageChromeClient>(
-          delegate->main_page_->GetChromeClient(),
-          delegate->anchor_->GetDocument().View());
-  Settings& main_settings = delegate->main_page_->GetSettings();
-  delegate->page_ = Page::CreateNonOrdinary(
-      *delegate->chrome_client_,
-      delegate->main_page_->GetPageScheduler()->GetAgentGroupScheduler(),
-      &delegate->main_page_->GetColorProviderColorMaps());
-  delegate->page_->GetSettings().SetMinimumFontSize(
-      main_settings.GetMinimumFontSize());
-  delegate->page_->GetSettings().SetMinimumLogicalFontSize(
+  chrome_client_ = MakeGarbageCollected<ValidationMessageChromeClient>(
+      main_page_->GetChromeClient(), anchor_->GetDocument().View());
+  Settings& main_settings = main_page_->GetSettings();
+  page_ = Page::CreateNonOrdinary(
+      *chrome_client_, main_page_->GetPageScheduler()->GetAgentGroupScheduler(),
+      &main_page_->GetColorProviderColorMaps());
+  page_->GetSettings().SetMinimumFontSize(main_settings.GetMinimumFontSize());
+  page_->GetSettings().SetMinimumLogicalFontSize(
       main_settings.GetMinimumLogicalFontSize());
 
   auto* frame = MakeGarbageCollected<LocalFrame>(
-      MakeGarbageCollected<EmptyLocalFrameClient>(), *delegate->page_, nullptr,
-      nullptr, nullptr, FrameInsertType::kInsertInConstructor,
-      LocalFrameToken(), nullptr, nullptr, mojo::NullRemote());
+      MakeGarbageCollected<EmptyLocalFrameClient>(), *page_, nullptr, nullptr,
+      nullptr, FrameInsertType::kInsertInConstructor, LocalFrameToken(),
+      nullptr, nullptr, mojo::NullRemote());
   frame->SetView(MakeGarbageCollected<LocalFrameView>(*frame, view_size));
   frame->Init(/*opener=*/nullptr, DocumentToken(),
               /*devtools_navigation_token=*/base::UnguessableToken::Create(),
@@ -181,16 +179,15 @@ void ValidationMessageOverlayDelegate::CreatePage(
               /*creator_base_url=*/NullUrl());
   frame->View()->SetCanHaveScrollbars(false);
   frame->View()->SetBaseBackgroundColor(Color::kTransparent);
-  delegate->page_->GetVisualViewport().SetSize(view_size);
+  page_->GetVisualViewport().SetSize(view_size);
 
   // Propagate dark mode settings from anchor document to allow CSS of
   // overlay bubble to detect dark mode. See the comments in
   // PagePopupClient::AdjustSettingsFromOwnerColorScheme for more information.
-  delegate->page_->GetSettings().SetForceDarkModeEnabled(false);
-  bool in_forced_colors_mode =
-      delegate->anchor_->GetDocument().InForcedColorsMode();
-  LayoutObject* anchor_layout = delegate->anchor_->GetLayoutObject();
-  delegate->page_->GetSettings().SetPreferredColorScheme(
+  page_->GetSettings().SetForceDarkModeEnabled(false);
+  bool in_forced_colors_mode = anchor_->GetDocument().InForcedColorsMode();
+  LayoutObject* anchor_layout = anchor_->GetLayoutObject();
+  page_->GetSettings().SetPreferredColorScheme(
       !in_forced_colors_mode && anchor_layout &&
               anchor_layout->Style().UsedColorScheme() ==
                   mojom::blink::ColorScheme::kDark
@@ -198,30 +195,28 @@ void ValidationMessageOverlayDelegate::CreatePage(
           : mojom::blink::PreferredColorScheme::kLight);
 
   SegmentedBuffer data;
-  delegate->WriteDocument(data);
-  float zoom_factor =
-      delegate->anchor_->GetDocument().GetFrame()->LayoutZoomFactor();
+  WriteDocument(data);
+  float zoom_factor = anchor_->GetDocument().GetFrame()->LayoutZoomFactor();
   frame->SetLayoutZoomFactor(zoom_factor);
 
   // ForceSynchronousDocumentInstall can cause another call to
   // ValidationMessageClientImpl::ShowValidationMessage, which will hide this
-  // validation message and may even delete `delegate`.
+  // validation message and may even dispose `this`.
   frame->ForceSynchronousDocumentInstall(AtomicString("text/html"),
                                          std::move(data));
-  if (!delegate) {
+  if (!page_) {
     return;
   }
 
-  Element& main_message =
-      delegate->GetElementById(AtomicString("main-message"));
-  main_message.setTextContent(delegate->message_);
-  Element& sub_message = delegate->GetElementById(AtomicString("sub-message"));
-  sub_message.setTextContent(delegate->sub_message_);
+  Element& main_message = GetElementById(AtomicString("main-message"));
+  main_message.setTextContent(message_);
+  Element& sub_message = GetElementById(AtomicString("sub-message"));
+  sub_message.setTextContent(sub_message_);
 
-  Element& container = delegate->GetElementById(AtomicString("container"));
+  Element& container = GetElementById(AtomicString("container"));
   if (WebTestSupport::IsRunningWebTest()) {
     container.SetInlineStyleProperty(CSSPropertyID::kTransition, "none");
-    delegate->GetElementById(AtomicString("icon"))
+    GetElementById(AtomicString("icon"))
         .SetInlineStyleProperty(CSSPropertyID::kTransition, "none");
     main_message.SetInlineStyleProperty(CSSPropertyID::kTransition, "none");
     sub_message.SetInlineStyleProperty(CSSPropertyID::kTransition, "none");
@@ -276,11 +271,10 @@ void ValidationMessageOverlayDelegate::AdjustBubblePosition(
     const gfx::Rect& view_rect) {
   if (IsHiding())
     return;
-  auto weak_this = GetWeakPtr();
   float zoom_factor = To<LocalFrame>(page_->MainFrame())->LayoutZoomFactor();
   gfx::Rect anchor_rect = anchor_->VisibleBoundsInLocalRoot();
-  // VisibleBoundsInLocalRoot() may re-entrantly hide or destroy this delegate.
-  if (!weak_this || IsHiding()) {
+  // VisibleBoundsInLocalRoot() may re-entrantly hide or dispose this delegate.
+  if (!page_ || IsHiding()) {
     return;
   }
 
@@ -296,8 +290,8 @@ void ValidationMessageOverlayDelegate::AdjustBubblePosition(
         ->LocalFrameRoot()
         .ContentLayoutObject()
         ->MapToVisualRectInAncestorSpace(nullptr, rect);
-    // MapToVisualRectInAncestorSpace() may re-entrantly hide or destroy this.
-    if (!weak_this || IsHiding()) {
+    // MapToVisualRectInAncestorSpace() may re-entrantly hide or dispose this.
+    if (!page_ || IsHiding()) {
       return;
     }
     anchor_rect = ToPixelSnappedRect(rect);

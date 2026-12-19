@@ -406,9 +406,7 @@ class InspectorOverlayAgent::InspectorPageOverlayDelegate final
     layer_->SetHitTestable(false);
   }
   ~InspectorPageOverlayDelegate() override {
-    if (layer_) {
-      layer_->ClearClient();
-    }
+    CHECK(!layer_);  // Ensure Dispose() has been called.
   }
 
   void PaintFrameOverlay(const FrameOverlay& frame_overlay,
@@ -443,6 +441,19 @@ class InspectorOverlayAgent::InspectorPageOverlayDelegate final
     }
   }
 
+  void Dispose() override {
+    if (layer_) {
+      layer_->ClearClient();
+      layer_ = nullptr;
+    }
+    overlay_ = nullptr;
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(overlay_);
+    FrameOverlay::Delegate::Trace(visitor);
+  }
+
   const cc::Layer* GetLayer() const { return layer_.get(); }
 
  private:
@@ -459,7 +470,7 @@ class InspectorOverlayAgent::InspectorPageOverlayDelegate final
     return display_list;
   }
 
-  Persistent<InspectorOverlayAgent> overlay_;
+  Member<InspectorOverlayAgent> overlay_;
   scoped_refptr<cc::PictureLayer> layer_;
 };
 
@@ -1868,7 +1879,7 @@ void InspectorOverlayAgent::EnsureEnableFrameOverlay() {
   }
 
   frame_overlay_ = MakeGarbageCollected<FrameOverlay>(
-      GetFrame(), std::make_unique<InspectorPageOverlayDelegate>(*this));
+      GetFrame(), MakeGarbageCollected<InspectorPageOverlayDelegate>(*this));
 }
 
 void InspectorOverlayAgent::ClearInspectTool() {

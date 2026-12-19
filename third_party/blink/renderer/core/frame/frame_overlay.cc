@@ -28,10 +28,6 @@
 
 #include "third_party/blink/renderer/core/frame/frame_overlay.h"
 
-#include <memory>
-#include <utility>
-
-#include "base/memory/ptr_util.h"
 #include "cc/input/main_thread_scrolling_reason.h"
 #include "cc/layers/picture_layer.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -44,10 +40,10 @@
 
 namespace blink {
 
-FrameOverlay::FrameOverlay(LocalFrame* local_frame,
-                           std::unique_ptr<FrameOverlay::Delegate> delegate)
-    : frame_(local_frame), delegate_(std::move(delegate)) {
+FrameOverlay::FrameOverlay(LocalFrame* local_frame, Delegate* delegate)
+    : frame_(local_frame), delegate_(delegate) {
   DCHECK(frame_);
+  DCHECK(delegate_);
   frame_->View()->SetVisualViewportOrOverlayNeedsRepaint();
 }
 
@@ -60,7 +56,9 @@ FrameOverlay::~FrameOverlay() {
 void FrameOverlay::Destroy() {
   frame_->View()->SetVisualViewportOrOverlayNeedsRepaint();
 
-  delegate_.reset();
+  if (delegate_) {
+    delegate_.Release()->Dispose();
+  }
 #if DCHECK_IS_ON()
   is_destroyed_ = true;
 #endif
@@ -86,6 +84,7 @@ void FrameOverlay::ServiceScriptedAnimations(
 
 void FrameOverlay::Trace(Visitor* visitor) const {
   visitor->Trace(frame_);
+  visitor->Trace(delegate_);
   DisplayItemClient::Trace(visitor);
 }
 
