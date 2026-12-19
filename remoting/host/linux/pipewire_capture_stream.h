@@ -19,6 +19,7 @@
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/thread_annotations.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "remoting/host/linux/capture_stream.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capture_types.h"
@@ -169,6 +170,13 @@ class PipewireCaptureStream : public CaptureStream {
   void CancelResolutionBounce(bool clear_bounce_resolution = true);
   void StartResolutionRestoreTimer();
   void RestoreResolutionAfterFrameRateChange(bool bounce_confirmed);
+  // Returns true if `frame` matches `bounce_resolution_` and should be dropped.
+  // If bounce-sized frames continue past the post-restore deadline, logs,
+  // clears the bounce filter (and zeroes `compositor_mode_->frame_rate` if the
+  // restored format was not confirmed, preserving `compositor_mode_`
+  // resolution), marks the current frame dirty, and returns false so video
+  // resumes.
+  bool ShouldDropBounceFrame(const webrtc::DesktopFrame& frame);
 
   // Called by the callback proxy.
   void OnFrameCaptureStart(int capture_session_token,
@@ -201,8 +209,16 @@ class PipewireCaptureStream : public CaptureStream {
   std::optional<webrtc::DesktopSize> bounce_resolution_
       GUARDED_BY_CONTEXT(sequence_checker_);
   bool bounce_format_observed_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  // Set once PipeWire confirms the restored target format; cleared on the first
+  // subsequent non-bounce frame so cached bounce frames cannot leak beforehand.
+  bool restored_format_observed_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   bool pending_resolution_restore_ GUARDED_BY_CONTEXT(sequence_checker_) =
       false;
+  // Timestamp when target resolution restore (or mid-bounce resize) was
+  // requested; null when no post-restore recovery deadline is armed, and
+  // ignored while `pending_resolution_restore_` is true.
+  base::TimeTicks bounce_restore_requested_time_
+      GUARDED_BY_CONTEXT(sequence_checker_);
   base::OneShotTimer resolution_restore_timer_
       GUARDED_BY_CONTEXT(sequence_checker_);
   bool video_capture_started_ GUARDED_BY_CONTEXT(sequence_checker_) = false;

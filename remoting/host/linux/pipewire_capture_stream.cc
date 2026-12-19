@@ -39,6 +39,10 @@ constexpr base::TimeDelta kIdleFrameInterval = base::Seconds(1);
 // resolution bounce.
 constexpr base::TimeDelta kResolutionRestoreFallbackDelay =
     base::Milliseconds(500);
+// Maximum time after requesting target resolution restore (4x the 500 ms
+// fallback delay) to keep dropping bounce-sized frames before clearing the
+// bounce filter so a dropped or rejected restore cannot stall video silently.
+constexpr base::TimeDelta kBounceFilterMaxDuration = base::Seconds(2);
 // Width delta used for the temporary resolution bounce that forces GNOME Mutter
 // to recreate the virtual monitor CRTC mode with the updated refresh rate.
 // Uses 2px rather than 1px to preserve width parity for GPU/DMA-BUF/YUV buffer
@@ -628,6 +632,21 @@ void PipewireCaptureStream::OnCaptureResult(
 
   is_capturing_frame_ = false;
 
+  if (frame && ShouldDropBounceFrame(*frame)) {
+    // The dropped frame's damage is lost; make the next delivered frame fully
+    // dirty. Do not trigger resolution restore from frames here: an in-flight
+    // bounce-sized frame from an earlier rate change could otherwise restore a
+    // newer bounce prematurely. Restore is driven by OnStreamFormatChanged()
+    // (with `resolution_restore_timer_` as fallback).
+    should_mark_current_frame_dirty_ = true;
+    result = webrtc::DesktopCapturer::Result::ERROR_TEMPORARY;
+    frame.reset();
+  } else if (frame && restored_format_observed_) {
+    // First non-bounce frame since the restored format was confirmed, so the
+    // frame cached by SharedScreenCastStream is no longer bounce-sized.
+    CancelResolutionBounce(/*clear_bounce_resolution=*/true);
+  }
+
   if (frame) {
     if (!should_mark_current_frame_dirty_) {
       // Check to see if the updated region is invalid, which may happen if the
@@ -671,8 +690,16 @@ void PipewireCaptureStream::OnIdleFrameTimer() {
   if (!video_capture_started_ || !callback_ || is_capturing_frame_) {
     return;
   }
+  if (pending_resolution_restore_) {
+    idle_frame_timer_.Reset();
+    return;
+  }
   auto frame = stream_->CaptureFrame();
   if (!frame) {
+    return;
+  }
+  if (ShouldDropBounceFrame(*frame)) {
+    idle_frame_timer_.Reset();
     return;
   }
   // An idle frame has an empty updated region to indicate that nothing on the
@@ -711,6 +738,7 @@ void PipewireCaptureStream::BeginResolutionBounce() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   bounce_resolution_ = ComputeBounceResolution(resolution_);
   bounce_format_observed_ = false;
+  restored_format_observed_ = false;
   pending_resolution_restore_ = true;
   stream_->UpdateScreenCastStreamResolution(bounce_resolution_->width(),
                                             bounce_resolution_->height());
@@ -722,9 +750,13 @@ void PipewireCaptureStream::CancelResolutionBounce(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   resolution_restore_timer_.Stop();
   pending_resolution_restore_ = false;
+  restored_format_observed_ = false;
   if (clear_bounce_resolution) {
     bounce_resolution_.reset();
     bounce_format_observed_ = false;
+    bounce_restore_requested_time_ = base::TimeTicks();
+  } else if (bounce_resolution_.has_value()) {
+    bounce_restore_requested_time_ = base::TimeTicks::Now();
   }
 }
 
@@ -746,6 +778,7 @@ void PipewireCaptureStream::RestoreResolutionAfterFrameRateChange(
   }
   pending_resolution_restore_ = false;
   if (video_capture_started_ && !resolution_.is_empty()) {
+    bounce_restore_requested_time_ = base::TimeTicks::Now();
     stream_->UpdateScreenCastStreamResolution(resolution_.width(),
                                               resolution_.height());
     if (bounce_confirmed) {
@@ -758,6 +791,36 @@ void PipewireCaptureStream::RestoreResolutionAfterFrameRateChange(
       compositor_mode_->frame_rate = 0;
     }
   }
+}
+
+bool PipewireCaptureStream::ShouldDropBounceFrame(
+    const webrtc::DesktopFrame& frame) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!bounce_resolution_.has_value() ||
+      !frame.size().equals(*bounce_resolution_)) {
+    return false;
+  }
+  if (!pending_resolution_restore_ &&
+      !bounce_restore_requested_time_.is_null() &&
+      base::TimeTicks::Now() - bounce_restore_requested_time_ >=
+          kBounceFilterMaxDuration) {
+    if (restored_format_observed_) {
+      // The target format was confirmed; only the cached frame is stale, so
+      // the compositor mode is still known.
+      LOG(WARNING) << "No target-sized frame since the target format was "
+                      "restored; clearing bounce filter.";
+    } else {
+      LOG(ERROR) << "PipeWire stream did not switch to target resolution; "
+                    "clearing bounce filter to resume video.";
+      if (compositor_mode_.has_value()) {
+        compositor_mode_->frame_rate = 0;
+      }
+    }
+    CancelResolutionBounce(/*clear_bounce_resolution=*/true);
+    should_mark_current_frame_dirty_ = true;
+    return false;
+  }
+  return true;
 }
 
 void PipewireCaptureStream::OnCursorPositionChanged(int capture_session_token) {
@@ -802,13 +865,15 @@ void PipewireCaptureStream::OnStreamFormatChanged(
   } else if (!pending_resolution_restore_ && bounce_format_observed_ &&
              !resolution_.is_empty() && size.equals(resolution_)) {
     // PipeWire confirmed the restored target format after observing the bounce
-    // format; clear `bounce_resolution_`. Requiring `bounce_format_observed_`
-    // avoids clearing on a stale pre-bounce target format before PipeWire
-    // processes the bounce (if PipeWire coalesces the bounce away, keeping
-    // `bounce_resolution_` set is safe because `resolution_` never equals
-    // `*bounce_resolution_` — `SetResolution()` clears it on match).
-    bounce_resolution_.reset();
-    bounce_format_observed_ = false;
+    // format. Keep `bounce_resolution_` armed until the first non-bounce frame
+    // arrives so `SharedScreenCastStream::CaptureFrame()` cannot serve a stale
+    // cached bounce frame in the meantime. Requiring `bounce_format_observed_`
+    // avoids setting `restored_format_observed_` on a stale pre-bounce target
+    // format before PipeWire processes the bounce (if PipeWire coalesces the
+    // bounce away, keeping `bounce_resolution_` set is safe because
+    // `resolution_` never equals `*bounce_resolution_` — `SetResolution()`
+    // clears it on match).
+    restored_format_observed_ = true;
   }
 }
 

@@ -203,6 +203,36 @@ class PipewireCaptureStreamTest : public testing::Test {
         });
   }
 
+  void EmitAndExpectFrame(
+      std::unique_ptr<webrtc::DesktopFrame> frame,
+      std::optional<webrtc::DesktopRect> expected_dirty_rect = std::nullopt) {
+    const webrtc::DesktopSize expected_size = frame->size();
+    EXPECT_CALL(callback_, OnFrameCaptureStart());
+    EXPECT_CALL(callback_,
+                OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+        .WillOnce([expected_size, expected_dirty_rect](
+                      webrtc::DesktopCapturer::Result,
+                      std::unique_ptr<webrtc::DesktopFrame> delivered) {
+          ASSERT_NE(delivered, nullptr);
+          EXPECT_TRUE(delivered->size().equals(expected_size));
+          if (expected_dirty_rect.has_value()) {
+            EXPECT_TRUE(delivered->updated_region().Equals(
+                webrtc::DesktopRegion(*expected_dirty_rect)));
+          }
+        });
+    EmitFrameFromPipeWire(std::move(frame));
+    testing::Mock::VerifyAndClearExpectations(&callback_);
+  }
+
+  void EmitAndExpectDroppedBounceFrame() {
+    EXPECT_CALL(callback_, OnFrameCaptureStart());
+    EXPECT_CALL(callback_, OnCaptureResult(
+                               webrtc::DesktopCapturer::Result::ERROR_TEMPORARY,
+                               testing::IsNull()));
+    EmitFrameFromPipeWire(CreateFrame(kBouncedSize));
+    testing::Mock::VerifyAndClearExpectations(&callback_);
+  }
+
   void ExpectFrameRateNotify(
       testing::StrictMock<base::MockCallback<
           PipewireCaptureStream::FrameRateChangeCallback>>& cb,
@@ -1038,7 +1068,7 @@ TEST_F(PipewireCaptureStreamTest,
 }
 
 TEST_F(PipewireCaptureStreamTest,
-       RapidFrameRateChangeMidBounceExtendsTimerAndIgnoresStaleFormat) {
+       RapidFrameRateChangeMidBounceExtendsTimerAndIgnoresStaleEvents) {
   CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
   StartCaptureWithCallback();
 
@@ -1052,9 +1082,11 @@ TEST_F(PipewireCaptureStreamTest,
   stream_->SetMaxFrameRate(20);
   testing::Mock::VerifyAndClearExpectations(mock_stream_);
 
-  // A stale format confirmation from 30 FPS must not restore early.
+  // A stale format confirmation or bounce-sized frame from 30 FPS must not
+  // restore early.
   EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
   EmitFormatChanged(kBouncedSize, /*max_frame_rate=*/30);
+  EmitAndExpectDroppedBounceFrame();
   testing::Mock::VerifyAndClearExpectations(mock_stream_);
 
   // 250 ms later (550 ms after first change, 250 ms after second): still
@@ -1164,6 +1196,18 @@ TEST_F(PipewireCaptureStreamTest, SetResolutionMidBounceCancelsRestoreTimer) {
 
   EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
   task_environment_.FastForwardBy(base::Milliseconds(600));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Late bounce-sized frames are still filtered until explicitly resizing to
+  // the bounce resolution clears the filter.
+  EmitAndExpectDroppedBounceFrame();
+
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(
+                                 kBouncedSize.width(), kBouncedSize.height()));
+  stream_->SetResolution(kBouncedSize);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EmitAndExpectFrame(CreateFrame(kBouncedSize));
 }
 
 TEST_F(PipewireCaptureStreamTest,
@@ -1188,9 +1232,16 @@ TEST_F(PipewireCaptureStreamTest,
   ConfirmBounce(30);
 
   // Request 120 FPS, but PipeWire reports a capped/rounded rate (60 FPS), so
-  // fallback restores target width and marks compositor rate unknown (0).
+  // confirmation does not match and restore remains pending.
   TriggerBounce(120);
   EmitFormatChanged(kBouncedSize, /*max_frame_rate=*/60);
+
+  // A target-size format while restore is still pending must not clear the
+  // bounce filter even after a mismatched-rate bounce format was observed.
+  EmitFormatChanged(kDefaultSize, /*max_frame_rate=*/120);
+  EmitAndExpectDroppedBounceFrame();
+
+  // Fallback restores target width and marks compositor rate unknown (0).
   ExpectFallbackRestore();
 
   // Stopping and restarting at 120 FPS must still bounce because 120 FPS was
@@ -1574,6 +1625,507 @@ TEST_F(PipewireCaptureStreamTest,
   testing::Mock::VerifyAndClearExpectations(mock_stream_);
 
   ConfirmBounce(30);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       DropsBounceFramesMarksNextFrameDirtyAndClearsFilterAfterTargetFrame) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  // Assign a valid screen ID with a null FrameRateChangeCallback to exercise
+  // the null-callback guard.
+  stream_->set_screen_id(7);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+
+  // Receiving a bounce-sized frame converts the callback result to
+  // ERROR_TEMPORARY without sending a duplicate resolution restore.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  EmitAndExpectDroppedBounceFrame();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // The next target-sized frame must be marked fully dirty to recover any
+  // damage discarded with the dropped bounce frame.
+  EmitAndExpectFrame(
+      CreateFrame(kDefaultSize, webrtc::DesktopRect::MakeXYWH(5, 5, 10, 10)),
+      webrtc::DesktopRect::MakeSize(kDefaultSize));
+
+  // Confirming the restored target format keeps the bounce filter armed across
+  // transient null-frame errors until the first non-bounce frame arrives, then
+  // clears it so subsequent frames of any size are delivered.
+  EmitFormatChanged(kDefaultSize, /*max_frame_rate=*/30);
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::ERROR_TEMPORARY,
+                              testing::IsNull()));
+  proxy_callback_->OnFrameCaptureStart();
+  proxy_callback_->OnCaptureResult(
+      webrtc::DesktopCapturer::Result::ERROR_TEMPORARY, nullptr);
+  FlushPostedTasks();
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  EmitAndExpectDroppedBounceFrame();
+  EmitAndExpectFrame(
+      CreateFrame(kDefaultSize, webrtc::DesktopRect::MakeXYWH(2, 2, 6, 6)),
+      webrtc::DesktopRect::MakeSize(kDefaultSize));
+  EmitAndExpectFrame(CreateFrame(kBouncedSize));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       RecaptureFiltersCachedBounceFrameAfterRestoredFormat) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+  EmitFormatChanged(kDefaultSize, /*max_frame_rate=*/30);
+
+  // The cached frame in SharedScreenCastStream is still bounce-sized until the
+  // first target-sized buffer arrives, so a recapture must still filter it.
+  EXPECT_CALL(*mock_stream_, SetUseDamageRegion(false));
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kBouncedSize);
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::ERROR_TEMPORARY,
+                              testing::IsNull()));
+  stream_->SetUseDamageRegion(false);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // Delivering a target-sized frame recovers full damage and clears the filter.
+  EmitAndExpectFrame(
+      CreateFrame(kDefaultSize, webrtc::DesktopRect::MakeXYWH(1, 1, 4, 4)),
+      webrtc::DesktopRect::MakeSize(kDefaultSize));
+  EmitAndExpectFrame(CreateFrame(kBouncedSize));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       StartPathBounceDropsBounceFramesThenFullDirty) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  StopStream();
+  SetRateWhileStopped(30);
+  ExpectStartStream(kBouncedSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Bounce-sized frames are dropped both before and after the bounce format is
+  // confirmed.
+  EmitAndExpectDroppedBounceFrame();
+  ConfirmBounce(30);
+  EmitAndExpectDroppedBounceFrame();
+
+  // The first target-sized frame is fully dirty; later frames keep their own
+  // damage.
+  const auto kRect = webrtc::DesktopRect::MakeXYWH(1, 1, 4, 4);
+  EmitAndExpectFrame(CreateFrame(kDefaultSize, kRect),
+                     webrtc::DesktopRect::MakeSize(kDefaultSize));
+  EmitAndExpectFrame(CreateFrame(kDefaultSize, kRect), kRect);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       NewBounceAfterRestoredFormatKeepsRestorePending) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+  EmitFormatChanged(kDefaultSize, /*max_frame_rate=*/30);
+
+  // A new bounce starts before any target-sized frame arrived. A queued
+  // target-sized frame from the previous cycle must not clear its filter or
+  // cancel its pending restore.
+  TriggerBounce(20);
+  EmitAndExpectFrame(CreateFrame(kDefaultSize));
+  EmitAndExpectDroppedBounceFrame();
+  ConfirmBounce(20);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       StopAndRestartBounceAfterRestoredFormatKeepsRestorePending) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+  EmitFormatChanged(kDefaultSize, /*max_frame_rate=*/30);
+
+  // StopVideoCapture() -> CancelResolutionBounce(true) must clear
+  // `restored_format_observed_` so a non-bounce frame after a start-path bounce
+  // cannot prematurely cancel the new bounce.
+  StopStream();
+  SetRateWhileStopped(20);
+  ExpectStartStream(kBouncedSize);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EmitAndExpectFrame(CreateFrame(kDefaultSize));
+  EmitAndExpectDroppedBounceFrame();
+  ConfirmBounce(20);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       StuckBounceFilterClearsAfterDeadlineAndResetsCompositorRate) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+
+  // Active bounce-sized frames arriving within the 2 s deadline are dropped
+  // (steps stay under the 1 s idle timer interval).
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  EmitAndExpectDroppedBounceFrame();
+  task_environment_.FastForwardBy(base::Milliseconds(950));
+  EmitAndExpectDroppedBounceFrame();
+  task_environment_.FastForwardBy(base::Milliseconds(950));
+  EmitAndExpectDroppedBounceFrame();
+
+  // At 2 s post-restore, clear the filter and deliver the frame fully dirty so
+  // video never stalls indefinitely.
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+  const auto kSmallRect = webrtc::DesktopRect::MakeXYWH(1, 1, 4, 4);
+  EmitAndExpectFrame(CreateFrame(kBouncedSize, kSmallRect),
+                     webrtc::DesktopRect::MakeSize(kBouncedSize));
+  // A subsequent bounce-sized frame preserves its own damage rect, proving
+  // recovery cleared `bounce_resolution_` rather than re-entering the deadline
+  // branch on every frame.
+  EmitAndExpectFrame(CreateFrame(kBouncedSize, kSmallRect), kSmallRect);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Because recovery marked `compositor_mode_->frame_rate` unknown (0),
+  // restarting at the unchanged 30 FPS rate bounces again.
+  StopStream();
+  ExpectStartStream(kBouncedSize);
+  stream_->StartVideoCapture();
+}
+
+TEST_F(PipewireCaptureStreamTest, StuckBounceFilterRecoversViaIdleFrameTimer) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+
+  // On a static desktop, the 1 s idle tick skips the cached bounce frame.
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kBouncedSize);
+  });
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  EXPECT_CALL(callback_, OnFrameCaptureStart()).Times(0);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // At 2 s, clears the bounce filter and emits the cached frame marked fully
+  // dirty so static-desktop PLI/keep-alive resumes.
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kBouncedSize);
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+      .WillOnce([](webrtc::DesktopCapturer::Result,
+                   std::unique_ptr<webrtc::DesktopFrame> frame) {
+        ASSERT_NE(frame, nullptr);
+        EXPECT_TRUE(frame->size().equals(kBouncedSize));
+        EXPECT_TRUE(frame->updated_region().Equals(webrtc::DesktopRegion(
+            webrtc::DesktopRect::MakeSize(kBouncedSize))));
+      });
+  task_environment_.FastForwardBy(base::Seconds(1));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       StuckBounceFilterAfterRestoredFormatPreservesCompositorMode) {
+  constexpr webrtc::ScreenId kScreenId = 19;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce,
+               kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  EXPECT_CALL(on_frame_rate_change, Run(kScreenId, _));
+  TriggerBounce(30);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  ConfirmBounce(30);
+  EmitFormatChanged(kDefaultSize, /*max_frame_rate=*/30);
+
+  // No target-sized buffer arrives before the 2 s deadline; idle tick skips at
+  // 1 s and clears the filter at 2 s.
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kBouncedSize);
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart()).Times(0);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kBouncedSize);
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // Because the restored format was already confirmed, `compositor_mode_`
+  // remains valid: restarting at 30 FPS skips both bounce and notification.
+  StopStream();
+  ExpectStartStream(kDefaultSize);
+  stream_->StartVideoCapture();
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       SetResolutionMidBounceClearsFilterAfterDeadline) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+
+  const webrtc::DesktopSize kNewSize(1280, 720);
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(
+                                 kNewSize.width(), kNewSize.height()));
+  stream_->SetResolution(kNewSize);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Stale bounce-sized frames are dropped within the 2 s window after the
+  // mid-bounce resize, then allowed through once the deadline elapses.
+  task_environment_.FastForwardBy(base::Milliseconds(950));
+  EmitAndExpectDroppedBounceFrame();
+  task_environment_.FastForwardBy(base::Milliseconds(950));
+  EmitAndExpectDroppedBounceFrame();
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+  EmitAndExpectFrame(
+      CreateFrame(kBouncedSize, webrtc::DesktopRect::MakeXYWH(1, 1, 4, 4)),
+      webrtc::DesktopRect::MakeSize(kBouncedSize));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       FallbackTimerRestoresAndFiltersLateBounceFrames) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+
+  // No bounce format arrives within 500 ms; fallback timer restores target
+  // size.
+  ExpectFallbackRestore();
+
+  // A pre-bounce target-size format emitted before PipeWire processed the width
+  // update must not clear the bounce filter when no bounce format has been seen
+  // yet for this bounce.
+  EmitFormatChanged(kDefaultSize, /*max_frame_rate=*/30);
+
+  // A pre-bounce target-sized frame arrives first and is delivered normally.
+  EmitAndExpectFrame(CreateFrame(kDefaultSize));
+
+  // A late bounce-sized frame arriving afterwards must still be filtered as
+  // ERROR_TEMPORARY without sending a duplicate resolution restore.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  EmitAndExpectDroppedBounceFrame();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // The subsequent target-sized frame must be marked fully dirty.
+  EmitAndExpectFrame(
+      CreateFrame(kDefaultSize, webrtc::DesktopRect::MakeXYWH(1, 1, 4, 4)),
+      webrtc::DesktopRect::MakeSize(kDefaultSize));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       FallbackTimerFiltersLateBounceFramesAfterPriorConfirmedBounce) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  // Exercise resetting `bounce_format_observed_` when starting a new bounce
+  // after a previously confirmed bounce whose restored target format has not
+  // yet arrived.
+  TriggerBounce(30);
+  ConfirmBounce(30);
+
+  TriggerBounce(20);
+  ExpectFallbackRestore();
+
+  // A pre-bounce target-size format must not clear the bounce filter because
+  // `bounce_format_observed_` was reset for the new 20 FPS bounce.
+  EmitFormatChanged(kDefaultSize, /*max_frame_rate=*/20);
+  EmitAndExpectFrame(CreateFrame(kDefaultSize));
+
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  EmitAndExpectDroppedBounceFrame();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EmitAndExpectFrame(
+      CreateFrame(kDefaultSize, webrtc::DesktopRect::MakeXYWH(1, 1, 4, 4)),
+      webrtc::DesktopRect::MakeSize(kDefaultSize));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       IdleFrameTimerRearmsDuringPendingRestoreAndOnBounceCachedFrame) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  // Advance just under the 1 s idle interval, then start a bounce so the idle
+  // timer fires inside the 500 ms restore window.
+  task_environment_.FastForwardBy(base::Milliseconds(950));
+  TriggerBounce(30);
+
+  // At t=1000 ms, `pending_resolution_restore_` is true: idle timer must not
+  // emit a frame and must re-arm itself for another 1 s.
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).Times(0);
+  EXPECT_CALL(callback_, OnFrameCaptureStart()).Times(0);
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // At t=1450 ms (500 ms after SetMaxFrameRate), fallback timer restores size.
+  ExpectFallbackRestore(base::Milliseconds(450));
+
+  // At t=2000 ms (1 s after the re-armed tick), CaptureFrame() still returns a
+  // bounce-sized frame: must not emit, and must re-arm again.
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kBouncedSize);
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart()).Times(0);
+  task_environment_.FastForwardBy(base::Milliseconds(550));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // At t=3000 ms, CaptureFrame() returns a target-sized frame: idle frame is
+  // delivered with an empty updated region.
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kDefaultSize);
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+      .WillOnce([](webrtc::DesktopCapturer::Result,
+                   std::unique_ptr<webrtc::DesktopFrame> frame) {
+        ASSERT_NE(frame, nullptr);
+        EXPECT_TRUE(frame->size().equals(kDefaultSize));
+        EXPECT_TRUE(frame->updated_region().is_empty());
+      });
+  task_environment_.FastForwardBy(base::Seconds(1));
+}
+
+TEST_F(PipewireCaptureStreamTest, RecaptureFiltersCachedBounceFrame) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+
+  // SetUseDamageRegion() triggers RecaptureLatestFrameAsDirty(). If the cached
+  // frame is still bounce-sized, it must be converted to ERROR_TEMPORARY.
+  EXPECT_CALL(*mock_stream_, SetUseDamageRegion(false));
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kBouncedSize);
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::ERROR_TEMPORARY,
+                              testing::IsNull()));
+  stream_->SetUseDamageRegion(false);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // Next delivered frame must be marked fully dirty.
+  EmitAndExpectFrame(
+      CreateFrame(kDefaultSize, webrtc::DesktopRect::MakeXYWH(2, 2, 8, 8)),
+      webrtc::DesktopRect::MakeSize(kDefaultSize));
+}
+
+TEST_F(PipewireCaptureStreamTest, SetPipeWireStreamResetsBounceState) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+
+  TriggerBounce(30);
+
+  // Rebinding to a new PipeWire stream must cancel the pending fallback timer,
+  // clear the bounce filter immediately (before StopStream()), and clear prior
+  // compositor mode state.
+  constexpr std::uint32_t kNewNodeId = 99;
+  stream_->SetPipeWireStream(kNewNodeId, kDefaultSize, "new-mapping",
+                             webrtc::kInvalidPipeWireFd);
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamResolution(_, _)).Times(0);
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EmitAndExpectFrame(CreateFrame(kBouncedSize));
+
+  StopStream();
+  ExpectStartStream(kDefaultSize, /*result=*/true, kNewNodeId);
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // The rebound stream starts at the target size with no bounce filter active.
+  EmitAndExpectFrame(CreateFrame(kBouncedSize));
+}
+
+TEST_F(PipewireCaptureStreamTest, DroppingBounceFrameRearmsIdleFrameTimer) {
+  CreateStream(PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce);
+  StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
+
+  TriggerBounce(30);
+  ConfirmBounce(30);
+
+  // Begin capturing a bounce frame just before the idle timer fires so
+  // OnIdleFrameTimer() returns early while `is_capturing_frame_` is true.
+  task_environment_.FastForwardBy(base::Milliseconds(950));
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  proxy_callback_->OnFrameCaptureStart();
+  FlushPostedTasks();
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).Times(0);
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Dropping the bounce frame must re-arm `idle_frame_timer_` for another 1 s.
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::ERROR_TEMPORARY,
+                              testing::IsNull()));
+  proxy_callback_->OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS,
+                                   CreateFrame(kBouncedSize));
+  FlushPostedTasks();
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // 1 s later, the re-armed idle timer fires and delivers a fully dirty frame
+  // (recovering the damage discarded with the dropped bounce frame).
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kDefaultSize);
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+      .WillOnce([](webrtc::DesktopCapturer::Result,
+                   std::unique_ptr<webrtc::DesktopFrame> frame) {
+        ASSERT_NE(frame, nullptr);
+        EXPECT_TRUE(frame->size().equals(kDefaultSize));
+        EXPECT_TRUE(frame->updated_region().Equals(webrtc::DesktopRegion(
+            webrtc::DesktopRect::MakeSize(kDefaultSize))));
+      });
+  task_environment_.FastForwardBy(base::Seconds(1));
 }
 
 }  // namespace

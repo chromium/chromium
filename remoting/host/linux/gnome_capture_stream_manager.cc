@@ -211,8 +211,12 @@ void GnomeCaptureStreamManager::MaybeAddStreamForCurrentRequest() {
 
   auto& current_request = pending_add_stream_requests_.front();
   bool is_virtual_stream = current_request.virtual_stream_info.has_value();
+  // TODO(joedow): File a Mutter bug for virtual monitor maxFramerate updates
+  // not taking effect without a mode change, and reference it here.
   pending_stream_ = std::make_unique<PipewireCaptureStream>(
-      PipewireCaptureStream::FrameRateUpdateMode::kInPlace,
+      is_virtual_stream
+          ? PipewireCaptureStream::FrameRateUpdateMode::kResolutionBounce
+          : PipewireCaptureStream::FrameRateUpdateMode::kInPlace,
       is_virtual_stream ? on_frame_rate_change_ : base::NullCallback());
   if (is_virtual_stream) {
     // Add virtual stream.
