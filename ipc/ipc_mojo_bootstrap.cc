@@ -121,9 +121,7 @@ struct MessageMemoryDumpInfo {
       : id(message.name()), profiler_tag(message.heap_profiler_tag()) {}
   MessageMemoryDumpInfo() = default;
 
-  bool operator==(const MessageMemoryDumpInfo& other) const {
-    return other.id == id && other.profiler_tag == profiler_tag;
-  }
+  bool operator==(const MessageMemoryDumpInfo& other) const = default;
 
   uint32_t id = 0;
   const char* profiler_tag = nullptr;
