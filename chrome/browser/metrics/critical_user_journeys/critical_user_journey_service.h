@@ -12,7 +12,6 @@
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
-#include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_session.h"
 #include "components/keyed_service/core/keyed_service.h"
 
@@ -25,6 +24,7 @@ class TrackedElement;
 namespace metrics {
 
 class CriticalUserJourney;
+class CriticalUserJourneyRegistry;
 
 // Service responsible for tracking and managing active Critical User Journeys.
 // Listens for journey start triggers and manages the lifecycle of journey
@@ -46,15 +46,24 @@ class CriticalUserJourneyService : public KeyedService {
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:CriticalUserJourneyHaTSEvent)
 
-  explicit CriticalUserJourneyService(Profile* profile);
+  // Constructs the service with `registry` and subscribes to starting triggers
+  // for all enabled journeys in it. `registry` must be non-null when
+  // `kCriticalUserJourneyService` is enabled; when disabled, `registry` is
+  // ignored and no triggers are subscribed.
+  CriticalUserJourneyService(
+      Profile* profile,
+      std::unique_ptr<CriticalUserJourneyRegistry> registry);
   ~CriticalUserJourneyService() override;
 
   CriticalUserJourneyService(const CriticalUserJourneyService&) = delete;
   CriticalUserJourneyService& operator=(const CriticalUserJourneyService&) =
       delete;
 
-  // Initializes the service, registers journeys and sets up triggers.
-  void Initialize();
+  // Returns the registry owned by this service, or nullptr when
+  // `kCriticalUserJourneyService` is disabled.
+  const CriticalUserJourneyRegistry* registry_for_testing() const {
+    return registry_.get();
+  }
 
   // Callback returning a random double in [0.0, 1.0) to override
   // `base::RandDouble()` when testing exit-branch survey sampling.
@@ -62,11 +71,6 @@ class CriticalUserJourneyService : public KeyedService {
   void SetRandDoubleCallbackForTesting(RandDoubleCallback callback) {
     rand_double_callback_ = std::move(callback);
   }
-
- protected:
-  // Registers journeys with the registry. Overridden by platform-specific
-  // implementations.
-  virtual void RegisterJourneys(CriticalUserJourneyRegistry* registry);
 
  private:
   // Helper function to subscribe the first step of a journey into
@@ -91,7 +95,7 @@ class CriticalUserJourneyService : public KeyedService {
                                   base::RepeatingClosure callback);
 
   const raw_ptr<Profile> profile_;
-  CriticalUserJourneyRegistry registry_;
+  std::unique_ptr<CriticalUserJourneyRegistry> registry_;
   std::vector<std::unique_ptr<CriticalUserJourneySession>> active_sessions_;
   std::vector<base::CallbackListSubscription> subscriptions_;
   RandDoubleCallback rand_double_callback_;

@@ -4,7 +4,11 @@
 
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service_factory.h"
 
+#include <memory>
+#include <utility>
+
 #include "base/feature_list.h"
+#include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/profiles/profile.h"
@@ -39,10 +43,11 @@ CriticalUserJourneyServiceFactory::BuildServiceInstanceForBrowserContext(
     return nullptr;
   }
 
-  auto service = std::make_unique<CriticalUserJourneyService>(
-      Profile::FromBrowserContext(context));
-  service->Initialize();
-  return service;
+  auto registry = std::make_unique<CriticalUserJourneyRegistry>();
+  registry->AddJourneys();
+
+  return std::make_unique<CriticalUserJourneyService>(
+      Profile::FromBrowserContext(context), std::move(registry));
 }
 
 bool CriticalUserJourneyServiceFactory::ServiceIsCreatedWithBrowserContext()

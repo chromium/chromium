@@ -5,7 +5,10 @@
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service.h"
 
 #include <algorithm>
+#include <memory>
+#include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
@@ -21,19 +24,18 @@
 
 namespace metrics {
 
-CriticalUserJourneyService::CriticalUserJourneyService(Profile* profile)
-    : profile_(profile) {}
-
-CriticalUserJourneyService::~CriticalUserJourneyService() = default;
-
-void CriticalUserJourneyService::Initialize() {
+CriticalUserJourneyService::CriticalUserJourneyService(
+    Profile* profile,
+    std::unique_ptr<CriticalUserJourneyRegistry> registry)
+    : profile_(profile) {
   if (!base::FeatureList::IsEnabled(kCriticalUserJourneyService)) {
     return;
   }
 
-  RegisterJourneys(&registry_);
+  CHECK(registry);
+  registry_ = std::move(registry);
 
-  for (const auto& journey : registry_.journeys()) {
+  for (const auto& journey : registry_->journeys()) {
     // Kill Switch: Skip registering triggers if the journey's feature flag is
     // disabled.
     if (!journey->IsEnabled()) {
@@ -59,10 +61,7 @@ void CriticalUserJourneyService::Initialize() {
   }
 }
 
-void CriticalUserJourneyService::RegisterJourneys(
-    CriticalUserJourneyRegistry* registry) {
-  registry->AddJourneys();
-}
+CriticalUserJourneyService::~CriticalUserJourneyService() = default;
 
 void CriticalUserJourneyService::RegisterJourneyTrigger(
     const CriticalUserJourney* journey,

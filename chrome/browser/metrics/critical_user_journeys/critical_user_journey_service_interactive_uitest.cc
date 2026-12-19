@@ -186,57 +186,52 @@ bool DispatchFullPopupOmniboxCopy(content::WebContents* popup_contents) {
   return content::ExecJs(popup_contents, script);
 }
 
+std::unique_ptr<CriticalUserJourneyRegistry> CreateTestRegistry() {
+  auto registry = std::make_unique<CriticalUserJourneyRegistry>();
+  // Simple Journey: Click App Menu button (triggers start), then click New
+  // Tab button (triggers end).
+  HatsParams params;
+  params.trigger = "TestHatsTrigger";
+  registry->AddJourney(
+      CriticalUserJourney::Builder(&kAppMenuJourney)
+          .AddStep(kToolbarAppMenuButtonElementId,
+                   ui::InteractionSequence::StepType::kActivated, 1)
+          .AddStep(kNewTabButtonElementId,
+                   ui::InteractionSequence::StepType::kActivated, 2)
+          .LaunchHatsSurveyOnCompletion(params)
+          .Build());
+
+  // Branching Journey: Click App Menu button (triggers start), then click
+  // New Tab button (branch 1) or click the toolbar forward button.
+  registry->AddJourney(
+      CriticalUserJourney::Builder(&kBranchingJourney)
+          .AddStep(kToolbarAppMenuButtonElementId,
+                   ui::InteractionSequence::StepType::kActivated, 1)
+          .AddAnyOf({
+              Branch(kNewTabButtonElementId,
+                     ui::InteractionSequence::StepType::kActivated, 2),
+              Branch(kToolbarForwardButtonElementId,
+                     ui::InteractionSequence::StepType::kActivated, 3),
+          })
+          .Build());
+
+  // AnyOf Start Journey: Click New Tab button or Tab Search Button (triggers
+  // start), then click the App Menu Button.
+  registry->AddJourney(
+      CriticalUserJourney::Builder(&kAnyOfStartJourney)
+          .AddAnyOf({
+              Branch(kNewTabButtonElementId,
+                     ui::InteractionSequence::StepType::kActivated, 1),
+              Branch(kTabSearchButtonElementId,
+                     ui::InteractionSequence::StepType::kActivated, 2),
+          })
+          .AddStep(kToolbarAppMenuButtonElementId,
+                   ui::InteractionSequence::StepType::kActivated, 3)
+          .Build());
+  return registry;
+}
+
 }  // namespace
-
-class TestCriticalUserJourneyService : public CriticalUserJourneyService {
- public:
-  explicit TestCriticalUserJourneyService(Profile* profile)
-      : CriticalUserJourneyService(profile) {}
-
- protected:
-  void RegisterJourneys(CriticalUserJourneyRegistry* registry) override {
-    // Simple Journey: Click App Menu button (triggers start), then click New
-    // Tab button (triggers end).
-    HatsParams params;
-    params.trigger = "TestHatsTrigger";
-    registry->AddJourney(
-        CriticalUserJourney::Builder(&kAppMenuJourney)
-            .AddStep(kToolbarAppMenuButtonElementId,
-                     ui::InteractionSequence::StepType::kActivated, 1)
-            .AddStep(kNewTabButtonElementId,
-                     ui::InteractionSequence::StepType::kActivated, 2)
-            .LaunchHatsSurveyOnCompletion(params)
-            .Build());
-
-    // Branching Journey: Click App Menu button (triggers start), then click
-    // New Tab button (branch 1) or click the toolbar forward button.
-    registry->AddJourney(
-        CriticalUserJourney::Builder(&kBranchingJourney)
-            .AddStep(kToolbarAppMenuButtonElementId,
-                     ui::InteractionSequence::StepType::kActivated, 1)
-            .AddAnyOf({
-                Branch(kNewTabButtonElementId,
-                       ui::InteractionSequence::StepType::kActivated, 2),
-                Branch(kToolbarForwardButtonElementId,
-                       ui::InteractionSequence::StepType::kActivated, 3),
-            })
-            .Build());
-
-    // AnyOf Start Journey: Click New Tab button or Tab Search Button (triggers
-    // start), then click the App Menu Button.
-    registry->AddJourney(
-        CriticalUserJourney::Builder(&kAnyOfStartJourney)
-            .AddAnyOf({
-                Branch(kNewTabButtonElementId,
-                       ui::InteractionSequence::StepType::kActivated, 1),
-                Branch(kTabSearchButtonElementId,
-                       ui::InteractionSequence::StepType::kActivated, 2),
-            })
-            .AddStep(kToolbarAppMenuButtonElementId,
-                     ui::InteractionSequence::StepType::kActivated, 3)
-            .Build());
-  }
-};
 
 class CriticalUserJourneyServiceInteractiveTest
     : public InteractiveBrowserTest {
@@ -260,10 +255,8 @@ class CriticalUserJourneyServiceInteractiveTest
     CriticalUserJourneyServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindRepeating([](content::BrowserContext* context)
                                          -> std::unique_ptr<KeyedService> {
-          auto service = std::make_unique<TestCriticalUserJourneyService>(
-              Profile::FromBrowserContext(context));
-          service->Initialize();
-          return service;
+          return std::make_unique<CriticalUserJourneyService>(
+              Profile::FromBrowserContext(context), CreateTestRegistry());
         }));
   }
 

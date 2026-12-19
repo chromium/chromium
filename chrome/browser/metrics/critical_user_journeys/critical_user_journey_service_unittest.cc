@@ -14,8 +14,10 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
+#include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service_factory.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_session.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
@@ -38,32 +40,28 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTestElementId2);
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTestElementId3);
 constexpr ui::ElementContext kTestContext =
     ui::ElementContext::CreateFakeContextForTesting(1);
+
+std::unique_ptr<CriticalUserJourneyRegistry> CreateTestRegistry() {
+  auto registry = std::make_unique<CriticalUserJourneyRegistry>();
+  HatsParams params;
+  params.trigger = "TestHatsTrigger";
+  registry->AddJourney(
+      CriticalUserJourney::Builder(&kTestJourney)
+          .AddStep(kTestElementId1, ui::InteractionSequence::StepType::kShown,
+                   1)
+          .AddAnyOf({
+              Branch(kTestElementId2, ui::InteractionSequence::StepType::kShown,
+                     2),
+              Branch(kTestElementId3,
+                     ui::InteractionSequence::StepType::kHidden, 3)
+                  .SetExitBranch(),
+          })
+          .LaunchHatsSurveyOnCompletion(params)
+          .Build());
+  return registry;
+}
+
 }  // namespace
-
-class TestCriticalUserJourneyService : public CriticalUserJourneyService {
- public:
-  explicit TestCriticalUserJourneyService(Profile* profile)
-      : CriticalUserJourneyService(profile) {}
-
- protected:
-  void RegisterJourneys(CriticalUserJourneyRegistry* registry) override {
-    HatsParams params;
-    params.trigger = "TestHatsTrigger";
-    registry->AddJourney(
-        CriticalUserJourney::Builder(&kTestJourney)
-            .AddStep(kTestElementId1, ui::InteractionSequence::StepType::kShown,
-                     1)
-            .AddAnyOf({
-                Branch(kTestElementId2,
-                       ui::InteractionSequence::StepType::kShown, 2),
-                Branch(kTestElementId3,
-                       ui::InteractionSequence::StepType::kHidden, 3)
-                    .SetExitBranch(),
-            })
-            .LaunchHatsSurveyOnCompletion(params)
-            .Build());
-  }
-};
 
 class CriticalUserJourneyServiceTest : public testing::Test {
  public:
@@ -77,15 +75,15 @@ class CriticalUserJourneyServiceTest : public testing::Test {
     HatsServiceFactory::GetInstance()->SetTestingFactory(
         &profile_, base::BindRepeating(&BuildMockHatsService));
 
-    service_ = std::make_unique<TestCriticalUserJourneyService>(&profile_);
-    service_->Initialize();
+    service_ = std::make_unique<CriticalUserJourneyService>(
+        &profile_, CreateTestRegistry());
   }
 
  protected:
   base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
   TestingProfile profile_;
-  std::unique_ptr<TestCriticalUserJourneyService> service_;
+  std::unique_ptr<CriticalUserJourneyService> service_;
 };
 
 TEST_F(CriticalUserJourneyServiceTest, HaTSSurveyLogging) {
@@ -267,29 +265,19 @@ TEST_F(CriticalUserJourneyServiceTest,
 
 TEST_F(CriticalUserJourneyServiceTest,
        ActivatedTriggerHidingBeforeNextStepCompletesJourney) {
-  class ActivatedTriggerService : public CriticalUserJourneyService {
-   public:
-    explicit ActivatedTriggerService(Profile* profile)
-        : CriticalUserJourneyService(profile) {}
+  auto registry = std::make_unique<CriticalUserJourneyRegistry>();
+  registry->AddJourney(
+      CriticalUserJourney::Builder(&kTestJourney)
+          .AddAnyOf({Branch(kTestElementId1,
+                            ui::InteractionSequence::StepType::kActivated, 1)})
+          .AddStep(kTestElementId2, ui::InteractionSequence::StepType::kShown,
+                   2)
+          .Build());
 
-   protected:
-    void RegisterJourneys(CriticalUserJourneyRegistry* registry) override {
-      registry->AddJourney(
-          CriticalUserJourney::Builder(&kTestJourney)
-              .AddAnyOf({Branch(kTestElementId1,
-                                ui::InteractionSequence::StepType::kActivated,
-                                1)})
-              .AddStep(kTestElementId2,
-                       ui::InteractionSequence::StepType::kShown, 2)
-              .Build());
-    }
-  };
-
-  // Tear down the default service so only `ActivatedTriggerService` listens for
+  // Tear down the default service so only `activated_service` listens for
   // `kTestElementId1`.
   service_.reset();
-  ActivatedTriggerService activated_service(&profile_);
-  activated_service.Initialize();
+  CriticalUserJourneyService activated_service(&profile_, std::move(registry));
 
   base::HistogramTester histograms;
 
@@ -351,6 +339,62 @@ TEST_F(CriticalUserJourneyServiceTest,
                                1);
   histograms.ExpectBucketCount("CriticalUserJourney.TestJourney.StepReached", 3,
                                1);
+}
+
+TEST(CriticalUserJourneyServiceRegistrationTest, AcceptsEmptyInjectedRegistry) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kCriticalUserJourneyService);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  CriticalUserJourneyService service(
+      &profile, std::make_unique<CriticalUserJourneyRegistry>());
+  ASSERT_NE(service.registry_for_testing(), nullptr);
+  EXPECT_TRUE(service.registry_for_testing()->journeys().empty());
+}
+
+TEST(CriticalUserJourneyServiceRegistrationTest,
+     IgnoresInjectedRegistryWhenDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kCriticalUserJourneyService);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  CriticalUserJourneyService service(&profile, CreateTestRegistry());
+  EXPECT_EQ(service.registry_for_testing(), nullptr);
+
+  base::HistogramTester histograms;
+  ui::test::TestElement el1(kTestElementId1, kTestContext);
+  el1.Show();
+  ui::test::TestElement el2(kTestElementId2, kTestContext);
+  el2.Show();
+  histograms.ExpectTotalCount("CriticalUserJourney.TestJourney.Result", 0);
+}
+
+TEST(CriticalUserJourneyServiceRegistrationTest,
+     FactoryPopulatesPlatformRegistry) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kCriticalUserJourneyService);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  CriticalUserJourneyService* service =
+      CriticalUserJourneyServiceFactory::GetForProfile(&profile);
+  ASSERT_NE(service, nullptr);
+  ASSERT_NE(service->registry_for_testing(), nullptr);
+  EXPECT_EQ(service->registry_for_testing()->journeys().empty(),
+            static_cast<bool>(BUILDFLAG(IS_ANDROID)));
+}
+
+TEST(CriticalUserJourneyServiceRegistrationTest,
+     FactoryReturnsNullWhenDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kCriticalUserJourneyService);
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile profile;
+
+  EXPECT_EQ(CriticalUserJourneyServiceFactory::GetForProfile(&profile),
+            nullptr);
 }
 
 }  // namespace metrics

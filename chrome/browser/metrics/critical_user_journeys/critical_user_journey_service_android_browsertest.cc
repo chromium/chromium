@@ -36,20 +36,15 @@ const std::string GetMetricJourneyPrefix(const base::Feature& feature) {
   return base::StrCat({"CriticalUserJourney.", feature.name});
 }
 
-class TestCriticalUserJourneyService : public CriticalUserJourneyService {
- public:
-  explicit TestCriticalUserJourneyService(Profile* profile)
-      : CriticalUserJourneyService(profile) {}
-
- protected:
-  void RegisterJourneys(CriticalUserJourneyRegistry* registry) override {
-    registry->AddJourney(
-        CriticalUserJourney::Builder(&kTestJourney)
-            .AddStep(kToolbarBackButtonElementId,
-                     ui::InteractionSequence::StepType::kActivated, 1)
-            .Build());
-  }
-};
+std::unique_ptr<CriticalUserJourneyRegistry> CreateTestRegistry() {
+  auto registry = std::make_unique<CriticalUserJourneyRegistry>();
+  registry->AddJourney(
+      CriticalUserJourney::Builder(&kTestJourney)
+          .AddStep(kToolbarBackButtonElementId,
+                   ui::InteractionSequence::StepType::kActivated, 1)
+          .Build());
+  return registry;
+}
 
 }  // namespace
 
@@ -67,10 +62,8 @@ class CriticalUserJourneyServiceAndroidBrowsertest
     CriticalUserJourneyServiceFactory::GetInstance()->SetTestingFactory(
         context, base::BindRepeating([](content::BrowserContext* context)
                                          -> std::unique_ptr<KeyedService> {
-          auto service = std::make_unique<TestCriticalUserJourneyService>(
-              Profile::FromBrowserContext(context));
-          service->Initialize();
-          return service;
+          return std::make_unique<CriticalUserJourneyService>(
+              Profile::FromBrowserContext(context), CreateTestRegistry());
         }));
   }
 
