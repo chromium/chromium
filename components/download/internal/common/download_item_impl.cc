@@ -895,6 +895,10 @@ bool DownloadItemImpl::IsPaused() const {
   return paused_;
 }
 
+bool DownloadItemImpl::IsResuming() const {
+  return state_ == RESUMING_INTERNAL;
+}
+
 bool DownloadItemImpl::AllowMetered() const {
   return allow_metered_;
 }
@@ -1204,8 +1208,9 @@ bool DownloadItemImpl::TimeRemaining(base::TimeDelta* remaining) const {
 }
 
 int64_t DownloadItemImpl::CurrentSpeed() const {
-  if (IsPaused())
+  if (IsPaused() || IsResuming()) {
     return 0;
+  }
   return bytes_per_sec_;
 }
 
@@ -2348,6 +2353,7 @@ void DownloadItemImpl::InterruptWithPartialState(
     hash_state_.reset();
     destination_info_.hash.clear();
     destination_info_.received_bytes = 0;
+    bytes_per_sec_ = 0;
     received_slices_.clear();
   } else {
     UpdateProgress(bytes_so_far, 0);

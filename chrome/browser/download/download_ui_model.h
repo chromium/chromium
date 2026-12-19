@@ -355,6 +355,10 @@ class DownloadUIModel {
   // Returns whether the download is currently paused.
   virtual bool IsPaused() const;
 
+  // Returns whether a request to resume an interrupted download is currently in
+  // progress.
+  virtual bool IsResuming() const;
+
   // Returns the danger type associated with this download.
   virtual download::DownloadDangerType GetDangerType() const;
 

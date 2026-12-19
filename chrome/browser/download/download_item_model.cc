@@ -521,6 +521,10 @@ bool DownloadItemModel::IsPaused() const {
   return download_->IsPaused();
 }
 
+bool DownloadItemModel::IsResuming() const {
+  return download_->IsResuming();
+}
+
 download::DownloadDangerType DownloadItemModel::GetDangerType() const {
   return download_->GetDangerType();
 }

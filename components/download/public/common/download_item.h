@@ -256,6 +256,11 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItem : public base::SupportsUserData {
   // transition out of this paused state.
   virtual bool IsPaused() const = 0;
 
+  // Returns whether a request to resume an interrupted download is currently in
+  // progress (i.e., waiting for the server response to a resumption request).
+  // While resuming, GetState() returns IN_PROGRESS.
+  virtual bool IsResuming() const = 0;
+
   // Whether the download should be allowed to proceed in a metered network.
   virtual bool AllowMetered() const = 0;
 

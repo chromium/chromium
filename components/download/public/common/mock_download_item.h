@@ -59,6 +59,7 @@ class MockDownloadItem : public DownloadItem {
   MOCK_CONST_METHOD0(GetState, DownloadState());
   MOCK_CONST_METHOD0(GetLastReason, DownloadInterruptReason());
   MOCK_CONST_METHOD0(IsPaused, bool());
+  MOCK_METHOD(bool, IsResuming, (), (const, override));
   MOCK_CONST_METHOD0(AllowMetered, bool());
   MOCK_CONST_METHOD0(IsTemporary, bool());
   MOCK_CONST_METHOD0(CanResume, bool());

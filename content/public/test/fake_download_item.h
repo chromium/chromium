@@ -72,6 +72,7 @@ class FakeDownloadItem : public download::DownloadItem {
   const std::string& GetETag() const override;
   const std::string& GetLastModifiedTime() const override;
   bool IsPaused() const override;
+  bool IsResuming() const override;
   bool AllowMetered() const override;
   bool IsTemporary() const override;
   bool RequireSafetyChecks() const override;

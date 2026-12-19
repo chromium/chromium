@@ -530,6 +530,10 @@ bool DownloadUIModel::IsPaused() const {
   return false;
 }
 
+bool DownloadUIModel::IsResuming() const {
+  return false;
+}
+
 download::DownloadDangerType DownloadUIModel::GetDangerType() const {
   return download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS;
 }
@@ -847,10 +851,10 @@ std::u16string DownloadUIModel::StatusTextBuilder::GetInProgressStatusText()
            base::NotFatalUntil::M161);
 
   base::TimeDelta time_remaining;
-  // time_remaining is only known if the download isn't paused, and it isn't
-  // going to be rerouted to a web drive.
-  bool time_remaining_known =
-      (!model_->IsPaused() && model_->TimeRemaining(&time_remaining));
+  // `time_remaining` is only known if the download isn't paused or resuming,
+  // and it isn't going to be rerouted to a web drive.
+  bool time_remaining_known = (!model_->IsPaused() && !model_->IsResuming() &&
+                               model_->TimeRemaining(&time_remaining));
 
   // Indication of progress. (E.g.:"100/200 MB" or "100MB")
   std::u16string size_ratio = GetProgressSizesString();
@@ -894,8 +898,7 @@ std::u16string DownloadUIModel::StatusTextBuilder::GetInProgressStatusText()
     return l10n_util::GetStringUTF16(IDS_DOWNLOAD_STATUS_STARTING);
   } else if (completed_bytes < total_bytes || total_bytes == 0) {
     // In progress download with no known time left and non-zero completed
-    // bytes: "100/120 MB • Resuming..." or "100 MB • Resuming...", or "100/120
-    // MB" or "100 MB"
+    // bytes: "100/120 MB" or "100 MB"
     return size_ratio;
   } else {
     return std::u16string();
@@ -1049,10 +1052,10 @@ DownloadUIModel::BubbleStatusTextBuilder::GetInProgressStatusText() const {
     return warning_status_text;
 
   base::TimeDelta time_remaining;
-  // time_remaining is only known if the download isn't paused, and it isn't
-  // going to be rerouted to a web drive.
-  bool time_remaining_known =
-      (!model_->IsPaused() && model_->TimeRemaining(&time_remaining));
+  // `time_remaining` is only known if the download isn't paused or resuming,
+  // and it isn't going to be rerouted to a web drive.
+  bool time_remaining_known = (!model_->IsPaused() && !model_->IsResuming() &&
+                               model_->TimeRemaining(&time_remaining));
 
   // Indication of progress. (E.g.:"100/200 MB" or "100MB")
   std::u16string size_ratio = GetProgressSizesString();
@@ -1125,10 +1128,15 @@ DownloadUIModel::BubbleStatusTextBuilder::GetInProgressStatusText() const {
     return get_size_ratio_string(
         l10n_util::GetStringUTF16(IDS_DOWNLOAD_STATUS_STARTING));
   } else if (completed_bytes < total_bytes || total_bytes == 0) {
+    if (model_->IsResuming()) {
+      // Resuming an interrupted download: "100/120 MB • Resuming..." or
+      // "100 MB • Resuming..."
+      return get_size_ratio_string(
+          l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_STATUS_RESUMING));
+    }
     // In progress download with no known time left and non-zero completed
-    // bytes: "100/120 MB • Resuming..." or "100 MB • Resuming..."
-    return get_size_ratio_string(
-        l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_STATUS_RESUMING));
+    // bytes: "↓ 100/120 MB" or "↓ 100 MB"
+    return get_active_download_size_ratio_string(std::u16string());
   } else {
     if (model_->GetDangerType() ==
         download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT) {

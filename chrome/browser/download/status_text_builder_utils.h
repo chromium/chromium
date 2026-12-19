@@ -14,13 +14,16 @@ class StatusTextBuilderUtils {
   StatusTextBuilderUtils& operator=(const StatusTextBuilderUtils&) = delete;
 
   // Concatenates the `bytes_substring` and `detail_message` with a separator
-  // with a down arrow prefix. Ex: "↓ 100/120 MB • Opening in 10 seconds..."
+  // with a down arrow prefix. If `detail_message` is empty, omits the
+  // separator and returns just the prefixed bytes.
+  // Ex: "↓ 100/120 MB • Opening in 10 seconds..." or "↓ 100 MB".
   static std::u16string GetActiveDownloadBubbleStatusMessageWithBytes(
       const std::u16string& bytes_substring,
       const std::u16string& detail_message);
 
   // Concatenates the `bytes_substring` and `detail_message` with a separator.
-  // Ex: "100/120 MB • Opening in 10 seconds..."
+  // If `detail_message` is empty, omits the separator and returns just the
+  // bytes. Ex: "100/120 MB • Opening in 10 seconds..." or "100 MB".
   static std::u16string GetBubbleStatusMessageWithBytes(
       const std::u16string& bytes_substring,
       const std::u16string& detail_message);

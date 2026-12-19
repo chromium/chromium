@@ -98,6 +98,7 @@ class DownloadItemModel : public DownloadUIModel,
   void OpenDownload() override;
   download::DownloadItem::DownloadState GetState() const override;
   bool IsPaused() const override;
+  bool IsResuming() const override;
   download::DownloadDangerType GetDangerType() const override;
   bool GetOpenWhenComplete() const override;
   bool IsOpenWhenCompleteByPolicy() const override;

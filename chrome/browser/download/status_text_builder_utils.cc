@@ -14,10 +14,12 @@
 
 namespace {
 
-// Concatenates the `bytes_substring` and `detail_message` with a separator.
-// Ex: "100/120 MB • Opening in 10 seconds..."
+// Concatenates the `bytes_substring` and `detail_message` with a separator
+// (omitting the separator when `detail_message` is empty).
+// Ex: "100/120 MB • Opening in 10 seconds..." or "100 MB".
 // If `is_download_active` is true, then the `bytes_substring` is prefixed with
-// a down arrow symbol. Ex: "↓ 100/120 MB • Opening in 10 seconds..."
+// a down arrow symbol. Ex: "↓ 100/120 MB • Opening in 10 seconds..." or
+// "↓ 100 MB".
 std::u16string BuildBubbleStatusMessageWithBytes(
     const std::u16string& bytes_substring,
     const std::u16string& detail_message,
@@ -42,14 +44,18 @@ std::u16string BuildBubbleStatusMessageWithBytes(
         IDS_DOWNLOAD_BUBBLE_DOWNLOAD_STATUS_WITH_SYMBOL, text);
   }
 
-  text = l10n_util::GetStringFUTF16(
-      IDS_DOWNLOAD_BUBBLE_DOWNLOAD_STATUS_MESSAGE_WITH_SEPARATOR, text,
-      detail_message);
+  if (!detail_message.empty()) {
+    text = l10n_util::GetStringFUTF16(
+        IDS_DOWNLOAD_BUBBLE_DOWNLOAD_STATUS_MESSAGE_WITH_SEPARATOR, text,
+        detail_message);
+  }
 
-  // Some RTL languages like Hebrew still display "MB" in English
-  // characters, which are the first strongly directional characters in
-  // the full string. We mark the full string as RTL to ensure it doesn't get
-  // displayed as LTR in spite of the first characters ("MB") being LTR.
+  // Some RTL languages like Hebrew still display "MB" in English characters,
+  // which are the first strongly directional characters in the string.
+  // AdjustStringForLocaleDirection() marks the full string as RTL whenever it
+  // contains strong RTL characters (such as a localized detail message or
+  // Arabic units), and wraps pure-LTR strings (such as Hebrew with an empty
+  // detail message) in LTR formatting.
   base::i18n::AdjustStringForLocaleDirection(&text);
   return text;
 }

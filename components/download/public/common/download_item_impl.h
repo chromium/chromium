@@ -284,6 +284,7 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItemImpl
   void SetDownloadUrlForTesting(const GURL& url) override;
   DownloadInterruptReason GetLastReason() const override;
   bool IsPaused() const override;
+  bool IsResuming() const override;
   bool AllowMetered() const override;
   bool IsTemporary() const override;
   bool CanResume() const override;

@@ -3345,5 +3345,182 @@ TEST_F(DownloadItemTest, TransientDownloadIsNeverAutoOpenedByExtension) {
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
+TEST_F(DownloadItemTest, IsResuming) {
+  DownloadItemImpl* item = CreateDownloadItem();
+  TestDownloadItemObserver observer(item);
+  EXPECT_FALSE(item->IsResuming());
+
+  MockDownloadFile* download_file =
+      DoIntermediateRename(item, DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS);
+  EXPECT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
+  EXPECT_FALSE(item->IsResuming());
+  observer.CheckAndResetDownloadUpdated();
+
+  // Pausing and unpausing an in-progress download does not enter the resuming
+  // state.
+  EXPECT_CALL(*download_file, Pause());
+  item->Pause();
+  EXPECT_FALSE(item->IsResuming());
+  EXPECT_CALL(*download_file, Resume());
+  item->Resume(/*user_resume=*/true);
+  EXPECT_FALSE(item->IsResuming());
+  observer.CheckAndResetDownloadUpdated();
+
+  // Interrupt with a user-continuable error (does not auto-resume).
+  EXPECT_CALL(*download_file, FullPath())
+      .WillOnce(ReturnRefOfCopy(base::FilePath()));
+  EXPECT_CALL(*download_file, Detach());
+  item->DestinationObserverAsWeakPtr()->DestinationError(
+      DOWNLOAD_INTERRUPT_REASON_FILE_NO_SPACE, 100, std::nullopt);
+  EXPECT_EQ(DownloadItem::INTERRUPTED, item->GetState());
+  EXPECT_FALSE(item->IsResuming());
+  EXPECT_TRUE(item->CanResume());
+  observer.CheckAndResetDownloadUpdated();
+
+  // Resuming an interrupted download enters the resuming state until the
+  // server response arrives and Start() is called.
+  EXPECT_CALL(*mock_delegate(), MockResumeInterruptedDownload(_));
+  item->Resume(/*user_resume=*/true);
+  EXPECT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
+  EXPECT_TRUE(item->IsResuming());
+  EXPECT_TRUE(observer.CheckAndResetDownloadUpdated());
+
+  // Once the resumed response starts, IsResuming() becomes false.
+  download::DownloadTargetCallback target_callback;
+  MockDownloadFile* resumed_file =
+      CallDownloadItemStart(item, &target_callback);
+  EXPECT_FALSE(item->IsResuming());
+  ASSERT_TRUE(target_callback);
+  download::DownloadTargetInfo target_info;
+  target_info.target_path = base::FilePath(kDummyTargetPath);
+  target_info.intermediate_path = base::FilePath(kDummyIntermediatePath);
+  std::move(target_callback).Run(std::move(target_info));
+  EXPECT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
+  EXPECT_FALSE(item->IsResuming());
+  EXPECT_TRUE(observer.CheckAndResetDownloadUpdated());
+
+  CleanupItem(item, resumed_file, DownloadItem::IN_PROGRESS);
+}
+
+TEST_F(DownloadItemTest, IsResuming_AutoResumeAndFailedResumption) {
+  DownloadItemImpl* item = CreateDownloadItem();
+  TestDownloadItemObserver observer(item);
+  MockDownloadFile* download_file =
+      DoIntermediateRename(item, DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS);
+  observer.CheckAndResetDownloadUpdated();
+
+  // A transient continuable error triggers auto-resumption into
+  // RESUMING_INTERNAL.
+  EXPECT_CALL(*download_file, FullPath())
+      .WillOnce(ReturnRefOfCopy(base::FilePath()));
+  EXPECT_CALL(*download_file, Detach());
+  EXPECT_CALL(*mock_delegate(), MockResumeInterruptedDownload(_));
+  item->DestinationObserverAsWeakPtr()->DestinationError(
+      DOWNLOAD_INTERRUPT_REASON_FILE_TRANSIENT_ERROR, 100, std::nullopt);
+  EXPECT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
+  EXPECT_TRUE(item->IsResuming());
+  EXPECT_TRUE(observer.CheckAndResetDownloadUpdated());
+
+  // A failed resumption response clears IsResuming() and returns to
+  // INTERRUPTED.
+  create_info()->result = DOWNLOAD_INTERRUPT_REASON_SERVER_FAILED;
+  create_info()->save_info->file_path = base::FilePath(kDummyIntermediatePath);
+  create_info()->save_info->offset = 100;
+  download::DownloadTargetCallback target_callback;
+  CallDownloadItemStart(item, &target_callback);
+  EXPECT_FALSE(item->IsResuming());
+  ASSERT_TRUE(target_callback);
+  download::DownloadTargetInfo target_info;
+  target_info.target_path = base::FilePath(kDummyTargetPath);
+  target_info.intermediate_path = base::FilePath(kDummyIntermediatePath);
+  std::move(target_callback).Run(std::move(target_info));
+  EXPECT_EQ(DownloadItem::INTERRUPTED, item->GetState());
+  EXPECT_FALSE(item->IsResuming());
+  EXPECT_TRUE(observer.CheckAndResetDownloadUpdated());
+}
+
+TEST_F(DownloadItemTest, IsResuming_PauseAndCancelWhileResuming) {
+  DownloadItemImpl* item = CreateDownloadItem();
+  TestDownloadItemObserver observer(item);
+  MockDownloadFile* download_file =
+      DoIntermediateRename(item, DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS);
+
+  EXPECT_CALL(*download_file, FullPath())
+      .WillOnce(ReturnRefOfCopy(base::FilePath()));
+  EXPECT_CALL(*download_file, Detach());
+  item->DestinationObserverAsWeakPtr()->DestinationError(
+      DOWNLOAD_INTERRUPT_REASON_FILE_NO_SPACE, 100, std::nullopt);
+  EXPECT_CALL(*mock_delegate(), MockResumeInterruptedDownload(_));
+  item->Resume(/*user_resume=*/true);
+  EXPECT_TRUE(item->IsResuming());
+  observer.CheckAndResetDownloadUpdated();
+
+  // Pausing while resuming keeps the item in RESUMING_INTERNAL until canceled
+  // or resumed.
+  item->Pause();
+  EXPECT_TRUE(item->IsPaused());
+  EXPECT_TRUE(item->IsResuming());
+  EXPECT_TRUE(observer.CheckAndResetDownloadUpdated());
+
+  // Canceling while resuming transitions out of RESUMING_INTERNAL.
+  item->Cancel(/*user_cancel=*/true);
+  EXPECT_EQ(DownloadItem::CANCELLED, item->GetState());
+  EXPECT_FALSE(item->IsResuming());
+  EXPECT_TRUE(observer.CheckAndResetDownloadUpdated());
+}
+
+TEST_F(DownloadItemTest, IsResuming_CurrentSpeedAndTimeRemainingZeroOnRestart) {
+  DownloadItemImpl* item = CreateDownloadItem();
+  MockDownloadFile* download_file =
+      DoIntermediateRename(item, DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS);
+
+  constexpr int64_t kTotalBytes = 1000;
+  constexpr int64_t kReceivedBytes = 100;
+  constexpr int64_t kSpeedBytesPerSec = 50;
+  item->SetTotalBytes(kTotalBytes);
+  item->DestinationObserverAsWeakPtr()->DestinationUpdate(
+      kReceivedBytes, kSpeedBytesPerSec,
+      std::vector<DownloadItem::ReceivedSlice>());
+  EXPECT_EQ(kSpeedBytesPerSec, item->CurrentSpeed());
+  base::TimeDelta remaining;
+  EXPECT_TRUE(item->TimeRemaining(&remaining));
+
+  // Interrupt with a restart-required error, which discards the partial file
+  // and clears `bytes_per_sec_`.
+  EXPECT_CALL(*download_file, Cancel());
+  item->DestinationObserverAsWeakPtr()->DestinationError(
+      DOWNLOAD_INTERRUPT_REASON_FILE_FAILED, kReceivedBytes, std::nullopt);
+  EXPECT_EQ(DownloadItem::INTERRUPTED, item->GetState());
+  EXPECT_EQ(0, item->CurrentSpeed());
+  EXPECT_FALSE(item->TimeRemaining(&remaining));
+
+  // While resuming, CurrentSpeed() must report 0 and TimeRemaining() false.
+  EXPECT_CALL(*mock_delegate(), MockResumeInterruptedDownload(_));
+  item->Resume(/*user_resume=*/true);
+  EXPECT_TRUE(item->IsResuming());
+  EXPECT_EQ(0, item->CurrentSpeed());
+  EXPECT_FALSE(item->TimeRemaining(&remaining));
+
+  // Once Start() transitions out of RESUMING_INTERNAL (and through target
+  // resolution into IN_PROGRESS_INTERNAL) before any new DestinationUpdate()
+  // arrives, stale pre-interruption speed must not be resurrected.
+  download::DownloadTargetCallback target_callback;
+  MockDownloadFile* resumed_file =
+      CallDownloadItemStart(item, &target_callback);
+  EXPECT_FALSE(item->IsResuming());
+  EXPECT_EQ(0, item->CurrentSpeed());
+  EXPECT_FALSE(item->TimeRemaining(&remaining));
+
+  ASSERT_TRUE(target_callback);
+  DoRenameAndRunTargetCallback(item, resumed_file, std::move(target_callback),
+                               DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS);
+  EXPECT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
+  EXPECT_FALSE(item->IsResuming());
+  EXPECT_EQ(0, item->CurrentSpeed());
+  EXPECT_FALSE(item->TimeRemaining(&remaining));
+
+  CleanupItem(item, resumed_file, DownloadItem::IN_PROGRESS);
+}
+
 }  // namespace
 }  // namespace download

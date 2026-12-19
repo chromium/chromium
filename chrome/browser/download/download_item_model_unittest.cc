@@ -193,6 +193,7 @@ class DownloadItemModelTest : public testing::Test {
         .WillByDefault(
             Return(DownloadItem::TARGET_DISPOSITION_OVERWRITE));
     ON_CALL(item_, IsPaused()).WillByDefault(Return(false));
+    ON_CALL(item_, IsResuming()).WillByDefault(Return(false));
     ON_CALL(item_, CanResume()).WillByDefault(Return(false));
     ON_CALL(item_, GetInsecureDownloadStatus())
         .WillByDefault(
@@ -266,7 +267,7 @@ TEST_F(DownloadItemModelTest, InterruptedStatus) {
     DownloadUIModel::DangerUiPattern expected_danger_pattern =
         DownloadUIModel::DangerUiPattern::kOther;
   } kTestCases[] = {
-      {download::DOWNLOAD_INTERRUPT_REASON_NONE, u"1/2 B", u"1/2 B • Resuming…",
+      {download::DOWNLOAD_INTERRUPT_REASON_NONE, u"1/2 B", u"↓ 1/2 B",
        DownloadUIModel::DangerUiPattern::kNormal},
       {download::DOWNLOAD_INTERRUPT_REASON_FILE_FAILED,
        u"Failed - Download error", u"Something went wrong"},
@@ -454,12 +455,10 @@ TEST_F(DownloadItemModelTest, InProgressStatus) {
       // |time_remaining_known| is also false.
       {0, 0, false, false, false, "Starting\xE2\x80\xA6",
        "0 B \xE2\x80\xA2 Starting\xE2\x80\xA6"},
-      {1, 0, false, false, false, "1 B",
-       "1 B \xE2\x80\xA2 Resuming\xE2\x80\xA6"},
+      {1, 0, false, false, false, "1 B", "\xE2\x86\x93 1 B"},
       {0, 2, false, false, false, "Starting\xE2\x80\xA6",
        "0/2 B \xE2\x80\xA2 Starting\xE2\x80\xA6"},
-      {1, 2, false, false, false, "1/2 B",
-       "1/2 B \xE2\x80\xA2 Resuming\xE2\x80\xA6"},
+      {1, 2, false, false, false, "1/2 B", "\xE2\x86\x93 1/2 B"},
       {0, 2, true, false, false, "0/2 B, 10 secs left",
        "\xE2\x86\x93 0/2 B \xE2\x80\xA2 10 seconds left"},
       {1, 2, true, false, false, "1/2 B, 10 secs left",
@@ -519,6 +518,77 @@ TEST_F(DownloadItemModelTest, InProgressStatus) {
     EXPECT_EQ(model().GetDangerUiPattern(),
               DownloadUIModel::DangerUiPattern::kNormal);
 #endif
+  }
+}
+
+TEST_F(DownloadItemModelTest, InProgressStatus_Resuming) {
+  const struct TestCase {
+    int64_t received_bytes;
+    int64_t total_bytes;
+    bool time_remaining_known;
+    bool open_when_complete;
+    bool is_paused;
+    bool is_resuming;
+    std::string expected_status_msg;
+    std::string expected_bubble_status_msg;
+  } kTestCases[] = {
+      // Restarting from 0 bytes still shows "Starting…".
+      {0, 0, false, false, false, true, "Starting\xE2\x80\xA6",
+       "0 B \xE2\x80\xA2 Starting\xE2\x80\xA6"},
+      {0, 2, false, false, false, true, "Starting\xE2\x80\xA6",
+       "0/2 B \xE2\x80\xA2 Starting\xE2\x80\xA6"},
+      // Continuing from non-zero bytes while resuming shows "Resuming…" in the
+      // bubble and leaves non-bubble status text unchanged.
+      {1, 0, false, false, false, true, "1 B",
+       "1 B \xE2\x80\xA2 Resuming\xE2\x80\xA6"},
+      {1, 2, false, false, false, true, "1/2 B",
+       "1/2 B \xE2\x80\xA2 Resuming\xE2\x80\xA6"},
+      // Non-resuming downloads with unknown time show only the active size.
+      {1, 0, false, false, false, false, "1 B", "\xE2\x86\x93 1 B"},
+      {1, 2, false, false, false, false, "1/2 B", "\xE2\x86\x93 1/2 B"},
+      // Resuming ignores any stale time estimate.
+      {0, 2, true, false, false, true, "Starting\xE2\x80\xA6",
+       "0/2 B \xE2\x80\xA2 Starting\xE2\x80\xA6"},
+      {1, 2, true, false, false, true, "1/2 B",
+       "1/2 B \xE2\x80\xA2 Resuming\xE2\x80\xA6"},
+      // Open-when-complete takes precedence over resuming and suppresses time
+      // remaining while resuming.
+      {1, 2, true, true, false, true, "Opening when complete",
+       "1/2 B \xE2\x80\xA2 Opening when complete"},
+      // Pausing takes precedence over resuming.
+      {1, 2, false, false, true, true, "1/2 B, Paused",
+       "1/2 B \xE2\x80\xA2 Paused"},
+  };
+
+  // Base DownloadUIModel::IsResuming() defaults to false.
+  DownloadUIModel base_model(
+      std::make_unique<DownloadUIModel::BubbleStatusTextBuilder>());
+  EXPECT_FALSE(base_model.IsResuming());
+
+  SetupDownloadItemDefaults();
+
+  for (const auto& test_case : kTestCases) {
+    Mock::VerifyAndClearExpectations(&item());
+    EXPECT_CALL(item(), GetReceivedBytes())
+        .WillRepeatedly(Return(test_case.received_bytes));
+    EXPECT_CALL(item(), GetTotalBytes())
+        .WillRepeatedly(Return(test_case.total_bytes));
+    EXPECT_CALL(item(), TimeRemaining(_))
+        .WillRepeatedly(
+            testing::DoAll(testing::SetArgPointee<0>(base::Seconds(10)),
+                           Return(test_case.time_remaining_known)));
+    EXPECT_CALL(item(), GetOpenWhenComplete())
+        .WillRepeatedly(Return(test_case.open_when_complete));
+    EXPECT_CALL(item(), IsPaused()).WillRepeatedly(Return(test_case.is_paused));
+    EXPECT_CALL(item(), IsResuming())
+        .WillRepeatedly(Return(test_case.is_resuming));
+
+    SetStatusTextBuilder(/*for_bubble=*/false);
+    EXPECT_EQ(test_case.expected_status_msg,
+              base::UTF16ToUTF8(model().GetStatusText()));
+    SetStatusTextBuilder(/*for_bubble=*/true);
+    EXPECT_EQ(test_case.expected_bubble_status_msg,
+              base::UTF16ToUTF8(model().GetStatusText()));
   }
 }
 
@@ -776,6 +846,55 @@ TEST_F(DownloadItemModelTest, GetBubbleStatusMessageWithBytes) {
         {8235, 8234, 53, 32, 77, 66, 8236, 32, 8226, 32, 1488, 8236};
 #endif
     compare_results(hebrew, expected_hebrew);
+
+    // Active download with empty detail message (RTL Arabic & Hebrew).
+    std::u16string arabic_active_no_detail =
+        StatusTextBuilderUtils::GetActiveDownloadBubbleStatusMessageWithBytes(
+            base::WideToUTF16(arabic_bytes), std::u16string());
+    std::vector<int> expected_arabic_active_no_detail =
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_POSIX)
+        {8207, 8235, 8595, 32, 53, 32, 1578, 8236, 8207};
+#else
+        {8235, 8595, 32, 53, 32, 1578, 8236};
+#endif
+    compare_results(arabic_active_no_detail, expected_arabic_active_no_detail);
+
+    std::u16string hebrew_active_no_detail =
+        StatusTextBuilderUtils::GetActiveDownloadBubbleStatusMessageWithBytes(
+            u"5 MB", std::u16string());
+    // With no strong RTL characters (English units "MB" and no RTL detail
+    // message), AdjustStringForLocaleDirection wraps in LTR formatting (8234)
+    // inside outer RLM marks (8207) on Mac/POSIX.
+    std::vector<int> expected_hebrew_active_no_detail =
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_POSIX)
+        {8207, 8234, 8595, 32, 8234, 53, 32, 77, 66, 8236, 8236, 8207};
+#else
+        {8234, 8595, 32, 8234, 53, 32, 77, 66, 8236, 8236};
+#endif
+    compare_results(hebrew_active_no_detail, expected_hebrew_active_no_detail);
+
+    // Non-active download with empty detail message (RTL Arabic & Hebrew).
+    std::u16string arabic_no_detail =
+        StatusTextBuilderUtils::GetBubbleStatusMessageWithBytes(
+            base::WideToUTF16(arabic_bytes), std::u16string());
+    std::vector<int> expected_arabic_no_detail =
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_POSIX)
+        {8207, 8235, 53, 32, 1578, 8236, 8207};
+#else
+        {8235, 53, 32, 1578, 8236};
+#endif
+    compare_results(arabic_no_detail, expected_arabic_no_detail);
+
+    std::u16string hebrew_no_detail =
+        StatusTextBuilderUtils::GetBubbleStatusMessageWithBytes(
+            u"5 MB", std::u16string());
+    std::vector<int> expected_hebrew_no_detail =
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_POSIX)
+        {8207, 8234, 8234, 53, 32, 77, 66, 8236, 8236, 8207};
+#else
+        {8234, 8234, 53, 32, 77, 66, 8236, 8236};
+#endif
+    compare_results(hebrew_no_detail, expected_hebrew_no_detail);
   }
 
   {
@@ -785,6 +904,20 @@ TEST_F(DownloadItemModelTest, GetBubbleStatusMessageWithBytes) {
         StatusTextBuilderUtils::GetBubbleStatusMessageWithBytes(u"5 MB", u"A");
     std::vector<int> expected_english = {53, 32, 77, 66, 32, 8226, 32, 65};
     compare_results(english, expected_english);
+
+    std::u16string english_active_no_detail =
+        StatusTextBuilderUtils::GetActiveDownloadBubbleStatusMessageWithBytes(
+            u"5 MB", std::u16string());
+    std::vector<int> expected_english_active_no_detail = {8595, 32, 53,
+                                                          32,   77, 66};
+    compare_results(english_active_no_detail,
+                    expected_english_active_no_detail);
+
+    std::u16string english_no_detail =
+        StatusTextBuilderUtils::GetBubbleStatusMessageWithBytes(
+            u"5 MB", std::u16string());
+    std::vector<int> expected_english_no_detail = {53, 32, 77, 66};
+    compare_results(english_no_detail, expected_english_no_detail);
   }
 }
 #endif  // !BUILDFLAG(IS_ANDROID)

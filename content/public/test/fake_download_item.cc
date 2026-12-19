@@ -345,6 +345,10 @@ bool FakeDownloadItem::IsPaused() const {
   return false;
 }
 
+bool FakeDownloadItem::IsResuming() const {
+  return false;
+}
+
 bool FakeDownloadItem::AllowMetered() const {
   NOTREACHED();
 }
