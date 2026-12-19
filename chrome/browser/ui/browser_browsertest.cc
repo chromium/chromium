@@ -9,6 +9,7 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ash/constants/web_app_id_constants.h"
@@ -18,10 +19,12 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
@@ -1160,6 +1163,53 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, NewTabFromLinkInGroupedTabOpensInGroup) {
 
   // It should have inherited the tab group from the first tab.
   EXPECT_EQ(group_id, model->GetTabGroupForTab(1));
+}
+
+// Tests that OpenURLFromTab() tolerates synchronous destruction of `source`
+// while navigating, as when activating a tab exits auto picture-in-picture.
+IN_PROC_BROWSER_TEST_F(BrowserTest,
+                       OpenURLFromTabSourceDestroyedDuringNavigate) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  // Use a `source` outside `browser()`, like a picture-in-picture window.
+  BrowserWindowInterface* browser2 = CreateBrowser(browser()->GetProfile());
+  chrome::NewTab(browser2, NewTabTypes::kNoUserAction);
+  TabStripModel* model2 = browser2->tab_strip_model();
+  base::WeakPtr<WebContents> source = model2->GetWebContentsAt(0)->GetWeakPtr();
+
+  class TabInsertedObserver : public TabStripModelObserver {
+   public:
+    explicit TabInsertedObserver(base::OnceClosure on_insert)
+        : on_insert_(std::move(on_insert)) {}
+
+    // TabStripModelObserver:
+    void OnTabStripModelChanged(
+        TabStripModel* tab_strip_model,
+        const TabStripModelChange& change,
+        const TabStripSelectionChange& selection) override {
+      if (change.type() == TabStripModelChange::kInserted && on_insert_) {
+        std::move(on_insert_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_insert_;
+  };
+
+  // Destroy `source` when the new tab is inserted into `browser()`.
+  TabInsertedObserver observer(base::BindLambdaForTesting([&] {
+    model2->DetachAndDeleteWebContentsAt(
+        model2->GetIndexOfWebContents(source.get()));
+  }));
+  browser()->tab_strip_model()->AddObserver(&observer);
+
+  OpenURLFromTab(source.get(),
+                 OpenURLParams::CreateBrowserInitiated(
+                     embedded_test_server()->GetURL("/empty.html"),
+                     ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+                     ui::PAGE_TRANSITION_LINK));
+  EXPECT_FALSE(source);
+  EXPECT_EQ(2, browser()->tab_strip_model()->count());
 }
 
 // Tests that other popup navigations that do not follow the steps at
