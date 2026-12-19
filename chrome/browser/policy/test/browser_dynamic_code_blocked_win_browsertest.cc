@@ -4,7 +4,6 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
-#include "base/win/windows_version.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
@@ -74,11 +73,6 @@ class BrowserDynamicCodeBlockedTest
 // Chrome Security team, as this is an important security mitigation for the
 // browser process.
 IN_PROC_BROWSER_TEST_P(BrowserDynamicCodeBlockedTest, IsRespected) {
-  // This mitigation only does anything on Win10 RS1 and above.
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1) {
-    GTEST_SKIP();
-  }
-
   DWORD old_protect;
   // VirtualProtect will fail to mark memory RWX if dynamic code is blocked in
   // the browser process.
