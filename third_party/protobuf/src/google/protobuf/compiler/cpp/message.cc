@@ -5662,8 +5662,14 @@ void MessageGenerator::GenerateSourceDefaultInstance(io::Printer* p) {
                        R"cc(ABSL_ATTRIBUTE_SECTION_VARIABLE($section$))cc");
                    return;
                  }
-                 // File descriptor proto is mutable.
-                 if (is_file_descriptor_proto) return;
+                 // File descriptor proto is mutable. Full-runtime MapEntry
+                 // default instances also have non-zero ByteSizeLong() (since
+                 // WireFormat::ByteSize always counts both fields), so calling
+                 // ByteSizeLong() writes to their mutable CachedSize.
+                 if (is_file_descriptor_proto ||
+                     IsMapEntryMessage(descriptor_)) {
+                   return;
+                 }
 
                  p->Emit({{"section_name",
                            !IsProfileDriven(options_) ||

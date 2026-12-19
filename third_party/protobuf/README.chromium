@@ -422,3 +422,21 @@ Description of the patches:
   and moves lite enum lookup tables from `.data.rel.ro` into `.rodata` while
   shrinking each entry from 24 B to 8 B on 64-bit. Tracked in
   https://crbug.com/589761642.
+
+- 0075-message-globals-relro-section.patch
+
+  Defines `PROTOBUF_MESSAGE_GLOBALS_SECTION(x)` on Clang (when
+  `PROTOBUF_CONSTINIT_DEFAULT_INSTANCES` is defined) to place generated
+  `*_globals_` objects into read-only post-relocation sections on ELF (excluding
+  PowerPC) and Mach-O while preserving linker dead-stripping; see `port_def.inc`
+  for per-platform section details. Protobuf v37.0 unconditionally enabled
+  `PROTOBUF_MESSAGE_GLOBALS`, merging `ClassData` and `TcParseTable` with the
+  default instance (whose `mutable` members otherwise push `const *_globals_`
+  into writable data), while leaving the macro empty. `CachedSize::Set` skips
+  writes when both current and desired sizes are zero, and
+  `MapFieldBase::SyncRepeatedFieldWithMap` skips writes on empty maps.
+  `compiler/cpp/message.cc` excludes `descriptor.proto` (mutable) and
+  full-runtime `MapEntry` messages (whose default instances have a non-zero
+  `ByteSizeLong()` and write to `CachedSize`). COFF (Windows), PowerPC ELF, and
+  Wasm are left unchanged. Tracked in https://crbug.com/595296637 and
+  https://crbug.com/598583998.
