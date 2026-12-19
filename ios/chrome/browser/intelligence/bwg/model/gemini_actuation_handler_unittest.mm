@@ -6,6 +6,7 @@
 
 #import <algorithm>
 #import <optional>
+#import <set>
 
 #import "base/functional/callback_helpers.h"
 #import "base/ios/block_types.h"
@@ -76,13 +77,24 @@
 // Final state of the last stopped task.
 @property(nonatomic, readonly) std::optional<actor::ActorTaskState> finalState;
 
+// IDs of tasks that started and have not yet stopped.
+@property(nonatomic, readonly) const std::set<actor::ActorTaskId>& liveTaskIDs;
+
 @end
 
-@implementation TestActorTaskLifecycleObserver
+@implementation TestActorTaskLifecycleObserver {
+  // IDs of currently live tasks.
+  std::set<actor::ActorTaskId> _liveTaskIDs;
+}
+
+- (const std::set<actor::ActorTaskId>&)liveTaskIDs {
+  return _liveTaskIDs;
+}
 
 - (void)actorServiceDidStartTaskWithID:(actor::ActorTaskId)taskID
                             sourceInfo:
                                 (const actor::TaskSourceInfo&)sourceInfo {
+  _liveTaskIDs.insert(taskID);
   if (_onStart) {
     _onStart(taskID, sourceInfo);
   }
@@ -91,6 +103,7 @@
 - (void)actorServiceDidStopTaskWithID:(actor::ActorTaskId)taskID
                            sourceInfo:(const actor::TaskSourceInfo&)sourceInfo
                            finalState:(actor::ActorTaskState)finalState {
+  _liveTaskIDs.erase(taskID);
   _finalState = finalState;
   if (_onStop) {
     _onStop(taskID);
@@ -134,6 +147,7 @@ NSString* const kTestTaskTitle = @"Test Task";
 NSString* const kTestChatMessage = @"Start task";
 NSString* const kTestSessionID = @"session_id";
 NSString* const kTestConversationID = @"conversation_id";
+NSString* const kOtherConversationID = @"other_conversation";
 
 class GeminiActuationHandlerTest : public PlatformTest {
  public:
@@ -283,6 +297,14 @@ class GeminiActuationHandlerTest : public PlatformTest {
                            }];
     EXPECT_TRUE(future.IsReady());
     return future.Get();
+  }
+
+  // Inserts a second `FakeWebState` with `kOtherFakeWebStateID` at index 1.
+  void InsertOtherWebState(bool activate) {
+    browser_->GetWebStateList()->InsertWebState(
+        std::make_unique<web::FakeWebState>(
+            web::WebStateID::FromSerializedValue(kOtherFakeWebStateID)),
+        WebStateList::InsertionParams::AtIndex(1).Activate(activate));
   }
 
   // Registers `observer` with `actor_service_` and removes it on destruction.
@@ -2486,6 +2508,7 @@ TEST_F(GeminiActuationHandlerTest, NewChat_StopsAllTasks) {
   GeminiActuationHandler* handler = CreateHandler();
   NSString* second_conversation_id = @"second_conversation_id";
   actor::ActorTaskId first_task_id = CreateTask(handler, kTestConversationID);
+  InsertOtherWebState(/*activate=*/true);
   actor::ActorTaskId second_task_id =
       CreateTask(handler, second_conversation_id);
   ASSERT_FALSE(first_task_id.is_null());
@@ -2648,6 +2671,7 @@ TEST_F(GeminiActuationHandlerTest,
   NSString* first_conversation = @"conv_a";
   NSString* second_conversation = @"conv_b";
   actor::ActorTaskId first_task_id = CreateTask(handler, first_conversation);
+  InsertOtherWebState(/*activate=*/true);
   actor::ActorTaskId second_task_id = CreateTask(handler, second_conversation);
   ASSERT_NE(first_task_id, second_task_id);
 
@@ -2717,9 +2741,12 @@ TEST_F(GeminiActuationHandlerTest,
 TEST_F(GeminiActuationHandlerTest,
        ReceiveError_NilOrEmptyConversationIDStopsAllHandlerTasksAsFailed) {
   GeminiActuationHandler* handler = CreateHandler();
+  InsertOtherWebState(/*activate=*/false);
   for (NSString* conversation_id : {static_cast<NSString*>(nil), @""}) {
     SCOPED_TRACE(conversation_id ? "empty" : "nil");
+    browser_->GetWebStateList()->ActivateWebStateAt(0);
     actor::ActorTaskId first_task_id = CreateTask(handler, @"conv_1");
+    browser_->GetWebStateList()->ActivateWebStateAt(1);
     actor::ActorTaskId second_task_id = CreateTask(handler, @"conv_2");
 
     TestActorTaskLifecycleObserver* observer =
@@ -3335,7 +3362,7 @@ TEST_F(GeminiActuationHandlerTest,
       initWithActionProtos:nil
                 taskUpdate:nil
                yieldAction:complete_yield
-            conversationID:@"other_conversation"];
+            conversationID:kOtherConversationID];
 
   base::test::TestFuture<GeminiActuationResponse*> wrong_conv_future;
   [handler dispatchActuationRequest:wrong_conv_request
@@ -3551,6 +3578,133 @@ TEST_F(GeminiActuationHandlerTest,
   ASSERT_NE(nil, complete_future.Get());
   EXPECT_EQ(actor::mojom::ActionResultCode::kOk,
             complete_future.Get().resultCode);
+
+  [handler disconnect];
+}
+
+// Tests that `dispatchCreateTaskRequest:completionBlock:` fails, leaving the
+// existing task untouched, when another conversation's task controls the
+// prompted tab.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequest_FailsOnTabOfAnotherConversation) {
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+  ASSERT_TRUE(DispatchCreateTaskRequest(
+      handler,
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID]));
+  const actor::ActorTaskId task_id =
+      actor_service_->GetTaskControllingWebStateForTesting(fake_web_state_);
+  ASSERT_FALSE(task_id.is_null());
+
+  EXPECT_FALSE(DispatchCreateTaskRequest(
+      handler,
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kOtherConversationID]));
+
+  EXPECT_EQ(task_id, actor_service_->GetTaskControllingWebStateForTesting(
+                         fake_web_state_));
+  GeminiActuationRequest* other_request = [[GeminiActuationRequest alloc]
+      initWithActionProtos:@[]
+                taskUpdate:@"Update"
+               yieldAction:nil
+            conversationID:kOtherConversationID];
+  base::test::TestFuture<GeminiActuationResponse*> other_future;
+  [handler dispatchActuationRequest:other_request
+                    completionBlock:GetCompletionBlock(other_future)];
+  GeminiActuationResponse* other_response = other_future.Get();
+  ASSERT_NE(nil, other_response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway,
+            other_response.resultCode);
+
+  GeminiActuationRequest* complete_request =
+      CreateYieldRequest(GeminiYieldReason::kTaskComplete, /*message=*/nil);
+  base::test::TestFuture<GeminiActuationResponse*> complete_future;
+  [handler dispatchActuationRequest:complete_request
+                    completionBlock:GetCompletionBlock(complete_future)];
+  GeminiActuationResponse* complete_response = complete_future.Get();
+  ASSERT_NE(nil, complete_response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, complete_response.resultCode);
+
+  [handler disconnect];
+}
+
+// Tests that back-to-back replacement creates for a conversation cancel the
+// first pending create with NO and leave a single live task on the tab.
+TEST_F(
+    GeminiActuationHandlerTest,
+    DispatchCreateTaskRequest_BackToBackForSameConversationKeepsLastRequest) {
+  ActorTabHelper::CreateForWebState(fake_web_state_);
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  ASSERT_TRUE(DispatchCreateTaskRequest(handler, create_request));
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> first_future;
+  [handler
+      dispatchCreateTaskRequest:create_request
+                completionBlock:GetCreateTaskCompletionBlock(first_future)];
+  EXPECT_FALSE(first_future.IsReady());
+  base::test::TestFuture<GeminiCreateTaskResponse*> second_future;
+  [handler
+      dispatchCreateTaskRequest:create_request
+                completionBlock:GetCreateTaskCompletionBlock(second_future)];
+  EXPECT_FALSE(first_future.IsReady());
+
+  GeminiCreateTaskResponse* first_response = first_future.Get();
+  ASSERT_NE(nil, first_response);
+  EXPECT_FALSE(first_response.success);
+  GeminiCreateTaskResponse* second_response = second_future.Get();
+  ASSERT_NE(nil, second_response);
+  EXPECT_TRUE(second_response.success);
+  const actor::ActorTaskId task_id =
+      actor_service_->GetTaskControllingWebStateForTesting(fake_web_state_);
+  EXPECT_FALSE(task_id.is_null());
+  EXPECT_EQ(std::set<actor::ActorTaskId>{task_id}, observer.liveTaskIDs);
+  EXPECT_EQ(actor::ActorControlState::kActorControlled,
+            ActorTabHelper::FromWebState(fake_web_state_)->GetControlState());
+
+  [handler disconnect];
+}
+
+// Tests that a create immediately after a task-complete yield succeeds once the
+// queued stop releases the tab.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequest_SucceedsRightAfterStopYield) {
+  ActorTabHelper::CreateForWebState(fake_web_state_);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(fake_web_state_);
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  ASSERT_TRUE(DispatchCreateTaskRequest(handler, create_request));
+  const actor::ActorTaskId first_task_id =
+      actor_service_->GetTaskControllingWebStateForTesting(fake_web_state_);
+  ASSERT_FALSE(first_task_id.is_null());
+
+  GeminiActuationRequest* complete_request =
+      CreateYieldRequest(GeminiYieldReason::kTaskComplete, /*message=*/nil);
+  base::test::TestFuture<GeminiActuationResponse*> complete_future;
+  [handler dispatchActuationRequest:complete_request
+                    completionBlock:GetCompletionBlock(complete_future)];
+
+  EXPECT_TRUE(DispatchCreateTaskRequest(handler, create_request));
+  GeminiActuationResponse* complete_response = complete_future.Get();
+  ASSERT_NE(nil, complete_response);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kOk, complete_response.resultCode);
+  const actor::ActorTaskId second_task_id =
+      actor_service_->GetTaskControllingWebStateForTesting(fake_web_state_);
+  EXPECT_FALSE(second_task_id.is_null());
+  EXPECT_NE(first_task_id, second_task_id);
+  EXPECT_EQ(actor::ActorControlState::kActorControlled,
+            tab_helper->GetControlState());
 
   [handler disconnect];
 }

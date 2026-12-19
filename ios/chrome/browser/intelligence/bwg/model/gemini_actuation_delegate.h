@@ -22,8 +22,9 @@
 
 // Creates a new task for `request.conversationID` and invokes
 // `completionBlock`, if non-nil, with whether it succeeded. Fails if
-// `request.conversationID` is nil. A prior task for the same conversation is
-// stopped first, and the new task is created once it is torn down.
+// `request.conversationID` is nil, or if another task holds the prompted tab.
+// A prior task for the same conversation is stopped first; a newer request for
+// the same conversation cancels an earlier pending one.
 - (void)dispatchCreateTaskRequest:(GeminiCreateTaskRequest*)request
                   completionBlock:(void (^)(GeminiCreateTaskResponse* response))
                                       completionBlock;

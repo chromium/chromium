@@ -1453,6 +1453,277 @@ TEST_F(ActorServiceTest, PerformActionsWhileInterruptedDoesNotAddWebStates) {
   browser_list->RemoveBrowser(test_browser.get());
 }
 
+// Tests that `CreateTask` fails closed without lifecycle notifications when
+// `initial_web_state` is already controlled by another active task.
+TEST_F(ActorServiceTest,
+       CreateTaskRefusesTabOfAnotherTaskWithoutLifecycleNotifications) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::FakeWebState* web_state = test_browser.InsertFakeWebState();
+  EXPECT_TRUE(service->GetTaskControllingWebStateForTesting(nullptr).is_null());
+  EXPECT_TRUE(
+      service->GetTaskControllingWebStateForTesting(web_state).is_null());
+
+  const ActorTaskId first_task_id = CreateTask(service, "First", web_state);
+  EXPECT_EQ(first_task_id,
+            service->GetTaskControllingWebStateForTesting(web_state));
+
+  FakeActorTaskLifecycleObserver* observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  service->AddTaskLifecycleObserver(observer);
+
+  base::test::TestFuture<ActorTaskId, bool> second_future;
+  const ActorTaskId second_task_id = EnqueueCreateTask(
+      service, "Second", second_future.GetCallback(), web_state);
+  const auto [created_id, success] = second_future.Take();
+  EXPECT_EQ(second_task_id, created_id);
+  EXPECT_FALSE(success);
+  // Drain to verify no stray lifecycle notifications arrive.
+  FlushCurrentSequence();
+  EXPECT_FALSE(HasTask(service, second_task_id));
+  EXPECT_EQ(0, observer.startedCount);
+  EXPECT_EQ(0, observer.stoppedCount);
+  EXPECT_EQ(first_task_id,
+            service->GetTaskControllingWebStateForTesting(web_state));
+  EXPECT_TRUE(HasJournalEntryWithDetail(
+      *GetJournal(service), "ActorService::CreateTask", "error",
+      "Tab already controlled by another task"));
+  EXPECT_TRUE(HasJournalEntryWithDetail(
+      *GetJournal(service), "ActorService::CreateTask", "existing_task_id",
+      base::ToString(first_task_id.value())));
+
+  service->RemoveTaskLifecycleObserver(observer);
+}
+
+// Tests that when two same-turn `CreateTask` calls target the same
+// `initial_web_state`, the first wins and the second fails closed.
+TEST_F(ActorServiceTest, SameTurnCreateTasks_FirstWins) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::FakeWebState* web_state = test_browser.InsertFakeWebState();
+
+  base::test::TestFuture<ActorTaskId, bool> first_future;
+  const ActorTaskId first_task_id = EnqueueCreateTask(
+      service, "First", first_future.GetCallback(), web_state);
+  base::test::TestFuture<ActorTaskId, bool> second_future;
+  const ActorTaskId second_task_id = EnqueueCreateTask(
+      service, "Second", second_future.GetCallback(), web_state);
+
+  const auto [first_id, first_created] = first_future.Take();
+  const auto [second_id, second_created] = second_future.Take();
+  EXPECT_EQ(first_task_id, first_id);
+  EXPECT_TRUE(first_created);
+  EXPECT_EQ(second_task_id, second_id);
+  EXPECT_FALSE(second_created);
+  EXPECT_EQ(first_task_id,
+            service->GetTaskControllingWebStateForTesting(web_state));
+  EXPECT_FALSE(HasTask(service, second_task_id));
+  EXPECT_TRUE(HasJournalEntryWithDetail(
+      *GetJournal(service), "ActorService::CreateTask", "error",
+      "Tab already controlled by another task"));
+}
+
+// Tests that a task keeps its tab while its stop is queued, releases it once
+// `ActorTask::Stop()` runs (before deferred destruction), and allows a later
+// `CreateTask` to claim it.
+TEST_F(ActorServiceTest, TabIsFreeOnceTaskStops) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::FakeWebState* web_state = test_browser.InsertFakeWebState();
+  ActorTabHelper::CreateForWebState(web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(web_state);
+  const ActorTaskId first_task_id = CreateTask(service, "First", web_state);
+
+  base::test::TestFuture<ActorTaskId, bool> before_stop_future;
+  const ActorTaskId before_stop_task_id = EnqueueCreateTask(
+      service, "BeforeStop", before_stop_future.GetCallback(), web_state);
+  service->StopTask(first_task_id, ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_EQ(first_task_id,
+            service->GetTaskControllingWebStateForTesting(web_state));
+
+  // `DoStopTask()` releases the tab and moves the entry to
+  // `pending_delete_tasks_` synchronously while posting `FinishStoppedTask()`,
+  // so the tab is already free while `HasTask()` is still true right after
+  // `RunAlreadyPostedTasks()`. Check before spinning the loop via `Get()`.
+  RunAlreadyPostedTasks();
+  ASSERT_EQ(nullptr, GetTask(service, first_task_id));
+  ASSERT_TRUE(HasTask(service, first_task_id));
+  EXPECT_TRUE(
+      service->GetTaskControllingWebStateForTesting(web_state).is_null());
+  EXPECT_FALSE(before_stop_future.Get<1>());
+  EXPECT_FALSE(HasTask(service, before_stop_task_id));
+
+  // A `CreateTask` queued after runs after `FinishStoppedTask` in FIFO order.
+  const ActorTaskId second_task_id = CreateTask(service, "Second", web_state);
+  EXPECT_EQ(second_task_id,
+            service->GetTaskControllingWebStateForTesting(web_state));
+  EXPECT_EQ(ActorControlState::kActorControlled, tab_helper->GetControlState());
+  EXPECT_FALSE(HasTask(service, first_task_id));
+}
+
+// Tests that lifecycle stop observers find the stopped task's tab free and can
+// immediately enqueue a new task on it.
+TEST_F(ActorServiceTest, TaskLifecycleStopFindsTabFree) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::FakeWebState* web_state = test_browser.InsertFakeWebState();
+  ActorTabHelper::CreateForWebState(web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(web_state);
+  const ActorTaskId first_task_id = CreateTask(service, "First", web_state);
+
+  FakeActorTaskLifecycleObserver* observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  __block bool tab_free = false;
+  base::test::TestFuture<ActorTaskId, bool> second_future;
+  base::test::TestFuture<ActorTaskId, bool>* second_future_ptr = &second_future;
+  observer.onStop = ^(ActorTaskId) {
+    tab_free =
+        service->GetTaskControllingWebStateForTesting(web_state).is_null();
+    EnqueueCreateTask(service, "Second", second_future_ptr->GetCallback(),
+                      web_state);
+  };
+  service->AddTaskLifecycleObserver(observer);
+
+  service->StopTask(first_task_id, ActorTaskStoppedReason::kStoppedByUser);
+  // `OnTaskStopped()` releases the tab synchronously before posting
+  // `NotifyTaskStopped()` ahead of `FinishStoppedTask()`, so the tab is already
+  // free in `onStop` and the queued `CreateTask` runs after
+  // `FinishStoppedTask()`.
+  EXPECT_TRUE(std::get<1>(second_future.Take()));
+  EXPECT_TRUE(tab_free);
+  EXPECT_FALSE(HasTask(service, first_task_id));
+  EXPECT_EQ(ActorControlState::kActorControlled, tab_helper->GetControlState());
+
+  service->RemoveTaskLifecycleObserver(observer);
+}
+
+// Tests that `PerformActions` targeting a tab controlled by another task is
+// rejected with `kTabOwnedByAnotherTask` without adding any of its targets or
+// granting writable mainframe origins.
+TEST_F(ActorServiceTest, PerformActionsOnTabOfAnotherTaskIsRejected) {
+  base::test::ScopedFeatureList origin_gating_feature;
+  origin_gating_feature.InitAndEnableFeature(kActorOriginGating);
+
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::FakeWebState* owned_web_state =
+      test_browser.InsertFakeWebState(GURL("https://safe.com"));
+  web::FakeWebState* free_web_state = test_browser.InsertFakeWebState();
+  web::FakeWebState* contested_web_state = test_browser.InsertFakeWebState();
+  const ActorTaskId first_task_id =
+      CreateTask(service, "First", contested_web_state);
+  const ActorTaskId second_task_id =
+      CreateTask(service, "Second", owned_web_state);
+
+  const PerformActionsResult result = PerformActions(
+      service, second_task_id,
+      {MakeSuccessfulActorAction(free_web_state->GetUniqueIdentifier()),
+       MakeSuccessfulActorAction(contested_web_state->GetUniqueIdentifier())},
+      "Update", {url::Origin::Create(GURL("https://granted.com"))});
+
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTabOwnedByAnotherTask,
+            result.action_results[0].tool_result.code());
+  EXPECT_TRUE(result.page_contexts.empty());
+  ActorTask* second_task = GetTask(service, second_task_id);
+  ASSERT_NE(nullptr, second_task);
+  EXPECT_FALSE(second_task->IsControllingWebState(free_web_state));
+  EXPECT_FALSE(second_task->IsControllingWebState(contested_web_state));
+  EXPECT_EQ(first_task_id,
+            service->GetTaskControllingWebStateForTesting(contested_web_state));
+  EXPECT_TRUE(HasJournalEntryWithDetail(
+      *GetJournal(service), "ActorService::PerformActions", "error",
+      base::StringPrintf(
+          "Act rejected with mojom::ActionResultCode[%d]",
+          std::to_underlying(
+              mojom::ActionResultCode::kTabOwnedByAnotherTask))));
+
+  // Verify writable mainframe origins were not granted on rejection.
+  NSURLResponse* response = [[NSURLResponse alloc]
+                initWithURL:[NSURL URLWithString:@"https://granted.com/page"]
+                   MIMEType:@"text/html"
+      expectedContentLength:0
+           textEncodingName:nil];
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      decision_future;
+  owned_web_state->ShouldAllowResponse(
+      response,
+      web::WebStatePolicyDecider::ResponseInfo(/*for_main_frame=*/true),
+      decision_future.GetCallback());
+  EXPECT_TRUE(decision_future.Get().ShouldCancelNavigation());
+}
+
+// Tests same-turn FIFO handoff between `StopTask` and `PerformActions`: an act
+// queued ahead of the stop is rejected with `kTabOwnedByAnotherTask`, while an
+// act enqueued after `StopTask` runs after the tab is released and succeeds.
+TEST_F(ActorServiceTest,
+       StopTask_ThenSameTurnPerformActions_TransfersTabOwnership) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::FakeWebState* web_state = test_browser.InsertFakeWebState();
+  const web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
+  const ActorTaskId first_task_id = CreateTask(service, "First", web_state);
+  const ActorTaskId second_task_id = CreateTask(service, "Second");
+
+  base::test::TestFuture<PerformActionsResult> before_stop_future;
+  service->PerformActions(second_task_id,
+                          {MakeSuccessfulActorAction(web_state_id)}, "Before",
+                          /*added_writable_mainframe_origins=*/{},
+                          before_stop_future.GetCallback());
+  service->StopTask(first_task_id, ActorTaskStoppedReason::kStoppedByUser);
+  base::test::TestFuture<PerformActionsResult> after_stop_future;
+  service->PerformActions(
+      second_task_id, {MakeSuccessfulActorAction(web_state_id)}, "After",
+      /*added_writable_mainframe_origins=*/{}, after_stop_future.GetCallback());
+
+  const PerformActionsResult& before_result = before_stop_future.Get();
+  ASSERT_EQ(1u, before_result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTabOwnedByAnotherTask,
+            before_result.action_results[0].tool_result.code());
+
+  const PerformActionsResult& after_result = after_stop_future.Get();
+  ASSERT_EQ(1u, after_result.action_results.size());
+  EXPECT_TRUE(after_result.action_results[0].tool_result.IsOk());
+  EXPECT_EQ(second_task_id,
+            service->GetTaskControllingWebStateForTesting(web_state));
+}
+
+// Tests that a paused task retains ownership of its tab for both `CreateTask`
+// and `PerformActions`.
+TEST_F(ActorServiceTest, PausedTaskRetainsTabOwnership) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  ScopedTestBrowser test_browser(profile_.get());
+  web::FakeWebState* web_state = test_browser.InsertFakeWebState();
+  ActorTabHelper::CreateForWebState(web_state);
+  const ActorTaskId first_task_id = CreateTask(service, "First", web_state);
+  service->PauseTask(first_task_id);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return service->GetActiveTaskState() == ActorTaskState::kPausedByUser;
+  }));
+  EXPECT_FALSE(ActorTabHelper::IsActorControlled(web_state));
+
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  EnqueueCreateTask(service, "Second", create_future.GetCallback(), web_state);
+  EXPECT_FALSE(create_future.Get<1>());
+
+  const ActorTaskId third_task_id = CreateTask(service, "Third");
+  const PerformActionsResult result = PerformActions(
+      service, third_task_id,
+      {MakeSuccessfulActorAction(web_state->GetUniqueIdentifier())});
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTabOwnedByAnotherTask,
+            result.action_results[0].tool_result.code());
+  EXPECT_EQ(first_task_id,
+            service->GetTaskControllingWebStateForTesting(web_state));
+}
+
 // Tests that CreateTask crashes when trying to allow incognito web states,
 // as it is not yet supported.
 TEST_F(ActorServiceTest, CreateTask_Incognito_Crashes) {

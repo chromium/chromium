@@ -63,6 +63,17 @@ std::vector<actor::ActorTaskId>& GetCreatedTaskIds() {
   return *task_ids;
 }
 
+// Enqueues a stop of all tasks previously created via `ActorAppInterface` and
+// clears the tracked list.
+void StopCreatedTasks(actor::ActorService* service) {
+  if (service) {
+    for (actor::ActorTaskId task_id : GetCreatedTaskIds()) {
+      service->StopTask(task_id, actor::ActorTaskStoppedReason::kStoppedByUser);
+    }
+  }
+  GetCreatedTaskIds().clear();
+}
+
 // The tab observation started by `observeCurrentTabScreenshotWithCompletion:`.
 std::unique_ptr<actor::TabObservationController>& GetObservationController() {
   static base::NoDestructor<std::unique_ptr<actor::TabObservationController>>
@@ -177,6 +188,7 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
     return;
   }
 
+  StopCreatedTasks(service);
   actor::ActorTaskId task_id = service->CreateTask(actor::ActorTaskOptions(
       "EG Test Task",
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
@@ -229,6 +241,7 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
     return;
   }
 
+  StopCreatedTasks(service);
   actor::ActorTaskId task_id = service->CreateTask(actor::ActorTaskOptions(
       "EG Test Tasks",
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest),
@@ -463,13 +476,7 @@ autofill::AutofillDriverIOS* GetMainFrameAutofillDriver() {
   if (!profile) {
     return;
   }
-  if (actor::ActorService* service =
-          actor::ActorServiceFactory::GetForProfile(profile)) {
-    for (actor::ActorTaskId task_id : GetCreatedTaskIds()) {
-      service->StopTask(task_id, actor::ActorTaskStoppedReason::kStoppedByUser);
-    }
-  }
-  GetCreatedTaskIds().clear();
+  StopCreatedTasks(actor::ActorServiceFactory::GetForProfile(profile));
   GetPolicyCheckerStorage().reset();
 }
 

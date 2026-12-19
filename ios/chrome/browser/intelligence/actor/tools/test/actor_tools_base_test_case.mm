@@ -174,6 +174,11 @@ FindNodeResult FindNodeWithText(
                  @"Cross origin server failed to start.");
 }
 
+- (void)tearDownHelper {
+  [ActorAppInterface stopAllTasks];
+  [super tearDownHelper];
+}
+
 - (net::test_server::EmbeddedTestServer*)crossOriginServer {
   return _crossOriginServer.get();
 }

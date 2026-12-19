@@ -4,9 +4,11 @@
 
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 
+#import <algorithm>
 #import <optional>
 #import <string_view>
 #import <utility>
+#import <vector>
 
 #import "base/check.h"
 #import "base/functional/bind.h"
@@ -49,6 +51,18 @@
 namespace actor {
 
 namespace {
+
+// Resolves the live target WebState for `request` within `task`'s allowed
+// browser scope, or nullptr if none applies.
+web::WebState* ResolveTargetWebState(const ProfileContextResolver& resolver,
+                                     const ActorTask& task,
+                                     const ActorToolRequest& request) {
+  const web::WebStateID target_id = request.GetTargetWebStateId();
+  if (!target_id.valid()) {
+    return nullptr;
+  }
+  return resolver.GetWebState(target_id, task.allow_incognito_web_states());
+}
 
 // Returns whether `policy_checker` is live and permits web actuation.
 bool CanActOnWeb(const base::WeakPtr<EnterprisePolicyChecker>& policy_checker) {
@@ -254,11 +268,10 @@ void ActorService::StopTask(ActorTaskId task_id,
     return;
   }
   if (it->second.is_creating()) {
-    journal_->Log(GURL(), task_id, "ActorService::StopTask",
-                  JournalDetailsBuilder()
-                      .Add("reason", StoppedReasonToString(reason))
-                      .Build());
-    FailPendingTaskCreation(task_id);
+    FailPendingTaskCreation(task_id, "ActorService::StopTask",
+                            JournalDetailsBuilder()
+                                .Add("reason", StoppedReasonToString(reason))
+                                .Build());
     return;
   }
   if (!it->second.MarkStopping()) {
@@ -353,6 +366,11 @@ ActorService::GetTaskPreapprovedSensitiveSitesForTesting(
   return it->second.task()->preapproved_sensitive_sites();
 }
 
+ActorTaskId ActorService::GetTaskControllingWebStateForTesting(
+    web::WebState* web_state) const {
+  return GetTaskControllingWebState(web_state);
+}
+
 #pragma mark - Private
 
 void ActorService::EnqueueActiveCommand(ActorTaskId task_id,
@@ -421,6 +439,20 @@ ActorTask* ActorService::FindTask(ActorTaskId task_id) {
   return it->second.task();
 }
 
+ActorTaskId ActorService::GetTaskControllingWebState(
+    web::WebState* web_state) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!web_state) {
+    return ActorTaskId();
+  }
+  for (const auto& [task_id, entry] : tasks_) {
+    if (entry.task() && entry.task()->IsControllingWebState(web_state)) {
+      return task_id;
+    }
+  }
+  return ActorTaskId();
+}
+
 void ActorService::DoCreateTask(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   auto it = tasks_.find(task_id);
@@ -431,11 +463,10 @@ void ActorService::DoCreateTask(ActorTaskId task_id) {
   ActorTaskOptions options = it->second.TakeCreateOptions();
 
   if (!CanActOnWeb(options.policy_checker)) {
-    journal_->Log(GURL(), task_id, "ActorService::CreateTask",
-                  JournalDetailsBuilder()
-                      .AddError("Blocked by enterprise policy")
-                      .Build());
-    FailPendingTaskCreation(task_id);
+    FailPendingTaskCreation(task_id, "ActorService::CreateTask",
+                            JournalDetailsBuilder()
+                                .AddError("Blocked by enterprise policy")
+                                .Build());
     return;
   }
 
@@ -445,11 +476,10 @@ void ActorService::DoCreateTask(ActorTaskId task_id) {
   if (pending_initial_web_state.has_value()) {
     initial_web_state = pending_initial_web_state->get();
     if (!initial_web_state) {
-      journal_->Log(GURL(), task_id, "ActorService::CreateTask",
-                    JournalDetailsBuilder()
-                        .AddError("Initial WebState was destroyed")
-                        .Build());
-      FailPendingTaskCreation(task_id);
+      FailPendingTaskCreation(task_id, "ActorService::CreateTask",
+                              JournalDetailsBuilder()
+                                  .AddError("Initial WebState was destroyed")
+                                  .Build());
       return;
     }
     const web::WebStateID web_state_id =
@@ -458,12 +488,23 @@ void ActorService::DoCreateTask(ActorTaskId task_id) {
         profile_context_resolver_->GetWebState(
             web_state_id, options.allow_incognito_web_states) !=
             initial_web_state) {
-      journal_->Log(GURL(), task_id, "ActorService::CreateTask",
-                    JournalDetailsBuilder()
-                        .AddError("Initial WebState is not in an allowed "
-                                  "browser for this profile")
-                        .Build());
-      FailPendingTaskCreation(task_id);
+      FailPendingTaskCreation(
+          task_id, "ActorService::CreateTask",
+          JournalDetailsBuilder()
+              .AddError("Initial WebState is not in an allowed "
+                        "browser for this profile")
+              .Build());
+      return;
+    }
+    const ActorTaskId existing_task_id =
+        GetTaskControllingWebState(initial_web_state);
+    if (!existing_task_id.is_null()) {
+      FailPendingTaskCreation(
+          task_id, "ActorService::CreateTask",
+          JournalDetailsBuilder()
+              .Add("existing_task_id", existing_task_id.value())
+              .AddError("Tab already controlled by another task")
+              .Build());
       return;
     }
   }
@@ -516,8 +557,12 @@ void ActorService::ActivateTask(ActorTaskEntry& entry,
   }
 }
 
-void ActorService::FailPendingTaskCreation(ActorTaskId task_id) {
+void ActorService::FailPendingTaskCreation(
+    ActorTaskId task_id,
+    std::string_view event_name,
+    std::vector<mojom::JournalDetailsPtr> details) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  journal_->Log(GURL(), task_id, event_name, std::move(details));
   auto node = tasks_.extract(task_id);
   CHECK(!node.empty());
   ActorTaskEntry& entry = node.mapped();
@@ -566,6 +611,12 @@ void ActorService::DoPerformActions(
   LogActionsProto(journal_.get(), task_id, actions,
                   added_writable_mainframe_origins);
 
+  std::vector<std::unique_ptr<ActorToolRequest>> tool_requests;
+  tool_requests.reserve(actions.size());
+  for (const auto& action : actions) {
+    tool_requests.push_back(std::make_unique<ActorToolRequest>(action));
+  }
+
   // Reject before `AddControlledWebStates`, so that a rejected request does not
   // leave its target WebStates controlled by the task.
   // TODO(crbug.com/568338837): Rely on the `ActorTask::Act()` check for a
@@ -575,6 +626,8 @@ void ActorService::DoPerformActions(
     rejection_code = mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy;
   } else if (task->HasPendingOperation()) {
     rejection_code = mojom::ActionResultCode::kExecutionEngineExistingAction;
+  } else if (IsTargetControlledByAnotherTask(*task, tool_requests)) {
+    rejection_code = mojom::ActionResultCode::kTabOwnedByAnotherTask;
   }
   if (rejection_code) {
     LogActRejection(*journal_, task_id, "ActorService::PerformActions",
@@ -584,12 +637,6 @@ void ActorService::DoPerformActions(
                        weak_this_, task_id, std::move(callback),
                        MakePerformActionsResult(*rejection_code)));
     return;
-  }
-
-  std::vector<std::unique_ptr<ActorToolRequest>> tool_requests;
-  tool_requests.reserve(actions.size());
-  for (const auto& action : actions) {
-    tool_requests.push_back(std::make_unique<ActorToolRequest>(action));
   }
 
   // Resolve and register target WebStates from requests before execution.
@@ -755,6 +802,23 @@ void ActorService::FinishStoppedTask(ActorTaskId task_id) {
   pending_delete_tasks_.erase(task_id);
 }
 
+bool ActorService::IsTargetControlledByAnotherTask(
+    const ActorTask& task,
+    const std::vector<std::unique_ptr<ActorToolRequest>>& actions) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(IsActorEnabled());
+  return std::ranges::any_of(
+      actions, [&](const std::unique_ptr<ActorToolRequest>& request) {
+        CHECK(request);
+        web::WebState* web_state =
+            ResolveTargetWebState(*profile_context_resolver_, task, *request);
+        const ActorTaskId controlling_task_id =
+            GetTaskControllingWebState(web_state);
+        return !controlling_task_id.is_null() &&
+               controlling_task_id != task.task_id();
+      });
+}
+
 void ActorService::AddControlledWebStates(
     ActorTask* task,
     const std::vector<std::unique_ptr<ActorToolRequest>>& actions) {
@@ -767,14 +831,8 @@ void ActorService::AddControlledWebStates(
     // entries, and since `AddControlledWebStates` is called before the vector
     // is moved to the task, the pointers are guaranteed to still be valid.
     CHECK(request);
-    web::WebStateID target_id = request->GetTargetWebStateId();
-    if (!target_id.valid()) {
-      continue;
-    }
-
-    web::WebState* web_state = profile_context_resolver_->GetWebState(
-        target_id, task->allow_incognito_web_states());
-    if (web_state) {
+    if (web::WebState* web_state = ResolveTargetWebState(
+            *profile_context_resolver_, *task, *request)) {
       task->AddControlledWebState(web_state);
     }
   }

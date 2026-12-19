@@ -31,13 +31,17 @@ typedef void (^TabScreenshotCompletion)(NSData* screenshot);
 // App interface to interact with the ActorService from integration tests.
 @interface ActorAppInterface : NSObject
 
-// Executes an Action defined by the serialized `actionProto`.
-// The `completion` block is called when the action finishes or fails.
+// Stops any tasks previously created via `ActorAppInterface`, then executes an
+// Action defined by the serialized `actionProto` on a new task. The
+// `completion` block runs when the action finishes or fails, and the task stays
+// active until the next call or `+stopAllTasks`.
 + (void)executeActionWithProto:(NSData*)actionProto
                     completion:(void (^)(NSError* error))completion;
 
-// Executes a list of Actions defined by the serialized `actionsProto`.
-// The `completion` block is called when all actions finish or any action fails.
+// Stops any tasks previously created via `ActorAppInterface`, then executes a
+// list of Actions defined by the serialized `actionsProto` on a new task. The
+// `completion` block runs when all actions finish or any action fails, and the
+// task stays active until the next call or `+stopAllTasks`.
 + (void)executeActionsWithProto:(NSData*)actionsProto
                      completion:(void (^)(NSError* error))completion;
 

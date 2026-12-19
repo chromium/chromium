@@ -46,11 +46,6 @@ void AssertKeyboardStaysHidden() {
 
 @implementation ActorWebToolsTestCase
 
-- (void)tearDownHelper {
-  [ActorAppInterface stopAllTasks];
-  [super tearDownHelper];
-}
-
 // Builds a single left-click action targeting the element matching `selector`
 // in the current tab.
 - (optimization_guide::proto::Action)clickActionForSelector:

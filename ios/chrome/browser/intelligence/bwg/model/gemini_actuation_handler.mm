@@ -291,12 +291,14 @@ GeminiActuationResponse* MakeInterruptTaskResponse(
 }
 
 // Returns whether `code` answers a `PerformActions` request as a whole, rather
-// than reporting the failure of one of its actions.
+// than reporting the failure of one of its actions. `kTaskPaused` is handled
+// separately in `MakePerformActionsResponse()`.
 bool IsWholeRequestResultCode(actor::mojom::ActionResultCode code) {
   switch (code) {
     case actor::mojom::ActionResultCode::kTaskWentAway:
     case actor::mojom::ActionResultCode::kExecutionEngineExistingAction:
     case actor::mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy:
+    case actor::mojom::ActionResultCode::kTabOwnedByAnotherTask:
       return true;
     default:
       return false;
