@@ -249,6 +249,7 @@ robolectric_library("junit") {
     ":java",
     ":java_resources",
     ":metrics_java",
+    ":player_junit_java",
     ":test_support_java",
     "//base:base_java",
     "//base:base_java_test_support",
