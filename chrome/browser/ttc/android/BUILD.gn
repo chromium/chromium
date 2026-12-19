@@ -265,6 +265,7 @@ source_set("browser_tests") {
   sources = [
     "android_speech_source_browsertest.cc",
     "session_view_android_browsertest.cc",
+    "ttc_multiprofile_browsertest.cc",
   ]
   data = [ "//media/test/data/speech_16b_stereo_48kHz.raw" ]
   deps = [
@@ -272,17 +273,29 @@ source_set("browser_tests") {
     ":jni_headers",
     "//base",
     "//base/test:test_support",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/android",
+    "//chrome/browser/flags:flags_android",
+    "//chrome/browser/profiles",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/profiles:profile_test_util",
+    "//chrome/browser/tab_list",
     "//chrome/browser/ttc/core",
     "//chrome/browser/ttc/core:browser_test_support",
     "//chrome/browser/ttc/core:impl",
     "//chrome/browser/ttc/core:test_support",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window:create_browser_window",
     "//chrome/test:test_support",
+    "//chrome/test/base:chrome_test_utils",
+    "//components/tabs:public",
     "//content/public/browser",
     "//content/test:test_support",
     "//media",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/android",
+    "//ui/base",
     "//ui/gfx:test_support",
     "//ui/gfx/geometry",
   ]
