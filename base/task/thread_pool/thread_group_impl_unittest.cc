@@ -711,14 +711,16 @@ class BackgroundThreadGroupImplTest : public ThreadGroupImplImplTest {
 }  // namespace
 
 // Verify that ScopedBlockingCall updates thread type when necessary per
-// shutdown state.
+// shutdown state, and that subsequent BLOCK_SHUTDOWN tasks run with the adopted
+// default-priority lease.
 TEST_F(BackgroundThreadGroupImplTest, UpdatePriorityBlockingStarted) {
   if (!CanUseBackgroundThreadTypeForWorkerThread()) {
     return;
   }
 
   const scoped_refptr<TaskRunner> task_runner = test::CreatePooledTaskRunner(
-      {MayBlock(), WithBaseSyncPrimitives(), TaskPriority::BEST_EFFORT},
+      {MayBlock(), WithBaseSyncPrimitives(), TaskPriority::BEST_EFFORT,
+       TaskShutdownBehavior::BLOCK_SHUTDOWN},
       &mock_pooled_task_runner_delegate_);
 
   TestWaitableEvent threads_running;
@@ -729,39 +731,48 @@ TEST_F(BackgroundThreadGroupImplTest, UpdatePriorityBlockingStarted) {
   TestWaitableEvent blocking_threads_continue;
 
   for (size_t i = 0; i < kMaxTasks; ++i) {
-    task_runner->PostTask(FROM_HERE, BindLambdaForTesting([&] {
-                            EXPECT_EQ(ThreadType::kBackground,
-                                      PlatformThread::GetCurrentThreadType());
-                            {
-                              // ScopedBlockingCall before shutdown doesn't
-                              // affect priority.
-                              ScopedBlockingCall scoped_blocking_call(
-                                  FROM_HERE, BlockingType::MAY_BLOCK);
-                              EXPECT_EQ(ThreadType::kBackground,
-                                        PlatformThread::GetCurrentThreadType());
-                            }
-                            threads_running_barrier.Run();
-                            blocking_threads_continue.Wait();
-                            // This is reached after StartShutdown(), at which
-                            // point we expect ScopedBlockingCall to update
-                            // thread priority.
-                            ScopedBlockingCall scoped_blocking_call(
-                                FROM_HERE, BlockingType::MAY_BLOCK);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
-                            // Apple priority boost doesn't reflect in the
-                            // effective ThreadType.
-                            EXPECT_EQ(
-                                ThreadType::kDefault,
-                                PlatformThread::
-                                    GetCurrentEffectiveThreadTypeForTest());
+    task_runner->PostTask(
+        FROM_HERE, BindLambdaForTesting([&] {
+          EXPECT_EQ(ThreadType::kBackground,
+                    PlatformThread::GetCurrentThreadType());
+          {
+            // ScopedBlockingCall before shutdown doesn't affect priority.
+            ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                    BlockingType::MAY_BLOCK);
+            EXPECT_EQ(ThreadType::kBackground,
+                      PlatformThread::GetCurrentThreadType());
+          }
+          threads_running_barrier.Run();
+          blocking_threads_continue.Wait();
+          {
+            // This is reached after StartShutdown(), at which point we expect
+            // ScopedBlockingCall to boost thread priority.
+            ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                    BlockingType::MAY_BLOCK);
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+            // Apple priority boost doesn't reflect in the effective ThreadType.
+            EXPECT_EQ(ThreadType::kDefault,
+                      PlatformThread::GetCurrentEffectiveThreadTypeForTest());
 #endif
-                          }));
+          }
+          // Verify that after AdoptAsLease() runs in MaybeUpdateThreadType(),
+          // subsequent BLOCK_SHUTDOWN tasks still run at kDefault.
+          task_runner->PostTask(
+              FROM_HERE, BindLambdaForTesting([] {
+                EXPECT_EQ(ThreadType::kDefault,
+                          PlatformThread::GetCurrentThreadType());
+                EXPECT_EQ(
+                    ThreadType::kDefault,
+                    PlatformThread::GetCurrentEffectiveThreadTypeForTest());
+              }));
+        }));
   }
   threads_running.Wait();
 
   task_tracker_.StartShutdown();
   blocking_threads_continue.Signal();
-  task_tracker_.FlushForTesting();
+  task_tracker_.CompleteShutdown();
 }
 
 // Verify that a background worker swapping from a finished task into a

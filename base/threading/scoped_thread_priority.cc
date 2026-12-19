@@ -75,7 +75,11 @@ PlatformThread::RaiseThreadTypeLease ScopedBoostPriorityBase::AdoptAsLease(
   // is active.
   PlatformThread::RaiseThreadTypeLease lease(lease_thread_type);
 
-  // Remove OS priority override, which may noop if the priority is the same.
+  // Update `initial_thread_type_` so Reset() restores the thread's new
+  // effective type (rather than reverting to the pre-lease priority).
+  initial_thread_type_ = PlatformThread::GetCurrentThreadType();
+
+  // Remove OS priority override.
   Reset();
   return lease;
 }

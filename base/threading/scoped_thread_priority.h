@@ -83,7 +83,7 @@ class BASE_EXPORT ScopedBoostPriorityBase {
 
   void Reset();
 
-  const ThreadType initial_thread_type_;
+  ThreadType initial_thread_type_;
   PlatformThreadHandle thread_handle_;
   std::optional<ThreadType> target_thread_type_;
   internal::PlatformPriorityOverride priority_override_handle_ = {};

@@ -4,6 +4,9 @@
 
 #include "base/threading/scoped_thread_priority.h"
 
+#include <optional>
+#include <utility>
+
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/threading/platform_thread.h"
@@ -170,6 +173,60 @@ TEST_F(ScopedThreadPriorityTest, BoostableTest) {
 
   TestPriorityResultingFromBoost(ThreadType::kDefault,
                                  ThreadType::kPresentation);
+}
+
+TEST_F(ScopedThreadPriorityTest, AdoptAsLease) {
+  struct TestCase {
+    ThreadType initial;
+    std::optional<ThreadType> boost;
+    ThreadType lease;
+  };
+  constexpr TestCase kCases[] = {
+      // Actively boosted to the same priority as the adopted lease.
+      {ThreadType::kBackground, ThreadType::kDefault, ThreadType::kDefault},
+      // Actively boosted higher than the adopted lease.
+      {ThreadType::kBackground, ThreadType::kPresentation,
+       ThreadType::kDefault},
+      {ThreadType::kDefault, ThreadType::kPresentation, ThreadType::kDefault},
+      // Inactive boost adopted into a lease.
+      {ThreadType::kBackground, std::nullopt, ThreadType::kDefault},
+  };
+
+  for (const auto& test_case : kCases) {
+    if (!PlatformThread::CanChangeThreadType(ThreadType::kDefault,
+                                             test_case.initial)) {
+      continue;
+    }
+
+    Thread thread("ScopedThreadPriorityTest");
+    thread.StartWithOptions(Thread::Options(test_case.initial));
+    thread.WaitUntilThreadStarted();
+
+    thread.task_runner()->PostTask(
+        FROM_HERE, BindLambdaForTesting([&]() {
+          std::optional<ScopedBoostablePriority> boost(std::in_place);
+          if (test_case.boost) {
+            boost->BoostPriority(*test_case.boost);
+          }
+
+          {
+            auto lease = std::move(*boost).AdoptAsLease(test_case.lease);
+            boost.reset();
+
+            EXPECT_EQ(PlatformThread::GetCurrentThreadType(), test_case.lease);
+            if (PlatformThread::CanChangeThreadType(test_case.initial,
+                                                    test_case.lease)) {
+              EXPECT_EQ(PlatformThread::GetCurrentEffectiveThreadTypeForTest(),
+                        test_case.lease);
+            }
+          }
+
+          EXPECT_EQ(PlatformThread::GetCurrentThreadType(), test_case.initial);
+          EXPECT_EQ(PlatformThread::GetCurrentEffectiveThreadTypeForTest(),
+                    test_case.initial);
+        }));
+    thread.FlushForTesting();
+  }
 }
 
 TEST_F(ScopedThreadPriorityDeathTest, NoRealTime) {
