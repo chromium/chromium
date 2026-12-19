@@ -342,6 +342,7 @@ public class PdfCoordinator
                     mChromePdfViewerFragment.setFilePath(null);
                     mChromePdfViewerFragment.setFileName(null);
                     mChromePdfViewerFragment.setLoadedUrl(null);
+                    mChromePdfViewerFragment.resetPositionState();
                     if (mChromePdfViewerFragment.isAdded()) {
                         mChromePdfViewerFragment.enableFormFillingEditModeForResetIfNeeded();
                         mChromePdfViewerFragment.setEditModeEnabled(false);
@@ -456,11 +457,23 @@ public class PdfCoordinator
         @VisibleForTesting boolean mIsPdfViewSetup;
 
         @Nullable private String mViewTag;
-        // TODO(crbug.com/536943332): Track and restore the calculated current page instead of
-        // only saving the first visible page on exit edit mode or save instance state.
+
+        /**
+         * The 0-based index of the current page calculated from viewport changes, or -1 if no
+         * viewport update has been observed yet.
+         */
+        private int mCurrentPageIndex = -1;
+
+        /**
+         * The zoom level observed on the last viewport change, or -1f if no viewport update has
+         * been observed yet.
+         */
+        private float mCurrentZoom = -1f;
+
         private int mSavedPageIndex = -1;
         private float mSavedZoom = -1f;
         private boolean mRestorePositionPending;
+        private boolean mIsRestorePositionPosted;
         private @Nullable View mToolBoxView;
         private @Nullable ViewGroup mContainerView;
         private int mOriginalIndex;
@@ -488,6 +501,9 @@ public class PdfCoordinator
         public void setPdfViewForTesting(PdfView pdfView) {
             this.mPdfView = pdfView;
             mIsPdfViewSetup = false;
+            mCurrentPageIndex = -1;
+            mCurrentZoom = -1f;
+            mIsRestorePositionPosted = false;
             maybeRemoveFormEditModeListener();
             maybeSetupPdfView();
         }
@@ -753,6 +769,9 @@ public class PdfCoordinator
             super.onPdfViewCreated(pdfView);
             mPdfView = pdfView;
             mIsPdfViewSetup = false;
+            mCurrentPageIndex = -1;
+            mCurrentZoom = -1f;
+            mIsRestorePositionPosted = false;
 
             pdfView.setOnKeyListener(this::handleFindInPageKey);
 
@@ -804,10 +823,34 @@ public class PdfCoordinator
             capturedView.addOnViewportChangedListener(
                     (firstVisiblePage, visiblePagesCount, pageLocations, zoomLevel) -> {
                         maybeRestorePosition();
-                        delegate.onViewportChanged(
-                                calculateCurrentPage(capturedView, firstVisiblePage, pageLocations),
-                                zoomLevel);
+                        int currentPage =
+                                calculateCurrentPage(capturedView, firstVisiblePage, pageLocations);
+                        if (!mRestorePositionPending) {
+                            mCurrentPageIndex = currentPage;
+                            mCurrentZoom = zoomLevel;
+                        }
+                        delegate.onViewportChanged(currentPage, zoomLevel);
                     });
+        }
+
+        int getCurrentPageIndex() {
+            if (mCurrentPageIndex >= 0) {
+                return mCurrentPageIndex;
+            }
+            return mPdfView != null ? mPdfView.getFirstVisiblePage() : -1;
+        }
+
+        private void clearPendingRestorePosition() {
+            mSavedPageIndex = -1;
+            mSavedZoom = -1f;
+            mRestorePositionPending = false;
+            mIsRestorePositionPosted = false;
+        }
+
+        void resetPositionState() {
+            mCurrentPageIndex = -1;
+            mCurrentZoom = -1f;
+            clearPendingRestorePosition();
         }
 
         private void maybeRestorePosition() {
@@ -815,15 +858,20 @@ public class PdfCoordinator
             // restoring a previously saved scroll position. Drop the pending restore so a later
             // viewport change does not override the initial navigation once it runs.
             if (mInitialPageNumber > 0 && !mHasScrolledToInitialPage) {
-                mRestorePositionPending = false;
+                clearPendingRestorePosition();
                 return;
             }
-            if (mRestorePositionPending && mPdfView != null) {
-                mRestorePositionPending = false;
+            if (mRestorePositionPending && !mIsRestorePositionPosted && mPdfView != null) {
+                mIsRestorePositionPosted = true;
                 final float zoom = mSavedZoom;
                 final int page = mSavedPageIndex;
-                mPdfView.post(
+                final PdfView targetView = mPdfView;
+                targetView.post(
                         () -> {
+                            if (mPdfView != targetView || !mRestorePositionPending) {
+                                return;
+                            }
+                            clearPendingRestorePosition();
                             if (zoom > 0) {
                                 zoomTo(zoom);
                             }
@@ -990,6 +1038,7 @@ public class PdfCoordinator
         public void onDestroyView() {
             super.onDestroyView();
             mIsPdfViewSetup = false;
+            mIsRestorePositionPosted = false;
             if (mFirstContentLoadListener != null && mPdfView != null) {
                 mPdfView.removeOnFirstContentLoadListener(mFirstContentLoadListener);
             }
@@ -1216,6 +1265,7 @@ public class PdfCoordinator
 
             ParcelFileDescriptor pfd = null;
             boolean success = false;
+            boolean savedPositionForEdit = false;
             File tempFile = null;
             // TODO(crbug.com/554018452): Revisit how the fragment accesses host and PDF data.
             final boolean isIncognito = mDelegate.isIncognito();
@@ -1250,6 +1300,14 @@ public class PdfCoordinator
                     final ParcelFileDescriptor finalPfd = pfd;
                     final File finalTempFile = tempFile;
                     final AtomicBoolean handled = new AtomicBoolean(false);
+
+                    if (mPdfView != null && !mRestorePositionPending) {
+                        mSavedPageIndex = getCurrentPageIndex();
+                        mSavedZoom = mPdfView.getZoom();
+                        mRestorePositionPending = true;
+                        savedPositionForEdit = true;
+                    }
+                    final boolean clearRestoreOnFailure = savedPositionForEdit;
 
                     Consumer<Boolean> onSaveFinished =
                             isSuccess -> {
@@ -1307,6 +1365,9 @@ public class PdfCoordinator
                                                 }
                                                 ThreadUtils.postOnUiThread(
                                                         () -> {
+                                                            if (clearRestoreOnFailure) {
+                                                                clearPendingRestorePosition();
+                                                            }
                                                             finishExitingEditMode();
                                                         });
                                             }
@@ -1329,12 +1390,6 @@ public class PdfCoordinator
                                     onSaveFinished.accept(isSuccess);
                                 }
                             };
-
-                    if (mPdfView != null) {
-                        mSavedPageIndex = mPdfView.getFirstVisiblePage();
-                        mSavedZoom = mPdfView.getZoom();
-                        mRestorePositionPending = true;
-                    }
 
                     Object coroutineResult = handle.writeTo(pfd, continuation);
 
@@ -1362,8 +1417,12 @@ public class PdfCoordinator
                     if (mDelegate != null) {
                         mDelegate.onPdfEditsSaveFailed();
                     }
+                    final boolean clearRestoreOnFailure = savedPositionForEdit;
                     ThreadUtils.postOnUiThread(
                             () -> {
+                                if (clearRestoreOnFailure) {
+                                    clearPendingRestorePosition();
+                                }
                                 finishExitingEditMode();
                             });
                 }
@@ -1393,14 +1452,23 @@ public class PdfCoordinator
         public void onSaveInstanceState(Bundle outState) {
             super.onSaveInstanceState(outState);
             outState.putString(KEY_VIEW_TAG, mViewTag);
-            if (mPdfView != null) {
-                mSavedPageIndex = mPdfView.getFirstVisiblePage();
-                mSavedZoom = mPdfView.getZoom();
-                mRestorePositionPending = true;
+            int savedPageIndex = mSavedPageIndex;
+            float savedZoom = mSavedZoom;
+            boolean restorePositionPending = mRestorePositionPending;
+            if (!restorePositionPending) {
+                if (mPdfView != null) {
+                    savedPageIndex = getCurrentPageIndex();
+                    savedZoom = mPdfView.getZoom();
+                    restorePositionPending = true;
+                } else if (mCurrentPageIndex >= 0) {
+                    savedPageIndex = mCurrentPageIndex;
+                    savedZoom = mCurrentZoom;
+                    restorePositionPending = true;
+                }
             }
-            outState.putInt(KEY_SAVED_PAGE_INDEX, mSavedPageIndex);
-            outState.putFloat(KEY_SAVED_ZOOM, mSavedZoom);
-            outState.putBoolean(KEY_RESTORE_POSITION_PENDING, mRestorePositionPending);
+            outState.putInt(KEY_SAVED_PAGE_INDEX, savedPageIndex);
+            outState.putFloat(KEY_SAVED_ZOOM, savedZoom);
+            outState.putBoolean(KEY_RESTORE_POSITION_PENDING, restorePositionPending);
             outState.putBoolean(KEY_IS_EDIT_MODE_FROM_TOOLBAR, mIsEditModeFromToolbar);
             outState.putString(KEY_FILE_PATH, mFilePath);
             outState.putString(KEY_FILE_NAME, mFileName);
@@ -2252,6 +2320,7 @@ public class PdfCoordinator
             mChromePdfViewerFragment.setIsEditModeFromToolbar(false);
             mChromePdfViewerFragment.clearInitialFormFillingStateInViewModel();
             mChromePdfViewerFragment.setPagesPerRow(false);
+            mChromePdfViewerFragment.resetPositionState();
         }
         // Reset two-pages-per-row state early so the overflow menu doesn't show a stale label while
         // loading, and to prevent permanent out-of-sync state if loading fails or is aborted before
@@ -2394,7 +2463,7 @@ public class PdfCoordinator
                 zoom = mChromePdfViewerFragment.mSavedZoom;
                 pending = true;
             } else if (mChromePdfViewerFragment.mPdfView != null) {
-                page = mChromePdfViewerFragment.mPdfView.getFirstVisiblePage();
+                page = mChromePdfViewerFragment.getCurrentPageIndex();
                 zoom = mChromePdfViewerFragment.mPdfView.getZoom();
                 pending = true;
             }
@@ -2630,6 +2699,7 @@ public class PdfCoordinator
                 mChromePdfViewerFragment.setFilePath(null);
                 mChromePdfViewerFragment.setFileName(null);
                 mChromePdfViewerFragment.setLoadedUrl(null);
+                mChromePdfViewerFragment.resetPositionState();
             }
             if (mToolbarCoordinator != null) {
                 mToolbarCoordinator.setTitle("");

@@ -240,7 +240,11 @@ public class PdfCoordinatorUnitTest {
     }
 
     private ShadowPdfView setMockPdfDocument(int pageCount) {
-        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        return setMockPdfDocument(mPdfView, pageCount);
+    }
+
+    private static ShadowPdfView setMockPdfDocument(PdfView pdfView, int pageCount) {
+        ShadowPdfView shadowPdfView = Shadow.extract(pdfView);
         PdfDocument mockDocument = Mockito.mock(PdfDocument.class);
         when(mockDocument.getPageCount()).thenReturn(pageCount);
         shadowPdfView.mPdfDocument = mockDocument;
@@ -253,6 +257,13 @@ public class PdfCoordinatorUnitTest {
                 .beginTransaction()
                 .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
                 .commitNow();
+    }
+
+    private void attachPdfViewForTesting(PdfView pdfView) {
+        ViewGroup contentView = mActivity.findViewById(android.R.id.content);
+        contentView.addView(pdfView, new ViewGroup.LayoutParams(500, PDF_CONTENT_HEIGHT));
+        ShadowLooper.idleMainLooper();
+        pdfView.layout(0, 0, /* width= */ 500, /* height= */ PDF_CONTENT_HEIGHT);
     }
 
     private static ParcelFileDescriptor createSavedPfd(byte[] content) throws IOException {
@@ -2643,6 +2654,530 @@ public class PdfCoordinatorUnitTest {
         pendingField.setAccessible(true);
         boolean restorePositionPending = (boolean) pendingField.get(newFragment);
         assertTrue(restorePositionPending);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testReloadRestoresCalculatedCurrentPage() {
+        PdfCoordinator.skipLoadPdfForTesting(true);
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        // Page 3 is partially visible at the top (firstVisiblePage = 3), while page 4's top (450)
+        // has crossed the 50% viewport threshold (500), so calculated current page is 4.
+        SparseArray<RectF> pageLocations = new SparseArray<>();
+        pageLocations.put(3, new RectF(0, -350, 500, 450));
+        pageLocations.put(4, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(3, 2, pageLocations, 2.2f);
+
+        mPdfCoordinator.reload();
+
+        PdfCoordinator.ChromePdfViewerFragment newFragment =
+                mPdfCoordinator.mChromePdfViewerFragment;
+        assertNotNull(newFragment);
+        Bundle args = newFragment.getArguments();
+        assertNotNull(args);
+        assertEquals(4, args.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                2.2f, args.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM), 0.001f);
+        assertTrue(
+                args.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testSaveInstanceState_SavesAndRestoresCalculatedCurrentPage() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        // firstVisiblePage is 1, but page 2 has crossed the 50% viewport threshold (500).
+        SparseArray<RectF> pageLocations = new SparseArray<>();
+        pageLocations.put(1, new RectF(0, -350, 500, 450));
+        pageLocations.put(2, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(1, 2, pageLocations, 2.0f);
+
+        Bundle outState = new Bundle();
+        mPdfCoordinator.mChromePdfViewerFragment.onSaveInstanceState(outState);
+        assertEquals(
+                2, outState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                2.0f,
+                outState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+        assertTrue(
+                outState.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+
+        // Restore into a new fragment and verify the calculated current page is restored.
+        PdfCoordinator.ChromePdfViewerFragment restoredFragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        restoredFragment.onViewCreated(mPdfCoordinator.getView(), outState);
+        restoredFragment.setDelegate(mPdfCoordinator);
+        PdfView restoredPdfView = new PdfView(mActivity);
+        attachPdfViewForTesting(restoredPdfView);
+        restoredFragment.setPdfViewForTesting(restoredPdfView);
+
+        ShadowPdfView restoredShadow = setMockPdfDocument(restoredPdfView, 5);
+        SparseArray<RectF> initialLocations = new SparseArray<>();
+        initialLocations.put(0, new RectF(0, 0, 500, 800));
+        restoredShadow.notifyViewportChanged(0, 1, initialLocations, 1.0f);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(2.0f, restoredShadow.mZoom, 0.001f);
+        float expectedYOffsetPoints = (restoredPdfView.getHeight() / 2f) / 2.0f;
+        assertEquals(new PdfPoint(2, 0f, expectedYOffsetPoints), restoredShadow.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testSaveInstanceState_PreservesPendingRestorePosition() {
+        createPdfCoordinator();
+
+        Bundle initialState = new Bundle();
+        initialState.putInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX, 4);
+        initialState.putFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM, 1.75f);
+        initialState.putBoolean(
+                PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING, true);
+
+        PdfCoordinator.ChromePdfViewerFragment restoredFragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        restoredFragment.onViewCreated(mPdfCoordinator.getView(), initialState);
+        restoredFragment.setDelegate(mPdfCoordinator);
+        PdfView restoredPdfView = new PdfView(mActivity);
+        restoredPdfView.layout(0, 0, /* width= */ 500, /* height= */ PDF_CONTENT_HEIGHT);
+        restoredFragment.setPdfViewForTesting(restoredPdfView);
+
+        // Save instance state again before any viewport callback triggers maybeRestorePosition().
+        Bundle secondState = new Bundle();
+        restoredFragment.onSaveInstanceState(secondState);
+
+        assertEquals(
+                4, secondState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                1.75f,
+                secondState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+        assertTrue(
+                secondState.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testSaveInstanceState_BeforePostedRestoreRuns_PreservesPendingPosition() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        Bundle initialState = new Bundle();
+        initialState.putInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX, 4);
+        initialState.putFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM, 1.75f);
+        initialState.putBoolean(
+                PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING, true);
+
+        PdfCoordinator.ChromePdfViewerFragment restoredFragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        restoredFragment.onViewCreated(mPdfCoordinator.getView(), initialState);
+        restoredFragment.setDelegate(mPdfCoordinator);
+        PdfView restoredPdfView = new PdfView(mActivity);
+        attachPdfViewForTesting(restoredPdfView);
+        restoredFragment.setPdfViewForTesting(restoredPdfView);
+
+        // Initial viewport update posts the restore runnable, but do not drain the main looper yet.
+        ShadowPdfView restoredShadow = setMockPdfDocument(restoredPdfView, 5);
+        SparseArray<RectF> initialLocations = new SparseArray<>();
+        initialLocations.put(0, new RectF(0, 0, 500, 800));
+        restoredShadow.notifyViewportChanged(0, 1, initialLocations, 1.0f);
+
+        Bundle secondState = new Bundle();
+        restoredFragment.onSaveInstanceState(secondState);
+
+        assertEquals(
+                4, secondState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                1.75f,
+                secondState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+        assertTrue(
+                secondState.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+
+        // Draining the looper applies the posted restore.
+        ShadowLooper.idleMainLooper();
+        assertEquals(1.75f, restoredShadow.mZoom, 0.001f);
+        float expectedYOffsetPoints = (restoredPdfView.getHeight() / 2f) / 1.75f;
+        assertEquals(new PdfPoint(4, 0f, expectedYOffsetPoints), restoredShadow.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testRestorePosition_DestroyViewBeforePostedRunnableRuns_PreservesPendingState() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        Bundle initialState = new Bundle();
+        initialState.putInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX, 4);
+        initialState.putFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM, 1.75f);
+        initialState.putBoolean(
+                PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING, true);
+
+        PdfCoordinator.ChromePdfViewerFragment restoredFragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        restoredFragment.onViewCreated(mPdfCoordinator.getView(), initialState);
+        restoredFragment.setDelegate(mPdfCoordinator);
+        PdfView oldPdfView = new PdfView(mActivity);
+        attachPdfViewForTesting(oldPdfView);
+        restoredFragment.setPdfViewForTesting(oldPdfView);
+
+        // Post the restore runnable, then destroy the view before the main looper drains.
+        ShadowPdfView oldShadow = setMockPdfDocument(oldPdfView, 5);
+        SparseArray<RectF> initialLocations = new SparseArray<>();
+        initialLocations.put(0, new RectF(0, 0, 500, 800));
+        oldShadow.notifyViewportChanged(0, 1, initialLocations, 1.0f);
+
+        restoredFragment.onDestroyView();
+        ShadowLooper.idleMainLooper();
+
+        assertNull(oldShadow.mPdfPoint);
+        assertEquals(1.0f, oldShadow.mZoom, 0.001f);
+
+        Bundle savedState = new Bundle();
+        restoredFragment.onSaveInstanceState(savedState);
+        assertEquals(
+                4, savedState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                1.75f,
+                savedState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+        assertTrue(
+                savedState.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+
+        // Attaching a new PdfView still restores the pending position.
+        PdfView newPdfView = new PdfView(mActivity);
+        attachPdfViewForTesting(newPdfView);
+        restoredFragment.setPdfViewForTesting(newPdfView);
+        ShadowPdfView newShadow = setMockPdfDocument(newPdfView, 5);
+        newShadow.notifyViewportChanged(0, 1, initialLocations, 1.0f);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(1.75f, newShadow.mZoom, 0.001f);
+        float expectedYOffsetPoints = (newPdfView.getHeight() / 2f) / 1.75f;
+        assertEquals(new PdfPoint(4, 0f, expectedYOffsetPoints), newShadow.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testRestorePosition_ReplacedPdfViewBeforePostedRunnableRuns_IgnoresStaleRunnable()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        Bundle initialState = new Bundle();
+        initialState.putInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX, 4);
+        initialState.putFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM, 1.75f);
+        initialState.putBoolean(
+                PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING, true);
+
+        PdfCoordinator.ChromePdfViewerFragment restoredFragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        restoredFragment.onViewCreated(mPdfCoordinator.getView(), initialState);
+        restoredFragment.setDelegate(mPdfCoordinator);
+        PdfView oldPdfView = new PdfView(mActivity);
+        PdfView newPdfView = new PdfView(mActivity);
+        attachPdfViewForTesting(oldPdfView);
+        attachPdfViewForTesting(newPdfView);
+        restoredFragment.setPdfViewForTesting(oldPdfView);
+
+        // Post the restore runnable on oldPdfView, then replace it before the looper drains.
+        ShadowPdfView oldShadow = setMockPdfDocument(oldPdfView, 5);
+        SparseArray<RectF> initialLocations = new SparseArray<>();
+        initialLocations.put(0, new RectF(0, 0, 500, 800));
+        oldShadow.notifyViewportChanged(0, 1, initialLocations, 1.0f);
+
+        restoredFragment.onDestroyView();
+        restoredFragment.setPdfViewForTesting(newPdfView);
+        // Attach the mock document after setPdfViewForTesting() so maybeSetupPdfView() does not
+        // post a separate restore runnable for newPdfView, while still ensuring the negative
+        // assertion below would fail if the stale oldPdfView runnable were not ignored.
+        ShadowPdfView newShadow = setMockPdfDocument(newPdfView, 5);
+
+        // Simulate a restore already posted for newPdfView and verify the stale runnable does not
+        // clobber mIsRestorePositionPosted or apply scroll/zoom to newPdfView.
+        Field postedField =
+                PdfCoordinator.ChromePdfViewerFragment.class.getDeclaredField(
+                        "mIsRestorePositionPosted");
+        postedField.setAccessible(true);
+        postedField.setBoolean(restoredFragment, true);
+
+        ShadowLooper.idleMainLooper();
+
+        assertNull(newShadow.mPdfPoint);
+        assertEquals(1.0f, newShadow.mZoom, 0.001f);
+        assertTrue((boolean) postedField.get(restoredFragment));
+
+        Bundle savedState = new Bundle();
+        restoredFragment.onSaveInstanceState(savedState);
+        assertEquals(
+                4, savedState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                1.75f,
+                savedState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+        assertTrue(
+                savedState.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testSaveInstanceState_BackgroundAndResume_DoesNotStickPendingRestore() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+        attachPdfViewForTesting(mPdfView);
+
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        SparseArray<RectF> page2Locations = new SparseArray<>();
+        page2Locations.put(1, new RectF(0, -350, 500, 450));
+        page2Locations.put(2, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(1, 2, page2Locations, 1.5f);
+
+        // Simulate app backgrounding (onSaveInstanceState without destroying the fragment).
+        Bundle firstState = new Bundle();
+        mPdfCoordinator.mChromePdfViewerFragment.onSaveInstanceState(firstState);
+        assertEquals(
+                2, firstState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                1.5f,
+                firstState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+        assertTrue(
+                firstState.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+
+        // Resume and scroll to calculated page 4 at zoom 2.5f; live fragment must not snap back.
+        SparseArray<RectF> page4Locations = new SparseArray<>();
+        page4Locations.put(3, new RectF(0, -350, 500, 450));
+        page4Locations.put(4, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(3, 2, page4Locations, 2.5f);
+        ShadowLooper.idleMainLooper();
+
+        assertNull(
+                "Resuming without destruction must not trigger scroll restore",
+                shadowPdfView.mPdfPoint);
+        assertEquals(2.5f, shadowPdfView.mZoom, 0.001f);
+
+        Bundle secondState = new Bundle();
+        mPdfCoordinator.mChromePdfViewerFragment.onSaveInstanceState(secondState);
+        assertEquals(
+                4, secondState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                2.5f,
+                secondState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+        assertTrue(
+                secondState.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testSaveInstanceState_AfterDestroyView_SavesCalculatedCurrentPageAndZoom() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        // First perform a restore with an earlier zoom (3.0f) so stale mSavedZoom would be exposed
+        // if not cleared when consumed.
+        Bundle priorState = new Bundle();
+        priorState.putInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX, 0);
+        priorState.putFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM, 3.0f);
+        priorState.putBoolean(
+                PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING, true);
+        PdfCoordinator.ChromePdfViewerFragment fragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        fragment.onViewCreated(mPdfCoordinator.getView(), priorState);
+        fragment.setDelegate(mPdfCoordinator);
+        PdfView pdfView = new PdfView(mActivity);
+        attachPdfViewForTesting(pdfView);
+        fragment.setPdfViewForTesting(pdfView);
+
+        ShadowPdfView shadowPdfView = Shadow.extract(pdfView);
+        SparseArray<RectF> initialLocations = new SparseArray<>();
+        initialLocations.put(0, new RectF(0, 0, 500, 800));
+        shadowPdfView.notifyViewportChanged(0, 1, initialLocations, 1.0f);
+        ShadowLooper.idleMainLooper();
+
+        // User scrolls to calculated page 2 at zoom 1.5f.
+        SparseArray<RectF> pageLocations = new SparseArray<>();
+        pageLocations.put(1, new RectF(0, -350, 500, 450));
+        pageLocations.put(2, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(1, 2, pageLocations, 1.5f);
+
+        // Destroy the view before saving instance state.
+        fragment.onDestroyView();
+        assertNull(fragment.mPdfView);
+
+        Bundle outState = new Bundle();
+        fragment.onSaveInstanceState(outState);
+
+        assertEquals(
+                2, outState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                1.5f,
+                outState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+        assertTrue(
+                outState.getBoolean(
+                        PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testOnApplyEditsSuccess_SavesAndRestoresCalculatedCurrentPage() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+        attachPdfViewForTesting(mPdfView);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_edit_page_restore_tag")
+                .commitNow();
+
+        ShadowPdfView shadowPdfView = setMockPdfDocument(5);
+        // firstVisiblePage is 1, while calculated current page is 2.
+        SparseArray<RectF> pageLocations = new SparseArray<>();
+        pageLocations.put(1, new RectF(0, -350, 500, 450));
+        pageLocations.put(2, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(1, 2, pageLocations, 1.8f);
+
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(fakeHandle);
+        assertNotNull(fakeHandle.mContinuation);
+        fakeHandle.mContinuation.resumeWith(Unit.INSTANCE);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        // Simulate the PDF reloading at page 0 after edits are applied.
+        SparseArray<RectF> reloadLocations = new SparseArray<>();
+        reloadLocations.put(0, new RectF(0, 0, 500, 800));
+        shadowPdfView.notifyViewportChanged(0, 1, reloadLocations, 1.0f);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(1.8f, shadowPdfView.mZoom, 0.001f);
+        float expectedYOffsetPoints = (mPdfView.getHeight() / 2f) / 1.8f;
+        assertEquals(new PdfPoint(2, 0f, expectedYOffsetPoints), shadowPdfView.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
+    public void testOnApplyEditsSuccess_WriteFailure_ClearsRestorePositionPending() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+        attachPdfViewForTesting(mPdfView);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_edit_write_fail_tag")
+                .commitNow();
+
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        SparseArray<RectF> page2Locations = new SparseArray<>();
+        page2Locations.put(1, new RectF(0, -350, 500, 450));
+        page2Locations.put(2, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(1, 2, page2Locations, 1.8f);
+
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(fakeHandle);
+        assertNotNull(fakeHandle.mContinuation);
+        fakeHandle.mContinuation.resumeWith(new RuntimeException("write failed"));
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        // Scrolling afterward must not snap back to page 2 / zoom 1.8f, and state saves must
+        // reflect the new position.
+        SparseArray<RectF> page4Locations = new SparseArray<>();
+        page4Locations.put(3, new RectF(0, -350, 500, 450));
+        page4Locations.put(4, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(3, 2, page4Locations, 2.5f);
+        ShadowLooper.idleMainLooper();
+
+        assertNull("Failed edit write must not snap scroll position back", shadowPdfView.mPdfPoint);
+        assertEquals(2.5f, shadowPdfView.mZoom, 0.001f);
+
+        Bundle outState = new Bundle();
+        mPdfCoordinator.mChromePdfViewerFragment.onSaveInstanceState(outState);
+        assertEquals(
+                4, outState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                2.5f,
+                outState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testResetLoadState_ResetsCalculatedCurrentPage() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        SparseArray<RectF> pageLocations = new SparseArray<>();
+        pageLocations.put(1, new RectF(0, -350, 500, 450));
+        pageLocations.put(2, new RectF(0, 450, 500, 1250));
+        shadowPdfView.notifyViewportChanged(1, 2, pageLocations, 1.5f);
+        assertEquals(2, mPdfCoordinator.mChromePdfViewerFragment.getCurrentPageIndex());
+
+        mPdfCoordinator.resetLoadState();
+        shadowPdfView.mFirstVisiblePage = 0;
+
+        assertEquals(0, mPdfCoordinator.mChromePdfViewerFragment.getCurrentPageIndex());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowPdfView.class})
+    public void testOnUrlChanged_DifferentUrl_ResetsPositionState() {
+        createPdfCoordinator();
+        mPdfCoordinator.mIsInitialZoomPass = false;
+
+        // Arm both tracked current page and a pending restore position.
+        Bundle pendingState = new Bundle();
+        pendingState.putInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX, 5);
+        pendingState.putFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM, 2.4f);
+        pendingState.putBoolean(
+                PdfCoordinator.ChromePdfViewerFragment.KEY_RESTORE_POSITION_PENDING, true);
+        mPdfCoordinator.mChromePdfViewerFragment.onViewCreated(
+                mPdfCoordinator.getView(), pendingState);
+
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        shadowPdfView.mFirstVisiblePage = 0;
+        shadowPdfView.mZoom = 1.0f;
+
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fexample.com%2Fother.pdf");
+
+        assertEquals(0, mPdfCoordinator.mChromePdfViewerFragment.getCurrentPageIndex());
+        Bundle outState = new Bundle();
+        mPdfCoordinator.mChromePdfViewerFragment.onSaveInstanceState(outState);
+        assertEquals(
+                0, outState.getInt(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_PAGE_INDEX));
+        assertEquals(
+                1.0f,
+                outState.getFloat(PdfCoordinator.ChromePdfViewerFragment.KEY_SAVED_ZOOM),
+                0.001f);
     }
 
     @Test
@@ -6426,8 +6961,34 @@ public class PdfCoordinatorUnitTest {
         public int mFirstVisiblePage;
         public boolean mFormFillingEnabled;
         public PdfView.OnFormWidgetInfoUpdatedListener mRemovedFormWidgetInfoUpdatedListener;
+        public final List<PdfView.OnViewportChangedListener> mViewportChangedListeners =
+                new ArrayList<>();
 
         public ShadowPdfView() {}
+
+        @Implementation
+        public void addOnViewportChangedListener(PdfView.OnViewportChangedListener listener) {
+            mViewportChangedListeners.add(listener);
+        }
+
+        @Implementation
+        public void removeOnViewportChangedListener(PdfView.OnViewportChangedListener listener) {
+            mViewportChangedListeners.remove(listener);
+        }
+
+        public void notifyViewportChanged(
+                int firstVisiblePage,
+                int visiblePagesCount,
+                SparseArray<RectF> pageLocations,
+                float zoomLevel) {
+            mFirstVisiblePage = firstVisiblePage;
+            mZoom = zoomLevel;
+            for (PdfView.OnViewportChangedListener listener :
+                    new ArrayList<>(mViewportChangedListeners)) {
+                listener.onViewportChanged(
+                        firstVisiblePage, visiblePagesCount, pageLocations, zoomLevel);
+            }
+        }
 
         @Implementation
         public void removeOnFormWidgetInfoUpdatedListener(
