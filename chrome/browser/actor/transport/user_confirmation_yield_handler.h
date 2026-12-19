@@ -19,10 +19,12 @@ class ActorTask;
 // transport response (or yield expiration cancellation) into a
 // `UserConfirmationDialogResponse` for sensitive-site navigation confirmation.
 //
-// Owns the navigation confirmation callback, holds a
-// `base::WeakPtr<ActorTask>`, invokes or drops the callback before
-// uninterrupting `kWaitingUserNavigationConfirmation`, and cancels any deferred
-// navigation before releasing the interruption on teardown.
+// `task` is expected to be interrupted with `retain_user_control = false` and
+// `InterruptReason::kWaitingUserNavigationConfirmation`. Owns the navigation
+// confirmation callback in an RAII wrapper, invokes or drops the callback
+// before uninterrupting `kWaitingUserNavigationConfirmation`, and cancels any
+// deferred navigation before releasing the interruption on teardown (including
+// if an accepted `Resolve()` continuation is dropped without running).
 class UserConfirmationYieldHandler final
     : public ActuationYieldCoordinator::PendingYieldHandler {
  public:
@@ -37,13 +39,46 @@ class UserConfirmationYieldHandler final
   // Builds a `UserConfirmationDialogResponse` declining confirmation.
   static webui::mojom::UserConfirmationDialogResponsePtr MakeDeclineResponse();
 
+  // Builds a `UserConfirmationDialogResponse` reporting no subscriber.
+  static webui::mojom::UserConfirmationDialogResponsePtr
+  MakeNoSubscriberResponse();
+
   // ActuationYieldCoordinator::PendingYieldHandler:
   base::OnceClosure Resolve(const proto::ResolveYieldRequest& request) override;
   void Cancel() override;
 
+  // Delivers `MakeNoSubscriberResponse()` to the confirmation callback before
+  // releasing `kWaitingUserNavigationConfirmation` (if still active).
+  void FailWithNoSubscriber();
+
  private:
-  base::WeakPtr<ActorTask> task_;
-  ActorTaskDelegate::UserConfirmationDialogCallback callback_;
+  // Move-only RAII holder ensuring that any unresolved or deferred
+  // `UserConfirmationDialogCallback` is either invoked or dropped (cancelling
+  // `TrackPendingNavigation`) before `kWaitingUserNavigationConfirmation` is
+  // released on `task_`.
+  class PendingConfirmation {
+   public:
+    PendingConfirmation(
+        base::WeakPtr<ActorTask> task,
+        ActorTaskDelegate::UserConfirmationDialogCallback callback);
+    PendingConfirmation(const PendingConfirmation&) = delete;
+    PendingConfirmation& operator=(const PendingConfirmation&) = delete;
+    PendingConfirmation(PendingConfirmation&& other) noexcept;
+    PendingConfirmation& operator=(PendingConfirmation&&) = delete;
+    ~PendingConfirmation();
+
+    explicit operator bool() const { return !callback_.is_null(); }
+
+    void Complete(webui::mojom::UserConfirmationDialogResponsePtr response);
+
+   private:
+    void ResetAndUninterrupt();
+
+    base::WeakPtr<ActorTask> task_;
+    ActorTaskDelegate::UserConfirmationDialogCallback callback_;
+  };
+
+  PendingConfirmation pending_;
 };
 
 }  // namespace actor

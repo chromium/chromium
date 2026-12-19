@@ -222,6 +222,9 @@ class ActorTask : public base::SupportsUserData {
     kWaitingIrrelevantUserInput = 6,
     kWaitingUnsafeCounterAbuseVerdict = 7,
     kWaitingForExperimentalTriggeringConsent = 8,
+    // Must be entered with `retain_user_control = false` (matching
+    // `kWaitingUserConfirmation`) so `ActorTaskUiModelImpl` does not expose
+    // `Resume` or `TakeOver` while a transport yield is pending.
     kWaitingUserNavigationConfirmation = 9,
     kMaxValue = kWaitingUserNavigationConfirmation,
   };

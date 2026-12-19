@@ -44,50 +44,84 @@ UserConfirmationYieldHandler::MakeDeclineResponse() {
   return MakeResponse(/*permission_granted=*/false);
 }
 
-UserConfirmationYieldHandler::UserConfirmationYieldHandler(
-    base::WeakPtr<ActorTask> task,
-    ActorTaskDelegate::UserConfirmationDialogCallback callback)
-    : task_(std::move(task)), callback_(std::move(callback)) {
-  CHECK(callback_);
+// static
+webui::mojom::UserConfirmationDialogResponsePtr
+UserConfirmationYieldHandler::MakeNoSubscriberResponse() {
+  return webui::mojom::UserConfirmationDialogResponse::New(
+      webui::mojom::ConfirmationRequestResult::NewErrorReason(
+          webui::mojom::ConfirmationRequestErrorReason::
+              kRequestPromiseNoSubscriber));
 }
 
-UserConfirmationYieldHandler::~UserConfirmationYieldHandler() {
+UserConfirmationYieldHandler::PendingConfirmation::PendingConfirmation(
+    base::WeakPtr<ActorTask> task,
+    ActorTaskDelegate::UserConfirmationDialogCallback callback)
+    : task_(std::move(task)), callback_(std::move(callback)) {}
+
+UserConfirmationYieldHandler::PendingConfirmation::PendingConfirmation(
+    PendingConfirmation&& other) noexcept
+    : task_(std::exchange(other.task_, nullptr)),
+      callback_(std::move(other.callback_)) {}
+
+UserConfirmationYieldHandler::PendingConfirmation::~PendingConfirmation() {
+  ResetAndUninterrupt();
+}
+
+void UserConfirmationYieldHandler::PendingConfirmation::Complete(
+    webui::mojom::UserConfirmationDialogResponsePtr response) {
   if (!callback_) {
     return;
   }
+  base::WeakPtr<ActorTask> task = std::exchange(task_, nullptr);
+  ActorTaskDelegate::UserConfirmationDialogCallback callback =
+      std::move(callback_);
+  std::move(callback).Run(std::move(response));
+  UninterruptTaskIfWaitingForUserConfirmationYield(std::move(task));
+}
+
+void UserConfirmationYieldHandler::PendingConfirmation::ResetAndUninterrupt() {
+  if (!callback_) {
+    return;
+  }
+  base::WeakPtr<ActorTask> task = std::exchange(task_, nullptr);
+  ActorTaskDelegate::UserConfirmationDialogCallback callback =
+      std::move(callback_);
   // Drop the callback first so `TrackPendingNavigation`'s drop guard cancels
   // the deferred navigation before uninterrupting the task.
-  callback_.Reset();
-  UninterruptTaskIfWaitingForUserConfirmationYield(std::move(task_));
+  callback.Reset();
+  UninterruptTaskIfWaitingForUserConfirmationYield(std::move(task));
 }
+
+UserConfirmationYieldHandler::UserConfirmationYieldHandler(
+    base::WeakPtr<ActorTask> task,
+    ActorTaskDelegate::UserConfirmationDialogCallback callback)
+    : pending_(std::move(task), std::move(callback)) {
+  CHECK(pending_);
+}
+
+UserConfirmationYieldHandler::~UserConfirmationYieldHandler() = default;
 
 base::OnceClosure UserConfirmationYieldHandler::Resolve(
     const proto::ResolveYieldRequest& request) {
-  if (!callback_ || !request.has_user_confirmation()) {
+  if (!pending_ || !request.has_user_confirmation()) {
     return base::OnceClosure();
   }
 
   const bool permission_granted =
       request.user_confirmation().permission_granted();
   return base::BindOnce(
-      [](base::WeakPtr<ActorTask> task,
-         ActorTaskDelegate::UserConfirmationDialogCallback callback,
-         bool granted) {
-        std::move(callback).Run(MakeResponse(granted));
-        UninterruptTaskIfWaitingForUserConfirmationYield(std::move(task));
+      [](PendingConfirmation pending, bool granted) {
+        pending.Complete(MakeResponse(granted));
       },
-      std::move(task_), std::move(callback_), permission_granted);
+      std::move(pending_), permission_granted);
 }
 
 void UserConfirmationYieldHandler::Cancel() {
-  if (!callback_) {
-    return;
-  }
-  base::WeakPtr<ActorTask> task = std::move(task_);
-  ActorTaskDelegate::UserConfirmationDialogCallback callback =
-      std::move(callback_);
-  std::move(callback).Run(MakeDeclineResponse());
-  UninterruptTaskIfWaitingForUserConfirmationYield(std::move(task));
+  pending_.Complete(MakeDeclineResponse());
+}
+
+void UserConfirmationYieldHandler::FailWithNoSubscriber() {
+  pending_.Complete(MakeNoSubscriberResponse());
 }
 
 }  // namespace actor
