@@ -13,7 +13,6 @@
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/win/windows_version.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/common/content_client.h"
 #include "sandbox/policy/features.h"
@@ -232,10 +231,10 @@ class RendererFeatureSandboxWinTest
   RendererFeatureSandboxWinTest() = default;
 
   ::sandbox::AppContainerType GetExpectedAppContainerType() override {
-    // App Containers are not well supported until Windows 10 RS5.
-    if (base::win::GetVersion() >= base::win::Version::WIN10_RS5 &&
-        ::testing::get<TestParameter::kEnableRendererAppContainer>(GetParam()))
+    if (::testing::get<TestParameter::kEnableRendererAppContainer>(
+            GetParam())) {
       return ::sandbox::AppContainerType::kLowbox;
+    }
 
     return ::sandbox::AppContainerType::kNone;
   }
@@ -286,9 +285,7 @@ class RendererSandboxedProcessLauncherDelegateTest
   }
 
   ::sandbox::AppContainerType GetExpectedAppContainerType() const {
-    // App Containers are not well supported until Windows 10 RS5.
-    if (base::win::GetVersion() >= base::win::Version::WIN10_RS5 &&
-        GetParam()) {
+    if (GetParam()) {
       return ::sandbox::AppContainerType::kLowbox;
     }
 
