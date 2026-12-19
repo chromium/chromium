@@ -152,7 +152,7 @@
 <translation id="6051432659151380973">Seus grupos de guias são salvos automaticamente</translation>
 <translation id="6054741997831917303">O preço deste item caiu de <ph name="PREVIOUS_PRICE" /> para <ph name="NEW_PRICE" /></translation>
 <translation id="6109251075362363230">Todas as guias duplicadas serão arquivadas também, com exceção da cópia usada mais recentemente.</translation>
-<translation id="612596694132302162">Parar de ignorar site</translation>
+<translation id="612596694132302162">Ativar som do site</translation>
 <translation id="6149218574440723463">{TABS_COUNT,plural, =1{Fechar <ph name="TABS_COUNT_ONE" /> item selecionado}one{Fechar <ph name="TABS_COUNT_MANY" /> item selecionado}other{Fechar <ph name="TABS_COUNT_MANY" /> itens selecionados}}</translation>
 <translation id="61924696525243173">{WINDOW_COUNT,plural, =1{Mover grupo para nova janela}one{Mover grupo para outra janela}other{Mover grupo para outras janelas}}</translation>
 <translation id="6212374449852603982">{TAB_COUNT,plural, =1{Mover guia para a direita}one{Mover guia para a direita}other{Mover guias para a direita}}</translation>
