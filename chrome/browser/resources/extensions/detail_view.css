@@ -33,16 +33,6 @@
 }
 
 #enable-section .enabled-text {
-  color: var(--google-blue-500);
-}
-
-@media (prefers-color-scheme: dark) {
-  #enable-section .enabled-text {
-    color: var(--google-blue-300);
-  }
-}
-
-:host-context([webui-refresh-2026]) #enable-section .enabled-text {
   color: var(--color-extension-manager-highlight-text);
 }
 
@@ -127,19 +117,7 @@
   word-break: normal;
 }
 
-@media (prefers-color-scheme: light) {
-  .warning .action-button {
-    background: white;
-    color: var(--google-blue-500);
-  }
-
-  #reload-button {
-    color: var(--google-blue-500);
-  }
-}
-
-:host-context([webui-refresh-2026]) .warning .action-button,
-:host-context([webui-refresh-2026]) #reload-button {
+.warning .action-button {
   background: none;
   color: var(--color-extension-manager-highlight-text);
 }

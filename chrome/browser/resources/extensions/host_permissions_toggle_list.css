@@ -49,9 +49,7 @@ cr-icon {
   margin-inline-start: var(--cr-section-indent-width);
 }
 
-:host-context([webui-refresh-2026]) {
-  a:focus {
-    border-radius: 2px;
-    outline: solid 2px var(--cr-focus-outline-color);
-  }
+a:focus {
+  border-radius: 2px;
+  outline: solid 2px var(--cr-focus-outline-color);
 }
