@@ -247,6 +247,7 @@ include_rules = [
   "+components/os_crypt/async",
   "+components/ownership",
   "+components/page_content_annotations",
+  "+components/page_content_sharing",
   "+components/page_image_service",
   "+components/page_info",
   "+components/page_load_metrics/browser",

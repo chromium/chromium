@@ -8,10 +8,10 @@
 
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
-#include "chrome/browser/page_content_sharing/page_content_sharing_features.h"
-#include "chrome/browser/page_content_sharing/page_content_sharing_service.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
+#include "components/page_content_sharing/page_content_sharing_features.h"
+#include "components/page_content_sharing/page_content_sharing_service.h"
 #include "content/public/browser/browser_context.h"
 
 namespace page_content_sharing {
