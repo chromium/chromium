@@ -7,10 +7,11 @@ Chrome's test system opens the page as a local file with no internet. Reads
 the page, without running it, and checks that it works that way: it needs no
 other files, loads nothing from the internet, and uses only real browser
 features. Never fails a page for HTML or JavaScript syntax, because broken
-markup or script may be the bug itself.
+markup or script may be the bug itself. A VRP flag report has a second page
+that Chrome loads from a local web server; it is checked for that setup.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 import dataclasses
 import datetime
 from html import parser as html_parser
@@ -18,6 +19,7 @@ import importlib
 import os
 import re
 import sys
+from typing import Any
 
 if __package__:
     common = importlib.import_module('.common', __package__)
@@ -117,6 +119,11 @@ LOOPBACK_URL_RE = re.compile(
     r'(?![\w.@-])',
     re.IGNORECASE,
 )
+# With `--vrp-flags`, Chrome sends `http://victim.test:<any port>` to the local
+# server that serves the VRP flag page. That server answers only for this
+# exact host over http, so `https://victim.test` and `a.victim.test` do not
+# reach it.
+VICTIM_URL_RE = re.compile(r'http://victim\.test(?![\w.@-])', re.IGNORECASE)
 # `file://` URLs that point into a home folder, temp folder or drive letter on
 # the researcher's own machine.
 FILE_URL_HOST_PATH_RE = re.compile(
@@ -198,7 +205,9 @@ class HtmlPoc:
 
     `tags` and `scripts` start empty and are filled in by `check_compiles`.
     `parse_error` is set when hostile or deeply nested input made the parser
-    crash, so no other check can trust what was read.
+    crash, so no other check can trust what was read. `served` is True for the
+    page of a VRP flag report that Chrome loads from `http://localhost:8000`
+    instead of opening it as a local file.
     """
 
     name: str
@@ -212,6 +221,7 @@ class HtmlPoc:
     tags: list[tuple[int, str, dict[str, str]]] = dataclasses.field(
         default_factory=list
     )
+    served: bool = False
 
 
 class HtmlCollector(html_parser.HTMLParser):
@@ -465,10 +475,11 @@ def check_deps_available(
     ):
         problems.append(f'{poc.name}:{lineno} uses attached file {name!r}')
     # Runs only without `server.py`, so nothing listens on the loopback
-    # address inside the reproduction VM.
+    # address inside the reproduction VM. A served VRP flag page has a server
+    # there, so it skips this rule.
     for lineno, _, attrs in poc.tags:
         for val in attrs.values():
-            if _classify_url(val) == 'loopback':
+            if not poc.served and _classify_url(val) == 'loopback':
                 problems.append(
                     f'{poc.name}:{lineno} calls {val.strip()!r} but no'
                     ' server.py is attached'
@@ -483,11 +494,21 @@ def check_deps_available(
             if len(line) > MAX_LINE_LENGTH:
                 continue
             hit = LOOPBACK_URL_RE.search(line)
-            if hit:
+            if hit and not poc.served:
                 problems.append(
                     f'{poc.name}:{block.lineno + offset} calls'
                     f' {hit.group(0)!r} but no server.py is attached'
                 )
+    # A VRP flag report may not attach a server, so the usual advice to switch
+    # to `server.py` would be wrong for its served page.
+    if problems and poc.served:
+        return common.Check(
+            'deps_available',
+            common.FAIL,
+            '; '.join(problems[:3]) + f' (only {poc.name} is served).',
+            fix=f'Keep the page in one file: inline everything in {poc.name}.',
+            axis=common.AXIS_REPRO,
+        )
     if problems:
         return common.Check(
             'deps_available',
@@ -524,6 +545,8 @@ def check_no_external_network(poc: HtmlPoc) -> common.Check:
             if attr == 'xmlns' or attr.startswith('xmlns:'):
                 if W3C_NAMESPACE_RE.match(val.strip()):
                     continue
+            if poc.served and VICTIM_URL_RE.match(val.strip()):
+                continue
             if _classify_url(val) == 'external':
                 hits.append(f'{poc.name}:{lineno} ({val.strip()})')
     overlong_lines: list[int] = []
@@ -542,7 +565,23 @@ def check_no_external_network(poc: HtmlPoc) -> common.Check:
                 # `localhost`.
                 if LOOPBACK_URL_RE.match(raw_line, match.start()):
                     continue
+                if poc.served and VICTIM_URL_RE.match(raw_line, match.start()):
+                    continue
                 hits.append(f'{poc.name}:{lineno} ({url})')
+    if hits and poc.served:
+        unique = list(dict.fromkeys(hits))
+        return common.Check(
+            'html.no_external_network',
+            common.FAIL,
+            f'External network URL(s) in {", ".join(unique[:3])} (the'
+            ' reproduction VM has no internet access).',
+            fix=(
+                f'Keep the page in one file: inline everything in {poc.name}.'
+                ' It may only load http://localhost:8000 and'
+                ' http://victim.test:<port>.'
+            ),
+            axis=common.AXIS_REPRO,
+        )
     if hits:
         # Drop repeats but keep the original order.
         unique = list(dict.fromkeys(hits))
@@ -580,6 +619,14 @@ def check_file_origin_safe(poc: HtmlPoc) -> common.Check:
     page, frames, fetch, workers, module imports, cookies and similar
     features that need a normal http:// origin do not work.
     """
+    if poc.served:
+        return common.Check(
+            'html.file_origin_safe',
+            common.PASS,
+            f'{poc.name} is served from http://localhost:8000, not opened as'
+            ' a file.',
+            axis=common.AXIS_REPRO,
+        )
     problems: list[str] = []
     overlong_lines: list[int] = []
     for lineno, tag, attrs in poc.tags:
@@ -705,8 +752,9 @@ def check_mojojs_flag(
 
     Args:
         poc: The parsed page.
-        flags: The "flags" list from repro.json, or None when no valid config
-            was given, which makes the result "needs judgment".
+        flags: The "flags" list from repro.json, or "params.command_line" from
+            vrp-flag.json for a served VRP flag page. None when the list is
+            missing or broken, which makes the result "needs judgment".
 
     Returns:
         PASS when Mojo is unused or enabled, FAIL when used but not enabled.
@@ -728,11 +776,14 @@ def check_mojojs_flag(
             axis=common.AXIS_REPRO,
         )
     where = common.where(poc.name, hits)
+    key, file_name = '"flags"', 'repro.json'
+    if poc.served:
+        key, file_name = '"params.command_line"', 'vrp-flag.json'
     if flags is None:
         return common.Check(
             'html.mojojs_flag',
             common.UNKNOWN,
-            f'MojoJS used at {where}; confirm "flags" in repro.json includes'
+            f'MojoJS used at {where}; confirm {key} in {file_name} includes'
             ' --enable-blink-features=MojoJS.',
             axis=common.AXIS_REPRO,
         )
@@ -740,16 +791,15 @@ def check_mojojs_flag(
         return common.Check(
             'html.mojojs_flag',
             common.PASS,
-            f'MojoJS used at {where} and enabled in "flags".',
+            f'MojoJS used at {where} and enabled in {key}.',
             axis=common.AXIS_REPRO,
         )
     return common.Check(
         'html.mojojs_flag',
         common.FAIL,
-        f'MojoJS used at {where}, but "flags" in repro.json does not enable'
-        ' it.',
+        f'MojoJS used at {where}, but {key} in {file_name} does not enable it.',
         fix=(
-            'Add "--enable-blink-features=MojoJS" to "flags"; without it the'
+            f'Add "--enable-blink-features=MojoJS" to {key}; without it the'
             ' `Mojo` global is undefined.'
         ),
         axis=common.AXIS_REPRO,
@@ -928,7 +978,11 @@ def check_environment_independent(
     )
 
 
-def check(submission: common.Submission) -> list[common.Check]:
+def _check_page(
+    submission: common.Submission,
+    vrp_params: Mapping[str, Any] | None = None,
+    served: bool = False,
+) -> list[common.Check]:
     """Runs all checks for an HTML test page and returns them in fixed order.
 
     If a Python server is attached, the page is served over http:// and the
@@ -937,6 +991,9 @@ def check(submission: common.Submission) -> list[common.Check]:
 
     Args:
         submission: All files of the report.
+        vrp_params: `params` from vrp-flag.json in a VRP flag report.
+        served: True to check the VRP flag page that Chrome loads over HTTP,
+            False to check the page that Chrome opens as a local file.
 
     Returns:
         The list of checks, or an empty list when there is no HTML file.
@@ -946,10 +1003,27 @@ def check(submission: common.Submission) -> list[common.Check]:
         for item in submission.files_by_suffix('.html', '.htm')
         if not common.is_metadata_file(item.name)
     ]
+    if vrp_params is not None:
+        # Each page of a VRP flag report follows one set of rules: the page
+        # named in `params.poc` is only served, every other page is a file.
+        html_files = [
+            item
+            for item in html_files
+            if (item.name == vrp_params['poc']) == served
+        ]
     if not html_files:
         return []
     config_poc = common.config_value(submission, 'poc')
     flags = common.config_value(submission, 'flags')
+    if served:
+        # The served page runs with the switches in vrp-flag.json. A broken
+        # list already fails `config.vrp_flag`, so here it is just unknown.
+        command_line = vrp_params.get('command_line', [])
+        flags = (
+            [item for item in command_line if isinstance(item, str)]
+            if isinstance(command_line, list)
+            else None
+        )
     # Pick the page the same way Chrome's automated reproduction system does:
     # the file named in the config, then `poc.html`, then `index.html`, then
     # the first HTML file.
@@ -970,6 +1044,7 @@ def check(submission: common.Submission) -> list[common.Check]:
         all_html_names=[item.name for item in html_files],
         oversize=primary.oversize,
         size_bytes=primary.size_bytes,
+        served=served,
     )
     if _has_python_server(submission):
         # `poc_py` owns server bundles. A served page that uses Mojo still
@@ -1028,6 +1103,47 @@ def check(submission: common.Submission) -> list[common.Check]:
             ]
     checks.sort(key=lambda c: CHECK_ORDER.index(c.id))
     return checks
+
+
+def check(submission: common.Submission) -> list[common.Check]:
+    """Runs the HTML checks on every page that Chrome loads.
+
+    Most reports have one page. A VRP flag report has two: the ASan crash PoC
+    is opened as a local file, and the page named in vrp-flag.json is served
+    over HTTP. Each check is reported once. When both pages end with the same
+    status their messages are joined, so a problem in one page never hides
+    the same problem in the other.
+
+    Args:
+        submission: All files of the report.
+
+    Returns:
+        The list of checks, or an empty list when there is no HTML file.
+    """
+    loaded = common.load_vrp_flag(submission)
+    params = loaded[0].get('params') if loaded and loaded[0] else None
+    poc_name = params.get('poc') if isinstance(params, dict) else None
+    if not isinstance(poc_name, str) or poc_name == common.VRP_ASAN_POC_NAME:
+        return _check_page(submission)
+    rank = (common.PASS, common.INFO, common.UNKNOWN, common.FAIL).index
+    merged: dict[str, common.Check] = {}
+    for served in (False, True):
+        for item in _check_page(submission, params, served):
+            seen = merged.get(item.id)
+            if seen is None or rank(item.status) > rank(seen.status):
+                merged[item.id] = item
+            elif item.status == seen.status:
+                merged[item.id] = dataclasses.replace(
+                    seen,
+                    message=' '.join(
+                        dict.fromkeys((seen.message, item.message))
+                    ),
+                    fix=' '.join(
+                        dict.fromkeys(f for f in (seen.fix, item.fix) if f)
+                    ),
+                    routine=seen.routine and item.routine,
+                )
+    return sorted(merged.values(), key=lambda c: CHECK_ORDER.index(c.id))
 
 
 def main(argv: Sequence[str] | None = None) -> int:

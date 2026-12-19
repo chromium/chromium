@@ -5,6 +5,21 @@ Without `server.py`, automated reproduction copies only the entry page (plus
 build's `gen/` folder next to it. No flags are added: Mojo PoCs need
 `--enable-blink-features=MojoJS` in `flags`.
 
+## VRP flag reports
+
+A VRP flag report has two pages, and each is checked the way Chrome loads it:
+
+- `poc-asan.html` (named by `repro.json`) follows the rules above.
+- The page named in `params.poc` of `vrp-flag.json` is served from
+  `http://localhost:8000`, with the build's `gen/` folder under `/gen/`. It may
+  use `http://localhost` and `http://victim.test:<port>` URLs and features that
+  need an http origin. `https://victim.test` and subdomains of `victim.test`
+  count as external network. A Mojo PoC needs `--enable-blink-features=MojoJS`
+  in `params.command_line`; `flags` in `repro.json` does not apply to this page.
+
+One result per check covers both pages. When both pages have the same problem,
+the message lists both.
+
 ## Settling `unknown`
 
 ### Trigger runs on load (agent judges; no check ID)

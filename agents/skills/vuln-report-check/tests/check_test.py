@@ -122,8 +122,9 @@ def _run_vrp_flag_checks(row: dict) -> dict:
     """Runs all checks on a VRP flag report changed as a table row says.
 
     The row may replace keys of `repro.json` (`repro`), of `vrp-flag.json`
-    (`vrp`) and of its `params` object (`params`). With no changes the report
-    is valid: a Linux x64 proof whose read/write page is `arbw.html`.
+    (`vrp`) and of its `params` object (`params`), and the text of the two
+    pages. With no changes the report is valid: a Linux x64 proof whose
+    read/write page is `arbw.html`.
     """
     repro = _REPRO_CONFIG | {'poc': 'poc-asan.html'} | row.get('repro', {})
     params = {
@@ -138,8 +139,8 @@ def _run_vrp_flag_checks(row: dict) -> dict:
         {
             'repro.json': json.dumps(repro),
             'vrp-flag.json': json.dumps(vrp),
-            'poc-asan.html': '<p>crash</p>',
-            'arbw.html': '<p>read</p>',
+            'poc-asan.html': row.get('asan_html', '<p>crash</p>'),
+            'arbw.html': row.get('poc_html', '<p>read</p>'),
         }
     )
 
@@ -354,6 +355,124 @@ class VrpFlagTest(unittest.TestCase):
                     {'report_quality': 'NOT_OK', 'auto_repro': 'NOT_READY'},
                 )
                 self.assertIn(row['summary'], result['summary'])
+
+    def test_each_page_is_checked_the_way_chrome_loads_it(self):
+        """The read/write page is served over HTTP; the ASan page is a file."""
+        mojo = "<script>Mojo.bindInterface('a', h)</script>"
+        external = '<script src="https://cdn.example/x.js"></script>'
+        for row in (
+            dict(
+                name='served_page_may_use_localhost_victim_and_cookies',
+                poc_html="<script>open('http://victim.test:' + port);"
+                "fetch('http://localhost:8000/arbw.html');"
+                "document.cookie = 'a=1';</script>",
+                statuses={
+                    'deps_available': 'pass',
+                    'html.no_external_network': 'pass',
+                    'html.file_origin_safe': 'pass',
+                },
+                text=['arbw.html is served from http://localhost:8000'],
+                auto_repro='MANUAL',
+            ),
+            dict(
+                name='served_page_may_frame_localhost',
+                poc_html='<iframe src="http://localhost:8000/x"></iframe>',
+                statuses={'deps_available': 'pass'},
+                text=['arbw.html is served from http://localhost:8000'],
+                auto_repro='MANUAL',
+            ),
+            dict(
+                name='served_page_may_frame_victim',
+                poc_html='<iframe src="http://victim.test:8001/poc.html">',
+                statuses={'html.no_external_network': 'pass'},
+                text=['arbw.html is served from http://localhost:8000'],
+                auto_repro='MANUAL',
+            ),
+            dict(
+                name='victim_over_https_is_external',
+                poc_html="<script>open('https://victim.test:8001/')</script>",
+                statuses={'html.no_external_network': 'fail'},
+                text=[
+                    'arbw.html:1 (https://victim.test:8001/)',
+                    'Fix: Keep the page in one file',
+                ],
+                auto_repro='NOT_READY',
+            ),
+            dict(
+                name='victim_subdomain_is_external',
+                poc_html='<iframe src="http://a.victim.test:8001/"></iframe>',
+                statuses={'html.no_external_network': 'fail'},
+                text=['arbw.html:1 (http://a.victim.test:8001/)'],
+                auto_repro='NOT_READY',
+            ),
+            dict(
+                name='served_page_may_not_need_a_second_file',
+                poc_html='<script src="helper.js"></script>',
+                statuses={'deps_available': 'fail'},
+                text=[
+                    '(only arbw.html is served). Fix: Keep the page in one',
+                ],
+                auto_repro='NOT_READY',
+            ),
+            dict(
+                name='asan_page_keeps_file_rules',
+                asan_html="<script>fetch('http://localhost:8000/x')</script>",
+                statuses={'deps_available': 'fail'},
+                text=[
+                    "poc-asan.html:1 calls 'http://localhost'",
+                    'arbw.html is served from http://localhost:8000',
+                ],
+                auto_repro='NOT_READY',
+            ),
+            dict(
+                name='asan_page_may_not_use_victim',
+                asan_html='<iframe src="http://victim.test:8001/"></iframe>',
+                statuses={'html.no_external_network': 'fail'},
+                text=['poc-asan.html:1 (http://victim.test:8001/)'],
+                auto_repro='NOT_READY',
+            ),
+            dict(
+                name='same_problem_in_both_pages_shows_both',
+                asan_html=external,
+                poc_html=external,
+                statuses={'html.no_external_network': 'fail'},
+                text=['in poc-asan.html:1', 'in arbw.html:1'],
+                auto_repro='NOT_READY',
+            ),
+            dict(
+                name='mojo_flag_in_repro_json_does_not_cover_served_page',
+                poc_html=mojo,
+                repro={'flags': ['--enable-blink-features=MojoJS']},
+                statuses={'html.mojojs_flag': 'fail'},
+                text=['"params.command_line" in vrp-flag.json does not'],
+                auto_repro='NOT_READY',
+            ),
+            dict(
+                name='mojo_flag_in_command_line_covers_served_page',
+                poc_html=mojo,
+                params={'command_line': ['--enable-blink-features=MojoJS']},
+                statuses={'html.mojojs_flag': 'pass'},
+                text=['arbw.html:1 and enabled in "params.command_line"'],
+                auto_repro='MANUAL',
+            ),
+        ):
+            with self.subTest(row['name']):
+                result = _run_vrp_flag_checks(row)
+
+                statuses = {c['id']: c['status'] for c in result['checks']}
+                for check_id, status in row['statuses'].items():
+                    self.assertEqual(statuses[check_id], status, check_id)
+                # The summary has the problems; passed checks only have a
+                # message.
+                text = ' '.join(
+                    [result['summary']]
+                    + [c['message'] for c in result['checks']]
+                )
+                for fragment in row['text']:
+                    self.assertIn(fragment, text)
+                self.assertEqual(
+                    result['verdict']['auto_repro'], row['auto_repro']
+                )
 
 
 if __name__ == '__main__':
