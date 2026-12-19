@@ -25,7 +25,6 @@
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time_override.h"
 #include "base/win/scoped_handle.h"
-#include "base/win/windows_version.h"
 #include "build/build_config.h"
 #include "partition_alloc/buildflags.h"
 
@@ -443,8 +442,7 @@ void SetThreadQualityOfService(PlatformThreadHandle thread_handle,
   [[maybe_unused]] const BOOL success = ::SetThreadInformation(
       thread_handle.platform_handle(), ::ThreadPowerThrottling,
       &thread_power_throttling_state, sizeof(thread_power_throttling_state));
-  // Failure is expected on versions of Windows prior to RS3.
-  DPLOG_IF(ERROR, !success && win::GetVersion() >= win::Version::WIN10_RS3)
+  DPLOG_IF(ERROR, !success)
       << "Failed to set EcoQoS to " << std::boolalpha << desire_ecoqos;
 }
 
