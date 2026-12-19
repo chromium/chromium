@@ -353,42 +353,4 @@ void OAuthTokenManager::InvalidateCache(const ScopeKey& scopes) {
   }
 }
 
-OAuthTokenGetterImpl::OAuthTokenGetterImpl(
-    std::unique_ptr<OAuthAuthorizationCredentials> authorization_credentials,
-    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-    bool auto_refresh) {
-  if (authorization_credentials && !authorization_credentials->login.empty() &&
-      !authorization_credentials->refresh_token.empty()) {
-    manager_ = std::make_unique<OAuthTokenManager>(
-        OAuthTokenManager::Credentials(
-            authorization_credentials->login,
-            authorization_credentials->refresh_token,
-            authorization_credentials->is_service_account),
-        std::move(url_loader_factory));
-    token_getter_ = manager_->CreateTokenGetter(
-        std::move(authorization_credentials->scopes));
-  }
-}
-
-OAuthTokenGetterImpl::~OAuthTokenGetterImpl() = default;
-
-void OAuthTokenGetterImpl::CallWithToken(
-    OAuthTokenGetter::TokenCallback on_access_token) {
-  if (!token_getter_) {
-    std::move(on_access_token).Run(AUTH_ERROR, OAuthTokenInfo());
-    return;
-  }
-  token_getter_->CallWithToken(std::move(on_access_token));
-}
-
-void OAuthTokenGetterImpl::InvalidateCache() {
-  if (token_getter_) {
-    token_getter_->InvalidateCache();
-  }
-}
-
-base::WeakPtr<OAuthTokenGetter> OAuthTokenGetterImpl::GetWeakPtr() {
-  return weak_factory_.GetWeakPtr();
-}
-
 }  // namespace remoting

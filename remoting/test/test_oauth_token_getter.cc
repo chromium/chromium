@@ -137,14 +137,10 @@ std::unique_ptr<OAuthTokenGetter> TestOAuthTokenGetter::CreateWithRefreshToken(
     const std::string& refresh_token,
     const std::string& email) {
   bool is_service_account = IsServiceAccount(email);
-  auto oauth_credentials =
-      std::make_unique<OAuthTokenGetter::OAuthAuthorizationCredentials>(
-          email, refresh_token, is_service_account);
-
-  return std::make_unique<OAuthTokenGetterImpl>(
-      std::move(oauth_credentials),
-      url_loader_factory_owner_->GetURLLoaderFactory(),
-      /*auto_refresh=*/true);
+  oauth_token_manager_ = std::make_unique<OAuthTokenManager>(
+      OAuthTokenManager::Credentials(email, refresh_token, is_service_account),
+      url_loader_factory_owner_->GetURLLoaderFactory());
+  return oauth_token_manager_->CreateTokenGetter();
 }
 
 void TestOAuthTokenGetter::OnAccessToken(OAuthTokenGetter::Status status,

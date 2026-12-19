@@ -20,6 +20,7 @@
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "remoting/base/corp_service_client.h"
 #include "remoting/base/oauth_token_getter.h"
 #include "remoting/base/oauth_token_manager.h"
 #include "remoting/base/url_request_context_getter.h"
@@ -30,9 +31,6 @@
 namespace remoting {
 
 namespace {
-
-constexpr char kOAuthScope[] =
-    "https://www.googleapis.com/auth/chromoting.me2me.host";
 
 void PrintErrorAndExit(const std::string& api_name, const HttpStatus& status) {
   UNSAFE_TODO(fprintf(stderr, "Failed to call API: %s, error code: %d\n",
@@ -180,24 +178,21 @@ SessionAuthzPlayground::CreateOAuthTokenGetter(
   }
   std::optional<std::string_view> refresh_token =
       host_config_dict->FindStr(kOAuthRefreshTokenConfigPath);
-  if (!refresh_token) {
+  if (!refresh_token || refresh_token->empty()) {
     fprintf(stderr, "Cannot find OAuth refresh token from host config file.\n");
     std::exit(1);
   }
   std::optional<std::string_view> service_account_email =
       host_config_dict->FindStr(kServiceAccountConfigPath);
-  if (!service_account_email) {
+  if (!service_account_email || service_account_email->empty()) {
     fprintf(stderr, "Cannot find service account email.\n");
     std::exit(1);
   }
-  auto oauth_credentials =
-      std::make_unique<OAuthTokenGetter::OAuthAuthorizationCredentials>(
-          *service_account_email, *refresh_token,
-          /* is_service_account= */ true,
-          std::vector<std::string>{kOAuthScope});
-  return std::make_unique<OAuthTokenGetterImpl>(
-      std::move(oauth_credentials),
-      url_loader_factory_owner_->GetURLLoaderFactory(), false);
+  oauth_token_manager_ = std::make_unique<OAuthTokenManager>(
+      OAuthTokenManager::Credentials(*service_account_email, *refresh_token,
+                                     /*is_service_account=*/true),
+      url_loader_factory_owner_->GetURLLoaderFactory());
+  return oauth_token_manager_->CreateTokenGetter({kCorpOAuthScope});
 }
 
 }  // namespace remoting

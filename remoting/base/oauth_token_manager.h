@@ -91,30 +91,6 @@ class OAuthTokenManager {
   base::WeakPtrFactory<OAuthTokenManager> weak_factory_{this};
 };
 
-// Temporary compatibility adapter delegating to an internal OAuthTokenManager
-// while callers are migrated across follow-up CLs.
-// TODO(crbug.com/596033833): Remove once all callers use OAuthTokenManager.
-class OAuthTokenGetterImpl : public OAuthTokenGetter {
- public:
-  // `auto_refresh` is ignored because OAuthTokenManager refreshes tokens on
-  // demand.
-  OAuthTokenGetterImpl(
-      std::unique_ptr<OAuthAuthorizationCredentials> authorization_credentials,
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      bool auto_refresh);
-  ~OAuthTokenGetterImpl() override;
-
-  // OAuthTokenGetter interface.
-  void CallWithToken(OAuthTokenGetter::TokenCallback on_access_token) override;
-  void InvalidateCache() override;
-  base::WeakPtr<OAuthTokenGetter> GetWeakPtr() override;
-
- private:
-  std::unique_ptr<OAuthTokenManager> manager_;
-  std::unique_ptr<OAuthTokenGetter> token_getter_;
-  base::WeakPtrFactory<OAuthTokenGetterImpl> weak_factory_{this};
-};
-
 }  // namespace remoting
 
 #endif  // REMOTING_BASE_OAUTH_TOKEN_MANAGER_H_

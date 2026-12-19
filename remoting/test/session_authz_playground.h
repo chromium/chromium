@@ -15,6 +15,8 @@
 
 namespace remoting {
 
+class OAuthTokenManager;
+
 class SessionAuthzPlayground {
  public:
   SessionAuthzPlayground();
@@ -35,6 +37,7 @@ class SessionAuthzPlayground {
 
   std::unique_ptr<network::TransitionalURLLoaderFactoryOwner>
       url_loader_factory_owner_;
+  std::unique_ptr<OAuthTokenManager> oauth_token_manager_;
   std::unique_ptr<base::RunLoop> run_loop_;
   std::unique_ptr<CorpSessionAuthzServiceClient> service_client_;
 };

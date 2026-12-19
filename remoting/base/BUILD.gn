@@ -370,7 +370,6 @@ static_library("authorization") {
     "gaia_oauth_client.cc",
     "gaia_oauth_client.h",
     "oauth_client.h",
-    "oauth_token_getter.cc",
     "oauth_token_getter.h",
     "oauth_token_getter_proxy.cc",
     "oauth_token_getter_proxy.h",

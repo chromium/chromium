@@ -19,6 +19,7 @@ class TransitionalURLLoaderFactoryOwner;
 }  // namespace network
 
 namespace remoting {
+class OAuthTokenManager;
 namespace test {
 class TestTokenStorage;
 
@@ -72,6 +73,7 @@ class TestOAuthTokenGetter final : public OAuthTokenGetter {
   std::unique_ptr<network::TransitionalURLLoaderFactoryOwner>
       url_loader_factory_owner_;
   raw_ptr<TestTokenStorage> token_storage_ = nullptr;
+  std::unique_ptr<OAuthTokenManager> oauth_token_manager_;
   std::unique_ptr<OAuthTokenGetter> token_getter_;
   bool is_authenticating_ = false;
   base::queue<base::OnceClosure> on_authentication_done_;
