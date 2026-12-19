@@ -12,7 +12,6 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_timeouts.h"
-#include "base/win/windows_version.h"
 #include "build/buildflag.h"
 #include "content/browser/file_system_access/file_system_access_directory_handle_impl.h"
 #include "content/browser/file_system_access/file_system_access_file_handle_impl.h"
@@ -73,15 +72,6 @@ CreateSymbolicLinkResult CreateWinSymbolicLink(const base::FilePath& target,
   // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE flag, which allows the
   // creation of symbolic links by processes with lower privileges, provided
   // that Developer Mode is enabled.
-  //
-  // On older versions of Windows where the
-  // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE flag does not exist, the OS
-  // will return the error code ERROR_INVALID_PARAMETER when attempting to
-  // create a symbolic link without sufficient privileges.
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS3) {
-    return CreateSymbolicLinkResult::kUnsupported;
-  }
-
   DWORD flags = is_directory ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0;
 
   if (!::CreateSymbolicLink(
