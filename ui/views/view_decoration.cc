@@ -26,6 +26,7 @@ ViewDecoration::ViewDecoration(View* view)
                   ->GetSourceAs<ui::decoration::ShadowWithHighlightBorder>()) {
   if (!view_->layer()) {
     view_->SetPaintToLayer();
+    view_->layer()->SetFillsBoundsOpaquely(false);
   }
   MoveLayerToRegion(LayerRegion::kBelow);
   view_observation_.Observe(view_);

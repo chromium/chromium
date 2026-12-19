@@ -542,4 +542,39 @@ TEST_F(SystemDecorationTest, ViewLayerDecorationViewDeletion) {
   decoration.reset();
 }
 
+// Tests that SystemViewDecoration marks newly created layers non-opaque while
+// preserving the opaqueness hint on views that already paint to a layer.
+TEST_F(SystemDecorationTest, ViewDecorationPreservesExplicitLayerOpaqueness) {
+  auto widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+                       /*delegate=*/nullptr,
+                       /*container_id=*/desks_util::GetActiveDeskContainerId(),
+                       /*bounds=*/gfx::Rect(100, 100, 320, 200));
+  views::View* contents_view = widget->GetContentsView();
+
+  // Layerless view gets a non-opaque layer created by SystemViewDecoration.
+  auto* implicit_view =
+      contents_view->AddChildView(std::make_unique<views::View>());
+  auto implicit_decoration = SystemDecoration::CreateForView(
+      implicit_view, SystemDecoration::ShadowType::kElevation4);
+  ASSERT_TRUE(implicit_view->layer());
+  EXPECT_FALSE(implicit_view->layer()->fills_bounds_opaquely());
+
+  // View with an explicit opaque layer preserves opaqueness across highlight
+  // border toggles (which move the decoration layer between regions).
+  auto* opaque_view =
+      contents_view->AddChildView(std::make_unique<views::View>());
+  opaque_view->SetPaintToLayer();
+  ASSERT_TRUE(opaque_view->layer()->fills_bounds_opaquely());
+  auto opaque_decoration = SystemDecoration::CreateForView(
+      opaque_view, SystemDecoration::ShadowType::kElevation4);
+  EXPECT_TRUE(opaque_view->layer()->fills_bounds_opaquely());
+  opaque_decoration->SetHighlightBorder(
+      SystemDecoration::HighlightBorderMode::kHighlightBorder);
+  EXPECT_TRUE(opaque_view->layer()->fills_bounds_opaquely());
+  opaque_decoration->SetHighlightBorder(
+      SystemDecoration::HighlightBorderMode::kNone);
+  EXPECT_TRUE(opaque_view->layer()->fills_bounds_opaquely());
+}
+
 }  // namespace ash

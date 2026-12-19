@@ -253,4 +253,33 @@ TEST_F(ViewDecorationTest, SetHighlightBorderWithColorIds) {
   EXPECT_FALSE(decoration.highlight_border());
 }
 
+TEST_F(ViewDecorationTest, PreservesExplicitLayerOpaqueness) {
+  // When ViewDecoration creates a layer for a layerless view, it marks the
+  // layer non-opaque.
+  View implicit_view;
+  ViewDecoration implicit_decoration(&implicit_view);
+  ASSERT_TRUE(implicit_view.layer());
+  EXPECT_FALSE(implicit_view.layer()->fills_bounds_opaquely());
+
+  // When a view explicitly opts into painting to an opaque layer,
+  // ViewDecoration preserves its opaqueness including across moving the
+  // decoration layer between regions.
+  View opaque_view;
+  opaque_view.SetPaintToLayer();
+  ASSERT_TRUE(opaque_view.layer()->fills_bounds_opaquely());
+  ViewDecoration opaque_decoration(&opaque_view);
+  EXPECT_TRUE(opaque_view.layer()->fills_bounds_opaquely());
+  opaque_decoration.SetHighlightBorder(SK_ColorWHITE, SK_ColorBLACK);
+  EXPECT_TRUE(opaque_view.layer()->fills_bounds_opaquely());
+  opaque_decoration.ClearHighlightBorder();
+  EXPECT_TRUE(opaque_view.layer()->fills_bounds_opaquely());
+
+  // Explicit non-opaque layer stays non-opaque.
+  View translucent_view;
+  translucent_view.SetPaintToLayer();
+  translucent_view.layer()->SetFillsBoundsOpaquely(false);
+  ViewDecoration translucent_decoration(&translucent_view);
+  EXPECT_FALSE(translucent_view.layer()->fills_bounds_opaquely());
+}
+
 }  // namespace views

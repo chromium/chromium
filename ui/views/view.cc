@@ -2826,7 +2826,11 @@ void View::AddLayerToRegionImpl(
 
   CreateOrDestroyLayer();
 
-  layer()->SetFillsBoundsOpaquely(false);
+  // Only mark implicitly created layers as non-opaque; preserve the opaqueness
+  // hint on views that explicitly opted into painting to a layer.
+  if (!paint_to_layer_explicitly_set_) {
+    layer()->SetFillsBoundsOpaquely(false);
+  }
 }
 
 void View::SetLayerParent(ui::Layer* parent_layer) {

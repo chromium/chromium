@@ -72,6 +72,7 @@ class SystemViewDecoration : public SystemDecoration,
       : view_(view), layer_parent_(layer_parent) {
     if (!view_->layer()) {
       view_->SetPaintToLayer();
+      view_->layer()->SetFillsBoundsOpaquely(false);
     }
     if (layer_parent_ == LayerParent::kViewLayer) {
       view_->layer()->Add(GetLayer());

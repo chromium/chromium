@@ -6651,6 +6651,52 @@ TEST_F(ViewLayerTest, LayerBeneathTriggersPaintToLayer) {
   EXPECT_EQ(nullptr, view->layer());
 }
 
+TEST_F(ViewLayerTest, AddLayerToRegionPreservesExplicitLayerOpaqueness) {
+  View root;
+  root.SetPaintToLayer();
+
+  // Implicitly created layer via AddLayerToRegion() is marked non-opaque.
+  View* implicit_view = root.AddChildView(std::make_unique<View>());
+  auto implicit_region_layer = std::make_unique<ui::LayerTextured>();
+  implicit_view->AddLayerToRegion(implicit_region_layer.get(),
+                                  LayerRegion::kBelow);
+  ASSERT_NE(nullptr, implicit_view->layer());
+  EXPECT_FALSE(implicit_view->layer()->fills_bounds_opaquely());
+
+  // Layer implicitly created by SetTransform() is marked non-opaque when a
+  // region layer is added.
+  View* transform_view = root.AddChildView(std::make_unique<View>());
+  gfx::Transform transform;
+  transform.Translate(10.f, 10.f);
+  transform_view->SetTransform(transform);
+  ASSERT_NE(nullptr, transform_view->layer());
+  auto transform_region_layer = std::make_unique<ui::LayerTextured>();
+  transform_view->AddLayerToRegion(transform_region_layer.get(),
+                                   LayerRegion::kBelow);
+  EXPECT_FALSE(transform_view->layer()->fills_bounds_opaquely());
+
+  // Explicit SetPaintToLayer() with opaque layer preserves opaqueness across
+  // adding layers below and above.
+  View* opaque_view = root.AddChildView(std::make_unique<View>());
+  opaque_view->SetPaintToLayer();
+  ASSERT_TRUE(opaque_view->layer()->fills_bounds_opaquely());
+  auto below_layer = std::make_unique<ui::LayerTextured>();
+  auto above_layer = std::make_unique<ui::LayerTextured>();
+  opaque_view->AddLayerToRegion(below_layer.get(), LayerRegion::kBelow);
+  EXPECT_TRUE(opaque_view->layer()->fills_bounds_opaquely());
+  opaque_view->AddLayerToRegion(above_layer.get(), LayerRegion::kAbove);
+  EXPECT_TRUE(opaque_view->layer()->fills_bounds_opaquely());
+
+  // Explicit SetPaintToLayer() with non-opaque layer preserves non-opaqueness.
+  View* translucent_view = root.AddChildView(std::make_unique<View>());
+  translucent_view->SetPaintToLayer();
+  translucent_view->layer()->SetFillsBoundsOpaquely(false);
+  auto translucent_region_layer = std::make_unique<ui::LayerTextured>();
+  translucent_view->AddLayerToRegion(translucent_region_layer.get(),
+                                     LayerRegion::kBelow);
+  EXPECT_FALSE(translucent_view->layer()->fills_bounds_opaquely());
+}
+
 TEST_F(ViewLayerTest, LayerBeneathAddedToTree) {
   View root;
   root.SetPaintToLayer();
