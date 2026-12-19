@@ -25,6 +25,7 @@
 #include "components/services/paint_preview_compositor/public/mojom/paint_preview_compositor.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
+#include "ui/accessibility/ax_tree_update.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
 
@@ -153,7 +154,7 @@ void PlayerCompositorDelegateAndroid::OnCompositorReady(
   Java_PlayerCompositorDelegateImpl_onCompositorReady(
       env, java_ref_, root_frame_guid, all_guids, scroll_extents,
       scroll_offsets, subframe_count, subframe_ids, subframe_rects,
-      page_scale_factor, reinterpret_cast<intptr_t>(ax_tree.release()));
+      page_scale_factor, jni_zero::MakeUnique(std::move(ax_tree)));
 }
 
 ScopedJavaLocalRef<jintArray>

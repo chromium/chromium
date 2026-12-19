@@ -11,6 +11,8 @@ import android.util.Size;
 
 import androidx.annotation.VisibleForTesting;
 
+import org.jni_zero.JniUniquePtr;
+
 import org.chromium.base.Callback;
 import org.chromium.base.UnguessableToken;
 import org.chromium.build.annotations.NullMarked;
@@ -19,6 +21,7 @@ import org.chromium.components.paintpreview.browser.NativePaintPreviewServicePro
 import org.chromium.components.paintpreview.player.CompositorStatus;
 import org.chromium.components.paintpreview.player.PlayerCompositorDelegate;
 import org.chromium.components.paintpreview.player.PlayerCompositorDelegateImpl;
+import org.chromium.ui.accessibility.NativeAXTreeUpdate;
 import org.chromium.url.GURL;
 
 /**
@@ -85,7 +88,11 @@ public class LongScreenshotsCompositor {
             UnguessableToken[] subFrameGuids,
             int[] subFrameClipRects,
             float pageScaleFactor,
-            long nativeAxTree) {
+            @Nullable JniUniquePtr<NativeAXTreeUpdate> nativeAxTree) {
+        // Long screenshots never use the accessibility tree; free the snapshot immediately.
+        if (nativeAxTree != null) {
+            nativeAxTree.destroy();
+        }
         mContentSize = getMainFrameValues(frameContentSize);
         Size offsetSize = getMainFrameValues(scrollOffsets);
         mScrollOffset = new Point(offsetSize.getWidth(), offsetSize.getHeight());

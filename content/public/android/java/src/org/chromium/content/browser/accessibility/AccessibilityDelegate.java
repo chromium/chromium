@@ -8,9 +8,12 @@ import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewStructure;
 
+import org.jni_zero.JniPtr;
+
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.accessibility.NativeAXTreeUpdate;
 
 /**
  * Provides some information/functionality to {@link WebContentsAccessibilityImpl} without directly
@@ -50,8 +53,8 @@ public interface AccessibilityDelegate {
     /**
      * @return Native pointer to the accessibility tree snapshot.
      */
-    default long getNativeAXTree() {
-        return 0;
+    default @Nullable JniPtr<NativeAXTreeUpdate> getNativeAXTree() {
+        return null;
     }
 
     default void setOnScrollPositionChangedCallback(Runnable onScrollCallback) {}

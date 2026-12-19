@@ -54,6 +54,7 @@
 #include "ui/accessibility/ax_table_info.h"
 #include "ui/accessibility/ax_tree_data.h"
 #include "ui/accessibility/ax_tree_manager.h"
+#include "ui/accessibility/ax_tree_update.h"
 #include "ui/accessibility/platform/ax_android_constants.h"
 #include "ui/accessibility/platform/ax_platform.h"
 #include "ui/accessibility/platform/ax_style_data.h"
@@ -829,10 +830,9 @@ WebContentsAccessibilityBase::WebContentsAccessibilityBase(
 }
 
 WebContentsAccessibilityBase::WebContentsAccessibilityBase(
-    int64_t ax_tree_update_ptr)
+    const ui::AXTreeUpdate* ax_tree_snapshot)
     : web_contents_(nullptr), frame_info_initialized_(false) {
-  std::unique_ptr<ui::AXTreeUpdate> ax_tree_snapshot(
-      reinterpret_cast<ui::AXTreeUpdate*>(ax_tree_update_ptr));
+  CHECK(ax_tree_snapshot);
   snapshot_root_manager_ = std::make_unique<BrowserAccessibilityManagerAndroid>(
       *ax_tree_snapshot, GetWeakPtr(), *this, nullptr);
   snapshot_root_manager_->BuildAXTreeHitTestCache();
@@ -3491,9 +3491,8 @@ WebContentsAccessibilityBase::GetLabeledByNodeIdsForTesting(JNIEnv* env,
 
 static int64_t JNI_WebContentsAccessibilityImpl_InitWithAXTree(
     JNIEnv* env,
-    int64_t ax_tree_update_ptr) {
-  return reinterpret_cast<intptr_t>(
-      new WebContentsAccessibilityBase(ax_tree_update_ptr));
+    ui::AXTreeUpdate* ax_tree) {
+  return reinterpret_cast<intptr_t>(new WebContentsAccessibilityBase(ax_tree));
 }
 
 static int64_t JNI_WebContentsAccessibilityImpl_Init(

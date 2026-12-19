@@ -11,22 +11,27 @@ import android.util.Size;
 import android.view.View;
 import android.view.ViewStructure;
 
+import org.jni_zero.JniPtr;
+
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.paintpreview.player.frame.PlayerFrameCoordinator;
 import org.chromium.components.paintpreview.player.frame.PlayerFrameViewport;
 import org.chromium.content.browser.accessibility.AccessibilityDelegate;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.ui.accessibility.NativeAXTreeUpdate;
 
 /** Implementation of {@link AccessibilityDelegate} based on the Paint Preview Player. */
 @NullMarked
 public class PlayerAccessibilityDelegate implements AccessibilityDelegate {
     private final PlayerFrameCoordinator mRootCoordinator;
-    private final long mNativeAxTree;
+    private @Nullable JniPtr<NativeAXTreeUpdate> mNativeAxTree;
     private final PlayerAccessibilityCoordinatesImpl mPlayerAccessibilityCoordinates;
 
     public PlayerAccessibilityDelegate(
-            PlayerFrameCoordinator coordinator, long nativeAxTree, @Nullable Size constantOffset) {
+            PlayerFrameCoordinator coordinator,
+            JniPtr<NativeAXTreeUpdate> nativeAxTree,
+            @Nullable Size constantOffset) {
         mRootCoordinator = coordinator;
         mNativeAxTree = nativeAxTree;
         mPlayerAccessibilityCoordinates =
@@ -69,8 +74,12 @@ public class PlayerAccessibilityDelegate implements AccessibilityDelegate {
     }
 
     @Override
-    public long getNativeAXTree() {
+    public @Nullable JniPtr<NativeAXTreeUpdate> getNativeAXTree() {
         return mNativeAxTree;
+    }
+
+    public void clearNativeAXTree() {
+        mNativeAxTree = null;
     }
 
     @Override

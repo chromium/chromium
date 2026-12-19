@@ -9,6 +9,7 @@ import android.graphics.Rect;
 
 import androidx.annotation.NonNull;
 
+import org.jni_zero.JniUniquePtr;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -177,7 +178,15 @@ public class LongScreenshotsCompositorTest {
 
         // Mimic the service calling onCompositorReady
         compositor.onCompositorReady(
-                null, null, new int[] {1, 2}, new int[] {3, 4}, null, null, null, 0f, 0);
+                /* rootFrameGuid= */ null,
+                /* frameGuids= */ null,
+                /* frameContentSize= */ new int[] {1, 2},
+                /* scrollOffsets= */ new int[] {3, 4},
+                /* subFramesCount= */ null,
+                /* subFrameGuids= */ null,
+                /* subFrameClipRects= */ null,
+                /* pageScaleFactor= */ 0f,
+                /* nativeAxTree= */ JniUniquePtr.createForTesting(1L));
         Assert.assertEquals(1, compositor.getContentSize().getWidth());
         Assert.assertEquals(2, compositor.getContentSize().getHeight());
         Assert.assertEquals(3, compositor.getScrollOffset().x);
@@ -224,7 +233,7 @@ public class LongScreenshotsCompositorTest {
                         compositorCallback);
 
         // Mimic the service calling onCompositorReady
-        compositor.onCompositorReady(null, null, null, null, null, null, null, 0f, 0);
+        compositor.onCompositorReady(null, null, null, null, null, null, null, 0f, null);
         Assert.assertEquals(0, compositor.getContentSize().getWidth());
 
         // RequestBitmap in mCompositorDelegate should match

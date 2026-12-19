@@ -588,6 +588,7 @@ generate_jni("content_jni_headers") {
   if (enable_screen_capture) {
     sources += [ "java/src/org/chromium/content_public/browser/media/capture/ScreenCapture.java" ]
   }
+  deps = [ "//ui/accessibility:ax_jni_headers" ]
 }
 
 group("browser_jni") {

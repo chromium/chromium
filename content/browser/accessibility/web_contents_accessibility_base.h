@@ -67,7 +67,8 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
       public ui::AXNodeIdDelegate {
  public:
   explicit WebContentsAccessibilityBase(WebContents* web_contents);
-  explicit WebContentsAccessibilityBase(int64_t ax_tree_update_ptr);
+  explicit WebContentsAccessibilityBase(
+      const ui::AXTreeUpdate* ax_tree_snapshot);
 
   WebContentsAccessibilityBase(const WebContentsAccessibilityBase&) = delete;
   WebContentsAccessibilityBase& operator=(const WebContentsAccessibilityBase&) =

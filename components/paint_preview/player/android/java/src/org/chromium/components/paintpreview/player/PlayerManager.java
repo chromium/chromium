@@ -18,6 +18,8 @@ import android.widget.FrameLayout;
 
 import androidx.annotation.VisibleForTesting;
 
+import org.jni_zero.JniUniquePtr;
+
 import org.chromium.base.Callback;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.UnguessableToken;
@@ -28,6 +30,7 @@ import org.chromium.components.paintpreview.player.accessibility.PlayerAccessibi
 import org.chromium.components.paintpreview.player.frame.PlayerFrameCoordinator;
 import org.chromium.content.browser.accessibility.WebContentsAccessibilityImpl;
 import org.chromium.content_public.browser.WebContentsAccessibility;
+import org.chromium.ui.accessibility.NativeAXTreeUpdate;
 import org.chromium.url.GURL;
 
 import java.util.HashMap;
@@ -91,7 +94,7 @@ public class PlayerManager {
     private final PlayerGestureListener mPlayerGestureListener;
     private final boolean mIgnoreInitialScrollOffset;
     private final Listener mListener;
-    private long mNativeAxTree;
+    private @Nullable JniUniquePtr<NativeAXTreeUpdate> mNativeAxTree;
     private @Nullable PlayerAccessibilityDelegate mAccessibilityDelegate;
     private @Nullable WebContentsAccessibilityImpl mWebContentsAccessibility;
 
@@ -199,7 +202,7 @@ public class PlayerManager {
             UnguessableToken[] subFrameGuids,
             int[] subFrameClipRects,
             float pageScaleFactor,
-            long nativeAxTree) {
+            @Nullable JniUniquePtr<NativeAXTreeUpdate> nativeAxTree) {
         TraceEvent.begin("PlayerManager.onCompositorReady");
         mRootFrameData =
                 buildFrameTreeHierarchy(
@@ -241,10 +244,18 @@ public class PlayerManager {
             mHostView.addView(mPlayerSwipeRefreshHandler.getView());
         }
 
+        destroyNativeAxTree();
         mNativeAxTree = nativeAxTree;
         TraceEvent.finishAsync(sInitEvent, hashCode());
         mListener.onViewReady();
         TraceEvent.end("PlayerManager.onCompositorReady");
+    }
+
+    private void destroyNativeAxTree() {
+        if (mNativeAxTree != null) {
+            mNativeAxTree.destroy();
+            mNativeAxTree = null;
+        }
     }
 
     /**
@@ -261,78 +272,91 @@ public class PlayerManager {
      * - In any other case, we can't add accessibility support.
      */
     private void initializeAccessibility() {
-        // Early exit if already closed.
-        if (mRootFrameCoordinator == null
-                || mRootFrameCoordinator.getViewportForAccessibility() == null) {
-            mListener.onAccessibilityNotSupported();
-            return;
-        }
+        try {
+            // Early exit if already closed.
+            if (mRootFrameCoordinator == null
+                    || mRootFrameCoordinator.getViewportForAccessibility() == null) {
+                mListener.onAccessibilityNotSupported();
+                return;
+            }
 
-        if (mNativeAxTree == 0) {
-            mListener.onAccessibilityNotSupported();
-            return;
-        }
+            if (mNativeAxTree == null) {
+                mListener.onAccessibilityNotSupported();
+                return;
+            }
 
-        assumeNonNull(mRootFrameData);
-        if (mRootFrameData.hasScrollableDescendants(false)) {
-            // If there are any scrollable sub-frames that are not direct children of root frame,
-            // we can't add accessibility support regardless of root frame's scrollability.
-            mListener.onAccessibilityNotSupported();
-            return;
-        }
+            assumeNonNull(mRootFrameData);
+            if (mRootFrameData.hasScrollableDescendants(false)) {
+                // If there are any scrollable sub-frames that are not direct children of root
+                // frame, we can't add accessibility support regardless of root frame's
+                // scrollability.
+                mListener.onAccessibilityNotSupported();
+                return;
+            }
 
-        if (!mRootFrameData.hasScrollableDescendants(true)) {
-            // In the absence of scrollable sub-frames, we can add accessibility support to the root
-            // frame.
+            if (!mRootFrameData.hasScrollableDescendants(true)) {
+                // In the absence of scrollable sub-frames, we can add accessibility support to the
+                // root frame.
+                mAccessibilityDelegate =
+                        new PlayerAccessibilityDelegate(mRootFrameCoordinator, mNativeAxTree, null);
+                mWebContentsAccessibility =
+                        WebContentsAccessibilityImpl.fromDelegate(mAccessibilityDelegate);
+                mRootFrameCoordinator
+                        .getView()
+                        .setWebContentsAccessibility(mWebContentsAccessibility);
+                return;
+            }
+
+            final float mainFrameScale =
+                    mRootFrameCoordinator.getViewportForAccessibility().getScale();
+            final int mainFrameViewportHeight =
+                    mRootFrameCoordinator.getViewportForAccessibility().getHeight();
+            final float mainFrameScrollAmountPx =
+                    (mainFrameScale * mRootFrameData.getContentHeight()) - mainFrameViewportHeight;
+            final float mainFrameScrollLeniencyPx =
+                    SCROLLABLE_FRAME_LENIENCY_RATIO * mainFrameViewportHeight;
+            final boolean isMainFrameScrollable =
+                    mainFrameScrollAmountPx > mainFrameScrollLeniencyPx;
+            if (isMainFrameScrollable) {
+                // We cannot have accessibility support if we have scrollable sub-frames as well as
+                // a scrollable main frame.
+                mListener.onAccessibilityNotSupported();
+                return;
+            }
+
+            // If the main frame is not scrollable and we have exactly 1 large scrollable sub-frame
+            // (which is the case in AMPs), we can add accessibility support.
+            int scrollableSubFrameIndex = indexOfLargeScrollableSubFrame();
+            if (scrollableSubFrameIndex == -1) {
+                // There were either more than 1 scrollable sub-frames, or the scrollable sub-frame
+                // was not large enough.
+                mListener.onAccessibilityNotSupported();
+                return;
+            }
+
+            PlayerFrameCoordinator scrollableSubFrame =
+                    mRootFrameCoordinator.getSubFrameForAccessibility(scrollableSubFrameIndex);
+            if (scrollableSubFrame == null) {
+                mListener.onAccessibilityNotSupported();
+                return;
+            }
+
+            Size subFrameOffset =
+                    new Size(
+                            mRootFrameData.getSubFrameClips()[scrollableSubFrameIndex].left,
+                            mRootFrameData.getSubFrameClips()[scrollableSubFrameIndex].top);
             mAccessibilityDelegate =
-                    new PlayerAccessibilityDelegate(mRootFrameCoordinator, mNativeAxTree, null);
+                    new PlayerAccessibilityDelegate(
+                            scrollableSubFrame, mNativeAxTree, subFrameOffset);
             mWebContentsAccessibility =
                     WebContentsAccessibilityImpl.fromDelegate(mAccessibilityDelegate);
-            mRootFrameCoordinator.getView().setWebContentsAccessibility(mWebContentsAccessibility);
-            return;
+            scrollableSubFrame.getView().setWebContentsAccessibility(mWebContentsAccessibility);
+        } finally {
+            if (mAccessibilityDelegate != null) {
+                mAccessibilityDelegate.clearNativeAXTree();
+            }
+            destroyNativeAxTree();
         }
-
-        final float mainFrameScale = mRootFrameCoordinator.getViewportForAccessibility().getScale();
-        final int mainFrameViewportHeight =
-                mRootFrameCoordinator.getViewportForAccessibility().getHeight();
-        final float mainFrameScrollAmountPx =
-                (mainFrameScale * mRootFrameData.getContentHeight()) - mainFrameViewportHeight;
-        final float mainFrameScrollLeniencyPx =
-                SCROLLABLE_FRAME_LENIENCY_RATIO * mainFrameViewportHeight;
-        final boolean isMainFrameScrollable = mainFrameScrollAmountPx > mainFrameScrollLeniencyPx;
-        if (isMainFrameScrollable) {
-            // We cannot have accessibility support if we have scrollable sub-frames as well as a
-            // scrollable main frame.
-            mListener.onAccessibilityNotSupported();
-            return;
-        }
-
-        // If the main frame is not scrollable and we have exactly 1 large scrollable sub-frame
-        // (which is the case in AMPs), we can add accessibility support.
-        int scrollableSubFrameIndex = indexOfLargeScrollableSubFrame();
-        if (scrollableSubFrameIndex == -1) {
-            // There were either more than 1 scrollable sub-frames, or the scrollable sub-frame
-            // was not large enough.
-            mListener.onAccessibilityNotSupported();
-            return;
-        }
-
-        PlayerFrameCoordinator scrollableSubFrame =
-                mRootFrameCoordinator.getSubFrameForAccessibility(scrollableSubFrameIndex);
-        if (scrollableSubFrame == null) {
-            mListener.onAccessibilityNotSupported();
-            return;
-        }
-
-        Size subFrameOffset =
-                new Size(
-                        mRootFrameData.getSubFrameClips()[scrollableSubFrameIndex].left,
-                        mRootFrameData.getSubFrameClips()[scrollableSubFrameIndex].top);
-        mAccessibilityDelegate =
-                new PlayerAccessibilityDelegate(scrollableSubFrame, mNativeAxTree, subFrameOffset);
-        mWebContentsAccessibility =
-                WebContentsAccessibilityImpl.fromDelegate(mAccessibilityDelegate);
-        scrollableSubFrame.getView().setWebContentsAccessibility(mWebContentsAccessibility);
     }
 
     /**
@@ -472,6 +496,7 @@ public class PlayerManager {
             mWebContentsAccessibility = null;
             mAccessibilityDelegate = null;
         }
+        destroyNativeAxTree();
         if (mDelegate != null) {
             mDelegate.destroy();
             mDelegate = null;
@@ -536,6 +561,10 @@ public class PlayerManager {
 
     public @Nullable WebContentsAccessibility getWebContentsAccessibilityForTesting() {
         return mWebContentsAccessibility;
+    }
+
+    boolean hasNativeAxTreeForTesting() {
+        return mNativeAxTree != null;
     }
 
     public static void overrideCompositorDelegateFactoryForTesting(

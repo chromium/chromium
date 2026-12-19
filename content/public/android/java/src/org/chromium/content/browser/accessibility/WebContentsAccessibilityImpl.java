@@ -100,6 +100,7 @@ import androidx.core.view.accessibility.AccessibilityNodeProviderCompat;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.ax.mojom.Action;
@@ -139,6 +140,7 @@ import org.chromium.ui.accessibility.AccessibilityFeatures;
 import org.chromium.ui.accessibility.AccessibilityFeaturesMap;
 import org.chromium.ui.accessibility.AccessibilityState;
 import org.chromium.ui.accessibility.AccessibilitySwitches;
+import org.chromium.ui.accessibility.NativeAXTreeUpdate;
 import org.chromium.ui.base.ViewAndroidDelegate;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -207,6 +209,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
             "android.view.accessibility.extra.ABSOLUTE_DRAWING_ORDER";
 
     private final AccessibilityDelegate mDelegate;
+    private final boolean mHasNativeAxTree;
     protected Context mContext;
     private final @Nullable String mProductVersion;
     protected long mNativeObj;
@@ -615,8 +618,10 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 new AccessibilityEventDispatcher(
                         client, eventThrottleDelays, viewIndependentEvents, new HashSet<Integer>());
 
-        if (mDelegate.getNativeAXTree() != 0) {
-            initializeNativeWithAXTreeUpdate(mDelegate.getNativeAXTree());
+        JniPtr<NativeAXTreeUpdate> nativeAxTree = mDelegate.getNativeAXTree();
+        mHasNativeAxTree = nativeAxTree != null;
+        if (nativeAxTree != null) {
+            initializeNativeWithAXTreeUpdate(nativeAxTree);
         }
         // If the AXTree is not provided, native is initialized lazily, when node provider is
         // actually requested.
@@ -1332,7 +1337,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 && !commandLine.hasSwitch(AccessibilitySwitches.DISABLE_RENDERER_ACCESSIBILITY);
     }
 
-    protected void initializeNativeWithAXTreeUpdate(long nativeAxTree) {
+    protected void initializeNativeWithAXTreeUpdate(JniPtr<NativeAXTreeUpdate> nativeAxTree) {
         assert !isNativeInitialized();
 
         mNativeObj = WebContentsAccessibilityImplJni.get().initWithAXTree(nativeAxTree);
@@ -2249,7 +2254,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
     }
 
     private boolean scrollToMakeNodeVisible(int virtualViewId) {
-        if (mDelegate.getNativeAXTree() != 0) {
+        if (mHasNativeAxTree) {
             return mDelegate.scrollToMakeNodeVisible(getAbsolutePositionForNode(virtualViewId));
         } else {
             mPendingScrollToMakeNodeVisible = true;
@@ -2259,7 +2264,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
     }
 
     private boolean performClick(int virtualViewId) {
-        if (mDelegate.getNativeAXTree() != 0) {
+        if (mHasNativeAxTree) {
             return mDelegate.performClick(getAbsolutePositionForNode(virtualViewId));
         } else {
             return WebContentsAccessibilityImplJni.get().click(mNativeObj, virtualViewId);
@@ -2765,7 +2770,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
         sendAccessibilityEvent(id, AccessibilityEvent.TYPE_VIEW_HOVER_ENTER);
         // The above call doesn't work reliably for nodes that weren't in the viewport when
         // using an AXTree that was cached.
-        if (mDelegate.getNativeAXTree() != 0) {
+        if (mHasNativeAxTree) {
             // As a workaround force the node into focus when a paint preview is showing.
             moveAccessibilityFocusToId(id);
         }
@@ -3058,7 +3063,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
     interface Natives {
         long init(WebContents webContents);
 
-        long initWithAXTree(long axTreePtr);
+        long initWithAXTree(JniPtr<NativeAXTreeUpdate> axTree);
 
         void connectInstanceToRootManager(long nativeWebContentsAccessibilityBase);
 

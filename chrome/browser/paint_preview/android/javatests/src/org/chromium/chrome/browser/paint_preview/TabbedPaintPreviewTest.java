@@ -385,7 +385,7 @@ public class TabbedPaintPreviewTest {
                                 null,
                                 null,
                                 0f,
-                                0);
+                                null);
                     },
                     250);
         }

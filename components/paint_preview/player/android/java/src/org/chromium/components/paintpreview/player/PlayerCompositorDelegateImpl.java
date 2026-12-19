@@ -24,6 +24,7 @@ import org.chromium.base.UnguessableToken;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.paintpreview.browser.NativePaintPreviewServiceProvider;
+import org.chromium.ui.accessibility.NativeAXTreeUpdate;
 import org.chromium.url.GURL;
 
 /**
@@ -80,7 +81,7 @@ public class PlayerCompositorDelegateImpl implements PlayerCompositorDelegate {
             @JniType("std::vector<base::UnguessableToken>") UnguessableToken[] subFrameGuids,
             @JniType("std::vector") int[] subFrameClipRects,
             float pageScaleFactor,
-            long nativeAxTree) {
+            @Nullable JniUniquePtr<NativeAXTreeUpdate> nativeAxTree) {
         mCompositorListener.onCompositorReady(
                 rootFrameGuid,
                 frameGuids,

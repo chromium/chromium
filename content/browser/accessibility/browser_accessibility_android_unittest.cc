@@ -216,8 +216,9 @@ class MockContentClient : public TestContentClient {
 class MockWebContentsAccessibilityBase : public WebContentsAccessibilityBase {
  public:
   MockWebContentsAccessibilityBase() {}
-  explicit MockWebContentsAccessibilityBase(int64_t ax_tree_update_ptr)
-      : WebContentsAccessibilityBase(ax_tree_update_ptr) {}
+  explicit MockWebContentsAccessibilityBase(
+      const ui::AXTreeUpdate* ax_tree_snapshot)
+      : WebContentsAccessibilityBase(ax_tree_snapshot) {}
   MockWebContentsAccessibilityBase(
       const ui::AXTreeUpdate& update,
       ui::AXPlatformTreeManagerDelegate* delegate) {
@@ -2654,10 +2655,8 @@ TEST_F(BrowserAccessibilityAndroidTest, SnapshotIdsDoNotCollideWithLiveTree) {
   snapshot_root.id = 1;  // Same Blink ID
   snapshot_root.role = ax::mojom::Role::kRootWebArea;
 
-  auto* update =
-      new ui::AXTreeUpdate(MakeAXTreeUpdateForTesting(snapshot_root));
-  MockWebContentsAccessibilityBase snapshot_wcax(
-      reinterpret_cast<intptr_t>(update));
+  ui::AXTreeUpdate update = MakeAXTreeUpdateForTesting(snapshot_root);
+  MockWebContentsAccessibilityBase snapshot_wcax(&update);
 
   int32_t snapshot_unique_id = snapshot_wcax.GetRootId(nullptr);
 
@@ -2683,16 +2682,16 @@ TEST_F(BrowserAccessibilityAndroidTest, TwoSnapshotsDoNotCollide) {
   root1.id = 1;
   root1.role = ax::mojom::Role::kRootWebArea;
 
-  auto* update1 = new ui::AXTreeUpdate(MakeAXTreeUpdateForTesting(root1));
-  MockWebContentsAccessibilityBase wcax1(reinterpret_cast<intptr_t>(update1));
+  ui::AXTreeUpdate update1 = MakeAXTreeUpdateForTesting(root1);
+  MockWebContentsAccessibilityBase wcax1(&update1);
   int32_t unique_id1 = wcax1.GetRootId(nullptr);
 
   ui::AXNodeData root2;
   root2.id = 1;  // Same Blink ID
   root2.role = ax::mojom::Role::kRootWebArea;
 
-  auto* update2 = new ui::AXTreeUpdate(MakeAXTreeUpdateForTesting(root2));
-  MockWebContentsAccessibilityBase wcax2(reinterpret_cast<intptr_t>(update2));
+  ui::AXTreeUpdate update2 = MakeAXTreeUpdateForTesting(root2);
+  MockWebContentsAccessibilityBase wcax2(&update2);
   int32_t unique_id2 = wcax2.GetRootId(nullptr);
 
   // They should have different unique IDs.
@@ -3664,9 +3663,9 @@ TEST_F(BrowserAccessibilityAndroidTest,
   root.role = ax::mojom::Role::kRootWebArea;
   root.child_ids = {button_outside.id, dialog_container.id};
 
-  auto* update = new ui::AXTreeUpdate(MakeAXTreeUpdateForTesting(
-      root, button_outside, dialog_container, button_inside));
-  MockWebContentsAccessibilityBase wcax(reinterpret_cast<intptr_t>(update));
+  ui::AXTreeUpdate update = MakeAXTreeUpdateForTesting(
+      root, button_outside, dialog_container, button_inside);
+  MockWebContentsAccessibilityBase wcax(&update);
 
   BrowserAccessibilityAndroid* root_node =
       wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId(nullptr));
@@ -3725,9 +3724,9 @@ TEST_F(BrowserAccessibilityAndroidTest,
   root.role = ax::mojom::Role::kRootWebArea;
   root.child_ids = {dialog_container.id};
 
-  auto* update = new ui::AXTreeUpdate(
-      MakeAXTreeUpdateForTesting(root, dialog_container, button_inside));
-  MockWebContentsAccessibilityBase wcax(reinterpret_cast<intptr_t>(update));
+  ui::AXTreeUpdate update =
+      MakeAXTreeUpdateForTesting(root, dialog_container, button_inside);
+  MockWebContentsAccessibilityBase wcax(&update);
 
   BrowserAccessibilityAndroid* root_node =
       wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId(nullptr));
@@ -3783,10 +3782,10 @@ TEST_F(BrowserAccessibilityAndroidTest, TestDialogPaneOpenedDeduplication) {
   root.child_ids = {button_outside_1.id, button_outside_2.id,
                     dialog_container.id};
 
-  auto* update = new ui::AXTreeUpdate(
+  ui::AXTreeUpdate update =
       MakeAXTreeUpdateForTesting(root, button_outside_1, button_outside_2,
-                                 dialog_container, button_inside));
-  MockWebContentsAccessibilityBase wcax(reinterpret_cast<intptr_t>(update));
+                                 dialog_container, button_inside);
+  MockWebContentsAccessibilityBase wcax(&update);
 
   BrowserAccessibilityAndroid* root_node =
       wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId(nullptr));
