@@ -104,6 +104,7 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
@@ -122,6 +123,7 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/media_start_stop_observer.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "extensions/buildflags/buildflags.h"
@@ -179,6 +181,86 @@
 namespace ttc {
 
 namespace {
+
+ToolResponse RunTypeOnNodeId(SessionController* session_controller,
+                             content::RenderFrameHost* frame,
+                             int input_id,
+                             std::string_view text,
+                             bool follow_by_enter) {
+  std::string document_id = optimization_guide::DocumentIdentifierUserData::
+                                GetOrCreateForCurrentDocument(frame)
+                                    ->serialized_token();
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::TypeToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::TypeToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", document_id)
+                                 .Set("dom_node_id", input_id));
+  tool_request.arguments.Set(actor::TypeToolRequest::kTextParam, text);
+  tool_request.arguments.Set(actor::TypeToolRequest::kFollowByEnterParam,
+                             follow_by_enter);
+  TtcCoreBrowserTestBase::ProcessToolCall(
+      session_controller, std::move(tool_request), future.GetCallback());
+  ToolResponse response = future.Take();
+  EXPECT_TRUE(response.Ok())
+      << "code "
+      << (response.Ok() || !response.error().code
+              ? -1
+              : static_cast<int>(*response.error().code))
+      << ", message: "
+      << (response.Ok() ? "" : response.error().message.value_or("(none)"));
+  return response;
+}
+
+std::optional<ToolResponse> RunTypeOnSelector(
+    SessionController* session_controller,
+    content::RenderFrameHost* frame,
+    std::string_view selector,
+    std::string_view text,
+    bool follow_by_enter) {
+  std::optional<int> input_id = content::GetDOMNodeId(*frame, selector);
+  EXPECT_TRUE(input_id);
+  if (!input_id) {
+    return std::nullopt;
+  }
+  return RunTypeOnNodeId(session_controller, frame, *input_id, text,
+                         follow_by_enter);
+}
+
+std::optional<ToolResponse> RunTypeOnSubframe(
+    SessionController* session_controller,
+    content::RenderFrameHost* parent_frame,
+    std::string_view iframe_selector,
+    content::RenderFrameHost* child_frame,
+    std::string_view selector,
+    std::string_view text,
+    bool follow_by_enter) {
+  if (child_frame->IsCrossProcessSubframe()) {
+    return RunTypeOnSelector(session_controller, child_frame, selector, text,
+                             follow_by_enter);
+  }
+  std::optional<int> input_id = content::GetDOMNodeIdFromLocalSubframe(
+      *parent_frame, iframe_selector, selector);
+  EXPECT_TRUE(input_id);
+  if (!input_id) {
+    return std::nullopt;
+  }
+  return RunTypeOnNodeId(session_controller, child_frame, *input_id, text,
+                         follow_by_enter);
+}
+
+std::optional<ToolResponse> RunTypeOnSelector(
+    SessionController* session_controller,
+    content::WebContents* web_contents,
+    std::string_view selector,
+    std::string_view text,
+    bool follow_by_enter) {
+  return RunTypeOnSelector(session_controller,
+                           web_contents->GetPrimaryMainFrame(), selector, text,
+                           follow_by_enter);
+}
 
 // Makes the safety list load triggered by the next URL check block until
 // `allow_safety_check` is signaled. `started` is resolved once the load has
@@ -340,6 +422,45 @@ class ToolControllerBrowserTest : public TtcCoreBrowserTestBase {
     EXPECT_EQ(blocked_entries[0].details["origin"],
               url::Origin::Create(blocked_url).Serialize());
     EXPECT_EQ(blocked_entries[0].details["reason"], expected_reason);
+  }
+
+  content::RenderFrameHost* AddIframeAndRefreshContext(
+      const GURL& iframe_url,
+      std::string_view sandbox = "") {
+    const GURL main_url =
+        embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+    if (!content::NavigateToURL(web_contents(), main_url)) {
+      ADD_FAILURE() << "Failed to navigate to " << main_url;
+      return nullptr;
+    }
+    if (!content::ExecJs(
+            web_contents(),
+            content::JsReplace("new Promise(resolve => {"
+                               "  const f = document.createElement('iframe');"
+                               "  f.onload = () => resolve();"
+                               "  if ($2) { f.sandbox = $2; }"
+                               "  f.src = $1;"
+                               "  document.body.appendChild(f);"
+                               "});",
+                               iframe_url, sandbox))) {
+      ADD_FAILURE() << "Failed to inject iframe for " << iframe_url;
+      return nullptr;
+    }
+    if (!content::WaitForLoadStop(web_contents())) {
+      ADD_FAILURE() << "WaitForLoadStop failed";
+      return nullptr;
+    }
+    content::RenderFrameHost* child_frame =
+        content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
+    if (!child_frame) {
+      ADD_FAILURE() << "Missing child frame";
+      return nullptr;
+    }
+    if (child_frame->IsCrossProcessSubframe()) {
+      content::WaitForHitTestData(child_frame);
+    }
+    RefreshPageContext();
+    return child_frame;
   }
 };
 
@@ -2813,7 +2934,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), start_url);
 }
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SetText) {
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, Type) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
@@ -2835,28 +2956,78 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SetText) {
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "set_text";
-  tool_request.arguments.Set("node_id", base::DictValue()
-                                            .Set("document_id", document_id)
-                                            .Set("dom_node_id", *input_id));
+  tool_request.name = std::string(actor::TypeToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::TypeToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", document_id)
+                                 .Set("dom_node_id", *input_id));
   tool_request.arguments.Set(actor::TypeToolRequest::kTextParam, "new value");
+  tool_request.arguments.Set(actor::TypeToolRequest::kFollowByEnterParam,
+                             false);
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
-  EXPECT_TRUE(future.Take().Ok());
+  ToolResponse response = future.Take();
+  ASSERT_TRUE(response.Ok());
+  EXPECT_FALSE(response.GetResult().contains("submitted"));
   EXPECT_EQ("new value",
             content::EvalJs(web_contents(),
                             "document.getElementById('input').value"));
 }
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SetTextMissingNodeId) {
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, TypeMissingDomNodeId) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "set_text";
+  tool_request.name = std::string(actor::TypeToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::TypeToolRequest::kTextParam, "new value");
+  tool_request.arguments.Set(actor::TypeToolRequest::kFollowByEnterParam,
+                             false);
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  ASSERT_FALSE(response.Ok());
+  EXPECT_EQ(response.error().code,
+            actor::mojom::ActionResultCode::kArgumentsInvalid);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, TypeMissingText) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::TypeToolRequest::kModelFacingName);
+  tool_request.arguments.Set(
+      actor::TypeToolRequest::kDomNodeIdParam,
+      base::DictValue().Set("document_id", "token").Set("dom_node_id", 1));
+  tool_request.arguments.Set(actor::TypeToolRequest::kFollowByEnterParam,
+                             false);
+  ProcessToolCall(session_controller, std::move(tool_request),
+                  future.GetCallback());
+
+  ToolResponse response = future.Take();
+  ASSERT_FALSE(response.Ok());
+  EXPECT_EQ(response.error().code,
+            actor::mojom::ActionResultCode::kArgumentsInvalid);
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, TypeMissingFollowByEnter) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  base::test::TestFuture<ToolResponse> future;
+  ToolRequest tool_request;
+  tool_request.name = std::string(actor::TypeToolRequest::kModelFacingName);
+  tool_request.arguments.Set(
+      actor::TypeToolRequest::kDomNodeIdParam,
+      base::DictValue().Set("document_id", "token").Set("dom_node_id", 1));
   tool_request.arguments.Set(actor::TypeToolRequest::kTextParam, "new value");
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
@@ -2867,31 +3038,11 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SetTextMissingNodeId) {
             actor::mojom::ActionResultCode::kArgumentsInvalid);
 }
 
-IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SetTextMissingText) {
-  ttc_service().StartSession();
-  auto* session_controller = ttc_service().session_controller();
-  ASSERT_TRUE(session_controller);
-
-  base::test::TestFuture<ToolResponse> future;
-  ToolRequest tool_request;
-  tool_request.name = "set_text";
-  tool_request.arguments.Set(
-      "node_id",
-      base::DictValue().Set("document_id", "token").Set("dom_node_id", 1));
-  ProcessToolCall(session_controller, std::move(tool_request),
-                  future.GetCallback());
-
-  ToolResponse response = future.Take();
-  ASSERT_FALSE(response.Ok());
-  EXPECT_EQ(response.error().code,
-            actor::mojom::ActionResultCode::kArgumentsInvalid);
-}
-
-// Ensures that setting text on a DOM node that is valid in the current
-// document, but carrying the document ID of a previously navigated-away-from
-// document, is rejected.
+// Ensures that typing into a DOM node that is valid in the current document,
+// but carrying the document ID of a previously navigated-away-from document, is
+// rejected.
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
-                       SetTextStaleDocumentIdAfterNavigation) {
+                       TypeStaleDocumentIdAfterNavigation) {
   ttc_service().StartSession();
   auto* session_controller = ttc_service().session_controller();
   ASSERT_TRUE(session_controller);
@@ -2925,11 +3076,14 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
 
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
-  tool_request.name = "set_text";
-  tool_request.arguments.Set("node_id", base::DictValue()
-                                            .Set("document_id", old_document_id)
-                                            .Set("dom_node_id", *input_id));
+  tool_request.name = std::string(actor::TypeToolRequest::kModelFacingName);
+  tool_request.arguments.Set(actor::TypeToolRequest::kDomNodeIdParam,
+                             base::DictValue()
+                                 .Set("document_id", old_document_id)
+                                 .Set("dom_node_id", *input_id));
   tool_request.arguments.Set(actor::TypeToolRequest::kTextParam, "new value");
+  tool_request.arguments.Set(actor::TypeToolRequest::kFollowByEnterParam,
+                             false);
   ProcessToolCall(session_controller, std::move(tool_request),
                   future.GetCallback());
 
@@ -2937,6 +3091,214 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
   EXPECT_EQ("old value",
             content::EvalJs(web_contents(),
                             "document.getElementById('input').value"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       TypeOnSearchInputWithFollowByEnterFalseDoesNotSubmit) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/search_input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  std::optional<ToolResponse> response =
+      RunTypeOnSelector(session_controller, web_contents(), "input#search",
+                        "kittens", /*follow_by_enter=*/false);
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->Ok());
+  EXPECT_FALSE(response->GetResult().contains("submitted"));
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), url);
+  EXPECT_EQ("kittens",
+            content::EvalJs(web_contents(),
+                            "document.getElementById('search').value"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, TypeOnSearchInputSubmits) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/search_input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  RefreshPageContext();
+
+  content::TestNavigationObserver navigation_observer(web_contents());
+  std::optional<ToolResponse> response =
+      RunTypeOnSelector(session_controller, web_contents(), "input#search",
+                        "kittens", /*follow_by_enter=*/true);
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->Ok());
+  EXPECT_FALSE(response->GetResult().contains("submitted"));
+  navigation_observer.Wait();
+  EXPECT_TRUE(navigation_observer.last_navigation_succeeded());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(),
+            embedded_https_test_server().GetURL("example.com",
+                                                "/actor/blank.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       TypeOnSearchInputWithoutCachedApcStripsEnter) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/search_input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  std::optional<ToolResponse> response =
+      RunTypeOnSelector(session_controller, web_contents(), "input#search",
+                        "kittens", /*follow_by_enter=*/true);
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->Ok());
+  EXPECT_EQ(response->GetResult().FindBool("submitted"), false);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), url);
+  EXPECT_EQ("kittens",
+            content::EvalJs(web_contents(),
+                            "document.getElementById('search').value"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       TypeOnSearchInputWithStaleCachedApcStripsEnter) {
+  ttc_service().StartSession();
+  auto* session_controller =
+      static_cast<SessionControllerImpl*>(ttc_service().session_controller());
+  ASSERT_TRUE(session_controller);
+
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/search_input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  RefreshPageContext();
+  ASSERT_NE(session_controller->cached_page_context(), nullptr);
+  optimization_guide::proto::AnnotatedPageContent apc =
+      session_controller->cached_page_context()->apc;
+
+  // Bind the cached APC to a different live primary page so
+  // `CanSubmitTypeTarget()` hits `stale_cached_apc` (rather than
+  // `no_cached_apc`, which navigation invalidation produces).
+  tabs::TabInterface* background_tab = tab_list()->OpenTab(
+      embedded_https_test_server().GetURL("example.com", "/actor/blank.html"),
+      /*index=*/-1, /*foreground=*/false);
+  ASSERT_TRUE(background_tab);
+  ASSERT_TRUE(content::WaitForLoadStop(background_tab->GetContents()));
+  session_controller->SetCachedPageContextForTesting(
+      background_tab->GetContents()->GetPrimaryPage(), std::move(apc));
+  ASSERT_NE(session_controller->cached_page_context(), nullptr);
+  ASSERT_NE(session_controller->cached_page_context()->page.get(),
+            &web_contents()->GetPrimaryPage());
+
+  std::optional<ToolResponse> response =
+      RunTypeOnSelector(session_controller, web_contents(), "input#search",
+                        "kittens", /*follow_by_enter=*/true);
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->Ok());
+  EXPECT_EQ(response->GetResult().FindBool("submitted"), false);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), url);
+  EXPECT_EQ("kittens",
+            content::EvalJs(web_contents(),
+                            "document.getElementById('search').value"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, TypeOnTextInputStripsEnter) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/search_input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+  RefreshPageContext();
+
+  std::optional<ToolResponse> response =
+      RunTypeOnSelector(session_controller, web_contents(), "input#text",
+                        "kittens", /*follow_by_enter=*/true);
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->Ok());
+  EXPECT_EQ(response->GetResult().FindBool("submitted"), false);
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), url);
+  EXPECT_EQ(
+      "kittens",
+      content::EvalJs(web_contents(), "document.getElementById('text').value"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       TypeOnSearchInputInSameOriginIframeSubmits) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL iframe_url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/search_input.html");
+  content::RenderFrameHost* child_frame =
+      AddIframeAndRefreshContext(iframe_url);
+  ASSERT_TRUE(child_frame);
+
+  content::TestNavigationObserver navigation_observer(web_contents());
+  std::optional<ToolResponse> response = RunTypeOnSubframe(
+      session_controller, web_contents()->GetPrimaryMainFrame(), "iframe",
+      child_frame, "input#search", "kittens", /*follow_by_enter=*/true);
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->Ok());
+  EXPECT_FALSE(response->GetResult().contains("submitted"));
+  navigation_observer.Wait();
+  EXPECT_TRUE(navigation_observer.last_navigation_succeeded());
+
+  child_frame = content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(child_frame);
+  EXPECT_EQ(child_frame->GetLastCommittedURL(),
+            embedded_https_test_server().GetURL("example.com",
+                                                "/actor/blank.html?q=kittens"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       TypeOnSearchInputInCrossOriginIframeStripsEnter) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL iframe_url = embedded_https_test_server().GetURL(
+      "foo.com", "/actor/search_input.html");
+  content::RenderFrameHost* child_frame =
+      AddIframeAndRefreshContext(iframe_url);
+  ASSERT_TRUE(child_frame);
+
+  std::optional<ToolResponse> response = RunTypeOnSubframe(
+      session_controller, web_contents()->GetPrimaryMainFrame(), "iframe",
+      child_frame, "input#search", "kittens", /*follow_by_enter=*/true);
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->Ok());
+  EXPECT_EQ(response->GetResult().FindBool("submitted"), false);
+  EXPECT_EQ(child_frame->GetLastCommittedURL(), iframe_url);
+  EXPECT_EQ(
+      "kittens",
+      content::EvalJs(child_frame, "document.getElementById('search').value"));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest,
+                       TypeOnSearchInputInSandboxedIframeStripsEnter) {
+  ttc_service().StartSession();
+  auto* session_controller = ttc_service().session_controller();
+  ASSERT_TRUE(session_controller);
+
+  const GURL iframe_url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/search_input.html");
+  content::RenderFrameHost* child_frame = AddIframeAndRefreshContext(
+      iframe_url, "allow-scripts allow-same-origin allow-forms");
+  ASSERT_TRUE(child_frame);
+
+  std::optional<ToolResponse> response = RunTypeOnSubframe(
+      session_controller, web_contents()->GetPrimaryMainFrame(), "iframe",
+      child_frame, "input#search", "kittens", /*follow_by_enter=*/true);
+  ASSERT_TRUE(response.has_value());
+  ASSERT_TRUE(response->Ok());
+  EXPECT_EQ(response->GetResult().FindBool("submitted"), false);
+  EXPECT_EQ(child_frame->GetLastCommittedURL(), iframe_url);
+  EXPECT_EQ(
+      "kittens",
+      content::EvalJs(child_frame, "document.getElementById('search').value"));
 }
 
 IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, SelectOption) {
@@ -3737,16 +4099,27 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
 #endif
 
   static constexpr actor::ToolIdSet kExpectedToolIds = {
-      actor::ToolId::kOpenUrl,          actor::ToolId::kGoBack,
-      actor::ToolId::kGoForward,        actor::ToolId::kReloadPage,
-      actor::ToolId::kFindAndHighlight, actor::ToolId::kPlayVideo,
-      actor::ToolId::kPauseVideo,       actor::ToolId::kSeekToTimestamp,
-      actor::ToolId::kTranslatePage,    actor::ToolId::kCloseTab,
-      actor::ToolId::kCreateTab,        actor::ToolId::kSwitchTab,
-      actor::ToolId::kEnterFullscreen,  actor::ToolId::kExitFullscreen,
-      actor::ToolId::kOpenKnownPage,    actor::ToolId::kPromptGeminiPanel,
-      actor::ToolId::kCloseGeminiPanel, actor::ToolId::kSiteBasedSearch,
-      actor::ToolId::kUndoCloseTab,     actor::ToolId::kScrollPage,
+      actor::ToolId::kOpenUrl,
+      actor::ToolId::kGoBack,
+      actor::ToolId::kGoForward,
+      actor::ToolId::kReloadPage,
+      actor::ToolId::kFindAndHighlight,
+      actor::ToolId::kPlayVideo,
+      actor::ToolId::kPauseVideo,
+      actor::ToolId::kSeekToTimestamp,
+      actor::ToolId::kTranslatePage,
+      actor::ToolId::kCloseTab,
+      actor::ToolId::kCreateTab,
+      actor::ToolId::kSwitchTab,
+      actor::ToolId::kEnterFullscreen,
+      actor::ToolId::kExitFullscreen,
+      actor::ToolId::kOpenKnownPage,
+      actor::ToolId::kPromptGeminiPanel,
+      actor::ToolId::kCloseGeminiPanel,
+      actor::ToolId::kSiteBasedSearch,
+      actor::ToolId::kUndoCloseTab,
+      actor::ToolId::kScrollPage,
+      actor::ToolId::kType,
   };
   actor::ToolIdSet expected_tool_ids = kExpectedToolIds;
   if (window_tools_supported) {
@@ -3757,9 +4130,9 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
       actor_service->tool_registry().GetToolsByIds(expected_tool_ids);
   ASSERT_EQ(expected_tools.size(), expected_tool_ids.size());
 
-  // perform_search, click, set_text, select_option, close_voice_interface, and
+  // perform_search, click, select_option, close_voice_interface, and
   // close_window where window tools are supported.
-  const size_t num_local_tools = window_tools_supported ? 6 : 5;
+  const size_t num_local_tools = window_tools_supported ? 5 : 4;
   std::vector<ToolDefinition> tools = session_controller->GetToolDefinitions();
   ASSERT_EQ(tools.size(), expected_tools.size() + num_local_tools);
 
@@ -3841,39 +4214,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
                 .Append(actor::ClickToolRequest::kDomNodeIdParam)
                 .Append("new_tab"));
 
-  const ToolDefinition& set_text = tools[expected_tools.size() + 2];
-  EXPECT_EQ(set_text.declaration.name, "set_text");
-  EXPECT_FALSE(set_text.declaration.description.empty());
-  EXPECT_EQ(set_text.behavior, ToolDefinition::Behavior::kBlocking);
-  EXPECT_EQ(set_text.verbalization,
-            ToolDefinition::Verbalization::kSilentAction);
-  EXPECT_THAT(set_text.declaration.resolved_arguments,
-              testing::UnorderedElementsAre(testing::Pair(
-                  "node_id", actor::ArgumentResolution::kDomNode)));
-
-  const base::DictValue& set_text_schema =
-      set_text.declaration.parameters_json_schema;
-  const std::string* set_text_schema_type = set_text_schema.FindString("type");
-  ASSERT_TRUE(set_text_schema_type);
-  EXPECT_EQ(*set_text_schema_type, "object");
-
-  const std::string* set_text_node_id_type =
-      set_text_schema.FindStringByDottedPath("properties.node_id.type");
-  ASSERT_TRUE(set_text_node_id_type);
-  EXPECT_EQ(*set_text_node_id_type, "integer");
-
-  const std::string* set_text_text_type =
-      set_text_schema.FindStringByDottedPath("properties.text.type");
-  ASSERT_TRUE(set_text_text_type);
-  EXPECT_EQ(*set_text_text_type, "string");
-
-  const base::ListValue* set_text_required =
-      set_text_schema.FindList("required");
-  ASSERT_TRUE(set_text_required);
-  EXPECT_EQ(*set_text_required,
-            base::ListValue().Append("node_id").Append("text"));
-
-  const ToolDefinition& select_option = tools[expected_tools.size() + 3];
+  const ToolDefinition& select_option = tools[expected_tools.size() + 2];
   EXPECT_EQ(select_option.declaration.name, "select_option");
   EXPECT_FALSE(select_option.declaration.description.empty());
   EXPECT_EQ(select_option.behavior, ToolDefinition::Behavior::kBlocking);
@@ -3905,7 +4246,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
             base::ListValue().Append("node_id").Append("text"));
 
   const ToolDefinition& close_voice_interface =
-      tools[expected_tools.size() + 4];
+      tools[expected_tools.size() + 3];
   EXPECT_EQ(close_voice_interface.declaration.name, "close_voice_interface");
   EXPECT_FALSE(close_voice_interface.declaration.description.empty());
   EXPECT_EQ(close_voice_interface.behavior,
@@ -3916,7 +4257,7 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, GetToolDefinitions) {
   EXPECT_TRUE(close_voice_interface.declaration.resolved_arguments.empty());
 
   if (window_tools_supported) {
-    const ToolDefinition& close_window = tools[expected_tools.size() + 5];
+    const ToolDefinition& close_window = tools[expected_tools.size() + 4];
     EXPECT_EQ(close_window.declaration.name,
               actor::CloseWindowToolRequest::kModelFacingName);
     EXPECT_FALSE(close_window.declaration.description.empty());

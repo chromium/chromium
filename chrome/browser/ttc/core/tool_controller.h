@@ -166,13 +166,13 @@ class ToolController {
   void SelectOption(const base::DictValue& arguments,
                     ToolResponseCallback callback);
   void SetFullscreen(bool fullscreen, ToolResponseCallback callback);
-  void SetText(const base::DictValue& arguments, ToolResponseCallback callback);
   void SiteBasedSearch(const base::DictValue& arguments,
                        ToolResponseCallback callback);
   void SwitchTab(const base::DictValue& arguments,
                  ToolResponseCallback callback);
   void TranslatePage(const base::DictValue& arguments,
                      ToolResponseCallback callback);
+  void Type(const base::DictValue& arguments, ToolResponseCallback callback);
   void UndoCloseTab(ToolResponseCallback callback);
 
   // Runs the tool request returned by `create_action` against the contents

@@ -78,6 +78,7 @@
 #include "chrome/browser/ttc/core/open_url_policy.h"
 #include "chrome/browser/ttc/core/page_context_util.h"
 #include "chrome/browser/ttc/core/pointer_snapshot_cache.h"
+#include "chrome/browser/ttc/core/search_input_policy.h"
 #include "chrome/browser/ttc/core/session_controller_impl.h"
 #include "chrome/browser/ttc/core/session_journal_impl.h"
 #include "chrome/browser/ttc/core/states.h"
@@ -104,6 +105,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/scheme_host_port.h"
@@ -409,6 +411,71 @@ std::optional<actor::ScrollPageToolRequest::Direction> ParseScrollDirection(
   return std::nullopt;
 }
 
+// Validates that `document_id` resolves to an active frame in `contents`'s
+// primary page whose inclusive ancestor chain up to the primary main frame is
+// same-origin with a non-opaque main frame and has no sandbox flags. Returns an
+// empty string_view when valid, or a snake_case failure reason for journaling.
+// TODO(b/560191399): Share frame validation logic between type and click tools.
+std::string_view ValidateTypeTargetFrame(content::WebContents& contents,
+                                         std::string_view document_id) {
+  if (document_id.empty()) {
+    return "frame_not_active";
+  }
+  content::RenderFrameHost* target_frame =
+      optimization_guide::GetRenderFrameForDocumentIdentifier(contents,
+                                                              document_id);
+  if (!target_frame) {
+    return "frame_not_active";
+  }
+  if (&target_frame->GetPage() != &contents.GetPrimaryPage()) {
+    return "not_in_primary_page";
+  }
+  content::RenderFrameHost* main_frame = contents.GetPrimaryMainFrame();
+  const url::Origin& main_origin = main_frame->GetLastCommittedOrigin();
+  if (main_origin.opaque()) {
+    return "opaque_main_origin";
+  }
+  for (content::RenderFrameHost* rfh = target_frame; rfh;
+       rfh = rfh->GetParent()) {
+    if (rfh != main_frame &&
+        !rfh->GetLastCommittedOrigin().IsSameOriginWith(main_origin)) {
+      return "cross_origin_frame";
+    }
+    if (rfh->IsSandboxed(network::mojom::WebSandboxFlags::kAll)) {
+      return "sandboxed_frame";
+    }
+  }
+  return {};
+}
+
+// Returns `base::ok()` if `target` in `contents` is a qualifying search input
+// that may be submitted with Enter, or a snake_case rejection reason otherwise.
+base::expected<void, std::string_view> CanSubmitTypeTarget(
+    content::WebContents& contents,
+    const SessionControllerImpl::CachedPageContext* cached_page_context,
+    const actor::DomNode& target) {
+  if (std::string_view frame_error =
+          ValidateTypeTargetFrame(contents, target.document_identifier);
+      !frame_error.empty()) {
+    return base::unexpected(frame_error);
+  }
+  if (!cached_page_context) {
+    return base::unexpected("no_cached_apc");
+  }
+  if (cached_page_context->page.get() != &contents.GetPrimaryPage()) {
+    return base::unexpected("stale_cached_apc");
+  }
+  std::optional<ResolvedApcNode> resolved = FindTargetNodeInApc(
+      cached_page_context->apc, target.document_identifier, target.node_id);
+  if (!resolved) {
+    return base::unexpected("node_not_found");
+  }
+  if (!IsQualifyingSearchInput(*resolved)) {
+    return base::unexpected("not_search_input");
+  }
+  return base::ok();
+}
+
 }  // namespace
 
 ToolController::ToolController(SessionControllerImpl& session_controller)
@@ -663,6 +730,9 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
       case actor::ToolId::kScrollPage:
         ScrollPage(tool_request.arguments, std::move(callback));
         return;
+      case actor::ToolId::kType:
+        Type(tool_request.arguments, std::move(callback));
+        return;
       default:
         break;
     }
@@ -670,11 +740,6 @@ void ToolController::RunToolCall(const ToolRequest& tool_request,
 
   if (tool_request.name == "perform_search") {
     PerformSearch(tool_request.arguments, std::move(callback));
-    return;
-  }
-
-  if (tool_request.name == "set_text") {
-    SetText(tool_request.arguments, std::move(callback));
     return;
   }
 
@@ -726,6 +791,7 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
       actor::ToolId::kSiteBasedSearch,
       actor::ToolId::kUndoCloseTab,
       actor::ToolId::kScrollPage,
+      actor::ToolId::kType,
   };
 
   actor::ToolIdSet supported_tool_ids = kSupportedToolIds;
@@ -742,10 +808,10 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
       actor_service->tool_registry().GetToolsByIds(supported_tool_ids);
 
   // Tools defined below rather than taken from the registry: perform_search,
-  // click (exposes required new_tab), set_text, select_option, and
+  // click (exposes required new_tab), select_option, and
   // close_voice_interface; close_window where window tools are supported;
   // delegate_task when enabled and an agent extension is installed.
-  constexpr size_t kNumLocalTools = 7;
+  constexpr size_t kNumLocalTools = 6;
   std::vector<ToolDefinition> tools;
   tools.reserve(actor_tools.size() + kNumLocalTools);
   for (const actor::ToolDefinition* actor_tool : actor_tools) {
@@ -804,33 +870,6 @@ std::vector<ToolDefinition> ToolController::GetToolDefinitions() {
         actor::ArgumentResolution::kDomNode}});
   tools.emplace_back(std::move(click), ToolDefinition::Behavior::kBlocking,
                      ToolDefinition::Verbalization::kSilentAction);
-  // Defined here rather than taken from the registry: the registry's type tool
-  // exposes a follow_by_enter parameter that TTC omits, and server prompts
-  // reference set_text by name.
-  actor::ToolDeclaration set_text(
-      "set_text",
-      "Replace the contents of a text input field (such as a text box or "
-      "text area) on the active webpage with the given text.",
-      base::DictValue()
-          .Set("type", "object")
-          .Set("properties",
-               base::DictValue()
-                   .Set("node_id",
-                        base::DictValue()
-                            .Set("type", "integer")
-                            .Set("description",
-                                 "The numeric node ID of the target input "
-                                 "field (e.g. 101)."))
-                   .Set("text", base::DictValue()
-                                    .Set("type", "string")
-                                    .Set("description",
-                                         "The text to enter into the input "
-                                         "field.")))
-          .Set("required", base::ListValue().Append("node_id").Append("text")),
-      {{"node_id", actor::ArgumentResolution::kDomNode}});
-  tools.emplace_back(std::move(set_text), ToolDefinition::Behavior::kBlocking,
-                     ToolDefinition::Verbalization::kSilentAction);
-
   // Defined here rather than taken from the registry: the registry's
   // select_option asks for an option's HTML value attribute, which isn't in
   // TTC's page context; TTC matches by visible option text instead.
@@ -1698,36 +1737,6 @@ void ToolController::SetFullscreen(bool fullscreen,
       std::move(callback));
 }
 
-void ToolController::SetText(const base::DictValue& arguments,
-                             ToolResponseCallback callback) {
-  base::expected<actor::PageTarget, std::string> page_target =
-      ParseNodeIdArgument(arguments, "node_id");
-  if (!page_target.has_value()) {
-    std::move(callback).Run(
-        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
-                            page_target.error()));
-    return;
-  }
-
-  const std::string* text =
-      arguments.FindString(actor::TypeToolRequest::kTextParam);
-  if (!text) {
-    std::move(callback).Run(
-        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
-                            "Missing text argument"));
-    return;
-  }
-
-  PerformActionOnTrackedContents(
-      [&page_target, &text](actor::ActorSurfaceHandle actor_surface_handle)
-          -> std::unique_ptr<actor::ToolRequest> {
-        return std::make_unique<actor::TypeToolRequest>(
-            actor_surface_handle, *page_target, *text,
-            /*follow_by_enter=*/false, actor::TypeToolRequest::Mode::kReplace);
-      },
-      std::move(callback));
-}
-
 void ToolController::SiteBasedSearch(const base::DictValue& arguments,
                                      ToolResponseCallback callback) {
   const std::string* url =
@@ -1798,6 +1807,95 @@ void ToolController::TranslatePage(const base::DictValue& arguments,
             actor_surface_handle, *target_language);
       },
       std::move(callback));
+}
+
+void ToolController::Type(const base::DictValue& arguments,
+                          ToolResponseCallback callback) {
+  base::expected<actor::PageTarget, std::string> page_target =
+      ParseNodeIdArgument(arguments, actor::TypeToolRequest::kDomNodeIdParam);
+  if (!page_target.has_value()) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
+                            page_target.error()));
+    return;
+  }
+
+  std::optional<std::string_view> text =
+      arguments.FindStr(actor::TypeToolRequest::kTextParam);
+  if (!text) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
+                            "Missing text argument"));
+    return;
+  }
+
+  std::optional<bool> follow_by_enter =
+      arguments.FindBool(actor::TypeToolRequest::kFollowByEnterParam);
+  if (!follow_by_enter) {
+    std::move(callback).Run(
+        ToolResponse::Error(actor::mojom::ActionResultCode::kArgumentsInvalid,
+                            "Missing follow_by_enter argument"));
+    return;
+  }
+
+  bool effective_follow_by_enter = false;
+  ToolResponseCallback response_callback = std::move(callback);
+  if (*follow_by_enter) {
+    content::WebContents* contents =
+        session_controller_->GetVoiceFocusedWebContents();
+    if (!contents) {
+      std::move(response_callback)
+          .Run(ToolResponse::Error(actor::mojom::ActionResultCode::kTabWentAway,
+                                   "No active tab"));
+      return;
+    }
+
+    const base::expected<void, std::string_view> submit_result =
+        CanSubmitTypeTarget(*contents,
+                            session_controller_->cached_page_context(),
+                            std::get<actor::DomNode>(*page_target));
+    effective_follow_by_enter = submit_result.has_value();
+    const std::string_view submit_decision =
+        effective_follow_by_enter ? "search_input" : submit_result.error();
+
+    session_controller_->GetJournal().Log(
+        "TtcTypeSubmitDecision",
+        actor::JournalDetailsBuilder()
+            .Add("follow_by_enter", effective_follow_by_enter)
+            .Add("reason", submit_decision)
+            .Build());
+
+    if (!effective_follow_by_enter) {
+      // Only report `submitted: false` when policy strips a requested
+      // `follow_by_enter = true`. Omit `submitted` when
+      // `effective_follow_by_enter` is true because `TypeTool`'s `PasteText`
+      // fallback (for emojis, non-Latin scripts, or long text) succeeds without
+      // pressing Enter and does not report that back in `ActionResult`.
+      // TODO(b/586630950): Post-MVP, consider gating non-qualifying
+      // `follow_by_enter` requests on HOTL confirmation instead of failing
+      // closed with `submitted: false`.
+      response_callback =
+          base::BindOnce([](ToolResponse response) {
+            if (!response.Ok()) {
+              return response;
+            }
+            // The type tool never returns an image.
+            CHECK(!response.visual_content());
+            return ToolResponse::Success(
+                std::move(response).TakeResult().Set("submitted", false));
+          }).Then(std::move(response_callback));
+    }
+  }
+
+  PerformActionOnTrackedContents(
+      [&page_target, text = *text, effective_follow_by_enter](
+          actor::ActorSurfaceHandle actor_surface_handle)
+          -> std::unique_ptr<actor::ToolRequest> {
+        return std::make_unique<actor::TypeToolRequest>(
+            actor_surface_handle, *page_target, text, effective_follow_by_enter,
+            actor::TypeToolRequest::Mode::kReplace);
+      },
+      std::move(response_callback));
 }
 
 void ToolController::UndoCloseTab(ToolResponseCallback callback) {

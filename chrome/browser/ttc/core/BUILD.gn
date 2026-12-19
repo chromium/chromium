@@ -253,6 +253,7 @@ source_set("impl") {
     "//content/public/browser",
     "//content/public/common",
     "//mojo/public/cpp/bindings",
+    "//services/network/public/mojom:mojom_web_sandbox_flags",
     "//third_party/abseil-cpp:absl",
     "//third_party/blink/public/common:headers",
     "//third_party/blink/public/mojom:mojom_platform_headers",
