@@ -621,8 +621,6 @@ void CALayerOverlayProcessor::PutForcedOverlayContentIntoUnderlays(
     const gfx::RectF& display_rect,
     QuadList* quad_list,
     OverlayCandidateList* ca_layer_overlays) const {
-  bool failed = false;
-
   for (auto it = quad_list->begin(); it != quad_list->end(); ++it) {
     const DrawQuad* quad = *it;
     bool force_quad_to_overlay = false;
@@ -649,16 +647,10 @@ void CALayerOverlayProcessor::PutForcedOverlayContentIntoUnderlays(
     }
 
     if (force_quad_to_overlay) {
-      if (!PutQuadInSeparateOverlay(it, resource_provider, render_pass,
-                                    display_rect, quad, protected_video_type,
-                                    ca_layer_overlays)) {
-        failed = true;
-        break;
-      }
+      PutQuadInSeparateOverlay(it, resource_provider, render_pass, display_rect,
+                               quad, protected_video_type, ca_layer_overlays);
     }
   }
-  if (failed)
-    ca_layer_overlays->clear();
 }
 
 bool CALayerOverlayProcessor::ProcessForCALayerOverlays(
@@ -743,7 +735,7 @@ bool CALayerOverlayProcessor::ProcessForCALayerOverlays(
   return true;
 }
 
-bool CALayerOverlayProcessor::PutQuadInSeparateOverlay(
+void CALayerOverlayProcessor::PutQuadInSeparateOverlay(
     QuadList::Iterator at,
     const DisplayResourceProvider* resource_provider,
     AggregatedRenderPass* render_pass,
@@ -759,19 +751,21 @@ bool CALayerOverlayProcessor::PutQuadInSeparateOverlay(
   gfx::CALayerResult result = processor.FromDrawQuad(
       resource_provider, display_rect, quad, &ca_layer, &skip,
       &render_pass_draw_quad, yuv_draw_quad_count);
-  if (result != gfx::kCALayerSuccess)
-    return false;
+  if (result != gfx::kCALayerSuccess) {
+    return;
+  }
 
-  if (skip)
-    return true;
+  if (skip) {
+    return;
+  }
 
-  if (!AreClipSettingsValid(ca_layer, ca_layer_overlays))
-    return true;
+  if (!AreClipSettingsValid(ca_layer, ca_layer_overlays)) {
+    return;
+  }
 
   ca_layer.protected_video_type = protected_video_type;
   render_pass->ReplaceExistingQuadWithHolePunch(at);
   ca_layer_overlays->push_back(ca_layer);
-  return true;
 }
 
 // Expand this function to save the results of the last N frames.

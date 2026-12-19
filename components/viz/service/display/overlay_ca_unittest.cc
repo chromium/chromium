@@ -45,7 +45,9 @@
 #include "third_party/skia/include/core/SkPathBuilder.h"
 #include "third_party/skia/include/core/SkRRect.h"
 #include "ui/base/cocoa/ca_backdrop_filter_api.h"
+#include "ui/gfx/color_space.h"
 #include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/hdr_metadata.h"
 #include "ui/gfx/video_types.h"
 #include "ui/gl/ca_renderer_layer_params.h"
 #include "ui/latency/latency_info.h"
@@ -82,17 +84,20 @@ std::unique_ptr<AggregatedRenderPass> CreateRenderPass() {
 static ResourceId CreateResourceInLayerTree(
     ClientResourceProvider* child_resource_provider,
     const gfx::Size& size,
-    bool is_overlay_candidate) {
+    bool is_overlay_candidate,
+    const gfx::ColorSpace& color_space = gfx::ColorSpace(),
+    const gfx::HDRMetadata& hdr_metadata = gfx::HDRMetadata()) {
   gpu::SharedImageUsageSet usage = gpu::SHARED_IMAGE_USAGE_DISPLAY_READ;
   if (is_overlay_candidate) {
     usage |= gpu::SHARED_IMAGE_USAGE_SCANOUT;
   }
   auto resource = TransferableResource::Make(
       gpu::ClientSharedImage::CreateForTesting(
-          {SinglePlaneFormat::kRGBA_8888, size, gfx::ColorSpace(),
+          {SinglePlaneFormat::kRGBA_8888, size, color_space,
            kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType, usage},
           GL_TEXTURE_2D),
       TransferableResource::ResourceSource::kTest, gpu::SyncToken());
+  resource.hdr_metadata = hdr_metadata;
 
   ResourceId resource_id =
       child_resource_provider->ImportResource(resource, base::DoNothing());
@@ -100,13 +105,17 @@ static ResourceId CreateResourceInLayerTree(
   return resource_id;
 }
 
-ResourceId CreateResource(DisplayResourceProvider* parent_resource_provider,
-                          ClientResourceProvider* child_resource_provider,
-                          RasterContextProvider* child_context_provider,
-                          const gfx::Size& size,
-                          bool is_overlay_candidate) {
-  ResourceId resource_id = CreateResourceInLayerTree(
-      child_resource_provider, size, is_overlay_candidate);
+ResourceId CreateResource(
+    DisplayResourceProvider* parent_resource_provider,
+    ClientResourceProvider* child_resource_provider,
+    RasterContextProvider* child_context_provider,
+    const gfx::Size& size,
+    bool is_overlay_candidate,
+    const gfx::ColorSpace& color_space = gfx::ColorSpace(),
+    const gfx::HDRMetadata& hdr_metadata = gfx::HDRMetadata()) {
+  ResourceId resource_id = CreateResourceInLayerTree(child_resource_provider,
+                                                     size, is_overlay_candidate,
+                                                     color_space, hdr_metadata);
 
   int child_id =
       parent_resource_provider->CreateChild(base::DoNothing(), SurfaceId());
@@ -462,6 +471,172 @@ TEST_F(CALayerOverlayTest, OverlayErrorCode) {
     gfx::CALayerResult error_code = overlay_processor_->GetCALayerErrorCode();
     EXPECT_EQ(31, error_code);
   }
+}
+
+TEST_F(CALayerOverlayTest, HDRUnderlayWithNonOverlayCandidateHDRQuad) {
+  const gfx::Rect left_rect(0, 0, 128, 128);
+  const gfx::Rect right_rect(128, 0, 128, 128);
+
+  gfx::HDRMetadata agtm_metadata;
+  agtm_metadata.SetHdrReferenceWhite(203.f);
+  ASSERT_TRUE(agtm_metadata.HasAgtm());
+
+  // Regular HDR video (overlay candidate) and AGTM HDR video (not an overlay
+  // candidate because AGTM requires shader tone mapping).
+  ResourceId hdr_overlay_id = CreateResource(
+      resource_provider_.get(), child_resource_provider_.get(),
+      child_provider_.get(), right_rect.size(), /*is_overlay_candidate=*/true,
+      gfx::ColorSpace::CreateHDR10());
+  ResourceId hdr_agtm_id = CreateResource(
+      resource_provider_.get(), child_resource_provider_.get(),
+      child_provider_.get(), left_rect.size(), /*is_overlay_candidate=*/true,
+      gfx::ColorSpace::CreateHDR10(), agtm_metadata);
+
+  auto add_video_quad = [](AggregatedRenderPass* pass, const gfx::Rect& rect,
+                           ResourceId resource_id) {
+    auto* quad = pass->CreateAndAppendDrawQuad<TextureDrawQuad>();
+    quad->SetNew(pass->shared_quad_state_list.back(), rect, rect,
+                 /*needs_blending=*/false, resource_id, gfx::PointF(0.f, 0.f),
+                 gfx::PointF(rect.width(), rect.height()),
+                 SkColors::kTransparent, /*nearest_neighbor=*/false,
+                 /*secure_output_only=*/false, gfx::ProtectedVideoType::kClear,
+                 /*is_tex_coords_normalized=*/false);
+    quad->is_video_frame = true;
+  };
+
+  // Case 1: Overlay-candidate HDR quad appears before non-overlay AGTM HDR quad
+  // in quad_list (front-to-back). The first quad should be hole-punched and
+  // kept as an underlay, while the AGTM quad stays in the render pass.
+  {
+    auto pass = CreateRenderPass();
+    add_video_quad(pass.get(), right_rect, hdr_overlay_id);
+    add_video_quad(pass.get(), left_rect, hdr_agtm_id);
+
+    OverlayCandidateList ca_layer_list;
+    AggregatedRenderPassList pass_list;
+    pass_list.push_back(std::move(pass));
+    SurfaceDamageRectList surface_damage_rect_list;
+
+    overlay_processor_->ProcessForOverlays(
+        resource_provider_.get(), &pass_list, GetIdentityColorMatrix(),
+        std::move(surface_damage_rect_list),
+        GetDefaultPrimaryPlane(pass_list.back()->output_rect.size()),
+        &ca_layer_list, &damage_rect_);
+
+    EXPECT_EQ(gfx::kCALayerFailedTextureNotCandidate,
+              overlay_processor_->GetCALayerErrorCode());
+    ASSERT_EQ(2U, ca_layer_list.size());
+    EXPECT_EQ(1U, test::NumOverlaysExcludingPrimaryPlane(ca_layer_list));
+    EXPECT_EQ(hdr_overlay_id, ca_layer_list[0].resource_id);
+    EXPECT_EQ(gfx::RectF(right_rect), ca_layer_list[0].display_rect);
+    EXPECT_TRUE(ca_layer_list[1].is_root_render_pass);
+
+    const QuadList& quads = pass_list.back()->quad_list;
+    ASSERT_EQ(2U, quads.size());
+    EXPECT_EQ(DrawQuad::Material::kSolidColor, quads.ElementAt(0)->material);
+    EXPECT_EQ(SkColors::kTransparent,
+              SolidColorDrawQuad::MaterialCast(quads.ElementAt(0))->color);
+    EXPECT_EQ(DrawQuad::Material::kTextureContent,
+              quads.ElementAt(1)->material);
+    EXPECT_EQ(hdr_agtm_id,
+              TextureDrawQuad::MaterialCast(quads.ElementAt(1))->resource_id);
+  }
+
+  // Case 2: Non-overlay AGTM HDR quad appears before overlay-candidate HDR quad
+  // in quad_list. The AGTM quad stays in the render pass and does not prevent
+  // the subsequent HDR quad from being promoted to an underlay.
+  {
+    auto pass = CreateRenderPass();
+    add_video_quad(pass.get(), left_rect, hdr_agtm_id);
+    add_video_quad(pass.get(), right_rect, hdr_overlay_id);
+
+    OverlayCandidateList ca_layer_list;
+    AggregatedRenderPassList pass_list;
+    pass_list.push_back(std::move(pass));
+    SurfaceDamageRectList surface_damage_rect_list;
+
+    overlay_processor_->ProcessForOverlays(
+        resource_provider_.get(), &pass_list, GetIdentityColorMatrix(),
+        std::move(surface_damage_rect_list),
+        GetDefaultPrimaryPlane(pass_list.back()->output_rect.size()),
+        &ca_layer_list, &damage_rect_);
+
+    EXPECT_EQ(gfx::kCALayerFailedTextureNotCandidate,
+              overlay_processor_->GetCALayerErrorCode());
+    ASSERT_EQ(2U, ca_layer_list.size());
+    EXPECT_EQ(1U, test::NumOverlaysExcludingPrimaryPlane(ca_layer_list));
+    EXPECT_EQ(hdr_overlay_id, ca_layer_list[0].resource_id);
+    EXPECT_EQ(gfx::RectF(right_rect), ca_layer_list[0].display_rect);
+    EXPECT_TRUE(ca_layer_list[1].is_root_render_pass);
+
+    const QuadList& quads = pass_list.back()->quad_list;
+    ASSERT_EQ(2U, quads.size());
+    EXPECT_EQ(DrawQuad::Material::kTextureContent,
+              quads.ElementAt(0)->material);
+    EXPECT_EQ(hdr_agtm_id,
+              TextureDrawQuad::MaterialCast(quads.ElementAt(0))->resource_id);
+    EXPECT_EQ(DrawQuad::Material::kSolidColor, quads.ElementAt(1)->material);
+    EXPECT_EQ(SkColors::kTransparent,
+              SolidColorDrawQuad::MaterialCast(quads.ElementAt(1))->color);
+  }
+}
+
+TEST_F(CALayerOverlayTest, ProtectedVideoUnderlayWithNonOverlayHDRQuad) {
+  const gfx::Rect left_rect(0, 0, 128, 128);
+  const gfx::Rect right_rect(128, 0, 128, 128);
+
+  ResourceId non_overlay_hdr_id = CreateResource(
+      resource_provider_.get(), child_resource_provider_.get(),
+      child_provider_.get(), left_rect.size(), /*is_overlay_candidate=*/false,
+      gfx::ColorSpace::CreateHDR10());
+  ResourceId protected_video_id = CreateResource(
+      resource_provider_.get(), child_resource_provider_.get(),
+      child_provider_.get(), right_rect.size(), /*is_overlay_candidate=*/true);
+
+  auto pass = CreateRenderPass();
+  auto* hdr_quad = pass->CreateAndAppendDrawQuad<TextureDrawQuad>();
+  hdr_quad->SetNew(
+      pass->shared_quad_state_list.back(), left_rect, left_rect,
+      /*needs_blending=*/false, non_overlay_hdr_id, gfx::PointF(0.f, 0.f),
+      gfx::PointF(left_rect.width(), left_rect.height()),
+      SkColors::kTransparent, /*nearest_neighbor=*/false,
+      /*secure_output_only=*/false, gfx::ProtectedVideoType::kClear,
+      /*is_tex_coords_normalized=*/false);
+
+  auto* protected_quad = pass->CreateAndAppendDrawQuad<TextureDrawQuad>();
+  protected_quad->SetNew(
+      pass->shared_quad_state_list.back(), right_rect, right_rect,
+      /*needs_blending=*/false, protected_video_id, gfx::PointF(0.f, 0.f),
+      gfx::PointF(right_rect.width(), right_rect.height()),
+      SkColors::kTransparent, /*nearest_neighbor=*/false,
+      /*secure_output_only=*/false, gfx::ProtectedVideoType::kHardwareProtected,
+      /*is_tex_coords_normalized=*/false);
+  protected_quad->is_video_frame = true;
+
+  OverlayCandidateList ca_layer_list;
+  AggregatedRenderPassList pass_list;
+  pass_list.push_back(std::move(pass));
+  SurfaceDamageRectList surface_damage_rect_list;
+
+  overlay_processor_->ProcessForOverlays(
+      resource_provider_.get(), &pass_list, GetIdentityColorMatrix(),
+      std::move(surface_damage_rect_list),
+      GetDefaultPrimaryPlane(pass_list.back()->output_rect.size()),
+      &ca_layer_list, &damage_rect_);
+
+  ASSERT_EQ(2U, ca_layer_list.size());
+  EXPECT_EQ(1U, test::NumOverlaysExcludingPrimaryPlane(ca_layer_list));
+  EXPECT_EQ(protected_video_id, ca_layer_list[0].resource_id);
+  EXPECT_EQ(gfx::ProtectedVideoType::kHardwareProtected,
+            ca_layer_list[0].protected_video_type);
+  EXPECT_TRUE(ca_layer_list[1].is_root_render_pass);
+
+  const QuadList& quads = pass_list.back()->quad_list;
+  ASSERT_EQ(2U, quads.size());
+  EXPECT_EQ(DrawQuad::Material::kTextureContent, quads.ElementAt(0)->material);
+  EXPECT_EQ(non_overlay_hdr_id,
+            TextureDrawQuad::MaterialCast(quads.ElementAt(0))->resource_id);
+  EXPECT_EQ(DrawQuad::Material::kSolidColor, quads.ElementAt(1)->material);
 }
 
 class CALayerOverlayRPDQTest : public CALayerOverlayTest {

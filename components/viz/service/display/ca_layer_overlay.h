@@ -53,8 +53,10 @@ class VIZ_SERVICE_EXPORT CALayerOverlayProcessor {
   gfx::CALayerResult ca_layer_result() { return ca_layer_result_; }
 
  private:
-  // Returns whether future candidate quads should be considered
-  bool PutQuadInSeparateOverlay(
+  // Attempts to put `quad` at `at` into a separate underlay overlay, replacing
+  // it with a hole punch in `render_pass` if successful. If `quad` cannot be
+  // promoted, `render_pass` and `ca_layer_overlays` are left unchanged.
+  void PutQuadInSeparateOverlay(
       QuadList::Iterator at,
       const DisplayResourceProvider* resource_provider,
       AggregatedRenderPass* render_pass,
