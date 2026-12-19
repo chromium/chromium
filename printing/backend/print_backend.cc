@@ -36,12 +36,8 @@ PrinterBasicInfo::PrinterBasicInfo(const PrinterBasicInfo& other) = default;
 
 PrinterBasicInfo::~PrinterBasicInfo() = default;
 
-bool PrinterBasicInfo::operator==(const PrinterBasicInfo& other) const {
-  return printer_name == other.printer_name &&
-         display_name == other.display_name &&
-         printer_description == other.printer_description &&
-         options == other.options;
-}
+bool PrinterBasicInfo::operator==(const PrinterBasicInfo& other) const =
+    default;
 
 #if BUILDFLAG(IS_CHROMEOS)
 
@@ -58,9 +54,7 @@ AdvancedCapabilityValue::AdvancedCapabilityValue(
 AdvancedCapabilityValue::~AdvancedCapabilityValue() = default;
 
 bool AdvancedCapabilityValue::operator==(
-    const AdvancedCapabilityValue& other) const {
-  return name == other.name && display_name == other.display_name;
-}
+    const AdvancedCapabilityValue& other) const = default;
 
 AdvancedCapability::AdvancedCapability() = default;
 
@@ -85,11 +79,8 @@ AdvancedCapability::AdvancedCapability(const AdvancedCapability& other) =
 
 AdvancedCapability::~AdvancedCapability() = default;
 
-bool AdvancedCapability::operator==(const AdvancedCapability& other) const {
-  return name == other.name && display_name == other.display_name &&
-         type == other.type && default_value == other.default_value &&
-         values == other.values;
-}
+bool AdvancedCapability::operator==(const AdvancedCapability& other) const =
+    default;
 
 PaperMargins::PaperMargins()
     : top_margin_um(0),
@@ -112,12 +103,7 @@ PaperMargins::PaperMargins(const PaperMargins& other) = default;
 
 PaperMargins& PaperMargins::operator=(const PaperMargins& other) = default;
 
-bool PaperMargins::operator==(const PaperMargins& other) const {
-  return top_margin_um == other.top_margin_um &&
-         right_margin_um == other.right_margin_um &&
-         bottom_margin_um == other.bottom_margin_um &&
-         left_margin_um == other.left_margin_um;
-}
+bool PaperMargins::operator==(const PaperMargins& other) const = default;
 
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -216,9 +202,7 @@ bool PrinterSemanticCapsAndDefaults::Paper::IsSizeWithinBounds(
 }
 
 bool PrinterSemanticCapsAndDefaults::MediaType::operator==(
-    const PrinterSemanticCapsAndDefaults::MediaType& other) const {
-  return display_name == other.display_name && vendor_id == other.vendor_id;
-}
+    const PrinterSemanticCapsAndDefaults::MediaType& other) const = default;
 
 PrinterSemanticCapsAndDefaults::PrinterSemanticCapsAndDefaults() = default;
 

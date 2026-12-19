@@ -273,10 +273,7 @@ std::optional<bool> IsColorModelSelected(mojom::ColorModel color_model) {
 }
 
 bool PrintSettings::RequestedMedia::operator==(
-    const PrintSettings::RequestedMedia& other) const {
-  return std::tie(size_microns, vendor_id) ==
-         std::tie(other.size_microns, other.vendor_id);
-}
+    const PrintSettings::RequestedMedia& other) const = default;
 
 // Global SequenceNumber used for generating unique cookie values.
 static base::AtomicSequenceNumber cookie_seq;

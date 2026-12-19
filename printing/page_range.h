@@ -31,9 +31,7 @@ struct COMPONENT_EXPORT(PRINTING_SETTINGS) PageRange {
   bool operator<(const PageRange& rhs) const {
     return from < rhs.from || (from == rhs.from && to < rhs.to);
   }
-  bool operator==(const PageRange& rhs) const {
-    return from == rhs.from && to == rhs.to;
-  }
+  bool operator==(const PageRange& rhs) const = default;
 
   // Ensures entries come in monotonically increasing order and do not
   // overlap.
