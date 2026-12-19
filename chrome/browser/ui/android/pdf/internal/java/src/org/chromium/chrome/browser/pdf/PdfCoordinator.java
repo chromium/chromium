@@ -1205,7 +1205,9 @@ public class PdfCoordinator
         public void onApplyEditsSuccess(PdfWriteHandle handle) {
             if (getContext() == null || mDelegate == null) {
                 cleanupWriteResources(null, handle);
-                setEditModeEnabled(false);
+                if (isAdded()) {
+                    setEditModeEnabled(false);
+                }
                 return;
             }
 
@@ -1366,6 +1368,9 @@ public class PdfCoordinator
         }
 
         private void finishExitingEditMode() {
+            if (!isAdded()) {
+                return;
+            }
             enableFormFillingEditModeForResetIfNeeded();
             setEditModeEnabled(false);
         }
@@ -1376,7 +1381,9 @@ public class PdfCoordinator
             if (mDelegate != null) {
                 mDelegate.onPdfEditsSaveFailed();
             }
-            setEditModeEnabled(false);
+            if (isAdded()) {
+                setEditModeEnabled(false);
+            }
         }
 
         @Override
@@ -1871,7 +1878,10 @@ public class PdfCoordinator
      */
     @Override
     public boolean findInPage() {
-        if (mChromePdfViewerFragment != null && mChromePdfViewerFragment.mIsLoadDocumentSuccess) {
+        if (mChromePdfViewerFragment != null
+                && mChromePdfViewerFragment.isAdded()
+                && mChromePdfViewerFragment.mPdfView != null
+                && mChromePdfViewerFragment.mIsLoadDocumentSuccess) {
             if (isEditModeActive()) {
                 if (hasUnsavedChanges()) {
                     showFindInPageDisabledToast();
@@ -1888,7 +1898,10 @@ public class PdfCoordinator
 
     @Override
     public boolean findNext(boolean forward) {
-        if (mChromePdfViewerFragment == null || !mChromePdfViewerFragment.mIsLoadDocumentSuccess) {
+        if (mChromePdfViewerFragment == null
+                || !mChromePdfViewerFragment.isAdded()
+                || mChromePdfViewerFragment.mPdfView == null
+                || !mChromePdfViewerFragment.mIsLoadDocumentSuccess) {
             return false;
         }
         if (isEditModeActive() || !mChromePdfViewerFragment.isTextSearchActive()) {
@@ -2650,6 +2663,7 @@ public class PdfCoordinator
      */
     @Override
     public void navigateToPage(int pageIndex) {
+        if (mChromePdfViewerFragment == null) return;
         mChromePdfViewerFragment.scrollToPage(pageIndex);
     }
 
@@ -2661,7 +2675,7 @@ public class PdfCoordinator
      */
     @Override
     public boolean changeZoomLevel(boolean decrease) {
-        if (mToolbarCoordinator == null) return false;
+        if (mToolbarCoordinator == null || mChromePdfViewerFragment == null) return false;
         Float nextZoomLevel = mToolbarCoordinator.getNextEngineZoomLevel(/* increase= */ !decrease);
         if (nextZoomLevel == null) return false;
         changeZoomLevel(nextZoomLevel);
@@ -2675,7 +2689,7 @@ public class PdfCoordinator
      */
     @Override
     public boolean resetZoomLevel() {
-        if (mToolbarCoordinator == null) return false;
+        if (mToolbarCoordinator == null || mChromePdfViewerFragment == null) return false;
         float defaultZoomLevel = mToolbarCoordinator.getDefaultZoomLevel();
         if (defaultZoomLevel <= 0f) return false;
         changeZoomLevel(defaultZoomLevel);
@@ -2689,6 +2703,7 @@ public class PdfCoordinator
      */
     @Override
     public void changeZoomLevel(float zoomLevel) {
+        if (mChromePdfViewerFragment == null) return;
         mIsFitToPageActive = TriState.NOT_SET;
         mLastFitZoom = -1f;
         mChromePdfViewerFragment.zoomTo(zoomLevel);
@@ -2699,6 +2714,7 @@ public class PdfCoordinator
     public void enterEditMode() {
         if (!PdfUtils.isInlinePdfV2EditEnabled()
                 || mChromePdfViewerFragment == null
+                || !mChromePdfViewerFragment.isAdded()
                 || mChromePdfViewerFragment.isEditModeFromToolbar()) {
             return;
         }
@@ -2711,7 +2727,9 @@ public class PdfCoordinator
     /** Exits edit mode and applies any draft edits. */
     @Override
     public void exitEditMode() {
-        if (!PdfUtils.isInlinePdfV2EditEnabled() || mChromePdfViewerFragment == null) {
+        if (!PdfUtils.isInlinePdfV2EditEnabled()
+                || mChromePdfViewerFragment == null
+                || !mChromePdfViewerFragment.isAdded()) {
             return;
         }
         if (hasUnsavedChanges()) {
@@ -2729,6 +2747,7 @@ public class PdfCoordinator
      */
     @Override
     public void toggleFitToPage(boolean fitToPage, int pageIndex) {
+        if (mChromePdfViewerFragment == null) return;
         mIsFitToPageActive = fitToPage ? TriState.TRUE : TriState.FALSE;
         mLastFitZoom = -1f;
         mChromePdfViewerFragment.fitToPage(fitToPage, pageIndex, zoom -> mLastFitZoom = zoom);
@@ -2738,6 +2757,7 @@ public class PdfCoordinator
     public void toggleTwoPagesPerRow(
             boolean twoPagesPerRowEnabled, float zoomLevel, int currentPageIndex) {
         assert mToolbarCoordinator != null;
+        if (mChromePdfViewerFragment == null) return;
         @TriState int previousFitState = mIsFitToPageActive;
         mLastFitZoom = -1f;
         mChromePdfViewerFragment.setPagesPerRow(twoPagesPerRowEnabled);

@@ -247,6 +247,14 @@ public class PdfCoordinatorUnitTest {
         return shadowPdfView;
     }
 
+    private void attachPdfFragment() {
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+    }
+
     private static ParcelFileDescriptor createSavedPfd(byte[] content) throws IOException {
         File file = File.createTempFile("test_saved_incognito", ".pdf");
         file.deleteOnExit();
@@ -1439,6 +1447,7 @@ public class PdfCoordinatorUnitTest {
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     public void testFragmentOnEnterExitEditMode() {
         createPdfCoordinator();
+        attachPdfFragment();
 
         View editButton = mPdfCoordinator.getView().findViewById(R.id.edit_button);
         assertNotNull("Edit button should exist", editButton);
@@ -1471,6 +1480,7 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
     public void testFormFillingDisabledInEditModeAndReenabledOnExit() {
         createPdfCoordinator();
+        attachPdfFragment();
         mPdfCoordinator.mChromePdfViewerFragment.onPdfViewCreated(mPdfView);
         ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
         assertTrue(
@@ -1506,6 +1516,7 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
     public void testEnterEditModeWhileAlreadyInFormFillingEditMode() {
         createPdfCoordinator();
+        attachPdfFragment();
         mPdfCoordinator.mChromePdfViewerFragment.onPdfViewCreated(mPdfView);
         ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
         ShadowEditablePdfViewerFragment shadowFragment =
@@ -1542,6 +1553,7 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowEditablePdfViewerFragment.class})
     public void testIsEditModeFromToolbarStateSavedAndRestored() {
         createPdfCoordinator();
+        attachPdfFragment();
         mPdfCoordinator.enterEditMode();
         mPdfCoordinator.mChromePdfViewerFragment.onEnterEditMode();
         assertTrue(mPdfCoordinator.mChromePdfViewerFragment.isEditModeFromToolbar());
@@ -1629,6 +1641,7 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
     public void testReflectionFallbacksForViewModelFlowAndInitialFormFillingState() {
         createPdfCoordinator();
+        attachPdfFragment();
         mPdfCoordinator.mChromePdfViewerFragment.onPdfViewCreated(mPdfView);
         ShadowEditablePdfViewerFragment shadowFragment =
                 Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
@@ -1652,14 +1665,9 @@ public class PdfCoordinatorUnitTest {
         assertNull(fakeViewModel.mInitialFormFillingState);
 
         // Simulate form-only edits where hasUnsavedChanges() is true while isEditModeEnabled() is
-        // false. Attaching the fragment and calling discardChanges() should set the flow to
+        // false. Calling discardChanges() should set the flow to
         // PdfEditMode.Enabled(EDITING_JOURNEY_FORM_FILLING) before calling
         // setEditModeEnabled(false).
-        mActivity
-                .getSupportFragmentManager()
-                .beginTransaction()
-                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_form_reset_tag")
-                .commitNow();
         shadowFragment.setEditModeEnabled(false);
         shadowFragment.setHasUnsavedChanges(true);
         fakeViewModel.mObfuscatedFlowField.setValue(PdfEditMode.Disabled.INSTANCE);
@@ -2257,6 +2265,7 @@ public class PdfCoordinatorUnitTest {
 
         TestChromePdfViewerFragment fragment = new TestChromePdfViewerFragment(mPdfCoordinator);
         mPdfCoordinator.mChromePdfViewerFragment = fragment;
+        attachPdfFragment();
         fragment.onPdfViewCreated(mPdfView);
         ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
         ShadowEditablePdfViewerFragment shadowFragment = Shadow.extract(fragment);
@@ -4178,6 +4187,7 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowEditablePdfViewerFragment.class})
     public void testEnterEditMode() {
         createPdfCoordinator();
+        attachPdfFragment();
         ShadowEditablePdfViewerFragment shadowFragment =
                 Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
 
@@ -4193,9 +4203,26 @@ public class PdfCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testEnterEditMode_DetachedFragment_NoOp() {
+        createPdfCoordinator();
+        // Fragment is not attached to FragmentManager (isAdded() == false).
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+
+        mPdfCoordinator.enterEditMode();
+
+        assertFalse(mPdfCoordinator.mChromePdfViewerFragment.isEditModeFromToolbar());
+        assertNull(shadowFragment.getEditModeEnabled());
+        assertFalse(shadowFragment.wasApplyDraftEditsCalled());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
     public void testEnterExitEditMode_EditDisabled() {
         PdfUtils.setInlinePdfV2EditEnabledForTesting(false);
         createPdfCoordinator();
+        attachPdfFragment();
         ShadowEditablePdfViewerFragment shadowFragment =
                 Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
         shadowFragment.setHasUnsavedChanges(true);
@@ -4214,6 +4241,7 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowEditablePdfViewerFragment.class})
     public void testExitEditMode_NoUnsavedChanges() {
         createPdfCoordinator();
+        attachPdfFragment();
         ShadowEditablePdfViewerFragment shadowFragment =
                 Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
         shadowFragment.setHasUnsavedChanges(false);
@@ -4222,6 +4250,126 @@ public class PdfCoordinatorUnitTest {
 
         assertFalse(shadowFragment.getEditModeEnabled());
         assertFalse(shadowFragment.wasApplyDraftEditsCalled());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testExitEditMode_DetachedFragment_NoOp() {
+        createPdfCoordinator();
+        // Fragment is not attached to FragmentManager (isAdded() == false).
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(false);
+
+        mPdfCoordinator.exitEditMode();
+
+        assertNull(shadowFragment.getEditModeEnabled());
+        assertFalse(shadowFragment.wasApplyDraftEditsCalled());
+
+        shadowFragment.setHasUnsavedChanges(true);
+
+        mPdfCoordinator.exitEditMode();
+
+        assertNull(shadowFragment.getEditModeEnabled());
+        assertFalse(shadowFragment.wasApplyDraftEditsCalled());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnApplyEditsFailed_DetachedFragment_DoesNotDisableEditMode() {
+        createPdfCoordinator();
+        // Fragment is not attached to FragmentManager (isAdded() == false).
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsFailed(new RuntimeException("error"));
+
+        assertNull(shadowFragment.getEditModeEnabled());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnApplyEditsSuccess_DetachedFragment_DoesNotDisableEditMode() {
+        createPdfCoordinator();
+        // Fragment is not attached to FragmentManager (getContext() == null, isAdded() == false).
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(fakeHandle);
+
+        assertTrue(fakeHandle.mClosed);
+        assertNull(shadowFragment.getEditModeEnabled());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testFinishExitingEditMode_DetachedBeforeAsyncCompletion_DoesNotDisableEditMode()
+            throws Exception {
+        ChromeFileProvider.setGeneratedUriForTesting(
+                Uri.parse("content://org.chromium.chrome.FileProvider/test.pdf"));
+        createPdfCoordinator();
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        File tempFile = File.createTempFile("test_pdf", ".pdf");
+        tempFile.deleteOnExit();
+        ParcelFileDescriptor pfd =
+                ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_WRITE_ONLY);
+        TestContentProvider provider = new TestContentProvider(pfd);
+        ProviderInfo providerInfo = new ProviderInfo();
+        providerInfo.authority = "org.chromium.chrome.FileProvider";
+        provider.attachInfo(mActivity, providerInfo);
+        ShadowContentResolver.registerProviderInternal(
+                "org.chromium.chrome.FileProvider", provider);
+
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(fakeHandle);
+        assertNotNull(fakeHandle.mContinuation);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .remove(mPdfCoordinator.mChromePdfViewerFragment)
+                .commitNow();
+        assertFalse(mPdfCoordinator.mChromePdfViewerFragment.isAdded());
+
+        fakeHandle.mContinuation.resumeWith(Unit.INSTANCE);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(fakeHandle.mClosed);
+        assertNull(shadowFragment.getEditModeEnabled());
+        pfd.close();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    public void testToolbarActions_NullFragment_NoOp() {
+        createPdfCoordinator();
+        mPdfCoordinator.mChromePdfViewerFragment = null;
+
+        mPdfCoordinator.navigateToPage(0);
+        mPdfCoordinator.changeZoomLevel(1.5f);
+        assertFalse(mPdfCoordinator.changeZoomLevel(/* decrease= */ false));
+        assertFalse(mPdfCoordinator.resetZoomLevel());
+        mPdfCoordinator.toggleFitToPage(/* fitToPage= */ true, 0);
+        mPdfCoordinator.toggleTwoPagesPerRow(/* twoPagesPerRowEnabled= */ true, 1.5f, 0);
+        mPdfCoordinator.enterEditMode();
+        mPdfCoordinator.exitEditMode();
+        assertFalse(mPdfCoordinator.findInPage());
+        assertFalse(mPdfCoordinator.findNext(/* forward= */ true));
     }
 
     @Test
@@ -5142,8 +5290,39 @@ public class PdfCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testFindInPage_DetachedFragment_ReturnsFalse() {
+        createPdfCoordinator();
+        mPdfCoordinator.mChromePdfViewerFragment.mIsLoadDocumentSuccess = true;
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+
+        assertFalse(mPdfCoordinator.findInPage());
+        assertFalse(shadowFragment.isTextSearchActive());
+        assertFalse(mPdfCoordinator.findNext(/* forward= */ true));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testFindInPage_ViewDestroyed_ReturnsFalse() {
+        createPdfCoordinator();
+        attachPdfFragment();
+        mPdfCoordinator.mChromePdfViewerFragment.mIsLoadDocumentSuccess = true;
+        mPdfCoordinator.mChromePdfViewerFragment.setPdfViewForTesting(null);
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+
+        assertFalse(mPdfCoordinator.findInPage());
+        assertFalse(shadowFragment.isTextSearchActive());
+        assertFalse(mPdfCoordinator.findNext(/* forward= */ true));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
     public void testFindInPage_NotInEditMode_ActivatesTextSearch() {
         createPdfCoordinator();
+        attachPdfFragment();
         mPdfCoordinator.mChromePdfViewerFragment.mIsLoadDocumentSuccess = true;
         ShadowEditablePdfViewerFragment shadowFragment =
                 Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
@@ -5212,6 +5391,7 @@ public class PdfCoordinatorUnitTest {
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     public void testFindNext() {
         createPdfCoordinator();
+        attachPdfFragment();
         ViewGroup contentView = mActivity.findViewById(android.R.id.content);
         contentView.addView(mPdfView);
         PdfSearchView searchView = new PdfSearchView(mActivity);
