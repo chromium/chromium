@@ -1,1 +1,10 @@
 file://chrome/android/java/src/org/chromium/chrome/browser/browserservices/OWNERS
+
+# Repeated from java/.../browserservices/OWNERS because file:// does not
+# import per-file rules.
+per-file ...AuthTabVerifier*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file PostMessageHandler*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file SessionDataHolder*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file SessionHandler*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file ui/controller/EmptyVerifier*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file ui/controller/Verifier*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS

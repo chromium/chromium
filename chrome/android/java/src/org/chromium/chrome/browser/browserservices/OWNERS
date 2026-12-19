@@ -1,3 +1,9 @@
 dmurph@chromium.org
 
+# Shared with Custom Tabs (keep in sync with junit/.../browserservices/OWNERS).
 per-file ...AuthTabVerifier*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file PostMessageHandler*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file SessionDataHolder*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file SessionHandler*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file ui/controller/EmptyVerifier*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS
+per-file ui/controller/Verifier*=file://chrome/android/java/src/org/chromium/chrome/browser/customtabs/OWNERS

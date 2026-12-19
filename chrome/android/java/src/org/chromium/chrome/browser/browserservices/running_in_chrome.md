@@ -58,6 +58,36 @@ is appropriate:
 
 The `DisclosureUiPicker` is responsible for choosing which View to instantiate.
 
+## Ownership and bug routing
+
+The `browserservices` tree splits bug routing between Custom Tabs and Trusted
+Web Activities (TWAs) while keeping shared root ownership. Check the
+referenced `DIR_METADATA`, `COMMON_METADATA`, and `OWNERS` files for the
+authoritative lists.
+
+1. **Root bug routing (`CustomTabs`):** Root `COMMON_METADATA` routes to
+   `UI>Browser>Mobile>CustomTabs` (component `1457300`). Files directly in
+   the root, `ui/`, and `ui/controller/` inherit this component so shared
+   Custom Tabs and AuthTab code stays in `CustomTabs`.
+2. **Subdirectory bug routing (`TrustedWebActivities`):** TWA,
+   installed-webapp, Digital Goods, permission delegation, splashscreen, and
+   disclosure view subdirectories override `DIR_METADATA` by mixing in
+   `trustedwebactivityui/COMMON_METADATA`, which routes to
+   `UI>Browser>Mobile>TrustedWebActivities` (component `1457354`). Existing
+   matching subdirectories under `junit/` and `javatests/` use the same
+   mixin.
+3. **Code ownership (`OWNERS`):** Root `OWNERS` lists `dmurph@chromium.org`
+   and adds `per-file` entries pointing to `customtabs/OWNERS` for shared
+   Custom Tabs and AuthTab files. Because `file://` does not import `per-file`
+   rules, `junit/.../browserservices/OWNERS` repeats those entries for matching
+   unit tests.
+4. **Related directory:** The sister directory
+   `chrome/browser/android/browserservices/` routes to
+   `UI>Browser>Mobile>TrustedWebActivities` (component `1457354`) via its
+   root `DIR_METADATA`. Its `OWNERS` file imports the global owner via
+   `file://` and defines its own `per-file` entries pointing to
+   `customtabs/OWNERS` for shared intent data and origin verification classes.
+
 ## Links
 
 * [Bug for the Running in Chrome v2 implementation.](https://crbug.com/40125323)
