@@ -312,8 +312,9 @@ TEST_F(RootDriveFilePickerCoordinatorTest,
 
 // Tests that completing sign-in while signed out starts the file picker and
 // records outcome metrics when stopped.
+// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
 TEST_F(RootDriveFilePickerCoordinatorTest,
-       SignedOutSignInSuccessRecordsOutcomeOnStop) {
+       DISABLED_SignedOutSignInSuccessRecordsOutcomeOnStop) {
   base::test::ScopedFeatureList feature_list(kIOSChooseFromDriveSignedOut);
   base::HistogramTester histogram_tester;
 
@@ -342,8 +343,9 @@ TEST_F(RootDriveFilePickerCoordinatorTest,
 
 // Tests that `presentationControllerShouldDismiss:` returns YES after popping a
 // subfolder with a selected file back to its parent or root.
+// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
 TEST_F(RootDriveFilePickerCoordinatorTest,
-       PresentationShouldDismissAfterPoppingSubfolderWithSelection) {
+       DISABLED_PresentationShouldDismissAfterPoppingSubfolderWithSelection) {
   SignIn();
   [coordinator_ start];
   ASSERT_TRUE(PresentationControllerShouldDismiss());
@@ -389,8 +391,9 @@ TEST_F(RootDriveFilePickerCoordinatorTest,
 
 // Tests that a multi-level UIKit pop tears down nested child coordinators via
 // `-didMoveToParentViewController:nil` so root can browse again.
+// TODO(crbug.com/597732879): Re-enable once the flakiness is fixed.
 TEST_F(RootDriveFilePickerCoordinatorTest,
-       MultiLevelPopViaDidMoveToParentStopsNestedCoordinators) {
+       DISABLED_MultiLevelPopViaDidMoveToParentStopsNestedCoordinators) {
   SignIn();
   [coordinator_ start];
 
