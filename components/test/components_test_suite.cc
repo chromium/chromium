@@ -106,11 +106,6 @@ class ComponentsTestSuite : public base::TestSuite {
     ContentSettingsPattern::SetNonWildcardDomainNonPortSchemes(
         kNonWildcardDomainNonPortSchemes);
   }
-
-  void Shutdown() override {
-    ui::ResourceBundle::CleanupSharedInstance();
-    base::TestSuite::Shutdown();
-  }
 };
 
 class ComponentsUnitTestEventListener : public testing::EmptyTestEventListener {
