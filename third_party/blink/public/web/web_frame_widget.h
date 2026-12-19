@@ -147,6 +147,18 @@ class WebFrameWidget : public WebWidget {
   // immediately canceled.
   virtual void DisableDragAndDrop() = 0;
 
+  // Sets a callback to intercept HTML5 drag-and-drop initiation instead of
+  // starting a system/OS drag session via the browser. When set,
+  // `StartDragging` invokes this callback with the drag payload and allowed
+  // operations, and the caller is responsible for driving
+  // `DragTargetDragEnter`/`Over`/`Drop` and `DragSourceEndedAt` (or
+  // `DragSourceSystemDragEnded`). Pass a null callback to restore normal
+  // system dragging.
+  using DragStartInterceptorCallback =
+      base::RepeatingCallback<void(const WebDragData&, DragOperationsMask)>;
+  virtual void SetDragStartInterceptor(
+      DragStartInterceptorCallback callback) = 0;
+
   // Sets the inherited effective touch action on an out-of-process iframe.
   virtual void SetInheritedEffectiveTouchAction(WebTouchAction) {}
 

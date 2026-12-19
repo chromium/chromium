@@ -30,6 +30,17 @@
         height: 30px;
         background-color: burlywood;
       }
+      #html5DragSource {
+        width: 100px;
+        height: 40px;
+        background-color: lightsteelblue;
+      }
+      #html5DropTarget {
+        width: 100px;
+        height: 60px;
+        margin-top: 20px;
+        background-color: lightgreen;
+      }
     </style>
   </head>
   <body>
@@ -37,6 +48,8 @@
     <div id="dragLogger"></div>
     <input id="offscreenRange" type="range" min="0" max="100" value="0">
     <div id="pointerLogger"></div>
+    <div id="html5DragSource" draggable="true">Drag JSON</div>
+    <div id="html5DropTarget">Drop here</div>
     <script>
       let event_log = [];
       let log_handler =
@@ -56,6 +69,35 @@
       pl.addEventListener('gotpointercapture', pointer_handler);
 
       pl.addEventListener('pointerdown', e=> pl.setPointerCapture(e.pointerId));
+
+      let html5_drag_log = [];
+      let html5_dropped_data = '';
+      const dragSource = document.getElementById('html5DragSource');
+      const dropTarget = document.getElementById('html5DropTarget');
+      dragSource.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('application/json', '{"item":"drag-json"}');
+        e.dataTransfer.effectAllowed = 'copyMove';
+        html5_drag_log.push('dragstart');
+      });
+      dragSource.addEventListener('dragend', e => {
+        html5_drag_log.push(`dragend:${e.dataTransfer.dropEffect}`);
+      });
+      dropTarget.addEventListener('dragenter', e => {
+        e.preventDefault();
+        html5_drag_log.push('dragenter');
+      });
+      dropTarget.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        if (html5_drag_log[html5_drag_log.length - 1] !== 'dragover') {
+          html5_drag_log.push('dragover');
+        }
+      });
+      dropTarget.addEventListener('drop', e => {
+        e.preventDefault();
+        html5_dropped_data = e.dataTransfer.getData('application/json');
+        html5_drag_log.push('drop');
+      });
     </script>
   </body>
 </html>

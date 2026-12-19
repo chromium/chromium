@@ -14,8 +14,12 @@
 #include "components/actor/core/task_id.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/common/page/drag_operation.h"
+#include "third_party/blink/public/platform/web_drag_data.h"
+#include "ui/base/dragdrop/mojom/drag_drop_types.mojom-shared.h"
 
 namespace blink {
+class WebFrameWidget;
 class WebWidget;
 }  // namespace blink
 
@@ -44,6 +48,7 @@ class DragAndReleaseTool : public ToolBase {
   // actor::ToolBase
   ValidationResult Validate() override;
   void Execute(ToolFinishedCallback callback) override;
+  void Cancel() override;
   std::string DebugString() const override;
 
  private:
@@ -51,6 +56,18 @@ class DragAndReleaseTool : public ToolBase {
     ResolvedTarget from;
     ResolvedTarget to;
   };
+
+  struct Html5DragState {
+    blink::WebDragData drag_data;
+    blink::DragOperationsMask operations_allowed = blink::kDragOperationNone;
+    ui::mojom::DragOperation last_operation = ui::mojom::DragOperation::kNone;
+  };
+
+  blink::WebFrameWidget* GetFrameWidget() const;
+  void OnDragStarted(const blink::WebDragData& drag_data,
+                     blink::DragOperationsMask operations_allowed);
+  void OnDragOperationUpdated(ui::mojom::DragOperation operation,
+                              bool document_is_handling_drag);
 
   void ProcessDrag(ResolvedTarget from,
                    ResolvedTarget to,
@@ -65,6 +82,7 @@ class DragAndReleaseTool : public ToolBase {
   mojom::DragAndReleaseActionPtr action_;
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   std::optional<DragParams> validated_drag_params_;
+  std::optional<Html5DragState> html5_drag_state_;
   base::WeakPtrFactory<DragAndReleaseTool> weak_ptr_factory_{this};
 };
 

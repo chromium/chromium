@@ -417,6 +417,7 @@ class CORE_EXPORT WebFrameWidgetImpl
   WebInputMethodControllerImpl* GetActiveWebInputMethodController()
       const override;
   void DisableDragAndDrop() override;
+  void SetDragStartInterceptor(DragStartInterceptorCallback callback) override;
   WebLocalFrameImpl* FocusedWebLocalFrameInWidget() const override;
   bool ScrollFocusedEditableElementIntoView() override;
   void ApplyViewportChangesForTesting(
@@ -1396,6 +1397,10 @@ class CORE_EXPORT WebFrameWidgetImpl
   // Whether drag and drop is supported by this widget. When disabled
   // any drag operation that is started will be canceled immediately.
   bool drag_and_drop_disabled_ = false;
+
+  // Optional callback to intercept HTML5 drag initiation in-process instead of
+  // starting a system drag session via the browser.
+  DragStartInterceptorCallback drag_start_interceptor_;
 
   // A callback client for non-composited frame widgets.
   raw_ptr<WebNonCompositedWidgetClient,

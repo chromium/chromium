@@ -427,5 +427,37 @@ IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolBrowserTest,
   }
 }
 
+// Verify HTML5 draggable="true" drag-and-drop works in-process without relying
+// on an OS drag session or the physical mouse cursor.
+IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolBrowserTest,
+                       DragAndReleaseTool_Html5DragAndDrop) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/drag.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  ASSERT_EQ("", EvalJs(web_contents(), "html5_drag_log.join(',')"));
+  ASSERT_EQ("", EvalJs(web_contents(), "html5_dropped_data"));
+
+  gfx::RectF source_rect =
+      GetBoundingClientRect(*main_frame(), "#html5DragSource");
+  gfx::RectF target_rect =
+      GetBoundingClientRect(*main_frame(), "#html5DropTarget");
+
+  gfx::Point start = gfx::ToFlooredPoint(source_rect.CenterPoint());
+  gfx::Point end = gfx::ToFlooredPoint(target_rect.CenterPoint());
+
+  std::unique_ptr<ToolRequest> action =
+      MakeDragAndReleaseRequest(*active_tab(), start, end);
+
+  ActResultFuture result_success;
+  actor_task().Act(ToRequestList(action), result_success.GetCallback());
+  ExpectOkResult(result_success);
+
+  EXPECT_EQ("{\"item\":\"drag-json\"}",
+            EvalJs(web_contents(), "html5_dropped_data"));
+  EXPECT_EQ("dragstart,dragenter,dragover,drop,dragend:copy",
+            EvalJs(web_contents(), "html5_drag_log.join(',')"));
+}
+
 }  // namespace
 }  // namespace actor

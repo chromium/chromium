@@ -1577,6 +1577,11 @@ void WebFrameWidgetImpl::StartDragging(LocalFrame* source_frame,
     return;
   }
 
+  if (drag_start_interceptor_) {
+    drag_start_interceptor_.Run(drag_data, operations_allowed);
+    return;
+  }
+
   gfx::Vector2d offset_in_dips =
       widget_base_->BlinkSpaceToFlooredDIPs(gfx::Point() + cursor_offset)
           .OffsetFromOrigin();
@@ -1841,6 +1846,11 @@ WebFrameWidgetImpl::GetActiveWebInputMethodController() const {
 
 void WebFrameWidgetImpl::DisableDragAndDrop() {
   drag_and_drop_disabled_ = true;
+}
+
+void WebFrameWidgetImpl::SetDragStartInterceptor(
+    DragStartInterceptorCallback callback) {
+  drag_start_interceptor_ = std::move(callback);
 }
 
 gfx::PointF WebFrameWidgetImpl::ViewportToRootFrame(

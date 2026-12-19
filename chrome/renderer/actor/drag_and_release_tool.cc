@@ -4,6 +4,7 @@
 
 #include "chrome/renderer/actor/drag_and_release_tool.h"
 
+#include "base/functional/callback_helpers.h"
 #include "base/notimplemented.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -23,6 +24,8 @@
 #include "third_party/blink/public/web/web_node.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 
 namespace actor {
 
@@ -36,6 +39,13 @@ constexpr base::TimeDelta kMoveDelay = base::Milliseconds(1);
 // events and takes longer to run. This value seems to provide an acceptable
 // trade-off.
 constexpr float kDragIntervalPixels = 20;
+
+gfx::PointF ToScreenDIPs(blink::WebFrameWidget& frame_widget,
+                         const gfx::PointF& point_in_widget) {
+  return frame_widget.BlinkSpaceToDIPs(gfx::RectF(point_in_widget, {}))
+             .origin() +
+         gfx::Vector2dF(frame_widget.ViewRect().OffsetFromOrigin());
+}
 
 }  // namespace
 
@@ -61,7 +71,61 @@ DragAndReleaseTool::DragAndReleaseTool(
                std::move(observed_target)),
       action_(std::move(action)) {}
 
-DragAndReleaseTool::~DragAndReleaseTool() = default;
+DragAndReleaseTool::~DragAndReleaseTool() {
+  blink::WebFrameWidget* frame_widget = GetFrameWidget();
+  if (frame_widget) {
+    frame_widget->SetDragStartInterceptor(base::NullCallback());
+  }
+  if (html5_drag_state_) {
+    html5_drag_state_.reset();
+    if (frame_widget) {
+      frame_widget->DragSourceSystemDragEnded();
+    }
+  }
+}
+
+blink::WebFrameWidget* DragAndReleaseTool::GetFrameWidget() const {
+  return frame_->GetWebFrame() ? frame_->GetWebFrame()->FrameWidget() : nullptr;
+}
+
+void DragAndReleaseTool::OnDragStarted(
+    const blink::WebDragData& drag_data,
+    blink::DragOperationsMask operations_allowed) {
+  html5_drag_state_.emplace(Html5DragState{
+      .drag_data = drag_data,
+      .operations_allowed = operations_allowed,
+  });
+}
+
+void DragAndReleaseTool::OnDragOperationUpdated(
+    ui::mojom::DragOperation operation,
+    bool document_is_handling_drag) {
+  if (html5_drag_state_) {
+    html5_drag_state_->last_operation = operation;
+  }
+}
+
+void DragAndReleaseTool::Cancel() {
+  blink::WebFrameWidget* frame_widget = GetFrameWidget();
+  if (frame_widget) {
+    frame_widget->SetDragStartInterceptor(base::NullCallback());
+  }
+  if (!html5_drag_state_) {
+    return;
+  }
+  html5_drag_state_.reset();
+  if (!frame_widget) {
+    return;
+  }
+  base::WeakPtr<DragAndReleaseTool> weak_this = weak_ptr_factory_.GetWeakPtr();
+  frame_widget->DragTargetDragLeave(gfx::PointF(), gfx::PointF());
+  if (!weak_this) {
+    return;
+  }
+  frame_widget->DragSourceEndedAt(std::nullopt, std::nullopt,
+                                  ui::mojom::DragOperation::kNone,
+                                  base::DoNothing());
+}
 
 void DragAndReleaseTool::Execute(ToolFinishedCallback callback) {
   CHECK(validated_drag_params_.has_value())
@@ -120,6 +184,13 @@ void DragAndReleaseTool::Execute(ToolFinishedCallback callback) {
     return;
   }
 
+  if (!from_target.popup_handle.has_value()) {
+    if (blink::WebFrameWidget* frame_widget = GetFrameWidget()) {
+      frame_widget->SetDragStartInterceptor(base::BindRepeating(
+          &DragAndReleaseTool::OnDragStarted, weak_ptr_factory_.GetWeakPtr()));
+    }
+  }
+
   // We need a time delay between the click and first move for some pages.
   task_runner_ = base::SequencedTaskRunner::GetCurrentDefault();
   task_runner_->PostDelayedTask(
@@ -159,19 +230,59 @@ void DragAndReleaseTool::ProcessDrag(ResolvedTarget from,
     drag_point = to.widget_point;
   }
 
-  if (!InjectMouseEvent(*widget, drag_point, EventType::kMouseMove,
-                        WebMouseEvent::Button::kLeft)) {
+  if (!html5_drag_state_) {
+    if (!InjectMouseEvent(*widget, drag_point, EventType::kMouseMove,
+                          WebMouseEvent::Button::kLeft)) {
+      if (!weak_this) {
+        return;
+      }
+      std::move(callback).Run(
+          MakeResult(mojom::ActionResultCode::kDragAndReleaseToMoveSuppressed,
+                     /*requires_page_stabilization=*/true));
+      return;
+    }
     if (!weak_this) {
       return;
     }
-    std::move(callback).Run(
-        MakeResult(mojom::ActionResultCode::kDragAndReleaseToMoveSuppressed,
-                   /*requires_page_stabilization=*/true));
-    return;
+
+    // If the mouse move initiated an HTML5 drag, `OnDragStarted` intercepted it
+    // instead of launching an OS drag session. Enter the drop target in Blink.
+    if (html5_drag_state_) {
+      blink::WebFrameWidget* frame_widget = GetFrameWidget();
+      if (!frame_widget) {
+        std::move(callback).Run(
+            MakeResult(mojom::ActionResultCode::kFrameWentAway));
+        return;
+      }
+      frame_widget->DragTargetDragEnter(
+          html5_drag_state_->drag_data, drag_point,
+          ToScreenDIPs(*frame_widget, drag_point),
+          html5_drag_state_->operations_allowed,
+          WebInputEvent::Modifiers::kLeftButtonDown,
+          base::BindOnce(&DragAndReleaseTool::OnDragOperationUpdated,
+                         weak_ptr_factory_.GetWeakPtr()));
+      if (!weak_this) {
+        return;
+      }
+    }
+  } else {
+    blink::WebFrameWidget* frame_widget = GetFrameWidget();
+    if (!frame_widget) {
+      std::move(callback).Run(
+          MakeResult(mojom::ActionResultCode::kFrameWentAway));
+      return;
+    }
+    frame_widget->DragTargetDragOver(
+        drag_point, ToScreenDIPs(*frame_widget, drag_point),
+        html5_drag_state_->operations_allowed,
+        WebInputEvent::Modifiers::kLeftButtonDown,
+        base::BindOnce(&DragAndReleaseTool::OnDragOperationUpdated,
+                       weak_ptr_factory_.GetWeakPtr()));
+    if (!weak_this) {
+      return;
+    }
   }
-  if (!weak_this) {
-    return;
-  }
+
   if (!done) {
     task_runner_->PostDelayedTask(
         FROM_HERE,
@@ -201,6 +312,58 @@ void DragAndReleaseTool::ProcessRelease(ResolvedTarget to_target,
   if (!widget) {
     std::move(callback).Run(
         MakeResult(mojom::ActionResultCode::kFrameWentAway));
+    return;
+  }
+
+  if (html5_drag_state_) {
+    blink::WebFrameWidget* frame_widget = GetFrameWidget();
+    if (!frame_widget) {
+      std::move(callback).Run(
+          MakeResult(mojom::ActionResultCode::kFrameWentAway));
+      return;
+    }
+
+    // Ensure `dragover` has been dispatched at the exact release point before
+    // dropping (important when the drag distance is <= `kDragIntervalPixels` so
+    // only `DragTargetDragEnter` ran during `ProcessDrag`).
+    frame_widget->DragTargetDragOver(
+        to_target.widget_point,
+        ToScreenDIPs(*frame_widget, to_target.widget_point),
+        html5_drag_state_->operations_allowed,
+        WebInputEvent::Modifiers::kLeftButtonDown,
+        base::BindOnce(&DragAndReleaseTool::OnDragOperationUpdated,
+                       weak_ptr_factory_.GetWeakPtr()));
+    if (!weak_this) {
+      return;
+    }
+
+    Html5DragState drag_state = std::move(*html5_drag_state_);
+    html5_drag_state_.reset();
+    frame_widget->SetDragStartInterceptor(base::NullCallback());
+
+    // Match EventSender::FinishDragAndDrop(): only drop when the target
+    // accepted the drag; otherwise leave the drag target.
+    if (drag_state.last_operation != ui::mojom::DragOperation::kNone) {
+      frame_widget->DragTargetDrop(
+          drag_state.drag_data, to_target.widget_point,
+          ToScreenDIPs(*frame_widget, to_target.widget_point),
+          WebInputEvent::kNoModifiers, base::DoNothing());
+    } else {
+      frame_widget->DragTargetDragLeave(gfx::PointF(), gfx::PointF());
+    }
+    if (!weak_this) {
+      return;
+    }
+
+    frame_widget->DragSourceEndedAt(
+        to_target.widget_point,
+        ToScreenDIPs(*frame_widget, to_target.widget_point),
+        drag_state.last_operation, base::DoNothing());
+    if (!weak_this) {
+      return;
+    }
+
+    std::move(callback).Run(MakeOkResult());
     return;
   }
 
@@ -275,6 +438,11 @@ bool DragAndReleaseTool::InjectMouseEvent(WebWidget& widget,
   WebMouseEvent mouse_event(type, WebInputEvent::kNoModifiers,
                             ui::EventTimeForNow());
   mouse_event.SetPositionInWidget(position_in_widget);
+  gfx::PointF position_in_screen = position_in_widget;
+  if (blink::WebFrameWidget* frame_widget = GetFrameWidget()) {
+    position_in_screen = ToScreenDIPs(*frame_widget, position_in_widget);
+  }
+  mouse_event.SetPositionInScreen(position_in_screen);
   mouse_event.button = button;
 
   if (type == WebInputEvent::Type::kMouseDown ||
