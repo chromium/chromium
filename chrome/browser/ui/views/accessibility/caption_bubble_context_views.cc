@@ -32,7 +32,8 @@ CaptionBubbleContextBrowser::Create(content::WebContents* web_contents) {
 CaptionBubbleContextViews::CaptionBubbleContextViews(
     content::WebContents* web_contents)
     : CaptionBubbleContextBrowser(web_contents),
-      web_contents_(web_contents),
+      web_contents_(web_contents->GetWeakPtr()),
+      session_id_(web_contents->GetBrowserContext()->UniqueId()),
       web_contents_observer_(
           std::make_unique<CaptionBubbleSessionObserverViews>(web_contents)) {}
 
@@ -55,7 +56,7 @@ void CaptionBubbleContextViews::GetBounds(GetBoundsCallback callback) const {
 }
 
 const std::string CaptionBubbleContextViews::GetSessionId() const {
-  return web_contents_->GetBrowserContext()->UniqueId();
+  return session_id_;
 }
 
 void CaptionBubbleContextViews::Activate() {
@@ -66,7 +67,8 @@ void CaptionBubbleContextViews::Activate() {
   // in. Order matters: web contents needs to be active in order for the widget
   // getter to work.
   BrowserWindowInterface* browser =
-      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents_);
+      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
+          web_contents_.get());
   if (!browser) {
     return;
   }
@@ -74,12 +76,11 @@ void CaptionBubbleContextViews::Activate() {
   if (!tab_strip_model) {
     return;
   }
-  int index = tab_strip_model->GetIndexOfWebContents(web_contents_);
+  int index = tab_strip_model->GetIndexOfWebContents(web_contents_.get());
   if (index == TabStripModel::kNoTab) {
     return;
   }
-  base::WeakPtr<content::WebContents> web_contents =
-      web_contents_->GetWeakPtr();
+  base::WeakPtr<content::WebContents> web_contents = web_contents_;
   // Activating a tab marked for reload can synchronously swap out its
   // RenderFrameHost and destroy the DocumentService that owns `this`. Do not
   // access `this` after `ActivateTabAt()`.
@@ -99,9 +100,12 @@ bool CaptionBubbleContextViews::IsActivatable() const {
 }
 
 bool CaptionBubbleContextViews::ShouldAvoidOverlap() const {
+  if (!web_contents_) {
+    return false;
+  }
   // Avoid overlap if web_contents_ doesn't belong to a tab.
   return !GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-      web_contents_);
+      web_contents_.get());
 }
 
 std::unique_ptr<CaptionBubbleSessionObserver>
@@ -122,6 +126,9 @@ CaptionBubbleContextViews::GetOpenCaptionSettingsCallback() {
 }
 
 void CaptionBubbleContextViews::OpenCaptionSettings() {
+  if (!web_contents_) {
+    return;
+  }
   content::OpenURLParams params =
       content::OpenURLParams::CreateBrowserInitiated(
           GURL(GetCaptionSettingsUrl()),
