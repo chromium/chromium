@@ -33,7 +33,6 @@ source_set("unit_tests") {
   sources = [ "autofill_ml_internals_page_handler_unittest.cc" ]
   deps = [
     ":autofill_ml_internals",
-    "//content/test:test_support",
     "//testing/gtest",
   ]
 }
