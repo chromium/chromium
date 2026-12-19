@@ -64,8 +64,9 @@ DarkLightModeControllerImpl::~DarkLightModeControllerImpl() {
     auto* data_dispatcher = login_screen_controller
                                 ? login_screen_controller->data_dispatcher()
                                 : nullptr;
-    if (data_dispatcher)
+    if (data_dispatcher) {
       data_dispatcher->RemoveObserver(this);
+    }
   }
 
   cros_styles::SetDebugColorsEnabled(false);
@@ -159,6 +160,10 @@ bool DarkLightModeControllerImpl::IsDarkModeEnabled() const {
     return active_user_pref_service_->GetBoolean(prefs::kDarkModeEnabled);
   }
 
+  if (is_dark_mode_enabled_before_login_for_testing_.has_value()) {
+    return is_dark_mode_enabled_before_login_for_testing_.value();
+  }
+
   // On the login screen use the preference of the focused pod's user if they
   // had the preference stored in the known_user and the pod is focused.
   // Otherwise keep the color mode as DARK.
@@ -169,6 +174,12 @@ void DarkLightModeControllerImpl::SetDarkModeEnabledForTest(bool enabled) {
   if (oobe_state_ != OobeDialogState::HIDDEN) {
     auto closure = GetNotifyOnDarkModeChangeClosure();
     is_dark_mode_enabled_in_oobe_for_testing_ = enabled;
+    return;
+  }
+
+  if (!active_user_pref_service_) {
+    auto closure = GetNotifyOnDarkModeChangeClosure();
+    is_dark_mode_enabled_before_login_for_testing_ = enabled;
     return;
   }
 

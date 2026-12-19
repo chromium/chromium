@@ -383,8 +383,8 @@ class AshTestBase : public testing::Test {
   void CreateWindowTreeIfNecessary();
 
   // Prepares for pixel tests by enabling related flags and building
-  // `ash_test_helper_`.
-  void PrepareForPixelDiffTest();
+  // `pixel_differ_`.
+  void PrepareForPixelDiffTest(const pixel_test::InitParams& init_params);
 
   bool setup_called_ = false;
   bool teardown_called_ = false;

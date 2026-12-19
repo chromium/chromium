@@ -5,6 +5,8 @@
 #ifndef ASH_STYLE_DARK_LIGHT_MODE_CONTROLLER_IMPL_H_
 #define ASH_STYLE_DARK_LIGHT_MODE_CONTROLLER_IMPL_H_
 
+#include <optional>
+
 #include "ash/ash_export.h"
 #include "ash/login/ui/login_data_dispatcher.h"
 #include "ash/public/cpp/login_types.h"
@@ -86,6 +88,10 @@ class ASH_EXPORT DarkLightModeControllerImpl
 
   // Temporary field for testing purposes while OOBE WebUI is being migrated.
   std::optional<bool> is_dark_mode_enabled_in_oobe_for_testing_;
+
+  // Override used when `SetDarkModeEnabledForTest()` is called before an
+  // active user pref service is available (e.g. on the login screen).
+  std::optional<bool> is_dark_mode_enabled_before_login_for_testing_;
 
   OobeDialogState oobe_state_ = OobeDialogState::HIDDEN;
 

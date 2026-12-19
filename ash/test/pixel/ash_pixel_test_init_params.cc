@@ -4,14 +4,49 @@
 
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
 
+#include <ostream>
+
 namespace ash::pixel_test {
 
-InitParams::InitParams() = default;
+bool IsValidInitParams(const InitParams& params) {
+  if (params.tablet_mode_enabled.value_or(false) &&
+      params.shelf_alignment.has_value() &&
+      *params.shelf_alignment != ShelfAlignment::kBottom) {
+    return false;
+  }
 
-InitParams::InitParams(InitParams&&) = default;
+  if (params.display_spec.has_value() && params.display_spec->empty()) {
+    return false;
+  }
 
-InitParams& InitParams::operator=(InitParams&&) = default;
+  return true;
+}
 
-InitParams::~InitParams() = default;
+void PrintTo(const InitParams& params, std::ostream* os) {
+  *os << "InitParams{wallpaper="
+      << (params.wallpaper_init_type == WallpaperInitType::kRegular
+              ? "kRegular"
+              : "kPolicy");
+  if (params.color_mode.has_value()) {
+    *os << ", color_mode="
+        << (*params.color_mode == ColorMode::kDark ? "kDark" : "kLight");
+  }
+  if (params.system_blur_enabled.has_value()) {
+    *os << ", system_blur=" << (*params.system_blur_enabled ? "true" : "false");
+  }
+  if (params.under_rtl.has_value()) {
+    *os << ", under_rtl=" << (*params.under_rtl ? "true" : "false");
+  }
+  if (params.tablet_mode_enabled.has_value()) {
+    *os << ", tablet_mode=" << (*params.tablet_mode_enabled ? "true" : "false");
+  }
+  if (params.display_spec.has_value()) {
+    *os << ", display_spec=\"" << *params.display_spec << "\"";
+  }
+  if (params.shelf_alignment.has_value()) {
+    *os << ", shelf_alignment=" << *params.shelf_alignment;
+  }
+  *os << "}";
+}
 
 }  // namespace ash::pixel_test

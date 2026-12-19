@@ -5,6 +5,8 @@
 #ifndef ASH_TEST_PIXEL_ASH_PIXEL_TEST_HELPER_H_
 #define ASH_TEST_PIXEL_ASH_PIXEL_TEST_HELPER_H_
 
+#include <string>
+
 #include "ash/public/cpp/wallpaper/wallpaper_controller_observer.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
 #include "base/functional/callback.h"
@@ -23,14 +25,31 @@ class AshPixelTestHelper : public WallpaperControllerObserver {
   AshPixelTestHelper& operator=(const AshPixelTestHelper&) = delete;
   ~AshPixelTestHelper() override;
 
-  // Makes the variable UI components (such as the battery view and wallpaper)
-  // constant to avoid flakiness in pixel tests.
+  // Makes variable UI components (such as the color mode, shelf alignment,
+  // battery view, and wallpaper) consistent to avoid flakiness in pixel tests.
+  // Also applies one-time initial settings (`display_spec`,
+  // `tablet_mode_enabled`) on the first invocation.
   void StabilizeUi();
+
+  bool IsDarkModeEnabled() const {
+    return params_.color_mode.value_or(pixel_test::ColorMode::kDark) ==
+           pixel_test::ColorMode::kDark;
+  }
 
   bool IsSystemBlurEnabled() const {
     return params_.system_blur_enabled.value_or(true);
   }
 
+  bool IsRtlEnabled() const { return params_.under_rtl.value_or(false); }
+
+  bool IsTabletModeEnabled() const {
+    return params_.tablet_mode_enabled.value_or(false);
+  }
+
+  const pixel_test::InitParams& params() const { return params_; }
+
+  // TODO(b/596132308): Deprecate once existing pixel tests migrate to uniform
+  // `TEST_P` param names via `pixel_test::ParamNameGenerator`.
   std::string GenerateScreenshotName(const std::string& prefix) const {
     std::string name(prefix);
     if (params_.system_blur_enabled) {
@@ -42,9 +61,18 @@ class AshPixelTestHelper : public WallpaperControllerObserver {
   }
 
  private:
-  // Ensures that the system UI is under the dark mode if the dark/light feature
-  // is enabled.
-  void MaybeSetDarkMode();
+  // Applies `params_.display_spec` via `DisplayManagerTestApi::UpdateDisplay()`
+  // and refreshes natural screen orientation.
+  void SetDisplaySpec();
+
+  // Applies the configured dark/light color mode.
+  void SetColorMode();
+
+  // Applies `params_.tablet_mode_enabled` via `TabletModeController`.
+  void SetTabletMode();
+
+  // Applies `params_.shelf_alignment` to all root windows' shelves.
+  void SetShelfAlignment();
 
   // Sets a pure color wallpaper and waits for wallpaper async tasks (resize,
   // color calculation) to complete.
@@ -58,6 +86,11 @@ class AshPixelTestHelper : public WallpaperControllerObserver {
   void OnWallpaperColorsChanged() override;
 
   const pixel_test::InitParams params_;
+
+  // Tracks whether one-time display and tablet-mode setup has run so later
+  // `StabilizeUi()` calls (e.g. on `SimulateUserLogin()`) do not clobber
+  // runtime test changes.
+  bool initial_setup_applied_ = false;
 
   // Allows blocking until wallpaper async tasks have finished and the UI has
   // stabilized. Async tasks include wallpaper resize and color calculation.

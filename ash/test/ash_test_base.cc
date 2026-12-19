@@ -176,7 +176,7 @@ void AshTestBase::SetUp() {
   std::optional<pixel_test::InitParams> pixel_test_init_params =
       CreatePixelTestInitParams();
   if (pixel_test_init_params) {
-    PrepareForPixelDiffTest();
+    PrepareForPixelDiffTest(*pixel_test_init_params);
     pixel_test_helper_ = std::make_unique<AshPixelTestHelper>(
         std::move(*pixel_test_init_params));
   }
@@ -724,7 +724,8 @@ display::Display AshTestBase::GetSecondaryDisplay() const {
   return ash_test_helper_->GetSecondaryDisplay();
 }
 
-void AshTestBase::PrepareForPixelDiffTest() {
+void AshTestBase::PrepareForPixelDiffTest(
+    const pixel_test::InitParams& init_params) {
   // In pixel tests, we want to take screenshots then compare them with the
   // benchmark images. Therefore, enable pixel output in tests.
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
@@ -735,12 +736,17 @@ void AshTestBase::PrepareForPixelDiffTest() {
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
       switches::kStabilizeTimeDependentViewForTests);
 
-  // Use dark mode by default, which is what many gold images expect.
+  // Set the initial color scheme according to `init_params` (defaulting to
+  // dark mode, which existing golden images expect).
   ui::OsSettingsProvider::Get();  // Ensure Ash instance is constructed
   auto* const os_settings_provider = ui::OsSettingsProviderAsh::GetInstance();
   CHECK(os_settings_provider);
+  const bool use_dark_mode =
+      init_params.color_mode.value_or(pixel_test::ColorMode::kDark) ==
+      pixel_test::ColorMode::kDark;
   os_settings_provider->SetColorPaletteData(
-      ui::NativeTheme::PreferredColorScheme::kDark,
+      use_dark_mode ? ui::NativeTheme::PreferredColorScheme::kDark
+                    : ui::NativeTheme::PreferredColorScheme::kLight,
       os_settings_provider->AccentColor(),
       os_settings_provider->SchemeVariant());
 
