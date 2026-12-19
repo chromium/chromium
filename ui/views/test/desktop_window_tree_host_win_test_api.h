@@ -7,10 +7,16 @@
 
 #include <windows.h>
 
+#include "base/auto_reset.h"
 #include "base/functional/callback_forward.h"
-#include "base/memory/raw_ptr.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/native_ui_types.h"
+
+namespace aura {
+class WindowTreeHost;
+}
 
 namespace ui {
 class AXSystemCaretWin;
@@ -32,6 +38,8 @@ class DesktopWindowTreeHostWinTestApi {
       delete;
   DesktopWindowTreeHostWinTestApi& operator=(
       const DesktopWindowTreeHostWinTestApi&) = delete;
+
+  ~DesktopWindowTreeHostWinTestApi();
 
   void EnsureAXSystemCaretCreated();
   ui::AXSystemCaretWin* GetAXSystemCaret();
@@ -57,6 +65,18 @@ class DesktopWindowTreeHostWinTestApi {
       base::RepeatingCallback<void(const gfx::Point& screen_point, int flags)>;
   void SetSendMouseEventCallbackForTesting(SendMouseEventCallback callback);
 
+  using TouchPromotionDefWindowProcCallback =
+      base::RepeatingCallback<void(HWND, UINT, WPARAM, LPARAM)>;
+  [[nodiscard]] static base::ScopedClosureRunner
+  SetTouchPromotionDefWindowProcForTesting(
+      TouchPromotionDefWindowProcCallback callback);
+  // Forces `HWNDMessageHandler`'s client-area pen-active state to `false` until
+  // the returned `base::AutoReset<bool>` is destroyed.
+  [[nodiscard]] static base::AutoReset<bool>
+  ResetPenActiveInClientAreaForTesting();
+
+  void SimulateMoveLoopMouseUpForTesting();
+
   void SetMockCursorPositionForTesting(const gfx::Point& position);
 
   void SetRemoteSessionForTesting(bool is_remote);
@@ -65,7 +85,9 @@ class DesktopWindowTreeHostWinTestApi {
   void ResetLastNearestDisplayForTesting();
 
  private:
-  raw_ptr<DesktopWindowTreeHostWin> host_;
+  DesktopWindowTreeHostWin* host() const;
+
+  base::WeakPtr<aura::WindowTreeHost> host_;
 };
 
 }  // namespace test

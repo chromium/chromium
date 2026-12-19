@@ -92,13 +92,12 @@
 #include "ui/views/win/scoped_fullscreen_visibility.h"
 
 namespace views {
-namespace {
 
 // MoveLoopMouseWatcher is used to determine if the user canceled or completed a
 // move. win32 doesn't appear to offer a way to determine the result of a move,
 // so we install hooks to determine if we got a mouse up and assume the move
 // completed.
-class MoveLoopMouseWatcher {
+class HWNDMessageHandler::MoveLoopMouseWatcher {
  public:
   MoveLoopMouseWatcher(base::WeakPtr<HWNDMessageHandler> host,
                        bool hide_on_escape);
@@ -140,9 +139,10 @@ class MoveLoopMouseWatcher {
 };
 
 // static
-MoveLoopMouseWatcher* MoveLoopMouseWatcher::instance_ = nullptr;
+HWNDMessageHandler::MoveLoopMouseWatcher*
+    HWNDMessageHandler::MoveLoopMouseWatcher::instance_ = nullptr;
 
-MoveLoopMouseWatcher::MoveLoopMouseWatcher(
+HWNDMessageHandler::MoveLoopMouseWatcher::MoveLoopMouseWatcher(
     base::WeakPtr<HWNDMessageHandler> host,
     bool hide_on_escape)
     : host_(std::move(host)), hide_on_escape_(hide_on_escape) {
@@ -155,6 +155,9 @@ MoveLoopMouseWatcher::MoveLoopMouseWatcher(
       SetWindowsHookEx(WH_MOUSE, &MouseHook, nullptr, GetCurrentThreadId());
   if (mouse_hook_) {
     instance_ = this;
+    if (host_) {
+      host_->move_loop_got_mouse_up_ = &got_mouse_up_;
+    }
     // We don't care if setting the key hook succeeded.
     key_hook_ =
         SetWindowsHookEx(WH_KEYBOARD, &KeyHook, nullptr, GetCurrentThreadId());
@@ -166,22 +169,26 @@ MoveLoopMouseWatcher::MoveLoopMouseWatcher(
   }
 }
 
-MoveLoopMouseWatcher::~MoveLoopMouseWatcher() {
+HWNDMessageHandler::MoveLoopMouseWatcher::~MoveLoopMouseWatcher() {
   Unhook();
 }
 
 // static
-void MoveLoopMouseWatcher::UnhookForHost(HWNDMessageHandler* host) {
+void HWNDMessageHandler::MoveLoopMouseWatcher::UnhookForHost(
+    HWNDMessageHandler* host) {
   if (instance_ && instance_->host_.get() == host) {
     instance_->Unhook();
   }
 }
 
-void MoveLoopMouseWatcher::Unhook() {
+void HWNDMessageHandler::MoveLoopMouseWatcher::Unhook() {
   if (instance_ != this) {
     return;
   }
 
+  if (host_) {
+    host_->move_loop_got_mouse_up_ = nullptr;
+  }
   CHECK(mouse_hook_, base::NotFatalUntil::M163);
   UnhookWindowsHookEx(mouse_hook_);
   if (key_hook_) {
@@ -193,9 +200,10 @@ void MoveLoopMouseWatcher::Unhook() {
 }
 
 // static
-LRESULT CALLBACK MoveLoopMouseWatcher::MouseHook(int n_code,
-                                                 WPARAM w_param,
-                                                 LPARAM l_param) {
+LRESULT CALLBACK
+HWNDMessageHandler::MoveLoopMouseWatcher::MouseHook(int n_code,
+                                                    WPARAM w_param,
+                                                    LPARAM l_param) {
   CHECK(instance_, base::NotFatalUntil::M163);
   if (n_code == HC_ACTION && w_param == WM_LBUTTONUP) {
     instance_->got_mouse_up_ = true;
@@ -204,9 +212,10 @@ LRESULT CALLBACK MoveLoopMouseWatcher::MouseHook(int n_code,
 }
 
 // static
-LRESULT CALLBACK MoveLoopMouseWatcher::KeyHook(int n_code,
-                                               WPARAM w_param,
-                                               LPARAM l_param) {
+LRESULT CALLBACK
+HWNDMessageHandler::MoveLoopMouseWatcher::KeyHook(int n_code,
+                                                  WPARAM w_param,
+                                                  LPARAM l_param) {
   if (n_code == HC_ACTION && w_param == VK_ESCAPE) {
     int value = TRUE;
     ::DwmSetWindowAttribute(instance_->host_->hwnd(),
@@ -218,6 +227,8 @@ LRESULT CALLBACK MoveLoopMouseWatcher::KeyHook(int n_code,
   }
   return CallNextHookEx(instance_->key_hook_, n_code, w_param, l_param);
 }
+
+namespace {
 
 // Called from OnNCActivate.
 BOOL CALLBACK EnumChildWindowsForRedraw(HWND hwnd, LPARAM lparam) {
@@ -375,33 +386,24 @@ bool IsAtTopOfZOrderBand(HWND hwnd) {
 
 }  // namespace
 
-class HWNDMessageHandler::ScopedMessageHandlingDepth {
- public:
-  explicit ScopedMessageHandlingDepth(base::WeakPtr<HWNDMessageHandler> handler)
-      : handler_(std::move(handler)) {
-    if (handler_) {
-      ++handler_->message_handling_depth_;
-    }
+HWNDMessageHandler::ScopedMessageHandlingDepth::ScopedMessageHandlingDepth(
+    base::WeakPtr<HWNDMessageHandler> handler)
+    : handler_(std::move(handler)) {
+  if (handler_) {
+    ++handler_->message_handling_depth_;
   }
+}
 
-  ScopedMessageHandlingDepth(const ScopedMessageHandlingDepth&) = delete;
-  ScopedMessageHandlingDepth& operator=(const ScopedMessageHandlingDepth&) =
-      delete;
-
-  ~ScopedMessageHandlingDepth() {
-    if (!handler_) {
-      return;
-    }
-    if (--handler_->message_handling_depth_ == 0 && handler_->delete_pending_) {
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(&HWNDMessageHandler::DeleteIfStackUnwound, handler_));
-    }
+HWNDMessageHandler::ScopedMessageHandlingDepth::~ScopedMessageHandlingDepth() {
+  if (!handler_) {
+    return;
   }
-
- private:
-  base::WeakPtr<HWNDMessageHandler> handler_;
-};
+  if (--handler_->message_handling_depth_ == 0 && handler_->delete_pending_) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&HWNDMessageHandler::DeleteIfStackUnwound, handler_));
+  }
+}
 
 // A scoping class that prevents a window from being able to redraw in response
 // to invalidations that may occur within it for the lifetime of the object.

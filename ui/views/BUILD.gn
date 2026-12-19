@@ -1615,8 +1615,10 @@ test("views_unittests") {
     }
 
     if (is_win) {
-      sources +=
-          [ "widget/desktop_aura/desktop_window_tree_host_win_unittest.cc" ]
+      sources += [
+        "widget/desktop_aura/desktop_window_tree_host_win_touch_move_loop_unittest.cc",
+        "widget/desktop_aura/desktop_window_tree_host_win_unittest.cc",
+      ]
     }
 
     if (enable_desktop_aura || is_chromeos) {

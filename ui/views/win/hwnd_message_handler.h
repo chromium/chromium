@@ -303,7 +303,21 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
  private:
   friend class ::views::test::DesktopWindowTreeHostWinTestApi;
 
-  class ScopedMessageHandlingDepth;
+  class MoveLoopMouseWatcher;
+  class VIEWS_EXPORT ScopedMessageHandlingDepth {
+   public:
+    explicit ScopedMessageHandlingDepth(
+        base::WeakPtr<HWNDMessageHandler> handler);
+
+    ScopedMessageHandlingDepth(const ScopedMessageHandlingDepth&) = delete;
+    ScopedMessageHandlingDepth& operator=(const ScopedMessageHandlingDepth&) =
+        delete;
+
+    ~ScopedMessageHandlingDepth();
+
+   private:
+    base::WeakPtr<HWNDMessageHandler> handler_;
+  };
 
   using TouchIDs = std::set<DWORD>;
   enum class DwmFrameState { kOff, kOn };
@@ -1002,6 +1016,10 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
 
   // Populated if the cursor position is being mocked for testing purposes.
   std::optional<gfx::Point> mock_cursor_position_;
+
+  // Points to the active `MoveLoopMouseWatcher`'s mouse-up flag while inside
+  // `RunMoveLoop()`, cleared on unhook.
+  raw_ptr<bool> move_loop_got_mouse_up_ = nullptr;
 
   base::ScopedObservation<ui::InputMethod, ui::InputMethodObserver>
       observation_{this};

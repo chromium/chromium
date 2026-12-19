@@ -6,36 +6,42 @@
 
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_win.h"
 #include "ui/views/win/hwnd_message_handler.h"
+#include "ui/views/win/touch_move_loop_promoter.h"
 
 namespace views {
 namespace test {
 
 DesktopWindowTreeHostWinTestApi::DesktopWindowTreeHostWinTestApi(
     DesktopWindowTreeHostWin* host)
-    : host_(host) {}
+    : host_(host ? host->GetWeakPtr() : nullptr) {}
+
+DesktopWindowTreeHostWinTestApi::~DesktopWindowTreeHostWinTestApi() = default;
 
 void DesktopWindowTreeHostWinTestApi::EnsureAXSystemCaretCreated() {
-  host_->message_handler_->OnCaretBoundsChanged(nullptr);
+  host()->message_handler_->OnCaretBoundsChanged(nullptr);
 }
 
 ui::AXSystemCaretWin* DesktopWindowTreeHostWinTestApi::GetAXSystemCaret() {
-  return host_->message_handler_->ax_system_caret_.get();
+  return host()->message_handler_->ax_system_caret_.get();
 }
 
 gfx::NativeViewAccessible
 DesktopWindowTreeHostWinTestApi::GetNativeViewAccessible() {
-  return host_->GetNativeViewAccessible();
+  return host()->GetNativeViewAccessible();
 }
 
 HWNDMessageHandler* DesktopWindowTreeHostWinTestApi::GetHwndMessageHandler() {
-  return host_->message_handler_.get();
+  return host()->message_handler_.get();
 }
 
 HWND DesktopWindowTreeHostWinTestApi::GetHWND() const {
-  return host_->GetHWND();
+  return host()->GetHWND();
 }
 
 void DesktopWindowTreeHostWinTestApi::SetMockCursorPositionForTesting(
@@ -44,20 +50,41 @@ void DesktopWindowTreeHostWinTestApi::SetMockCursorPositionForTesting(
 }
 
 void DesktopWindowTreeHostWinTestApi::ResetLastNearestDisplayForTesting() {
-  host_->last_nearest_display_ = display::Display();
+  host()->last_nearest_display_ = display::Display();
 }
 
 void DesktopWindowTreeHostWinTestApi::SetRemoteSessionForTesting(
     bool is_remote) {
-  host_->remote_session_for_testing_ = is_remote;
+  host()->remote_session_for_testing_ = is_remote;
 }
 
 LRESULT DesktopWindowTreeHostWinTestApi::SimulatePenEventForTesting(
     UINT message,
     UINT32 pointer_id,
     POINTER_PEN_INFO pointer_pen_info) {
-  return host_->message_handler_->HandlePointerEventTypePen(message, pointer_id,
-                                                            pointer_pen_info);
+  CHECK_IS_TEST();
+  HWNDMessageHandler* handler = host()->message_handler_.get();
+  HWNDMessageHandler::ScopedMessageHandlingDepth scoped_depth(
+      handler->msg_handler_weak_factory_.GetWeakPtr());
+  if (!handler->CanDispatchEvent()) {
+    return 0;
+  }
+  // Mirror `HWNDMessageHandler::OnPointerEvent()`: `WM_POINTERCAPTURECHANGED`
+  // breaks to unhandled (returning `-1`), and `WM_NCPOINTER*` rewrites
+  // `PT_PEN` to `PT_TOUCH` where `::GetPointerTouchInfo()` fails for a pen
+  // pointer ID and returns `-1`.
+  if (message == WM_NCPOINTERDOWN || message == WM_NCPOINTERUP ||
+      message == WM_NCPOINTERUPDATE || message == WM_POINTERCAPTURECHANGED) {
+    return -1;
+  }
+  const BOOL old_msg_handled = handler->msg_handled_;
+  handler->SetMsgHandled(TRUE);
+  const LRESULT result =
+      handler->HandlePointerEventTypePen(message, pointer_id, pointer_pen_info);
+  if (!handler->IsDestroyed()) {
+    handler->msg_handled_ = old_msg_handled;
+  }
+  return result;
 }
 
 bool DesktopWindowTreeHostWinTestApi::SimulateTouchEventForTesting(
@@ -65,16 +92,56 @@ bool DesktopWindowTreeHostWinTestApi::SimulateTouchEventForTesting(
     UINT32 pointer_id,
     LPARAM l_param,
     const POINTER_TOUCH_INFO& pointer_touch_info) {
-  HWNDMessageHandler* handler = host_->message_handler_.get();
-  handler->SetMsgHandled(FALSE);
+  CHECK_IS_TEST();
+  HWNDMessageHandler* handler = host()->message_handler_.get();
+  HWNDMessageHandler::ScopedMessageHandlingDepth scoped_depth(
+      handler->msg_handler_weak_factory_.GetWeakPtr());
+  if (!handler->CanDispatchEvent()) {
+    return false;
+  }
+  const BOOL old_msg_handled = handler->msg_handled_;
+  handler->SetMsgHandled(TRUE);
   handler->HandlePointerEventTypeTouch(message, pointer_id, l_param,
                                        pointer_touch_info);
-  return handler->msg_handled_ != FALSE;
+  if (handler->IsDestroyed()) {
+    return true;
+  }
+  const bool handled = handler->msg_handled_ != FALSE;
+  handler->msg_handled_ = old_msg_handled;
+  return handled;
 }
 
 void DesktopWindowTreeHostWinTestApi::SetSendMouseEventCallbackForTesting(
     SendMouseEventCallback callback) {
-  host_->send_mouse_event_callback_for_testing_ = std::move(callback);
+  host()->send_mouse_event_callback_for_testing_ = std::move(callback);
+}
+
+// static
+base::ScopedClosureRunner
+DesktopWindowTreeHostWinTestApi::SetTouchPromotionDefWindowProcForTesting(
+    TouchPromotionDefWindowProcCallback callback) {
+  return TouchMoveLoopPromoter::GetForCurrentThread()
+      .SetDefWindowProcForTesting(std::move(callback));
+}
+
+// static
+base::AutoReset<bool>
+DesktopWindowTreeHostWinTestApi::ResetPenActiveInClientAreaForTesting() {
+  CHECK_IS_TEST();
+  return base::AutoReset<bool>(
+      &HWNDMessageHandler::is_pen_active_in_client_area_, false);
+}
+
+void DesktopWindowTreeHostWinTestApi::SimulateMoveLoopMouseUpForTesting() {
+  CHECK_IS_TEST();
+  HWNDMessageHandler* handler = host()->message_handler_.get();
+  CHECK(handler->move_loop_got_mouse_up_);
+  *handler->move_loop_got_mouse_up_ = true;
+}
+
+DesktopWindowTreeHostWin* DesktopWindowTreeHostWinTestApi::host() const {
+  CHECK(host_);
+  return static_cast<DesktopWindowTreeHostWin*>(host_.get());
 }
 
 }  // namespace test
