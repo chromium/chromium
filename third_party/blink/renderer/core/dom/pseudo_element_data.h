@@ -5,10 +5,12 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_DOM_PSEUDO_ELEMENT_DATA_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_DOM_PSEUDO_ELEMENT_DATA_H_
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
 
 #include "base/notreached.h"
-#include "build/build_config.h"
 #include "third_party/blink/renderer/core/dom/column_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/node_rare_data_field.h"
@@ -16,6 +18,7 @@
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/sparse_vector.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string_hash.h"
 
 namespace blink {
@@ -86,24 +89,7 @@ class PseudoElementData final : public GarbageCollected<PseudoElementData>,
   bool HasPseudoElements() const;
   void ClearPseudoElements();
   void Trace(Visitor* visitor) const override {
-    visitor->Trace(generated_check_);
-    visitor->Trace(generated_before_);
-    visitor->Trace(generated_after_);
-    visitor->Trace(generated_expand_icon_);
-    visitor->Trace(generated_picker_icon_);
-    visitor->Trace(generated_interest_button_);
-    visitor->Trace(generated_marker_);
-    visitor->Trace(generated_first_letter_);
-    visitor->Trace(generated_overscroll_area_parent_);
-    visitor->Trace(generated_scroll_marker_group_before_);
-    visitor->Trace(generated_scroll_marker_group_after_);
-    visitor->Trace(generated_scroll_marker_);
-    visitor->Trace(generated_scroll_button_block_start_);
-    visitor->Trace(generated_scroll_button_inline_start_);
-    visitor->Trace(generated_scroll_button_inline_end_);
-    visitor->Trace(generated_scroll_button_block_end_);
-    visitor->Trace(backdrop_);
-    visitor->Trace(skeleton_);
+    visitor->Trace(pseudo_elements_);
     visitor->Trace(transition_data_);
     visitor->Trace(column_pseudo_elements_);
     visitor->Trace(highlight_pseudo_elements_);
@@ -111,24 +97,70 @@ class PseudoElementData final : public GarbageCollected<PseudoElementData>,
   }
 
  private:
-  Member<PseudoElement> generated_check_;
-  Member<PseudoElement> generated_before_;
-  Member<PseudoElement> generated_after_;
-  Member<PseudoElement> generated_expand_icon_;
-  Member<PseudoElement> generated_picker_icon_;
-  Member<PseudoElement> generated_interest_button_;
-  Member<PseudoElement> generated_marker_;
-  Member<PseudoElement> generated_first_letter_;
-  Member<PseudoElement> generated_overscroll_area_parent_;
-  Member<PseudoElement> generated_scroll_marker_group_before_;
-  Member<PseudoElement> generated_scroll_marker_group_after_;
-  Member<PseudoElement> generated_scroll_marker_;
-  Member<PseudoElement> generated_scroll_button_block_start_;
-  Member<PseudoElement> generated_scroll_button_inline_start_;
-  Member<PseudoElement> generated_scroll_button_inline_end_;
-  Member<PseudoElement> generated_scroll_button_block_end_;
-  Member<PseudoElement> backdrop_;
-  Member<PseudoElement> skeleton_;
+  enum class FieldId : uint8_t {
+    // AX-included pseudo-elements are grouped first so HasAXIncludedPseudos()
+    // and HasScrollButtonOrMarkerGroupPseudos() are O(1) bitmask checks.
+    // ::before and ::after are placed first so the common 1-2 pseudo case
+    // appends in O(1) without shifting.
+    kFirstAXIncluded = 0,
+    kBefore = kFirstAXIncluded,
+    kAfter,
+    kMarker,
+    kScrollMarker,
+    kFirstScrollButtonOrMarkerGroup,
+    kScrollMarkerGroupBefore = kFirstScrollButtonOrMarkerGroup,
+    kScrollMarkerGroupAfter,
+    kScrollButtonBlockStart,
+    kScrollButtonInlineStart,
+    kScrollButtonInlineEnd,
+    kScrollButtonBlockEnd,
+    kLastScrollButtonOrMarkerGroup = kScrollButtonBlockEnd,
+    kLastAXIncluded = kScrollButtonBlockEnd,
+    kCheckMark,
+    kExpandIcon,
+    kPickerIcon,
+    kInterestButton,
+    kFirstLetter,
+    kBackdrop,
+    kOverscrollAreaParent,
+    kSkeleton,
+    kNumFields,
+  };
+
+  static constexpr auto kPseudoIdToFieldId = []() {
+    std::array<FieldId, kAfterLastInternalPseudoId> table;
+    table.fill(FieldId::kNumFields);
+    table[kPseudoIdBefore] = FieldId::kBefore;
+    table[kPseudoIdAfter] = FieldId::kAfter;
+    table[kPseudoIdMarker] = FieldId::kMarker;
+    table[kPseudoIdScrollMarker] = FieldId::kScrollMarker;
+    table[kPseudoIdScrollMarkerGroupBefore] = FieldId::kScrollMarkerGroupBefore;
+    table[kPseudoIdScrollMarkerGroupAfter] = FieldId::kScrollMarkerGroupAfter;
+    table[kPseudoIdScrollButtonBlockStart] = FieldId::kScrollButtonBlockStart;
+    table[kPseudoIdScrollButtonInlineStart] = FieldId::kScrollButtonInlineStart;
+    table[kPseudoIdScrollButtonInlineEnd] = FieldId::kScrollButtonInlineEnd;
+    table[kPseudoIdScrollButtonBlockEnd] = FieldId::kScrollButtonBlockEnd;
+    table[kPseudoIdCheckMark] = FieldId::kCheckMark;
+    table[kPseudoIdExpandIcon] = FieldId::kExpandIcon;
+    table[kPseudoIdPickerIcon] = FieldId::kPickerIcon;
+    table[kPseudoIdInterestButton] = FieldId::kInterestButton;
+    table[kPseudoIdFirstLetter] = FieldId::kFirstLetter;
+    table[kPseudoIdOverscrollAreaParent] = FieldId::kOverscrollAreaParent;
+    table[kPseudoIdBackdrop] = FieldId::kBackdrop;
+    table[kPseudoIdSkeleton] = FieldId::kSkeleton;
+    return table;
+  }();
+
+  static constexpr FieldId PseudoIdToFieldId(PseudoId pseudo_id) {
+    return static_cast<size_t>(pseudo_id) < kPseudoIdToFieldId.size()
+               ? kPseudoIdToFieldId[pseudo_id]
+               : FieldId::kNumFields;
+  }
+
+  // Inline capacity of 2 avoids a separate Oilpan backing allocation for the
+  // common ::before / ::after cases while adding no extra size over inline
+  // capacity of 1 under pointer compression (due to 8-byte Vector alignment).
+  SparseVector<FieldId, Member<PseudoElement>, 2> pseudo_elements_;
 
   Member<TransitionPseudoElementData> transition_data_;
 
@@ -145,39 +177,22 @@ class PseudoElementData final : public GarbageCollected<PseudoElementData>,
 };
 
 inline bool PseudoElementData::HasPseudoElements() const {
-  return generated_check_ || generated_before_ || generated_after_ ||
-         generated_expand_icon_ || generated_picker_icon_ ||
-         generated_interest_button_ || generated_marker_ || backdrop_ ||
-         skeleton_ || generated_first_letter_ || transition_data_ ||
-         generated_overscroll_area_parent_ ||
-         generated_scroll_marker_group_before_ ||
-         generated_scroll_marker_group_after_ || generated_scroll_marker_ ||
-         generated_scroll_button_block_start_ ||
-         generated_scroll_button_inline_start_ ||
-         generated_scroll_button_inline_end_ ||
-         generated_scroll_button_block_end_ ||
+  return !pseudo_elements_.empty() || transition_data_ ||
          (column_pseudo_elements_ && !column_pseudo_elements_->empty()) ||
          (highlight_pseudo_elements_ && !highlight_pseudo_elements_->empty());
 }
 
 inline void PseudoElementData::ClearPseudoElements() {
-  SetPseudoElement(kPseudoIdCheckMark, nullptr);
-  SetPseudoElement(kPseudoIdBefore, nullptr);
-  SetPseudoElement(kPseudoIdAfter, nullptr);
-  SetPseudoElement(kPseudoIdExpandIcon, nullptr);
-  SetPseudoElement(kPseudoIdPickerIcon, nullptr);
-  SetPseudoElement(kPseudoIdInterestButton, nullptr);
-  SetPseudoElement(kPseudoIdMarker, nullptr);
-  SetPseudoElement(kPseudoIdBackdrop, nullptr);
-  SetPseudoElement(kPseudoIdFirstLetter, nullptr);
-  SetPseudoElement(kPseudoIdScrollMarkerGroupBefore, nullptr);
-  SetPseudoElement(kPseudoIdScrollMarkerGroupAfter, nullptr);
-  SetPseudoElement(kPseudoIdScrollMarker, nullptr);
-  SetPseudoElement(kPseudoIdScrollButtonBlockStart, nullptr);
-  SetPseudoElement(kPseudoIdScrollButtonInlineStart, nullptr);
-  SetPseudoElement(kPseudoIdScrollButtonInlineEnd, nullptr);
-  SetPseudoElement(kPseudoIdScrollButtonBlockEnd, nullptr);
-  SetPseudoElement(kPseudoIdOverscrollAreaParent, nullptr);
+  if (!pseudo_elements_.empty()) {
+    // Remove elements before disposing them, since disposing can re-enter and
+    // modify `pseudo_elements_`.
+    PseudoElementVector to_dispose(
+        pseudo_elements_, [](const auto& entry) { return entry.value; });
+    pseudo_elements_.clear();
+    for (PseudoElement* pseudo_element : to_dispose) {
+      pseudo_element->Dispose();
+    }
+  }
   if (ColumnPseudoElementsVector* columns = column_pseudo_elements_.Release()) {
     for (ColumnPseudoElement* column_pseudo_element : *columns) {
       column_pseudo_element->Dispose();
@@ -202,184 +217,58 @@ inline void PseudoElementData::SetPseudoElement(
     PseudoElement* element,
     const AtomicString& pseudo_argument) {
   PseudoElement* previous_element = nullptr;
-  switch (pseudo_id) {
-    case kPseudoIdCheckMark:
-      previous_element = generated_check_;
-      generated_check_ = element;
-      break;
-    case kPseudoIdBefore:
-      previous_element = generated_before_;
-      generated_before_ = element;
-      break;
-    case kPseudoIdAfter:
-      previous_element = generated_after_;
-      generated_after_ = element;
-      break;
-    case kPseudoIdExpandIcon:
-      previous_element = generated_expand_icon_;
-      generated_expand_icon_ = element;
-      break;
-    case kPseudoIdPickerIcon:
-      previous_element = generated_picker_icon_;
-      generated_picker_icon_ = element;
-      break;
-    case kPseudoIdInterestButton:
-      previous_element = generated_interest_button_;
-      generated_interest_button_ = element;
-      break;
-    case kPseudoIdMarker:
-      previous_element = generated_marker_;
-      generated_marker_ = element;
-      break;
-    case kPseudoIdOverscrollAreaParent:
-      previous_element = generated_overscroll_area_parent_;
-      generated_overscroll_area_parent_ = element;
-      break;
-    case kPseudoIdScrollMarkerGroupBefore:
-      previous_element = generated_scroll_marker_group_before_;
-      generated_scroll_marker_group_before_ = element;
-      break;
-    case kPseudoIdScrollMarkerGroupAfter:
-      previous_element = generated_scroll_marker_group_after_;
-      generated_scroll_marker_group_after_ = element;
-      break;
-    case kPseudoIdScrollMarker:
-      previous_element = generated_scroll_marker_;
-      generated_scroll_marker_ = element;
-      break;
-    case kPseudoIdScrollButtonBlockStart:
-      previous_element = generated_scroll_button_block_start_;
-      generated_scroll_button_block_start_ = element;
-      break;
-    case kPseudoIdScrollButtonInlineStart:
-      previous_element = generated_scroll_button_inline_start_;
-      generated_scroll_button_inline_start_ = element;
-      break;
-    case kPseudoIdScrollButtonInlineEnd:
-      previous_element = generated_scroll_button_inline_end_;
-      generated_scroll_button_inline_end_ = element;
-      break;
-    case kPseudoIdScrollButtonBlockEnd:
-      previous_element = generated_scroll_button_block_end_;
-      generated_scroll_button_block_end_ = element;
-      break;
-    case kPseudoIdBackdrop:
-      previous_element = backdrop_;
-      backdrop_ = element;
-      break;
-    case kPseudoIdSkeleton:
-      previous_element = skeleton_;
-      skeleton_ = element;
-      break;
-    case kPseudoIdFirstLetter:
-      previous_element = generated_first_letter_;
-      generated_first_letter_ = element;
-      break;
-    case kPseudoIdSelection:
-    case kPseudoIdSearchText:
-    case kPseudoIdTargetText:
-    case kPseudoIdHighlight:
-    case kPseudoIdSpellingError:
-    case kPseudoIdGrammarError: {
-      previous_element = GetPseudoElement(pseudo_id, pseudo_argument);
-      // Built-in highlights have a null argument, which cannot be hashed.
-      auto key = std::pair(
-          pseudo_id, pseudo_argument.IsNull() ? g_empty_atom : pseudo_argument);
-      if (element) {
-        if (!highlight_pseudo_elements_) {
-          highlight_pseudo_elements_ =
-              MakeGarbageCollected<HighlightPseudoElementMap>();
-        }
-        highlight_pseudo_elements_->Set(key, element);
-      } else if (highlight_pseudo_elements_) {
-        highlight_pseudo_elements_->erase(key);
-      }
-      break;
+  if (FieldId field_id = PseudoIdToFieldId(pseudo_id);
+      field_id != FieldId::kNumFields) {
+    if (pseudo_elements_.HasField(field_id)) {
+      previous_element = pseudo_elements_.GetField(field_id);
     }
-    case kPseudoIdViewTransition:
-    case kPseudoIdViewTransitionGroup:
-    case kPseudoIdViewTransitionGroupChildren:
-    case kPseudoIdViewTransitionImagePair:
-    case kPseudoIdViewTransitionNew:
-    case kPseudoIdViewTransitionOld:
-      if (element && !transition_data_)
-        transition_data_ = MakeGarbageCollected<TransitionPseudoElementData>();
-      if (transition_data_) {
-        transition_data_->SetPseudoElement(pseudo_id, element, pseudo_argument);
-        if (!transition_data_->HasPseudoElements())
-          transition_data_ = nullptr;
+    if (element) {
+      pseudo_elements_.SetField(field_id, element);
+    } else if (previous_element) {
+      pseudo_elements_.EraseField(field_id);
+    }
+  } else if (IsHighlightPseudoElement(pseudo_id)) {
+    previous_element = GetPseudoElement(pseudo_id, pseudo_argument);
+    // Built-in highlights have a null argument, which cannot be hashed.
+    auto key = std::pair(
+        pseudo_id, pseudo_argument.IsNull() ? g_empty_atom : pseudo_argument);
+    if (element) {
+      if (!highlight_pseudo_elements_) {
+        highlight_pseudo_elements_ =
+            MakeGarbageCollected<HighlightPseudoElementMap>();
       }
-      break;
-    default:
-      NOTREACHED();
+      highlight_pseudo_elements_->Set(key, element);
+    } else if (highlight_pseudo_elements_) {
+      highlight_pseudo_elements_->erase(key);
+    }
+  } else if (IsTransitionPseudoElement(pseudo_id)) {
+    if (element && !transition_data_) {
+      transition_data_ = MakeGarbageCollected<TransitionPseudoElementData>();
+    }
+    if (transition_data_) {
+      transition_data_->SetPseudoElement(pseudo_id, element, pseudo_argument);
+      if (!transition_data_->HasPseudoElements()) {
+        transition_data_ = nullptr;
+      }
+    }
+  } else {
+    NOTREACHED();
   }
 
-  if (previous_element)
+  if (previous_element) {
     previous_element->Dispose();
+  }
   DCHECK(!element || HasPseudoElements());
 }
 
 inline PseudoElement* PseudoElementData::GetPseudoElement(
     PseudoId pseudo_id,
     const AtomicString& pseudo_argument) const {
-  if (kPseudoIdCheckMark == pseudo_id) {
-    return generated_check_.Get();
-  }
-  if (kPseudoIdBefore == pseudo_id)
-    return generated_before_.Get();
-  if (kPseudoIdAfter == pseudo_id)
-    return generated_after_.Get();
-  if (kPseudoIdExpandIcon == pseudo_id) {
-    return generated_expand_icon_.Get();
-  }
-  if (kPseudoIdPickerIcon == pseudo_id) {
-    return generated_picker_icon_.Get();
-  }
-  if (kPseudoIdInterestButton == pseudo_id) {
-    return generated_interest_button_.Get();
-  }
-  if (kPseudoIdMarker == pseudo_id)
-    return generated_marker_.Get();
-  if (kPseudoIdOverscrollAreaParent == pseudo_id) {
-    return generated_overscroll_area_parent_.Get();
-  }
-  if (kPseudoIdSkeleton == pseudo_id) {
-    return skeleton_.Get();
-  }
-  if (kPseudoIdScrollMarkerGroupBefore == pseudo_id) {
-    return generated_scroll_marker_group_before_.Get();
-  }
-  if (kPseudoIdScrollMarkerGroupAfter == pseudo_id) {
-    return generated_scroll_marker_group_after_.Get();
-  }
-  if (kPseudoIdScrollMarker == pseudo_id) {
-    return generated_scroll_marker_.Get();
-  }
-  if (kPseudoIdScrollButtonBlockStart == pseudo_id) {
-    return generated_scroll_button_block_start_.Get();
-  }
-  if (kPseudoIdScrollButtonInlineStart == pseudo_id) {
-    return generated_scroll_button_inline_start_.Get();
-  }
-  if (kPseudoIdScrollButtonInlineEnd == pseudo_id) {
-    return generated_scroll_button_inline_end_.Get();
-  }
-  if (kPseudoIdScrollButtonBlockEnd == pseudo_id) {
-    return generated_scroll_button_block_end_.Get();
-  }
-// Workaround for CPU bug. This avoids compiler optimizing
-// this group of if conditions into switch. See http://crbug.com/855390.
-#if defined(ARCH_CPU_ARMEL)
-  __asm__ volatile("");
-#endif
-  if (kPseudoIdBackdrop == pseudo_id) {
-    return backdrop_.Get();
-  }
-  if (kPseudoIdSkeleton == pseudo_id) {
-    return backdrop_.Get();
-  }
-  if (kPseudoIdFirstLetter == pseudo_id) {
-    return generated_first_letter_.Get();
+  if (FieldId field_id = PseudoIdToFieldId(pseudo_id);
+      field_id != FieldId::kNumFields) {
+    return pseudo_elements_.HasField(field_id)
+               ? pseudo_elements_.GetField(field_id).Get()
+               : nullptr;
   }
   if (IsTransitionPseudoElement(pseudo_id)) {
     return transition_data_
@@ -395,68 +284,24 @@ inline PseudoElement* PseudoElementData::GetPseudoElement(
 }
 
 inline bool PseudoElementData::HasScrollButtonOrMarkerGroupPseudos() const {
-  // We exclude `generated_scroll_marker_` because this would be a control
-  // nested under a scroll marker group.
-  return generated_scroll_marker_group_before_ ||
-         generated_scroll_marker_group_after_ ||
-         generated_scroll_button_block_start_ ||
-         generated_scroll_button_inline_start_ ||
-         generated_scroll_button_inline_end_ ||
-         generated_scroll_button_block_end_;
+  // We exclude `kScrollMarker` because this would be a control nested under a
+  // scroll marker group.
+  return pseudo_elements_.HasFieldInRange(
+      FieldId::kFirstScrollButtonOrMarkerGroup,
+      FieldId::kLastScrollButtonOrMarkerGroup);
 }
 
 inline bool PseudoElementData::HasAXIncludedPseudos() const {
-  return generated_before_ || generated_after_ || generated_marker_ ||
-         generated_scroll_marker_ || HasScrollButtonOrMarkerGroupPseudos();
+  return pseudo_elements_.HasFieldInRange(FieldId::kFirstAXIncluded,
+                                          FieldId::kLastAXIncluded);
 }
 
 inline PseudoElementData::PseudoElementVector
 PseudoElementData::GetPseudoElements() const {
-  PseudoElementData::PseudoElementVector result;
-  if (generated_check_) {
-    result.push_back(generated_check_);
-  }
-  if (generated_before_)
-    result.push_back(generated_before_);
-  if (generated_after_)
-    result.push_back(generated_after_);
-  if (generated_picker_icon_) {
-    result.push_back(generated_picker_icon_);
-  }
-  if (generated_interest_button_) {
-    result.push_back(generated_interest_button_);
-  }
-  if (generated_marker_)
-    result.push_back(generated_marker_);
-  if (generated_first_letter_)
-    result.push_back(generated_first_letter_);
-  if (backdrop_)
-    result.push_back(backdrop_);
-  if (skeleton_) {
-    result.push_back(skeleton_);
-  }
-  if (transition_data_)
+  PseudoElementData::PseudoElementVector result(
+      pseudo_elements_, [](const auto& entry) { return entry.value; });
+  if (transition_data_) {
     transition_data_->AddPseudoElements(&result);
-  if (generated_scroll_marker_group_before_) {
-    result.push_back(generated_scroll_marker_group_before_);
-  }
-  if (generated_scroll_marker_group_after_) {
-    result.push_back(generated_scroll_marker_group_after_);
-  }
-  if (generated_scroll_marker_) {
-    result.push_back(generated_scroll_marker_);
-  }
-  if (generated_scroll_button_block_start_) {
-    result.push_back(generated_scroll_button_block_start_);
-  }
-  if (generated_scroll_button_inline_start_) {
-    result.push_back(generated_scroll_button_inline_start_);
-  }
-  if (generated_scroll_button_inline_end_) {
-    result.push_back(generated_scroll_button_inline_end_);
-  }
-  if (generated_scroll_button_block_end_) {
-    result.push_back(generated_scroll_button_block_end_);
   }
   if (column_pseudo_elements_) {
     result.append_range(*column_pseudo_elements_);
