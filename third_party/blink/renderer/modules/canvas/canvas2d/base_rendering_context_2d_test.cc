@@ -362,6 +362,56 @@ TEST(BaseRenderingContext2DTest, FlushIfRecordingLimitExceeded) {
   EXPECT_EQ(context->Recorder()->TotalOpCount(), initial_op_count);
 }
 
+TEST(BaseRenderingContext2DTest,
+     FlushIfRecordingLimitExceededReleasesDrawlessRecording) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  auto* context = MakeGarbageCollected<TestRenderingContext2D>(scope);
+  context->CreateSoftwareSurface();
+  NonThrowableExceptionState exception_state;
+
+  // Establish a non-identity transform that must survive the recording reset.
+  context->translate(10, 20);
+  const size_t baseline_op_count = context->Recorder()->TotalOpCount();
+
+  // Accumulate drawless state ops past the recording byte budget.
+  while (context->Recorder()->ReleasableOpBytesUsed() <=
+         context->max_recorded_op_bytes()) {
+    context->save();
+    context->restore(exception_state);
+  }
+  ASSERT_FALSE(context->Recorder()->HasReleasableDrawOps());
+  EXPECT_GT(context->Recorder()->TotalOpCount(), baseline_op_count);
+
+  context->FlushIfRecordingLimitExceeded();
+  EXPECT_EQ(context->Recorder()->TotalOpCount(), baseline_op_count);
+  EXPECT_TRUE(context->clear_frame());
+  EXPECT_EQ(context->GetPaintCanvas()->getLocalToDevice(),
+            SkM44::Translate(10, 20));
+}
+
+TEST(BaseRenderingContext2DTest,
+     FlushIfRecordingLimitExceededKillswitchDisablesDrawlessRelease) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kReleaseDrawlessCanvasRecordingAtLimit);
+
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  auto* context = MakeGarbageCollected<TestRenderingContext2D>(scope);
+  context->CreateSoftwareSurface();
+  NonThrowableExceptionState exception_state;
+
+  while (context->Recorder()->ReleasableOpBytesUsed() <=
+         context->max_recorded_op_bytes()) {
+    context->save();
+    context->restore(exception_state);
+  }
+  const size_t op_count_over_limit = context->Recorder()->TotalOpCount();
+
+  context->FlushIfRecordingLimitExceeded();
+  EXPECT_EQ(context->Recorder()->TotalOpCount(), op_count_over_limit);
+}
+
 TEST(BaseRenderingContext2DTest, HdrMetadata) {
   test::TaskEnvironment task_environment;
   V8TestingScope scope;

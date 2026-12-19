@@ -338,6 +338,9 @@ OffscreenCanvasRenderingContext2D::GetOrCreatePaintCanvas() {
   if (isContextLost() || !InitializeBacking()) [[unlikely]] {
     return nullptr;
   }
+  if (layer_count_ == 0) [[likely]] {
+    FlushIfRecordingLimitExceeded();
+  }
   return GetPaintCanvas();
 }
 

@@ -14,6 +14,7 @@
 
 #include "base/byte_size.h"
 #include "base/cancelable_callback.h"
+#include "base/feature_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
@@ -95,6 +96,8 @@ class V8CanvasFontVariantCaps;
 class V8UnionElementOrElementImage;
 enum class PredefinedColorSpace;
 enum class RasterMode;
+
+MODULES_EXPORT BASE_DECLARE_FEATURE(kReleaseDrawlessCanvasRecordingAtLimit);
 
 class MODULES_EXPORT BaseRenderingContext2D
     : public CanvasRenderingContext,

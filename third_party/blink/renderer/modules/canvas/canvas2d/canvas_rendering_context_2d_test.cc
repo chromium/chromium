@@ -1779,6 +1779,27 @@ TEST_P(CanvasRenderingContext2DTest, AutoFlush) {
   ASSERT_EQ(Context2D()->Recorder()->TotalOpCount(), initial_op_count);
 }
 
+TEST_P(CanvasRenderingContext2DTest, AutoFlushDrawlessSaveRestore) {
+  CreateContext();
+  CanvasElement().SetSize(gfx::Size(10, 10));
+  NonThrowableExceptionState exception_state;
+
+  // Prime the recorder so max_recorded_op_bytes() reflects the active backend.
+  Context2D()->save();
+  Context2D()->restore(exception_state);
+  const size_t max_bytes = Context2D()->max_recorded_op_bytes();
+
+  // Each save()/restore() pair records 16 bytes; exceed the op budget with no
+  // draw calls and verify the recording stays bounded.
+  const size_t kPairs = (max_bytes / 16) + 1024;
+  for (size_t i = 0; i < kPairs; ++i) {
+    Context2D()->save();
+    Context2D()->restore(exception_state);
+  }
+  EXPECT_LE(Context2D()->Recorder()->ReleasableOpBytesUsed(), max_bytes);
+  EXPECT_FALSE(Context2D()->Recorder()->HasReleasableDrawOps());
+}
+
 TEST_P(CanvasRenderingContext2DTest, AutoFlushPinnedImages) {
   CreateContext();
   gfx::Size size(10, 10);

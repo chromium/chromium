@@ -163,6 +163,9 @@
 
 namespace blink {
 
+BASE_FEATURE(kReleaseDrawlessCanvasRecordingAtLimit,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 class MemoryManagedPaintCanvas;
 
 namespace {
@@ -1950,14 +1953,19 @@ void BaseRenderingContext2D::FlushIfRecordingLimitExceeded() {
   if (Host()->IsPrinting() && clear_frame()) {
     return;
   }
-  const MemoryManagedPaintRecorder* recorder = Recorder();
+  MemoryManagedPaintRecorder* recorder = Recorder();
   if (!recorder) {
     return;
   }
   if (recorder->ReleasableOpBytesUsed() > max_recorded_op_bytes() ||
       recorder->ReleasableImageBytesUsed() > max_pinned_image_bytes())
       [[unlikely]] {
-    FlushCanvas(FlushReason::kOther);
+    if (!recorder->HasReleasableDrawOps() &&
+        base::FeatureList::IsEnabled(kReleaseDrawlessCanvasRecordingAtLimit)) {
+      recorder->ReleaseMainRecording();
+    } else {
+      FlushCanvas(FlushReason::kOther);
+    }
   }
 }
 

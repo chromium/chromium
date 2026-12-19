@@ -386,5 +386,27 @@ TEST_F(OffscreenCanvasRenderingContext2DTest, WillDrawTracksText) {
   EXPECT_TRUE(context->did_draw_text_for_testing());
 }
 
+TEST_F(OffscreenCanvasRenderingContext2DTest,
+       SaveRestoreWithoutDrawsBoundsRecording) {
+  V8TestingScope scope;
+  auto* host = OffscreenCanvas::Create(scope.GetScriptState(), /*width=*/10,
+                                       /*height=*/10);
+  OffscreenCanvasRenderingContext2D* context = GetContext(scope, host);
+  NonThrowableExceptionState exception_state;
+
+  // Prime the recorder so max_recorded_op_bytes() reflects the active backend.
+  context->save();
+  context->restore(exception_state);
+  const size_t max_bytes = context->max_recorded_op_bytes();
+
+  const size_t kPairs = (max_bytes / 16) + 1024;
+  for (size_t i = 0; i < kPairs; ++i) {
+    context->save();
+    context->restore(exception_state);
+  }
+  EXPECT_LE(context->Recorder()->ReleasableOpBytesUsed(), max_bytes);
+  EXPECT_FALSE(context->Recorder()->HasReleasableDrawOps());
+}
+
 }  // namespace
 }  // namespace blink
