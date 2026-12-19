@@ -20,9 +20,6 @@
 #include "base/test/power_monitor_test.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
 #include "build/build_config.h"
 #include "net/base/features.h"
 #include "net/base/ip_address.h"
@@ -883,10 +880,6 @@ TEST_P(TCPClientSocketTest, SuspendDuringReadAndWrite) {
 
 #if BUILDFLAG(IS_WIN)
 TEST_P(TCPClientSocketTest, ClosedLoopbackPortFailsFast) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS3) {
-    GTEST_SKIP() << "Windows 10 RS3 or later is required for this test.";
-  }
-
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       features::kEnableWindowsTcpLoopbackFastFail);

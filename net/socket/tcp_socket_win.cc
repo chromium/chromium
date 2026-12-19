@@ -1112,9 +1112,9 @@ int TCPSocketWin::DoConnect() {
   // On a real network, a lost SYN is recoverable, but on loopback
   // there is no medium to lose a SYN on, so retransmission is pure cost.
   // See: https://daniel.haxx.se/blog/2024/08/14/slow-tcp-connect-on-windows/
-  if (base::FeatureList::IsEnabled(features::kEnableWindowsTcpLoopbackFastFail) &&
-      peer_address_->address().IsLoopback() &&
-      base::win::GetVersion() >= base::win::Version::WIN10_RS3) {
+  if (base::FeatureList::IsEnabled(
+          features::kEnableWindowsTcpLoopbackFastFail) &&
+      peer_address_->address().IsLoopback()) {
     TCP_INITIAL_RTO_PARAMETERS retransmit_ioctl = {0};
     retransmit_ioctl.Rtt = TCP_INITIAL_RTO_DEFAULT_RTT;
     retransmit_ioctl.MaxSynRetransmissions =
