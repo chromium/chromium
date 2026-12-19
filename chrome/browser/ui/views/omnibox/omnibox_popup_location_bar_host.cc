@@ -5,13 +5,16 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_location_bar_host.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
-#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_config.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_full_webui.h"
@@ -20,6 +23,7 @@
 #include "ui/compositor/compositor.h"
 #include "ui/gfx/presentation_feedback.h"
 #include "ui/views/focus/focus_manager.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_MAC)
@@ -27,25 +31,30 @@
 #endif
 
 OmniboxPopupLocationBarHost::OmniboxPopupLocationBarHost(
-    LocationBarView& location_bar,
-    OmniboxController& controller)
-    : location_bar_view_(location_bar), controller_(controller) {
-  content_ = location_bar_view_->AddChildView(
-      std::make_unique<OmniboxFullPopupWebUIContent>(
+    views::View* host_view,
+    LocationBar* location_bar,
+    OmniboxController* controller,
+    base::RepeatingCallback<views::View*()> on_blurred_by_deactivation)
+    : host_view_(CHECK_DEREF(host_view)),
+      controller_(CHECK_DEREF(controller)),
+      on_blurred_by_deactivation_(std::move(on_blurred_by_deactivation)) {
+  CHECK(location_bar);
+  content_ =
+      host_view_->AddChildView(std::make_unique<OmniboxFullPopupWebUIContent>(
           this, /*sizer=*/nullptr,
-          OmniboxPopupContentConfig::ForFullInLocationBar(), &location_bar,
-          &controller));
+          OmniboxPopupContentConfig::ForFullInLocationBar(), location_bar,
+          controller));
   content_->SetVisible(false);
   content_observation_.Observe(content_);
-  location_bar_observation_.Observe(&location_bar);
+  host_view_observation_.Observe(host_view);
 }
 
 OmniboxPopupLocationBarHost::~OmniboxPopupLocationBarHost() {
   content_observation_.Reset();
-  location_bar_observation_.Reset();
+  host_view_observation_.Reset();
   if (OmniboxFullPopupWebUIContent* content = content_) {
     content_ = nullptr;
-    location_bar_view_->RemoveChildViewT(content);
+    host_view_->RemoveChildViewT(content);
   }
 }
 
@@ -62,7 +71,7 @@ void OmniboxPopupLocationBarHost::Show() {
     // presented only once the compositor shows it, so that a pending context
     // menu (see `OmniboxFullPopupWebUIContent::ShowPendingContextMenuIfReady()`)
     // doesn't open before the first frame.
-    views::Widget* widget = location_bar_view_->GetWidget();
+    views::Widget* widget = host_view_->GetWidget();
     if (ui::Compositor* compositor =
             widget ? widget->GetCompositor() : nullptr) {
       compositor->RequestPresentationTimeForNextFrame(
@@ -80,7 +89,7 @@ void OmniboxPopupLocationBarHost::Show() {
     // Lay out now, so `RequestFocus()` can focus the page. Lay out the whole
     // widget, so the view is shown at its final position: the page reports an
     // unbounded element's bounds relative to it.
-    if (views::Widget* widget = location_bar_view_->GetWidget()) {
+    if (views::Widget* widget = host_view_->GetWidget()) {
       widget->LayoutRootViewIfNecessary();
     }
   }
@@ -129,7 +138,7 @@ bool OmniboxPopupLocationBarHost::IsShown() const {
 }
 
 views::Widget* OmniboxPopupLocationBarHost::GetBrowserWidget() {
-  views::Widget* widget = location_bar_view_->GetWidget();
+  views::Widget* widget = host_view_->GetWidget();
   return widget ? widget->GetTopLevelWidget() : nullptr;
 }
 
@@ -189,7 +198,7 @@ void OmniboxPopupLocationBarHost::OnViewBlurred(views::View* observed_view) {
   if (observed_view != content_ || IsViewsFocusInOmnibox()) {
     return;
   }
-  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
+  views::FocusManager* focus_manager = host_view_->GetFocusManager();
   if (TabDragController::IsActive() && IsBrowserOrPopupActive() &&
       focus_manager && !focus_manager->GetFocusedView()) {
     // `TabDragController::SaveFocus()` cleared views focus as a tab drag
@@ -222,7 +231,7 @@ void OmniboxPopupLocationBarHost::OnViewFocused(views::View* observed_view) {
 }
 
 void OmniboxPopupLocationBarHost::ClearFocusFromHiddenContent() {
-  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
+  views::FocusManager* focus_manager = host_view_->GetFocusManager();
   if (content_ && !IsShown() && focus_manager &&
       content_->Contains(focus_manager->GetFocusedView())) {
     ClearFocusFromContent();
@@ -237,7 +246,7 @@ void OmniboxPopupLocationBarHost::BlurIfFocusLeftOmnibox() {
 
 void OmniboxPopupLocationBarHost::BlurForFocusLoss() {
   // Query the top-level widget via `IsBrowserOrPopupActive()`: in macOS
-  // fullscreen, `LocationBarView` lives in a non-activatable overlay widget.
+  // fullscreen, the host view lives in a non-activatable overlay widget.
   const bool is_window_active = IsBrowserOrPopupActive();
 #if BUILDFLAG(IS_LINUX)
   // Widget activation is still being updated here, so check once it settles,
@@ -250,10 +259,10 @@ void OmniboxPopupLocationBarHost::BlurForFocusLoss() {
   OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, is_window_active,
                                          /*should_keep_popup_open=*/false,
                                          [] {});
-  if (location_bar_view_->GetWidget() && !is_window_active) {
+  if (host_view_->GetWidget() && !is_window_active) {
     // `FocusManager::StoreFocusedView()` stores `content_` after `Blur()`
-    // returns. Replace it with `LocationBarView` (the Full WebUI focus proxy),
-    // whose `OnFocus()` refocuses the omnibox on reactivation, and which
+    // returns. Replace it with a view that refocuses the omnibox on
+    // reactivation (by default `host_view_`, e.g. `LocationBarView`), and which
     // `RestoreFocusedView()` can focus even if `content_` was hidden.
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
@@ -284,17 +293,18 @@ void OmniboxPopupLocationBarHost::BlurIfWindowInactive() {
   }
   // Closing the popup and hiding `content_` clear stored focus on them (see
   // `LocationBarView::OnPopupStateChanged()` and `ClearFocusFromContent()`),
-  // so replace `content_` with `LocationBarView` only after blurring.
+  // so replace `content_` with the reactivation focus view only after
+  // blurring.
   const bool is_window_active = IsBrowserOrPopupActive();
-  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
-  const bool store_location_bar =
+  views::FocusManager* focus_manager = host_view_->GetFocusManager();
+  const bool should_store_focus =
       !is_window_active && focus_manager &&
       focus_manager->GetStoredFocusView() == content_;
   OmniboxPopupViewFullWebUI::BlurOmnibox(*controller_, is_window_active,
                                          /*should_keep_popup_open=*/false,
                                          [] {});
-  if (store_location_bar) {
-    focus_manager->SetStoredFocusView(&*location_bar_view_);
+  if (should_store_focus) {
+    focus_manager->SetStoredFocusView(OnBlurredByDeactivation());
   }
 }
 
@@ -307,47 +317,57 @@ void OmniboxPopupLocationBarHost::BlurIfWindowInactiveSoon() {
 #endif  // BUILDFLAG(IS_LINUX)
 
 bool OmniboxPopupLocationBarHost::IsViewsFocusInOmnibox() const {
-  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
+  views::FocusManager* focus_manager = host_view_->GetFocusManager();
   if (!focus_manager) {
     return false;
   }
   views::View* focused = focus_manager->GetFocusedView();
-  return focused && (focused == &*location_bar_view_ ||
-                     (content_ && content_->Contains(focused)));
+  return focused &&
+         (focused == &*host_view_ || (content_ && content_->Contains(focused)));
+}
+
+views::View* OmniboxPopupLocationBarHost::OnBlurredByDeactivation() {
+  return on_blurred_by_deactivation_ ? on_blurred_by_deactivation_.Run()
+                                     : &*host_view_;
 }
 
 void OmniboxPopupLocationBarHost::StoreLocationBarForReactivation() {
-  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
+  views::FocusManager* focus_manager = host_view_->GetFocusManager();
   if (!focus_manager || focus_manager->GetStoredFocusView() != content_) {
     return;
   }
   if (IsBrowserOrPopupActive()) {
     // The window was reactivated before this task ran, e.g. as the window a
     // tab was dragged out into closes. `FocusManager` can't restore focus to
-    // the hidden `content_` and leaves it stored, so restore focus to
-    // `LocationBarView` instead, unless something else already took focus.
-    // TODO(crbug.com/584371333): Let the host name `LocationBarView` as the
-    // view to store when `FocusManager` stores focus, instead of swapping it
-    // in a posted task (see crrev.com/c/8787982). That would remove this
-    // task, its Mac line and this branch.
+    // the hidden `content_` and leaves it stored, so restore focus to the
+    // reactivation focus view instead, unless something else already took
+    // focus.
+    // TODO(crbug.com/584371333): Let the host name the view to store when
+    // `FocusManager` stores focus, instead of swapping it in a posted task
+    // (see crrev.com/c/8787982). That would remove this task, its Mac line
+    // and this branch.
     if (!focus_manager->GetFocusedView()) {
-      focus_manager->SetFocusedViewWithReason(
-          &*location_bar_view_,
-          views::FocusManager::FocusChangeReason::kFocusRestore);
+      if (views::View* restore_view = OnBlurredByDeactivation()) {
+        focus_manager->SetFocusedViewWithReason(
+            restore_view,
+            views::FocusManager::FocusChangeReason::kFocusRestore);
+      } else {
+        focus_manager->SetStoredFocusView(nullptr);
+      }
     }
     return;
   }
-  focus_manager->SetStoredFocusView(&*location_bar_view_);
+  focus_manager->SetStoredFocusView(OnBlurredByDeactivation());
 #if BUILDFLAG(IS_MAC)
   // While inactive, take native first responder away from the WebView, so
   // reactivation doesn't focus the page (WebView::OnWebContentsFocused())
-  // before LocationBarView's posted refocus runs.
+  // before the posted refocus runs.
   focus_manager->ClearNativeFocus();
 #endif
 }
 
 void OmniboxPopupLocationBarHost::ClearFocusFromContent() {
-  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
+  views::FocusManager* focus_manager = host_view_->GetFocusManager();
   if (!content_ || !focus_manager) {
     return;
   }
@@ -386,11 +406,11 @@ void OmniboxPopupLocationBarHost::ClearFocusFromContent() {
 }
 
 void OmniboxPopupLocationBarHost::UpdateLayout() {
-  const gfx::Rect bounds = location_bar_view_->GetLocalBounds();
+  const gfx::Rect bounds = host_view_->GetLocalBounds();
   if (!content_ || bounds.width() == 0) {
     return;
   }
-  // Keep `content_` above children that `LocationBarView` adds later.
-  location_bar_view_->ReorderChildView(content_, -1);
+  // Keep `content_` above children that `host_view_` adds later.
+  host_view_->ReorderChildView(content_, -1);
   content_->SetBoundsRect(bounds);
 }

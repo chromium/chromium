@@ -391,7 +391,8 @@ void LocationBarView::Init() {
       std::unique_ptr<OmniboxPopupHost> popup_host;
       if (omnibox::ShouldHostUnboundedOmniboxInLocationBar()) {
         popup_host = std::make_unique<OmniboxPopupLocationBarHost>(
-            *this, *omnibox_controller_);
+            /*host_view=*/this, /*location_bar=*/this,
+            omnibox_controller_.get());
       } else {
         auto presenter = std::make_unique<OmniboxPopupFullPresenter>(
             /*location_bar=*/this, /*presenter_delegate=*/*this,
