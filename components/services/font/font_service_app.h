@@ -72,9 +72,7 @@ class FontServiceApp : public mojom::FontService {
   struct MatchCacheKey {
     std::string family_name;
     SkFontStyle font_style;
-    bool operator==(const MatchCacheKey& other) const {
-      return family_name == other.family_name && font_style == other.font_style;
-    }
+    bool operator==(const MatchCacheKey& other) const = default;
   };
   struct MatchCacheKeyCompare {
     bool operator()(const MatchCacheKey& lhs, const MatchCacheKey& rhs) const {

@@ -30,10 +30,7 @@ bool ExtensionIdAndVersion::operator<(
 }
 
 bool ExtensionIdAndVersion::operator==(
-    const ExtensionIdAndVersion& other) const {
-  return std::tie(extension_id, extension_version) ==
-         std::tie(other.extension_id, other.extension_version);
-}
+    const ExtensionIdAndVersion& other) const = default;
 
 std::string ExtensionIdAndVersion::ToString() const {
   return base::StringPrintf("%s@%s", extension_id.c_str(),

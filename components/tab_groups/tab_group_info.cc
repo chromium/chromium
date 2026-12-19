@@ -50,9 +50,7 @@ TabGroupInfo::TabGroupInfo(const TabGroupInfo& other) = default;
 TabGroupInfo& TabGroupInfo::operator=(const TabGroupInfo& other) = default;
 TabGroupInfo::~TabGroupInfo() = default;
 
-bool TabGroupInfo::operator==(const TabGroupInfo& other) const {
-  return tab_range == other.tab_range && visual_data == other.visual_data;
-}
+bool TabGroupInfo::operator==(const TabGroupInfo& other) const = default;
 
 std::string TabGroupInfo::ToString() const {
   std::string result =

@@ -130,9 +130,7 @@ bool operator==(const SignalKeyInternal::Prefix& a,
          a.name_hash == b.name_hash;
 }
 
-bool operator==(const SignalKeyInternal& a, const SignalKeyInternal& b) {
-  return a.prefix == b.prefix && a.time_range_end_sec == b.time_range_end_sec &&
-         a.time_range_start_sec == b.time_range_start_sec;
-}
+bool operator==(const SignalKeyInternal& a,
+                const SignalKeyInternal& b) = default;
 
 }  // namespace segmentation_platform

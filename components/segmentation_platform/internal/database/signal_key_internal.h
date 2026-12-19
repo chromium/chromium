@@ -72,6 +72,9 @@ struct SignalKeyInternal {
   int64_t time_range_end_sec{};
   // The first record timestamp this key refers to.
   int64_t time_range_start_sec{};
+
+  friend bool operator==(const SignalKeyInternal& lhs,
+                         const SignalKeyInternal& rhs);
 };
 
 // Verify that we can safely make assumptions about the memory layout.
@@ -119,7 +122,6 @@ std::ostream& operator<<(std::ostream& os,
 
 bool operator==(const SignalKeyInternal::Prefix& lhs,
                 const SignalKeyInternal::Prefix& rhs);
-bool operator==(const SignalKeyInternal& lhs, const SignalKeyInternal& rhs);
 
 }  // namespace segmentation_platform
 

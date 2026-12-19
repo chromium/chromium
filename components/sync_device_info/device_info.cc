@@ -12,10 +12,7 @@
 namespace syncer {
 
 bool DeviceInfo::SharingTargetInfo::operator==(
-    const SharingTargetInfo& other) const {
-  return fcm_token == other.fcm_token && p256dh == other.p256dh &&
-         auth_secret == other.auth_secret;
-}
+    const SharingTargetInfo& other) const = default;
 
 DeviceInfo::SharingInfo::SharingInfo(SharingTargetInfo sender_id_target_info,
                                      std::string chime_representative_target_id,
@@ -33,12 +30,8 @@ DeviceInfo::SharingInfo& DeviceInfo::SharingInfo::operator=(
 
 DeviceInfo::SharingInfo::~SharingInfo() = default;
 
-bool DeviceInfo::SharingInfo::operator==(const SharingInfo& other) const {
-  return sender_id_target_info == other.sender_id_target_info &&
-         chime_representative_target_id ==
-             other.chime_representative_target_id &&
-         enabled_features == other.enabled_features;
-}
+bool DeviceInfo::SharingInfo::operator==(const SharingInfo& other) const =
+    default;
 
 DeviceInfo::PhoneAsASecurityKeyInfo::PhoneAsASecurityKeyInfo() = default;
 DeviceInfo::PhoneAsASecurityKeyInfo::PhoneAsASecurityKeyInfo(

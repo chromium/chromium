@@ -23,10 +23,7 @@ struct ProposedCandidateKey {
       OverlayCandidate::kDefaultTrackingId;
   OverlayStrategy strategy_id = OverlayStrategy::kUnknown;
 
-  bool operator==(const ProposedCandidateKey& other) const {
-    return (tracking_id == other.tracking_id &&
-            strategy_id == other.strategy_id);
-  }
+  bool operator==(const ProposedCandidateKey& other) const = default;
 
   bool operator<(const ProposedCandidateKey& other) const {
     if (tracking_id != other.tracking_id) {

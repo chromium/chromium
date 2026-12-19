@@ -65,14 +65,15 @@ class COMPONENT_EXPORT(ISOLATED_WEB_APPS) UnusableSwbnFileError {
 
   std::string ToString() const;
 
+  friend COMPONENT_EXPORT(ISOLATED_WEB_APPS) bool operator==(
+      const UnusableSwbnFileError& lhs,
+      const UnusableSwbnFileError& rhs);
+
  private:
   Error error_;
   std::string message_;
 };
 
-COMPONENT_EXPORT(ISOLATED_WEB_APPS)
-bool operator==(const UnusableSwbnFileError& lhs,
-                const UnusableSwbnFileError& rhs);
 COMPONENT_EXPORT(ISOLATED_WEB_APPS)
 UnusableSwbnFileError::Error ToErrorEnum(const UnusableSwbnFileError& err);
 }  // namespace web_app

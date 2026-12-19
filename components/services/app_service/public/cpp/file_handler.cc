@@ -4,8 +4,6 @@
 
 #include "components/services/app_service/public/cpp/file_handler.h"
 
-#include <tuple>
-
 #include "base/strings/string_util.h"
 
 namespace apps {
@@ -89,11 +87,6 @@ std::set<std::string> GetFileExtensionsFromFileHandler(
 }
 
 bool operator==(const FileHandler& file_handler1,
-                const FileHandler& file_handler2) {
-  return std::tie(file_handler1.action, file_handler1.accept,
-                  file_handler1.display_name, file_handler1.launch_type) ==
-         std::tie(file_handler2.action, file_handler2.accept,
-                  file_handler2.display_name, file_handler2.launch_type);
-}
+                const FileHandler& file_handler2) = default;
 
 }  // namespace apps

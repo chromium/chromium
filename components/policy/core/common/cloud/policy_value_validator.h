@@ -22,10 +22,7 @@ struct ValueValidationIssue {
   Severity severity = kWarning;
   std::string message;
 
-  bool operator==(ValueValidationIssue const& rhs) const {
-    return policy_name == rhs.policy_name && severity == rhs.severity &&
-           message == rhs.message;
-  }
+  bool operator==(const ValueValidationIssue& rhs) const = default;
 };
 
 template <typename PayloadProto>

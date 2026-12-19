@@ -50,9 +50,7 @@ class NodeSetView {
       return old;
     }
 
-    bool operator==(const Iterator& other) const {
-      return iterator_ == other.iterator_;
-    }
+    bool operator==(const Iterator& other) const = default;
 
    private:
     UnderlyingSet::const_iterator iterator_;

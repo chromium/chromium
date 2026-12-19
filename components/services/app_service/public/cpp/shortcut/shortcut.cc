@@ -38,14 +38,7 @@ Shortcut::Shortcut(const std::string& host_app_id, const std::string& local_id)
 
 Shortcut::~Shortcut() = default;
 
-bool Shortcut::operator==(const Shortcut& rhs) const {
-  return this->shortcut_id == rhs.shortcut_id &&
-         this->host_app_id == rhs.host_app_id &&
-         this->local_id == rhs.local_id && this->name == rhs.name &&
-         this->shortcut_source == rhs.shortcut_source &&
-         this->icon_key == rhs.icon_key &&
-         this->allow_removal == rhs.allow_removal;
-}
+bool Shortcut::operator==(const Shortcut& rhs) const = default;
 
 std::unique_ptr<Shortcut> Shortcut::Clone() const {
   auto shortcut = std::make_unique<Shortcut>(host_app_id, local_id);

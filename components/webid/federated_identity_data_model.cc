@@ -46,11 +46,6 @@ bool FederatedIdentityDataModel::DataKey::operator<(
 }
 
 bool FederatedIdentityDataModel::DataKey::operator==(
-    const FederatedIdentityDataModel::DataKey& other) const {
-  return std::tie(relying_party_requester_, relying_party_embedder_,
-                  identity_provider_, account_id_) ==
-         std::tie(other.relying_party_requester_, other.relying_party_embedder_,
-                  other.identity_provider_, other.account_id_);
-}
+    const FederatedIdentityDataModel::DataKey& other) const = default;
 
 }  // namespace webid

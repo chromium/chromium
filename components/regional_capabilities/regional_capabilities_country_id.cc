@@ -19,9 +19,7 @@ CountryIdHolder::CountryIdHolder(const CountryIdHolder& other) = default;
 CountryIdHolder& CountryIdHolder::operator=(const CountryIdHolder& other) =
     default;
 
-bool CountryIdHolder::operator==(const CountryIdHolder& other) const {
-  return country_id_ == other.country_id_;
-}
+bool CountryIdHolder::operator==(const CountryIdHolder& other) const = default;
 
 country_codes::CountryId CountryIdHolder::GetRestricted(
     CountryAccessKey access_key) const {

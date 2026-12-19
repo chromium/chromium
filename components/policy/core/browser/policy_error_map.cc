@@ -31,9 +31,8 @@ std::u16string ConvertReplacementToUTF16(const std::string& replacement) {
 
 }  // namespace
 
-bool PolicyErrorMap::Data::operator==(const PolicyErrorMap::Data& other) const {
-  return std::tie(message, level) == std::tie(other.message, other.level);
-}
+bool PolicyErrorMap::Data::operator==(const PolicyErrorMap::Data& other) const =
+    default;
 
 class PolicyErrorMap::PendingError {
  public:

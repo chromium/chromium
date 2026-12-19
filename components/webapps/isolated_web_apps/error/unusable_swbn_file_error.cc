@@ -62,9 +62,7 @@ UnusableSwbnFileError::UnusableSwbnFileError(
       message_(error.message) {}
 
 bool operator==(const UnusableSwbnFileError& lhs,
-                const UnusableSwbnFileError& rhs) {
-  return (lhs.value() == rhs.value()) && (lhs.message() == rhs.message());
-}
+                const UnusableSwbnFileError& rhs) = default;
 
 std::string UnusableSwbnFileError::ToString() const {
   switch (value()) {

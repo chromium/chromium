@@ -34,11 +34,7 @@ struct Uint256 {
   Uint256& operator|=(const Uint256& other);
   Uint256 operator|(const Uint256& other) const;
 
-  bool operator==(const Uint256& other) const {
-    return high == other.high && low == other.low;
-  }
-
-  bool operator!=(const Uint256& other) const { return !(*this == other); }
+  bool operator==(const Uint256& other) const = default;
 
   // The least significant 128 bits.
   absl::uint128 low = 0;

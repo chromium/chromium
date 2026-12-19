@@ -182,9 +182,7 @@ ExternalPolicyDataUpdater::Request::Request(const std::string& url,
     : url(url), hash(hash), max_size(max_size) {}
 
 bool ExternalPolicyDataUpdater::Request::operator==(
-    const Request& other) const {
-  return url == other.url && hash == other.hash && max_size == other.max_size;
-}
+    const Request& other) const = default;
 
 ExternalPolicyDataUpdater::FetchJob::FetchJob(
     ExternalPolicyDataUpdater* updater,

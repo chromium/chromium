@@ -284,9 +284,7 @@ DomStorageDatabase::KeyValuePair& DomStorageDatabase::KeyValuePair::operator=(
     const KeyValuePair&) = default;
 
 bool DomStorageDatabase::KeyValuePair::operator==(
-    const KeyValuePair& rhs) const {
-  return std::tie(key, value) == std::tie(rhs.key, rhs.value);
-}
+    const KeyValuePair& rhs) const = default;
 
 DomStorageDatabase::MapLocator::MapLocator(blink::StorageKey storage_key)
     : storage_key_(storage_key) {}

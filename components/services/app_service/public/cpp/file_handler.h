@@ -42,6 +42,9 @@ struct FileHandler {
 
   base::Value AsDebugValue() const;
 
+  friend bool operator==(const FileHandler& file_handler1,
+                         const FileHandler& file_handler2);
+
   // The URL that will be navigated to when dispatching on a file with a
   // matching MIME type or file extension.
   GURL action;
@@ -82,9 +85,6 @@ std::set<std::string> GetFileExtensionsFromFileHandlers(
 // Note: These are always transformed to lower-case.
 std::set<std::string> GetFileExtensionsFromFileHandler(
     const FileHandler& file_handler);
-
-bool operator==(const FileHandler& file_handler1,
-                const FileHandler& file_handler2);
 
 }  // namespace apps
 

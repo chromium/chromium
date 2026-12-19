@@ -32,11 +32,7 @@ CollectionInfo::~CollectionInfo() = default;
 CollectionInfo& CollectionInfo::operator=(const CollectionInfo&) = default;
 CollectionInfo& CollectionInfo::operator=(CollectionInfo&&) = default;
 
-bool operator==(const CollectionInfo& lhs, const CollectionInfo& rhs) {
-  return lhs.collection_id == rhs.collection_id &&
-         lhs.collection_name == rhs.collection_name &&
-         lhs.preview_image_url == rhs.preview_image_url;
-}
+bool operator==(const CollectionInfo& lhs, const CollectionInfo& rhs) = default;
 
 CollectionInfo CollectionInfo::CreateFromProto(
     const ntp::background::Collection& collection,
@@ -59,13 +55,8 @@ CollectionImage::~CollectionImage() = default;
 CollectionImage& CollectionImage::operator=(const CollectionImage&) = default;
 CollectionImage& CollectionImage::operator=(CollectionImage&&) = default;
 
-bool operator==(const CollectionImage& lhs, const CollectionImage& rhs) {
-  return lhs.collection_id == rhs.collection_id &&
-         lhs.asset_id == rhs.asset_id &&
-         lhs.thumbnail_image_url == rhs.thumbnail_image_url &&
-         lhs.image_url == rhs.image_url && lhs.attribution == rhs.attribution &&
-         lhs.attribution_action_url == rhs.attribution_action_url;
-}
+bool operator==(const CollectionImage& lhs,
+                const CollectionImage& rhs) = default;
 
 CollectionImage CollectionImage::CreateFromProto(
     const std::string& collection_id,

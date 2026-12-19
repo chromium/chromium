@@ -40,9 +40,7 @@ std::unique_ptr<SessionCommand> SessionCommand::Clone() const {
   return clone;
 }
 
-bool SessionCommand::operator==(const SessionCommand& command) const {
-  return id_ == command.id_ && contents_ == command.contents_;
-}
+bool SessionCommand::operator==(const SessionCommand& command) const = default;
 
 bool SessionCommand::GetContents(base::span<uint8_t> dest) const {
   if (contents_.size() != dest.size()) {

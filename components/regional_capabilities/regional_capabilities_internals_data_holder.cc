@@ -59,9 +59,8 @@ InternalsDataHolder::InternalsDataHolder(const InternalsDataHolder& other) =
 InternalsDataHolder& InternalsDataHolder::operator=(
     const InternalsDataHolder& other) = default;
 
-bool InternalsDataHolder::operator==(const InternalsDataHolder& other) const {
-  return data_ == other.data_;
-}
+bool InternalsDataHolder::operator==(const InternalsDataHolder& other) const =
+    default;
 
 const base::flat_map<std::string, std::string>&
 InternalsDataHolder::GetRestricted(CountryAccessKey access_key) const {

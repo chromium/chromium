@@ -42,8 +42,6 @@ void UkmConfig::AddEvent(UkmEventHash event_hash,
   metrics_for_event_[event_hash].insert(metrics.begin(), metrics.end());
 }
 
-bool UkmConfig::operator==(const UkmConfig& other) const {
-  return metrics_for_event_ == other.metrics_for_event_;
-}
+bool UkmConfig::operator==(const UkmConfig& other) const = default;
 
 }  // namespace segmentation_platform

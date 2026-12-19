@@ -47,6 +47,8 @@ struct CollectionInfo {
   CollectionInfo& operator=(const CollectionInfo&);
   CollectionInfo& operator=(CollectionInfo&&);
 
+  friend bool operator==(const CollectionInfo& lhs, const CollectionInfo& rhs);
+
   static CollectionInfo CreateFromProto(
       const ntp::background::Collection& collection,
       std::optional<GURL> preview_image_url);
@@ -59,9 +61,6 @@ struct CollectionInfo {
   GURL preview_image_url;
 };
 
-bool operator==(const CollectionInfo& lhs, const CollectionInfo& rhs);
-bool operator!=(const CollectionInfo& lhs, const CollectionInfo& rhs);
-
 // Represents an image within a collection. The associated collection_id may be
 // used to get CollectionInfo.
 struct CollectionImage {
@@ -72,6 +71,9 @@ struct CollectionImage {
 
   CollectionImage& operator=(const CollectionImage&);
   CollectionImage& operator=(CollectionImage&&);
+
+  friend bool operator==(const CollectionImage& lhs,
+                         const CollectionImage& rhs);
 
   // default_image_options are applied to the image.image_url() if options
   // (specifying resolution, cropping, etc) are not already present.
@@ -93,8 +95,6 @@ struct CollectionImage {
   // A URL that can be accessed to find out more information about the image.
   GURL attribution_action_url;
 };
-
-bool operator==(const CollectionImage& lhs, const CollectionImage& rhs);
 
 // Represents errors that occur when communicating with the Backdrop service and
 // Google Photos.

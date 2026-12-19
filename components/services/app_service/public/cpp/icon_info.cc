@@ -40,9 +40,6 @@ base::Value IconInfo::AsDebugValue() const {
   return base::Value(std::move(root));
 }
 
-bool IconInfo::operator==(const IconInfo& other) const {
-  return std::tie(url, square_size_px, purpose) ==
-         std::tie(other.url, other.square_size_px, other.purpose);
-}
+bool IconInfo::operator==(const IconInfo& other) const = default;
 
 }  // namespace apps

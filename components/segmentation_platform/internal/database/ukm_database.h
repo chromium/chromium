@@ -78,9 +78,7 @@ class UkmDatabase {
                    const std::vector<processing::ProcessedValue>& bind_values);
     ~CustomSqlQuery();
 
-    bool operator==(const CustomSqlQuery& rhs) const {
-      return query == rhs.query && bind_values == rhs.bind_values;
-    }
+    bool operator==(const CustomSqlQuery& rhs) const = default;
     CustomSqlQuery& operator=(CustomSqlQuery&&) = default;
 
     std::string query;

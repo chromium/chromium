@@ -18,10 +18,7 @@ CleanupItem::CleanupItem(uint64_t name_hash,
 
 CleanupItem::~CleanupItem() = default;
 
-bool CleanupItem::operator==(const CleanupItem& other) const {
-  return other.name_hash == name_hash && other.event_hash == event_hash &&
-         other.signal_type == signal_type && other.timestamp == timestamp;
-}
+bool CleanupItem::operator==(const CleanupItem& other) const = default;
 
 bool CleanupItem::IsUma() const {
   switch (signal_type) {
