@@ -75,7 +75,6 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContents.UserDataFactory;
 import org.chromium.content_public.browser.selection.ActionModeCallback;
 import org.chromium.content_public.browser.selection.ActionModeCallbackHelper;
-import org.chromium.content_public.browser.selection.PendingSelectionMenu;
 import org.chromium.content_public.browser.selection.SelectAroundCaretResult;
 import org.chromium.content_public.browser.selection.SelectionActionMenuDelegate;
 import org.chromium.content_public.browser.selection.SelectionClient;

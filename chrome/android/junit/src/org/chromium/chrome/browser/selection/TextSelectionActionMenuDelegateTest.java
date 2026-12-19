@@ -17,7 +17,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.selection.TextSelectionActionMenuDelegate.ASK_GEMINI;
-import static org.chromium.content_public.browser.test.util.SelectionTestUtils.createCapabilitiesDelegate;
 
 import android.content.Context;
 import android.content.pm.ActivityInfo;
@@ -64,12 +63,11 @@ import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtilsJni;
-import org.chromium.content.browser.selection.SelectActionMenuHelper;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
-import org.chromium.content_public.browser.selection.PendingSelectionMenu;
 import org.chromium.content_public.browser.selection.SelectionMenuItem;
 import org.chromium.content_public.browser.selection.SelectionMenuItem.ItemGroupOffset;
+import org.chromium.content_public.browser.test.util.SelectionTestUtils;
 import org.chromium.url.GURL;
 
 import java.util.List;
@@ -1127,19 +1125,17 @@ public class TextSelectionActionMenuDelegateTest {
 
     @Test
     public void testDefaultMenuItemOrder() {
-        PendingSelectionMenu menu =
+        List<SelectionMenuItem> items =
                 setupTest(
                         MenuType.FLOATING,
-                        createCapabilitiesDelegate(
-                                Set.of(
-                                        DefaultItem.CUT,
-                                        DefaultItem.COPY,
-                                        DefaultItem.PASTE,
-                                        DefaultItem.PASTE_AS_PLAIN_TEXT,
-                                        DefaultItem.SHARE,
-                                        DefaultItem.SELECT_ALL,
-                                        DefaultItem.WEB_SEARCH)));
-        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+                        Set.of(
+                                DefaultItem.CUT,
+                                DefaultItem.COPY,
+                                DefaultItem.PASTE,
+                                DefaultItem.PASTE_AS_PLAIN_TEXT,
+                                DefaultItem.SHARE,
+                                DefaultItem.SELECT_ALL,
+                                DefaultItem.WEB_SEARCH));
         assertEquals(7, items.size());
         assertEquals(org.chromium.content.R.id.select_action_menu_cut, items.get(0).id);
         assertEquals(org.chromium.content.R.id.select_action_menu_copy, items.get(1).id);
@@ -1152,17 +1148,13 @@ public class TextSelectionActionMenuDelegateTest {
 
     @Test
     public void disabledItemsAreRemovedFromFloatingMenu() {
-        PendingSelectionMenu menu =
-                setupTest(MenuType.FLOATING, createCapabilitiesDelegate(Set.of()));
-        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+        List<SelectionMenuItem> items = setupTest(MenuType.FLOATING, Set.of());
         assertEquals(0, items.size());
     }
 
     @Test
     public void disabledItemsAreRemovedFromDropdownMenu() {
-        PendingSelectionMenu menu =
-                setupTest(MenuType.DROPDOWN, createCapabilitiesDelegate(Set.of()));
-        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+        List<SelectionMenuItem> items = setupTest(MenuType.DROPDOWN, Set.of());
         assertEquals(4, items.size());
         // Items should be reshuffled in dropdown menu.
         assertEquals(org.chromium.content.R.id.select_action_menu_copy, items.get(0).id);
@@ -1174,15 +1166,10 @@ public class TextSelectionActionMenuDelegateTest {
     @Test
     public void webSearchRemovedFromFloatingMenuWhenDisallowedByPolicy() {
         setWebSearchAllowedByPolicy(false);
-        PendingSelectionMenu menu =
+        List<SelectionMenuItem> items =
                 setupTest(
                         MenuType.FLOATING,
-                        createCapabilitiesDelegate(
-                                Set.of(
-                                        DefaultItem.COPY,
-                                        DefaultItem.SHARE,
-                                        DefaultItem.WEB_SEARCH)));
-        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+                        Set.of(DefaultItem.COPY, DefaultItem.SHARE, DefaultItem.WEB_SEARCH));
         assertTrue(containsId(items, org.chromium.content.R.id.select_action_menu_copy));
         assertTrue(containsId(items, org.chromium.content.R.id.select_action_menu_share));
         assertFalse(containsId(items, org.chromium.content.R.id.select_action_menu_web_search));
@@ -1191,15 +1178,10 @@ public class TextSelectionActionMenuDelegateTest {
     @Test
     public void webSearchRemovedFromDropdownMenuWhenDisallowedByPolicy() {
         setWebSearchAllowedByPolicy(false);
-        PendingSelectionMenu menu =
+        List<SelectionMenuItem> items =
                 setupTest(
                         MenuType.DROPDOWN,
-                        createCapabilitiesDelegate(
-                                Set.of(
-                                        DefaultItem.COPY,
-                                        DefaultItem.SHARE,
-                                        DefaultItem.WEB_SEARCH)));
-        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+                        Set.of(DefaultItem.COPY, DefaultItem.SHARE, DefaultItem.WEB_SEARCH));
         assertTrue(containsId(items, org.chromium.content.R.id.select_action_menu_copy));
         assertTrue(containsId(items, org.chromium.content.R.id.select_action_menu_share));
         assertFalse(containsId(items, org.chromium.content.R.id.select_action_menu_web_search));
@@ -1208,9 +1190,7 @@ public class TextSelectionActionMenuDelegateTest {
     @Test
     public void otherItemsKeepTheirOrderWhenWebSearchIsDisallowedByPolicy() {
         setWebSearchAllowedByPolicy(false);
-        PendingSelectionMenu menu =
-                setupTest(MenuType.DROPDOWN, createCapabilitiesDelegate(Set.of()));
-        List<SelectionMenuItem> items = menu.getMenuItemsForTesting();
+        List<SelectionMenuItem> items = setupTest(MenuType.DROPDOWN, Set.of());
         assertEquals(3, items.size());
         assertEquals(org.chromium.content.R.id.select_action_menu_copy, items.get(0).id);
         assertEquals(R.id.contextmenu_open_in_reading_mode, items.get(1).id);
@@ -1219,13 +1199,13 @@ public class TextSelectionActionMenuDelegateTest {
 
     @Test
     public void cachedMenuIsRebuiltWhenWebSearchPolicyChanges() {
-        setupTest(MenuType.DROPDOWN, createCapabilitiesDelegate(Set.of(DefaultItem.WEB_SEARCH)));
+        setupTest(MenuType.DROPDOWN, Set.of(DefaultItem.WEB_SEARCH));
         assertTrue(mDelegate.canReuseCachedSelectionMenu(MenuType.DROPDOWN));
 
         setWebSearchAllowedByPolicy(false);
         assertFalse(mDelegate.canReuseCachedSelectionMenu(MenuType.DROPDOWN));
 
-        setupTest(MenuType.DROPDOWN, createCapabilitiesDelegate(Set.of(DefaultItem.WEB_SEARCH)));
+        setupTest(MenuType.DROPDOWN, Set.of(DefaultItem.WEB_SEARCH));
         assertTrue(mDelegate.canReuseCachedSelectionMenu(MenuType.DROPDOWN));
     }
 
@@ -1234,17 +1214,13 @@ public class TextSelectionActionMenuDelegateTest {
                 .thenReturn(allowed);
     }
 
-    private PendingSelectionMenu setupTest(
-            @MenuType int menuType,
-            SelectActionMenuHelper.TextSelectionCapabilitiesDelegate capabilities) {
+    private List<SelectionMenuItem> setupTest(
+            @MenuType int menuType, Set<@DefaultItem Integer> capabilities) {
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         when(mTemplateUrlService.getDefaultSearchEngineTemplateUrl()).thenReturn(mTemplateUrl);
         when(mTemplateUrl.getKeyword()).thenReturn("google");
         when(mTemplateUrlService.getFullNameFromTemplateUrl("google")).thenReturn("Google");
-        PendingSelectionMenu menu =
-                new PendingSelectionMenu(
-                        mTab.getContext(), menuType, false, true, "selected text", mDelegate);
-        SelectActionMenuHelper.populateMenuItems(capabilities, menu, mTab.getContext(), null, true);
-        return menu;
+        return SelectionTestUtils.createAndPopulateMenu(
+                mTab.getContext(), menuType, false, true, "selected text", mDelegate, capabilities);
     }
 }

@@ -79,7 +79,6 @@ import org.chromium.content.browser.RenderWidgetHostViewImpl;
 import org.chromium.content.browser.webcontents.WebContentsImpl;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.selection.ActionModeCallback;
-import org.chromium.content_public.browser.selection.PendingSelectionMenu;
 import org.chromium.content_public.browser.selection.SelectAroundCaretResult;
 import org.chromium.content_public.browser.selection.SelectionClient;
 import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;

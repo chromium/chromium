@@ -29,7 +29,6 @@ import org.chromium.base.StrictModeContext;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content.R;
-import org.chromium.content_public.browser.selection.PendingSelectionMenu;
 import org.chromium.content_public.browser.selection.SelectionClient;
 import org.chromium.content_public.browser.selection.SelectionClient.Result;
 import org.chromium.content_public.browser.selection.SelectionMenuItem;

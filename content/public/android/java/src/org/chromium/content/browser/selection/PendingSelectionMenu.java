@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.content_public.browser.selection;
+package org.chromium.content.browser.selection;
 
 import android.content.Context;
 import android.view.Menu;
@@ -14,7 +14,9 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.SelectionActionMenuClientWrapper.MenuType;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.content.browser.selection.SelectActionMenuHelper;
+import org.chromium.content_public.browser.selection.SelectionActionMenuDelegate;
+import org.chromium.content_public.browser.selection.SelectionDropdownMenuDelegate;
+import org.chromium.content_public.browser.selection.SelectionMenuItem;
 import org.chromium.content_public.browser.selection.SelectionMenuItem.ItemGroupOffset;
 import org.chromium.ui.modelutil.MVCListAdapter;
 
@@ -91,21 +93,21 @@ public final class PendingSelectionMenu {
     }
 
     /** Add item to menu if the delegate doesn't filter it out. Otherwise, do nothing. */
-    public void maybeAddMenuItem(SelectionMenuItem.Builder builder) {
+    /* package */ void maybeAddMenuItem(SelectionMenuItem.Builder builder) {
         SelectionMenuItem menuItem =
                 mDelegate.buildItem(getType(), isReadOnly(), getSelectedText(), builder);
         if (menuItem == null) return;
         addMenuItem(menuItem);
     }
 
-    public void addMenuItem(SelectionMenuItem menuItem) {
+    /* package */ void addMenuItem(SelectionMenuItem menuItem) {
         int group = determineGroup(menuItem);
         mGroupsWithIcon[group] |= menuItem.getIcon(mContext) != null;
         mGroupTotals[group]++;
         mItems.add(menuItem);
     }
 
-    public void addAll(List<SelectionMenuItem> menuItems) {
+    /* package */ void addAll(List<SelectionMenuItem> menuItems) {
         for (SelectionMenuItem item : menuItems) {
             addMenuItem(item);
         }
@@ -184,23 +186,24 @@ public final class PendingSelectionMenu {
         }
     }
 
-    public @MenuType int getType() {
+    /* package */ @MenuType
+    int getType() {
         return mMenuType;
     }
 
-    public boolean isReadOnly() {
+    /* package */ boolean isReadOnly() {
         return mIsSelectionReadOnly;
     }
 
-    public boolean isPassword() {
+    /* package */ boolean isPassword() {
         return mIsSelectionPassword;
     }
 
-    public String getSelectedText() {
+    /* package */ String getSelectedText() {
         return mSelectedText;
     }
 
-    public SelectionActionMenuDelegate getDelegate() {
+    /* package */ SelectionActionMenuDelegate getDelegate() {
         return mDelegate;
     }
 

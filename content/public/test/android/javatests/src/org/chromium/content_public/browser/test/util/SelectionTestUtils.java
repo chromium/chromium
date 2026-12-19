@@ -17,11 +17,15 @@ import android.view.MenuItem;
 
 import org.junit.Assert;
 
+import org.chromium.base.SelectionActionMenuClientWrapper;
 import org.chromium.base.SelectionActionMenuClientWrapper.DefaultItem;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content.R;
+import org.chromium.content.browser.selection.PendingSelectionMenu;
+import org.chromium.content.browser.selection.SelectActionMenuHelper;
 import org.chromium.content.browser.selection.SelectActionMenuHelper.TextSelectionCapabilitiesDelegate;
+import org.chromium.content_public.browser.selection.SelectionActionMenuDelegate;
 import org.chromium.content_public.browser.selection.SelectionMenuItem;
 import org.chromium.ui.modelutil.MVCListAdapter;
 
@@ -67,7 +71,7 @@ public class SelectionTestUtils {
      * Creates a {@link TextSelectionCapabilitiesDelegate} where the capabilities match the provided
      * set of default items.
      */
-    public static TextSelectionCapabilitiesDelegate createCapabilitiesDelegate(
+    private static TextSelectionCapabilitiesDelegate createCapabilitiesDelegate(
             Set<@DefaultItem Integer> capabilities) {
         return new TextSelectionCapabilitiesDelegate() {
             @Override
@@ -137,6 +141,41 @@ public class SelectionTestUtils {
                 };
         resolveInfo.activityInfo = activityInfo;
         return resolveInfo;
+    }
+
+    /**
+     * Create a menu and run it through SelectActionMenuHelper's population logic to add relevant
+     * menu items. This method currently doesn't provide a text classification result and assumes
+     * that text processing menu items are allowed.
+     *
+     * @param context the context that should be used to construct the menu.
+     * @param menuType whether the menu should be floating or dropdown.
+     * @param isSelectionPassword {@code true} if the selected text is a password.
+     * @param isSelectionReadOnly {@code true} if the selected text is read only.
+     * @param selectedText a string representing the currently selected text (might be empty).
+     * @param delegate the relevant delegate for customizing the menu.
+     * @param capabilities interface describing which default actions can be taken on the text.
+     * @return a list of {@link SelectionMenuItem} objects that represent the menu items in order.
+     */
+    public static List<SelectionMenuItem> createAndPopulateMenu(
+            Context context,
+            @SelectionActionMenuClientWrapper.MenuType int menuType,
+            boolean isSelectionPassword,
+            boolean isSelectionReadOnly,
+            String selectedText,
+            SelectionActionMenuDelegate delegate,
+            Set<@DefaultItem Integer> capabilities) {
+        PendingSelectionMenu menu =
+                new PendingSelectionMenu(
+                        context,
+                        menuType,
+                        isSelectionPassword,
+                        isSelectionReadOnly,
+                        selectedText,
+                        delegate);
+        SelectActionMenuHelper.populateMenuItems(
+                createCapabilitiesDelegate(capabilities), menu, context, null, true);
+        return menu.getMenuItemsForTesting();
     }
 
     /**
