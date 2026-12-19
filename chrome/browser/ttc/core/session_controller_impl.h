@@ -166,7 +166,7 @@ class SessionControllerImpl : public SessionController,
   // Snapshots of where the user pointed as they spoke, for their current
   // request: like `user_turn_start()`, they carry over when the user interrupts
   // the model, and are dropped once the model has finished a turn. Null unless
-  // actor::kActorGetPointerTool and its speech_capture param are enabled.
+  // actor::kActorGetPointerTool is enabled.
   PointerSnapshotCache* pointer_snapshot_cache() {
     return pointer_snapshot_cache_.get();
   }

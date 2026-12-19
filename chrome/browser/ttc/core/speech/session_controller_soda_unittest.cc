@@ -53,12 +53,12 @@ namespace ttc {
 namespace {
 
 void EnableSpeechCaptureFeatures(base::test::ScopedFeatureList& features) {
-  features.InitWithFeaturesAndParameters(
+  features.InitWithFeatures(
       {
-          {kTtc, {}},
-          {actor::kActorGetPointerTool, {{"speech_capture", "true"}}},
+          kTtc,
+          actor::kActorGetPointerTool,
 #if BUILDFLAG(IS_CHROMEOS)
-          {ash::features::kOnDeviceSpeechRecognition, {}},
+          ash::features::kOnDeviceSpeechRecognition,
 #endif
       },
       {kTtcHotlClickConfirmation});

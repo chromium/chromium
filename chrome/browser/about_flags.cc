@@ -5092,13 +5092,6 @@ const FeatureEntry::FeatureVariation kTtcLiveRecipeVariations[] = {
     {"Default model", kTtcLiveRecipeDefault, nullptr},
 };
 
-const FeatureEntry::FeatureParam kTtcGetPointerWithSnapshots[] = {
-    {"speech_capture", "true"}};
-
-const FeatureEntry::FeatureVariation kTtcGetPointerVariations[] = {
-    {"with snapshots", kTtcGetPointerWithSnapshots, nullptr},
-};
-
 const FeatureEntry::FeatureParam
     kRejectNonLeafEcdsaP256ForKnownRootsImmediate[] = {
         {"RejectNonLeafEcdsaP256ForKnownRootsCutoffTime", "0"}};
@@ -13478,9 +13471,7 @@ const FeatureEntry kFeatureEntries[] = {
 
     {"ttc-get-pointer", flag_descriptions::kTtcGetPointerName,
      flag_descriptions::kTtcGetPointerDescription, kOsDesktop | kOsAndroid,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(actor::kActorGetPointerTool,
-                                    kTtcGetPointerVariations,
-                                    "TtcGetPointer")},
+     FEATURE_VALUE_TYPE(actor::kActorGetPointerTool)},
 
     // TODO(b/592436054): Remove this flag once enabled by default.
     {"ttc-get-screenshot", flag_descriptions::kTtcGetScreenshotName,

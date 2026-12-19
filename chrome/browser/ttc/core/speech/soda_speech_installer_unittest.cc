@@ -35,12 +35,12 @@ namespace ttc {
 namespace {
 
 void EnableGetPointerSpeechFeatures(base::test::ScopedFeatureList& features) {
-  features.InitWithFeaturesAndParameters(
+  features.InitWithFeatures(
       {
-          {kTtc, {}},
-          {actor::kActorGetPointerTool, {{"speech_capture", "true"}}},
+          kTtc,
+          actor::kActorGetPointerTool,
 #if BUILDFLAG(IS_CHROMEOS)
-          {ash::features::kOnDeviceSpeechRecognition, {}},
+          ash::features::kOnDeviceSpeechRecognition,
 #endif
       },
       {kTtcHotlClickConfirmation});
@@ -66,8 +66,8 @@ class SodaSpeechInstallerTest : public testing::Test {
 TEST_F(SodaSpeechInstallerTest, IsTtcOnDeviceSpeechEnabled) {
   {
     base::test::ScopedFeatureList features;
-    features.InitWithFeatures({kTtc, actor::kActorGetPointerTool},
-                              {kTtcHotlClickConfirmation});
+    features.InitWithFeatures(
+        {kTtc}, {actor::kActorGetPointerTool, kTtcHotlClickConfirmation});
     EXPECT_FALSE(IsTtcOnDeviceSpeechEnabled());
     EXPECT_FALSE(ShouldPrecacheSodaForLanguage("en-US"));
     EXPECT_FALSE(ShouldPrecacheSodaForLanguage("ja-JP"));
@@ -115,8 +115,8 @@ TEST_F(SodaSpeechInstallerTest,
 
 TEST_F(SodaSpeechInstallerTest, SkipsInstallWhenOnDeviceSpeechDisabled) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures({kTtc, actor::kActorGetPointerTool},
-                            {kTtcHotlClickConfirmation});
+  features.InitWithFeatures(
+      {kTtc}, {actor::kActorGetPointerTool, kTtcHotlClickConfirmation});
   TestingProfile profile;
   testing::NiceMock<speech::MockSodaInstaller> mock_soda_installer;
 

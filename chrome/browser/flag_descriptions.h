@@ -1893,8 +1893,7 @@ inline constexpr char kTtcFreDescription[] =
 
 inline constexpr char kTtcGetPointerName[] = "TTC Get Pointer";
 inline constexpr char kTtcGetPointerDescription[] =
-    "Enables the get_pointer tool for TTC. With snapshots, the tool can answer "
-    "from snapshots of the page taken during the user's turn.";
+    "Enables the get_pointer tool for TTC.";
 
 inline constexpr char kTtcGetScreenshotName[] = "TTC Get Screenshot";
 inline constexpr char kTtcGetScreenshotDescription[] =

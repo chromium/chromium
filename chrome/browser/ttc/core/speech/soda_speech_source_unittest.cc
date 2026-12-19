@@ -165,12 +165,12 @@ class FakeSpeechRecognitionService
 };
 
 void EnableSpeechCaptureFeatures(base::test::ScopedFeatureList& features) {
-  features.InitWithFeaturesAndParameters(
+  features.InitWithFeatures(
       {
-          {kTtc, {}},
-          {actor::kActorGetPointerTool, {{"speech_capture", "true"}}},
+          kTtc,
+          actor::kActorGetPointerTool,
 #if BUILDFLAG(IS_CHROMEOS)
-          {ash::features::kOnDeviceSpeechRecognition, {}},
+          ash::features::kOnDeviceSpeechRecognition,
 #endif
       },
       {kTtcHotlClickConfirmation});
@@ -513,7 +513,7 @@ TEST_F(SodaSpeechSourceTest,
 
 TEST_F(SodaSpeechSourceTest,
        PostsUnavailableAsynchronouslyWhenLanguageCannotInstall) {
-  // With only speech_capture enabled (HOTL off), "ja-JP" is unsupported by
+  // With only get_pointer enabled (HOTL off), "ja-JP" is unsupported by
   // DeicticWordDetector and "tlh" is unsupported everywhere; neither may
   // observe SodaInstaller indefinitely.
   {

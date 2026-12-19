@@ -51,7 +51,6 @@
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/actor/core/actor_features.h"
 #include "components/actor/core/tool_declaration.h"
 #include "components/optimization_guide/proto/features/wire/tool_declaration.pb.h"
 #include "content/public/test/browser_task_environment.h"
@@ -647,30 +646,17 @@ TEST(ToolRegistryTest, GetPointerToolDefinition) {
                                              base::Value(base::DictValue())));
 }
 
-// The description tells the model what a result holds, so it follows the
-// params of kActorGetPointerTool.
-TEST(ToolRegistryTest, GetPointerToolDescriptionFollowsParams) {
-  {
-    const std::optional<ToolDefinition> by_default =
-        GetPointerToolRequest::GetToolDefinition();
-    ASSERT_TRUE(by_default.has_value());
-    EXPECT_THAT(by_default->declaration.description,
-                testing::HasSubstr("selection"));
-    EXPECT_THAT(by_default->declaration.description,
-                testing::Not(testing::HasSubstr("numbered word headers")));
-  }
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeatureWithParameters(
-        kActorGetPointerTool, {{"speech_capture", "true"}});
-    const std::optional<ToolDefinition> with_speech_capture =
-        GetPointerToolRequest::GetToolDefinition();
-    ASSERT_TRUE(with_speech_capture.has_value());
-    EXPECT_THAT(with_speech_capture->declaration.description,
-                testing::HasSubstr("numbered word headers"));
-    EXPECT_THAT(with_speech_capture->declaration.description,
-                testing::HasSubstr("area_bounds"));
-  }
+// The description tells the model what a result holds.
+TEST(ToolRegistryTest, GetPointerToolDescription) {
+  const std::optional<ToolDefinition> definition =
+      GetPointerToolRequest::GetToolDefinition();
+  ASSERT_TRUE(definition.has_value());
+  EXPECT_THAT(definition->declaration.description,
+              testing::HasSubstr("selection"));
+  EXPECT_THAT(definition->declaration.description,
+              testing::HasSubstr("numbered word headers"));
+  EXPECT_THAT(definition->declaration.description,
+              testing::HasSubstr("area_bounds"));
 }
 
 TEST(ToolRegistryTest, GetScreenshotToolDefinition) {

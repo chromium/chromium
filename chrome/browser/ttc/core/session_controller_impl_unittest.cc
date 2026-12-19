@@ -1248,25 +1248,10 @@ TEST_F(TtcSessionControllerImplTest,
     EXPECT_FALSE(source);
   }
 
-  // Feature enabled with speech_capture left at its default (false): does not
-  // create cache or start speech monitoring.
+  // Feature enabled: creates cache, starts on kLive, and stops on kFinished.
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndEnableFeature(actor::kActorGetPointerTool);
-    SessionControllerImpl controller(*service_);
-    EXPECT_FALSE(controller.pointer_snapshot_cache());
-    raw_ptr<FakeSpeechSource> source = nullptr;
-    controller.SetSpeechSourceFactoryForTesting(make_factory(&source));
-    controller.SetSessionLifecycle(SessionLifecycle::kLive);
-    EXPECT_FALSE(source);
-  }
-
-  // Feature enabled with speech_capture=true: creates cache, starts on kLive,
-  // and stops on kFinished.
-  {
-    base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeatureWithParameters(
-        actor::kActorGetPointerTool, {{"speech_capture", "true"}});
     SessionControllerImpl controller(*service_);
     EXPECT_TRUE(controller.pointer_snapshot_cache());
     raw_ptr<FakeSpeechSource> source = nullptr;
@@ -1285,8 +1270,7 @@ TEST_F(TtcSessionControllerImplTest,
   // platform's source is not used in its place.
   {
     base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeatureWithParameters(
-        actor::kActorGetPointerTool, {{"speech_capture", "true"}});
+    feature_list.InitAndEnableFeature(actor::kActorGetPointerTool);
     SessionControllerImpl controller(*service_);
     EXPECT_CALL(*mock_conversation_, SetAudioCaptureTap).Times(0);
     int factory_calls = 0;
@@ -1307,8 +1291,7 @@ TEST_F(TtcSessionControllerImplTest,
       TestingBrowserProcess::GetGlobal()->SetApplicationLocale("en-US");
     }));
     base::test::ScopedFeatureList feature_list;
-    feature_list.InitAndEnableFeatureWithParameters(
-        actor::kActorGetPointerTool, {{"speech_capture", "true"}});
+    feature_list.InitAndEnableFeature(actor::kActorGetPointerTool);
     SessionControllerImpl controller(*service_);
     EXPECT_TRUE(controller.pointer_snapshot_cache());
     EXPECT_CALL(*mock_conversation_, SetAudioCaptureTap).Times(0);

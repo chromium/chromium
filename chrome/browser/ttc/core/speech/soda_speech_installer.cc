@@ -40,14 +40,12 @@ std::string GetTtcRecognitionLanguage(Profile& profile) {
 
 bool IsTtcOnDeviceSpeechEnabled() {
   return base::FeatureList::IsEnabled(kTtcHotlClickConfirmation) ||
-         (base::FeatureList::IsEnabled(actor::kActorGetPointerTool) &&
-          actor::kActorGetPointerToolSpeechCapture.Get());
+         base::FeatureList::IsEnabled(actor::kActorGetPointerTool);
 }
 
 bool ShouldPrecacheSodaForLanguage(std::string_view language) {
   return base::FeatureList::IsEnabled(kTtcHotlClickConfirmation) ||
          (base::FeatureList::IsEnabled(actor::kActorGetPointerTool) &&
-          actor::kActorGetPointerToolSpeechCapture.Get() &&
           DeicticWordDetector::IsLanguageSupported(language));
 }
 

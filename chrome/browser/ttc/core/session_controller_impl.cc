@@ -219,15 +219,13 @@ SessionControllerImpl::SessionControllerImpl(
   if (base::FeatureList::IsEnabled(actor::kActorGetPointerTool)) {
     pointer_tracker_ = std::make_unique<PointerTracker>(
         PointerTrackerConfigFromFeatureParams());
-    if (actor::kActorGetPointerToolSpeechCapture.Get()) {
-      pointer_snapshot_cache_ = std::make_unique<PointerSnapshotCache>(
-          *pointer_tracker_, service.enterprise_policy_checker(),
-          PointerSnapshotCacheConfigFromFeatureParams());
-      // Unretained is safe: `this` owns the cache.
-      pointer_snapshot_cache_->SetCaptureStartedCallback(base::BindRepeating(
-          &SessionControllerImpl::OnPointerSnapshotCaptureStarted,
-          base::Unretained(this)));
-    }
+    pointer_snapshot_cache_ = std::make_unique<PointerSnapshotCache>(
+        *pointer_tracker_, service.enterprise_policy_checker(),
+        PointerSnapshotCacheConfigFromFeatureParams());
+    // Unretained is safe: `this` owns the cache.
+    pointer_snapshot_cache_->SetCaptureStartedCallback(base::BindRepeating(
+        &SessionControllerImpl::OnPointerSnapshotCaptureStarted,
+        base::Unretained(this)));
   }
 #if BUILDFLAG(ENABLE_SPEECH_SERVICE)
   PrecacheSodaForTtc(CHECK_DEREF(service.profile()));

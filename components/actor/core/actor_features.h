@@ -155,10 +155,9 @@ extern const base::FeatureParam<int> kActorGetPointerToolMaxResults;
 // How long get_pointer waits for the page to be captured before it gives up.
 extern const base::FeatureParam<base::TimeDelta>
     kActorGetPointerToolCaptureTimeout;
-// Whether the client listens on-device for deictic words ("this", "that", etc.)
-// and captures where the user pointed when each word was spoken.
-extern const base::FeatureParam<bool> kActorGetPointerToolSpeechCapture;
-// Look-back subtracted from a hypothesis's arrival time when the speech source
+// The client listens on-device for deictic words ("this", "that", etc.) and
+// captures where the user pointed when each word was spoken. This is the
+// look-back subtracted from a hypothesis's arrival time when the speech source
 // does not report audio timing (for example, Android's recognizer).
 extern const base::FeatureParam<base::TimeDelta> kActorGetPointerToolSpeechLag;
 // Maximum number of speech-triggered snapshots kept per turn.

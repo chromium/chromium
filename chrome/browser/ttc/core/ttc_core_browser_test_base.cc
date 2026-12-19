@@ -20,6 +20,7 @@
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
+#include "chrome/services/speech/buildflags/buildflags.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -32,6 +33,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+#include "components/soda/soda_installer.h"
+#include "components/soda/soda_util.h"
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/test/base/android/android_ui_test_utils.h"
@@ -76,6 +82,16 @@ void TtcCoreBrowserTestBase::SetUpOnMainThread() {
   PlatformBrowserTest::SetUpOnMainThread();
   embedded_test_server()->ServeFilesFromSourceDirectory("chrome/test/data");
   ASSERT_TRUE(embedded_test_server()->Start());
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+  // A session with get_pointer installs SODA when it starts, to listen for
+  // the words the user points with.
+  if (speech::IsOnDeviceSpeechRecognitionSupported()) {
+    if (speech::SodaInstaller* soda_installer =
+            speech::SodaInstaller::GetInstance()) {
+      soda_installer->NeverDownloadSodaForTesting();
+    }
+  }
+#endif
 }
 
 Profile* TtcCoreBrowserTestBase::profile() {
