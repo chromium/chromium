@@ -820,6 +820,7 @@ RenderViewHostImpl::GetWebkitPreferencesForWidget() {
 void RenderViewHostImpl::RenderViewCreated(
     RenderFrameHostImpl* local_main_frame) {
   renderer_view_created_ = true;
+  reported_renderer_exit_ = false;
   if (local_main_frame) {
     // If there is a main frame in this RenderViewHost, then the renderer-side
     // main frame will be created along with the `blink::WebView`. The
@@ -850,6 +851,32 @@ void RenderViewHostImpl::RenderProcessExited(
     const ChildProcessTerminationInfo& info) {
   renderer_view_created_ = false;
   GetWidget()->RendererExited();
+
+  // If this RenderViewHost has already reported an exit and hasn't had a
+  // `blink::WebView` created since, it has no view in this process. This can
+  // happen when navigating away from a crashed main frame: the crashed
+  // RenderViewHost stays current until the navigation commits, while a
+  // speculative RenderFrameHost and RenderViewHost relaunch the same process.
+  //
+  // Don't report the exit if the browser ended the process because nothing
+  // live was left in it, e.g., after that navigation was canceled and only
+  // the crashed frame remained. Nothing has changed for this RenderViewHost,
+  // which already reported the crash, and reporting it again would reset the
+  // crashed status and notify observers that the primary main frame's
+  // renderer went away a second time. RenderProcessHostImpl ends such
+  // processes via FastShutdown(), so check for that here, since by the time
+  // observers run, frames in the process can no longer be checked for
+  // liveness.
+  //
+  // Report any other exit (e.g., the process crashed or was killed by the
+  // OS). In that case the process may still have been hosting the navigation
+  // away from the crashed frame, and since only the current RenderViewHost's
+  // exit is reported to WebContents observers, this is how they find out
+  // (e.g., to show a sad tab or to reload later).
+  if (reported_renderer_exit_ && host->FastShutdownStarted()) {
+    return;
+  }
+  reported_renderer_exit_ = true;
   delegate_->RenderViewTerminated(this, info.status, info.exit_code);
   // |this| might have been deleted. Do not add code here.
 }

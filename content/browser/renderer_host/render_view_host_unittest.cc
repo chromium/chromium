@@ -7,6 +7,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
+#include "base/process/kill.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -19,6 +20,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/bindings_policy.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/content_client.h"
@@ -233,6 +235,101 @@ TEST_F(RenderViewHostTest, RoutingIdSane) {
 
 TEST_F(RenderViewHostTest, ViewWidgetType) {
   EXPECT_EQ(test_rvh()->ViewWidgetType(), mojom::ViewWidgetType::kTopLevel);
+}
+
+namespace {
+
+class RenderProcessGoneCounter : public WebContentsObserver {
+ public:
+  explicit RenderProcessGoneCounter(WebContents* web_contents)
+      : WebContentsObserver(web_contents) {}
+
+  int count() const { return count_; }
+
+  // WebContentsObserver:
+  void PrimaryMainFrameRenderProcessGone(
+      base::TerminationStatus status) override {
+    ++count_;
+  }
+
+ private:
+  int count_ = 0;
+};
+
+// Simulates RenderProcessHostImpl::FastShutdown(), which reports a normal
+// termination after marking the fast shutdown as started.
+void SimulateFastShutdown(MockRenderProcessHost* process) {
+  // Call through RenderProcessHost to use its default arguments.
+  static_cast<RenderProcessHost*>(process)->FastShutdownIfPossible();
+  EXPECT_TRUE(process->FastShutdownStarted());
+  process->SimulateRenderProcessExit(
+      base::TERMINATION_STATUS_NORMAL_TERMINATION, 0);
+}
+
+}  // namespace
+
+// A fast shutdown of a process with a live view should be reported.
+TEST_F(RenderViewHostTest, ReportFastShutdownWithView) {
+  NavigateAndCommit(GURL("https://a.com/"));
+  RenderProcessGoneCounter counter(contents());
+
+  SimulateFastShutdown(process());
+  EXPECT_EQ(1, counter.count());
+}
+
+// After a crash has been reported, a fast shutdown of the same process (e.g.,
+// after it was relaunched for a navigation that was then canceled) shouldn't
+// be reported again, and the crashed status should be preserved.
+TEST_F(RenderViewHostTest, DontReportFastShutdownAfterCrash) {
+  NavigateAndCommit(GURL("https://a.com/"));
+  RenderProcessGoneCounter counter(contents());
+
+  process()->SimulateCrash();
+  EXPECT_EQ(1, counter.count());
+  EXPECT_TRUE(contents()->IsCrashed());
+  base::TerminationStatus crashed_status = contents()->GetCrashedStatus();
+
+  SimulateFastShutdown(process());
+  EXPECT_EQ(1, counter.count());
+  EXPECT_TRUE(contents()->IsCrashed());
+  EXPECT_EQ(crashed_status, contents()->GetCrashedStatus());
+}
+
+// After a crash has been reported, the same process going away again without
+// a fast shutdown (e.g., after it was relaunched for a navigation that hasn't
+// committed yet) should still be reported. This includes normal terminations,
+// since on Android, the OS killing a background renderer is reported as one.
+TEST_F(RenderViewHostTest, ReportProcessDeathAfterCrash) {
+  NavigateAndCommit(GURL("https://a.com/"));
+  RenderProcessGoneCounter counter(contents());
+
+  process()->SimulateCrash();
+  EXPECT_EQ(1, counter.count());
+
+  process()->SimulateRenderProcessExit(
+      base::TERMINATION_STATUS_NORMAL_TERMINATION, 0);
+  EXPECT_EQ(2, counter.count());
+
+  process()->SimulateCrash();
+  EXPECT_EQ(3, counter.count());
+}
+
+// After a crash has been reported, if the same RenderViewHost gets a new
+// `blink::WebView`, a later fast shutdown of its process should be reported.
+TEST_F(RenderViewHostTest, ReportFastShutdownAfterViewRecreated) {
+  NavigateAndCommit(GURL("https://a.com/"));
+  RenderProcessGoneCounter counter(contents());
+
+  process()->SimulateCrash();
+  EXPECT_EQ(1, counter.count());
+
+  // Relaunch the process and recreate the view in the same RenderViewHost.
+  ASSERT_TRUE(process()->Init());
+  ASSERT_TRUE(test_rvh()->CreateTestRenderView());
+  EXPECT_TRUE(test_rvh()->IsRenderViewLive());
+
+  SimulateFastShutdown(process());
+  EXPECT_EQ(2, counter.count());
 }
 
 class RenderViewHostTestIgnoringKeyboardEvents

@@ -8489,6 +8489,108 @@ IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoEarlyCommitTest,
             speculative_rvh2);
 }
 
+namespace {
+
+// Counts PrimaryMainFrameRenderProcessGone() notifications for a Shell's
+// WebContents. When asked to, it closes the Shell (and its WebContents) when
+// notified, similar to what Android's TabWebContentsDestroyer does when a tab
+// is being closed.
+class CloseShellOnRenderProcessGone : public WebContentsObserver {
+ public:
+  explicit CloseShellOnRenderProcessGone(Shell* shell)
+      : WebContentsObserver(shell->web_contents()), shell_(shell) {}
+
+  void set_close_shell(bool close_shell) { close_shell_ = close_shell; }
+  int count() const { return count_; }
+  bool closed_shell() const { return closed_shell_; }
+
+  // WebContentsObserver:
+  void PrimaryMainFrameRenderProcessGone(
+      base::TerminationStatus status) override {
+    ++count_;
+    if (close_shell_) {
+      closed_shell_ = true;
+      Observe(nullptr);
+      Shell* shell = shell_;
+      shell_ = nullptr;
+      shell->Close();
+    }
+  }
+
+ private:
+  raw_ptr<Shell> shell_;
+  bool close_shell_ = false;
+  bool closed_shell_ = false;
+  int count_ = 0;
+};
+
+}  // namespace
+
+// Check that stopping a crash recovery navigation doesn't report the primary
+// main frame's renderer process as gone a second time.  The navigation's
+// speculative RenderFrameHost relaunches the crashed frame's process, and
+// discarding it leaves only the crashed RenderFrameHost there, so the process
+// exits.  That exit shouldn't be reported for the crashed RenderViewHost,
+// since it already reported the crash and never had a view in the relaunched
+// process.  Reporting it used to reset the WebContents' crashed status, and
+// embedders that delete the WebContents in response (e.g., when closing a tab)
+// crashed.  See https://crbug.com/596361334.
+IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerNoEarlyCommitTest,
+                       CrashRecovery_StopDoesNotReportProcessGoneAgain) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  Shell* new_shell = CreateBrowser();
+  ASSERT_TRUE(NavigateToURL(new_shell, url));
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(new_shell->web_contents());
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  RenderFrameHostWrapper crashed_rfh(web_contents->GetPrimaryMainFrame());
+  RenderProcessHost* process = crashed_rfh->GetProcess();
+  CloseShellOnRenderProcessGone observer(new_shell);
+
+  // Kill the a.com process.
+  CrashTab(web_contents);
+  ASSERT_TRUE(web_contents->IsCrashed());
+  EXPECT_EQ(1, observer.count());
+  base::TerminationStatus crashed_status = web_contents->GetCrashedStatus();
+
+  // Reload the crashed tab and wait for request start.  The reload's
+  // speculative RenderFrameHost should relaunch the crashed frame's process.
+  TestNavigationManager manager(web_contents, url);
+  web_contents->GetController().Reload(ReloadType::NORMAL, false);
+  ASSERT_TRUE(manager.WaitForRequestStart());
+  RenderFrameHostImpl* speculative_rfh =
+      root->render_manager()->speculative_frame_host();
+  ASSERT_TRUE(speculative_rfh);
+  EXPECT_EQ(process, speculative_rfh->GetProcess());
+  EXPECT_TRUE(process->IsInitializedAndNotDead());
+  EXPECT_NE(crashed_rfh->GetRenderViewHost(),
+            speculative_rfh->GetRenderViewHost());
+  EXPECT_FALSE(
+      static_cast<RenderViewHostImpl*>(crashed_rfh->GetRenderViewHost())
+          ->IsRenderViewLive());
+  EXPECT_TRUE(speculative_rfh->render_view_host()->IsRenderViewLive());
+
+  // Stop the reload, which discards the speculative RenderFrameHost.  The
+  // relaunched process should exit, but this shouldn't notify observers.
+  observer.set_close_shell(true);
+  RenderProcessHostWatcher exit_observer(
+      process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  web_contents->Stop();
+  exit_observer.Wait();
+  ASSERT_FALSE(observer.closed_shell());
+  EXPECT_EQ(1, observer.count());
+  EXPECT_FALSE(manager.was_committed());
+  EXPECT_FALSE(root->render_manager()->speculative_frame_host());
+
+  // The crashed RenderFrameHost should still be current, and the WebContents
+  // should still consider itself crashed.
+  EXPECT_EQ(crashed_rfh.get(), web_contents->GetPrimaryMainFrame());
+  EXPECT_FALSE(crashed_rfh->IsRenderFrameLive());
+  EXPECT_TRUE(web_contents->IsCrashed());
+  EXPECT_EQ(crashed_status, web_contents->GetCrashedStatus());
+}
+
 class PrewarmTestBrowserClient : public ContentBrowserTestContentBrowserClient {
  public:
   void set_allowed_reuse_path(std::string path) {
