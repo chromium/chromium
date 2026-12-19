@@ -105,6 +105,11 @@ void HTMLMenuItemElementBase::AncestorDisabledStateWasChanged() {
   PseudoStateChanged(CSSSelector::kPseudoEnabled);
 }
 
+bool HTMLMenuItemElementBase::IsValidInterestInvoker(Element& target) const {
+  // Menu items need to be enabled in order to support interest invokers.
+  return !IsDisabledFormControl();
+}
+
 FocusableState HTMLMenuItemElementBase::SupportsFocus(UpdateBehavior) const {
   return IsDisabledFormControl() ? FocusableState::kNotFocusable
                                  : FocusableState::kFocusable;

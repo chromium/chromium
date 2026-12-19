@@ -47,11 +47,6 @@ bool HTMLMenuItemElement::CanBeCommandInvoker() const {
   return !IsDisabledFormControl();
 }
 
-bool HTMLMenuItemElement::IsValidInterestInvoker(Element& target) const {
-  // Menu items need to be enabled in order to support interest invokers.
-  return !IsDisabledFormControl();
-}
-
 void HTMLMenuItemElement::ActivateMenuItem(
     ActivationKeyboardEventType activation_type) {
   if (!GetInvokedSubmenu()) {
