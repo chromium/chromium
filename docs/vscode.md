@@ -142,6 +142,10 @@ Note: All the extension settings mentioned below are already set in
     *   If you want type checking, add: `"python.analysis.typeCheckingMode":
         "basic",` to your `settings.json` file (you can also find it in the
         settings UI).
+*   [**rust-analyzer**](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer) -
+    Code navigation, completion, formatting and compiler errors for Rust. It
+    needs some extra setup after the settings are copied; see
+    [//build/rust/rust_analyzer/README.md](/build/rust/rust_analyzer/README.md).
 
 [lang-server]: https://microsoft.github.io/language-server-protocol/
 

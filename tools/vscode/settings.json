@@ -62,9 +62,45 @@
   "[html]": {
     "editor.formatOnSave": false
   },
+  // Rust settings. See build/rust/rust_analyzer/README.md.
+  // You probably don't want to change any of these.
+  //
+  // Use the rust-analyzer that ships with Chromium's Rust toolchain, so that
+  // it always matches the compiler.
+  "rust-analyzer.server.path": "${workspaceFolder}/third_party/rust-toolchain/bin/rust-analyzer",
+  // Format using the rustfmt from the toolchain.
+  "rust-analyzer.rustfmt.overrideCommand": [
+    "${workspaceFolder}/third_party/rust-toolchain/bin/rustfmt"
+  ],
+  // Tells rust-analyzer to load the project from GN rather than Cargo.
+  "rust-analyzer.workspace.discoverConfig": {
+    "command": [
+      "${workspaceFolder}/third_party/cpython3/host/bin/python3",
+      "${workspaceFolder}/build/rust/rust_analyzer/project.py"
+    ],
+    "progressLabel": "Chromium",
+    "filesToWatch": [
+      "reload.stamp"
+    ]
+  },
+  // Have rust-analyzer watch files itself, since VSCode doesn't watch `out/`.
+  "rust-analyzer.files.watcher": "server",
+  // Chromium doesn't have any Cargo build scripts to re-run.
+  "rust-analyzer.cargo.buildScripts.rebuildOnSave": false,
+  "[rust]": {
+    "editor.defaultFormatter": "rust-lang.rust-analyzer",
+    // rustfmt can't format less than a whole file.
+    "editor.formatOnSaveMode": "file",
+    // From the Rust style guide.
+    "editor.rulers": [
+      100
+    ],
+    "editor.tabSize": 4
+  },
   // Disable automatic task detection to speed up opening the task menu.
   "task.autoDetect": "off",
-  // Used by tasks.json for integration with Chrome tests and builds.
+  // Used by tasks.json and `rust-analyzer` for integration with Chrome tests
+  // and builds.
   "chrome.outputDir": "${workspaceFolder}/out/current_link"
   // Optional: Wider author column for annotator extension.
   // https://marketplace.visualstudio.com/items?itemName=ryu1kn.annotator

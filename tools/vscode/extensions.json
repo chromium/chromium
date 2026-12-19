@@ -12,5 +12,6 @@
     "ms-vscode-remote.remote-ssh",
     "eamodio.gitlens",
     "ms-python.python",
+    "rust-lang.rust-analyzer",
   ]
 }

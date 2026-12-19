@@ -203,7 +203,8 @@
       "command": "${workspaceFolder}/tools/clang/scripts/generate_compdb.py",
       "args": ["-p", "${config:chrome.outputDir}", ">", "${workspaceFolder}/compile_commands.json"]
     },
-    // Prepares an output directory for rust-analyzer.
+    // Prepares an output directory for rust-analyzer. See
+    // build/rust/rust_analyzer/README.md.
     //
     // If rust-analyzer is giving you weird outputs, try re-running this.
     {
