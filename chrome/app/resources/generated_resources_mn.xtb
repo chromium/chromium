@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">Орхисон хэсгээсээ үргэлжлүүлж, тодорхой багц хуудаснуудыг нээнэ үү</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">Баруун</translation>
+<translation id="1348450173527248695">Chrome дахь Gemini-г дахин ашиглахын тулд энд товшино уу</translation>
 <translation id="1352834119074414157">Энэ багц гэмтсэн эсвэл алдагдсан байж магадгүй. Энэ цонхыг хаагаад, үүнийг дахин татна уу</translation>
 <translation id="1354045473509304750"><ph name="HOST" />-д таны камерыг ашиглах болон хөдөлгөхийг үргэлжлүүлэн зөвшөөрөх</translation>
 <translation id="1354148503392558902">Нууц үгийг өөрчилж байна..</translation>
@@ -899,6 +900,7 @@
 <translation id="1949980990364952348">Аппын нэр</translation>
 <translation id="1950875465199125152">Та таб зурвас дээр хулганын баруун талыг товшиж, “Табыг босоогоор харуулах” гэснийг сонгосноор табуудаа хажуу тал руу буцааж зөөх боломжтой</translation>
 <translation id="1951823516285577843">Өөр өргөтгөл олох</translation>
+<translation id="1953584308438464864">Нээлттэй цонхнууд</translation>
 <translation id="1953626242273481999">Алсын дебаг хийхийг зөвшөөрөх үү?</translation>
 <translation id="1953796913175502363">Ажлын профайлаа тохируулна уу</translation>
 <translation id="1954597385941141174">Сайтууд USB төхөөрөмжүүдэд холбогдохыг хүсэх боломжтой</translation>
@@ -1550,6 +1552,7 @@
 <translation id="2671451824761031126">Таны хавчуурга, тохиргоо бэлэн боллоо</translation>
 <translation id="267276224968585180">Chrome тушаалын мөрийн файлаас дарцгуудыг ачаалж байна. Тогтвортой байдал, аюулгүй байдалд нөлөөлж болзошгүй.</translation>
 <translation id="2673135533890720193">Хайлтын хадгалагдсан мэдээллийг уншина</translation>
+<translation id="2673647146397140906">Chrome дахь Gemini-г дахин ашиглахын тулд цонхны дээд талд байх Gemini-н товчийг сонгох эсвэл <ph name="HOTKEY" /> дээр дарна уу</translation>
 <translation id="2674756932811577764">Эффектийг түр зогсоох</translation>
 <translation id="2675160405921703214">Chrome дээрх Gemini-тай танилцаарай</translation>
 <translation id="2676084251379299915">Энэ өргөтгөл цаашид Chrome Веб Дэлгүүрт боломжгүй болсон тул үүнийг байгууллагын бодлогоор идэвхгүй болгосон.</translation>
@@ -2223,6 +2226,7 @@
 <translation id="3389326266972418853">Нууц үгний автоматжуулсан өөрчлөлтийн талаарх нэмэлт мэдээлэл</translation>
 <translation id="3390442085511866400">Видеоны фреймийг дараахаар хадгалах...</translation>
 <translation id="3390530051434634135">Тэмдэглэл: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Цонхны дээд талд байх Gemini-н товчийг ашиглан хүссэн үедээ Chrome дахь Gemini-г дахин нээнэ үү</translation>
 <translation id="3393554941209044235">Chrome-н документын задлан шинжилгээ</translation>
 <translation id="3394072120086516913">Компьютерыг утсаар холбосон бөгөөд дамжуулагч төхөөрөмж Wi-Fi-д холбогдсон</translation>
 <translation id="3394850431319394743">Хамгаалагдсан контентыг тоглуулахын тулд танигч ашиглахыг зөвшөөрсөн</translation>
@@ -5515,6 +5519,7 @@
 <translation id="6970861306198150268">Та энэ сайтын одоогийн нууц үгийг хадгалж байгаа эсэхээ шалгана уу</translation>
 <translation id="6971184043765343932">Таны байршуулсан зураг</translation>
 <translation id="6971570759801670426">Хэрэглэгчийн нэрийн <ph name="CREDENTIAL_TYPE" />-г засна уу: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Өөр профайл, горимтой цонхнуудын хооронд таб зөөх боломжгүй.</translation>
 <translation id="697312151395002334">Попап илгээх болон дахин чиглүүлэлт ашиглахыг зөвшөөрсөн</translation>
 <translation id="69739764870135975">Хэрэв Google нь таны өгөгдмөл хайлтын систем бол та хам сэдэвтэй холбоотой илүү сайн зөвлөмжүүдийг харах болно</translation>
 <translation id="6975703659587052829">аюулгүй байдлын чухал шинэчлэлт</translation>
@@ -5531,6 +5536,7 @@
 <translation id="698428203349952091">Сайтыг зөвшөөрөгдөөгүй жагсаалтад нэмэх</translation>
 <translation id="6985235333261347343">Майкрософтын түлхүүр сэргээх агент</translation>
 <translation id="698524779381350301">Дараах сайтуудад хандалтыг автоматаар зөвшөөрөх</translation>
+<translation id="6985734337846842170">Табыг зөөх боломжгүй.</translation>
 <translation id="6986887242592019603">Илүү их зай гаргахын тулд табын зурвасыг хурааж үзнэ үү</translation>
 <translation id="6988403677482707277">Табыг tabstrip-н эхлэл рүү зөөсөн</translation>
 <translation id="6988572888918530647">Google бүртгэлээ удирдах</translation>
@@ -5820,6 +5826,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - Зөвшөөрлийн хүсэлт тавьсан. Хариу өгөхийн тулд F6 дээр дарна уу</translation>
 <translation id="7290005709287747471">Идэвхгүй болгох</translation>
 <translation id="7290139233643258082">Загвар ашиглах</translation>
+<translation id="7290439797519280788">Chrome дахь Gemini-г хүссэн үедээ дахин нээгээрэй</translation>
 <translation id="7292067737327289208">Танай байгууллага таны <ph name="BEGIN_LINK" />хөтчийг удирддаг<ph name="END_LINK" /> бөгөөд <ph name="PROFILE_DOMAIN" /> таны <ph name="BEGIN_LINK" />профайлыг удирддаг<ph name="END_LINK" /></translation>
 <translation id="7293774463163321848">Хайлтын түүх, Gemini-н түүх, нууц үгийг удирдлагын тохиргооноос нь устгаж болно</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> фолдерыг сонгох</translation>
@@ -6094,6 +6101,7 @@
 <translation id="7586498138629385861">Chrome-г хэрэглээний программыг нээсэн байгаа тохиолдолд Chrome нь ачаалласан хэвээр байна.</translation>
 <translation id="7587297195142686341">Gemini таны өмнөөс нэвтрэх боломжтой</translation>
 <translation id="7589448773774086276">Одоогийн табтай шинэ хуваасан харагдах байдал</translation>
+<translation id="7590653189062281777">Chrome дахь Gemini-г дахин ашиглахын тулд энд товших эсвэл <ph name="HOTKEY" /> дээр дарна уу</translation>
 <translation id="7592220421768782272">Виджет байхгүй</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (алдааны код <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Mac-н цэсийн мөрөөс нээнэ үү</translation>
@@ -6163,6 +6171,7 @@
 <translation id="7664442418269614729">Энэ картыг iPhone дээрээ ашиглаарай</translation>
 <translation id="7665445336029073980">Таталтын бүтэн түүх</translation>
 <translation id="766635563210446220">Нууц үгнүүдийг импорт хийх боломжгүй. <ph name="FILENAME" />-г шалгаад, зөв форматалсан эсэхийг баталгаажуулна уу. <ph name="BEGIN_LINK" />Нэмэлт мэдээлэл авах<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Chrome дахь Gemini-г дахин ашиглахын тулд цонхны дээд талд байх Gemini-н товчийг сонгоно уу</translation>
 <translation id="7668423670802040666"><ph name="ACCOUNT" />-н Google-н Нууц үгний менежерт байна</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{ПИН буруу байна. Танд нэг оролдлого үлдлээ.}other{ПИН буруу байна. Танд # оролдлого үлдлээ.}}</translation>
 <translation id="7671130400130574146">Системийн гарчгийн мөр болон хүрээг ашигла</translation>
