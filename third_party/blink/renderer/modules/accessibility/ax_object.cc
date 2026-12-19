@@ -545,9 +545,9 @@ const AXObject* FindAncestorWithAriaHidden(const AXObject* start) {
 unsigned AXObject::number_of_live_ax_objects_ = 0;
 
 AXObject::AXObject(AXObjectCacheImpl& ax_object_cache, bool is_node_object)
-    : id_(0),
-      parent_(nullptr),
+    : parent_(nullptr),
       role_(ax::mojom::blink::Role::kUnknown),
+      id_(ui::AXNodeData::kInvalidAXID),
       cached_live_region_root_(nullptr),
       ax_object_cache_(&ax_object_cache),
       is_node_object_(is_node_object) {
@@ -728,7 +728,7 @@ void AXObject::Detach() {
   may_have_attached_children_ = false;
   child_cached_values_need_update_ = false;
   has_dirty_descendants_ = false;
-  id_ = 0;
+  id_ = ui::AXNodeData::kInvalidAXID;
 }
 
 bool AXObject::IsRoot() const {
@@ -9618,7 +9618,8 @@ String AXObject::ToString(bool verbose) const {
   // Build a friendly name for debugging the object.
   // If verbose, build a longer name name in the form of:
   // CheckBox axid#28 <input.someClass#cbox1> name="checkbox"
-  if (role_ == ax::mojom::blink::Role::kUnknown && id_ == 0) {
+  if (role_ == ax::mojom::blink::Role::kUnknown &&
+      id_ == ui::AXNodeData::kInvalidAXID) {
     return "Uninitialized object";
   }
 

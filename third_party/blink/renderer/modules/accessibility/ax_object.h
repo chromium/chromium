@@ -1665,14 +1665,14 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
   bool OnNativeShowContextMenuAction();
   bool OnNativeKeyboardAction(const ax::mojom::Action action);
 
-  AXID id_;
   // Any parent, regardless of whether it's ignored or not included in the tree.
   Member<AXObject> parent_;
+  // The final role, taking into account the ARIA role and native role.
+  // Declared next to `parent_` (before 8-byte-aligned `children_`) to avoid
+  // padding under Oilpan pointer compression.
+  ax::mojom::blink::Role role_;
   // Only children that are included in tree, maybe rename to children_in_tree_.
   AXObjectVector children_;
-
-  // The final role, taking into account the ARIA role and native role.
-  ax::mojom::blink::Role role_;
 
 #if DCHECK_IS_ON()
   bool is_computing_role_ = false;
@@ -1825,6 +1825,7 @@ class MODULES_EXPORT AXObject : public GarbageCollected<AXObject> {
 
   static unsigned number_of_live_ax_objects_;
 
+  AXID id_;
   Member<AXObject> cached_live_region_root_;
   mutable gfx::RectF cached_local_bounding_box_;
 
