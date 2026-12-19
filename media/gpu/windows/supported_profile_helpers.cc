@@ -11,7 +11,6 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/trace_event/trace_event.h"
-#include "base/win/windows_version.h"
 #include "media/base/media_switches.h"
 #include "media/base/supported_video_decoder_config.h"
 #include "media/base/video_codecs.h"
@@ -483,10 +482,8 @@ SupportedResolutionRangeMap GetSupportedD3DVideoDecoderResolutions(
         continue;
       }
 
-      // RS3 has issues with VP9.2 decoding. See https://crbug.com/937108.
       if (!workarounds.disable_accelerated_vp9_profile2_decode &&
-          profile_id == D3D11_DECODER_PROFILE_VP9_VLD_10BIT_PROFILE2 &&
-          base::win::GetVersion() != base::win::Version::WIN10_RS3) {
+          profile_id == D3D11_DECODER_PROFILE_VP9_VLD_10BIT_PROFILE2) {
         if (auto result = GetResolutionsForGUID(video_device_wrapper,
                                                 profile_id, DXGI_FORMAT_P010)) {
           result->min_resolution = kVp9MinResolution;
