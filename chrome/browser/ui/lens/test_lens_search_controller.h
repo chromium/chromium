@@ -57,6 +57,7 @@ class MockLensSearchController : public LensSearchController {
   MOCK_METHOD(LensOverlayController*, lens_overlay_controller, (), (override));
 
   MOCK_METHOD(bool, IsActive, (), (override));
+  MOCK_METHOD(bool, IsClosing, (), (override));
   MOCK_METHOD(void,
               CloseLensSync,
               (lens::LensOverlayDismissalSource dismissal_source),

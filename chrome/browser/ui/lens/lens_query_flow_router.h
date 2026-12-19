@@ -259,6 +259,11 @@ class LensQueryFlowRouter
   // Opens the contextual tasks error page.
   void ShowContextualTasksErrorPage();
 
+  // Returns the active contextual search session handle, creating and starting
+  // `pending_session_handle_` if none exists.
+  contextual_search::ContextualSearchSessionHandle*
+  EnsureContextualSearchSessionHandle();
+
   // Uploads the viewport and page context using the contextual search session
   // handle for the query router.
   void UploadContextualInputData(
