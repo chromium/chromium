@@ -38,6 +38,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_assigned_nodes_options.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_node_data.h"
 #include "third_party/blink/renderer/core/dom/mutation_observer.h"
@@ -49,6 +50,7 @@
 #include "third_party/blink/renderer/core/dom/whitespace_attacher.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
@@ -59,7 +61,27 @@ namespace blink {
 
 namespace {
 constexpr wtf_size_t kLCSTableSizeLimit = 16;
+
+// Returns the LayoutObject that assigned children of `slot` are parented under
+// (either `slot`'s own LayoutObject or, for a display:contents slot, its
+// nearest layout-bearing flat-tree ancestor), without triggering slot
+// assignment recalc.
+LayoutObject* LayoutContainerForSlotChildren(const HTMLSlotElement& slot) {
+  for (const Element* current = &slot; current;
+       current = current->IsChildOfShadowHost()
+                     ? current->AssignedSlotWithoutRecalc()
+                     : current->ParentOrShadowHostElement()) {
+    if (LayoutObject* layout_object = current->GetLayoutObject()) {
+      return layout_object;
+    }
+    if (!current->HasDisplayContentsStyle()) {
+      return nullptr;
+    }
+  }
+  return nullptr;
 }
+
+}  // namespace
 
 HTMLSlotElement::HTMLSlotElement(Document& document)
     : HTMLElement(html_names::kSlotTag, document) {
@@ -318,9 +340,28 @@ void HTMLSlotElement::ClearAssignedNodes() {
 }
 
 void HTMLSlotElement::ClearAssignedNodesAndFlatTreeChildren() {
+  HeapVector<Member<Element>> elements_to_clear_canvas;
+  for (Node* node : assigned_nodes_) {
+    if (FlatTreeNodeData* data = node->GetFlatTreeNodeData();
+        data && data->AssignedSlot() == this) {
+      data->Clear();
+      if (auto* element = DynamicTo<Element>(node);
+          element && element->IsInCanvasSubtree()) {
+        elements_to_clear_canvas.push_back(element);
+      }
+    }
+  }
   ClearAssignedNodes();
   flat_tree_children_.clear();
   fallback_children_changed_ = true;
+  for (Element* element : elements_to_clear_canvas) {
+    element->SetIsInCanvasSubtree(false);
+  }
+  if (IsInCanvasSubtree() && SupportsAssignment()) {
+    for (Element& child : ElementTraversal::ChildrenOf(*this)) {
+      child.SetIsInCanvasSubtree(true);
+    }
+  }
 }
 
 void HTMLSlotElement::UpdateFlatTreeNodeDataForAssignedNodes(
@@ -487,6 +528,39 @@ void HTMLSlotElement::DetachAssignedNodesLayoutTree(bool performing_reattach) {
       //    dirty bits.
       if (host == node->parentNode()) {
         node->DetachLayoutTree(performing_reattach);
+      }
+    }
+    // If `assigned_nodes_` was cleared during a state-preserving move (for
+    // example, moving the host while slot assignment was dirty, or moving this
+    // slot within the same shadow tree), unassigned light-DOM children of
+    // `host` may still have LayoutObjects parented under this slot's
+    // LayoutObject (or, for a display:contents slot, under its nearest layout
+    // ancestor). Check that layout-tree parenting relationship explicitly
+    // before detaching so unrelated children under other slots/wrappers are
+    // left untouched. For display:contents children (which have no
+    // LayoutObject of their own, though their descendants may even when
+    // `performing_reattach` is true), detach unconditionally rather than
+    // walking their descendants. Note that if two display:contents slots share
+    // the same layout container and both lost their `assigned_nodes_`, this
+    // can also detach unassigned children from the sibling slot, which is safe.
+    if (assigned_nodes_.empty() && host) {
+      if (LayoutObject* slot_layout_container =
+              LayoutContainerForSlotChildren(*this)) {
+        for (Node& child : NodeTraversal::ChildrenOf(*host)) {
+          if (!child.IsSlotable() || child.AssignedSlotWithoutRecalc() ||
+              child.GetDocument() != GetDocument()) {
+            continue;
+          }
+          const auto* child_element = DynamicTo<Element>(child);
+          const bool has_display_contents =
+              child_element && child_element->HasDisplayContentsStyle();
+          const LayoutObject* child_layout_object = child.GetLayoutObject();
+          if (has_display_contents ||
+              (child_layout_object &&
+               child_layout_object->IsDescendantOf(slot_layout_container))) {
+            child.DetachLayoutTree(performing_reattach);
+          }
+        }
       }
     }
   }
