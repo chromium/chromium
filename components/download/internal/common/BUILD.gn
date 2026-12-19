@@ -155,7 +155,10 @@ if (is_android) {
   robolectric_library("junit") {
     testonly = true
 
-    sources = [ "android/junit/src/org/chromium/components/download/DownloadDocumentUriBridgeTest.java" ]
+    sources = [
+      "android/junit/src/org/chromium/components/download/DownloadDocumentUriBridgeTest.java",
+      "android/junit/src/org/chromium/components/download/InMemoryDownloadFileTest.java",
+    ]
 
     deps = [
       ":internal_java",

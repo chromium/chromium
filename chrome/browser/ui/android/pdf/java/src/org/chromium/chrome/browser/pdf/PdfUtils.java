@@ -254,10 +254,11 @@ public class PdfUtils {
     @CalledByNative
     public static boolean shouldOpenPdfInline(boolean isIncognito) {
         if (sShouldOpenPdfInlineForTesting) return true;
+        if (!isPlatformSupported()) return false;
         if (isIncognito) {
             return ChromeFeatureList.sInlinePdfV2Incognito.isEnabled();
         }
-        return isPlatformSupported();
+        return true;
     }
 
     private static boolean isPlatformSupported() {

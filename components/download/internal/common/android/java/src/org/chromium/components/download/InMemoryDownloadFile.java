@@ -6,9 +6,11 @@ package org.chromium.components.download;
 
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.system.ErrnoException;
 import android.system.Os;
 
 import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
@@ -31,10 +33,12 @@ public class InMemoryDownloadFile {
     private final ParcelFileDescriptor mPfd;
 
     @CalledByNative
-    @RequiresApi(Build.VERSION_CODES.R)
     @SuppressWarnings("NullAway") // NPE caught by broad catch handler.
-    private static @Nullable InMemoryDownloadFile createFile(
-            @JniType("std::string") String filename) {
+    @VisibleForTesting
+    static @Nullable InMemoryDownloadFile createFile(@JniType("std::string") String filename) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return null;
+        }
         try {
             return new InMemoryDownloadFile(filename);
         } catch (Exception e) {
@@ -45,8 +49,26 @@ public class InMemoryDownloadFile {
     @RequiresApi(Build.VERSION_CODES.R)
     private InMemoryDownloadFile(String filename) throws Exception {
         FileDescriptor fd = Os.memfd_create(filename, 0);
-        mPfd = ParcelFileDescriptor.dup(fd);
-        mFos = new FileOutputStream(fd);
+        ParcelFileDescriptor pfd = null;
+        try {
+            pfd = ParcelFileDescriptor.dup(fd);
+            mFos = new FileOutputStream(fd);
+            mPfd = pfd;
+        } catch (Exception e) {
+            if (pfd != null) {
+                try {
+                    pfd.close();
+                } catch (IOException closeException) {
+                    Log.e(TAG, "failed to close duplicated file descriptor.", closeException);
+                }
+            }
+            try {
+                Os.close(fd);
+            } catch (ErrnoException closeException) {
+                Log.e(TAG, "failed to close memory file descriptor.", closeException);
+            }
+            throw e;
+        }
     }
 
     @CalledByNative

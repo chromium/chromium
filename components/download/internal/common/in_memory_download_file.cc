@@ -100,8 +100,16 @@ void InMemoryDownloadFile::RenameAndAnnotate(
 void InMemoryDownloadFile::Detach() {}
 
 void InMemoryDownloadFile::Cancel() {
+  if (input_stream_) {
+    input_stream_->ClearDataReadyCallback();
+  }
+  weak_factory_.InvalidateWeakPtrs();
+  if (!java_ref_) {
+    return;
+  }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_InMemoryDownloadFile_destroy(env, java_ref_);
+  java_ref_.Reset();
 }
 
 void InMemoryDownloadFile::SetPotentialFileLength(int64_t length) {}
@@ -124,6 +132,9 @@ void InMemoryDownloadFile::PublishDownload(RenameCompletionCallback callback) {
 }
 
 void InMemoryDownloadFile::StreamActive(MojoResult result) {
+  if (!java_ref_) {
+    return;
+  }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   scoped_refptr<net::IOBuffer> incoming_data;
   size_t incoming_data_size = 0;
@@ -176,6 +187,9 @@ void InMemoryDownloadFile::SendUpdate() {
 }
 
 void InMemoryDownloadFile::OnStreamCompleted() {
+  if (!java_ref_) {
+    return;
+  }
   SendUpdate();
   input_stream_->ClearDataReadyCallback();
   weak_factory_.InvalidateWeakPtrs();

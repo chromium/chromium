@@ -905,6 +905,60 @@ public class PdfUtilsUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2_INCOGNITO)
+    @Config(sdk = Build.VERSION_CODES.Q)
+    public void testShouldOpenPdfInline_Incognito_SdkQ() {
+        PdfUtils.setShouldOpenPdfInlineForTesting(false);
+        Assert.assertFalse(PdfUtils.shouldOpenPdfInline(true));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2_INCOGNITO)
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testShouldOpenPdfInline_Incognito_SdkR() {
+        PdfUtils.setShouldOpenPdfInlineForTesting(false);
+        Assert.assertFalse(PdfUtils.shouldOpenPdfInline(true));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2_INCOGNITO)
+    @Config(
+            sdk = Build.VERSION_CODES.S,
+            shadows = {PdfUtilsUnitTest.ShadowSdkExtensions.class})
+    public void testShouldOpenPdfInline_Incognito_SdkS_LowExtension() {
+        PdfUtils.setShouldOpenPdfInlineForTesting(false);
+        ShadowSdkExtensions.setExtensionVersion(12);
+        Assert.assertFalse(PdfUtils.shouldOpenPdfInline(true));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2_INCOGNITO)
+    @Config(
+            sdk = Build.VERSION_CODES.S,
+            shadows = {PdfUtilsUnitTest.ShadowSdkExtensions.class})
+    public void testShouldOpenPdfInline_Incognito_SdkS_HighExtension() {
+        PdfUtils.setShouldOpenPdfInlineForTesting(false);
+        ShadowSdkExtensions.setExtensionVersion(13);
+        Assert.assertTrue(PdfUtils.shouldOpenPdfInline(true));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2_INCOGNITO)
+    @Config(sdk = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    public void testShouldOpenPdfInline_Incognito_SdkV_Enabled() {
+        PdfUtils.setShouldOpenPdfInlineForTesting(false);
+        Assert.assertTrue(PdfUtils.shouldOpenPdfInline(true));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.INLINE_PDF_V2_INCOGNITO)
+    @Config(sdk = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    public void testShouldOpenPdfInline_Incognito_SdkV_Disabled() {
+        PdfUtils.setShouldOpenPdfInlineForTesting(false);
+        Assert.assertFalse(PdfUtils.shouldOpenPdfInline(true));
+    }
+
+    @Test
     public void testRecordSelectionMenuItem() {
         HistogramWatcher histogramExpectation =
                 HistogramWatcher.newSingleRecordWatcher(
