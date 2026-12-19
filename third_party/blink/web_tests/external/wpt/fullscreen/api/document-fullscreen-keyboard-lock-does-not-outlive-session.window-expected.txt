@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Keyboard lock requested by one fullscreen session should not apply to a later session
+  assert_equals: fullscreen should deactivate expected null but got Element node <video></video>
+Harness: the test ran to completion.
+

@@ -2541,6 +2541,8 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
+external/wpt/html/semantics/embedded-content/the-img-element/decode/image-decode-not-fully-active.html [ Timeout ]
+virtual/threaded/external/wpt/html/semantics/embedded-content/the-img-element/decode/image-decode-not-fully-active.html [ Timeout ]
 crbug.com/598659801 external/wpt/html/rendering/widgets/the-select-element/select-align-content.tentative.html [ Failure ]
 crbug.com/598659801 external/wpt/html/rendering/widgets/the-select-element/select-flex-properties.tentative.html [ Failure ]
 crbug.com/598536192 external/wpt/css/css-overflow/line-clamp/line-clamp-with-floats-018.html [ Failure ]
