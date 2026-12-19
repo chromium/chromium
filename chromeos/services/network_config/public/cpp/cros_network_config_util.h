@@ -85,11 +85,15 @@ base::DictValue CustomApnListToOnc(const std::string& network_guid,
 std::vector<mojom::ApnType> OncApnTypesToMojo(
     const std::vector<std::string>& apn_types);
 
-// Creates a Mojo APN from a ONC dictionary.
+// Creates a Mojo APN from an ONC dictionary. Passwords are copied verbatim from
+// `onc_apn`; callers exposing the result over an outbound boundary must mask
+// passwords when passing an unmasked ONC dictionary.
 mojom::ApnPropertiesPtr GetApnProperties(const base::DictValue& onc_apn,
                                          bool is_apn_revamp_enabled);
 
-// Creates a Mojo APN list from a ONC dictionary.
+// Creates a Mojo APN list from an ONC dictionary. Passwords are copied verbatim
+// from `value`; callers exposing the result over an outbound boundary must mask
+// passwords when passing an unmasked ONC dictionary.
 mojom::ManagedApnListPtr GetManagedApnList(const base::Value* value,
                                            bool is_apn_revamp_enabled);
 

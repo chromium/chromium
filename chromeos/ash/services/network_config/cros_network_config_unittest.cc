@@ -103,6 +103,7 @@ constexpr char kCellularTestApnAttach2[] = "";
 constexpr char kCellularTestApn3[] = "TEST.APN3";
 constexpr char kCellularTestApnName3[] = "Test Apn 3";
 constexpr char kCellularTestApnUsername3[] = "Test User";
+constexpr char kCellularTestApnPassword3[] = "Test Pass";
 constexpr char kCellularTestApnAttach3[] = "attach";
 
 constexpr char kTestApnCellularGuid[] = "test_apn_cellular_guid";
@@ -956,7 +957,8 @@ class CrosNetworkConfigTest : public testing::Test {
       if (!MojoApnHasId(mojo_apn_list[i])) {
         return false;
       }
-      if (!expected_apns[i]->MojoApnEquals(*mojo_apn_list[i])) {
+      if (!expected_apns[i]->MojoApnEquals(*mojo_apn_list[i],
+                                           /*is_password_masked=*/true)) {
         return false;
       }
     }
@@ -2117,8 +2119,7 @@ TEST_F(CrosNetworkConfigTest,
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  // The retrieved APN should have its password automatically masked.
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn1.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2158,7 +2159,7 @@ TEST_F(CrosNetworkConfigTest, CreateCustomApnList) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn1.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2189,7 +2190,7 @@ TEST_F(CrosNetworkConfigTest, CreateCustomApnList) {
   test_apn2.access_point_name = kCellularTestApn1;
   test_apn2.name = kCellularTestApnName1;
   test_apn2.username = kCellularTestApnUsername1;
-  test_apn2.password = policy_util::kFakeCredential;
+  test_apn2.password = kCellularTestApnPassword1;
   test_apn2.attach = kCellularTestApnAttach1;
   test_apn2.mojo_apn_types = {mojom::ApnType::kDefault,
                               mojom::ApnType::kAttach};
@@ -2239,7 +2240,7 @@ TEST_F(CrosNetworkConfigTest, CreateCustomApnList) {
   test_apn3.access_point_name = kCellularTestApn1;
   test_apn3.name = kCellularTestApnName1;
   test_apn3.username = kCellularTestApnUsername1;
-  test_apn3.password = policy_util::kFakeCredential;
+  test_apn3.password = kCellularTestApnPassword1;
   test_apn3.attach = kCellularTestApnAttach1;
   test_apn3.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn3.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2279,7 +2280,7 @@ TEST_F(CrosNetworkConfigTest, CreateExclusivelyEnabledCustomApnList) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn1.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2312,7 +2313,7 @@ TEST_F(CrosNetworkConfigTest, CreateExclusivelyEnabledCustomApnList) {
   test_apn2.access_point_name = kCellularTestApn1;
   test_apn2.name = kCellularTestApnName1;
   test_apn2.username = kCellularTestApnUsername1;
-  test_apn2.password = policy_util::kFakeCredential;
+  test_apn2.password = kCellularTestApnPassword1;
   test_apn2.attach = kCellularTestApnAttach1;
   test_apn2.mojo_apn_types = {mojom::ApnType::kDefault,
                               mojom::ApnType::kAttach};
@@ -2364,7 +2365,7 @@ TEST_F(CrosNetworkConfigTest, CreateExclusivelyEnabledCustomApnList) {
   test_apn3.access_point_name = kCellularTestApn1;
   test_apn3.name = kCellularTestApnName1;
   test_apn3.username = kCellularTestApnUsername1;
-  test_apn3.password = policy_util::kFakeCredential;
+  test_apn3.password = kCellularTestApnPassword1;
   test_apn3.attach = kCellularTestApnAttach1;
   test_apn3.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn3.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2408,7 +2409,7 @@ TEST_F(CrosNetworkConfigTest, RemoveCustomApnList) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kDefault};
   test_apn1.onc_apn_types = {::onc::cellular_apn::kApnTypeDefault};
@@ -2442,7 +2443,7 @@ TEST_F(CrosNetworkConfigTest, RemoveCustomApnList) {
   test_apn2.access_point_name = kCellularTestApn2;
   test_apn2.name = kCellularTestApnName2;
   test_apn2.username = kCellularTestApnUsername2;
-  test_apn2.password = policy_util::kFakeCredential;
+  test_apn2.password = kCellularTestApnPassword2;
   test_apn2.attach = "attach";
   test_apn2.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn2.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2494,7 +2495,7 @@ TEST_F(CrosNetworkConfigTest, RemoveCustomApnList) {
   test_apn3.access_point_name = kCellularTestApn3;
   test_apn3.name = kCellularTestApnName3;
   test_apn3.username = kCellularTestApnUsername3;
-  test_apn3.password = policy_util::kFakeCredential;
+  test_apn3.password = kCellularTestApnPassword3;
   test_apn3.attach = "";
   test_apn3.mojo_apn_types = {mojom::ApnType::kDefault};
   test_apn3.onc_apn_types = {::onc::cellular_apn::kApnTypeDefault};
@@ -2618,7 +2619,7 @@ TEST_F(CrosNetworkConfigTest, CreateCustomApn_NoListSaved) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kDefault};
   test_apn1.onc_apn_types = {::onc::cellular_apn::kApnTypeDefault};
@@ -2658,7 +2659,7 @@ TEST_F(CrosNetworkConfigTest, ModifyCustomApnList) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kDefault};
   test_apn1.onc_apn_types = {::onc::cellular_apn::kApnTypeDefault};
@@ -2686,7 +2687,7 @@ TEST_F(CrosNetworkConfigTest, ModifyCustomApnList) {
   test_apn2.access_point_name = kCellularTestApn2;
   test_apn2.name = kCellularTestApnName2;
   test_apn2.username = kCellularTestApnUsername2;
-  test_apn2.password = policy_util::kFakeCredential;
+  test_apn2.password = kCellularTestApnPassword2;
   test_apn2.attach = "attach";
   test_apn2.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn2.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2709,7 +2710,7 @@ TEST_F(CrosNetworkConfigTest, ModifyCustomApnList) {
   test_apn3.access_point_name = kCellularTestApn3;
   test_apn3.name = kCellularTestApnName3;
   test_apn3.username = kCellularTestApnUsername3;
-  test_apn3.password = policy_util::kFakeCredential;
+  test_apn3.password = kCellularTestApnPassword3;
   test_apn3.attach = kCellularTestApnAttach1;
   test_apn3.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn3.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2759,7 +2760,7 @@ TEST_F(CrosNetworkConfigTest, ModifyCustomApnList) {
   test_apn4.access_point_name = "TEST.APN4";
   test_apn4.name = "Test Apn 4";
   test_apn4.username = kCellularTestApnUsername1;
-  test_apn4.password = policy_util::kFakeCredential;
+  test_apn4.password = kCellularTestApnPassword1;
   test_apn4.attach = "";
   test_apn4.mojo_apn_types = {mojom::ApnType::kDefault};
   test_apn4.onc_apn_types = {::onc::cellular_apn::kApnTypeDefault};
@@ -2803,7 +2804,7 @@ TEST_F(CrosNetworkConfigTest, ModifyCustomApnList) {
   test_apn5.access_point_name = "TEST.APN5";
   test_apn5.name = "Test Apn 5";
   test_apn5.username = kCellularTestApnUsername1;
-  test_apn5.password = policy_util::kFakeCredential;
+  test_apn5.password = kCellularTestApnPassword1;
   test_apn5.attach = "attach";
   test_apn5.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn5.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -2838,7 +2839,7 @@ TEST_F(CrosNetworkConfigTest, CreateCustomApn_EmptyList) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_ip_type = mojom::ApnIpType::kIpv4;
   test_apn1.onc_ip_type = ::onc::cellular_apn::kIpTypeIpv4;
@@ -2875,7 +2876,7 @@ TEST_F(CrosNetworkConfigTest, CreateCustomApn_EmptyList) {
   test_apn2.access_point_name = kCellularTestApn2;
   test_apn2.name = kCellularTestApnName2;
   test_apn2.username = kCellularTestApnUsername2;
-  test_apn2.password = policy_util::kFakeCredential;
+  test_apn2.password = kCellularTestApnPassword2;
   test_apn2.attach = kCellularTestApnAttach2;
   test_apn2.mojo_ip_type = mojom::ApnIpType::kIpv4Ipv6;
   test_apn2.onc_ip_type = ::onc::cellular_apn::kIpTypeIpv4Ipv6;
@@ -2923,7 +2924,7 @@ TEST_F(CrosNetworkConfigTest, CreateCustomApn_InvalidGuid) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kDefault,
                               mojom::ApnType::kAttach};
@@ -2965,7 +2966,7 @@ TEST_F(CrosNetworkConfigTest, RemoveCustomApn) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kDefault};
   test_apn1.onc_apn_types = {::onc::cellular_apn::kApnTypeDefault};
@@ -2974,7 +2975,7 @@ TEST_F(CrosNetworkConfigTest, RemoveCustomApn) {
   test_apn2.access_point_name = kCellularTestApn2;
   test_apn2.name = kCellularTestApnName2;
   test_apn2.username = kCellularTestApnUsername2;
-  test_apn2.password = policy_util::kFakeCredential;
+  test_apn2.password = kCellularTestApnPassword2;
   test_apn2.attach = kCellularTestApnAttach2;
   test_apn2.mojo_apn_types = {mojom::ApnType::kDefault,
                               mojom::ApnType::kAttach};
@@ -3087,7 +3088,7 @@ TEST_F(CrosNetworkConfigTest, CreateCustomApn_MaxAmountAllowed) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kDefault, mojom::ApnType::kAttach,
                               mojom::ApnType::kTether};
@@ -3126,7 +3127,7 @@ TEST_F(CrosNetworkConfigTest, ModifyCustomApn) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.attach = kCellularTestApnAttach1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kDefault,
                               mojom::ApnType::kAttach};
@@ -3157,7 +3158,7 @@ TEST_F(CrosNetworkConfigTest, ModifyCustomApn) {
   test_apn2.access_point_name = kCellularTestApn2;
   test_apn2.name = kCellularTestApnName2;
   test_apn2.username = kCellularTestApnUsername2;
-  test_apn2.password = policy_util::kFakeCredential;
+  test_apn2.password = kCellularTestApnPassword2;
   test_apn2.attach = kCellularTestApnAttach2;
   test_apn2.mojo_apn_types = {mojom::ApnType::kDefault,
                               mojom::ApnType::kAttach};
@@ -3188,7 +3189,7 @@ TEST_F(CrosNetworkConfigTest, ModifyCustomApn) {
   test_apn3.access_point_name = kCellularTestApn3;
   test_apn3.name = kCellularTestApnName3;
   test_apn3.username = kCellularTestApnUsername3;
-  test_apn3.password = policy_util::kFakeCredential;
+  test_apn3.password = kCellularTestApnPassword3;
   test_apn3.attach = kCellularTestApnAttach3;
   test_apn3.mojo_apn_types = {mojom::ApnType::kAttach};
   test_apn3.onc_apn_types = {::onc::cellular_apn::kApnTypeAttach};
@@ -3335,7 +3336,7 @@ TEST_F(CrosNetworkConfigTest, ApnOperationsDisallowApnModification) {
   test_apn1.access_point_name = kCellularTestApn1;
   test_apn1.name = kCellularTestApnName1;
   test_apn1.username = kCellularTestApnUsername1;
-  test_apn1.password = policy_util::kFakeCredential;
+  test_apn1.password = kCellularTestApnPassword1;
   test_apn1.mojo_apn_types = {mojom::ApnType::kDefault};
   test_apn1.onc_apn_types = {::onc::cellular_apn::kApnTypeDefault};
   EXPECT_TRUE(CreateCustomApn(kCellularGuid, test_apn1.AsMojoApn()));
@@ -3407,6 +3408,270 @@ TEST_F(CrosNetworkConfigTest, ApnOperationsDisallowApnModification) {
   histogram_tester_.ExpectBucketCount(
       "Network.Ash.Cellular.Apn.RemoveCustomApn.AllowApnModification", false,
       1);
+}
+
+TEST_F(CrosNetworkConfigTest, CreateCustomApnRejectsFakeCredential) {
+  auto apn = mojom::ApnProperties::New();
+  apn->access_point_name = "au.au-net.ne.jp";
+  apn->username = "user@au.au-net.ne.jp";
+  apn->password = policy_util::kFakeCredential;
+  apn->authentication = mojom::ApnAuthenticationType::kChap;
+  apn->ip_type = mojom::ApnIpType::kIpv4Ipv6;
+  apn->state = mojom::ApnState::kEnabled;
+  apn->apn_types = {mojom::ApnType::kDefault};
+
+  EXPECT_FALSE(CreateCustomApn(kCellularGuid, std::move(apn)));
+  EXPECT_EQ(nullptr, network_metadata_store()->GetCustomApnList(kCellularGuid));
+}
+
+TEST_F(CrosNetworkConfigTest, ModifyCustomApnPreservesMaskedPassword) {
+  auto apn = mojom::ApnProperties::New();
+  apn->access_point_name = "au.au-net.ne.jp";
+  apn->username = "user@au.au-net.ne.jp";
+  apn->password = "au";
+  apn->authentication = mojom::ApnAuthenticationType::kChap;
+  apn->ip_type = mojom::ApnIpType::kIpv4Ipv6;
+  apn->apn_types = {mojom::ApnType::kDefault, mojom::ApnType::kAttach};
+  apn->state = mojom::ApnState::kEnabled;
+  apn->source = mojom::ApnSource::kUi;
+
+  ASSERT_TRUE(CreateCustomApn(kCellularGuid, std::move(apn)));
+
+  const std::string service_path = NetworkHandler::Get()
+                                       ->network_state_handler()
+                                       ->GetNetworkStateFromGuid(kCellularGuid)
+                                       ->path();
+  auto stored_field = [&](std::string_view key) -> std::string {
+    const base::ListValue* list =
+        network_metadata_store()->GetCustomApnList(kCellularGuid);
+    if (!list || list->empty()) {
+      return "<missing-list>";
+    }
+    std::optional<std::string_view> value =
+        list->front().GetDict().FindStr(key);
+    return value ? std::string(*value) : "<missing-key>";
+  };
+  auto shill_field = [&](std::string_view key) -> std::string {
+    std::optional<base::ListValue> list = helper()->GetServiceListProperty(
+        service_path, shill::kCellularCustomApnListProperty);
+    if (!list || list->empty()) {
+      return "<missing-list>";
+    }
+    std::optional<std::string_view> value =
+        list->front().GetDict().FindStr(key);
+    return value ? std::string(*value) : "<missing-key>";
+  };
+
+  EXPECT_EQ("au", stored_field(::onc::cellular_apn::kPassword));
+  EXPECT_EQ("au", shill_field(shill::kApnPasswordProperty));
+
+  // Mojo returns the masked credential placeholder.
+  mojom::ManagedPropertiesPtr props = GetManagedProperties(kCellularGuid);
+  ASSERT_TRUE(props);
+  ASSERT_TRUE(props->type_properties->get_cellular()->custom_apn_list);
+  ASSERT_EQ(1u,
+            props->type_properties->get_cellular()->custom_apn_list->size());
+  mojom::ApnPropertiesPtr round_tripped =
+      props->type_properties->get_cellular()->custom_apn_list->front().Clone();
+  EXPECT_EQ(policy_util::kFakeCredential, round_tripped->password);
+
+  // Round-tripping the masked APN (e.g. disabling/re-enabling or editing
+  // another field without changing the password) must retain the real password
+  // while persisting the other edits.
+  round_tripped->username = "updated@au.au-net.ne.jp";
+  round_tripped->state = mojom::ApnState::kDisabled;
+  ModifyCustomApn(kCellularGuid, round_tripped.Clone());
+  EXPECT_EQ("au", stored_field(::onc::cellular_apn::kPassword));
+  EXPECT_EQ("updated@au.au-net.ne.jp",
+            stored_field(::onc::cellular_apn::kUsername));
+  EXPECT_EQ(::onc::cellular_apn::kStateDisabled,
+            stored_field(::onc::cellular_apn::kState));
+  std::optional<base::ListValue> disabled_shill_list =
+      helper()->GetServiceListProperty(service_path,
+                                       shill::kCellularCustomApnListProperty);
+  ASSERT_TRUE(disabled_shill_list);
+  EXPECT_TRUE(disabled_shill_list->empty());
+
+  round_tripped->state = mojom::ApnState::kEnabled;
+  ModifyCustomApn(kCellularGuid, round_tripped.Clone());
+  EXPECT_EQ("au", stored_field(::onc::cellular_apn::kPassword));
+  EXPECT_EQ("updated@au.au-net.ne.jp",
+            stored_field(::onc::cellular_apn::kUsername));
+  EXPECT_EQ(::onc::cellular_apn::kStateEnabled,
+            stored_field(::onc::cellular_apn::kState));
+  EXPECT_EQ("au", shill_field(shill::kApnPasswordProperty));
+  EXPECT_EQ("updated@au.au-net.ne.jp",
+            shill_field(shill::kApnUsernameProperty));
+  props = GetManagedProperties(kCellularGuid);
+  const mojom::ApnPropertiesPtr& reenabled_apn =
+      props->type_properties->get_cellular()->custom_apn_list->front();
+  EXPECT_EQ("updated@au.au-net.ne.jp", reenabled_apn->username);
+  EXPECT_EQ(mojom::ApnState::kEnabled, reenabled_apn->state);
+  EXPECT_EQ(policy_util::kFakeCredential, reenabled_apn->password);
+
+  // Supplying a new password overwrites the persisted value while staying
+  // masked over Mojo.
+  round_tripped->password = "new-secret";
+  ModifyCustomApn(kCellularGuid, round_tripped.Clone());
+  EXPECT_EQ("new-secret", stored_field(::onc::cellular_apn::kPassword));
+  EXPECT_EQ("new-secret", shill_field(shill::kApnPasswordProperty));
+  props = GetManagedProperties(kCellularGuid);
+  EXPECT_EQ(policy_util::kFakeCredential, props->type_properties->get_cellular()
+                                              ->custom_apn_list->front()
+                                              ->password);
+
+  // Supplying an empty password explicitly clears it.
+  round_tripped->password = "";
+  ModifyCustomApn(kCellularGuid, round_tripped.Clone());
+  EXPECT_EQ("", stored_field(::onc::cellular_apn::kPassword));
+  EXPECT_EQ("", shill_field(shill::kApnPasswordProperty));
+  props = GetManagedProperties(kCellularGuid);
+  EXPECT_EQ("", props->type_properties->get_cellular()
+                    ->custom_apn_list->front()
+                    ->password);
+}
+
+TEST_F(CrosNetworkConfigTest,
+       CreateExclusivelyEnabledCustomApnResolvesMaskedModbPassword) {
+  base::DictValue modb_apn;
+  modb_apn.Set(shill::kApnProperty, "au.au-net.ne.jp");
+  modb_apn.Set(shill::kApnNameProperty, "LTE NET for DATA");
+  modb_apn.Set(shill::kApnUsernameProperty, "user@au.au-net.ne.jp");
+  modb_apn.Set(shill::kApnPasswordProperty, "au");
+  modb_apn.Set(shill::kApnAttachProperty, "attach");
+  modb_apn.Set(shill::kApnAuthenticationProperty,
+               shill::kApnAuthenticationChap);
+  modb_apn.Set(shill::kApnIpTypeProperty, shill::kApnIpTypeV4V6);
+  modb_apn.Set(shill::kApnSourceProperty, shill::kApnSourceMoDb);
+  modb_apn.Set(shill::kApnTypesProperty, "DEFAULT,IA");
+  base::DictValue modem_apn;
+  modem_apn.Set(shill::kApnProperty, "modem.au-net.ne.jp");
+  modem_apn.Set(shill::kApnNameProperty, "Modem APN");
+  modem_apn.Set(shill::kApnUsernameProperty, "modem-user");
+  modem_apn.Set(shill::kApnPasswordProperty, "modem-secret");
+  modem_apn.Set(shill::kApnAuthenticationProperty,
+                shill::kApnAuthenticationChap);
+  modem_apn.Set(shill::kApnIpTypeProperty, shill::kApnIpTypeV4V6);
+  modem_apn.Set(shill::kApnSourceProperty, shill::kApnSourceModem);
+  modem_apn.Set(shill::kApnTypesProperty, shill::kApnTypeDefault);
+  base::ListValue device_apns;
+  device_apns.Append(std::move(modb_apn));
+  device_apns.Append(std::move(modem_apn));
+  helper()->device_test()->SetDeviceProperty(
+      kCellularDevicePath, shill::kCellularApnListProperty,
+      base::Value(std::move(device_apns)), /*notify_changed=*/true);
+  base::RunLoop().RunUntilIdle();
+
+  mojom::ManagedPropertiesPtr props = GetManagedProperties(kCellularGuid);
+  ASSERT_TRUE(props);
+  ASSERT_TRUE(props->type_properties->get_cellular()->apn_list);
+  const auto& active_apns =
+      props->type_properties->get_cellular()->apn_list->active_value;
+  ASSERT_EQ(2u, active_apns.size());
+  EXPECT_EQ(policy_util::kFakeCredential, active_apns[0]->password);
+  EXPECT_EQ(policy_util::kFakeCredential, active_apns[1]->password);
+
+  // Selecting the masked MODB APN resolves the real password from Shill's
+  // device APN list before saving and sending to Shill.
+  ASSERT_TRUE(
+      CreateExclusivelyEnabledCustomApn(kCellularGuid, active_apns[0].Clone()));
+  const base::ListValue* stored_list =
+      network_metadata_store()->GetCustomApnList(kCellularGuid);
+  ASSERT_TRUE(stored_list);
+  ASSERT_EQ(1u, stored_list->size());
+  EXPECT_EQ("au", *stored_list->front().GetDict().FindStr(
+                      ::onc::cellular_apn::kPassword));
+  const std::string service_path = NetworkHandler::Get()
+                                       ->network_state_handler()
+                                       ->GetNetworkStateFromGuid(kCellularGuid)
+                                       ->path();
+  std::optional<base::ListValue> shill_list = helper()->GetServiceListProperty(
+      service_path, shill::kCellularCustomApnListProperty);
+  ASSERT_TRUE(shill_list);
+  ASSERT_EQ(1u, shill_list->size());
+  EXPECT_EQ("au", *shill_list->front().GetDict().FindStr(
+                      shill::kApnPasswordProperty));
+
+  // Unmatched MODB APNs, non-MODB device candidates, or non-MODB requests
+  // carrying the fake credential sentinel must be rejected rather than storing
+  // the placeholder verbatim.
+  mojom::ApnPropertiesPtr unmatched = active_apns[0].Clone();
+  unmatched->access_point_name = "unknown.apn";
+  EXPECT_FALSE(
+      CreateExclusivelyEnabledCustomApn(kCellularGuid, std::move(unmatched)));
+
+  mojom::ApnPropertiesPtr modem_requested_as_modb = active_apns[1].Clone();
+  modem_requested_as_modb->source = mojom::ApnSource::kModb;
+  EXPECT_FALSE(CreateExclusivelyEnabledCustomApn(
+      kCellularGuid, std::move(modem_requested_as_modb)));
+
+  mojom::ApnPropertiesPtr ui_apn = active_apns[0].Clone();
+  ui_apn->source = mojom::ApnSource::kUi;
+  EXPECT_FALSE(
+      CreateExclusivelyEnabledCustomApn(kCellularGuid, std::move(ui_apn)));
+  EXPECT_EQ(1u,
+            network_metadata_store()->GetCustomApnList(kCellularGuid)->size());
+
+  // A masked MODB request targeting an inactive SIM must be rejected rather
+  // than resolving against the active SIM's device APN list.
+  static constexpr char kInactiveCellularGuid[] = "inactive_cellular_guid";
+  static constexpr char kInactiveCellularIccid[] = "9876543210";
+  base::ListValue sim_slot_infos;
+  AddSimSlotInfoToList(sim_slot_infos, /*eid=*/"", kCellularTestIccid,
+                       /*primary=*/true);
+  AddSimSlotInfoToList(sim_slot_infos, /*eid=*/"eid", kInactiveCellularIccid,
+                       /*primary=*/false);
+  helper()->device_test()->SetDeviceProperty(
+      kCellularDevicePath, shill::kSIMSlotInfoProperty,
+      base::Value(std::move(sim_slot_infos)), /*notify_changed=*/true);
+  helper()->ConfigureService(base::StringPrintf(
+      R"({"GUID": "%s", "Type": "cellular", "State": "idle",
+          "Device": "%s", "Cellular.ActivationState": "activated",
+          "Cellular.ICCID": "%s", "Profile": "%s"})",
+      kInactiveCellularGuid, kCellularDevicePath, kInactiveCellularIccid,
+      NetworkProfileHandler::GetSharedProfilePath().c_str()));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_FALSE(CreateExclusivelyEnabledCustomApn(kInactiveCellularGuid,
+                                                 active_apns[0].Clone()));
+  EXPECT_EQ(nullptr,
+            network_metadata_store()->GetCustomApnList(kInactiveCellularGuid));
+
+  // Updating Shill's device APN list without emitting a property-change signal
+  // leaves DeviceState stale, matching FakeHermesEuiccClient; resolution must
+  // still succeed against Shill's live device properties.
+  base::DictValue unnotified_apn;
+  unnotified_apn.Set(shill::kApnProperty, "default_apn");
+  unnotified_apn.Set(shill::kApnNameProperty, "default_apn");
+  unnotified_apn.Set(shill::kApnUsernameProperty, "user name");
+  unnotified_apn.Set(shill::kApnPasswordProperty, "secret");
+  unnotified_apn.Set(shill::kApnAuthenticationProperty,
+                     shill::kApnAuthenticationChap);
+  unnotified_apn.Set(shill::kApnSourceProperty, shill::kApnSourceMoDb);
+  unnotified_apn.Set(shill::kApnTypesProperty, shill::kApnTypeDefault);
+  base::ListValue updated_device_apns;
+  updated_device_apns.Append(std::move(unnotified_apn));
+  helper()->device_test()->SetDeviceProperty(
+      kCellularDevicePath, shill::kCellularApnListProperty,
+      base::Value(std::move(updated_device_apns)), /*notify_changed=*/false);
+  const DeviceState* device_state =
+      NetworkHandler::Get()->network_state_handler()->GetDeviceState(
+          kCellularDevicePath);
+  ASSERT_TRUE(device_state);
+  ASSERT_FALSE(device_state->HasAPN("default_apn"));
+
+  props = GetManagedProperties(kCellularGuid);
+  ASSERT_TRUE(props);
+  const auto& updated_active_apns =
+      props->type_properties->get_cellular()->apn_list->active_value;
+  ASSERT_EQ(1u, updated_active_apns.size());
+  EXPECT_EQ(policy_util::kFakeCredential, updated_active_apns[0]->password);
+  ASSERT_TRUE(CreateExclusivelyEnabledCustomApn(
+      kCellularGuid, updated_active_apns[0].Clone()));
+  stored_list = network_metadata_store()->GetCustomApnList(kCellularGuid);
+  ASSERT_TRUE(stored_list);
+  ASSERT_EQ(2u, stored_list->size());
+  EXPECT_EQ("secret", *stored_list->front().GetDict().FindStr(
+                          ::onc::cellular_apn::kPassword));
 }
 
 TEST_F(CrosNetworkConfigTest, ConnectedAPN) {

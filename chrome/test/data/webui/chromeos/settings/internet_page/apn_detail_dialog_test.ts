@@ -7,7 +7,8 @@ import 'chrome://os-settings/os_settings.js';
 import type {ApnDetailDialog, CrCheckboxElement, CrDialogElement, CrInputElement} from 'chrome://os-settings/os_settings.js';
 import {ApnDetailDialogMode} from 'chrome://resources/ash/common/network/cellular_utils.js';
 import {MojoInterfaceProviderImpl} from 'chrome://resources/ash/common/network/mojo_interface_provider.js';
-import {OncMojo} from 'chrome://resources/ash/common/network/onc_mojo.js';
+import type {NetworkPasswordInputElement} from 'chrome://resources/ash/common/network/network_password_input.js';
+import {FAKE_CREDENTIAL, OncMojo} from 'chrome://resources/ash/common/network/onc_mojo.js';
 import type {ApnProperties} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {ApnAuthenticationType, ApnIpType, ApnSource, ApnState, ApnType} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {NetworkType} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/network_types.mojom-webui.js';
@@ -631,5 +632,54 @@ suite('<apn-detail-dialog>', () => {
     assertEquals(apnWithId.apnTypes.length, apn.apnTypes.length);
     assertEquals(apnWithId.apnTypes[0], apn.apnTypes[0]);
     assertNull(apnDetailDialog.shadowRoot!.activeElement);
+  });
+
+  test('Editing masked password clears placeholder on click', async () => {
+    const maskedApn: ApnProperties = {
+      ...TEST_APN,
+      id: '1',
+      password: FAKE_CREDENTIAL,
+      apnTypes: [ApnType.kDefault],
+    };
+    const network = OncMojo.getDefaultManagedProperties(
+        NetworkType.kCellular, 'fake-guid', 'fake-guid');
+    mojoApi.setManagedPropertiesForTest(network);
+    await flushTasks();
+    const managedProperties = await mojoApi.getManagedProperties('fake-guid');
+    assertTrue(!!managedProperties);
+    await mojoApi.createCustomApn('fake-guid', {...maskedApn});
+    const createdApn =
+        managedProperties.result.typeProperties.cellular!.customApnList![0];
+    assertTrue(!!createdApn);
+
+    await init(ApnDetailDialogMode.EDIT, {...createdApn});
+    const passwordInput =
+        apnDetailDialog.shadowRoot!.querySelector<NetworkPasswordInputElement>(
+            '#passwordInput');
+    assertTrue(!!passwordInput);
+    const innerInput =
+        passwordInput.shadowRoot!.querySelector<CrInputElement>('#input');
+    assertTrue(!!innerInput);
+    assertEquals(FAKE_CREDENTIAL, innerInput.value);
+
+    // Clicking the password input clears the masked placeholder so entering a
+    // new password replaces it instead of appending to FAKE_CREDENTIAL.
+    innerInput.dispatchEvent(new MouseEvent('mousedown'));
+    assertEquals('', innerInput.value);
+    assertEquals('', passwordInput.value);
+
+    innerInput.value = 'new_password';
+    assertEquals('new_password', passwordInput.value);
+    const saveButton =
+        apnDetailDialog.shadowRoot!.querySelector<HTMLButtonElement>(
+            '#apnDetailActionBtn');
+    assertTrue(!!saveButton);
+    saveButton.click();
+    await mojoApi.whenCalled('modifyCustomApn');
+
+    const savedApn =
+        managedProperties.result.typeProperties.cellular!.customApnList![0];
+    assertTrue(!!savedApn);
+    assertEquals('new_password', savedApn.password);
   });
 });

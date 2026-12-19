@@ -25,6 +25,7 @@
 #include "chromeos/ash/components/network/network_state_handler.h"
 #include "chromeos/ash/components/network/network_state_test_helper.h"
 #include "chromeos/ash/components/network/network_type_pattern.h"
+#include "chromeos/ash/components/network/policy_util.h"
 #include "chromeos/ash/services/network_config/in_process_instance.h"
 #include "chromeos/services/network_config/public/cpp/cros_network_config_util.h"
 #include "chromeos/services/network_config/public/cpp/fake_cros_network_config.h"
@@ -1924,6 +1925,57 @@ TEST_F(ApnMigratorTest, MigrateNonManagedNetwork_Default) {
       CellularNetworkMetricsLogger::UnmanagedApnMigrationType::
           kNoMatchingConnectedApn,
       1);
+}
+
+TEST_F(ApnMigratorTest, MigratePreRevampCustomApnPreservesPassword) {
+  const std::string cellular_service_path_1 = AddTestCellularDeviceAndService(
+      kCellularName1, kTestCellularPath1, kTestCellularIccid1,
+      kTestCellularGuid1, /*is_managed=*/false);
+  network_handler::PropertiesCallback get_managed_properties_callback;
+
+  EXPECT_CALL(*managed_cellular_pref_handler(),
+              ContainsApnMigratedIccid(Eq(kTestCellularIccid1)))
+      .WillRepeatedly(Return(false));
+
+  static constexpr char kSecretPassword[] = "kddi-secret";
+  auto populated_apn_list = base::ListValue().Append(
+      base::DictValue()
+          .Set(::onc::cellular_apn::kAccessPointName, kDefaultAccessPointName)
+          .Set(::onc::cellular_apn::kPassword, kSecretPassword));
+  EXPECT_CALL(*network_metadata_store(),
+              GetPreRevampCustomApnList(kTestCellularGuid1))
+      .Times(2)
+      .WillRepeatedly(Return(&populated_apn_list));
+  EXPECT_CALL(*managed_network_configuration_handler(),
+              GetManagedProperties(user_hash(), cellular_service_path_1, _))
+      .WillOnce(WithArg<2>([&](network_handler::PropertiesCallback callback) {
+        get_managed_properties_callback = std::move(callback);
+      }));
+
+  TriggerNetworkListChanged();
+
+  EXPECT_CALL(*managed_cellular_pref_handler(),
+              AddApnMigratedIccid(Eq(kTestCellularIccid1)))
+      .Times(1);
+
+  std::optional<base::DictValue> properties = base::DictValue().Set(
+      ::onc::network_config::kCellular,
+      base::DictValue().Set(::onc::cellular::kLastConnectedDefaultApnProperty,
+                            base::DictValue()
+                                .Set(::onc::cellular_apn::kAccessPointName,
+                                     kDefaultAccessPointName)
+                                .Set(::onc::cellular_apn::kPassword,
+                                     policy_util::kFakeCredential)));
+  std::move(get_managed_properties_callback)
+      .Run(cellular_service_path_1, std::move(properties), std::nullopt);
+  base::RunLoop().RunUntilIdle();
+
+  InvokePendingCreateCustomApnCallback(/*success=*/true);
+  base::RunLoop().RunUntilIdle();
+
+  const std::vector<ApnPropertiesPtr>& custom_apns = GetCustomApns();
+  ASSERT_EQ(1u, custom_apns.size());
+  EXPECT_EQ(kSecretPassword, custom_apns[0]->password);
 }
 
 }  // namespace ash
