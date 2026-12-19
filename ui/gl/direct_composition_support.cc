@@ -17,7 +17,6 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/native_library.h"
 #include "base/synchronization/lock.h"
-#include "base/win/windows_version.h"
 #include "third_party/microsoft_dxheaders/src/include/experimental-composition/experimental-dcomp.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/win/d3d_shared_fence.h"
@@ -231,11 +230,6 @@ void GetGpuDriverOverlayInfo(bool* supports_overlays,
   if (!DirectCompositionSupported())
     return;
 
-  // Before Windows 10 Anniversary Update (Redstone 1), overlay planes wouldn't
-  // be assigned to non-UWP apps.
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return;
-
   Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device = g_d3d11_device;
   if (!d3d11_device) {
     LOG(ERROR) << __func__ << ": Failed to retrieve D3D11 device";
@@ -413,10 +407,6 @@ void UpdateOverlaySupport() {
 
 std::vector<DXGI_OUTPUT_DESC1> GetDirectCompositionOutputDescs() {
   std::vector<DXGI_OUTPUT_DESC1> output_descs;
-  // HDR support was introduced in Windows 10 Creators Update.
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS2) {
-    return output_descs;
-  }
 
   // Only direct composition surface can allocate HDR swap chains.
   if (!DirectCompositionSupported()) {
