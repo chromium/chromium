@@ -4174,6 +4174,13 @@
       status: "test",
     },
     {
+      // Dispatches built-in HTML tags via a tag-indexed constructor table and
+      // skips custom-element lookups on built-in tags without `is`.
+      // https://crbug.com/592597065
+      name: "HTMLParserBuiltinElementFastPath",
+      status: "test",
+    },
+    {
       // Skips copying token attributes onto HTMLStackItem for non-formatting
       // tags and omits v8::TryCatch in CEReactionsScope on parser DOM inserts.
       // https://crbug.com/592597065

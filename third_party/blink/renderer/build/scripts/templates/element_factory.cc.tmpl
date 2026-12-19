@@ -5,6 +5,9 @@
 
 #include "third_party/blink/renderer/core/{{namespace|lower}}_element_factory.h"
 
+{% if generate_tag_enum %}
+#include <array>
+{% endif %}
 #include <iterator>
 
 #include "third_party/blink/renderer/core/{{namespace|lower}}_names.h"
@@ -77,5 +80,33 @@ static void Create{{namespace}}FunctionMap() {
   {{namespace}}ConstructorFunction function = it->value;
   return function(document, flags);
 }
+
+{% if generate_tag_enum %}
+// static
+{{namespace}}Element* {{namespace}}ElementFactory::Create(
+    {{cpp_namespace}}::{{namespace}}Tag tag,
+    Document& document,
+    const CreateElementFlags flags) {
+  if (tag == {{cpp_namespace}}::{{namespace}}Tag::kUnknown) {
+    return nullptr;
+  }
+  static constexpr auto kConstructors =
+      std::to_array<{{namespace}}ConstructorFunction>({
+  {% for tag in tags|sort(attribute='name', case_sensitive=True) %}
+    {% if tag.noConstructor %}nullptr{% else %}{{namespace}}{{tag.name.to_upper_camel_case()}}Constructor{% endif %},
+  {% endfor %}
+  });
+  static_assert(kConstructors.size() == {{cpp_namespace}}::kTagsCount);
+  {% for tag in tags|sort(attribute='name', case_sensitive=True) %}
+  static_assert(
+      kConstructors[static_cast<size_t>({{cpp_namespace}}::{{namespace}}Tag::{{tag|tag_symbol}}) - 1] ==
+      {% if tag.noConstructor %}nullptr{% else %}{{namespace}}{{tag.name.to_upper_camel_case()}}Constructor{% endif %});
+  {% endfor %}
+  const size_t constructor_index = static_cast<size_t>(tag) - 1;
+  const {{namespace}}ConstructorFunction constructor =
+      kConstructors[constructor_index];
+  return constructor ? constructor(document, flags) : nullptr;
+}
+{% endif %}
 
 }  // namespace blink

@@ -19,10 +19,13 @@
 #include "third_party/blink/renderer/core/dom/document_init.h"
 #include "third_party/blink/renderer/core/dom/dom_implementation.h"
 #include "third_party/blink/renderer/core/dom/id_target_observer.h"
+#include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/dom/processing_instruction.h"
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/html/custom/custom_element_registry.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_document.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
@@ -39,6 +42,7 @@
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 
 namespace blink {
 
@@ -1386,6 +1390,65 @@ TEST_P(HTMLDocumentParserTest,
 
   ScopedHTMLParserAttrCacheForTest scoped_disabled(false);
   ASSERT_NO_FATAL_FAILURE(ParseAttrCacheTestDocumentAndVerifyDOM());
+}
+
+TEST_P(HTMLDocumentParserTest, BuiltinElementFastPathMatchesBaseline) {
+  auto ParseAndVerify = [&](bool enable_fast_path, String& inner_html_out) {
+    static constexpr char kHtml[] = R"HTML(<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>t</title>
+  </head>
+  <body>
+    <form id='f'>
+      <input id='i1' name='n'>
+    </form>
+    <div id='d' is='my-div'>customized</div>
+    <div id='d2' is=''>empty is</div>
+    <my-widget id='w' data-x='1'>text</my-widget>
+  </body>
+</html>)HTML";
+    ScopedHTMLParserBuiltinElementFastPathForTest scoped_feature(
+        enable_fast_path);
+    auto& document = To<HTMLDocument>(GetDocument());
+    if (Element* root = document.documentElement()) {
+      document.removeChild(root);
+    }
+    HTMLDocumentParser* parser = CreateParser(document);
+    ScopedParserDetacher detacher(parser);
+    parser->AppendBytes(base::byte_span_from_cstring(kHtml));
+    static_cast<DocumentParser*>(parser)->Finish();
+    task_environment().FastForwardBy(base::TimeDelta());
+
+    Element* form = GetElementById("f");
+    Element* input = GetElementById("i1");
+    Element* customized_div = GetElementById("d");
+    Element* empty_is_div = GetElementById("d2");
+    Element* widget = GetElementById("w");
+    ASSERT_TRUE(form);
+    ASSERT_TRUE(input);
+    ASSERT_TRUE(customized_div);
+    ASSERT_TRUE(empty_is_div);
+    ASSERT_TRUE(widget);
+    EXPECT_EQ(To<HTMLInputElement>(input)->Form(), form);
+    EXPECT_EQ(form->GetCustomElementState(), CustomElementState::kUncustomized);
+    EXPECT_EQ(input->GetCustomElementState(),
+              CustomElementState::kUncustomized);
+    EXPECT_EQ(customized_div->GetCustomElementState(),
+              CustomElementState::kUndefined);
+    EXPECT_EQ(empty_is_div->GetCustomElementState(),
+              CustomElementState::kUndefined);
+    EXPECT_EQ(widget->GetCustomElementState(), CustomElementState::kUndefined);
+    inner_html_out = document.body()->GetInnerHTMLString();
+  };
+
+  String baseline;
+  String fast_path;
+  ASSERT_NO_FATAL_FAILURE(ParseAndVerify(false, baseline));
+  ASSERT_NO_FATAL_FAILURE(ParseAndVerify(true, fast_path));
+
+  EXPECT_EQ(fast_path, baseline);
 }
 
 }  // namespace blink

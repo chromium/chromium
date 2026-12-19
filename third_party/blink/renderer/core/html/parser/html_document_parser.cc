@@ -28,6 +28,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -893,25 +894,30 @@ bool HTMLDocumentParser::PumpTokenizer() {
     if (!should_run_until_completion && !IsPaused()) {
       DCHECK_EQ(task_runner_state_->GetMode(), kAllowDeferredParsing);
       const bool rendering_has_begun = document->RenderingHasBegun();
-      if (should_optimize_render_blocking_parsing && !rendering_has_begun &&
-          document->IsRenderBlockedOnlyOnParsing()) {
-        // When render-blocked only on document parsing (e.g. <link
-        // rel="expect" blocking="render">), skip the short FCP-oriented budget
-        // so parsing unblocks rendering quickly, while capping each pump to
-        // avoid starving timers, IPCs, or bail-out scripts.
-        elapsed_time = chunk_parsing_timer.Elapsed();
-        should_yield =
-            elapsed_time >=
-            features::kHTMLParserOptimizeRenderBlockingParsingBudget.Get();
-      } else if (RuntimeEnabledFeatures::
-                     HTMLParserYieldAndDelayOftenForTestingEnabled()) {
-        should_yield = budget <= 0;
-      } else {
-        elapsed_time = chunk_parsing_timer.Elapsed();
-        should_yield = elapsed_time >= timed_budget;
+      const bool has_exited_header = task_runner_state_->HaveExitedHeader();
+      // Before exiting <head>, `should_yield` is always false entering this
+      // check, so skip the timer and scheduler checks until after `<head>`.
+      DCHECK(!should_yield);
+      if (has_exited_header) {
+        if (should_optimize_render_blocking_parsing && !rendering_has_begun &&
+            document->IsRenderBlockedOnlyOnParsing()) {
+          // When render-blocked only on document parsing (e.g. <link
+          // rel="expect" blocking="render">), skip the short FCP-oriented
+          // budget so parsing unblocks rendering quickly, while capping each
+          // pump to avoid starving timers, IPCs, or bail-out scripts.
+          elapsed_time = chunk_parsing_timer.Elapsed();
+          should_yield =
+              elapsed_time >=
+              features::kHTMLParserOptimizeRenderBlockingParsingBudget.Get();
+        } else if (RuntimeEnabledFeatures::
+                       HTMLParserYieldAndDelayOftenForTestingEnabled()) {
+          should_yield = budget <= 0;
+        } else {
+          elapsed_time = chunk_parsing_timer.Elapsed();
+          should_yield = elapsed_time >= timed_budget;
+        }
+        should_yield |= scheduler_->ShouldYieldForHighPriorityWork();
       }
-      should_yield |= scheduler_->ShouldYieldForHighPriorityWork();
-      should_yield &= task_runner_state_->HaveExitedHeader();
       if (was_render_blocked_only_on_parsing && rendering_has_begun) {
         // The last render-blocking element was just parsed and rendering is
         // now unblocked. Yield so that rendering can occur immediately, even

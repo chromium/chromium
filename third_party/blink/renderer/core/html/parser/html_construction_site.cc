@@ -1447,12 +1447,13 @@ Element* HTMLConstructionSite::CreateElement(
   Document& document = OwnerDocumentForCurrentNode();
 
   // "4. Let local name be the tag name of the token."
+  const bool is_known_html_tag =
+      token->IsValidHTMLTag() && namespace_uri == html_names::xhtmlNamespaceURI;
   QualifiedName tag_name =
-      ((token->IsValidHTMLTag() &&
-        namespace_uri == html_names::xhtmlNamespaceURI)
-           ? static_cast<const QualifiedName&>(
-                 html_names::TagToQualifiedName(token->GetHTMLTag()))
-           : QualifiedName(g_null_atom, token->GetName(), namespace_uri));
+      is_known_html_tag
+          ? static_cast<const QualifiedName&>(
+                html_names::TagToQualifiedName(token->GetHTMLTag()))
+          : QualifiedName(g_null_atom, token->GetName(), namespace_uri);
   // "5. Let is be the value of the "is" attribute in the given token ..." etc.
   const Attribute* is_attribute = token->GetIsAttributeItem();
   // If sanitizer_ is set and if santizer_ would not allow the "is" attribute,
@@ -1531,8 +1532,14 @@ Element* HTMLConstructionSite::CreateElement(
   }
   // 8. Let definition be the result of looking up a custom element definition
   // given registry, given namespace, local name and is.
+  // Built-in HTML tags never contain a hyphen, so without an `is` attribute
+  // they can never match a custom element definition.
   CustomElementDefinition* definition = nullptr;
-  if (!sanitizer_ || sanitizer_->IsElementAllowed(tag_name)) {
+  const bool is_builtin_uncustomized_html =
+      is_known_html_tag && is.IsNull() &&
+      RuntimeEnabledFeatures::HTMLParserBuiltinElementFastPathEnabled();
+  if (!is_builtin_uncustomized_html &&
+      (!sanitizer_ || sanitizer_->IsElementAllowed(tag_name))) {
     definition =
         LookUpCustomElementDefinition(document, tag_name, is, registry);
   }
@@ -1605,11 +1612,20 @@ Element* HTMLConstructionSite::CreateElement(
            RuntimeEnabledFeatures::SvgScriptFragmentAlreadyStartedEnabled())) {
         flags.SetAlreadyStarted(true);
       }
-      element = CustomElement::CreateUncustomizedOrUndefinedElement(
-          creation_document, tag_name, flags, is,
+      const auto registry_assignment =
           CustomElementRegistryAssignment::ResolveNullableRegistry(
               registry,
-              CustomElementRegistryAssignment::NullRegistryFallback::kWait));
+              CustomElementRegistryAssignment::NullRegistryFallback::kWait);
+      if (is_builtin_uncustomized_html) {
+        // Known built-in HTML tags without `is` never need SetIsValue() or
+        // kUndefined custom-element state, so bypass CustomElement creation.
+        element =
+            creation_document.CreateRawHTMLElement(token->GetHTMLTag(), flags);
+        element->SetCustomElementRegistry(registry_assignment);
+      } else {
+        element = CustomElement::CreateUncustomizedOrUndefinedElement(
+            creation_document, tag_name, flags, is, registry_assignment);
+      }
     }
     // Definition for the created element does not exist here and it cannot be
     // custom, precustomized, or failed.
@@ -1639,33 +1655,35 @@ Element* HTMLConstructionSite::CreateElement(
     // 12. If element is a form-associated element, and the form
     // element pointer is not null, and there is no template element
     // on the stack of open elements, ...
-    auto* html_element = DynamicTo<HTMLElement>(element);
-    FormAssociated* form_associated_element =
-        html_element ? html_element->ToFormAssociatedOrNull() : nullptr;
-    if (form_associated_element && document.GetFrame() && form_.Get()) {
-      // ... and element is either not listed or doesn't have a form
-      // attribute, and the intended parent is in the same tree as the
-      // element pointed to by the form element pointer, associate
-      // element with the form element pointed to by the form element
-      // pointer, and suppress the running of the reset the form owner
-      // algorithm when the parser subsequently attempts to insert the
-      // element.
+    if (form_ && document.GetFrame()) {
+      auto* html_element = DynamicTo<HTMLElement>(element);
+      FormAssociated* form_associated_element =
+          html_element ? html_element->ToFormAssociatedOrNull() : nullptr;
+      if (form_associated_element) {
+        // ... and element is either not listed or doesn't have a form
+        // attribute, and the intended parent is in the same tree as the
+        // element pointed to by the form element pointer, associate
+        // element with the form element pointed to by the form element
+        // pointer, and suppress the running of the reset the form owner
+        // algorithm when the parser subsequently attempts to insert the
+        // element.
 
-      // TODO(dominicc): There are many differences to the spec here;
-      // some of them are observable:
-      //
-      // - The HTML spec tracks whether there is a template element on
-      //   the stack both for manipulating the form element pointer
-      //   and using it here.
-      // - FormAssociated::AssociateWith implementations don't do the
-      //   "same tree" check; for example
-      //   HTMLImageElement::AssociateWith just checks whether the form
-      //   is in *a* tree. This check should be done here consistently.
-      // - ListedElement is a mixin; add IsListedElement and skip
-      //   setting the form for listed attributes with form=. Instead
-      //   we set attributes (step 8) out of order, after this step,
-      //   to reset the form association.
-      form_associated_element->AssociateWith(form_.Get());
+        // TODO(dominicc): There are many differences to the spec here;
+        // some of them are observable:
+        //
+        // - The HTML spec tracks whether there is a template element on
+        //   the stack both for manipulating the form element pointer
+        //   and using it here.
+        // - FormAssociated::AssociateWith implementations don't do the
+        //   "same tree" check; for example
+        //   HTMLImageElement::AssociateWith just checks whether the form
+        //   is in *a* tree. This check should be done here consistently.
+        // - ListedElement is a mixin; add IsListedElement and skip
+        //   setting the form for listed attributes with form=. Instead
+        //   we set attributes (step 8) out of order, after this step,
+        //   to reset the form association.
+        form_associated_element->AssociateWith(form_);
+      }
     }
     // "8. Append each attribute in the given token to element."
     SetAttributes(element, token);

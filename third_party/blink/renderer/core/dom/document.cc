@@ -1485,6 +1485,17 @@ Element* Document::CreateRawElement(const QualifiedName& qname,
   return element;
 }
 
+Element* Document::CreateRawHTMLElement(html_names::HTMLTag tag,
+                                        CreateElementFlags flags) {
+  CHECK_NE(tag, html_names::HTMLTag::kUnknown);
+  Element* element = HTMLElementFactory::Create(tag, *this, flags);
+  if (!element) {
+    return CreateRawElement(html_names::TagToQualifiedName(tag), flags);
+  }
+  saw_elements_in_known_namespaces_ = true;
+  return element;
+}
+
 // https://dom.spec.whatwg.org/#dom-document-createelement
 Element* Document::CreateElementForBinding(const AtomicString& name,
                                            ExceptionState& exception_state) {

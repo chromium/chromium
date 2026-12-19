@@ -13,6 +13,12 @@ namespace blink {
 
 class Document;
 class {{namespace}}Element;
+{% if generate_tag_enum %}
+
+namespace {{cpp_namespace}} {
+enum class {{namespace}}Tag;
+}  // namespace {{cpp_namespace}}
+{% endif %}
 
 class {{namespace}}ElementFactory {
  public:
@@ -21,6 +27,15 @@ class {{namespace}}ElementFactory {
       const AtomicString& local_name,
       Document&,
       const CreateElementFlags flags);
+{% if generate_tag_enum %}
+
+  // Creates an element for `tag`, or returns nullptr if `tag` is kUnknown or
+  // has no dedicated constructor.
+  static {{namespace}}Element* Create(
+      {{cpp_namespace}}::{{namespace}}Tag tag,
+      Document&,
+      CreateElementFlags flags);
+{% endif %}
 };
 
 }  // namespace blink

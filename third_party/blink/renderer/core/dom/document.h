@@ -292,6 +292,10 @@ class EventWithHitTestResults;
 
 enum class CSSPropertyID;
 
+namespace html_names {
+enum class HTMLTag;
+}
+
 struct DraggableRegionValue;
 struct FocusParams;
 struct IconURL;
@@ -625,6 +629,12 @@ class CORE_EXPORT Document : public ContainerNode,
   // Creates an element without custom element processing.
   Element* CreateRawElement(const QualifiedName&,
                             const CreateElementFlags = CreateElementFlags());
+
+  // Creates a built-in HTML element without custom element processing when the
+  // caller already resolved an HTMLTag. `tag` must not be
+  // `html_names::HTMLTag::kUnknown`.
+  Element* CreateRawHTMLElement(html_names::HTMLTag tag,
+                                CreateElementFlags = CreateElementFlags());
 
   Range* caretRangeFromPoint(int x, int y);
 
