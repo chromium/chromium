@@ -431,6 +431,14 @@ void RegisterAppByValue(UpdaterScope scope,
 // (including unlinked executables on Linux) to exit. Returns false on timeout.
 [[nodiscard]] bool WaitForUpdaterExit();
 
+#if BUILDFLAG(IS_LINUX)
+// Same as `WaitForUpdaterExit()`, calling `matches` synchronously on the
+// calling thread for each `/proc` process entry across polls and periodic
+// diagnostic snapshots instead of using a default `UpdaterProcessFilter`.
+[[nodiscard]] bool WaitForUpdaterExitWithMatcher(
+    base::FunctionRef<bool(const base::ProcessEntry&)> matches);
+#endif  // BUILDFLAG(IS_LINUX)
+
 #if BUILDFLAG(IS_WIN)
 void ExpectInterfacesRegistered(UpdaterScope scope);
 void ExpectMarshalInterfaceSucceeds(UpdaterScope scope);

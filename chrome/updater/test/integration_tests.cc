@@ -1556,10 +1556,8 @@ TEST(IntegrationTestLinux, UpdaterProcessFilterCanonicalizesSymlinkedTempDir) {
 
 namespace {
 
-// Launches a copy of `/bin/cat` at `exe_path` connected to stdin/stdout pipes.
-// Completes a 1-byte echo handshake so `/proc/<pid>/exe` reflects `exe_path`
-// before `Start()` returns, and keeps the child alive until `CloseStdin()` or
-// destruction.
+// Manages a test child process backed by `/bin/cat` that stays alive until
+// `CloseStdin()`, `WaitForExit()`, or destruction.
 class ScopedPipeBlockedProcess {
  public:
   ScopedPipeBlockedProcess() = default;
@@ -1588,6 +1586,7 @@ class ScopedPipeBlockedProcess {
     stdin_read.reset();
     stdout_write.reset();
 
+    // Confirm `exec` finished so `/proc/<pid>/exe` reflects `exe_path`.
     ASSERT_TRUE(base::WriteFileDescriptor(stdin_write_fd_.get(),
                                           std::string_view("x")));
     char ack = 0;
@@ -1595,6 +1594,9 @@ class ScopedPipeBlockedProcess {
         base::ReadFromFD(stdout_read_fd_.get(), base::span_from_ref(ack)));
     ASSERT_EQ(ack, 'x');
   }
+
+  // Requires a successful `Start()` and no prior `WaitForExit()` call.
+  base::ProcessId pid() const { return process_.Pid(); }
 
   bool IsRunning() const {
     return process_.IsValid() &&
@@ -1741,6 +1743,85 @@ TEST_F(IntegrationTestLinuxUser,
     EXPECT_FALSE(user_launcher_child.IsRunning());
     EXPECT_FALSE(IsProcessRunning(deleted_launcher_name, &filter));
   }
+  Clean();
+}
+
+// Verifies that Linux `WaitForUpdaterExit()` confirms an empty `/proc` scan
+// with a second fresh pass so a mid-scan launcher-to-uninstaller handoff cannot
+// cause an early return while the uninstaller is still running.
+TEST_F(IntegrationTestLinuxUser, WaitForUpdaterExitTracksParentToChildHandoff) {
+  const std::optional<base::FilePath> install_dir =
+      GetInstallDirectory(UpdaterScope::kUser);
+  ASSERT_TRUE(install_dir);
+  const std::optional<base::FilePath> launcher_path =
+      GetUpdateServiceLauncherPath(UpdaterScope::kUser);
+  ASSERT_TRUE(launcher_path);
+  const base::FilePath updater_path =
+      install_dir->Append("1.2.3.4").Append(GetExecutableRelativePath());
+
+  ScopedPipeBlockedProcess launcher_child;
+  ASSERT_NO_FATAL_FAILURE(launcher_child.Start(*launcher_path));
+  const base::ProcessId launcher_pid = launcher_child.pid();
+  ScopedPipeBlockedProcess uninstall_child;
+
+  const UpdaterProcessFilter inner_filter;
+  base::ProcessId last_pid = base::kNullProcessId;
+  base::ProcessId uninstall_pid = base::kNullProcessId;
+  bool handoff_started = false;
+  bool in_post_handoff_scan = false;
+  int post_handoff_matches = 0;
+
+  // Simulate a mid-scan handoff on the calling thread: Pass 1 swaps
+  // `launcher_child` for `uninstall_child` and returns empty, Pass 2 and a
+  // subsequent poll observe `uninstall_child`, and the second match closes its
+  // stdin so `WaitForUpdaterExitWithMatcher()` finishes.
+  const bool exited =
+      WaitForUpdaterExitWithMatcher([&](const base::ProcessEntry& entry) {
+        if (handoff_started && !in_post_handoff_scan &&
+            entry.pid() <= last_pid) {
+          in_post_handoff_scan = true;
+        }
+        last_pid = entry.pid();
+
+        if (!handoff_started && entry.pid() == launcher_pid) {
+          handoff_started = true;
+          uninstall_child.Start(updater_path);
+          if (testing::Test::HasFatalFailure()) {
+            launcher_child.WaitForExit();
+            return false;
+          }
+          uninstall_pid = uninstall_child.pid();
+          launcher_child.WaitForExit();
+          // Model `launcher_pid` exiting before this pass matches it so Pass 1
+          // returns empty and only Pass 2 catches `uninstall_pid`.
+          return false;
+        }
+
+        // Suppress `uninstall_pid` for the remainder of Pass 1 to mirror a
+        // buffered `readdir()` chunk filled before the child was forked.
+        if (!in_post_handoff_scan && uninstall_pid != base::kNullProcessId &&
+            entry.pid() == uninstall_pid) {
+          return false;
+        }
+
+        const bool matched = inner_filter.Includes(entry);
+        // After Pass 2 and a subsequent poll both match `uninstall_pid`, let
+        // `uninstall_child` exit so the wait completes.
+        if (matched && in_post_handoff_scan &&
+            uninstall_pid != base::kNullProcessId &&
+            entry.pid() == uninstall_pid && ++post_handoff_matches == 2) {
+          EXPECT_TRUE(uninstall_child.IsRunning());
+          uninstall_child.CloseStdin();
+        }
+        return matched;
+      });
+
+  ASSERT_FALSE(HasFatalFailure());
+  EXPECT_TRUE(exited);
+  EXPECT_TRUE(handoff_started);
+  EXPECT_GE(post_handoff_matches, 2);
+
+  uninstall_child.WaitForExit();
   Clean();
 }
 #endif  // BUILDFLAG(IS_LINUX)
@@ -3336,7 +3417,9 @@ TEST_P(IntegrationLowerVersionTest, UninstallIfUnusedSelfAndOldReal) {
   ASSERT_NO_FATAL_FAILURE(RunWake(0));
   ASSERT_TRUE(WaitForUpdaterExit());
 
-  // Expect that the updater uninstalled itself as well as the lower version.
+  // Expect that the updater uninstalled itself and the lower version before
+  // `test_server` tears down (`TearDown()` skips `ExpectClean()` on failure).
+  ASSERT_NO_FATAL_FAILURE(ExpectClean());
 }
 
 // Tests that installing and uninstalling an old version of the updater from

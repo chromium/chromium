@@ -15,6 +15,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
@@ -151,16 +152,43 @@ std::set<base::FilePath> GetTempDirs() {
   return dirs;
 }
 
-bool WaitForUpdaterExitWithTimeout(base::TimeDelta timeout) {
-  const UpdaterProcessFilter filter;
+bool HasMatchingProcess(
+    base::FunctionRef<bool(const base::ProcessEntry&)> matches) {
+  base::ProcessIterator iter(nullptr);
+  while (const base::ProcessEntry* entry = iter.NextProcessEntry()) {
+    if (matches(*entry)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+base::ProcessIterator::ProcessEntries MatchingProcesses(
+    base::FunctionRef<bool(const base::ProcessEntry&)> matches) {
+  base::ProcessIterator::ProcessEntries entries;
+  base::ProcessIterator iter(nullptr);
+  while (const base::ProcessEntry* entry = iter.NextProcessEntry()) {
+    if (matches(*entry)) {
+      entries.push_back(*entry);
+    }
+  }
+  return entries;
+}
+
+bool WaitForUpdaterExitWithTimeout(
+    base::FunctionRef<bool(const base::ProcessEntry&)> matches,
+    base::TimeDelta timeout) {
+  const auto no_updater_process = [&] { return !HasMatchingProcess(matches); };
   return WaitFor(
       [&] {
-        return base::ProcessIterator(&filter).NextProcessEntry() == nullptr;
+        // Confirm an empty `/proc` scan with a second fresh pass to catch a
+        // single fork-before-exit handoff during the first pass.
+        return no_updater_process() && no_updater_process();
       },
       [&] {
         VLOG(0) << "Still waiting for updater to exit...";
         const base::ProcessIterator::ProcessEntries entries =
-            base::ProcessIterator(&filter).Snapshot();
+            MatchingProcesses(matches);
         if (entries.empty()) {
           return;
         }
@@ -175,6 +203,13 @@ bool WaitForUpdaterExitWithTimeout(base::TimeDelta timeout) {
         }
         VLOG(0) << message;
       },
+      timeout);
+}
+
+bool WaitForUpdaterExitWithTimeout(base::TimeDelta timeout) {
+  const UpdaterProcessFilter filter;
+  return WaitForUpdaterExitWithTimeout(
+      [&](const base::ProcessEntry& entry) { return filter.Includes(entry); },
       timeout);
 }
 
@@ -249,6 +284,11 @@ std::optional<base::FilePath> GetInstalledExecutablePath(UpdaterScope scope) {
 
 bool WaitForUpdaterExit() {
   return WaitForUpdaterExitWithTimeout(TestTimeouts::action_timeout());
+}
+
+bool WaitForUpdaterExitWithMatcher(
+    base::FunctionRef<bool(const base::ProcessEntry&)> matches) {
+  return WaitForUpdaterExitWithTimeout(matches, TestTimeouts::action_timeout());
 }
 
 void Uninstall(UpdaterScope scope) {
