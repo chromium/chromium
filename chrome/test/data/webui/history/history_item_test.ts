@@ -201,6 +201,23 @@ suite('<history-item> android test', function() {
     return element.getBoundingClientRect();
   }
 
+  function assertRectContained(
+      inner: DOMRect, outer: DOMRect, label: string): void {
+    assertTrue(inner.left >= outer.left - 0.05, `${label} left`);
+    assertTrue(inner.right <= outer.right + 0.05, `${label} right`);
+    assertTrue(inner.top >= outer.top - 0.05, `${label} top`);
+    assertTrue(inner.bottom <= outer.bottom + 0.05, `${label} bottom`);
+  }
+
+  function contentWidthOf(item: HistoryItemElement, selector: string): number {
+    const element = item.shadowRoot.querySelector(selector);
+    assertTrue(!!element, selector);
+    const style = element.computedStyleMap();
+    return element.getBoundingClientRect().width -
+        Number.parseFloat(String(style.get('padding-left'))) -
+        Number.parseFloat(String(style.get('padding-right')));
+  }
+
   test('DomainUnderTitle', function() {
     const titleRect = rectOf(startItem, '.website-title');
     const domainRect = rectOf(startItem, '#domain');
@@ -371,6 +388,140 @@ suite('<history-item> android test', function() {
     for (const [selector, offset] of Object.entries(ltrOffsets)) {
       assertPx(offset, rtlOffsets[selector]!, selector);
     }
+  });
+
+  test('LinkEnclosesIconTitleAndDomain', function() {
+    const domain = startItem.shadowRoot.querySelector('#domain');
+    assertTrue(!!domain);
+    assertTrue(startItem.$.link.contains(domain));
+
+    for (const direction of ['ltr', 'rtl']) {
+      document.documentElement.dir = direction;
+      const containerRect = rectOf(startItem, '#title-and-domain');
+      const linkRect = rectOf(startItem, '#link');
+      assertRectContained(linkRect, containerRect, `${direction} link`);
+      assertPx(
+          contentWidthOf(startItem, '#title-and-domain'), linkRect.width,
+          `${direction} width`);
+
+      for (const selector of ['.website-icon', '.website-title', '#domain']) {
+        assertRectContained(
+            rectOf(startItem, selector), linkRect, `${direction} ${selector}`);
+      }
+    }
+  });
+
+  test('LongTitleAndDomainTruncateInsideLink', async function() {
+    startItem.style.width = '320px';
+    startItem.item = {
+      ...TEST_HISTORY_RESULTS[0]!,
+      title: 'A very long history entry title that should truncate '.repeat(4),
+      domain: 'very-long-subdomain.example-history-domain.com/'.repeat(3),
+    };
+    await microtasksFinished();
+
+    const rowRect = startItem.getBoundingClientRect();
+    const containerRect = rectOf(startItem, '#title-and-domain');
+    const linkRect = rectOf(startItem, '#link');
+    assertRectContained(linkRect, containerRect, 'long title link');
+    assertPx(
+        contentWidthOf(startItem, '#title-and-domain'), linkRect.width,
+        'long title width');
+
+    for (const selector of ['.website-title', '#domain']) {
+      const element = startItem.shadowRoot.querySelector<HTMLElement>(selector);
+      assertTrue(!!element, selector);
+      assertRectContained(element.getBoundingClientRect(), linkRect, selector);
+      assertTrue(
+          element.scrollWidth > element.clientWidth, `${selector} truncates`);
+    }
+
+    const menuRect = rectOf(startItem, '#menuButton');
+    assertTrue(menuRect.right <= rowRect.right + 0.05);
+  });
+
+  test('DomainClickNavigatesInsteadOfSelecting', function() {
+    let linkClicks = 0;
+    let selectionCount = 0;
+    startItem.$.link.addEventListener('click', e => e.preventDefault());
+    startItem.addEventListener('record-history-link-click', () => {
+      linkClicks++;
+    });
+    startItem.addEventListener('history-checkbox-select', () => {
+      selectionCount++;
+    });
+
+    const domain = startItem.shadowRoot.querySelector<HTMLElement>('#domain');
+    assertTrue(!!domain);
+    domain.click();
+
+    assertEquals(1, linkClicks);
+    assertEquals(0, selectionCount);
+  });
+
+  test('ActorIconPositionInRtl', async function() {
+    loadTimeData.overrideValues({isCriticalActionsEnabled: true});
+    const item = document.createElement('history-item');
+    item.item = {...TEST_HISTORY_RESULTS[0]!, isActorVisit: true};
+    document.body.appendChild(item);
+    await microtasksFinished();
+
+    const ltrLinkRect = rectOf(item, '#link');
+    const ltrActorIconRect = rectOf(item, '#title-and-domain #actor-icon');
+    const ltrOffset = ltrActorIconRect.left - ltrLinkRect.left;
+
+    document.documentElement.dir = 'rtl';
+    const linkRect = rectOf(item, '#link');
+    const titleRect = rectOf(item, '.website-title');
+    const iconRect = rectOf(item, '.website-icon');
+    const actorIconRect = rectOf(item, '#title-and-domain #actor-icon');
+    assertPx(titleRect.right, rectOf(item, '#domain').right);
+    assertRectContained(actorIconRect, linkRect, 'rtl actor icon');
+    assertTrue(actorIconRect.left >= titleRect.right);
+    assertTrue(actorIconRect.left < iconRect.left);
+    assertTrue(actorIconRect.right > iconRect.left);
+    assertTrue(actorIconRect.right <= iconRect.right);
+    assertPx(ltrOffset, linkRect.right - actorIconRect.right);
+    assertPx(ltrActorIconRect.top, actorIconRect.top);
+  });
+
+  test('EmptyDomainEnclosesIconAndTitle', async function() {
+    startItem.item = {
+      ...TEST_HISTORY_RESULTS[0]!,
+      url: 'chrome://settings/',
+      title: 'Settings',
+      domain: '',
+    };
+    await microtasksFinished();
+
+    const containerRect = rectOf(startItem, '#title-and-domain');
+    const linkRect = rectOf(startItem, '#link');
+    const iconRect = rectOf(startItem, '.website-icon');
+    assertRectContained(linkRect, containerRect, 'empty domain link');
+    assertPx(
+        contentWidthOf(startItem, '#title-and-domain'), linkRect.width,
+        'empty domain width');
+    assertTrue(iconRect.height > 0);
+    assertPx(iconRect.width, iconRect.height);
+    assertRectContained(iconRect, linkRect, 'empty domain icon');
+    assertRectContained(
+        rectOf(startItem, '.website-title'), linkRect, 'empty domain title');
+  });
+
+  test('LinkFocusDoesNotOutlineContainer', function() {
+    const titleAndDomain =
+        startItem.shadowRoot.querySelector('#title-and-domain');
+    assertTrue(!!titleAndDomain);
+
+    startItem.$.link.focus({focusVisible: true});
+    assertEquals(startItem.$.link, startItem.shadowRoot.activeElement);
+    assertTrue(startItem.$.link.matches(':focus-visible'));
+    assertEquals(
+        'solid',
+        startItem.$.link.computedStyleMap().get('outline-style')?.toString());
+    assertEquals(
+        'none',
+        titleAndDomain.computedStyleMap().get('outline-style')?.toString());
   });
 });
 // </if>
