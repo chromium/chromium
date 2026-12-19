@@ -96,6 +96,8 @@ cr-menu-selector > a[disabled] {
   font-size: 12px;
   font-weight: 400;
   line-height: 16px;
+  /* Keep footer links above the bottom-left URL status bubble on focus. */
+  padding-block-end: 36px;
 </if>
   width: var(--side-bar-width);
 }

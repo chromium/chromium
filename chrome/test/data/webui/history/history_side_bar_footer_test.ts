@@ -172,4 +172,24 @@ suite('GoogleAccountFooter', function() {
 
     assertFalse(isGoogleAccountFooterVisible());
   });
+
+  // <if expr="is_android">
+  test('FooterLeavesBottomClearanceForUrlBubble', async () => {
+    await createApp();
+    await callOnHasOtherFormsChanged(true);
+
+    const sidebar = app.$['contentSideBar'];
+    const footer = sidebar.shadowRoot.querySelector<HTMLElement>('#footer');
+    assertTrue(!!footer);
+    const googleAccountFooter = getGoogleAccountFooter();
+
+    const footerRect = footer.getBoundingClientRect();
+    const googleAccountFooterRect = googleAccountFooter.getBoundingClientRect();
+    const marginBottom = Number.parseFloat(
+        getComputedStyle(googleAccountFooter).marginBottom);
+    assertTrue(
+        footerRect.bottom - googleAccountFooterRect.bottom >
+        marginBottom + 0.05);
+  });
+  // </if>
 });
