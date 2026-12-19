@@ -17,6 +17,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/time/time.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
@@ -27,7 +28,11 @@
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/input/native_web_keyboard_event.h"
+#include "components/permissions/test/permission_test_util.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/file_select_listener.h"
@@ -121,6 +126,13 @@ blink::mojom::MediaStreamRequestResult SendMediaAccessRequest(
   return out_result;
 }
 
+bool CheckMicPermission(content::WebContents* web_contents) {
+  content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  return web_contents->GetDelegate()->CheckMediaAccessPermission(
+      rfh, rfh->GetLastCommittedOrigin(),
+      blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE);
+}
+
 class ContextualTasksPanelHostDesktopAndroidTest : public testing::Test {
  public:
   void SetUp() override {
@@ -142,6 +154,8 @@ class ContextualTasksPanelHostDesktopAndroidTest : public testing::Test {
   }
 
   void TearDown() override {
+    permission_controller_.reset();
+    panel_controller_.reset();
     panel_host_.reset();
     side_panel_registry_.reset();
     mock_side_panel_ui_.reset();
@@ -160,6 +174,18 @@ class ContextualTasksPanelHostDesktopAndroidTest : public testing::Test {
     return web_contents;
   }
 
+  void SetUpPermissionController(content::WebContents* web_contents,
+                                 bool start_inactive = false) {
+    panel_controller_.emplace(browser_window_.get());
+    permission_controller_.emplace(nullptr);
+    ON_CALL(*panel_controller_, permission_controller())
+        .WillByDefault(Return(&*permission_controller_));
+    permission_controller_->RegisterWebContents(web_contents, start_inactive);
+    if (!start_inactive) {
+      permission_controller_->SetActiveWebContents(web_contents);
+    }
+  }
+
   content::BrowserTaskEnvironment task_environment_;
   content::RenderViewHostTestEnabler rvh_test_enabler_;
   std::unique_ptr<TestingProfile> profile_;
@@ -171,6 +197,8 @@ class ContextualTasksPanelHostDesktopAndroidTest : public testing::Test {
   std::unique_ptr<NiceMock<MockBrowserWindowInterface>> browser_window_;
   std::unique_ptr<SidePanelRegistry> side_panel_registry_;
   std::unique_ptr<ContextualTasksPanelHostDesktopAndroid> panel_host_;
+  std::optional<NiceMock<MockContextualTasksPanelController>> panel_controller_;
+  std::optional<ContextualTasksPermissionController> permission_controller_;
 };
 
 TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
@@ -204,14 +232,7 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
                 blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
             blink::mojom::MediaStreamRequestResult::INVALID_STATE);
 
-  NiceMock<MockContextualTasksPanelController> panel_controller(
-      browser_window_.get());
-  ContextualTasksPermissionController permission_controller(nullptr);
-  ON_CALL(panel_controller, permission_controller())
-      .WillByDefault(Return(&permission_controller));
-  permission_controller.RegisterWebContents(web_contents.get(),
-                                            /*start_inactive=*/false);
-  permission_controller.SetActiveWebContents(web_contents.get());
+  SetUpPermissionController(web_contents.get());
 
   web_contents->WasHidden();
   EXPECT_EQ(SendMediaAccessRequest(
@@ -224,7 +245,7 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
                                    blink::mojom::MediaStreamType::NO_SERVICE),
             blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED);
 
-  permission_controller.UnregisterWebContents(web_contents.get());
+  permission_controller_->UnregisterWebContents(web_contents.get());
   panel_host_->SetWebContents(nullptr);
 }
 
@@ -237,31 +258,60 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
       .WillByDefault(Return(true));
   ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
 
-  NiceMock<MockContextualTasksPanelController> panel_controller(
-      browser_window_.get());
-  ContextualTasksPermissionController permission_controller(nullptr);
-  ON_CALL(panel_controller, permission_controller())
-      .WillByDefault(Return(&permission_controller));
-
-  permission_controller.RegisterWebContents(web_contents.get(),
-                                            /*start_inactive=*/true);
+  SetUpPermissionController(web_contents.get(), /*start_inactive=*/true);
   EXPECT_EQ(SendMediaAccessRequest(
                 web_contents.get(),
                 blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
             blink::mojom::MediaStreamRequestResult::INVALID_STATE);
 
-  permission_controller.SetActiveWebContents(web_contents.get());
+  permission_controller_->SetActiveWebContents(web_contents.get());
   EXPECT_EQ(SendMediaAccessRequest(web_contents.get(),
                                    blink::mojom::MediaStreamType::NO_SERVICE),
             blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED);
 
-  permission_controller.SetActiveWebContents(nullptr);
+  permission_controller_->SetActiveWebContents(nullptr);
   EXPECT_EQ(SendMediaAccessRequest(
                 web_contents.get(),
                 blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
             blink::mojom::MediaStreamRequestResult::INVALID_STATE);
 
-  permission_controller.UnregisterWebContents(web_contents.get());
+  permission_controller_->UnregisterWebContents(web_contents.get());
+  panel_host_->SetWebContents(nullptr);
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
+       CheckMediaAccessPermissionGatesOnPanelStateAndGrant) {
+  profile_->SetPermissionControllerDelegate(
+      permissions::GetPermissionControllerDelegate(profile_.get()));
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateSearchWebContents();
+  panel_host_->SetWebContents(web_contents.get());
+  ON_CALL(*mock_side_panel_ui_, IsSidePanelEntryShowing(_))
+      .WillByDefault(Return(true));
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+
+  SetUpPermissionController(web_contents.get());
+
+  // Without a microphone grant, CheckMediaAccessPermission returns false.
+  EXPECT_FALSE(CheckMicPermission(web_contents.get()));
+
+  // Grant microphone permission for the origin.
+  const GURL origin_url =
+      web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().GetURL();
+  HostContentSettingsMapFactory::GetForProfile(profile_.get())
+      ->SetContentSettingDefaultScope(origin_url, origin_url,
+                                      ContentSettingsType::MEDIASTREAM_MIC,
+                                      CONTENT_SETTING_ALLOW);
+
+  // With panel open, visible, active, and permission granted, returns true.
+  EXPECT_TRUE(CheckMicPermission(web_contents.get()));
+
+  // Closed side panel fails closed even when permission is granted.
+  ON_CALL(*mock_side_panel_ui_, IsSidePanelEntryShowing(_))
+      .WillByDefault(Return(false));
+  EXPECT_FALSE(CheckMicPermission(web_contents.get()));
+
+  permission_controller_->UnregisterWebContents(web_contents.get());
   panel_host_->SetWebContents(nullptr);
 }
 

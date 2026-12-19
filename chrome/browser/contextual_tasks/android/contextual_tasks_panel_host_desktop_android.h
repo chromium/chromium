@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_observer.h"
 #include "chrome/browser/ui/side_panel/side_panel_native_view.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom-forward.h"
 
 class BrowserWindowInterface;
 class SidePanelEntry;
@@ -30,6 +31,10 @@ class FileSelectListener;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
+
+namespace url {
+class Origin;
+}
 
 namespace contextual_tasks {
 
@@ -72,6 +77,9 @@ class ContextualTasksPanelHostDesktopAndroid
       content::WebContents* web_contents,
       const content::MediaStreamRequest& request,
       content::MediaResponseCallback callback) override;
+  bool CheckMediaAccessPermission(content::RenderFrameHost* render_frame_host,
+                                  const url::Origin& security_origin,
+                                  blink::mojom::MediaStreamType type) override;
   content::WebContents* OpenURLFromTab(
       content::WebContents* source,
       const content::OpenURLParams& params,

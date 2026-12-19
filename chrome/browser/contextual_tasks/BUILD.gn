@@ -1000,7 +1000,12 @@ source_set("unit_tests") {
   ]
 
   if (is_android) {
-    deps += [ "//ui/android" ]
+    deps += [
+      "//chrome/browser/content_settings:content_settings_factory",
+      "//components/content_settings/core/browser",
+      "//components/content_settings/core/common",
+      "//ui/android",
+    ]
   } else {
     deps += [
       "//chrome/app:branded_strings",

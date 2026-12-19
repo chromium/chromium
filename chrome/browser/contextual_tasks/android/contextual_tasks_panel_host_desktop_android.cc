@@ -40,6 +40,7 @@
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "url/origin.h"
 
 using jni_zero::AttachCurrentThread;
 
@@ -368,6 +369,18 @@ void ContextualTasksPanelHostDesktopAndroid::RequestMediaAccessPermission(
   // `MediaCaptureDevicesDispatcher`.
   MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(
       web_contents, request, std::move(callback), /*extension=*/nullptr);
+}
+
+bool ContextualTasksPanelHostDesktopAndroid::CheckMediaAccessPermission(
+    content::RenderFrameHost* render_frame_host,
+    const url::Origin& security_origin,
+    blink::mojom::MediaStreamType type) {
+  if (!IsMediaAccessAllowed(
+          content::WebContents::FromRenderFrameHost(render_frame_host))) {
+    return false;
+  }
+  return MediaCaptureDevicesDispatcher::GetInstance()
+      ->CheckMediaAccessPermission(render_frame_host, security_origin, type);
 }
 
 bool ContextualTasksPanelHostDesktopAndroid::IsMediaAccessAllowed(
