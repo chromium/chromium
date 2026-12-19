@@ -16,7 +16,7 @@ Its primary responsibilities are:
 4. Feeding the translated project to rust-analyzer, which runs this file as a
    script (see `main`).
 
-refresh.py also uses this file as a library.
+refresh.py and check.py also use this file as a library.
 """
 
 import hashlib
@@ -155,6 +155,7 @@ def _fix_up_crate(
     fixed_up_crate['is_workspace_member'] = is_member
     if is_member:
         fixed_up_crate['build'] = {
+            # Passed to check.py when a file in the crate is saved.
             'label': crate['label'],
             # Since we handle building through GN, the only important
             # property is that rust-analyzer reloads whenever this changes.
@@ -415,7 +416,8 @@ def sync_rust_analyzer(paths: Paths, out_dir_name: str) -> dict[str, Any]:
     `out_dir_name`. If it has changed, also rewrite the stamp file, which
     makes rust-analyzer run this script again to reload it.
 
-    Raises `UserError` if `rust-project.json` can't be read.
+    This is called whenever the user saves a Rust file, so it needs to be as
+    fast as possible. Raises `UserError` if `rust-project.json` can't be read.
     """
     fixed_up_rust_project = fix_up_rust_project(
         read_rust_project(paths, out_dir_name),
@@ -428,6 +430,21 @@ def sync_rust_analyzer(paths: Paths, out_dir_name: str) -> dict[str, Any]:
     project_hash = hashlib.sha256(project_json.encode('utf-8')).hexdigest()[:16]
     if read_stamp_file(paths) != project_hash:
         _write_stamp_file(paths, project_hash)
+
+    # Tells rust-analyzer to run check.py on save. Not included in the
+    # project's hash since the path to the interpreter can vary.
+    fixed_up_rust_project['runnables'] = [
+        {
+            'kind': 'flycheck',
+            'program': sys.executable or 'python3',
+            'args': [
+                os.path.join(_HERE, 'check.py'),
+                '{label}',
+                '{saved_file}',
+            ],
+            'cwd': paths.src_root,
+        }
+    ]
     return fixed_up_rust_project
 
 

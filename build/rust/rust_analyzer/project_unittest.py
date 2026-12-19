@@ -342,6 +342,8 @@ class SyncRustAnalyzerTest(ProjectTestCase):
         # An old mtime lets us tell if the file gets written again.
         os.utime(self.paths.stamp_file, (1000, 1000))
 
+        # A different interpreter doesn't count as a change.
+        self.replace(project.sys, 'executable', 'another-python')
         project.sync_rust_analyzer(self.paths, 'out/Default')
         self.assertEqual(os.stat(self.paths.stamp_file).st_mtime, 1000)
 
@@ -362,6 +364,21 @@ class MainTest(ProjectTestCase):
         self.assertEqual(message['buildfile'], self.paths.stamp_file)
         crates = message['project']['crates']
         self.assertEqual([crate['label'] for crate in crates], ['//a:a'])
+        # check.py is next to this file.
+        check_py = os.path.join(
+            os.path.dirname(os.path.realpath(__file__)), 'check.py'
+        )
+        self.assertEqual(
+            message['project']['runnables'],
+            [
+                {
+                    'kind': 'flycheck',
+                    'program': sys.executable,
+                    'args': [check_py, '{label}', '{saved_file}'],
+                    'cwd': self.src,
+                }
+            ],
+        )
 
     def test_prints_error_that_says_what_to_do(self):
         """The error has to say to restart, since rust-analyzer won't retry."""
