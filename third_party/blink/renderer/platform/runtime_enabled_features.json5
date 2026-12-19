@@ -5036,7 +5036,7 @@
     },
     {
       name: "MenuElements",
-      status: "experimental",
+      status: "stable",
     },
     {
       name: "MessagePortCloseEvent",

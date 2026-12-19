@@ -917,6 +917,23 @@ html element marquee
     property width
 html element menu
     property compact
+html element menubar
+html element menuitem
+    property command
+    property commandForElement
+    property disabled
+    property interestForElement
+html element menuitemcheckbox
+    property checked
+    property defaultChecked
+    property disabled
+    property interestForElement
+html element menuitemradio
+    property checked
+    property defaultChecked
+    property disabled
+    property interestForElement
+html element menulist
 html element meta
     property content
     property httpEquiv
@@ -1092,6 +1109,7 @@ html element style
     property sheet
     property type
 html element sub
+html element submenu
 html element summary
 html element sup
 html element table
