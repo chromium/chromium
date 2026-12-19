@@ -1,0 +1,39 @@
+This is a testharness.js-based test.
+[FAIL] Label association updates for label and labelable elements in light DOM (id=labelAndLabelableInLightDOM).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n      <label for="invalid">\n        <div>\n       ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndNoReferenceTarget).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput1).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput2).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput3).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput4).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput5).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput6).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in a deep shadow DOM (id=labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n                    <label for="invalid">\n       ...] length 1
+[FAIL] Label association updates for label and labelable elements in light DOM (id=labelAndLabelableInLightDOM_disconnected).
+  assert_array_equals: lengths differ, expected array [Element node <label>\n      <label for="invalid">\n        <div>\n       ...] length 1, got [] length 0
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndNoReferenceTarget_disconnected).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput1_disconnected).
+  assert_array_equals: lengths differ, expected array [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1, got [] length 0
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput2_disconnected).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput3_disconnected).
+  assert_array_equals: lengths differ, expected array [] length 0, got [Element node <label>\n        <label for="invalid">\n          <div>\n   ...] length 1
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput4_disconnected).
+  assert_array_equals: lengths differ, expected array [Element node <label for="real-input-4_disconnected">\n        <label fo...] length 1, got [] length 0
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput5_disconnected).
+  assert_array_equals: lengths differ, expected array [Element node <label for="fancy-input-5_disconnected">\n        <label f...] length 1, got [] length 0
+[FAIL] Label association updates for label and labelable elements in shadow DOM (id=labelAndLabelableInShadowDOMAndReferenceTargetToInput6_disconnected).
+  assert_array_equals: lengths differ, expected array [Element node <label for="real-input-6_disconnected">\n        <label fo...] length 1, got [] length 0
+[FAIL] Label association updates for label and labelable elements in a deep shadow DOM (id=labelAndLabelableInDeepShadowDOMAndReferenceTargetToInput5_disconnected).
+  assert_array_equals: lengths differ, expected array [Element node <label for="fancy-input-5_disconnected">\n                ...] length 1, got [] length 0
+Harness: the test ran to completion.
+
