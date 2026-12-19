@@ -59,6 +59,7 @@
 #include "third_party/blink/renderer/core/html/parser/atomic_html_token.h"
 #include "third_party/blink/renderer/core/html/parser/background_html_scanner.h"
 #include "third_party/blink/renderer/core/html/parser/html_element_stack.h"
+#include "third_party/blink/renderer/core/html/parser/html_parser_attr_cache.h"
 #include "third_party/blink/renderer/core/html/parser/html_parser_metrics.h"
 #include "third_party/blink/renderer/core/html/parser/html_preload_scanner.h"
 #include "third_party/blink/renderer/core/html/parser/html_resource_preloader.h"
@@ -367,6 +368,11 @@ HTMLDocumentParser::HTMLDocumentParser(HTMLDocument& document,
   tree_builder_ = MakeGarbageCollected<HTMLTreeBuilder>(
       this, document, kAllowScriptingContent, options_, include_shadow_roots,
       registry, sanitizer);
+  // TextDocument only parses a synthetic <pre> wrapper without attribute load.
+  if (RuntimeEnabledFeatures::HTMLParserAttrCacheEnabled() &&
+      !document.IsTextDocument()) {
+    attr_cache_ = std::make_unique<HTMLParserAttrCache>();
+  }
 }
 
 ParserRootInsertionPoint::ParserRootInsertionPoint(ContainerNode& target,
@@ -524,6 +530,7 @@ void HTMLDocumentParser::Detach() {
   insertion_preload_scanner_.reset();
   background_script_scanner_.Reset();
   background_scanner_.reset();
+  attr_cache_.reset();
   tokenizer_.Reset();
   close_callback_.Reset();
 }
@@ -561,6 +568,7 @@ void HTMLDocumentParser::StopParsing() {
       script_runner_->Detach();
     }
   }
+  attr_cache_.reset();
   task_runner_state_->SetState(
       HTMLDocumentParserState::DeferredParserState::kNotScheduled);
 }
@@ -863,7 +871,7 @@ bool HTMLDocumentParser::PumpTokenizer() {
       budget--;
       tokens_parsed++;
     }
-    AtomicHTMLToken atomic_html_token(*token);
+    AtomicHTMLToken atomic_html_token(*token, attr_cache_.get());
     // Clear the HTMLToken in case ConstructTree() synchronously re-enters the
     // parser. This has to happen after creating AtomicHTMLToken as it needs
     // state in the HTMLToken.
@@ -1274,6 +1282,7 @@ void HTMLDocumentParser::end() {
 
   // All preloads should be done.
   preloader_ = nullptr;
+  attr_cache_.reset();
 
   DocumentParser::StopParsing();
 }

@@ -29,11 +29,13 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/check_op.h"
 #include "base/notreached.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/dom/attribute.h"
+#include "third_party/blink/renderer/core/html/parser/html_parser_attr_cache.h"
 #include "third_party/blink/renderer/core/html/parser/html_token.h"
 #include "third_party/blink/renderer/core/html_element_attribute_name_lookup_trie.h"
 #include "third_party/blink/renderer/core/html_element_lookup_trie.h"
@@ -202,8 +204,21 @@ class CORE_EXPORT AtomicHTMLToken {
   }
 
   bool HasEntity() const { return has_entity_; }
+  bool HasIsAttribute() const { return has_is_attribute_; }
+  bool HasCustomElementRegistryAttribute() const {
+    return has_custom_element_registry_attribute_;
+  }
 
-  explicit AtomicHTMLToken(HTMLToken& token)
+  // Returns the `is` attribute item if present on this token, or nullptr.
+  Attribute* GetIsAttributeItem() {
+    DCHECK(UsesAttributes());
+    return has_is_attribute_ ? GetAttributeItem(html_names::kIsAttr) : nullptr;
+  }
+
+  // Constructs a token from `token`. `attr_cache` is optional (nullptr disables
+  // attribute caching) and is not retained past construction.
+  explicit AtomicHTMLToken(HTMLToken& token,
+                           HTMLParserAttrCache* attr_cache = nullptr)
       : type_(token.GetType()),
         name_(HTMLTokenNameFromToken(token)),
         has_entity_(token.HasEntity()) {
@@ -227,9 +242,11 @@ class CORE_EXPORT AtomicHTMLToken {
         const int kMinimumNumAttributesToDedupWithHash = 10;
 
         if (attributes.size() >= kMinimumNumAttributesToDedupWithHash) {
-          InitializeAttributes</*DedupWithHash=*/true>(token.Attributes());
+          InitializeAttributes</*DedupWithHash=*/true>(token.Attributes(),
+                                                       attr_cache);
         } else if (attributes.size()) {
-          InitializeAttributes</*DedupWithHash=*/false>(token.Attributes());
+          InitializeAttributes</*DedupWithHash=*/false>(token.Attributes(),
+                                                        attr_cache);
         }
         break;
       }
@@ -253,6 +270,7 @@ class CORE_EXPORT AtomicHTMLToken {
                   const Vector<Attribute>& attributes = Vector<Attribute>())
       : type_(type), name_(tag), attributes_(attributes) {
     DCHECK(UsesName());
+    ScanSpecialAttributes();
   }
 
   AtomicHTMLToken(HTMLToken::TokenType type,
@@ -260,6 +278,7 @@ class CORE_EXPORT AtomicHTMLToken {
                   const Vector<Attribute>& attributes = Vector<Attribute>())
       : type_(type), name_(name), attributes_(attributes) {
     DCHECK(UsesName());
+    ScanSpecialAttributes();
   }
 
   AtomicHTMLToken(const AtomicHTMLToken&) = delete;
@@ -299,7 +318,11 @@ class CORE_EXPORT AtomicHTMLToken {
   // expects a lot of attributes.
   template <bool DedupWithHash>
   ALWAYS_INLINE void InitializeAttributes(
-      const HTMLToken::AttributeList& attributes);
+      const HTMLToken::AttributeList& attributes,
+      HTMLParserAttrCache* attr_cache);
+
+  // Records whether `attributes_` contains `is` or `customelementregistry`.
+  void ScanSpecialAttributes();
 
   bool UsesName() const;
 
@@ -326,13 +349,16 @@ class CORE_EXPORT AtomicHTMLToken {
 
   // True if this token contains an entity reference.
   bool has_entity_ = false;
+  bool has_is_attribute_ = false;
+  bool has_custom_element_registry_attribute_ = false;
 
   Vector<Attribute, kAttributePrealloc> attributes_;
 };
 
 template <bool DedupWithHash>
 void AtomicHTMLToken::InitializeAttributes(
-    const HTMLToken::AttributeList& attributes) {
+    const HTMLToken::AttributeList& attributes,
+    HTMLParserAttrCache* attr_cache) {
   wtf_size_t size = attributes.size();
 
   // Track which attributes have already been inserted to avoid N^2
@@ -347,14 +373,21 @@ void AtomicHTMLToken::InitializeAttributes(
   DCHECK(attributes_.empty());
   attributes_.ReserveInitialCapacity(size);
   for (const auto& attribute : attributes) {
-    if (attribute.NameIsEmpty())
+    if (attribute.NameIsEmpty()) {
       continue;
-
-    QualifiedName name = LookupHTMLAttributeName(attribute.NameBuffer().data(),
-                                                 attribute.NameBuffer().size());
-    if (name == g_null_name) {
-      name = QualifiedName(attribute.GetName());
     }
+
+    const QualifiedName& known_name = LookupHTMLAttributeName(
+        attribute.NameBuffer().data(), attribute.NameBuffer().size());
+    QualifiedName name = [&]() -> QualifiedName {
+      if (known_name != g_null_name) {
+        return known_name;
+      }
+      if (attr_cache) {
+        return attr_cache->LookupOrCreateUnknownName(attribute);
+      }
+      return QualifiedName(attribute.GetName());
+    }();
 
     if constexpr (DedupWithHash) {
       if (!added_attributes.insert(name.LocalName()).is_new_entry) {
@@ -372,9 +405,15 @@ void AtomicHTMLToken::InitializeAttributes(
     // The string pointer in |value| is null for attributes with no values, but
     // the null atom is used to represent absence of attributes; attributes with
     // no values have the value set to an empty atom instead.
-    AtomicString value(attribute.GetValue());
+    AtomicString value = attr_cache ? attr_cache->LookupOrCreateValue(attribute)
+                                    : attribute.GetValue();
     if (value.IsNull()) {
       value = g_empty_atom;
+    }
+    if (name == html_names::kIsAttr) {
+      has_is_attribute_ = true;
+    } else if (name == html_names::kCustomelementregistryAttr) {
+      has_custom_element_registry_attribute_ = true;
     }
     attributes_.UncheckedAppend(Attribute(std::move(name), std::move(value)));
   }

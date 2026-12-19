@@ -5,6 +5,9 @@
 #include "third_party/blink/renderer/core/html/parser/atomic_html_token.h"
 
 #include "base/compiler_specific.h"
+#include "third_party/blink/renderer/core/dom/attribute.h"
+#include "third_party/blink/renderer/core/dom/qualified_name.h"
+#include "third_party/blink/renderer/core/html_names.h"
 
 namespace blink {
 
@@ -15,6 +18,17 @@ bool AtomicHTMLToken::UsesName() const {
 
 bool AtomicHTMLToken::UsesAttributes() const {
   return type_ == HTMLToken::kStartTag || type_ == HTMLToken::kEndTag;
+}
+
+void AtomicHTMLToken::ScanSpecialAttributes() {
+  for (const Attribute& attribute : attributes_) {
+    const QualifiedName& name = attribute.GetName();
+    if (name.Matches(html_names::kIsAttr)) {
+      has_is_attribute_ = true;
+    } else if (name.Matches(html_names::kCustomelementregistryAttr)) {
+      has_custom_element_registry_attribute_ = true;
+    }
+  }
 }
 
 #ifndef NDEBUG

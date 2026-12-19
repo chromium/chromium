@@ -560,7 +560,7 @@ void HTMLConstructionSite::InsertHTMLHtmlStartTagBeforeHTML(
     AtomicHTMLToken* token) {
   DCHECK(document_);
   HTMLHtmlElement* element;
-  const auto* is_attribute = token->GetAttributeItem(html_names::kIsAttr);
+  const auto* is_attribute = token->GetIsAttributeItem();
   bool sanitizer_allows_is_attribute =
       is_attribute &&
       (!sanitizer_ || sanitizer_->AllowIsAttribute(html_names::kHTMLTag));
@@ -627,7 +627,7 @@ void HTMLConstructionSite::InsertHTMLBodyStartTagInBody(
   // DefaultForAfterHead). In that case, the parser only merges attributes onto
   // the existing body element rather than creating a new one, so we must
   // handle the customelementregistry attribute explicitly.
-  if (token->GetAttributeItem(html_names::kCustomelementregistryAttr)) {
+  if (token->HasCustomElementRegistryAttribute()) {
     Element* body = open_elements_.BodyElement();
     body->SetCustomElementRegistry(CustomElementRegistryAssignment::Wait());
     if (document_) {
@@ -1179,7 +1179,7 @@ void HTMLConstructionSite::InsertFormattingElement(AtomicHTMLToken* token) {
   // Disallow custom elements from being on the stack of active formatting
   // elements.  https://github.com/whatwg/html/issues/12327 suggests changing
   // the spec to match this behavior.
-  if (token->GetAttributeItem(html_names::kIsAttr) &&
+  if (token->HasIsAttribute() &&
       RuntimeEnabledFeatures::CustomElementsDisableFormattingFixupsEnabled()) {
     return;
   }
@@ -1203,7 +1203,7 @@ void HTMLConstructionSite::InsertScriptElement(AtomicHTMLToken* token) {
                           should_be_parser_inserted ? document_ : nullptr)
       .SetAlreadyStarted(ShouldMarkScriptAlreadyStarted());
   HTMLScriptElement* element = nullptr;
-  const auto* is_attribute = token->GetAttributeItem(html_names::kIsAttr);
+  const auto* is_attribute = token->GetIsAttributeItem();
   bool sanitizer_allows_is_attribute =
       !sanitizer_ || sanitizer_->AllowIsAttribute(html_names::kScriptTag);
   if (is_attribute && sanitizer_allows_is_attribute) {
@@ -1454,7 +1454,7 @@ Element* HTMLConstructionSite::CreateElement(
                  html_names::TagToQualifiedName(token->GetHTMLTag()))
            : QualifiedName(g_null_atom, token->GetName(), namespace_uri));
   // "5. Let is be the value of the "is" attribute in the given token ..." etc.
-  const Attribute* is_attribute = token->GetAttributeItem(html_names::kIsAttr);
+  const Attribute* is_attribute = token->GetIsAttributeItem();
   // If sanitizer_ is set and if santizer_ would not allow the "is" attribute,
   // then we will just pretend to not have seen it.
   Document& creation_document =
@@ -1525,8 +1525,7 @@ Element* HTMLConstructionSite::CreateElement(
   // If the token has the "customelementregistry" content attribute, override
   // the registry to null. This allows declarative opt-out from the default
   // registry during parsing.
-  if (registry &&
-      token->GetAttributeItem(html_names::kCustomelementregistryAttr)) {
+  if (registry && token->HasCustomElementRegistryAttribute()) {
     document.SetScopedCustomElementRegistryUsed();
     registry = nullptr;
   }

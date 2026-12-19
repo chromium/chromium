@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/containers/span.h"
 #include "base/test/run_until.h"
@@ -21,6 +22,7 @@
 #include "third_party/blink/renderer/core/dom/processing_instruction.h"
 #include "third_party/blink/renderer/core/dom/qualified_name.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/html/custom/custom_element_registry.h"
 #include "third_party/blink/renderer/core/html/html_div_element.h"
 #include "third_party/blink/renderer/core/html/html_document.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
@@ -102,6 +104,8 @@ class HTMLDocumentParserTest
     return static_cast<HTMLDocumentParser*>(document->OpenForNavigation(
         GetParam(), AtomicString("text/plain"), g_null_atom));
   }
+
+  void ParseAttrCacheTestDocumentAndVerifyDOM();
 
  private:
   bool original_force_synchronous_parsing_for_testing_;
@@ -1300,6 +1304,88 @@ TEST_F(HTMLDocumentParserFastElementInsertSimTest,
   EXPECT_NE(fast_path.find(
                 "before-selectedcontent,sel-connected,after-selectedcontent"),
             kNotFound);
+}
+
+void HTMLDocumentParserTest::ParseAttrCacheTestDocumentAndVerifyDOM() {
+  // Include 18-char value (`a0...z` vs `a1...z`) and unknown attribute name
+  // (`data-a...z` vs `data-c...z`) pairs that match at FingerprintHash sampled
+  // indices (0, 6, 12, 17) to exercise collision eviction.
+  static constexpr char kHtml[] = R"HTML(<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+  </head>
+  <body>
+    <div id='a'
+         class='repeated-long-class-name-0123456789'
+         data-tracking-id='payload-repeated-value-0123456789'
+         data-tracking-id='duplicate-ignored'
+         data-axxxxxbxxxxxz='a0xxxxbxxxxxcxxxxz'
+         aria-label='short'></div>
+    <div id='b'
+         is='my-div'
+         customelementregistry=''
+         class='repeated-long-class-name-0123456789'
+         data-tracking-id='distinct-long-value-0123456789'
+         data-cxxxxxbxxxxxz='a1xxxxbxxxxxcxxxxz'></div>
+    <span id='c' data-empty></span>
+    <body customelementregistry=''>
+  </body>
+</html>)HTML";
+  auto& document = To<HTMLDocument>(GetDocument());
+  if (Element* root = document.documentElement()) {
+    document.removeChild(root);
+  }
+  CustomElementRegistry* registry = document.customElementRegistry();
+  ASSERT_TRUE(registry);
+  auto* parser =
+      MakeGarbageCollected<HTMLDocumentParser>(document, GetParam(), registry);
+  std::unique_ptr<TextResourceDecoder> decoder(
+      BuildTextResourceDecoder(document.GetFrame(), document.Url(),
+                               AtomicString("text/html"), g_null_atom));
+  parser->SetDecoder(std::move(decoder));
+  ScopedParserDetacher detacher(parser);
+  parser->AppendBytes(base::byte_span_from_cstring(kHtml));
+  static_cast<DocumentParser*>(parser)->Finish();
+  task_environment().FastForwardBy(base::TimeDelta());
+
+  Element* div_a = GetElementById("a");
+  Element* div_b = GetElementById("b");
+  Element* span_c = GetElementById("c");
+  ASSERT_TRUE(div_a);
+  ASSERT_TRUE(div_b);
+  ASSERT_TRUE(span_c);
+  EXPECT_EQ(div_a->getAttribute(AtomicString("class")),
+            "repeated-long-class-name-0123456789");
+  EXPECT_EQ(div_a->getAttribute(AtomicString("data-tracking-id")),
+            "payload-repeated-value-0123456789");
+  EXPECT_EQ(div_a->getAttribute(AtomicString("data-axxxxxbxxxxxz")),
+            "a0xxxxbxxxxxcxxxxz");
+  EXPECT_EQ(div_a->getAttribute(AtomicString("aria-label")), "short");
+  EXPECT_EQ(div_a->customElementRegistry(), registry);
+  EXPECT_EQ(div_b->getAttribute(AtomicString("class")),
+            "repeated-long-class-name-0123456789");
+  EXPECT_EQ(div_b->getAttribute(AtomicString("data-tracking-id")),
+            "distinct-long-value-0123456789");
+  EXPECT_EQ(div_b->getAttribute(AtomicString("data-cxxxxxbxxxxxz")),
+            "a1xxxxbxxxxxcxxxxz");
+  EXPECT_EQ(div_b->getAttribute(AtomicString("is")), "my-div");
+  EXPECT_EQ(div_b->IsValue(), "my-div");
+  EXPECT_EQ(div_b->getAttribute(AtomicString("customelementregistry")),
+            g_empty_atom);
+  EXPECT_EQ(div_b->customElementRegistry(), nullptr);
+  EXPECT_EQ(span_c->getAttribute(AtomicString("data-empty")), g_empty_atom);
+  ASSERT_TRUE(document.body());
+  EXPECT_EQ(document.body()->customElementRegistry(), nullptr);
+}
+
+TEST_P(HTMLDocumentParserTest,
+       ParserAttrCachePreservesRepeatedAndSpecialAttrs) {
+  ASSERT_TRUE(RuntimeEnabledFeatures::HTMLParserAttrCacheEnabled());
+  ASSERT_NO_FATAL_FAILURE(ParseAttrCacheTestDocumentAndVerifyDOM());
+
+  ScopedHTMLParserAttrCacheForTest scoped_disabled(false);
+  ASSERT_NO_FATAL_FAILURE(ParseAttrCacheTestDocumentAndVerifyDOM());
 }
 
 }  // namespace blink

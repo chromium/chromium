@@ -4167,6 +4167,13 @@
       status: "stable",
     },
     {
+      // Uses a parser-scoped direct-mapped cache for repeated attribute values
+      // (17..64 chars) and unknown attribute QualifiedNames in AtomicHTMLToken.
+      // https://crbug.com/592597065
+      name: "HTMLParserAttrCache",
+      status: "test",
+    },
+    {
       // Skips copying token attributes onto HTMLStackItem for non-formatting
       // tags and omits v8::TryCatch in CEReactionsScope on parser DOM inserts.
       // https://crbug.com/592597065

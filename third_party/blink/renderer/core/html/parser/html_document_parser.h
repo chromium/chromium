@@ -70,6 +70,7 @@ class Document;
 class DocumentFragment;
 class Element;
 class HTMLDocument;
+class HTMLParserAttrCache;
 class HTMLParserMetrics;
 class HTMLParserScriptRunner;
 class HTMLPreloadScanner;
@@ -358,6 +359,8 @@ class CORE_EXPORT HTMLDocumentParser : public ScriptableDocumentParser,
   const HTMLParserOptions options_;
   Member<HTMLParserReentryPermit> reentry_permit_ =
       MakeGarbageCollected<HTMLParserReentryPermit>();
+  // Direct-mapped cache for repeated attribute values and unknown names.
+  std::unique_ptr<HTMLParserAttrCache> attr_cache_;
   HTMLTokenizer tokenizer_;
 
   Member<HTMLParserScriptRunner> script_runner_;

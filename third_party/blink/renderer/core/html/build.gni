@@ -672,6 +672,7 @@ blink_core_hot_sources_html = [
   "parser/html_input_stream.h",
   "parser/html_meta_charset_parser.cc",
   "parser/html_meta_charset_parser.h",
+  "parser/html_parser_attr_cache.h",
   "parser/html_parser_idioms.cc",
   "parser/html_parser_idioms.h",
   "parser/html_parser_metrics.cc",
