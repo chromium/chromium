@@ -752,9 +752,6 @@ TEST(ProcessMitigationsTest, CheckWin10NonSystemFontLockDownLoadFailure) {
 // This test validates that setting the MITIGATION_FORCE_MS_SIGNED_BINS
 // mitigation enables the setting on a process.
 TEST(ProcessMitigationsTest, CheckWin10MsSignedPolicySuccessDelayed) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_TH2)
-    return;
-
 //---------------------------------
 // 1) Test setting post-startup.
 // **Only test if NOT component build, otherwise component DLLs are not signed
@@ -779,9 +776,6 @@ TEST(ProcessMitigationsTest, CheckWin10MsSignedPolicySuccess) {
   // AllowExtraDlls shims may run before ASAN has a chance to initialize its
   // internal state, namely __asan_shadow_memory_dynamic_address.
 #if !defined(ADDRESS_SANITIZER) && !defined(COMPONENT_BUILD)
-  if (base::win::GetVersion() < base::win::Version::WIN10_TH2)
-    return;
-
   //---------------------------------
   // 1) Test setting post-startup.
   // **Only test if NOT component build, otherwise component DLLs are not signed
@@ -831,10 +825,6 @@ TEST(ProcessMitigationsTest, CheckWin10MsSignedPolicyAndDllLoadFailure) {
   // With component build we would have to allow all DLLs to load, which
   // invalidates the test.
 #if !defined(ADDRESS_SANITIZER) && !defined(COMPONENT_BUILD)
-  if (base::win::GetVersion() < base::win::Version::WIN10_TH2) {
-    return;
-  }
-
   TestMsSignedLoadUnsignedDllTestRunner runner;
   // After the sandbox is applied, the sandbox will prevent DLL loads. CIG
   // should prevent the DLL load as well.
@@ -855,10 +845,6 @@ TEST(ProcessMitigationsTest, CheckWin10MsSignedPolicyAndDllLoadSuccess) {
   // AllowExtraDll shims may run before ASAN has a chance to initialize its
   // internal state, namely __asan_shadow_memory_dynamic_address.
 #if !defined(ADDRESS_SANITIZER) && !defined(COMPONENT_BUILD)
-  if (base::win::GetVersion() < base::win::Version::WIN10_TH2) {
-    return;
-  }
-
   TestMsSignedLoadUnsignedDllTestRunner runner;
   // After the sandbox is applied, the sandbox will prevent DLL loads. Validate
   // we can load a DLL specified in AllowExtraDll before sandbox is applied.
@@ -880,10 +866,6 @@ TEST(ProcessMitigationsTest, CheckWin10MsSignedPolicyAndDllLoadSuccess) {
 
 // This test validates that AllowExtraDll can be called twice on the same DLL.
 TEST(ProcessMitigationsTest, CheckWin10MsSignedPolicyMultipleLoads) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_TH2) {
-    return;
-  }
-
   base::FilePath exe_path;
   ASSERT_TRUE(base::PathService::Get(base::DIR_EXE, &exe_path));
   std::wstring path = exe_path.Append(hooking_dll::g_hook_dll_file).value();
@@ -901,11 +883,10 @@ TEST(ProcessMitigationsTest, CheckWin10MsSignedPolicyMultipleLoads) {
 
 //------------------------------------------------------------------------------
 // Disable child process creation.
-// - JobLevel <= JobLevel::kLimitedUser (on < WIN10_TH2).
-// - JobLevel <= JobLevel::kLimitedUser which also triggers setting
+// - JobLevel <= JobLevel::kLimitedUser, which also triggers setting
 //   PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY to
 //   PROCESS_CREATION_CHILD_PROCESS_RESTRICTED in
-//   BrokerServicesBase::SpawnTargetAsync (on >= WIN10_TH2).
+//   BrokerServicesBase::SpawnTargetAsync.
 //------------------------------------------------------------------------------
 
 // This test validates that we can spawn a child process if
@@ -946,12 +927,7 @@ TEST(ProcessMitigationsTest, CheckChildProcessFailure) {
   EXPECT_TRUE(base::PathService::Get(base::DIR_SYSTEM, &cmd));
   cmd = cmd.Append(L"calc.exe");
 
-  // ProcessChildProcessPolicy introduced in RS3.
-  if (base::win::GetVersion() >= base::win::Version::WIN10_RS3) {
-    EXPECT_EQ(SBOX_TEST_SECOND_ERROR, runner.RunTest(cmd.value(), L"false"));
-  } else {
-    EXPECT_EQ(SBOX_TEST_NOT_FOUND, runner.RunTest(cmd.value(), L"false"));
-  }
+  EXPECT_EQ(SBOX_TEST_SECOND_ERROR, runner.RunTest(cmd.value(), L"false"));
 }
 
 // This test validates that when the sandboxed target within a job spawns a
@@ -990,9 +966,6 @@ TEST(ProcessMitigationsTest, CheckChildProcessAbnormalExit) {
 // on a process.
 TEST(ProcessMitigationsTest,
      CheckWin10RestrictIndirectBranchPredictionPolicySuccess) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS3)
-    return;
-
   //---------------------------------
   // 1) Test setting pre-startup.
   //---------------------------------
@@ -1022,10 +995,6 @@ class ModuleTamperingProtectionTest
     : public ::testing::TestWithParam<bool> {};
 
 TEST_P(ModuleTamperingProtectionTest, ChildProcessStartsSuccessfully) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS3) {
-    return;
-  }
-
   CheckPolicyTestRunner runner;
   sandbox::TargetConfig* config = runner.GetConfig();
 
@@ -1175,9 +1144,6 @@ TEST(ProcessMitigationsTest, CheckWin10KernelTransactionManagerMitigation) {
 }
 
 TEST(ProcessMitigationsTest, CheckWin10ImageLoadNoRemotePolicySuccess) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_TH2)
-    return;
-
   //---------------------------------
   // 1) Test setting pre-startup.
   //---------------------------------
@@ -1204,9 +1170,6 @@ TEST(ProcessMitigationsTest, CheckWin10ImageLoadNoRemotePolicySuccess) {
 // This test validates that setting the MITIGATION_IMAGE_LOAD_NO_LOW_LABEL
 // mitigation enables the setting on a process.
 TEST(ProcessMitigationsTest, CheckWin10ImageLoadNoLowLabelPolicySuccess) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_TH2)
-    return;
-
   //---------------------------------
   // 1) Test setting pre-startup.
   //---------------------------------
@@ -1232,9 +1195,6 @@ TEST(ProcessMitigationsTest, CheckWin10ImageLoadNoLowLabelPolicySuccess) {
 // This test validates that setting the MITIGATION_IMAGE_LOAD_PREFER_SYS32
 // mitigation enables the setting on a process.
 TEST(ProcessMitigationsTest, CheckWin10ImageLoadPreferSys32PolicySuccess) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return;
-
   //---------------------------------
   // 1) Test setting pre-startup.
   //   ** Currently disabled.  All PreferSys32 tests start to explode on
@@ -1263,9 +1223,6 @@ TEST(ProcessMitigationsTest, CheckWin10ImageLoadPreferSys32PolicySuccess) {
 // This test validates setting a pre-startup mitigation and a post startup
 // mitigation on the same windows policy works in release and crashes in debug.
 TEST(ProcessMitigationsTest, SetPreAndPostStartupSamePolicy_ImageLoad) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return;
-
   CheckPolicyTestRunner runner;
   sandbox::TargetConfig* config = runner.GetConfig();
 
@@ -1369,11 +1326,6 @@ TEST(ProcessMitigationsTest, RestrictCoreSharing) {
 }
 
 TEST(ProcessMitigationsTest, NoAllowExtraDllWildcards) {
-  // AllowExtraDll() is not supported on very first Win10 version.
-  if (base::win::GetVersion() < base::win::Version::WIN10_TH2) {
-    return;
-  }
-
   CheckPolicyTestRunner runner;
   sandbox::TargetConfig* config = runner.GetConfig();
   EXPECT_EQ(config->SetProcessMitigations(MITIGATION_FORCE_MS_SIGNED_BINS),

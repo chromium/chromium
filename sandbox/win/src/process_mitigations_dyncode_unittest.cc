@@ -16,7 +16,6 @@
 #include "base/strings/strcat_win.h"
 #include "base/strings/string_number_conversions_win.h"
 #include "base/strings/string_util.h"
-#include "base/win/windows_version.h"
 #include "sandbox/win/src/process_mitigations.h"
 #include "sandbox/win/src/process_mitigations_unittest.h"
 #include "sandbox/win/src/sandbox.h"
@@ -433,9 +432,6 @@ TEST(ProcessMitigationsTest, CheckWin81DynamicCode_TestMitigation) {
 // MITIGATION_DYNAMIC_CODE_DISABLE_WITH_OPT_OUT mitigation enables the setting
 // on a process.
 TEST(ProcessMitigationsTest, CheckWin10DynamicCodeOptOutPolicySuccess) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return;
-
 // TODO(crbug.com/40559699): Windows ASan hotpatching requires dynamic code.
 #if !defined(ADDRESS_SANITIZER)
 //---------------------------------
@@ -466,9 +462,6 @@ TEST(ProcessMitigationsTest, CheckWin10DynamicCodeOptOutPolicySuccess) {
 // This test validates that we CAN meddle with dynamic code if the
 // MITIGATION_DYNAMIC_CODE_DISABLE_WITH_OPT_OUT mitigation is NOT set.
 TEST(ProcessMitigationsTest, CheckWin10DynamicCodeOptOut_BaseCase) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return;
-
   ScopedTestMutex mutex(hooking_dll::g_hooking_dll_mutex);
 
   // Expect success, no mitigation (and therefore no thread opt-out).
@@ -481,9 +474,6 @@ TEST(ProcessMitigationsTest, CheckWin10DynamicCodeOptOut_BaseCase) {
 // MITIGATION_DYNAMIC_CODE_DISABLE_WITH_OPT_OUT mitigation BLOCKS meddling
 // with dynamic code.
 TEST(ProcessMitigationsTest, CheckWin10DynamicCodeOptOut_TestMitigation) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return;
-
   ScopedTestMutex mutex(hooking_dll::g_hooking_dll_mutex);
 
   // Expect failure, with mitigation, no thread opt-out.
@@ -497,9 +487,6 @@ TEST(ProcessMitigationsTest, CheckWin10DynamicCodeOptOut_TestMitigation) {
 // thread-specific opt-out ALLOWS meddling with dynamic code.
 TEST(ProcessMitigationsTest,
      CheckWin10DynamicCodeOptOut_TestMitigationWithOptOut) {
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return;
-
   ScopedTestMutex mutex(hooking_dll::g_hooking_dll_mutex);
 
   // Expect success, with mitigation, with thread opt-out.

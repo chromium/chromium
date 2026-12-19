@@ -37,7 +37,6 @@
 #include "base/win/security_descriptor.h"
 #include "base/win/sid.h"
 #include "base/win/win_util.h"
-#include "base/win/windows_version.h"
 #include "build/build_config.h"
 #include "crypto/obsolete/sha1.h"
 #include "sandbox/features.h"
@@ -299,22 +298,12 @@ TEST_F(AppContainerTest, CheckIncompatibleOptions) {
   EXPECT_EQ(SBOX_ERROR_BAD_PARAMS,
             policy_->GetConfig()->SetLowBox(kAppContainerSid));
 
-  MitigationFlags expected_mitigations = 0;
-  MitigationFlags expected_delayed = MITIGATION_HEAP_TERMINATE;
-  sandbox::ResultCode expected_result = SBOX_ERROR_BAD_PARAMS;
-
-  if (base::win::GetVersion() >= base::win::Version::WIN10_RS5) {
-    expected_mitigations = MITIGATION_HEAP_TERMINATE;
-    expected_delayed = 0;
-    expected_result = SBOX_ALL_OK;
-  }
-
-  EXPECT_EQ(expected_mitigations,
+  EXPECT_EQ(MITIGATION_HEAP_TERMINATE,
             policy_->GetConfig()->GetProcessMitigations());
-  EXPECT_EQ(expected_delayed,
+  EXPECT_EQ(MitigationFlags{0},
             policy_->GetConfig()->GetDelayedProcessMitigations());
-  EXPECT_EQ(expected_result, policy_->GetConfig()->SetProcessMitigations(
-                                 MITIGATION_HEAP_TERMINATE));
+  EXPECT_EQ(SBOX_ALL_OK, policy_->GetConfig()->SetProcessMitigations(
+                             MITIGATION_HEAP_TERMINATE));
 }
 
 TEST_F(AppContainerTest, NoCapabilities) {

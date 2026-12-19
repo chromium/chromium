@@ -14,7 +14,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/win/startup_information.h"
 #include "base/win/windows_handle_util.h"
-#include "base/win/windows_version.h"
 #include "sandbox/win/src/app_container.h"
 #include "sandbox/win/src/nt_internals.h"
 #include "sandbox/win/src/security_capabilities.h"
@@ -47,7 +46,6 @@ void StartupInformationHelper::SetMitigations(MitigationFlags flags) {
 }
 
 void StartupInformationHelper::SetRestrictChildProcessCreation(bool restrict) {
-  DCHECK(base::win::GetVersion() >= base::win::Version::WIN10_TH2);
   restrict_child_process_creation_ = restrict;
 }
 
@@ -73,10 +71,6 @@ void StartupInformationHelper::AddInheritedHandle(HANDLE handle) {
 }
 
 void StartupInformationHelper::SetAppContainer(AppContainer* container) {
-  // LowPrivilegeAppContainer only supported for Windows 10+
-  DCHECK(!container->GetEnableLowPrivilegeAppContainer() ||
-         base::win::GetVersion() >= base::win::Version::WIN10_RS1);
-
   if (container->GetAppContainerType() == AppContainerType::kLowbox) {
     return;
   }

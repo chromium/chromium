@@ -25,7 +25,6 @@
 #include "base/win/sid.h"
 #include "base/win/win_util.h"
 #include "base/win/windows_handle_util.h"
-#include "base/win/windows_version.h"
 #include "sandbox/features.h"
 #include "sandbox/win/src/acl.h"
 #include "sandbox/win/src/crosscall_server.h"
@@ -272,21 +271,16 @@ ResultCode ConfigBase::SetFakeGdiInit() {
 }
 
 ResultCode ConfigBase::AllowExtraDll(std::wstring_view path) {
-  // Signed intercept rules only supported on Windows 10 TH2 and above. This
-  // must match the version checks in process_mitigations.cc for
-  // consistency.
-  if (base::win::GetVersion() >= base::win::Version::WIN10_TH2) {
-    DCHECK_EQ(MITIGATION_FORCE_MS_SIGNED_BINS,
-              mitigations_ & MITIGATION_FORCE_MS_SIGNED_BINS)
-        << "Enable MITIGATION_FORCE_MS_SIGNED_BINS before adding signed "
-           "policy rules.";
-    auto handle =
-        SignedPolicy::GenerateRules(base::FilePath(path), PolicyMaker());
-    if (!handle.is_valid()) {
-      return SBOX_ERROR_BAD_PARAMS;
-    }
-    shared_handles_.emplace_back(std::move(handle));
+  DCHECK_EQ(MITIGATION_FORCE_MS_SIGNED_BINS,
+            mitigations_ & MITIGATION_FORCE_MS_SIGNED_BINS)
+      << "Enable MITIGATION_FORCE_MS_SIGNED_BINS before adding signed "
+         "policy rules.";
+  auto handle =
+      SignedPolicy::GenerateRules(base::FilePath(path), PolicyMaker());
+  if (!handle.is_valid()) {
+    return SBOX_ERROR_BAD_PARAMS;
   }
+  shared_handles_.emplace_back(std::move(handle));
   return SBOX_ALL_OK;
 }
 
@@ -330,13 +324,6 @@ ResultCode ConfigBase::SetLowBox(base::wcstring_view sid) {
 }
 
 ResultCode ConfigBase::SetProcessMitigations(MitigationFlags flags) {
-  // Prior to Win10 RS5 CreateProcess fails when AppContainer and mitigation
-  // flags are enabled. Return an error on downlevel platforms if trying to
-  // set new mitigations.
-  if (app_container_ &&
-      base::win::GetVersion() < base::win::Version::WIN10_RS5) {
-    return SBOX_ERROR_BAD_PARAMS;
-  }
   if (!CanSetProcessMitigationsPreStartup(flags))
     return SBOX_ERROR_BAD_PARAMS;
   mitigations_ = flags;
@@ -382,19 +369,6 @@ ResultCode ConfigBase::AddAppContainerProfile(
   if (!app_container_)
     return SBOX_ERROR_CREATE_APPCONTAINER;
 
-  // A bug exists in CreateProcess where enabling an AppContainer profile and
-  // passing a set of mitigation flags will generate ERROR_INVALID_PARAMETER.
-  // Apply best efforts here and convert set mitigations to delayed mitigations.
-  // This bug looks to have been fixed in Win10 RS5, so exit early if possible.
-  if (base::win::GetVersion() >= base::win::Version::WIN10_RS5)
-    return SBOX_ALL_OK;
-
-  delayed_mitigations_ =
-      mitigations_ & GetAllowedPostStartupProcessMitigations();
-  DCHECK(delayed_mitigations_ ==
-         (mitigations_ & ~(MITIGATION_SEHOP |
-                           MITIGATION_RESTRICT_INDIRECT_BRANCH_PREDICTION)));
-  mitigations_ = 0;
   return SBOX_ALL_OK;
 }
 

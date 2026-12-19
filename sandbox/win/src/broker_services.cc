@@ -19,7 +19,6 @@
 #include "base/win/access_token.h"
 #include "base/win/current_module.h"
 #include "base/win/scoped_handle.h"
-#include "base/win/windows_version.h"
 #include "build/build_config.h"
 #include "sandbox/win/src/app_container.h"
 #include "sandbox/win/src/process_mitigations.h"
@@ -560,8 +559,7 @@ BrokerServicesBase::PreSpawnTarget(PolicyBase* policy_base) {
   if (config_base->GetEnvironmentFiltered()) {
     startup_info->SetEnvironment(CreateFilteredEnvironment());
   }
-  if (base::win::GetVersion() >= base::win::Version::WIN10_TH2 &&
-      config_base->GetJobLevel() <= JobLevel::kLimitedUser) {
+  if (config_base->GetJobLevel() <= JobLevel::kLimitedUser) {
     startup_info->SetRestrictChildProcessCreation(true);
   }
 

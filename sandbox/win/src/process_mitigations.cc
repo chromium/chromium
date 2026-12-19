@@ -52,15 +52,9 @@ const ULONG64* GetSupportedMitigations() {
 
   // This static variable will only be initialized once.
   if (!mitigations[0] && !mitigations[1]) {
-    // NOTE: the two-element-sized input array is only supported on >= Win10
-    // RS2. If an earlier version, the second element will be left 0.
-    size_t mits_size =
-        (base::win::GetVersion() >= base::win::Version::WIN10_RS2)
-            ? (sizeof(mitigations[0]) * 2)
-            : sizeof(mitigations[0]);
     if (!::GetProcessMitigationPolicy(::GetCurrentProcess(),
                                       ProcessMitigationOptionsMask,
-                                      &mitigations, mits_size)) {
+                                      &mitigations, sizeof(mitigations))) {
       NOTREACHED();
     }
   }
@@ -98,8 +92,6 @@ bool ApplyProcessMitigationsToCurrentProcess(MitigationFlags starting_flags,
   MitigationFlags combined_flags = starting_flags | flags;
   if (combined_flags == starting_flags)
     return true;
-
-  base::win::Version version = base::win::GetVersion();
 
   if (flags & MITIGATION_DLL_SEARCH_ORDER) {
 #if defined(COMPONENT_BUILD)
@@ -249,9 +241,6 @@ bool ApplyProcessMitigationsToCurrentProcess(MitigationFlags starting_flags,
     applied_flags |= MITIGATION_NONSYSTEM_FONT_DISABLE;
   }
 
-  if (version < base::win::Version::WIN10_TH2)
-    return true;
-
   // Enable binary signing policies.
   if (flags & MITIGATION_FORCE_MS_SIGNED_BINS) {
     PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY policy = {};
@@ -277,9 +266,7 @@ bool ApplyProcessMitigationsToCurrentProcess(MitigationFlags starting_flags,
       policy.NoRemoteImages = true;
     if (combined_flags & MITIGATION_IMAGE_LOAD_NO_LOW_LABEL)
       policy.NoLowMandatoryLabelImages = true;
-    // PreferSystem32 is only supported on >= Anniversary.
-    if (version >= base::win::Version::WIN10_RS1 &&
-        combined_flags & MITIGATION_IMAGE_LOAD_PREFER_SYS32) {
+    if (combined_flags & MITIGATION_IMAGE_LOAD_PREFER_SYS32) {
       policy.PreferSystem32Images = true;
     }
 
@@ -292,11 +279,7 @@ bool ApplyProcessMitigationsToCurrentProcess(MitigationFlags starting_flags,
                                         MITIGATION_IMAGE_LOAD_PREFER_SYS32));
   }
 
-  if (version < base::win::Version::WIN10_RS1)
-    return true;
-
   // Enable dynamic code policies.
-  // Per-thread opt-out is only supported on >= Anniversary (RS1).
   if (!IsRunning32bitEmulatedOnArm64() &&
       (flags & MITIGATION_DYNAMIC_CODE_DISABLE_WITH_OPT_OUT)) {
     // Verify caller is not accidentally setting both mutually exclusive
@@ -350,9 +333,6 @@ bool LockDownSecurityMitigations(MitigationFlags additional_flags) {
 bool ApplyMitigationsToCurrentThread(MitigationFlags flags) {
   if (!CanSetMitigationsPerThread(flags))
     return false;
-
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS1)
-    return true;
 
   // Enable dynamic code per-thread policies.
   if (flags & MITIGATION_DYNAMIC_CODE_OPT_OUT_THIS_THREAD) {
@@ -449,57 +429,45 @@ void ConvertProcessMitigationsToPolicy(MitigationFlags flags,
         PROCESS_CREATION_MITIGATION_POLICY_FONT_DISABLE_ALWAYS_ON;
   }
 
-  // Mitigations >= Win10 TH2:
-  //----------------------------------------------------------------------------
-  if (version >= base::win::Version::WIN10_TH2) {
-    if (flags & MITIGATION_FORCE_MS_SIGNED_BINS) {
-      *policy_value_1 |=
-          PROCESS_CREATION_MITIGATION_POLICY_BLOCK_NON_MICROSOFT_BINARIES_ALWAYS_ON;
-    }
-
-    if (flags & MITIGATION_IMAGE_LOAD_NO_REMOTE) {
-      *policy_value_1 |=
-          PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_NO_REMOTE_ALWAYS_ON;
-    }
-
-    if (flags & MITIGATION_IMAGE_LOAD_NO_LOW_LABEL) {
-      *policy_value_1 |=
-          PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_NO_LOW_LABEL_ALWAYS_ON;
-    }
+  if (flags & MITIGATION_FORCE_MS_SIGNED_BINS) {
+    *policy_value_1 |=
+        PROCESS_CREATION_MITIGATION_POLICY_BLOCK_NON_MICROSOFT_BINARIES_ALWAYS_ON;
   }
 
-  // Mitigations >= Win10 RS1 ("Anniversary"):
-  //----------------------------------------------------------------------------
-  if (version >= base::win::Version::WIN10_RS1) {
-    if (flags & MITIGATION_DYNAMIC_CODE_DISABLE_WITH_OPT_OUT) {
-      *policy_value_1 |=
-          PROCESS_CREATION_MITIGATION_POLICY_PROHIBIT_DYNAMIC_CODE_ALWAYS_ON_ALLOW_OPT_OUT;
-    }
-
-    if (flags & MITIGATION_IMAGE_LOAD_PREFER_SYS32) {
-      *policy_value_1 |=
-          PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON;
-    }
+  if (flags & MITIGATION_IMAGE_LOAD_NO_REMOTE) {
+    *policy_value_1 |=
+        PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_NO_REMOTE_ALWAYS_ON;
   }
 
-  // Mitigations >= Win10 RS3 ("Fall Creator's"):
-  //----------------------------------------------------------------------------
-  if (version >= base::win::Version::WIN10_RS3) {
-    if (flags & MITIGATION_MODULE_TAMPERING_PROTECTION) {
-      *policy_value_2 |=
-          PROCESS_CREATION_MITIGATION_POLICY2_MODULE_TAMPERING_PROTECTION_ALWAYS_ON;
-    }
+  if (flags & MITIGATION_IMAGE_LOAD_NO_LOW_LABEL) {
+    *policy_value_1 |=
+        PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_NO_LOW_LABEL_ALWAYS_ON;
+  }
 
-    // Note: This mitigation requires not only Win10 1709, but also the January
-    //       2018 security updates and any applicable firmware updates from the
-    //       OEM device manufacturer.
-    // Note: Applying this mitigation attribute on creation will succeed, even
-    //       if the underlying hardware does not support the implementation.
-    //       Windows just does its best under the hood for the given hardware.
-    if (flags & MITIGATION_RESTRICT_INDIRECT_BRANCH_PREDICTION) {
-      *policy_value_2 |=
-          PROCESS_CREATION_MITIGATION_POLICY2_RESTRICT_INDIRECT_BRANCH_PREDICTION_ALWAYS_ON;
-    }
+  if (flags & MITIGATION_DYNAMIC_CODE_DISABLE_WITH_OPT_OUT) {
+    *policy_value_1 |=
+        PROCESS_CREATION_MITIGATION_POLICY_PROHIBIT_DYNAMIC_CODE_ALWAYS_ON_ALLOW_OPT_OUT;
+  }
+
+  if (flags & MITIGATION_IMAGE_LOAD_PREFER_SYS32) {
+    *policy_value_1 |=
+        PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON;
+  }
+
+  if (flags & MITIGATION_MODULE_TAMPERING_PROTECTION) {
+    *policy_value_2 |=
+        PROCESS_CREATION_MITIGATION_POLICY2_MODULE_TAMPERING_PROTECTION_ALWAYS_ON;
+  }
+
+  // Note: This mitigation requires not only Win10 1709, but also the January
+  //       2018 security updates and any applicable firmware updates from the
+  //       OEM device manufacturer.
+  // Note: Applying this mitigation attribute on creation will succeed, even
+  //       if the underlying hardware does not support the implementation.
+  //       Windows just does its best under the hood for the given hardware.
+  if (flags & MITIGATION_RESTRICT_INDIRECT_BRANCH_PREDICTION) {
+    *policy_value_2 |=
+        PROCESS_CREATION_MITIGATION_POLICY2_RESTRICT_INDIRECT_BRANCH_PREDICTION_ALWAYS_ON;
   }
 
   // Mitigations >= Win10 20H1
@@ -556,7 +524,7 @@ void ConvertProcessMitigationsToPolicy(MitigationFlags flags,
 
   // Only include the second element in |size| if it is non-zero.  Else,
   // UpdateProcThreadAttribute() will return a failure when setting policies.
-  if (*policy_value_2 && version >= base::win::Version::WIN10_RS2) {
+  if (*policy_value_2) {
     *size = sizeof(*policy_flags) * 2;
   }
 
@@ -602,30 +570,20 @@ bool ApplyProcessMitigationsToSuspendedProcess(HANDLE process,
   return true;
 }
 
-MitigationFlags GetAllowedPostStartupProcessMitigations() {
-  return MITIGATION_HEAP_TERMINATE |
-         MITIGATION_DEP |
-         MITIGATION_DEP_NO_ATL_THUNK |
-         MITIGATION_RELOCATE_IMAGE |
-         MITIGATION_RELOCATE_IMAGE_REQUIRED |
-         MITIGATION_BOTTOM_UP_ASLR |
-         MITIGATION_STRICT_HANDLE_CHECKS |
-         MITIGATION_EXTENSION_POINT_DISABLE |
-         MITIGATION_DLL_SEARCH_ORDER |
-         MITIGATION_HARDEN_TOKEN_IL_POLICY |
-         MITIGATION_WIN32K_DISABLE |
-         MITIGATION_DYNAMIC_CODE_DISABLE |
-         MITIGATION_DYNAMIC_CODE_DISABLE_WITH_OPT_OUT |
-         MITIGATION_FORCE_MS_SIGNED_BINS |
-         MITIGATION_NONSYSTEM_FONT_DISABLE |
-         MITIGATION_IMAGE_LOAD_NO_REMOTE |
-         MITIGATION_IMAGE_LOAD_NO_LOW_LABEL |
-         MITIGATION_IMAGE_LOAD_PREFER_SYS32;
-}
-
 bool CanSetProcessMitigationsPostStartup(MitigationFlags flags) {
   // All of these mitigations can be enabled after startup.
-  return !(flags & ~GetAllowedPostStartupProcessMitigations());
+  constexpr MitigationFlags kAllowedPostStartupProcessMitigations =
+      MITIGATION_HEAP_TERMINATE | MITIGATION_DEP | MITIGATION_DEP_NO_ATL_THUNK |
+      MITIGATION_RELOCATE_IMAGE | MITIGATION_RELOCATE_IMAGE_REQUIRED |
+      MITIGATION_BOTTOM_UP_ASLR | MITIGATION_STRICT_HANDLE_CHECKS |
+      MITIGATION_EXTENSION_POINT_DISABLE | MITIGATION_DLL_SEARCH_ORDER |
+      MITIGATION_HARDEN_TOKEN_IL_POLICY | MITIGATION_WIN32K_DISABLE |
+      MITIGATION_DYNAMIC_CODE_DISABLE |
+      MITIGATION_DYNAMIC_CODE_DISABLE_WITH_OPT_OUT |
+      MITIGATION_FORCE_MS_SIGNED_BINS | MITIGATION_NONSYSTEM_FONT_DISABLE |
+      MITIGATION_IMAGE_LOAD_NO_REMOTE | MITIGATION_IMAGE_LOAD_NO_LOW_LABEL |
+      MITIGATION_IMAGE_LOAD_PREFER_SYS32;
+  return !(flags & ~kAllowedPostStartupProcessMitigations);
 }
 
 bool CanSetProcessMitigationsPreStartup(MitigationFlags flags) {
