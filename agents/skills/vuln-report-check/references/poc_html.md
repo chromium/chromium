@@ -9,7 +9,8 @@ build's `gen/` folder next to it. No flags are added: Mojo PoCs need
 
 A VRP flag report has two pages, and each is checked the way Chrome loads it:
 
-- `poc-asan.html` (named by `repro.json`) follows the rules above.
+- `poc-asan.html` or `poc-mte.html` (named by `repro.json`) follows the rules
+  above.
 - The page named in `params.poc` of `vrp-flag.json` is served from
   `http://localhost:8000`, with the build's `gen/` folder under `/gen/`. It may
   use `http://localhost` and `http://victim.test:<port>` URLs and features that

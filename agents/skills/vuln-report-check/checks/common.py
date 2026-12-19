@@ -83,9 +83,10 @@ FIELD_STATES = (VALUE, NONE, MISSING, INVALID, CONFLICT)
 # `vrp-flag.json` marks a VRP flag report; it needs no config key.
 CONFIG_FILE_NAME = 'repro.json'
 VRP_FLAG_FILE_NAME = 'vrp-flag.json'
-# A VRP flag report has two pages. The one that crashes an ASan build always
-# has this name, so the other page can have any name.
-VRP_ASAN_POC_NAME = 'poc-asan.html'
+# A VRP flag report has two pages. The one that only crashes has a fixed name
+# that says which build shows the crash. The names are keyed here by the
+# `build` value that `repro.json` must then have.
+VRP_CRASH_POC_NAMES = {'asan': 'poc-asan.html', 'mte': 'poc-mte.html'}
 CONFIG_VERSION = 1
 # Every key is defined in `references/repro_config.md`. The order here is also
 # the order of the suggested template.

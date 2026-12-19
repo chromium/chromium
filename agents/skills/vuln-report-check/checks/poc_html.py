@@ -1108,7 +1108,7 @@ def _check_page(
 def check(submission: common.Submission) -> list[common.Check]:
     """Runs the HTML checks on every page that Chrome loads.
 
-    Most reports have one page. A VRP flag report has two: the ASan crash PoC
+    Most reports have one page. A VRP flag report has two: the crash PoC
     is opened as a local file, and the page named in vrp-flag.json is served
     over HTTP. Each check is reported once. When both pages end with the same
     status their messages are joined, so a problem in one page never hides
@@ -1123,7 +1123,10 @@ def check(submission: common.Submission) -> list[common.Check]:
     loaded = common.load_vrp_flag(submission)
     params = loaded[0].get('params') if loaded and loaded[0] else None
     poc_name = params.get('poc') if isinstance(params, dict) else None
-    if not isinstance(poc_name, str) or poc_name == common.VRP_ASAN_POC_NAME:
+    if (
+        not isinstance(poc_name, str)
+        or poc_name in common.VRP_CRASH_POC_NAMES.values()
+    ):
         return _check_page(submission)
     rank = (common.PASS, common.INFO, common.UNKNOWN, common.FAIL).index
     merged: dict[str, common.Check] = {}

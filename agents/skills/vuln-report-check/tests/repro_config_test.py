@@ -564,6 +564,19 @@ class ReproConfigPipelineTest(unittest.TestCase):
                 fields={'binary': ('NONE', None)},
             ),
             dict(
+                testcase_name='mte_build_on_arm64_routes_to_manual',
+                files={
+                    'poc.html': _HTML,
+                    'repro.json': _config(
+                        build='mte', arch='arm64', crash_log=None
+                    ),
+                },
+                report=None,
+                verdict={'report_quality': 'OK', 'auto_repro': 'MANUAL'},
+                fails=set(),
+                fields={'build': ('VALUE', 'mte')},
+            ),
+            dict(
                 testcase_name='gtest_environment_is_not_accepted',
                 files={
                     'poc.html': _HTML,

@@ -124,9 +124,12 @@ def _run_vrp_flag_checks(row: dict) -> dict:
     The row may replace keys of `repro.json` (`repro`), of `vrp-flag.json`
     (`vrp`) and of its `params` object (`params`), and the text of the two
     pages. With no changes the report is valid: a Linux x64 proof whose
-    read/write page is `arbw.html`.
+    read/write page is `arbw.html` and whose crash page is `poc-asan.html`.
+    `crash_poc` attaches the crash page under another name, and `extra_files`
+    attaches more files.
     """
-    repro = _REPRO_CONFIG | {'poc': 'poc-asan.html'} | row.get('repro', {})
+    crash_poc = row.get('crash_poc', 'poc-asan.html')
+    repro = _REPRO_CONFIG | {'poc': crash_poc} | row.get('repro', {})
     params = {
         'process': 'browser',
         'poc': 'arbw.html',
@@ -139,9 +142,10 @@ def _run_vrp_flag_checks(row: dict) -> dict:
         {
             'repro.json': json.dumps(repro),
             'vrp-flag.json': json.dumps(vrp),
-            'poc-asan.html': row.get('asan_html', '<p>crash</p>'),
+            crash_poc: row.get('asan_html', '<p>crash</p>'),
             'arbw.html': row.get('poc_html', '<p>read</p>'),
         }
+        | row.get('extra_files', {})
     )
 
 
@@ -168,6 +172,16 @@ class VrpFlagTest(unittest.TestCase):
                 vrp={'flag': 'write'},
                 params={'process': 'renderer'},
             ),
+            dict(
+                name='mte_crash_page_on_arm64_mac',
+                crash_poc='poc-mte.html',
+                repro={
+                    'build': 'mte',
+                    'arch': 'arm64',
+                    'operating_system': ['macOS'],
+                },
+                params={'os': 'mac', 'arch': 'arm64'},
+            ),
         ):
             with self.subTest(row['name']):
                 result = _run_vrp_flag_checks(row)
@@ -178,20 +192,25 @@ class VrpFlagTest(unittest.TestCase):
                     result['summary'],
                 )
 
-    def test_missing_repro_json_template_runs_the_asan_page(self):
+    def test_missing_repro_json_template_runs_the_crash_page(self):
         """The suggested repro.json passes the pair rules when copied."""
-        result = _run_checks(
-            {
-                'vrp-flag.json': '{}',
-                'poc-asan.html': '<p>crash</p>',
-                'poc.html': '<p>read</p>',
-            }
-        )
+        for crash_poc, build in (
+            ('poc-asan.html', 'asan'),
+            ('poc-mte.html', 'mte'),
+        ):
+            with self.subTest(crash_poc):
+                result = _run_checks(
+                    {
+                        'vrp-flag.json': '{}',
+                        crash_poc: '<p>crash</p>',
+                        'poc.html': '<p>read</p>',
+                    }
+                )
 
-        template = result['suggested_repro_config']
-        self.assertEqual(
-            (template['poc'], template['build']), ('poc-asan.html', 'asan')
-        )
+                template = result['suggested_repro_config']
+                self.assertEqual(
+                    (template['poc'], template['build']), (crash_poc, build)
+                )
 
     def test_broken_pair_rule_fails_the_report(self):
         """Each rule for the two JSON files fails with its own message."""
@@ -335,6 +354,22 @@ class VrpFlagTest(unittest.TestCase):
                 name='repro_json_build_in_other_case',
                 repro={'build': 'ASAN'},
                 summary='"build" in repro.json must be "asan"',
+            ),
+            dict(
+                name='mte_build_runs_the_asan_page',
+                repro={'build': 'mte', 'arch': 'arm64'},
+                summary='"poc" in repro.json must be "poc-mte.html"',
+            ),
+            dict(
+                name='mte_build_on_x64',
+                crash_poc='poc-mte.html',
+                repro={'build': 'mte'},
+                summary='memory tagging (MTE) exists only on arm64',
+            ),
+            dict(
+                name='asan_and_mte_crash_pages_both_attached',
+                extra_files={'poc-mte.html': '<p>crash</p>'},
+                summary='attach only one of poc-asan.html and poc-mte.html',
             ),
             dict(
                 name='repro_json_needs_a_patch',

@@ -11,7 +11,7 @@ is required; use JSON `null` for "none". Unknown extra keys only give a tip.
 | `version`          | `1`                                                                                                           |
 | `environment`      | `chrome-desktop` or `d8` (automated), or a manual environment (below)                                         |
 | `binary`           | `chrome` or `d8`; `null` for manual environments                                                              |
-| `build`            | `asan`, `release`, `dcheck`; `msan`, `ubsan`, `hwasan`, `official` go to a human                              |
+| `build`            | `asan`, `release`, `dcheck`; `msan`, `ubsan`, `hwasan`, `mte`, `official` go to a human                       |
 | `flags`            | List of switches, may be `[]`. d8 puts `--run-as-security-poc` (or `--run-as-sandbox-security-poc`) first     |
 | `poc`              | Attached `poc.html`, `index.html`, or `poc.js`; `null` when `server` serves the page inline                   |
 | `server`           | `{"file": "server.py", "port": 8000}` or `null`                                                               |
@@ -46,8 +46,10 @@ Rules worth knowing:
   `dcheck_always_on=true` or `v8_dcheck_always_on=true` in the report's build
   arguments fails report quality. Set `dcheck_always_on=false` in ASan and
   release builds; it defaults to `true` in builds that are not official builds.
-- `release`, `official`, or `dcheck` with a sanitizer trace in `crash_log`
-  fails.
+- `release`, `official`, `dcheck`, or `mte` with a sanitizer trace in
+  `crash_log` fails.
+- `mte` is a build that shows the crash through Arm memory tagging (MTE). It
+  needs `"arch": "arm64"`, and a human reproduces it.
 - `null` for `user_interaction` or `preconditions` fails when the report steps
   say "click" or edit `/etc/hosts`.
 - `user_interaction` is `null` when the PoC triggers with no input when run with
@@ -66,7 +68,8 @@ Rules worth knowing:
 | HTTP server                | `server.py`                                        |
 | Reproduction aid           | `patch.diff`                                       |
 | Proposed fix (triage only) | Any `.diff` / `.patch` with whole-word `fix`       |
-| VRP flag proof             | `vrp-flag.json`, `poc-asan.html`, `poc.html`       |
+| VRP flag proof             | `vrp-flag.json`, `poc.html`                        |
+| VRP flag crash PoC         | `poc-asan.html` or `poc-mte.html`                  |
 | Anything else              | Flat descriptive names; no archives, no folders    |
 
 ## Manual environments
@@ -124,9 +127,11 @@ Changes for other setups (keep the other keys):
  "poc_delivery": "adb reverse tcp:8000 tcp:8000"}
 ```
 
-VRP flag proof: attach four files. `repro.json` describes the ASan crash PoC,
-which is always named `poc-asan.html`, as it describes the PoC of any other
-report. Its `flags` holds only the switches that page needs: leave out
+VRP flag proof: attach four files. `repro.json` describes the crash PoC, as it
+describes the PoC of any other report. The crash PoC is named `poc-asan.html`
+when it crashes an ASan build (`"build": "asan"`) and `poc-mte.html` when it
+crashes an MTE build (`"build": "mte"`). Attach only one of the two. `flags` in
+`repro.json` holds only the switches that page needs: leave out
 `--enable-blink-features=MojoJS` when the crash reproduces without it.
 `vrp-flag.json` names the page that proves the controlled read or write in
 `params.poc`; name that page `poc.html`. No config key names `vrp-flag.json`.
@@ -149,8 +154,9 @@ Rules for a VRP flag proof (any broken rule fails both axes):
 
 - `flag` is `read` or `write`. `params.process` is `browser`, `network`, `gpu`,
   or `renderer`.
-- `params.poc` is an attached `.html` file other than `poc-asan.html`. The VRP
-  FAQ asks for `poc.html`; another name is not a failure.
+- `params.poc` is an attached `.html` file other than `poc-asan.html` and
+  `poc-mte.html`. The VRP FAQ asks for `poc.html`; another name is not a
+  failure.
 - `params.os` is `win`, `mac`, or `linux`, and `operating_system` in
   `repro.json` lists the same system (`win` = `Windows`, `mac` = `macOS`,
   `linux` = `Linux`), with every name spelled exactly as in the keys table.
@@ -159,10 +165,11 @@ Rules for a VRP flag proof (any broken rule fails both axes):
   character.
 - `params.command_line` is a list of switches that each start with `-`. It may
   be empty or left out.
-- `repro.json` has `"poc": "poc-asan.html"`, `"environment": "chrome-desktop"`,
-  `"build": "asan"` (lowercase), `"patch": null`, and `"server": null`. Its
-  `flags` has at most 64 switches of at most 1024 characters, and no
-  `--vrp-flags`.
+- `repro.json` has `"build": "asan"` with `"poc": "poc-asan.html"`, or
+  `"build": "mte"` with `"poc": "poc-mte.html"` (lowercase). Only one of the two
+  pages is attached. It also has `"environment": "chrome-desktop"`,
+  `"patch": null`, and `"server": null`. Its `flags` has at most 64 switches of
+  at most 1024 characters, and no `--vrp-flags`.
 - Each of the two JSON files is at most 64 KiB.
 - A valid proof goes to a human (`auto_repro: MANUAL`). A proof with a failed
   `auto_repro` check is `NOT_READY`.

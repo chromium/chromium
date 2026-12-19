@@ -25,7 +25,7 @@ ORDER = 5
 CANONICAL_BINARIES = ('chrome', 'd8')
 ENVIRONMENT_BINARIES = (('chrome-desktop', 'chrome'), ('d8', 'd8'))
 AUTOMATED_BUILDS = ('asan', 'release', 'dcheck')
-MANUAL_BUILDS = ('msan', 'ubsan', 'hwasan', 'official')
+MANUAL_BUILDS = ('msan', 'ubsan', 'hwasan', 'mte', 'official')
 BUILDS = AUTOMATED_BUILDS + MANUAL_BUILDS
 ARCHES = ('x64', 'arm64', 'x86', 'arm')
 # Chrome switches that turn off the sandbox for all or some processes. A bug
@@ -176,11 +176,10 @@ VRP_PROCESSES = ('browser', 'network', 'gpu', 'renderer')
 # `params.os` values, with the name `operating_system` uses for the same OS.
 VRP_OS_NAMES = {'win': 'Windows', 'mac': 'macOS', 'linux': 'Linux'}
 VRP_ARCHES = ('x64', 'arm64')
-# Values that the ASan crash PoC of a VRP flag report must have in the config.
+# Values that the crash PoC of a VRP flag report must have in the config. Its
+# "poc" and "build" depend on each other: see `common.VRP_CRASH_POC_NAMES`.
 VRP_REPRO_RULES = (
-    ('poc', common.VRP_ASAN_POC_NAME),
     ('environment', 'chrome-desktop'),
-    ('build', 'asan'),
     ('patch', None),
     ('server', None),
 )
@@ -427,12 +426,14 @@ def _check_build(
     """Checks the `build` value against the list and the crash log.
 
     Debug builds (`is_debug=true`) are not supported for chrome or d8; V8
-    DCHECK crashes use a `dcheck` build instead. A release, official, or
-    dcheck build cannot produce a sanitizer trace (the detailed memory-error
-    report from tools like ASan), so that pair is a conflict. An ASan build
-    with DCHECKs on is not supported either, so an `asan` build whose crash
-    log shows only a V8 DCHECK failure is also a conflict. Builds other than
-    asan, release and dcheck go to a human.
+    DCHECK crashes use a `dcheck` build instead. A release, official,
+    dcheck, or mte build cannot produce a sanitizer trace (the detailed
+    memory-error report from tools like ASan), so that pair is a conflict. An
+    ASan build with DCHECKs on is not supported either, so an `asan` build
+    whose crash log shows only a V8 DCHECK failure is also a conflict. Memory
+    tagging (MTE) is a feature of Arm chips, so an `mte` build on another
+    architecture is a conflict too. Builds other than asan, release and
+    dcheck go to a human.
     """
     raw_build = values['build']
     build = raw_build.strip().lower()
@@ -455,9 +456,21 @@ def _check_build(
             f'Invalid or unsupported build "{_quote(raw_build)}".',
             f'Use one of: {", ".join(BUILDS)}.',
         )
-    if build in ('release', 'official', 'dcheck') and SANITIZER_RE.search(
-        crash_text
-    ):
+    if build == 'mte' and values['arch'] != 'arm64':
+        submission.set_field('build', common.CONFLICT, build)
+        return _fail_both(
+            'config.build',
+            'Build "mte" conflicts with "arch": memory tagging (MTE) exists'
+            ' only on arm64.',
+            'Set "arch": "arm64", or set "build": "asan" if the crash was'
+            ' seen on an ASan build.',
+        )
+    if build in (
+        'release',
+        'official',
+        'dcheck',
+        'mte',
+    ) and SANITIZER_RE.search(crash_text):
         submission.set_field('build', common.CONFLICT, build)
         return _fail_both(
             'config.build',
@@ -1123,8 +1136,10 @@ def _vrp_flag_problems(
     """Lists problems in vrp-flag.json and in how it fits repro.json.
 
     A VRP flag report has two pages, each described by one file: repro.json
-    runs the ASan crash PoC and vrp-flag.json names the page that proves the
-    controlled read or write. Both must describe the same Chrome version and
+    runs the crash PoC and vrp-flag.json names the page that proves the
+    controlled read or write. The crash PoC is `poc-asan.html` on an ASan
+    build or `poc-mte.html` on an MTE build. Both files must describe the
+    same Chrome version and
     operating system, and neither page may need a patch or a server. Chrome's
     report intake compares the values exactly as written, so values that the
     other repro.json checks accept in any spelling (`ASAN`, `linux`) fail
@@ -1146,11 +1161,11 @@ def _vrp_flag_problems(
         not isinstance(poc, str)
         or not poc.endswith('.html')
         or poc not in names
-        or poc == common.VRP_ASAN_POC_NAME
+        or poc in common.VRP_CRASH_POC_NAMES.values()
     ):
         problems.append(
             '"params.poc" must name an attached .html file other than'
-            f' {common.VRP_ASAN_POC_NAME}'
+            f' {" and ".join(common.VRP_CRASH_POC_NAMES.values())}'
         )
     version = params.get('chrome_version')
     if not isinstance(version, str) or not VRP_CHROME_VERSION_RE.fullmatch(
@@ -1188,6 +1203,20 @@ def _vrp_flag_problems(
             '"params.command_line" must be a list of switches that start'
             ' with "-"'
         )
+    crash_poc = common.VRP_CRASH_POC_NAMES.get(values['build'])
+    if crash_poc is None:
+        problems.append(f'"build" in {_CONFIG} must be "asan" or "mte"')
+    elif values['poc'] != crash_poc:
+        problems.append(
+            f'"poc" in {_CONFIG} must be {json.dumps(crash_poc)} when "build"'
+            f' is {json.dumps(values["build"])}'
+        )
+    # One report shows one crash, so only one crash PoC may be attached.
+    crash_pocs = [
+        name for name in common.VRP_CRASH_POC_NAMES.values() if name in names
+    ]
+    if len(crash_pocs) > 1:
+        problems.append(f'attach only one of {" and ".join(crash_pocs)}')
     for key, required in VRP_REPRO_RULES:
         if values[key] != required:
             problems.append(
@@ -1301,10 +1330,15 @@ def _suggest_config(submission: common.Submission) -> dict[str, Any]:
         (n for n in ('poc.html', 'index.html', 'poc.js') if n in names),
         None if has_server else '<poc.html|poc.js>',
     )
-    # A VRP flag report must run its ASan crash PoC, so suggest exactly that.
+    # A VRP flag report must run its crash PoC, so suggest the one that is
+    # attached. ASan is suggested when both are, or when neither is.
     is_vrp_flag = common.load_vrp_flag(submission) is not None
+    crash_build = 'asan'
     if is_vrp_flag:
-        default_poc = common.VRP_ASAN_POC_NAME
+        crash_pocs = common.VRP_CRASH_POC_NAMES
+        if crash_pocs['mte'] in names and crash_pocs['asan'] not in names:
+            crash_build = 'mte'
+        default_poc = crash_pocs[crash_build]
     ok, server_file = _known(submission, 'server')
     if not ok:
         server_file = 'server.py' if has_server else None
@@ -1313,7 +1347,7 @@ def _suggest_config(submission: common.Submission) -> dict[str, Any]:
         'environment': env,
         'binary': pick('binary', dict(ENVIRONMENT_BINARIES).get(env)),
         'build': pick(
-            'build', 'asan' if is_vrp_flag else '<asan|release|dcheck>'
+            'build', crash_build if is_vrp_flag else '<asan|release|dcheck>'
         ),
         # Drop sandbox-off and SwiftShader switches so copying the template
         # fixes them.
