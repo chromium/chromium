@@ -5,40 +5,36 @@
 #include "extensions/common/features/feature_provider.h"
 
 #include <algorithm>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
-#include "base/test/bind.h"
 #include "base/values.h"
 #include "chrome/common/extensions/extension_test_util.h"
-#include "chrome/test/base/platform_browser_test.h"
-#include "content/public/test/browser_test.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extensions_client.h"
-#include "extensions/common/features/complex_feature.h"
+#include "extensions/common/features/feature.h"
 #include "extensions/common/features/feature_test_util.h"
 #include "extensions/common/features/json_feature_provider_source.h"
-#include "extensions/test/test_extensions_client.h"
 #include "printing/buildflags/buildflags.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
 namespace {
 
-using FeatureProviderBrowserTest = PlatformBrowserTest;
-
-// This browser test collects all of the features in the extensions system.  The
+// This unit test collects all of the features in the extensions system.  The
 // test determines from a hardcoded list, provided via
-// |GetExpectedDelegatedFeaturesForTest()|, that for every feature in the
+// `GetExpectedDelegatedFeaturesForTest()`, that for every feature in the
 // extensions system whether we expect the feature to require and have a
 // delegated check set that the feature's settings match those expectations.
 // This ensures correct Feature functionality that translates json settings into
 // our system settings.
-IN_PROC_BROWSER_TEST_F(FeatureProviderBrowserTest,
-                       VerifyRequiresDelegatedAvailabilityCheckFeatures) {
+TEST(FeatureProviderTest, VerifyRequiresDelegatedAvailabilityCheckFeatures) {
   const std::vector<const char*> expected_delegated_features =
       extension_test_util::GetExpectedDelegatedFeaturesForTest();
   const FeatureProvider* api_provider = FeatureProvider::GetAPIFeatures();
@@ -88,25 +84,24 @@ bool AreRequiredBuildflagsSatisfied(const base::DictValue& feature_definition) {
   return true;
 }
 
-IN_PROC_BROWSER_TEST_F(FeatureProviderBrowserTest,
-                       VerifyAPIJSONSourceHasFeatureTableEntries) {
+TEST(FeatureProviderTest, VerifyAPIJSONSourceHasFeatureTableEntries) {
   std::unique_ptr<JSONFeatureProviderSource> source =
       ExtensionsClient::Get()->CreateAPIFeatureSource();
   const FeatureProvider* api_provider = FeatureProvider::GetAPIFeatures();
   ASSERT_FALSE(source->dictionary().empty());
-  for (const auto item : source->dictionary()) {
-    const base::DictValue* feature_definition = item.second.GetIfDict();
+  for (const auto [feature_name, value] : source->dictionary()) {
+    const base::DictValue* feature_definition = value.GetIfDict();
     if (feature_definition) {
       if (feature_definition->FindBool("nocompile").value_or(false) ||
           !AreRequiredBuildflagsSatisfied(*feature_definition)) {
-        EXPECT_FALSE(api_provider->GetFeature(item.first)) << item.first;
+        EXPECT_FALSE(api_provider->GetFeature(feature_name)) << feature_name;
       } else {
-        EXPECT_TRUE(api_provider->GetFeature(item.first)) << item.first;
+        EXPECT_TRUE(api_provider->GetFeature(feature_name)) << feature_name;
       }
     } else {
-      const base::ListValue* feature_definitions = item.second.GetIfList();
-      ASSERT_TRUE(feature_definitions) << item.first;
-      EXPECT_TRUE(api_provider->GetFeature(item.first)) << item.first;
+      const base::ListValue* feature_definitions = value.GetIfList();
+      ASSERT_TRUE(feature_definitions) << feature_name;
+      EXPECT_TRUE(api_provider->GetFeature(feature_name)) << feature_name;
     }
   }
 }
