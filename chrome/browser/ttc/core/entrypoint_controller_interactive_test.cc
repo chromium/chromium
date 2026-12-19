@@ -8,6 +8,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/buildflag.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/core/entrypoint_controller.h"
@@ -28,6 +29,7 @@
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
 #include "chrome/browser/ui/views/ttc/ttc_fre_dialog.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/url_loader_interceptor.h"
@@ -41,6 +43,18 @@
 #include "ui/views/views_switches.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/account_consistency_mode_manager.h"
+#include "chrome/browser/signin/dice_tab_helper.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
+#include "content/public/browser/web_contents.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace ttc {
 
@@ -56,9 +70,37 @@ class EntrypointControllerInteractiveTest
     TtcInteractiveBrowserTestBase::SetUpOnMainThread();
     profile()->GetPrefs()->SetInteger(prefs::kTtcFreAcceptedVersion,
                                       prefs::kCurrentFreVersion);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+    if (AccountConsistencyModeManager::IsDiceEnabledForProfile(profile())) {
+      signin::MakePrimaryAccountAvailable(identity_manager(),
+                                          "test@example.com",
+                                          signin::ConsentLevel::kSignin);
+    }
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   }
 
  protected:
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  signin::IdentityManager* identity_manager() {
+    return IdentityManagerFactory::GetForProfile(profile());
+  }
+
+  StepBuilder CheckActiveTabIsSignInPage(
+      signin_metrics::Reason expected_reason) {
+    return Do([this, expected_reason]() {
+      content::WebContents* const active_contents =
+          browser()->GetTabStripModel()->GetActiveWebContents();
+      ASSERT_NE(active_contents, nullptr);
+      DiceTabHelper* const tab_helper =
+          DiceTabHelper::FromWebContents(active_contents);
+      ASSERT_NE(tab_helper, nullptr);
+      EXPECT_TRUE(tab_helper->IsChromeSigninPage());
+      EXPECT_EQ(tab_helper->signin_access_point(),
+                signin_metrics::AccessPoint::kTtcEntryPoint);
+      EXPECT_EQ(tab_helper->signin_reason(), expected_reason);
+    });
+  }
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   StepBuilder SetToolbarButtonPinned(bool pinned) {
     return Do([this, pinned]() {
       CHECK_DEREF(PinnedToolbarActionsModel::Get(profile()))
@@ -755,6 +797,156 @@ IN_PROC_BROWSER_TEST_F(EntrypointControllerFreInteractiveTest,
   );
   // clang-format on
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+content::URLLoaderInterceptor CreateGaiaInterceptor() {
+  return content::URLLoaderInterceptor(base::BindRepeating(
+      [](content::URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url.host() == "accounts.google.com") {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n", "",
+              params->client.get());
+          return true;
+        }
+        return false;
+      }));
+}
+
+IN_PROC_BROWSER_TEST_F(EntrypointControllerFreInteractiveTest,
+                       AcceptingFreAfterSignOutOpensSignInTab) {
+  const content::URLLoaderInterceptor interceptor = CreateGaiaInterceptor();
+
+  // clang-format off
+  RunTestSequence(
+    PinAndPressToolbarButton(),
+    InAnyContext(WaitForShow(TtcFreDialog::kDialogElementId)),
+    InSameContext(Steps(
+      Do([this]() { signin::ClearPrimaryAccount(identity_manager()); }),
+      PressButton(TtcFreDialog::kAllowButtonElementId),
+      WaitForHide(TtcFreDialog::kDialogElementId))),
+
+    CheckHasSession(false),
+    CheckFreAcceptedVersion(0),
+    CheckActiveTabIsSignInPage(signin_metrics::Reason::kSigninPrimaryAccount)
+  );
+  // clang-format on
+}
+
+IN_PROC_BROWSER_TEST_F(EntrypointControllerFreInteractiveTest,
+                       ReinvokingEntrypointAfterSignOutClosesFre) {
+  const content::URLLoaderInterceptor interceptor = CreateGaiaInterceptor();
+
+  // clang-format off
+  RunTestSequence(
+    PinAndPressToolbarButton(),
+    InAnyContext(WaitForShow(TtcFreDialog::kDialogElementId)),
+    InSameContext(Steps(
+      Do([this]() { signin::ClearPrimaryAccount(identity_manager()); }),
+      Do([this]() { chrome::ExecuteCommand(browser(), IDC_SHOW_TTC_MENU); }),
+      WaitForHide(TtcFreDialog::kDialogElementId))),
+
+    CheckHasSession(false),
+    CheckFreAcceptedVersion(0),
+    CheckResult([this]() { return browser()->GetTabStripModel()->count(); }, 1),
+    CheckActiveTabIsSignInPage(signin_metrics::Reason::kSigninPrimaryAccount)
+  );
+  // clang-format on
+}
+
+IN_PROC_BROWSER_TEST_F(EntrypointControllerFreInteractiveTest,
+                       SignedOutOpensSignInTabBeforeFreAndReusesIt) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTabId);
+  const content::URLLoaderInterceptor interceptor = CreateGaiaInterceptor();
+  signin::ClearPrimaryAccount(identity_manager());
+
+  // clang-format off
+  RunTestSequence(
+    PinAndPressToolbarButton(),
+    CheckHasSession(false),
+    InAnyContext(EnsureNotPresent(TtcFreDialog::kDialogElementId)),
+    CheckFreAcceptedVersion(0),
+    CheckActiveTabIsSignInPage(signin_metrics::Reason::kSigninPrimaryAccount),
+
+    AddInstrumentedTab(kSecondTabId, GURL(url::kAboutBlankURL)),
+    Do([this]() { chrome::ExecuteCommand(browser(), IDC_SHOW_TTC_MENU); }),
+    CheckHasSession(false),
+    CheckResult(
+        [this]() { return browser()->GetTabStripModel()->active_index(); }, 0),
+    CheckResult([this]() { return browser()->GetTabStripModel()->count(); }, 2),
+    CheckActiveTabIsSignInPage(signin_metrics::Reason::kSigninPrimaryAccount)
+  );
+  // clang-format on
+}
+
+IN_PROC_BROWSER_TEST_F(EntrypointControllerInteractiveTest,
+                       WebOnlySignedInOpensSignInTab) {
+  const content::URLLoaderInterceptor interceptor = CreateGaiaInterceptor();
+  signin::ClearPrimaryAccount(identity_manager());
+  signin::MakeAccountAvailable(identity_manager(), "web@example.com");
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kWebOnlySignedIn);
+
+  // clang-format off
+  RunTestSequence(
+    PinAndPressToolbarButton(),
+    CheckHasSession(false),
+    CheckResult(
+        [this]() {
+          return identity_manager()->HasPrimaryAccount(
+              signin::ConsentLevel::kSignin);
+        },
+        false),
+    CheckActiveTabIsSignInPage(signin_metrics::Reason::kSigninPrimaryAccount)
+  );
+  // clang-format on
+}
+
+IN_PROC_BROWSER_TEST_F(EntrypointControllerInteractiveTest,
+                       SignInPendingOpensReauthTab) {
+  const content::URLLoaderInterceptor interceptor = CreateGaiaInterceptor();
+  signin::SetInvalidRefreshTokenForPrimaryAccount(identity_manager());
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignInPending);
+
+  // clang-format off
+  RunTestSequence(
+    PinAndPressToolbarButton(),
+    CheckHasSession(false),
+    CheckActiveTabIsSignInPage(signin_metrics::Reason::kReauthentication)
+  );
+  // clang-format on
+}
+
+class EntrypointControllerSignInDisallowedInteractiveTest
+    : public EntrypointControllerInteractiveTest {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    EntrypointControllerInteractiveTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitchASCII("allow-browser-signin", "false");
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(EntrypointControllerSignInDisallowedInteractiveTest,
+                       DoesNotOpenSignInTabWhenDisallowed) {
+  ASSERT_FALSE(
+      AccountConsistencyModeManager::IsDiceEnabledForProfile(profile()));
+  ASSERT_EQ(signin::GetSignedInState(identity_manager()),
+            signin::SignedInState::kSignedOut);
+
+  // clang-format off
+  RunTestSequence(
+    PinAndPressToolbarButton(),
+    CheckHasSession(true),
+    CheckResult(
+        [this]() {
+          return DiceTabHelper::FromWebContents(
+              browser()->GetTabStripModel()->GetActiveWebContents());
+        },
+        nullptr)
+  );
+  // clang-format on
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 }  // namespace
 

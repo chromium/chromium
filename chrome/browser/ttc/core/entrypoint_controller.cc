@@ -10,6 +10,7 @@
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "build/buildflag.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/prefs.h"
@@ -20,9 +21,19 @@
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
 #include "chrome/browser/ui/views/ttc/ttc_fre_dialog.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/account_consistency_mode_manager.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/signin_ui_util.h"
+#include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/identity_manager/account_info.h"
+#include "components/signin/public/identity_manager/identity_utils.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace ttc {
 
@@ -70,6 +81,9 @@ void EntrypointController::StartSession() {
   if (service_->GetState() != ServiceState::kSessionInactive) {
     return;
   }
+  if (MaybeStartSignIn()) {
+    return;
+  }
   tabs::TabInterface* const tab = browser_->GetActiveTabInterface();
   if (fre_dialog_ && fre_dialog_->tab() == tab) {
     fre_dialog_->Activate();
@@ -89,6 +103,41 @@ void EntrypointController::StartSession() {
   service_->StartSession();
 }
 
+bool EntrypointController::MaybeStartSignIn() {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  Profile* const profile = browser_->GetProfile();
+  // `ShowDiceSigninTab()` requires DICE to be enabled (e.g. sign-in allowed by
+  // policy and OAuth client keys configured).
+  if (!AccountConsistencyModeManager::IsDiceEnabledForProfile(profile)) {
+    return false;
+  }
+  switch (signin::GetSignedInState(
+      IdentityManagerFactory::GetForProfile(profile))) {
+    case signin::SignedInState::kSignedIn:
+    case signin::SignedInState::kSyncing:
+      return false;
+    case signin::SignedInState::kSignedOut:
+    case signin::SignedInState::kWebOnlySignedIn:
+      // Dismiss any stale FRE before opening or focusing the sign-in tab.
+      fre_dialog_.reset();
+      // Pass an empty account so web-only accounts are not silently promoted to
+      // primary without going through the explicit sign-in page.
+      signin_ui_util::SignInFromSingleAccountPromo(
+          profile, CoreAccountInfo(),
+          signin_metrics::AccessPoint::kTtcEntryPoint);
+      return true;
+    case signin::SignedInState::kSignInPending:
+    case signin::SignedInState::kSyncPaused:
+      fre_dialog_.reset();
+      signin_ui_util::ShowReauthForPrimaryAccountWithAuthError(
+          profile, signin_metrics::AccessPoint::kTtcEntryPoint);
+      return true;
+  }
+#else
+  return false;
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+}
+
 bool EntrypointController::NeedsFre() const {
   // TODO(b/590824408): Remove the flag check once the FRE is complete.
   if (!base::FeatureList::IsEnabled(kTtcFre)) {
@@ -101,7 +150,8 @@ bool EntrypointController::NeedsFre() const {
 
 void EntrypointController::OnFreDialogClosed(bool accepted) {
   fre_dialog_.reset();
-  if (!accepted || service_->GetState() != ServiceState::kSessionInactive) {
+  if (!accepted || service_->GetState() != ServiceState::kSessionInactive ||
+      MaybeStartSignIn()) {
     return;
   }
   CHECK_DEREF(browser_->GetProfile()->GetPrefs())

@@ -51,6 +51,11 @@ class EntrypointController {
 
   void ToggleSession();
   void StartSession();
+  // Dismisses `fre_dialog_` and opens or focuses the sign-in or reauth tab
+  // when a DICE-enabled profile needs sign-in or reauth, returning true.
+  // Does not auto-start a session after sign-in completes. Returns false
+  // when already signed in or DICE is unavailable.
+  bool MaybeStartSignIn();
   bool NeedsFre() const;
   void OnFreDialogClosed(bool accepted);
   void OnFreLearnMoreClicked();
