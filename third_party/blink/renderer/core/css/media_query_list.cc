@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/layout/layout_embedded_object.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -41,9 +42,11 @@ MediaQueryList::MediaQueryList(ExecutionContext* context,
       matcher_(matcher),
       media_(media),
       matches_dirty_(true),
-      matches_(false) {
+      matches_(false),
+      reported_matches_(false) {
   matcher_->AddMediaQueryList(this);
   UpdateMatches();
+  reported_matches_ = matches_;
 }
 
 MediaQueryList::~MediaQueryList() = default;
@@ -89,7 +92,15 @@ void MediaQueryList::ContextDestroyed() {
 bool MediaQueryList::MediaFeaturesChanged(
     HeapVector<Member<MediaQueryListListener>>* listeners_to_notify) {
   matches_dirty_ = true;
-  if (!UpdateMatches()) {
+  bool changed = UpdateMatches();
+  if (RuntimeEnabledFeatures::MediaQueryListChangeAfterMatchesReadEnabled()) {
+    // Compare with the state at the last report, not with `matches_` before
+    // the update above: a call to matches() since the media features changed
+    // may already have stored the new value there.
+    changed = matches_ != reported_matches_;
+    reported_matches_ = matches_;
+  }
+  if (!changed) {
     return false;
   }
   for (const auto& listener : listeners_) {

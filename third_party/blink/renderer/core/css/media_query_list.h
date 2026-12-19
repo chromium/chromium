@@ -93,6 +93,10 @@ class CORE_EXPORT MediaQueryList final
   ListenerList listeners_;
   bool matches_dirty_;
   bool matches_;
+  // The value of `matches_` when a change was last reported, or at creation.
+  // MediaFeaturesChanged() reports a change only if `matches_` differs from
+  // it. matches() doesn't update it, so reading matches() can't hide a change.
+  bool reported_matches_;
 };
 
 }  // namespace blink
