@@ -1,24 +1,26 @@
-From 2de96d95e2130cfe66769998e686ec2300d6b57d Mon Sep 17 00:00:00 2001
+From 61d87476fb361d2ddc22a7048635358abd95222f Mon Sep 17 00:00:00 2001
 From: Sergio Gonzalez Martin <sergiog@microsoft.com>
-Date: Wed, 2 Dec 2026 13:34:01 +0000
+Date: Wed, 16 Dec 2026 11:36:32 +0000
 Subject: [PATCH] [rust jpeg] Support final input in converted scanline
-
  sessions (PR534)
 
 Backport of https://github.com/etemesi254/zune-image/pull/534
-Published head: 91a6801094850cd7e02b018aceb291b81e06ff0e
+Published head: 64d53f52687d115dcc98be5d123ed1eef231c93d
+Adapted for zune-jpeg 0.5.17 unknown-marker termination so growing
+non-strict scanline sessions return ExhaustedData (NeedMoreInput)
+instead of failing before final input arrives.
 
 Tracking: https://github.com/etemesi254/zune-image/issues/503
 ---
- .../vendor/zune-jpeg-v0_5/src/decoder.rs           | 360 ++++++++++++++++++++-
- .../vendor/zune-jpeg-v0_5/src/mcu.rs               |  51 ++-
- 2 files changed, 395 insertions(+), 16 deletions(-)
+ .../vendor/zune-jpeg-v0_5/src/decoder.rs      | 366 +++++++++++++++++-
+ .../vendor/zune-jpeg-v0_5/src/mcu.rs          |  87 ++++-
+ 2 files changed, 444 insertions(+), 9 deletions(-)
 
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-index e6632b4..ef582c7 100644
+index c70daab..f3cc6ac 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/decoder.rs
-@@ -687,6 +687,7 @@ struct ScanlineState {
+@@ -683,6 +683,7 @@ struct ScanlineState {
      staged_rows:     usize,
      staging:         Vec<u8>,
      source_complete: bool,
@@ -26,7 +28,7 @@ index e6632b4..ef582c7 100644
      entropy_tables:  Option<Box<EntropyTables>>
  }
  
-@@ -701,6 +702,7 @@ impl Default for ScanlineState {
+@@ -697,6 +698,7 @@ impl Default for ScanlineState {
              staged_rows:     0,
              staging:         Vec::new(),
              source_complete: false,
@@ -34,7 +36,7 @@ index e6632b4..ef582c7 100644
              entropy_tables:  None
          }
      }
-@@ -768,6 +770,10 @@ pub struct RawDecodeSession<'decoder, T> {
+@@ -764,6 +766,10 @@ pub struct RawDecodeSession<'decoder, T> {
  /// Output dimensions always match the JPEG frame dimensions. This API does not
  /// provide libjpeg's scaled-IDCT or horizontal crop operations; callers must
  /// perform scaling or cropping after row conversion.
@@ -45,7 +47,7 @@ index e6632b4..ef582c7 100644
  pub struct ScanlineDecodeSession<'decoder, T> {
      decoder: &'decoder mut JpegDecoder<T>,
      previous_incremental_mode: bool,
-@@ -789,6 +795,17 @@ impl<T> ScanlineDecodeSession<'_, T>
+@@ -785,6 +791,17 @@ impl<T> ScanlineDecodeSession<'_, T>
  where
      T: ZByteReaderTrait
  {
@@ -63,7 +65,7 @@ index e6632b4..ef582c7 100644
      /// Parse enough input to make converted output geometry available.
      ///
      /// A suspended start does not advance output and can be retried on the
-@@ -1084,6 +1101,12 @@ where
+@@ -1080,6 +1097,12 @@ where
      fn decode_scanline_stripe(
          &mut self, pixels: &mut [u8], stride: usize
      ) -> Result<ScanlineReadStatus, DecodeErrors> {
@@ -76,7 +78,7 @@ index e6632b4..ef582c7 100644
          let prepared = if self.decoder.scanline_state.phase == ScanlinePhase::Start {
              self.decoder.prepare_for_scan_decode()?;
              let buffered = self.decoder.is_progressive
-@@ -1128,8 +1151,10 @@ where
+@@ -1124,8 +1147,10 @@ where
              ScanlinePhase::Start | ScanlinePhase::Complete => unreachable!()
          };
  
@@ -89,7 +91,7 @@ index e6632b4..ef582c7 100644
              McuDecodeOutput::Pixels(_)
              | McuDecodeOutput::RawPlanes(_)
              | McuDecodeOutput::Scaled(_) => unreachable!()
-@@ -1140,6 +1165,14 @@ where
+@@ -1136,6 +1161,14 @@ where
              }
              return Err(error);
          }
@@ -104,7 +106,7 @@ index e6632b4..ef582c7 100644
  
          let remaining = usize::from(self.decoder.height())
              .saturating_sub(self.decoder.scanline_state.output_scanline);
-@@ -1155,6 +1188,35 @@ where
+@@ -1151,6 +1184,35 @@ where
          Ok(ScanlineReadStatus::RowsProcessed { rows: rows_written })
      }
  
@@ -140,7 +142,7 @@ index e6632b4..ef582c7 100644
      #[cfg(feature = "arith")]
      fn restore_arithmetic_context(&mut self) -> Result<(), DecodeErrors> {
          if !self.decoder.is_arithmetic {
-@@ -2545,7 +2607,14 @@ where
+@@ -2565,7 +2627,14 @@ where
      /// Strict mode rejects truncated scans, while incremental mode uses the
      /// error to signal that the caller should provide more input.
      pub(crate) fn scan_eof_is_error(&self) -> bool {
@@ -156,7 +158,7 @@ index e6632b4..ef582c7 100644
      }
  
      /// Return the number of output scanlines known to be stable after the
-@@ -3934,7 +4003,7 @@ where
+@@ -3978,7 +4047,7 @@ where
      }
  
      pub(crate) fn abort_scanline_sequence(&mut self) {
@@ -165,7 +167,7 @@ index e6632b4..ef582c7 100644
              return;
          }
          self.scanline_state = ScanlineState::default();
-@@ -4394,8 +4463,10 @@ mod extended_xmp_tests {
+@@ -4444,8 +4513,10 @@ mod extended_xmp_tests {
  
  #[cfg(test)]
  mod planar_layout_helpers {
@@ -176,7 +178,7 @@ index e6632b4..ef582c7 100644
  
      use zune_core::bytestream::ZCursor;
      use zune_core::colorspace::ColorSpace;
-@@ -4421,6 +4492,287 @@ mod planar_layout_helpers {
+@@ -4471,6 +4542,293 @@ mod planar_layout_helpers {
          data
      }
  
@@ -376,6 +378,12 @@ index e6632b4..ef582c7 100644
 +            data.extend_from_slice(tail);
 +            inputs.push(data);
 +        }
++        // Vertically-subsampled 4:2:0 image truncated mid-scan with an unexpected
++        // SOI marker so `McuContinuation::Terminate(_)` fires on a non-final stripe.
++        let v420 = include_bytes!("../../../test-images/jpeg/2029.jpg");
++        let mut terminated_420 = v420[..v420.len() / 2].to_vec();
++        terminated_420.extend_from_slice(&[0xFF, 0xD8, 0x00, 0x02, 0xFF, 0xD9]);
++        inputs.push(terminated_420);
 +        let mut corrupt = vec![0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0];
 +        corrupt.extend_from_slice(&[1; 64]);
 +        corrupt.extend_from_slice(&[0xFF, 0xC0, 0, 11, 8, 0, 65, 0, 8, 1, 1, 0x11, 0]);
@@ -465,53 +473,57 @@ index e6632b4..ef582c7 100644
      fn final_raw_input_renders_truncated_progressive_planes() {
          let data = dc_only_progressive_jpeg(false);
 diff --git a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
-index d64183d..478e7db 100644
+index 7d1f7a5..548c66b 100644
 --- a/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
 +++ b/third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/src/mcu.rs
-@@ -481,10 +481,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
-                         return Err(DecodeErrors::ExhaustedData);
-                     }
-                     if all_components_in_first_scan {
--                        if let Some(remaining) =
--                            output.pixels_mut().and_then(|pixels| pixels.get_mut(pixels_written..))
--                        {
--                            remaining.fill(128);
-+                        if let McuDecodeOutput::Pixels(pixels) = output {
-+                            if let Some(remaining) = pixels.get_mut(pixels_written..) {
-+                                remaining.fill(128);
-+                            }
-+                        }
-+                        if let McuDecodeOutput::Scanlines(scanlines) = output {
-+                            scanlines.source_complete = true;
+@@ -541,6 +541,21 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                                 remaining.fill(128);
+                             }
                          }
++                        if let McuDecodeOutput::Scanlines(scanlines) = output {
++                            if has_delayed_rows {
++                                let mut stripe_written = 0;
++                                self.flush_delayed_rows(
++                                    scanlines.pixels,
++                                    scanlines.stride,
++                                    width,
++                                    padded_width,
++                                    &mut stripe_written,
++                                    upsampler_scratch_space
++                                )?;
++                                scanlines.rows_written = stripe_written / scanlines.stride;
++                            }
++                            scanlines.source_complete = true;
++                        }
                          return Ok(());
                      }
-@@ -608,13 +611,15 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                     break 'sos;
+@@ -663,13 +678,15 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                  let pull_stripe = output.requested_output_stripe().is_some();
                  let past_end = stream.consumed_past_end();
                  let eof_is_error = self.scan_eof_is_error();
-+                let reject_pull_eof =
++                let growing_pull_stripe =
 +                    pull_stripe && (eof_is_error || !self.scanline_input_complete());
                  let overread_rejected =
 -                    stream.overread_by() > 0 && (eof_is_error || pull_stripe);
-+                    stream.overread_by() > 0 && (eof_is_error || reject_pull_eof);
++                    stream.overread_by() > 0 && (eof_is_error || growing_pull_stripe);
                  let rollback_row = match &terminate_result {
                      Err(error) => !error.is_recoverable_eof() || eof_is_error,
                      Ok(_) if past_end => eof_is_error,
                      Ok(terminate) => overread_rejected
 -                        || (pull_stripe && matches!(terminate, McuContinuation::Terminate(_)))
-+                        || (reject_pull_eof && matches!(terminate, McuContinuation::Terminate(_)))
++                        || (growing_pull_stripe && matches!(terminate, McuContinuation::Terminate(_)))
                  };
                  if rollback_row {
                      for (index, range) in backed_up.into_iter().enumerate() {
-@@ -662,7 +667,23 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+@@ -730,7 +747,34 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                                  McuDecodeOutput::RawPlanes(raw_planes) => {
                                      self.copy_raw_planes_for_mcu_stripe(i, raw_planes)?;
                                  }
 -                                McuDecodeOutput::Scanlines(_) => return Err(e),
 +                                McuDecodeOutput::Scanlines(scanlines) => {
++                                    let mut stripe_written = 0;
 +                                    if !stream.consumed_past_end() {
-+                                        let mut stripe_written = 0;
 +                                        self.post_process(
 +                                            scanlines.pixels,
 +                                            scanlines.stride,
@@ -522,47 +534,85 @@ index d64183d..478e7db 100644
 +                                            &mut stripe_written,
 +                                            upsampler_scratch_space,
 +                                        )?;
-+                                        scanlines.rows_written = stripe_written / scanlines.stride;
++                                        has_delayed_rows = i + 1 < mcu_height;
 +                                    }
++                                    if has_delayed_rows {
++                                        self.flush_delayed_rows(
++                                            scanlines.pixels,
++                                            scanlines.stride,
++                                            width,
++                                            padded_width,
++                                            &mut stripe_written,
++                                            upsampler_scratch_space,
++                                        )?;
++                                    }
++                                    scanlines.rows_written = stripe_written / scanlines.stride;
 +                                    scanlines.source_complete = true;
 +                                }
                                  McuDecodeOutput::Scaled(_) => {},
                              }
                          } else {
-@@ -699,10 +720,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
-                         return Err(DecodeErrors::ExhaustedData);
-                     }
-                     if all_components_in_first_scan {
--                        if let Some(remaining) =
--                            output.pixels_mut().and_then(|pixels| pixels.get_mut(pixels_written..))
--                        {
--                            remaining.fill(128);
-+                        if let McuDecodeOutput::Pixels(pixels) = output {
-+                            if let Some(remaining) = pixels.get_mut(pixels_written..) {
-+                                remaining.fill(128);
-+                            }
-+                        }
-+                        if let McuDecodeOutput::Scanlines(scanlines) = output {
-+                            scanlines.source_complete = true;
+@@ -785,18 +829,38 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                                 remaining.fill(128);
+                             }
                          }
++                        if let McuDecodeOutput::Scanlines(scanlines) = output {
++                            if has_delayed_rows {
++                                let mut stripe_written = 0;
++                                self.flush_delayed_rows(
++                                    scanlines.pixels,
++                                    scanlines.stride,
++                                    width,
++                                    padded_width,
++                                    &mut stripe_written,
++                                    upsampler_scratch_space
++                                )?;
++                                scanlines.rows_written = stripe_written / scanlines.stride;
++                            }
++                            scanlines.source_complete = true;
++                        }
                          return Ok(());
                      }
-@@ -714,7 +738,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                     break 'sos;
+                 }
+ 
+-                // Neither a pull request nor the stable packed prefix may
++                // Neither a growing pull request nor the stable packed prefix may
+                 // publish a row assembled after exhausting growing input.
                  if overread_rejected {
                      return Err(DecodeErrors::ExhaustedData);
                  }
 -                if pull_stripe {
-+                if reject_pull_eof {
++                if growing_pull_stripe {
                      if let McuContinuation::Terminate(reason) = &terminate {
++                        if matches!(output, McuDecodeOutput::Scanlines(_))
++                            && !self.options.strict_mode()
++                        {
++                            return Err(DecodeErrors::ExhaustedData);
++                        }
                          return Err(reason.raw_error());
                      }
-@@ -807,6 +831,9 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                 }
+@@ -888,6 +952,19 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
+                                 &mut stripe_written,
                                  upsampler_scratch_space,
                              )?;
-                             scanlines.rows_written = stripe_written / scanlines.stride;
 +                            if matches!(terminate, McuContinuation::Terminate(_)) {
++                                if i + 1 < mcu_height {
++                                    self.flush_delayed_rows(
++                                        scanlines.pixels,
++                                        scanlines.stride,
++                                        width,
++                                        padded_width,
++                                        &mut stripe_written,
++                                        upsampler_scratch_space
++                                    )?;
++                                }
 +                                scanlines.source_complete = true;
 +                            }
+                             scanlines.rows_written = stripe_written / scanlines.stride;
                          }
                      }
-                     if pull_row_ready && !final_pull_row {
+-- 
+2.56.1
+

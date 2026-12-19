@@ -1,7 +1,7 @@
 Name: zune-core
 URL: https://crates.io/crates/zune-core
-Version: 0.5.4
-Revision: e9eb00020a0d91a8cb1a2c009d79303abfa5de7d
+Version: 0.5.5
+Revision: 86b84ffc9f7cd185b2b48a3fb7756895defa453c
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/zune-core-v0_5/LICENSE-APACHE

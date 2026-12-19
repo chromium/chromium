@@ -9,7 +9,7 @@
 //! Aarch64 color conversion routines
 //! NEON is mandatory on aarch64.
 
-#![cfg(all(feature = "neon", target_arch = "aarch64"))]
+#![cfg(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon")))]
 use core::arch::aarch64::{
     int16x8_t, uint8x16_t, uint8x16x3_t, uint8x16x4_t, vaddq_s16, vcombine_s16, vcreate_s16,
     vdupq_n_s16, vdupq_n_u8, vget_low_s16, vld1q_s16, vmlal_high_laneq_s16, vmlal_laneq_s16,

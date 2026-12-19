@@ -6,7 +6,7 @@
  * You can redistribute it or modify it under terms of the MIT, Apache License or Zlib license
  */
 
-#![cfg(all(feature = "neon", target_arch = "aarch64"))]
+#![cfg(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon")))]
 // TODO can this be extended to armv7
 
 //! This module provides unsafe ways to do some things

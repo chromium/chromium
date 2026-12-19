@@ -135,11 +135,12 @@ fn scaled_sampled_subset_scan_keeps_each_luma_block() {
             ] {
                 let options = options(true)
                     .set_use_unsafe(use_simd)
-                    .jpeg_set_out_colorspace(format)
-                    .jpeg_set_scale(scale);
-                let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&data), options);
+                    .jpeg_set_out_colorspace(format);
+                let mut decoder = JpegDecoder::new_with_options(
+                    ZCursor::new(&data), options.jpeg_set_scale(scale)
+                );
                 decoder.decode_headers().unwrap();
-                let (width, height) = decoder.scaled_dimensions(scale).unwrap();
+                let (width, height) = decoder.output_dimensions().unwrap();
                 let size = decoder.output_buffer_size().unwrap();
                 let mut pixels = vec![0xa5; size + 7];
                 assert!(matches!(
@@ -239,13 +240,14 @@ fn scaled_sampled_scans_match_separate_component_scans() {
             for scale in SCALES {
                 for use_simd in [false, true] {
                     for format in [ColorSpace::RGB, ColorSpace::BGRA] {
-                        let decode = |data: &[u8], strict: bool| {
-                            let options = options(strict)
-                                .set_use_unsafe(use_simd)
-                                .jpeg_set_out_colorspace(format)
-                                .jpeg_set_scale(scale);
-                            let mut decoder =
-                                JpegDecoder::new_with_options(ZCursor::new(data), options);
+                        // Deliberately reordered component lists use the lenient path.
+                        let options = options(false)
+                            .set_use_unsafe(use_simd)
+                            .jpeg_set_out_colorspace(format);
+                        let decode = |data: &[u8]| {
+                            let mut decoder = JpegDecoder::new_with_options(
+                                ZCursor::new(data), options.jpeg_set_scale(scale)
+                            );
                             decoder.decode_headers().unwrap();
                             let size = decoder.output_buffer_size().unwrap();
                             let mut pixels = vec![0xa5; size + 7];
@@ -254,15 +256,15 @@ fn scaled_sampled_scans_match_separate_component_scans() {
                             assert_eq!(decoder.buffered_output_rows(), Some(usize::from(height)));
                             pixels
                         };
-                        let expected = decode(&separate, true);
-                        for (scans, strict) in [
-                            ([&[1, 2][..], &[3][..]], true),
-                            ([&[3, 1][..], &[2][..]], false),
-                            ([&[3][..], &[2, 1][..]], false)
+                        let expected = decode(&separate);
+                        for scans in [
+                            [&[1, 2][..], &[3][..]],
+                            [&[3, 1][..], &[2][..]],
+                            [&[3][..], &[2, 1][..]]
                         ] {
                             let data = sampled_scan_jpeg(width, height, sampling, &scans);
                             assert_eq!(
-                                decode(&data, strict), expected,
+                                decode(&data), expected,
                                 "{sampling:?}, {width}x{height}, {scale:?}, {scans:?}, {format:?}, simd={use_simd}"
                             );
                         }
@@ -500,6 +502,93 @@ fn buffered_fast_huffman_recovery_preserves_publication() {
 }
 
 #[test]
+fn clean_multiscan_baseline_skips_fast_huffman_window_peek() {
+    use core::cell::Cell;
+
+    use zune_core::bytestream::{ZByteIoError, ZByteReaderTrait, ZSeekFrom};
+
+    struct CountingPeekReader<'a> {
+        inner: ZCursor<&'a [u8]>,
+        peeks: &'a Cell<usize>
+    }
+
+    impl ZByteReaderTrait for CountingPeekReader<'_> {
+        fn read_byte_no_error(&mut self) -> u8 {
+            self.inner.read_byte_no_error()
+        }
+        fn read_exact_bytes(&mut self, buf: &mut [u8]) -> Result<(), ZByteIoError> {
+            self.inner.read_exact_bytes(buf)
+        }
+        fn read_bytes(&mut self, buf: &mut [u8]) -> Result<usize, ZByteIoError> {
+            self.inner.read_bytes(buf)
+        }
+        fn peek_bytes(&mut self, buf: &mut [u8]) -> Result<usize, ZByteIoError> {
+            self.peeks.set(self.peeks.get() + 1);
+            self.inner.peek_bytes(buf)
+        }
+        fn peek_exact_bytes(&mut self, buf: &mut [u8]) -> Result<(), ZByteIoError> {
+            self.peeks.set(self.peeks.get() + 1);
+            self.inner.peek_exact_bytes(buf)
+        }
+        fn z_seek(&mut self, from: ZSeekFrom) -> Result<u64, ZByteIoError> {
+            self.inner.z_seek(from)
+        }
+        fn z_position(&mut self) -> Result<u64, ZByteIoError> {
+            self.inner.z_position()
+        }
+        fn is_eof(&mut self) -> Result<bool, ZByteIoError> {
+            self.inner.is_eof()
+        }
+        fn read_remaining(&mut self, sink: &mut Vec<u8>) -> Result<usize, ZByteIoError> {
+            self.inner.read_remaining(sink)
+        }
+    }
+
+    let mut data = frame(16, 16, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
+    for component in [1, 2, 3] {
+        scan(&mut data, &[component], &[(0, false); 4]);
+    }
+    data.extend_from_slice(&[0xff, 0xd9]);
+
+    let peeks = Cell::new(0);
+    let reader = CountingPeekReader {
+        inner: ZCursor::new(&data),
+        peeks: &peeks
+    };
+    let mut decoder = JpegDecoder::new_with_options(reader, options(false));
+    assert_eq!(decoder.decode().unwrap(), [128; 16 * 16 * 3]);
+    assert_eq!(decoder.buffered_output_rows(), Some(16));
+    assert_eq!(peeks.get(), 0);
+}
+
+#[test]
+fn buffered_unexpected_marker_and_dnl_publication_bounds() {
+    // End-of-scan DNL followed by EOI preserves native full-height publication.
+    let mut end_dnl = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
+    scan(&mut end_dnl, &[1], &[(0, false)]);
+    end_dnl.extend_from_slice(&[0xff, 0xdc, 0, 4, 0, 8, 0xff, 0xd9]);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&end_dnl), options(false));
+    assert_eq!(decoder.decode().unwrap().len(), 8 * 8 * 3);
+    assert_eq!(decoder.buffered_output_rows(), Some(8));
+
+    // Mid-scan DNL halts decoding early and must not publish full height.
+    let mut mid_dnl = frame(8, 16, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
+    scan(&mut mid_dnl, &[1], &[(0, false)]);
+    mid_dnl.extend_from_slice(&[0xff, 0xdc, 0, 4, 0, 16, 0xff, 0xd9]);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&mid_dnl), options(false));
+    assert_eq!(decoder.decode().unwrap().len(), 8 * 16 * 3);
+    assert_eq!(decoder.buffered_output_rows(), Some(0));
+
+    // Unexpected marker (SOI) followed by EOI must not publish full height.
+    let mut unexpected = frame(8, 8, &[(1, 0x11), (2, 0x11), (3, 0x11)]);
+    scan(&mut unexpected, &[1], &[(0, false)]);
+    unexpected.extend_from_slice(&[0xff, 0xd8, 0, 2, 0xff, 0xd9]);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&unexpected), options(false));
+    assert_eq!(decoder.decode().unwrap().len(), 8 * 8 * 3);
+    assert_eq!(decoder.buffered_output_rows(), Some(0));
+}
+
+#[test]
 fn malformed_entropy_is_bounded_with_and_without_end_markers() {
     let mut random = 1_u32;
     for length in 0..32 {
@@ -670,10 +759,9 @@ mod growing {
             let data = sampled_scan_jpeg(33, 35, sampling, &[&[1, 2], &[3]]);
             let separate = sampled_scan_jpeg(33, 35, sampling, &[&[1], &[2], &[3]]);
             for scale in SCALES {
-                let mut reference = JpegDecoder::new_with_options(
-                    ZCursor::new(&separate),
-                    options(true).jpeg_set_scale(scale)
-                );
+                let options = options(true).jpeg_set_scale(scale);
+                let mut reference =
+                    JpegDecoder::new_with_options(ZCursor::new(&separate), options);
                 reference.decode_headers().unwrap();
                 let size = reference.output_buffer_size().unwrap();
                 let mut expected = vec![0xa5; size + 7];
@@ -684,8 +772,7 @@ mod growing {
                     visible:  Rc::clone(&visible),
                     position: 0
                 };
-                let mut decoder =
-                    JpegDecoder::new_with_options(input, options(true).jpeg_set_scale(scale));
+                let mut decoder = JpegDecoder::new_with_options(input, options);
                 decoder.decode_headers().unwrap();
                 decoder.set_incremental_mode(true);
                 let mut output = vec![0xa5; size + 7];

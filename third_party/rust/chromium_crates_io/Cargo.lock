@@ -3173,12 +3173,12 @@ dependencies = [
 
 [[package]]
 name = "zune-core"
-version = "0.5.4"
+version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 
 [[package]]
 name = "zune-jpeg"
-version = "0.5.16-rc2"
+version = "0.5.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 dependencies = [
  "zune-core",

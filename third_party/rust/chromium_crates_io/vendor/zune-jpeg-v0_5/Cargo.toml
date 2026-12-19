@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.77.1"
 name = "zune-jpeg"
-version = "0.5.16-rc2"
+version = "0.5.17"
 authors = ["caleb <etemesicaleb@gmail.com>"]
 build = false
 exclude = [
@@ -57,8 +57,12 @@ x86 = []
 name = "zune_jpeg"
 path = "src/lib.rs"
 
+[[example]]
+name = "scaled_decode"
+path = "examples/scaled_decode.rs"
+
 [dependencies.zune-core]
-version = "0.5.2"
+version = "0.5.4"
 
 [dev-dependencies]
 

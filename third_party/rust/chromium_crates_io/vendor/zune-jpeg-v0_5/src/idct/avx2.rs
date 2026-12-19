@@ -6,7 +6,7 @@
  * You can redistribute it or modify it under terms of the MIT, Apache License or Zlib license
  */
 
-#![cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#![cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
 //! AVX optimised IDCT.
 //!
 //! Okay not thaat optimised.
@@ -28,12 +28,11 @@
 //! `mm256_add_epi16`
 //! and it also has the advantage of making this implementation easy to maintain.
 
-#![cfg(feature = "x86")]
 #![allow(dead_code)]
 
-#[cfg(target_arch = "x86")]
+#[cfg(all(target_arch = "x86", target_feature = "sse2"))]
 use core::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
 use core::arch::x86_64::*;
 
 use super::{CONST_BITS, OUTPUT_SHIFT, PASS1_ROUND, PASS1_SHIFT, SCALE_BITS};
@@ -459,9 +458,3 @@ unsafe fn clamp_avx(reg: __m256i) -> __m256i {
     return min_v;
 }
 
-/// A copy of `_MM_SHUFFLE()` that doesn't require
-/// a nightly compiler
-#[inline]
-const fn shuffle(z: i32, y: i32, x: i32, w: i32) -> i32 {
-    ((z << 6) | (y << 4) | (x << 2) | w)
-}

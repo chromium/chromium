@@ -975,35 +975,30 @@ TEST(JPEGImageDecoderTest, RustHuffmanRecoveryMatchesNativePixels) {
   }
 }
 
-TEST(JPEGImageDecoderTest, RustHuffmanUnknownMarkerIsFatal) {
-  // PR518's authored grayscale control with an unknown marker in its entropy.
-  // https://github.com/etemesi254/zune-image/pull/518
-  // Upstream revision: 1cf270bddd90767836960073e587d8fd06fa8ba4
+TEST(JPEGImageDecoderTest, RustHuffmanUnknownMarkerRecoversPartialOutput) {
+  // Grayscale control with an unknown marker (0xFF 0x4B) in its entropy.
+  // zune-jpeg 0.5.17 ends the scan at unknown entropy markers in non-strict
+  // mode and returns partial output with a neutral tail.
   base::test::ScopedFeatureList features(skia::kRustyJpegFeature);
   auto data =
       ReadFileToSharedBuffer(kDecodersTestingDir, "huffman-unknown-marker.jpg");
   ASSERT_TRUE(data);
-  const Vector<char> bytes = data->CopyAs<Vector<char>>();
-  ASSERT_FALSE(bytes.empty());
-  for (bool use_factory : {false, true}) {
-    for (bool incremental : {false, true}) {
-      SCOPED_TRACE(use_factory);
-      SCOPED_TRACE(incremental);
-      auto decoder =
-          use_factory ? CreateFactoryJPEGDecoder() : CreateRustJPEGDecoder();
-      const wtf_size_t step = incremental ? 1 : bytes.size();
-      for (wtf_size_t length = step; length <= bytes.size(); length += step) {
-        decoder->SetData(SharedBuffer::Create(base::span(bytes).first(length)),
-                         length == bytes.size());
-        ImageFrame* frame = decoder->DecodeFrameBufferAtIndex(0);
-        EXPECT_FALSE(frame && frame->GetStatus() == ImageFrame::kFrameComplete);
-        if (decoder->Failed()) {
-          break;
-        }
-      }
-      EXPECT_TRUE(decoder->Failed());
-    }
+  auto rust = CreateRustJPEGDecoder();
+  auto factory = CreateFactoryJPEGDecoder();
+  for (ImageDecoder* decoder : {rust.get(), factory.get()}) {
+    decoder->SetData(data.get(), true);
+    ImageFrame* frame = decoder->DecodeFrameBufferAtIndex(0);
+    ASSERT_TRUE(frame);
+    ASSERT_EQ(frame->GetStatus(), ImageFrame::kFrameComplete);
+    ASSERT_EQ(frame->Bitmap().dimensions(), SkISize::Make(72, 88));
+    EXPECT_FALSE(decoder->Failed());
+    EXPECT_EQ(frame->Bitmap().getColor(71, 87),
+              SkColorSetARGB(255, 128, 128, 128));
   }
+  TestByteByByteDecode(&CreateRustJPEGDecoder, kDecodersTestingDir,
+                       "huffman-unknown-marker.jpg", 1u, kAnimationNone);
+  TestByteByByteDecode(&CreateFactoryJPEGDecoder, kDecodersTestingDir,
+                       "huffman-unknown-marker.jpg", 1u, kAnimationNone);
 }
 
 TEST(JPEGImageDecoderTest, RustHuffmanRecoveryFillsNeutralTail) {

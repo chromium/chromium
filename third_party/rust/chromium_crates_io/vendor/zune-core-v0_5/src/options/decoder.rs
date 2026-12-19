@@ -81,6 +81,7 @@ fn fast_options() -> DecoderFlags {
         png_add_alpha_channel:     false,
         png_strip_16_bit_to_8_bit: false,
         png_decode_animated:       true,
+        gif_decode_animated:       true,
         jxl_decode_animated:       true,
         hvec_use_videotoolbox:     true
     }
@@ -110,6 +111,7 @@ fn cmd_options() -> DecoderFlags {
         png_strip_16_bit_to_8_bit: false,
 
         png_decode_animated:   true,
+        gif_decode_animated:   true,
         jxl_decode_animated:   true,
         hvec_use_videotoolbox: true
     }
@@ -152,6 +154,8 @@ pub struct DecoderFlags {
     png_strip_16_bit_to_8_bit:    bool,
     /// Decode all frames for an animated images
     png_decode_animated:          bool,
+    /// Decode all frames of animated GIFs
+    gif_decode_animated:          bool,
     jxl_decode_animated:          bool,
     /// Use apple hardware accelerated videotoolbox to decode hvec
     hvec_use_videotoolbox:        bool
@@ -463,6 +467,21 @@ impl DecoderOptions {
     /// whether we should just decode the first frame only
     pub const fn png_set_decode_animated(mut self, yes: bool) -> Self {
         self.flags.png_decode_animated = yes;
+        self
+    }
+}
+
+/// GIF specific options
+impl DecoderOptions {
+    /// Return whether `zune-image` should decode every frame of animated GIFs
+    /// or just the first frame
+    pub const fn gif_decode_animated(&self) -> bool {
+        self.flags.gif_decode_animated
+    }
+    /// Set whether `zune-image` should decode every frame of animated GIFs or
+    /// just the first frame
+    pub const fn gif_set_decode_animated(mut self, yes: bool) -> Self {
+        self.flags.gif_decode_animated = yes;
         self
     }
 }

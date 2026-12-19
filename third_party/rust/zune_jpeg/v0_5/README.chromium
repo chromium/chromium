@@ -1,7 +1,7 @@
 Name: zune-jpeg
 URL: https://crates.io/crates/zune-jpeg
-Version: 0.5.16-rc2
-Revision: c93e77f5652f76fa77bf7a3823f360f65ceaab6f
+Version: 0.5.17
+Revision: eea06300e1f50ad31f7ca8e3ee99a936d2e6d18c
 Update Mechanism: Manual (https://crbug.com/449898466)
 License: Apache-2.0
 License File: //third_party/rust/chromium_crates_io/vendor/zune-jpeg-v0_5/LICENSE-APACHE
@@ -11,26 +11,9 @@ Security Critical: yes
 Description: A fast, correct and safe jpeg decoder
 
 Local Modifications:
-- Keep the 0.5.16-rc2 crates.io package as the download base.
-- Patch 0001-Upstream-dev.patch applies upstream dev Rust-source changes from
-  0.5.16-rc2 to 220ce39f55734ff765d248dc810d924ea3045395, subsuming previously
-  backported PRs that landed on dev (#443, #487, #494, #498, #499, #505, #507)
-  and importing newly merged upstream fixes and optimizations (#488, #510, #524,
-  #536, #538, #539, #541, #542, #543).
-- Patches 0002 through 0010 stack the remaining open PRs on top of upstream dev:
-  https://github.com/etemesi254/zune-image/pull/504
-  https://github.com/etemesi254/zune-image/pull/506
+- Patches 0001 through 0002 stack the remaining open PRs on top of 0.5.17:
   https://github.com/etemesi254/zune-image/pull/508
-  https://github.com/etemesi254/zune-image/pull/525
-  https://github.com/etemesi254/zune-image/pull/526
   https://github.com/etemesi254/zune-image/pull/534
-  https://github.com/etemesi254/zune-image/pull/516
-  https://github.com/etemesi254/zune-image/pull/518
-  https://github.com/etemesi254/zune-image/pull/555
-  PR555 (head 669224e7d284edc74a4aef5c1b4aafc7f4436612) is adapted onto the
-  preceding stack so AVX2 row/IDCT paths (PR525/PR526) and malformed baseline
-  Huffman recovery (PR518) are preserved alongside the AArch64 NEON pipeline,
-  Huffman refill, and flat baseline MCU loop optimizations.
 - Track upstream acceptance and release availability in:
   https://github.com/etemesi254/zune-image/issues/503
   Remove maintained patches only after verifying their complete behavior is

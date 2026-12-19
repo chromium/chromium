@@ -27,7 +27,9 @@ use crate::bitstream::{BitStreamHuffman, BitstreamStateSnapshot};
 #[cfg(feature = "arith")]
 use crate::bitstream_arith::{ArithACTables, ArithDCTables, BitStreamArithmetic};
 use crate::cancel::{CancelCheck, Debounced, CANCEL_POLL_INTERVAL_MCUS};
-use crate::color_convert::{choose_ycbcr_to_rgb_convert_func, ColorConvert16};
+use crate::color_convert::{
+    choose_ycbcr_to_rgb_convert_func, choose_ycbcr_to_rgb_row_func, ColorConvertRowPtr
+};
 use crate::components::{ComponentID, Components, SampleRatios};
 use crate::errors::{DecodeErrors, UnsupportedSchemes};
 #[cfg(feature = "arith")]
@@ -219,6 +221,8 @@ pub(crate) struct SosParamsSnapshot {
 #[derive(Clone)]
 pub(crate) struct ScanHeaderStateSnapshot {
     pub(crate) qt_tables:        [Option<[i32; 64]>; MAX_COMPONENTS],
+    /// The table each component has taken from `qt_tables`, if its first scan has begun.
+    pub(crate) component_tables: [Option<[i32; 64]>; MAX_COMPONENTS],
     pub(crate) entropy_tables:   EntropyTables,
     pub(crate) restart_interval: usize,
     pub(crate) input_colorspace: ColorSpace,
@@ -378,7 +382,8 @@ pub struct JpegDecoder<T> {
     pub(crate) idct_4x4_func:    IDCTPtr,
     pub(crate) idct_1x1_func:    IDCTPtr,
     // Color convert function which acts on 16 YCbCr values
-    pub(crate) color_convert_16: ColorConvert16,
+    pub(crate) color_convert_16:  ColorConvert16Ptr,
+    pub(crate) color_convert_row: Option<ColorConvertRowPtr>,
     pub(crate) z_order:          [usize; MAX_COMPONENTS],
     /// restart markers
     pub(crate) restart_interval: usize,
@@ -420,11 +425,10 @@ pub struct JpegDecoder<T> {
     pub(crate) progressive_mcus_buffer: [Vec<i16>; MAX_COMPONENTS],
     /// Persistent dequantized coefficients for multi-SOS sequential decoding.
     /// Repeated scans update existing blocks, including across suspended input.
-    pub(crate) baseline_coefficients:            [Vec<i32>; MAX_COMPONENTS],
-    pub(crate) baseline_seen_components:         [bool; MAX_COMPONENTS],
-    pub(crate) baseline_eoi_seen:                bool,
-    /// Corruption halting buffered input before EOI; full recovery is unchanged.
-    pub(crate) baseline_corrupt:                 bool,
+    pub(crate) baseline_coefficients: [Vec<i32>; MAX_COMPONENTS],
+    pub(crate) baseline_seen_components: [bool; MAX_COMPONENTS],
+    pub(crate) baseline_eoi_seen: bool,
+    pub(crate) baseline_corrupt: bool,
     /// Active progressive scan scratch buffers.
     ///
     /// Storage is retained across EOF or cancellation so retries can reuse its
@@ -438,13 +442,11 @@ pub struct JpegDecoder<T> {
     /// Last input iMCU row before entropy exhaustion in the accepted scan.
     pub(crate) progressive_last_good_row: usize,
     /// Pending row position; discarded scans must not change smoothing precision.
-    pub(crate) progressive_scan_last_good_row:   usize,
-    /// Complete input iMCU rows in the current progressive scan.
-    pub(crate) progressive_input_rows:           usize,
+    pub(crate) progressive_scan_last_good_row: usize,
+    pub(crate) progressive_input_rows: usize,
     /// Components whose accepted first DC scan has a fully coded row prefix.
-    pub(crate) progressive_dc_complete:          [bool; MAX_COMPONENTS],
-    /// Whether the progressive input contained an actual EOI marker.
-    pub(crate) progressive_eoi_seen:             bool,
+    pub(crate) progressive_dc_complete: [bool; MAX_COMPONENTS],
+    pub(crate) progressive_eoi_seen: bool,
     /// The first progressive scan has no previous precision to fall back to.
     pub(crate) progressive_smoothing_first_scan: bool,
     /// Number of committed progressive scans currently rendered as preview
@@ -506,9 +508,7 @@ pub struct JpegDecoder<T> {
     raw_pull_state:                         RawPullState,
     /// Sequential converted scanline progress shared across borrowing sessions.
     scanline_state:                         ScanlineState,
-    pub(crate) scaled_output:              Option<Box<crate::scaled::ScaledDecodeState>>,
-    #[cfg(test)]
-    pub(crate) idct_blocks_for_test:       usize
+    pub(crate) scaled_output:              Option<Box<crate::scaled::ScaledDecodeState>>
 }
 
 /// Output target for one MCU decode call.
@@ -547,12 +547,6 @@ impl McuDecodeOutput<'_, '_> {
         }
     }
 
-    pub(crate) const fn requests_raw_output(&self) -> bool {
-        match self {
-            Self::RawPlanes(_) => true,
-            Self::Pixels(_) | Self::Scanlines(_) | Self::Scaled(_) => false
-        }
-    }
 
     pub(crate) fn mark_source_complete(&mut self) {
         if let Self::RawPlanes(sink) = self {
@@ -1288,13 +1282,18 @@ where
     /// Each entry names its component, both by role and by SOF selector, and
     /// carries the DQT destination the component's SOF entry selects and the
     /// table it is reconstructed with: the one that destination held when the
-    /// first scan began, in natural (row-major) coefficient order rather than
-    /// the zig-zag order it is stored in. Together with the raw planes, this
-    /// lets a caller reason about the precision the encoder kept for each
-    /// component.
+    /// component's first scan began, in natural (row-major) coefficient order
+    /// rather than the zig-zag order it is stored in. Together with the raw
+    /// planes, this lets a caller reason about the precision the encoder kept
+    /// for each component.
+    ///
+    /// Until a component's first scan has begun, its entry is the table its
+    /// destination held when the image's first scan began. The two differ only
+    /// when a DQT between scans redefines the destination before the
+    /// component's first scan.
     ///
     /// Returns `None` when headers have not been decoded yet, contain no
-    /// components, or a component selects a table that was never defined.
+    /// components, or a component selects a table that has not been defined.
     /// Also returns `None` for lossless JPEG, which does not use quantization
     /// tables and does not support raw sample output.
     #[must_use]
@@ -1948,6 +1947,12 @@ where
     pub(crate) fn capture_scan_header_state(&self) -> ScanHeaderStateSnapshot {
         ScanHeaderStateSnapshot {
             qt_tables:        self.qt_tables,
+            component_tables: core::array::from_fn(|index| {
+                self.components
+                    .get(index)
+                    .filter(|component| component.quantization_table_set)
+                    .map(|component| component.quantization_table)
+            }),
             entropy_tables:   self.entropy_tables.clone(),
             restart_interval: self.restart_interval,
             input_colorspace: self.input_colorspace,
@@ -1959,6 +1964,10 @@ where
 
     pub(crate) fn restore_scan_header_state(&mut self, snapshot: &ScanHeaderStateSnapshot) {
         self.qt_tables = snapshot.qt_tables;
+        for (component, table) in self.components.iter_mut().zip(snapshot.component_tables) {
+            component.quantization_table_set = table.is_some();
+            component.quantization_table = table.unwrap_or([0; 64]);
+        }
         self.entropy_tables = snapshot.entropy_tables.clone();
         self.restart_interval = snapshot.restart_interval;
         self.input_colorspace = snapshot.input_colorspace;
@@ -2230,11 +2239,14 @@ where
         };
         self.color_convert_16 =
             choose_ycbcr_to_rgb_convert_func(converter_colorspace, &self.options).unwrap();
+        self.color_convert_row =
+            choose_ycbcr_to_rgb_row_func(converter_colorspace, &self.options);
     }
 
     #[allow(clippy::redundant_field_names)]
     fn default(options: DecoderOptions, buffer: T) -> Self {
         let color_convert = choose_ycbcr_to_rgb_convert_func(ColorSpace::RGB, &options).unwrap();
+        let color_convert_row = choose_ycbcr_to_rgb_row_func(ColorSpace::RGB, &options);
         JpegDecoder {
             info:                        ImageInfo::default(),
             qt_tables:                   [None, None, None, None],
@@ -2258,61 +2270,62 @@ where
             },
             components:                  vec![],
             // Interleaved information
-            h_max:                            1,
-            v_max:                            1,
-            mcu_height:                       0,
-            mcu_width:                        0,
-            mcu_x:                            0,
-            mcu_y:                            0,
-            is_interleaved:                   false,
-            is_arithmetic:                    false,
-            is_progressive:                   false,
-            spec_start:                       0,
-            spec_end:                         0,
-            succ_high:                        0,
-            succ_low:                         0,
-            num_scans:                        0,
-            scan_subsampled:                  false,
-            idct_func:                        choose_idct_func(&options),
-            idct_4x4_func:                    choose_idct_4x4_func(&options),
-            idct_1x1_func:                    choose_idct_1x1_func(&options),
-            color_convert_16:                 color_convert,
-            input_colorspace:                 ColorSpace::YCbCr,
-            adobe_transform:                  None,
-            is_jfif:                          false,
-            z_order:                          [0; MAX_COMPONENTS],
-            restart_interval:                 0,
-            todo:                             0x7fff_ffff,
-            options:                          options,
-            cancel:                           None,
-            poll_interval:                    CANCEL_POLL_INTERVAL_MCUS,
-            stream:                           ZReader::new(buffer),
-            headers_decoded:                  false,
-            seen_sof:                         false,
-            icc_data:                         vec![],
-            is_mjpeg:                         false,
-            coeff:                            1,
-            extended_xmp_segments:            vec![],
-            extended_xmp_bytes_received:      0,
-            header_resume_position:           0,
-            scan_state:                       None,
-            pixels_decoded:                   0,
-            mcu_checkpoints_enabled:          false,
-            incremental_mode:                 false,
-            scan_decode_attempted:            false,
-            progressive_mcus_buffer:          core::array::from_fn(|_| Vec::new()),
-            baseline_coefficients:            core::array::from_fn(|_| Vec::new()),
-            baseline_seen_components:         [false; MAX_COMPONENTS],
-            baseline_eoi_seen:                false,
-            baseline_corrupt:                 false,
-            progressive_scan_buffer:          core::array::from_fn(|_| Vec::new()),
-            upsampler_scratch:                Vec::new(),
-            progressive_completed_scans:      0,
-            progressive_last_good_row:        0,
-            progressive_scan_last_good_row:   0,
-            progressive_input_rows:           0,
+            h_max:                       1,
+            v_max:                       1,
+            mcu_height:                  0,
+            mcu_width:                   0,
+            mcu_x:                       0,
+            mcu_y:                       0,
+            is_interleaved:              false,
+            is_arithmetic:               false,
+            is_progressive:              false,
+            spec_start:                  0,
+            spec_end:                    0,
+            succ_high:                   0,
+            succ_low:                    0,
+            num_scans:                   0,
+            scan_subsampled:             false,
+            idct_func:                   choose_idct_func(&options),
+            idct_4x4_func:               choose_idct_4x4_func(&options),
+            idct_1x1_func:               choose_idct_1x1_func(&options),
+            color_convert_16:            color_convert,
+            color_convert_row:           color_convert_row,
+            input_colorspace:            ColorSpace::YCbCr,
+            adobe_transform:             None,
+            is_jfif:                     false,
+            z_order:                     [0; MAX_COMPONENTS],
+            restart_interval:            0,
+            todo:                        0x7fff_ffff,
+            options:                     options,
+            cancel:                      None,
+            poll_interval:               CANCEL_POLL_INTERVAL_MCUS,
+            stream:                      ZReader::new(buffer),
+            headers_decoded:             false,
+            seen_sof:                    false,
+            icc_data:                    vec![],
+            is_mjpeg:                    false,
+            coeff:                       1,
+            extended_xmp_segments:       vec![],
+            extended_xmp_bytes_received: 0,
+            header_resume_position:      0,
+            scan_state:                  None,
+            pixels_decoded:              0,
+            mcu_checkpoints_enabled:     false,
+            incremental_mode:            false,
+            scan_decode_attempted:       false,
+            progressive_mcus_buffer:     core::array::from_fn(|_| Vec::new()),
+            baseline_coefficients:       core::array::from_fn(|_| Vec::new()),
+            baseline_seen_components:    [false; MAX_COMPONENTS],
+            baseline_eoi_seen: false,
+            baseline_corrupt: false,
+            progressive_scan_buffer: core::array::from_fn(|_| Vec::new()),
+            upsampler_scratch: Vec::new(),
+            progressive_completed_scans: 0,
+            progressive_last_good_row: 0,
+            progressive_scan_last_good_row: 0,
+            progressive_input_rows: 0,
             progressive_dc_complete: [false; MAX_COMPONENTS],
-            progressive_eoi_seen:             false,
+            progressive_eoi_seen: false,
             progressive_smoothing_first_scan: true,
             progressive_displayed_scans: 0,
             progressive_render_incomplete: false,
@@ -2324,9 +2337,7 @@ where
             pending_dnl_stream_position: None,
             raw_pull_state:              RawPullState::default(),
             scanline_state:              ScanlineState::default(),
-            scaled_output:               None,
-            #[cfg(test)]
-            idct_blocks_for_test:        0
+            scaled_output:               None
         }
     }
     /// Decode a buffer already in memory
@@ -3265,7 +3276,7 @@ where
             }
             // Start of Frame Segments not supported
             Marker::SOF(v) => {
-                let feature = UnsupportedSchemes::from_int(v);
+                let feature = UnsupportedSchemes::from_int(0xC0_u8.saturating_add(v));
 
                 if let Some(feature) = feature {
                     return Err(DecodeErrors::Unsupported(feature));
@@ -3403,7 +3414,7 @@ where
         }
         let num_markers = self.icc_data.len();
 
-        if num_markers == 0 || num_markers >= 255 {
+        if num_markers == 0 || num_markers > 255 {
             return None;
         }
         // check validity
@@ -3622,7 +3633,6 @@ where
             scan_start_expects_dnl: bool,
             outer_append_snapshot:  HeaderAppendStateSnapshot,
             outer_sos_snapshot:     SosParamsSnapshot,
-            outer_qt_tables:        [Option<[i32; 64]>; MAX_COMPONENTS],
             outer_header_snapshot:  Option<Box<ScanHeaderStateSnapshot>>,
             /// Snapshots taken from the checkpoint (if any) so the seek and
             /// SOS-restore steps below do not need to touch `scan_state`.
@@ -3658,8 +3668,9 @@ where
             dc_predictions:  [(i32, i32); MAX_COMPONENTS]
         }
         let scan_plan = self.scan_state.as_deref().map(|state| {
-            // Sequential stripe resumes retain the entropy tables. Copy only the
-            // quantization tables instead of cloning all eight Huffman tables.
+            // Sequential stripe resumes keep the live header state (including
+            // latched quantization tables and entropy tables) instead of
+            // cloning all eight Huffman tables.
             let needs_outer_header = state.scan_checkpoint.is_none()
                 || state.progressive_checkpoint.is_some()
                 || state.progressive_fine_checkpoint.is_some();
@@ -3669,7 +3680,6 @@ where
                 scan_start_expects_dnl: state.scan_start_expects_dnl,
                 outer_append_snapshot:  state.append_snapshot,
                 outer_sos_snapshot:     state.sos_snapshot,
-                outer_qt_tables:        state.header_snapshot.qt_tables,
                 outer_header_snapshot:  needs_outer_header
                     .then(|| Box::new(state.header_snapshot.clone())),
                 checkpoint_view:        state.scan_checkpoint.as_deref().map(|checkpoint| {
@@ -3711,7 +3721,6 @@ where
                 scan_start_expects_dnl,
                 outer_append_snapshot,
                 outer_sos_snapshot,
-                outer_qt_tables,
                 outer_header_snapshot,
                 checkpoint_view,
                 progressive_view,
@@ -3821,10 +3830,6 @@ where
                     }
                 }
             }
-            // Components take their quantization tables once, from the tables in
-            // effect at the first SOS (`setup_component_params`). A DQT between
-            // later scans must not change them when resuming from a later checkpoint.
-            self.qt_tables = outer_qt_tables;
             if checkpoint_view.is_none() && !had_progressive_view {
                 // First-SOS replay restarts progressive coefficient assembly;
                 // scan-boundary retries restore `todo` in `parse_entropy_coded_data`.
@@ -3862,7 +3867,14 @@ where
     pub(crate) fn decode_mcu_output_with_success_cleanup(
         &mut self, output: &mut McuDecodeOutput<'_, '_>
     ) -> Result<(), DecodeErrors> {
-        match self.decode_mcu_output(output) {
+        let result = match self.decode_mcu_output(output) {
+            // A scan that ends before its DNL leaves the frame without rows.
+            Ok(()) if self.expects_dnl => Err(DecodeErrors::FormatStatic(
+                "Scan ended before the DNL marker that defines the image height"
+            )),
+            result => result
+        };
+        match result {
             Ok(()) => {
                 // Drop the scan checkpoint so a post-success replay starts
                 // from scan-start with zeroed DC predictors instead of
@@ -4062,7 +4074,11 @@ where
         self.components
             .iter()
             .map(|component| {
-                let table = qt_tables[usize::from(component.quantization_table_number)].as_ref()?;
+                let table = if component.quantization_table_set {
+                    &component.quantization_table
+                } else {
+                    qt_tables[usize::from(component.quantization_table_number)].as_ref()?
+                };
                 Some(QuantizationTable {
                     component:    component.component_id,
                     id:           component.id,
@@ -4328,6 +4344,8 @@ pub struct ImageInfo {
     pub components:                       u8,
     /// Gain Map information, useful for
     /// UHDR images
+    ///
+    /// Holds the first ISO 21496-1 segment of the JPEG.
     pub gain_map_info:                    Vec<GainMapInfo>,
     /// Multi picture information, useful for
     /// UHDR images
@@ -4720,6 +4738,12 @@ mod planar_layout_helpers {
             data.extend_from_slice(tail);
             inputs.push(data);
         }
+        // Vertically-subsampled 4:2:0 image truncated mid-scan with an unexpected
+        // SOI marker so `McuContinuation::Terminate(_)` fires on a non-final stripe.
+        let v420 = include_bytes!("../../../test-images/jpeg/2029.jpg");
+        let mut terminated_420 = v420[..v420.len() / 2].to_vec();
+        terminated_420.extend_from_slice(&[0xFF, 0xD8, 0x00, 0x02, 0xFF, 0xD9]);
+        inputs.push(terminated_420);
         let mut corrupt = vec![0xFF, 0xD8, 0xFF, 0xDB, 0, 67, 0];
         corrupt.extend_from_slice(&[1; 64]);
         corrupt.extend_from_slice(&[0xFF, 0xC0, 0, 11, 8, 0, 65, 0, 8, 1, 1, 0x11, 0]);
@@ -4950,76 +4974,6 @@ mod planar_layout_helpers {
     }
 
     #[test]
-    fn row_dispatch_refreshes_after_headers() {
-        let data = include_bytes!("../../../test-images/jpeg/non_interleaved_422_65x65.jpg");
-        for colorspace in [
-            ColorSpace::RGB,
-            ColorSpace::BGR,
-            ColorSpace::RGBA,
-            ColorSpace::BGRA
-        ] {
-            for use_simd in [false, true] {
-                let initial = DecoderOptions::default()
-                    .jpeg_set_out_colorspace(ColorSpace::RGB)
-                    .set_use_unsafe(!use_simd);
-                let replacement = initial
-                    .jpeg_set_out_colorspace(colorspace)
-                    .set_use_unsafe(use_simd);
-                let mut reference = JpegDecoder::new_with_options(ZCursor::new(data), replacement);
-                let expected = reference.decode().unwrap();
-                for scanline in [false, true] {
-                    let mut actual = JpegDecoder::new_with_options(ZCursor::new(data), initial);
-                    actual.decode_headers().unwrap();
-                    actual.set_options(replacement);
-                    let expected_row = crate::color_convert::choose_ycbcr_to_rgb_convert_func(
-                        colorspace,
-                        &replacement
-                    )
-                    .unwrap()
-                    .row
-                    .is_some();
-                    assert_eq!(actual.color_convert_16.row.is_some(), expected_row);
-                    if !scanline {
-                        assert_eq!(actual.decode().unwrap(), expected);
-                        continue;
-                    }
-                    let row_bytes = 65 * colorspace.num_components();
-                    let stride = row_bytes + 7;
-                    let mut row = vec![0xa5; stride];
-                    let mut sink = actual.scanline_output();
-                    for reference in expected.chunks_exact(row_bytes) {
-                        assert_eq!(
-                            sink.read_scanlines(&mut row, stride).unwrap(),
-                            ScanlineReadStatus::RowsProcessed { rows: 1 }
-                        );
-                        assert_eq!(&row[..row_bytes], reference);
-                        assert!(row[row_bytes..].iter().all(|&byte| byte == 0xa5));
-                    }
-                    assert_eq!(sink.finish().unwrap(), ScanlineStatus::Complete);
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn row_dispatch_resets_for_cmyk_reconfiguration() {
-        let data = include_bytes!("../../../test-images/jpeg/four_components.jpg");
-        for use_simd in [false, true] {
-            let options = DecoderOptions::default().set_use_unsafe(use_simd);
-            let replacement = options.jpeg_set_out_colorspace(ColorSpace::CMYK);
-            let mut reference = JpegDecoder::new_with_options(ZCursor::new(data), replacement);
-            let expected = reference.decode().unwrap();
-            let mut actual = JpegDecoder::new_with_options(
-                ZCursor::new(data),
-                options.jpeg_set_out_colorspace(ColorSpace::RGBA)
-            );
-            actual.decode_headers().unwrap();
-            actual.set_options(replacement);
-            assert_eq!(actual.decode().unwrap(), expected);
-        }
-    }
-
-    #[test]
     fn baseline_pull_memory_is_stripe_bounded() {
         let data = include_bytes!("../../../test-images/jpeg/2029.jpg");
         let mut decoder = JpegDecoder::new(ZCursor::new(data));
@@ -5052,6 +5006,56 @@ mod planar_layout_helpers {
     }
 
     #[test]
+    fn row_dispatch_refreshes_after_headers() {
+        let data = include_bytes!("../../../test-images/jpeg/non_interleaved_422_65x65.jpg");
+        for colorspace in [
+            ColorSpace::RGB,
+            ColorSpace::BGR,
+            ColorSpace::RGBA,
+            ColorSpace::BGRA
+        ] {
+            for use_simd in [false, true] {
+                let initial = DecoderOptions::default()
+                    .jpeg_set_out_colorspace(ColorSpace::RGB)
+                    .set_use_unsafe(!use_simd);
+                let replacement = initial
+                    .jpeg_set_out_colorspace(colorspace)
+                    .set_use_unsafe(use_simd);
+                let mut reference = JpegDecoder::new_with_options(ZCursor::new(data), replacement);
+                let expected = reference.decode().unwrap();
+                for scanline in [false, true] {
+                    let mut actual = JpegDecoder::new_with_options(ZCursor::new(data), initial);
+                    actual.decode_headers().unwrap();
+                    actual.set_options(replacement);
+                    let expected_row = crate::color_convert::choose_ycbcr_to_rgb_row_func(
+                        colorspace,
+                        &replacement
+                    )
+                    .is_some();
+                    assert_eq!(actual.color_convert_row.is_some(), expected_row);
+                    if !scanline {
+                        assert_eq!(actual.decode().unwrap(), expected);
+                        continue;
+                    }
+                    let row_bytes = 65 * colorspace.num_components();
+                    let stride = row_bytes + 7;
+                    let mut row = vec![0xa5; stride];
+                    let mut sink = actual.scanline_output();
+                    for reference in expected.chunks_exact(row_bytes) {
+                        assert_eq!(
+                            sink.read_scanlines(&mut row, stride).unwrap(),
+                            ScanlineReadStatus::RowsProcessed { rows: 1 }
+                        );
+                        assert_eq!(&row[..row_bytes], reference);
+                        assert!(row[row_bytes..].iter().all(|&byte| byte == 0xa5));
+                    }
+                    assert_eq!(sink.finish().unwrap(), ScanlineStatus::Complete);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn zrl_zero_ac_blocks_match_scalar() {
         fn jpeg_with_zero_ac(dc: i16, zero_runs: usize) -> Vec<u8> {
             let mut jpeg = vec![0xff, 0xd8, 0xff, 0xdb, 0, 67, 0];
@@ -5065,7 +5069,7 @@ mod planar_layout_helpers {
             jpeg.extend_from_slice(&[0xf0, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0]);
 
             // DC category 9 has code 0; ZRL has code 0 and EOB has code 10.
-            let amplitude = if dc > 0 { dc } else { 511 + dc } as u16;
+            let amplitude = u16::try_from(if dc > 0 { dc } else { 511 + dc }).unwrap();
             let mut bits = vec![0_u8];
             bits.extend((0..9).rev().map(|shift| ((amplitude >> shift) & 1) as u8));
             bits.extend(core::iter::repeat(0).take(zero_runs));
@@ -5126,6 +5130,24 @@ mod planar_layout_helpers {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn row_dispatch_resets_for_cmyk_reconfiguration() {
+        let data = include_bytes!("../../../test-images/jpeg/four_components.jpg");
+        for use_simd in [false, true] {
+            let options = DecoderOptions::default().set_use_unsafe(use_simd);
+            let replacement = options.jpeg_set_out_colorspace(ColorSpace::CMYK);
+            let mut reference = JpegDecoder::new_with_options(ZCursor::new(data), replacement);
+            let expected = reference.decode().unwrap();
+            let mut actual = JpegDecoder::new_with_options(
+                ZCursor::new(data),
+                options.jpeg_set_out_colorspace(ColorSpace::RGBA)
+            );
+            actual.decode_headers().unwrap();
+            actual.set_options(replacement);
+            assert_eq!(actual.decode().unwrap(), expected);
         }
     }
 

@@ -54,80 +54,119 @@ pub use scalar::ycbcr_to_grayscale;
 use zune_core::colorspace::ColorSpace;
 use zune_core::options::DecoderOptions;
 
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
 #[cfg(feature = "x86")]
 pub use crate::color_convert::avx::{
-    ycbcr_to_bgr_avx2, ycbcr_to_bgra_avx2, ycbcr_to_rgb_avx2, ycbcr_to_rgb_row_avx2,
-    ycbcr_to_rgba_avx2, ycbcr_to_rgba_row_avx2
+    ycbcr_to_bgr_avx2, ycbcr_to_bgra_avx2, ycbcr_to_rgb_avx2, ycbcr_to_rgba_avx2
 };
 use crate::decoder::ColorConvert16Ptr;
 
+#[cfg(all(feature = "x86", all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")))]
+pub(crate) mod avx;
+#[cfg(not(all(feature = "x86", all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))))]
 mod avx;
-#[cfg(all(feature = "neon", target_arch = "aarch64"))]
+#[cfg(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon")))]
 pub(crate) mod neon64;
-#[cfg(not(all(feature = "neon", target_arch = "aarch64")))]
+#[cfg(not(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon"))))]
 mod neon64;
 mod scalar;
 
-pub(crate) type ColorConvertRowPtr = unsafe fn(&[i16], &[i16], &[i16], &mut [u8], usize);
+pub(crate) type ColorConvertRowPtr = fn(&[i16], &[i16], &[i16], &mut [u8], usize);
 
-#[derive(Clone, Copy)]
-pub(crate) struct ColorConvert16 {
-    pub(crate) block: ColorConvert16Ptr,
-    // Selected under the same CPU/options policy as block, never inferred from its address.
-    pub(crate) row:   Option<ColorConvertRowPtr>
-}
-
-impl ColorConvert16 {
-    pub(crate) fn block_only(block: ColorConvert16Ptr) -> Self {
-        Self { block, row: None }
+#[allow(unused_variables)]
+pub(crate) fn choose_ycbcr_to_rgb_row_func(
+    type_need: ColorSpace, options: &DecoderOptions
+) -> Option<ColorConvertRowPtr> {
+    #[cfg(all(feature = "x86", all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")))]
+    if options.use_avx2() {
+        use crate::color_convert::avx::{ycbcr_to_rgb_row_avx2, ycbcr_to_rgba_row_avx2};
+        return match type_need {
+            ColorSpace::RGB => Some(|y, cb, cr, out, w| unsafe {
+                ycbcr_to_rgb_row_avx2::<false>(y, cb, cr, out, w);
+            }),
+            ColorSpace::RGBA => Some(|y, cb, cr, out, w| unsafe {
+                ycbcr_to_rgba_row_avx2::<false>(y, cb, cr, out, w);
+            }),
+            ColorSpace::BGR => Some(|y, cb, cr, out, w| unsafe {
+                ycbcr_to_rgb_row_avx2::<true>(y, cb, cr, out, w);
+            }),
+            ColorSpace::BGRA => Some(|y, cb, cr, out, w| unsafe {
+                ycbcr_to_rgba_row_avx2::<true>(y, cb, cr, out, w);
+            }),
+            _ => None
+        };
+    }
+    #[cfg(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon")))]
+    if options.use_neon() {
+        use crate::color_convert::neon64::{ycbcr_to_rgb_row_neon, ycbcr_to_rgba_row_neon};
+        return match type_need {
+            ColorSpace::RGB => Some(|y, cb, cr, out, w| unsafe {
+                ycbcr_to_rgb_row_neon::<false>(y, cb, cr, out, w);
+            }),
+            ColorSpace::RGBA => Some(|y, cb, cr, out, w| unsafe {
+                ycbcr_to_rgba_row_neon::<false>(y, cb, cr, out, w);
+            }),
+            ColorSpace::BGR => Some(|y, cb, cr, out, w| unsafe {
+                ycbcr_to_rgb_row_neon::<true>(y, cb, cr, out, w);
+            }),
+            ColorSpace::BGRA => Some(|y, cb, cr, out, w| unsafe {
+                ycbcr_to_rgba_row_neon::<true>(y, cb, cr, out, w);
+            }),
+            _ => None
+        };
+    }
+    match type_need {
+        ColorSpace::RGB => Some(scalar::ycbcr_to_rgb_row_scalar::<3, false>),
+        ColorSpace::RGBA => Some(scalar::ycbcr_to_rgb_row_scalar::<4, false>),
+        ColorSpace::BGR => Some(scalar::ycbcr_to_rgb_row_scalar::<3, true>),
+        ColorSpace::BGRA => Some(scalar::ycbcr_to_rgb_row_scalar::<4, true>),
+        _ => None
     }
 }
 
 #[allow(unused_variables)]
-pub(crate) fn choose_ycbcr_to_rgb_convert_func(
+pub fn choose_ycbcr_to_rgb_convert_func(
     type_need: ColorSpace, options: &DecoderOptions
-) -> Option<ColorConvert16> {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+) -> Option<ColorConvert16Ptr> {
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
     #[cfg(feature = "x86")]
     {
         use zune_core::log::debug;
         if options.use_avx2() {
             debug!("Using AVX optimised color conversion functions");
 
-            let (block, row): (ColorConvert16Ptr, ColorConvertRowPtr) = match type_need {
-                ColorSpace::RGB => (ycbcr_to_rgb_avx2, ycbcr_to_rgb_row_avx2::<false>),
-                ColorSpace::RGBA => (ycbcr_to_rgba_avx2, ycbcr_to_rgba_row_avx2::<false>),
-                ColorSpace::BGR => (ycbcr_to_bgr_avx2, ycbcr_to_rgb_row_avx2::<true>),
-                ColorSpace::BGRA => (ycbcr_to_bgra_avx2, ycbcr_to_rgba_row_avx2::<true>),
-                _ => return None
+            // I believe avx2 means sse4 is also available
+            // match colorspace
+            match type_need {
+                ColorSpace::RGB => return Some(ycbcr_to_rgb_avx2),
+                ColorSpace::RGBA => return Some(ycbcr_to_rgba_avx2),
+                ColorSpace::BGR => return Some(ycbcr_to_bgr_avx2),
+                ColorSpace::BGRA => return Some(ycbcr_to_bgra_avx2),
+                _ => () // fall through to scalar, which has more types
             };
-            return Some(ColorConvert16 { block, row: Some(row) });
         }
     }
-    #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+    #[cfg(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon")))]
     {
         if options.use_neon() {
             use crate::color_convert::neon64::{
-                ycbcr_to_bgr_neon, ycbcr_to_bgra_neon, ycbcr_to_rgb_neon, ycbcr_to_rgb_row_neon,
-                ycbcr_to_rgba_neon, ycbcr_to_rgba_row_neon
+                ycbcr_to_bgr_neon, ycbcr_to_bgra_neon, ycbcr_to_rgb_neon, ycbcr_to_rgba_neon
             };
-            let (block, row): (ColorConvert16Ptr, ColorConvertRowPtr) = match type_need {
-                ColorSpace::RGB => (ycbcr_to_rgb_neon, ycbcr_to_rgb_row_neon::<false>),
-                ColorSpace::RGBA => (ycbcr_to_rgba_neon, ycbcr_to_rgba_row_neon::<false>),
-                ColorSpace::BGR => (ycbcr_to_bgr_neon, ycbcr_to_rgb_row_neon::<true>),
-                ColorSpace::BGRA => (ycbcr_to_bgra_neon, ycbcr_to_rgba_row_neon::<true>),
-                _ => return None
-            };
-            return Some(ColorConvert16 { block, row: Some(row) });
+            match type_need {
+                ColorSpace::RGB => return Some(ycbcr_to_rgb_neon),
+                ColorSpace::RGBA => return Some(ycbcr_to_rgba_neon),
+                ColorSpace::BGR => return Some(ycbcr_to_bgr_neon),
+                ColorSpace::BGRA => return Some(ycbcr_to_bgra_neon),
+                _ => () // fall through to scalar, which has more types
+            }
         }
     }
     // when there is no x86 or we haven't returned by here, resort to scalar
     return match type_need {
-        ColorSpace::RGB => Some(ColorConvert16::block_only(scalar::ycbcr_to_rgb_inner_16_scalar::<false>)),
-        ColorSpace::RGBA => Some(ColorConvert16::block_only(scalar::ycbcr_to_rgba_inner_16_scalar::<false>)),
-        ColorSpace::BGRA => Some(ColorConvert16::block_only(scalar::ycbcr_to_rgba_inner_16_scalar::<true>)),
-        ColorSpace::BGR => Some(ColorConvert16::block_only(scalar::ycbcr_to_rgb_inner_16_scalar::<true>)),
+        ColorSpace::RGB => Some(scalar::ycbcr_to_rgb_inner_16_scalar::<false>),
+        ColorSpace::RGBA => Some(scalar::ycbcr_to_rgba_inner_16_scalar::<false>),
+        ColorSpace::BGRA => Some(scalar::ycbcr_to_rgba_inner_16_scalar::<true>),
+        ColorSpace::BGR => Some(scalar::ycbcr_to_rgb_inner_16_scalar::<true>),
         _ => None
     };
 }
@@ -184,7 +223,7 @@ mod tests {
                 } else {
                     [red, green, blue, 255]
                 };
-                for convert in [scalar, dispatched.block] {
+                for convert in [scalar, dispatched] {
                     let mut output = [0xa5; 80];
                     let mut offset = 7;
                     convert(&[y; 16], &[cb; 16], &[cr; 16], &mut output, &mut offset);
@@ -220,7 +259,7 @@ mod tests {
                 _ => unreachable!()
             };
             let channels = format.num_components();
-            let dispatched = choose_ycbcr_to_rgb_convert_func(format, &options).unwrap().block;
+            let dispatched = choose_ycbcr_to_rgb_convert_func(format, &options).unwrap();
             for convert in [scalar, dispatched] {
                 assert_converter_matches_scalar(convert, scalar, channels * 16, channels == 4);
                 for cb in 0_i16..=255 {
@@ -263,7 +302,7 @@ mod tests {
                 core::array::from_fn(|index| (index * 17) as i16),
                 core::array::from_fn(|index| (255 - index * 13) as i16),
                 core::array::from_fn(|index| (index * 11) as i16)
-            ),
+            )
         ];
         let mut state = 0xC0FF_EE12_u32;
         for _ in 0..256 {
@@ -281,7 +320,8 @@ mod tests {
     }
 
     fn assert_converter_matches_scalar(
-        vector: ColorConvert16Ptr, scalar: ColorConvert16Ptr, output_size: usize, has_alpha: bool
+        vector: ColorConvert16Ptr, scalar: ColorConvert16Ptr, output_size: usize,
+        has_alpha: bool
     ) {
         const OFFSET: usize = 7;
         const GUARD: usize = 11;
@@ -327,7 +367,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")))]
+    #[cfg(all(feature = "x86", all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")))]
     fn avx2_bgr_and_bgra_match_scalar() {
         if !std::is_x86_feature_detected!("avx2") {
             return;
@@ -348,13 +388,13 @@ mod tests {
         let options = DecoderOptions::default();
         assert!(options.use_avx2());
         assert_converter_matches_scalar(
-            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGR, &options).unwrap().block,
+            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGR, &options).unwrap(),
             ycbcr_to_rgb_inner_16_scalar::<true>,
             48,
             false
         );
         assert_converter_matches_scalar(
-            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGRA, &options).unwrap().block,
+            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGRA, &options).unwrap(),
             ycbcr_to_rgba_inner_16_scalar::<true>,
             64,
             true
@@ -362,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+    #[cfg(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon")))]
     fn neon_bgr_and_bgra_match_scalar() {
         use crate::color_convert::neon64::{ycbcr_to_bgr_neon, ycbcr_to_bgra_neon};
 
@@ -382,13 +422,13 @@ mod tests {
         let options = DecoderOptions::default();
         assert!(options.use_neon());
         assert_converter_matches_scalar(
-            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGR, &options).unwrap().block,
+            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGR, &options).unwrap(),
             ycbcr_to_rgb_inner_16_scalar::<true>,
             48,
             false
         );
         assert_converter_matches_scalar(
-            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGRA, &options).unwrap().block,
+            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGRA, &options).unwrap(),
             ycbcr_to_rgba_inner_16_scalar::<true>,
             64,
             true
@@ -396,7 +436,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "neon", target_arch = "aarch64"))]
+    #[cfg(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon")))]
     fn neon_row_and_fused_converters_match_scalar() {
         use crate::color_convert::neon64::{ycbcr_h1v2_pair_neon, ycbcr_h2v2_pair_neon};
         use crate::upsampler::{choose_hv_samp_function, choose_v_samp_function};
@@ -419,14 +459,9 @@ mod tests {
                 (ColorSpace::RGBA, 4, false),
                 (ColorSpace::BGRA, 4, true)
             ] {
-                let row_fn = choose_ycbcr_to_rgb_convert_func(cs, &options)
-                    .unwrap()
-                    .row
-                    .unwrap();
+                let row_fn = choose_ycbcr_to_rgb_row_func(cs, &options).unwrap();
                 let mut got = vec![0x5Au8; width * comps];
-                unsafe {
-                    row_fn(&y, &cb, &cr, &mut got, width);
-                }
+                row_fn(&y, &cb, &cr, &mut got, width);
 
                 let mut expected = vec![0u8; width * comps];
                 for x in 0..width {
@@ -483,16 +518,11 @@ mod tests {
             upsample_vertical_scalar(&cbi, &cbn, &cbf, &mut [], &mut cb_v);
             upsample_vertical_scalar(&cri, &crn, &crf, &mut [], &mut cr_v);
 
-            let row_bgra = choose_ycbcr_to_rgb_convert_func(ColorSpace::BGRA, &options)
-                .unwrap()
-                .row
-                .unwrap();
+            let row_bgra = choose_ycbcr_to_rgb_row_func(ColorSpace::BGRA, &options).unwrap();
             let mut exp0 = vec![0u8; width * 4];
             let mut exp1 = vec![0u8; width * 4];
-            unsafe {
-                row_bgra(&yt, &cb_v[..width], &cr_v[..width], &mut exp0, width);
-                row_bgra(&yb, &cb_v[width..], &cr_v[width..], &mut exp1, width);
-            }
+            row_bgra(&yt, &cb_v[..width], &cr_v[..width], &mut exp0, width);
+            row_bgra(&yb, &cb_v[width..], &cr_v[width..], &mut exp1, width);
 
             let mut got0 = vec![0u8; width * 4];
             let mut got1 = vec![0u8; width * 4];
@@ -525,44 +555,272 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(any(
-        all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")),
-        all(feature = "neon", target_arch = "aarch64")
-    )))]
-    fn no_simd_build_dispatches_bgr_and_bgra_to_scalar() {
+    #[cfg(all(feature = "x86", all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")))]
+    fn avx2_row_ycbcr_matches_scalar_across_widths_and_formats() {
         let options = DecoderOptions::default();
-        for format in [ColorSpace::BGR, ColorSpace::BGRA] {
-            assert!(choose_ycbcr_to_rgb_convert_func(format, &options)
-                .unwrap()
-                .row
-                .is_none());
+        if !options.use_avx2() {
+            return;
+        }
+        let mut state = 0x51A7_9E33_u32;
+        let mut next_sample = || -> i16 {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 24) as i16
+        };
+
+        for format in [
+            ColorSpace::RGB,
+            ColorSpace::BGR,
+            ColorSpace::RGBA,
+            ColorSpace::BGRA
+        ] {
+            let channels = format.num_components();
+            let row_fn = choose_ycbcr_to_rgb_row_func(format, &options).unwrap();
+            let scalar_fn: ColorConvert16Ptr = match format {
+                ColorSpace::RGB => ycbcr_to_rgb_inner_16_scalar::<false>,
+                ColorSpace::BGR => ycbcr_to_rgb_inner_16_scalar::<true>,
+                ColorSpace::RGBA => ycbcr_to_rgba_inner_16_scalar::<false>,
+                ColorSpace::BGRA => ycbcr_to_rgba_inner_16_scalar::<true>,
+                _ => unreachable!()
+            };
+
+            for width in [16, 17, 23, 31, 32, 33, 47, 48, 49, 64, 65] {
+                let y: Vec<i16> = (0..width + 8).map(|_| next_sample()).collect();
+                let cb: Vec<i16> = (0..width + 8).map(|_| next_sample()).collect();
+                let cr: Vec<i16> = (0..width + 8).map(|_| next_sample()).collect();
+
+                let mut expected = vec![0xA5u8; width * channels + 13];
+                let mut actual = expected.clone();
+
+                let mut x = 0;
+                while x + 16 <= width {
+                    let mut pos = x * channels;
+                    scalar_fn(
+                        y[x..x + 16].try_into().unwrap(),
+                        cb[x..x + 16].try_into().unwrap(),
+                        cr[x..x + 16].try_into().unwrap(),
+                        &mut expected,
+                        &mut pos
+                    );
+                    x += 16;
+                }
+                if x < width {
+                    let tail = width - 16;
+                    let mut pos = tail * channels;
+                    scalar_fn(
+                        y[tail..tail + 16].try_into().unwrap(),
+                        cb[tail..tail + 16].try_into().unwrap(),
+                        cr[tail..tail + 16].try_into().unwrap(),
+                        &mut expected,
+                        &mut pos
+                    );
+                }
+
+                row_fn(&y, &cb, &cr, &mut actual[..width * channels], width);
+                assert_eq!(actual, expected, "format={format:?} width={width}");
+            }
         }
     }
 
     #[test]
+    #[cfg(all(feature = "x86", all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")))]
+    fn avx2_fused_h1v2_matches_scalar_across_widths_and_formats() {
+        use crate::color_convert::avx::ycbcr_h1v2_pair_avx2;
+
+        let options = DecoderOptions::default();
+        if !options.use_avx2() {
+            return;
+        }
+        let mut state = 0x1234_ABCD_u32;
+        let mut next_sample = || -> i16 {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 24) as i16
+        };
+
+        for width in [16, 17, 24, 31, 32, 33, 47, 48, 49, 64, 73] {
+            let y_top: Vec<i16> = (0..width).map(|_| next_sample()).collect();
+            let y_bot: Vec<i16> = (0..width).map(|_| next_sample()).collect();
+            let cb_in: Vec<i16> = (0..width).map(|_| next_sample()).collect();
+            let cb_near: Vec<i16> = (0..width).map(|_| next_sample()).collect();
+            let cb_far: Vec<i16> = (0..width).map(|_| next_sample()).collect();
+            let cr_in: Vec<i16> = (0..width).map(|_| next_sample()).collect();
+            let cr_near: Vec<i16> = (0..width).map(|_| next_sample()).collect();
+            let cr_far: Vec<i16> = (0..width).map(|_| next_sample()).collect();
+
+            let cb_top: Vec<i16> = (0..width)
+                .map(|x| (3 * cb_in[x] + cb_near[x] + 1) >> 2)
+                .collect();
+            let cb_bot: Vec<i16> = (0..width)
+                .map(|x| (3 * cb_in[x] + cb_far[x] + 2) >> 2)
+                .collect();
+            let cr_top: Vec<i16> = (0..width)
+                .map(|x| (3 * cr_in[x] + cr_near[x] + 1) >> 2)
+                .collect();
+            let cr_bot: Vec<i16> = (0..width)
+                .map(|x| (3 * cr_in[x] + cr_far[x] + 2) >> 2)
+                .collect();
+
+            for format in [
+                ColorSpace::RGB,
+                ColorSpace::BGR,
+                ColorSpace::RGBA,
+                ColorSpace::BGRA
+            ] {
+                let channels = format.num_components();
+                let row_fn = choose_ycbcr_to_rgb_row_func(format, &options).unwrap();
+                let mut exp_top = vec![0xA5u8; width * channels + 9];
+                let mut exp_bot = vec![0xA5u8; width * channels + 9];
+                row_fn(&y_top, &cb_top, &cr_top, &mut exp_top[..width * channels], width);
+                row_fn(&y_bot, &cb_bot, &cr_bot, &mut exp_bot[..width * channels], width);
+
+                for include_bot in [true, false] {
+                    let mut act_top = vec![0xA5u8; width * channels + 9];
+                    let mut act_bot = vec![0xA5u8; width * channels + 9];
+                    let bot_arg = if include_bot {
+                        Some(&mut act_bot[..width * channels])
+                    } else {
+                        None
+                    };
+                    // SAFETY: options.use_avx2() verified AVX2 support above.
+                    unsafe {
+                        match format {
+                            ColorSpace::BGRA => ycbcr_h1v2_pair_avx2::<4, true>(
+                                &y_top, &y_bot, &cb_in, &cb_near, &cb_far, &cr_in, &cr_near,
+                                &cr_far, &mut act_top[..width * channels], bot_arg, width
+                            ),
+                            ColorSpace::RGBA => ycbcr_h1v2_pair_avx2::<4, false>(
+                                &y_top, &y_bot, &cb_in, &cb_near, &cb_far, &cr_in, &cr_near,
+                                &cr_far, &mut act_top[..width * channels], bot_arg, width
+                            ),
+                            ColorSpace::BGR => ycbcr_h1v2_pair_avx2::<3, true>(
+                                &y_top, &y_bot, &cb_in, &cb_near, &cb_far, &cr_in, &cr_near,
+                                &cr_far, &mut act_top[..width * channels], bot_arg, width
+                            ),
+                            ColorSpace::RGB => ycbcr_h1v2_pair_avx2::<3, false>(
+                                &y_top, &y_bot, &cb_in, &cb_near, &cb_far, &cr_in, &cr_near,
+                                &cr_far, &mut act_top[..width * channels], bot_arg, width
+                            ),
+                            _ => unreachable!()
+                        }
+                    }
+                    assert_eq!(act_top, exp_top, "top format={format:?} width={width}");
+                    if include_bot {
+                        assert_eq!(act_bot, exp_bot, "bot format={format:?} width={width}");
+                    } else {
+                        assert!(act_bot.iter().all(|&b| b == 0xA5));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn scalar_row_converter_matches_block_converter() {
+        let scalar_opts = DecoderOptions::default().set_use_unsafe(false);
+
+        for width in [16usize, 17, 31, 32, 33, 48, 63, 64] {
+            let y: Vec<i16> = (0..width).map(|i| ((i * 17 + 5) % 256) as i16).collect();
+            let cb: Vec<i16> = (0..width).map(|i| ((i * 29 + 11) % 256) as i16).collect();
+            let cr: Vec<i16> = (0..width).map(|i| ((i * 43 + 19) % 256) as i16).collect();
+
+            for (cs, comps, bgr) in [
+                (ColorSpace::RGB, 3usize, false),
+                (ColorSpace::BGR, 3, true),
+                (ColorSpace::RGBA, 4, false),
+                (ColorSpace::BGRA, 4, true)
+            ] {
+                let row_fn = choose_ycbcr_to_rgb_row_func(cs, &scalar_opts).unwrap();
+                let mut got = vec![0x5Au8; width * comps];
+                row_fn(&y, &cb, &cr, &mut got, width);
+
+                let mut expected = vec![0u8; width * comps];
+                for x in 0..width {
+                    let mut y16 = [0i16; 16];
+                    let mut cb16 = [0i16; 16];
+                    let mut cr16 = [0i16; 16];
+                    let mut out16 = [0u8; 64];
+                    y16[0] = y[x];
+                    cb16[0] = cb[x];
+                    cr16[0] = cr[x];
+                    let mut offset = 0;
+                    match (comps, bgr) {
+                        (3, false) => ycbcr_to_rgb_inner_16_scalar::<false>(
+                            &y16, &cb16, &cr16, &mut out16, &mut offset
+                        ),
+                        (3, true) => ycbcr_to_rgb_inner_16_scalar::<true>(
+                            &y16, &cb16, &cr16, &mut out16, &mut offset
+                        ),
+                        (4, false) => ycbcr_to_rgba_inner_16_scalar::<false>(
+                            &y16, &cb16, &cr16, &mut out16, &mut offset
+                        ),
+                        (4, true) => ycbcr_to_rgba_inner_16_scalar::<true>(
+                            &y16, &cb16, &cr16, &mut out16, &mut offset
+                        ),
+                        _ => unreachable!()
+                    }
+                    expected[x * comps..(x + 1) * comps].copy_from_slice(&out16[..comps]);
+                }
+                assert_eq!(got, expected, "scalar row mismatch for {cs:?} width={width}");
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(not(any(
+        all(feature = "x86", all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")),
+        all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon"))
+    )))]
+    fn no_simd_build_dispatches_bgr_and_bgra_to_scalar() {
+        let options = DecoderOptions::default();
+        assert_eq!(
+            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGR, &options).unwrap() as usize,
+            ycbcr_to_rgb_inner_16_scalar::<true> as usize
+        );
+        assert_eq!(
+            choose_ycbcr_to_rgb_convert_func(ColorSpace::BGRA, &options).unwrap() as usize,
+            ycbcr_to_rgba_inner_16_scalar::<true> as usize
+        );
+    }
+
+    #[test]
     fn row_selection_respects_simd_options() {
-        for format in [
-            ColorSpace::RGB,
-            ColorSpace::RGBA,
-            ColorSpace::BGR,
-            ColorSpace::BGRA
+        for (format, scalar_row) in [
+            (
+                ColorSpace::RGB,
+                scalar::ycbcr_to_rgb_row_scalar::<3, false> as ColorConvertRowPtr
+            ),
+            (
+                ColorSpace::RGBA,
+                scalar::ycbcr_to_rgb_row_scalar::<4, false>
+            ),
+            (ColorSpace::BGR, scalar::ycbcr_to_rgb_row_scalar::<3, true>),
+            (ColorSpace::BGRA, scalar::ycbcr_to_rgb_row_scalar::<4, true>)
         ] {
+            // Without SIMD, rows fall back to the scalar converter.
             let disabled = DecoderOptions::default().set_use_unsafe(false);
-            assert!(choose_ycbcr_to_rgb_convert_func(format, &disabled)
-                .unwrap()
-                .row
-                .is_none());
-            let enabled = DecoderOptions::default();
-            #[cfg(not(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64"))))]
-            let expected = false;
-            #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")))]
-            let expected = enabled.use_avx2();
             assert_eq!(
-                choose_ycbcr_to_rgb_convert_func(format, &enabled)
-                    .unwrap()
-                    .row
-                    .is_some(),
-                expected
+                choose_ycbcr_to_rgb_row_func(format, &disabled).unwrap() as usize,
+                scalar_row as usize
+            );
+            let enabled = DecoderOptions::default();
+            #[cfg(all(
+                feature = "x86",
+                all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")
+            ))]
+            let expect_simd = enabled.use_avx2();
+            #[cfg(all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon")))]
+            let expect_simd = enabled.use_neon();
+            #[cfg(not(any(
+                all(
+                    feature = "x86",
+                    all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")
+                ),
+                all(feature = "neon", all(target_arch = "aarch64", target_feature = "neon"))
+            )))]
+            let expect_simd = false;
+            assert_eq!(
+                choose_ycbcr_to_rgb_row_func(format, &enabled).unwrap() as usize
+                    != scalar_row as usize,
+                expect_simd
             );
         }
     }

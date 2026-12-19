@@ -247,9 +247,9 @@ default-features = false
 features = ["deflate-flate2"]
 
 [dependencies.zune-core]
-version = "0.5.3"
+version = "0.5.5"
 features = ["std"]
 
 [dependencies.zune-jpeg]
-version = "=0.5.16-rc2"
+version = "0.5.17"
 features = ["arith"]

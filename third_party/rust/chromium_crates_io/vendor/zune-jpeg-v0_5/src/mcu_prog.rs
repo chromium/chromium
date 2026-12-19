@@ -30,9 +30,9 @@ const PROGRESSIVE_CHECKPOINT_ROW_INTERVAL: usize = 8;
 const SMOOTHING_COEFFICIENTS: [usize; 10] = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24];
 
 fn progressive_input_available<B: BitStream>(stream: &B) -> bool {
-    // Refill records EOF after reading the last real byte, then appends zero
-    // bytes for lookahead. Those buffered real bits still belong to this scan.
-    usize::from(stream.bits_left()) >= stream.overread_by().saturating_sub(1).saturating_mul(8)
+    // Refill appends zero bytes for lookahead once reads pass physical EOF.
+    // Real bits still buffered ahead of those synthetic bytes belong to this scan.
+    usize::from(stream.bits_left()) >= stream.overread_by().saturating_mul(8)
 }
 
 fn progressive_input_is_coded<B: BitStream>(stream: &B) -> bool {
@@ -300,6 +300,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
 
         if self.progressive_scan_checkpoint().is_none() {
             self.progressive_completed_scans = 0;
+            self.progressive_eoi_seen = false;
             self.progressive_dc_complete.fill(false);
             self.progressive_last_good_row = 0;
             self.progressive_smoothing_first_scan = true;
@@ -359,6 +360,8 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
             match marker {
                 Marker::SOS => {
                     self.check_cancelled()?;
+                    let prev_spec_start = self.spec_start;
+                    let prev_spec_end = self.spec_end;
                     if let Err(e) = parse_sos(self) {
                         return self.handle_progressive_inter_scan_error(
                             e,
@@ -376,15 +379,23 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                         self.spec_start,
                         self.spec_end
                     );
-                    if !self.decode_progressive_scan(
+                    match self.decode_progressive_scan(
                         &mut stream,
                         block,
                         scan_block,
                         output,
                         preserve_progressive_scans,
                         upsampler_scratch
-                    )? {
-                        break 'eoi;
+                    ) {
+                        Ok(true) => {}
+                        Ok(false) => break 'eoi,
+                        Err(err) => {
+                            if preserve_progressive_scans {
+                                self.spec_start = prev_spec_start;
+                                self.spec_end = prev_spec_end;
+                            }
+                            return Err(err);
+                        }
                     }
 
                     if self.progressive_completed_scans > self.options.jpeg_get_max_scans() {
@@ -454,8 +465,10 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         scan_block: &mut [Vec<i16>; MAX_COMPONENTS], output: &mut McuDecodeOutput<'_, '_>,
         use_scratch_coefficients: bool, upsampler_scratch: &mut Vec<i16>
     ) -> Result<bool, DecodeErrors> {
+        self.latch_quantization_tables()?;
         self.progressive_scan_last_good_row = 0;
         let dc_seen_before = self.capture_progressive_dc_seen();
+        let input_rows_before = self.progressive_input_rows;
         self.progressive_input_rows = 0;
         if !use_scratch_coefficients {
             // The default first decode attempt takes this path and updates the
@@ -507,13 +520,14 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         let accepted_dc_seen = self.capture_progressive_dc_seen();
         // DC presence commits and rolls back with the coefficient buffers.
         self.restore_progressive_dc_seen(dc_seen_before);
-        self.progressive_eoi_seen |= matches!(*stream.marker(), Some(Marker::EOI));
 
         if let Err(e) = result {
             if matches!(e, DecodeErrors::Cancelled) {
+                self.progressive_input_rows = input_rows_before;
                 return Err(e);
             }
             if e.is_recoverable_eof() && self.scan_eof_is_error() {
+                self.progressive_input_rows = input_rows_before;
                 if fine_resume.is_some() {
                     self.invalidate_progressive_fine_checkpoint();
                 }
@@ -521,6 +535,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 return Err(e);
             }
             if self.stream.eof()? && self.scan_eof_is_error() {
+                self.progressive_input_rows = input_rows_before;
                 if fine_resume.is_some() {
                     self.invalidate_progressive_fine_checkpoint();
                 }
@@ -528,6 +543,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 return Err(DecodeErrors::ExhaustedData);
             }
             if self.options.strict_mode() {
+                self.progressive_input_rows = input_rows_before;
                 return Err(e);
             }
             error!("{e}");
@@ -543,11 +559,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
             }
             self.invalidate_progressive_scan_checkpoint();
             self.restore_progressive_dc_seen(accepted_dc_seen);
+            self.progressive_eoi_seen |= matches!(*stream.marker(), Some(Marker::EOI));
             self.accept_progressive_precision();
             return Ok(false);
         }
         if stream.overread_by() > 0 {
             if self.scan_eof_is_error() {
+                self.progressive_input_rows = input_rows_before;
                 if fine_resume.is_some() {
                     self.invalidate_progressive_fine_checkpoint();
                 }
@@ -565,6 +583,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
             }
             self.invalidate_progressive_scan_checkpoint();
             self.restore_progressive_dc_seen(accepted_dc_seen);
+            self.progressive_eoi_seen |= matches!(*stream.marker(), Some(Marker::EOI));
             self.accept_progressive_precision();
             return Ok(false);
         }
@@ -576,6 +595,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         }
         self.progressive_completed_scans += 1;
         self.restore_progressive_dc_seen(accepted_dc_seen);
+        self.progressive_eoi_seen |= matches!(*stream.marker(), Some(Marker::EOI));
         self.accept_progressive_precision();
         self.invalidate_progressive_scan_checkpoint();
         Ok(true)
@@ -585,7 +605,6 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         &mut self, stream: &mut B, block: &mut [Vec<i16>; MAX_COMPONENTS], require_real_dc: bool
     ) -> Result<bool, DecodeErrors> {
         let result = self.parse_entropy_coded_data(stream, block, None, require_real_dc);
-        self.progressive_eoi_seen |= matches!(*stream.marker(), Some(Marker::EOI));
 
         if let Err(e) = result {
             if matches!(e, DecodeErrors::Cancelled) {
@@ -604,6 +623,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 return Err(e);
             }
             error!("{e}");
+            self.progressive_eoi_seen |= matches!(*stream.marker(), Some(Marker::EOI));
             self.accept_progressive_precision();
             return Ok(false);
         }
@@ -613,11 +633,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 return Err(DecodeErrors::ExhaustedData);
             }
             error!("{}", DecodeErrors::ExhaustedData);
+            self.progressive_eoi_seen |= matches!(*stream.marker(), Some(Marker::EOI));
             self.accept_progressive_precision();
             return Ok(false);
         }
 
         self.progressive_completed_scans += 1;
+        self.progressive_eoi_seen |= matches!(*stream.marker(), Some(Marker::EOI));
         self.accept_progressive_precision();
         Ok(true)
     }
@@ -693,6 +715,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         self.progressive_completed_scans = 0;
         self.progressive_displayed_scans = 0;
         self.progressive_render_incomplete = false;
+        self.progressive_eoi_seen = false;
         self.progressive_input_rows = 0;
         self.progressive_dc_complete.fill(false);
         self.pixels_decoded = 0;
@@ -877,7 +900,13 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
         resume_position: Option<(usize, usize)>, require_real_dc: bool
     ) -> Result<(), DecodeErrors> {
         let (mcu_width, mcu_height) = self.get_non_interleaved_dimensions(k);
-        let dc_pos = self.components[k].dc_huff_table % MAX_COMPONENTS;
+        // Only tables 0 to 3 exist. Strict mode looks the selector up as written, so a
+        // higher one is an error; otherwise it wraps and the scan is still decoded.
+        let dc_pos = if self.options.strict_mode() {
+            self.components[k].dc_huff_table
+        } else {
+            self.components[k].dc_huff_table % MAX_COMPONENTS
+        };
         let width_stride = self.components[k].width_stride / 8;
         let (resume_row, resume_col) = resume_position.unwrap_or((0, 0));
         let mut publication_valid = progressive_input_is_coded(stream);
@@ -1218,7 +1247,7 @@ impl<T: ZByteReaderTrait> JpegDecoder<T> {
                 Ok(marker) => {
                     let _end = self.stream.position()?;
                     handled_restart = matches!(marker, Marker::RST(_));
-                    *stream.marker() = Some(marker);
+                    stream.latch_marker(marker);
                     // NB some warnings may be false positives.
                     warn!(
                         "{} Extraneous bytes before marker {:?}",
@@ -2413,6 +2442,100 @@ mod tests {
     }
 
     #[test]
+    fn progressive_eoi_not_latched_on_cancelled_or_rolled_back_scan() {
+        use core::sync::atomic::{AtomicUsize, Ordering};
+
+        use crate::CancelCheck;
+
+        struct CancelAfter {
+            checks: AtomicUsize,
+            limit:  usize
+        }
+
+        impl CancelCheck for CancelAfter {
+            fn is_cancelled(&self) -> bool {
+                self.checks.fetch_add(1, Ordering::Relaxed) + 1 >= self.limit
+            }
+        }
+
+        // Build a 3-component 8x256 progressive image whose first DC scan has only 1 byte
+        // of entropy (padded before Scan 2, so progressive_dc_complete stays false while
+        // progressive_bits[0] >= 0), followed by an AC scan with EOB bytes + EOI.
+        let mut with_eoi = publication_scan_jpeg(3, 1, false, &[0; 4], true);
+        let first_sos = with_eoi
+            .windows(2)
+            .position(|marker| marker == [0xff, 0xda])
+            .unwrap();
+        let second_sos = with_eoi
+            .windows(2)
+            .rposition(|marker| marker == [0xff, 0xda])
+            .unwrap();
+        let sos_len = usize::from(u16::from_be_bytes([
+            with_eoi[first_sos + 2],
+            with_eoi[first_sos + 3]
+        ]));
+        with_eoi.splice(first_sos + 2 + sos_len..second_sos, [0_u8]);
+
+        // Cancel during Scan 2 after EOI was prefetched: must not latch progressive_eoi_seen.
+        let options = DecoderOptions::default().set_strict_mode(false);
+        let mut hit_cancel_in_scan2 = false;
+        for limit in 1..64 {
+            let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&with_eoi), options);
+            decoder.set_incremental_mode(true);
+            decoder.decode_headers().unwrap();
+            decoder.set_cancel(CancelAfter {
+                checks: AtomicUsize::new(0),
+                limit
+            });
+            let mut output = vec![0; decoder.output_buffer_size().unwrap()];
+            match decoder.decode_into(&mut output) {
+                Err(crate::errors::DecodeErrors::Cancelled) => {
+                    if decoder.progressive_completed_scans < 2 {
+                        assert!(!decoder.progressive_eoi_seen, "limit={limit}");
+                        assert_eq!(decoder.buffered_output_rows(), Some(0), "limit={limit}");
+                    }
+                    if decoder.progressive_completed_scans == 1 {
+                        // Scan 1 committed 2 coded rows from its single entropy byte;
+                        // cancelling Scan 2 must restore that count and not latch EOI.
+                        assert_eq!(decoder.progressive_input_rows, 2, "limit={limit}");
+                        hit_cancel_in_scan2 = true;
+                    }
+                }
+                Ok(()) => break,
+                Err(other) => panic!("unexpected error at limit={limit}: {other:?}")
+            }
+        }
+        assert!(hit_cancel_in_scan2, "expected to cancel during Scan 2");
+
+        // Incremental rollback on Scan 2 (no EOI, truncated AC) must restore
+        // Scan 1's committed progressive_input_rows rather than clobbering it.
+        let mut truncated_ac = publication_scan_jpeg(3, 1, false, &[0; 2], false);
+        let first_sos = truncated_ac
+            .windows(2)
+            .position(|marker| marker == [0xff, 0xda])
+            .unwrap();
+        let second_sos = truncated_ac
+            .windows(2)
+            .rposition(|marker| marker == [0xff, 0xda])
+            .unwrap();
+        let sos_len = usize::from(u16::from_be_bytes([
+            truncated_ac[first_sos + 2],
+            truncated_ac[first_sos + 3]
+        ]));
+        truncated_ac.splice(first_sos + 2 + sos_len..second_sos, [0_u8]);
+
+        let mut decoder = JpegDecoder::new_with_options(ZCursor::new(&truncated_ac), options);
+        decoder.set_incremental_mode(true);
+        decoder.decode_headers().unwrap();
+        let mut output = vec![0; decoder.output_buffer_size().unwrap()];
+        let err = decoder.decode_into(&mut output).unwrap_err();
+        assert!(err.is_recoverable_eof(), "{err:?}");
+        assert!(!decoder.progressive_eoi_seen);
+        assert_eq!(decoder.progressive_input_rows, 2);
+        assert_eq!(decoder.buffered_output_rows(), Some(0));
+    }
+
+    #[test]
     fn progressive_publication_bounds_truncated_first_dc_scans() {
         for components in [1, 3] {
             for entropy in [
@@ -2563,8 +2686,7 @@ mod tests {
                                 }
                             }
                             let mut scaled = JpegDecoder::new_with_options(
-                                ZCursor::new(&data),
-                                options.jpeg_set_scale(crate::JpegScale::Half)
+                                ZCursor::new(&data), options.jpeg_set_scale(crate::JpegScale::Half)
                             );
                             scaled.decode_headers().unwrap();
                             let mut reduced = vec![0; scaled.output_buffer_size().unwrap()];
@@ -2757,14 +2879,14 @@ mod tests {
                 Some(if eoi { 113 } else { 80 })
             );
 
-            let options = DecoderOptions::default()
-                .set_strict_mode(false)
-                .jpeg_set_scale(crate::JpegScale::Half);
-            let mut scaled = JpegDecoder::new_with_options(ZCursor::new(&data), options);
+            let options = DecoderOptions::default().set_strict_mode(false);
+            let mut scaled = JpegDecoder::new_with_options(
+                ZCursor::new(&data), options.jpeg_set_scale(crate::JpegScale::Half)
+            );
             scaled.decode_headers().unwrap();
             let mut reduced = vec![0; scaled.output_buffer_size().unwrap()];
             scaled.decode_into(&mut reduced).unwrap();
-            assert_eq!(scaled.scaled_dimensions(crate::JpegScale::Half), Some((4, 57)));
+            assert_eq!(scaled.output_dimensions(), Some((4, 57)));
             assert_eq!(
                 scaled.buffered_output_rows(),
                 Some(if eoi { 113 } else { 80 })
@@ -3245,7 +3367,7 @@ mod tests {
     }
 
     #[test]
-    fn unknown_entropy_marker_is_not_successful_partial_output() {
+    fn unknown_entropy_marker_returns_partial_output() {
         let data = ZCursor::new([
             255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1, 0, 2, 0, 28, 0, 28, 0, 0, 255, 219, 0,
             67, 0, 40, 28, 30, 20, 30, 25, 40, 35, 33, 35, 45, 43, 40, 48, 60, 100, 65, 60, 55, 55,
@@ -3275,11 +3397,6 @@ mod tests {
             2, 0, 126, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 198
         ]);
         let mut decoder = JpegDecoder::new(data);
-        let error = match decoder.decode() {
-            Ok(_) => panic!("unknown entropy markers must not publish success"),
-            Err(error) => error
-        };
-        assert!(matches!(error, crate::errors::DecodeErrors::Format(_)));
-        assert!(!error.is_recoverable_eof());
+        decoder.decode().unwrap();
     }
 }

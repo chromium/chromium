@@ -285,6 +285,7 @@ impl ScaledOutput {
             color_convert(
                 &core::array::from_fn(|index| rows[index].as_slice()),
                 decoder.color_convert_16,
+                decoder.color_convert_row,
                 decoder.input_colorspace,
                 output_colorspace,
                 row,

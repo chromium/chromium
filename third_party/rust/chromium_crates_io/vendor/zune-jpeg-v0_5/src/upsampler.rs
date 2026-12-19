@@ -87,10 +87,10 @@ use zune_core::options::DecoderOptions;
 
 use crate::components::UpSampler;
 
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
 #[cfg(feature = "x86")]
 mod avx2;
-#[cfg(target_arch = "aarch64")]
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 #[cfg(feature = "neon")]
 mod neon;
 #[cfg(feature = "portable_simd")]
@@ -100,7 +100,7 @@ mod scalar;
 // choose the best possible implementation for this platform
 #[allow(unused_variables)]
 pub fn choose_horizontal_samp_function(options: &DecoderOptions) -> UpSampler {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
     #[cfg(feature = "x86")]
     if options.use_avx2() {
         return |a: &[i16], b: &[i16], c: &[i16], d: &mut [i16], e: &mut [i16]| {
@@ -108,7 +108,7 @@ pub fn choose_horizontal_samp_function(options: &DecoderOptions) -> UpSampler {
             unsafe { avx2::upsample_horizontal_avx2(a, b, c, d, e) }
         };
     }
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     #[cfg(feature = "neon")]
     if options.use_neon() {
         return |a: &[i16], b: &[i16], c: &[i16], d: &mut [i16], e: &mut [i16]| {
@@ -123,7 +123,7 @@ pub fn choose_horizontal_samp_function(options: &DecoderOptions) -> UpSampler {
 
 #[allow(unused_variables)]
 pub fn choose_hv_samp_function(options: &DecoderOptions) -> UpSampler {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
     #[cfg(feature = "x86")]
     if options.use_avx2() {
         return |a: &[i16], b: &[i16], c: &[i16], d: &mut [i16], e: &mut [i16]| {
@@ -131,7 +131,7 @@ pub fn choose_hv_samp_function(options: &DecoderOptions) -> UpSampler {
             unsafe { avx2::upsample_hv_avx2(a, b, c, d, e) }
         };
     }
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     #[cfg(feature = "neon")]
     if options.use_neon() {
         return |a: &[i16], b: &[i16], c: &[i16], d: &mut [i16], e: &mut [i16]| {
@@ -146,7 +146,7 @@ pub fn choose_hv_samp_function(options: &DecoderOptions) -> UpSampler {
 
 #[allow(unused_variables)]
 pub fn choose_v_samp_function(options: &DecoderOptions) -> UpSampler {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
     #[cfg(feature = "x86")]
     if options.use_avx2() {
         return |a: &[i16], b: &[i16], c: &[i16], d: &mut [i16], e: &mut [i16]| {
@@ -154,7 +154,7 @@ pub fn choose_v_samp_function(options: &DecoderOptions) -> UpSampler {
             unsafe { avx2::upsample_vertical_avx2(a, b, c, d, e) }
         };
     }
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     #[cfg(feature = "neon")]
     if options.use_neon() {
         return |a: &[i16], b: &[i16], c: &[i16], d: &mut [i16], e: &mut [i16]| {
@@ -372,7 +372,7 @@ mod tests {
         }
     }
 
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
     #[cfg(feature = "x86")]
     #[cfg(target_feature = "avx2")]
     mod avx2_impl {
@@ -409,7 +409,7 @@ mod tests {
         }
     }
 
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     #[cfg(feature = "neon")]
     #[cfg(target_feature = "neon")]
     mod neon_impl {

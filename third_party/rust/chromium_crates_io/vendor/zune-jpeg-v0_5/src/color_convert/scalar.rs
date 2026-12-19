@@ -8,72 +8,116 @@
 
 use core::convert::TryInto;
 
-pub(super) const CR_FRAC: i16 = 26_345;
-pub(super) const CB_FRAC: i16 = -14_942;
-pub(super) const C_G_CR_FRAC: i16 = 18_734;
-pub(super) const C_G_CB_FRAC: i16 = -22_554;
-pub(super) const YUV_RND: i32 = 1 << 15;
-
 /// Limit values to 0 and 255
-#[inline]
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, dead_code)]
-fn clamp(a: i32) -> u8 {
+#[inline(always)]
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn clamp_i16(a: i16) -> u8 {
     a.clamp(0, 255) as u8
 }
 
-// Keep exact 16-bit rounding while splitting out whole chroma contributions,
-// leaving fractional coefficients that fit signed 16-bit multiply-adds.
-//
-// Always inlined: the 16-pixel loops of the callers vectorize only without a call.
+/// Convert 16 YCbCr pixels to RGB/BGR (`CHANNELS == 3`) or RGBA/BGRA (`CHANNELS == 4`).
+///
+/// Uses exact 16-bit fixed-point identities with positive `i16` coefficients so
+/// LLVM emits 16-bit widening multiplies, narrowing shifts, and saturating clamps:
+/// - `(91_881 * cr + 32_768) >> 16 == cr + ((26_345 * cr + 32_768) >> 16)`
+/// - `(-46_802 * cr - 22_554 * cb + 32_768) >> 16 == -((23_401 * cr + 11_277 * cb + 16_383) >> 15)`
+/// - `(116_130 * cb + 32_768) >> 16 == cb + ((25_297 * cb + 16_384) >> 15)`
 #[inline(always)]
-fn native_rgb(y: i16, cb: i16, cr: i16) -> (u8, u8, u8) {
-    let y = i32::from(y);
-    let cb = i32::from(cb - 128);
-    let cr = i32::from(cr - 128);
-    (
-        clamp(y + cr + ((i32::from(CR_FRAC) * cr + YUV_RND) >> 16)),
-        clamp(
-            y - cr + ((i32::from(C_G_CR_FRAC) * cr + i32::from(C_G_CB_FRAC) * cb + YUV_RND) >> 16)
-        ),
-        clamp(y + 2 * cb + ((i32::from(CB_FRAC) * cb + YUV_RND) >> 16))
-    )
-}
-
-/// Convert YCbCr to RGB/BGR
-///
-/// Converts to RGB if const BGRA is false
-///
-/// Converts to BGR if const BGRA is true
-pub fn ycbcr_to_rgba_inner_16_scalar<const BGRA: bool>(
-    y: &[i16; 16], cb: &[i16; 16], cr: &[i16; 16], output: &mut [u8], pos: &mut usize
+#[allow(clippy::cast_possible_truncation)]
+fn ycbcr_to_rgb_block16<const CHANNELS: usize, const BGRA: bool>(
+    y: &[i16; 16], cb: &[i16; 16], cr: &[i16; 16], opt: &mut [u8]
 ) {
-    let (_, output_position) = output.split_at_mut(*pos);
-
-    // Convert into a slice with 64 elements for Rust to see we won't go out of bounds.
-    let opt: &mut [u8; 64] = output_position
-        .get_mut(0..64)
-        .expect("Slice to small cannot write")
-        .try_into()
-        .unwrap();
-    for ((&y, (cb, cr)), out) in y
+    for ((&y, (&cb, &cr)), out) in y
         .iter()
         .zip(cb.iter().zip(cr.iter()))
-        .zip(opt.chunks_exact_mut(4))
+        .zip(opt[..16 * CHANNELS].chunks_exact_mut(CHANNELS))
     {
-        let (r, g, b) = native_rgb(y, *cb, *cr);
+        let cr = cr.wrapping_sub(128);
+        let cb = cb.wrapping_sub(128);
+        let cr32 = i32::from(cr);
+        let cb32 = i32::from(cb);
+
+        let r_off = ((26_345 * cr32 + 32_768) >> 16) as i16;
+        let g_sub = ((23_401 * cr32 + 11_277 * cb32 + 16_383) >> 15) as i16;
+        let b_off = ((25_297 * cb32 + 16_384) >> 15) as i16;
+
+        let r = clamp_i16(y.saturating_add(cr).saturating_add(r_off));
+        let g = clamp_i16(y.saturating_sub(g_sub));
+        let b = clamp_i16(y.saturating_add(cb).saturating_add(b_off));
 
         if BGRA {
             out[0] = b;
             out[1] = g;
             out[2] = r;
-            out[3] = 255;
         } else {
             out[0] = r;
             out[1] = g;
             out[2] = b;
+        }
+        if CHANNELS == 4 {
             out[3] = 255;
         }
     }
+}
+
+/// Convert a row of at least 16 YCbCr pixels to RGB/BGR (`CHANNELS == 3`) or
+/// RGBA/BGRA (`CHANNELS == 4`), overlapping the final 16-pixel block for tails.
+#[allow(clippy::unwrap_used)]
+pub(crate) fn ycbcr_to_rgb_row_scalar<const CHANNELS: usize, const BGRA: bool>(
+    y_row: &[i16], cb_row: &[i16], cr_row: &[i16], out_row: &mut [u8], width: usize
+) {
+    assert!(
+        width >= 16
+            && y_row.len() >= width
+            && cb_row.len() >= width
+            && cr_row.len() >= width
+            && out_row.len() / CHANNELS >= width
+    );
+    let block_bytes = 16 * CHANNELS;
+    let y_slice = &y_row[..width];
+    let cb_slice = &cb_row[..width];
+    let cr_slice = &cr_row[..width];
+    let out_slice = &mut out_row[..width * CHANNELS];
+
+    for (((y, cb), cr), out_c) in y_slice
+        .chunks_exact(16)
+        .zip(cb_slice.chunks_exact(16))
+        .zip(cr_slice.chunks_exact(16))
+        .zip(out_slice.chunks_exact_mut(block_bytes))
+    {
+        ycbcr_to_rgb_block16::<CHANNELS, BGRA>(
+            y.try_into().unwrap(),
+            cb.try_into().unwrap(),
+            cr.try_into().unwrap(),
+            out_c
+        );
+    }
+
+    if width % 16 != 0 {
+        let start = width - 16;
+        ycbcr_to_rgb_block16::<CHANNELS, BGRA>(
+            y_slice[start..width].try_into().unwrap(),
+            cb_slice[start..width].try_into().unwrap(),
+            cr_slice[start..width].try_into().unwrap(),
+            &mut out_slice[start * CHANNELS..]
+        );
+    }
+}
+
+/// Convert YCbCr to RGBA/BGRA
+///
+/// Converts to RGBA if const BGRA is false
+///
+/// Converts to BGRA if const BGRA is true
+pub fn ycbcr_to_rgba_inner_16_scalar<const BGRA: bool>(
+    y: &[i16; 16], cb: &[i16; 16], cr: &[i16; 16], output: &mut [u8], pos: &mut usize
+) {
+    let (_, output_position) = output.split_at_mut(*pos);
+
+    let opt = output_position
+        .get_mut(0..64)
+        .expect("Slice to small cannot write");
+    ycbcr_to_rgb_block16::<4, BGRA>(y, cb, cr, opt);
     *pos += 64;
 }
 
@@ -87,32 +131,10 @@ pub fn ycbcr_to_rgb_inner_16_scalar<const BGRA: bool>(
 ) {
     let (_, output_position) = output.split_at_mut(*pos);
 
-    // Convert into a slice with 48 elements
-    let opt: &mut [u8; 48] = output_position
+    let opt = output_position
         .get_mut(0..48)
-        .expect("Slice to small cannot write")
-        .try_into()
-        .unwrap();
-
-    for ((&y, (cb, cr)), out) in y
-        .iter()
-        .zip(cb.iter().zip(cr.iter()))
-        .zip(opt.chunks_exact_mut(3))
-    {
-        let (r, g, b) = native_rgb(y, *cb, *cr);
-
-        if BGRA {
-            out[0] = b;
-            out[1] = g;
-            out[2] = r;
-        } else {
-            out[0] = r;
-            out[1] = g;
-            out[2] = b;
-        }
-    }
-
-    // Increment pos
+        .expect("Slice to small cannot write");
+    ycbcr_to_rgb_block16::<3, BGRA>(y, cb, cr, opt);
     *pos += 48;
 }
 

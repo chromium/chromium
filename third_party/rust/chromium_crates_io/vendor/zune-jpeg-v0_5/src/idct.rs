@@ -58,7 +58,7 @@ mod scaled_basis;
 /// Choose an appropriate IDCT function
 #[allow(unused_variables)]
 pub fn choose_idct_func(options: &DecoderOptions) -> IDCTPtr {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
     #[cfg(feature = "x86")]
     {
         if options.use_avx2() {
@@ -69,7 +69,7 @@ pub fn choose_idct_func(options: &DecoderOptions) -> IDCTPtr {
             };
         }
     }
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     #[cfg(feature = "neon")]
     {
         if options.use_neon() {
@@ -93,7 +93,7 @@ pub fn choose_idct_func(options: &DecoderOptions) -> IDCTPtr {
 /// **The callee must uphold that contract on return**
 #[allow(unused_variables)]
 pub fn choose_idct_4x4_func(options: &DecoderOptions) -> IDCTPtr {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
     #[cfg(feature = "x86")]
     {
         if options.use_avx2() {
@@ -104,7 +104,7 @@ pub fn choose_idct_4x4_func(options: &DecoderOptions) -> IDCTPtr {
             };
         }
     }
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     #[cfg(feature = "neon")]
     {
         if options.use_neon() {
@@ -121,7 +121,7 @@ pub fn choose_idct_4x4_func(options: &DecoderOptions) -> IDCTPtr {
 
 #[allow(unused_variables)]
 pub fn choose_idct_1x1_func(options: &DecoderOptions) -> IDCTPtr {
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
     #[cfg(feature = "x86")]
     {
         if options.use_avx2() {
@@ -131,7 +131,7 @@ pub fn choose_idct_1x1_func(options: &DecoderOptions) -> IDCTPtr {
             };
         }
     }
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     #[cfg(feature = "neon")]
     {
         if options.use_neon() {
@@ -148,9 +148,6 @@ pub fn choose_idct_1x1_func(options: &DecoderOptions) -> IDCTPtr {
 #[allow(unreachable_code)]
 #[allow(dead_code)]
 mod tests {
-    use alloc::vec;
-    use alloc::vec::Vec;
-
     use super::*;
 
     fn check_scaled_idct(input: [i32; 64], half: [i16; 16], quarter: [i16; 4], eighth: i16) {
@@ -265,7 +262,7 @@ mod tests {
                 choose_idct_1x1_func(&DecoderOptions::new_fast())
             ));
         } else {
-            #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64")))]
+            #[cfg(all(feature = "x86", any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2"))]
             if DecoderOptions::new_fast().use_avx2() {
                 functions.push(("AVX2 nonzero", |a, b, c| {
                     // SAFETY: AVX2 support was checked above.
@@ -380,16 +377,6 @@ mod tests {
     }
 
     #[test]
-    fn wide_dc_zero_ac_matches_scalar() {
-        for dc in [-76500_i32, -65536, -32769, 32768, 65535, 65536, 76500] {
-            let mut coefficients = [0; 64];
-            coefficients[0] = dc;
-            let sample = (dc.wrapping_add(1028) >> 3).clamp(0, 255) as i16;
-            check_idct(coefficients, [sample; 64], false);
-        }
-    }
-
-    #[test]
     fn scalar_simd_consistency() {
         let mut state = 0x12345678_u32;
         for reduced in [false, true] {
@@ -410,14 +397,25 @@ mod tests {
     }
 
     #[test]
+    fn wide_dc_zero_ac_matches_scalar() {
+        for dc in [-76500_i32, -65536, -32769, 32768, 65535, 65536, 76500] {
+            let mut coefficients = [0; 64];
+            coefficients[0] = dc;
+            let sample = (dc.wrapping_add(1028) >> 3).clamp(0, 255) as i16;
+            check_idct(coefficients, [sample; 64], false);
+        }
+    }
+
+    #[test]
+    #[allow(clippy::cast_possible_wrap)]
     fn dequantized_i32_simd_consistency() {
-        let mut state = 0x87654321_u32;
+        let mut state = 0x8765_4321_u32;
         for reduced in [false, true] {
             for mask in [255, 32767, 65535, i32::MAX as u32, u32::MAX] {
                 for _ in 0..32 {
                     let mut coefficients = [0; 64];
                     for (index, coefficient) in coefficients.iter_mut().enumerate() {
-                        state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                         if !reduced || (index / 8 < 4 && index % 8 < 4) {
                             *coefficient = (state & mask) as i32;
                             if state & 1 != 0 {
@@ -437,7 +435,8 @@ mod tests {
     #[cfg(all(
         feature = "std",
         feature = "x86",
-        any(target_arch = "x86", target_arch = "x86_64")
+        any(target_arch = "x86", target_arch = "x86_64"),
+        target_feature = "sse2"
     ))]
     #[test]
     fn avx2_output_bounds_are_checked_before_raw_stores() {
@@ -557,6 +556,127 @@ mod tests {
         for (wnd, name) in color.windows(2).zip(&dct_names) {
             let [a, b] = wnd else { unreachable!() };
             assert_eq!(a, b, "{name}");
+        }
+    }
+
+    #[test]
+    #[cfg(all(feature = "x86", all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2")))]
+    fn avx2_16bit_idct_8x8_4x4_1x1_and_fallback_match_scalar() {
+        let options = DecoderOptions::default();
+        if !options.use_avx2() {
+            return;
+        }
+
+        let mut state = 0x9E37_79B9_u32;
+        let mut next_range = |lo: i32, hi: i32| -> i32 {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let span = (hi - lo + 1) as u32;
+            lo + ((state >> 8) % span) as i32
+        };
+
+        // 1x1 DC-only parity across clamping boundaries and non-8 strides.
+        for stride in [8, 13, 24] {
+            for dc in [-2048, -1028, -1024, 0, 512, 1019, 1020, 4095, 8192] {
+                let mut a_s = [0i32; 64];
+                a_s[0] = dc;
+                let mut a_v = a_s;
+                let mut out_s = vec![-7i16; stride * 8 + 5];
+                let mut out_v = out_s.clone();
+                idct_int_1x1(&mut a_s, &mut out_s, stride);
+                // SAFETY: options.use_avx2() verified AVX2 support above.
+                unsafe {
+                    avx2::idct_avx2_1x1(&mut a_v, &mut out_v, stride);
+                }
+                assert_eq!(out_v, out_s, "1x1 dc={dc} stride={stride}");
+            }
+        }
+
+        // 8x8 fast 16-bit path + boundary + 32-bit fallback parity.
+        let mut blocks_8x8 = Vec::new();
+        for _ in 0..64 {
+            let mut b = [0i32; 64];
+            b[0] = next_range(-4095, 4095);
+            for slot in &mut b[1..] {
+                *slot = next_range(-511, 511);
+            }
+            blocks_8x8.push(b);
+        }
+        for &(dc, ac) in &[
+            (4095, 511),
+            (-4095, -511),
+            (4096, 100),
+            (-4096, -100),
+            (100, 512),
+            (-100, -512),
+            (0, 0)
+        ] {
+            let mut b = [ac; 64];
+            b[0] = dc;
+            blocks_8x8.push(b);
+        }
+        for stride in [8, 13] {
+            for b in &blocks_8x8 {
+                let mut a_s = *b;
+                let mut a_v = *b;
+                let mut a_nz = *b;
+                let mut out_s = vec![-9i16; stride * 8 + 3];
+                let mut out_v = out_s.clone();
+                let mut out_nz = out_s.clone();
+                idct_int(&mut a_s, &mut out_s, stride);
+                // SAFETY: options.use_avx2() verified AVX2 support above.
+                unsafe {
+                    avx2::idct_avx2(&mut a_v, &mut out_v, stride);
+                    avx2::idct_avx2_nonzero(&mut a_nz, &mut out_nz, stride);
+                }
+                assert_eq!(out_v, out_s, "8x8 idct_avx2 stride={stride}");
+                assert_eq!(out_nz, out_s, "8x8 idct_avx2_nonzero stride={stride}");
+            }
+        }
+
+        // 4x4 fast 16-bit path + boundary + 32-bit fallback parity.
+        let mut blocks_4x4 = Vec::new();
+        for _ in 0..64 {
+            let mut b = [0i32; 64];
+            for r in 0..4 {
+                for c in 0..4 {
+                    b[r * 8 + c] = if r == 0 {
+                        next_range(-4095, 4095)
+                    } else {
+                        next_range(-1023, 1023)
+                    };
+                }
+            }
+            blocks_4x4.push(b);
+        }
+        for &(r0_val, ac_val) in &[
+            (4095, 1023),
+            (-4095, -1023),
+            (4096, 200),
+            (-4096, -200),
+            (200, 1024),
+            (-200, -1024)
+        ] {
+            let mut b = [0i32; 64];
+            for r in 0..4 {
+                for c in 0..4 {
+                    b[r * 8 + c] = if r == 0 { r0_val } else { ac_val };
+                }
+            }
+            blocks_4x4.push(b);
+        }
+        for stride in [8, 13] {
+            for b in &blocks_4x4 {
+                let mut a_s = *b;
+                let mut a_v = *b;
+                let mut out_s = vec![-5i16; stride * 8 + 3];
+                let mut out_v = out_s.clone();
+                scalar::idct4x4(&mut a_s, &mut out_s, stride);
+                // SAFETY: options.use_avx2() verified AVX2 support above.
+                unsafe {
+                    avx2::idct_avx2_4x4(&mut a_v, &mut out_v, stride);
+                }
+                assert_eq!(out_v, out_s, "4x4 idct_avx2_4x4 stride={stride}");
+            }
         }
     }
 }

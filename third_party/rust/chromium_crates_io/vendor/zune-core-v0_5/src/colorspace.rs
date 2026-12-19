@@ -126,6 +126,7 @@ pub static ALL_COLORSPACES: [ColorSpace; 12] = [
 /// colorspace
 #[allow(non_camel_case_types)]
 #[derive(Copy, Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ColorCharacteristics {
     /// sRGB Transfer function
     sRGB,
@@ -187,6 +188,7 @@ pub struct ColorPrimaries {
 ///  - [IBM Rendering Intent](https://www.ibm.com/docs/en/i/7.5?topic=management-rendering-intents)
 ///  - [ColorGate Blog](https://blog.colorgate.com/en/rendering-intent-explained)   
 #[derive(Eq, PartialEq, Clone, Copy, Debug)]
+#[non_exhaustive]
 pub enum RenderingIntent {
     AbsoluteColorimetric,
     Saturation,
