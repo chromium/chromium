@@ -415,6 +415,11 @@ When reporting a bug:
   which attached files to use. Follow the format in
   [`repro_config.md`](../../agents/skills/vuln-report-check/references/repro_config.md)
   exactly.
+* Automated reproduction runs Chromium with `--disable-field-trial-config`.
+  Reproduce your bug with this flag before you report it. If the bug needs a
+  feature that is off by default, turn it on with `--enable-features=` and list
+  that flag in the `flags` of "repro.json". The Non-Bugs entry on experimental
+  flags and features does not cover a feature that is in a field trial.
 * The issue must not be fixed on HEAD. Providing bisect information on when a bug
   was introduced, or other affected Chrome versions, is useful.
 * Do not log _anything_ as part of your proof of concept. If your bug is
