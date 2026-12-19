@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">‏הפעלה מחדש של ChromeOS</translation>
 <translation id="2147218225094845757">הסתרת החלונית הצדדית</translation>
 <translation id="2151406531797534936">‏יש להפעיל מחדש את Chrome עכשיו</translation>
+<translation id="2156074900444679177">‏חיפוש באמצעות Chrome ‏(Canary)</translation>
 <translation id="2163089732491971196">‏כדי להשתמש בנתוני Chrome ולשמור אותם בחשבון Google, עליך להזין את ביטוי הסיסמה שלך</translation>
 <translation id="2170098639895543546">צריך לבחור משהו מהדף</translation>
 <translation id="2174917724755363426">ההתקנה לא הושלמה. להמשיך בביטול?</translation>
@@ -660,6 +661,7 @@
 <translation id="7419819959108735624">‏אפשר לבחור משהו לחיפוש באמצעות Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{‏תוסף אחד לפחות ל-Chrome ניגש להתקן USB אחד}=1{‏תוסף אחד לפחות ל-Chrome ניגש להתקן USB אחד}one{‏תוסף אחד לפחות ל-Chrome ניגש ל-# התקני USB}two{‏תוסף אחד לפחות ל-Chrome ניגש ל-# התקני USB}other{‏תוסף אחד לפחות ל-Chrome ניגש ל-# התקני USB}}</translation>
 <translation id="7426611252293106642">‏יכול להיות ש-Google Chrome לא יפעל כראוי כי הוא כבר לא נתמך בגרסה הזו של Linux</translation>
+<translation id="7428739545490884944">‏חיפוש באמצעות Chrome (בטא)</translation>
 <translation id="7437998757836447326">‏יציאה מ-Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{‏לפי הגדרת הארגון, Chrome נסגר אוטומטית כשלא משתמשים בו במשך דקה.}one{‏לפי הגדרת הארגון, Chrome נסגר אוטומטית כשלא משתמשים בו במשך # דקות.}two{‏לפי הגדרת הארגון, Chrome נסגר אוטומטית כשלא משתמשים בו במשך # דקות.}other{‏לפי הגדרת הארגון, Chrome נסגר אוטומטית כשלא משתמשים בו במשך # דקות.}}</translation>
 <translation id="7450541714075000668">הטקסט הועתק</translation>
@@ -786,6 +788,7 @@
 <translation id="8496177819998570653">‏מנהל &amp;הסיסמאות של Google</translation>
 <translation id="8498858610309223613">‏בוצע עדכון אבטחה מיוחד של Google Chrome. עכשיו עליך להפעיל מחדש את Chrome ואנחנו נשחזר את הכרטיסיות.</translation>
 <translation id="8502181052659370">‏חיפוש בכרטיסייה בעזרת Google Lens</translation>
+<translation id="8510716236965023037">‏חיפוש באמצעות Chrome (פיתוח)</translation>
 <translation id="8520489851087523435">‏פתיחה מחדש של חלונית הצד של חיפוש Google</translation>
 <translation id="8521348052903287641">‏כלל נכנס לגרסת הפיתוח של Google Chrome כדי לאפשר תנועת mDNS.</translation>
 <translation id="852529348814672339">‏הצגת Chrome בשפה הזו</translation>

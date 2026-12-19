@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">סוג הנייר</translation>
 <translation id="1142965388643537393">מידע למטיילים</translation>
 <translation id="1143142264369994168">חותם על אישור </translation>
+<translation id="1146282384965127227">האתר <ph name="ORIGIN" /> נפתח במסך מלא – כדי לעבור למסך רגיל ולראות את ההורדה, צריך ללחוץ לחיצה ארוכה על |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">לאמת את זהותך לצורך מילוי פרטי התשלום שלך</translation>
 <translation id="1150979032973867961">השרת הזה לא הצליח להוכיח שהוא <ph name="DOMAIN" />. אישור האבטחה שלו לא נחשב כמהימן על ידי מערכת ההפעלה של המחשב. ייתכן שהסיבה לכך היא תצורה שגויה או תוקף המיירט את החיבור שלך.</translation>
 <translation id="1151858212483238980">‏אפשר למלא אוטומטית פרטי כרטיסים ששמורים ב-Google Wallet</translation>
@@ -2160,6 +2161,7 @@
 <translation id="459089498662672729">אפשרות ההדבקה מ-<ph name="ORIGIN_NAME" /> אל מיקום זה אינה מומלצת לפי המדיניות של מנהל המערכת</translation>
 <translation id="4592951414987517459">החיבור שלך אל <ph name="DOMAIN" /> מוצפן באמצעות חבילת צופן מתקדמת.</translation>
 <translation id="4594403342090139922">&amp;ביטול מחיקה</translation>
+<translation id="4597370299599968859">האתר <ph name="ORIGIN" /> נפתח במסך מלא – כדי לעבור למסך רגיל ולראות את ההורדה, צריך ללחוץ על |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">ניהול אחסון</translation>
 <translation id="4599572944836204718">‏שמירת הכרטיס תאפשר לך לשלם מהר יותר עם Google Pay. פרטי הכרטיס מוצפנים ב-Google Wallet.</translation>
 <translation id="4603727370377253901">הזמנת מקומות בטיסה</translation>
@@ -2599,6 +2601,7 @@ Del</translation>
 <translation id="5286195392366054103">‏במדיניות הזו יש יותר מ-<ph name="MAX_URL_PATTERNS_LIMIT" /> תבניות URL. המערכת תשתמש רק ב-<ph name="MAX_URL_PATTERNS_LIMIT" /> תבניות ה-URL הראשונות.</translation>
 <translation id="5288108484102287882">בעקבות אימות ערכי המדיניות הופיעו אזהרות</translation>
 <translation id="5289384342738547352">טיפול במסמכים מרובים</translation>
+<translation id="5289784771247434877">האתר <ph name="ORIGIN" /> נפתח במסך מלא – ההורדה התחילה. כדי לראות אותה, צריך ללחוץ על |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">תחפש מסעדות ידידותיות למשפחות שאוכל להזמין בהן מקום. הן חייבות להציע תפריט לילדים ואווירה רגועה.</translation>
 <translation id="5298618990685278995">טיוטה ראשונה</translation>
 <translation id="5299298092464848405">שגיאה בניתוח המדיניות</translation>
@@ -3019,6 +3022,7 @@ Del</translation>
 <translation id="6008122969617370890">‏סידור מ-N עד 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">‏ההצפנה של Google מגנה על המידע שלך</translation>
+<translation id="6012698719448220237">האתר <ph name="ORIGIN" /> נפתח במסך מלא – ההורדה התחילה. כדי לראות אותה, צריך לגרור מלמעלה וללחוץ על הכפתור "הקודם"</translation>
 <translation id="6014801569448771146">בדיקת הסיסמאות</translation>
 <translation id="6014851866995737824">המערכת התעלמה מהמדיניות כי רשימת ה"השבתה" או ה"הפעלה" חסרה.</translation>
 <translation id="6015796118275082299">שנה</translation>
@@ -3191,6 +3195,7 @@ Del</translation>
 <translation id="6287497864845330943">חלון <ph name="WINDOW_NUMBER" /> ‏· <ph name="NUM_TABS" /> כרטיסיות</translation>
 <translation id="628877850550444614">נמצאה הנחה</translation>
 <translation id="6289939620939689042">צבע הדף</translation>
+<translation id="6292159651417905112">האתר <ph name="ORIGIN" /> נפתח במסך מלא – ההורדה התחילה. כדי לראות אותה, צריך ללחוץ לחיצה ארוכה על |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">‏מנוע החיפוש שלך ב-Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4255,6 +4260,7 @@ Del</translation>
 <translation id="8075588646978457437">Self-Adhesive Paper</translation>
 <translation id="8075736640322370409">‏יצירה מהירה של גיליון אלקטרוני חדש ב-Google Sheets</translation>
 <translation id="8075898834294118863">ניהול ההגדרות לאתרים</translation>
+<translation id="8075956941117599811">האתר <ph name="ORIGIN" /> נפתח במסך מלא – כדי לעבור למסך רגיל ולראות את ההורדה, צריך לגרור מלמעלה וללחוץ על הכפתור "הקודם"</translation>
 <translation id="8076492880354921740">כרטיסיות</translation>
 <translation id="8077465698530018904">הסרת האזור שנבחר</translation>
 <translation id="8077669823243888800">מעטפה – סינית 8</translation>
@@ -4544,6 +4550,7 @@ Del</translation>
 <translation id="854892890027593466">‏מעטפה – C6/C5</translation>
 <translation id="8554010658308662631">טעינת פריטים נוספים</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{איפוס ההרשאה}one{איפוס ההרשאות}two{איפוס ההרשאות}other{איפוס ההרשאות}}</translation>
+<translation id="8556453936280060080">אי אפשר להיכנס כרגע לאתר <ph name="SITE" /> כי באישור שלו מוגדר מפתח חלש. שגיאות בחיבור לרשת ומתקפות הן בדרך כלל זמניות, לכן סביר להניח שהדף הזה יפעל שוב בהמשך.</translation>
 <translation id="8557066899867184262">קוד האימות נמצא בגב הכרטיס.</translation>
 <translation id="8558347880669160417">יש אישור לשימוש חד-פעמי במצלמה ובמיקרופון</translation>
 <translation id="8559762987265718583">לא ניתן ליצור חיבור פרטי אל <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> מפני שהתאריך והשעה (<ph name="DATE_AND_TIME" />) במכשיר שלך שגויים.</translation>
