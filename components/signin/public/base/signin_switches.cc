@@ -951,8 +951,7 @@ bool IsSigninWindows10DepreciationState() {
     return true;
   }
 #if BUILDFLAG(IS_WIN)
-  return base::win::GetVersion() >= base::win::Version::WIN7 &&
-         base::win::GetVersion() <= base::win::Version::WIN10_22H2;
+  return base::win::GetVersion() <= base::win::Version::WIN10_22H2;
 #else
   return false;
 #endif
