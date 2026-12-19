@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 namespace page_load_metrics {
 
@@ -24,11 +25,6 @@ FakePageTimingSender::PageTimingRecorder::~PageTimingRecorder() = default;
 void FakePageTimingSender::PageTimingRecorder::AddUpdate(
     PageTimingUpdate update) {
   updates_.push_back(std::move(update));
-}
-
-void FakePageTimingSender::PageTimingRecorder::AddCustomUserTiming(
-    mojom::CustomUserTimingMarkPtr timing) {
-  custom_user_timings_.push_back(std::move(timing));
 }
 
 FakePageTimingSender::FakePageTimingSender(PageTimingRecorder* recorder)
@@ -54,12 +50,12 @@ void FakePageTimingSender::SendTiming(
     std::vector<mojom::CustomUserTimingMarkPtr> user_timings,
     const mojom::FontLoadingMetricsPtr& font_loading_metrics) {
   PageTimingUpdate update;
-  update.timing = timing.Clone();
-  update.metadata = metadata.Clone();
+  update.timing = timing->Clone();
+  update.metadata = metadata->Clone();
   update.new_features = new_features;
   update.resources = std::move(resources);
   update.render_data = render_data.Clone();
-  update.cpu_timing = cpu_timing.Clone();
+  update.cpu_timing = cpu_timing->Clone();
   update.event_timings = std::move(event_timings);
   update.subresource_load_metrics = subresource_load_metrics;
   update.soft_navigation_metrics = std::move(soft_navigation_metrics);
@@ -73,7 +69,7 @@ void FakePageTimingSender::SendTiming(
 
 void FakePageTimingSender::SendCustomUserTiming(
     mojom::CustomUserTimingMarkPtr timing) {
-  recorder_->AddCustomUserTiming(std::move(timing));
+  ASSERT_TRUE(timing);
 }
 
 }  // namespace page_load_metrics

@@ -3,15 +3,12 @@
 # found in the LICENSE file.
 
 import("//mojo/public/tools/bindings/mojom.gni")
-import("//testing/test.gni")
 
 source_set("common") {
   sources = [
     "features.cc",
     "features.h",
     "page_end_reason.h",
-    "page_load_metrics_debug_string.cc",
-    "page_load_metrics_debug_string.h",
     "page_load_metrics_util.cc",
     "page_load_metrics_util.h",
     "page_load_timing.cc",
@@ -74,16 +71,4 @@ mojom("page_load_metrics_mojom") {
   ]
   overridden_deps = [ "//third_party/blink/public/mojom:mojom_platform" ]
   component_deps = [ "//third_party/blink/public/common" ]
-}
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [ "page_load_metrics_debug_string_unittest.cc" ]
-  deps = [
-    ":common",
-    ":test_support",
-    "//base/test:test_support",
-    "//testing/gtest",
-    "//third_party/blink/public:blink_headers",
-  ]
 }

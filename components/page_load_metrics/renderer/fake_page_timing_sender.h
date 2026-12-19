@@ -16,8 +16,8 @@
 
 namespace page_load_metrics {
 
-// PageTimingSender implementation for use in tests that records all dispatched
-// PageLoadMetrics IPC transmissions and user timings.
+// PageTimingSender implementation for use in tests that records dispatched
+// PageLoadMetrics timing updates.
 class FakePageTimingSender : public PageTimingSender {
  public:
   struct PageTimingUpdate {
@@ -50,20 +50,17 @@ class FakePageTimingSender : public PageTimingSender {
     PageTimingRecorder& operator=(const PageTimingRecorder&) = delete;
     ~PageTimingRecorder();
 
-    void AddUpdate(PageTimingUpdate update);
-    void AddCustomUserTiming(mojom::CustomUserTimingMarkPtr timing);
-
     const std::vector<PageTimingUpdate>& updates() const { return updates_; }
-    const std::vector<mojom::CustomUserTimingMarkPtr>& custom_user_timings()
-        const {
-      return custom_user_timings_;
-    }
 
    private:
+    friend class FakePageTimingSender;
+
+    void AddUpdate(PageTimingUpdate update);
+
     std::vector<PageTimingUpdate> updates_;
-    std::vector<mojom::CustomUserTimingMarkPtr> custom_user_timings_;
   };
 
+  // `recorder` must be non-null and outlive this sender.
   explicit FakePageTimingSender(PageTimingRecorder* recorder);
   FakePageTimingSender(const FakePageTimingSender&) = delete;
   FakePageTimingSender& operator=(const FakePageTimingSender&) = delete;

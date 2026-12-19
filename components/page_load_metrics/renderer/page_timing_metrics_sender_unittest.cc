@@ -21,8 +21,6 @@
 #include "third_party/blink/public/mojom/use_counter/use_counter_feature.mojom-shared.h"
 #include "third_party/blink/public/web/web_performance_metrics_for_reporting.h"
 
-using CSSSampleId = blink::mojom::CSSSampleId;
-
 namespace page_load_metrics {
 
 // Thin wrapper around PageTimingMetricsSender that provides access to the
@@ -48,7 +46,7 @@ class TestPageTimingMetricsSender : public PageTimingMetricsSender {
 class PageTimingMetricsSenderTest : public testing::Test {
  public:
   PageTimingMetricsSenderTest()
-      : metrics_sender_(new TestPageTimingMetricsSender(
+      : metrics_sender_(std::make_unique<TestPageTimingMetricsSender>(
             std::make_unique<FakePageTimingSender>(&recorder_),
             CreatePageLoadTiming(),
             PageTimingMetadataRecorder::MonotonicTiming())) {}
@@ -80,6 +78,7 @@ TEST_F(PageTimingMetricsSenderTest, Basic) {
   metrics_sender_->Update(timing.Clone(),
                           PageTimingMetadataRecorder::MonotonicTiming());
   EXPECT_FALSE(metrics_sender_->mock_timer()->IsRunning());
+  EXPECT_EQ(recorder_.updates().size(), 1u);
 }
 
 TEST_F(PageTimingMetricsSenderTest, CoalesceMultipleTimings) {
@@ -146,6 +145,7 @@ TEST_F(PageTimingMetricsSenderTest, SendTimingOnSendLatest) {
   ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
 
   metrics_sender_->SendLatest();
+  EXPECT_FALSE(metrics_sender_->mock_timer()->IsRunning());
   ASSERT_EQ(recorder_.updates().size(), 1u);
   EXPECT_TRUE(recorder_.updates().back().timing->Equals(timing));
 }
@@ -177,7 +177,7 @@ TEST_F(PageTimingMetricsSenderTest, SendSingleFeature) {
 
   ASSERT_EQ(recorder_.updates().size(), 1u);
   EXPECT_THAT(recorder_.updates().back().new_features,
-              ::testing::ElementsAre(feature));
+              testing::ElementsAre(feature));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendMultipleFeatures) {
@@ -198,8 +198,8 @@ TEST_F(PageTimingMetricsSenderTest, SendMultipleFeatures) {
 
   ASSERT_EQ(recorder_.updates().size(), 1u);
   EXPECT_THAT(recorder_.updates().back().new_features,
-              ::testing::UnorderedElementsAre(feature_0, feature_1, feature_2,
-                                              feature_3));
+              testing::UnorderedElementsAre(feature_0, feature_1, feature_2,
+                                            feature_3));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendDuplicatedFeatures) {
@@ -212,7 +212,7 @@ TEST_F(PageTimingMetricsSenderTest, SendDuplicatedFeatures) {
 
   ASSERT_EQ(recorder_.updates().size(), 1u);
   EXPECT_THAT(recorder_.updates().back().new_features,
-              ::testing::ElementsAre(feature));
+              testing::ElementsAre(feature));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendMultipleFeaturesTwice) {
@@ -232,7 +232,7 @@ TEST_F(PageTimingMetricsSenderTest, SendMultipleFeaturesTwice) {
 
   ASSERT_EQ(recorder_.updates().size(), 1u);
   EXPECT_THAT(recorder_.updates()[0].new_features,
-              ::testing::UnorderedElementsAre(feature_0, feature_1));
+              testing::UnorderedElementsAre(feature_0, feature_1));
 
   // Previously observed features should not be re-sent in a subsequent batch.
   metrics_sender_->DidObserveNewFeatureUsage(feature_0);
@@ -243,7 +243,7 @@ TEST_F(PageTimingMetricsSenderTest, SendMultipleFeaturesTwice) {
 
   ASSERT_EQ(recorder_.updates().size(), 2u);
   EXPECT_THAT(recorder_.updates()[1].new_features,
-              ::testing::UnorderedElementsAre(feature_2, feature_3));
+              testing::UnorderedElementsAre(feature_2, feature_3));
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendPageRenderData) {
@@ -257,16 +257,18 @@ TEST_F(PageTimingMetricsSenderTest, SendPageRenderData) {
   metrics_sender_->mock_timer()->Fire();
 
   ASSERT_EQ(recorder_.updates().size(), 1u);
-  ASSERT_TRUE(recorder_.updates().back().render_data);
   const auto& shifts =
       recorder_.updates().back().render_data->new_layout_shifts;
   ASSERT_EQ(shifts.size(), 3u);
   EXPECT_FLOAT_EQ(shifts[0]->layout_shift_score, 0.5);
   EXPECT_FALSE(shifts[0]->after_input_or_scroll);
+  EXPECT_EQ(shifts[0]->performance_timeline_navigation_id, 1u);
   EXPECT_FLOAT_EQ(shifts[1]->layout_shift_score, 0.5);
   EXPECT_FALSE(shifts[1]->after_input_or_scroll);
+  EXPECT_EQ(shifts[1]->performance_timeline_navigation_id, 1u);
   EXPECT_FLOAT_EQ(shifts[2]->layout_shift_score, 0.5);
   EXPECT_TRUE(shifts[2]->after_input_or_scroll);
+  EXPECT_EQ(shifts[2]->performance_timeline_navigation_id, 1u);
 }
 
 TEST_F(PageTimingMetricsSenderTest, SendMainFrameRect) {
@@ -410,6 +412,7 @@ TEST_F(PageTimingMetricsSenderTest,
 
   ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
   metrics_sender_->mock_timer()->Fire();
+  EXPECT_FALSE(metrics_sender_->mock_timer()->IsRunning());
 
   ASSERT_EQ(recorder_.updates().size(), 1u);
   const auto& first_batch = recorder_.updates()[0].soft_navigation_metrics;
@@ -439,6 +442,7 @@ TEST_F(PageTimingMetricsSenderTest,
       3, base::Milliseconds(250));
   ASSERT_TRUE(metrics_sender_->mock_timer()->IsRunning());
   metrics_sender_->mock_timer()->Fire();
+  EXPECT_FALSE(metrics_sender_->mock_timer()->IsRunning());
 
   ASSERT_EQ(recorder_.updates().size(), 2u);
   const auto& second_batch = recorder_.updates()[1].soft_navigation_metrics;

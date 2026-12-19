@@ -5,16 +5,19 @@
 #include "components/page_load_metrics/renderer/metrics_render_frame_observer.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
-#include "base/memory/ptr_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/mock_timer.h"
-#include "components/page_load_metrics/common/page_load_metrics.mojom-forward.h"
+#include "base/unguessable_token.h"
+#include "components/page_load_metrics/common/page_load_metrics.mojom.h"
 #include "components/page_load_metrics/common/page_load_timing.h"
 #include "components/page_load_metrics/common/test/weak_mock_timer.h"
 #include "components/page_load_metrics/renderer/fake_page_timing_sender.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/web/web_performance_metrics_for_reporting.h"
 #include "url/gurl.h"
 
 namespace page_load_metrics {
@@ -37,8 +40,7 @@ class TestMetricsRenderFrameObserver : public MetricsRenderFrameObserver,
 
   std::unique_ptr<PageTimingSender> CreatePageTimingSender(
       bool limited_sending_mode) override {
-    return base::WrapUnique<PageTimingSender>(
-        new FakePageTimingSender(recorder_));
+    return std::make_unique<FakePageTimingSender>(recorder_);
   }
 
   double GetNavigationStart() const override {
@@ -154,7 +156,6 @@ TEST_F(MetricsRenderFrameObserverTest, SingleCpuMetric) {
 
   ASSERT_EQ(recorder_.updates().size(), 1u);
   const auto& cpu_timing = recorder_.updates().back().cpu_timing;
-  ASSERT_TRUE(cpu_timing);
   EXPECT_EQ(cpu_timing->task_time, base::Milliseconds(160));
   EXPECT_EQ(cpu_timing->ad_task_time, base::TimeDelta());
 }
@@ -177,7 +178,6 @@ TEST_F(MetricsRenderFrameObserverTest, SingleCpuMetricWithAdTime) {
 
   ASSERT_EQ(recorder_.updates().size(), 1u);
   const auto& first_cpu_timing = recorder_.updates().back().cpu_timing;
-  ASSERT_TRUE(first_cpu_timing);
   EXPECT_EQ(first_cpu_timing->task_time, base::Milliseconds(160));
   EXPECT_EQ(first_cpu_timing->ad_task_time, base::Milliseconds(60));
 
@@ -189,7 +189,6 @@ TEST_F(MetricsRenderFrameObserverTest, SingleCpuMetricWithAdTime) {
 
   ASSERT_EQ(recorder_.updates().size(), 2u);
   const auto& second_cpu_timing = recorder_.updates().back().cpu_timing;
-  ASSERT_TRUE(second_cpu_timing);
   EXPECT_EQ(second_cpu_timing->task_time, base::Milliseconds(70));
   EXPECT_EQ(second_cpu_timing->ad_task_time, base::Milliseconds(30));
 }
@@ -267,6 +266,7 @@ TEST_F(MetricsRenderFrameObserverTest, MultipleMetricsAndSoftNavigations) {
           .performance_timeline_navigation_id = 2});
   observer_.GetMockTimer()->Fire();
   ASSERT_EQ(recorder_.updates().size(), 5u);
+  EXPECT_TRUE(recorder_.updates().back().soft_navigation_metrics.empty());
   ASSERT_EQ(recorder_.updates().back().soft_largest_contentful_paint.size(),
             1u);
   const auto& soft_lcp =
@@ -288,6 +288,7 @@ TEST_F(MetricsRenderFrameObserverTest, MultipleMetricsAndSoftNavigations) {
 
   observer_.GetMockTimer()->Fire();
   ASSERT_EQ(recorder_.updates().size(), 6u);
+  EXPECT_TRUE(recorder_.updates().back().soft_largest_contentful_paint.empty());
   ASSERT_EQ(recorder_.updates().back().soft_navigation_metrics.size(), 1u);
   const auto& soft_nav2 = recorder_.updates().back().soft_navigation_metrics[0];
   EXPECT_EQ(soft_nav2->performance_timeline_navigation_id, 3u);
@@ -356,6 +357,7 @@ TEST_F(MetricsRenderFrameObserverTest, SoftNavigationsWithInterleavedFCP) {
 
   // Fire the timer to flush the batch.
   observer_.GetMockTimer()->Fire();
+  ASSERT_FALSE(observer_.GetMockTimer()->IsRunning());
   ASSERT_EQ(recorder_.updates().size(), 3u);
 
   // Verify that all three metrics were dispatched together in this single batch
