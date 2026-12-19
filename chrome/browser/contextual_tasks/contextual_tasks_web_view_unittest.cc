@@ -18,6 +18,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/uuid.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
@@ -44,10 +45,14 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
+#include "components/permissions/test/permission_test_util.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/file_select_listener.h"
@@ -1546,6 +1551,8 @@ class ContextualTasksWebViewFocusTest : public ChromeViewsTestBase {
   }
 
   void TearDown() override {
+    permission_controller_.reset();
+    panel_controller_.reset();
     browser_window_.reset();
     profile_.reset();
     ChromeViewsTestBase::TearDown();
@@ -1598,6 +1605,25 @@ class ContextualTasksWebViewFocusTest : public ChromeViewsTestBase {
     return out_result;
   }
 
+  static bool CheckMicPermission(content::WebContents* web_contents) {
+    content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+    return web_contents->GetDelegate()->CheckMediaAccessPermission(
+        rfh, rfh->GetLastCommittedOrigin(),
+        blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE);
+  }
+
+  void SetUpPermissionController(content::WebContents* web_contents,
+                                 bool start_inactive = false) {
+    panel_controller_.emplace(browser_window_.get());
+    permission_controller_.emplace(nullptr);
+    ON_CALL(*panel_controller_, permission_controller())
+        .WillByDefault(Return(&*permission_controller_));
+    permission_controller_->RegisterWebContents(web_contents, start_inactive);
+    if (!start_inactive) {
+      permission_controller_->SetActiveWebContents(web_contents);
+    }
+  }
+
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
   content::RenderViewHostTestEnabler rvh_test_enabler_;
@@ -1607,6 +1633,8 @@ class ContextualTasksWebViewFocusTest : public ChromeViewsTestBase {
   BrowserWindowFeatures browser_window_features_;
   ui::UnownedUserDataHost unowned_user_data_host_;
   std::unique_ptr<NiceMock<MockBrowserWindowInterface>> browser_window_;
+  std::optional<NiceMock<MockContextualTasksPanelController>> panel_controller_;
+  std::optional<ContextualTasksPermissionController> permission_controller_;
 };
 
 TEST_F(ContextualTasksWebViewFocusTest,
@@ -1927,21 +1955,14 @@ TEST_F(ContextualTasksWebViewFocusTest,
 
   // Even when marked active in the permission controller, an unattached view
   // cannot request media capture.
-  NiceMock<MockContextualTasksPanelController> panel_controller(
-      browser_window_.get());
-  ContextualTasksPermissionController permission_controller(nullptr);
-  ON_CALL(panel_controller, permission_controller())
-      .WillByDefault(Return(&permission_controller));
-  permission_controller.RegisterWebContents(web_contents.get(),
-                                            /*start_inactive=*/false);
-  permission_controller.SetActiveWebContents(web_contents.get());
-  ASSERT_TRUE(permission_controller.IsActiveWebContents(web_contents.get()));
+  SetUpPermissionController(web_contents.get());
+  ASSERT_TRUE(permission_controller_->IsActiveWebContents(web_contents.get()));
   EXPECT_EQ(SendMediaAccessRequest(
                 web_contents.get(),
                 blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
             blink::mojom::MediaStreamRequestResult::INVALID_STATE);
 
-  permission_controller.UnregisterWebContents(web_contents.get());
+  permission_controller_->UnregisterWebContents(web_contents.get());
   unattached_view->SetWebContents(nullptr);
 }
 
@@ -1963,14 +1984,7 @@ TEST_F(ContextualTasksWebViewFocusTest,
                 blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
             blink::mojom::MediaStreamRequestResult::INVALID_STATE);
 
-  NiceMock<MockContextualTasksPanelController> panel_controller(
-      browser_window_.get());
-  ContextualTasksPermissionController permission_controller(nullptr);
-  ON_CALL(panel_controller, permission_controller())
-      .WillByDefault(Return(&permission_controller));
-  permission_controller.RegisterWebContents(web_contents.get(),
-                                            /*start_inactive=*/false);
-  permission_controller.SetActiveWebContents(web_contents.get());
+  SetUpPermissionController(web_contents.get());
 
   // Detaching the view from its widget hides `web_contents` and blocks media.
   web_view->RemovedFromWidget();
@@ -1988,7 +2002,7 @@ TEST_F(ContextualTasksWebViewFocusTest,
                                    blink::mojom::MediaStreamType::NO_SERVICE),
             blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED);
 
-  permission_controller.UnregisterWebContents(web_contents.get());
+  permission_controller_->UnregisterWebContents(web_contents.get());
   web_view->SetWebContents(nullptr);
   widget.reset();
 }
@@ -2005,35 +2019,89 @@ TEST_F(ContextualTasksWebViewFocusTest,
   widget->Show();
   ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
 
-  NiceMock<MockContextualTasksPanelController> panel_controller(
-      browser_window_.get());
-  ContextualTasksPermissionController permission_controller(nullptr);
-  ON_CALL(panel_controller, permission_controller())
-      .WillByDefault(Return(&permission_controller));
-
-  permission_controller.RegisterWebContents(web_contents.get(),
-                                            /*start_inactive=*/true);
-  EXPECT_FALSE(permission_controller.IsActiveWebContents(web_contents.get()));
+  SetUpPermissionController(web_contents.get(), /*start_inactive=*/true);
+  EXPECT_FALSE(permission_controller_->IsActiveWebContents(web_contents.get()));
   EXPECT_EQ(SendMediaAccessRequest(
                 web_contents.get(),
                 blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
             blink::mojom::MediaStreamRequestResult::INVALID_STATE);
 
-  permission_controller.SetActiveWebContents(web_contents.get());
-  EXPECT_TRUE(permission_controller.IsActiveWebContents(web_contents.get()));
+  permission_controller_->SetActiveWebContents(web_contents.get());
+  EXPECT_TRUE(permission_controller_->IsActiveWebContents(web_contents.get()));
   EXPECT_EQ(SendMediaAccessRequest(web_contents.get(),
                                    blink::mojom::MediaStreamType::NO_SERVICE),
             blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED);
 
-  permission_controller.SetActiveWebContents(nullptr);
-  EXPECT_FALSE(permission_controller.IsActiveWebContents(web_contents.get()));
+  permission_controller_->SetActiveWebContents(nullptr);
+  EXPECT_FALSE(permission_controller_->IsActiveWebContents(web_contents.get()));
   EXPECT_EQ(SendMediaAccessRequest(
                 web_contents.get(),
                 blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
             blink::mojom::MediaStreamRequestResult::INVALID_STATE);
 
-  permission_controller.UnregisterWebContents(web_contents.get());
+  permission_controller_->UnregisterWebContents(web_contents.get());
   web_view->SetWebContents(nullptr);
+  widget.reset();
+}
+
+TEST_F(ContextualTasksWebViewFocusTest,
+       CheckMediaAccessPermissionGatesOnPanelStateAndGrant) {
+  profile_->SetPermissionControllerDelegate(
+      permissions::GetPermissionControllerDelegate(profile_.get()));
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateSearchWebContents();
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  ContextualTasksWebView* web_view = widget->SetContentsView(
+      std::make_unique<ContextualTasksWebView>(browser_window_.get()));
+  web_view->SetWebContents(web_contents.get());
+  widget->Show();
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+
+  SetUpPermissionController(web_contents.get());
+
+  // Without a microphone grant, CheckMediaAccessPermission returns false.
+  EXPECT_FALSE(CheckMicPermission(web_contents.get()));
+
+  // Grant microphone permission for the origin.
+  const GURL origin_url =
+      web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().GetURL();
+  HostContentSettingsMapFactory::GetForProfile(profile_.get())
+      ->SetContentSettingDefaultScope(origin_url, origin_url,
+                                      ContentSettingsType::MEDIASTREAM_MIC,
+                                      CONTENT_SETTING_ALLOW);
+
+  // With panel attached, visible, active, and permission granted, returns true.
+  EXPECT_TRUE(CheckMicPermission(web_contents.get()));
+
+  // An inactive panel `WebContents` fails closed even when permission is
+  // granted.
+  permission_controller_->SetActiveWebContents(nullptr);
+  EXPECT_FALSE(CheckMicPermission(web_contents.get()));
+  permission_controller_->SetActiveWebContents(web_contents.get());
+  EXPECT_TRUE(CheckMicPermission(web_contents.get()));
+
+  // Hiding `web_contents` fails closed even when permission is granted.
+  web_view->RemovedFromWidget();
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::HIDDEN);
+  EXPECT_FALSE(CheckMicPermission(web_contents.get()));
+  web_view->AddedToWidget();
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+  EXPECT_TRUE(CheckMicPermission(web_contents.get()));
+
+  // Moving `web_contents` to a view with no widget fails closed even when it
+  // is visible, active, and permission is granted.
+  web_view->SetWebContents(nullptr);
+  auto unattached_view =
+      std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  unattached_view->SetWebContents(web_contents.get());
+  web_contents->WasShown();
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+  ASSERT_TRUE(permission_controller_->IsActiveWebContents(web_contents.get()));
+  EXPECT_FALSE(CheckMicPermission(web_contents.get()));
+
+  permission_controller_->UnregisterWebContents(web_contents.get());
+  unattached_view->SetWebContents(nullptr);
   widget.reset();
 }
 

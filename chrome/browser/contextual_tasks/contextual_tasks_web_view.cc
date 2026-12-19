@@ -80,6 +80,7 @@
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/view_class_properties.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace contextual_tasks {
 
@@ -728,6 +729,18 @@ void ContextualTasksWebView::RequestMediaAccessPermission(
   // `MediaCaptureDevicesDispatcher`.
   MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(
       web_contents, request, std::move(callback), /*extension=*/nullptr);
+}
+
+bool ContextualTasksWebView::CheckMediaAccessPermission(
+    content::RenderFrameHost* render_frame_host,
+    const url::Origin& security_origin,
+    blink::mojom::MediaStreamType type) {
+  if (!IsMediaAccessAllowed(
+          content::WebContents::FromRenderFrameHost(render_frame_host))) {
+    return false;
+  }
+  return MediaCaptureDevicesDispatcher::GetInstance()
+      ->CheckMediaAccessPermission(render_frame_host, security_origin, type);
 }
 
 content::WebContents* ContextualTasksWebView::OpenURLFromTab(

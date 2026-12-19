@@ -930,6 +930,7 @@ source_set("unit_tests") {
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/companion/text_finder",
     "//chrome/browser/content_settings",
+    "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/contextual_search",
     "//chrome/browser/media/webrtc",
     "//chrome/browser/optimization_guide",
@@ -958,6 +959,8 @@ source_set("unit_tests") {
     "//chrome/test/base:testing_browser_process",
     "//components/application_locale_storage",
     "//components/content_settings/browser",
+    "//components/content_settings/core/browser",
+    "//components/content_settings/core/common",
     "//components/contextual_search:prefs",
     "//components/contextual_search:public",
     "//components/contextual_search:test_support",
@@ -1000,12 +1003,7 @@ source_set("unit_tests") {
   ]
 
   if (is_android) {
-    deps += [
-      "//chrome/browser/content_settings:content_settings_factory",
-      "//components/content_settings/core/browser",
-      "//components/content_settings/core/common",
-      "//ui/android",
-    ]
+    deps += [ "//ui/android" ]
   } else {
     deps += [
       "//chrome/app:branded_strings",
