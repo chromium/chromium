@@ -59,6 +59,7 @@ class CorpServiceClient {
       const std::string& service_account_email,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory);
   // C'tor to use for authenticated requests with a custom OAuthTokenGetter.
+  // `oauth_token_getter` must be non-null.
   CorpServiceClient(
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       std::unique_ptr<OAuthTokenGetter> oauth_token_getter);
