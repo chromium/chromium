@@ -1,7 +1,7 @@
 timestamp: {
-  seconds: 1797601354
+  seconds: 1797687578
 }
-version: "9.0.0"
+version: "10.0.0"
 compatibility_version: 1
 operators: {
   name: "mtcs.dev Test CA Operator"
@@ -35,6 +35,10 @@ operators: {
 operators: {
   name: "Internet Security Research Group"
   email: "ccadb@letsencrypt.org"
+}
+operators: {
+  name: "Cloudflare Trust Services"
+  email: "ca-ops@cloudflare.com"
 }
 issuers: {
   friendly_name: "mtcs.dev Test CA 2"
@@ -386,6 +390,33 @@ issuers: {
   signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
   spec_version: SPEC_VERSION_DRAFT07
 }
+issuers: {
+  friendly_name: "Cloudflare Test CA 1"
+  base_id: "44363.52.1"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1797620400
+    }
+  }
+  operator_history: {
+    name: "Cloudflare Trust Services"
+    operator_start: {
+      seconds: 1797620400
+    }
+  }
+  base_url: "https://mtc-stg-log.cfpki.com/44363.52.1"
+  type: SIGNER_TYPE_ISSUER
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  max_cert_lifetime: {
+    seconds: 604800
+  }
+  key_sha256: "0ccfdf1b56778bf8680c29a9412c3a2d4dd6592102bd12dba6105bc212044da2"
+  crs_root_id: 124
+  min_log_number: 1
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  spec_version: SPEC_VERSION_DRAFT07
+}
 mirrors: {
   friendly_name: "mtcs.dev Test Mirror 2"
   base_id: "11129.11.99.4"
@@ -561,4 +592,26 @@ mirrors: {
   key_sha256: "8be00a564a261c987da74bd93a4941d833508adad8d8bb0f8c7015d0653c755e"
   signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
   submission_prefix: "https://log.twig.mtc.letsencrypt.org"
+}
+mirrors: {
+  friendly_name: "Cloudflare Test Mirror 1"
+  base_id: "44363.50.2"
+  state_history: {
+    state: STATE_USABLE
+    state_start: {
+      seconds: 1797620400
+    }
+  }
+  operator_history: {
+    name: "Cloudflare Trust Services"
+    operator_start: {
+      seconds: 1797620400
+    }
+  }
+  base_url: "https://assets-staging.tlog-mirror.cloudflare.com"
+  type: SIGNER_TYPE_MIRROR
+  realm: REALM_UNTRUSTED_VALIDATION_ONLY
+  key_sha256: "809f055d915d99c4b014754737d95e5f7af77e752542a0d8acacc4891ed48c51"
+  signature_algorithm: SIGNATURE_ALGORITHM_ML_DSA44
+  submission_prefix: "https://staging.tlog-mirror.cloudflare.com"
 }
