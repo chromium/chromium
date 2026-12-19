@@ -6,15 +6,12 @@
 
 #include <windows.h>
 
-#include "base/win/windows_version.h"
 #include "ui/events/keycodes/keyboard_code_conversion_win.h"
 
 namespace ui {
 
 bool IsEmojiPanelSupported() {
-  // Emoji picker is supported on Windows 10's Spring 2018 Update and
-  // above.
-  return base::win::GetVersion() >= base::win::Version::WIN10_RS4;
+  return true;
 }
 
 void ShowEmojiPanel() {
