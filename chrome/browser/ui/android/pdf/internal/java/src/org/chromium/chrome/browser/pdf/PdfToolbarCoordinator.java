@@ -34,10 +34,9 @@ import java.util.List;
 @NullMarked
 public class PdfToolbarCoordinator implements View.OnClickListener {
     private static final float THRESHOLD_DOWNLOAD_DP = 800f;
-
-    private static final float THRESHOLD_FIT_DP = 700f;
-    private static final float THRESHOLD_ZOOM_DP = 650f;
-    private static final float THRESHOLD_NAV_EDIT_DP = 600f;
+    private static final float THRESHOLD_FIT_DP = 680f;
+    private static final float THRESHOLD_ZOOM_DP = 620f;
+    @VisibleForTesting static final float THRESHOLD_NAV_EDIT_DP = 360f;
     static final float MIN_DISPLAY_ZOOM = 0.25f;
     static final float MAX_DISPLAY_ZOOM = 5.0f;
     @VisibleForTesting static final float ZOOM_EPSILON = 0.005f;
@@ -66,6 +65,7 @@ public class PdfToolbarCoordinator implements View.OnClickListener {
                     4.0f,
                     MAX_DISPLAY_ZOOM);
     private float mDefaultZoomLevel = -1f;
+    private @Nullable Boolean mLastNotifiedEditVisible;
     private @Nullable PdfToolbar mToolbar;
     private @Nullable ListMenu mListMenu;
     private @Nullable ListMenu mDownloadListMenu;
@@ -504,26 +504,51 @@ public class PdfToolbarCoordinator implements View.OnClickListener {
     }
 
     private void onWidthChanged(int widthPx) {
-        if (mToolbar == null) return;
+        boolean showEdit = updateAdaptiveVisibility(widthPx);
+        notifyEditButtonVisibilityIfChanged(showEdit);
+    }
+
+    private boolean updateAdaptiveVisibility(int widthPx) {
+        if (mToolbar == null) return false;
         float density = mToolbar.getResources().getDisplayMetrics().density;
         float widthDp = widthPx / density;
+        // Always reserve the measured Done button width (+ margins) whenever edit mode is enabled
+        // so toggling edit mode never hides or shifts other toolbar controls.
+        float doneReserveDp =
+                PdfUtils.isInlinePdfV2EditEnabled()
+                        ? mToolbar.getDoneButtonWidthWithMarginsPx() / density
+                        : 0f;
+        float effectiveWidthDp = widthDp - doneReserveDp;
 
-        boolean showNavEdit = widthDp > THRESHOLD_NAV_EDIT_DP;
         mModel.set(
                 PdfToolbarProperties.DOWNLOAD_BUTTON_VISIBLE,
-                PdfUtils.isInlinePdfV2DownloadEnabled() && widthDp > THRESHOLD_DOWNLOAD_DP);
+                PdfUtils.isInlinePdfV2DownloadEnabled()
+                        && effectiveWidthDp > THRESHOLD_DOWNLOAD_DP);
+        mModel.set(
+                PdfToolbarProperties.FIT_TO_PAGE_BUTTON_VISIBLE,
+                effectiveWidthDp > THRESHOLD_FIT_DP);
+        mModel.set(
+                PdfToolbarProperties.ZOOM_CONTROLS_VISIBLE, effectiveWidthDp > THRESHOLD_ZOOM_DP);
+        // Never leave the edit button as the sole control in the center group; hide page nav and
+        // edit together so edit falls back to the bottom-right FAB.
+        boolean showNavAndEdit = effectiveWidthDp > THRESHOLD_NAV_EDIT_DP;
+        mModel.set(PdfToolbarProperties.PAGE_NAV_AND_EDIT_VISIBLE, showNavAndEdit);
 
-        mModel.set(PdfToolbarProperties.FIT_TO_PAGE_BUTTON_VISIBLE, widthDp > THRESHOLD_FIT_DP);
-        mModel.set(PdfToolbarProperties.ZOOM_CONTROLS_VISIBLE, widthDp > THRESHOLD_ZOOM_DP);
-        mModel.set(PdfToolbarProperties.PAGE_NAV_AND_EDIT_VISIBLE, showNavEdit);
         updateDoneButtonVisibility();
-        mDelegate.onPageNavAndEditVisibilityChanged(showNavEdit);
+        return PdfUtils.isInlinePdfV2EditEnabled() && showNavAndEdit;
     }
 
     /** Sets whether edit mode is active in the model. */
     public void setEditModeActive(boolean active) {
         mModel.set(PdfToolbarProperties.EDIT_MODE_ACTIVE, active);
         updateDoneButtonVisibility();
+    }
+
+    private void notifyEditButtonVisibilityIfChanged(boolean showEdit) {
+        if (mLastNotifiedEditVisible == null || mLastNotifiedEditVisible != showEdit) {
+            mLastNotifiedEditVisible = showEdit;
+            mDelegate.onEditButtonVisibilityChanged(showEdit);
+        }
     }
 
     private void updateDoneButtonVisibility() {

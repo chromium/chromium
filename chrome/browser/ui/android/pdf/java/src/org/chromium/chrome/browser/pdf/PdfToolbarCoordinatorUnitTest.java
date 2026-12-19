@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +21,8 @@ import android.os.Build;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewGroup.MarginLayoutParams;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -614,6 +617,7 @@ public class PdfToolbarCoordinatorUnitTest {
     @Test
     public void testAdaptiveHiding() {
         View downloadButton = mPdfPageView.findViewById(R.id.download_button);
+        View doneButton = mPdfPageView.findViewById(R.id.done_button);
         View fitToPageButton = mPdfPageView.findViewById(R.id.fit_to_page_button);
         View zoomDecreaseButton = mPdfPageView.findViewById(R.id.zoom_decrease_button);
         View currentPage = mPdfPageView.findViewById(R.id.current_page);
@@ -625,53 +629,46 @@ public class PdfToolbarCoordinatorUnitTest {
         View zoomFitDivider = mPdfPageView.findViewById(R.id.zoom_fit_divider);
         View fitEditDivider = mPdfPageView.findViewById(R.id.fit_edit_divider);
 
-        // State 1: Wide screen (e.g. 900dp) -> All should be visible
-        setToolbarWidth(900);
-
-        assertEquals(
-                PdfUtils.isInlinePdfV2Enabled() ? View.VISIBLE : View.GONE,
-                downloadButton.getVisibility());
-        assertEquals(View.VISIBLE, fitToPageButton.getVisibility());
-        assertEquals(View.VISIBLE, zoomDecreaseButton.getVisibility());
-        assertEquals(View.VISIBLE, currentPage.getVisibility());
-        assertEquals(View.VISIBLE, editButton.getVisibility());
-        assertEquals(View.VISIBLE, navZoomDivider.getVisibility());
-        assertEquals(View.VISIBLE, zoomFitDivider.getVisibility());
-        assertEquals(View.VISIBLE, fitEditDivider.getVisibility());
-        assertEquals(View.VISIBLE, centerGroup.getVisibility());
+        // State 1: Full toolbar (1280dp and 920dp, > 800dp + ~100dp Done slot) -> All visible,
+        // Done slot reserved as INVISIBLE.
+        for (int widthDp : new int[] {1280, 920}) {
+            setToolbarWidth(widthDp);
+            assertEquals(View.INVISIBLE, doneButton.getVisibility());
+            assertEquals(
+                    PdfUtils.isInlinePdfV2DownloadEnabled() ? View.VISIBLE : View.GONE,
+                    downloadButton.getVisibility());
+            assertEquals(View.VISIBLE, fitToPageButton.getVisibility());
+            assertEquals(View.VISIBLE, zoomDecreaseButton.getVisibility());
+            assertEquals(View.VISIBLE, currentPage.getVisibility());
+            assertEquals(View.VISIBLE, editButton.getVisibility());
+            assertEquals(View.VISIBLE, navZoomDivider.getVisibility());
+            assertEquals(View.VISIBLE, zoomFitDivider.getVisibility());
+            assertEquals(View.VISIBLE, fitEditDivider.getVisibility());
+            assertEquals(View.VISIBLE, centerGroup.getVisibility());
+        }
 
         // Verify title is constrained to center group
         ConstraintLayout.LayoutParams layoutParams =
                 (ConstraintLayout.LayoutParams) title.getLayoutParams();
         assertEquals(R.id.pdf_toolbar_group_center, layoutParams.endToStart);
 
-        // State 2: Narrower (e.g. 780dp) -> Download should be GONE, others VISIBLE
-        setToolbarWidth(780);
-        assertEquals(View.GONE, downloadButton.getVisibility());
-        assertEquals(View.VISIBLE, fitToPageButton.getVisibility());
-        assertEquals(View.VISIBLE, zoomDecreaseButton.getVisibility());
-        assertEquals(View.VISIBLE, currentPage.getVisibility());
-        assertEquals(View.VISIBLE, editButton.getVisibility());
-        assertEquals(View.VISIBLE, navZoomDivider.getVisibility());
-        assertEquals(View.VISIBLE, zoomFitDivider.getVisibility());
-        assertEquals(View.VISIBLE, fitEditDivider.getVisibility());
-        assertEquals(View.VISIBLE, centerGroup.getVisibility());
+        // State 2: 880dp and 800dp (780dp-900dp) -> Download GONE, Fit/Zoom/Nav/Edit VISIBLE
+        for (int widthDp : new int[] {880, 800}) {
+            setToolbarWidth(widthDp);
+            assertEquals(View.INVISIBLE, doneButton.getVisibility());
+            assertEquals(View.GONE, downloadButton.getVisibility());
+            assertEquals(View.VISIBLE, fitToPageButton.getVisibility());
+            assertEquals(View.VISIBLE, zoomDecreaseButton.getVisibility());
+            assertEquals(View.VISIBLE, currentPage.getVisibility());
+            assertEquals(View.VISIBLE, editButton.getVisibility());
+            assertEquals(View.VISIBLE, navZoomDivider.getVisibility());
+            assertEquals(View.VISIBLE, zoomFitDivider.getVisibility());
+            assertEquals(View.VISIBLE, fitEditDivider.getVisibility());
+            assertEquals(View.VISIBLE, centerGroup.getVisibility());
+        }
 
-        // State 3: Narrower (e.g. 720dp) -> Download GONE, others VISIBLE (was Download and Rotate
-        // GONE)
-        setToolbarWidth(720);
-        assertEquals(View.GONE, downloadButton.getVisibility());
-        assertEquals(View.VISIBLE, fitToPageButton.getVisibility());
-        assertEquals(View.VISIBLE, zoomDecreaseButton.getVisibility());
-        assertEquals(View.VISIBLE, currentPage.getVisibility());
-        assertEquals(View.VISIBLE, editButton.getVisibility());
-        assertEquals(View.VISIBLE, navZoomDivider.getVisibility());
-        assertEquals(View.VISIBLE, zoomFitDivider.getVisibility());
-        assertEquals(View.VISIBLE, fitEditDivider.getVisibility());
-        assertEquals(View.VISIBLE, centerGroup.getVisibility());
-
-        // State 4: Narrower (e.g. 680dp) -> Download, Fit GONE (was Download, Rotate, Fit GONE)
-        setToolbarWidth(680);
+        // State 3: 750dp (720dp-780dp) -> Download and Fit GONE, Zoom/Nav/Edit VISIBLE
+        setToolbarWidth(750);
         assertEquals(View.GONE, downloadButton.getVisibility());
         assertEquals(View.GONE, fitToPageButton.getVisibility());
         assertEquals(View.VISIBLE, zoomDecreaseButton.getVisibility());
@@ -682,30 +679,36 @@ public class PdfToolbarCoordinatorUnitTest {
         assertEquals(View.VISIBLE, fitEditDivider.getVisibility());
         assertEquals(View.VISIBLE, centerGroup.getVisibility());
 
-        // State 5: Narrower (e.g. 620dp) -> Download, Fit, Zoom GONE (was Download, Rotate, Fit,
-        // Zoom GONE)
-        setToolbarWidth(620);
-        assertEquals(View.GONE, downloadButton.getVisibility());
-        assertEquals(View.GONE, fitToPageButton.getVisibility());
-        assertEquals(View.GONE, zoomDecreaseButton.getVisibility());
-        assertEquals(View.VISIBLE, currentPage.getVisibility());
-        assertEquals(View.VISIBLE, editButton.getVisibility());
-        assertEquals(View.GONE, navZoomDivider.getVisibility());
-        assertEquals(View.GONE, zoomFitDivider.getVisibility());
-        assertEquals(View.VISIBLE, fitEditDivider.getVisibility());
-        assertEquals(View.VISIBLE, centerGroup.getVisibility());
+        // State 4: 600dp and 480dp (460dp-720dp) -> Download, Fit, Zoom GONE; Nav/Edit VISIBLE
+        for (int widthDp : new int[] {600, 480}) {
+            setToolbarWidth(widthDp);
+            assertEquals(View.INVISIBLE, doneButton.getVisibility());
+            assertEquals(View.GONE, downloadButton.getVisibility());
+            assertEquals(View.GONE, fitToPageButton.getVisibility());
+            assertEquals(View.GONE, zoomDecreaseButton.getVisibility());
+            assertEquals(View.VISIBLE, currentPage.getVisibility());
+            assertEquals(View.VISIBLE, editButton.getVisibility());
+            assertEquals(View.GONE, navZoomDivider.getVisibility());
+            assertEquals(View.GONE, zoomFitDivider.getVisibility());
+            assertEquals(View.VISIBLE, fitEditDivider.getVisibility());
+            assertEquals(View.VISIBLE, centerGroup.getVisibility());
+        }
 
-        // State 6: Most narrow (e.g. 550dp) -> All center gone, only print/menu/title remain
-        setToolbarWidth(550);
-        assertEquals(View.GONE, downloadButton.getVisibility());
-        assertEquals(View.GONE, fitToPageButton.getVisibility());
-        assertEquals(View.GONE, zoomDecreaseButton.getVisibility());
-        assertEquals(View.GONE, currentPage.getVisibility());
-        assertEquals(View.GONE, editButton.getVisibility());
-        assertEquals(View.GONE, navZoomDivider.getVisibility());
-        assertEquals(View.GONE, zoomFitDivider.getVisibility());
-        assertEquals(View.GONE, fitEditDivider.getVisibility());
-        assertEquals(View.GONE, centerGroup.getVisibility());
+        // State 5: Narrow (344dp and 412dp, <= 460dp) -> All center gone (Edit -> FAB so it is
+        // never the sole center icon), only print/menu/title and reserved Done slot remain
+        for (int widthDp : new int[] {412, 344}) {
+            setToolbarWidth(widthDp);
+            assertEquals(View.INVISIBLE, doneButton.getVisibility());
+            assertEquals(View.GONE, downloadButton.getVisibility());
+            assertEquals(View.GONE, fitToPageButton.getVisibility());
+            assertEquals(View.GONE, zoomDecreaseButton.getVisibility());
+            assertEquals(View.GONE, currentPage.getVisibility());
+            assertEquals(View.GONE, editButton.getVisibility());
+            assertEquals(View.GONE, navZoomDivider.getVisibility());
+            assertEquals(View.GONE, zoomFitDivider.getVisibility());
+            assertEquals(View.GONE, fitEditDivider.getVisibility());
+            assertEquals(View.GONE, centerGroup.getVisibility());
+        }
 
         // Print and More menu should still be visible
         View printButton = mPdfPageView.findViewById(R.id.print_button);
@@ -785,8 +788,8 @@ public class PdfToolbarCoordinatorUnitTest {
 
     @Test
     public void testDownloadButtonClick_WithoutChanges_DownloadsImmediately() {
-        // Wide screen (e.g. 900dp) where download button should be directly visible on the toolbar.
-        setToolbarWidth(900);
+        // Wide screen (e.g. 920dp) where download button should be directly visible on the toolbar.
+        setToolbarWidth(920);
         when(mDelegate.hasChanges()).thenReturn(false);
         View downloadButton = mPdfPageView.findViewById(R.id.download_button);
         assertNotNull("Download button should not be null", downloadButton);
@@ -1056,14 +1059,20 @@ public class PdfToolbarCoordinatorUnitTest {
         PdfToolbarCoordinator coordinator = new PdfToolbarCoordinator(pageView, mDelegate);
         PdfToolbar toolbar = pageView.findViewById(R.id.pdf_toolbar);
         View editButton = pageView.findViewById(R.id.edit_button);
+        View doneButton = pageView.findViewById(R.id.done_button);
+        View downloadButton = pageView.findViewById(R.id.download_button);
         View fitEditDivider = pageView.findViewById(R.id.fit_edit_divider);
 
-        // Wide screen (e.g. 900dp) -> Edit button and fit_edit_divider should be
-        // GONE when edit is disabled
-        setToolbarWidth(toolbar, 900);
+        // When edit is disabled, edit_button, fit_edit_divider, and done_button are GONE (no Done
+        // slot reserved), so Download remains visible at 850dp (> 800dp).
+        setToolbarWidth(toolbar, 850);
 
         assertEquals(View.GONE, editButton.getVisibility());
+        assertEquals(View.GONE, doneButton.getVisibility());
         assertEquals(View.GONE, fitEditDivider.getVisibility());
+        assertEquals(
+                PdfUtils.isInlinePdfV2DownloadEnabled() ? View.VISIBLE : View.GONE,
+                downloadButton.getVisibility());
     }
 
     @Test
@@ -1071,8 +1080,8 @@ public class PdfToolbarCoordinatorUnitTest {
     public void testDownloadButton_FeatureDisabled() {
         View downloadButton = mPdfPageView.findViewById(R.id.download_button);
 
-        // Wide screen (e.g. 900dp) -> Should still be GONE because feature is disabled
-        setToolbarWidth(900);
+        // Wide screen (e.g. 920dp) -> Should still be GONE because feature is disabled
+        setToolbarWidth(920);
         assertEquals(View.GONE, downloadButton.getVisibility());
 
         // Narrow screen (e.g. 780dp) -> Should not appear in the overflow menu
@@ -1099,17 +1108,17 @@ public class PdfToolbarCoordinatorUnitTest {
         View editButton = mPdfPageView.findViewById(R.id.edit_button);
         assertNotNull("Done button should not be null", doneButton);
 
-        // 1. Initial State: Edit mode inactive, wide screen -> Done button GONE
-        setToolbarWidth(900);
-        assertEquals(View.GONE, doneButton.getVisibility());
+        // 1. Initial State: Edit mode inactive, wide screen -> Done slot reserved (INVISIBLE)
+        setToolbarWidth(1000);
+        assertEquals(View.INVISIBLE, doneButton.getVisibility());
 
-        // 2. Wide screen, Edit mode active -> Done button VISIBLE (along with edit button)
+        // 2. Wide screen, Edit mode active -> Both Done and Edit buttons VISIBLE
         mPdfToolbarCoordinator.setEditModeActive(true);
         assertEquals(View.VISIBLE, editButton.getVisibility());
         assertEquals(View.VISIBLE, doneButton.getVisibility());
 
         // 3. Narrow screen (edit button hidden), Edit mode active -> Done button still VISIBLE
-        setToolbarWidth(550);
+        setToolbarWidth(344);
         assertEquals(View.GONE, editButton.getVisibility());
         assertEquals(View.VISIBLE, doneButton.getVisibility());
 
@@ -1117,9 +1126,434 @@ public class PdfToolbarCoordinatorUnitTest {
         doneButton.performClick();
         verify(mDelegate).exitEditMode();
 
-        // 5. Narrow screen, Edit mode inactive -> Done button GONE
+        // 5. Narrow screen, Edit mode inactive -> Done slot reserved (INVISIBLE), Edit still GONE
         mPdfToolbarCoordinator.setEditModeActive(false);
-        assertEquals(View.GONE, doneButton.getVisibility());
+        assertEquals(View.INVISIBLE, doneButton.getVisibility());
+        assertEquals(View.GONE, editButton.getVisibility());
+    }
+
+    @Test
+    public void testEditModeVisibility_WideAndNarrow() {
+        PdfToolbar toolbar = mPdfPageView.findViewById(R.id.pdf_toolbar);
+        View title = mPdfPageView.findViewById(R.id.pdf_title);
+        View centerGroup = mPdfPageView.findViewById(R.id.pdf_toolbar_group_center);
+        ViewGroup endGroup = mPdfPageView.findViewById(R.id.pdf_toolbar_group_end);
+        View downloadButton = mPdfPageView.findViewById(R.id.download_button);
+        View fitToPageButton = mPdfPageView.findViewById(R.id.fit_to_page_button);
+        View zoomDecreaseButton = mPdfPageView.findViewById(R.id.zoom_decrease_button);
+        View currentPage = mPdfPageView.findViewById(R.id.current_page);
+        View editButton = mPdfPageView.findViewById(R.id.edit_button);
+        View fitEditDivider = mPdfPageView.findViewById(R.id.fit_edit_divider);
+        View doneButton = mPdfPageView.findViewById(R.id.done_button);
+
+        // Verify every approved UX breakpoint (1280, 920, 880, 800, 600, 480, 344): the Done slot
+        // is always reserved when annotation is off (INVISIBLE), so entering/exiting edit mode
+        // never hides controls or shifts title/center/end bounds.
+        int[] uxWidthsDp = {1280, 920, 880, 800, 600, 480, 344};
+        boolean[] expectDownload = {true, true, false, false, false, false, false};
+        boolean[] expectFitAndZoom = {true, true, true, true, false, false, false};
+        boolean[] expectNavAndEdit = {true, true, true, true, true, true, false};
+
+        for (int i = 0; i < uxWidthsDp.length; i++) {
+            int widthDp = uxWidthsDp[i];
+            String ctx = "width=" + widthDp + "dp";
+            mPdfToolbarCoordinator.setEditModeActive(false);
+            setToolbarWidth(toolbar, widthDp);
+
+            assertEquals(ctx, View.INVISIBLE, doneButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectDownload[i] && PdfUtils.isInlinePdfV2DownloadEnabled()
+                            ? View.VISIBLE
+                            : View.GONE,
+                    downloadButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectFitAndZoom[i] ? View.VISIBLE : View.GONE,
+                    fitToPageButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectFitAndZoom[i] ? View.VISIBLE : View.GONE,
+                    zoomDecreaseButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectNavAndEdit[i] ? View.VISIBLE : View.GONE,
+                    currentPage.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectNavAndEdit[i] ? View.VISIBLE : View.GONE,
+                    editButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectNavAndEdit[i] ? View.VISIBLE : View.GONE,
+                    fitEditDivider.getVisibility());
+
+            int titleRightOff = title.getRight();
+            int centerLeftOff = centerGroup.getLeft();
+            int centerRightOff = centerGroup.getRight();
+            int endLeftOff = endGroup.getLeft();
+            int endRightOff = endGroup.getRight();
+
+            mPdfToolbarCoordinator.setEditModeActive(true);
+            setToolbarWidth(toolbar, widthDp);
+
+            assertEquals(ctx, View.VISIBLE, doneButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectDownload[i] && PdfUtils.isInlinePdfV2DownloadEnabled()
+                            ? View.VISIBLE
+                            : View.GONE,
+                    downloadButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectFitAndZoom[i] ? View.VISIBLE : View.GONE,
+                    fitToPageButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectFitAndZoom[i] ? View.VISIBLE : View.GONE,
+                    zoomDecreaseButton.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectNavAndEdit[i] ? View.VISIBLE : View.GONE,
+                    currentPage.getVisibility());
+            assertEquals(
+                    ctx,
+                    expectNavAndEdit[i] ? View.VISIBLE : View.GONE,
+                    editButton.getVisibility());
+            assertEquals(
+                    "title must not shift on edit toggle (" + ctx + ")",
+                    titleRightOff,
+                    title.getRight());
+            assertEquals(
+                    "centerGroup left must not shift on edit toggle (" + ctx + ")",
+                    centerLeftOff,
+                    centerGroup.getLeft());
+            assertEquals(
+                    "centerGroup right must not shift on edit toggle (" + ctx + ")",
+                    centerRightOff,
+                    centerGroup.getRight());
+            assertEquals(
+                    "endGroup left must not shift on edit toggle (" + ctx + ")",
+                    endLeftOff,
+                    endGroup.getLeft());
+            assertEquals(
+                    "endGroup right must not shift on edit toggle (" + ctx + ")",
+                    endRightOff,
+                    endGroup.getRight());
+
+            mPdfToolbarCoordinator.setEditModeActive(false);
+            assertEquals(ctx, View.INVISIBLE, doneButton.getVisibility());
+        }
+
+        // Delegate notified true once (1280..480 all keep Edit visible) and false once (at 344dp).
+        verify(mDelegate, times(1)).onEditButtonVisibilityChanged(true);
+        verify(mDelegate, times(1)).onEditButtonVisibilityChanged(false);
+
+        // Verify done_button is to the left of download_button with at least 8dp start margin.
+        assertTrue(endGroup.indexOfChild(doneButton) < endGroup.indexOfChild(downloadButton));
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        assertTrue(
+                ((MarginLayoutParams) doneButton.getLayoutParams()).getMarginStart()
+                        >= Math.round(8 * density));
+    }
+
+    @Test
+    public void testEditModeEndGroupNotClippedAndCenterPositionedBetweenTitleAndEnd() {
+        PdfToolbar toolbar = mPdfPageView.findViewById(R.id.pdf_toolbar);
+        View toolbarLayout = mPdfPageView.findViewById(R.id.pdf_toolbar_layout);
+        View title = mPdfPageView.findViewById(R.id.pdf_title);
+        View centerGroup = mPdfPageView.findViewById(R.id.pdf_toolbar_group_center);
+        View endGroup = mPdfPageView.findViewById(R.id.pdf_toolbar_group_end);
+        TextView doneButton = mPdfPageView.findViewById(R.id.done_button);
+        float density = mActivity.getResources().getDisplayMetrics().density;
+        CharSequence defaultDoneText = doneButton.getText();
+        String longLocalizedDone =
+                "Concluir edição do documento PDF e salvar todas as alterações realizadas agora"
+                        + " mesmo no arquivo de visualização";
+        CharSequence[] doneLabels = {defaultDoneText, "Concluir edição", longLocalizedDone};
+
+        int[] testWidthsDp = {
+            344, 360, 412, 432, 455, 480, 521, 531, 545, 600, 601, 641, 672, 674, 721, 731, 750,
+            760, 781, 791, 800, 850, 880, 901, 911, 920, 1000, 1280
+        };
+        // Use 4-digit page numbers and a long title across both default and longer localized
+        // "Done" labels to verify pdf_title shrinks/ellipsizes rather than pushing or overlapping
+        // centerGroup or clipping endGroup past pdf_toolbar_layout.
+        mPdfToolbarCoordinator.onDocumentLoaded(
+                9999, "Home_inspection_very_long_document_title_name.pdf");
+        mPdfToolbarCoordinator.onViewportChanged(999, /* zoomLevel= */ 1.0f);
+
+        for (CharSequence doneLabel : doneLabels) {
+            mPdfToolbarCoordinator.setEditModeActive(true);
+            doneButton.setText(doneLabel);
+            doneButton.measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(56, View.MeasureSpec.EXACTLY));
+            int expectedDoneWidth = doneButton.getMeasuredWidth();
+            if (doneLabel.equals(longLocalizedDone)) {
+                assertTrue(
+                        "Long localized Done label should exceed 88dp minWidth",
+                        expectedDoneWidth > Math.round(88 * density));
+            } else {
+                assertTrue(expectedDoneWidth >= Math.round(88 * density));
+            }
+            MarginLayoutParams doneParams = (MarginLayoutParams) doneButton.getLayoutParams();
+            float doneReserveDp =
+                    (expectedDoneWidth + doneParams.getMarginStart() + doneParams.getMarginEnd())
+                            / density;
+
+            for (int widthDp : testWidthsDp) {
+                int readCenterVisibility = -1;
+                int readTitleRight = -1;
+                int readCenterLeft = -1;
+                int readCenterRight = -1;
+                int readEndLeft = -1;
+                float measuredWidthDp = ((int) (widthDp * density)) / density;
+                int expectedCenterVisibility =
+                        measuredWidthDp - doneReserveDp
+                                        > PdfToolbarCoordinator.THRESHOLD_NAV_EDIT_DP
+                                ? View.VISIBLE
+                                : View.GONE;
+                for (boolean editMode : new boolean[] {false, true}) {
+                    mPdfToolbarCoordinator.setEditModeActive(editMode);
+                    setToolbarWidth(toolbar, widthDp);
+                    String context =
+                            "width=" + widthDp + "dp, editMode=" + editMode + ", done=" + doneLabel;
+                    assertEquals(
+                            context,
+                            editMode ? View.VISIBLE : View.INVISIBLE,
+                            doneButton.getVisibility());
+                    assertEquals(
+                            "done_button slot must be reserved and unclipped (" + context + ")",
+                            expectedDoneWidth,
+                            doneButton.getMeasuredWidth());
+                    assertEquals(
+                            "title must stay pinned to start (" + context + ")",
+                            0,
+                            title.getLeft());
+                    assertEquals(
+                            "unexpected centerGroup visibility (" + context + ")",
+                            expectedCenterVisibility,
+                            centerGroup.getVisibility());
+                    if (centerGroup.getVisibility() == View.GONE) {
+                        assertTrue(
+                                "title must not overlap endGroup (" + context + ")",
+                                title.getRight() <= endGroup.getLeft());
+                    } else {
+                        assertTrue(
+                                "title must not overlap centerGroup (" + context + ")",
+                                title.getRight() <= centerGroup.getLeft());
+                        assertTrue(
+                                "centerGroup must not overlap endGroup (" + context + ")",
+                                centerGroup.getRight() <= endGroup.getLeft());
+                    }
+                    assertEquals(
+                            "endGroup must fit flush within pdf_toolbar_layout (" + context + ")",
+                            toolbarLayout.getMeasuredWidth(),
+                            endGroup.getRight());
+
+                    if (!editMode) {
+                        readCenterVisibility = centerGroup.getVisibility();
+                        readTitleRight = title.getRight();
+                        readCenterLeft = centerGroup.getLeft();
+                        readCenterRight = centerGroup.getRight();
+                        readEndLeft = endGroup.getLeft();
+                    } else {
+                        assertEquals(
+                                "centerGroup visibility must not change in edit mode ("
+                                        + context
+                                        + ")",
+                                readCenterVisibility,
+                                centerGroup.getVisibility());
+                        assertEquals(
+                                "title width must not shift in edit mode (" + context + ")",
+                                readTitleRight,
+                                title.getRight());
+                        assertEquals(
+                                "centerGroup left must not shift in edit mode (" + context + ")",
+                                readCenterLeft,
+                                centerGroup.getLeft());
+                        assertEquals(
+                                "centerGroup right must not shift in edit mode (" + context + ")",
+                                readCenterRight,
+                                centerGroup.getRight());
+                        assertEquals(
+                                "endGroup left must not shift in edit mode (" + context + ")",
+                                readEndLeft,
+                                endGroup.getLeft());
+                    }
+                }
+            }
+        }
+
+        doneButton.setText(defaultDoneText);
+        mPdfToolbarCoordinator.onDocumentLoaded(PAGE_COUNT, TITLE);
+        mPdfToolbarCoordinator.onViewportChanged(49, /* zoomLevel= */ 1.0f);
+
+        // At wide widths where Done fits in the right half without colliding with the center group,
+        // entering edit mode must keep CENTER_IN_PARENT and not shift the center group.
+        mPdfToolbarCoordinator.setEditModeActive(false);
+        setToolbarWidth(toolbar, 1000);
+        int readModeCenterLeft = centerGroup.getLeft();
+        int readModeCenterRight = centerGroup.getRight();
+
+        mPdfToolbarCoordinator.setEditModeActive(true);
+        setToolbarWidth(toolbar, 1000);
+        assertEquals(readModeCenterLeft, centerGroup.getLeft());
+        assertEquals(readModeCenterRight, centerGroup.getRight());
+        ConstraintLayout.LayoutParams wideCenterParams =
+                (ConstraintLayout.LayoutParams) centerGroup.getLayoutParams();
+        assertEquals(ConstraintLayout.LayoutParams.PARENT_ID, wideCenterParams.startToStart);
+        assertEquals(ConstraintLayout.LayoutParams.PARENT_ID, wideCenterParams.endToEnd);
+
+        // At 601dp (same center controls in read and edit mode, and availableWidth >= C + 2*E),
+        // Done also fits in the right half without shifting the center group.
+        mPdfToolbarCoordinator.setEditModeActive(false);
+        setToolbarWidth(toolbar, 601);
+        int mediumReadCenterLeft = centerGroup.getLeft();
+        int mediumReadCenterRight = centerGroup.getRight();
+        mPdfToolbarCoordinator.setEditModeActive(true);
+        setToolbarWidth(toolbar, 601);
+        assertEquals(mediumReadCenterLeft, centerGroup.getLeft());
+        assertEquals(mediumReadCenterRight, centerGroup.getRight());
+
+        // When availableWidth < C + 2*E (while still >= C + E), centerGroup switches to
+        // CENTER_BEFORE_END so endGroup is unclipped and centerGroup sits cleanly before endGroup.
+        int defaultInsetStart = toolbar.getContentInsetStart();
+        int defaultInsetEnd = toolbar.getContentInsetEnd();
+        int widthAllowancePx =
+                toolbar.getMeasuredWidth() - toolbar.getPaddingLeft() - toolbar.getPaddingRight();
+        int tightAvailablePx =
+                centerGroup.getMeasuredWidth() + 2 * endGroup.getMeasuredWidth() - 10;
+        toolbar.setContentInsetsRelative(widthAllowancePx - tightAvailablePx, 0);
+        toolbar.requestLayout();
+        setToolbarWidth(toolbar, 601);
+        assertEquals(View.VISIBLE, centerGroup.getVisibility());
+        ConstraintLayout.LayoutParams tightCenterParams =
+                (ConstraintLayout.LayoutParams) centerGroup.getLayoutParams();
+        assertEquals(ConstraintLayout.LayoutParams.UNSET, tightCenterParams.startToStart);
+        assertEquals(ConstraintLayout.LayoutParams.UNSET, tightCenterParams.endToEnd);
+        assertEquals(R.id.pdf_toolbar_group_end, tightCenterParams.endToStart);
+        assertTrue(title.getRight() <= centerGroup.getLeft());
+        assertEquals(endGroup.getLeft(), centerGroup.getRight());
+        assertEquals(toolbarLayout.getMeasuredWidth(), endGroup.getRight());
+        toolbar.setContentInsetsRelative(defaultInsetStart, defaultInsetEnd);
+        toolbar.requestLayout();
+
+        // At narrow widths where centerGroup is hidden, title stays pinned to the start edge and
+        // endGroup stays pinned to the end edge in both read and edit modes.
+        for (int narrowWidthDp : new int[] {344, 360}) {
+            for (boolean editMode : new boolean[] {false, true}) {
+                mPdfToolbarCoordinator.setEditModeActive(editMode);
+                setToolbarWidth(toolbar, narrowWidthDp);
+                assertEquals(View.GONE, centerGroup.getVisibility());
+                assertEquals(0, title.getLeft());
+                assertTrue(title.getRight() <= endGroup.getLeft());
+                assertEquals(toolbarLayout.getMeasuredWidth(), endGroup.getRight());
+            }
+        }
+    }
+
+    @Test
+    public void testSameWidthContentAndInsetChangesReevaluateLayoutMode() {
+        PdfToolbar toolbar = mPdfPageView.findViewById(R.id.pdf_toolbar);
+        View toolbarLayout = mPdfPageView.findViewById(R.id.pdf_toolbar_layout);
+        View title = mPdfPageView.findViewById(R.id.pdf_title);
+        View centerGroup = mPdfPageView.findViewById(R.id.pdf_toolbar_group_center);
+        View endGroup = mPdfPageView.findViewById(R.id.pdf_toolbar_group_end);
+        TextView doneButton = mPdfPageView.findViewById(R.id.done_button);
+        CharSequence defaultDoneText = doneButton.getText();
+
+        mPdfToolbarCoordinator.onDocumentLoaded(
+                5, "Home_inspection_very_long_document_title_name.pdf");
+        mPdfToolbarCoordinator.onViewportChanged(0, /* zoomLevel= */ 1.0f);
+        mPdfToolbarCoordinator.setEditModeActive(true);
+        // Stay at 620dp (inside the Nav + Edit adaptive band) across the entire test so adaptive
+        // visibility does not hide/show controls and only same-width layout mode re-evaluation
+        // runs.
+        setToolbarWidth(toolbar, 620);
+
+        int widthPx = toolbar.getMeasuredWidth();
+        int baseDoneWidth = doneButton.getMeasuredWidth();
+        int baseCenterWidth = centerGroup.getMeasuredWidth();
+        int baseEndWidth = endGroup.getMeasuredWidth();
+        int widthAllowancePx = widthPx - toolbar.getPaddingLeft() - toolbar.getPaddingRight();
+        // Configure contentInsetStart so availableWidth is just 2px above C + 2*E: the toolbar
+        // starts in CENTER_IN_PARENT, and any growth in C, E, or current content insets at the
+        // SAME toolbar width requires downgrading to CENTER_BEFORE_END.
+        int cuspInsetStart = widthAllowancePx - (baseCenterWidth + 2 * baseEndWidth + 2);
+        toolbar.setContentInsetsRelative(cuspInsetStart, 0);
+        toolbar.requestLayout();
+
+        int exactWidthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY);
+        int exactHeightSpec = View.MeasureSpec.makeMeasureSpec(56, View.MeasureSpec.EXACTLY);
+        toolbar.measure(exactWidthSpec, exactHeightSpec);
+        toolbar.layout(0, 0, widthPx, 56);
+        ConstraintLayout.LayoutParams centerParams =
+                (ConstraintLayout.LayoutParams) centerGroup.getLayoutParams();
+        assertEquals(ConstraintLayout.LayoutParams.PARENT_ID, centerParams.startToStart);
+        assertEquals(ConstraintLayout.LayoutParams.PARENT_ID, centerParams.endToEnd);
+
+        // 1. Page count grows ("1 / 5" -> "99 / 999999") at the SAME toolbar width.
+        mPdfToolbarCoordinator.onDocumentLoaded(
+                999999, "Home_inspection_very_long_document_title_name.pdf");
+        mPdfToolbarCoordinator.onViewportChanged(98, /* zoomLevel= */ 1.0f);
+        toolbar.measure(exactWidthSpec, exactHeightSpec);
+        toolbar.layout(0, 0, widthPx, 56);
+        assertTrue(centerGroup.getMeasuredWidth() > baseCenterWidth + 2);
+        centerParams = (ConstraintLayout.LayoutParams) centerGroup.getLayoutParams();
+        assertEquals(ConstraintLayout.LayoutParams.UNSET, centerParams.startToStart);
+        assertEquals(R.id.pdf_toolbar_group_end, centerParams.endToStart);
+        assertTrue(title.getRight() <= centerGroup.getLeft());
+        assertTrue(centerGroup.getRight() <= endGroup.getLeft());
+        assertEquals(toolbarLayout.getMeasuredWidth(), endGroup.getRight());
+
+        // Reset back to 1-digit page count at the same width -> restores CENTER_IN_PARENT.
+        mPdfToolbarCoordinator.onDocumentLoaded(
+                5, "Home_inspection_very_long_document_title_name.pdf");
+        mPdfToolbarCoordinator.onViewportChanged(0, /* zoomLevel= */ 1.0f);
+        toolbar.measure(exactWidthSpec, exactHeightSpec);
+        toolbar.layout(0, 0, widthPx, 56);
+        centerParams = (ConstraintLayout.LayoutParams) centerGroup.getLayoutParams();
+        assertEquals(ConstraintLayout.LayoutParams.PARENT_ID, centerParams.startToStart);
+
+        // 2. Localized Done text grows beyond minWidth at the SAME toolbar width.
+        doneButton.setText(
+                "Concluir edição do documento PDF e salvar todas as alterações realizadas agora"
+                        + " mesmo no arquivo de visualização");
+        doneButton.measure(
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), exactHeightSpec);
+        int expectedLongDoneWidth = doneButton.getMeasuredWidth();
+        assertTrue(expectedLongDoneWidth > baseDoneWidth);
+        toolbar.measure(exactWidthSpec, exactHeightSpec);
+        toolbar.layout(0, 0, widthPx, 56);
+        centerParams = (ConstraintLayout.LayoutParams) centerGroup.getLayoutParams();
+        assertEquals(ConstraintLayout.LayoutParams.UNSET, centerParams.startToStart);
+        assertEquals(R.id.pdf_toolbar_group_end, centerParams.endToStart);
+        assertEquals(expectedLongDoneWidth, doneButton.getMeasuredWidth());
+        assertTrue(title.getRight() <= centerGroup.getLeft());
+        assertTrue(centerGroup.getRight() <= endGroup.getLeft());
+        assertEquals(toolbarLayout.getMeasuredWidth(), endGroup.getRight());
+
+        // Reset Done text back to default -> restores CENTER_IN_PARENT.
+        doneButton.setText(defaultDoneText);
+        toolbar.measure(exactWidthSpec, exactHeightSpec);
+        toolbar.layout(0, 0, widthPx, 56);
+        centerParams = (ConstraintLayout.LayoutParams) centerGroup.getLayoutParams();
+        assertEquals(ConstraintLayout.LayoutParams.PARENT_ID, centerParams.startToStart);
+
+        // 3. Adding a navigation icon increases Toolbar's current content inset at the SAME width.
+        toolbar.setContentInsetStartWithNavigation(cuspInsetStart + 24);
+        toolbar.setNavigationIcon(android.R.drawable.ic_menu_close_clear_cancel);
+        toolbar.requestLayout();
+        toolbar.measure(exactWidthSpec, exactHeightSpec);
+        toolbar.layout(0, 0, widthPx, 56);
+        centerParams = (ConstraintLayout.LayoutParams) centerGroup.getLayoutParams();
+        assertEquals(ConstraintLayout.LayoutParams.UNSET, centerParams.startToStart);
+        assertEquals(R.id.pdf_toolbar_group_end, centerParams.endToStart);
+        assertTrue(title.getRight() <= centerGroup.getLeft());
+        assertTrue(centerGroup.getRight() <= endGroup.getLeft());
+        assertEquals(toolbarLayout.getMeasuredWidth(), endGroup.getRight());
     }
 
     @Test
@@ -1474,6 +1908,19 @@ public class PdfToolbarCoordinatorUnitTest {
                 mActivity.getString(R.string.pdf_fit_page),
                 fitToPageButton.getContentDescription());
         assertEquals(initialWidth, fitToPageButton.getMeasuredWidth());
+    }
+
+    @Test
+    public void testOnMeasure_ignoresSameWidthOnContentChange() {
+        setToolbarWidth(900);
+        verify(mDelegate, times(1)).onEditButtonVisibilityChanged(true);
+
+        // Changing page/zoom digit counts and re-measuring at the same width must not re-fire
+        // onWidthChanged() or toggle the edit button.
+        mPdfToolbarCoordinator.onDocumentLoaded(999, "Test.pdf");
+        mPdfToolbarCoordinator.onViewportChanged(98, 2.5f);
+        setToolbarWidth(900);
+        verify(mDelegate, times(1)).onEditButtonVisibilityChanged(true);
     }
 
     private ListView openMoreMenu() {

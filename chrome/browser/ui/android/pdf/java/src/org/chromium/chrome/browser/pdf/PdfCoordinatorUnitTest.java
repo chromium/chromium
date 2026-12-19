@@ -1862,7 +1862,6 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
     public void testOnPdfViewCreated_WithExistingDocument_CallsDocumentLoadedOnce() {
         PdfActionsDelegate mockDelegate = Mockito.mock(PdfActionsDelegate.class);
-        when(mockDelegate.isPageNavAndEditVisible()).thenReturn(true);
         PdfCoordinator.ChromePdfViewerFragment fragment =
                 new PdfCoordinator.ChromePdfViewerFragment(mockDelegate);
 
@@ -1882,7 +1881,6 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
     public void testOnPdfViewCreated_WithExistingDocument_DocumentClosedException() {
         PdfActionsDelegate mockDelegate = Mockito.mock(PdfActionsDelegate.class);
-        when(mockDelegate.isPageNavAndEditVisible()).thenReturn(true);
         PdfCoordinator.ChromePdfViewerFragment fragment =
                 new PdfCoordinator.ChromePdfViewerFragment(mockDelegate);
 
@@ -2222,7 +2220,7 @@ public class PdfCoordinatorUnitTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
-    @Config(qualifiers = "w800dp")
+    @Config(qualifiers = "w1000dp")
     public void testToolBoxViewVisibility() {
         createPdfCoordinator();
 
@@ -2239,21 +2237,254 @@ public class PdfCoordinatorUnitTest {
         // Manually trigger onViewCreated (our overridden version that skips JNI)
         fragment.onViewCreated(fragmentView, null);
 
-        // Initially, isPageNavAndEditVisible is true (default), so toolBoxView should be removed
+        // Initially, the toolbar edit button is visible (default), so toolBoxView should be removed
         // (hidden)
         assertNull(
                 "ToolBoxView should be removed initially because top toolbar is visible",
                 toolBoxView.getParent());
 
-        // Hide top toolbar -> toolBoxView should be added (visible)
-        mPdfCoordinator.onPageNavAndEditVisibilityChanged(false);
+        // Hide toolbar edit button -> toolBoxView should be added (visible)
+        mPdfCoordinator.onEditButtonVisibilityChanged(false);
         assertNotNull(
                 "ToolBoxView should be added when top toolbar is hidden", toolBoxView.getParent());
 
-        // Show top toolbar again -> toolBoxView should be removed (hidden)
-        mPdfCoordinator.onPageNavAndEditVisibilityChanged(true);
+        // Show toolbar edit button again -> toolBoxView should be removed (hidden)
+        mPdfCoordinator.onEditButtonVisibilityChanged(true);
         assertNull(
                 "ToolBoxView should be removed when top toolbar is visible",
+                toolBoxView.getParent());
+
+        // While edit mode is active, hiding the toolbar edit button must not re-attach
+        // toolBoxView; exiting edit mode while still narrow attaches it.
+        mPdfCoordinator.onEditModeChanged(true);
+        mPdfCoordinator.onEditButtonVisibilityChanged(false);
+        assertNull(
+                "ToolBoxView should not be attached while edit mode is active",
+                toolBoxView.getParent());
+        mPdfCoordinator.onEditModeChanged(false);
+        assertNotNull(
+                "ToolBoxView should be attached after exiting edit mode while edit button is"
+                        + " hidden",
+                toolBoxView.getParent());
+        mPdfCoordinator.onEditButtonVisibilityChanged(true);
+        assertNull(toolBoxView.getParent());
+
+        // Regression test: if onEditButtonVisibilityChanged(true) fires before onViewCreated(),
+        // setUpToolBoxView() must still remove toolBoxView from the hierarchy.
+        TestChromePdfViewerFragment newFragment = new TestChromePdfViewerFragment(mPdfCoordinator);
+        mPdfCoordinator.mChromePdfViewerFragment = newFragment;
+        mPdfCoordinator.onEditButtonVisibilityChanged(true);
+        FrameLayout newFragmentView = new FrameLayout(mActivity);
+        View newToolBoxView = new View(mActivity);
+        newToolBoxView.setId(R.id.toolBoxView);
+        newFragmentView.addView(newToolBoxView);
+        newFragment.onViewCreated(newFragmentView, null);
+        assertNull(
+                "ToolBoxView should be removed when onEditButtonVisibilityChanged(true) fired"
+                        + " before onViewCreated()",
+                newToolBoxView.getParent());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testToolBoxViewVisibility_RestoredInEditMode_RemovesToolBoxView() {
+        createPdfCoordinator();
+        mPdfCoordinator.onEditButtonVisibilityChanged(false);
+
+        PdfCoordinator.ChromePdfViewerFragment fragment =
+                new PdfCoordinator.ChromePdfViewerFragment(mPdfCoordinator);
+        mPdfCoordinator.mChromePdfViewerFragment = fragment;
+
+        FrameLayout fragmentView = new FrameLayout(mActivity);
+        View toolBoxView = new View(mActivity);
+        toolBoxView.setId(R.id.toolBoxView);
+        fragmentView.addView(toolBoxView);
+
+        Bundle savedInstanceState = new Bundle();
+        savedInstanceState.putBoolean(
+                PdfCoordinator.ChromePdfViewerFragment.KEY_IS_EDIT_MODE_FROM_TOOLBAR, true);
+
+        // onViewCreated() calls mDelegate.onEditModeChanged(true) then setUpToolBoxView(view);
+        // toolBoxView must stay removed even though the toolbar edit button is hidden.
+        fragment.onViewCreated(fragmentView, savedInstanceState);
+        assertNull(
+                "ToolBoxView should be removed when view is created in active edit mode",
+                toolBoxView.getParent());
+
+        // Exiting edit mode while the edit button is still hidden should re-attach toolBoxView.
+        fragment.onExitEditMode();
+        assertNotNull(
+                "ToolBoxView should be attached after exiting edit mode while edit button is"
+                        + " hidden",
+                toolBoxView.getParent());
+
+        // Also verify when fragment is restored in edit mode with no delegate attached yet.
+        PdfCoordinator.ChromePdfViewerFragment detachedFragment =
+                new PdfCoordinator.ChromePdfViewerFragment();
+        FrameLayout detachedView = new FrameLayout(mActivity);
+        View detachedToolBoxView = new View(mActivity);
+        detachedToolBoxView.setId(R.id.toolBoxView);
+        detachedView.addView(detachedToolBoxView);
+        detachedFragment.onViewCreated(detachedView, savedInstanceState);
+        assertNull(
+                "ToolBoxView should be removed without delegate when restored in edit mode",
+                detachedToolBoxView.getParent());
+
+        // Also verify when setUpToolBoxView() runs while delegate already reports active edit mode.
+        mPdfCoordinator.onEditModeChanged(true);
+        mPdfCoordinator.onEditButtonVisibilityChanged(false);
+        TestChromePdfViewerFragment editModeFragment =
+                new TestChromePdfViewerFragment(mPdfCoordinator);
+        mPdfCoordinator.mChromePdfViewerFragment = editModeFragment;
+        FrameLayout editModeView = new FrameLayout(mActivity);
+        View editModeToolBoxView = new View(mActivity);
+        editModeToolBoxView.setId(R.id.toolBoxView);
+        editModeView.addView(editModeToolBoxView);
+        editModeFragment.onViewCreated(editModeView, null);
+        assertNull(
+                "ToolBoxView should be removed when delegate reports edit mode is active",
+                editModeToolBoxView.getParent());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(qualifiers = "w1000dp")
+    public void testToolBoxViewVisibility_RestoredWithoutDelegate_SyncsOnSetDelegate() {
+        createPdfCoordinator();
+
+        // Fragment view is created before delegate is attached (e.g. restored by FragmentManager).
+        TestChromePdfViewerFragment fragment = new TestChromePdfViewerFragment();
+        FrameLayout fragmentView = new FrameLayout(mActivity);
+        View toolBoxView = new View(mActivity);
+        toolBoxView.setId(R.id.toolBoxView);
+        fragmentView.addView(toolBoxView);
+
+        fragment.onViewCreated(fragmentView, null);
+        assertSame(
+                "ToolBoxView remains attached until delegate provides visibility state",
+                fragmentView,
+                toolBoxView.getParent());
+
+        // Default mEditButtonVisible is true -> attaching delegate should immediately remove
+        // toolBoxView without waiting for a toolbar layout/measure pass.
+        fragment.setDelegate(mPdfCoordinator);
+        assertNull(
+                "ToolBoxView should be removed immediately when delegate reports edit button"
+                        + " visible",
+                toolBoxView.getParent());
+
+        // When delegate reports edit button hidden and not in edit mode, attaching delegate should
+        // keep toolBoxView attached.
+        mPdfCoordinator.onEditButtonVisibilityChanged(false);
+        TestChromePdfViewerFragment narrowFragment = new TestChromePdfViewerFragment();
+        FrameLayout narrowView = new FrameLayout(mActivity);
+        View narrowToolBoxView = new View(mActivity);
+        narrowToolBoxView.setId(R.id.toolBoxView);
+        narrowView.addView(narrowToolBoxView);
+
+        narrowFragment.onViewCreated(narrowView, null);
+        narrowFragment.setDelegate(mPdfCoordinator);
+        assertSame(
+                "ToolBoxView should stay attached when delegate reports shouldShowToolBoxView",
+                narrowView,
+                narrowToolBoxView.getParent());
+
+        // When delegate reports edit button hidden AND active edit mode, attaching delegate should
+        // remove toolBoxView.
+        mPdfCoordinator.onEditModeChanged(true);
+        TestChromePdfViewerFragment activeEditFragment = new TestChromePdfViewerFragment();
+        FrameLayout activeEditView = new FrameLayout(mActivity);
+        View activeEditToolBoxView = new View(mActivity);
+        activeEditToolBoxView.setId(R.id.toolBoxView);
+        activeEditView.addView(activeEditToolBoxView);
+
+        activeEditFragment.onViewCreated(activeEditView, null);
+        activeEditFragment.setDelegate(mPdfCoordinator);
+        assertNull(
+                "ToolBoxView should be removed when delegate reports edit mode is active",
+                activeEditToolBoxView.getParent());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    public void testToolBoxViewVisibility_EditDisabled() {
+        PdfUtils.setInlinePdfV2EditEnabledForTesting(false);
+        createPdfCoordinator();
+
+        TestChromePdfViewerFragment fragment = new TestChromePdfViewerFragment(mPdfCoordinator);
+        mPdfCoordinator.mChromePdfViewerFragment = fragment;
+
+        FrameLayout fragmentView = new FrameLayout(mActivity);
+        View toolBoxView = new View(mActivity);
+        toolBoxView.setId(R.id.toolBoxView);
+        fragmentView.addView(toolBoxView);
+
+        fragment.onViewCreated(fragmentView, null);
+        assertNull("ToolBoxView should be removed when edit is disabled", toolBoxView.getParent());
+
+        mPdfCoordinator.onEditButtonVisibilityChanged(false);
+        assertNull(
+                "ToolBoxView should remain removed when edit is disabled", toolBoxView.getParent());
+
+        // Also verify when fragment has no delegate attached yet.
+        TestChromePdfViewerFragment detachedFragment = new TestChromePdfViewerFragment();
+        FrameLayout detachedView = new FrameLayout(mActivity);
+        View detachedToolBoxView = new View(mActivity);
+        detachedToolBoxView.setId(R.id.toolBoxView);
+        detachedView.addView(detachedToolBoxView);
+
+        detachedFragment.onViewCreated(detachedView, null);
+        assertNull(
+                "ToolBoxView should be removed even without delegate when edit is disabled",
+                detachedToolBoxView.getParent());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    public void testToolBoxViewVisibility_V1StaysAttachedAcrossResetLoadState() {
+        // Clear setUp()'s testing override so PdfUtils.isInlinePdfV2EditEnabled() reflects V1
+        // production behavior (returning false when INLINE_PDF_V2 is disabled).
+        PdfUtils.setInlinePdfV2EditEnabledForTesting(null);
+        assertFalse(PdfUtils.isInlinePdfV2EditEnabled());
+        createPdfCoordinator();
+
+        TestChromePdfViewerFragment fragment = new TestChromePdfViewerFragment(mPdfCoordinator);
+        mPdfCoordinator.mChromePdfViewerFragment = fragment;
+
+        FrameLayout fragmentView = new FrameLayout(mActivity);
+        View toolBoxView = new View(mActivity);
+        toolBoxView.setId(R.id.toolBoxView);
+        fragmentView.addView(toolBoxView);
+
+        fragment.onViewCreated(fragmentView, null);
+        assertSame(
+                "ToolBoxView should stay attached in V1 after onViewCreated",
+                fragmentView,
+                toolBoxView.getParent());
+
+        mPdfCoordinator.resetLoadState();
+        assertSame(
+                "ToolBoxView should stay attached in V1 across resetLoadState()",
+                fragmentView,
+                toolBoxView.getParent());
+
+        mPdfCoordinator.discardChanges();
+        assertSame(
+                "ToolBoxView should stay attached in V1 across discardChanges()",
+                fragmentView,
+                toolBoxView.getParent());
+
+        mPdfCoordinator.onEditModeChanged(true);
+        assertSame(
+                "ToolBoxView should stay attached in V1 when entering edit mode",
+                fragmentView,
+                toolBoxView.getParent());
+
+        mPdfCoordinator.onEditModeChanged(false);
+        assertSame(
+                "ToolBoxView should stay attached in V1 when exiting edit mode",
+                fragmentView,
                 toolBoxView.getParent());
     }
 
@@ -2279,7 +2510,7 @@ public class PdfCoordinatorUnitTest {
         fragmentView.addView(toolBoxView);
 
         // Simulate narrow screen where toolbar edit button is hidden and mToolBoxView FAB is shown.
-        mPdfCoordinator.onPageNavAndEditVisibilityChanged(false);
+        mPdfCoordinator.onEditButtonVisibilityChanged(false);
         fragment.onViewCreated(fragmentView, null);
         assertNotNull(toolBoxView.getParent());
 
@@ -3296,7 +3527,7 @@ public class PdfCoordinatorUnitTest {
         assertFalse(existingFragment.isEditModeFromToolbar());
         assertFalse(shadowFragment.getEditModeEnabled());
         assertEquals(
-                View.GONE,
+                View.INVISIBLE,
                 mPdfCoordinator.getView().findViewById(R.id.done_button).getVisibility());
         assertEquals(
                 View.VISIBLE,

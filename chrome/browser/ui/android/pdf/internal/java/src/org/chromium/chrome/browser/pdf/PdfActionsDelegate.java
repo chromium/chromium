@@ -55,12 +55,11 @@ public interface PdfActionsDelegate {
     /** Enters edit mode. */
     void enterEditMode();
 
-    /** Returns whether the page navigation and edit button are visible in the top toolbar. */
-    boolean isPageNavAndEditVisible();
+    /** Returns whether the bottom-right PDF toolbox view should be shown. */
+    boolean shouldShowToolBoxView();
 
     /** Returns the URI of the PDF document. */
-    @Nullable
-    Uri getUri();
+    @Nullable Uri getUri();
 
     /**
      * Show pdf specific find in page UI.

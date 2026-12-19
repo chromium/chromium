@@ -242,7 +242,7 @@ public class PdfCoordinator
 
     private int mFindInPageCount;
 
-    private boolean mPageNavAndEditVisible = true;
+    private boolean mEditButtonVisible = true;
 
     @VisibleForTesting public ChromePdfViewerFragment mChromePdfViewerFragment;
     private final Tab mTab;
@@ -876,13 +876,15 @@ public class PdfCoordinator
             if (mDelegate != delegate) {
                 mDelegate = delegate;
                 maybeSetupPdfView();
-                if (PdfUtils.isInlinePdfV2Enabled()
-                        && mDelegate != null
-                        && mIsEditModeFromToolbar) {
-                    if (mPdfView != null) {
-                        setTextSearchActive(false);
+                if (PdfUtils.isInlinePdfV2Enabled() && mDelegate != null) {
+                    if (mIsEditModeFromToolbar) {
+                        if (mPdfView != null) {
+                            setTextSearchActive(false);
+                        }
+                        mDelegate.onEditModeChanged(true);
+                    } else {
+                        setToolBoxViewVisibility(mDelegate.shouldShowToolBoxView());
                     }
-                    mDelegate.onEditModeChanged(true);
                 }
             }
         }
@@ -1009,11 +1011,12 @@ public class PdfCoordinator
                 overrideClickListeners(mToolBoxView);
             }
             if (PdfUtils.isInlinePdfV2Enabled()) {
-                if (mDelegate != null) {
-                    setToolBoxViewVisibility(!mDelegate.isPageNavAndEditVisible());
-                } else {
-                    updateToolBoxView();
+                if (!PdfUtils.isInlinePdfV2EditEnabled() || mIsEditModeFromToolbar) {
+                    mShowToolBoxView = false;
+                } else if (mDelegate != null) {
+                    mShowToolBoxView = mDelegate.shouldShowToolBoxView();
                 }
+                updateToolBoxView();
             }
         }
 
@@ -2253,12 +2256,13 @@ public class PdfCoordinator
         // Reset two-pages-per-row state early so the overflow menu doesn't show a stale label while
         // loading, and to prevent permanent out-of-sync state if loading fails or is aborted before
         // onDocumentLoaded() is invoked.
+        mHasMadeAnyChanges = false;
+        mIsEditModeActive = false;
         if (mToolbarCoordinator != null) {
             mToolbarCoordinator.resetTwoPagesPerRow();
             mToolbarCoordinator.setEditModeActive(false);
         }
-        mHasMadeAnyChanges = false;
-        mIsEditModeActive = false;
+        updateToolBoxViewVisibility();
     }
 
     private void recordAbortIfLoadInProgress() {
@@ -2284,13 +2288,13 @@ public class PdfCoordinator
                         PdfUtils.isInlinePdfV2FormFillingEnabled());
             }
         }
-        if (mToolbarCoordinator != null) {
-            mToolbarCoordinator.setEditModeActive(false);
-        }
-
         // Override any synchronous side-effects from setEditModeEnabled(false).
         mHasMadeAnyChanges = false;
         mIsEditModeActive = false;
+        if (mToolbarCoordinator != null) {
+            mToolbarCoordinator.setEditModeActive(false);
+        }
+        updateToolBoxViewVisibility();
 
         for (Observer observer : mObservers) {
             // Observers will now correctly read hasChanges() as false.
@@ -2921,10 +2925,15 @@ public class PdfCoordinator
     }
 
     @Override
-    public void onPageNavAndEditVisibilityChanged(boolean visible) {
-        mPageNavAndEditVisible = visible;
+    public void onEditButtonVisibilityChanged(boolean visible) {
+        mEditButtonVisible = visible;
+        updateToolBoxViewVisibility();
+    }
+
+    private void updateToolBoxViewVisibility() {
+        if (!PdfUtils.isInlinePdfV2Enabled()) return;
         if (mChromePdfViewerFragment != null) {
-            mChromePdfViewerFragment.setToolBoxViewVisibility(!visible);
+            mChromePdfViewerFragment.setToolBoxViewVisibility(shouldShowToolBoxView());
         }
     }
 
@@ -2977,11 +2986,12 @@ public class PdfCoordinator
         if (mToolbarCoordinator != null) {
             mToolbarCoordinator.setEditModeActive(editMode);
         }
+        updateToolBoxViewVisibility();
     }
 
     @Override
-    public boolean isPageNavAndEditVisible() {
-        return mPageNavAndEditVisible;
+    public boolean shouldShowToolBoxView() {
+        return PdfUtils.isInlinePdfV2EditEnabled() && !mEditButtonVisible && !mIsEditModeActive;
     }
 
     @Override

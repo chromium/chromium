@@ -76,9 +76,9 @@ public interface PdfToolbarActionsDelegate {
     void showDocumentProperties();
 
     /**
-     * Called when the visibility of the page navigation and edit button changes.
+     * Called when the visibility of the toolbar edit button changes.
      *
-     * @param visible Whether the page navigation and edit button are visible.
+     * @param visible Whether the edit button is visible in the toolbar.
      */
-    void onPageNavAndEditVisibilityChanged(boolean visible);
+    void onEditButtonVisibilityChanged(boolean visible);
 }

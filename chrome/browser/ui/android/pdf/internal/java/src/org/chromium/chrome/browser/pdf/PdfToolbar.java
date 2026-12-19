@@ -9,6 +9,7 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.widget.EditText;
 
+import androidx.annotation.IntDef;
 import androidx.appcompat.widget.Toolbar;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
@@ -16,6 +17,8 @@ import androidx.constraintlayout.widget.ConstraintSet;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.Arrays;
 import java.util.List;
 
@@ -31,10 +34,13 @@ public class PdfToolbar extends Toolbar {
     }
 
     private @Nullable OnWidthChangedListener mOnWidthChangedListener;
+    private int mLastMeasuredWidth = -1;
 
     public void setOnWidthChangedListener(@Nullable OnWidthChangedListener listener) {
         mOnWidthChangedListener = listener;
+        mLastMeasuredWidth = -1;
     }
+
     private @Nullable View mDownloadButton;
     private @Nullable View mDoneButton;
     private @Nullable View mFitToPageButton;
@@ -51,7 +57,19 @@ public class PdfToolbar extends Toolbar {
     private @Nullable View mEndGroup;
     private @Nullable View mTitle;
 
-    private @Nullable Boolean mIsTitleConstrainedToCenter;
+    @IntDef({
+        LayoutMode.CENTER_HIDDEN,
+        LayoutMode.CENTER_IN_PARENT,
+        LayoutMode.CENTER_BEFORE_END,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    private @interface LayoutMode {
+        int CENTER_HIDDEN = 0;
+        int CENTER_IN_PARENT = 1;
+        int CENTER_BEFORE_END = 2;
+    }
+
+    private @LayoutMode int mLayoutMode = LayoutMode.CENTER_IN_PARENT;
 
     public PdfToolbar(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
@@ -85,6 +103,7 @@ public class PdfToolbar extends Toolbar {
         if (!PdfUtils.isInlinePdfV2EditEnabled()) {
             setViewVisibility(mEditButton, false);
         }
+        setDoneButtonVisible(false);
 
         mNavZoomDivider = findViewById(R.id.nav_zoom_divider);
         mZoomFitDivider = findViewById(R.id.zoom_fit_divider);
@@ -100,12 +119,34 @@ public class PdfToolbar extends Toolbar {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int widthMode = MeasureSpec.getMode(widthMeasureSpec);
         int width = MeasureSpec.getSize(widthMeasureSpec);
         // Evaluating width and updating view visibilities before measuring ensures that
         // child views (such as the center group) are measured and positioned in the same layout
-        // pass without a visual delay where hidden controls leave an empty gap.
-        if (width > 0 && mOnWidthChangedListener != null) {
-            mOnWidthChangedListener.onWidthChanged(width);
+        // pass without a visual delay where hidden controls leave an empty gap. Only notify when
+        // the width actually changes so content updates (e.g., page/zoom digits) do not re-run
+        // adaptive hiding mid-scroll or mid-edit.
+        if (widthMode != MeasureSpec.UNSPECIFIED && width > 0) {
+            if (width != mLastMeasuredWidth) {
+                mLastMeasuredWidth = width;
+                if (mOnWidthChangedListener != null) {
+                    mOnWidthChangedListener.onWidthChanged(width);
+                }
+            }
+            int availableWidth =
+                    Math.max(
+                            0,
+                            width
+                                    - getPaddingLeft()
+                                    - getPaddingRight()
+                                    - Math.max(0, getCurrentContentInsetLeft())
+                                    - Math.max(0, getCurrentContentInsetRight()));
+            int childHeightSpec =
+                    getChildMeasureSpec(
+                            heightMeasureSpec,
+                            getPaddingTop() + getPaddingBottom(),
+                            LayoutParams.MATCH_PARENT);
+            updateLayoutConstraintsForWidth(availableWidth, childHeightSpec);
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
@@ -116,7 +157,16 @@ public class PdfToolbar extends Toolbar {
     }
 
     void setDoneButtonVisible(boolean visible) {
-        setViewVisibility(mDoneButton, visible);
+        if (mDoneButton == null) return;
+        // Keep the Done slot reserved (INVISIBLE rather than GONE) whenever edit mode is enabled so
+        // toggling edit mode never shifts or hides other toolbar controls.
+        int targetVisibility =
+                visible
+                        ? View.VISIBLE
+                        : (PdfUtils.isInlinePdfV2EditEnabled() ? View.INVISIBLE : View.GONE);
+        if (mDoneButton.getVisibility() != targetVisibility) {
+            mDoneButton.setVisibility(targetVisibility);
+        }
     }
 
     void setFitToPageButtonVisible(boolean visible) {
@@ -156,34 +206,108 @@ public class PdfToolbar extends Toolbar {
         boolean isCenterGroupVisible = showPageNav || showZoom || showFit || showEdit;
         setViewVisibility(mCenterGroup, isCenterGroupVisible);
 
-        // Adjust title constraints
-        if (mConstraintLayout != null
-                && mTitle != null
-                && mCenterGroup != null
-                && mEndGroup != null) {
-            if (mIsTitleConstrainedToCenter == null
-                    || mIsTitleConstrainedToCenter != isCenterGroupVisible) {
-                ConstraintSet constraintSet = new ConstraintSet();
-                constraintSet.clone(mConstraintLayout);
-                if (isCenterGroupVisible) {
-                    constraintSet.connect(
-                            R.id.pdf_title,
-                            ConstraintSet.END,
-                            R.id.pdf_toolbar_group_center,
-                            ConstraintSet.START,
-                            0);
-                } else {
-                    constraintSet.connect(
-                            R.id.pdf_title,
-                            ConstraintSet.END,
-                            R.id.pdf_toolbar_group_end,
-                            ConstraintSet.START,
-                            0);
-                }
-                constraintSet.applyTo(mConstraintLayout);
-                mIsTitleConstrainedToCenter = isCenterGroupVisible;
-            }
+        if (!isCenterGroupVisible) {
+            applyLayoutMode(LayoutMode.CENTER_HIDDEN);
+        } else if (mLayoutMode == LayoutMode.CENTER_HIDDEN) {
+            applyLayoutMode(LayoutMode.CENTER_IN_PARENT);
         }
+    }
+
+    private void updateLayoutConstraintsForWidth(int availableWidth, int heightMeasureSpec) {
+        if (mCenterGroup == null || mEndGroup == null) return;
+        if (mCenterGroup.getVisibility() != View.VISIBLE) {
+            applyLayoutMode(LayoutMode.CENTER_HIDDEN);
+            return;
+        }
+        int unspecifiedWidth = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        mCenterGroup.measure(unspecifiedWidth, heightMeasureSpec);
+        mEndGroup.measure(unspecifiedWidth, heightMeasureSpec);
+        int centerWidth = mCenterGroup.getMeasuredWidth();
+        int endWidth = mEndGroup.getMeasuredWidth();
+        // Keep the center group anchored at the horizontal center of the toolbar whenever the
+        // right half has enough room for the end group (which includes the reserved Done slot when
+        // edit mode is enabled). mTitle intentionally ellipsizes within the left half before
+        // shifting the center group. When the right half cannot fit the end group, constrain the
+        // center group directly before the end-aligned end group so the end group is never clipped
+        // and mTitle shrinks cleanly within the remaining start space.
+        boolean canCenterInParent = availableWidth >= centerWidth + 2 * endWidth;
+        applyLayoutMode(
+                canCenterInParent ? LayoutMode.CENTER_IN_PARENT : LayoutMode.CENTER_BEFORE_END);
+    }
+
+    int getDoneButtonWidthWithMarginsPx() {
+        if (mDoneButton == null) return 0;
+        int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+        mDoneButton.measure(unspecified, unspecified);
+        int width = mDoneButton.getMeasuredWidth();
+        if (mDoneButton.getLayoutParams() instanceof MarginLayoutParams) {
+            MarginLayoutParams marginParams = (MarginLayoutParams) mDoneButton.getLayoutParams();
+            width += marginParams.getMarginStart() + marginParams.getMarginEnd();
+        }
+        return width;
+    }
+
+    private void applyLayoutMode(@LayoutMode int targetMode) {
+        if (mLayoutMode == targetMode
+                || mConstraintLayout == null
+                || mTitle == null
+                || mCenterGroup == null
+                || mEndGroup == null) {
+            return;
+        }
+        ConstraintSet constraintSet = new ConstraintSet();
+        constraintSet.clone(mConstraintLayout);
+        switch (targetMode) {
+            case LayoutMode.CENTER_HIDDEN:
+                constraintSet.connect(
+                        R.id.pdf_title,
+                        ConstraintSet.END,
+                        R.id.pdf_toolbar_group_end,
+                        ConstraintSet.START,
+                        0);
+                constraintSet.setHorizontalBias(R.id.pdf_title, 0.0f);
+                break;
+            case LayoutMode.CENTER_IN_PARENT:
+                constraintSet.connect(
+                        R.id.pdf_title,
+                        ConstraintSet.END,
+                        R.id.pdf_toolbar_group_center,
+                        ConstraintSet.START,
+                        0);
+                constraintSet.setHorizontalBias(R.id.pdf_title, 0.0f);
+                constraintSet.connect(
+                        R.id.pdf_toolbar_group_center,
+                        ConstraintSet.START,
+                        ConstraintSet.PARENT_ID,
+                        ConstraintSet.START,
+                        0);
+                constraintSet.connect(
+                        R.id.pdf_toolbar_group_center,
+                        ConstraintSet.END,
+                        ConstraintSet.PARENT_ID,
+                        ConstraintSet.END,
+                        0);
+                constraintSet.setHorizontalBias(R.id.pdf_toolbar_group_center, 0.5f);
+                break;
+            case LayoutMode.CENTER_BEFORE_END:
+                constraintSet.connect(
+                        R.id.pdf_title,
+                        ConstraintSet.END,
+                        R.id.pdf_toolbar_group_center,
+                        ConstraintSet.START,
+                        0);
+                constraintSet.setHorizontalBias(R.id.pdf_title, 0.0f);
+                constraintSet.clear(R.id.pdf_toolbar_group_center, ConstraintSet.START);
+                constraintSet.connect(
+                        R.id.pdf_toolbar_group_center,
+                        ConstraintSet.END,
+                        R.id.pdf_toolbar_group_end,
+                        ConstraintSet.START,
+                        0);
+                break;
+        }
+        constraintSet.applyTo(mConstraintLayout);
+        mLayoutMode = targetMode;
     }
 
     public boolean isDownloadButtonVisible() {
