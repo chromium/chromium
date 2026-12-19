@@ -539,7 +539,7 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
   // rather than popped out.
   EXPECT_TRUE(EvalJsOnPinnedAction(mojom_action,
                                    "return !actionEl.poppedOut && "
-                                   "actionEl.state.highlighted && "
+                                   "actionEl.state.isActive && "
                                    "actionEl.preventOverflow;")
                   .ExtractBool());
 
@@ -550,7 +550,7 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
   // Verify it may overflow again.
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return EvalJsOnPinnedAction(mojom_action,
-                                "return !actionEl.state.highlighted && "
+                                "return !actionEl.state.isActive && "
                                 "!actionEl.preventOverflow;")
         .ExtractBool();
   }));

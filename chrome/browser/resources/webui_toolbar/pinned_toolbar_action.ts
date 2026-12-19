@@ -24,7 +24,7 @@ import type {ToolbarChipButtonElement} from './toolbar_chip_button.js';
 
 const initialState: PinnedToolbarActionState = {
   action: PinnedToolbarAction.kUnspecified,
-  highlighted: false,
+  isActive: false,
   enabled: true,
   reorderable: false,
   activated: false,
@@ -92,9 +92,10 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
         changedProperties.has('trackedHighlighted')) {
       this.contextMenuTracker.onHighlightChanged(
           this.state.isContextMenuVisible);
-      // Highlighted actions, which for pinned toolbar actions, generally means
-      // ones with an open side panel, may not be hidden due to overflow.
-      this.preventOverflow = this.state.highlighted || this.trackedHighlighted;
+      // Highlighted actions, i.e. ones with an open side panel or with a
+      // context menu or bubble anchored to them, may not be hidden due to
+      // overflow.
+      this.preventOverflow = this.isHighlighted_();
     }
   }
 
@@ -184,7 +185,17 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
     return this.state.activated &&
         this.state.engagedIndicatorStyle ===
         PinnedToolbarActionEngagedIndicatorStyle.kCircleHighlight &&
-        !this.state.highlighted && !this.trackedHighlighted;
+        !this.isHighlighted_();
+  }
+
+  /**
+   * Whether the button should appear highlighted: the action is active (e.g.
+   * its side panel is open), or its context menu or a bubble is anchored to
+   * it. Matches the ink drop highlight of native PinnedActionToolbarButton.
+   */
+  protected isHighlighted_(): boolean {
+    return this.state.isActive || this.state.isContextMenuVisible ||
+        this.trackedHighlighted;
   }
 
   /**

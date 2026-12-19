@@ -36,7 +36,7 @@ suite('PinnedToolbarAction', function() {
     action.state = {
       ...action.state,
       action: 1,  // PinnedToolbarAction.kNewIncognitoWindow
-      highlighted: false,
+      isActive: false,
       enabled: true,
       reorderable: true,
       elementId: null,
@@ -451,32 +451,66 @@ suite('PinnedToolbarAction', function() {
         assertEquals(0, reorderEvents);
       });
 
-  test('Sets aria-pressed based on highlighted state', async () => {
-    const button =
-        action.shadowRoot.querySelector('toolbar-chip-button')!.$.button;
+  test('Sets aria-pressed only when the action is active', async () => {
+    const chipButton = action.shadowRoot.querySelector('toolbar-chip-button')!;
+    const button = chipButton.$.button;
     assertEquals('false', button.getAttribute('aria-pressed'));
+    assertFalse(chipButton.hasAttribute('is-menu-open'));
 
     action.state = {
       ...action.state,
-      highlighted: true,
+      isActive: true,
     };
     await microtasksFinished();
     assertEquals('true', button.getAttribute('aria-pressed'));
+    assertTrue(chipButton.hasAttribute('is-menu-open'));
 
     action.state = {
       ...action.state,
-      highlighted: false,
+      isActive: false,
     };
     await microtasksFinished();
     assertEquals('false', button.getAttribute('aria-pressed'));
+    assertFalse(chipButton.hasAttribute('is-menu-open'));
 
+    // An anchored bubble highlights the button without marking it pressed,
+    // matching native views::Button::AddAnchorHighlight().
     action.trackedHighlighted = true;
     await microtasksFinished();
-    assertEquals('true', button.getAttribute('aria-pressed'));
+    assertEquals('false', button.getAttribute('aria-pressed'));
+    assertTrue(chipButton.hasAttribute('is-menu-open'));
 
     action.trackedHighlighted = false;
     await microtasksFinished();
     assertEquals('false', button.getAttribute('aria-pressed'));
+    assertFalse(chipButton.hasAttribute('is-menu-open'));
+
+    // So does an open context menu.
+    action.state = {
+      ...action.state,
+      isContextMenuVisible: true,
+    };
+    await microtasksFinished();
+    assertEquals('false', button.getAttribute('aria-pressed'));
+    assertTrue(chipButton.hasAttribute('is-menu-open'));
+
+    // An active action stays pressed while its context menu is open.
+    action.state = {
+      ...action.state,
+      isActive: true,
+    };
+    await microtasksFinished();
+    assertEquals('true', button.getAttribute('aria-pressed'));
+    assertTrue(chipButton.hasAttribute('is-menu-open'));
+
+    action.state = {
+      ...action.state,
+      isActive: false,
+      isContextMenuVisible: false,
+    };
+    await microtasksFinished();
+    assertEquals('false', button.getAttribute('aria-pressed'));
+    assertFalse(chipButton.hasAttribute('is-menu-open'));
   });
 
   test('Sets preventOverflow based on highlighted state', async () => {
@@ -489,7 +523,7 @@ suite('PinnedToolbarAction', function() {
 
     action.state = {
       ...action.state,
-      highlighted: true,
+      isActive: true,
     };
     await microtasksFinished();
     assertTrue(action.preventOverflow);
@@ -497,7 +531,7 @@ suite('PinnedToolbarAction', function() {
 
     action.state = {
       ...action.state,
-      highlighted: false,
+      isActive: false,
     };
     await microtasksFinished();
     assertFalse(action.preventOverflow);
@@ -512,6 +546,22 @@ suite('PinnedToolbarAction', function() {
     await microtasksFinished();
     assertFalse(action.preventOverflow);
     assertEquals(4, layoutRequested);
+
+    action.state = {
+      ...action.state,
+      isContextMenuVisible: true,
+    };
+    await microtasksFinished();
+    assertTrue(action.preventOverflow);
+    assertEquals(5, layoutRequested);
+
+    action.state = {
+      ...action.state,
+      isContextMenuVisible: false,
+    };
+    await microtasksFinished();
+    assertFalse(action.preventOverflow);
+    assertEquals(6, layoutRequested);
   });
 
   test('Skips click execution when active bubble is highlighted', async () => {
@@ -791,20 +841,34 @@ suite('PinnedToolbarAction', function() {
       // the circle highlight background, matching native !IsActive().
       action.state = {
         ...action.state,
-        highlighted: true,
+        isActive: true,
       };
       await microtasksFinished();
       assertFalse(button.hasAttribute('has-circle-highlight'));
 
       action.state = {
         ...action.state,
-        highlighted: false,
+        isActive: false,
       };
       action.trackedHighlighted = true;
       await microtasksFinished();
       assertFalse(button.hasAttribute('has-circle-highlight'));
 
       action.trackedHighlighted = false;
+      await microtasksFinished();
+      assertTrue(button.hasAttribute('has-circle-highlight'));
+
+      action.state = {
+        ...action.state,
+        isContextMenuVisible: true,
+      };
+      await microtasksFinished();
+      assertFalse(button.hasAttribute('has-circle-highlight'));
+
+      action.state = {
+        ...action.state,
+        isContextMenuVisible: false,
+      };
       await microtasksFinished();
       assertTrue(button.hasAttribute('has-circle-highlight'));
     } finally {

@@ -54,6 +54,14 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsInteractiveUiTest,
                                 "btn.hasAttribute('is-menu-open');")
         .ExtractBool();
   }));
+
+  // Verify it's not reported as pressed, matching native
+  // PinnedActionToolbarButton, which only changes its checked state in
+  // UpdateActionState().
+  EXPECT_TRUE(EvalJsOnPinnedAction(
+                  mojom_action,
+                  "return innerBtn.getAttribute('aria-pressed') === 'false';")
+                  .ExtractBool());
 }
 
 IN_PROC_BROWSER_TEST_P(WebUIPinnedToolbarActionsInteractiveUiTest,
@@ -207,6 +215,12 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsInteractiveUiTest,
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return EvalJsOnPinnedAction(kMojomAction, kIsMenuOpenJs).ExtractBool();
   }));
+
+  // An open context menu highlights the button but doesn't mark it pressed.
+  EXPECT_TRUE(EvalJsOnPinnedAction(
+                  kMojomAction,
+                  "return innerBtn.getAttribute('aria-pressed') === 'false';")
+                  .ExtractBool());
 
   // Move the mouse off the toolbar, to a point on the page that the menu (which
   // opens down and to the right of the button) doesn't cover, then click there

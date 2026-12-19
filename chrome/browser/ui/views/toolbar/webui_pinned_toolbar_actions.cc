@@ -251,8 +251,7 @@ void WebUIPinnedToolbarActions::OnActionsChanged() {
     state->is_context_menu_visible = menu_runner_ &&
                                      menu_runner_->IsRunning() &&
                                      active_context_menu_action_ == id;
-    state->highlighted =
-        IsActionHighlighted(id) || state->is_context_menu_visible;
+    state->is_active = IsActionHighlighted(id);
     state->enabled = item->GetEnabled();
     state->reorderable = pinned && CanReorderPinnedActions();
     state->activated = item->GetProperty(kActionItemUnderlineIndicatorKey);
@@ -332,7 +331,7 @@ void WebUIPinnedToolbarActions::OnActionsChanged() {
   if (!states.empty()) {
     auto state = toolbar_ui_api::mojom::PinnedToolbarActionState::New();
     state->action = toolbar_ui_api::mojom::PinnedToolbarAction::kDivider;
-    state->highlighted = false;
+    state->is_active = false;
     state->enabled = true;
     states.push_back(std::move(state));
   }

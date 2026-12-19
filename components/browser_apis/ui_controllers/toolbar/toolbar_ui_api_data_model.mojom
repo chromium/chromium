@@ -868,8 +868,8 @@ struct PinnedToolbarActionState {
   // The action to invoke upon click of this button.
   PinnedToolbarAction action;
 
-  // Should this button appear highlighted?
-  bool highlighted;
+  // Whether the action is active, e.g. its side panel is open.
+  bool is_active;
 
   // Should this button appear enabled?
   bool enabled;

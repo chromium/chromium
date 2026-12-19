@@ -98,7 +98,7 @@ suite('PinnedToolbarActions', function() {
     container.states = [
       {
         action: 1,  // kNewIncognitoWindow
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: true,
         activated: false,
@@ -115,7 +115,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: 2,  // kShowPasswordsBubbleOrPage
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: true,
         activated: false,
@@ -132,7 +132,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: PinnedToolbarAction.kDivider,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: false,
         activated: false,
@@ -155,7 +155,7 @@ suite('PinnedToolbarActions', function() {
     container.states = [
       {
         action: 1,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: true,
         activated: false,
@@ -172,7 +172,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: PinnedToolbarAction.kDivider,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: false,
         activated: false,
@@ -189,7 +189,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: 3,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: false,
         activated: false,
@@ -283,16 +283,16 @@ suite('PinnedToolbarActions', function() {
 
     // Highlight action 2, as happens when its side panel is open. It's pinned,
     // not popped out, but should not be allowed to overflow.
-    container.states = container.states.map(
-        s => s.action === 2 ? {...s, highlighted: true} : s);
+    container.states =
+        container.states.map(s => s.action === 2 ? {...s, isActive: true} : s);
     await microtasksFinished();
     assertFalse(action1.preventOverflow);
     assertFalse(action2.poppedOut);
     assertTrue(action2.preventOverflow);
 
     // Unhighlight it.
-    container.states = container.states.map(
-        s => s.action === 2 ? {...s, highlighted: false} : s);
+    container.states =
+        container.states.map(s => s.action === 2 ? {...s, isActive: false} : s);
     await microtasksFinished();
     assertFalse(action1.preventOverflow);
     assertFalse(action2.preventOverflow);
@@ -374,7 +374,7 @@ suite('PinnedToolbarActions', function() {
     container.states = [
       {
         action: 1,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: false,
         activated: false,
@@ -391,7 +391,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: 2,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: false,
         activated: false,
@@ -455,7 +455,7 @@ suite('PinnedToolbarActions', function() {
     container.states = [
       {
         action: 1,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: true,
         activated: false,
@@ -472,7 +472,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: PinnedToolbarAction.kDivider,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: false,
         activated: false,
@@ -489,7 +489,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: 3,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: false,
         activated: false,
@@ -639,7 +639,7 @@ suite('PinnedToolbarActions', function() {
     container.states = [
       {
         action: 2,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: true,
         activated: false,
@@ -656,7 +656,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: 1,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: true,
         activated: false,
@@ -673,7 +673,7 @@ suite('PinnedToolbarActions', function() {
       },
       {
         action: PinnedToolbarAction.kDivider,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: false,
         activated: false,

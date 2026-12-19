@@ -767,7 +767,7 @@ suite('ToolbarActionContainerMixinTest', function() {
       pinnedActions.states = [
         {
           action: PinnedToolbarAction.kNewIncognitoWindow,
-          highlighted: false,
+          isActive: false,
           enabled: true,
           reorderable: true,
           activated: false,
@@ -788,7 +788,7 @@ suite('ToolbarActionContainerMixinTest', function() {
         ...pinnedActions.states,
         {
           action: PinnedToolbarAction.kDivider,
-          highlighted: false,
+          isActive: false,
           enabled: false,
           reorderable: false,
           activated: false,

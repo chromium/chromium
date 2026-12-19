@@ -846,7 +846,7 @@ suite('ToolbarAppTest', () => {
     const createPinnedActionState = (action: PinnedToolbarAction) => {
       return {
         action,
-        highlighted: false,
+        isActive: false,
         enabled: true,
         reorderable: true,
         activated: false,
