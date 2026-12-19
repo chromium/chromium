@@ -6,6 +6,7 @@
 #define COMPONENTS_OMNIBOX_BROWSER_AUTOCOMPLETE_PROVIDER_CLIENT_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -307,6 +308,18 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
   // Returns whether the Web UI NTP is enabled for Desktop Android. In all other
   // cases and platforms, it returns false.
   virtual bool IsWebUiNtpEnabledForDesktopAndroid() const;
+
+  // Query parameters and optional recent-tab URL to attach to an NTP
+  // zero-prefix suggest prefetch request when it opts into action chips.
+  struct ActionChipsPrefetchParams {
+    std::string additional_query_params;
+    std::string most_recent_tab_url;
+  };
+
+  // Returns action chips prefetch parameters if the NTP zero-prefix suggest
+  // prefetch can carry action chips, or std::nullopt otherwise.
+  virtual std::optional<ActionChipsPrefetchParams>
+  GetActionChipsPrefetchParams() const;
 
   // OmniboxAction::Client overrides:
   bool ShouldOpenCoBrowsePanel() const override;

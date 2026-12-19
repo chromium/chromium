@@ -28,7 +28,6 @@
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "components/google/core/common/google_util.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url_service.h"
@@ -38,7 +37,6 @@
 #include "content/public/browser/clipboard_types.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/url_constants.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -63,53 +61,7 @@ using ::action_chips::mojom::TabInfo;
 using ::action_chips::mojom::TabInfoPtr;
 using ::tabs::TabInterface;
 
-/**
- * Helper method to check if a tab is invalid for the Recent Tab Action Chip:
- * - Google Search Results Page (SRP) or AIM SRP
- * - Invalid URL
- * - About Blank
- * - Chrome internal page
- * - Chrome untrusted internal page
- */
 #if !BUILDFLAG(IS_ANDROID)
-bool IsInvalidMostRecentTab(content::WebContents& contents) {
-  const GURL& url = contents.GetLastCommittedURL();
-  return google_util::IsGoogleSearchUrl(url) || !url.is_valid() ||
-         url.IsAboutBlank() || url.SchemeIs(content::kChromeUIScheme) ||
-         url.SchemeIs(content::kChromeUIUntrustedScheme);
-}
-
-TabInterface* FindMostRecentTab(content::WebContents* web_contents) {
-  auto* browser_window_interface =
-      webui::GetBrowserWindowInterface(web_contents);
-  if (!browser_window_interface) {
-    return nullptr;
-  }
-
-  auto* tab_strip_model = browser_window_interface->GetTabStripModel();
-  TabInterface* most_recent_tab = nullptr;
-  base::Time latest_active_time;
-
-  for (int i = 0; i < tab_strip_model->count(); ++i) {
-    TabInterface* tab = tab_strip_model->GetTabAtIndex(i);
-    if (tab == most_recent_tab) {
-      continue;
-    }
-    // TabInterface::GetContents returns a non-nullptr according to its comment.
-    content::WebContents& contents = *tab->GetContents();
-    if (IsInvalidMostRecentTab(contents)) {
-      continue;
-    }
-    const base::Time last_active = contents.GetLastActiveTime();
-    if (last_active > latest_active_time) {
-      latest_active_time = last_active;
-      most_recent_tab = tab;
-    }
-  }
-
-  return most_recent_tab;
-}
-
 bool IsTabReadyForActionChipsRetrieval(content::WebContents* web_contents,
                                        const TabStripModelChange& change) {
   if (web_contents == nullptr) {
@@ -164,12 +116,10 @@ void ActionChipsHandler::RetrieveActionChips(bool should_throttle) {
   }
 
   TabInterface* tab = nullptr;
-#if !BUILDFLAG(IS_ANDROID)
   if (contextual_search::ContextualSearchService::IsContextSharingEnabled(
           profile_->GetPrefs())) {
-    tab = FindMostRecentTab(web_contents_);
+    tab = action_chips::FindMostRecentTab(web_contents_);
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   const GURL current_url =
       tab != nullptr ? tab->GetContents()->GetLastCommittedURL() : GURL();

@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/types/expected.h"
@@ -19,6 +20,15 @@
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 
 namespace action_chips {
+
+// Builds the `&`-joined additional query parameters (`ats`, `aits`, and
+// optional `pageTitle` / `pageVertical`) for an action chips suggest request.
+std::string CreateActionChipsQueryParams(
+    base::optional_ref<const std::u16string> title,
+    base::span<const omnibox::ToolMode> allowed_tools,
+    base::span<const omnibox::InputType> allowed_inputs,
+    base::optional_ref<const omnibox::PageVertical> page_vertical =
+        std::nullopt);
 
 // An abstract class for objects that offer a simpler interface to
 // RemoteSuggestionsService.

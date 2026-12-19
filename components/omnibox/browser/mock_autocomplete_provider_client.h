@@ -178,6 +178,10 @@ class MockAutocompleteProviderClient
               (),
               (const, override));
   MOCK_CONST_METHOD0(IsPagePaywalled, std::optional<bool>());
+  MOCK_METHOD(std::optional<ActionChipsPrefetchParams>,
+              GetActionChipsPrefetchParams,
+              (),
+              (const, override));
   MOCK_METHOD(bool, ShouldSendContextualUrlSuggestParam, (), (const));
   MOCK_METHOD(bool, ShouldSendPageTitleSuggestParam, (), (const));
   MOCK_METHOD(bool, IsAskGShowChipEnabled, (), (const, override));

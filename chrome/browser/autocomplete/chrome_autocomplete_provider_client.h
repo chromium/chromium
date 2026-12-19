@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_AUTOCOMPLETE_CHROME_AUTOCOMPLETE_PROVIDER_CLIENT_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -149,6 +150,8 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
       LensOverlaySuggestInputsCallback callback) const override;
   base::WeakPtr<AutocompleteProviderClient> GetWeakPtr() override;
   bool IsWebUiNtpEnabledForDesktopAndroid() const override;
+  std::optional<ActionChipsPrefetchParams> GetActionChipsPrefetchParams()
+      const override;
 
   // OmniboxAction::Client:
   void NewIncognitoWindow() override;

@@ -4,6 +4,7 @@
 
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 
+#include <optional>
 #include <string>
 
 #include "base/feature_list.h"
@@ -151,6 +152,11 @@ AutocompleteProviderClient::GetWeakPtr() {
 
 bool AutocompleteProviderClient::IsWebUiNtpEnabledForDesktopAndroid() const {
   return false;
+}
+
+std::optional<AutocompleteProviderClient::ActionChipsPrefetchParams>
+AutocompleteProviderClient::GetActionChipsPrefetchParams() const {
+  return std::nullopt;
 }
 
 bool AutocompleteProviderClient::ShouldOpenCoBrowsePanel() const {

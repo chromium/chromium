@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -102,7 +103,12 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
+#include "ui/webui/buildflags.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(ENABLE_WEBUI_NTP)
+#include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips_eligibility.h"
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/app_list/search/essential_search/essential_search_manager.h"
@@ -989,3 +995,18 @@ bool ChromeAutocompleteProviderClient::ShouldOpenComposeboxForAskG() const {
 
 // This is implemented in OmniboxEditModelActionClient.
 void ChromeAutocompleteProviderClient::OpenComposeboxForAskG() {}
+
+std::optional<AutocompleteProviderClient::ActionChipsPrefetchParams>
+ChromeAutocompleteProviderClient::GetActionChipsPrefetchParams() const {
+#if !BUILDFLAG(ENABLE_WEBUI_NTP)
+  return std::nullopt;
+#else
+  content::WebContents* web_contents = nullptr;
+#if !BUILDFLAG(IS_ANDROID)
+  web_contents = GetWebContents(web_contents_getter_);
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  return action_chips::GetActionChipsPrefetchParams(profile_, this,
+                                                    web_contents);
+#endif  // !BUILDFLAG(ENABLE_WEBUI_NTP)
+}

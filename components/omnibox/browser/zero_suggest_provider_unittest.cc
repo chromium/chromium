@@ -40,6 +40,7 @@
 #include "components/variations/entropy_provider.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "components/variations/variations_associated_data.h"
+#include "net/base/url_util.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -3630,4 +3631,66 @@ TEST_F(ZeroSuggestProviderTest,
   PrefService* prefs = client_->GetPrefs();
   EXPECT_EQ(std::string(),
             prefs->GetString(omnibox::kZeroSuggestCachedResultsComposebox));
+}
+
+TEST_F(ZeroSuggestProviderTest,
+       TestNtpPrefetchAttachesActionChipsParamsWhenEligible) {
+  EXPECT_CALL(*client_, IsAuthenticated())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(*client_, GetActionChipsPrefetchParams())
+      .WillOnce(
+          testing::Return(AutocompleteProviderClient::ActionChipsPrefetchParams{
+              .additional_query_params = "ats=1,2&aits=5&pageTitle=Example",
+              .most_recent_tab_url = "https://example.com/page",
+          }));
+
+  AutocompleteInput input = ZeroPrefixInputForNTP(/*is_prefetch=*/true);
+  provider_->StartPrefetch(input);
+
+  ASSERT_EQ(1, test_loader_factory()->NumPending());
+  const GURL& request_url =
+      test_loader_factory()->GetPendingRequest(0)->request.url;
+  std::string value;
+  ASSERT_TRUE(net::GetValueForKeyInQuery(request_url, "ats", &value));
+  EXPECT_EQ(value, "1,2");
+  ASSERT_TRUE(net::GetValueForKeyInQuery(request_url, "aits", &value));
+  EXPECT_EQ(value, "5");
+  ASSERT_TRUE(net::GetValueForKeyInQuery(request_url, "pageTitle", &value));
+  EXPECT_EQ(value, "Example");
+  ASSERT_TRUE(net::GetValueForKeyInQuery(request_url, "url", &value));
+  EXPECT_EQ(value, "https://example.com/page");
+}
+
+TEST_F(ZeroSuggestProviderTest,
+       TestNtpPrefetchOmitsActionChipsParamsWhenNullopt) {
+  EXPECT_CALL(*client_, IsAuthenticated())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(*client_, GetActionChipsPrefetchParams())
+      .WillOnce(testing::Return(std::nullopt));
+
+  AutocompleteInput input = ZeroPrefixInputForNTP(/*is_prefetch=*/true);
+  provider_->StartPrefetch(input);
+
+  ASSERT_EQ(1, test_loader_factory()->NumPending());
+  const GURL& request_url =
+      test_loader_factory()->GetPendingRequest(0)->request.url;
+  std::string value;
+  EXPECT_FALSE(net::GetValueForKeyInQuery(request_url, "ats", &value));
+  EXPECT_FALSE(net::GetValueForKeyInQuery(request_url, "aits", &value));
+  EXPECT_FALSE(net::GetValueForKeyInQuery(request_url, "pageTitle", &value));
+  EXPECT_FALSE(net::GetValueForKeyInQuery(request_url, "url", &value));
+}
+
+TEST_F(ZeroSuggestProviderTest,
+       TestNonNtpPrefetchDoesNotRequestActionChipsParams) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(omnibox::kZeroSuggestPrefetchingOnWeb);
+
+  EXPECT_CALL(*client_, IsAuthenticated())
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(*client_, GetActionChipsPrefetchParams()).Times(0);
+
+  AutocompleteInput input = ZeroPrefixInputForWeb(/*is_prefetch=*/true);
+  provider_->StartPrefetch(input);
+  ASSERT_EQ(1, test_loader_factory()->NumPending());
 }

@@ -130,7 +130,9 @@ ParseZeroSuggestionsResponse(AutocompleteProviderClient* client,
   return std::move(results.suggest_results);
 }
 
-std::string CreateAdditionalQueryParams(
+}  // namespace
+
+std::string CreateActionChipsQueryParams(
     base::optional_ref<const std::u16string> title,
     base::span<const omnibox::ToolMode> allowed_tools,
     base::span<const omnibox::InputType> allowed_inputs,
@@ -168,7 +170,6 @@ std::string CreateAdditionalQueryParams(
   }
   return base::JoinString(params, "&");
 }
-}  // namespace
 
 RemoteSuggestionsServiceSimple::~RemoteSuggestionsServiceSimple() = default;
 
@@ -207,7 +208,7 @@ RemoteSuggestionsServiceSimpleImpl::GetActionChipSuggestions(
   if (url.has_value()) {
     search_terms_args.current_page_url = url->spec();
   }
-  search_terms_args.additional_query_params = CreateAdditionalQueryParams(
+  search_terms_args.additional_query_params = CreateActionChipsQueryParams(
       title, allowed_tools, allowed_inputs, page_vertical);
   search_terms_args.page_classification =
       metrics::OmniboxEventProto::NTP_ACTION_CHIPS;
