@@ -11,6 +11,12 @@ export interface Sentence {
   index: number;
 }
 
+// A word and where it starts in the segmented text.
+export interface Word {
+  text: string;
+  index: number;
+}
+
 // When the text of several nodes is combined into one string to find
 // sentences, startOffset is where this node's text begins in that string. For
 // example, combining "Hello " and "world." gives the second node a startOffset
@@ -279,10 +285,16 @@ export class TextSegmenter {
     }
   }
 
-  getWordCount(text: string): number {
+  // Returns the words in `text` and where each one starts, without spaces or
+  // punctuation.
+  getWords(text: string): Word[] {
     return Array.from(this.wordSegmenter_.segment(text))
         .filter(segment => segment.isWordLike)
-        .length;
+        .map(segment => ({text: segment.segment, index: segment.index}));
+  }
+
+  getWordCount(text: string): number {
+    return this.getWords(text).length;
   }
 
 

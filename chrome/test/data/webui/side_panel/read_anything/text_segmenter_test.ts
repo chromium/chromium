@@ -166,6 +166,19 @@ suite('TextSegmenter', () => {
             ]));
       });
 
+  test('getWords returns each word and where it starts', () => {
+    const segmenter = TextSegmenter.getInstance();
+    assertDeepEquals([], segmenter.getWords(', .'));
+    assertDeepEquals(
+        [
+          {text: 'Dolphins', index: 0},
+          {text: 'live', index: 9},
+          {text: 'in', index: 14},
+          {text: 'pods', index: 17},
+        ],
+        segmenter.getWords('Dolphins live in pods.'));
+  });
+
   test('getWordCount returns expected word count', () => {
     const segmenter = TextSegmenter.getInstance();
     assertEquals(0, segmenter.getWordCount(''));
