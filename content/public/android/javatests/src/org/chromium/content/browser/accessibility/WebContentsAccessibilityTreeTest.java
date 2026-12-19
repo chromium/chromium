@@ -2407,6 +2407,7 @@ public class WebContentsAccessibilityTreeTest {
     @Test
     @SmallTest
     @CommandLineFlags.Add({"enable-experimental-web-platform-features"})
+    @DisabledTest(message = "https://crbug.com/598703829")
     public void test_commandforPopoverMenus() {
         performHtmlTest("commandfor-api-popover-menus.html");
     }

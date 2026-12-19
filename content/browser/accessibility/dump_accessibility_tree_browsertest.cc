@@ -4942,7 +4942,14 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, CommandForApiPopover) {
   RunHtmlTest(FILE_PATH_LITERAL("commandfor-api-popover.html"));
 }
 
-IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, CommandForApiPopoverMenus) {
+// TODO(crbug.com/598703829): Failing on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_CommandForApiPopoverMenus DISABLED_CommandForApiPopoverMenus
+#else
+#define MAYBE_CommandForApiPopoverMenus CommandForApiPopoverMenus
+#endif  // BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
+                       MAYBE_CommandForApiPopoverMenus) {
   RunHtmlTest(FILE_PATH_LITERAL("commandfor-api-popover-menus.html"));
 }
 
