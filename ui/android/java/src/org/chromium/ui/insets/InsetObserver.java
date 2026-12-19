@@ -170,7 +170,6 @@ public class InsetObserver implements OnApplyWindowInsetsListener {
             InsetConsumerSource.WEBXR_OVERLAY,
             InsetConsumerSource.WEB_APP_EDGE_TO_EDGE,
             InsetConsumerSource.EDGE_TO_EDGE_LAYOUT_COORDINATOR,
-            InsetConsumerSource.APP_HEADER_COORDINATOR_BOTTOM,
             InsetConsumerSource.COUNT
         })
         @Retention(RetentionPolicy.SOURCE)
@@ -204,10 +203,9 @@ public class InsetObserver implements OnApplyWindowInsetsListener {
             // EDGE_TO_EDGE_LAYOUT_COORDINATOR.
             int WEB_APP_EDGE_TO_EDGE = 8;
             int EDGE_TO_EDGE_LAYOUT_COORDINATOR = 9;
-            int APP_HEADER_COORDINATOR_BOTTOM = 10;
 
             // Update this whenever a consumer source is added or removed.
-            int COUNT = 11;
+            int COUNT = 10;
         }
     }
 
