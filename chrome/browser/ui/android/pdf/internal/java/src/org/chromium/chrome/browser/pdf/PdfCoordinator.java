@@ -1549,26 +1549,40 @@ public class PdfCoordinator
         }
 
         void scrollToPage(int pageIndex) {
-            if (mPdfView != null) {
-                PdfDocument pdfDocument = mPdfView.getPdfDocument();
-                int pageCount = pdfDocument != null ? pdfDocument.getPageCount() : 0;
-                int safePageIndex = getSafePageIndex(pageIndex, pageCount);
-                // 1. Get the current height of the view in pixels.
-                float viewHeightPx = mPdfView.getHeight();
-
-                // 2. Get the current zoom level.
-                float currentZoom = mPdfView.getZoom();
-
-                // 3. Calculate half of the viewport height in PDF content units (points).
-                // Formula: (Pixels / 2) / Zoom = Content Points
-                // When the viewer "centers" this point, the top of the page (0,0)
-                // will be pushed exactly to the top of the screen.
-                float yOffsetPoints = (viewHeightPx / 2f) / currentZoom;
-
-                // 4. Use the single-argument scrollToPosition.
-                // The internal logic will center this offset, resulting in a top-aligned page.
-                mPdfView.scrollToPosition(new PdfPoint(safePageIndex, 0f, yOffsetPoints));
+            PdfView pdfView = mPdfView;
+            if (pdfView == null) {
+                return;
             }
+            PdfDocument pdfDocument = pdfView.getPdfDocument();
+            if (pdfDocument == null) {
+                return;
+            }
+            int pageCount;
+            try {
+                pageCount = pdfDocument.getPageCount();
+            } catch (PdfDocument.DocumentClosedException e) {
+                Log.w(TAG, "Failed to get page count for scroll", e);
+                return;
+            }
+            if (pageCount <= 0) {
+                return;
+            }
+            int safePageIndex = getSafePageIndex(pageIndex, pageCount);
+            // 1. Get the current height of the view in pixels.
+            float viewHeightPx = pdfView.getHeight();
+
+            // 2. Get the current zoom level.
+            float currentZoom = pdfView.getZoom();
+
+            // 3. Calculate half of the viewport height in PDF content units (points).
+            // Formula: (Pixels / 2) / Zoom = Content Points
+            // When the viewer "centers" this point, the top of the page (0,0)
+            // will be pushed exactly to the top of the screen.
+            float yOffsetPoints = (viewHeightPx / 2f) / currentZoom;
+
+            // 4. Use the single-argument scrollToPosition.
+            // The internal logic will center this offset, resulting in a top-aligned page.
+            pdfView.scrollToPosition(new PdfPoint(safePageIndex, 0f, yOffsetPoints));
         }
 
         void setDefaultZoom(int pageIndex, @Nullable Consumer<Float> onComplete) {
@@ -1748,7 +1762,18 @@ public class PdfCoordinator
                 return;
             }
 
-            int pageCount = pdfDocument.getPageCount();
+            int pageCount;
+            try {
+                pageCount = pdfDocument.getPageCount();
+            } catch (PdfDocument.DocumentClosedException e) {
+                Log.w(TAG, "Failed to get page count for page info", e);
+                action.accept(null);
+                return;
+            }
+            if (pageCount <= 0) {
+                action.accept(null);
+                return;
+            }
             int safePageIndex = getSafePageIndex(pageIndex, pageCount);
 
             try {

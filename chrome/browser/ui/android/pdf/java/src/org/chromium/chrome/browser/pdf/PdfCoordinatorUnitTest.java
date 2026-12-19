@@ -238,6 +238,14 @@ public class PdfCoordinatorUnitTest {
         }
     }
 
+    private ShadowPdfView setMockPdfDocument(int pageCount) {
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        PdfDocument mockDocument = Mockito.mock(PdfDocument.class);
+        when(mockDocument.getPageCount()).thenReturn(pageCount);
+        shadowPdfView.mPdfDocument = mockDocument;
+        return shadowPdfView;
+    }
+
     private static ParcelFileDescriptor createSavedPfd(byte[] content) throws IOException {
         File file = File.createTempFile("test_saved_incognito", ".pdf");
         file.deleteOnExit();
@@ -284,15 +292,28 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowPdfView.class})
     public void testNavigateToPage() {
         createPdfCoordinator();
+        ShadowPdfView shadowPdfView = setMockPdfDocument(5);
         int pageIndex = 2;
 
         // Test
         mPdfCoordinator.navigateToPage(pageIndex);
 
         // Assert
-        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
         float expectedYOffsetPoints = (mPdfView.getHeight() / 2f) / shadowPdfView.mZoom;
         assertEquals(new PdfPoint(pageIndex, 0f, expectedYOffsetPoints), shadowPdfView.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testNavigateToPage_OutOfRangePageIndexClampsToLastPage() {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = setMockPdfDocument(5);
+
+        mPdfCoordinator.navigateToPage(10);
+
+        float expectedYOffsetPoints = (mPdfView.getHeight() / 2f) / shadowPdfView.mZoom;
+        assertEquals(new PdfPoint(4, 0f, expectedYOffsetPoints), shadowPdfView.mPdfPoint);
     }
 
     @Test
@@ -303,6 +324,76 @@ public class PdfCoordinatorUnitTest {
 
         // Verify that no exception is thrown when mPdfView is null.
         mPdfCoordinator.navigateToPage(2);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testNavigateToPage_PdfDocumentNull() {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        shadowPdfView.mPdfDocument = null;
+
+        // Verify that no IllegalStateException is thrown when PdfDocument is not loaded yet.
+        mPdfCoordinator.navigateToPage(2);
+
+        assertNull(shadowPdfView.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testNavigateToPage_DocumentClosedException() {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        PdfDocument mockDocument = Mockito.mock(PdfDocument.class);
+        when(mockDocument.getPageCount()).thenThrow(new PdfDocument.DocumentClosedException());
+        shadowPdfView.mPdfDocument = mockDocument;
+
+        mPdfCoordinator.navigateToPage(2);
+
+        assertNull(shadowPdfView.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testNavigateToPage_ZeroPageCount() {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = setMockPdfDocument(0);
+
+        mPdfCoordinator.navigateToPage(0);
+
+        assertNull(shadowPdfView.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testToggleFitToPage_DocumentClosedException() {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        PdfDocument mockDocument = Mockito.mock(PdfDocument.class);
+        when(mockDocument.getPageCount()).thenThrow(new PdfDocument.DocumentClosedException());
+        shadowPdfView.mPdfDocument = mockDocument;
+
+        mPdfCoordinator.toggleFitToPage(/* fitToPage= */ true, 0);
+        ShadowLooper.idleMainLooper();
+
+        assertNull(shadowPdfView.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
+    public void testToggleFitToPage_ZeroPageCount() {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = setMockPdfDocument(0);
+
+        mPdfCoordinator.toggleFitToPage(/* fitToPage= */ true, 0);
+        ShadowLooper.idleMainLooper();
+
+        assertNull(shadowPdfView.mPdfPoint);
     }
 
     @Test
@@ -705,6 +796,7 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowPdfView.class})
     public void testToggleTwoPagesPerRow() {
         createPdfCoordinator();
+        ShadowPdfView shadowPdfView = setMockPdfDocument(5);
         float zoomLevel = 1.5f;
         int currentPageIndex = 2;
 
@@ -712,7 +804,6 @@ public class PdfCoordinatorUnitTest {
         mPdfCoordinator.toggleTwoPagesPerRow(true, zoomLevel, currentPageIndex);
 
         // Assert
-        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
         assertEquals(2, shadowPdfView.mPagesPerRow);
         assertEquals(zoomLevel, shadowPdfView.mZoom, 0.001f);
 
@@ -781,14 +872,29 @@ public class PdfCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     @Config(shadows = {ShadowPdfView.class})
+    public void testToggleTwoPagesPerRow_PdfDocumentNull() {
+        createPdfCoordinator();
+        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        shadowPdfView.mPdfDocument = null;
+
+        // Verify that no IllegalStateException is thrown when PdfDocument is not loaded yet.
+        mPdfCoordinator.toggleTwoPagesPerRow(true, 1.5f, 2);
+
+        assertEquals(2, shadowPdfView.mPagesPerRow);
+        assertNull(shadowPdfView.mPdfPoint);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowPdfView.class})
     public void testToggleTwoPagesPerRow_negativePageIndex() {
         createPdfCoordinator();
+        ShadowPdfView shadowPdfView = setMockPdfDocument(5);
         float zoomLevel = 1.5f;
 
         // Negative page index should be clamped to 0 and not throw IllegalArgumentException.
         mPdfCoordinator.toggleTwoPagesPerRow(true, zoomLevel, -1);
 
-        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
         assertEquals(2, shadowPdfView.mPagesPerRow);
         float expectedYOffsetPoints = (mPdfView.getHeight() / 2f) / zoomLevel;
         assertEquals(new PdfPoint(0, 0f, expectedYOffsetPoints), shadowPdfView.mPdfPoint);
@@ -1073,7 +1179,7 @@ public class PdfCoordinatorUnitTest {
     @Config(shadows = {ShadowPdfView.class})
     public void testTwoPageView_ToggleSinglePageView_LandsOnFirstOfTwoPages() {
         createPdfCoordinator();
-        ShadowPdfView shadowPdfView = Shadow.extract(mPdfView);
+        ShadowPdfView shadowPdfView = setMockPdfDocument(5);
 
         // 1. User enables two-page view.
         mPdfCoordinator.toggleTwoPagesPerRow(true, 1.0f, 0);
@@ -1153,6 +1259,9 @@ public class PdfCoordinatorUnitTest {
                                                 new PageInfo(0, 400, 200, Collections.emptyList());
                                         continuation.resumeWith(realPageInfo);
                                         return null;
+                                    }
+                                    if (method.getName().equals("getPageCount")) {
+                                        return 1;
                                     }
                                     Class<?> returnType = method.getReturnType();
                                     if (returnType.equals(Void.TYPE)) return null;
@@ -5696,6 +5805,9 @@ public class PdfCoordinatorUnitTest {
 
         @Implementation
         public void scrollToPosition(PdfPoint pdfPoint) {
+            if (mPdfDocument == null || mPdfDocument.getPageCount() <= 0) {
+                throw new IllegalStateException("Can't scrollToPosition without PdfDocument");
+            }
             mPdfPoint = pdfPoint;
         }
 
