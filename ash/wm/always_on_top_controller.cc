@@ -90,6 +90,12 @@ aura::Window* AlwaysOnTopController::GetContainer(aura::Window* window) const {
   if (z_order == ui::ZOrderLevel::kNormal || ShouldSuspendAlwaysOnTop(window)) {
     aura::Window* root = always_on_top_container_->GetRootWindow();
 
+    // Windows visible on all workspaces always belong to the active desk
+    // container rather than a stale `kDeskUuidKey` desk.
+    if (desks_util::IsWindowVisibleOnAllWorkspaces(window)) {
+      return desks_util::GetActiveDeskContainerForRoot(root);
+    }
+
     DesksController* desks_controller = DesksController::Get();
     const std::string* desk_uuid_string =
         window->GetProperty(aura::client::kDeskUuidKey);

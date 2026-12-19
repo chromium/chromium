@@ -259,6 +259,14 @@ bool IsZOrderTracked(aura::Window* window) {
              ui::ZOrderLevel::kNormal;
 }
 
+bool IsEligibleForVisibleOnAllDesks(aura::Window* window) {
+  if (!IsZOrderTracked(window) || !IsWindowVisibleOnAllWorkspaces(window)) {
+    return false;
+  }
+  const WindowState* window_state = WindowState::Get(window);
+  return !window_state || !window_state->has_cached_z_order();
+}
+
 std::optional<size_t> GetWindowZOrder(
     const std::vector<raw_ptr<aura::Window, DanglingUntriaged>>& windows,
     aura::Window* window) {

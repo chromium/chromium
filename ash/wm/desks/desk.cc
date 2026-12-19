@@ -334,11 +334,12 @@ void Desk::OnRootWindowClosing(aura::Window* root) {
 void Desk::AddWindowToDesk(aura::Window* window) {
   DCHECK(!std::ranges::contains(windows_, window));
 
+  auto* desks_controller = DesksController::Get();
   // Maybe update stacking data for all-desk windows when a window is added. If
   // `window` itself is an all-desk window, it will be handled by
   // `AddAllDeskWindow`.
   if (ShouldUpdateAllDeskStackingData() &&
-      !desks_util::IsWindowVisibleOnAllWorkspaces(window)) {
+      !desks_controller->visible_on_all_desks_windows().contains(window)) {
     aura::Window* root = window->GetRootWindow();
     auto& adw_data = all_desk_window_stacking_[root];
 
@@ -361,7 +362,7 @@ void Desk::AddWindowToDesk(aura::Window* window) {
   } else if (HasAllDeskWindowDataOnOtherRoot(window)) {
     // This indicates that the window has moved to a new root. We will notify
     // the controller about this and it will in turn notify all desks.
-    DesksController::Get()->NotifyAllDeskWindowMovedToNewRoot(window);
+    desks_controller->NotifyAllDeskWindowMovedToNewRoot(window);
   }
 
   windows_.push_back(window);
@@ -374,7 +375,6 @@ void Desk::AddWindowToDesk(aura::Window* window) {
   }
 
   // Update the window's workspace to this parent desk.
-  auto* desks_controller = DesksController::Get();
   if (!is_desk_being_removed_ &&
       !desks_util::IsWindowVisibleOnAllWorkspaces(window)) {
     // Setting the property for `kWindowWorkspaceKey` or
@@ -415,7 +415,7 @@ void Desk::WillRemoveWindowFromDesk(aura::Window* window) {
   // If `window` itself is an all-desk window, it will be handled by
   // `RemoveAllDeskWindow`.
   if (!ShouldUpdateAllDeskStackingData() ||
-      desks_util::IsWindowVisibleOnAllWorkspaces(window)) {
+      DesksController::Get()->visible_on_all_desks_windows().contains(window)) {
     return;
   }
 
@@ -842,6 +842,8 @@ Desk::GetAllAssociatedWindows() const {
 void Desk::BuildAllDeskStackingData() {
   auto* active_window = window_util::GetActiveWindow();
   last_active_root_ = active_window ? active_window->GetRootWindow() : nullptr;
+  const auto& visible_on_all_desks_windows =
+      DesksController::Get()->visible_on_all_desks_windows();
 
   for (aura::Window* root : Shell::GetAllRootWindows()) {
     auto& adw_data = all_desk_window_stacking_[root];
@@ -853,8 +855,9 @@ void Desk::BuildAllDeskStackingData() {
     size_t order = 0;
     for (aura::Window* window : std::views::reverse(desk_windows)) {
       if (desks_util::IsZOrderTracked(window)) {
-        if (desks_util::IsWindowVisibleOnAllWorkspaces(window))
+        if (visible_on_all_desks_windows.contains(window)) {
           adw_data.push_back({.window = window, .order = order});
+        }
         ++order;
       }
     }
@@ -862,6 +865,8 @@ void Desk::BuildAllDeskStackingData() {
 }
 
 void Desk::RestackAllDeskWindows() {
+  const auto& visible_on_all_desks_windows =
+      DesksController::Get()->visible_on_all_desks_windows();
   for (aura::Window* root : Shell::GetAllRootWindows()) {
     auto& adw_data = all_desk_window_stacking_[root];
     if (adw_data.empty()) {
@@ -878,7 +883,7 @@ void Desk::RestackAllDeskWindows() {
       size_t index = 0;
       for (aura::Window* w : std::views::reverse(container->children())) {
         if (desks_util::IsZOrderTracked(w) &&
-            (!desks_util::IsWindowVisibleOnAllWorkspaces(w) ||
+            (!visible_on_all_desks_windows.contains(w) ||
              already_stacked.contains(w))) {
           ++index;
         }

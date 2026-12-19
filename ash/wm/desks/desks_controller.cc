@@ -937,7 +937,9 @@ bool DesksController::MoveWindowFromDeskAtIndexTo(
                                     target_root, source);
 }
 
-void DesksController::AddVisibleOnAllDesksWindow(aura::Window* window) {
+void DesksController::AddVisibleOnAllDesksWindow(
+    aura::Window* window,
+    VisibleOnAllDesksFeedback feedback) {
   // Now that WorkspaceLayoutManager requests
   // Add/MaybeRemoveVisibleOnAllDesksWindow when a child window is added in
   // OnWindowAddedToLayout, the window could be the one that has already been
@@ -956,10 +958,12 @@ void DesksController::AddVisibleOnAllDesksWindow(aura::Window* window) {
   // A window is made visible on all desks by always keeping it on the active
   // desk. If `window` isn't already on the active desk (or on the desk
   // currently being activated), move it there. Skip the bounce animation
-  // whenever `window` is not already on `active_desk_`.
+  // whenever `window` is not already on `active_desk_` or `feedback` is
+  // `kQuiet`.
   const Desk* window_desk = desks_util::GetDeskForContext(window);
   CHECK(window_desk);
-  const bool do_window_bound_animation = window_desk == active_desk_;
+  const bool notify = feedback == VisibleOnAllDesksFeedback::kNotify;
+  const bool do_window_bound_animation = notify && window_desk == active_desk_;
   if (window_desk != active_desk_ && window_desk != desk_to_activate_) {
     // TODO(b/295371112): It is unexpected that we get here. Dump a call stack
     // to help figure out why it happens. Note that `MoveWindowToDesk()` skips
@@ -978,23 +982,29 @@ void DesksController::AddVisibleOnAllDesksWindow(aura::Window* window) {
   }
 
   NotifyAllDesksForContentChanged();
-  Shell::Get()
-      ->accessibility_controller()
-      ->TriggerAccessibilityAlertWithMessage(l10n_util::GetStringFUTF8(
-          IDS_ASH_VIRTUAL_DESKS_ASSIGNED_TO_ALL_DESKS, window->GetTitle()));
-}
-
-void DesksController::MaybeRemoveVisibleOnAllDesksWindow(aura::Window* window) {
-  if (visible_on_all_desks_windows_.erase(window)) {
-    UntrackWindowFromAllDesks(window);
-
-    wm::AnimateWindow(window, wm::WINDOW_ANIMATION_TYPE_BOUNCE);
-    NotifyAllDesksForContentChanged();
+  if (notify) {
     Shell::Get()
         ->accessibility_controller()
         ->TriggerAccessibilityAlertWithMessage(l10n_util::GetStringFUTF8(
-            IDS_ASH_VIRTUAL_DESKS_UNASSIGNED_FROM_ALL_DESKS, window->GetTitle(),
-            active_desk_->name()));
+            IDS_ASH_VIRTUAL_DESKS_ASSIGNED_TO_ALL_DESKS, window->GetTitle()));
+  }
+}
+
+void DesksController::MaybeRemoveVisibleOnAllDesksWindow(
+    aura::Window* window,
+    VisibleOnAllDesksFeedback feedback) {
+  if (visible_on_all_desks_windows_.erase(window)) {
+    UntrackWindowFromAllDesks(window);
+    NotifyAllDesksForContentChanged();
+
+    if (feedback == VisibleOnAllDesksFeedback::kNotify) {
+      wm::AnimateWindow(window, wm::WINDOW_ANIMATION_TYPE_BOUNCE);
+      Shell::Get()
+          ->accessibility_controller()
+          ->TriggerAccessibilityAlertWithMessage(l10n_util::GetStringFUTF8(
+              IDS_ASH_VIRTUAL_DESKS_UNASSIGNED_FROM_ALL_DESKS,
+              window->GetTitle(), active_desk_->name()));
+    }
   }
 }
 

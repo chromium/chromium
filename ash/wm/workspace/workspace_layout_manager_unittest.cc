@@ -4,6 +4,7 @@
 
 #include "ash/wm/workspace/workspace_layout_manager.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -46,6 +47,7 @@
 #include "ash/wallpaper/wallpaper_controller_test_api.h"
 #include "ash/wm/always_on_top_controller.h"
 #include "ash/wm/client_controlled_state.h"
+#include "ash/wm/desks/desk.h"
 #include "ash/wm/desks/desks_controller.h"
 #include "ash/wm/desks/desks_test_util.h"
 #include "ash/wm/desks/desks_util.h"
@@ -67,6 +69,8 @@
 #include "ash/wm/workspace/workspace_window_resizer.h"
 #include "ash/wm/workspace_controller.h"
 #include "ash/wm/workspace_controller_test_api.h"
+#include "base/debug/dump_without_crashing.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -76,6 +80,8 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/ash/components/audio/sounds.h"
+#include "chromeos/ui/base/app_types.h"
+#include "chromeos/ui/base/window_properties.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/client/window_parenting_client.h"
@@ -101,6 +107,7 @@
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/wm/core/window_animations.h"
 #include "ui/wm/core/window_util.h"
 
 namespace ash {
@@ -1775,6 +1782,424 @@ TEST_F(WorkspaceLayoutManagerSoloTest,
             floating_window->parent()->GetId());
   EXPECT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
       floating_window));
+}
+
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       VisibleOnAllDesksRemovedWhenPromotedToFloatingZOrder) {
+  auto* desks_controller = DesksController::Get();
+  gfx::ScopedAnimationDurationScaleMode non_zero_duration(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+  std::unique_ptr<aura::Window> window(
+      CreateTestWindowInShell({.bounds = gfx::Rect(100, 100, 200, 200)}));
+
+  // Real `kWindowWorkspaceKey` assignment animates and announces via ChromeVox.
+  {
+    TestAccessibilityControllerClient a11y_client;
+    window->SetProperty(aura::client::kWindowWorkspaceKey,
+                        aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+    ASSERT_TRUE(desks_controller->visible_on_all_desks_windows().contains(
+        window.get()));
+    EXPECT_TRUE(window->layer()->GetAnimator()->is_animating());
+    EXPECT_FALSE(a11y_client.last_alert_message().empty());
+    window->layer()->GetAnimator()->StopAnimating();
+  }
+
+  // Promoting an all-desk window to always-on-top must drop it from
+  // `visible_on_all_desks_windows_` quietly without bouncing or announcing.
+  {
+    TestAccessibilityControllerClient a11y_client;
+    window->SetProperty(aura::client::kZOrderingKey,
+                        ui::ZOrderLevel::kFloatingWindow);
+    EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer, window->parent()->GetId());
+    EXPECT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+        window.get()));
+    EXPECT_FALSE(window->layer()->GetAnimator()->is_animating());
+    EXPECT_TRUE(a11y_client.last_alert_message().empty());
+  }
+
+  // Clearing its workspace while floating and returning to normal z-order must
+  // keep it out of `visible_on_all_desks_windows_`.
+  desks_controller->SendToDeskAtIndex(window.get(), 0);
+  window->SetProperty(aura::client::kZOrderingKey, ui::ZOrderLevel::kNormal);
+  EXPECT_EQ(desks_util::GetActiveDeskContainerId(), window->parent()->GetId());
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  // If still marked visible on all workspaces, toggling always-on-top updates
+  // tracking quietly in both directions.
+  window->SetProperty(aura::client::kWindowWorkspaceKey,
+                      aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  ASSERT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+  window->layer()->GetAnimator()->StopAnimating();
+  {
+    TestAccessibilityControllerClient a11y_client;
+    window->SetProperty(aura::client::kZOrderingKey,
+                        ui::ZOrderLevel::kFloatingWindow);
+    EXPECT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+        window.get()));
+    EXPECT_FALSE(window->layer()->GetAnimator()->is_animating());
+    EXPECT_TRUE(a11y_client.last_alert_message().empty());
+
+    window->SetProperty(aura::client::kZOrderingKey, ui::ZOrderLevel::kNormal);
+    EXPECT_TRUE(desks_controller->visible_on_all_desks_windows().contains(
+        window.get()));
+    EXPECT_FALSE(window->layer()->GetAnimator()->is_animating());
+    EXPECT_TRUE(a11y_client.last_alert_message().empty());
+  }
+
+  // Real `kWindowWorkspaceKey` unassignment still animates and announces.
+  {
+    TestAccessibilityControllerClient a11y_client;
+    window->SetProperty(aura::client::kWindowWorkspaceKey,
+                        aura::client::kWindowWorkspaceUnassignedWorkspace);
+    EXPECT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+        window.get()));
+    EXPECT_TRUE(window->layer()->GetAnimator()->is_animating());
+    EXPECT_FALSE(a11y_client.last_alert_message().empty());
+  }
+}
+
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       VisibleOnAllDesksRemovedWhenAlwaysOnTopSuspendedByScreenPinning) {
+  auto* desks_controller = DesksController::Get();
+  gfx::ScopedAnimationDurationScaleMode non_zero_duration(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+  const gfx::Rect bounds(100, 100, 200, 200);
+  std::unique_ptr<aura::Window> window(
+      CreateTestWindowInShell({.bounds = bounds}));
+  window->SetProperty(aura::client::kWindowWorkspaceKey,
+                      aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  ASSERT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+  std::unique_ptr<aura::Window> pinned_window(
+      CreateTestWindowInShell({.bounds = bounds}));
+  window_util::PinWindow(pinned_window.get(), /*trusted=*/true);
+  // Disable visibility animations so `DisableZOrdering`'s Hide/Show sequence
+  // does not mask whether a bounce animation was started.
+  wm::SetWindowVisibilityAnimationTransition(window.get(), wm::ANIMATE_NONE);
+  window->layer()->GetAnimator()->StopAnimating();
+  ASSERT_FALSE(window->layer()->GetAnimator()->is_animating());
+
+  // Promoting to always-on-top while pinned suspends z-order in place without
+  // reparenting; the window must still be dropped quietly from all-desks
+  // tracking without bouncing or announcing.
+  {
+    TestAccessibilityControllerClient a11y_client;
+    window->SetProperty(aura::client::kZOrderingKey,
+                        ui::ZOrderLevel::kFloatingWindow);
+    EXPECT_EQ(ui::ZOrderLevel::kNormal,
+              window->GetProperty(aura::client::kZOrderingKey));
+    EXPECT_TRUE(WindowState::Get(window.get())->has_cached_z_order());
+    EXPECT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+        window.get()));
+    EXPECT_FALSE(window->layer()->GetAnimator()->is_animating());
+    EXPECT_TRUE(a11y_client.last_alert_message().empty());
+  }
+
+  // Clearing the workspace while suspended and then unpinning must keep it out
+  // of `visible_on_all_desks_windows_`.
+  desks_controller->SendToDeskAtIndex(window.get(), 0);
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+  WindowState::Get(pinned_window.get())->Restore();
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer, window->parent()->GetId());
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+}
+
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       SuspendedAllDesksWindowNotAddedToDeskStackingData) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  const Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+  const gfx::Rect bounds(100, 100, 200, 200);
+
+  std::unique_ptr<aura::Window> window(
+      CreateTestWindowInShell({.bounds = bounds}));
+  window->SetProperty(aura::client::kWindowWorkspaceKey,
+                      aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  ASSERT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  window->SetProperty(aura::client::kZOrderingKey,
+                      ui::ZOrderLevel::kFloatingWindow);
+  ASSERT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  // A fullscreen window suspends always-on-top z-ordering and reparents
+  // `window` back to `desk_1` with `has_cached_z_order()` set.
+  std::unique_ptr<aura::Window> fullscreen_window(
+      CreateTestWindowInShell({.bounds = bounds}));
+  fullscreen_window->SetProperty(aura::client::kShowStateKey,
+                                 ui::mojom::WindowShowState::kFullscreen);
+  ASSERT_EQ(desks_util::GetActiveDeskContainerId(), window->parent()->GetId());
+  ASSERT_EQ(ui::ZOrderLevel::kNormal,
+            window->GetProperty(aura::client::kZOrderingKey));
+  ASSERT_TRUE(WindowState::Get(window.get())->has_cached_z_order());
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  // Switching away from `desk_1` rebuilds `desk_1`'s stacking data and must
+  // not record `window`, since it is absent from
+  // `visible_on_all_desks_windows_`.
+  ActivateDesk(desk_2);
+  for (const auto& [_, adw_vec] : desk_1->all_desk_window_stacking()) {
+    EXPECT_FALSE(std::ranges::contains(
+        adw_vec, window.get(), &Desk::AllDeskWindowStackingData::window));
+  }
+
+  // Destroying `window` and returning to `desk_1` must not dereference a
+  // dangling stacking entry.
+  window.reset();
+  ActivateDesk(desk_1);
+}
+
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       VisibleOnAllDesksDemotedOnAnotherDeskLandsOnActiveDesk) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+  std::unique_ptr<aura::Window> window(
+      CreateTestWindowInShell({.bounds = gfx::Rect(100, 100, 200, 200)}));
+  window->SetProperty(chromeos::kAppTypeKey, chromeos::AppType::SYSTEM_APP);
+
+  // Assign `window` to all desks on desk 1 (leaving its `kDeskUuidKey` pointing
+  // to desk 1), then switch to desk 2 and promote/demote z-order.
+  window->SetProperty(aura::client::kWindowWorkspaceKey,
+                      aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  ASSERT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+  ActivateDesk(desk_2);
+  window->SetProperty(aura::client::kZOrderingKey,
+                      ui::ZOrderLevel::kFloatingWindow);
+  ASSERT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  static int dump_count = 0;
+  dump_count = 0;
+  base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  base::debug::SetDumpWithoutCrashingFunction([]() { ++dump_count; });
+  base::ScopedClosureRunner reset_dump_hook(base::BindOnce([]() {
+    base::debug::SetDumpWithoutCrashingFunction(nullptr);
+    base::debug::ResetDumpWithoutCrashingThrottlingForTesting();
+  }));
+
+  // Demoting back to normal z-order on desk 2 must reparent directly to the
+  // active desk container without hitting `DumpWithoutCrashing()`.
+  window->SetProperty(aura::client::kZOrderingKey, ui::ZOrderLevel::kNormal);
+  EXPECT_EQ(0, dump_count);
+  EXPECT_EQ(desk_2->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow()),
+            window->parent());
+  EXPECT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+}
+
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       RestackAllDeskWindowsCountsSuspendedAlwaysOnTopWindow) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  const Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+  const gfx::Rect bounds(100, 100, 200, 200);
+
+  std::unique_ptr<aura::Window> normal_win(
+      CreateTestWindowInShell({.bounds = bounds}));
+  std::unique_ptr<aura::Window> adw_win(
+      CreateTestWindowInShell({.bounds = bounds}));
+  adw_win->SetProperty(chromeos::kAppTypeKey, chromeos::AppType::SYSTEM_APP);
+  std::unique_ptr<aura::Window> floating_win(
+      CreateTestWindowInShell({.bounds = bounds}));
+  adw_win->SetProperty(aura::client::kWindowWorkspaceKey,
+                       aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  floating_win->SetProperty(
+      aura::client::kWindowWorkspaceKey,
+      aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  floating_win->SetProperty(aura::client::kZOrderingKey,
+                            ui::ZOrderLevel::kFloatingWindow);
+
+  // Pin a window on `desk_1` so `floating_win` is suspended back into `desk_1`
+  // and remains suspended across desk switches.
+  std::unique_ptr<aura::Window> pinned_win(
+      CreateTestWindowInShell({.bounds = bounds}));
+  window_util::PinWindow(pinned_win.get(), /*trusted=*/true);
+  aura::Window* desk_1_container =
+      desk_1->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow());
+  ASSERT_EQ(desk_1_container, floating_win->parent());
+  ASSERT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+      floating_win.get()));
+
+  // Stack `desk_1` bottom-to-top as
+  // [normal_win, adw_win, floating_win, pinned_win], so `adw_win` has order 2
+  // (below `pinned_win` and `floating_win`, above `normal_win`).
+  desk_1_container->StackChildBelow(floating_win.get(), pinned_win.get());
+  desk_1_container->StackChildBelow(adw_win.get(), floating_win.get());
+  desk_1_container->StackChildBelow(normal_win.get(), adw_win.get());
+  ASSERT_TRUE(window_util::IsStackedBelow(normal_win.get(), adw_win.get()));
+  ASSERT_TRUE(window_util::IsStackedBelow(adw_win.get(), floating_win.get()));
+  ASSERT_TRUE(
+      window_util::IsStackedBelow(floating_win.get(), pinned_win.get()));
+
+  // Switching away and back must keep `adw_win` above `normal_win`.
+  ActivateDesk(desk_2);
+  ActivateDesk(desk_1);
+  EXPECT_TRUE(window_util::IsStackedBelow(normal_win.get(), adw_win.get()));
+  EXPECT_TRUE(window_util::IsStackedBelow(adw_win.get(), floating_win.get()));
+}
+
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       SuspendedAllDesksAlwaysOnTopRestoresAfterFullscreenDeskSwitch) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  const Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+  const gfx::Rect bounds(100, 100, 200, 200);
+
+  // Make a fullscreen window on `desk_2`, then return to `desk_1`.
+  ActivateDesk(desk_2);
+  std::unique_ptr<aura::Window> desk_2_fullscreen(
+      CreateTestWindowInShell({.bounds = bounds}));
+  desk_2_fullscreen->SetProperty(aura::client::kShowStateKey,
+                                 ui::mojom::WindowShowState::kFullscreen);
+  ActivateDesk(desk_1);
+
+  // Create an all-desk window on `desk_1`, promote it to always-on-top, and
+  // suspend it under a fullscreen window on `desk_1`.
+  std::unique_ptr<aura::Window> window(
+      CreateTestWindowInShell({.bounds = bounds}));
+  window->SetProperty(chromeos::kAppTypeKey, chromeos::AppType::SYSTEM_APP);
+  window->SetProperty(aura::client::kWindowWorkspaceKey,
+                      aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  window->SetProperty(aura::client::kZOrderingKey,
+                      ui::ZOrderLevel::kFloatingWindow);
+  ASSERT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  std::unique_ptr<aura::Window> desk_1_fullscreen(
+      CreateTestWindowInShell({.bounds = bounds}));
+  desk_1_fullscreen->SetProperty(aura::client::kShowStateKey,
+                                 ui::mojom::WindowShowState::kFullscreen);
+  aura::Window* desk_1_container =
+      desk_1->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow());
+  ASSERT_EQ(desk_1_container, window->parent());
+  ASSERT_TRUE(WindowState::Get(window.get())->has_cached_z_order());
+
+  // Switching to fullscreen `desk_2` keeps `desk_2` fullscreen and leaves
+  // `window` suspended in `desk_1` rather than moving it above
+  // `desk_2_fullscreen`.
+  ActivateDesk(desk_2);
+  EXPECT_EQ(desk_2_fullscreen.get(),
+            GetWindowForFullscreenModeForContext(desk_2_fullscreen.get()));
+  EXPECT_EQ(desk_1_container, window->parent());
+  EXPECT_TRUE(WindowState::Get(window.get())->has_cached_z_order());
+
+  // Exiting fullscreen on `desk_2` broadcasts `OnFullscreenStateChanged(false)`
+  // to all desks (including inactive `desk_1`), restoring `window` directly to
+  // `AlwaysOnTopContainer` so it reappears on `desk_2`.
+  desk_2_fullscreen->SetProperty(aura::client::kShowStateKey,
+                                 ui::mojom::WindowShowState::kNormal);
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer, window->parent()->GetId());
+  EXPECT_EQ(ui::ZOrderLevel::kFloatingWindow,
+            window->GetProperty(aura::client::kZOrderingKey));
+  EXPECT_FALSE(WindowState::Get(window.get())->has_cached_z_order());
+
+  // Demoting back to normal z-order on `desk_2` lands on `desk_2` and resumes
+  // all-desk tracking.
+  window->SetProperty(aura::client::kZOrderingKey, ui::ZOrderLevel::kNormal);
+  EXPECT_EQ(desk_2->GetDeskContainerForRoot(Shell::GetPrimaryRootWindow()),
+            window->parent());
+  EXPECT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+}
+
+TEST_F(
+    WorkspaceLayoutManagerSoloTest,
+    InactiveDeskStackingOrderUpdatedWhenSuspendedAlwaysOnTopAddedAndRemoved) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  const Desk* desk_1 = desks_controller->GetDeskAtIndex(0);
+  const Desk* desk_2 = desks_controller->GetDeskAtIndex(1);
+  const gfx::Rect bounds(100, 100, 200, 200);
+  aura::Window* root = Shell::GetPrimaryRootWindow();
+  aura::Window* desk_1_container = desk_1->GetDeskContainerForRoot(root);
+  aura::Window* desk_2_container = desk_2->GetDeskContainerForRoot(root);
+
+  // Set up an all-desk window at order 0 on `desk_1`, then switch to `desk_2`
+  // so `desk_1` holds `all_desk_window_stacking_` data while inactive.
+  std::unique_ptr<aura::Window> adw_win(
+      CreateTestWindowInShell({.bounds = bounds}));
+  adw_win->SetProperty(chromeos::kAppTypeKey, chromeos::AppType::SYSTEM_APP);
+  adw_win->SetProperty(aura::client::kWindowWorkspaceKey,
+                       aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  ActivateDesk(desk_2);
+  ASSERT_EQ(1u, desk_1->all_desk_window_stacking().at(root).size());
+  ASSERT_EQ(0u, desk_1->all_desk_window_stacking().at(root)[0].order);
+
+  // Create an always-on-top all-desk window suspended under a pinned window on
+  // `desk_2` (`has_cached_z_order()` set, absent from
+  // `visible_on_all_desks_windows_`).
+  std::unique_ptr<aura::Window> suspended_win(
+      CreateTestWindowInShell({.bounds = bounds}));
+  suspended_win->SetProperty(
+      aura::client::kWindowWorkspaceKey,
+      aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  suspended_win->SetProperty(aura::client::kZOrderingKey,
+                             ui::ZOrderLevel::kFloatingWindow);
+  std::unique_ptr<aura::Window> pinned_win(
+      CreateTestWindowInShell({.bounds = bounds}));
+  window_util::PinWindow(pinned_win.get(), /*trusted=*/true);
+  ASSERT_EQ(desk_2_container, suspended_win->parent());
+  ASSERT_FALSE(desks_controller->visible_on_all_desks_windows().contains(
+      suspended_win.get()));
+
+  // Reparenting `suspended_win` into inactive `desk_1` triggers
+  // `Desk::AddWindowToDesk` and must shift `adw_win`'s order from 0 to 1.
+  desk_1_container->AddChild(suspended_win.get());
+  EXPECT_EQ(1u, desk_1->all_desk_window_stacking().at(root)[0].order);
+
+  // Removing `suspended_win` from inactive `desk_1` triggers
+  // `Desk::WillRemoveWindowFromDesk` and must restore `adw_win`'s order to 0.
+  desk_2_container->AddChild(suspended_win.get());
+  EXPECT_EQ(0u, desk_1->all_desk_window_stacking().at(root)[0].order);
+}
+
+TEST_F(WorkspaceLayoutManagerSoloTest,
+       WindowCreatedAndDestroyedVisibleOnAllWorkspacesQuietly) {
+  auto* desks_controller = DesksController::Get();
+  gfx::ScopedAnimationDurationScaleMode non_zero_duration(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+
+  // Create a normal window already marked visible on all workspaces before it
+  // is parented into a desk container (as during session or saved-desk
+  // restore). Adding it to the workspace must track it quietly.
+  auto window =
+      std::make_unique<aura::Window>(nullptr, aura::client::WINDOW_TYPE_NORMAL);
+  window->Init(ui::LAYER_TEXTURED);
+  window->SetBounds(gfx::Rect(100, 100, 200, 200));
+  window->SetProperty(aura::client::kWindowWorkspaceKey,
+                      aura::client::kWindowWorkspaceVisibleOnAllWorkspaces);
+  wm::SetWindowVisibilityAnimationTransition(window.get(), wm::ANIMATE_NONE);
+  {
+    TestAccessibilityControllerClient a11y_client;
+    ParentWindowInPrimaryRootWindow(window.get());
+    window->Show();
+    EXPECT_TRUE(desks_controller->visible_on_all_desks_windows().contains(
+        window.get()));
+    EXPECT_FALSE(window->layer()->GetAnimator()->is_animating());
+    EXPECT_TRUE(a11y_client.last_alert_message().empty());
+  }
+
+  // Destroying an all-desk window must remove it from tracking quietly without
+  // firing an unassigned-from-all-desks ChromeVox alert.
+  const aura::Window* raw_window = window.get();
+  {
+    TestAccessibilityControllerClient a11y_client;
+    window.reset();
+    EXPECT_FALSE(
+        desks_controller->visible_on_all_desks_windows().contains(raw_window));
+    EXPECT_TRUE(a11y_client.last_alert_message().empty());
+  }
 }
 
 TEST_F(WorkspaceLayoutManagerSoloTest, PinnedDoesNotSuspendAlwaysOnTopForPip) {

@@ -19,7 +19,9 @@
 #include "ash/screen_util.h"
 #include "ash/shell.h"
 #include "ash/style/dark_light_mode_controller_impl.h"
+#include "ash/wm/always_on_top_controller.h"
 #include "ash/wm/desks/desk.h"
+#include "ash/wm/desks/desks_controller.h"
 #include "ash/wm/desks/desks_util.h"
 #include "ash/wm/float/tablet_mode_tuck_education.h"
 #include "ash/wm/mru_window_tracker.h"
@@ -47,6 +49,7 @@
 #include "ui/aura/window.h"
 #include "ui/aura/window_delegate.h"
 #include "ui/aura/window_observer.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/display/screen.h"
 #include "ui/display/tablet_state.h"
 #include "ui/gfx/canvas.h"
@@ -452,15 +455,15 @@ class FloatController::FloatedWindowInfo : public aura::WindowObserver,
                                intptr_t old) override {
     CHECK_EQ(floated_window_, window);
 
-    if (key == aura::client::kWindowWorkspaceKey &&
-        desks_util::IsZOrderTracked(window)) {
+    if (key == aura::client::kWindowWorkspaceKey) {
       auto* desks_controller = Shell::Get()->desks_controller();
-      if (desks_util::IsWindowVisibleOnAllWorkspaces(window)) {
-        desks_controller->AddVisibleOnAllDesksWindow(window);
+      if (desks_util::IsEligibleForVisibleOnAllDesks(window)) {
+        desks_controller->AddVisibleOnAllDesksWindow(
+            window, VisibleOnAllDesksFeedback::kNotify);
       } else {
-        desks_controller->MaybeRemoveVisibleOnAllDesksWindow(window);
+        desks_controller->MaybeRemoveVisibleOnAllDesksWindow(
+            window, VisibleOnAllDesksFeedback::kNotify);
       }
-
       return;
     }
 
@@ -1233,13 +1236,26 @@ void FloatController::UnfloatImpl(aura::Window* window) {
     desks_controller_observation_.Reset();
     display_observer_.reset();
   }
-  // Re-parent window to the "parent" desk's desk container.
-  desk->GetDeskContainerForRoot(window->GetRootWindow())->AddChild(window);
+  // Re-parent `window` to the always-on-top/PiP container if it has non-normal
+  // z-order (e.g., when unfloated because `kZOrderingKey` changed, since
+  // `aura::Window`'s `EXISTING_ONLY` observer list will not notify the newly
+  // attached `WorkspaceLayoutManager`), or otherwise to its parent desk's
+  // container.
+  aura::Window* target_container =
+      window->GetProperty(aura::client::kZOrderingKey) !=
+              ui::ZOrderLevel::kNormal
+          ? RootWindowController::ForWindow(window)
+                ->always_on_top_controller()
+                ->GetContainer(window)
+          : desk->GetDeskContainerForRoot(window->GetRootWindow());
+  target_container->AddChild(window);
 
   // A floated window does not have per-desk z-order, so we need to start
-  // tracking the window again after it is unfloated.
-  if (desks_util::IsWindowVisibleOnAllWorkspaces(window)) {
-    DesksController::Get()->TrackWindowOnAllDesks(window);
+  // tracking the window again after it is unfloated, provided it is still
+  // tracked as visible on all desks.
+  auto* desks_controller = DesksController::Get();
+  if (desks_controller->visible_on_all_desks_windows().contains(window)) {
+    desks_controller->TrackWindowOnAllDesks(window);
   }
 }
 
@@ -1258,7 +1274,8 @@ FloatController::FloatedWindowInfo* FloatController::MaybeGetFloatedWindowInfo(
 }
 
 void FloatController::OnFloatedWindowDestroying(aura::Window* floated_window) {
-  DesksController::Get()->MaybeRemoveVisibleOnAllDesksWindow(floated_window);
+  DesksController::Get()->MaybeRemoveVisibleOnAllDesksWindow(
+      floated_window, VisibleOnAllDesksFeedback::kQuiet);
 
   floated_window_info_map_.erase(floated_window);
   if (floated_window_info_map_.empty()) {

@@ -9,6 +9,7 @@
 
 #include "ash/accelerators/accelerator_controller_impl.h"
 #include "ash/accessibility/magnifier/docked_magnifier_controller.h"
+#include "ash/accessibility/test_accessibility_controller_client.h"
 #include "ash/app_list/app_list_controller_impl.h"
 #include "ash/constants/ash_features.h"
 #include "ash/display/screen_orientation_controller_test_api.h"
@@ -23,6 +24,7 @@
 #include "ash/wm/cursor_manager_chromeos.h"
 #include "ash/wm/desks/desk.h"
 #include "ash/wm/desks/desk_mini_view.h"
+#include "ash/wm/desks/desks_controller.h"
 #include "ash/wm/desks/desks_test_api.h"
 #include "ash/wm/desks/desks_test_util.h"
 #include "ash/wm/desks/desks_util.h"
@@ -65,6 +67,8 @@
 #include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window_observer.h"
 #include "ui/base/hit_test.h"
+#include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animator.h"
 #include "ui/display/display_switches.h"
@@ -78,6 +82,7 @@
 #include "ui/views/test/test_widget_observer.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/widget/any_widget_observer.h"
+#include "ui/views/widget/widget.h"
 #include "ui/wm/core/window_util.h"
 #include "ui/wm/public/activation_change_observer.h"
 #include "ui/wm/public/activation_client.h"
@@ -1148,6 +1153,103 @@ TEST_F(WindowFloatTest, SendFloatedWindowToAllDesks) {
   ActivateDesk(desks_controller->desks()[1].get());
   ASSERT_TRUE(desks_util::BelongsToActiveDesk(all_floated_window.get()));
   EXPECT_TRUE(WindowState::Get(all_floated_window.get())->IsFloated());
+}
+
+// Verifies that promoting a multitask-floated all-desk window to always-on-top
+// does not re-insert it into `Desk::all_desk_window_stacking_` after it is
+// dropped from `visible_on_all_desks_windows_`.
+TEST_F(WindowFloatTest,
+       PromoteFloatedAllDesksWindowToAlwaysOnTopDoesNotLeakStackingData) {
+  NewDesk();
+  auto* desks_controller = DesksController::Get();
+  auto window = CreateFloatedWindow();
+
+  views::Widget::GetWidgetForNativeWindow(window.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  ASSERT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  window->SetProperty(aura::client::kZOrderingKey,
+                      ui::ZOrderLevel::kFloatingWindow);
+  EXPECT_FALSE(WindowState::Get(window.get())->IsFloated());
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer, window->parent()->GetId());
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+  for (const auto& desk : desks_controller->desks()) {
+    for (const auto& [_, adw_vec] : desk->all_desk_window_stacking()) {
+      EXPECT_FALSE(std::ranges::contains(
+          adw_vec, window.get(), &Desk::AllDeskWindowStackingData::window));
+    }
+  }
+
+  // Returning to normal z-order reparents the window back to the active desk
+  // and resumes tracking on all desks.
+  window->SetProperty(aura::client::kZOrderingKey, ui::ZOrderLevel::kNormal);
+  EXPECT_EQ(desks_util::GetActiveDeskContainerId(), window->parent()->GetId());
+  EXPECT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  // Re-promoting to always-on-top, destroying, and switching desks must not
+  // touch a dangling stacking entry.
+  window->SetProperty(aura::client::kZOrderingKey,
+                      ui::ZOrderLevel::kFloatingWindow);
+  EXPECT_EQ(kShellWindowId_AlwaysOnTopContainer, window->parent()->GetId());
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+  window.reset();
+  ActivateDesk(desks_controller->GetDeskAtIndex(1));
+  ActivateDesk(desks_controller->GetDeskAtIndex(0));
+}
+
+// Verifies that floating a fullscreen-suspended always-on-top window and
+// assigning it to all workspaces does not insert it into
+// `visible_on_all_desks_windows_` while `has_cached_z_order()` is set.
+TEST_F(WindowFloatTest, SuspendedAlwaysOnTopFloatedWindowNotTrackedOnAllDesks) {
+  auto* desks_controller = DesksController::Get();
+  std::unique_ptr<aura::Window> window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  window->SetProperty(aura::client::kZOrderingKey,
+                      ui::ZOrderLevel::kFloatingWindow);
+
+  // Suspend `window`'s always-on-top z-ordering under a fullscreen window.
+  std::unique_ptr<aura::Window> fullscreen_window =
+      CreateWindowWithAppType(AppType::SYSTEM_APP);
+  fullscreen_window->SetProperty(aura::client::kShowStateKey,
+                                 ui::mojom::WindowShowState::kFullscreen);
+  ASSERT_EQ(ui::ZOrderLevel::kNormal,
+            window->GetProperty(aura::client::kZOrderingKey));
+  ASSERT_TRUE(WindowState::Get(window.get())->has_cached_z_order());
+
+  // Float the suspended window directly via WM_EVENT_FLOAT (without activating
+  // it and exiting fullscreen) and assign it to all workspaces.
+  const WindowFloatWMEvent float_event(
+      chromeos::FloatStartLocation::kBottomRight);
+  WindowState::Get(window.get())->OnWMEvent(&float_event);
+  ASSERT_TRUE(WindowState::Get(window.get())->IsFloated());
+  ASSERT_TRUE(WindowState::Get(window.get())->has_cached_z_order());
+
+  views::Widget::GetWidgetForNativeWindow(window.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+}
+
+// Verifies that destroying a floated all-desk window removes it from
+// `visible_on_all_desks_windows_` quietly without firing a ChromeVox alert.
+TEST_F(WindowFloatTest, DestroyingFloatedAllDesksWindowRemovesTrackingQuietly) {
+  auto* desks_controller = DesksController::Get();
+  std::unique_ptr<aura::Window> window = CreateFloatedWindow();
+  views::Widget::GetWidgetForNativeWindow(window.get())
+      ->SetVisibleOnAllWorkspaces(true);
+  ASSERT_TRUE(
+      desks_controller->visible_on_all_desks_windows().contains(window.get()));
+
+  const aura::Window* raw_window = window.get();
+  TestAccessibilityControllerClient a11y_client;
+  window.reset();
+  EXPECT_FALSE(
+      desks_controller->visible_on_all_desks_windows().contains(raw_window));
+  EXPECT_TRUE(a11y_client.last_alert_message().empty());
 }
 
 // A test class that uses a mock time test environment.

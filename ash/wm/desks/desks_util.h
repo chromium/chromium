@@ -92,6 +92,11 @@ ASH_EXPORT bool IsWindowVisibleOnAllWorkspaces(const aura::Window* window);
 // tracking perspective.
 ASH_EXPORT bool IsZOrderTracked(aura::Window* window);
 
+// Returns true if `window` is eligible to be tracked in
+// `DesksController::visible_on_all_desks_windows_` (normal, normal z-order,
+// marked visible on all workspaces, and not suspended with a cached z-order).
+ASH_EXPORT bool IsEligibleForVisibleOnAllDesks(aura::Window* window);
+
 // Get the position of `window` in `windows` (as filtered by `IsZOrderTracked`)
 // in reverse order. If `window` is not in the list (or isn't z-order tracked),
 // then nullopt is returned.

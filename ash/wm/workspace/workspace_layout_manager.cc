@@ -148,7 +148,7 @@ void WorkspaceLayoutManager::OnWindowAddedToLayout(aura::Window* child) {
   window_state->AddObserver(this);
   UpdateShelfVisibility();
   UpdateFullscreenState();
-  UpdateWindowWorkspace(child);
+  UpdateWindowWorkspace(child, VisibleOnAllDesksFeedback::kQuiet);
 
   backdrop_controller_->OnWindowAddedToLayout(child);
   window_positioner::RearrangeVisibleWindowOnShow(child);
@@ -258,6 +258,9 @@ void WorkspaceLayoutManager::OnWindowPropertyChanged(aura::Window* window,
         // the pinned window beneath its dimmer when stacking with the pinned
         // window is allowed.
         WindowState::Get(window)->DisableZOrdering(nullptr);
+        // `window` stays in this container without reparenting, so re-evaluate
+        // all-desks tracking quietly now that its z-order is suspended.
+        UpdateWindowWorkspace(window, VisibleOnAllDesksFeedback::kQuiet);
         return;
       }
       aura::Window* container =
@@ -271,7 +274,7 @@ void WorkspaceLayoutManager::OnWindowPropertyChanged(aura::Window* window,
     // kWindowBackdropKey is not supposed to be cleared.
     DCHECK(window->GetProperty(kWindowBackdropKey));
   } else if (key == aura::client::kWindowWorkspaceKey) {
-    UpdateWindowWorkspace(window);
+    UpdateWindowWorkspace(window, VisibleOnAllDesksFeedback::kNotify);
   }
 }
 
@@ -287,7 +290,8 @@ void WorkspaceLayoutManager::OnWindowDestroying(aura::Window* window) {
     root_window_ = nullptr;
   }
 
-  Shell::Get()->desks_controller()->MaybeRemoveVisibleOnAllDesksWindow(window);
+  Shell::Get()->desks_controller()->MaybeRemoveVisibleOnAllDesksWindow(
+      window, VisibleOnAllDesksFeedback::kQuiet);
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -614,22 +618,15 @@ void WorkspaceLayoutManager::MaybeUpdateA11yFloatingPanelOrPipBounds() const {
   }
 }
 
-void WorkspaceLayoutManager::UpdateWindowWorkspace(aura::Window* window) {
-  if (window->GetType() != aura::client::WindowType::WINDOW_TYPE_NORMAL ||
-      window->GetProperty(aura::client::kZOrderingKey) !=
-          ui::ZOrderLevel::kNormal) {
-    return;
-  }
-  if (const WindowState* window_state = WindowState::Get(window);
-      window_state && window_state->has_cached_z_order()) {
-    return;
-  }
-
+void WorkspaceLayoutManager::UpdateWindowWorkspace(
+    aura::Window* window,
+    VisibleOnAllDesksFeedback feedback) {
   auto* desks_controller = Shell::Get()->desks_controller();
-  if (desks_util::IsWindowVisibleOnAllWorkspaces(window))
-    desks_controller->AddVisibleOnAllDesksWindow(window);
-  else
-    desks_controller->MaybeRemoveVisibleOnAllDesksWindow(window);
+  if (desks_util::IsEligibleForVisibleOnAllDesks(window)) {
+    desks_controller->AddVisibleOnAllDesksWindow(window, feedback);
+  } else {
+    desks_controller->MaybeRemoveVisibleOnAllDesksWindow(window, feedback);
+  }
 }
 
 }  // namespace ash
