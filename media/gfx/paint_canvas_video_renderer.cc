@@ -10,6 +10,7 @@
 #include <array>
 #include <limits>
 #include <numeric>
+#include <optional>
 
 #include "base/barrier_closure.h"
 #include "base/compiler_specific.h"
@@ -66,6 +67,7 @@
 #include "third_party/skia/include/gpu/ganesh/SkImageGanesh.h"
 #include "third_party/skia/include/gpu/ganesh/gl/GrGLBackendSurface.h"
 #include "third_party/skia/include/gpu/ganesh/gl/GrGLTypes.h"
+#include "ui/gfx/color_space.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 
@@ -641,8 +643,8 @@ VideoPixelFormatAsSkYUVAInfoValues(VideoPixelFormat format) {
 }
 
 SkImageInfo GetVideoImageGeneratorSkImageInfo(
-    const scoped_refptr<VideoFrame>& frame) {
-  const auto frame_color_space = frame->CompatRGBColorSpace();
+    const scoped_refptr<VideoFrame>& frame,
+    const gfx::ColorSpace& frame_color_space) {
   const auto color_type = frame->format() == PIXEL_FORMAT_RGBAF16
                               ? kRGBA_F16_SkColorType
                               : kN32_SkColorType;
@@ -661,9 +663,11 @@ class VideoImageGenerator : public cc::PaintImageGenerator {
  public:
   VideoImageGenerator() = delete;
 
-  explicit VideoImageGenerator(scoped_refptr<VideoFrame> frame)
-      : cc::PaintImageGenerator(GetVideoImageGeneratorSkImageInfo(frame),
-                                frame->hdr_metadata()),
+  VideoImageGenerator(scoped_refptr<VideoFrame> frame,
+                      const gfx::ColorSpace& frame_color_space)
+      : cc::PaintImageGenerator(
+            GetVideoImageGeneratorSkImageInfo(frame, frame_color_space),
+            frame->hdr_metadata()),
         frame_(std::move(frame)) {
     DCHECK(!frame_->HasSharedImage());
   }
@@ -995,7 +999,8 @@ void PaintCanvasVideoRenderer::Paint(
   // the canvas is software.
   // We do not need to synchronize video frame read here since it's already
   // taken care of in UpdateLastImage().
-  if (!UpdateLastImage(video_frame, raster_context_provider)) {
+  if (!UpdateLastImage(video_frame, raster_context_provider,
+                       params.compat_srgb)) {
     return;
   }
   DCHECK(cache_);
@@ -1749,10 +1754,19 @@ void PaintCanvasVideoRenderer::OnCacheExpired() {
 
 bool PaintCanvasVideoRenderer::UpdateLastImage(
     scoped_refptr<VideoFrame> video_frame,
-    viz::RasterContextProvider* raster_context_provider) {
+    viz::RasterContextProvider* raster_context_provider,
+    std::optional<gfx::ColorSpace::CompatSRGB> compat_srgb) {
+  gfx::ColorSpace frame_color_space =
+      video_frame->ColorSpace().GetAsFullRangeRGB();
+  if (compat_srgb) {
+    frame_color_space = frame_color_space.IsValid()
+                            ? frame_color_space.GetWithCompatSRGB(*compat_srgb)
+                            : gfx::ColorSpace::CreateSRGB();
+  }
+
   // Check for a cache hit.
   if (cache_ && video_frame->unique_id() == cache_->frame_id &&
-      cache_->paint_image) {
+      cache_->color_space == frame_color_space && cache_->paint_image) {
     cache_->timer.Reset();
     return true;
   }
@@ -1779,7 +1793,8 @@ bool PaintCanvasVideoRenderer::UpdateLastImage(
     if (cache_ && cache_->texture_backing &&
         cache_->texture_backing->raster_context_provider() ==
             raster_context_provider &&
-        cache_->coded_size == video_frame->coded_size() && cache_->Recycle()) {
+        cache_->coded_size == video_frame->coded_size() &&
+        cache_->color_space == frame_color_space && cache_->Recycle()) {
       // We can reuse the shared image from the previous cache.
       cache_->frame_id = video_frame->unique_id();
 
@@ -1795,7 +1810,8 @@ bool PaintCanvasVideoRenderer::UpdateLastImage(
                               base::Unretained(this)));
       cache_->texture_backing = sk_make_sp<VideoTextureBacking>(
           raster_context_provider, video_frame->coded_size(),
-          video_frame->CompatRGBColorSpace());
+          frame_color_space);
+      cache_->color_space = frame_color_space;
     }
     // Copy into the shared image backing of the cached copy.
     gpu::SyncToken sync_token =
@@ -1815,8 +1831,9 @@ bool PaintCanvasVideoRenderer::UpdateLastImage(
         video_frame->unique_id(),
         base::BindRepeating(&PaintCanvasVideoRenderer::OnCacheExpired,
                             base::Unretained(this)));
+    cache_->color_space = frame_color_space;
     paint_image_builder.set_paint_image_generator(
-        sk_make_sp<VideoImageGenerator>(video_frame));
+        sk_make_sp<VideoImageGenerator>(video_frame, frame_color_space));
   }
 
   cache_->paint_image = paint_image_builder.TakePaintImage();

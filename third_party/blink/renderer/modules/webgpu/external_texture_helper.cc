@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/webgpu/external_texture_helper.h"
 
+#include <optional>
+
 #include "base/debug/crash_logging.h"
 #include "base/types/expected.h"
 #include "cc/paint/paint_recorder.h"
@@ -32,6 +34,7 @@
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/skia/include/effects/SkColorMatrix.h"
 #include "third_party/skia/modules/skcms/skcms.h"
+#include "ui/gfx/color_space.h"
 
 namespace blink {
 namespace {
@@ -310,6 +313,12 @@ std::optional<ExternalTexture> CreateExternalTexture(
     src_color_space = gfx::ColorSpace::CreateREC709();
   }
 
+  // The source color space passed to Dawn's color space conversion to
+  // `dst_color_space`. This may not exactly match the frame's color space
+  // (e.g., if reinterpreting BT709_APPLE as sRGB).
+  const gfx::ColorSpace conversion_src_color_space =
+      src_color_space.GetWithCompatSRGB(gfx::ColorSpace::CompatSRGB::kTransfer);
+
   // Note that the feature is checked on the adapter and not the device, because
   // we assume that the GPU-process side automatically adds
   // DawnMultiPlanarFormats to the requested extension list (since we don't do
@@ -413,10 +422,11 @@ std::optional<ExternalTexture> CreateExternalTexture(
     }
     // Decide whether color space conversion could be skipped.
     external_texture_desc.doYuvToRgbConversionOnly =
-        IsSameGamutAndGamma(src_color_space, dst_color_space);
+        IsSameGamutAndGamma(conversion_src_color_space, dst_color_space);
 
     ColorSpaceConversionConstants color_space_conversion_constants =
-        GetColorSpaceConversionConstants(src_color_space, dst_color_space);
+        GetColorSpaceConversionConstants(conversion_src_color_space,
+                                         dst_color_space);
 
     external_texture_desc.gamutConversionMatrix =
         color_space_conversion_constants.gamut_conversion_matrix.data();
@@ -465,16 +475,10 @@ std::optional<ExternalTexture> CreateExternalTexture(
       video_renderer->CanUseCopyVideoFrameToSharedImage(*media_video_frame) &&
       visible_rect.size() == natural_size;
 
-  gfx::ColorSpace resource_color_space = src_color_space.GetAsRGB();
-
-  // We need to workaround issue crbug.com/1407112. It requires no color space
-  // conversion when drawing the video frame to the shared image.
-  // Leverage Dawn to do the color space conversion.
-  // TODO(crbug.com/1407112): Don't use compatRgbColorSpace but the
-  // exact color space after fixing this issue.
-  if (!use_copy_to_shared_image) {
-    resource_color_space = media_video_frame->CompatRGBColorSpace();
-  }
+  // Keep original primaries and transfer so neither
+  // CopyVideoFrameToSharedImage() nor Paint() converts RGB before Dawn.
+  const gfx::ColorSpace resource_color_space =
+      src_color_space.GetAsFullRangeRGB();
 
   // High bit depth formats should also use F16, but do not yet.
   auto format = GetN32FormatForCanvas();
@@ -525,6 +529,9 @@ std::optional<ExternalTexture> CreateExternalTexture(
 
     media::PaintCanvasVideoRenderer::PaintParams params;
     params.dest_rect = gfx::RectF(shared_image->size());
+    // The Paint call should not do gamut or transfer conversion (only YUV to
+    // RGB); Dawn handles conversion to `dst_color_space` when sampling.
+    params.compat_srgb = std::nullopt;
     cc::PaintRecorder recorder;
     video_renderer->Paint(media_video_frame.get(), recorder.beginRecording(),
                           media_flags, params, raster_context_provider);
@@ -570,11 +577,12 @@ std::optional<ExternalTexture> CreateExternalTexture(
 
   // Decide whether color space conversion could be skipped.
   external_texture_desc.doYuvToRgbConversionOnly =
-      IsSameGamutAndGamma(resource_color_space, dst_color_space);
+      IsSameGamutAndGamma(conversion_src_color_space, dst_color_space);
 
   // Set color space transformation metas for ExternalTexture
   ColorSpaceConversionConstants color_space_conversion_constants =
-      GetColorSpaceConversionConstants(resource_color_space, dst_color_space);
+      GetColorSpaceConversionConstants(conversion_src_color_space,
+                                       dst_color_space);
 
   external_texture_desc.gamutConversionMatrix =
       color_space_conversion_constants.gamut_conversion_matrix.data();

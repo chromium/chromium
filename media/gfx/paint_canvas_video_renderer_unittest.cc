@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <optional>
 
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
@@ -49,6 +50,7 @@
 #include "third_party/fp16/src/include/fp16.h"
 #include "third_party/libyuv/include/libyuv/convert.h"
 #include "third_party/libyuv/include/libyuv/scale.h"
+#include "third_party/skia/include/core/SkColorSpace.h"
 #include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
 #include "third_party/skia/include/core/SkSurface.h"
@@ -465,6 +467,57 @@ TEST_F(PaintCanvasVideoRendererTest, PaintReadBackDisallowed) {
   cc::PaintRecord allowed_again_record = paint_and_record(false);
   EXPECT_FALSE(allowed_again_record.has_read_back_disallowed_content());
   EXPECT_EQ(SK_ColorRED, raster_filtered_pixel(allowed_again_record));
+}
+
+TEST_F(PaintCanvasVideoRendererTest, CompatSRGB) {
+  using CompatSRGB = gfx::ColorSpace::CompatSRGB;
+
+  auto paint_color_space =
+      [&](std::optional<CompatSRGB> compat_srgb) -> sk_sp<SkColorSpace> {
+    cc::RecordPaintCanvas record_canvas;
+    PaintCanvasVideoRenderer::PaintParams params;
+    params.dest_rect = kNaturalRect;
+    params.compat_srgb = compat_srgb;
+    renderer_.Paint(natural_frame(), &record_canvas, cc::PaintFlags(), params,
+                    nullptr);
+    cc::PaintRecord record = record_canvas.ReleaseAsRecord();
+    for (const cc::PaintOp& op : record.buffer()) {
+      if (op.GetType() == cc::PaintOpType::kDrawImage) {
+        return static_cast<const cc::DrawImageOp*>(&op)
+            ->image.GetSkImageInfo()
+            .refColorSpace();
+      }
+    }
+    ADD_FAILURE() << "Expected a kDrawImage op";
+    return nullptr;
+  };
+
+  const gfx::ColorSpace src(gfx::ColorSpace::PrimaryID::SMPTE170M,
+                            gfx::ColorSpace::TransferID::BT709_APPLE,
+                            gfx::ColorSpace::MatrixID::SMPTE170M,
+                            gfx::ColorSpace::RangeID::LIMITED);
+  natural_frame()->set_color_space(src);
+
+  // Re-paint the same frame with each mode to also exercise cache keying.
+  const gfx::ColorSpace full_rgb = src.GetAsFullRangeRGB();
+  EXPECT_TRUE(SkColorSpace::Equals(
+      paint_color_space(CompatSRGB::kPrimariesAndTransfer).get(),
+      full_rgb.GetWithCompatSRGB(CompatSRGB::kPrimariesAndTransfer)
+          .ToSkColorSpace()
+          .get()));
+  EXPECT_TRUE(
+      SkColorSpace::Equals(paint_color_space(CompatSRGB::kTransfer).get(),
+                           full_rgb.GetWithCompatSRGB(CompatSRGB::kTransfer)
+                               .ToSkColorSpace()
+                               .get()));
+  EXPECT_TRUE(SkColorSpace::Equals(paint_color_space(std::nullopt).get(),
+                                   full_rgb.ToSkColorSpace().get()));
+
+  natural_frame()->set_color_space(gfx::ColorSpace());
+  EXPECT_TRUE(SkColorSpace::Equals(
+      paint_color_space(CompatSRGB::kPrimariesAndTransfer).get(),
+      SkColorSpace::MakeSRGB().get()));
+  EXPECT_EQ(paint_color_space(std::nullopt).get(), nullptr);
 }
 
 TEST_F(PaintCanvasVideoRendererTest, RGBAF16_N32_Output) {

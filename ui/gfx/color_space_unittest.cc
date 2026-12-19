@@ -460,5 +460,60 @@ TEST(DisplayColorSpacesTest,
   EXPECT_TRUE(blend_cs.IsSuitableForBlending());
 }
 
+TEST(ColorSpace, GetWithCompatSRGB) {
+  using CompatSRGB = ColorSpace::CompatSRGB;
+  using MatrixID = ColorSpace::MatrixID;
+  using PrimaryID = ColorSpace::PrimaryID;
+  using RangeID = ColorSpace::RangeID;
+  using TransferID = ColorSpace::TransferID;
+
+  const ColorSpace invalid(PrimaryID::SMPTE170M, TransferID::SMPTE170M,
+                           MatrixID::INVALID, RangeID::INVALID);
+  ASSERT_FALSE(invalid.IsValid());
+  EXPECT_EQ(invalid.GetWithCompatSRGB(CompatSRGB::kPrimariesAndTransfer),
+            invalid);
+
+  const ColorSpace rec601 = ColorSpace::CreateREC601();
+  EXPECT_EQ(rec601.GetWithCompatSRGB(CompatSRGB::kTransfer),
+            ColorSpace(PrimaryID::SMPTE170M, TransferID::SRGB,
+                       MatrixID::SMPTE170M, RangeID::LIMITED));
+  EXPECT_EQ(rec601.GetWithCompatSRGB(CompatSRGB::kPrimariesAndTransfer),
+            ColorSpace(PrimaryID::BT709, TransferID::SRGB, MatrixID::SMPTE170M,
+                       RangeID::LIMITED));
+
+  const ColorSpace smpte240m(PrimaryID::SMPTE240M, TransferID::SMPTE240M,
+                             MatrixID::SMPTE240M, RangeID::LIMITED);
+  EXPECT_EQ(smpte240m.GetWithCompatSRGB(CompatSRGB::kPrimariesAndTransfer),
+            ColorSpace(PrimaryID::BT709, TransferID::SRGB, MatrixID::SMPTE240M,
+                       RangeID::LIMITED));
+
+  const ColorSpace bt709_apple(PrimaryID::BT709, TransferID::BT709_APPLE,
+                               MatrixID::BT709, RangeID::LIMITED);
+  EXPECT_EQ(bt709_apple.GetWithCompatSRGB(CompatSRGB::kTransfer),
+            ColorSpace(PrimaryID::BT709, TransferID::SRGB, MatrixID::BT709,
+                       RangeID::LIMITED));
+
+  for (const ColorSpace& unchanged :
+       {ColorSpace::CreateREC709(), ColorSpace::CreateDisplayP3D65(),
+        ColorSpace::CreateHDR10()}) {
+    EXPECT_EQ(unchanged.GetWithCompatSRGB(CompatSRGB::kPrimariesAndTransfer),
+              unchanged);
+  }
+
+  // Custom primaries and transfer functions are preserved independently.
+  skcms_Matrix3x3 custom_matrix = SkNamedGamut::kSRGB;
+  custom_matrix.vals[0][0] += 0.1f;
+  EXPECT_EQ(ColorSpace::CreateCustom(custom_matrix, TransferID::BT709_APPLE)
+                .GetWithCompatSRGB(CompatSRGB::kPrimariesAndTransfer),
+            ColorSpace::CreateCustom(custom_matrix, TransferID::SRGB));
+
+  const skcms_TransferFunction custom_fn = {2.1f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f};
+  EXPECT_EQ(rec601.GetWithTransferFunction(custom_fn, /*is_hdr=*/false)
+                .GetWithCompatSRGB(CompatSRGB::kPrimariesAndTransfer),
+            ColorSpace(PrimaryID::BT709, TransferID::SMPTE170M,
+                       MatrixID::SMPTE170M, RangeID::LIMITED)
+                .GetWithTransferFunction(custom_fn, /*is_hdr=*/false));
+}
+
 }  // namespace
 }  // namespace gfx

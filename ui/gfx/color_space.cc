@@ -610,9 +610,37 @@ ColorSpace ColorSpace::GetAsFullRangeRGB() const {
   return result;
 }
 
+ColorSpace ColorSpace::GetWithCompatSRGB(CompatSRGB components) const {
+  ColorSpace result(*this);
+  if (!IsValid()) {
+    return result;
+  }
+  if (components == CompatSRGB::kPrimariesAndTransfer) {
+    switch (result.primaries_) {
+      case PrimaryID::SMPTE170M:
+      case PrimaryID::SMPTE240M:
+        result.primaries_ = PrimaryID::BT709;
+        break;
+      default:
+        break;
+    }
+  }
+  switch (result.transfer_) {
+    case TransferID::BT709_APPLE:
+    case TransferID::SMPTE170M:
+    case TransferID::SMPTE240M:
+      result.transfer_ = TransferID::SRGB;
+      break;
+    default:
+      break;
+  }
+  return result;
+}
+
 ContentColorUsage ColorSpace::GetContentColorUsage() const {
-  if (IsHDR())
+  if (IsHDR()) {
     return ContentColorUsage::kHDR;
+  }
   if (IsWide())
     return ContentColorUsage::kWideColorGamut;
   return ContentColorUsage::kSRGB;

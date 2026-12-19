@@ -302,6 +302,18 @@ class COLOR_SPACE_EXPORT ColorSpace {
   // stripped off.
   ColorSpace GetAsFullRangeRGB() const;
 
+  // Selects which components `GetWithCompatSRGB()` replaces with their sRGB
+  // equivalents for compatibility with legacy SDR video behavior:
+  // - Primaries: SMPTE170M and SMPTE240M -> BT709.
+  // - Transfer: BT709_APPLE, SMPTE170M, and SMPTE240M -> SRGB.
+  // Matrix, range, custom parameters, and all other color spaces are preserved.
+  // Returns `*this` unchanged when `!IsValid()`.
+  enum class CompatSRGB : uint8_t {
+    kTransfer,
+    kPrimariesAndTransfer,
+  };
+  ColorSpace GetWithCompatSRGB(CompatSRGB components) const;
+
   // Return a color space where all values are bigger/smaller by the given
   // factor. If you convert colors from SRGB to SRGB.GetScaledColorSpace(2.0)
   // everything will be half as bright in linear lumens.

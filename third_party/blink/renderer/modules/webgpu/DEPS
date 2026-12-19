@@ -21,10 +21,12 @@ include_rules = [
     "+media/gfx/paint_canvas_video_renderer.h",
     "+services/metrics/public/cpp/ukm_builders.h",
     "+third_party/angle/include/GLES2/gl2.h",
+    "+ui/gfx/color_space.h",
 ]
 
 specific_include_rules = {
     ".*_test\\.cc": [
+        "+components/viz/common/resources/shared_image_format.h",
         "+components/viz/test/test_context_provider.h",
         "+gpu/webgpu/dawn_testing_command_serializer.h",
     ],

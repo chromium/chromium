@@ -24,6 +24,7 @@
 #include "media/base/video_frame.h"
 #include "media/base/video_transformation.h"
 #include "media/gfx/video_frame_shared_image_cache.h"
+#include "ui/gfx/color_space.h"
 
 namespace gfx {
 class RectF;
@@ -79,6 +80,10 @@ class MEDIA_EXPORT PaintCanvasVideoRenderer {
     // If true, then reinterpret the video frame as being in sRGB color space
     // (though preserving the original YUV to RGB matrix) when drawing.
     bool reinterpret_as_srgb = false;
+    // If set, reinterpret parts of the input color space as sRGB via
+    // `GetWithCompatSRGB()` when drawing (and treat invalid as sRGB).
+    std::optional<gfx::ColorSpace::CompatSRGB> compat_srgb =
+        gfx::ColorSpace::CompatSRGB::kPrimariesAndTransfer;
     // If true, the texture backing for a video frame will not be bound to
     // a viz::RasterContextProvider. This allows it to be passed to a different
     // thread, to be bound and used on that thread.
@@ -263,6 +268,9 @@ class MEDIA_EXPORT PaintCanvasVideoRenderer {
     // This is only set if the VideoFrame was texture-backed.
     gfx::Size coded_size;
 
+    // The RGB color space used to tag `paint_image` (and `texture_backing`).
+    gfx::ColorSpace color_space;
+
     // Used to allow recycling of the previous shared image. This requires that
     // no external users have access to this resource via SkImage. Returns true
     // if the existing resource can be recycled.
@@ -274,7 +282,8 @@ class MEDIA_EXPORT PaintCanvasVideoRenderer {
   // Update the cache holding the most-recently-painted frame. Returns false
   // if the image couldn't be updated.
   bool UpdateLastImage(scoped_refptr<VideoFrame> video_frame,
-                       viz::RasterContextProvider* raster_context_provider);
+                       viz::RasterContextProvider* raster_context_provider,
+                       std::optional<gfx::ColorSpace::CompatSRGB> compat_srgb);
 
   void OnCacheExpired();
 
