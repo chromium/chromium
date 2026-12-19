@@ -102,6 +102,9 @@ public class TabListEditorIphControllerUnitTest {
                         expectedHorizontalInset, 0, expectedHorizontalInset, THUMBNAIL_HALF_HEIGHT),
                 command.insetRect);
         assertEquals(
+                AnchoredPopupWindow.VerticalOrientation.BELOW,
+                command.preferredVerticalOrientation);
+        assertEquals(
                 AnchoredPopupWindow.HorizontalOrientation.LAYOUT_DIRECTION,
                 command.preferredHorizontalOrientation);
         assertTrue(command.horizontalOverlapAnchor);

@@ -77,6 +77,8 @@ class TabListEditorIphController {
                                         /* top= */ 0,
                                         /* right= */ horizontalInset,
                                         /* bottom= */ thumbnailView.getHeight() / 2))
+                        .setPreferredVerticalOrientation(
+                                AnchoredPopupWindow.VerticalOrientation.BELOW)
                         .setPreferredHorizontalOrientation(
                                 AnchoredPopupWindow.HorizontalOrientation.LAYOUT_DIRECTION)
                         .setHorizontalOverlapAnchor(true)
