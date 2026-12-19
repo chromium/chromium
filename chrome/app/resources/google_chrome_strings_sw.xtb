@@ -133,6 +133,7 @@ Baadhi ya vipengele huenda visipatikane na mabadiliko katika mapendeleo hayatahi
 <translation id="2139300032719313227">Zima kisha uwashe Mfumo wa Uendeshaji wa Chrome</translation>
 <translation id="2147218225094845757">Ficha kidirisha cha pembeni</translation>
 <translation id="2151406531797534936">Tafadhali zima kisha uwashe Chrome sasa</translation>
+<translation id="2156074900444679177">Tafuta ukitumia Chrome (Toleo la Jaribio)</translation>
 <translation id="2163089732491971196">Ili utumie na uhifadhi data ya Chrome kwenye Akaunti yako ya Google, weka kauli yako ya siri</translation>
 <translation id="2170098639895543546">Chagua chochote kwenye ukurasa</translation>
 <translation id="2174917724755363426">Usakinishaji haujakamilika. Je, una uhakika unataka kughairi?</translation>
@@ -669,6 +670,7 @@ Google Chrome haiwezi kufufua mipangilio yako.</translation>
 <translation id="7419819959108735624">Chagua chochote cha kutafuta kwa kutumia Lenzi ya Google</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Kiendelezi kimoja au zaidi cha Chrome kilikuwa kinafikia kifaa 1 cha USB}=1{Kiendelezi kimoja au zaidi cha Chrome kinafikia kifaa 1 cha USB}other{Kiendelezi kimoja au zaidi cha Chrome kinafikia vifaa # vya USB}}</translation>
 <translation id="7426611252293106642">Huenda Google Chrome isifanye kazi vizuri kwa sababu haitumiki tena kwenye toleo hili la Linux</translation>
+<translation id="7428739545490884944">Tafuta ukitumia Chrome (Toleo la Beta)</translation>
 <translation id="7437998757836447326">Ondoka kwenye Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Shirika lako hufunga Chrome kiotomatiki isipotumika kwa dakika 1.}other{Shirika lako hufunga Chrome kiotomatiki isipotumika kwa dakika #.}}</translation>
 <translation id="7450541714075000668">Maandishi yamenakiliwa</translation>
@@ -795,6 +797,7 @@ Huwezi kuhifadhi alamisho mpya kwenye akaunti yako hadi ufute baadhi ya alamisho
 <translation id="8496177819998570653">Kidhibiti cha Manenosiri cha Google</translation>
 <translation id="8498858610309223613">Sasisho maalum la usalama wa Google Chrome limewekwa sasa hivi. Ifunge kisha uifungue sasa na tutarejesha vichupo vyako.</translation>
 <translation id="8502181052659370">Tafuta Kichupo Hiki ukitumia Lenzi ya Google</translation>
+<translation id="8510716236965023037">Tafuta ukitumia Chrome (Toleo la Dev)</translation>
 <translation id="8520489851087523435">Fungua tena kidirisha cha pembeni cha huduma ya Tafuta na Google</translation>
 <translation id="8521348052903287641">Sheria ya kuingia ya Google Chrome Dev ili kuruhusu trafiki ya mDNS.</translation>
 <translation id="852529348814672339">Onyesha Chrome katika lugha hii</translation>

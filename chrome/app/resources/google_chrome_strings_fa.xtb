@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">‏بازراه‌اندازی ChromeOS</translation>
 <translation id="2147218225094845757">پنهان کردن پانل کناری</translation>
 <translation id="2151406531797534936">‏لطفاً اکنون Chrome را بازراه‌اندازی کنید</translation>
+<translation id="2156074900444679177">‏جستجو با Chrome (Canary)</translation>
 <translation id="2163089732491971196">‏برای ذخیره و استفاده کردن از داده‌های Chrome در «حساب Google» خود، گذرعبارت خود را وارد کنید</translation>
 <translation id="2170098639895543546">هر چیزی در صفحه را انتخاب کنید</translation>
 <translation id="2174917724755363426">نصب کامل نیست. مطمئنید می‌خواهید آن را لغو کنید؟</translation>
@@ -660,6 +661,7 @@
 <translation id="7419819959108735624">‏هرچیزی را می‌خواهید انتخاب کنید تا با «لنز Google» جستجو شود</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{‏یک یا چند افزونه Chrome به یک دستگاه USB دسترسی داشتند}=1{‏یک یا چند افزونه Chrome به یک دستگاه USB دسترسی دارند}one{‏یک یا چند افزونه Chrome به # دستگاه USB دسترسی دارند}other{‏یک یا چند افزونه Chrome به # دستگاه USB دسترسی دارند}}</translation>
 <translation id="7426611252293106642">‏Google Chrome ممکن است درست کار نکند زیرا این توزیع Linux دیگر از آن پشتیبانی نمی‌کند.</translation>
+<translation id="7428739545490884944">‏جستجو با Chrome (نسخه بتا)</translation>
 <translation id="7437998757836447326">‏خروج از سیستم Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{‏اگر به‌مدت یک دقیقه از Chrome استفاده نشود، سازمانتان آن را به‌طور خودکار می‌بندد.}one{‏اگر به‌مدت # دقیقه از Chrome استفاده نشود، سازمانتان آن را به‌طور خودکار می‌بندد.}other{‏اگر به‌مدت # دقیقه از Chrome استفاده نشود، سازمانتان آن را به‌طور خودکار می‌بندد.}}</translation>
 <translation id="7450541714075000668">نوشتار کپی شد</translation>
@@ -786,6 +788,7 @@
 <translation id="8496177819998570653">‏مدیر گذرواژه Google</translation>
 <translation id="8498858610309223613">‏لحظاتی پیش به‌روزرسانی امنیتی ویژه‌ای برای Google Chrome اعمال شد. هم‌اکنون بازراه‌اندازی کنید و ما برگه‌هایتان را بازیابی خواهیم کرد.</translation>
 <translation id="8502181052659370">‏جستجوی این زبانه با «لنز Google»</translation>
+<translation id="8510716236965023037">‏جستجو با Chrome (Dev)</translation>
 <translation id="8520489851087523435">‏باز کردن مجدد قاب کناری «جستجوی Google»</translation>
 <translation id="8521348052903287641">‏قانون ترافیک ورودی Google Chrome نسخه Dev برای امکان دادن به ترافیک mDNS.</translation>
 <translation id="852529348814672339">‏نمایش دادن Chrome به این زبان</translation>

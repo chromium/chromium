@@ -3977,6 +3977,7 @@
 <translation id="5240247138804326767">Бөлүп көрүү режимин тууралоо</translation>
 <translation id="5241361816687301119">&amp;Окчундатылган терезеде ачуу</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> менен шайкештирилүүдө</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> түзмөгүндө таржымалды шайкештирүү өчүк</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> кыйрады. Колдонмону өчүрүп күйгүзүү үчүн бул булутчаны чыкылдатыңыз.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> тандоо</translation>
 <translation id="524751727772074981">Chrome'догу Gemini'дан каалаган нерсе жөнүндө сураңыз</translation>
@@ -5305,6 +5306,7 @@
 <translation id="6738180164164974883">Үчүнчү тараптын cookie файлдарын тууралоого уруксат берүү</translation>
 <translation id="6739153164244375709">Gemini хост жүргүзгүчү</translation>
 <translation id="6739923123728562974">Иш тактадагы кыска жолду көрсөтүү</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 мүн.}other{# мүн.}}</translation>
 <translation id="6744397361782514824">Сол көрүнүш менен алмаштыруу</translation>
 <translation id="6745569635660688171">Аймакты тандоо скриншоту</translation>
 <translation id="6746124502594467657">Төмөн жылдыруу</translation>
@@ -5681,6 +5683,7 @@
 <translation id="7130680050151101667">Бул карта көрсөтүлбөсүн</translation>
 <translation id="7131040479572660648">Дайын-даректериңизди <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, жана <ph name="WEBSITE_3" /> даректеринен окуңуз</translation>
 <translation id="713122686776214250">Ба&amp;рак кошуу…</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Терезе · 1 өтмөк}other{Терезе · # өтмөк}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise сайттарды карап чыгууга, формаларды толтурууга жана сиз тапшырган башка иштерди аткарууга жардам бере алат.</translation>
 <translation id="7134227297966612037">Бул бет жөнүндө суроо</translation>
 <translation id="7134951043985383439">Кооптуу файл жүктөлүп алынды</translation>

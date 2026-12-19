@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Inkognito</translation>
 <translation id="1053651653201045802">Abgemeldet. Melde dich wieder an, um die Lesezeichen, Passwörter und sonstigen Informationen in deinem Konto zu verwenden.</translation>
 <translation id="1054745118061919935">Wenn du fortfährst, akzeptierst du damit die <ph name="BEGIN_LINK" />Nutzungsbedingungen<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002"><ph name="USER_EMAIL" /> von diesem Gerät entfernen</translation>
 <translation id="10614374240317010">Nie speichern für…</translation>
 <translation id="1062138828266376352">Deine PIN wurde nicht geändert. Prüfe deine Internetverbindung und versuche es noch einmal.</translation>
 <translation id="1063070031224282617">Wähle einen Speicherort für die Datei <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />) aus</translation>
@@ -646,6 +647,7 @@
 <translation id="2957817184363338604">Deine Chats werden in deinem Gemini-Verlauf gespeichert. Der Verlauf umfasst deine Audioinhalte, Gemini Live-Videos und -Bildschirmfreigaben, deine mit Gemini geteilten Inhalte (z. B. Prompts, <ph name="BEGIN_LINK" />Anhänge<ph name="END_LINK" /> und <ph name="BEGIN_LINK" />Bildschirminhalte<ph name="END_LINK" />), die Antworten von Gemini, Aufgaben und Toolaufrufe, Feedback, Informationen von Websites, die du mit Gemini besuchst, Daten zur Produktnutzung, den ungefähren Standort deines Geräts, deine IP‑Adresse und die Privat- oder Arbeitsadresse in deinem Google-Konto. Dazu können auch Daten aus Apps gehören, die du mit Gemini verbindest.</translation>
 <translation id="2962516096219646456">Alle Autofill-Daten ansehen</translation>
 <translation id="2965594942405840553">Diese Aktion kann nicht rückgängig gemacht werden</translation>
+<translation id="2966390291095181124">{count,plural, =1{Tabgruppe, {title}, 1 Tab. Gemini arbeitet in dieser Gruppe.}other{Tabgruppe, {title}, {count} Tabs. Gemini arbeitet in dieser Gruppe.}}</translation>
 <translation id="2969979262385602596">Anmeldefehler, bitte später erneut versuchen</translation>
 <translation id="2975761176769946178">Es ist eine URL erforderlich</translation>
 <translation id="2976021065742004496">Einkaufen, Pläne machen und Fragen zu allem auf der Seite stellen</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">Du kannst Fotos aufnehmen und sie mit Gemini teilen, um Bilder zu erstellen und zu remixen.</translation>
 <translation id="3622175633937495219">Suchverlauf (<ph name="COUNT" /> gefunden)</translation>
 <translation id="3622367523017909177">Gemini benötigt deine Hilfe bei diesem Schritt</translation>
+<translation id="3623571857570510177">Hinzufügen</translation>
 <translation id="3625008969091706597">Du kannst über den Rand wischen, um zurückzugehen.</translation>
 <translation id="362709345066740529">Hier kannst du deine Karten, deinen Feed und mehr anpassen</translation>
 <translation id="3630104167004786843">Keine Updates erhalten</translation>

@@ -3977,6 +3977,7 @@ Verifique suas senhas a qualquer momento no <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="5240247138804326767">Organizar a visualização dividida</translation>
 <translation id="5241361816687301119">Abrir em &amp;janela isolada</translation>
 <translation id="5244474230056479698">Sincronizado com <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">A sincronização do histórico está desativada no dispositivo <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> travou. Clique neste balão para reiniciar o aplicativo.</translation>
 <translation id="5247243947166567755">Selecionar <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Pergunte o que quiser, onde estiver, com o Gemini no Chrome</translation>
@@ -5308,6 +5309,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="6738180164164974883">Permitir cookies de terceiros</translation>
 <translation id="6739153164244375709">Renderizador de host do Gemini</translation>
 <translation id="6739923123728562974">Mostrar atalho na área de trabalho</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}one{# min}other{# min}}</translation>
 <translation id="6744397361782514824">Trocar com a visualização à esquerda</translation>
 <translation id="6745569635660688171">Captura de tela da região selecionada</translation>
 <translation id="6746124502594467657">Mover para baixo</translation>
@@ -5685,6 +5687,7 @@ Há # outras senhas comprometidas. O Gerenciador de senhas do Google recomenda q
 <translation id="7130680050151101667">Não mostrar este card</translation>
 <translation id="7131040479572660648">Leia seus dados em <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> e <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Adicionar pá&amp;gina...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Janela · 1 guia}one{Janela · # guia}other{Janela · # guias}}</translation>
 <translation id="7133176876277573225">O Gemini Enterprise pode ajudar você a navegar em sites, preencher formulários ou fazer outras tarefas que você pedir.</translation>
 <translation id="7134227297966612037">Perguntar Sobre Esta Página</translation>
 <translation id="7134951043985383439">O download do arquivo perigoso foi concluído</translation>

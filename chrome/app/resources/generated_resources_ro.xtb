@@ -3962,6 +3962,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="5240247138804326767">Aranjează afișarea împărțită</translation>
 <translation id="5241361816687301119">Deschide într-o fereastră &amp;izolată</translation>
 <translation id="5244474230056479698">Se sincronizează cu <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Sincronizarea istoricului este dezactivată pe <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> s-a blocat. Dă clic pe balon pentru a reporni aplicația.</translation>
 <translation id="5247243947166567755">Selectează <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Întreabă orice în locul în care te afli, cu Gemini în Chrome</translation>
@@ -5291,6 +5292,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="6738180164164974883">Permite setarea cookie-urilor terță parte</translation>
 <translation id="6739153164244375709">Motor de redare gazdă pentru Gemini</translation>
 <translation id="6739923123728562974">Afișează comanda rapidă pe desktop</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 minut}few{# minute}other{# de minute}}</translation>
 <translation id="6744397361782514824">Schimbă cu afișarea din stânga</translation>
 <translation id="6745569635660688171">Captură de ecran cu selectarea regiunii</translation>
 <translation id="6746124502594467657">Mutați în jos</translation>
@@ -5668,6 +5670,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="7130680050151101667">Nu afișa acest card</translation>
 <translation id="7131040479572660648">Citește datele de pe <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> și <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Adăugați pa&amp;gina...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Fereastră · O filă}few{Fereastră · # file}other{Fereastră · # de file}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise te poate ajuta să navighezi pe site-uri, să completezi formulare sau poate face alte activități pe care i le soliciți.</translation>
 <translation id="7134227297966612037">Întreabă despre această pagină</translation>
 <translation id="7134951043985383439">S-a descărcat un fișier periculos</translation>

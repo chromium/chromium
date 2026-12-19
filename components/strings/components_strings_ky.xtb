@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Кагаздын түрү</translation>
 <translation id="1142965388643537393">Саякат тууралуу маалымат</translation>
 <translation id="1143142264369994168">Тастыктамага кол коюучу</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> толук экранда – Чыгып, жүктөлүп алынган файлды көрүү үчүн |<ph name="ACCELERATOR" />| баскычын коё бербей басып туруңуз</translation>
 <translation id="1149617035358809955">төлөм маалыматын толтуруу үчүн өзүңүздү ырастоо</translation>
 <translation id="1150979032973867961">Бул сервер <ph name="DOMAIN" /> экендигин далилдей алган жок; себеби компьютериңиздин иш тутуму коопсуздук тастыктамасына ишенбейт. Мындай көйгөй туура эмес конфигурация менен шартталышы мүмкүн же туташууңузга чабуулчу кийлигишип жатат.</translation>
 <translation id="1151858212483238980">Google Капчыкта сакталган карталар автоматтык түрдө толтурулат</translation>
@@ -2159,6 +2160,7 @@
 <translation id="459089498662672729">Администратор <ph name="ORIGIN_NAME" /> сайтынан бул жерге чаптоону сунуштабайт</translation>
 <translation id="4592951414987517459"><ph name="DOMAIN" /> менен туташууңуз заманбап шифр топтому менен шифрленген.</translation>
 <translation id="4594403342090139922">Жок кылууну &amp;жасабоо</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> толук экранда – Чыгып, жүктөлүп алынган файлды көрүү үчүн |<ph name="ACCELERATOR" />| баскычын басыңыз</translation>
 <translation id="4598556348158889687">Сактагычты башкаруу</translation>
 <translation id="4599572944836204718">Картаңыз сакталганда, Google Pay менен тезирээк төлөйсүз. Картанын чоо-жайы Google Капчыкта шифрленет.</translation>
 <translation id="4603727370377253901">Ээленген аба каттамдары</translation>
@@ -2594,6 +2596,7 @@
 <translation id="5286195392366054103">Бул эрежеде <ph name="MAX_URL_PATTERNS_LIMIT" /> ашуун URL үлгүсү бар. Алгачкы<ph name="MAX_URL_PATTERNS_LIMIT" /> URL үлгүсү гана иштетилет.</translation>
 <translation id="5288108484102287882">Саясатта коюлган маанилерди ырастоодо эскертүүлөр берилди</translation>
 <translation id="5289384342738547352">Бир нече документти тейлөө</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> толук экран режиминде – Жүктөлүп алына баштады. Аны көрүү үчүн |<ph name="ACCELERATOR" />| басыңыз.</translation>
 <translation id="5293160437421672778">Орун ээлеп коюуга боло турган үй-бүлөлөргө ылайыктуу ресторандарды тап. Балдар менюсу жана жөнөкөй атмосфера болушу керек</translation>
 <translation id="5298618990685278995">биринчи долбоор</translation>
 <translation id="5299298092464848405">Эрежени талдоо катасы</translation>
@@ -3013,6 +3016,7 @@
 <translation id="6008122969617370890">N–1 ирети</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google шифрлөөсү маалыматыңызды коргойт</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> толук экран режиминде – Жүктөлүп алына баштады. Аны көрүү үчүн үстүнөн сүйрөп, артка баскычын басыңыз</translation>
 <translation id="6014801569448771146">Сырсөздөрүңүздү текшериңиз</translation>
 <translation id="6014851866995737824">"Иштетүү" же "өчүрүү" тизмеси берилбегендиктен, этибарга алынган жок.</translation>
 <translation id="6015796118275082299">Жыл</translation>
@@ -3185,6 +3189,7 @@
 <translation id="6287497864845330943"><ph name="WINDOW_NUMBER" />-терезе · <ph name="NUM_TABS" /> өтмөк</translation>
 <translation id="628877850550444614">Арзандатуу табылды</translation>
 <translation id="6289939620939689042">Барактын түсү</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> толук экран режиминде – Жүктөлүп алына баштады. Көрүү үчүн |<ph name="ACCELERATOR" />| баскычын коё бербей басып туруңуз.</translation>
 <translation id="6292819926564202163">Chrome'догу издөө куралыңыз</translation>
 <translation id="6293309776179964942">JIS B5 (182mm x 257mm)</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4248,6 +4253,7 @@
 <translation id="8075588646978457437">Өзүн чаптама кагазы</translation>
 <translation id="8075736640322370409">Жаңы Google таблицасын тез түзүү</translation>
 <translation id="8075898834294118863">Сайттын параметрлерин башкаруу</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> толук экранда – Чыгып, жүктөлүп алынган нерсени көрүү үчүн өйдөдөн сүйрөп, артка баскычын басыңыз</translation>
 <translation id="8076492880354921740">Өтмөктөр</translation>
 <translation id="8077465698530018904">Тандалган аймакты өчүрүү</translation>
 <translation id="8077669823243888800">Конверт Кытайча #8</translation>
@@ -4537,6 +4543,7 @@
 <translation id="854892890027593466">Конверт C6/C5</translation>
 <translation id="8554010658308662631">Дагы жүктөө</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Уруксатты баштапкы абалга келтирүү}other{Уруксаттарды баштапкы абалга келтирүү}}</translation>
+<translation id="8556453936280060080">Учурда <ph name="SITE" /> сайтына кире албайсыз, анткени анын тастыктамасында алсыз ачкыч колдонулат. Тармак каталары жана чабуулдары убактылуу болгондуктан, бул барак кийинчерээк иштеши мүмкүн.</translation>
 <translation id="8557066899867184262">CVC карточкаңыздын артында жайгашкан.</translation>
 <translation id="8558347880669160417">Камера менен микрофонду колдонууга бул жолу уруксат берилди</translation>
 <translation id="8559762987265718583">Түзмөгүңүздүн күнү жана убакыты (<ph name="DATE_AND_TIME" />) туура эмес болгондуктан, <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> менен купуя туташуу мүмкүн болбой жатат.</translation>

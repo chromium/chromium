@@ -3961,6 +3961,7 @@
 <translation id="5240247138804326767">Бөлінген көріністі реттеу</translation>
 <translation id="5241361816687301119">&amp;Оқшау терезеде ашу</translation>
 <translation id="5244474230056479698"><ph name="EMAIL" /> электрондық поштасымен синхрондау</translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" /> құрылғысында тарихты синхрондау өшірулі</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> жұмысы тоқтатылды. Қолданбаны қайта іске қосу үшін осы хабарды басыңыз.</translation>
 <translation id="5247243947166567755"><ph name="BOOKMARK_TITLE" /> таңдау</translation>
 <translation id="524751727772074981">Қай жерде болсаңыз да, Chrome-дағы Gemini-ға кез келген сұрақ қойыңыз</translation>
@@ -5285,6 +5286,7 @@
 <translation id="6738180164164974883">Үшінші тарап cookie файлдарын орнатуға рұқсат ету</translation>
 <translation id="6739153164244375709">Gemini Host Renderer</translation>
 <translation id="6739923123728562974">Жұмыс үстелі таңбашасын көрсету</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 мин.}other{# мин.}}</translation>
 <translation id="6744397361782514824">Сол жақ көрініспен ауыстыру</translation>
 <translation id="6745569635660688171">Аймақты таңдау скриншоты</translation>
 <translation id="6746124502594467657">Төмен қарай жылжыту</translation>
@@ -5661,6 +5663,7 @@
 <translation id="7130680050151101667">Бұл картаны көрсетпеу</translation>
 <translation id="7131040479572660648"><ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> және <ph name="WEBSITE_3" /> сайттарындағы деректеріңізді оқу</translation>
 <translation id="713122686776214250">Б&amp;ет қосу…</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Терезе · 1 қойынды}other{Терезе · # қойынды}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise сайттарды шарлауға, үлгілерді толтыруға немесе сіз берген басқа тапсырмаларды орындауға көмектесе алады.</translation>
 <translation id="7134227297966612037">Осы бет жайында сұрау</translation>
 <translation id="7134951043985383439">Қауіпті файл жүктеп алынды.</translation>

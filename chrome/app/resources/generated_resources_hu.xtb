@@ -3974,6 +3974,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="5240247138804326767">Osztott nézet elrendezése</translation>
 <translation id="5241361816687301119">Megnyitás &amp;izolált ablakban</translation>
 <translation id="5244474230056479698">Szinkronizálás a következővel: <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Az előzmények szinkronizálása ki van kapcsolva a következőn: <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996">A(z) <ph name="APP_NAME" /> összeomlott. Az alkalmazás újraindításához kattintson erre a buborékra.</translation>
 <translation id="5247243947166567755">A következő kiválasztása: <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Bármit megkérdezhet, közvetlenül a Gemini Chrome-ban segítségével</translation>
@@ -5303,6 +5304,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="6738180164164974883">Harmadik féltől származó cookie-k használatának engedélyezése</translation>
 <translation id="6739153164244375709">Gemini gazdagép-megjelenítési folyamata</translation>
 <translation id="6739923123728562974">Asztali parancsikon megjelenítése</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 perc}other{# perc}}</translation>
 <translation id="6744397361782514824">Csere a bal oldali nézettel</translation>
 <translation id="6745569635660688171">Képernyőkép készítése a kijelölt területről</translation>
 <translation id="6746124502594467657">Mozgatás lefelé</translation>
@@ -5680,6 +5682,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7130680050151101667">Ne jelenjen meg ez a kártya</translation>
 <translation id="7131040479572660648">Adatok beolvasása a következő webhelyeken: <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> és <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Ol&amp;dal hozzáadása...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Ablak · 1 lap}other{Ablak · # lap}}</translation>
 <translation id="7133176876277573225">A Gemini Enterprise segíthet a webhelyeken való navigálásban, az űrlapok kitöltésében vagy az Ön által megadott egyéb feladatok elvégzésében.</translation>
 <translation id="7134227297966612037">Kérdés feltevése erről az oldalról</translation>
 <translation id="7134951043985383439">Veszélyes fájl letöltve</translation>

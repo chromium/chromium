@@ -645,6 +645,7 @@ Eine erneute Onlineauthentifizierung kann aus verschiedenen Gründen erforderlic
       Wenn diese Richtlinie deaktiviert oder nicht konfiguriert ist, macht <ph name="PRODUCT_NAME" /> beim Drucken von PDFs die Option „Als Bild drucken“ nicht in der Druckvorschau verfügbar. In diesem Fall werden PDFs ganz normal gedruckt, d. h. es erfolgt vor dem Versenden an das Druckziel keine Rasterung als Bild.</translation>
 <translation id="1435659902881071157">Netzwerkkonfiguration auf Geräteebene</translation>
 <translation id="143649776386947790">Standardeinstellung verwenden</translation>
+<translation id="1437256674701049771">Einstellungen für lokale generative KI-Modelle auf dem Gerät</translation>
 <translation id="1438739959477268107">Standardeinstellung für die Schlüsselgenerierung</translation>
 <translation id="1440408958042020947">Zulassen, dass Nutzer, die der Verwendung von Phone Hub zugestimmt haben, auf Fotos und Videos zugreifen können, die kürzlich mit ihrem Smartphone aufgenommen wurden</translation>
 <translation id="1443532790824582949">Touch-Bildschirmtastatur aktivieren</translation>
@@ -1406,6 +1407,15 @@ Dies wirkt sich auf die Einstellungen von „<ph name="MAX_CONNECTIONS_PER_PROXY
 Anstatt dass die Obergrenze durch diese Einstellungen festgelegt wird, beträgt sie das Zweifache ihrer Werte (auch wenn der tatsächliche Wert in der Praxis eher dem 1,2-Fachen entspricht).
 
 Dies ist standardmäßig für alle Pools aktiviert, aber mit dieser Richtlinie kann die Funktion speziell für Proxy-Pools deaktiviert werden.</translation>
+<translation id="1863836235682774006">Steuert die Dauer (in Sekunden), die für Keepalive-Anfragen (https://fetch.spec.whatwg.org/#request-keepalive-flag) beim Herunterfahren des Browsers zulässig ist.
+
+Wenn diese Richtlinie auf „0“ gesetzt ist, wird das Herunterfahren des Browsers für Keepalive-Anfragen dieses Profils nicht verzögert.
+
+Wenn diese Richtlinie auf einen Wert zwischen 1 und 5 festgelegt ist, kann das Herunterfahren des Browsers um bis zu diese Anzahl von Sekunden verzögert werden, nachdem das letzte Fenster des Profils geschlossen wurde, um laufende Keepalive-Anfragen abzuschließen.
+
+Wenn diese Richtlinie nicht konfiguriert ist, gilt das standardmäßige Verhalten des Browsers beim Herunterfahren. Dabei kann der Browserprozess bis zu 30 Sekunden nach dem Schließen des letzten Fensters aktiv bleiben, um laufende Keepalive-Anfragen abzuschließen. Administratoren, die möchten, dass der Browserprozess sofort beendet wird, sollten diese Richtlinie explizit auf „0“ setzen.
+
+Da es sich um eine profilbasierte Richtlinie handelt, gilt der Wert jedes Profils für die eigenen Anfragen, wenn mehrere Profile geöffnet sind. Der Browserprozess bleibt aktiv, bis alle aktiven Sperren aller Profile abgeschlossen oder abgelaufen sind.</translation>
 <translation id="1865417998205858223">Hauptberechtigungen</translation>
 <translation id="1865867000796030567">Wenn die Richtlinie aktiviert ist, wird der Wert des Manifestschlüssels „<ph name="REQUIRED_PLATFORM_VERSION" />“ der automatisch verzögerungsfrei gestarteten Kiosk-App beim automatischen Update als Zielversionspräfix verwendet.
 
@@ -1495,6 +1505,7 @@ Wird sie nicht konfiguriert, ist die Funktion „Zum Anrufen klicken“ standard
 <translation id="1924085079572112898">Einstellungen von F11 sind deaktiviert</translation>
 <translation id="1924393228810864764">Ursprüngen isolierter Web‑Apps nicht erlauben, Controlled Frame zu verwenden</translation>
 <translation id="1925529914257504750">P2P für automatische Updates aktiviert</translation>
+<translation id="1925735028517059334">Modelle nicht herunterladen</translation>
 <translation id="1928355425032308464">Videoeingabe aktivieren</translation>
 <translation id="1930094135927166199">Gemeinsame Stromversorgung per USB deaktivieren</translation>
 <translation id="1930127294345368978">Maximal zulässige Anzahl Blätter für einen einzelnen Druckauftrag</translation>
@@ -5748,6 +5759,7 @@ Ausführliche Informationen zu gültigen URL-Mustern findest du unter https://ch
 <translation id="4554429681167460828">Es werden keine Ursprünge von anderen Ursprüngen auf derselben Website isoliert, es sei denn, dies wurde vom Ursprung ausdrücklich gefordert.</translation>
 <translation id="4554651132977135445">Loopback-Verarbeitungsmodus der Nutzerrichtlinien</translation>
 <translation id="4554991346503872538">Nie Übersetzung anbieten</translation>
+<translation id="4555017620628652543">Herunterladen von Modellen nur zulassen, wenn dies von einer berechtigten <ph name="PRODUCT_NAME" />-Funktion, -Website oder -Erweiterung angefordert wird</translation>
 <translation id="4555850956567117258">Remote-Bescheinigung (Remote Attestation) für den Nutzer aktivieren</translation>
 <translation id="455594321531952386">Einstellungen für „Anprobieren“.</translation>
 <translation id="4557134566541205630">Standardsuchanbieter-URL für die "Neuer Tab"-Seite</translation>
@@ -10525,6 +10537,15 @@ Diese Richtlinie hat keine Auswirkungen, wenn die Gemini App deaktiviert ist. Be
 Unter https://support.google.com/chrome/a/answer/16291696 findest du weitere Informationen zu Gemini in Chrome.
 
 Gemini kann nicht in allen Ländern und Sprachen Aktionen ausführen. Auch wenn du diese Richtlinie festlegst, kann die Funktion möglicherweise nicht aktiviert werden, da sie von der Verfügbarkeit abhängig ist. Weitere Informationen zur Einführung der Funktion findest du in den Versionshinweisen für Chrome Enterprise: https://support.google.com/chrome/a/answer/7679408?</translation>
+<translation id="7506491596101970074">Mit dieser Richtlinie kann konfiguriert werden, wie <ph name="PRODUCT_NAME" /> lokale generative KI-Modelle auf dem Gerät herunterlädt und für die lokale Inferenz verwendet.
+
+Diese Richtlinie gilt nur für lokale generative KI-Modelle auf dem Gerät, einschließlich allgemeiner und aufgabenspezifischer Modelle wie <ph name="GEMINI_NANO_MODEL_NAME" />, <ph name="GEMMA_MODEL_NAME" /> und generativer Sprachmodelle. Sie gilt nicht für nicht generative On-Device-Modelle, wie sie beispielsweise für Übersetzungen (z. B. <ph name="TRANSLATOR_API_ALLOWED_POLICY_NAME" />) und nicht generative Spracherkennung verwendet werden.
+
+Wenn die Richtlinie auf „Zulässig (0)“ gesetzt oder nicht konfiguriert ist, kann <ph name="PRODUCT_NAME" /> lokale generative KI-Modelle auf dem Gerät herunterladen und für die lokale Inferenz verwenden. Modelle werden nur heruntergeladen, wenn sie von einer berechtigten <ph name="PRODUCT_NAME" />-Funktion, -Website oder -Erweiterung angefordert werden. <ph name="PRODUCT_NAME" /> lädt Modelle nicht proaktiv beim Start oder sofort herunter, wenn die Richtlinie von „Deaktiviert“ (1) zu „Zulässig“ (0) geändert wird.
+
+Wenn die Richtlinie auf „Deaktiviert (1)“ gesetzt ist, lädt <ph name="PRODUCT_NAME" /> keine lokalen generativen KI-Modelle auf dem Gerät herunter und verwendet sie auch nicht. Diese Einstellung wird nach der Aktualisierung der Richtlinie wirksam, ohne dass ein Neustart des Browsers erforderlich ist. Aktive Downloads werden sofort abgebrochen und heruntergeladene Modelle werden vom Laufwerk gelöscht.
+
+Auf Desktop-Plattformen kann das Herunterladen von Modellen auch deaktiviert werden, indem „<ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" />“ auf „false“ gesetzt wird. <ph name="GEN_AI_LOCAL_FOUNDATIONAL_MODEL_SETTINGS_POLICY_NAME" /> wird jedoch empfohlen, wenn generative KI-Modelle verwendet werden. <ph name="COMPONENT_UPDATES_ENABLED_POLICY_NAME" /> deaktiviert Updates für alle nicht kritischen Browserkomponenten und erfordert einen Neustart des Browsers, damit die Einstellung wirksam wird. Aktive Downloads werden also nicht sofort beendet.</translation>
 <translation id="7506745375479451616">Mit dieser Richtlinie wird der Befehl konfiguriert, mit dem URLs in <ph name="PRODUCT_NAME" /> geöffnet werden, wenn von <ph name="IE_PRODUCT_NAME" /> dorthin gewechselt wird. Diese Richtlinie kann mit einem Pfad zur ausführbaren Datei oder <ph name="PRODUCT_NAME_PLACEHOLDER" /> konfiguriert werden, damit das Verzeichnis von <ph name="PRODUCT_NAME" /> automatisch erkannt wird.
 
       Ist die Richtlinie nicht konfiguriert, erkennt <ph name="IE_PRODUCT_NAME" /> den Pfad zur ausführbaren Datei von <ph name="PRODUCT_NAME" /> automatisch, wenn <ph name="PRODUCT_NAME" /> über Internet Explorer geöffnet wird.
@@ -12382,6 +12403,9 @@ Die Richtlinie ist eine Zuordnung von Konfigurations-IDs zu VM-Konfigurationen. 
 <translation id="8685024486845674965">Die Passwortschutzwarnung wird durch die Wiederverwendung eines Passworts ausgelöst</translation>
 <translation id="8685748277907759932">Verhindern, dass Nutzer „Zum Suchen antippen“ verwenden</translation>
 <translation id="8686700500128191717">Melden der Nutzer auf Geräten aktivieren</translation>
+<translation id="8687331927343013974">Mit dieser Richtlinie wird festgelegt, welcher Befehl zum Öffnen von URLs in einem alternativen Browser verwendet werden soll. Die Richtlinie kann mit <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" />, <ph name="FIREFOX_VALUE_PLACEHOLDER" />, <ph name="SAFARI_VALUE_PLACEHOLDER" />, <ph name="OPERA_VALUE_PLACEHOLDER" />, <ph name="EDGE_VALUE_PLACEHOLDER" /> oder einem Dateipfad konfiguriert werden. Wenn für die Richtlinie ein Dateipfad festgelegt ist, wird diese Datei als ausführbare Datei verwendet. <ph name="INTERNET_EXPLORER_VALUE_PLACEHOLDER" /> ist nur für <ph name="MS_WIN_NAME" /> verfügbar. <ph name="SAFARI_VALUE_PLACEHOLDER" /> und <ph name="EDGE_VALUE_PLACEHOLDER" /> sind nur für <ph name="MS_WIN_NAME" /> und <ph name="MAC_OS_NAME" /> verfügbar. Unter <ph name="MS_WIN_NAME" /> werden Batch-Skripte (.bat, .cmd, .btm) nicht unterstützt.
+
+      Ist die Richtlinie nicht konfiguriert, wird eine plattformspezifische Standardeinstellung verwendet: <ph name="IE_PRODUCT_NAME" /> für <ph name="MS_WIN_NAME" /> oder <ph name="SAFARI_PRODUCT_NAME" /> für <ph name="MAC_OS_NAME" />. Am <ph name="LINUX_OS_NAME" /> schlägt der Start eines alternativen Browsers fehl.</translation>
 <translation id="8687958770985542440">Damit wird die Web Components v0 API bis M84 wieder aktiviert.</translation>
 <translation id="8693243869659262736">Integrierten DNS-Client verwenden</translation>
 <translation id="8695006038397632296">Installationsanfragen für Erweiterungen erstellen und in der Admin-Konsole hochladen</translation>

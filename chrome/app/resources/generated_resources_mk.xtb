@@ -3977,6 +3977,7 @@
 <translation id="5240247138804326767">Подреди го поделениот приказ</translation>
 <translation id="5241361816687301119">Отвори во &amp;изолиран прозорец</translation>
 <translation id="5244474230056479698">Синхронизирање со <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Синхронизацијата на историјата е исклучена на <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> падна. Кликнете на балонот за да ја рестартирате апликацијата.</translation>
 <translation id="5247243947166567755">Изберете <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Прашувајте што било, од каде што сте, со Gemini во Chrome</translation>
@@ -5307,6 +5308,7 @@
 <translation id="6738180164164974883">Дозволувај поставување колачиња од трета страна</translation>
 <translation id="6739153164244375709">Прикажувач на хост на Gemini</translation>
 <translation id="6739923123728562974">Прикажи кратенка за работна површина</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 мин.}one{# мин.}other{# мин.}}</translation>
 <translation id="6744397361782514824">Замени со приказот лево</translation>
 <translation id="6745569635660688171">Изберете регион за слика од екранот</translation>
 <translation id="6746124502594467657">Премести долу</translation>
@@ -5683,6 +5685,7 @@
 <translation id="7130680050151101667">Не прикажувај ја картичкава</translation>
 <translation id="7131040479572660648">Читајте ги вашите податоци на <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> и <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Додај стра&amp;ница...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Прозорец · 1 картичка}one{Прозорец · # картичка}other{Прозорец · # картички}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise може да ви помага при движењето низ сајтовите, пополнувањето формулари или вршењето на другите задачи што му ги задавате.</translation>
 <translation id="7134227297966612037">Прашајте за страницава</translation>
 <translation id="7134951043985383439">Преземена е опасна датотека</translation>

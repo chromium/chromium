@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">纸张类型</translation>
 <translation id="1142965388643537393">旅行信息</translation>
 <translation id="1143142264369994168">证书签名人</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> 处于全屏模式 – 如要退出全屏模式并查看下载内容，请按住 |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">验证您的身份，以便填充您的付款信息</translation>
 <translation id="1150979032973867961">此服务器无法证明它是<ph name="DOMAIN" />；您计算机的操作系统不信任其安全证书。出现此问题的原因可能是配置有误或您的连接被拦截了。</translation>
 <translation id="1151858212483238980">可自动填充保存在 Google 钱包内的卡片信息</translation>
@@ -2156,6 +2157,7 @@
 <translation id="459089498662672729">管理员政策不建议将 <ph name="ORIGIN_NAME" /> 上的内容粘贴到此位置</translation>
 <translation id="4592951414987517459">您与 <ph name="DOMAIN" /> 之间的连接采用新型加密套件进行了加密。</translation>
 <translation id="4594403342090139922">撤消删除(&amp;U)</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> 处于全屏模式 – 如要退出全屏模式并查看下载内容，请按 |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">存储空间管理</translation>
 <translation id="4599572944836204718">保存卡信息后，使用 Google Pay 付款更快捷。卡详细信息会在 Google 钱包中加密。</translation>
 <translation id="4603727370377253901">航班预订</translation>
@@ -2591,6 +2593,7 @@
 <translation id="5286195392366054103">此政策包含的网址格式超过 <ph name="MAX_URL_PATTERNS_LIMIT" /> 个。系统只会使用前 <ph name="MAX_URL_PATTERNS_LIMIT" /> 个网址格式。</translation>
 <translation id="5288108484102287882">政策值验证引发了警告</translation>
 <translation id="5289384342738547352">多文档处理</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> 处于全屏模式 – 已开始下载。如要查看下载内容，请按 |<ph name="ACCELERATOR" />|。</translation>
 <translation id="5293160437421672778">帮我找找适合全家聚餐且支持预订的餐厅。要有儿童菜单，氛围要轻松休闲</translation>
 <translation id="5298618990685278995">初稿</translation>
 <translation id="5299298092464848405">解析策略时出错</translation>
@@ -3010,6 +3013,7 @@
 <translation id="6008122969617370890">从 N 到 1 的顺序</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google 加密技术为您的信息保驾护航</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> 处于全屏模式 – 已开始下载。如要查看下载内容，请从顶部拖动，然后轻触返回按钮</translation>
 <translation id="6014801569448771146">检查您的密码</translation>
 <translation id="6014851866995737824">被忽略了，因为缺少“enable”或“disable”列表。</translation>
 <translation id="6015796118275082299">年</translation>
@@ -3181,6 +3185,7 @@
 <translation id="6287497864845330943">窗口 <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> 个标签页</translation>
 <translation id="628877850550444614">发现了折扣</translation>
 <translation id="6289939620939689042">页面颜色</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> 处于全屏模式 – 已开始下载。若要查看下载内容，请按住 |<ph name="ACCELERATOR" />|。</translation>
 <translation id="6292819926564202163">您在 Chrome 中使用的搜索引擎</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC：</translation>
@@ -4245,6 +4250,7 @@
 <translation id="8075588646978457437">自粘纸</translation>
 <translation id="8075736640322370409">快速创建新的 Google 表格</translation>
 <translation id="8075898834294118863">管理网站设置</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> 处于全屏模式 – 如要退出全屏模式并查看下载内容，请从顶部拖动，然后轻触返回按钮</translation>
 <translation id="8076492880354921740">标签页</translation>
 <translation id="8077465698530018904">移除所选区域</translation>
 <translation id="8077669823243888800">中式 #8 信封</translation>
@@ -4534,6 +4540,7 @@
 <translation id="854892890027593466">C6/C5 信封</translation>
 <translation id="8554010658308662631">加载更多</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{重置权限}other{重置权限}}</translation>
+<translation id="8556453936280060080">您目前无法访问 <ph name="SITE" />，因为其证书的密钥强度不足。网络连接错误和攻击通常是暂时的，因此该网页稍后可能会恢复正常。</translation>
 <translation id="8557066899867184262">银行卡验证码 (CVC) 位于银行卡背面。</translation>
 <translation id="8558347880669160417">这次可以使用摄像头和麦克风</translation>
 <translation id="8559762987265718583">您设备的日期和时间（<ph name="DATE_AND_TIME" />）不正确，因此无法与 <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> 建立私密连接。</translation>

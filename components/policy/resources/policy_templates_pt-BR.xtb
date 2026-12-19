@@ -6446,6 +6446,7 @@ Definir a política como verdadeira, ou não defini-la, permite que os usuários
 <translation id="4858735034935305895">Permitir modo tela cheia</translation>
 <translation id="4860900625632464759">Permitir que os usuários sincronizem mensagens SMS entre o smartphone e o Chromebook</translation>
 <translation id="486146220825734683">Não permitir que os usuários salvem senhas do Kerberos</translation>
+<translation id="4861697675712914893">Desativar todos os agentes terceirizados</translation>
 <translation id="4861767323695239729">Configurar os métodos de entrada permitidos em uma sessão de usuário</translation>
 <translation id="4866159293453405598">Se a política for definida, será possível configurar uma lista de padrões de URL que especifica os sites que não podem usar a permissão do site para a área de transferência. Essa ação não inclui todas as operações da área de transferência ou origens que correspondem aos padrões. Por exemplo, os usuários ainda poderão colar usando atalhos do teclado, porque essa opção não é controlada pela permissão do site para a área de transferência.
 
@@ -6671,6 +6672,7 @@ Se esta política for desativada, o <ph name="PRODUCT_NAME" /> vai parar imediat
 
           Se a política for deixada sem definição, nenhuma informação complementar vai ser mostrada e a criação do tíquete vai funcionar normalmente.</translation>
 <translation id="4960597185231686653">Uma sinalização booleana indicando se o teclado na tela pode oferecer entrada de texto por voz.</translation>
+<translation id="4961454048408793489">Permitir agentes terceirizados</translation>
 <translation id="49677896192199414">Ative a legenda instantânea.
 
 Se essa política for ativada, a legenda instantânea vai ficar sempre ativada.
@@ -7290,6 +7292,7 @@ Observação: esta política não se aplica a HSTS Upgrades.</translation>
 <translation id="5316856058059940708">Desativar o cursor grande</translation>
 <translation id="5318185076587284965">Ativar o uso de servidores relay pelo host de acesso remoto</translation>
 <translation id="5319829127867277548">Usar a barra de título e as bordas do sistema</translation>
+<translation id="5320882370397556817">Ativar agentes terceirizados</translation>
 <translation id="5321624917465764266">Se a política for ativada ou não for definida, o histórico de navegação e de downloads poderão ser excluídos no Chrome e os usuários não poderão mudar essa configuração.
 
 Se a política for desativada, o histórico de navegação e o de downloads não poderão ser excluídos. Mesmo que a política esteja desativada, não há garantia de que o histórico de navegação e o de downloads serão preservados. Os usuários poderão editar ou excluir os arquivos de banco de dados de histórico diretamente, e o próprio navegador poderá expirar ou arquivar todo ou qualquer item de histórico a qualquer momento.</translation>
@@ -8573,6 +8576,11 @@ Se a política for deixada sem definição ou se a lista não tiver referências
 <translation id="6135398260575578389">O "Navegação segura" está ativo no modo avançado. Esse modo oferece maior segurança, mas requer o compartilhamento de mais informações de navegação com o Google.</translation>
 <translation id="6135552820180449830">Crosh (com suporte desde a versão 99)</translation>
 <translation id="6138636318340561140">Verifica em tempo real o status dos URLs no "Navegação segura"</translation>
+<translation id="6140952678529160825">Controla se as extensões de agentes terceirizados podem ser executadas no <ph name="PRODUCT_NAME" />.
+
+Se esta política for definida como Ativada ou deixada sem definição, o uso de agentes terceirizados será permitido, sujeito a outras políticas aplicáveis, como <ph name="THIRD_PARTY_AGENT_SETTINGS_POLICY_NAME" />.
+
+Se esta política for definida como Desativada, todos os agentes terceirizados serão desativados.</translation>
 <translation id="6141402445226505817">Sempre usar detecção de fuso horário aproximada</translation>
 <translation id="6141944295566709543">Permitir que os usuários reproduzam mídia quando o dispositivo estiver bloqueado</translation>
 <translation id="6142501278956229253">Rasterizar o DPI de PDFs na impressão</translation>

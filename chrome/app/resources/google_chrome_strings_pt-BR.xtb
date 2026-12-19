@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Reiniciar o ChromeOS</translation>
 <translation id="2147218225094845757">Ocultar painel lateral</translation>
 <translation id="2151406531797534936">Reinicie o Chrome agora</translation>
+<translation id="2156074900444679177">Pesquisar com o Chrome (Canary)</translation>
 <translation id="2163089732491971196">Digite sua senha longa para usar e salvar dados do Chrome na Conta do Google</translation>
 <translation id="2170098639895543546">Selecione o que quiser na página</translation>
 <translation id="2174917724755363426">A instalação não foi concluída. Tem certeza de que quer cancelar?</translation>
@@ -660,6 +661,7 @@ Se esta página não funcionar como o esperado, ative a otimização.</translati
 <translation id="7419819959108735624">Selecione o que você quer pesquisar com o Google Lens</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{unused plural form}=1{Uma ou mais extensões do Chrome estão acessando 1 dispositivo USB}one{Uma ou mais extensões do Chrome estão acessando # dispositivo USB}other{Uma ou mais extensões do Chrome estão acessando # dispositivos USB}}</translation>
 <translation id="7426611252293106642">É possível que o Google Chrome não funcione corretamente, porque esta distribuição do Linux não tem mais suporte a ele</translation>
+<translation id="7428739545490884944">Pesquisar com o Chrome (Beta)</translation>
 <translation id="7437998757836447326">Sair do Google Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{A organização vai fechar o Chrome automaticamente se ele não for usado por 1 minuto.}one{A organização vai fechar o Chrome automaticamente se ele não for usado por # minuto.}other{A organização vai fechar o Chrome automaticamente se ele não for usado por # minutos.}}</translation>
 <translation id="7450541714075000668">Texto copiado</translation>
@@ -786,6 +788,7 @@ Exclua alguns dos favoritos da sua conta para poder salvar novos. Se você sair 
 <translation id="8496177819998570653">Gerenciador de senhas do Google</translation>
 <translation id="8498858610309223613">Uma atualização especial de segurança para o Google Chrome acabou de ser aplicada. Reinicie agora, e suas guias serão restauradas.</translation>
 <translation id="8502181052659370">Pesquisar Esta Guia com o Google Lens</translation>
+<translation id="8510716236965023037">Pesquisar com o Chrome (Dev)</translation>
 <translation id="8520489851087523435">Reabrir painel lateral da Pesquisa Google</translation>
 <translation id="8521348052903287641">Regra interna do Google Chrome Dev que permite o tráfego mDNS.</translation>
 <translation id="852529348814672339">Mostrar o Chrome neste idioma</translation>

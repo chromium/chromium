@@ -3960,6 +3960,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="5240247138804326767">Uspořádat rozdělené zobrazení</translation>
 <translation id="5241361816687301119">Otevřít v &amp;izolovaném okně</translation>
 <translation id="5244474230056479698">Údaje se synchronizují do účtu <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Na zařízení <ph name="DEVICE_NAME" /> je vypnutá synchronizace historie</translation>
 <translation id="5246282308050205996">Aplikace <ph name="APP_NAME" /> selhala. Klinutím na tuto bublinu aplikaci restartujete.</translation>
 <translation id="5247243947166567755">Vybrat záložku <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Ptejte s Gemini v Chromu na cokoli přímo tam, kde jste</translation>
@@ -5288,6 +5289,7 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="6738180164164974883">Povolit nastavení souborů cookie třetích stran</translation>
 <translation id="6739153164244375709">Hostitelský vykreslovací modul Gemini</translation>
 <translation id="6739923123728562974">Zobrazit zástupce na ploše</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 min}few{# min}many{# min}other{# min}}</translation>
 <translation id="6744397361782514824">Vyměnit s levým zobrazením</translation>
 <translation id="6745569635660688171">Snímek obrazovky s výběrem oblasti</translation>
 <translation id="6746124502594467657">Posunout dolů</translation>
@@ -5665,6 +5667,7 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="7130680050151101667">Tuto kartu nezobrazovat</translation>
 <translation id="7131040479572660648">Čtení vašich dat na webech <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> a <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Přidat strá&amp;nku...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Okno · 1 karta}few{Okno · # karty}many{Okno · # karty}other{Okno · # karet}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise vám může pomoct s procházením webů, vyplňováním formulářů a podobně.</translation>
 <translation id="7134227297966612037">Zeptat se na tuhle stránku</translation>
 <translation id="7134951043985383439">Byl stažen nebezpečný soubor</translation>

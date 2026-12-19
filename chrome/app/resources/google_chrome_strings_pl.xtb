@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">Uruchom ponownie Chrome OS</translation>
 <translation id="2147218225094845757">Ukryj panel boczny</translation>
 <translation id="2151406531797534936">Uruchom Chrome ponownie</translation>
+<translation id="2156074900444679177">Wyszukaj w Chrome (Canary)</translation>
 <translation id="2163089732491971196">Wpisz hasło wielowyrazowe, aby móc zapisywać dane z Chrome na koncie Google i ich używać</translation>
 <translation id="2170098639895543546">Wybierz dowolny element na stronie</translation>
 <translation id="2174917724755363426">Instalacja nie została ukończona. Czy na pewno chcesz ją anulować?</translation>
@@ -433,6 +434,7 @@ Jeśli ta strona nie działa zgodnie z oczekiwaniami, spróbuj zezwolić na opt
 <translation id="524751727772074981">Gemini w Chrome – zapytaj o cokolwiek, gdziekolwiek jesteś</translation>
 <translation id="5247617065091903691">Możesz przypiąć panel boczny wyszukiwarki Google, aby zadawać pytania podczas przeglądania</translation>
 <translation id="5271833978500241046">Używaj ich razem z innymi funkcjami Gemini w Chrome</translation>
+<translation id="5283588968558149078">Zacznij korzystać z AI w Chrome</translation>
 <translation id="528611299569739095">Ta zarządzana przeglądarka może korzystać z Gemini skonfigurowanego do użytku służbowego przez: <ph name="DOMAIN" />. Może on znajdować informacje i udzielać odpowiedzi na podstawie plików i usług organizacji. Aby się przełączyć, musisz ponownie uruchomić Chrome.</translation>
 <translation id="5320351714793324716">Jeśli zezwolisz na pliki cookie, Chrome może ich używać podczas wstępnego wczytywania</translation>
 <translation id="5321325624576443340">Obiektyw Google jest niedostępny. Spróbuj ponownie później.</translation>
@@ -659,6 +661,7 @@ Jeśli ta strona nie działa zgodnie z oczekiwaniami, spróbuj zezwolić na opt
 <translation id="7419819959108735624">Wybierz, co chcesz wyszukać za pomocą Obiektywu Google</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Co najmniej 1 rozszerzenie do Chrome uzyskiwało dostęp do 1 urządzenia USB}=1{Co najmniej 1 rozszerzenie do Chrome uzyskuje dostęp do 1 urządzenia USB}few{Co najmniej 1 rozszerzenie do Chrome uzyskuje dostęp do # urządzeń USB}many{Co najmniej 1 rozszerzenie do Chrome uzyskuje dostęp do # urządzeń USB}other{Co najmniej 1 rozszerzenie do Chrome uzyskuje dostęp do # urządzenia USB}}</translation>
 <translation id="7426611252293106642">Przeglądarka Google Chrome może działać nieprawidłowo, bo nie jest już obsługiwana w tej dystrybucji Linuksa</translation>
+<translation id="7428739545490884944">Wyszukaj w Chrome (Beta)</translation>
 <translation id="7437998757836447326">Wyloguj się z Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Twoja organizacja automatycznie zamyka przeglądarkę Chrome, gdy nie korzystasz z niej przez minutę.}few{Twoja organizacja automatycznie zamyka przeglądarkę Chrome, gdy nie korzystasz z niej przez # minuty.}many{Twoja organizacja automatycznie zamyka przeglądarkę Chrome, gdy nie korzystasz z niej przez # minut.}other{Twoja organizacja automatycznie zamyka przeglądarkę Chrome, gdy nie korzystasz z niej przez # minuty.}}</translation>
 <translation id="7450541714075000668">Tekst został skopiowany</translation>
@@ -785,6 +788,7 @@ Dopóki nie usuniesz niektórych zakładek, nie będzie można zapisywać nowych
 <translation id="8496177819998570653">Menedżer &amp;haseł Google</translation>
 <translation id="8498858610309223613">Właśnie została zastosowana specjalna aktualizacja zabezpieczeń Google Chrome. Uruchom ponownie Chrome teraz. Karty zostaną przywrócone.</translation>
 <translation id="8502181052659370">Wyszukaj na tej karcie za pomocą Obiektywu Google</translation>
+<translation id="8510716236965023037">Wyszukaj w Chrome (wersja deweloperska)</translation>
 <translation id="8520489851087523435">Otwórz ponownie panel boczny wyszukiwarki Google</translation>
 <translation id="8521348052903287641">Reguła dla ruchu przychodzącego w wersji deweloperskiej Google Chrome zezwalająca na ruch mDNS.</translation>
 <translation id="852529348814672339">Wyświetlaj Chrome w tym języku</translation>

@@ -3960,6 +3960,7 @@
 <translation id="5240247138804326767">调整拆分视图</translation>
 <translation id="5241361816687301119">在隔离窗口中打开(&amp;I)</translation>
 <translation id="5244474230056479698">同步到 <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205"><ph name="DEVICE_NAME" />的历史记录同步功能已关闭</translation>
 <translation id="5246282308050205996">“<ph name="APP_NAME" />”崩溃了。点击此信息框，以重启该应用。</translation>
 <translation id="5247243947166567755">选择“<ph name="BOOKMARK_TITLE" />”</translation>
 <translation id="524751727772074981">借助 Chrome 中的 Gemini，无需离开当前页面即可随心提问</translation>
@@ -5284,6 +5285,7 @@
 <translation id="6738180164164974883">允许设置第三方 Cookie</translation>
 <translation id="6739153164244375709">Gemini 主机渲染器</translation>
 <translation id="6739923123728562974">显示桌面快捷方式</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 分钟}other{# 分钟}}</translation>
 <translation id="6744397361782514824">与左侧视图交换</translation>
 <translation id="6745569635660688171">区域选择屏幕截图</translation>
 <translation id="6746124502594467657">下移</translation>
@@ -5661,6 +5663,7 @@
 <translation id="7130680050151101667">不显示此卡片</translation>
 <translation id="7131040479572660648">读取您在 <ph name="WEBSITE_1" />、<ph name="WEBSITE_2" /> 和 <ph name="WEBSITE_3" /> 上的数据</translation>
 <translation id="713122686776214250">添加网页(&amp;G)...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{窗口 · 1 个标签页}other{窗口 · # 个标签页}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise 可协助您浏览网站、填写表单，或执行您交代的其他任务。</translation>
 <translation id="7134227297966612037">询问此页面</translation>
 <translation id="7134951043985383439">下载的文件有危险</translation>

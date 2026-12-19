@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Tipo de papel</translation>
 <translation id="1142965388643537393">Informações de viagem</translation>
 <translation id="1143142264369994168">Signatário do certificado</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> está em tela cheia. Para sair e ver o download, toque e pressione |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">confirmar sua identidade para preencher as informações de pagamento</translation>
 <translation id="1150979032973867961">Este servidor não conseguiu provar que é <ph name="DOMAIN" />. O certificado de segurança não é confiável para o sistema operacional do seu computador. Isso pode ser causado por uma configuração incorreta ou pela interceptação da sua conexão por um invasor.</translation>
 <translation id="1151858212483238980">É possível preencher automaticamente com os cartões salvos na Carteira do Google.</translation>
@@ -2160,6 +2161,7 @@ Se quiser ocultar as opções para pagar depois, acesse as <ph name="BEGIN_LINK"
 <translation id="459089498662672729">A política do administrador não recomenda colar conteúdo de <ph name="ORIGIN_NAME" /> neste local</translation>
 <translation id="4592951414987517459">Sua conexão com <ph name="DOMAIN" /> foi criptografada usando um pacote de criptografia moderno.</translation>
 <translation id="4594403342090139922">&amp;Desfazer exclusão</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> está em tela cheia. Para sair e ver o download, pressione |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Gestão de armazenamento</translation>
 <translation id="4599572944836204718">Salve seu cartão para pagar mais rápido com o Google Pay. Os dados do cartão são criptografados na Carteira do Google.</translation>
 <translation id="4603727370377253901">Reservas de voo</translation>
@@ -2595,6 +2597,7 @@ Se quiser ocultar as opções para pagar depois, acesse as <ph name="BEGIN_LINK"
 <translation id="5286195392366054103">Esta política tem mais de <ph name="MAX_URL_PATTERNS_LIMIT" /> padrões de URL. Somente os primeiros <ph name="MAX_URL_PATTERNS_LIMIT" /> padrões de URL serão usados.</translation>
 <translation id="5288108484102287882">A validação dos valores da política gerou alguns avisos</translation>
 <translation id="5289384342738547352">Gerenciamento de vários documentos</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> está em tela cheia. O download foi iniciado. Para vê-lo, pressione |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Encontre restaurantes com ambiente familiar que aceitam reservas. Precisa ter um menu infantil e um ambiente casual</translation>
 <translation id="5298618990685278995">Um primeiro rascunho</translation>
 <translation id="5299298092464848405">Política de análise de erros</translation>
@@ -3014,6 +3017,7 @@ Se quiser ocultar as opções para pagar depois, acesse as <ph name="BEGIN_LINK"
 <translation id="6008122969617370890">Ordem N a 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">A criptografia do Google protege suas informações</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> está em tela cheia. O download foi iniciado. Para vê-lo, arraste de cima para baixo da tela e toque no botão de voltar</translation>
 <translation id="6014801569448771146">Verificar suas senhas</translation>
 <translation id="6014851866995737824">Ignorado. A lista "enable" ou "disable" está ausente.</translation>
 <translation id="6015796118275082299">Ano</translation>
@@ -3186,6 +3190,7 @@ Se quiser ocultar as opções para pagar depois, acesse as <ph name="BEGIN_LINK"
 <translation id="6287497864845330943">Janela <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> guias</translation>
 <translation id="628877850550444614">Desconto encontrado</translation>
 <translation id="6289939620939689042">Cor da página</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> está em tela cheia. O download foi iniciado. Para vê-lo, toque e pressione |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Seu mecanismo de pesquisa no Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@ Mais detalhes:
 <translation id="8075588646978457437">Papel autoadesivo</translation>
 <translation id="8075736640322370409">Criar rapidamente um novo arquivo do Google Planilhas</translation>
 <translation id="8075898834294118863">Gerenciar configurações do site</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> está em tela cheia. Para sair e ver o download, arraste de cima para baixo da tela e toque no botão "Voltar"</translation>
 <translation id="8076492880354921740">Guias</translation>
 <translation id="8077465698530018904">Remover região selecionada</translation>
 <translation id="8077669823243888800">Envelope chinês 8</translation>
@@ -4539,6 +4545,7 @@ Mais detalhes:
 <translation id="854892890027593466">Envelope C6/C5</translation>
 <translation id="8554010658308662631">Carregar mais</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Redefinir permissão}one{Redefinir permissão}other{Redefinir permissões}}</translation>
+<translation id="8556453936280060080">Não é possível acessar <ph name="SITE" /> no momento porque o certificado dele usa uma chave fraca. Erros de rede e ataques costumam ser temporários, por isso esta página deve voltar a funcionar mais tarde.</translation>
 <translation id="8557066899867184262">O CVC está localizado atrás do seu cartão.</translation>
 <translation id="8558347880669160417">Câmera e microfone permitidos apenas desta vez</translation>
 <translation id="8559762987265718583">Não é possível estabelecer uma conexão privada com <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" />, porque a data e a hora do seu dispositivo (<ph name="DATE_AND_TIME" />) estão incorretas.</translation>

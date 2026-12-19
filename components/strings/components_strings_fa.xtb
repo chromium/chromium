@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">نوع کاغذ</translation>
 <translation id="1142965388643537393">اطلاعات سفر</translation>
 <translation id="1143142264369994168">امضا کننده گواهی</translation>
+<translation id="1146282384965127227">‫<ph name="ORIGIN" /> در حالت تمام‌صفحه است – برای خارج شدن و دیدن بارگیری، |<ph name="ACCELERATOR" />| را فشار دهید و نگه دارید</translation>
 <translation id="1149617035358809955">هویتتان را تأیید کند تا بتواند اطلاعات پرداخت شما را تکمیل کند</translation>
 <translation id="1150979032973867961">این سرور نتوانست اثبات کند که این <ph name="DOMAIN" /> است؛ گواهی امنیتی آن مورداعتماد سیستم‌عامل رایانه شما نیست. ممکن است علت این موضوع پیکربندی اشتباه باشد یا مهاجی اتصال شما را قطع کرده است.</translation>
 <translation id="1151858212483238980">‏می‌توانید کارت‌های ذخیره‌شده در «کیف پول Google» را به‌طور خودکار تکمیل کنید</translation>
@@ -2161,6 +2162,7 @@
 <translation id="459089498662672729">خط‌مشی سرپرست جای‌گذاری از <ph name="ORIGIN_NAME" /> در این مکان را توصیه نمی‌کند</translation>
 <translation id="4592951414987517459">اتصال شما به <ph name="DOMAIN" /> با استفاده از یک مجموعه رمز مدرن، رمزگذاری شده است.</translation>
 <translation id="4594403342090139922">&amp;واگرد حذف</translation>
+<translation id="4597370299599968859">‫<ph name="ORIGIN" /> در حالت تمام‌صفحه است – برای خروج و دیدن بارگیری، |<ph name="ACCELERATOR" />| را فشار دهید</translation>
 <translation id="4598556348158889687">مدیریت فضای ذخیره‌سازی</translation>
 <translation id="4599572944836204718">‏وقتی کارتتان ذخیره شده باشد، می‌توانید با Google Pay سریع‌تر پرداخت کنید. جزئیات کارت در «کیف پول Google» رمزگذاری می‌شود.</translation>
 <translation id="4603727370377253901">پروازهای رزروشده</translation>
@@ -2596,6 +2598,7 @@
 <translation id="5286195392366054103">این خط‌مشی بیش‌از <ph name="MAX_URL_PATTERNS_LIMIT" /> الگوی نشانی وب دارد. فقط از <ph name="MAX_URL_PATTERNS_LIMIT" /> الگوی نشانی وب اول استفاده خواهد شد.</translation>
 <translation id="5288108484102287882">اعتبارسنجی مقادیر خط‌مشی با چند هشدار به پایان رسید</translation>
 <translation id="5289384342738547352">کار با چندین سند</translation>
+<translation id="5289784771247434877">‫<ph name="ORIGIN" /> در حالت تمام‌صفحه است – بارگیری شروع شد. برای دیدن آن، |<ph name="ACCELERATOR" />| را فشار دهید.</translation>
 <translation id="5293160437421672778">رستوران‌های خانواده‌پسند که رزرو می‌پذیرند را پیدا کنید باید منو کودک و محیط غیررسمی داشته باشد</translation>
 <translation id="5298618990685278995">پیش‌نویس اولیه</translation>
 <translation id="5299298092464848405">خطا در تجزیه خط‌‌مشی</translation>
@@ -3015,6 +3018,7 @@
 <translation id="6008122969617370890">‏ترتیب N تا ۱</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">‏رمزگذاری Google از اطلاعات شما محافظت می‌کند</translation>
+<translation id="6012698719448220237">‫<ph name="ORIGIN" /> در حالت تمام‌صفحه است – بارگیری شروع شد. برای دیدن آن، از بالا بکشید و «دکمه برگشتن» را لمس کنید</translation>
 <translation id="6014801569448771146">بررسی گذرواژه</translation>
 <translation id="6014851866995737824">نادیده گرفته شد زیرا فهرست «فعال کردن» یا «غیرفعال کردن» موجود نیست.</translation>
 <translation id="6015796118275082299">سال</translation>
@@ -3187,6 +3191,7 @@
 <translation id="6287497864845330943">پنجره <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> زبانه</translation>
 <translation id="628877850550444614">تخفیف پیدا شد</translation>
 <translation id="6289939620939689042">رنگ صفحه</translation>
+<translation id="6292159651417905112">‫<ph name="ORIGIN" /> در حالت تمام‌صفحه است – بارگیری شروع شد. برای دیدن آن، |<ph name="ACCELERATOR" />| را فشار دهید و نگه دارید.</translation>
 <translation id="6292819926564202163">‏موتور جستجوی شما در Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4251,6 +4256,7 @@
 <translation id="8075588646978457437">کاغذ چسب‌دار</translation>
 <translation id="8075736640322370409">‏ایجاد سریع «کاربرگ‌نگار Google» جدید</translation>
 <translation id="8075898834294118863">مدیریت تنظیمات سایت</translation>
+<translation id="8075956941117599811">‫<ph name="ORIGIN" /> در حالت تمام‌صفحه است – برای خارج شدن و دیدن بارگیری، از بالا بکشید و «دکمه برگشتن» را لمس کنید</translation>
 <translation id="8076492880354921740">زبانه‌ها</translation>
 <translation id="8077465698530018904">برداشتن منطقه انتخاب‌شده</translation>
 <translation id="8077669823243888800">پاکت چینی شماره ۸</translation>
@@ -4540,6 +4546,7 @@
 <translation id="854892890027593466">پاکت سی۶/سی۵</translation>
 <translation id="8554010658308662631">بارگیری موارد بیشتر</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{بازنشانی اجازه}one{بازنشانی اجازه}other{بازنشانی اجازه‌ها}}</translation>
+<translation id="8556453936280060080">درحال‌حاضر نمی‌توانید از <ph name="SITE" /> بازدید کنید زیرا گواهینامه آن از کلید ضعیفی استفاده می‌کند. خطاهای شبکه و حملات معمولاً موقتی هستند، بنابراین این صفحه احتمالاً بعداً کار خواهد کرد.</translation>
 <translation id="8557066899867184262">‏CVC در پشت کارتتان قرار گرفته است.</translation>
 <translation id="8558347880669160417">دوربین و میکروفون این بار اجازه هست</translation>
 <translation id="8559762987265718583">اتصال خصوصی به <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> انجام نمی‌شود، زیرا تاریخ و زمان دستگاه شما (<ph name="DATE_AND_TIME" />) نادرست است.</translation>

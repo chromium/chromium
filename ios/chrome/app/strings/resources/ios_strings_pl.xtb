@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Incognito</translation>
 <translation id="1053651653201045802">Wylogowano. Zaloguj się ponownie, aby korzystać z zakładek, haseł i innych ustawień na swoim koncie.</translation>
 <translation id="1054745118061919935">Przechodząc dalej, akceptujesz <ph name="BEGIN_LINK" />Warunki korzystania z usługi<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Usuń konto <ph name="USER_EMAIL" /> z tego urządzenia</translation>
 <translation id="10614374240317010">Nigdy nie zapisane</translation>
 <translation id="1062138828266376352">Twój kod PIN nie został zmieniony. Sprawdź połączenie z internetem i spróbuj ponownie</translation>
 <translation id="1063070031224282617">Wybierz, gdzie zapisać plik „<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />” (<ph name="FILE_SIZE" />)</translation>
@@ -482,6 +483,7 @@
 <translation id="2424805048070062787">Kontynuuj na tej karcie</translation>
 <translation id="2426805022920575512">Wybierz inne konto</translation>
 <translation id="2428543302546523788">Pokaż linki, gdy tryb czytania jest włączony</translation>
+<translation id="2429624843405543691"><ph name="TAB_TITLE" />, Gemini pracuje nad tą kartą</translation>
 <translation id="243275146591958220">Anuluj pobieranie</translation>
 <translation id="2434405374328098816">Masz już zapisane hasło do strony <ph name="WEBSITE" /> powiązane z nazwą użytkownika „<ph name="USERNAME" />”</translation>
 <translation id="2434918313224755415">Aby przeglądać treści w trybie incognito, możesz przewijać w lewo.</translation>
@@ -647,6 +649,7 @@
 <translation id="2957817184363338604">Twoje czaty będą zapisywane w historii w Gemini. Obejmuje ona Twoje nagrania audio, obrazy na żywo i udostępnianie ekranu w Gemini Live, treści udostępniane Gemini (takie jak prompty, <ph name="BEGIN_LINK" />załączniki<ph name="END_LINK" /> i <ph name="BEGIN_LINK" />ekrany<ph name="END_LINK" />), odpowiedzi Gemini, zadania i wywołania narzędzi, opinie, informacje ze stron internetowych, które odwiedzasz za pomocą Gemini, dane o korzystaniu z usługi, ogólną lokalizację urządzenia, adres IP oraz zapisany na koncie Google adres domowy lub służbowy. Może też zawierać dane z aplikacji, które połączysz z Gemini.</translation>
 <translation id="2962516096219646456">Zobacz wszystkie dane autouzupełniania</translation>
 <translation id="2965594942405840553">Nie można tego cofnąć</translation>
+<translation id="2966390291095181124">{count,plural, =1{Grupa kart, {title}, 1 karta. Gemini pracuje w tej grupie.}few{Grupa kart, {title}, {count} karty. Gemini pracuje w tej grupie.}many{Grupa kart, {title}, {count} kart. Gemini pracuje w tej grupie.}other{Grupa kart, {title}, {count} karty. Gemini pracuje w tej grupie.}}</translation>
 <translation id="2969979262385602596">Nie udało się zalogować. Spróbuj ponownie później.</translation>
 <translation id="2975761176769946178">Podanie URL-a jest wymagane</translation>
 <translation id="2976021065742004496">Kupuj, planuj i pytaj o dowolne treści na stronie</translation>
@@ -847,6 +850,7 @@
 <translation id="3616161326314492065">Rób zdjęcia i udostępniaj je Gemini, aby tworzyć i remiksować obrazy.</translation>
 <translation id="3622175633937495219">Historia wyszukiwania (liczba wyników: <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini potrzebuje Twojej pomocy w tym kroku</translation>
+<translation id="3623571857570510177">Dodaj</translation>
 <translation id="3625008969091706597">Aby wrócić, możesz przesunąć palcem po krawędzi.</translation>
 <translation id="362709345066740529">Tutaj możesz dostosować karty, kanał i inne elementy</translation>
 <translation id="3630104167004786843">Nie otrzymuj powiadomień</translation>

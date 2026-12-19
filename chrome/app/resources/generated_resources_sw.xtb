@@ -3984,6 +3984,7 @@ Ungependa kuanza <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation>
 <translation id="5240247138804326767">Panga Mwonekano wa Madirisha Yaliyogawanywa</translation>
 <translation id="5241361816687301119">Fungua katika &amp;Dirisha Huru</translation>
 <translation id="5244474230056479698">Inasawazisha kwenye <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">Umezima usawazishaji wa historia kwenye <ph name="DEVICE_NAME" /></translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> imeharibika. Bofya puto hii ili kuzima na kuwasha programu hii.</translation>
 <translation id="5247243947166567755">Chagua <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">Uliza chochote, popote ulipo, ukitumia Gemini kwenye Chrome</translation>
@@ -5313,6 +5314,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="6738180164164974883">Ruhusu tovuti ziweke mipangilio ya vidakuzi vya mshirika mwingine</translation>
 <translation id="6739153164244375709">Kitekelezaji cha Seva Pangishi ya Gemini</translation>
 <translation id="6739923123728562974">Onyesha mkato wa eneo-kazi</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{Dakika 1}other{Dakika #}}</translation>
 <translation id="6744397361782514824">Badilisha utumie Mwonekano wa Kushoto</translation>
 <translation id="6745569635660688171">Picha ya skrini ya sehemu uliyochagua</translation>
 <translation id="6746124502594467657">Songa chini</translation>
@@ -5690,6 +5692,7 @@ Una manenosiri # zaidi yaliyoathiriwa. Kidhibiti cha Manenosiri cha Google kinap
 <translation id="7130680050151101667">Usionyeshe kadi hii</translation>
 <translation id="7131040479572660648">Soma data yako kwenye <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" />, na <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Ongeza ukura&amp;sa...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Dirisha · Kichupo 1}other{Dirisha · Vichupo #}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise inaweza kukusaidia kuvinjari tovuti, kujaza fomu au kutekeleza majukumu mengine unayoipa.</translation>
 <translation id="7134227297966612037">Uliza Kuhusu Ukurasa Huu</translation>
 <translation id="7134951043985383439">Imepakua faili hatari</translation>

@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Papírtípus</translation>
 <translation id="1142965388643537393">Utazási információk</translation>
 <translation id="1143142264369994168">Tanúsítvány aláírója</translation>
+<translation id="1146282384965127227">A(z) <ph name="ORIGIN" /> teljes képernyős módban van – A kilépéshez és a letöltés megtekintéséhez tartsa lenyomva a(z) |<ph name="ACCELERATOR" />| gombot</translation>
 <translation id="1149617035358809955">ellenőrizni az Ön személyazonosságát, hogy kitölthesse a fizetési adatokat</translation>
 <translation id="1150979032973867961">A szerver nem tudta bizonyítani, hogy valóban a(z) <ph name="DOMAIN" /> domainbe tartozik; biztonsági tanúsítványa az Ön számítógépének operációs rendszere szerint nem megbízható. Ennek oka lehet konfigurációs hiba, vagy hogy egy támadó eltérítette az Ön kapcsolódását.</translation>
 <translation id="1151858212483238980">Automatikusan kitöltheti a Google Walletbe mentett kártyák adatait.</translation>
@@ -2157,6 +2158,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="459089498662672729">A rendszergazda által beállított házirend nem javasolja, hogy tartalmat illesszen be ide a következő helyről: <ph name="ORIGIN_NAME" /></translation>
 <translation id="4592951414987517459">A(z) <ph name="DOMAIN" /> domainnel való kapcsolata modern kriptográfiával van titkosítva.</translation>
 <translation id="4594403342090139922">&amp;Törlés visszavonása</translation>
+<translation id="4597370299599968859">A(z) <ph name="ORIGIN" /> teljes képernyős módban van – A kilépéshez és a letöltés megtekintéséhez nyomja le a(z) |<ph name="ACCELERATOR" />| gombot</translation>
 <translation id="4598556348158889687">Tárhelykezelés</translation>
 <translation id="4599572944836204718">Mentett kártyával gyorsabban fizethet a Google Pay szolgáltatással. A kártyaadatok titkosítva vannak a Google Walletben.</translation>
 <translation id="4603727370377253901">Repülőjegy-foglalások</translation>
@@ -2592,6 +2594,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5286195392366054103">Ez a házirend több mint <ph name="MAX_URL_PATTERNS_LIMIT" /> URL-mintát tartalmaz. A rendszer csak az első <ph name="MAX_URL_PATTERNS_LIMIT" /> URL-mintát használja.</translation>
 <translation id="5288108484102287882">A házirendértékek ellenőrzése során figyelmeztetések merültek fel</translation>
 <translation id="5289384342738547352">Több dokumentum kezelése</translation>
+<translation id="5289784771247434877">A(z) <ph name="ORIGIN" /> teljes képernyős módban van – A letöltés megkezdődött. A megtekintéséhez nyomja meg a következő gombot: |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Asztalfoglalás lehetőséget kínáló családbarát éttermek keresése. Legyen gyermekmenü és laza hangulat</translation>
 <translation id="5298618990685278995">egy első vázlat</translation>
 <translation id="5299298092464848405">Irányelv-előfeldolgozási hiba</translation>
@@ -3011,6 +3014,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="6008122969617370890">„N az 1-hez” sorrend</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">A Google titkosítása védi az Ön adatait</translation>
+<translation id="6012698719448220237">A(z) <ph name="ORIGIN" /> teljes képernyős módban van – A letöltés megkezdődött. A megtekintéséhez húzza lefelé ujját a képernyő tetejéről, és érintse meg a Vissza gombot</translation>
 <translation id="6014801569448771146">Jelszavak ellenőrzése</translation>
 <translation id="6014851866995737824">Figyelmen kívül hagyva, mert hiányzik az engedélyezési vagy a letiltási lista.</translation>
 <translation id="6015796118275082299">Év</translation>
@@ -3183,6 +3187,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="6287497864845330943"><ph name="WINDOW_NUMBER" />. ablak – <ph name="NUM_TABS" /> lap</translation>
 <translation id="628877850550444614">Kedvezményt találtunk</translation>
 <translation id="6289939620939689042">Oldalszín</translation>
+<translation id="6292159651417905112">A(z) <ph name="ORIGIN" /> teljes képernyős módban van – A letöltés megkezdődött. A megtekintéséhez tartsa lenyomva a következő gombot: |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Az Ön keresőmotorja a Chrome-ban</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4247,6 +4252,7 @@ További részletek:
 <translation id="8075588646978457437">Öntapadós papír</translation>
 <translation id="8075736640322370409">Új Google-táblázat létrehozása gyorsan</translation>
 <translation id="8075898834294118863">Webhelybeállítások kezelése</translation>
+<translation id="8075956941117599811">A(z) <ph name="ORIGIN" /> teljes képernyős módban van – A kilépéshez és a letöltés megtekintéséhez húzza lefelé az ujját a képernyő tetejétől, majd érintse meg a Vissza gombot</translation>
 <translation id="8076492880354921740">Lapok</translation>
 <translation id="8077465698530018904">Kiválasztott régió eltávolítása</translation>
 <translation id="8077669823243888800">8. kínai boríték</translation>
@@ -4536,6 +4542,7 @@ További részletek:
 <translation id="854892890027593466">C6/C5 boríték</translation>
 <translation id="8554010658308662631">Továbbiak betöltése</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Engedély visszaállítása}other{Engedélyek visszaállítása}}</translation>
+<translation id="8556453936280060080">Pillanatnyilag nem tudja felkeresni a(z) <ph name="SITE" /> webhelyet, mert a webhely gyenge kulcsot használ. A hálózati hibák és támadások rendszerint átmenetiek, ezért az említett oldal működése később valószínűleg helyreáll.</translation>
 <translation id="8557066899867184262">A CVC-kód a kártya hátulján található.</translation>
 <translation id="8558347880669160417">A kamera és a mikrofon erre az alkalomra engedélyezve van</translation>
 <translation id="8559762987265718583">Nem hozható létre privát kapcsolat a következővel: <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" />, mert az eszköz dátum- és időbeállítása helytelen (<ph name="DATE_AND_TIME" />).</translation>

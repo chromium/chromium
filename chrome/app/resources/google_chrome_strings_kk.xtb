@@ -133,6 +133,7 @@
 <translation id="2139300032719313227">ChromeOS жүйесін өшіріп қосу</translation>
 <translation id="2147218225094845757">Бүйірлік панельді жасыру</translation>
 <translation id="2151406531797534936">Chrome браузерін өшіріп, қайта қосыңыз</translation>
+<translation id="2156074900444679177">Chrome (Canary) арқылы іздеу</translation>
 <translation id="2163089732491971196">Chrome деректерін Google аккаунтыңызда пайдалану және сақтау үшін құпия фразаңызды енгізіңіз.</translation>
 <translation id="2170098639895543546">Беттен кез келген нәрсені таңдау</translation>
 <translation id="2174917724755363426">Орнату аяқталмады. Шынымен бас тартқыңыз келе ме?</translation>
@@ -667,6 +668,7 @@ Google Chrome параметрлеріңізді қалпына келтіре �
 <translation id="7419819959108735624">Google Lens-бен іздеу үшін кез келген нәрсені таңдаңыз.</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 USB құрылғысын бір немесе бірнеше Chrome кеңейтімі пайдаланды}=1{1 USB құрылғысын бір немесе бірнеше Chrome кеңейтімі пайдаланып жатыр}other{# USB құрылғысын бір немесе бірнеше Chrome кеңейтімі пайдаланып жатыр}}</translation>
 <translation id="7426611252293106642">Google Chrome дұрыс жұмыс істемеуі мүмкін, себебі оған Linux дистрибутивінде қолдау көрсетілмейді</translation>
+<translation id="7428739545490884944">Chrome (Beta) арқылы іздеу</translation>
 <translation id="7437998757836447326">Chrome жүйесінен шығу</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chrome 1 минут бойы пайдаланылмаса, ұйымыңыз оны автоматты түрде жабады.}other{Chrome # минут бойы пайдаланылмаса, ұйымыңыз оны автоматты түрде жабады.}}</translation>
 <translation id="7450541714075000668">Мәтін көшірмесі жасалды</translation>
@@ -793,6 +795,7 @@ Google Chrome параметрлеріңізді қалпына келтіре �
 <translation id="8496177819998570653">Google P&amp;assword Manager</translation>
 <translation id="8498858610309223613">Google Chrome браузеріне қазір ғана қауіпсіздік бойынша арнайы жаңартылған нұсқа қолданылды. Оны қазір қайта ашсаңыз, ондағы қойындылар қалпына келтіріледі.</translation>
 <translation id="8502181052659370">Бұл қойындыны Google Lens-бен іздеу</translation>
+<translation id="8510716236965023037">Chrome (Dev) арқылы іздеу</translation>
 <translation id="8520489851087523435">Google Search бүйірлік панелін қайта ашу</translation>
 <translation id="8521348052903287641">mDNS трафигіне рұқсат беретін Google Chrome Dev кіріс ережесі.</translation>
 <translation id="852529348814672339">Chrome-ды осы тілде көрсету</translation>

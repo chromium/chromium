@@ -131,6 +131,7 @@
 <translation id="2139300032719313227">ChromeOS-ի վերագործարկում</translation>
 <translation id="2147218225094845757">Թաքցնել կողային վահանակը</translation>
 <translation id="2151406531797534936">Վերագործարկեք Chrome-ը</translation>
+<translation id="2156074900444679177">Որոնում Chrome-ով (Canary)</translation>
 <translation id="2163089732491971196">Chrome-ի տվյալները Google հաշվում օգտագործելու և պահելու համար մուտքագրեք ձեր անցաբառը</translation>
 <translation id="2170098639895543546">Ընտրեք ցանկացած բան էջում</translation>
 <translation id="2174917724755363426">Տեղադրումը չի ավարտվել։ Իսկապե՞ս ուզում եք չեղարկել։</translation>
@@ -665,6 +666,7 @@ Google Chrome-ը չի կարողանում վերականգնել ձեր կար�
 <translation id="7419819959108735624">Ընտրեք ցանկացած բան՝ Google Տեսապակու միջոցով որոնելու համար</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Chrome-ի մեկ կամ մի քանի ընդլայնում ստացել է 1 USB սարքի հասանելիություն}=1{Chrome-ի մեկ կամ մի քանի ընդլայնման հասանելի է 1 USB սարք}one{Chrome-ի մեկ կամ մի քանի ընդլայնման հասանելի է # USB սարք}other{Chrome-ի մեկ կամ մի քանի ընդլայնման հասանելի է # USB սարք}}</translation>
 <translation id="7426611252293106642">Google Chrome-ը հնարավոր է չաշխատի ինչպես հարկն է, քանի որ այն այլևս չի աջակցվում Լինուքսի այս բաշխման մեջ։</translation>
+<translation id="7428739545490884944">Որոնում Chrome-ով (Beta)</translation>
 <translation id="7437998757836447326">Դուրս գալ Chrome-ից</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Ձեր կազմակերպությունն ավտոմատ փակում է Chrome-ը, երբ այն 1 րոպե չի օգտագործվում։}one{Ձեր կազմակերպությունն ավտոմատ փակում է Chrome-ը, երբ այն # րոպե չի օգտագործվում։}other{Ձեր կազմակերպությունն ավտոմատ փակում է Chrome-ը, երբ այն # րոպե չի օգտագործվում։}}</translation>
 <translation id="7450541714075000668">Տեքստը պատճենվեց</translation>
@@ -791,6 +793,7 @@ Google Chrome-ը չի կարողանում վերականգնել ձեր կար�
 <translation id="8496177819998570653">Google գ&amp;աղտնաբառերի կառավարիչ</translation>
 <translation id="8498858610309223613">Google Chrome-ի անվտանգությունն ապահովող հատուկ թարմացումը տեղադրվել է: Վերագործարկեք Chrome-ը, և ձեր ներդիրները կվերականգնվեն:</translation>
 <translation id="8502181052659370">Որոնել ներդիրը Google Տեսապակու միջոցով</translation>
+<translation id="8510716236965023037">Որոնում Chrome-ով (Dev)</translation>
 <translation id="8520489851087523435">Նորից բացել Google Որոնման կողային վահանակը</translation>
 <translation id="8521348052903287641">Թույլատրել Google Chrome Dev-ում մուտքային հոսքի փոխանցումը mDNS հաղորդակարգով:</translation>
 <translation id="852529348814672339">Ցուցադրել Chrome-ն այս լեզվով</translation>

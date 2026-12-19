@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Тип хартија</translation>
 <translation id="1142965388643537393">Информации за патувањето</translation>
 <translation id="1143142264369994168">Потписник на сертификат</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> е на цел екран – за да излезете и да го видите преземањето, притиснете и задржете |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">да го потврди вашиот идентитет за да може да ги пополни вашите податоци за плаќање</translation>
 <translation id="1150979032973867961">Серверот не може да докаже дека е <ph name="DOMAIN" />; oперативниот систем на компјутерот не му верува на неговиот безбедносен сертификат. Тоа може да се должи на погрешна конфигурација или на напаѓач што го пресретнува поврзувањето.</translation>
 <translation id="1151858212483238980">Може да ги пополнувате автоматски картичките што се зачувани во Google Wallet</translation>
@@ -2160,6 +2161,7 @@
 <translation id="459089498662672729">Правилото на администраторот не препорачува лепење од <ph name="ORIGIN_NAME" /> на оваа локација</translation>
 <translation id="4592951414987517459">Поврзувањето со <ph name="DOMAIN" /> е шифрирано со користење модерна група шифри.</translation>
 <translation id="4594403342090139922">&amp;Врати бришење</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> е на цел екран – за да излезете и да го видите преземањето, притиснете |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Управување со меморијата</translation>
 <translation id="4599572944836204718">Плаќајте побрзо со Google Pay кога вашата картичка е зачувана. Податоците за картичката се шифрирани во Google Wallet.</translation>
 <translation id="4603727370377253901">Резервации на летови</translation>
@@ -2595,6 +2597,7 @@
 <translation id="5286195392366054103">Правилово има повеќе од <ph name="MAX_URL_PATTERNS_LIMIT" /> шеми на URL-адреси. Ќе се користат само првите <ph name="MAX_URL_PATTERNS_LIMIT" /> шеми на URL-адреси.</translation>
 <translation id="5288108484102287882">Проверката на вредностите на правилото покажа предупредувања</translation>
 <translation id="5289384342738547352">Постапување со повеќе документи</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> е на цел екран – преземањето започна. За да го видите, притиснете |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Најди ресторани соодветни за семејства што примаат резервации. Мора да има мени за деца и опуштена атмосфера</translation>
 <translation id="5298618990685278995">првичен нацрт</translation>
 <translation id="5299298092464848405">Грешка при разложување на правилото</translation>
@@ -3014,6 +3017,7 @@
 <translation id="6008122969617370890">Редослед N-до-1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Шифрирањето на Google ги штити вашите податоци</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> е на цел екран – преземањето започна. За да го видите, повлечете одозгора и допрете го копчето за назад</translation>
 <translation id="6014801569448771146">Проверете ги лозинките</translation>
 <translation id="6014851866995737824">Игнорирано бидејќи недостасува списокот на „овозможени“ или „оневозможени“.</translation>
 <translation id="6015796118275082299">Година</translation>
@@ -3186,6 +3190,7 @@
 <translation id="6287497864845330943">Прозорец <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> картички</translation>
 <translation id="628877850550444614">Најден е попуст</translation>
 <translation id="6289939620939689042">Боја на страницата</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> е на цел екран – преземањето започна. За да го видите, притиснете и задржете |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Вашиот пребарувач во Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4249,6 +4254,7 @@
 <translation id="8075588646978457437">Самолеплива хартија</translation>
 <translation id="8075736640322370409">Набрзина создајте нова табела на Google</translation>
 <translation id="8075898834294118863">Управувај со поставките за сајтови</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> е на цел екран – за да излезете и да го видите преземањето, повлечете одозгора и допрете го копчето за назад</translation>
 <translation id="8076492880354921740">Картички</translation>
 <translation id="8077465698530018904">Отстрани го избраниот регион</translation>
 <translation id="8077669823243888800">Плик Chinese #8</translation>
@@ -4538,6 +4544,7 @@
 <translation id="854892890027593466">Плик C6/C5</translation>
 <translation id="8554010658308662631">Вчитај повеќе</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Ресетирај ја дозволата}one{Ресетирај ги дозволите}other{Ресетирај ги дозволите}}</translation>
+<translation id="8556453936280060080">Не може да го посетите сајтот <ph name="SITE" /> во моментов бидејќи неговиот сертификат користи слаб клуч. Мрежните грешки и напади обично се привремени, па страницава веројатно ќе функционира подоцна.</translation>
 <translation id="8557066899867184262">CVC-бројот се наоѓа на задната страна на картичката.</translation>
 <translation id="8558347880669160417">Камерата и микрофонот се дозволени овој пат</translation>
 <translation id="8559762987265718583">Не може да се воспостави приватна врска до <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> бидејќи датумот и времето на вашиот уред (<ph name="DATE_AND_TIME" />) се погрешни.</translation>

@@ -3976,6 +3976,7 @@
 <translation id="5240247138804326767">مرتب کردن «نمای دونیمه»</translation>
 <translation id="5241361816687301119">باز کردن در«پنجره مجزا»</translation>
 <translation id="5244474230056479698">درحال همگام‌سازی در <ph name="EMAIL" /></translation>
+<translation id="5244640756118398205">همگام‌سازی سابقه در <ph name="DEVICE_NAME" /> خاموش است</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" /> خراب شده است. برای راه‌اندازی مجدد برنامه بر روی این بالون کلیک کنید.</translation>
 <translation id="5247243947166567755">انتخاب <ph name="BOOKMARK_TITLE" /></translation>
 <translation id="524751727772074981">‏در همان جایی که هستید، درباره هر چیزی از «Gemini در Chrome» بپرسید</translation>
@@ -5306,6 +5307,7 @@
 <translation id="6738180164164974883">مجاز کردن تنظیم کوکی‌های طرف سوم</translation>
 <translation id="6739153164244375709">‏پردازکننده میزبان Gemini</translation>
 <translation id="6739923123728562974">نمایش میان‌بر میز کار</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{‫۱ دقیقه}one{‫# دقیقه}other{‫# دقیقه}}</translation>
 <translation id="6744397361782514824">جابه‌جا کردن با نمای چپ</translation>
 <translation id="6745569635660688171">انتخاب ناحیه برای نماگرفت</translation>
 <translation id="6746124502594467657">انتقال به پایین</translation>
@@ -5683,6 +5685,7 @@
 <translation id="7130680050151101667">این کارت نمایش داده نشود</translation>
 <translation id="7131040479572660648">خواندن داده‌های شما در <ph name="WEBSITE_1" />، <ph name="WEBSITE_2" /> و <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">افزودن &amp;صفحه...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{پنجره · ۱ زبانه}one{پنجره · # زبانه}other{پنجره · # زبانه}}</translation>
 <translation id="7133176876277573225">‏‫Gemini Enterprise می‌تواند به شما کمک کند در سایت‌ها پیمایش کنید، فرم‌ها را پر کنید، یا سایر تکالیفی را که به آن می‌دهید انجام دهید.</translation>
 <translation id="7134227297966612037">پرسیدن درباره این صفحه</translation>
 <translation id="7134951043985383439">فایل خطرناکی بارگیری شده است</translation>

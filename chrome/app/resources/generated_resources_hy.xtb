@@ -3960,6 +3960,7 @@
 <translation id="5240247138804326767">Կարգավորել տրոհված էկրանը</translation>
 <translation id="5241361816687301119">Բացել &amp;մեկուսացված պատուհանում</translation>
 <translation id="5244474230056479698">Համաժամացում <ph name="EMAIL" />-ի հետ</translation>
+<translation id="5244640756118398205">Պատմության համաժամացումն անջատված է <ph name="DEVICE_NAME" /> սարքում</translation>
 <translation id="5246282308050205996"><ph name="APP_NAME" />-ը խափանվել է: Հավելվածը վերագործարկելու համար սեղմեք այս փուչիկի վրա:</translation>
 <translation id="5247243947166567755">Ընտրել <ph name="BOOKMARK_TITLE" /> տարրը</translation>
 <translation id="524751727772074981">Հարցրեք ցանկացած բան ցանկացած տեղում «Gemini-ը Chrome-ում» մոդելի միջոցով</translation>
@@ -5286,6 +5287,7 @@
 <translation id="6738180164164974883">Թույլատրել երրորդ կողմի քուքիների օգտագործումը</translation>
 <translation id="6739153164244375709">Gemini-ի խնամորդի արտապատկերիչ</translation>
 <translation id="6739923123728562974">Ցուցադրել աշխատասեղանի դյուրանցումը</translation>
+<translation id="6740921000592957362">{MINUTES,plural, =1{1 րոպե}one{# րոպե}other{# րոպե}}</translation>
 <translation id="6744397361782514824">Տեղերով փոխել ձախ դիտակերպի հետ</translation>
 <translation id="6745569635660688171">Տարածքի ընտրությամբ սքրինշոթ</translation>
 <translation id="6746124502594467657">Տեղափոխել վար</translation>
@@ -5662,6 +5664,7 @@
 <translation id="7130680050151101667">Չցուցադրել այս քարտը</translation>
 <translation id="7131040479572660648">Կարդալ ձեր տվյալները <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> և <ph name="WEBSITE_3" /> կայքերում</translation>
 <translation id="713122686776214250">Հավելել է&amp;ջ...</translation>
+<translation id="7132242727287316150">{TAB_COUNT,plural, =1{Պատուհան · 1 ներդիր}one{Պատուհան · # ներդիր}other{Պատուհան · # ներդիր}}</translation>
 <translation id="7133176876277573225">Gemini Enterprise-ը կարող է օգնել ձեզ նավիգացիա կատարել կայքերում, լրացնել ձևեր կամ կատարել այլ առաջադրանքներ, որոնք կհանձնարարեք։</translation>
 <translation id="7134227297966612037">Հարց տալ այս էջի մասին</translation>
 <translation id="7134951043985383439">Ներբեռնվել է վտանգավոր ֆայլ</translation>

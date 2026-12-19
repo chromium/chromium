@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">A ChromeOS újraindítása</translation>
 <translation id="2147218225094845757">Oldalsó panel elrejtése</translation>
 <translation id="2151406531797534936">Indítsa újra most a Chrome-ot</translation>
+<translation id="2156074900444679177">Keresés a Chrome-mal (Canary)</translation>
 <translation id="2163089732491971196">Ha Chrome-adatokat szeretne használni és tárolni Google-fiókjában, adja meg az összetett jelszavát</translation>
 <translation id="2170098639895543546">Jelöljön ki bármit az oldalon</translation>
 <translation id="2174917724755363426">A telepítés még nem fejeződött be. Biztosan megszakítja a műveletet?</translation>
@@ -660,6 +661,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="7419819959108735624">Válasszon ki bármit a Google Lens segítségével való kereséshez</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Valamelyik (akár több is) Chrome-bővítmény hozzáfért 1 USB-eszközhöz}=1{Valamelyik (akár több is) Chrome-bővítmény éppen hozzáfér 1 USB-eszközhöz}other{Valamelyik (akár több is) Chrome-bővítmény éppen hozzáfér # USB-eszközhöz}}</translation>
 <translation id="7426611252293106642">Előfordulhat, hogy a Chrome nem fog megfelelően működni, mert a továbbiakban már nem támogatja ezt a Linux-verziót.</translation>
+<translation id="7428739545490884944">Keresés a Chrome-mal (béta)</translation>
 <translation id="7437998757836447326">Kijelentkezés a Chrome-ból</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Szervezete automatikusan bezárja a Chrome-ot, ha 1 percig nincs használatban.}other{Szervezete automatikusan bezárja a Chrome-ot, ha # percig nincs használatban.}}</translation>
 <translation id="7450541714075000668">Szöveg vágólapra másolva</translation>
@@ -786,6 +788,7 @@ Ha ez az oldal nem a várt módon működik, próbálkozzon az optimalizálás e
 <translation id="8496177819998570653">Google J&amp;elszókezelő</translation>
 <translation id="8498858610309223613">A rendszer egy speciális biztonsági frissítést alkalmazott a Google Chrome-on. Indítsa újra a számítógépet, a lapokat majd mi visszaállítjuk.</translation>
 <translation id="8502181052659370">Keresés ezen a lapon a Google Lens használatával</translation>
+<translation id="8510716236965023037">Keresés a Chrome-mal (Dev)</translation>
 <translation id="8520489851087523435">A Google Kereső oldalsó paneljének újbóli megnyitása</translation>
 <translation id="8521348052903287641">Bejövő szabály a Google Chrome Devhez az mDNS forgalom engedélyezése céljából.</translation>
 <translation id="852529348814672339">A Chrome megjelenítése ezen a nyelven</translation>

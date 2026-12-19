@@ -133,6 +133,7 @@
 <translation id="2139300032719313227">ChromeOS'ту өчүрүп-күйгүзүңүз</translation>
 <translation id="2147218225094845757">Капталдагы тилкени жашыруу</translation>
 <translation id="2151406531797534936">Chrome'ду азыр өчүрүп күйгүзүңүз</translation>
+<translation id="2156074900444679177">Chrome (Canary) менен издөө</translation>
 <translation id="2163089732491971196">Chrome'догу маалыматты колдонуп жана Google аккаунтуңузга сактоо үчүн сыр сүйлөмүңүздү киргизиңиз</translation>
 <translation id="2170098639895543546">Барактагы каалаган нерсени тандаңыз</translation>
 <translation id="2174917724755363426">Орнотулган жок. Чын эле токтотосузбу?</translation>
@@ -668,6 +669,7 @@ Google Chrome параметрлериңизди калыбына келтире
 <translation id="7419819959108735624">Google Lens менен издөө үчүн каалаган нерсени тандаңыз</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{1 USB түзмөгүн бир же бир нече Chrome кеңейтүүсү пайдаланды}=1{1 USB түзмөгүн бир же бир нече Chrome кеңейтүүсү пайдаланууда}other{# USB түзмөгүн бир же бир нече Chrome кеңейтүүсү пайдаланууда}}</translation>
 <translation id="7426611252293106642">Google Chrome туура эмес иштеши мүмкүн, себеби Linux тутумунун бул версиясында колдоого алынбай калган</translation>
+<translation id="7428739545490884944">Chrome (Бета) менен издөө</translation>
 <translation id="7437998757836447326">Chrome'дон чыгуу</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Chrome 1 мүнөткө колдонулбаса, уюмуңуз аны автоматтык түрдө жабат.}other{Chrome # мүнөткө колдонулбаса, уюмуңуз аны автоматтык түрдө жабат.}}</translation>
 <translation id="7450541714075000668">Текст көчүрүлдү</translation>
@@ -794,6 +796,7 @@ Google Chrome параметрлериңизди калыбына келтире
 <translation id="8496177819998570653">С&amp;ырсөздөрдү башкаргыч</translation>
 <translation id="8498858610309223613">Жаңы эле Google Chrome үчүн өзгөчө коопсуздук жаңыртуулары орнотулду. Өтмөктөрдү калыбына келтирүү үчүн аны өчүрүп күйгүзүңүз.</translation>
 <translation id="8502181052659370">Бул өтмөктү Google Lens аркылуу издөө</translation>
+<translation id="8510716236965023037">Chrome (Dev) менен издөө</translation>
 <translation id="8520489851087523435">Google Издөөнүн капталдагы тилкесин кайра ачуу</translation>
 <translation id="8521348052903287641">mDNS трафигине уруксат берүү үчүн Google Chrome Dev'дин кирүүчү туташуу эрежеси.</translation>
 <translation id="852529348814672339">Chrome ушул тилде көрсөтүлсүн</translation>

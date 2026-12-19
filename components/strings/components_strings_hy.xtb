@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Թղթի տեսակը</translation>
 <translation id="1142965388643537393">Տեղեկություններ ճամփորդության մասին</translation>
 <translation id="1143142264369994168">Վկայագրի ստորագրող</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> կայքը լիաէկրան ռեժիմում է – Դուրս գալու և ներբեռնումը տեսնելու համար սեղմեք և պահեք |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">հաստատել ձեր ինքնությունը, որպեսզի կարողանա լրացնել ձեր վճարային տվյալները</translation>
 <translation id="1150979032973867961">Այս սերվերը չի կարող ապացուցել, որ <ph name="DOMAIN" /> է: Ձեր համակարգչի օպերացիոն համակարգը չի վստահում դրա անվտանգության վկայականին: Պատճառը կարող է լինել սխալ կազմաձևումը կամ կապակցման խափանումը հարձակվողի կողմից:</translation>
 <translation id="1151858212483238980">Google Wallet-ում պահված քարտերի տվյալները կարելի է ավտոմատ լրացնել</translation>
@@ -2158,6 +2159,7 @@
 <translation id="459089498662672729">Համաձայն ադմինիստրատորի կանոնների՝ խորհուրդ չի տրվում <ph name="ORIGIN_NAME" /> կայքից տեղադրել այստեղ</translation>
 <translation id="4592951414987517459">Կապակցումը <ph name="DOMAIN" />-ի հետ գաղտնագրված է ժամանակակից ծածկագրերի լրակազմով:</translation>
 <translation id="4594403342090139922">&amp;Հետարկել ջնջումը</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> կայքը լիաէկրան ռեժիմում է – Դուրս գալու և ներբեռնումը տեսնելու համար սեղմեք |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Հիշողության կառավարում</translation>
 <translation id="4599572944836204718">Պահեք ձեր քարտի տվյալներն ու վճարեք ավելի արագ Google Pay-ի միջոցով։ Քարտի տվյալները գաղտնագրվում են Google Wallet-ում։</translation>
 <translation id="4603727370377253901">Ավիատոմսերի ամրագրումներ</translation>
@@ -2594,6 +2596,7 @@
 <translation id="5286195392366054103">Այս կանոնում URL-ների ձևանմուշների թիվը գերազանցում է <ph name="MAX_URL_PATTERNS_LIMIT" />-ը։ Կօգտագործվեն URL-ների միայն առաջին <ph name="MAX_URL_PATTERNS_LIMIT" /> ձևանմուշները։</translation>
 <translation id="5288108484102287882">Կանոնի արժեքների ստուգման ընթացքում առաջացել են ոչ վճռորոշ սխալներ</translation>
 <translation id="5289384342738547352">Մի քանի փաստաթղթերի մշակում</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> կայքը լիաէկրան ռեժիմում է – Ներբեռնումը սկսված է։ Այն տեսնելու համար սեղմեք |<ph name="ACCELERATOR" />|։</translation>
 <translation id="5293160437421672778">Գտիր ընտանեկան ռեստորաններ, որոնք ամրագրումներ են ընդունում։ Ռեստորանը պետք է ունենա մանկական ճաշացանկ և անկաշկանդ մթնոլորտ</translation>
 <translation id="5298618990685278995">առաջին սևագիր</translation>
 <translation id="5299298092464848405">Կանոնը վերլուծելիս սխալ տեղի ունեցավ</translation>
@@ -3013,6 +3016,7 @@
 <translation id="6008122969617370890">N-ից 1 հերթականությամբ</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Google-ի գաղտնագրումը պաշտպանում է ձեր տեղեկությունները</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> կայքը լիաէկրան ռեժիմում է – Ներբեռնումը սկսված է։ Այն տեսնելու համար քաշեք էկրանի վերևից և հպեք «Հետ» կոճակին</translation>
 <translation id="6014801569448771146">Ստուգեք ձեր գաղտնաբառերը</translation>
 <translation id="6014851866995737824">Անտեսվում է, քանի որ «Միացված» կամ «Անջատված» ցանկը բացակայում է։</translation>
 <translation id="6015796118275082299">Տարի</translation>
@@ -3185,6 +3189,7 @@
 <translation id="6287497864845330943">Պատուհան <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> ներդիր</translation>
 <translation id="628877850550444614">Գտնվել է զեղչ</translation>
 <translation id="6289939620939689042">Էջի գույնը</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> կայքը լիաէկրան ռեժիմում է – Ներբեռնումը սկսված է։ Տեսնելու համար սեղմեք |<ph name="ACCELERATOR" />| կոճակը և պահեք։</translation>
 <translation id="6292819926564202163">Ձեր որոնողական համակարգը Chrome-ում</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC կոդ՝</translation>
@@ -4248,6 +4253,7 @@
 <translation id="8075588646978457437">Ինքնակպչուն թուղթ</translation>
 <translation id="8075736640322370409">Արագ ստեղծել Google աղյուսակ</translation>
 <translation id="8075898834294118863">Կառավարել կայքի կարգավորումները</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> կայքը լիաէկրան ռեժիմում է – Լիաէկրան ռեժիմից դուրս գալու և ներբեռնումը տեսնելու համար քաշեք էկրանի վերևից և հպեք «Հետ» կոճակին</translation>
 <translation id="8076492880354921740">Ներդիրներ</translation>
 <translation id="8077465698530018904">Հեռացնել ընտրված տարածաշրջանը</translation>
 <translation id="8077669823243888800">Envelope Chinese #8</translation>
@@ -4537,6 +4543,7 @@
 <translation id="854892890027593466">Envelope C6/C5</translation>
 <translation id="8554010658308662631">Բեռնել ավելին</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Զրոյացնել թույլտվությունները}one{Զրոյացնել թույլտվությունները}other{Զրոյացնել թույլտվությունները}}</translation>
+<translation id="8556453936280060080">Դուք չեք կարող այցելել <ph name="SITE" /> կայք, քանի որ դրա հավաստագիրն օգտագործում է թույլ բանալի։ Ցանցային սխալներն ու հարձակումները սովորաբար ժամանակավոր բնույթ են կրում, և հավանաբար այս էջը հասանելի կլինի ավելի ուշ։</translation>
 <translation id="8557066899867184262">CVC կոդը գրված է քարտի հակառակ կողմում։</translation>
 <translation id="8558347880669160417">Տրվել է խոսափողն ու տեսախցիկն օգտագործելու մեկանգամյա թույլտվություն</translation>
 <translation id="8559762987265718583"><ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" />-ի հետ կապակցում չի կարող հաստատվել, քանի որ ձեր սարքի ամսաթիվը և ժամը (<ph name="DATE_AND_TIME" />) սխալ է:</translation>

@@ -129,6 +129,7 @@
 <translation id="2139300032719313227">重启 Chrome 操作系统</translation>
 <translation id="2147218225094845757">隐藏侧边栏</translation>
 <translation id="2151406531797534936">请立即重启 Chrome</translation>
+<translation id="2156074900444679177">使用 Chrome（Canary 版）搜索</translation>
 <translation id="2163089732491971196">如要将 Chrome 数据保存在您的 Google 账号中并使用这些数据，请输入您的口令</translation>
 <translation id="2170098639895543546">选择页面上的任何内容</translation>
 <translation id="2174917724755363426">尚未完成安装，确定要取消吗？</translation>
@@ -660,6 +661,7 @@
 <translation id="7419819959108735624">选择要使用 Google 智能镜头搜索的内容</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{一个或多个 Chrome 扩展程序访问过 1 部 USB 设备}=1{一个或多个 Chrome 扩展程序正在访问 1 部 USB 设备}other{一个或多个 Chrome 扩展程序正在访问 # 部 USB 设备}}</translation>
 <translation id="7426611252293106642">Google Chrome 可能无法正常运行，因为它不再支持此 Linux 发行版</translation>
+<translation id="7428739545490884944">使用 Chrome（Beta 版）搜索</translation>
 <translation id="7437998757836447326">在 Chrome 中退出账号</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{您的组织会在 Chrome 闲置 1 分钟后自动关闭它。}other{您的组织会在 Chrome 闲置 # 分钟后自动关闭它。}}</translation>
 <translation id="7450541714075000668">已复制文字</translation>
@@ -786,6 +788,7 @@
 <translation id="8496177819998570653">Google 密码管理工具(&amp;A)</translation>
 <translation id="8498858610309223613">Google Chrome 刚刚应用了一项特殊的安全更新。请立即重启，以便系统恢复您的标签页。</translation>
 <translation id="8502181052659370">使用 Google 智能镜头搜索此标签页</translation>
+<translation id="8510716236965023037">使用 Chrome（开发者版）搜索</translation>
 <translation id="8520489851087523435">重新打开 Google 搜索侧边栏</translation>
 <translation id="8521348052903287641">Google Chrome 开发者版的入站规则，允许 mDNS 流量。</translation>
 <translation id="852529348814672339">以此语言显示 Chrome 界面内容</translation>
