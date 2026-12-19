@@ -7355,20 +7355,6 @@ Kebijakan ini dapat diganti untuk origin Aplikasi Web Terisolasi tertentu menggu
 <translation id="5345910753471481870">Jangan tampilkan tombol Google Lens di kotak penelusuran pada halaman Tab Baru.</translation>
 <translation id="5346587320074666194">Memblokir akses ke sensor di situs ini</translation>
 <translation id="534702079563980696">Izinkan download otomatis di situs ini</translation>
-<translation id="5347735051291224683">Kebijakan ini mengontrol apakah konten web latar belakang dipaksa berjalan pada
-prioritas latar depan.
-
-Secara default, browser mengoptimalkan resource dengan menurunkan prioritas konten di
-tab latar belakang. Mengaktifkan kebijakan ini akan mengganti perilaku tersebut, sehingga tab latar belakang dijadwalkan dengan cara yang sama seperti tab aktif.
-
-Perhatikan bahwa memaksa konten latar belakang untuk berjalan pada prioritas latar depan dapat sedikit memengaruhi responsivitas tab aktif.
-
-Jika kebijakan ini disetel ke Aktif, semua konten web akan berjalan pada prioritas latar depan
-terlepas dari status visibilitasnya.
-
-Jika kebijakan ini disetel ke Nonaktif atau tidak disetel, browser akan menentukan prioritas
-berdasarkan heuristik standar (misalnya, menurunkan prioritas konten yang tidak
-terlihat, tidak memutar audio, tidak berpartisipasi dalam panggilan video...).</translation>
 <translation id="534836255587440809">Nonaktifkan klik otomatis di layar login</translation>
 <translation id="5348658899015174540"><ph name="GET_DISPLAY_MEDIA_SET_NAME" /> API memungkinkan aplikasi web merekam beberapa platform sekaligus.
       Kebijakan ini membuka properti <ph name="AUTO_SELECT_ALL_SCREENS_NAME" /> untuk aplikasi web di origin yang ditentukan.

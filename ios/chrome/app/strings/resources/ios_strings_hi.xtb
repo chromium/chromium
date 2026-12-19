@@ -1062,7 +1062,6 @@
 <translation id="4302061870579014542">जगह सेट करें</translation>
 <translation id="4304713468139749426">Password Manager</translation>
 <translation id="4309403553630140242">ज़्यादा जानकारी के लिए दो बार टैप करें</translation>
-<translation id="4310738531374808763">होमपेज को पसंद के मुताबिक बनाएं</translation>
 <translation id="4320848494125124980">हाल ही में देखी गई फ़ाइलें</translation>
 <translation id="4322394346347055525">अन्य टैब बंद करें</translation>
 <translation id="4323122584592971322">ओआईडी.</translation>
@@ -2042,7 +2041,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="7336264872878993241"><ph name="PERCENT" /> प्रतिशत डाउनलोड हो गई</translation>
 <translation id="7345061034321640811">इस डेटा को इंपोर्ट नहीं किया जा सकता</translation>
 <translation id="7346922058131593019"><ph name="USER_FIRST_NAME" />, आपको किस विषय पर काम करना है?</translation>
-<translation id="7347998088283246662">पासवर्ड, इतिहास, बुकमार्क वगैरह इंपोर्ट करें</translation>
 <translation id="7352651011704765696">कुछ गलत हुआ</translation>
 <translation id="736564850024123010">अपनी पसंद के मुताबिक अनुभव पाने के लिए, पता बार की जगह बदलें.</translation>
 <translation id="7366909168761621528">ब्राउज़िंग डेटा</translation>
@@ -2652,7 +2650,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="914781932147356857">सभी को चुनें…</translation>
 <translation id="9148126808321036104">फिर से साइन इन करें</translation>
 <translation id="9149866541089851383">बदलाव करें...</translation>
-<translation id="9152637745605628097">थीम और रंग चुनें या कोई इमेज अपलोड करें</translation>
 <translation id="9153159728062222866">कॉपी करने और चिपकाने की प्रोसेस को स्किप करें</translation>
 <translation id="9162412286847966593">आपके संगठन के डेटा और रिकॉर्डिंग का इस्तेमाल, जनरेटिव एआई मॉडल को बेहतर बनाने के लिए नहीं किया जाएगा. <ph name="BEGIN_LINK" />आपकी निजता और Gemini<ph name="END_LINK" /></translation>
 <translation id="9162432979321511934">ऑटोमैटिक पासवर्ड भरने की सुविधा को चालू करें</translation>

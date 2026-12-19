@@ -1062,7 +1062,6 @@
 <translation id="4302061870579014542">Aseta sijainti</translation>
 <translation id="4304713468139749426">Salasanojen ylläpito</translation>
 <translation id="4309403553630140242">Katso lisätietoja kaksoisnapauttamalla</translation>
-<translation id="4310738531374808763">Etusivun räätälöinti</translation>
 <translation id="4320848494125124980">Viimeaikaiset</translation>
 <translation id="4322394346347055525">Sulje muut välilehdet</translation>
 <translation id="4323122584592971322">OID.</translation>
@@ -2042,7 +2041,6 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="7336264872878993241"><ph name="PERCENT" /> prosenttia ladattu</translation>
 <translation id="7345061034321640811">Tuonti ei ole sallittu</translation>
 <translation id="7346922058131593019">Mitä haluat tehdä, <ph name="USER_FIRST_NAME" />?</translation>
-<translation id="7347998088283246662">Tuo esimerkiksi salasanat, historia ja kirjanmerkit</translation>
 <translation id="7352651011704765696">Tapahtui jokin virhe</translation>
 <translation id="736564850024123010">Personoi kokemusta vaihtamalla osoitepalkin paikkaa.</translation>
 <translation id="7366909168761621528">Selausdata</translation>
@@ -2652,7 +2650,6 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="914781932147356857">Merkitse kaikki…</translation>
 <translation id="9148126808321036104">Kirjaudu sisään uudelleen</translation>
 <translation id="9149866541089851383">Muokkaa...</translation>
-<translation id="9152637745605628097">Valitse teema tai väri tai lataa kuva</translation>
 <translation id="9153159728062222866">Ohita kopioiminen ja liittäminen</translation>
 <translation id="9162412286847966593">Organisaatiosi dataa ja tallenteita ei käytetä generatiivisten tekoälymallien kehittämiseen. <ph name="BEGIN_LINK" />Yksityisyys ja Gemini<ph name="END_LINK" /></translation>
 <translation id="9162432979321511934">Laita Täytä salasanat automaattisesti päälle.</translation>

@@ -1062,7 +1062,6 @@
 <translation id="4302061870579014542">Наладзіць размяшчэнне</translation>
 <translation id="4304713468139749426">Менеджар пароляў</translation>
 <translation id="4309403553630140242">Двойчы націсніце, каб даведацца больш</translation>
-<translation id="4310738531374808763">Наладзьце галоўную старонку</translation>
 <translation id="4320848494125124980">Нядаўнія</translation>
 <translation id="4322394346347055525">Закрыць іншыя ўкладкі</translation>
 <translation id="4323122584592971322">OID.</translation>
@@ -2042,7 +2041,6 @@
 <translation id="7336264872878993241">Спампавана: <ph name="PERCENT" /> %</translation>
 <translation id="7345061034321640811">Імпарт не дазволены</translation>
 <translation id="7346922058131593019"><ph name="USER_FIRST_NAME" />, над чым вы хочаце папрацаваць?</translation>
-<translation id="7347998088283246662">Імпартуйце паролі, гісторыю, закладкі і іншыя даныя</translation>
 <translation id="7352651011704765696">Нешта пайшло не так</translation>
 <translation id="736564850024123010">Вы можаце змяніць пазіцыю адраснага радка для больш зручнага выкарыстання.</translation>
 <translation id="7366909168761621528">Даныя прагляду</translation>
@@ -2652,7 +2650,6 @@
 <translation id="914781932147356857">Пазначыць усе…</translation>
 <translation id="9148126808321036104">Увайсці зноў</translation>
 <translation id="9149866541089851383">Змяніць...</translation>
-<translation id="9152637745605628097">Выберыце тэму, колер або запампуйце відарыс</translation>
 <translation id="9153159728062222866">Без капіравання і ўстаўкі</translation>
 <translation id="9162412286847966593">Даныя і запісы вашай арганізацыі не будуць выкарыстоўвацца для паляпшэння мадэлей генератыўнага AI. <ph name="BEGIN_LINK" />Ваша прыватнасць і Gemini<ph name="END_LINK" /></translation>
 <translation id="9162432979321511934">Уключыце аўтазапаўненне пароляў</translation>

@@ -85,6 +85,7 @@
 <translation id="1142713751288681188">Lloji i letrës</translation>
 <translation id="1142965388643537393">Informacionet për udhëtimin</translation>
 <translation id="1143142264369994168">Nënshkruesi i certifikatës</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> është në ekran të plotë - Për të dalë dhe për të parë shkarkimin, shtyp dhe mbaj shtypur |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">të verifikojë që je ti që të mund të plotësojë informacionet e tua të pagesës</translation>
 <translation id="1150979032973867961">Ky server nuk mundi të dëshmonte se ky është <ph name="DOMAIN" />; certifikata e tij e sigurisë nuk është e besueshme nga sistemi operativ i kompjuterit. Kjo mund të shkaktohet nga keqkonfigurimi ose ndonjë sulmues që po ndërhyn në lidhjen tënde.</translation>
 <translation id="1151858212483238980">Mund t'i plotësosh automatikisht kartat që janë ruajtur te "Portofoli i Google"</translation>
@@ -2155,6 +2156,7 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="459089498662672729">Ngjitja nga <ph name="ORIGIN_NAME" /> në këtë vendndodhje nuk rekomandohet nga politika e administratorit</translation>
 <translation id="4592951414987517459">Lidhja jote me <ph name="DOMAIN" /> është enkriptuar duke përdorur një paketë moderne shifrimi.</translation>
 <translation id="4594403342090139922">&amp;Zhbëje fshirjen</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> është në ekran të plotë - Për të dalë dhe për të parë shkarkimin, shtyp |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Menaxhimi i hapësirës ruajtëse</translation>
 <translation id="4599572944836204718">Paguaj më shpejt me Google Pay kur karta jote është e ruajtur. Detajet e kartës janë të enkriptuara te "Portofoli i Google".</translation>
 <translation id="4603727370377253901">Rezervimet e fluturimeve</translation>
@@ -2590,6 +2592,7 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5286195392366054103">Kjo politikë ka më shumë se <ph name="MAX_URL_PATTERNS_LIMIT" /> motiv URL-je. Do të përdoren vetëm <ph name="MAX_URL_PATTERNS_LIMIT" /> motivet e para të URL-së.</translation>
 <translation id="5288108484102287882">Vërtetimi i vlerave të politikës ka ngritur shqetësime</translation>
 <translation id="5289384342738547352">Menaxhimi i shumë dokumenteve</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> është në ekran të plotë - Shkarkimi filloi. Për ta parë, shtyp |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Gjej restorante të përshtatshme për familjen që pranojnë rezervime. Duhet të ketë meny për fëmijë dhe atmosferë miqësore</translation>
 <translation id="5298618990685278995">një draft të parë</translation>
 <translation id="5299298092464848405">Gabim gjatë analizimit të politikës</translation>
@@ -3008,6 +3011,7 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="6008122969617370890">Renditja N deri në 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Enkriptimi i Google mbron informacionet e tua</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> është në ekran të plotë - Shkarkimi filloi. Për ta shikuar, zvarrite nga kreu dhe prek butonin "prapa"</translation>
 <translation id="6014801569448771146">Kontrollo fjalëkalimet e tua</translation>
 <translation id="6014851866995737824">U shpërfill, pasi mungon lista "aktivizo" ose "çaktivizo".</translation>
 <translation id="6015796118275082299">Viti</translation>
@@ -3179,6 +3183,7 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="6287497864845330943">Dritarja <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> skeda</translation>
 <translation id="628877850550444614">U gjet një zbritje çmimi</translation>
 <translation id="6289939620939689042">Ngjyra e faqes</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> është në ekran të plotë - Shkarkimi filloi. Për ta parë, shtyp dhe mbaj shtypur |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Motori yt i kërkimit në Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4241,6 +4246,7 @@ Detaje shtesë:
 <translation id="8075588646978457437">Letër vetëngjitëse</translation>
 <translation id="8075736640322370409">Krijo shpejt një "Fletë të re të Google"</translation>
 <translation id="8075898834294118863">Menaxho cilësimet e sajtit</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> është në ekran të plotë - Për të dalë dhe për të shikuar shkarkimin, zvarrite nga kreu dhe prek butonin "prapa"</translation>
 <translation id="8076492880354921740">Skedat</translation>
 <translation id="8077465698530018904">Hiq rajonin e zgjedhur</translation>
 <translation id="8077669823243888800">Zarf kinez nr. 8</translation>
@@ -4530,6 +4536,7 @@ Detaje shtesë:
 <translation id="854892890027593466">Zarf C6/C5</translation>
 <translation id="8554010658308662631">Ngarko më shumë</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{RIvendos lejen}other{Rivendos lejet}}</translation>
+<translation id="8556453936280060080">Nuk mund ta vizitosh <ph name="SITE" /> në këtë moment sepse certifikata e vet përdor një çelës të dobët. Gabimet dhe sulmet në rrjet zakonisht janë të përkohshme, kështu që kjo faqe ndoshta do të funksionojë më vonë.</translation>
 <translation id="8557066899867184262">Kodi CVC ndodhet në pjesën e pasme të kartës.</translation>
 <translation id="8558347880669160417">Kamera dhe mikrofoni lejohen këtë herë</translation>
 <translation id="8559762987265718583">Nuk mund të vendoset një lidhje private me <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" />sepse data dhe ora (<ph name="DATE_AND_TIME" />) e pajisjes tënde nuk janë të sakta.</translation>

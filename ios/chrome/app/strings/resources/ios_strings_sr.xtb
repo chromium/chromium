@@ -1059,7 +1059,6 @@
 <translation id="4302061870579014542">Подеси позицију</translation>
 <translation id="4304713468139749426">Менаџер лозинки</translation>
 <translation id="4309403553630140242">Двапут додирните за више информација</translation>
-<translation id="4310738531374808763">Прилагодите страницу Почетна</translation>
 <translation id="4320848494125124980">Недавно</translation>
 <translation id="4322394346347055525">Затвори друге картице</translation>
 <translation id="4323122584592971322">OID.</translation>
@@ -2039,7 +2038,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="7336264872878993241">Проценат преузимања: <ph name="PERCENT" /></translation>
 <translation id="7345061034321640811">Увоз није дозвољен</translation>
 <translation id="7346922058131593019">На чему желите да радите, <ph name="USER_FIRST_NAME" />?</translation>
-<translation id="7347998088283246662">Увезите лозинке, историју, обележиваче и друго</translation>
 <translation id="7352651011704765696">Дошло је до грешке</translation>
 <translation id="736564850024123010">Промените положај траке за адресу да бисте имали прилагођени доживљај.</translation>
 <translation id="7366909168761621528">Подаци прегледања</translation>
@@ -2649,7 +2647,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="914781932147356857">Означи све…</translation>
 <translation id="9148126808321036104">Пријави ме поново</translation>
 <translation id="9149866541089851383">Измени...</translation>
-<translation id="9152637745605628097">Одаберите тему, боју или отпремите слику</translation>
 <translation id="9153159728062222866">Прескочите копирање и лепљење</translation>
 <translation id="9162412286847966593">Подаци и снимци организације не користе се за побољшавање модела генеративне вештачке интелигенције. <ph name="BEGIN_LINK" />Ваша приватност и Gemini<ph name="END_LINK" /></translation>
 <translation id="9162432979321511934">Укључите Аутоматско попуњавање лозинки</translation>

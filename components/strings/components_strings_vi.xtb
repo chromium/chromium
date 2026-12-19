@@ -86,6 +86,7 @@
 <translation id="1142713751288681188">Loại giấy</translation>
 <translation id="1142965388643537393">Thông tin du lịch</translation>
 <translation id="1143142264369994168">Người ký Chứng chỉ</translation>
+<translation id="1146282384965127227"><ph name="ORIGIN" /> đang ở chế độ toàn màn hình – Để thoát và xem nội dung tải xuống, hãy nhấn và giữ |<ph name="ACCELERATOR" />|</translation>
 <translation id="1149617035358809955">xác minh danh tính của bạn để Chrome có thể giúp bạn điền thông tin thanh toán</translation>
 <translation id="1150979032973867961">Máy chủ này không chứng minh được rằng đó là <ph name="DOMAIN" />; chứng chỉ bảo mật của máy chủ này không được hệ điều hành máy tính của bạn tin cậy. Điều này có thể do định cấu hình sai hoặc có kẻ tấn công chặn kết nối của bạn.</translation>
 <translation id="1151858212483238980">Bạn có thể tự động điền bằng những thẻ đã lưu trong Google Wallet</translation>
@@ -2160,6 +2161,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="459089498662672729">Chính sách của quản trị viên không cho phép bạn dán từ <ph name="ORIGIN_NAME" /> vào vị trí này</translation>
 <translation id="4592951414987517459">Kết nối của bạn tới <ph name="DOMAIN" /> được mã hóa bằng bộ số 0 hiện đại.</translation>
 <translation id="4594403342090139922">&amp;Hoàn tác xóa</translation>
+<translation id="4597370299599968859"><ph name="ORIGIN" /> đang ở chế độ toàn màn hình – Để thoát và xem nội dung tải xuống, hãy nhấn |<ph name="ACCELERATOR" />|</translation>
 <translation id="4598556348158889687">Quản lý bộ nhớ</translation>
 <translation id="4599572944836204718">Thanh toán nhanh hơn bằng Google Pay khi bạn lưu thẻ. Chi tiết thẻ được mã hoá trong Google Wallet.</translation>
 <translation id="4603727370377253901">Thông tin đặt trước chuyến bay</translation>
@@ -2595,6 +2597,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="5286195392366054103">Chính sách này có hơn <ph name="MAX_URL_PATTERNS_LIMIT" /> mẫu URL. Hệ thống sẽ chỉ sử dụng <ph name="MAX_URL_PATTERNS_LIMIT" /> mẫu URL đầu tiên.</translation>
 <translation id="5288108484102287882">Xuất hiện cảnh báo khi xác thực các giá trị của chính sách</translation>
 <translation id="5289384342738547352">Xử lý nhiều tài liệu</translation>
+<translation id="5289784771247434877"><ph name="ORIGIN" /> đang ở chế độ toàn màn hình – Đã bắt đầu tải xuống. Để xem nội dung tải xuống, hãy nhấn |<ph name="ACCELERATOR" />|.</translation>
 <translation id="5293160437421672778">Tìm nhà hàng phù hợp với gia đình có nhận đặt chỗ trước. Phải có thực đơn cho trẻ em và không gian thoải mái</translation>
 <translation id="5298618990685278995">bản nháp đầu tiên</translation>
 <translation id="5299298092464848405">Lỗi phân tích cú pháp chính sách</translation>
@@ -3014,6 +3017,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="6008122969617370890">Thứ tự từ N đến 1</translation>
 <translation id="6008256403891681546">JCB</translation>
 <translation id="6012135807160718387">Công nghệ mã hoá của Google giúp bảo vệ thông tin của bạn</translation>
+<translation id="6012698719448220237"><ph name="ORIGIN" /> đang ở chế độ toàn màn hình – Đã bắt đầu tải xuống. Để xem nội dung tải xuống, hãy kéo từ trên xuống rồi chạm vào nút quay lại</translation>
 <translation id="6014801569448771146">Kiểm tra mật khẩu của bạn</translation>
 <translation id="6014851866995737824">Chính sách bị bỏ qua vì thiếu danh sách "bật" hoặc "tắt".</translation>
 <translation id="6015796118275082299">Năm</translation>
@@ -3186,6 +3190,7 @@ Nếu bạn từ chối, chế độ cài đặt quyền riêng tư của bạn 
 <translation id="6287497864845330943">Cửa sổ <ph name="WINDOW_NUMBER" /> · <ph name="NUM_TABS" /> thẻ</translation>
 <translation id="628877850550444614">Đã tìm thấy ưu đãi giảm giá</translation>
 <translation id="6289939620939689042">Màu trang</translation>
+<translation id="6292159651417905112"><ph name="ORIGIN" /> đang ở chế độ toàn màn hình – Đã bắt đầu tải xuống. Để xem nội dung tải xuống, hãy nhấn và giữ |<ph name="ACCELERATOR" />|.</translation>
 <translation id="6292819926564202163">Công cụ tìm kiếm của bạn trong Chrome</translation>
 <translation id="6293309776179964942">JIS B5</translation>
 <translation id="6295618774959045776">CVC:</translation>
@@ -4250,6 +4255,7 @@ Thông tin chi tiết bổ sung:
 <translation id="8075588646978457437">Giấy có keo dính sẵn</translation>
 <translation id="8075736640322370409">Tạo nhanh một trang tính mới trên Google Trang tính</translation>
 <translation id="8075898834294118863">Quản lý chế độ cài đặt trang web</translation>
+<translation id="8075956941117599811"><ph name="ORIGIN" /> đang ở chế độ toàn màn hình – Để thoát và xem nội dung tải xuống, hãy kéo từ trên xuống rồi chạm vào nút quay lại</translation>
 <translation id="8076492880354921740">Thẻ</translation>
 <translation id="8077465698530018904">Xoá vùng đã chọn</translation>
 <translation id="8077669823243888800">Phong bì kiểu Trung số 8</translation>
@@ -4539,6 +4545,7 @@ Thông tin chi tiết bổ sung:
 <translation id="854892890027593466">Phong bì C6/C5</translation>
 <translation id="8554010658308662631">Tải thêm</translation>
 <translation id="8554912124839363479">{NUM_PERMISSIONS,plural, =1{Đặt lại quyền}other{Đặt lại quyền}}</translation>
+<translation id="8556453936280060080">Hiện tại, bạn không thể truy cập <ph name="SITE" /> vì chứng chỉ của trang web này sử dụng khoá yếu. Lỗi mạng và các cuộc tấn công thường chỉ là tạm thời, vì vậy trang này có thể sẽ hoạt động lại sau.</translation>
 <translation id="8557066899867184262">CVC nằm ở mặt sau thẻ của bạn.</translation>
 <translation id="8558347880669160417">Đã cho phép sử dụng micrô và máy ảnh cho lần này</translation>
 <translation id="8559762987265718583">Không thể thiết lập kết nối riêng tư với <ph name="BEGIN_BOLD" /><ph name="DOMAIN" /><ph name="END_BOLD" /> vì ngày và giờ (<ph name="DATE_AND_TIME" />) trên thiết bị của bạn không đúng.</translation>

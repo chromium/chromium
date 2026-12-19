@@ -107,7 +107,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1100504063505580045">Núverandi tákn</translation>
 <translation id="1101267749138963680">Athugar öryggi...</translation>
 <translation id="1103523840287552314">Þýða alltaf <ph name="LANGUAGE" /></translation>
-<translation id="1104098698795583187">Þú munt umsvifalaust missa aðgang að þessum flipahópi og honum verður eytt úr öllum tækjunum þínum</translation>
 <translation id="1106270460549661906">Hætta að deila með Gemini</translation>
 <translation id="1108600514891325577">&amp;Stöðva</translation>
 <translation id="1108938384783527433">Samstilla feril</translation>
@@ -1549,7 +1548,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2670102641511624474"><ph name="APP_NAME" /> deilir flipa í Chrome.</translation>
 <translation id="2670168377011445813">Ef Chrome finnur eitt aðgangsorðanna þinna í opinberu öryggisbroti getur Google-aðgangsorðastjórnun boðist til að breyta því fyrir þig ef þú ert skráð(ur) inn. <ph name="BEGIN_LINK" />Nánar um sjálfvirka breytingu aðgangsorða<ph name="END_LINK" /></translation>
 <translation id="2670403088701171361">Ekki leyfa vefsvæðum að sjá texta eða myndir á klippiborðinu</translation>
-<translation id="2671423594960767771">Deila hópi</translation>
 <translation id="2671451824761031126">Bókamerki og stillingar eru til reiðu</translation>
 <translation id="267276224968585180">Chrome er að hlaða flöggum úr skipanalínuskrá. Þetta kann að hafa áhrif á stöðugleika og öryggi.</translation>
 <translation id="2673135533890720193">Lesa vafraferilinn þinn</translation>
@@ -1558,7 +1556,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2676084251379299915">Fyrirtækjaregla hefur slökkt á þessari viðbót vegna þess að hún er ekki lengur tiltæk í Vefverslun Chrome.</translation>
 <translation id="2676780859508944670">Vinnur…</translation>
 <translation id="2677748264148917807">Yfirgefa</translation>
-<translation id="267829273183481634">{NUM_GROUPS,plural, =1{Halda flipahópi?}one{Halda flipahópum?}other{Halda flipahópum?}}</translation>
 <translation id="268053382412112343">Ferill</translation>
 <translation id="2683638487103917598">Mappa röðuð</translation>
 <translation id="2690024944919328218">Sýna tungumálavalkosti</translation>
@@ -1614,7 +1611,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="274229007420507506">Breyttu flýtileiðinni í <ph name="BEGIN_LINK" />stillingunum<ph name="END_LINK" /></translation>
 <translation id="2742373789128106053"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> er ekki í boði eins og er.</translation>
 <translation id="2743378970365831481">Til að vista aðgangsorðið þitt í Google-aðgangsorðastjórnun, tákn Aðgangsorðastjórnunar á staðsetningarstikunni</translation>
-<translation id="2744221223678373668">Deilt</translation>
 <translation id="2744919074068076548">Opna tvískiptan skjá</translation>
 <translation id="2745080116229976798">Microsoft-vottuð skipan</translation>
 <translation id="2747970947836470432">Deila flipum með <ph name="ORIGIN" /></translation>
@@ -1658,7 +1654,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2787354132612937472">—</translation>
 <translation id="2788135150614412178">+</translation>
 <translation id="2790090628764536480">Flipum er deilt til að gefa betri svör. Google notar efni og vefslóðir samnýttra flipa. Núverandi flipa er deilt í nýju spjalli. Þú getur breytt þessari stillingu hvenær sem er. Gögn fyrirtækisins eru lokuð og örugg. Þau verða ekki notuð til að bæta skapandi gervigreindarlíkön.</translation>
-<translation id="2790112944253231361">Breytti þessum flipa</translation>
 <translation id="2794977172822818797">Bæta við núverandi vefsvæðum</translation>
 <translation id="2795716239552913152">Vefsvæði nota yfirleitt staðsetningu þína fyrir viðeigandi eiginleika eða upplýsingar eins og staðbundnar fréttir eða verslanir í nágrenninu</translation>
 <translation id="2797712124653482791">Fela í <ph name="DISMISS_DAYS" /> daga</translation>
@@ -1695,7 +1690,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2835761321523638096">Lesa og breyta færslum á leslistanum</translation>
 <translation id="2836112522909777958">Lokaðu öllum huliðsgluggum til að eyða gögnum</translation>
 <translation id="2836269494620652131">Hrun</translation>
-<translation id="2837436785711770027">{NUM_GROUPS,plural, =1{Eyða hópi}one{Eyða hópum}other{Eyða hópum}}</translation>
 <translation id="2838586216723890961">Kveikja</translation>
 <translation id="2839032553903800133">Tilkynningar útilokaðar</translation>
 <translation id="2841013758207633010">Tími</translation>
@@ -1840,7 +1834,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2993517869960930405">Upplýsingar um forrit</translation>
 <translation id="2994495699095559601">Til að veita þér svör sem eiga betur við notar Google innihald og vefslóð deildra flipa. Núverandi flipa er deilt í nýju spjalli. Þú getur breytt þessari stillingu hvenær sem er.</translation>
 <translation id="2994804273850542871">Flokkur 4: ULTRA</translation>
-<translation id="2995472388018163047">{NUM_GROUPS,plural, =1{Haltu hópnum ef þú vilt bæta flipum við hann síðar eða yfirgefðu hann ef þú vilt ekki hafa aðgang að honum lengur.}one{Haltu hópunum ef þú vilt bæta flipum við þá síðar eða yfirgefðu þá ef þú vilt ekki hafa aðgang að þeim lengur.}other{Haltu hópunum ef þú vilt bæta flipum við þá síðar eða yfirgefðu þá ef þú vilt ekki hafa aðgang að þeim lengur.}}</translation>
 <translation id="2996071302059856125">Kynntu þér hvernig gervigreindin mótar upplifun þína og hvaða Chrome-stýringum sem þú hefur aðgang að</translation>
 <translation id="2996722619877761919">Snúa langhlið</translation>
 <translation id="2998097899774209901">Kveikt • Þessi viðbót brýtur gegn reglum vefverslunar Chrome</translation>
@@ -1955,7 +1948,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3111160012329776038">Gerðu þessa síðu að þinni</translation>
 <translation id="3112378005171663295">Fella saman</translation>
 <translation id="3112532142993641404">Til að sækja flipana þína úr öðrum tækjum skaltu skrá þig inn og samstilla feril. Þú færð einnig bókamerkin þín og fleira í öllum tækjunum þínum. Þú getur stöðvað samstillingu hvenær sem er í stillingunum. Google kann að sérsníða Leit og aðrar þjónustur í samræmi við ferilinn þinn.</translation>
-<translation id="311347022006935575">Bætti þessum flipa við</translation>
 <translation id="311394601889664316">Ekki leyfa vefsvæðum að breyta skrám eða möppum í tækinu</translation>
 <translation id="3113970906450647715">Hnappur losaður</translation>
 <translation id="3115147772012638511">Bíður eftir skyndiminni...</translation>
@@ -2300,7 +2292,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3456750372063895499">Opna tengil í einangruðum glugga</translation>
 <translation id="345693547134384690">Opna mynd í nýjum fl&amp;ipa</translation>
 <translation id="3456949031754827166">Endurraða</translation>
-<translation id="3459071708136098445">{NUM_GROUPS,plural, =1{Halda hópi}one{Halda hópum}other{Halda hópum}}</translation>
 <translation id="3460458947710119567">{NUM_BOOKMARKS,plural, =1{1 bókamerki eytt}one{# bókamerki eytt}other{# bókamerkjum eytt}}</translation>
 <translation id="3471687177769494956">Breyta flýtileið fyrir flettingu</translation>
 <translation id="3472469028191701821">Opnast í nýjum flipa</translation>
@@ -3059,7 +3050,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4255841059940367080">Vörn í rauntíma, knúin af gervigreind, gegn hættulegum vefsvæðum, niðurhali og viðbótum sem byggir á vefskoðunargögnunum þínum sem eru send til Google</translation>
 <translation id="4256316378292851214">&amp;Vista myndskeið sem...</translation>
 <translation id="4257175174234042421">Sjálfvirk breyting á aðgangsorði</translation>
-<translation id="4258860425202724393">{NUM_GROUPS,plural, =1{Halda hópi}one{Halda hópum}other{Halda hópum}}</translation>
 <translation id="4262004481148703251">Hunsa viðvörun</translation>
 <translation id="4262060800239714974">Samstilltu ferilinn þinn og flipa við <ph name="EMAIL" /> til að hafa aðgang að flipum úr <ph name="DEVICE" />. Þú getur stöðvað samstillingu hvenær sem er í stillingunum. Google kann að sérsníða Leit og aðrar þjónustur í samræmi við ferilinn þinn.</translation>
 <translation id="4263470758446311292">Fáðu hámarksminnissparnað. Fliparnir þínir verða óvirkir eftir styttri tíma.</translation>
@@ -3418,6 +3408,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4648491805942548247">Ekki nægar heimildir</translation>
 <translation id="4652921642122345344">Talhraði: <ph name="RATE" />x</translation>
 <translation id="4654801841330730814">Allt</translation>
+<translation id="4656293982926141856">Þessi tölva</translation>
 <translation id="4656949320553787832">Leyfa að draga og sleppa á vinstri, hægri eða neðri jaðri glugga í skjáskiptingu</translation>
 <translation id="4657724094180965385">Hef ekki áhuga</translation>
 <translation id="4657810666108475055">Flipaleit</translation>
@@ -3458,7 +3449,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4688036121858134881">Auðkenni staðbundins annáls: <ph name="WEBRTC_EVENT_LOG_LOCAL_ID" />.</translation>
 <translation id="4688870304423708920">Athugaðu nettenginguna og prófaðu aftur að nota Gemini</translation>
 <translation id="4692342362587775867">Tilkynningar frá þessu vefsvæði geta verið truflandi</translation>
-<translation id="4692530924160500770">{MEMBER_COUNT,plural, =1{# meðlimur í hópnum}one{# meðlimur í hópnum}other{# meðlimir í hópnum}}</translation>
 <translation id="4692623383562244444">Leitarvélar</translation>
 <translation id="4692736633446859167">Þú valdir áður að leyfa engar viðbætur á <ph name="SITE" />. Ef þú bætir þessu vefsvæði við hér geta aðrar viðbætur einnig óskað eftir að lesa og breyta vefsvæðagögnunum þínum á <ph name="SITE" />.</translation>
 <translation id="4693155481716051732">Sushi</translation>
@@ -3851,7 +3841,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5098963855433723436">Opnast í aðskildu forriti</translation>
 <translation id="5100775515702043594">Stjórnandinn festi <ph name="EXTENSION_NAME" /></translation>
 <translation id="5101683448725092498">Taktu afrit af efninu þínu</translation>
-<translation id="5105228265654873067">{NUM_GROUPS,plural, =1{Eyða hópi}one{Eyða hópum}other{Eyða hópum}}</translation>
 <translation id="5107093668001980925">Sýna aldrei <ph name="MODULE_NAME" /></translation>
 <translation id="5109044022078737958">Þura</translation>
 <translation id="5111326646107464148">Opna hóp í nýjum glugga</translation>
@@ -4968,7 +4957,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6383382161803538830">Lesstilling er ekki í boði á þessari síðu</translation>
 <translation id="638418309848716977">Studdir tenglar</translation>
 <translation id="6384275966486438344">Breyta leitarstillingunum þínum í: <ph name="SEARCH_HOST" /></translation>
-<translation id="6384512202164833048">{NUM_GROUPS,plural, =1{Haltu flipahópnum ef þú vilt bæta flipum við síðar eða eyddu honum ef þú hefur ekki þörf fyrir hann lengur.}one{Haltu flipahópnunum ef þú vilt bæta flipum við síðar eða eyddu þeim ef þú hefur ekki þörf fyrir þá lengur.}other{Haltu flipahópnunum ef þú vilt bæta flipum við síðar eða eyddu þeim ef þú hefur ekki þörf fyrir þá lengur.}}</translation>
 <translation id="6385382178401976503">Kort: <ph name="CARD" /></translation>
 <translation id="6385994920693662133">Viðvörun – kveikt er á ítarlegri skráningu. Notkunarskrár gætu innihaldið vefslóðir eða aðrar viðkvæmar upplýsingar. Farðu yfir gögnin og gakktu úr skugga um að þú viljir senda þessar upplýsingar.</translation>
 <translation id="6388152137132427505">Sýndu ávallt aðgát þegar þú deilir. Tenglar renna út eftir tvo sólarhringa.</translation>
@@ -5062,7 +5050,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6480327114083866287">Stýrt af <ph name="MANAGER" /></translation>
 <translation id="6480532238409319936">Uppfærsluaðgerð mistókst</translation>
 <translation id="6483485061007832714">Opna niðurhal</translation>
-<translation id="6483727753854114405">{NUM_GROUPS,plural, =1{Halda flipahópi?}one{Halda flipahópum?}other{Halda flipahópum?}}</translation>
 <translation id="6486301003991593638">Notaðu nýrri útgáfu af Windows til að stjórna aðgangslyklum</translation>
 <translation id="6488266788670893993"><ph name="BRAND" /> getur ekki athugað hvort aðgangsorðin þín hafi komið fram í öryggisbroti. Athugaðu nettenginguna þína.</translation>
 <translation id="6491890991754498129">Opna &amp;með…</translation>
@@ -5204,7 +5191,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6630117778953264026">Sterkara öryggi</translation>
 <translation id="6630211688479622571">Sýna það nýjasta</translation>
 <translation id="6630452975878488444">Flýtilykill vals</translation>
-<translation id="6633847349217844732">{NUM_GROUPS,plural, =1{Yfirgefa hóp}one{Yfirgefa hópa}other{Yfirgefa hópa}}</translation>
 <translation id="663569763553406962">Sjáðu hvaða viðbætur geta lesið eða breytt vefsvæði</translation>
 <translation id="6636258750460740634">Ferill</translation>
 <translation id="6636623428211296678">Skoðaðu fleiri stillingar hér að neðan eða ljúktu þessu núna</translation>
@@ -5263,7 +5249,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6691936601825168937">Á&amp;fram</translation>
 <translation id="6693745645188488741">{COUNT,plural, =1{1 síða}one{{COUNT} síða}other{{COUNT} síður}}</translation>
 <translation id="6693820805264897502">skipta núverandi aðgangsorðum út</translation>
-<translation id="6694634756612002311">Stjórna deilingu</translation>
 <translation id="6697172646384837537">Veldu hvar þú vilt flytja aðgangsorðin inn</translation>
 <translation id="6698810901424468597">Lesa og breyta gögnunum þínum á <ph name="WEBSITE_1" /> og <ph name="WEBSITE_2" /></translation>
 <translation id="6698843902793742388">Skiptu á milli prófíla hvenær sem er</translation>
@@ -5418,7 +5403,6 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6846861364742126526">Notaðu hljóðnemann til að spjalla við Gemini. Gögnin þín eru ekki notuð til að bæta skapandi gervigreindarlíkön.</translation>
 <translation id="6847125920277401289">Losaðu um pláss til að halda áfram</translation>
 <translation id="6850286078059909152">Textalitur</translation>
-<translation id="6850925512806464982">Allir notendur munu umsvifalaust missa aðgang að þessum flipahópi og honum verður eytt úr öllum tækjum</translation>
 <translation id="6851497530878285708">Forrit virkt</translation>
 <translation id="6853118789186721762">Áminning send á <ph name="DEVICE_TYPE" /></translation>
 <translation id="6853767770825049629">Ár <ph name="DROPDOWN_NAME" /></translation>
@@ -7262,7 +7246,6 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="8831769650322069887">Opna <ph name="FILE_NAME" /></translation>
 <translation id="8834894991122882949">{NUM_SITES,plural, =1{Heimildir fjarlægðar fyrir eitt vefsvæði}one{Heimildir fjarlægðar fyrir {NUM_SITES} vefsvæði}other{Heimildir fjarlægðar fyrir {NUM_SITES} vefsvæði}}</translation>
 <translation id="8835005853697140186">Leyfa DevTools að breyta skrám?</translation>
-<translation id="8836553134303716111">{NUM_GROUPS,plural, =1{Yfirgefa hóp}one{Yfirgefa hópa}other{Yfirgefa hópa}}</translation>
 <translation id="8837072669197607689">Leyfa í einangraðri stillingu</translation>
 <translation id="8837573527470979311">Víxla við neðra yfirlit</translation>
 <translation id="8838601485495657486">Ógagnsætt</translation>

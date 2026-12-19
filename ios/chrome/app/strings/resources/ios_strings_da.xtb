@@ -1059,7 +1059,6 @@
 <translation id="4302061870579014542">Vælg placering</translation>
 <translation id="4304713468139749426">Adgangskode­administrator</translation>
 <translation id="4309403553630140242">Tryk to gange for at få flere oplysninger</translation>
-<translation id="4310738531374808763">Tilpas din startside</translation>
 <translation id="4320848494125124980">Seneste</translation>
 <translation id="4322394346347055525">Luk alle andre faner</translation>
 <translation id="4323122584592971322">OID.</translation>
@@ -2039,7 +2038,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="7336264872878993241"><ph name="PERCENT" /> procent er downloadet</translation>
 <translation id="7345061034321640811">Import er ikke tilladt</translation>
 <translation id="7346922058131593019">Hvad vil du arbejde på, <ph name="USER_FIRST_NAME" />?</translation>
-<translation id="7347998088283246662">Importér adgangskoder, historik, bogmærker m.m.</translation>
 <translation id="7352651011704765696">Noget gik galt</translation>
 <translation id="736564850024123010">Flyt din adresselinje for at få en tilpasset oplevelse.</translation>
 <translation id="7366909168761621528">Browserdata</translation>
@@ -2649,7 +2647,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="914781932147356857">Markér alle…</translation>
 <translation id="9148126808321036104">Log ind igen</translation>
 <translation id="9149866541089851383">Rediger...</translation>
-<translation id="9152637745605628097">Vælg mellem temaer og farver, eller upload et billede</translation>
 <translation id="9153159728062222866">Slip for at kopiere og indsætte</translation>
 <translation id="9162412286847966593">Din organisations data og optagelser anvendes ikke til at forbedre generativ AI-modeller. <ph name="BEGIN_LINK" />Dit privatliv og Gemini<ph name="END_LINK" /></translation>
 <translation id="9162432979321511934">Aktivér Adgangskoder via Autofyld</translation>

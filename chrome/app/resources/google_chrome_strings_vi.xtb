@@ -131,6 +131,7 @@
 <translation id="2139300032719313227">Khởi động lại ChromeOS</translation>
 <translation id="2147218225094845757">Ẩn bảng điều khiển bên</translation>
 <translation id="2151406531797534936">Vui lòng khởi động lại Chrome ngay bây giờ</translation>
+<translation id="2156074900444679177">Tìm kiếm bằng Chrome (Canary)</translation>
 <translation id="2163089732491971196">Để sử dụng và lưu dữ liệu Chrome vào Tài khoản Google của bạn, hãy nhập cụm mật khẩu</translation>
 <translation id="2170098639895543546">Chọn nội dung bất kỳ trên trang</translation>
 <translation id="2174917724755363426">Chưa cài đặt xong. Bạn có chắc chắn muốn huỷ không?</translation>
@@ -664,6 +665,7 @@ Một số tính năng có thể không khả dụng. Vui lòng chỉ định th
 <translation id="7419819959108735624">Chọn nội dung bạn muốn tìm bằng Google Ống kính</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Một hoặc nhiều tiện ích của Chrome đã truy cập vào 1 thiết bị USB}=1{Một hoặc nhiều tiện ích của Chrome đang truy cập vào 1 thiết bị USB}other{Một hoặc nhiều tiện ích của Chrome đang truy cập vào # thiết bị USB}}</translation>
 <translation id="7426611252293106642">Google Chrome có thể không hoạt động đúng cách do không còn được hỗ trợ trên bản phân phối Linux này</translation>
+<translation id="7428739545490884944">Tìm kiếm bằng Chrome (Beta)</translation>
 <translation id="7437998757836447326">Đăng xuất khỏi Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Tổ chức sẽ tự động đóng Chrome sau 1 phút bạn không dùng đến.}other{Tổ chức sẽ tự động đóng Chrome sau # phút bạn không dùng đến.}}</translation>
 <translation id="7450541714075000668">Đã sao chép văn bản</translation>
@@ -790,6 +792,7 @@ Bạn phải xoá bớt một số dấu trang thì mới có thể lưu dấu t
 <translation id="8496177819998570653">Trình quản lý mật khẩu của Google</translation>
 <translation id="8498858610309223613">Google Chrome vừa áp dụng một bản cập nhật bảo mật đặc biệt. Vui lòng khởi động lại ngay bây giờ và chúng tôi sẽ khôi phục các thẻ của bạn.</translation>
 <translation id="8502181052659370">Tìm kiếm trên thẻ này bằng Google Ống kính</translation>
+<translation id="8510716236965023037">Tìm kiếm bằng Chrome (Dev)</translation>
 <translation id="8520489851087523435">Mở lại bảng điều khiển bên của Google Tìm kiếm</translation>
 <translation id="8521348052903287641">Quy tắc kết nối để Google Chrome Dev cho phép lưu lượng truy cập mDNS.</translation>
 <translation id="852529348814672339">Hiển thị Chrome bằng ngôn ngữ này</translation>

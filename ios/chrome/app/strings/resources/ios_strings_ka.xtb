@@ -1062,7 +1062,6 @@
 <translation id="4302061870579014542">მდებარეობის დაყენება</translation>
 <translation id="4304713468139749426">პაროლების მმართველი</translation>
 <translation id="4309403553630140242">დამატებითი ინფორმაციისთვის შეეხეთ ორმაგად</translation>
-<translation id="4310738531374808763">მთავარი გვერდის მორგება</translation>
 <translation id="4320848494125124980">ბოლოდროინდელი</translation>
 <translation id="4322394346347055525">სხვა ჩანართების დახურვა</translation>
 <translation id="4323122584592971322">OID.</translation>
@@ -2042,7 +2041,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="7336264872878993241"><ph name="PERCENT" /> პროცენტი ჩამოიტვირთა</translation>
 <translation id="7345061034321640811">იმპორტი დაუშვებელია</translation>
 <translation id="7346922058131593019">რაზე გსურთ მუშაობა, <ph name="USER_FIRST_NAME" />?</translation>
-<translation id="7347998088283246662">დააიმპორტეთ პაროლები, ისტორია, სანიშნეები და სხვა კონტენტი</translation>
 <translation id="7352651011704765696">რაღაც არასწორად წარიმართა</translation>
 <translation id="736564850024123010">გადართეთ თქვენი მისამართთა ზოლის პოზიცია მორგებული გამოცდილების მისაღებად</translation>
 <translation id="7366909168761621528">დათვალიერების მონაცემები</translation>
@@ -2652,7 +2650,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="914781932147356857">ყველას მონიშვნა…</translation>
 <translation id="9148126808321036104">ხელახლა შედით</translation>
 <translation id="9149866541089851383">რედაქტირება…</translation>
-<translation id="9152637745605628097">აირჩიეთ თემებიდან, ფერებიდან ან ატვირთეთ სურათი</translation>
 <translation id="9153159728062222866">კოპირებისა და ჩასმის გამოტოვება</translation>
 <translation id="9162412286847966593">თქვენი ორგანიზაციის მონაცემები და ჩანაწერები არ გამოიყენება გენერაციული ხელოვნური ინტელექტის მოდელების გასაუმჯობესებლად. <ph name="BEGIN_LINK" />თქვენი კონფიდენციალურობა და Gemini<ph name="END_LINK" /></translation>
 <translation id="9162432979321511934">ჩართეთ პაროლების ავტომატური შევსება</translation>

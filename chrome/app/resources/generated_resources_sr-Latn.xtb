@@ -107,7 +107,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1100504063505580045">Aktuelna ikona</translation>
 <translation id="1101267749138963680">Proverava se bezbednost...</translation>
 <translation id="1103523840287552314">Uvek prevodi <ph name="LANGUAGE" /></translation>
-<translation id="1104098698795583187">Odmah ćete izgubiti pristup ovoj grupi kartica i ona će biti izbrisana sa svih uređaja</translation>
 <translation id="1106270460549661906">Opozovi deljenje sa Gemini-jem</translation>
 <translation id="1108600514891325577">&amp;Stop (Zaustavi)</translation>
 <translation id="1108938384783527433">Sinhronizacija istorije</translation>
@@ -1536,7 +1535,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2670102641511624474"><ph name="APP_NAME" /> deli Chrome karticu.</translation>
 <translation id="2670168377011445813">Ako Chrome pronađe neku od lozinki u javnoj povredi podataka, Google menadžer lozinki može da vam ponudi da promeni lozinku kada se prijavite. <ph name="BEGIN_LINK" />Više o automatskoj promeni lozinke<ph name="END_LINK" /></translation>
 <translation id="2670403088701171361">Ne dozvolite sajtovima da vide tekst ili slike iz privremene memorije</translation>
-<translation id="2671423594960767771">Deli grupu</translation>
 <translation id="2671451824761031126">Obeleživači i podešavanja su spremni</translation>
 <translation id="267276224968585180">Chrome učitava oznake iz fajla komandne linije. To može da utiče na stabilnost i bezbednost.</translation>
 <translation id="2673135533890720193">Čitanje vaše istorije pregledanja</translation>
@@ -1545,7 +1543,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2676084251379299915">Ovaj dodatak je onemogućen smernicama za preduzeća zato što više nije dostupan u Chrome veb-prodavnici.</translation>
 <translation id="2676780859508944670">Obrada...</translation>
 <translation id="2677748264148917807">Zatvori</translation>
-<translation id="267829273183481634">{NUM_GROUPS,plural, =1{Želite da zadržite grupu kartica?}one{Želite da zadržite grupe kartica?}few{Želite da zadržite grupe kartica?}other{Želite da zadržite grupe kartica?}}</translation>
 <translation id="268053382412112343">Hi&amp;story (Istorija)</translation>
 <translation id="2683638487103917598">Folder je sortiran</translation>
 <translation id="2690024944919328218">Prikazuj opcije jezika</translation>
@@ -1601,7 +1598,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="274229007420507506">Promenite prečicu u <ph name="BEGIN_LINK" />Podešavanjima<ph name="END_LINK" /></translation>
 <translation id="2742373789128106053"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> – trenutno je nedostupno.</translation>
 <translation id="2743378970365831481">Da biste sačuvali lozinku u Google menadžeru lozinki, ikona menadžera lozinki na traci sa lokacijom</translation>
-<translation id="2744221223678373668">Deljeno</translation>
 <translation id="2744919074068076548">Otvori podeljeni prikaz</translation>
 <translation id="2745080116229976798">Microsoft kvalifikovano podređivanje</translation>
 <translation id="2747970947836470432">Delite kartice sa: <ph name="ORIGIN" /></translation>
@@ -1645,7 +1641,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2787354132612937472">–</translation>
 <translation id="2788135150614412178">+</translation>
 <translation id="2790090628764536480">Kartice se dele radi relevantnijih odgovora. Google koristi sadržaj i URL deljenih kartica. Aktuelna kartica se deli u novim četovima. Ovo podešavanje možete da promenite kad god poželite. Podaci vaše organizacije su privatni i bezbedni. Neće se koristiti za poboljšavanje modela generativne veštačke inteligencije.</translation>
-<translation id="2790112944253231361">Promenio/la je ovu karticu</translation>
 <translation id="2794977172822818797">Dodajte aktuelne sajtove</translation>
 <translation id="2795716239552913152">Sajtovi obično koriste vašu lokaciju za relevantne funkcije ili informacije, poput lokalnih vesti ili prodavnica u blizini</translation>
 <translation id="2797712124653482791">Sakrij na <ph name="DISMISS_DAYS" /> dana</translation>
@@ -1682,7 +1677,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2835761321523638096">Čitanje i menjanje unosa na listi za čitanje</translation>
 <translation id="2836112522909777958">Da biste izbrisali podatke, zatvorite sve prozore bez arhiviranja</translation>
 <translation id="2836269494620652131">Otkazivanje</translation>
-<translation id="2837436785711770027">{NUM_GROUPS,plural, =1{Izbriši grupu}one{Izbriši grupe}few{Izbriši grupe}other{Izbriši grupe}}</translation>
 <translation id="2838586216723890961">Uključi</translation>
 <translation id="2839032553903800133">Obaveštenja su blokirana</translation>
 <translation id="2841013758207633010">Vreme</translation>
@@ -1827,7 +1821,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2993517869960930405">Informacije o aplikaciji</translation>
 <translation id="2994495699095559601">Google koristi sadržaj i URL deljenih kartica da bi vam pružao relevantije odgovore. Aktuelna kartica se deli u novim četovima. To podešavanje možete da promenite u bilo kom trenutku.</translation>
 <translation id="2994804273850542871">4. nivo: ULTRA</translation>
-<translation id="2995472388018163047">{NUM_GROUPS,plural, =1{Zadržite ovu grupu da biste dodali kartice kasnije ili je napustite ako više ne želite da joj pristupate}one{Zadržite ove grupe da biste dodali kartice kasnije ili ih napustite ako više ne želite da im pristupate}few{Zadržite ove grupe da biste dodali kartice kasnije ili ih napustite ako više ne želite da im pristupate}other{Zadržite ove grupe da biste dodali kartice kasnije ili ih napustite ako više ne želite da njima pristupate}}</translation>
 <translation id="2996071302059856125">Saznajte više o tome kako veštačka inteligencija oblikuje doživljaj i kontrole koje pruža Chrome</translation>
 <translation id="2996722619877761919">Okreni po dužoj ivici</translation>
 <translation id="2998097899774209901">Uključeno • Ovaj dodatak krši smernice Chrome veb-prodavnice</translation>
@@ -1942,7 +1935,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3111160012329776038">Prilagodite ovu stranicu</translation>
 <translation id="3112378005171663295">Skupite</translation>
 <translation id="3112532142993641404">Da biste preuzeli kartice sa drugih uređaja, prijavite se i sinhronizujte istoriju. Moći ćete da pristupate i svojim obeleživačima i drugom sadržaju na svim uređajima. Uvek možete da zaustavite sinhronizaciju u podešavanjima. Google može da personalizuje Pretragu i druge usluge na osnovu istorije.</translation>
-<translation id="311347022006935575">Dodao/la je ovu karticu</translation>
 <translation id="311394601889664316">Ne dozvoljavaj sajtovima da menjaju fajlove ili foldere na uređaju</translation>
 <translation id="3113970906450647715">Dugme je otkačeno</translation>
 <translation id="3115147772012638511">Čeka se keš memorija...</translation>
@@ -2287,7 +2279,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3456750372063895499">Otvori link u i&amp;zolovanom prozoru</translation>
 <translation id="345693547134384690">Otvori &amp;sliku na novoj kartici</translation>
 <translation id="3456949031754827166">Prerasporedi</translation>
-<translation id="3459071708136098445">{NUM_GROUPS,plural, =1{Zadrži grupu}one{Zadrži grupe}few{Zadrži grupe}other{Zadrži grupe}}</translation>
 <translation id="3460458947710119567">{NUM_BOOKMARKS,plural, =1{1 obeleživač je izbrisan}one{# obeleživač je izbrisan}few{# obeleživača su izbrisana}other{# obeleživača je izbrisano}}</translation>
 <translation id="3471687177769494956">Izmeni prečicu za navigaciju</translation>
 <translation id="3472469028191701821">Otvara se na novoj kartici</translation>
@@ -3046,7 +3037,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4255841059940367080">Zaštita u realnom vremenu koju omogućava veštačka inteligencija od opasnih sajtova, preuzimanja i dodataka koja se zasniva na podacima pregledanja koji se šalju Google-u</translation>
 <translation id="4256316378292851214">Sa&amp;čuvaj video snimak kao...</translation>
 <translation id="4257175174234042421">Automatizovana promena lozinke</translation>
-<translation id="4258860425202724393">{NUM_GROUPS,plural, =1{Zadrži grupu}one{Zadrži grupe}few{Zadrži grupe}other{Zadrži grupe}}</translation>
 <translation id="4262004481148703251">Odbaci upozorenje</translation>
 <translation id="4262060800239714974">Da biste preuzeli kartice sa uređaja <ph name="DEVICE" />, sinhronizujte istoriju i kartice sa <ph name="EMAIL" />. Uvek možete da zaustavite sinhronizaciju u podešavanjima. Google može da personalizuje Pretragu i druge usluge na osnovu istorije.</translation>
 <translation id="4263470758446311292">Ostvarite maksimalnu uštedu memorije. Kartice postaju neaktivne posle kraćeg vremenskog perioda.</translation>
@@ -3405,6 +3395,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4648491805942548247">Nedovoljan broj dozvola</translation>
 <translation id="4652921642122345344">Brzina glasa <ph name="RATE" />x</translation>
 <translation id="4654801841330730814">Sve</translation>
+<translation id="4656293982926141856">Ovaj računar</translation>
 <translation id="4656949320553787832">Dozvoli prevlačenje i otpuštanje u podeljenom prikazu na levoj, desnoj ili donjoj ivici prozora</translation>
 <translation id="4657724094180965385">Ne zanima me</translation>
 <translation id="4657810666108475055">Pretraga kartice</translation>
@@ -3445,7 +3436,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4688036121858134881">ID lokalne evidencije: <ph name="WEBRTC_EVENT_LOG_LOCAL_ID" />.</translation>
 <translation id="4688870304423708920">Proverite internet vezu i probajte ponovo da koristite Gemini</translation>
 <translation id="4692342362587775867">Obaveštenja sa ovog sajta mogu da vas ometaju</translation>
-<translation id="4692530924160500770">{MEMBER_COUNT,plural, =1{# član u grupi}one{# član u grupi}few{# člana u grupi}other{# članova u grupi}}</translation>
 <translation id="4692623383562244444">Pretraživači</translation>
 <translation id="4692736633446859167">Prethodno ste odabrali da ne dozvoljavate nikakve dodatke na <ph name="SITE" />. Ako dodate ovaj sajt ovde, drugi dodaci takođe mogu da zatraže da čitaju i menjaju podatke o sajtovima na <ph name="SITE" />.</translation>
 <translation id="4693155481716051732">Suši</translation>
@@ -3838,7 +3828,6 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="5098963855433723436">Otvara se u zasebnoj aplikaciji</translation>
 <translation id="5100775515702043594">Administrator je zakačio <ph name="EXTENSION_NAME" /></translation>
 <translation id="5101683448725092498">Pravite rezervne kopije sadržaja</translation>
-<translation id="5105228265654873067">{NUM_GROUPS,plural, =1{Izbriši grupu}one{Izbriši grupe}few{Izbriši grupe}other{Izbriši grupe}}</translation>
 <translation id="5107093668001980925">Nikada ne prikazuj vesti iz kategorije <ph name="MODULE_NAME" /></translation>
 <translation id="5109044022078737958">Mija</translation>
 <translation id="5111326646107464148">Otvori grupu u novom prozoru</translation>
@@ -4955,7 +4944,6 @@ Vodite računa da ne otkrijete nikakve osetljive informacije.</translation>
 <translation id="6383382161803538830">Režim čitanja nije dostupan na ovoj stranici</translation>
 <translation id="638418309848716977">Podržani linkovi</translation>
 <translation id="6384275966486438344">Promenite podešavanja pretrage na: <ph name="SEARCH_HOST" /></translation>
-<translation id="6384512202164833048">{NUM_GROUPS,plural, =1{Zadržite ovu grupu da biste kasnije dodavali kartice ili je izbrišite ako vam više ne treba.}one{Zadržite ove grupe da biste kasnije dodavali kartice ili ih izbrišite ako vam više ne trebaju.}few{Zadržite ove grupe da biste kasnije dodavali kartice ili ih izbrišite ako vam više ne trebaju.}other{Zadržite ove grupe da biste kasnije dodavali kartice ili ih izbrišite ako vam više ne trebaju.}}</translation>
 <translation id="6385382178401976503">Kartica: <ph name="CARD" /></translation>
 <translation id="6385994920693662133">Upozorenje – Omogućeno je detaljno evidentiranje; evidencije u nastavku mogu da sadrže URL-ove ili druge osetljive informacije. Pregledajte ih i uverite se da nemate ništa protiv slanja tih informacija.</translation>
 <translation id="6388152137132427505">Uvek delite mudro. Linkovi ističu za 48 sati.</translation>
@@ -5049,7 +5037,6 @@ Vodite računa da ne otkrijete nikakve osetljive informacije.</translation>
 <translation id="6480327114083866287">Upravlja <ph name="MANAGER" /></translation>
 <translation id="6480532238409319936">Radnja ažuriranja nije uspela</translation>
 <translation id="6483485061007832714">Otvorite preuzimanje</translation>
-<translation id="6483727753854114405">{NUM_GROUPS,plural, =1{Želite da zadržite grupu kartica?}one{Želite da zadržite grupe kartica?}few{Želite da zadržite grupe kartica?}other{Želite da zadržite grupe kartica?}}</translation>
 <translation id="6486301003991593638">Da biste upravljali pristupnim kodovima, koristite noviju verziju Windows-a</translation>
 <translation id="6488266788670893993"><ph name="BRAND" /> ne može da proverava da li su lozinke ugrožene povredom podataka. Proverite internet vezu.</translation>
 <translation id="6491890991754498129">Otvori &amp;pomoću...</translation>
@@ -5193,7 +5180,6 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="6630117778953264026">Veća bezbednost</translation>
 <translation id="6630211688479622571">Prikaži najnovije</translation>
 <translation id="6630452975878488444">Prečica izbora</translation>
-<translation id="6633847349217844732">{NUM_GROUPS,plural, =1{Izađi iz grupe}one{Izađi iz grupa}few{Izađi iz grupa}other{Izađi iz grupa}}</translation>
 <translation id="663569763553406962">Pogledajte koji dodaci mogu da čitaju ili menjaju sajt</translation>
 <translation id="6636258750460740634">Istorija</translation>
 <translation id="6636623428211296678">Istražite još podešavanja u nastavku ili završite</translation>
@@ -5252,7 +5238,6 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="6691936601825168937">Napre&amp;d</translation>
 <translation id="6693745645188488741">{COUNT,plural, =1{1 stranica}one{{COUNT} stranica}few{{COUNT} stranice}other{{COUNT} stranica}}</translation>
 <translation id="6693820805264897502">zamenite postojeće lozinke</translation>
-<translation id="6694634756612002311">Upravljaj deljenjem</translation>
 <translation id="6697172646384837537">Izaberite gde želite da uvezete lozinke</translation>
 <translation id="6698810901424468597">Čitanje i menjanje podataka na <ph name="WEBSITE_1" /> i <ph name="WEBSITE_2" /></translation>
 <translation id="6698843902793742388">Prelazite sa jednog profila na drugi u bilo kom trenutku</translation>
@@ -5407,7 +5392,6 @@ Imate još # ugroženih lozinki. Google menadžer lozinki preporučuje da odmah 
 <translation id="6846861364742126526">Koristite mikrofon da biste razgovarali sa Gemini-jem. Podaci se ne koriste za poboljšavanje modela generativne veštačke inteligencije.</translation>
 <translation id="6847125920277401289">Oslobodite prostor da biste nastavili</translation>
 <translation id="6850286078059909152">Boja teksta</translation>
-<translation id="6850925512806464982">Svi će odmah izgubiti pristup grupi kartica i ona će biti izbrisana sa svih uređaja</translation>
 <translation id="6851497530878285708">Aplikacija je omogućena</translation>
 <translation id="6853118789186721762">Podsetnik je poslat na <ph name="DEVICE_TYPE" /></translation>
 <translation id="6853767770825049629"><ph name="DROPDOWN_NAME" /> godina</translation>
@@ -7252,7 +7236,6 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8831769650322069887">Otvorite: <ph name="FILE_NAME" /></translation>
 <translation id="8834894991122882949">{NUM_SITES,plural, =1{Dozvole su uklonjene sa 1 sajta}one{Dozvole su uklonjene sa {NUM_SITES} sajta}few{Dozvole su uklonjene sa {NUM_SITES} sajta}other{Dozvole su uklonjene sa {NUM_SITES} sajtova}}</translation>
 <translation id="8835005853697140186">Želite da dozvolite da Alatke za programere menjaju fajlove?</translation>
-<translation id="8836553134303716111">{NUM_GROUPS,plural, =1{Izađi iz grupe}one{Izađi iz grupa}few{Izađi iz grupa}other{Izađi iz grupa}}</translation>
 <translation id="8837072669197607689">Dozvoli u izolovanom režimu</translation>
 <translation id="8837573527470979311">Zameni donjim prikazom</translation>
 <translation id="8838601485495657486">Neprozirno</translation>

@@ -1059,7 +1059,6 @@
 <translation id="4302061870579014542">Тандоо</translation>
 <translation id="4304713468139749426">Сырсөздөрдү башкаргыч</translation>
 <translation id="4309403553630140242">Толук маалымат алуу үчүн эки жолу басыңыз</translation>
-<translation id="4310738531374808763">Башкы бетти ыңгайлаштыруу</translation>
 <translation id="4320848494125124980">Акыркы</translation>
 <translation id="4322394346347055525">Башка өтмөктөрдү жабуу</translation>
 <translation id="4323122584592971322">OID.</translation>
@@ -2039,7 +2038,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="7336264872878993241"><ph name="PERCENT" /> пайыз жүктөлүп алынды</translation>
 <translation id="7345061034321640811">Өткөрүп алууга болбойт</translation>
 <translation id="7346922058131593019">Эмненин үстүндө иштегиңиз келет, <ph name="USER_FIRST_NAME" />?</translation>
-<translation id="7347998088283246662">Сырсөздөрдү, таржымалды, кыстармаларды жана башкаларды өткөрүп алуу</translation>
 <translation id="7352651011704765696">Бир жерден ката кетти</translation>
 <translation id="736564850024123010">Кызматты жекелештирүү үчүн дарек тилкесинин абалын өзгөртүңүз.</translation>
 <translation id="7366909168761621528">Серептөө дайындары</translation>
@@ -2649,7 +2647,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="914781932147356857">Баарын белгилөө…</translation>
 <translation id="9148126808321036104">Кайра кириңиз</translation>
 <translation id="9149866541089851383">Түзөтүү…</translation>
-<translation id="9152637745605628097">Темаларды, түстөрдү тандаңыз же сүрөт жүктөп бериңиз</translation>
 <translation id="9153159728062222866">Көчүрүү жана чаптоону өткөрүп жиберүү</translation>
 <translation id="9162412286847966593">Уюмуңуздун маалыматтары жана жаздыруулар генеративдик ЖИ үлгүлөрүн жакшыртуу үчүн колдонулбайт. <ph name="BEGIN_LINK" />Gemini'дагы купуялыгыңыз<ph name="END_LINK" /></translation>
 <translation id="9162432979321511934">Сырсөздөрдү автотолтурууну күйгүзүү</translation>

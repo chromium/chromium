@@ -7071,15 +7071,6 @@ Dit beleid kan worden overschreven voor specifieke geïsoleerde web-app-oorspron
 <translation id="5345910753471481870">De Google Lens-knop niet tonen in het zoekvak op de pagina Nieuw tabblad.</translation>
 <translation id="5346587320074666194">Toegang tot sensoren op deze sites blokkeren</translation>
 <translation id="534702079563980696">Automatische downloads toestaan op deze sites</translation>
-<translation id="5347735051291224683">Met dit beleid bepaal je of webcontent op de achtergrond moet worden uitgevoerd met prioriteit op de voorgrond.
-
-De browser optimaliseert standaard resources door content op tabbladen op de achtergrond minder prioriteit te geven. Als je dit beleid aanzet, wordt dat gedrag overschreven en worden achtergrondtabbladen op dezelfde manier gepland als het actieve tabblad.
-
-Als je achtergrondcontent dwingt om te worden uitgevoerd met voorgrondprioriteit, kan dit de reactiesnelheid van het actieve tabblad enigszins beïnvloeden.
-
-Als je dit beleid toepast, wordt alle webcontent uitgevoerd met prioriteit op de voorgrond, ongeacht de zichtbaarheidsstatus.
-
-Als je dit beleid niet toepast of niet instelt, bepaalt de browser de prioriteit op basis van standaardheuristiek (bijvoorbeeld door content met een lagere prioriteit te geven die niet zichtbaar is, geen audio afspeelt of niet deelneemt aan videogesprekken).</translation>
 <translation id="534836255587440809">Automatisch klikken op het inlogscherm uitzetten</translation>
 <translation id="5348658899015174540">Met de <ph name="GET_DISPLAY_MEDIA_SET_NAME" /> API kunnen web-apps meerdere schermen tegelijk vastleggen.
       Dit beleid ontgrendelt de property <ph name="AUTO_SELECT_ALL_SCREENS_NAME" /> voor web-apps op gedefinieerde oorsprongen.

@@ -7222,22 +7222,6 @@ Bu politika, <ph name="SUB_APPS_WITHOUT_PROMPTS_ALLOWED_FOR_ORIGINS_POLICY_NAME"
 <translation id="5345910753471481870">Yeni sekme sayfasındaki arama kutusunda Google Lens düğmesini gösterme.</translation>
 <translation id="5346587320074666194">Bu sitelerde sensörlere erişimi engelle</translation>
 <translation id="534702079563980696">Bu sitelerde otomatik indirmeye izin verme</translation>
-<translation id="5347735051291224683">Bu politika, arka plandaki web içeriğinin ön plan önceliğinde çalışmaya zorlanıp zorlanmayacağını
-kontrol eder.
-
-Tarayıcı, varsayılan olarak kaynakları optimize etmek için arka plan sekmelerindeki içeriğin
-önceliğini düşürür. Bu politika etkinleştirildiğinde bu davranış geçersiz
-kılınır ve arka plan sekmeleri, etkin sekme ile aynı şekilde planlanır.
-
-Arka plandaki içeriği ön planda öncelikli olarak çalışmaya zorlamanın, etkin sekmenin
-yanıt verme hızını biraz etkileyebileceğini unutmayın.
-
-Bu politika, Etkin değerine ayarlanırsa tüm web içeriği görünürlük durumundan bağımsız
-olarak ön plan önceliğinde çalışır.
-
-Bu politika, Devre Dışı değerine ayarlanırsa veya ayarlanmadan bırakılırsa tarayıcı,
-önceliği standart buluşsal yöntemlere (ör. görünmeyen, ses çalmayan, görüntülü görüşmelere
-katılmayan içeriklerin önceliğini düşürme) göre belirler.</translation>
 <translation id="534836255587440809">Giriş ekranında otomatik tıklamayı devre dışı bırak</translation>
 <translation id="5348658899015174540"><ph name="GET_DISPLAY_MEDIA_SET_NAME" /> API, web uygulamalarının tek seferde birden çok yüzeyi yakalamasına izin verir.
       Bu politika, tanımlanan kaynaklardaki web uygulamaları için <ph name="AUTO_SELECT_ALL_SCREENS_NAME" /> özelliğinin kilidini açar.

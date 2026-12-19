@@ -7355,22 +7355,6 @@ Esta política se puede anular para orígenes específicos de apps web aisladas 
 <translation id="5345910753471481870">No mostrar el botón de Google Lens en el cuadro de búsqueda de la página Nueva pestaña</translation>
 <translation id="5346587320074666194">Bloquea el acceso a los sensores en estos sitios</translation>
 <translation id="534702079563980696">Permitir descargas automáticas en estos sitios</translation>
-<translation id="5347735051291224683">Esta política controla si el contenido web en segundo plano se ejecuta con
-prioridad de primer plano.
-
-De forma predeterminada, el navegador optimiza los recursos quitando la prioridad del contenido en
-las pestañas en segundo plano. Si habilitas esta política, se anulará ese comportamiento y se programarán las
-pestañas en segundo plano de la misma manera que la pestaña activa.
-
-Ten en cuenta que forzar la ejecución del contenido en segundo plano con prioridad de primer plano puede
-afectar ligeramente la capacidad de respuesta de la pestaña activa.
-
-Si habilitas esta política, todo el contenido web se ejecutará con prioridad de primer plano
-independientemente de su estado de visibilidad.
-
-Si esta política se inhabilita o no se establece, el navegador determina la prioridad
-según la heurística estándar (p. ej., disminuyendo la prioridad del contenido que no es
-visible, que no reproduce audio, que no participa en videollamadas, etcétera).</translation>
 <translation id="534836255587440809">Inhabilitar el clic automático en la pantalla de acceso</translation>
 <translation id="5348658899015174540">La API de <ph name="GET_DISPLAY_MEDIA_SET_NAME" /> permite a las aplicaciones web capturar varias superficies al mismo tiempo.
       Esta política desbloquea la propiedad <ph name="AUTO_SELECT_ALL_SCREENS_NAME" /> para las aplicaciones web en orígenes definidos.

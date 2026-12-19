@@ -7186,15 +7186,6 @@ Se la policy viene impostata su 3 o se non viene configurata, le origini delle a
 <translation id="5345910753471481870">Non mostrare il pulsante di Google Lens nella casella di ricerca della pagina Nuova scheda.</translation>
 <translation id="5346587320074666194">Blocca l'accesso ai sensori su questi siti</translation>
 <translation id="534702079563980696">Consenti download automatici su questi siti</translation>
-<translation id="5347735051291224683">Questa policy consente di stabilire se i contenuti web in background devono essere eseguiti con priorità in primo piano.
-
-Per impostazione predefinita, il browser ottimizza le risorse abbassando la priorità dei contenuti nelle schede in background. Se abiliti questa policy, questo comportamento viene ignorato e le schede in background vengono pianificate come la scheda attiva.
-
-Tieni presente che forzare l'esecuzione di contenuti in background con priorità in primo piano potrebbe influire leggermente sulla reattività della scheda attiva.
-
-Se questa policy viene impostata su Attivata, tutti i contenuti web vengono eseguiti con priorità in primo piano, indipendentemente dallo stato di visibilità.
-
-Se questa policy viene impostata su Disattivata o non viene configurata, il browser determina la priorità in base all'euristica standard (ad es. abbassando la priorità dei contenuti non visibili, non riproducendo l'audio, non partecipando a videochiamate e così via).</translation>
 <translation id="534836255587440809">Disattiva i clic automatici nella schermata di accesso</translation>
 <translation id="5348658899015174540">L'API <ph name="GET_DISPLAY_MEDIA_SET_NAME" /> consente alle applicazioni web di acquisire più schermate contemporaneamente.
       Questa policy sblocca la proprietà <ph name="AUTO_SELECT_ALL_SCREENS_NAME" /> per le applicazioni web di origini definite.

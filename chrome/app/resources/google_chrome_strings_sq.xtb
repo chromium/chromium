@@ -133,6 +133,7 @@ Disa funksione mund të mos ofrohen dhe ndryshimet në preferenca nuk do të ruh
 <translation id="2139300032719313227">Rinis ChromeOS</translation>
 <translation id="2147218225094845757">Fshihe panelin anësor</translation>
 <translation id="2151406531797534936">Rinise Chrome tani</translation>
+<translation id="2156074900444679177">Kërko me Chrome (Canary)</translation>
 <translation id="2163089732491971196">Për të përdorur dhe për të ruajtur të dhënat e Chrome në "Llogarinë tënde të Google", fut frazën tënde të kalimit</translation>
 <translation id="2170098639895543546">Zgjidh çdo gjë në faqe</translation>
 <translation id="2174917724755363426">Instalimi nuk përfundoi. E konfirmon që dëshiron ta anulosh?</translation>
@@ -667,6 +668,7 @@ Google Chrome nuk është në gjendje të rikuperojë cilësimet e tua.</transla
 <translation id="7419819959108735624">Zgjidh çdo gjë për të kërkuar me "Lenten e Google"</translation>
 <translation id="742463671275348370">{NUM_DEVICES,plural, =0{Një ose disa shtesa të Chrome kanë pasur qasje në 1 pajisje USB}=1{Një ose disa shtesa të Chrome kanë qasje në 1 pajisje USB}other{Një ose disa shtesa të Chrome kanë qasje në # pajisje USB}}</translation>
 <translation id="7426611252293106642">Google Chrome mund të mos funksionojë si duhet sepse nuk mbështetet më në këtë version të Linux</translation>
+<translation id="7428739545490884944">Kërko me Chrome (Beta)</translation>
 <translation id="7437998757836447326">Dil nga Chrome</translation>
 <translation id="7449333426561673451">{COUNT,plural, =1{Organizata jote e mbyll automatikisht Chrome kur ai nuk përdoret për 1 minutë.}other{Organizata jote e mbyll automatikisht Chrome kur ai nuk përdoret për # minuta.}}</translation>
 <translation id="7450541714075000668">Teksti u kopjua</translation>
@@ -791,6 +793,7 @@ Faqeshënuesit e rinj nuk mund të ruhen në llogarinë tënde derisa të fshish
 <translation id="8496177819998570653">Men&amp;axheri i fjalëkalimeve i Google</translation>
 <translation id="8498858610309223613">Sapo është zbatuar një përditësim special i sigurisë për Google Chrome. Rinise tani dhe do të restaurojmë skedat e tua.</translation>
 <translation id="8502181052659370">Kërkoje këtë skedë me "Lenten e Google"</translation>
+<translation id="8510716236965023037">Kërko me Chrome (Dev)</translation>
 <translation id="8520489851087523435">Rihap panelin anësor të "Kërko në Google"</translation>
 <translation id="8521348052903287641">Rregulli hyrës për Google Chrome Dev për të lejuar trafikun mDNS.</translation>
 <translation id="852529348814672339">Shfaqe Chrome në këtë gjuhë</translation>

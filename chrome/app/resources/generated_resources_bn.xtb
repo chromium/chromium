@@ -107,7 +107,6 @@
 <translation id="1100504063505580045">বর্তমান আইকন</translation>
 <translation id="1101267749138963680">নিরাপত্তা সংক্রান্ত পরীক্ষা করা হচ্ছে...</translation>
 <translation id="1103523840287552314">সর্বদা অনুবাদ করুন <ph name="LANGUAGE" /></translation>
-<translation id="1104098698795583187">আপনি অবিলম্বে এই ট্যাব গ্রুপের অ্যাক্সেস হারাবেন এবং আপনার সব ডিভাইস থেকে এটি মুছে দেওয়া হবে</translation>
 <translation id="1106270460549661906">Gemini-র সাথে শেয়ার করা বন্ধ করুন</translation>
 <translation id="1108600514891325577">&amp;Stop</translation>
 <translation id="1108938384783527433">ইতিহাস সিঙ্ক করুন</translation>
@@ -1552,7 +1551,6 @@
 <translation id="2670102641511624474"><ph name="APP_NAME" /> একটি Chrome ট্যাব শেয়ার করছে।</translation>
 <translation id="2670168377011445813">Chrome পাবলিক হয়ে যাওয়া ডেটার মধ্যে আপনার পাসওয়ার্ডগুলির মধ্যে কোনও একটি খুঁজে পেলে, আপনি সাইন-ইন করার পর Google Password Manager আপনার পাসওয়ার্ড পরিবর্তন করার বিকল্প অফার করতে পারে। <ph name="BEGIN_LINK" />অটোমেটিক পাসওয়ার্ড পরিবর্তন হওয়া সম্পর্কে আরও তথ্য<ph name="END_LINK" /></translation>
 <translation id="2670403088701171361">সাইটকে আপনার ক্লিপবোর্ডের টেক্সট অথবা ছবি দেখতে দেয় না</translation>
-<translation id="2671423594960767771">গ্রুপ শেয়ার করুন</translation>
 <translation id="2671451824761031126">আপনার বুকমার্কস এবং সেটিংস প্রস্তুত আছে</translation>
 <translation id="267276224968585180">Chrome, কমান্ড-লাইন ফাইল থেকে ফ্ল্যাগ লোড করছে। স্থিতিশীলতা ও নিরাপত্তা প্রভাবিত হতে পারে।</translation>
 <translation id="2673135533890720193">আপনার ব্রাউজিং ইতিহাস পড়ুন</translation>
@@ -1562,7 +1560,6 @@
 <translation id="2676780859508944670">কাজ করছে...</translation>
 <translation id="2677256636249554916"><ph name="PRESET_NAME" /> ডিফল্টে রিসেট করুন</translation>
 <translation id="2677748264148917807">ছেড়ে চলে যান</translation>
-<translation id="267829273183481634">{NUM_GROUPS,plural, =1{ট্যাব গ্রুপ রেখে দেবেন?}one{ট্যাব গ্রুপ রেখে দেবেন?}other{ট্যাব গ্রুপ রেখে দেবেন?}}</translation>
 <translation id="268053382412112343">Hi&amp;story</translation>
 <translation id="2683638487103917598">ফোল্ডার সাজানো হয়েছে</translation>
 <translation id="2690024944919328218">ভাষা বিকল্পগুলি দেখান</translation>
@@ -1618,7 +1615,6 @@
 <translation id="274229007420507506"><ph name="BEGIN_LINK" />সেটিংস<ph name="END_LINK" /> থেকে শর্টকাট পরিবর্তন করুন</translation>
 <translation id="2742373789128106053">এই মুহুর্তে <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> উপলভ্য নয়।</translation>
 <translation id="2743378970365831481">Google Password Manager-এ পাসওয়ার্ড সেভ করার জন্য, লোকেশন বারে Password Manager আইকন</translation>
-<translation id="2744221223678373668">শেয়ার করে নেওয়া</translation>
 <translation id="2744919074068076548">স্প্লিট ভিউ খুলুন</translation>
 <translation id="2745080116229976798">Microsoft Qualified Subordination</translation>
 <translation id="2747970947836470432"><ph name="ORIGIN" />-এর সাথে ট্যাব শেয়ার করুন</translation>
@@ -1662,7 +1658,6 @@
 <translation id="2787354132612937472">—</translation>
 <translation id="2788135150614412178">+</translation>
 <translation id="2790090628764536480">আরও প্রাসঙ্গিক উত্তরের জন্য ট্যাব শেয়ার করা হয়েছে। Google শেয়ার করা ট্যাবের কন্টেন্ট ও URL ব্যবহার করে। নতুন চ্যাটে আপনার বর্তমান ট্যাব শেয়ার করা হয়। আপনি যেকোনও সময় এই সেটিং বন্ধ করে দিতে পারবেন। আপনার সংস্থার ডেটা ব্যক্তিগত ও সুরক্ষিত থাকে। জেনারেটিভ AI মডেল উন্নত করতে, এটি ব্যবহার করা হবে না।</translation>
-<translation id="2790112944253231361">এই ট্যাব পরিবর্তন করা হয়েছে</translation>
 <translation id="2794977172822818797">বর্তমান সাইট যোগ করুন</translation>
 <translation id="2795716239552913152">সাইট প্রাসঙ্গিক ফিচার অথবা তথ্য যেমন স্থানীয় সংবাদ বা আশেপাশের দোকানের জন্য সাধারণত আপনার লোকেশন ব্যবহার করে</translation>
 <translation id="2797712124653482791"><ph name="DISMISS_DAYS" /> দিনের জন্য লুকিয়ে রাখুন</translation>
@@ -1699,7 +1694,6 @@
 <translation id="2835761321523638096">পড়ার তালিকার এন্ট্রি পড়ে পরিবর্তন করুন</translation>
 <translation id="2836112522909777958">ডেটা মুছে ফেলতে, সব 'ছদ্মবেশী উইন্ডো' বন্ধ করুন</translation>
 <translation id="2836269494620652131">ক্র্যাশ</translation>
-<translation id="2837436785711770027">{NUM_GROUPS,plural, =1{গ্রুপ মুছুন}one{গ্রুপ মুছুন}other{গ্রুপ মুছুন}}</translation>
 <translation id="2838586216723890961">চালু করুন</translation>
 <translation id="2839032553903800133">বিজ্ঞপ্তি ব্লক করা হয়েছে</translation>
 <translation id="2841013758207633010">সময়</translation>
@@ -1845,7 +1839,6 @@
 <translation id="2994495699095559601">আরও প্রাসঙ্গিক উত্তর দিতে, Google শেয়ার করা ট্যাবের কন্টেন্ট ও URL ব্যবহার করে। নতুন চ্যাটে আপনার বর্তমান ট্যাব শেয়ার করা হয়। আপনি যেকোনও সময় এই সেটিং বন্ধ করে দিতে পারবেন।</translation>
 <translation id="2994804273850542871">টিয়ার ৪: আল্ট্রা</translation>
 <translation id="2995099996969398285">Gemini অ্যাপ সেটিংস</translation>
-<translation id="2995472388018163047">{NUM_GROUPS,plural, =1{পরে ট্যাব যোগ করার জন্য এই গ্রুপটি রেখে দিন অথবা আর অ্যাক্সেস করতে না চাইলে, ছেড়ে বেরিয়ে আসুন}one{পরে ট্যাব যোগ করার জন্য এই গ্রুপটি রেখে দিন অথবা আর অ্যাক্সেস করতে না চাইলে, ছেড়ে বেরিয়ে আসুন}other{পরে ট্যাব যোগ করার জন্য এই গ্রুপটি রেখে দিন অথবা আর অ্যাক্সেস করতে না চাইলে, ছেড়ে বেরিয়ে আসুন}}</translation>
 <translation id="2996071302059856125">AI কীভাবে আপনার অভিজ্ঞতা আরও ভালো করে এবং Chrome-এ আপনার কাছে কী কী কন্ট্রোল আছে সেই সম্পর্কে আরও জানুন</translation>
 <translation id="2996722619877761919">লং-এজ ফ্লিপ করুন</translation>
 <translation id="2998097899774209901">চালু আছে • এই এক্সটেনশন Chrome ওয়েব স্টোরের নীতি লঙ্ঘন করে</translation>
@@ -1960,7 +1953,6 @@
 <translation id="3111160012329776038">এই পৃষ্ঠাটি আপনার পছন্দমতো করে নিন</translation>
 <translation id="3112378005171663295">আড়াল করুন</translation>
 <translation id="3112532142993641404">অন্যান্য ডিভাইস থেকে আপনার ট্যাব পেতে, সাইন-ইন করুন এবং ইতিহাস সিঙ্ক করুন। এছাড়াও, আপনার সব ডিভাইসে বুকমার্ক ও আরও অনেক কিছু পাবেন। সেটিংস থেকে আপনি যেকোনও সময় সিঙ্ক করা বন্ধ করতে পারবেন। আপনার ইতিহাসের ভিত্তিতে, সার্চ ও অন্যান্য পরিষেবা পছন্দমতো করে তুলতে Google এই ডেটা ব্যবহার করতে পারে।</translation>
-<translation id="311347022006935575">এই ট্যাবে যোগ করা হয়েছে</translation>
 <translation id="311394601889664316">সাইটগুলিকে আপনার ডিভাইসে থাকা ফাইল ও ফোল্ডার এডিট করার অনুমতি দেয় না</translation>
 <translation id="3113970906450647715">বোতাম আনপিন করা হয়েছে</translation>
 <translation id="3115147772012638511">ক্যাশের অপেক্ষা করা হচ্ছে...</translation>
@@ -2306,7 +2298,6 @@
 <translation id="3456750372063895499">আইসোলেটেড উইন্ডোতে লিঙ্ক খুলুন</translation>
 <translation id="345693547134384690">&amp;ছবি নতুন ট্যাবে খুলুন</translation>
 <translation id="3456949031754827166">আবার সাজান</translation>
-<translation id="3459071708136098445">{NUM_GROUPS,plural, =1{গ্রুপ রেখে দিন}one{গ্রুপ রেখে দিন}other{গ্রুপ রেখে দিন}}</translation>
 <translation id="3460458947710119567">{NUM_BOOKMARKS,plural, =1{১টি বুকমার্ক মোছা হয়েছে}one{#টি বুকমার্ক মোছা হয়েছে}other{#টি বুকমার্ক মোছা হয়েছে}}</translation>
 <translation id="3471687177769494956">নেভিগেশন শর্টকাট এডিট করুন</translation>
 <translation id="3472469028191701821">নতুন ট্যাবে খোলে</translation>
@@ -3067,7 +3058,6 @@
 <translation id="4255841059940367080">Google-কে পাঠানো আপনার ব্রাউজিং ডেটার উপর নির্ভর করে বিপজ্জনক সাইট, ডাউনলোড এবং এক্সটেনশন থেকে রিয়েল-টাইম AI পরিচালিত সুরক্ষা পাওয়া</translation>
 <translation id="4256316378292851214">এইরূপে ভিডিও সংর&amp;ক্ষণ করুন...</translation>
 <translation id="4257175174234042421">অটোমেটিক পাসওয়ার্ড পরিবর্তন করার সুবিধা</translation>
-<translation id="4258860425202724393">{NUM_GROUPS,plural, =1{গ্রুপ রেখে দিন}one{গ্রুপ রেখে দিন}other{গ্রুপ রেখে দিন}}</translation>
 <translation id="4262004481148703251">সতর্কতা বাতিল করুন</translation>
 <translation id="4262060800239714974"><ph name="DEVICE" /> থেকে আপনার ট্যাব পেতে, আপনার ইতিহাস ও ট্যাব <ph name="EMAIL" />-এর সাথে সিঙ্ক করুন। সেটিংস থেকে আপনি যেকোনও সময় সিঙ্ক করা বন্ধ করতে পারবেন। আপনার ইতিহাসের ভিত্তিতে, সার্চ ও অন্যান্য পরিষেবা পছন্দমতো করে তুলতে Google এই ডেটা ব্যবহার করতে পারে।</translation>
 <translation id="4263470758446311292">সর্বোচ্চ মেমরি সেভ করার সুবিধা পান। অল্প সময় ব্যবহার না করলে আপনার ট্যাব অ্যাক্টিভ থাকবে না।</translation>
@@ -3426,6 +3416,7 @@
 <translation id="4648491805942548247">অপর্যাপ্ত অনুমতিগুলি</translation>
 <translation id="4652921642122345344">ভয়েস স্পিড <ph name="RATE" />x</translation>
 <translation id="4654801841330730814">সব</translation>
+<translation id="4656293982926141856">এই কম্পিউটার</translation>
 <translation id="4656949320553787832">স্প্লিট ভিউতে উইন্ডোর বাঁদিকের, ডানদিকের বা নিচের কোণে টেনে এনে রাখার সুবিধা চালু করুন</translation>
 <translation id="4657724094180965385">আগ্রহী নন</translation>
 <translation id="4657810666108475055">ট্যাব সার্চ করার বিকল্প</translation>
@@ -3466,7 +3457,6 @@
 <translation id="4688036121858134881">স্থানীয় লগ আইডি: <ph name="WEBRTC_EVENT_LOG_LOCAL_ID" />।</translation>
 <translation id="4688870304423708920">আপনার ইন্টারনেট কানেকশন দেখে আবার Gemini ব্যবহার করে দেখুন</translation>
 <translation id="4692342362587775867">এই সাইট থেকে পাওয়া বিজ্ঞপ্তি হয়ত বিঘ্ন সৃষ্টি করতে পারে</translation>
-<translation id="4692530924160500770">{MEMBER_COUNT,plural, =1{গ্রুপে # জন সদস্য আছেন}one{গ্রুপে # জন সদস্য আছেন}other{গ্রুপে # জন সদস্য আছেন}}</translation>
 <translation id="4692623383562244444">সার্চ ইঞ্জিনসমূহ</translation>
 <translation id="4692736633446859167"><ph name="SITE" />-এ সমস্ত এক্সটেনশনে অনুমতি না দেওয়ার বিষয়টি আপনি আগে বেছে নিয়েছেন। আপনি যদি এই সাইটটি এখানে যোগ করেন, তাহলে অন্যান্য এক্সটেনশনগুলিও <ph name="SITE" />-এ আপনার সাইটের ডেটা পড়তে এবং পরিবর্তন করার অনুরোধ করতে পারে।</translation>
 <translation id="4693155481716051732">সুশি</translation>
@@ -3861,7 +3851,6 @@
 <translation id="5098963855433723436">আলাদা অ্যাপ্লিকেশনে খোলে</translation>
 <translation id="5100775515702043594">আপনার অ্যাডমিনিস্ট্রেটর <ph name="EXTENSION_NAME" /> পিন করেছেন</translation>
 <translation id="5101683448725092498">আপনার জিনিসের ব্যাক-আপ নিন</translation>
-<translation id="5105228265654873067">{NUM_GROUPS,plural, =1{গ্রুপ মুছুন}one{গ্রুপ মুছুন}other{গ্রুপ মুছুন}}</translation>
 <translation id="5107093668001980925"><ph name="MODULE_NAME" /> কখনও দেখতে চাই না</translation>
 <translation id="5109044022078737958">মিয়া</translation>
 <translation id="5111326646107464148">নতুন উইন্ডোয় গ্রুপ খুলুন</translation>
@@ -4980,7 +4969,6 @@
 <translation id="6383382161803538830">পড়ার মোড এই পৃষ্ঠায় উপলভ্য নেই</translation>
 <translation id="638418309848716977">কাজ করে এমন লিঙ্ক</translation>
 <translation id="6384275966486438344">আপনার সার্চের সেটিংস এ পরিবর্তন করুন: <ph name="SEARCH_HOST" /></translation>
-<translation id="6384512202164833048">{NUM_GROUPS,plural, =1{পরে ট্যাব যোগ করার জন্য এই গ্রুপ রেখে দিন অথবা এটি আপনার আর প্রয়োজন না থাকলে মুছে দিন।}one{পরে ট্যাব যোগ করার জন্য এই গ্রুপটি রেখে দিন অথবা আপনার সেগুলি আর প্রয়োজন না হলে মুছে দিন।}other{পরে ট্যাব যোগ করার জন্য এই গ্রুপটি রেখে দিন অথবা আপনার সেগুলি আর প্রয়োজন না হলে মুছে দিন।}}</translation>
 <translation id="6385382178401976503">কার্ড: <ph name="CARD" /></translation>
 <translation id="6385994920693662133">সতর্কতা - বিস্তারিত লগিং চালু করা হয়েছে; নিচের লগে ইউআরএল ও অন্যান্য সংবেদনশীল তথ্য থাকতে পারে। তাই সেটি ভালভাবে পর্যালোচনা করুন এবং জমা করতে চান কিনা তা ভেবে দেখুন।</translation>
 <translation id="6388152137132427505">সবসময় ভেবেচিন্তে শেয়ার করুন। ৪৮ ঘণ্টার মধ্যে লিঙ্কের মেয়াদ শেষ হয়ে যাবে।</translation>
@@ -5074,7 +5062,6 @@
 <translation id="6480327114083866287"><ph name="MANAGER" />-এর মাধ্যমে ম্যানেজ করা হয়</translation>
 <translation id="6480532238409319936">আপডেট অপারেশন করা যায়নি</translation>
 <translation id="6483485061007832714">ডাউনলোড করা ফাইলটি খুলুন</translation>
-<translation id="6483727753854114405">{NUM_GROUPS,plural, =1{ট্যাব গ্রুপ রেখে দেবেন?}one{ট্যাব গ্রুপ রেখে দেবেন?}other{ট্যাব গ্রুপ রেখে দেবেন?}}</translation>
 <translation id="6486301003991593638">'পাসকী' ম্যানেজ করতে, Windows-এর নতুন কোনও ভার্সন ব্যবহার করুন</translation>
 <translation id="6488266788670893993">ডেটার নিরাপত্তা লঙ্ঘনের বিরুদ্ধে <ph name="BRAND" /> আপনার পাসওয়ার্ড চেক করতে পারছে না। ডিভাইসের ইন্টারনেট কানেকশন চেক করে দেখুন।</translation>
 <translation id="6491890991754498129">এর &amp;মাধ্যমে খুলুন...</translation>
@@ -5216,7 +5203,6 @@
 <translation id="6630117778953264026">শক্তিশালী সুরক্ষা</translation>
 <translation id="6630211688479622571">সবচেয়ে সাম্প্রতিক আইটেম দেখুন</translation>
 <translation id="6630452975878488444">নির্বাচন শর্টকাট</translation>
-<translation id="6633847349217844732">{NUM_GROUPS,plural, =1{গ্রুপ ছেড়ে বেরিয়ে আসুন}one{গ্রুপ ছেড়ে বেরিয়ে আসুন}other{গ্রুপ ছেড়ে বেরিয়ে আসুন}}</translation>
 <translation id="663569763553406962">কোন কোন এক্সটেনশন, একটি সাইট দেখতে বা পরিবর্তন করতে পারবে তা দেখুন</translation>
 <translation id="6636258750460740634">ইতিহাস</translation>
 <translation id="6636623428211296678">নিচে দেওয়া আরও সেটিংস দেখুন অথবা এখনই শেষ করুন</translation>
@@ -5275,7 +5261,6 @@
 <translation id="6691936601825168937">&amp;ফরওয়ার্ড</translation>
 <translation id="6693745645188488741">{COUNT,plural, =1{১টি পৃষ্ঠা}one{{COUNT}টি পৃষ্ঠা}other{{COUNT}টি পৃষ্ঠা}}</translation>
 <translation id="6693820805264897502">বর্তমানে থাকা পাসওয়ার্ড পরিবর্তন</translation>
-<translation id="6694634756612002311">শেয়ার করা ম্যানেজ করুন</translation>
 <translation id="6697172646384837537">পাসওয়ার্ড কোথায় ইমপোর্ট করতে হবে তা বেছে নিন</translation>
 <translation id="6698810901424468597"><ph name="WEBSITE_1" /> ও <ph name="WEBSITE_2" /> এ আপনার ডেটা পড়ুন এবং পরিবর্তন করুন</translation>
 <translation id="6698843902793742388">যেকোনও সময় একটি প্রোফাইল থেকে অন্য প্রোফাইলে সুইচ করুন</translation>
@@ -5430,7 +5415,6 @@
 <translation id="6846861364742126526">Gemini-এর সাথে চ্যাট করতে আপনার মাইক্রোফোন ব্যবহার করুন। জেনারেটিভ AI মডেল উন্নত করার জন্য আপনার ডেটা ব্যবহার করা হয়নি।</translation>
 <translation id="6847125920277401289">চালিয়ে যেতে জায়গা খালি করুন</translation>
 <translation id="6850286078059909152">টেক্সটের রঙ</translation>
-<translation id="6850925512806464982">সকলেই অবিলম্বে, ট্যাব গ্রুপের অ্যাক্সেস হারাবেন এবং সব ডিভাইস থেকে এটি মুছে দেওয়া হবে</translation>
 <translation id="6851497530878285708">অ্যাপ সক্ষম করা হয়েছে</translation>
 <translation id="6853118789186721762">আপনার <ph name="DEVICE_TYPE" />-এ রিমাইন্ডার পাঠানো হয়েছে</translation>
 <translation id="6853767770825049629"><ph name="DROPDOWN_NAME" /> বছর</translation>
@@ -7280,7 +7264,6 @@
 <translation id="8831769650322069887"><ph name="FILE_NAME" /> খুলুন</translation>
 <translation id="8834894991122882949">{NUM_SITES,plural, =1{১টি সাইট থেকে অনুমতি সরানো হয়েছে}one{{NUM_SITES}টি সাইট থেকে অনুমতি সরানো হয়েছে}other{{NUM_SITES}টি সাইট থেকে অনুমতি সরানো হয়েছে}}</translation>
 <translation id="8835005853697140186">DevTools-কে ফাইল এডিট করার অ্যাক্সেস দেবেন?</translation>
-<translation id="8836553134303716111">{NUM_GROUPS,plural, =1{গ্রুপ ছেড়ে বেরিয়ে আসুন}one{গ্রুপ ছেড়ে বেরিয়ে আসুন}other{গ্রুপ ছেড়ে বেরিয়ে আসুন}}</translation>
 <translation id="8837072669197607689">আইসোলেটেড মোডে অনুমতি দিন</translation>
 <translation id="8837573527470979311">নিচের ভিউয়ের সাথে অদল বদল করুন</translation>
 <translation id="8838601485495657486">অস্বচ্ছ</translation>
