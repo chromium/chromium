@@ -524,11 +524,19 @@ void WorkspaceLayoutManager::AdjustAllWindowsBoundsForWorkAreaChange(
   // We also need to do this when the work area insets changes.
   // Update the windows from top-most to bottom-most so when windows get bigger
   // they occlude windows below them first.
+  // Track windows with `aura::WindowTracker` because handling `event` on an
+  // upper window can synchronously destroy a lower sibling window (for example
+  // its backdrop).
   auto ordered_windows = window_util::SortWindowsBottomToTop(windows_);
+  aura::WindowTracker window_tracker;
   for (aura::Window* window : std::views::reverse(ordered_windows)) {
     if (!window->is_destroying()) {
-      WindowState::Get(window)->OnWMEvent(event);
+      window_tracker.Add(window);
     }
+  }
+  while (!window_tracker.windows().empty()) {
+    aura::Window* window = window_tracker.Pop();
+    WindowState::Get(window)->OnWMEvent(event);
   }
 }
 
