@@ -1208,6 +1208,8 @@ if (is_win || is_mac || is_linux) {
       ]
 
       frameworks = [
+        "CoreFoundation.framework",
+        "CoreServices.framework",
         "Foundation.framework",
         "Security.framework",
       ]

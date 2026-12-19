@@ -2,7 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <CoreFoundation/CoreFoundation.h>
+#include <CoreServices/CoreServices.h>
+
 #include "base/apple/foundation_util.h"
+#include "base/apple/osstatus_logging.h"
+#include "base/apple/scoped_cftyperef.h"
+#include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -30,6 +36,10 @@ constexpr char kTestAppVersion[] = "0";
 constexpr char kTestBundleId[] = "com.install.test";
 constexpr char kTestDirName[] = "InstallerTestDir";
 constexpr char kUpdaterTestDMGName[] = "updater_setup_test_dmg.dmg";
+
+// Exit code from `kUpdaterTestDMGName`'s install script when no installed app
+// path is given (distinct from negative `updater::InstallErrors`).
+constexpr int kMissingInstalledAppExitCode = 2;
 
 void CreateTestApp(const base::FilePath& test_dir) {
   // Create file paths for each part of the app we want to create.
@@ -110,6 +120,26 @@ const base::FilePath& GetTestSuiteDirPath() {
   return GetTestSuiteScopedTempDir().GetPath();
 }
 
+// Prompts LaunchServices to save and remap its store to disk once per process
+// on macOS 26+ before mounting DMGs (no-op on older macOS; logs warnings on
+// failure). The save completes asynchronously while `hdiutil attach` waits.
+// TODO(crbug.com/598383355): Remove once macOS 26 bots no longer leave
+// `fskit_agent` hitting its 15 MB Jetsam limit on unmapped stores.
+void FlushLaunchServicesStoreOnce() {
+  if (@available(macOS 26, *)) {
+    static const OSStatus status = [] {
+      // Re-register an always-present system bundle with `inUpdate=true` so
+      // unchanged bundles are not skipped and `lsd` flushes its store.
+      const base::apple::ScopedCFTypeRef<CFURLRef> url =
+          base::apple::FilePathToCFURL(
+              base::FilePath("/System/Library/CoreServices/Finder.app"));
+      CHECK(url);
+      return LSRegisterURL(url.get(), /*inUpdate=*/true);
+    }();
+    OSSTATUS_LOG_IF(WARNING, status != noErr, status) << "LSRegisterURL failed";
+  }
+}
+
 }  // namespace
 
 class ChromeUpdaterMacSetupTest : public testing::Test {
@@ -161,11 +191,12 @@ TEST_F(ChromeUpdaterMacSetupTest, InstallFromArchiveNoArgs) {
   const base::FilePath dmg_file_path =
       GetTestDir().Append(FILE_PATH_LITERAL(kUpdaterTestDMGName));
   ASSERT_TRUE(base::PathExists(dmg_file_path));
-  ASSERT_NE(updater::InstallFromArchive(dmg_file_path, {}, {},
+  FlushLaunchServicesStoreOnce();
+  ASSERT_EQ(updater::InstallFromArchive(dmg_file_path, {}, {},
                                         updater::UpdaterScope::kUser,
                                         base::Version("0"), {}, {}, false,
                                         TestTimeouts::action_timeout()),
-            0);
+            kMissingInstalledAppExitCode);
 }
 
 TEST_F(ChromeUpdaterMacSetupTest, InstallFromArchiveWithArgsFail) {
@@ -174,11 +205,12 @@ TEST_F(ChromeUpdaterMacSetupTest, InstallFromArchiveWithArgsFail) {
   const base::FilePath dmg_file_path =
       GetTestDir().Append(FILE_PATH_LITERAL(kUpdaterTestDMGName));
   ASSERT_TRUE(base::PathExists(dmg_file_path));
-  ASSERT_NE(updater::InstallFromArchive(dmg_file_path, {}, {},
+  FlushLaunchServicesStoreOnce();
+  ASSERT_EQ(updater::InstallFromArchive(dmg_file_path, {}, {},
                                         updater::UpdaterScope::kUser,
                                         base::Version("0"), "arg2", {}, false,
                                         TestTimeouts::action_timeout()),
-            0);
+            kMissingInstalledAppExitCode);
 }
 
 TEST_F(ChromeUpdaterMacSetupTest, InstallFromArchiveWithArgsPass) {
@@ -192,6 +224,7 @@ TEST_F(ChromeUpdaterMacSetupTest, InstallFromArchiveWithArgsPass) {
       GetTestDir().Append(FILE_PATH_LITERAL(kTestAppNameWithExtension));
   ASSERT_TRUE(base::PathExists(installed_app_path));
 
+  FlushLaunchServicesStoreOnce();
   ASSERT_EQ(updater::InstallFromArchive(dmg_file_path, installed_app_path, {},
                                         updater::UpdaterScope::kUser,
                                         base::Version(kTestAppVersion), {}, {},
@@ -212,6 +245,7 @@ TEST_F(ChromeUpdaterMacSetupTest, InstallFromArchiveWithExtraneousArgsPass) {
   ASSERT_TRUE(base::PathExists(installed_app_path));
 
   std::string args = base::StrCat({kTestAppVersion, " arg1 arg2"});
+  FlushLaunchServicesStoreOnce();
   ASSERT_EQ(updater::InstallFromArchive(dmg_file_path, installed_app_path, {},
                                         updater::UpdaterScope::kUser,
                                         base::Version("0"), args, {}, false,
