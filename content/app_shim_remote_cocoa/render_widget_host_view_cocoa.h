@@ -135,6 +135,10 @@ CONTENT_EXPORT
 - (void)processedGestureScrollEvent:(const blink::WebGestureEvent&)event
                            consumed:(BOOL)consumed;
 - (void)processedOverscroll:(const ui::DidOverscrollParams&)params;
+
+// Whether the responder delegate is handling a touchscreen scroll. If true, the
+// scroll should not scroll the page.
+- (BOOL)responderDelegateIsHandlingTouchscreenScroll;
 @end
 
 #endif  // CONTENT_APP_SHIM_REMOTE_COCOA_RENDER_WIDGET_HOST_VIEW_COCOA_H_

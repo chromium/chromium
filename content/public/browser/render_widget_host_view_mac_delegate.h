@@ -67,6 +67,10 @@ enum class AcceptTooltipEvents {
 // normal processing should take place.
 - (BOOL)handleEvent:(NSEvent*)event;
 
+// Whether the delegate is handling a scroll that originated from a touchscreen.
+// If so, its updates are kept from the renderer but still reach the delegate.
+- (BOOL)isHandlingTouchscreenScroll;
+
 // Provides validation of user interface items. If the return value is NO, then
 // the delegate is unaware of that item and |valid| is undefined.  Otherwise,
 // |valid| contains the validity of the specified item.

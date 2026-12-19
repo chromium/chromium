@@ -69,9 +69,12 @@ enum RecognitionState {
 
 @end
 
-// History swiping is the feature wherein a horizontal 2-finger swipe of of a
-// trackpad causes the browser to navigate forwards or backwards.
-// Unfortunately, the act of 2-finger swiping is overloaded, and has 3 possible
+// History swiping is the feature that navigates forwards or backwards in
+// response to a horizontal swipe:
+//   - with 2 fingers on a trackpad, or
+//   - with 1 finger on a touchscreen or Magic Mouse.
+//
+// Unfortunately, the gesture of swiping is overloaded, and has 3 possible
 // effects. In descending order of priority, the swipe should:
 //   1. Scroll the content on the web page.
 //   2. Perform a history swipe.
@@ -79,10 +82,10 @@ enum RecognitionState {
 // Effects (1) and (3) are managed by the renderer, whereas effect (2) is
 // managed by this class.
 //
-// Touches on the trackpad enter the run loop as NSEvents, grouped into
-// gestures. The phases of NSEvents within a gesture follow a well defined
-// order.
-//   1. NSEventPhaseMayBegin. (exactly 1 event with this phase)
+// Touches on the trackpad or Magic Mouse enter the run loop as NSEvents,
+// grouped into gestures. The phases of NSEvents within a gesture follow a well
+// defined order.
+//   1. NSEventPhaseMayBegin. (exactly 1 event with this phase, trackpad only)
 //   2. NSEventPhaseBegan. (exactly 1 event with this phase)
 //   3. NSEventPhaseMoved. (many events with this phase)
 //   4. NSEventPhaseEnded. (exactly 1 event with this phase)
@@ -129,14 +132,22 @@ enum RecognitionState {
 //   being passed to the renderer. This API is used to transition from kPending
 //   -> kPotential.
 //
-//  This class is also responsible for handling "touchless" gestures (gestures
-//  where HistorySwiper does not receive direct -touches*WithEvent: callbacks).
-//  Counterintuitively, this includes touchscreen interactions. To support
-//  touchscreens, AppKit introduced a compatibility layer (in the form of the
-//  private _NS3PKitMouseEmulator) to translate touchscreen interactions to
-//  mouse/wheel events that arrive without touch data in the same way that Magic
-//  Mouse events do. This class accumulates scroll wheel deltas directly to
-//  drive history swiping for these touchless gestures.
+// This class is also responsible for handling "touchless" gestures (gestures
+// where HistorySwiper does not receive direct -touches*WithEvent: callbacks).
+// This includes Magic Mouse events and, counterintuitively, touchscreen
+// interactions. This class accumulates scroll deltas directly to drive history
+// swiping for these touchless gestures. Where a touchscreen's scroll deltas
+// come from depends on the kMacDirectTouchEvents feature:
+//   1. When enabled: from the ACKs of gesture scroll events. Web content
+//   receives the touchscreen's touches directly, which leaves no scroll wheel
+//   events. While a swipe is being tracked, the scroll's updates are kept from
+//   the renderer, as scroll wheel events are, but are still ACKed (see
+//   -isHandlingTouchscreenScroll).
+//   2. When disabled: from scroll wheel events. To support touchscreens, AppKit
+//   introduced a compatibility layer (in the form of the private
+//   _NS3PKitMouseEmulator) to translate touchscreen interactions to mouse/wheel
+//   events that arrive without touch data in the same way that Magic Mouse
+//   events do.
 @interface HistorySwiper : NSObject
 
 // Many event types are passed in, but the only one we care about is
@@ -145,6 +156,12 @@ enum RecognitionState {
 - (BOOL)handleEvent:(NSEvent*)event;
 - (void)rendererHandledGestureScrollEvent:(const blink::WebGestureEvent&)event
                                  consumed:(BOOL)consumed;
+
+// Returns YES while a history swipe is being tracked. A touchscreen scroll's
+// updates should then be kept from the renderer, since no scroll wheel events
+// are being consumed in their place. They must still be ACKed through
+// -rendererHandledGestureScrollEvent:consumed:.
+- (BOOL)isHandlingTouchscreenScroll;
 
 // This is called whenever an overscroll event is generated on the renderer
 // side. This is called before InputEventAck. For an overscroll event, the

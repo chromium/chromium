@@ -5,12 +5,17 @@
 #ifndef UI_BASE_COCOA_MACOS27_SDK_H_
 #define UI_BASE_COCOA_MACOS27_SDK_H_
 
-// Forward-define an NSMenuItem property used throughout Chromium code. Delete
+// Forward-define macOS 27 AppKit APIs used throughout Chromium code. Delete
 // when Chromium builds against the macOS 27 SDK.
 
 #if !defined(__MAC_27_0)
 
 #import <AppKit/AppKit.h>
+
+@interface NSEvent (macOS27SDK)
+@property(class, readonly, getter=isTouchSwipeNavigationEnabled)
+    BOOL touchSwipeNavigationEnabled API_AVAILABLE(macos(27.0));
+@end
 
 @interface NSMenuItem (macOS27SDK)
 

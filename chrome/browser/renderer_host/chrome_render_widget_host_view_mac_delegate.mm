@@ -131,6 +131,10 @@
   return [_historySwiper handleEvent:event];
 }
 
+- (BOOL)isHandlingTouchscreenScroll {
+  return [_historySwiper isHandlingTouchscreenScroll];
+}
+
 // NSWindow events.
 
 // This is a low level API which provides touches associated with an event.

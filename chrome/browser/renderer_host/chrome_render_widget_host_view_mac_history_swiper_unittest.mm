@@ -4,7 +4,10 @@
 
 #import "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_history_swiper.h"
 
+#include "base/auto_reset.h"
 #include "base/functional/bind.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_history_swiping_control.h"
 #import "chrome/browser/ui/cocoa/test/cocoa_test_helper.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
@@ -13,6 +16,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/ocmock_extensions.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/events/blink/did_overscroll_params.h"
 
 @interface HistorySwiper (MacHistorySwiperTest)
@@ -23,6 +27,7 @@
 - (void)showHistoryOverlay:(history_swiper::NavigationDirection)direction;
 - (void)navigateBrowserInDirection:(history_swiper::NavigationDirection)forward;
 - (void)initiateTouchlessHistorySwipe:(BOOL)isRightScroll event:(NSEvent*)event;
+- (BOOL)isTouchSwipeNavigationEnabled;
 @end
 
 class MacHistorySwiperTest : public CocoaTest {
@@ -68,12 +73,14 @@ class MacHistorySwiperTest : public CocoaTest {
       navigated_left_ = true;
     }] navigateBrowserInDirection:history_swiper::kBackwards];
 
-    [[[mockHistorySwiper stub] andDo:^(NSInvocation* invocation) {
+    [[[[mockHistorySwiper stub] andDo:^(NSInvocation* invocation) {
       magic_mouse_history_swipe_ = true;
-    }] initiateTouchlessHistorySwipe:YES event:[OCMArg any]];
-    [[[mockHistorySwiper stub] andDo:^(NSInvocation* invocation) {
+    }] andForwardToRealObject] initiateTouchlessHistorySwipe:YES
+                                                       event:[OCMArg any]];
+    [[[[mockHistorySwiper stub] andDo:^(NSInvocation* invocation) {
       magic_mouse_history_swipe_ = true;
-    }] initiateTouchlessHistorySwipe:NO event:[OCMArg any]];
+    }] andForwardToRealObject] initiateTouchlessHistorySwipe:NO
+                                                       event:[OCMArg any]];
 
     historySwiper_ = mockHistorySwiper;
 
@@ -587,6 +594,233 @@ TEST_F(MacHistorySwiperTest, DelegateDisallowsSwipingPreventsNavigation) {
   EXPECT_EQ(begin_count_, 0);
   EXPECT_EQ(end_count_, 0);
   EXPECT_FALSE(navigated_right_);
+  EXPECT_FALSE(navigated_left_);
+}
+
+// Tests history swiping with touchscreen scrolls whose touches web content gets
+// directly. HistorySwiper sees such a scroll only as the ACKs of its gesture
+// scroll events.
+class MacHistorySwiperTouchscreenTest : public MacHistorySwiperTest {
+ public:
+  using InertialPhase = blink::WebGestureEvent::InertialPhaseState;
+
+  void SetUp() override {
+    MacHistorySwiperTest::SetUp();
+    [[[(id)historySwiper_ stub] andDo:^(NSInvocation* invocation) {
+      BOOL enabled = touch_swipe_navigation_enabled_;
+      [invocation setReturnValue:&enabled];
+    }] isTouchSwipeNavigationEnabled];
+  }
+
+  // These send the ACKs of a touchscreen scroll's events.
+  void ScrollBegin(int pointer_count = 1) {
+    blink::WebGestureEvent event =
+        TouchscreenEvent(blink::WebInputEvent::Type::kGestureScrollBegin);
+    event.data.scroll_begin.pointer_count = pointer_count;
+    [historySwiper_ rendererHandledGestureScrollEvent:event consumed:NO];
+  }
+
+  void ScrollUpdate(
+      float delta_x,
+      float delta_y,
+      bool consumed = false,
+      InertialPhase inertial_phase = InertialPhase::kNonMomentum) {
+    blink::WebGestureEvent event =
+        TouchscreenEvent(blink::WebInputEvent::Type::kGestureScrollUpdate);
+    event.data.scroll_update.delta_x = delta_x;
+    event.data.scroll_update.delta_y = delta_y;
+    event.data.scroll_update.inertial_phase = inertial_phase;
+    [historySwiper_ rendererHandledGestureScrollEvent:event consumed:consumed];
+  }
+
+  void ScrollEnd() {
+    [historySwiper_
+        rendererHandledGestureScrollEvent:
+            TouchscreenEvent(blink::WebInputEvent::Type::kGestureScrollEnd)
+                                 consumed:NO];
+  }
+
+  bool touch_swipe_navigation_enabled_ = true;
+  base::AutoReset<bool> ignore_macos_version_ =
+      features::IgnoreMacOSVersionForMacDirectTouchEventsForTesting();
+  base::test::ScopedFeatureList feature_list_{features::kMacDirectTouchEvents};
+
+ private:
+  static blink::WebGestureEvent TouchscreenEvent(
+      blink::WebInputEvent::Type type) {
+    return blink::WebGestureEvent(type, blink::WebInputEvent::kNoModifiers,
+                                  base::TimeTicks(),
+                                  blink::WebGestureDevice::kTouchscreen);
+  }
+};
+
+// An unconsumed, overscrolling one-finger scroll to the right shows the history
+// overlay, and navigates backwards if it has gone far enough when it ends.
+TEST_F(MacHistorySwiperTouchscreenTest, SwipeRight) {
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(120, 0);
+  EXPECT_EQ(begin_count_, 1);
+  EXPECT_TRUE(got_backwards_hint_);
+
+  ScrollUpdate(120, 0);
+  EXPECT_FALSE(navigated_left_);
+
+  ScrollEnd();
+  EXPECT_EQ(end_count_, 1);
+  EXPECT_TRUE(navigated_left_);
+  EXPECT_FALSE(navigated_right_);
+}
+
+TEST_F(MacHistorySwiperTouchscreenTest, SwipeLeft) {
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(-120, 0);
+  ScrollUpdate(-120, 0);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 1);
+  EXPECT_TRUE(navigated_right_);
+  EXPECT_FALSE(navigated_left_);
+  EXPECT_FALSE(got_backwards_hint_);
+}
+
+// A swipe that ends before it has gone far enough doesn't navigate.
+TEST_F(MacHistorySwiperTouchscreenTest, ShortSwipe) {
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(120, 0);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 1);
+  EXPECT_EQ(end_count_, 1);
+  EXPECT_FALSE(navigated_left_);
+}
+
+// A swipe that is being tracked follows the finger even if the renderer
+// consumed some of the scroll, as it can with scroll updates that were sent to
+// it before tracking began.
+TEST_F(MacHistorySwiperTouchscreenTest, ConsumedScrollDuringSwipe) {
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(160, 0);
+  ASSERT_EQ(begin_count_, 1);
+  ScrollUpdate(-40, 0, /*consumed=*/true);
+  ScrollUpdate(120, 0);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 1);
+  EXPECT_TRUE(navigated_left_);
+}
+
+// A scroll is handled in place of scrolling the page only while it is being
+// tracked as a swipe.
+TEST_F(MacHistorySwiperTouchscreenTest, HandlesScrollWhileTracking) {
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  EXPECT_FALSE([historySwiper_ isHandlingTouchscreenScroll]);
+  ScrollUpdate(120, 0);
+  EXPECT_TRUE([historySwiper_ isHandlingTouchscreenScroll]);
+  ScrollEnd();
+  EXPECT_FALSE([historySwiper_ isHandlingTouchscreenScroll]);
+
+  // A swipe that turns vertical is cancelled, so that the page scrolls again.
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(120, 0);
+  ASSERT_TRUE([historySwiper_ isHandlingTouchscreenScroll]);
+  ScrollUpdate(0, 240);
+  EXPECT_FALSE([historySwiper_ isHandlingTouchscreenScroll]);
+}
+
+// A scroll that the renderer has consumed some of can't become a swipe.
+TEST_F(MacHistorySwiperTouchscreenTest, ConsumedScrollDoesNotBecomeSwipe) {
+  ScrollBegin();
+  ScrollUpdate(10, 0, /*consumed=*/true);
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(240, 0);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 0);
+  EXPECT_FALSE(navigated_left_);
+}
+
+// A scroll that starts with more than one finger, such as a pinch, can't become
+// a swipe.
+TEST_F(MacHistorySwiperTouchscreenTest, MultiFingerScroll) {
+  ScrollBegin(/*pointer_count=*/2);
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(240, 0);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 0);
+  EXPECT_FALSE(navigated_left_);
+}
+
+// Every scroll needs the renderer to report an overscroll that
+// overscroll-behavior allows to propagate.
+TEST_F(MacHistorySwiperTouchscreenTest, RequiresOverscroll) {
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(240, 0);
+  ScrollEnd();
+  ASSERT_TRUE(navigated_left_);
+  navigated_left_ = false;
+
+  // The previous scroll's overscroll doesn't count.
+  ScrollBegin();
+  ScrollUpdate(240, 0);
+  ScrollEnd();
+
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kNone);
+  ScrollUpdate(240, 0);
+  ScrollEnd();
+
+  EXPECT_EQ(begin_count_, 1);
+  EXPECT_FALSE(navigated_left_);
+}
+
+// A mostly vertical scroll doesn't become a swipe.
+TEST_F(MacHistorySwiperTouchscreenTest, VerticalScroll) {
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(0, 240);
+  ScrollUpdate(120, 0);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 0);
+  EXPECT_FALSE(navigated_left_);
+}
+
+// A fling's momentum scroll can continue a swipe, but not start one.
+TEST_F(MacHistorySwiperTouchscreenTest, MomentumScroll) {
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(240, 0, /*consumed=*/false, InertialPhase::kMomentum);
+  EXPECT_EQ(begin_count_, 0);
+
+  ScrollUpdate(120, 0);
+  ScrollUpdate(120, 0, /*consumed=*/false, InertialPhase::kMomentum);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 1);
+  EXPECT_TRUE(navigated_left_);
+}
+
+TEST_F(MacHistorySwiperTouchscreenTest, DisabledInSystemSettings) {
+  touch_swipe_navigation_enabled_ = false;
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(240, 0);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 0);
+  EXPECT_FALSE(navigated_left_);
+}
+
+// Without direct touch events, a touchscreen scroll reaches HistorySwiper as
+// scroll wheel events instead, so its ACKs don't start a swipe.
+TEST_F(MacHistorySwiperTouchscreenTest, RequiresDirectTouchEvents) {
+  feature_list_.Reset();
+  feature_list_.InitAndDisableFeature(features::kMacDirectTouchEvents);
+  ScrollBegin();
+  onOverscrolled(cc::OverscrollBehavior::Type::kAuto);
+  ScrollUpdate(240, 0);
+  ScrollEnd();
+  EXPECT_EQ(begin_count_, 0);
   EXPECT_FALSE(navigated_left_);
 }
 

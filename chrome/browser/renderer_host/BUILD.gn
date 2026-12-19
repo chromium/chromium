@@ -81,6 +81,7 @@ source_set("unit_tests") {
       ":history_swiper",
       ":history_swiping_control",
       "//third_party/ocmock",
+      "//ui/base:features",
       "//ui/events/blink",
     ]
   }
@@ -103,6 +104,8 @@ if (is_mac) {
     deps = [
       "//chrome/browser/ui/cocoa",
       "//third_party/blink/public/common:headers",
+      "//ui/base",
+      "//ui/base:features",
     ]
   }
 

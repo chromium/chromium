@@ -357,13 +357,15 @@ TouchBarCharacterPickerTestState* g_character_picker_test_state = nullptr;
 
 @end
 
-// Records what reaches the (trackpad-only) responder delegate.
+// Records what reaches the responder delegate.
 @interface TestDirectTouchResponderDelegate
     : NSObject <RenderWidgetHostViewMacDelegate>
 @property(nonatomic, assign) int handledGestureScrollCount;
 @property(nonatomic, assign) int handledOverscrollCount;
 // Returned from -shouldRefuseBecomingKeyView.
 @property(nonatomic, assign) BOOL refusesBecomingKeyView;
+@property(nonatomic, assign, getter=isHandlingTouchscreenScroll)
+    BOOL handlingTouchscreenScroll;
 @end
 
 @implementation TestDirectTouchResponderDelegate
@@ -371,6 +373,7 @@ TouchBarCharacterPickerTestState* g_character_picker_test_state = nullptr;
 @synthesize handledGestureScrollCount = _handledGestureScrollCount;
 @synthesize handledOverscrollCount = _handledOverscrollCount;
 @synthesize refusesBecomingKeyView = _refusesBecomingKeyView;
+@synthesize handlingTouchscreenScroll = _handlingTouchscreenScroll;
 
 - (BOOL)shouldRefuseBecomingKeyView {
   return _refusesBecomingKeyView;
@@ -4720,38 +4723,63 @@ TEST_F(RenderWidgetHostViewMacDirectTouchTest,
   expect_cancelled("a navigation");
 }
 
-// Touchscreen scroll ACKs and overscroll don't reach the responder delegate;
-// touchpad ones do.
+// Touchscreen scroll ACKs and overscroll reach the responder delegate, which
+// uses them for history swiping.
 TEST_F(RenderWidgetHostViewMacDirectTouchTest,
-       TouchscreenScrollAcksNotForwardedToResponderDelegate) {
-  const base::TimeTicks now = ui::EventTimeForNow();
+       TouchscreenScrollAcksForwardedToResponderDelegate) {
   blink::WebGestureEvent touchscreen_update(
       blink::WebInputEvent::Type::kGestureScrollUpdate,
-      blink::WebInputEvent::kNoModifiers, now,
+      blink::WebInputEvent::kNoModifiers, ui::EventTimeForNow(),
       blink::WebGestureDevice::kTouchscreen);
   rwhv_mac_->GestureEventAck(
       touchscreen_update,
       blink::mojom::InputEventResultSource::kCompositorThread,
       blink::mojom::InputEventResultState::kNotConsumed);
-  EXPECT_EQ(0, responder_delegate_.handledGestureScrollCount);
+  EXPECT_EQ(1, responder_delegate_.handledGestureScrollCount);
 
   ui::DidOverscrollParams overscroll;
   overscroll.source_device = blink::WebGestureDevice::kTouchscreen;
   rwhv_mac_->DidOverscroll(overscroll);
-  EXPECT_EQ(0, responder_delegate_.handledOverscrollCount);
-
-  blink::WebGestureEvent touchpad_update(
-      blink::WebInputEvent::Type::kGestureScrollUpdate,
-      blink::WebInputEvent::kNoModifiers, now,
-      blink::WebGestureDevice::kTouchpad);
-  rwhv_mac_->GestureEventAck(
-      touchpad_update, blink::mojom::InputEventResultSource::kCompositorThread,
-      blink::mojom::InputEventResultState::kNotConsumed);
-  EXPECT_EQ(1, responder_delegate_.handledGestureScrollCount);
-
-  overscroll.source_device = blink::WebGestureDevice::kTouchpad;
-  rwhv_mac_->DidOverscroll(overscroll);
   EXPECT_EQ(1, responder_delegate_.handledOverscrollCount);
+}
+
+// While the responder delegate handles a touchscreen scroll itself, the
+// scroll's updates are kept from the renderer but still reported to the
+// delegate.
+TEST_F(RenderWidgetHostViewMacDirectTouchTest,
+       ScrollHandledByResponderDelegateIsKeptFromRenderer) {
+  blink::WebGestureEvent update(
+      blink::WebInputEvent::Type::kGestureScrollUpdate,
+      blink::WebInputEvent::kNoModifiers, ui::EventTimeForNow(),
+      blink::WebGestureDevice::kTouchscreen);
+  update.data.scroll_update.delta_x = 30;
+  // Sends `update` and returns the names of the events that were dispatched to
+  // the renderer.
+  auto send_scroll_update = [&] {
+    host_->ForwardGestureEvent(update);
+    return GetMessageNames(host_->GetAndResetDispatchedMessages());
+  };
+
+  blink::SyntheticWebTouchEvent touch;
+  touch.PressPoint(20, 20);
+  rwhv_mac_->RouteOrProcessTouchEvent(touch);
+  rwhv_mac_->OnGestureEvent(
+      MakeTouchscreenGesture(ui::EventType::kGestureScrollBegin));
+  host_->GetAndResetDispatchedMessages();
+
+  responder_delegate_.handlingTouchscreenScroll = YES;
+  const int handled_count = responder_delegate_.handledGestureScrollCount;
+  EXPECT_THAT(send_scroll_update(),
+              ::testing::Not(::testing::HasSubstr("GestureScrollUpdate")));
+  EXPECT_EQ(handled_count + 1, responder_delegate_.handledGestureScrollCount);
+  // The update has no consumer, rather than being consumed, so that a fling's
+  // updates stop the fling.
+  EXPECT_EQ(blink::mojom::InputEventResultState::kNoConsumerExists,
+            rwhv_mac_->FilterInputEvent(update));
+
+  responder_delegate_.handlingTouchscreenScroll = NO;
+  EXPECT_THAT(send_scroll_update(),
+              ::testing::HasSubstr("GestureScrollUpdate"));
 }
 
 // ResetGestureDetection() sends a touchcancel for a touch the NSView isn't

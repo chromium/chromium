@@ -1155,6 +1155,12 @@ static NSWindow* __weak _deferredResignKeyWindow;
   [_responderDelegate rendererHandledOverscrollEvent:params];
 }
 
+- (BOOL)responderDelegateIsHandlingTouchscreenScroll {
+  return [_responderDelegate
+             respondsToSelector:@selector(isHandlingTouchscreenScroll)] &&
+         [_responderDelegate isHandlingTouchscreenScroll];
+}
+
 - (BOOL)respondsToSelector:(SEL)selector {
   // Trickiness: this doesn't mean "does this object's superclass respond to
   // this selector" but rather "does the -respondsToSelector impl from the

@@ -11,6 +11,8 @@
 
 #import "chrome/browser/ui/cocoa/history_overlay_controller.h"
 #include "third_party/blink/public/common/input/web_gesture_event.h"
+#import "ui/base/cocoa/macos27_sdk.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/events/blink/did_overscroll_params.h"
 
 namespace {
@@ -94,7 +96,7 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
 //    events have no backing -touches*WithEvent: callbacks, and they are
 //    tracked by accumulating scroll wheel deltas directly. Therefore, if a
 //    scroll wheel event is determined to have no accompanying touch events,
-//    processing is shunted to `-handleTouchlessHistorySwipe:`.
+//    processing is shunted to the touchless methods below.
 //
 //  • Residual momentum events. If a user scrolls with velocity, then even after
 //    the user completes their swipe, momentum scroll events will come in. Those
@@ -102,17 +104,40 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
 //    swipe is begun, momentum events qualify to continue it.
 - (BOOL)handleScrollWheelEvent:(NSEvent*)event;
 
-// Attempts to initiate history swiping for touchless scroll events (Magic Mouse
-// and touchscreen swiping). Returns YES if the event was consumed or NO if it
-// should be passed on to the renderer.
-- (BOOL)handleTouchlessHistorySwipe:(NSEvent*)theEvent;
+// Attempts to initiate history swiping with the given deltas of a touchless
+// gesture, whether they are a scroll wheel event's or a gesture scroll update's
+// (see -rendererHandledTouchscreenScrollEvent:consumed:). `event` is the scroll
+// wheel event, if that is where the deltas come from, or nil otherwise. Returns
+// YES if history swiping was initiated, which consumes the event.
+- (BOOL)handleTouchlessHistorySwipeWithDeltaX:(CGFloat)deltaX
+                                       deltaY:(CGFloat)deltaY
+                                        event:(NSEvent*)event;
 
 // Initiates tracking for touchless swipe gestures.
 - (void)initiateTouchlessHistorySwipe:(BOOL)isRightScroll event:(NSEvent*)event;
 
+// Adds the given deltas to the touchless swipe being tracked. Returns NO if
+// this causes the swipe to be cancelled.
+- (BOOL)updateTouchlessHistorySwipeWithDeltaX:(CGFloat)deltaX
+                                       deltaY:(CGFloat)deltaY;
+
+// Ends the touchless swipe being tracked, navigating if it went far enough.
+- (void)endTouchlessHistorySwipe;
+
 // Updates the progress bar for touchless gestures. Returns YES if the threshold
 // has been reached.
 - (BOOL)updateTouchlessProgressBar;
+
+// Returns whether the user has enabled swiping between pages on a touchscreen.
+- (BOOL)isTouchSwipeNavigationEnabled;
+
+// Processes the ACK of a gesture scroll event of a touchscreen scroll that has
+// no scroll wheel events, because its touches went to web content directly.
+// These ACKs are all this class sees of such a scroll, so they drive the
+// touchless methods the way scroll wheel events otherwise do.
+- (void)rendererHandledTouchscreenScrollEvent:
+            (const blink::WebGestureEvent&)event
+                                     consumed:(BOOL)consumed;
 
 @end
 
@@ -204,6 +229,12 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
 
 - (void)rendererHandledGestureScrollEvent:(const blink::WebGestureEvent&)event
                                  consumed:(BOOL)consumed {
+  if (event.SourceDevice() == blink::WebGestureDevice::kTouchscreen &&
+      features::IsMacDirectTouchEventsEnabled()) {
+    [self rendererHandledTouchscreenScrollEvent:event consumed:consumed];
+    return;
+  }
+
   switch (event.GetType()) {
     case blink::WebInputEvent::Type::kGestureScrollBegin:
       if (event.data.scroll_begin.synthetic ||
@@ -222,6 +253,59 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
     default:
       break;
   }
+}
+
+- (void)rendererHandledTouchscreenScrollEvent:
+            (const blink::WebGestureEvent&)event
+                                     consumed:(BOOL)consumed {
+  switch (event.GetType()) {
+    case blink::WebInputEvent::Type::kGestureScrollBegin:
+      // Only a one-finger scroll can become a history swipe.
+      _recognitionState = event.data.scroll_begin.pointer_count == 1
+                              ? history_swiper::kPending
+                              : history_swiper::kCancelled;
+      _touchlessScrollDelta = NSZeroSize;
+      _overscrollTriggeredByRenderer = NO;
+      break;
+    case blink::WebInputEvent::Type::kGestureScrollUpdate: {
+      const auto& update = event.data.scroll_update;
+      if (_recognitionState == history_swiper::kTracking) {
+        [self updateTouchlessHistorySwipeWithDeltaX:update.delta_x
+                                             deltaY:update.delta_y];
+      } else if (consumed) {
+        // The renderer is scrolling, so this isn't a history swipe.
+        [self cancelHistorySwipe];
+      } else if (_recognitionState == history_swiper::kPending &&
+                 update.inertial_phase !=
+                     blink::WebGestureEvent::InertialPhaseState::kMomentum &&
+                 _overscrollTriggeredByRenderer &&
+                 [self isTouchSwipeNavigationEnabled] &&
+                 [_delegate shouldAllowHistorySwiping]) {
+        [self handleTouchlessHistorySwipeWithDeltaX:update.delta_x
+                                             deltaY:update.delta_y
+                                              event:nil];
+      }
+      break;
+    }
+    case blink::WebInputEvent::Type::kGestureScrollEnd:
+      if (_recognitionState == history_swiper::kTracking) {
+        [self endTouchlessHistorySwipe];
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+- (BOOL)isHandlingTouchscreenScroll {
+  return _recognitionState == history_swiper::kTracking;
+}
+
+- (BOOL)isTouchSwipeNavigationEnabled {
+  if (@available(macOS 27, *)) {
+    return NSEvent.touchSwipeNavigationEnabled;
+  }
+  return NO;
 }
 
 - (void)onOverscrolled:(const ui::DidOverscrollParams&)params {
@@ -436,17 +520,17 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
 - (BOOL)browserCanNavigateInDirection:
             (history_swiper::NavigationDirection)direction
                                 event:(NSEvent*)event {
-  return [_delegate canNavigateInDirection:direction onWindow:[event window]];
+  // A touchscreen scroll that has no scroll wheel events has no event.
+  NSWindow* window =
+      event ? event.window : [_delegate viewThatWantsHistoryOverlay].window;
+  return [_delegate canNavigateInDirection:direction onWindow:window];
 }
 
-- (BOOL)handleTouchlessHistorySwipe:(NSEvent*)theEvent {
-  // Momentum events should not initiate history swiping.
-  if (theEvent.phase == NSEventPhaseNone) {
-    return NO;
-  }
-
-  _touchlessScrollDelta.width += theEvent.scrollingDeltaX;
-  _touchlessScrollDelta.height += theEvent.scrollingDeltaY;
+- (BOOL)handleTouchlessHistorySwipeWithDeltaX:(CGFloat)deltaX
+                                       deltaY:(CGFloat)deltaY
+                                        event:(NSEvent*)event {
+  _touchlessScrollDelta.width += deltaX;
+  _touchlessScrollDelta.height += deltaY;
 
   BOOL isHorizontalGesture = std::abs(_touchlessScrollDelta.width) >
                              std::abs(_touchlessScrollDelta.height);
@@ -454,16 +538,16 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
     return NO;
   }
 
-  BOOL isRightScroll = theEvent.scrollingDeltaX < 0;
+  BOOL isRightScroll = deltaX < 0;
   history_swiper::NavigationDirection direction =
       isRightScroll ? history_swiper::kForwards : history_swiper::kBackwards;
   BOOL browserCanMove = [self browserCanNavigateInDirection:direction
-                                                      event:theEvent];
+                                                      event:event];
   if (!browserCanMove) {
     return NO;
   }
 
-  [self initiateTouchlessHistorySwipe:isRightScroll event:theEvent];
+  [self initiateTouchlessHistorySwipe:isRightScroll event:event];
   return YES;
 }
 
@@ -498,6 +582,33 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
   return finished;
 }
 
+- (BOOL)updateTouchlessHistorySwipeWithDeltaX:(CGFloat)deltaX
+                                       deltaY:(CGFloat)deltaY {
+  _touchlessScrollDelta.width += deltaX;
+  _touchlessScrollDelta.height += deltaY;
+
+  // Check if vertical motion dominates and cancel if so.
+  if (std::abs(_touchlessScrollDelta.height) >
+          std::abs(_touchlessScrollDelta.width) * 1.5 &&
+      std::abs(_touchlessScrollDelta.height) > 30.0) {
+    [self cancelHistorySwipe];
+    return NO;
+  }
+
+  [self updateTouchlessProgressBar];
+  return YES;
+}
+
+- (void)endTouchlessHistorySwipe {
+  BOOL finished = [self updateTouchlessProgressBar];
+  if (finished) {
+    [self navigateBrowserInDirection:_historySwipeDirection];
+  }
+
+  [self removeHistoryOverlay];
+  _recognitionState = history_swiper::kCompleted;
+}
+
 - (BOOL)handleScrollWheelEvent:(NSEvent*)theEvent {
   // If the swipe began, then reset state.
   if (theEvent.phase == NSEventPhaseBegan) {
@@ -516,13 +627,7 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
                              ? theEvent.phase
                              : theEvent.momentumPhase;
     if (phase == NSEventPhaseEnded) {
-      BOOL finished = [self updateTouchlessProgressBar];
-      if (finished) {
-        [self navigateBrowserInDirection:_historySwipeDirection];
-      }
-
-      [self removeHistoryOverlay];
-      _recognitionState = history_swiper::kCompleted;
+      [self endTouchlessHistorySwipe];
       return YES;
     }
 
@@ -544,19 +649,9 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
   if (_recognitionState != history_swiper::kPending) {
     if (!_receivingTouchEvents &&
         _recognitionState == history_swiper::kTracking) {
-      _touchlessScrollDelta.width += theEvent.scrollingDeltaX;
-      _touchlessScrollDelta.height += theEvent.scrollingDeltaY;
-
-      // Check if vertical motion dominates and cancel if so.
-      if (std::abs(_touchlessScrollDelta.height) >
-              std::abs(_touchlessScrollDelta.width) * 1.5 &&
-          std::abs(_touchlessScrollDelta.height) > 30.0) {
-        [self cancelHistorySwipe];
-        return NO;
-      }
-
-      [self updateTouchlessProgressBar];
-      return YES;
+      return
+          [self updateTouchlessHistorySwipeWithDeltaX:theEvent.scrollingDeltaX
+                                               deltaY:theEvent.scrollingDeltaY];
     }
 
     return [self shouldConsumeWheelEvent:theEvent];
@@ -593,7 +688,9 @@ constexpr CGFloat kCancelEventVerticalLowerThreshold = 0.01;
   // event is coming from a Magic Mouse or touchscreen, and usage of the
   // touchless delta tracking mechanism is required.
   if (!_receivingTouchEvents) {
-    return [self handleTouchlessHistorySwipe:theEvent];
+    return [self handleTouchlessHistorySwipeWithDeltaX:theEvent.scrollingDeltaX
+                                                deltaY:theEvent.scrollingDeltaY
+                                                 event:theEvent];
   }
 
   // TODO(erikchen): Ideally, the direction of history swiping should not be

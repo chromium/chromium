@@ -1719,6 +1719,22 @@ RenderWidgetHostViewMac::GetKeyboardLayoutMap() {
   return ui::GenerateDomKeyboardLayoutMap();
 }
 
+blink::mojom::InputEventResultState RenderWidgetHostViewMac::FilterInputEvent(
+    const blink::WebInputEvent& input_event) {
+  // A touchscreen scroll that the responder delegate is handling itself (as a
+  // history swipe) shouldn't also scroll the page. kNoConsumerExists, unlike
+  // kConsumed, also stops any fling. A remote view's delegate can't be asked.
+  if (input_event.GetType() == WebInputEvent::Type::kGestureScrollUpdate &&
+      static_cast<const WebGestureEvent&>(input_event).SourceDevice() ==
+          blink::WebGestureDevice::kTouchscreen &&
+      features::IsMacDirectTouchEventsEnabled() && !remote_ns_view_ &&
+      [GetInProcessNSView() responderDelegateIsHandlingTouchscreenScroll]) {
+    return blink::mojom::InputEventResultState::kNoConsumerExists;
+  }
+
+  return blink::mojom::InputEventResultState::kNotConsumed;
+}
+
 void RenderWidgetHostViewMac::GestureEventAck(
     const WebGestureEvent& event,
     blink::mojom::InputEventResultSource ack_source,
@@ -1729,14 +1745,11 @@ void RenderWidgetHostViewMac::GestureEventAck(
   // but not consumed.
   StopFlingingIfNecessary(event, ack_result);
 
-  // Touchscreen scrolls don't affect wheel latching, and the responder
-  // delegate (HistorySwiper) only handles trackpad scrolls.
-  if (event.SourceDevice() == blink::WebGestureDevice::kTouchscreen &&
-      features::IsMacDirectTouchEventsEnabled()) {
-    return;
+  // Touchscreen scrolls don't affect wheel latching.
+  if (event.SourceDevice() != blink::WebGestureDevice::kTouchscreen ||
+      !features::IsMacDirectTouchEventsEnabled()) {
+    mouse_wheel_phase_handler_.GestureEventAck(event, ack_result);
   }
-
-  mouse_wheel_phase_handler_.GestureEventAck(event, ack_result);
 
   bool consumed = ack_result == blink::mojom::InputEventResultState::kConsumed;
   switch (event.GetType()) {
@@ -1782,12 +1795,6 @@ void RenderWidgetHostViewMac::ProcessAckedTouchEvent(
 
 void RenderWidgetHostViewMac::DidOverscroll(
     const ui::DidOverscrollParams& params) {
-  // The responder delegate (HistorySwiper) only handles trackpad overscroll.
-  if (params.source_device == blink::WebGestureDevice::kTouchscreen &&
-      features::IsMacDirectTouchEventsEnabled()) {
-    return;
-  }
-
   ns_view_->DidOverscroll(blink::mojom::DidOverscrollParams::New(
       params.accumulated_overscroll, params.latest_overscroll_delta,
       params.current_fling_velocity, params.causal_event_viewport_point,
