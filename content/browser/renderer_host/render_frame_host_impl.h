@@ -885,6 +885,27 @@ class CONTENT_EXPORT RenderFrameHostImpl
 #endif
   }
 
+  // Ensures that this frame's outermost primary `FrameTree` is no longer
+  // treated as an unmodified blank tab. Call this from browser-side handlers of
+  // IPCs or signals (e.g., popup widgets, JavaScript/beforeunload dialogs,
+  // permission requests, audio/media streams) that an honest renderer should
+  // not trigger without first modifying the initial empty document (and
+  // therefore sending `DidAccessInitialMainDocument()`).
+  //
+  // This prevents Omnibox spoofs when a newly opened window/tab shows a
+  // renderer-initiated pending URL above an initial empty document and a
+  // compromised renderer suppresses `DidAccessInitialMainDocument()`.
+  //
+  // Note: This marks the initial document as accessed (clearing the pending
+  // Omnibox URL) without rejecting the request or terminating the renderer,
+  // because there are known non-malicious cases where
+  // `DidAccessInitialMainDocument()` is not sent before content is modified or
+  // painted (see https://crbug.com/594465366).
+  //
+  // See also https://crbug.com/40055319, https://crbug.com/563435067, and
+  // https://crbug.com/590266577.
+  void EnsureNotUnmodifiedBlankTab();
+
   // Called when this frame has added a child. This is a continuation of an IPC
   // that was partially handled on the IO thread (to allocate |new_routing_id|,
   // |frame_token|, |devtools_frame_token|, |document_token|, and

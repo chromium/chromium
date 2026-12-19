@@ -541,6 +541,12 @@ void PermissionControllerImpl::RequestPermissionsFromCurrentDocument(
     return;
   }
 
+  if (!request_description.permissions.empty()) {
+    // Requesting permissions is not possible from an unmodified blank tab.
+    static_cast<RenderFrameHostImpl*>(render_frame_host)
+        ->EnsureNotUnmodifiedBlankTab();
+  }
+
   for (const auto& permission : request_description.permissions) {
     NotifySchedulerAboutPermissionRequest(
         render_frame_host,

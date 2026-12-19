@@ -6778,6 +6778,9 @@ void WebContentsImpl::RequestMediaAccessPermission(
     return;
   }
 
+  // Requesting media access is not possible from an unmodified blank tab.
+  render_frame_host->EnsureNotUnmodifiedBlankTab();
+
   if (GuestPageHolderImpl* guest =
           GuestPageHolderImpl::FromRenderFrameHost(*render_frame_host)) {
     if (auto* delegate = guest->delegate()) {
@@ -6820,6 +6823,9 @@ void WebContentsImpl::ProcessSelectAudioOutput(
         base::unexpected(content::SelectAudioOutputError::kOtherError));
     return;
   }
+
+  // Selecting audio output is not possible from an unmodified blank tab.
+  render_frame_host->EnsureNotUnmodifiedBlankTab();
 
   delegate_->ProcessSelectAudioOutput(request, std::move(callback));
 }

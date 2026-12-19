@@ -62,6 +62,10 @@ class AudioStreamMonitorTest : public RenderViewHostTestHarness {
   void SetUp() override {
     RenderViewHostTestHarness::SetUp();
 
+    // Commit an initial navigation so `web_contents()` is not treated as an
+    // unmodified blank tab (see https://crbug.com/563435067 for more details).
+    NavigateAndCommit(GURL("https://example.com/"));
+
     WebContentsImpl* web_contents = static_cast<WebContentsImpl*>(
         RenderViewHostTestHarness::web_contents());
     web_contents->SetDelegate(&mock_web_contents_delegate_);
