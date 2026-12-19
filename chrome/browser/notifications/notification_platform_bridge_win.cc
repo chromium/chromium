@@ -38,7 +38,6 @@
 #include "base/win/scoped_hstring.h"
 #include "base/win/scoped_winrt_initializer.h"
 #include "base/win/shortcut.h"
-#include "base/win/windows_version.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/notifications/notification_common.h"
 #include "chrome/browser/notifications/notification_display_service_impl.h"
@@ -1189,17 +1188,6 @@ bool NotificationPlatformBridgeWin::HandleActivation(
 
   LogActivationStatus(ActivationStatus::kSuccess);
   return true;
-}
-
-// static
-bool NotificationPlatformBridgeWin::SystemNotificationEnabled() {
-  // There was a Microsoft bug in Windows 10 prior to build 17134 (i.e.,
-  // Version::WIN10_RS4), causing endless loops in displaying
-  // notifications. It significantly amplified the memory and CPU usage.
-  // Therefore, we enable Windows 10 system notification only for build 17134
-  // and later. See crbug.com/41412934 and crbug.com/41410683 for more details.
-  return base::win::GetVersion() >= base::win::Version::WIN10_RS4 &&
-         base::FeatureList::IsEnabled(features::kNativeNotifications);
 }
 
 void NotificationPlatformBridgeWin::ForwardHandleEventForTesting(

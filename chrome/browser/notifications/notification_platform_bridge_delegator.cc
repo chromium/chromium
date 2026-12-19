@@ -12,6 +12,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
@@ -30,10 +31,6 @@
 #include "chrome/browser/notifications/profile_notification.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/notifications/notification_platform_bridge_win.h"
-#endif
-
 namespace {
 
 // Returns if the current platform has system notifications enabled.
@@ -42,10 +39,7 @@ namespace {
 //   * Android, Chrome OS
 //     Always uses system notifications.
 //
-//   * Windows before 10 RS4 (incl. Win8 & Win7)
-//     Always uses message center.
-//
-//   * Mac OS X, Linux, Windows 10 RS4+
+//   * Mac OS X, Linux, Windows
 //     Uses system notifications by default, but can fall back to the message
 //     center if features::kNativeNotifications is disabled or initialization
 //     fails. Linux additionally checks if prefs::kAllowSystemNotifications is
@@ -56,8 +50,6 @@ namespace {
 bool SystemNotificationsEnabled(Profile* profile) {
 #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
   return true;
-#elif BUILDFLAG(IS_WIN)
-  return NotificationPlatformBridgeWin::SystemNotificationEnabled();
 #else
 #if BUILDFLAG(IS_LINUX)
   if (profile) {
