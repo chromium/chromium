@@ -15,6 +15,7 @@ namespace {
 
 NSWindow* g_fake_focused_window = nil;
 base::apple::ScopedObjCClassSwizzler* g_order_out_swizzler = nullptr;
+base::apple::ScopedObjCClassSwizzler* g_close_swizzler = nullptr;
 
 void SetFocus(NSWindow* window) {
   g_fake_focused_window = window;
@@ -97,6 +98,23 @@ void ClearFocus() {
   }
 }
 
+- (void)close {
+  NSWindow* selfAsWindow = base::apple::ObjCCastStrict<NSWindow>(self);
+  const bool was_focused = selfAsWindow == g_fake_focused_window;
+  // Child windows are detached from their parent during -close, so grab
+  // the parent first.
+  NSWindow* parent = selfAsWindow.parentWindow;
+  if (was_focused) {
+    ClearFocus();
+  }
+  g_close_swizzler->InvokeOriginal<void>(self, _cmd);
+
+  if (was_focused && !g_fake_focused_window && parent.visible &&
+      parent.canBecomeKeyWindow) {
+    SetFocus(parent);
+  }
+}
+
 - (void)resignKeyWindow {
 }
 
@@ -152,6 +170,10 @@ ScopedFakeNSWindowFocus::ScopedFakeNSWindowFocus()
           new ScopedObjCClassSwizzler([NSWindow class],
                                       [FakeNSWindowFocusDonor class],
                                       @selector(orderOut:))),
+      close_swizzler_(
+          new ScopedObjCClassSwizzler([NSWindow class],
+                                      [FakeNSWindowFocusDonor class],
+                                      @selector(close))),
       app_key_window_swizzler_(
           new ScopedObjCClassSwizzler([NSApplication class],
                                       [FakeNSApplicationFocusDonor class],
@@ -161,11 +183,13 @@ ScopedFakeNSWindowFocus::ScopedFakeNSWindowFocus()
                                       [FakeNSApplicationFocusDonor class],
                                       @selector(mainWindow))) {
   g_order_out_swizzler = order_out_swizzler_.get();
+  g_close_swizzler = close_swizzler_.get();
 }
 
 ScopedFakeNSWindowFocus::~ScopedFakeNSWindowFocus() {
-  g_order_out_swizzler = nullptr;
   ClearFocus();
+  g_order_out_swizzler = nullptr;
+  g_close_swizzler = nullptr;
 }
 
 }  // namespace ui::test

@@ -14,8 +14,8 @@ class ScopedObjCClassSwizzler;
 namespace ui::test {
 
 // Simulates key and main status by listening for -makeKeyWindow,
-// -makeMainWindow and -orderOut:. This allows test coverage of code relying on
-// window focus changes without resorting to an interactive_ui_test.
+// -makeMainWindow, -orderOut: and -close. This allows test coverage of code
+// relying on window focus changes without resorting to an interactive_ui_test.
 class ScopedFakeNSWindowFocus {
  public:
   ScopedFakeNSWindowFocus();
@@ -33,6 +33,7 @@ class ScopedFakeNSWindowFocus {
   std::unique_ptr<base::apple::ScopedObjCClassSwizzler> make_key_swizzler_;
   std::unique_ptr<base::apple::ScopedObjCClassSwizzler> resign_key_swizzler_;
   std::unique_ptr<base::apple::ScopedObjCClassSwizzler> order_out_swizzler_;
+  std::unique_ptr<base::apple::ScopedObjCClassSwizzler> close_swizzler_;
   std::unique_ptr<base::apple::ScopedObjCClassSwizzler>
       app_key_window_swizzler_;
   std::unique_ptr<base::apple::ScopedObjCClassSwizzler>
