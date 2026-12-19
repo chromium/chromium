@@ -9,6 +9,21 @@
 <script src="/resources/testdriver-vendor.js"></script>
 <script src="/resources/testdriver-actions.js"></script>
 
+<!-- This test is optional because the drag-to-activate behavior is optional
+     in the HTML specification (https://github.com/whatwg/html/pull/12011):
+
+     "Depending on user agent decisions about matching platform behavior,
+     menuitem, menuitemcheckbox, or menuitemradio elements may activate on
+     mouseup even when the mousedown (and thus the click) event did not got to
+     the element (for example, because a drag gesture that begins on one menu
+     item and ends on another activates the menu item). If a user agent has
+     this behavior, then the menubar element must also implement activation
+     behavior (given a click event) that will fire click on a menuitem if
+     needed given that event and the menubar element."
+
+     (And similarly for menulist elements whose parent is not a submenu
+     element.) -->
+
 <menubar>
   <submenu>
     <menuitem id="fileItem">File</menuitem>

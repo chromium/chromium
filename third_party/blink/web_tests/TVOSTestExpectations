@@ -4139,7 +4139,7 @@ crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/menu/tentat
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/menu/tentative/long-menulist-appearance.html [ Skip Timeout ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/menu/tentative/menu-content-model-violation.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/menu/tentative/menuitem-activate.html [ Skip Timeout ]
-crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/menu/tentative/menuitem-drag-click-event.html [ Failure ]
+crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/menu/tentative/menuitem-drag-click-event.optional.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/permission-element/border-radius-identical.tentative.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/permission-element/bounded-css-properties-reftest.tentative.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/html/semantics/permission-element/bounded-sizes-reftest.tentative.html [ Failure ]
