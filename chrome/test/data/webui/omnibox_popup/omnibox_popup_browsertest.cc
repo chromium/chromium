@@ -84,15 +84,44 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, App) {
   RunTest("omnibox_popup/full_app_test.js", "mocha.run();");
 }
 
-// TODO(crbug.com/587693401): Times out on Linux debug, where the mocha suite
-// no longer fits in the 90s test launcher timeout.
-#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
-#define MAYBE_Searchbox DISABLED_Searchbox
-#else
-#define MAYBE_Searchbox Searchbox
-#endif
-IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, MAYBE_Searchbox) {
-  RunTest("omnibox_popup/omnibox_popup_searchbox_test.js", "mocha.run();");
+// The searchbox Mocha tests are split into multiple browser tests so each
+// finishes well within the test launcher timeout on slower (e.g., Debug and
+// DCHECK) bots.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, SearchboxInputAndFocus) {
+  RunTest("omnibox_popup/omnibox_popup_searchbox_test.js",
+          "runMochaSuite('OmniboxPopupSearchboxInputAndFocusTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, SearchboxEditingAndPlaceholder) {
+  RunTest("omnibox_popup/omnibox_popup_searchbox_test.js",
+          "runMochaSuite('OmniboxPopupSearchboxEditingAndPlaceholderTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, SearchboxAimHintAndNavigation) {
+  RunTest("omnibox_popup/omnibox_popup_searchbox_test.js",
+          "runMochaSuite('OmniboxPopupSearchboxAimHintAndNavigationTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest,
+                       SearchboxAdditionalTextAndEntrypoint) {
+  RunTest(
+      "omnibox_popup/omnibox_popup_searchbox_test.js",
+      "runMochaSuite('OmniboxPopupSearchboxAdditionalTextAndEntrypointTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, SearchboxIconAndTabNavigation) {
+  RunTest("omnibox_popup/omnibox_popup_searchbox_test.js",
+          "runMochaSuite('OmniboxPopupSearchboxIconAndTabNavigationTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, SearchboxMouseAndDrag) {
+  RunTest("omnibox_popup/omnibox_popup_searchbox_test.js",
+          "runMochaSuite('OmniboxPopupSearchboxMouseAndDragTest')");
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, SearchboxUnboundedAndJourneys) {
+  RunTest("omnibox_popup/omnibox_popup_searchbox_test.js",
+          "runMochaSuite('OmniboxPopupSearchboxUnboundedAndJourneysTest')");
 }
 
 IN_PROC_BROWSER_TEST_F(OmniboxPopupFullTest, TextfieldModel) {

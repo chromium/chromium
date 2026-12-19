@@ -142,14 +142,17 @@ const kDefaultSelection = {
   actionIndex: 0,
 };
 
-suite('OmniboxPopupSearchboxTest', function() {
-  let searchbox: OmniboxPopupSearchboxElement;
-  let testProxy: TestSearchboxBrowserProxy;
-  let handler: TestMock<OmniboxPopupPageHandlerRemote>&
-      OmniboxPopupPageHandlerRemote;
-  let callbackRouter: OmniboxPopupPageRemote;
+let searchbox: OmniboxPopupSearchboxElement;
+let testProxy: TestSearchboxBrowserProxy;
+let handler: TestMock<OmniboxPopupPageHandlerRemote>&
+    OmniboxPopupPageHandlerRemote;
+let callbackRouter: OmniboxPopupPageRemote;
 
+function registerSearchboxSuiteHooks() {
   suiteSetup(async () => {
+    if (document.head.querySelector('link[href="layout_constants_v0.css"]')) {
+      return;
+    }
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = 'layout_constants_v0.css';
@@ -189,31 +192,55 @@ suite('OmniboxPopupSearchboxTest', function() {
     document.body.appendChild(searchbox);
     await microtasksFinished();
   });
+}
 
-  // Accepts the inline autocompletion by collapsing the selection to the end,
-  // like ArrowRight's or End's default action.
-  async function acceptInlineAutocompletion(
-      inputEl: HTMLInputElement|HTMLTextAreaElement) {
-    inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
-    document.dispatchEvent(new Event('selectionchange'));
-    await microtasksFinished();
-  }
+function undo() {
+  searchbox.$.input.inputElement.dispatchEvent(new InputEvent('beforeinput', {
+    inputType: 'historyUndo',
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+  }));
+}
 
-  // Types `text` into the input (appending when `append` is true), which
-  // queries autocomplete for it.
-  async function typeIntoInput(text: string, {append = false} = {}) {
-    const inputEl = searchbox.getInputElement().inputElement;
-    inputEl.value = append ? inputEl.value + text : text;
-    inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
-    inputEl.dispatchEvent(
-        new InputEvent('input', {bubbles: true, composed: true}));
-    await microtasksFinished();
-  }
+// Returns the dispatched event. Note that the key's default action doesn't
+// run for a synthetic event, so tests check that it was prevented instead.
+function dispatchKeydown(init: KeyboardEventInit): KeyboardEvent {
+  const event = new KeyboardEvent(
+      'keydown', {bubbles: true, cancelable: true, composed: true, ...init});
+  searchbox.$.input.inputElement.dispatchEvent(event);
+  return event;
+}
 
-  function getLastQueriedText(): string {
-    const calls = testProxy.handler.getArgs('queryAutocomplete');
-    return calls[calls.length - 1][2];
-  }
+// Accepts the inline autocompletion by collapsing the selection to the end,
+// like ArrowRight's or End's default action.
+async function acceptInlineAutocompletion(
+    inputEl: HTMLInputElement|HTMLTextAreaElement) {
+  inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+  document.dispatchEvent(new Event('selectionchange'));
+  await microtasksFinished();
+}
+
+// Types `text` into the input (appending when `append` is true), which
+// queries autocomplete for it.
+async function typeIntoInput(text: string, {append = false} = {}) {
+  const inputEl = searchbox.getInputElement().inputElement;
+  inputEl.value = append ? inputEl.value + text : text;
+  inputEl.setSelectionRange(inputEl.value.length, inputEl.value.length);
+  inputEl.dispatchEvent(
+      new InputEvent('input', {bubbles: true, composed: true}));
+  await microtasksFinished();
+}
+
+function getLastQueriedText(): string {
+  const calls = testProxy.handler.getArgs('queryAutocomplete');
+  return calls[calls.length - 1][2];
+}
+
+// Each top-level suite below is run by a separate browser test in
+// omnibox_popup_browsertest.cc so each finishes well within test timeouts.
+suite('OmniboxPopupSearchboxInputAndFocusTest', function() {
+  registerSearchboxSuiteHooks();
 
   // Like the Views omnibox's.
   test('InputHasAccessibleNameAndPlaceholder', () => {
@@ -1006,15 +1033,6 @@ suite('OmniboxPopupSearchboxTest', function() {
   function commitComposition(composedText: string) {
     searchbox.$.input.inputElement.dispatchEvent(new CompositionEvent(
         'compositionend', {data: composedText, bubbles: true, composed: true}));
-  }
-
-  function undo() {
-    searchbox.$.input.inputElement.dispatchEvent(new InputEvent('beforeinput', {
-      inputType: 'historyUndo',
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-    }));
   }
 
   // Types `text` into the focused, empty input as one edit.
@@ -1848,6 +1866,10 @@ suite('OmniboxPopupSearchboxTest', function() {
     assertEquals(8, input.selectionStart);
     assertEquals(15, input.selectionEnd);
   });
+});
+
+suite('OmniboxPopupSearchboxEditingAndPlaceholderTest', function() {
+  registerSearchboxSuiteHooks();
 
   test('ClearsInputTextAndNotifiesHandler', async () => {
     callbackRouter.setInputState(createDefaultOmniboxInputState({
@@ -3375,6 +3397,10 @@ suite('OmniboxPopupSearchboxTest', function() {
       assertEquals('', searchbox.$.input.inputElement.placeholder);
     });
   });
+});
+
+suite('OmniboxPopupSearchboxAimHintAndNavigationTest', function() {
+  registerSearchboxSuiteHooks();
 
   const kAimHint = '\u21E5 Press tab then enter to ask AI Mode';
 
@@ -5580,6 +5606,10 @@ suite('OmniboxPopupSearchboxTest', function() {
        assertEquals(
            'world.com', searchbox.getInputElement().lastInput().inline);
      });
+});
+
+suite('OmniboxPopupSearchboxAdditionalTextAndEntrypointTest', function() {
+  registerSearchboxSuiteHooks();
 
  // Like the native omnibox, when the default match inline autocompletes the
  // title of a page, the input row shows the page's URL after the title, until
@@ -6827,6 +6857,10 @@ suite('OmniboxPopupSearchboxTest', function() {
    assertFalse(searchbox.dropdownIsVisible);
    assertFalse(!!searchbox.result);
  });
+});
+
+suite('OmniboxPopupSearchboxIconAndTabNavigationTest', function() {
+  registerSearchboxSuiteHooks();
 
  suite('InputIconState', () => {
    test('InputMatchUpdatesWithSelectedMatch', async () => {
@@ -8692,6 +8726,10 @@ suite('OmniboxPopupSearchboxTest', function() {
    assertEquals(0, input.selectionStart);
    assertEquals(text.length, input.selectionEnd);
  });
+});
+
+suite('OmniboxPopupSearchboxMouseAndDragTest', function() {
+  registerSearchboxSuiteHooks();
 
  // Returns points at the vertical center of the input, across the 18px at the
  // end of the input row that are left empty while the AIM button is hidden.
@@ -9867,15 +9905,6 @@ suite('OmniboxPopupSearchboxTest', function() {
    });
  });
 
- // Returns the dispatched event. Note that the key's default action doesn't
- // run for a synthetic event, so tests check that it was prevented instead.
- function dispatchKeydown(init: KeyboardEventInit): KeyboardEvent {
-   const event = new KeyboardEvent(
-       'keydown', {bubbles: true, cancelable: true, composed: true, ...init});
-   searchbox.$.input.inputElement.dispatchEvent(event);
-   return event;
- }
-
  // Clicking into the omnibox selects all of the URL and shows its start.
  // ArrowRight and End then collapse the selection to the end of the URL
  // (unelided, if it was elided), which must scroll into view so that the
@@ -11014,6 +11043,10 @@ suite('OmniboxPopupSearchboxTest', function() {
 
     document.body.style.margin = originalMargin;
   });
+});
+
+suite('OmniboxPopupSearchboxUnboundedAndJourneysTest', function() {
+  registerSearchboxSuiteHooks();
 
   suite('Unbounded', () => {
     type UnboundedPrototype = HTMLElement&{
