@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">ಈ ಸೈಟ್ ಆ್ಯಪ್‌ ಅನ್ನು ತೆರೆಯಲು ಪ್ರಯತ್ನಿಸುತ್ತಿದೆ. ಇದು ನಿಮ್ಮನ್ನು ಅಜ್ಞಾತ ಮೋಡ್‌ನಿಂದ ಹೊರತರುತ್ತದೆ.</translation>
 <translation id="3391765987934722383">ದರ ಇಳಿಕೆಯನ್ನು ಮಿಸ್ ಮಾಡಿಕೊಳ್ಳಬೇಡಿ</translation>
 <translation id="3404232721752787413">Google Photos ನಲ್ಲಿ ಸೇವ್ ಮಾಡಿ</translation>
-<translation id="3406506285180498376">ಪುಟವನ್ನು ಹಂಚಿಕೊಳ್ಳಿ…</translation>
 <translation id="340669334496430859">ಕೊನೆಯದಾಗಿ ಮಾರ್ಪಡಿಸಿರುವುದು</translation>
 <translation id="3407832712016477396">ನಿಮ್ಮ ಪರವಾಗಿ ಸೈನ್ ಇನ್ ಮಾಡಲು Gemini, Google Password Manager ಅನ್ನು ಬಳಸಬಹುದು</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">ಕಾರ್ಯವನ್ನು ಪ್ರಾರಂಭಿಸಿ</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> ಮೂಲಕ ಹುಡುಕಿ</translation>
 <translation id="5963694076845073027">ಮುಂದಿನ ಬಾರಿ ಇಲ್ಲಿ ಲಿಂಕ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ</translation>
-<translation id="5963939892571022323">ಹೈಲೈಟ್ ಮಾಡುವುದಕ್ಕಾಗಿ ಲಿಂಕ್ ಅನ್ನು ರಚಿಸಲು ಸಾದ್ಯವಿಲ್ಲ.</translation>
 <translation id="5968400720580217226">AI ಮೋಡ್</translation>
 <translation id="5971459446352190251">QR ಕೋಡ್‌ ಅನ್ನು ಹುಡುಕಿ</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 ಬುಕ್‌ಮಾರ್ಕ್ ಅನ್ನು ಅಳಿಸಲಾಗಿದೆ}one{{count} ಬುಕ್‌ಮಾರ್ಕ್‌ಗಳನ್ನು ಅಳಿಸಲಾಗಿದೆ}other{{count} ಬುಕ್‌ಮಾರ್ಕ್‌ಗಳನ್ನು ಅಳಿಸಲಾಗಿದೆ}}</translation>
@@ -2426,7 +2424,6 @@
 <translation id="8487700953926739672">ಆಫ್‌ಲೈನ್ ಲಭ್ಯವಿದೆ</translation>
 <translation id="8488065047914929586">"ಪಾಸ್‌ವರ್ಡ್ ಸೇವ್ ಮಾಡಿ" ಪ್ರಕ್ರಿಯೆಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಿದಾಗಿನಿಂದ</translation>
 <translation id="8488923644885757471">ಹೊಸ ವಿಂಡೋ</translation>
-<translation id="8490629238792920282">ಲಿಂಕ್‌ ಅನ್ನು ರಚಿಸಲು ಸಾಧ್ಯವಾಗುತ್ತಿಲ್ಲ</translation>
 <translation id="8501469528283376592">ಡೌನ್‌ಲೋಡ್‌ಗಳನ್ನು ಸ್ವಯಂ ಅಳಿಸಿ</translation>
 <translation id="8503813439785031346">ಬಳಕೆದಾರರಹೆಸರು</translation>
 <translation id="8505361906966222822">ಸೇವ್ ಮಾಡಿ…</translation>
@@ -2522,8 +2519,6 @@
 <translation id="8739546376441802490">ಪಿನ್ ಮಾಡಲಾದ ಸೈಟ್ ಈಗಾಗಲೇ ಅಸ್ತಿತ್ವದಲ್ಲಿದೆ</translation>
 <translation id="8741627442233023406">{count,plural, =1{ಟ್ಯಾಬ್ ಅನ್ನು ಪರಿಶೀಲಿಸಿ…}one{ಎಲ್ಲಾ ಟ್ಯಾಬ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ…}other{ಎಲ್ಲಾ ಟ್ಯಾಬ್‌ಗಳನ್ನು ಪರಿಶೀಲಿಸಿ…}}</translation>
 <translation id="8741995161408053644">ನಿಮ್ಮ Google ಖಾತೆಯು <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> ನಲ್ಲಿ ಬ್ರೌಸಿಂಗ್ ಇತಿಹಾಸದ ಇತರ ಪ್ರಕಾರಗಳನ್ನು ಹೊಂದಿರಬಹುದು.</translation>
-<translation id="874599634440689554">ಲಿಂಕ್ ಅನ್ನು ರಚಿಸಿ</translation>
-<translation id="8746155870861185046">ಹೈಲೈಟ್ ಹಂಚಿಕೊಳ್ಳಿ</translation>
 <translation id="8748678031495824833">ಪುಟದಲ್ಲಿನ AI ಟೂಲ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ</translation>
 <translation id="8750037785291841318">ನಿಮ್ಮ ಟ್ಯಾಬ್‌ಗಳನ್ನು ನೀವು ಇಲ್ಲಿ ಕಾಣಬಹುದು</translation>
 <translation id="8751126814549746156">ನಿಮ್ಮ ಇತಿಹಾಸವನ್ನು 18 ತಿಂಗಳ ನಂತರ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಅಳಿಸಲಾಗುತ್ತದೆ. ನೀವು ಈ ಸಮಯಾವಧಿಯನ್ನು ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು. ಸೇವೆ ಒದಗಿಸುವವರು ಪರಿಶೀಲಿಸಿದ ಚಾಟ್‌ಗಳನ್ನು ನಿಮ್ಮ ಖಾತೆಯಿಂದ ಬೇರ್ಪಡಿಸಲಾಗುತ್ತದೆ ಮತ್ತು 3 ವರ್ಷಗಳವರೆಗೆ ಇರಿಸಲಾಗುತ್ತದೆ. ನಿಮ್ಮ ಇತಿಹಾಸ ಸೆಟ್ಟಿಂಗ್ ಅನ್ನು ನೀವು ಯಾವಾಗ ಬೇಕಾದರೂ <ph name="BEGIN_LINK" />ಆಫ್ ಮಾಡಬಹುದು<ph name="END_LINK" />.</translation>
@@ -2585,7 +2580,6 @@
 <translation id="892185197271200809">ಪ್ರತಿಯೊಬ್ಬರೂ ತಕ್ಷಣವೇ "<ph name="GROUP_NAME" />" ಟ್ಯಾಬ್ ಗುಂಪಿಗೆ ಆ್ಯಕ್ಸೆಸ್ ಕಳೆದುಕೊಳ್ಳುತ್ತಾರೆ ಮತ್ತು ಅದನ್ನು ಎಲ್ಲಾ ಸಾಧನಗಳಿಂದ ಅಳಿಸಲಾಗುತ್ತದೆ</translation>
 <translation id="8923178205567790913">ಪಾಸ್‌ವರ್ಡ್‌ಗಳು</translation>
 <translation id="8926498511977337209">ಅಜ್ಞಾತದಲ್ಲಿ ಬ್ರೌಸ್‌ ಮಾಡಿ</translation>
-<translation id="892776311701544612">ಇನ್ನಷ್ಟು ತಿಳಿಯಿರಿ…</translation>
 <translation id="8928133177108699615">ಡೆಸ್ಕ್‌ಟಾಪ್</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, ನಿಮ್ಮ ಸಂಸ್ಥೆಯಿಂದ ನಿರ್ವಹಿಸಲ್ಪಡುತ್ತದೆ, ಪ್ರಸ್ತುತ ಆಯ್ಕೆ ಮಾಡಲಾಗಿದೆ. ಖಾತೆಯೊಂದನ್ನು ಆಯ್ಕೆಮಾಡಿ.</translation>
 <translation id="894191600409472540">ಸದೃಢ ಪಾಸ್‌ವರ್ಡ್‌ಗಳನ್ನು ರಚಿಸಿ</translation>
@@ -2677,7 +2671,6 @@
 <translation id="9223358826628549784">ಕ್ರ್ಯಾಶ್ ವರದಿಯನ್ನು ಕಳುಹಿಸಲಾಗಿದೆ.</translation>
 <translation id="926455622548529175">ಬದಲಿಸಿ ಮತ್ತು ಅಳಿಸಿ</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">ಹೈಲೈಟ್ ಮಾಡಿದ ಪಠ್ಯ</translation>
 <translation id="932305336591073205">{count,plural, =1{ಟ್ಯಾಬ್ ಅನ್ನು ಮುಚ್ಚಿರಿ}one{ಟ್ಯಾಬ್‌ಗಳನ್ನು ಮುಚ್ಚಿರಿ}other{ಟ್ಯಾಬ್‌ಗಳನ್ನು ಮುಚ್ಚಿರಿ}}</translation>
 <translation id="939472100615258482">ಪ್ರಸ್ತುತ ಸೈಟ್‌</translation>
 <translation id="939598580284253335">ಪಾಸ್‌ಫ್ರೇಸ್ ಅನ್ನು ನಮೂದಿಸಿ</translation>

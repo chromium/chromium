@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">Бұл сайт қолданбаны ашқалы жатыр. Ашса, инкогнито режимінен шығасыз.</translation>
 <translation id="3391765987934722383">Бағаның төмендеуінен қапы қалмаңыз</translation>
 <translation id="3404232721752787413">Google Photos-ға сақтау</translation>
-<translation id="3406506285180498376">Бетті бөлісу…</translation>
 <translation id="340669334496430859">Соңғы өзгертілген</translation>
 <translation id="3407832712016477396">Gemini сіздің атыңыздан кіру үшін Google Password Manager-ді пайдалана алады.</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1584,7 +1583,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="595662449352471176">Тапсырманы бастау</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> арқылы іздеу</translation>
 <translation id="5963694076845073027">Сілтемелерді келесі жолы осы жерден ашыңыз</translation>
-<translation id="5963939892571022323">Ерекшеленген мәтіннің сілтемесін жасау мүмкін емес.</translation>
 <translation id="5968400720580217226">AI режимі</translation>
 <translation id="5971459446352190251">QR кодын іздеу</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 бетбелгі жойылды}other{{count} бетбелгі жойылды}}</translation>
@@ -2425,7 +2423,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="8487700953926739672">Желіден тыс істейді</translation>
 <translation id="8488065047914929586">"Құпия сөзді сақтау" аяқталғаннан бері</translation>
 <translation id="8488923644885757471">Жаңа терезе</translation>
-<translation id="8490629238792920282">Сілтеме жасалмады</translation>
 <translation id="8501469528283376592">Жүктеп алынғандарды автоматты түрде жою</translation>
 <translation id="8503813439785031346">Пайдаланушы аты</translation>
 <translation id="8505361906966222822">Сақтау орны…</translation>
@@ -2521,8 +2518,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="8739546376441802490">Бекітілген сайт бұрыннан бар.</translation>
 <translation id="8741627442233023406">{count,plural, =1{Қойындыны қарап шығу…}other{Барлық қойындыны қарап шығу…}}</translation>
 <translation id="8741995161408053644"><ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> мекенжайында Google аккаунтының шолу тарихының басқа да үлгілері болуы мүмкін.</translation>
-<translation id="874599634440689554">Сілтеме жасау</translation>
-<translation id="8746155870861185046">Ерекшеленген мәтінді бөлісу</translation>
 <translation id="8748678031495824833">Беттегі жасанды интеллект құралдарын ашу</translation>
 <translation id="8750037785291841318">Қойындылар осы жерге шығады</translation>
 <translation id="8751126814549746156">Тарихыңыз 18 айдан кейін автоматты түрде жойылады. Бұл уақыт кезеңін "Параметрлер" бөлімінде өзгертуге болады. Қызмет көрсетушілер тексеретін чаттар аккаунтыңыздан ажыратылып, 3 жылға дейін сақталады. "Тарих" параметрін кез келген уақытта <ph name="BEGIN_LINK" />өшіруге<ph name="END_LINK" /> болады.</translation>
@@ -2584,7 +2579,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="892185197271200809">Барлығы "<ph name="GROUP_NAME" />" қойындылар тобын пайдалану рұқсатынан бірден айырылып қалады. Бұл топ барлық құрылғыдан жойылады.</translation>
 <translation id="8923178205567790913">Құпия сөздер</translation>
 <translation id="8926498511977337209">Инкогнито режимінде шолу</translation>
-<translation id="892776311701544612">Толық ақпарат</translation>
 <translation id="8928133177108699615">Компьютер</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, қазір таңдалған ұйымыңыз басқарады. Аккаунт таңдаңыз.</translation>
 <translation id="894191600409472540">Күрделі құпия сөздер жасаңыз.</translation>
@@ -2676,7 +2670,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="9223358826628549784">Бұзылу туралы хабарлама жіберілді.</translation>
 <translation id="926455622548529175">Ауыстыру және жою</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Ерекшеленген мәтін</translation>
 <translation id="932305336591073205">{count,plural, =1{Қойындыны жабу}other{Қойындыларды жабу}}</translation>
 <translation id="939472100615258482">Қолданыстағы сайт</translation>
 <translation id="939598580284253335">Құпия фразаны енгізу</translation>

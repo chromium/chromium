@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Šī vietne mēģina atvērt lietojumprogrammu. Tādējādi tiks iziets no inkognito režīma.</translation>
 <translation id="3391765987934722383">Nepalaidiet garām cenas kritumu</translation>
 <translation id="3404232721752787413">Saglabāt pakalpojumā Google fotoattēli</translation>
-<translation id="3406506285180498376">Kopīgot lapu…</translation>
 <translation id="340669334496430859">Pēdējoreiz mainīts</translation>
 <translation id="3407832712016477396">Gemini var izmantot Google paroļu pārvaldnieku, lai pierakstītos jūsu vietā.</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Funkcija Handoff ir jāiespējo arī iestatījumu sadaļā General (Vispārīgi)
 <translation id="595662449352471176">Sākt uzdevumu</translation>
 <translation id="595769230373966252">Meklēt, izmantojot meklētājprogramu <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Nākamreiz atvērt saites šeit</translation>
-<translation id="5963939892571022323">Nevar izveidot saiti uz atzīmēto tekstu.</translation>
 <translation id="5968400720580217226">MI režīms</translation>
 <translation id="5971459446352190251">Meklēšana ar kvadrātkodu</translation>
 <translation id="5971872012779224351">{count,plural, =1{Izdzēsta viena grāmatzīme}zero{Izdzēstas {count} grāmatzīmes}one{Izdzēsta {count} grāmatzīme}other{Izdzēstas {count} grāmatzīmes}}</translation>
@@ -2426,7 +2424,6 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="8487700953926739672">Pieejams bezsaistē</translation>
 <translation id="8488065047914929586">kopš darbības “Paroles saglabāšana” pabeigšanas</translation>
 <translation id="8488923644885757471">Jauns logs</translation>
-<translation id="8490629238792920282">Nevarēja izveidot saiti</translation>
 <translation id="8501469528283376592">Lejupielāžu automātiska dzēšana</translation>
 <translation id="8503813439785031346">Lietotājvārds</translation>
 <translation id="8505361906966222822">Saglabāšana šajā vietā:</translation>
@@ -2522,8 +2519,6 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="8739546376441802490">Piespraustā vietne jau pastāv</translation>
 <translation id="8741627442233023406">{count,plural, =1{Pārskatīt cilni…}zero{Pārskatīt visas cilnes…}one{Pārskatīt visas cilnes…}other{Pārskatīt visas cilnes…}}</translation>
 <translation id="8741995161408053644">Jūsu Google kontam var būt cita veida pārlūkošanas vēstures dati vietnē <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Izveidot saiti</translation>
-<translation id="8746155870861185046">Kopīgot atzīmēto tekstu</translation>
 <translation id="8748678031495824833">Atvērt lapā ietvertos MI rīkus</translation>
 <translation id="8750037785291841318">Šeit varēsiet skatīt savas cilnes</translation>
 <translation id="8751126814549746156">Jūsu vēsture tiek automātiski dzēsta pēc 18 mēnešiem. Šo laika periodu varat mainīt iestatījumos. Tērzēšanas sarunas, ko pārskata pakalpojumu sniedzēji, tiek atdalītas no jūsu konta un glabātas līdz trim gadiem. Jebkurā laikā varat <ph name="BEGIN_LINK" />izslēgt<ph name="END_LINK" /> vēstures iestatījumu.</translation>
@@ -2585,7 +2580,6 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="892185197271200809">Visi uzreiz zaudēs piekļuvi ciļņu grupai “<ph name="GROUP_NAME" />”, un tā tiks izdzēsta no visām ierīcēm.</translation>
 <translation id="8923178205567790913">Paroles</translation>
 <translation id="8926498511977337209">Pārlūkošana inkognito režīmā</translation>
-<translation id="892776311701544612">Uzzināt vairāk…</translation>
 <translation id="8928133177108699615">Vietne datoriem</translation>
 <translation id="8928426232677696166">Pašlaik ir atlasīts konts <ph name="EMAIL" /> (pārvalda jūsu organizācija). Izvēlieties kontu.</translation>
 <translation id="894191600409472540">Izveidojiet drošas paroles</translation>
@@ -2677,7 +2671,6 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="9223358826628549784">Avārijas ziņojums nosūtīts.</translation>
 <translation id="926455622548529175">Pārslēgt un dzēst</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Atzīmētais teksts</translation>
 <translation id="932305336591073205">{count,plural, =1{Aizvērt cilni}zero{Aizvērt cilnes}one{Aizvērt cilnes}other{Aizvērt cilnes}}</translation>
 <translation id="939472100615258482">Aktīvā vietne</translation>
 <translation id="939598580284253335">Ievadiet ieejas frāzi</translation>

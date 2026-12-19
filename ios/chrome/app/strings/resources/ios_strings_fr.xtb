@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">Ce site essaie d'ouvrir une appli. Vous allez quitter le mode navigation privée.</translation>
 <translation id="3391765987934722383">Ne manquez pas une baisse de prix</translation>
 <translation id="3404232721752787413">Enregistrer dans Google Photos</translation>
-<translation id="3406506285180498376">Partager la page…</translation>
 <translation id="340669334496430859">Dernière modification</translation>
 <translation id="3407832712016477396">Gemini peut utiliser le Gestionnaire de mots de passe de Google pour vous connecter</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="595662449352471176">Démarrer une tâche</translation>
 <translation id="595769230373966252">Rechercher avec <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Ouvrez les liens ici la prochaine fois</translation>
-<translation id="5963939892571022323">Impossible de créer un lien vers le texte en surbrillance.</translation>
 <translation id="5968400720580217226">Mode IA</translation>
 <translation id="5971459446352190251">Rechercher via un QR code</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 favori supprimé}one{{count} favori supprimé}other{{count} favoris supprimés}}</translation>
@@ -2429,7 +2427,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="8487700953926739672">Disponible hors connexion</translation>
 <translation id="8488065047914929586">depuis que vous avez terminé "Enregistrer un mot de passe"</translation>
 <translation id="8488923644885757471">Nouvelle fenêtre</translation>
-<translation id="8490629238792920282">Impossible de créer le lien</translation>
 <translation id="8501469528283376592">Supprimer automatiquement les téléchargements</translation>
 <translation id="8503813439785031346">Nom d'utilisateur</translation>
 <translation id="8505361906966222822">Enregistrer dans…</translation>
@@ -2525,8 +2522,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="8739546376441802490">Le site est déjà épinglé</translation>
 <translation id="8741627442233023406">{count,plural, =1{Consulter l'onglet…}one{Consulter l'onglet…}other{Consulter tous les onglets…}}</translation>
 <translation id="8741995161408053644">Votre compte Google conserve peut-être d'autres formes d'historique de navigation sur la page <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Créer un lien</translation>
-<translation id="8746155870861185046">Partager le texte en surbrillance</translation>
 <translation id="8748678031495824833">Ouvrir les outils IA sur la page</translation>
 <translation id="8750037785291841318">Vos onglets s'afficheront ici</translation>
 <translation id="8751126814549746156">Votre historique est automatiquement supprimé au bout de 18 mois. Vous pouvez modifier cette période dans les paramètres. Les discussions examinées par des fournisseurs de services sont dissociées de votre compte et conservées jusqu'à trois ans. Vous pouvez <ph name="BEGIN_LINK" />désactiver<ph name="END_LINK" /> le paramètre Historique à tout moment.</translation>
@@ -2588,7 +2583,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="892185197271200809">Tout le monde perdra immédiatement l'accès au groupe d'onglets "<ph name="GROUP_NAME" />", qui sera supprimé de tous les appareils</translation>
 <translation id="8923178205567790913">Mots de passe</translation>
 <translation id="8926498511977337209">Utiliser le mode navigation privée</translation>
-<translation id="892776311701544612">En savoir plus…</translation>
 <translation id="8928133177108699615">Bureau</translation>
 <translation id="8928426232677696166">Actuellement sélectionné : <ph name="EMAIL" />, géré par votre organisation. Sélectionnez un compte.</translation>
 <translation id="894191600409472540">Créez des mots de passe sécurisés</translation>
@@ -2680,7 +2674,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="9223358826628549784">Le rapport d'erreur a bien été envoyé.</translation>
 <translation id="926455622548529175">Changer et supprimer</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Texte en surbrillance</translation>
 <translation id="932305336591073205">{count,plural, =1{Fermer l'onglet}one{Fermer l'onglet}other{Fermer les onglets}}</translation>
 <translation id="939472100615258482">Site actuel</translation>
 <translation id="939598580284253335">Saisir la phrase secrète</translation>

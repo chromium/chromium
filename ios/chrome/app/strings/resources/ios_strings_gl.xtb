@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Este sitio está tentando abrir unha aplicación. Con esta acción, sairás do modo de incógnito.</translation>
 <translation id="3391765987934722383">Mantente ao tanto de todas as baixadas de prezo</translation>
 <translation id="3404232721752787413">Gardar en Google Fotos</translation>
-<translation id="3406506285180498376">Compartir páxina…</translation>
 <translation id="340669334496430859">Última modificación</translation>
 <translation id="3407832712016477396">Gemini pode usar o xestor de contrasinais de Google para iniciar sesión por ti</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="595662449352471176">Iniciar tarefa</translation>
 <translation id="595769230373966252">Buscar resultados con <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Abrir as ligazóns aquí a próxima vez</translation>
-<translation id="5963939892571022323">Non se puido crear unha ligazón ao texto destacado.</translation>
 <translation id="5968400720580217226">Modo IA</translation>
 <translation id="5971459446352190251">Busca de códigos QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{Eliminouse 1 marcador}other{Elimináronse {count} marcadores}}</translation>
@@ -2426,7 +2424,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="8487700953926739672">Dispoñible sen conexión</translation>
 <translation id="8488065047914929586">desde que finalizaches o nivel "Gardar un contrasinal"</translation>
 <translation id="8488923644885757471">Abrir nova ventá</translation>
-<translation id="8490629238792920282">Non se puido crear a ligazón</translation>
 <translation id="8501469528283376592">Eliminar automaticamente as descargas</translation>
 <translation id="8503813439785031346">Nome de usuario</translation>
 <translation id="8505361906966222822">Gardar en…</translation>
@@ -2522,8 +2519,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="8739546376441802490">Xa existe o sitio fixado</translation>
 <translation id="8741627442233023406">{count,plural, =1{Revisar a pestana…}other{Revisar todas as pestanas…}}</translation>
 <translation id="8741995161408053644">É posible que a túa conta de Google teña outras formas do historial de navegación en <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Crear ligazón</translation>
-<translation id="8746155870861185046">Compartir texto destacado</translation>
 <translation id="8748678031495824833">Abrir as ferramentas de IA na páxina</translation>
 <translation id="8750037785291841318">Aquí atoparás as túas pestanas</translation>
 <translation id="8751126814549746156">O teu historial elimínase automaticamente ao cabo de 18 meses. Podes indicar outro período de tempo en Configuración. Os chats revisados polos fornecedores de servizos desconéctanse da túa conta e gárdanse durante un máximo de 3 anos. Podes <ph name="BEGIN_LINK" />desactivar<ph name="END_LINK" /> a opción de configuración do historial cando queiras.</translation>
@@ -2585,7 +2580,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="892185197271200809">Todas as persoas perderán inmediatamente o acceso ao grupo de pestanas "<ph name="GROUP_NAME" />", que se eliminará de todos os dispositivos</translation>
 <translation id="8923178205567790913">Contrasinais</translation>
 <translation id="8926498511977337209">Navega no modo de incógnito</translation>
-<translation id="892776311701544612">Máis información…</translation>
 <translation id="8928133177108699615">Ordenador</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, perfil xestionado pola túa organización, actualmente seleccionado. Escolle unha conta.</translation>
 <translation id="894191600409472540">Crea contrasinais seguros</translation>
@@ -2677,7 +2671,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="9223358826628549784">Enviouse o informe de erros.</translation>
 <translation id="926455622548529175">Cambiar e eliminar</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Texto destacado</translation>
 <translation id="932305336591073205">{count,plural, =1{Pechar pestana}other{Pechar pestanas}}</translation>
 <translation id="939472100615258482">Sitio actual</translation>
 <translation id="939598580284253335">Introducir frase de acceso</translation>

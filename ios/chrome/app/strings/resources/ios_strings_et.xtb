@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">See sait üritab rakendust avada. See suunab teid inkognito režiimist välja.</translation>
 <translation id="3391765987934722383">Ärge jääge hinnalangusest ilma</translation>
 <translation id="3404232721752787413">Salvesta teenusesse Google Photos</translation>
-<translation id="3406506285180498376">Lehe jagamine …</translation>
 <translation id="340669334496430859">Viimati muudetud</translation>
 <translation id="3407832712016477396">Gemini saab teie eest sisselogimiseks kasutada Google'i paroolihaldurit.</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Handoff peab olema lubatud seadete jaotises General ja seadmed peavad kasutama s
 <translation id="595662449352471176">Alusta ülesannet</translation>
 <translation id="595769230373966252">Otsing teenusepakkujaga <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Avage järgmine kord lingid siin</translation>
-<translation id="5963939892571022323">Esiletõstu linki ei saa luua.</translation>
 <translation id="5968400720580217226">AI-režiim</translation>
 <translation id="5971459446352190251">QR-koodi otsing</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 järjehoidja kustutati}other{{count} järjehoidjat kustutati}}</translation>
@@ -2426,7 +2424,6 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="8487700953926739672">Võrguühenduseta saadaval</translation>
 <translation id="8488065047914929586">pärast parooli salvestamise toimingu lõpuleviimist</translation>
 <translation id="8488923644885757471">Uus aken</translation>
-<translation id="8490629238792920282">Linki ei õnnestu luua</translation>
 <translation id="8501469528283376592">Allalaadimiste automaatne kustutamine</translation>
 <translation id="8503813439785031346">Kasutajanimi</translation>
 <translation id="8505361906966222822">Salvestamine kohta …</translation>
@@ -2522,8 +2519,6 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="8739546376441802490">Kinnitatud sait on juba olemas</translation>
 <translation id="8741627442233023406">{count,plural, =1{Vaadake vaheleht üle …}other{Vaadake kõik vahelehed üle …}}</translation>
 <translation id="8741995161408053644">Aadressil <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> võib teie Google'i kontol olla muus vormis sirvimisajalugu.</translation>
-<translation id="874599634440689554">Loo link</translation>
-<translation id="8746155870861185046">Esiletõstu jagamine</translation>
 <translation id="8748678031495824833">Lehel olevate AI-tööriistade avamine</translation>
 <translation id="8750037785291841318">Oma vahelehed leiate siit</translation>
 <translation id="8751126814549746156">Teie ajalugu kustutatakse automaatselt 18 kuu pärast. Seda ajavahemikku saate muuta seadetes. Enne, kui teenusepakkujad teie vestlusi üle vaatavad, eraldatakse vestlused teie kontost. Neid vestlusi säilitatakse kuni kolm aastat. Ajaloo seade võite igal ajal <ph name="BEGIN_LINK" />välja lülitada<ph name="END_LINK" />.</translation>
@@ -2585,7 +2580,6 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="892185197271200809">Kõik kaotavad kohe juurdepääsu vahelehegrupile „<ph name="GROUP_NAME" />“ ja see kustutatakse kõigist seadmetest</translation>
 <translation id="8923178205567790913">Paroolid</translation>
 <translation id="8926498511977337209">Inkognito režiimis sirvimine</translation>
-<translation id="892776311701544612">Lisateave …</translation>
 <translation id="8928133177108699615">Lauaarvuti</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, haldab teie organisatsioon, praegu valitud. Valige konto.</translation>
 <translation id="894191600409472540">Looge tugevad paroolid</translation>
@@ -2677,7 +2671,6 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="9223358826628549784">Krahhiaruanne on saadetud.</translation>
 <translation id="926455622548529175">Vaheta ja kustuta</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Esiletõstetud tekst</translation>
 <translation id="932305336591073205">{count,plural, =1{Sulge vaheleht}other{Sulge vahelehed}}</translation>
 <translation id="939472100615258482">Praegune sait</translation>
 <translation id="939598580284253335">Sisesta parool</translation>

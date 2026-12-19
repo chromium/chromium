@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">ही साइट ॲप्लिकेशन उघडण्याचा प्रयत्न करत आहे. हे तुम्हाला गुप्त मोड च्या बाहेर घेऊन जाईल.</translation>
 <translation id="3391765987934722383">किमतीतील घट चुकवू नका</translation>
 <translation id="3404232721752787413">Google Photos मध्ये सेव्ह करा</translation>
-<translation id="3406506285180498376">पेज शेअर करा…</translation>
 <translation id="340669334496430859">शेवटचे फेरबदल केलेले</translation>
 <translation id="3407832712016477396">तुमच्यासाठी साइन इन करण्याकरिता Gemini हे Google Password Manager वापरू शकते</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@
 <translation id="595662449352471176">टास्क सुरू करा</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> वापरून शोधा</translation>
 <translation id="5963694076845073027">पुढील वेळी इथे लिंक उघडा</translation>
-<translation id="5963939892571022323">हायलाइट करण्यासाठीची लिंक तयार करू शकत नाही.</translation>
 <translation id="5968400720580217226">AI मोड</translation>
 <translation id="5971459446352190251">QR कोड शोध</translation>
 <translation id="5971872012779224351">{count,plural, =1{१ बुकमार्क हटवला}other{{count} बुकमार्क हटवले}}</translation>
@@ -2430,7 +2428,6 @@
 <translation id="8487700953926739672">ऑफलाइन उपलब्ध</translation>
 <translation id="8488065047914929586">"पासवर्ड सेव्ह करा" पूर्ण केल्यापासून</translation>
 <translation id="8488923644885757471">नवीन विंडो</translation>
-<translation id="8490629238792920282">लिंक तयार करता आली नाही</translation>
 <translation id="8501469528283376592">डाउनलोड ऑटोमॅटिक-डिलीट</translation>
 <translation id="8503813439785031346">वापरकर्ता नाव</translation>
 <translation id="8505361906966222822">यामध्ये सेव्ह करा…</translation>
@@ -2526,8 +2523,6 @@
 <translation id="8739546376441802490">पिन केलेली साइट आधीपासून अस्तित्वात आहे</translation>
 <translation id="8741627442233023406">{count,plural, =1{टॅबचे पुनरावलोकन करा…}other{टॅबचे पुनरावलोकन करा…}}</translation>
 <translation id="8741995161408053644">आपल्या Google खात्यात ब्राउझिंग इतिहासाची इतर स्वरूपे  <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> वर असू शकतात.</translation>
-<translation id="874599634440689554">लिंक तयार करा</translation>
-<translation id="8746155870861185046">हायलाइट करा</translation>
 <translation id="8748678031495824833">पेजवरील AI टूल उघडा</translation>
 <translation id="8750037785291841318">तुमचे टॅब तुम्हाला येथे सापडतील</translation>
 <translation id="8751126814549746156">तुमचा इतिहास १८ महिन्यांनंतर आपोआप हटवला जातो. तुम्ही सेटिंग्ज मध्ये हा कालावधी बदलू शकता. सेवा पुरवठादारांनी पुनरावलोकन केलेली चॅट तुमच्या खात्यामधून वेगळी केली जातात आणि कमाल ३ वर्षे कायम ठेवली जातात. तुम्ही तुमचे इतिहास सेटिंग कधीही <ph name="BEGIN_LINK" />बंद करणे<ph name="END_LINK" /> हे करू शकता.</translation>
@@ -2589,7 +2584,6 @@
 <translation id="892185197271200809">सर्वजण तात्काळ "<ph name="GROUP_NAME" />" टॅब गटाचा अ‍ॅक्सेस गमवतील आणि तो सर्व डिव्हाइसवरून हटवला जाईल</translation>
 <translation id="8923178205567790913">पासवर्ड</translation>
 <translation id="8926498511977337209">गुप्त मोड मध्ये ब्राउझ करा</translation>
-<translation id="892776311701544612">अधिक जाणून घ्या…</translation>
 <translation id="8928133177108699615">डेस्कटॉप</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, तुमच्या संस्थेने व्यवस्थापित केला आहे, सध्या निवडलेले. खाते निवडा.</translation>
 <translation id="894191600409472540">क्लिष्ट पासवर्ड तयार करा</translation>
@@ -2681,7 +2675,6 @@
 <translation id="9223358826628549784">क्रॅश अहवाल पाठवला.</translation>
 <translation id="926455622548529175">स्विच करा आणि हटवा</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">हायलाइट केलेला मजकूर</translation>
 <translation id="932305336591073205">{count,plural, =1{टॅब बंद करा}other{टॅब बंद करा}}</translation>
 <translation id="939472100615258482">सद्य साइट</translation>
 <translation id="939598580284253335">सांकेतिक पासफ्रेझ एंटर करा</translation>

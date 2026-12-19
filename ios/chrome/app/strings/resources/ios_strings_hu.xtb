@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">Ez a webhely egy alkalmazást próbál megnyitni. Ezzel kilép az inkognitó módból.</translation>
 <translation id="3391765987934722383">Ne maradjon le az árcsökkenésekről</translation>
 <translation id="3404232721752787413">Mentés a Google Fotókba</translation>
-<translation id="3406506285180498376">Oldal megosztása…</translation>
 <translation id="340669334496430859">Utolsó módosítás</translation>
 <translation id="3407832712016477396">A Gemini használhatja a Google Jelszókezelőt az Ön nevében történő bejelentkezéshez.</translation>
 <translation id="3409785640040772790">Térkép</translation>
@@ -1584,7 +1583,6 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="595662449352471176">Feladat indítása</translation>
 <translation id="595769230373966252">Keresőmotor: <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Legközelebb megnyithatja itt a linkeket</translation>
-<translation id="5963939892571022323">Nem lehet linket létrehozni a kiemelt szöveghez.</translation>
 <translation id="5968400720580217226">AI-mód</translation>
 <translation id="5971459446352190251">QR-kód keresése</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 könyvjelző törölve}other{{count} könyvjelző törölve}}</translation>
@@ -2425,7 +2423,6 @@ Bármikor újraindíthatja.</translation>
 <translation id="8487700953926739672">Offline elérhető</translation>
 <translation id="8488065047914929586">a „Jelszó mentése” elvégzése óta</translation>
 <translation id="8488923644885757471">Új ablak</translation>
-<translation id="8490629238792920282">Nem sikerült a link létrehozása</translation>
 <translation id="8501469528283376592">Letöltések automatikus törlése</translation>
 <translation id="8503813439785031346">Felhasználónév</translation>
 <translation id="8505361906966222822">Mentés ide…</translation>
@@ -2521,8 +2518,6 @@ Bármikor újraindíthatja.</translation>
 <translation id="8739546376441802490">A kitűzött webhely már létezik</translation>
 <translation id="8741627442233023406">{count,plural, =1{A lap áttekintése…}other{Az összes lap áttekintése…}}</translation>
 <translation id="8741995161408053644">Előfordulhat, hogy a böngészési előzmények más formái még megtalálhatók Google-fiókjában a <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> címen.</translation>
-<translation id="874599634440689554">Link létrehozása</translation>
-<translation id="8746155870861185046">Kiemelés megosztása</translation>
 <translation id="8748678031495824833">Oldalon belüli AI-eszközök megnyitása</translation>
 <translation id="8750037785291841318">Itt láthatja majd a lapjait</translation>
 <translation id="8751126814549746156">Az előzményei 18 hónap elteltével automatikusan törlődnek. Ezt az időtartamot a Beállításokban módosíthatja. A szolgáltatók által ellenőrzött csevegéseket leválasztjuk fiókjáról, és legfeljebb három évig megőrizzük. Az Előzmények beállítást bármikor <ph name="BEGIN_LINK" />kikapcsolhatja<ph name="END_LINK" />.</translation>
@@ -2584,7 +2579,6 @@ Bármikor újraindíthatja.</translation>
 <translation id="892185197271200809">Mindenki azonnal elveszíti a(z) „<ph name="GROUP_NAME" />” lapcsoporthoz való hozzáférését, és a lapcsoport az összes eszközről törlődik.</translation>
 <translation id="8923178205567790913">Jelszavak</translation>
 <translation id="8926498511977337209">Böngészés inkognitó módban</translation>
-<translation id="892776311701544612">További információ…</translation>
 <translation id="8928133177108699615">Asztali</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, a szervezete által kezelt, jelenleg kijelölve. Válasszon fiókot.</translation>
 <translation id="894191600409472540">Hozzon létre erős jelszavakat</translation>
@@ -2676,7 +2670,6 @@ Bármikor újraindíthatja.</translation>
 <translation id="9223358826628549784">Hibajelentés elküldve.</translation>
 <translation id="926455622548529175">Váltás és törlés</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Kiemelt szöveg</translation>
 <translation id="932305336591073205">{count,plural, =1{Lap bezárása}other{Lapok bezárása}}</translation>
 <translation id="939472100615258482">Jelenlegi webhely</translation>
 <translation id="939598580284253335">Összetett jelszó megadása</translation>

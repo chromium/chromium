@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">এই সাইট কোনও অ্যাপ্লিকেশন খোলার চেষ্টা করছে। এটি করলে আপনাকে ছদ্মবেশী মোড ছেড়ে বেরিয়ে যেতে হবে।</translation>
 <translation id="3391765987934722383">দাম কমার কোনও সুযোগ মিস করবেন না</translation>
 <translation id="3404232721752787413">Google Photos-এ সেভ করুন</translation>
-<translation id="3406506285180498376">পৃষ্ঠা শেয়ার করুন…</translation>
 <translation id="340669334496430859">শেষবার পরিবর্তন করা হয়েছে</translation>
 <translation id="3407832712016477396">Gemini আপনার হয়ে সাইন-ইন করতে Google Password Manager ব্যবহার করতে পারে</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1589,7 +1588,6 @@
 <translation id="595662449352471176">টাস্ক শুরু করুন</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> ব্যবহার করে সার্চ করুন</translation>
 <translation id="5963694076845073027">পরের বার এখানেই লিঙ্ক খুলুন</translation>
-<translation id="5963939892571022323">হাইলাইট করা টেক্সটের লিঙ্ক তৈরি করা যায়নি।</translation>
 <translation id="5968400720580217226">AI মোড</translation>
 <translation id="5971459446352190251">QR কোড খুঁজুন</translation>
 <translation id="5971872012779224351">{count,plural, =1{১টি বুকমার্ক মুছে ফেলা হয়েছে}one{{count}টি বুকমার্ক মুছে ফেলা হয়েছে}other{{count}টি বুকমার্ক মুছে ফেলা হয়েছে}}</translation>
@@ -2430,7 +2428,6 @@
 <translation id="8487700953926739672">অফলাইনে উপলব্ধ</translation>
 <translation id="8488065047914929586">"পাসওয়ার্ড সেভ করুন" ফিচার ব্যবহার করার পর থেকে</translation>
 <translation id="8488923644885757471">নতুন উইন্ডো</translation>
-<translation id="8490629238792920282">লিঙ্ক তৈরি করা যাচ্ছে না</translation>
 <translation id="8501469528283376592">ডাউনলোড করা আইটেম অটোমেটিক মুছে দিন</translation>
 <translation id="8503813439785031346">ইউজারনেম</translation>
 <translation id="8505361906966222822">এখানে সেভ করুন…</translation>
@@ -2526,8 +2523,6 @@
 <translation id="8739546376441802490">পিন করা সাইট আগে থেকেই আছে</translation>
 <translation id="8741627442233023406">{count,plural, =1{ট্যাব পর্যালোচনা করুন…}one{সব ট্যাব পর্যালোচনা করুন…}other{সব ট্যাব পর্যালোচনা করুন…}}</translation>
 <translation id="8741995161408053644"><ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />-এ আপনার Google অ্যাকাউন্টের অন্যান্য ধরনের ব্রাউজিং ইতিহাস থাকতে পারে।</translation>
-<translation id="874599634440689554">লিঙ্ক তৈরি করুন</translation>
-<translation id="8746155870861185046">হাইলাইট শেয়ার করুন</translation>
 <translation id="8748678031495824833">অন-পেজ AI টুল খুলুন</translation>
 <translation id="8750037785291841318">আপনি নিজের ট্যাবগুলি এখানে খুঁজে পাবেন</translation>
 <translation id="8751126814549746156">১৮ মাস পরে আপনার ইতিহাস অটোমেটিক মুছে ফেলা হয়। আপনি সেটিংস থেকে এই সময়সীমা পরিবর্তন করতে পারবেন। পরিষেবা প্রদানকারীদের পর্যালোচনা করা চ্যাট আপনার অ্যাকাউন্ট থেকে আলাদা করা হয় এবং ৩ বছর স্টোর করে রাখা হয়। আপনি যেকোনও সময় আপনার ইতিহাস সেটিং <ph name="BEGIN_LINK" />বন্ধ করতে<ph name="END_LINK" /> পারবেন।</translation>
@@ -2589,7 +2584,6 @@
 <translation id="892185197271200809">প্রত্যেকে অবিলম্বে "<ph name="GROUP_NAME" />" ট্যাব গ্রুপে অ্যাক্সেস হারাবেন এবং সব ডিভাইস থেকে এটি মুছে দেওয়া হবে</translation>
 <translation id="8923178205567790913">পাসওয়ার্ড</translation>
 <translation id="8926498511977337209">ছদ্মবেশী মোডে ব্রাউজ করুন</translation>
-<translation id="892776311701544612">আরও জানুন…</translation>
 <translation id="8928133177108699615">ডেস্কটপ</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, আপনার সংস্থা ম্যানেজ করে যা বর্তমানে বেছে নেওয়া হয়েছে। একটি অ্যাকাউন্ট বেছে নিন।</translation>
 <translation id="894191600409472540">শক্তিশালী পাসওয়ার্ড তৈরি করুন</translation>
@@ -2681,7 +2675,6 @@
 <translation id="9223358826628549784">ক্র্যাশ রিপোর্ট পাঠানো হয়েছে৷</translation>
 <translation id="926455622548529175">পাল্টে নিন ও মুছুন</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">হাইলাইট করা টেক্সট</translation>
 <translation id="932305336591073205">{count,plural, =1{ট্যাব বন্ধ করুন}one{ট্যাব বন্ধ করুন}other{ট্যাব বন্ধ করুন}}</translation>
 <translation id="939472100615258482">বর্তমান সাইট</translation>
 <translation id="939598580284253335">পাসফ্রেজ প্রবেশ করান</translation>

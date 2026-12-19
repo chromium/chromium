@@ -774,7 +774,6 @@
 <translation id="3380352560400387991">Ta witryna próbuje otworzyć aplikację. Spowoduje to wyjście z trybu incognito.</translation>
 <translation id="3391765987934722383">Nie przegap obniżki ceny</translation>
 <translation id="3404232721752787413">Zapisz w Zdjęciach Google</translation>
-<translation id="3406506285180498376">Udostępnij stronę…</translation>
 <translation id="340669334496430859">Ostatnia modyfikacja</translation>
 <translation id="3407832712016477396">Gemini może używać Menedżera haseł Google, żeby logować się za Ciebie</translation>
 <translation id="3409785640040772790">Mapy</translation>
@@ -1587,7 +1586,6 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="595662449352471176">Rozpocznij zadanie</translation>
 <translation id="595769230373966252">Szukaj w <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Następnym razem otwieraj linki tutaj</translation>
-<translation id="5963939892571022323">Nie udało się utworzyć linku do podświetlenia.</translation>
 <translation id="5968400720580217226">Tryb AI</translation>
 <translation id="5971459446352190251">Wyszukiwanie z użyciem kodu QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{Usunięto 1 zakładkę}few{Usunięto {count} zakładki}many{Usunięto {count} zakładek}other{Usunięto {count} zakładki}}</translation>
@@ -2429,7 +2427,6 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="8487700953926739672">Dostępny offline</translation>
 <translation id="8488065047914929586">od czasu ukończenia działania „Zapisz hasło”</translation>
 <translation id="8488923644885757471">Nowe okno</translation>
-<translation id="8490629238792920282">Nie udało się utworzyć linku</translation>
 <translation id="8501469528283376592">Automatycznie usuwaj pobrane pliki</translation>
 <translation id="8503813439785031346">Nazwa użytkownika</translation>
 <translation id="8505361906966222822">Zapisz w…</translation>
@@ -2526,8 +2523,6 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="8741627442233023406">{count,plural, =1{Sprawdź kartę…}few{Sprawdź wszystkie karty…}many{Sprawdź wszystkie karty…}other{Sprawdź wszystkie karty…}}</translation>
 <translation id="8741995161408053644">Inne rodzaje historii przeglądania mogą być nadal dostępne na Twoim koncie Google na <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
 <translation id="8745049112258139560">Odpowiedz</translation>
-<translation id="874599634440689554">Utwórz link</translation>
-<translation id="8746155870861185046">Udostępnij zaznaczenie</translation>
 <translation id="8748678031495824833">Otwórz narzędzia AI na stronie</translation>
 <translation id="8750037785291841318">Tu znajdziesz swoje karty</translation>
 <translation id="8751126814549746156">Twoja historia jest automatycznie usuwana po 18 miesiącach. Możesz zmienić ten okres w Ustawieniach. Czaty sprawdzone przez usługodawców są odłączane od Twojego konta i przechowywane przez maksymalnie 3 lata. W każdej chwili możesz <ph name="BEGIN_LINK" />wyłączyć<ph name="END_LINK" /> historię.</translation>
@@ -2589,7 +2584,6 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="892185197271200809">Wszyscy natychmiast utracą dostęp do grupy kart „<ph name="GROUP_NAME" />” i zostanie ona usunięta ze wszystkich urządzeń</translation>
 <translation id="8923178205567790913">Hasła</translation>
 <translation id="8926498511977337209">Przeglądanie w trybie incognito</translation>
-<translation id="892776311701544612">Więcej informacji…</translation>
 <translation id="8928133177108699615">Komputerowy</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, konto zarządzane przez Twoją organizację, obecnie wybrane. Wybierz konto.</translation>
 <translation id="894191600409472540">Utwórz silne hasła</translation>
@@ -2681,7 +2675,6 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="9223358826628549784">Raport o awarii został wysłany.</translation>
 <translation id="926455622548529175">Przełącz i usuń</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Zaznaczony tekst</translation>
 <translation id="932305336591073205">{count,plural, =1{Zamknij kartę}few{Zamknij karty}many{Zamknij karty}other{Zamknij karty}}</translation>
 <translation id="939472100615258482">Bieżąca witryna</translation>
 <translation id="939598580284253335">Wpisz hasło wielowyrazowe</translation>

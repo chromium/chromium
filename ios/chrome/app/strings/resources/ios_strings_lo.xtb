@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">ເວັບໄຊນີ້ກຳລັງພະຍາຍາມເປີດແອັບພລິເຄຊັນ. ການດຳເນີນການນີ້ຈະນຳທ່ານອອກຈາກໂໝດບໍ່ເປີດເຜີຍຕົວຕົນ.</translation>
 <translation id="3391765987934722383">ຢ່າພາດການຫຼຸດລາຄາ</translation>
 <translation id="3404232721752787413">ບັນທຶກໃນ Google ຮູບພາບ</translation>
-<translation id="3406506285180498376">ແບ່ງປັນໜ້າ…</translation>
 <translation id="340669334496430859">ແກ້ໄຂຫຼ້າສຸດ</translation>
 <translation id="3407832712016477396">Gemini ສາມາດໃຊ້ຕົວຈັດການລະຫັດຜ່ານ Google ເພື່ອເຂົ້າສູ່ລະບົບໃຫ້ທ່ານໄດ້</translation>
 <translation id="3409785640040772790">ແຜນທີ່</translation>
@@ -1585,7 +1584,6 @@ Handoff ຍັງ​ຕ້ອງ​ໄດ້​ເປີດ​ໃຊ້​ງາ
 <translation id="595662449352471176">ເລີ່ມໜ້າວຽກ</translation>
 <translation id="595769230373966252">ຊອກຫາດ້ວຍ <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">ເປີດລິ້ງຢູ່ບ່ອນນີ້ໃນເທື່ອຕໍ່ໄປ</translation>
-<translation id="5963939892571022323">ສ້າງລິ້ງໄປຍັງໄຮໄລ້ບໍ່ໄດ້.</translation>
 <translation id="5968400720580217226">ໂໝດ AI</translation>
 <translation id="5971459446352190251">ຊອກຫາລະຫັດ QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{ລຶບບຸກມາກ 1 ລາຍການແລ້ວ}other{ລຶບບຸກມາກ {count} ລາຍການແລ້ວ}}</translation>
@@ -2426,7 +2424,6 @@ Handoff ຍັງ​ຕ້ອງ​ໄດ້​ເປີດ​ໃຊ້​ງາ
 <translation id="8487700953926739672">ມີອອຟລາຍນ໌ຢູ່</translation>
 <translation id="8488065047914929586">ນັບຕັ້ງແຕ່ເຮັດຂັ້ນຕອນ "ບັນທຶກລະຫັດຜ່ານ" ສຳເລັດ</translation>
 <translation id="8488923644885757471">ໜ້າຈໍໃໝ່</translation>
-<translation id="8490629238792920282">ບໍ່ສາມາດສ້າງລິ້ງໄດ້</translation>
 <translation id="8501469528283376592">ລຶບການດາວໂຫຼດອັດຕະໂນມັດ</translation>
 <translation id="8503813439785031346">ຊື່​ຜູ້​ໃຊ້</translation>
 <translation id="8505361906966222822">ບັນທຶກໃນ…</translation>
@@ -2522,8 +2519,6 @@ Handoff ຍັງ​ຕ້ອງ​ໄດ້​ເປີດ​ໃຊ້​ງາ
 <translation id="8739546376441802490">ມີເວັບໄຊທີ່ປັກໝຸດຢູ່ແລ້ວ</translation>
 <translation id="8741627442233023406">{count,plural, =1{ກວດສອບແຖບ…}other{ກວດສອບແຖບທັງໝົດ…}}</translation>
 <translation id="8741995161408053644">ບັນຊີ Google ຂອງທ່ານອາດຈະມີຮູບແບບອື່ນຂອງປະຫວັດການທ່ອງເວັບຢູ່ <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">ສ້າງລິ້ງ</translation>
-<translation id="8746155870861185046">ແບ່ງປັນໄຮໄລ້</translation>
 <translation id="8748678031495824833">ເປີດເຄື່ອງມື AI ຢູ່ໜ້າ</translation>
 <translation id="8750037785291841318">ທ່ານຈະເຫັນແຖບຂອງທ່ານຢູ່ບ່ອນນີ້</translation>
 <translation id="8751126814549746156">ລະບົບຈະລຶບປະຫວັດຂອງທ່ານໂດຍອັດຕະໂນມັດຫຼັງຈາກຜ່ານໄປ 18 ເດືອນ. ທ່ານສາມາດປ່ຽນໄລຍະເວລານີ້ໄດ້ໃນການຕັ້ງຄ່າ. ລະບົບຈະແຍກການສົນທະນາທີ່ຜູ້ໃຫ້ບໍລິການກວດສອບແລ້ວອອກຈາກບັນຊີຂອງທ່ານ ແລະ ເກັບໄວ້ສູງສຸດ 3 ປີ. ທ່ານສາມາດ <ph name="BEGIN_LINK" />ປິດ<ph name="END_LINK" /> ການຕັ້ງຄ່າປະຫວັດຂອງທ່ານໄດ້ທຸກເວລາ.</translation>
@@ -2585,7 +2580,6 @@ Handoff ຍັງ​ຕ້ອງ​ໄດ້​ເປີດ​ໃຊ້​ງາ
 <translation id="892185197271200809">ທຸກຄົນຈະສູນເສຍສິດເຂົ້າເຖິງກຸ່ມແຖບ “<ph name="GROUP_NAME" />" ທັນທີ ແລະ ລະບົບຈະລຶບກຸ່ມດັ່ງກ່າວອອກຈາກອຸປະກອນທັງໝົດ</translation>
 <translation id="8923178205567790913">ລະຫັດຜ່ານ</translation>
 <translation id="8926498511977337209">ທ່ອງເວັບໃນໂໝດບໍ່ເປີດເຜີຍຕົວຕົນ</translation>
-<translation id="892776311701544612">ສຶກສາເພີ່ມເຕີມ…</translation>
 <translation id="8928133177108699615">ເດັສທັອບ</translation>
 <translation id="8928426232677696166">ເລືອກ <ph name="EMAIL" /> ປັດຈຸບັນທີ່ຈັດການໂດຍອົງກອນຂອງທ່ານ. ເລືອກບັນຊີ.</translation>
 <translation id="894191600409472540">ສ້າງລະຫັດຜ່ານຍາກ</translation>
@@ -2677,7 +2671,6 @@ Handoff ຍັງ​ຕ້ອງ​ໄດ້​ເປີດ​ໃຊ້​ງາ
 <translation id="9223358826628549784">​ສົ່ງລາຍງານການຂັດຂ້ອງແລ້ວ.</translation>
 <translation id="926455622548529175">ສະຫຼັບ ແລະ ລຶບ</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">ຂໍ້ຄວາມທີ່ໄຮໄລ້</translation>
 <translation id="932305336591073205">{count,plural, =1{ປິດແຖບ}other{ປິດແຖບ}}</translation>
 <translation id="939472100615258482">ເວັບໄຊປັດຈຸບັນ</translation>
 <translation id="939598580284253335">ປ້ອນວະລີຜ່ານໃສ່</translation>

@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">เว็บไซต์นี้พยายามเปิดแอปพลิเคชัน การดำเนินการนี้จะนำคุณออกจากโหมดไม่ระบุตัวตน</translation>
 <translation id="3391765987934722383">ไม่พลาดเมื่อราคาต่ำลง</translation>
 <translation id="3404232721752787413">บันทึกใน Google Photos</translation>
-<translation id="3406506285180498376">แชร์หน้าเว็บ…</translation>
 <translation id="340669334496430859">แก้ไขล่าสุด</translation>
 <translation id="3407832712016477396">Gemini สามารถใช้เครื่องมือจัดการรหัสผ่านบน Google เพื่อลงชื่อเข้าใช้ให้คุณได้</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">เริ่มงาน</translation>
 <translation id="595769230373966252">ค้นหาด้วย <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">เปิดลิงก์ที่นี่ในครั้งถัดไป</translation>
-<translation id="5963939892571022323">สร้างลิงก์ไปยังไฮไลต์ไม่ได้</translation>
 <translation id="5968400720580217226">โหมด AI</translation>
 <translation id="5971459446352190251">ค้นหาคิวอาร์โค้ด</translation>
 <translation id="5971872012779224351">{count,plural, =1{ลบบุ๊กมาร์ก 1 รายการแล้ว}other{ลบบุ๊กมาร์ก {count} รายการแล้ว}}</translation>
@@ -2426,7 +2424,6 @@
 <translation id="8487700953926739672">ใช้งานแบบออฟไลน์ได้</translation>
 <translation id="8488065047914929586">นับตั้งแต่ทำขั้นตอน "บันทึกรหัสผ่าน" เสร็จสิ้น</translation>
 <translation id="8488923644885757471">หน้าต่างใหม่</translation>
-<translation id="8490629238792920282">สร้างลิงก์ไม่ได้</translation>
 <translation id="8501469528283376592">ลบการดาวน์โหลดอัตโนมัติ</translation>
 <translation id="8503813439785031346">ชื่อผู้ใช้</translation>
 <translation id="8505361906966222822">บันทึกใน…</translation>
@@ -2522,8 +2519,6 @@
 <translation id="8739546376441802490">มีเว็บไซต์ที่ปักหมุดอยู่แล้ว</translation>
 <translation id="8741627442233023406">{count,plural, =1{ดูแท็บ…}other{ดูแท็บทั้งหมด…}}</translation>
 <translation id="8741995161408053644">บัญชี Google ของคุณอาจมีประวัติการท่องเว็บในรูปแบบอื่นๆ ที่ <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /></translation>
-<translation id="874599634440689554">สร้างลิงก์</translation>
-<translation id="8746155870861185046">แชร์ไฮไลต์</translation>
 <translation id="8748678031495824833">เปิดเครื่องมือ AI ในหน้าเว็บ</translation>
 <translation id="8750037785291841318">คุณจะเห็นแท็บที่เปิดไว้ที่นี่</translation>
 <translation id="8751126814549746156">ระบบจะลบประวัติของคุณโดยอัตโนมัติหลังจากผ่านไป 18 เดือน คุณเปลี่ยนระยะเวลานี้ได้ในการตั้งค่า แชทที่ผู้ให้บริการตรวจสอบจะแยกออกจากบัญชีของคุณและเก็บไว้นานสูงสุด 3 ปี คุณ<ph name="BEGIN_LINK" />ปิด<ph name="END_LINK" />การตั้งค่าประวัติได้ทุกเมื่อ</translation>
@@ -2585,7 +2580,6 @@
 <translation id="892185197271200809">ทุกคนจะเสียสิทธิ์เข้าถึงกลุ่มแท็บ "<ph name="GROUP_NAME" />" ทันที และระบบจะลบกลุ่มนี้ออกจากอุปกรณ์ทุกเครื่อง</translation>
 <translation id="8923178205567790913">รหัสผ่าน</translation>
 <translation id="8926498511977337209">ท่องเว็บในโหมดไม่ระบุตัวตน</translation>
-<translation id="892776311701544612">ดูข้อมูลเพิ่มเติม…</translation>
 <translation id="8928133177108699615">เดสก์ท็อป</translation>
 <translation id="8928426232677696166">เลือก <ph name="EMAIL" /> ปัจจุบันที่จัดการโดยองค์กรของคุณ เลือกบัญชี</translation>
 <translation id="894191600409472540">สร้างรหัสผ่านที่รัดกุม</translation>
@@ -2677,7 +2671,6 @@
 <translation id="9223358826628549784">ส่งรายงานข้อขัดข้องแล้ว</translation>
 <translation id="926455622548529175">เปลี่ยนและลบ</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" /> <ph name="MANAGED_STATUS" /> <ph name="AI_TIER" /></translation>
-<translation id="929748059769569925">ข้อความที่ไฮไลต์</translation>
 <translation id="932305336591073205">{count,plural, =1{ปิดแท็บ}other{ปิดแท็บ}}</translation>
 <translation id="939472100615258482">เว็บไซต์ปัจจุบัน</translation>
 <translation id="939598580284253335">ป้อนพาสเฟรส</translation>

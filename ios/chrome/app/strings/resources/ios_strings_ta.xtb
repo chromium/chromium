@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">இந்தத் தளம் ஓர் ஆப்ஸைத் திறக்க முயல்கிறது. இதனால் மறைநிலைப் பயன்முறையில் இருந்து வெளியேற்றப்படுவீர்கள்.</translation>
 <translation id="3391765987934722383">விலைச் சரிவைத் தவறவிடாதீர்கள்</translation>
 <translation id="3404232721752787413">Google Photosஸில் சேமி</translation>
-<translation id="3406506285180498376">பக்கத்தைப் பகிர்…</translation>
 <translation id="340669334496430859">கடைசியாக மாற்றப்பட்டவை</translation>
 <translation id="3407832712016477396">உங்களுக்காக உள்நுழைய Google Password Managerரை Gemini பயன்படுத்தலாம்</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">பணியைத் தொடங்கு</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> மூலம் தேடு</translation>
 <translation id="5963694076845073027">அடுத்த முறை இணைப்புகளை இங்கே திறந்திடுங்கள்</translation>
-<translation id="5963939892571022323">ஹைலைட் செய்யப்பட்ட உரைக்கான இணைப்பை உருவாக்க முடியவில்லை.</translation>
 <translation id="5968400720580217226">AI மோட்</translation>
 <translation id="5971459446352190251">QR குறியீட்டைத் தேடும்</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 புக்மார்க் நீக்கப்பட்டது}other{{count} புக்மார்க்குகள் நீக்கப்பட்டன}}</translation>
@@ -2426,7 +2424,6 @@
 <translation id="8487700953926739672">ஆஃப்லைனில் இருக்கிறது</translation>
 <translation id="8488065047914929586">"கடவுச்சொல்லைச் சேமித்தல்" என்பதை முடித்த பிறகு</translation>
 <translation id="8488923644885757471">புதிய சாளரம்</translation>
-<translation id="8490629238792920282">இணைப்பை உருவாக்க முடியவில்லை</translation>
 <translation id="8501469528283376592">பதிவிறக்கங்களைத் தானாக நீக்குதல்</translation>
 <translation id="8503813439785031346">பயனர்பெயர்</translation>
 <translation id="8505361906966222822">இதில் சேமி…</translation>
@@ -2522,8 +2519,6 @@
 <translation id="8739546376441802490">பின் செய்யப்பட்ட தளம் ஏற்கெனவே உள்ளது</translation>
 <translation id="8741627442233023406">{count,plural, =1{பக்கத்தைக் காட்டு…}other{எல்லாப் பக்கங்களையும் காட்டு…}}</translation>
 <translation id="8741995161408053644">உங்கள் Google கணக்கு <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> என்ற தளத்தில் உலாவல் வரலாறு தொடர்பான பிற தகவல்களைக் கொண்டிருக்கலாம்.</translation>
-<translation id="874599634440689554">இணைப்பை உருவாக்கு</translation>
-<translation id="8746155870861185046">ஹைலைட் செய்த உரையைப் பகிர்</translation>
 <translation id="8748678031495824833">பக்கத்தில் உள்ள AI கருவிகளைத் திறக்கும்</translation>
 <translation id="8750037785291841318">உங்கள் தாவல்களை இங்கே பார்ப்பீர்கள்</translation>
 <translation id="8751126814549746156">18 மாதங்களுக்குப் பிறகு உங்கள் பதிவுகள் தானாகவே நீக்கப்படும். அமைப்புகளில் இந்தக் கால அளவை நீங்கள் மாற்றலாம். சேவை வழங்குநர்களால் மதிப்பாய்வு செய்யப்பட்ட உரையாடல்கள் உங்கள் கணக்கிலிருந்து இணைப்பு நீக்கப்பட்டு 3 ஆண்டுகள் வரை சேமிக்கப்படும். எப்போது வேண்டுமானாலும் உங்கள் பதிவுகள் அமைப்பை நீங்கள் <ph name="BEGIN_LINK" />ஆஃப் செய்யலாம்<ph name="END_LINK" />.</translation>
@@ -2585,7 +2580,6 @@
 <translation id="892185197271200809">“<ph name="GROUP_NAME" />" பக்கக் குழுவிற்கான அணுகலை எல்லோரும் உடனடியாக இழப்பார்கள். அத்துடன், எல்லாச் சாதனங்களில் இருந்தும் இது நீக்கப்படும்.</translation>
 <translation id="8923178205567790913">கடவுச்சொற்கள்</translation>
 <translation id="8926498511977337209">மறைநிலையில் பிரவுசிங் செய்தல்</translation>
-<translation id="892776311701544612">மேலும் அறிக…</translation>
 <translation id="8928133177108699615">டெஸ்க்டாப்</translation>
 <translation id="8928426232677696166">உங்கள் நிறுவனத்தால் நிர்வகிக்கப்படும் <ph name="EMAIL" /> கணக்கு, தற்போது தேர்ந்தெடுக்கப்பட்டுள்ளது. கணக்கைத் தேர்வுசெய்யும்.</translation>
 <translation id="894191600409472540">வலிமையான கடவுச்சொற்களை உருவாக்குங்கள்</translation>
@@ -2677,7 +2671,6 @@
 <translation id="9223358826628549784">சிதைவு அறிக்கை அனுப்பப்பட்டது.</translation>
 <translation id="926455622548529175">மாற்றிவிட்டு நீக்கு</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">ஹைலைட் செய்யப்பட்ட வார்த்தைகள்</translation>
 <translation id="932305336591073205">{count,plural, =1{பக்கத்தை மூடு}other{பக்கங்களை மூடு}}</translation>
 <translation id="939472100615258482">தற்போதைய தளம்</translation>
 <translation id="939598580284253335">கடவுச்சொற்றொடரை உள்ளிடுக</translation>

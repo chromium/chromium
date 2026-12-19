@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">ഒരു ആപ്പ് തുറക്കാൻ ഈ സൈറ്റ് ശ്രമിക്കുന്നു. ഇത് നിങ്ങളെ അദൃശ്യ മോഡിന് പുറത്തെത്തിക്കും.</translation>
 <translation id="3391765987934722383">വിലക്കുറവ് നഷ്ടപ്പെടുത്തരുത്</translation>
 <translation id="3404232721752787413">Google Photos-ൽ സംരക്ഷിക്കുക</translation>
-<translation id="3406506285180498376">പേജ് പങ്കിടുക…</translation>
 <translation id="340669334496430859">അവസാനം പരിഷ്‌കരിച്ചത്</translation>
 <translation id="3407832712016477396">നിങ്ങൾക്ക് വേണ്ടി സൈൻ ഇൻ ചെയ്യാൻ Gemini-ക്ക് Google Password Manager ഉപയോഗിക്കാനാകും</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@
 <translation id="595662449352471176">ടാസ്‌ക് ആരംഭിക്കുക</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> ഉപയോഗിച്ച് തിരയുക</translation>
 <translation id="5963694076845073027">അടുത്ത തവണ ലിങ്കുകൾ ഇവിടെ തുറക്കൂ</translation>
-<translation id="5963939892571022323">ഹൈലൈറ്റിലേക്കുള്ള ലിങ്ക് സൃഷ്‌ടിക്കാനാകുന്നില്ല.</translation>
 <translation id="5968400720580217226">AI മോഡ്</translation>
 <translation id="5971459446352190251">QR കോഡ് തിരയൽ</translation>
 <translation id="5971872012779224351">{count,plural, =1{ഒരു ബുക്ക്‌മാർക്ക് ഇല്ലാതാക്കി}other{{count} ബുക്ക്‌മാർക്കുകൾ ഇല്ലാതാക്കി}}</translation>
@@ -2429,7 +2427,6 @@
 <translation id="8487700953926739672">ഓഫ്‌ലൈനില്‍ ലഭ്യമാണ്</translation>
 <translation id="8488065047914929586">"പാസ്‌വേഡ് സംരക്ഷിക്കുക" പൂർത്തിയാക്കിയത് മുതൽ</translation>
 <translation id="8488923644885757471">പുതിയ വിൻഡോ</translation>
-<translation id="8490629238792920282">ലിങ്ക് സൃഷ്‌ടിക്കാനാകുന്നില്ല</translation>
 <translation id="8501469528283376592">ഡൗൺലോഡുകൾ സ്വയമേവ ഇല്ലാതാക്കുക</translation>
 <translation id="8503813439785031346">ഉപയോക്തൃനാമം</translation>
 <translation id="8505361906966222822">ഇനിപ്പറയുന്നതിൽ സംരക്ഷിക്കുക…</translation>
@@ -2525,8 +2522,6 @@
 <translation id="8739546376441802490">പിൻ ചെയ്ത സൈറ്റ് നിലവിലുണ്ട്</translation>
 <translation id="8741627442233023406">{count,plural, =1{ടാബ് അവലോകനം ചെയ്യുക…}other{എല്ലാ ടാബുകളും അവലോകനം ചെയ്യുക…}}</translation>
 <translation id="8741995161408053644">നിങ്ങളുടെ Google അക്കൗണ്ടിന് <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> എന്നതിൽ മറ്റ് തരത്തിലുള്ള ബ്രൗസിംഗ് ചരിത്രമുണ്ടായിരിക്കാം.</translation>
-<translation id="874599634440689554">ലിങ്ക് സൃഷ്‌ടിക്കുക</translation>
-<translation id="8746155870861185046">ഹൈലൈറ്റ് പങ്കിടുക</translation>
 <translation id="8748678031495824833">പേജിലെ AI ടൂളുകൾ തുറക്കുക</translation>
 <translation id="8750037785291841318">നിങ്ങളുടെ ടാബുകൾ ഇവിടെ കാണാം</translation>
 <translation id="8751126814549746156">നിങ്ങളുടെ ചരിത്രം 18 മാസത്തിന് ശേഷം സ്വയമേവ ഇല്ലാതാക്കും. ക്രമീകരണത്തിൽ നിങ്ങൾക്ക് ഈ കാലയളവ് മാറ്റാം. സേവന ദാതാക്കൾ അവലോകനം ചെയ്ത ചാറ്റുകൾ നിങ്ങളുടെ അക്കൗണ്ടിൽ നിന്ന് വേർപെടുത്തി 3 വർഷം വരെ സൂക്ഷിക്കുന്നു. നിങ്ങൾക്ക് ഏതുസമയത്തും ചരിത്ര ക്രമീകരണം <ph name="BEGIN_LINK" />ഓഫാക്കാം<ph name="END_LINK" />.</translation>
@@ -2588,7 +2583,6 @@
 <translation id="892185197271200809">എല്ലാവർക്കും ഉടൻ തന്നെ “<ph name="GROUP_NAME" />" ടാബ് ഗ്രൂപ്പിലേക്കുള്ള ആക്‌സസ് നഷ്‌ടമാകും, അത് എല്ലാ ഉപകരണങ്ങളിൽ നിന്നും ഇല്ലാതാക്കുകയും ചെയ്യും</translation>
 <translation id="8923178205567790913">പാസ്‌വേഡുകൾ</translation>
 <translation id="8926498511977337209">അദൃശ്യ മോഡിൽ ബ്രൗസ് ചെയ്യുക</translation>
-<translation id="892776311701544612">കൂടുതലറിയുക…</translation>
 <translation id="8928133177108699615">ഡെസ്‌ക്ടോപ്പ്</translation>
 <translation id="8928426232677696166">നിങ്ങളുടെ സ്ഥാപനം മാനേജ് ചെയ്യുന്ന, <ph name="EMAIL" />, നിലവിൽ തിരഞ്ഞെടുത്തു. അക്കൗണ്ട് തിരഞ്ഞെടുക്കുക.</translation>
 <translation id="894191600409472540">ശക്തമായ പാസ്‌വേഡുകൾ സൃഷ്‌ടിക്കുക</translation>
@@ -2680,7 +2674,6 @@
 <translation id="9223358826628549784">ക്രാഷ് റിപ്പോർട്ട് അയച്ചു.</translation>
 <translation id="926455622548529175">മാറുക, ഇല്ലാതാക്കുക</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">ഹൈലൈറ്റ് ചെയ്ത ടെക്സ്റ്റ്</translation>
 <translation id="932305336591073205">{count,plural, =1{ടാബ് അടയ്ക്കുക}other{ടാബുകൾ അടയ്ക്കുക}}</translation>
 <translation id="939472100615258482">നിലവിലെ സൈറ്റ്</translation>
 <translation id="939598580284253335">പാസ്ഫ്രെയ്‍സ് നല്‍കുക</translation>

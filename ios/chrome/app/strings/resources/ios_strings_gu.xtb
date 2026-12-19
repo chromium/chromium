@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">આ સાઇટ કોઈ ઍપ્લિકેશન ખોલવાનો પ્રયાસ કરી રહી છે. આ તમને છૂપા મોડમાંથી બહાર લઈ જશે.</translation>
 <translation id="3391765987934722383">કિંમતમાં ઘટાડો ચૂકશો નહીં</translation>
 <translation id="3404232721752787413">Google Photosમાં સાચવો</translation>
-<translation id="3406506285180498376">પેજ શેર કરો…</translation>
 <translation id="340669334496430859">છેલ્લે આ સમયે ફેરફાર કર્યો</translation>
 <translation id="3407832712016477396">Gemini તમારા માટે સાઇન ઇન કરવા, Google Password Managerનો ઉપયોગ કરી શકે છે</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@
 <translation id="595662449352471176">કાર્ય શરૂ કરો</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> વડે શોધો</translation>
 <translation id="5963694076845073027">આગલી વખતે લિંક અહીં ખોલો</translation>
-<translation id="5963939892571022323">હાઇલાઇટ કરેલી ટેક્સ્ટની લિંક બનાવી શકાતી નથી.</translation>
 <translation id="5968400720580217226">AI મોડ</translation>
 <translation id="5971459446352190251">QR કોડની શોધ</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 બુકમાર્ક ડિલીટ કર્યું}one{{count} બુકમાર્ક ડિલીટ કર્યું}other{{count} બુકમાર્ક ડિલીટ કર્યા}}</translation>
@@ -2429,7 +2427,6 @@
 <translation id="8487700953926739672">ઑફલાઇન ઉપલબ્ધ</translation>
 <translation id="8488065047914929586">"પાસવર્ડ સાચવો"ની પ્રક્રિયા પૂર્ણ થયા પછી</translation>
 <translation id="8488923644885757471">નવી વિન્ડો</translation>
-<translation id="8490629238792920282">લિંક બનાવી શકતા નથી</translation>
 <translation id="8501469528283376592">ડાઉનલોડને ઑટોમૅટિક રીતે ડિલીટ કરો</translation>
 <translation id="8503813439785031346">વપરાશકર્તાનામ</translation>
 <translation id="8505361906966222822">આમાં સાચવો…</translation>
@@ -2525,8 +2522,6 @@
 <translation id="8739546376441802490">પિન કરેલી સાઇટ પહેલેથી અસ્તિત્વમાં છે</translation>
 <translation id="8741627442233023406">{count,plural, =1{ટૅબનો રિવ્યૂ કરો…}one{બધા ટૅબનો રિવ્યૂ કરો…}other{બધા ટૅબનો રિવ્યૂ કરો…}}</translation>
 <translation id="8741995161408053644">તમારા Google એકાઉન્ટમાં <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> પર બ્રાઉઝિંગ ઇતિહાસના બીજા સ્વરૂપો હોય શકે.</translation>
-<translation id="874599634440689554">લિંક બનાવો</translation>
-<translation id="8746155870861185046">હાઇલાઇટ કરેલી ટેક્સ્ટ શેર કરો</translation>
 <translation id="8748678031495824833">પેજ પરના AI ટૂલ ખોલો</translation>
 <translation id="8750037785291841318">તમને તમારી ટૅબ અહીં મળશે</translation>
 <translation id="8751126814549746156">તમારો ઇતિહાસ 18 મહિના પછી ઑટોમૅટિક રીતે ડિલીટ કરવામાં આવે છે. તમે સેટિંગમાં જઈને આ સમયગાળો બદલી શકો છો. સેવા પ્રદાતાઓ દ્વારા રિવ્યૂ કરવામાં આવેલી ચૅટને તમારા એકાઉન્ટથી અલગ કરવામાં આવે છે અને તેને 3 વર્ષ સુધી રાખવામાં આવે છે. તમે કોઈપણ સમયે તમારા ઇતિહાસનું સેટિંગ <ph name="BEGIN_LINK" />બંધ કરી<ph name="END_LINK" /> શકો છો.</translation>
@@ -2588,7 +2583,6 @@
 <translation id="892185197271200809">ટૅબના ગ્રૂપ “<ph name="GROUP_NAME" />”નો ઍક્સેસ દરેક વ્યક્તિ તરત જ ગુમાવશે અને તેને બધા ડિવાઇસમાંથી ડિલીટ કરવામાં આવશે</translation>
 <translation id="8923178205567790913">પાસવર્ડ</translation>
 <translation id="8926498511977337209">છૂપા મોડમાં બ્રાઉઝ કરો</translation>
-<translation id="892776311701544612">વધુ જાણો…</translation>
 <translation id="8928133177108699615">ડેસ્કટૉપ</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, 'તમારી સંસ્થા દ્વારા મેનેજ કરવામાં આવે છે' હાલમાં પસંદ કર્યું છે. એકાઉન્ટ પસંદ કરો.</translation>
 <translation id="894191600409472540">સશક્ત પાસવર્ડ બનાવો</translation>
@@ -2680,7 +2674,6 @@
 <translation id="9223358826628549784">ક્રૅશ રિપોર્ટ મોકલ્યો.</translation>
 <translation id="926455622548529175">સ્વિચ કરો અને ડિલીટ કરો</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">હાઇલાઇટ કરેલી ટેક્સ્ટ</translation>
 <translation id="932305336591073205">{count,plural, =1{ટૅબ બંધ કરો}one{ટૅબ બંધ કરો}other{ટૅબ બંધ કરો}}</translation>
 <translation id="939472100615258482">વર્તમાન સાઇટ</translation>
 <translation id="939598580284253335">પાસફ્રેઝ દાખલ કરો</translation>

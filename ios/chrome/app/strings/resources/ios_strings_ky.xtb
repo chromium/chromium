@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">Бул сайт колдонмону ачууга аракет кылып жатат. Бул сизди Жашыруун режимден чыгарат.</translation>
 <translation id="3391765987934722383">Баанын төмөндөшүн өткөрүп жибербеңиз</translation>
 <translation id="3404232721752787413">Google Фотого сактоо</translation>
-<translation id="3406506285180498376">Баракты бөлүшүү…</translation>
 <translation id="340669334496430859">Акыркы жолу качан өзгөргөн</translation>
 <translation id="3407832712016477396">Gemini аккаунтка сиздин атыңыздан кирүү үчүн Сырсөздөрдү башкаргычты колдонот</translation>
 <translation id="3409785640040772790">Карталар</translation>
@@ -1584,7 +1583,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="595662449352471176">Тапшырманы баштоо</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> менен издөө</translation>
 <translation id="5963694076845073027">Кийинки жолу шилтемелерди ушул жерде ачыңыз</translation>
-<translation id="5963939892571022323">Бөлүнүп көрсөтүлгөн нерсеге шилтеме түзүлгөн жок.</translation>
 <translation id="5968400720580217226">ЖИ режими</translation>
 <translation id="5971459446352190251">QR кодду издөө</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 кыстарма өчүрүлдү}other{{count} кыстарма өчүрүлдү}}</translation>
@@ -2425,7 +2423,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="8487700953926739672">Оффлайнда жеткиликтүү</translation>
 <translation id="8488065047914929586">"Сырсөздү сактоо" аракетин аткаргандан бери</translation>
 <translation id="8488923644885757471">Жаңы терезе</translation>
-<translation id="8490629238792920282">Шилтеме түзүлгөн жок</translation>
 <translation id="8501469528283376592">Жүктөлүп алынгандарды автоматтык түрдө жок кылуу</translation>
 <translation id="8503813439785031346">Колдонуучунун ысымы</translation>
 <translation id="8505361906966222822">Сактоо…</translation>
@@ -2521,8 +2518,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="8739546376441802490">Кадалган сайт бар</translation>
 <translation id="8741627442233023406">{count,plural, =1{Өтмөктү карап көрүү…}other{Бардык өтмөктөрдү карап көрүү…}}</translation>
 <translation id="8741995161408053644">Google аккаунтуңуздун серептөө таржымалынын башка түрлөрү <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> дарегинде болушу мүмкүн.</translation>
-<translation id="874599634440689554">Шилтеме түзүү</translation>
-<translation id="8746155870861185046">Бөлүп көрсөтүлгөн нерселерди бөлүшүү</translation>
 <translation id="8748678031495824833">Барактагы ЖИ куралдарын ачуу</translation>
 <translation id="8750037785291841318">Өтмөктөрүңүздү ушул жерден табасыз</translation>
 <translation id="8751126814549746156">Таржымалыңыз 18 айдан кийин автоматтык түрдө өчүрүлөт. Бул убакыт аралыгын Параметрлерден өзгөртө аласыз. Кызмат көрсөтүүчүлөр текшерген сүйлөшүүлөр аккаунтуңуздан ажыратылып, 3 жылга чейин сакталат. Таржымал параметрин каалаган убакта <ph name="BEGIN_LINK" />өчүрө<ph name="END_LINK" /> аласыз.</translation>
@@ -2584,7 +2579,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="892185197271200809">Бардык колдонуучулар "<ph name="GROUP_NAME" />" өтмөктөр тобуна кирүү мүмкүнчүлүгүнөн дароо ажырап, ал бардык түзмөктөрдөн өчүрүлөт</translation>
 <translation id="8923178205567790913">Сырсөздөр</translation>
 <translation id="8926498511977337209">Жашыруун режимде карап чыгуу</translation>
-<translation id="892776311701544612">Көбүрөөк билүү…</translation>
 <translation id="8928133177108699615">Иш такта</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" /> аккаунтун учурда уюмуңуз тескейт. Аккаунт тандаңыз.</translation>
 <translation id="894191600409472540">Татаал сырсөз түзүңүз</translation>
@@ -2676,7 +2670,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="9223358826628549784">Ката тууралуу кабар жөнөтүлдү.</translation>
 <translation id="926455622548529175">Башка аккаунтка которулуп, өчүрүү</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Бөлүнүп көрсөтүлгөн текст</translation>
 <translation id="932305336591073205">{count,plural, =1{Өтмөктү жабуу}other{Өтмөктөрдү жабуу}}</translation>
 <translation id="939472100615258482">Учурдагы сайт</translation>
 <translation id="939598580284253335">Купуя сөз айкашын киргизиңиз</translation>

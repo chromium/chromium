@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">ఈ సైట్ యాప్‌ను తెరవడానికి ట్రై చేస్తోంది. ఇది మిమ్మల్ని అజ్ఞాత మోడ్ నుండి బయటకు తీసుకువెళుతుంది.</translation>
 <translation id="3391765987934722383">ధర తగ్గింపును మిస్ కావద్దు</translation>
 <translation id="3404232721752787413">Google Photosలో సేవ్ చేయండి</translation>
-<translation id="3406506285180498376">పేజీని షేర్ చేయండి…</translation>
 <translation id="340669334496430859">చివరిగా ఎడిట్ చేసినది</translation>
 <translation id="3407832712016477396">మీ కోసం సైన్ ఇన్ చేయడానికి Gemini, Google Password Managerను ఉపయోగించగలదు</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">టాస్క్‌ను ప్రారంభించండి</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" />తో సెర్చ్ చేస్తోంది</translation>
 <translation id="5963694076845073027">నెక్స్ట్ టైమ్, లింక్‌లను నేరుగా ఇక్కడే ఓపెన్ చేయండి</translation>
-<translation id="5963939892571022323">హైలైట్‌కు లింక్‌ను క్రియేట్ చేయడం సాధ్యం కాదు.</translation>
 <translation id="5968400720580217226">AI మోడ్</translation>
 <translation id="5971459446352190251">QR కోడ్ సెర్చ్</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 బుక్‌మార్క్ తొలగించబడింది}other{{count} బుక్‌మార్క్‌లు తొలగించబడ్డాయి}}</translation>
@@ -2426,7 +2424,6 @@
 <translation id="8487700953926739672">ఆఫ్‌లైన్‌లో అందుబాటు</translation>
 <translation id="8488065047914929586">"పాస్‌వర్డ్‌ను సేవ్ చేయండి"ని పూర్తి చేసినప్పటి నుండి</translation>
 <translation id="8488923644885757471">కొత్త విండో</translation>
-<translation id="8490629238792920282">లింక్‌ను క్రియేట్ చేయడం సాధ్యపడలేదు</translation>
 <translation id="8501469528283376592">డౌన్‌లోడ్‌లను ఆటోమేటిక్‌గా తొలగించండి</translation>
 <translation id="8503813439785031346">యూజర్‌నేమ్</translation>
 <translation id="8505361906966222822">దీనిలో సేవ్ చేయండి…</translation>
@@ -2522,8 +2519,6 @@
 <translation id="8739546376441802490">ఇప్పటికే ఈ సైట్ పిన్ అయి ఉంది</translation>
 <translation id="8741627442233023406">{count,plural, =1{ట్యాబ్‌ను రివ్యూ చేయండి…}other{ట్యాబ్‌లన్నింటినీ రివ్యూ చేయండి…}}</translation>
 <translation id="8741995161408053644"><ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />వద్ద మీ Google ఖాతాలో ఇతర బ్రౌజింగ్ హిస్టరీ రకాలు ఉండవచ్చు.</translation>
-<translation id="874599634440689554">లింక్‌ను క్రియేట్ చేయండి</translation>
-<translation id="8746155870861185046">హైలైట్‌ను షేర్ చేయండి</translation>
 <translation id="8748678031495824833">పేజీలో AI టూల్స్‌ను తెరవండి</translation>
 <translation id="8750037785291841318">మీరు మీ ట్యాబ్‌లను ఇక్కడ చూడగలరు</translation>
 <translation id="8751126814549746156">మీ హిస్టరీ 18 నెలల తర్వాత ఆటోమేటిక్‌గా డిలీట్ అవుతుంది. మీరు ఈ టైమ్ పీరియడ్‌ను సెట్టింగ్స్‌లో మార్చవచ్చు. సర్వీస్ ప్రొవైడర్లు రివ్యూ చేసిన చాట్‌లను మీ ఖాతా నుండి వేరు చేసి, 3 సంవత్సరాల దాకా స్టోర్ చేస్తారు. మీరు ఏ సమయంలోనైనా మీ హిస్టరీ సెట్టింగ్‌ను <ph name="BEGIN_LINK" />ఆఫ్ చేయవచ్చు<ph name="END_LINK" />.</translation>
@@ -2585,7 +2580,6 @@
 <translation id="892185197271200809">అందరూ వెంటనే "<ph name="GROUP_NAME" />" ట్యాబ్ గ్రూప్‌నకు యాక్సెస్‌ను కోల్పోతారు, అది మీ పరికరాలన్నింటి నుండి తొలగించబడుతుంది</translation>
 <translation id="8923178205567790913">పాస్‌వర్డ్‌లు</translation>
 <translation id="8926498511977337209">అజ్ఞాతంలో బ్రౌజ్ చేయండి</translation>
-<translation id="892776311701544612">మరింత తెలుసుకోండి…</translation>
 <translation id="8928133177108699615">డెస్క్‌టాప్</translation>
 <translation id="8928426232677696166">ప్రస్తుతం <ph name="EMAIL" />, ప్రస్తుతంఎంపిక చేయబడింది, ఇది మీ సంస్థ ద్వారా మేనేజ్ చేయబడుతోంది. ఒక ఖాతాను ఎంచుకోండి.</translation>
 <translation id="894191600409472540">శక్తివంతమైన పాస్‌వర్డ్‌లను క్రియేట్ చేయండి</translation>
@@ -2677,7 +2671,6 @@
 <translation id="9223358826628549784">క్రాష్ రిపోర్ట్‌ పంపబడింది.</translation>
 <translation id="926455622548529175">స్విచ్ చేయండి, తొలగించండి</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">హైలైట్ చేయబడిన టెక్స్ట్</translation>
 <translation id="932305336591073205">{count,plural, =1{ట్యాబ్‌ను మూసివేయండి}other{ట్యాబ్‌లను మూసివేయండి}}</translation>
 <translation id="939472100615258482">ప్రస్తుత సైట్</translation>
 <translation id="939598580284253335">రహస్య పదబంధాన్ని నమోదు చేయండి</translation>

@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">Այս կայքը փորձում է հավելված բացել։ Դուք կվերաուղղորդվեք ինկոգնիտո պատուհան։</translation>
 <translation id="3391765987934722383">Բաց մի թողեք գնիջեցումը</translation>
 <translation id="3404232721752787413">Պահել Google Լուսանկարներում</translation>
-<translation id="3406506285180498376">Կիսվել էջով…</translation>
 <translation id="340669334496430859">Վերջերս փոփոխված</translation>
 <translation id="3407832712016477396">Gemini-ը կարող է օգտագործել Google գաղտնաբառերի կառավարիչը՝ ձեր փոխարեն մուտք գործելու համար</translation>
 <translation id="3409785640040772790">Քարտեզներ</translation>
@@ -1584,7 +1583,6 @@ Handoff-ը պետք է միացված լինի նաև Կարգավորումնե
 <translation id="595662449352471176">Սկսել առաջադրանքը</translation>
 <translation id="595769230373966252">Որոնել <ph name="SEARCH_PROVIDER" />-ում</translation>
 <translation id="5963694076845073027">Հաջորդ անգամ հղումները բացեք այստեղ</translation>
-<translation id="5963939892571022323">Չհաջողվեց ստեղծել ընդգծված տեքստի հղումը։</translation>
 <translation id="5968400720580217226">ԱԲ ռեժիմ</translation>
 <translation id="5971459446352190251">Սկանավորել QR կոդը</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 էջանիշ ջնջվեց}one{{count} էջանիշ ջնջվեց}other{{count} էջանիշ ջնջվեց}}</translation>
@@ -2425,7 +2423,6 @@ Level Up-ը ցանկացած պահի կարող եք նորից միացնել�
 <translation id="8487700953926739672">Մատչելի է անցանց ռեժիմում</translation>
 <translation id="8488065047914929586">«Պահել գաղտնաբառ» առաջադրանքն ավարտելուց հետո</translation>
 <translation id="8488923644885757471">Նոր պատուհան</translation>
-<translation id="8490629238792920282">Չհաջողվեց ստեղծել հղում</translation>
 <translation id="8501469528283376592">Ներբեռնումների ավտոմատ ջնջում</translation>
 <translation id="8503813439785031346">Օգտանուն</translation>
 <translation id="8505361906966222822">Պահել…</translation>
@@ -2521,8 +2518,6 @@ Level Up-ը ցանկացած պահի կարող եք նորից միացնել�
 <translation id="8739546376441802490">Ամրացված կայքն արդեն գոյություն ունի</translation>
 <translation id="8741627442233023406">{count,plural, =1{Դիտել ներդիրը…}one{Դիտել բոլոր ներդիրները…}other{Դիտել բոլոր ներդիրները…}}</translation>
 <translation id="8741995161408053644">Ձեր Google հաշվում կարող են լինել այցելությունների պատմության այլ ձևեր ևս: Դրանք կարող եք գտնել <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> էջում:</translation>
-<translation id="874599634440689554">Ստեղծել հղում</translation>
-<translation id="8746155870861185046">Կիսվել ընդգծված տեքստով</translation>
 <translation id="8748678031495824833">Բացել ԱԲ գործիքները էջում</translation>
 <translation id="8750037785291841318">Ձեր ներդիրները կգտնեք այստեղ</translation>
 <translation id="8751126814549746156">Պատմությունը 18 ամսից ավտոմատ կջնջվի։ Այս ժամանակահատվածը կարող եք փոխել Կարգավորումներում։ Ծառայություններ մատուցողների կողմից ստուգված զրույցները առանձնացվում են ձեր հաշվից և պահվում մինչև 3 տարի։ Պատմությունը ցանկացած ժամանակ կարող եք <ph name="BEGIN_LINK" />անջատել<ph name="END_LINK" />։</translation>
@@ -2584,7 +2579,6 @@ Level Up-ը ցանկացած պահի կարող եք նորից միացնել�
 <translation id="892185197271200809">Բոլորին անմիջապես անհասանելի կդառնա ներդիրների «<ph name="GROUP_NAME" />» խումբը, և այն կջնջվի բոլոր սարքերից</translation>
 <translation id="8923178205567790913">Գաղտնաբառեր</translation>
 <translation id="8926498511977337209">Դիտարկեք ինկոգնիտո ռեժիմում</translation>
-<translation id="892776311701544612">Իմանալ ավելին…</translation>
 <translation id="8928133177108699615">Համակարգչի ռեժիմ</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, կառավարվում է ձեր կազմակերպության կողմից, որն այս պահին ընտրված է։ Ընտրեք հաշիվ։</translation>
 <translation id="894191600409472540">Ստեղծեք հուսալի գաղտնաբառեր</translation>
@@ -2676,7 +2670,6 @@ Level Up-ը ցանկացած պահի կարող եք նորից միացնել�
 <translation id="9223358826628549784">Խափանման հաշվետվությունն ուղարկվեց:</translation>
 <translation id="926455622548529175">Փոխել հաշիվը և ջնջել տվյալները</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />։ <ph name="MANAGED_STATUS" />։ <ph name="AI_TIER" />։</translation>
-<translation id="929748059769569925">Ընդգծված տեքստ</translation>
 <translation id="932305336591073205">{count,plural, =1{Փակել ներդիրը}one{Փակել ներդիրը}other{Փակել ներդիրները}}</translation>
 <translation id="939472100615258482">Ընթացիկ կայքը</translation>
 <translation id="939598580284253335">Մուտքագրեք անցաբառը</translation>

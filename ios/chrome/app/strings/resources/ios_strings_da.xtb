@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Dette website forsøger at åbne en app. Dette fjerner dig fra inkognitotilstand.</translation>
 <translation id="3391765987934722383">Gå ikke glip af et prisfald</translation>
 <translation id="3404232721752787413">Gem i Google Fotos</translation>
-<translation id="3406506285180498376">Del side…</translation>
 <translation id="340669334496430859">Senest ændret</translation>
 <translation id="3407832712016477396">Gemini kan bruge Google Adgangskodeadministrator til at logge ind for dig</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Handoff skal være aktiveret i afsnittet Generelt i Indstillinger, og dine enhed
 <translation id="595662449352471176">Start opgave</translation>
 <translation id="595769230373966252">Søg med <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Åbn links her næste gang</translation>
-<translation id="5963939892571022323">Der kan ikke oprettes et link til fremhævningen.</translation>
 <translation id="5968400720580217226">AI-tilstand</translation>
 <translation id="5971459446352190251">Søgning efter QR-kode</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 bogmærke er slettet}one{{count} bogmærke er slettet}other{{count} bogmærker er slettet}}</translation>
@@ -2426,7 +2424,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="8487700953926739672">Tilgængelig offline</translation>
 <translation id="8488065047914929586">siden du gennemførte "Gem en adgangskode"</translation>
 <translation id="8488923644885757471">Nyt vindue</translation>
-<translation id="8490629238792920282">Der kunne ikke oprettes et link</translation>
 <translation id="8501469528283376592">Automatisk sletning af downloads</translation>
 <translation id="8503813439785031346">Brugernavn</translation>
 <translation id="8505361906966222822">Gem i…</translation>
@@ -2522,8 +2519,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="8739546376441802490">Det fastgjorte website findes allerede</translation>
 <translation id="8741627442233023406">{count,plural, =1{Gennemgå fanen…}one{Gennemgå alle faner…}other{Gennemgå alle faner…}}</translation>
 <translation id="8741995161408053644">Din Google-konto kan have andre former for browserhistorik på <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Opret link</translation>
-<translation id="8746155870861185046">Del fremhævet</translation>
 <translation id="8748678031495824833">Åbn AI-værktøjer på siden</translation>
 <translation id="8750037785291841318">Her finder du dine faner</translation>
 <translation id="8751126814549746156">Din historik slettes automatisk efter 18 måneder. Du kan ændre dette tidsrum i Indstillinger. Chatsamtaler, der gennemgås af tjenesteudbydere, adskilles fra din konto og gemmes i op til 3 år. Du kan til enhver tid <ph name="BEGIN_LINK" />deaktivere<ph name="END_LINK" /> indstillingen Historik.</translation>
@@ -2585,7 +2580,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="892185197271200809">Alle mister øjeblikkeligt adgangen til fanegruppen "<ph name="GROUP_NAME" />", og den slettes fra alle enheder</translation>
 <translation id="8923178205567790913">Adgangskoder</translation>
 <translation id="8926498511977337209">Brug nettet i inkognitotilstand</translation>
-<translation id="892776311701544612">Få flere oplysninger…</translation>
 <translation id="8928133177108699615">Computer</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, som administreres af din organisation, er valgt i øjeblikket. Vælg en konto.</translation>
 <translation id="894191600409472540">Opret stærke adgangskoder</translation>
@@ -2677,7 +2671,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="9223358826628549784">Der er sendt en nedbrudsrapport.</translation>
 <translation id="926455622548529175">Skift og slet</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Fremhævet tekst</translation>
 <translation id="932305336591073205">{count,plural, =1{Luk fane}one{Luk fane}other{Luk faner}}</translation>
 <translation id="939472100615258482">Aktuelt website</translation>
 <translation id="939598580284253335">Angiv adgangssætning</translation>

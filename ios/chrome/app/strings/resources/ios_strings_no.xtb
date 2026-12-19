@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">Dette nettstedet prøver å åpne en app. Dette medfører at du går ut av Inkognito.</translation>
 <translation id="3391765987934722383">Ikke gå glipp av prisfall</translation>
 <translation id="3404232721752787413">Lagre i Google Foto</translation>
-<translation id="3406506285180498376">Del siden…</translation>
 <translation id="340669334496430859">Sist endret</translation>
 <translation id="3407832712016477396">Gemini kan bruke Google Passordlagring til å logge på for deg</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@ Handoff må også være aktivert i Generelt-delen av Innstillinger, og enhetene 
 <translation id="595662449352471176">Start oppgaven</translation>
 <translation id="595769230373966252">Søk med <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Åpne linker her neste gang</translation>
-<translation id="5963939892571022323">Kan ikke opprette noen link til den markerte teksten.</translation>
 <translation id="5968400720580217226">AI-modus</translation>
 <translation id="5971459446352190251">QR-kodesøk</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 bokmerke er slettet}other{{count} bokmerker er slettet}}</translation>
@@ -2429,7 +2427,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="8487700953926739672">Tilgjengelig utenfor nettet</translation>
 <translation id="8488065047914929586">siden du fullførte «Lagre et passord»</translation>
 <translation id="8488923644885757471">Nytt vindu</translation>
-<translation id="8490629238792920282">Kan ikke opprette linken</translation>
 <translation id="8501469528283376592">Slett nedlastinger automatisk</translation>
 <translation id="8503813439785031346">Brukernavn</translation>
 <translation id="8505361906966222822">Lagre i…</translation>
@@ -2525,8 +2522,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="8739546376441802490">Det finnes allerede et nettsted som er festet</translation>
 <translation id="8741627442233023406">{count,plural, =1{Gå gjennom fanen…}other{Gå gjennom alle fanene…}}</translation>
 <translation id="8741995161408053644">Google-kontoen din kan ha andre typer nettleserlogger på <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Lag link</translation>
-<translation id="8746155870861185046">Del merket tekst</translation>
 <translation id="8748678031495824833">Åpne AI-verktøy på siden</translation>
 <translation id="8750037785291841318">Her finner du fanene dine</translation>
 <translation id="8751126814549746156">Loggen slettes automatisk etter 18 måneder. Du kan endre denne tidsperioden i innstillingene. Chatter som er gjennomgått av tjenesteleverandører, skilles fra kontoen din og oppbevares i opptil 3 år. Du kan når som helst <ph name="BEGIN_LINK" />slå av<ph name="END_LINK" /> logginnstillingen.</translation>
@@ -2588,7 +2583,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="892185197271200809">Alle mister umiddelbart tilgangen til fanegruppen «<ph name="GROUP_NAME" />», og den blir slettet fra alle enheter</translation>
 <translation id="8923178205567790913">Passord</translation>
 <translation id="8926498511977337209">Surf i inkognito</translation>
-<translation id="892776311701544612">Finn ut mer…</translation>
 <translation id="8928133177108699615">Datamaskin</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, administrert av organisasjonen din, er valgt. Velg en konto.</translation>
 <translation id="894191600409472540">Lag sterke passord</translation>
@@ -2680,7 +2674,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="9223358826628549784">Programstopprapporten er sendt.</translation>
 <translation id="926455622548529175">Bytt og slett</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Markert tekst</translation>
 <translation id="932305336591073205">{count,plural, =1{Lukk fanen}other{Lukk fanene}}</translation>
 <translation id="939472100615258482">Gjeldende nettsted</translation>
 <translation id="939598580284253335">Angi en passordfrase</translation>

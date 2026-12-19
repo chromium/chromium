@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">यह साइट किसी ऐप्लिकेशन को खोलने की कोशिश कर रही है. यह आपको गुप्त मोड से बाहर ले जाएगा.</translation>
 <translation id="3391765987934722383">कीमत में गिरावट होने पर सूचना पाएं</translation>
 <translation id="3404232721752787413">Google Photos में सेव करें</translation>
-<translation id="3406506285180498376">पेज शेयर करें…</translation>
 <translation id="340669334496430859">आइटम में पिछली बार कब बदलाव किया गया</translation>
 <translation id="3407832712016477396">Gemini, Google Password Manager का इस्तेमाल करके आपके लिए साइन इन कर सकता है</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="595662449352471176">ऐक्टिविटी शुरू करें</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> की मदद से खोजें</translation>
 <translation id="5963694076845073027">अगली बार लिंक यहां खोलें</translation>
-<translation id="5963939892571022323">हाइलाइट किए गए टेक्स्ट का लिंक नहीं बनाया जा सका.</translation>
 <translation id="5968400720580217226">एआई मोड</translation>
 <translation id="5971459446352190251">क्यूआर कोड की मदद से सर्च करने की सुविधा</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 बुकमार्क मिटाया गया}one{{count} बुकमार्क मिटाया गया}other{{count} बुकमार्क मिटाए गए}}</translation>
@@ -2429,7 +2427,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="8487700953926739672">ऑफ़लाइन उपलब्ध है</translation>
 <translation id="8488065047914929586">"कोई पासवर्ड सेव करें" प्रोसेस पूरी होने के बाद</translation>
 <translation id="8488923644885757471">नई विंडो</translation>
-<translation id="8490629238792920282">लिंक नहीं बनाया जा सका</translation>
 <translation id="8501469528283376592">डाउनलोड किए गए आइटम के अपने-आप मिटने की सुविधा</translation>
 <translation id="8503813439785031346">उपयोगकर्ता नाम</translation>
 <translation id="8505361906966222822">यहां सेव करें…</translation>
@@ -2525,8 +2522,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="8739546376441802490">पिन की गई साइट पहले से मौजूद है</translation>
 <translation id="8741627442233023406">{count,plural, =1{टैब की समीक्षा करें…}one{टैब की समीक्षा करें…}other{सभी टैब की समीक्षा करें…}}</translation>
 <translation id="8741995161408053644">आपके Google खाते में <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> पर अन्य तरह के ब्राउज़िंग इतिहास हो सकते हैं.</translation>
-<translation id="874599634440689554">लिंक बनाएं</translation>
-<translation id="8746155870861185046">हाइलाइट किया गया टेक्स्ट शेयर करें</translation>
 <translation id="8748678031495824833">पेज पर दिए गए एआई टूल इस्तेमाल करें</translation>
 <translation id="8750037785291841318">आपको अपने टैब यहां मिलेंगे</translation>
 <translation id="8751126814549746156">आपकी गतिविधियों का इतिहास 18 महीनों के बाद अपने-आप मिट जाता है. सेटिंग में जाकर, इस समयावधि को बदला जा सकता है. सेवा देने वाली कंपनियों ने जिन चैट की समीक्षा की है उन्हें आपके खाते से अलग कर दिया जाता है और तीन सालों तक सेव करके रखा जाता है. गतिविधियों के इतिहास की सेटिंग को किसी भी समय <ph name="BEGIN_LINK" />बंद<ph name="END_LINK" /> किया जा सकता है.</translation>
@@ -2588,7 +2583,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="892185197271200809">सभी लोगों के लिए “<ph name="GROUP_NAME" />" टैब ग्रुप का ऐक्सेस तुरंत हटा दिया जाएगा. साथ ही, इसे सभी डिवाइसों से मिटा दिया जाएगा</translation>
 <translation id="8923178205567790913">पासवर्ड</translation>
 <translation id="8926498511977337209">गुप्त मोड में ब्राउज़ करें</translation>
-<translation id="892776311701544612">ज़्यादा जानें…</translation>
 <translation id="8928133177108699615">डेस्कटॉप</translation>
 <translation id="8928426232677696166">फ़िलहाल <ph name="EMAIL" /> को चुना गया है. इसे आपका संगठन मैनेज करता है. कोई खाता चुनें.</translation>
 <translation id="894191600409472540">मज़बूत पासवर्ड बनाएं</translation>
@@ -2680,7 +2674,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="9223358826628549784">खराबी रिपोर्ट भेज दी गई.</translation>
 <translation id="926455622548529175">स्विच करें और मिटाएं</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">हाइलाइट किया गया टेक्स्ट</translation>
 <translation id="932305336591073205">{count,plural, =1{टैब बंद करें}one{टैब बंद करें}other{टैब बंद करें}}</translation>
 <translation id="939472100615258482">मौजूदा साइट</translation>
 <translation id="939598580284253335">'पासफ़्रेज़' दर्ज करें</translation>

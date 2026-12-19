@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Овај сајт покушава да отвори апликацију. То ће вас одвести из режима без архивирања.</translation>
 <translation id="3391765987934722383">Не пропустите пад цене</translation>
 <translation id="3404232721752787413">Сачувај у Google сликама</translation>
-<translation id="3406506285180498376">Дели страницу…</translation>
 <translation id="340669334496430859">Последња измена</translation>
 <translation id="3407832712016477396">Gemini може да користи Google менаџер лозинки да би вас пријавио</translation>
 <translation id="3409785640040772790">Мапе</translation>
@@ -1585,7 +1584,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="595662449352471176">Покрени задатак</translation>
 <translation id="595769230373966252">Претражите помоћу: <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Следећи пут отворите линкове овде</translation>
-<translation id="5963939892571022323">A link to the highlight can not be created (Прављење линка до истакнутог текста није успело).</translation>
 <translation id="5968400720580217226">Режим вештачке интелигенције</translation>
 <translation id="5971459446352190251">Претрага QR кодова</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 обележивач је избрисан}one{{count} обележивач је избрисан}few{{count} обележивача су избрисана}other{{count} обележивача је избрисано}}</translation>
@@ -2426,7 +2424,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="8487700953926739672">Доступно ван мреже</translation>
 <translation id="8488065047914929586">од завршетка чувања лозинке</translation>
 <translation id="8488923644885757471">Нови прозор</translation>
-<translation id="8490629238792920282">Прављење линка није успело</translation>
 <translation id="8501469528283376592">Аутоматско брисање преузимања</translation>
 <translation id="8503813439785031346">Корисничко име</translation>
 <translation id="8505361906966222822">Сачувајте у…</translation>
@@ -2522,8 +2519,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="8739546376441802490">Прикачени сајт већ постоји</translation>
 <translation id="8741627442233023406">{count,plural, =1{Прегледај картицу…}one{Прегледај све картице…}few{Прегледај све картице…}other{Прегледај све картице…}}</translation>
 <translation id="8741995161408053644">Google налог има друге облике историје прегледања на <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Направи линк</translation>
-<translation id="8746155870861185046">Дели истицање</translation>
 <translation id="8748678031495824833">Отворите алатке вештачке интелигенције на страници</translation>
 <translation id="8750037785291841318">Овде ћете пронаћи картице</translation>
 <translation id="8751126814549746156">Историја се аутоматски брише после 18 месеци. Тај временски период можете да промените у подешавањима. Четови које прегледају добављачи услуга одвојени су од налога и чувају се до 3 године. Увек можете да <ph name="BEGIN_LINK" />искључите<ph name="END_LINK" /> подешавање Историја.</translation>
@@ -2585,7 +2580,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="892185197271200809">Сви ће одмах изгубити приступ групи картица <ph name="GROUP_NAME" /> и она ће бити избрисана са свих уређаја</translation>
 <translation id="8923178205567790913">Лозинке</translation>
 <translation id="8926498511977337209">Прегледајте у режиму без архивирања</translation>
-<translation id="892776311701544612">Сазнајте више…</translation>
 <translation id="8928133177108699615">Рачунар</translation>
 <translation id="8928426232677696166">Тренутно је изабран налог <ph name="EMAIL" />, којим управља организација. Одаберите налог.</translation>
 <translation id="894191600409472540">Направите јаке лозинке</translation>
@@ -2677,7 +2671,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="9223358826628549784">Извештај о отказивању је послат.</translation>
 <translation id="926455622548529175">Промени и избриши</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Истакнути текст</translation>
 <translation id="932305336591073205">{count,plural, =1{Затвори картицу}one{Затвори картице}few{Затвори картице}other{Затвори картице}}</translation>
 <translation id="939472100615258482">Актуелни сајт</translation>
 <translation id="939598580284253335">Унесите приступну фразу</translation>

@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Hierdie werf probeer om ’n app oop te maak. Dit sal jou uit Incognito neem.</translation>
 <translation id="3391765987934722383">Moenie ’n prysverlaging misloop nie</translation>
 <translation id="3404232721752787413">Stoor in Google Foto’s</translation>
-<translation id="3406506285180498376">Deel bladsy …</translation>
 <translation id="340669334496430859">Laas gewysig</translation>
 <translation id="3407832712016477396">Gemini kan Google Wagwoordbestuurder gebruik om vir jou aan te meld</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Oorgee moet ook in die Algemene afdeling van Instellings geaktiveer word, en jou
 <translation id="595662449352471176">Begin taak</translation>
 <translation id="595769230373966252">Soek met <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Maak volgende keer skakels hier oop</translation>
-<translation id="5963939892571022323">Kan nie skakel na die hoogtepunt skep nie.</translation>
 <translation id="5968400720580217226">KI-modus</translation>
 <translation id="5971459446352190251">QR-kodesoektog</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 boekmerk is uitgevee}other{{count} boekmerke is uitgevee}}</translation>
@@ -2426,7 +2424,6 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="8487700953926739672">Vanlyn beskikbaar</translation>
 <translation id="8488065047914929586">sedert die voltooiing van “Stoor ’n wagwoord”</translation>
 <translation id="8488923644885757471">Nuwe venster</translation>
-<translation id="8490629238792920282">Kan nie skakel skep nie</translation>
 <translation id="8501469528283376592">Vee aflaaie outomaties uit</translation>
 <translation id="8503813439785031346">Gebruikernaam</translation>
 <translation id="8505361906966222822">Stoor in …</translation>
@@ -2522,8 +2519,6 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="8739546376441802490">Vasgespelde werf bestaan reeds</translation>
 <translation id="8741627442233023406">{count,plural, =1{Gaan die oortjie na …}other{Gaan alle oortjies na …}}</translation>
 <translation id="8741995161408053644">Jou Google-rekening kan dalk ander vorme van blaaigeskiedenis hê by <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Skep skakel</translation>
-<translation id="8746155870861185046">Deel hoogtepunt</translation>
 <translation id="8748678031495824833">Maak KI-nutsgoed op die bladsy oop</translation>
 <translation id="8750037785291841318">Jy sal jou oortjies hier kry</translation>
 <translation id="8751126814549746156">Jou geskiedenis word ná 18 maande outomaties uitgevee. Jy kan hierdie tydperk in Instellings verander. Kletse wat deur diensverskaffers gekontroleer word, word van jou rekening geskei en tot 3 jaar lank gehou. Jy kan enige tyd jou Geskiedenis-instelling <ph name="BEGIN_LINK" />afskakel<ph name="END_LINK" />.</translation>
@@ -2585,7 +2580,6 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="892185197271200809">Almal sal onmiddellik toegang tot die “<ph name="GROUP_NAME" />”-oortjiegroep verloor en dit sal van alle toestelle uitgevee word</translation>
 <translation id="8923178205567790913">Wagwoorde</translation>
 <translation id="8926498511977337209">Blaai in Incognito</translation>
-<translation id="892776311701544612">Meer inligting …</translation>
 <translation id="8928133177108699615">Rekenaar</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, bestuur deur jou organisasie, tans gekies. Kies ’n rekening.</translation>
 <translation id="894191600409472540">Skep sterk wagwoorde</translation>
@@ -2677,7 +2671,6 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="9223358826628549784">Omvalverslag is gestuur.</translation>
 <translation id="926455622548529175">Wissel en vee uit</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Gemerkte teks</translation>
 <translation id="932305336591073205">{count,plural, =1{Maak oortjie toe}other{Maak oortjies toe}}</translation>
 <translation id="939472100615258482">Huidige werf</translation>
 <translation id="939598580284253335">Tik wagfrase in</translation>

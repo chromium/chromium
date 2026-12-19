@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Aquest lloc web està provant d'obrir una aplicació. Aquesta acció farà que surtis del mode d'incògnit.</translation>
 <translation id="3391765987934722383">No et perdis cap baixada de preu</translation>
 <translation id="3404232721752787413">Desa a Google Fotos</translation>
-<translation id="3406506285180498376">Comparteix la pàgina…</translation>
 <translation id="340669334496430859">Darrera modificació</translation>
 <translation id="3407832712016477396">Gemini pot utilitzar el gestor de contrasenyes de Google per iniciar la sessió per tu</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Handoff també ha d'estar activat a la secció General de Configuració, i els v
 <translation id="595662449352471176">Inicia la tasca</translation>
 <translation id="595769230373966252">Cerca amb <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Obre els enllaços aquí la propera vegada</translation>
-<translation id="5963939892571022323">No es pot crear un enllaç al text marcat.</translation>
 <translation id="5968400720580217226">Mode IA</translation>
 <translation id="5971459446352190251">Cerca mitjançant un codi QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{S'ha suprimit 1 adreça d'interès}other{S'han suprimit {count} adreces d'interès}}</translation>
@@ -2426,7 +2424,6 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="8487700953926739672">Disponible sense connexió</translation>
 <translation id="8488065047914929586">des que s'ha completat l'acció Desa una contrasenya</translation>
 <translation id="8488923644885757471">Finestra nova</translation>
-<translation id="8490629238792920282">No es pot crear l'enllaç</translation>
 <translation id="8501469528283376592">Supressió automàtica de les baixades</translation>
 <translation id="8503813439785031346">Nom d'usuari</translation>
 <translation id="8505361906966222822">Desa a…</translation>
@@ -2522,8 +2519,6 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="8739546376441802490">El lloc web fixat ja existeix</translation>
 <translation id="8741627442233023406">{count,plural, =1{Revisa la pestanya…}other{Revisa totes les pestanyes…}}</translation>
 <translation id="8741995161408053644">És possible que el vostre compte de Google tingui altres formes de l'historial de navegació a <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Crea un enllaç</translation>
-<translation id="8746155870861185046">Comparteix el text marcat</translation>
 <translation id="8748678031495824833">Obre les eines d'IA a la pàgina</translation>
 <translation id="8750037785291841318">Trobaràs les pestanyes aquí</translation>
 <translation id="8751126814549746156">L'historial se suprimeix automàticament al cap de 18 mesos. Pots canviar aquest període de temps a Configuració. Els xats que revisin els proveïdors de serveis se separaran del teu compte i es conservaran durant un màxim de 3 anys. Pots <ph name="BEGIN_LINK" />desactivar<ph name="END_LINK" /> l'opció de configuració Historial en qualsevol moment.</translation>
@@ -2585,7 +2580,6 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="892185197271200809">Tothom perdrà immediatament l'accés al grup de pestanyes "<ph name="GROUP_NAME" />" i se suprimirà de tots els dispositius</translation>
 <translation id="8923178205567790913">Contrasenyes</translation>
 <translation id="8926498511977337209">Navegar d'incògnit</translation>
-<translation id="892776311701544612">Més informació…</translation>
 <translation id="8928133177108699615">Ordinador</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, gestionat per la teva organització, està seleccionat actualment. Tria un compte.</translation>
 <translation id="894191600409472540">Crea contrasenyes segures</translation>
@@ -2677,7 +2671,6 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="9223358826628549784">L'informe d'error s'ha enviat.</translation>
 <translation id="926455622548529175">Canvia i suprimeix</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Text marcat</translation>
 <translation id="932305336591073205">{count,plural, =1{Tanca la pestanya}other{Tanca les pestanyes}}</translation>
 <translation id="939472100615258482">Lloc web actual</translation>
 <translation id="939598580284253335">Introduïu la frase de contrasenya</translation>

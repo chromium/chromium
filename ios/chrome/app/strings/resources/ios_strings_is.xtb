@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Þetta vefsvæði er að reyna að opna forrit. Slökkt verður á huliðsstillingu í kjölfarið.</translation>
 <translation id="3391765987934722383">Ekki missa af verðlækkun</translation>
 <translation id="3404232721752787413">Vista í Google-myndum</translation>
-<translation id="3406506285180498376">Deila síðu…</translation>
 <translation id="340669334496430859">Síðast breytt</translation>
 <translation id="3407832712016477396">Gemini getur notað Google-aðgangsorðastjórnun til að skrá þig inn</translation>
 <translation id="3409785640040772790">Kort</translation>
@@ -1585,7 +1584,6 @@ Einnig þarf að vera kveikt á Handoff í hlutanum General í Settings og tæki
 <translation id="595662449352471176">Hefja verkefni</translation>
 <translation id="595769230373966252">Leita með <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Opnaðu tengla hér næst</translation>
-<translation id="5963939892571022323">Ekki er hægt að búa til tengil í merkta textann.</translation>
 <translation id="5968400720580217226">Gervigreindarstilling</translation>
 <translation id="5971459446352190251">QR-kóðaleit</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 bókamerki eytt}one{{count} bókamerki eytt}other{{count} bókamerkjum eytt}}</translation>
@@ -2426,7 +2424,6 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="8487700953926739672">Í boði án nettengingar</translation>
 <translation id="8488065047914929586">frá því að þú laukst við „Vista aðgangsorð“</translation>
 <translation id="8488923644885757471">Nýr gluggi</translation>
-<translation id="8490629238792920282">Ekki er hægt að búa til tengil</translation>
 <translation id="8501469528283376592">Eyddu sóttum skrám sjálfkrafa</translation>
 <translation id="8503813439785031346">Notandanafn</translation>
 <translation id="8505361906966222822">Vista í/á…</translation>
@@ -2522,8 +2519,6 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="8739546376441802490">Fest vefsvæði er þegar til</translation>
 <translation id="8741627442233023406">{count,plural, =1{Fara yfir flipann…}one{Fara yfir alla flipa…}other{Fara yfir alla flipa…}}</translation>
 <translation id="8741995161408053644">Google reikningurinn þinn kann að vera með annars konar vefskoðunarferil á <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Búa til tengil</translation>
-<translation id="8746155870861185046">Deila áherslumerkingu</translation>
 <translation id="8748678031495824833">Opna gervigreindarverkfæri á síðu</translation>
 <translation id="8750037785291841318">Þú finnur flipana þína hér</translation>
 <translation id="8751126814549746156">Ferlinum þínum verður eytt sjálfkrafa eftir 18 mánuði. Þú getur breytt þessu tímabili í stillingunum. Spjall sem þjónustuveitendur fara yfir er aftengt frá reikningnum þínum og geymt í allt að þrjú ár. Þú getur <ph name="BEGIN_LINK" />slökkt á<ph name="END_LINK" /> ferilsstillingunni hvenær sem er.</translation>
@@ -2585,7 +2580,6 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="892185197271200809">Allir notendur munu umsvifalaust missa aðgang að flipahópnum „<ph name="GROUP_NAME" />“ og honum verður eytt úr öllum tækjum</translation>
 <translation id="8923178205567790913">Aðgangsorð</translation>
 <translation id="8926498511977337209">Skoðaðu netið í huliðsstillingu</translation>
-<translation id="892776311701544612">Nánar…</translation>
 <translation id="8928133177108699615">Tölvuútgáfa</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" /> er valinn (stjórnað af fyrirtækinu þínu). Veldu reikning.</translation>
 <translation id="894191600409472540">Búðu til traust aðgangsorð</translation>
@@ -2677,7 +2671,6 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="9223358826628549784">Hrunskýrsla send.</translation>
 <translation id="926455622548529175">Skipta um og eyða</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Yfirstrikaður texti</translation>
 <translation id="932305336591073205">{count,plural, =1{Loka flipa}one{Loka flipum}other{Loka flipum}}</translation>
 <translation id="939472100615258482">Þessi síða</translation>
 <translation id="939598580284253335">Sláðu inn aðgangsorð</translation>

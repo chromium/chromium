@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">ဤဝဘ်ဆိုက်က အပလီကေးရှင်းတစ်ခုကို ဖွင့်ရန် ကြိုးပမ်းနေသည်။ ၎င်းက သင့်ကို ရုပ်ဖျက်မုဒ်မှ ထွက်သွားစေမည်။</translation>
 <translation id="3391765987934722383">ဈေးကျချိန်ကို မလွတ်ပါစေနှင့်</translation>
 <translation id="3404232721752787413">Google Photos တွင် သိမ်းရန်</translation>
-<translation id="3406506285180498376">စာမျက်နှာကို မျှဝေရန်…</translation>
 <translation id="340669334496430859">နောက်ဆုံး မွမ်းမံခဲ့ချိန်</translation>
 <translation id="3407832712016477396">Gemini သည် သင့်အတွက် လက်မှတ်ထိုးဝင်ရန် Google Password Manager ကို သုံးနိုင်သည်</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1584,7 +1583,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="595662449352471176">လုပ်ဆောင်စရာ စတင်ရန်</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> ဖြင့် ရှာရန်</translation>
 <translation id="5963694076845073027">နောက်တစ်ကြိမ်တွင် လင့်ခ်များကို ဤနေရာ၌ ဖွင့်ပါ</translation>
-<translation id="5963939892571022323">မြင်သာအောင်လုပ်ထားသော စာသားသို့ လင့်ခ်ကို ပြုလုပ်၍မရပါ။</translation>
 <translation id="5968400720580217226">AI မုဒ်</translation>
 <translation id="5971459446352190251">QR ကုဒ် ရှာဖွေရန်</translation>
 <translation id="5971872012779224351">{count,plural, =1{လိပ်စာ ၁ ခု ဖျက်လိုက်သည်}other{လိပ်စာ {count} ခု ဖျက်လိုက်သည်}}</translation>
@@ -2425,7 +2423,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="8487700953926739672">Offline ရနိုင်</translation>
 <translation id="8488065047914929586">“စကားဝှက် သိမ်းခြင်း” ကို လုပ်ဆောင်ပြီးနောက်</translation>
 <translation id="8488923644885757471">ဝင်ဒိုးအသစ်</translation>
-<translation id="8490629238792920282">လင့်ခ်ကို ပြုလုပ်၍မရပါ</translation>
 <translation id="8501469528283376592">ဒေါင်းလုဒ်များ အလိုအလျောက်ဖျက်ခြင်း</translation>
 <translation id="8503813439785031346">အသုံးပြုသူအမည်</translation>
 <translation id="8505361906966222822">သိမ်းမည့်နေရာ…</translation>
@@ -2521,8 +2518,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="8739546376441802490">ပင်ထိုးထားသော ဝဘ်ဆိုက် ရှိပြီးဖြစ်သည်</translation>
 <translation id="8741627442233023406">{count,plural, =1{တဘ်ကို စစ်ရန်…}other{တဘ်အားလုံးကို စစ်ရန်…}}</translation>
 <translation id="8741995161408053644"><ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> ၌ သင့် Google အကောင့်၏ အခြားသော အင်တာနက်အသုံးပြုမှု မှတ်တမ်းများ ရှိနိုင်သည်။</translation>
-<translation id="874599634440689554">လင့်ခ်ပြုလုပ်ရန်</translation>
-<translation id="8746155870861185046">မြင်သာအောင်လုပ်ထားသည်ကို မျှဝေရန်</translation>
 <translation id="8748678031495824833">စာမျက်နှာပေါ်ရှိ AI တူးလ်များကို ဖွင့်ရန်</translation>
 <translation id="8750037785291841318">သင့်တဘ်များကို ဤနေရာတွင် ပြပါမည်</translation>
 <translation id="8751126814549746156">သင့်မှတ်တမ်းကို ၁၈ လကြာပြီးနောက် အလိုအလျောက် ဖျက်ပါမည်။ ဤအချိန်ကာလကို ဆက်တင်များတွင် ပြောင်းနိုင်သည်။ ဝန်ဆောင်မှုပေးသူများ စိစစ်ထားသော ချတ်များကို သင်၏ Google Account မှ သီးခြားခွဲထုတ်ထားပြီး ၃ နှစ်အထိ သိမ်းထားပါမည်။ သင်၏ ‘မှတ်တမ်း’ ဆက်တင်ကို အချိန်မရွေး <ph name="BEGIN_LINK" />ပိတ်<ph name="END_LINK" /> နိုင်သည်။</translation>
@@ -2584,7 +2579,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="892185197271200809">လူတိုင်းသည် “<ph name="GROUP_NAME" />” တဘ်အုပ်စုသုံးခွင့်ကို ချက်ချင်းဆုံးရှုံးမည်ဖြစ်ပြီး ၎င်းကို စက်အားလုံးမှ ဖျက်ပါမည်</translation>
 <translation id="8923178205567790913">စကားဝှက်များ</translation>
 <translation id="8926498511977337209">ရုပ်ဖျက်မုဒ်ဖြင့် ကြည့်ပါ</translation>
-<translation id="892776311701544612">ပိုမို လေ့လာရန်…</translation>
 <translation id="8928133177108699615">ဒက်စ်တော့</translation>
 <translation id="8928426232677696166">လက်ရှိရွေးချယ်ထားသော သင့်အဖွဲ့အစည်းက စီမံခန့်ခွဲသည့် <ph name="EMAIL" />။ အကောင့်ရွေးပါ။</translation>
 <translation id="894191600409472540">လုံခြုံမှုမြင့်သည့် စကားဝှက်များ ပြုလုပ်ပါ</translation>
@@ -2676,7 +2670,6 @@ Handoff ကို ဆက်တင်များ၏ ယေဘူယျအပိ�
 <translation id="9223358826628549784">ပျက်စီးမှု အစီရင်ခံစာကို ပေးပို့ပြီးပါပြီ။</translation>
 <translation id="926455622548529175">ပြောင်းပြီး ဖျက်ရန်</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />၊ <ph name="EMAIL" />။ <ph name="MANAGED_STATUS" />။ <ph name="AI_TIER" />။</translation>
-<translation id="929748059769569925">မြင်သာထင်သာဖြစ်အောင်လုပ်ထားသော စာသား</translation>
 <translation id="932305336591073205">{count,plural, =1{တဘ် ပိတ်ရန်}other{တဘ်များ ပိတ်ရန်}}</translation>
 <translation id="939472100615258482">လက်ရှိ ဝဘ်ဆိုက်</translation>
 <translation id="939598580284253335">စကားစုဝှက်ကို ရိုက်ထည့်ရန်</translation>

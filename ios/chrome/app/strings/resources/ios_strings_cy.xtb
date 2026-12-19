@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">Mae'r wefan hon yn ceisio agor ap. Bydd hyn yn mynd â chi allan o'r modd Anhysbys.</translation>
 <translation id="3391765987934722383">Peidiwch â cholli gostyngiad pris</translation>
 <translation id="3404232721752787413">Cadw yn Google Photos</translation>
-<translation id="3406506285180498376">Rhannu'r dudalen…</translation>
 <translation id="340669334496430859">Addaswyd Ddiwethaf</translation>
 <translation id="3407832712016477396">Gall Gemini ddefnyddio Rheolwr Cyfrineiriau Google i fewngofnodi ar eich rhan</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@ Rhaid galluogi Handoff hefyd yn adran Cyffredinol y Gosodiadau, a rhaid i'ch dyf
 <translation id="595662449352471176">Dechrau tasg</translation>
 <translation id="595769230373966252">Chwilio gyda <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Agor dolenni yma y tro nesaf</translation>
-<translation id="5963939892571022323">Ni ellir creu dolen i'r testun a amlygir.</translation>
 <translation id="5968400720580217226">Dull AI</translation>
 <translation id="5971459446352190251">Chwilio am god QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{Mae 1 nod tudalen wedi'i ddileu}zero{Mae {count} nod tudalen wedi'u dileu}two{Mae {count} nod tudalen wedi'u dileu}few{Mae {count} nod tudalen wedi'u dileu}many{Mae {count} nod tudalen wedi'u dileu}other{Mae {count} nod tudalen wedi'u dileu}}</translation>
@@ -2429,7 +2427,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="8487700953926739672">Ar gael all-lein</translation>
 <translation id="8488065047914929586">ers cwblhau "Cadw cyfrinair"</translation>
 <translation id="8488923644885757471">Ffenestr Newydd</translation>
-<translation id="8490629238792920282">Methu â chreu dolen</translation>
 <translation id="8501469528283376592">Awtoddileu lawrlwythiadau</translation>
 <translation id="8503813439785031346">Enw defnyddiwr</translation>
 <translation id="8505361906966222822">Cadw yn…</translation>
@@ -2525,8 +2522,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="8739546376441802490">Mae'r wefan sydd wedi'i phinio eisoes yn bodoli</translation>
 <translation id="8741627442233023406">{count,plural, =1{Adolygu'r tab…}zero{Adolygu'r holl dabiau…}two{Adolygu'r holl dabiau…}few{Adolygu'r holl dabiau…}many{Adolygu'r holl dabiau…}other{Adolygu'r holl dabiau…}}</translation>
 <translation id="8741995161408053644">Mae'n bosib y bydd gan eich Cyfrif Google fathau eraill o hanes pori yn <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Creu dolen</translation>
-<translation id="8746155870861185046">Rhannu'r testun a amlygir</translation>
 <translation id="8748678031495824833">Agor offer AI ar y dudalen</translation>
 <translation id="8750037785291841318">Byddwch yn gweld eich tabiau yma</translation>
 <translation id="8751126814549746156">Mae eich hanes yn cael ei ddileu'n awtomatig ar ôl 18 mis. Gallwch newid y cyfnod hwn yn y Gosodiadau. Mae sgyrsiau sy'n cael eu hadolygu gan ddarparwyr gwasanaeth yn cael eu gwahanu oddi wrth eich cyfrif a'u cadw am hyd at 3 blynedd. Gallwch <ph name="BEGIN_LINK" />ddiffodd<ph name="END_LINK" /> eich gosodiad Hanes unrhyw bryd.</translation>
@@ -2588,7 +2583,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="892185197271200809">Bydd pawb yn colli mynediad at y grŵp tabiau "<ph name="GROUP_NAME" />" ar unwaith, a bydd yn cael ei ddileu o bob dyfais</translation>
 <translation id="8923178205567790913">Cyfrineiriau</translation>
 <translation id="8926498511977337209">Pori yn y modd Anhysbys</translation>
-<translation id="892776311701544612">Dysgu rhagor…</translation>
 <translation id="8928133177108699615">Bwrdd gwaith</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, rheolir gan eich sefydliad, wedi'i ddewis ar hyn o bryd. Dewis cyfrif.</translation>
 <translation id="894191600409472540">Creu cyfrineiriau cryf</translation>
@@ -2680,7 +2674,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="9223358826628549784">Wedi anfon adroddiad am doriad.</translation>
 <translation id="926455622548529175">Newid a Dileu</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Testun a amlygir</translation>
 <translation id="932305336591073205">{count,plural, =1{Cau tab}zero{Cau tabiau}two{Cau tabiau}few{Cau tabiau}many{Cau tabiau}other{Cau tabiau}}</translation>
 <translation id="939472100615258482">Gwefan bresennol</translation>
 <translation id="939598580284253335">Rhowch gyfrinymadrodd</translation>

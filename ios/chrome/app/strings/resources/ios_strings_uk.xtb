@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Цей сайт намагається відкрити додаток. Ви вийдете з анонімного режиму.</translation>
 <translation id="3391765987934722383">Не пропустіть зниження ціни</translation>
 <translation id="3404232721752787413">Зберегти в Google Фото</translation>
-<translation id="3406506285180498376">Поділитися сторінкою…</translation>
 <translation id="340669334496430859">Останні змінені</translation>
 <translation id="3407832712016477396">Gemini може використовувати ваші дані з Google Менеджера паролів, щоб входити в облікові записи за вас</translation>
 <translation id="3409785640040772790">Карти</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">Почати завдання</translation>
 <translation id="595769230373966252">Пошук через сервіс <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Наступного разу відкрийте посилання безпосередньо тут</translation>
-<translation id="5963939892571022323">Не вдається створити посилання на виділений текст.</translation>
 <translation id="5968400720580217226">Режим ШІ</translation>
 <translation id="5971459446352190251">Шукати за QR-кодом</translation>
 <translation id="5971872012779224351">{count,plural, =1{Видалено 1 закладку}one{Видалено {count} закладку}few{Видалено {count} закладки}many{Видалено {count} закладок}other{Видалено {count} закладки}}</translation>
@@ -2426,7 +2424,6 @@
 <translation id="8487700953926739672">Доступ у режимі офлайн</translation>
 <translation id="8488065047914929586">після виконання завдання "Збережіть пароль"</translation>
 <translation id="8488923644885757471">Нове вікно</translation>
-<translation id="8490629238792920282">Не вдалося створити посилання</translation>
 <translation id="8501469528283376592">Автоматично видаляйте завантаження</translation>
 <translation id="8503813439785031346">Ім’я користувача</translation>
 <translation id="8505361906966222822">Зберегти…</translation>
@@ -2522,8 +2519,6 @@
 <translation id="8739546376441802490">Сайт уже закріплено</translation>
 <translation id="8741627442233023406">{count,plural, =1{Переглянути вкладку…}one{Переглянути всі вкладки…}few{Переглянути всі вкладки…}many{Переглянути всі вкладки…}other{Переглянути всі вкладки…}}</translation>
 <translation id="8741995161408053644">Історія веб-перегляду може також зберігатися у вашому обліковому записі Google на сторінці <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Створити посилання</translation>
-<translation id="8746155870861185046">Поділитися виділеним текстом</translation>
 <translation id="8748678031495824833">Відкрити інструменти на основі ШІ на сторінці</translation>
 <translation id="8750037785291841318">Тут відображатимуться ваші вкладки</translation>
 <translation id="8751126814549746156">Історія автоматично видаляється через 18 місяців. Цей період часу можна змінити в налаштуваннях. Чати, які перевіряють постачальники послуг, не пов’язані з вашим обліковим записом і зберігаються до 3 років. Ви можете будь-коли <ph name="BEGIN_LINK" />вимкнути<ph name="END_LINK" /> історію дій.</translation>
@@ -2585,7 +2580,6 @@
 <translation id="892185197271200809">Усі користувачі відразу втратять доступ до групи вкладок "<ph name="GROUP_NAME" />", і її буде видалено з усіх пристроїв</translation>
 <translation id="8923178205567790913">Паролі</translation>
 <translation id="8926498511977337209">Переглядайте контент в анонімному режимі</translation>
-<translation id="892776311701544612">Докладніше…</translation>
 <translation id="8928133177108699615">Режим робочого столу</translation>
 <translation id="8928426232677696166">Зараз вибрано обліковий запис <ph name="EMAIL" />, яким керує ваша організація. Виберіть обліковий запис.</translation>
 <translation id="894191600409472540">Створіть надійні паролі</translation>
@@ -2677,7 +2671,6 @@
 <translation id="9223358826628549784">Звіт про аварійне завершення роботи надіслано.</translation>
 <translation id="926455622548529175">Перейти й видалити</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Виділений текст</translation>
 <translation id="932305336591073205">{count,plural, =1{Закрити вкладку}one{Закрити вкладки}few{Закрити вкладки}many{Закрити вкладки}other{Закрити вкладки}}</translation>
 <translation id="939472100615258482">Поточний сайт</translation>
 <translation id="939598580284253335">Ввести парольну фразу</translation>

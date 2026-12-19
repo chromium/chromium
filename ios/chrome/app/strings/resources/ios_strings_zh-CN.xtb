@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">此网站正在尝试打开某款应用。这会使您退出无痕模式。</translation>
 <translation id="3391765987934722383">别错过降价</translation>
 <translation id="3404232721752787413">保存到 Google 相册</translation>
-<translation id="3406506285180498376">分享页面…</translation>
 <translation id="340669334496430859">上次修改时间</translation>
 <translation id="3407832712016477396">Gemini 可以使用 Google 密码管理工具为您登录账号</translation>
 <translation id="3409785640040772790">地图</translation>
@@ -1584,7 +1583,6 @@
 <translation id="595662449352471176">启动任务</translation>
 <translation id="595769230373966252">使用 <ph name="SEARCH_PROVIDER" /> 进行搜索</translation>
 <translation id="5963694076845073027">下次从此处打开链接</translation>
-<translation id="5963939892571022323">无法创建指向突出显示的内容的链接。</translation>
 <translation id="5968400720580217226">AI 模式</translation>
 <translation id="5971459446352190251">二维码搜索</translation>
 <translation id="5971872012779224351">{count,plural, =1{已删除 1 个书签}other{已删除 {count} 个书签}}</translation>
@@ -2425,7 +2423,6 @@
 <translation id="8487700953926739672">可离线使用</translation>
 <translation id="8488065047914929586">自完成“保存密码”以来</translation>
 <translation id="8488923644885757471">打开新窗口</translation>
-<translation id="8490629238792920282">无法创建链接</translation>
 <translation id="8501469528283376592">自动删除下载内容</translation>
 <translation id="8503813439785031346">用户名</translation>
 <translation id="8505361906966222822">保存到…</translation>
@@ -2521,8 +2518,6 @@
 <translation id="8739546376441802490">已经固定过该网站</translation>
 <translation id="8741627442233023406">{count,plural, =1{查看标签页…}other{查看所有标签页…}}</translation>
 <translation id="8741995161408053644">您的 Google 账号在 <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> 上可能有其他形式的浏览记录。</translation>
-<translation id="874599634440689554">创建链接</translation>
-<translation id="8746155870861185046">分享突出显示的内容</translation>
 <translation id="8748678031495824833">打开网页上的 AI 工具</translation>
 <translation id="8750037785291841318">您打开的标签页会显示在此处</translation>
 <translation id="8751126814549746156">您的历史记录会在保留 18 个月后自动删除。您可以在“设置”中更改此期限。由服务提供商审核的对话会与您的账号解除关联，且最多会保留 3 年。您可以随时<ph name="BEGIN_LINK" />关闭<ph name="END_LINK" />历史记录设置。</translation>
@@ -2584,7 +2579,6 @@
 <translation id="892185197271200809">所有人将立即失去对标签页分组“<ph name="GROUP_NAME" />”的访问权限，并且该分组将从所有设备中删除</translation>
 <translation id="8923178205567790913">密码</translation>
 <translation id="8926498511977337209">试试无痕浏览</translation>
-<translation id="892776311701544612">了解详情…</translation>
 <translation id="8928133177108699615">桌面版</translation>
 <translation id="8928426232677696166">目前选择的是 <ph name="EMAIL" />，该账号由组织管理。请选择一个账号。</translation>
 <translation id="894191600409472540">创建安全系数高的密码</translation>
@@ -2676,7 +2670,6 @@
 <translation id="9223358826628549784">已发送崩溃报告。</translation>
 <translation id="926455622548529175">切换并删除</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />，<ph name="EMAIL" />。<ph name="MANAGED_STATUS" />。<ph name="AI_TIER" />。</translation>
-<translation id="929748059769569925">突出显示的文字</translation>
 <translation id="932305336591073205">{count,plural, =1{关闭标签页}other{关闭标签页}}</translation>
 <translation id="939472100615258482">当前网站</translation>
 <translation id="939598580284253335">输入口令</translation>

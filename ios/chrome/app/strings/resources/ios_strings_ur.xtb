@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">یہ سائٹ ایپلیکیشن کو کھولنے کی کوشش کر رہی ہے۔ اس سے آپ پوشیدگی سے باہر چلے جائیں گے۔</translation>
 <translation id="3391765987934722383">قیمت میں کمی سے محروم نہ ہوں</translation>
 <translation id="3404232721752787413">‏Google تصاویر میں محفوظ کریں</translation>
-<translation id="3406506285180498376">صفحہ کا اشتراک کریں…</translation>
 <translation id="340669334496430859">آخری بار ترمیم کردہ</translation>
 <translation id="3407832712016477396">‏‫Gemini آپ کے لیے سائن ان کرنے کی خاطر Google پاس ورڈ مینیجر کا استعمال کر سکتا ہے</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="595662449352471176">ٹاسک شروع کریں</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> کے ساتھ تلاش کریں</translation>
 <translation id="5963694076845073027">اگلی بار لنکس یہاں کھولیں</translation>
-<translation id="5963939892571022323">نمایاں کرنے کا لنک تخلیق نہیں کیا جا سکا۔</translation>
 <translation id="5968400720580217226">‏‫AI وضع</translation>
 <translation id="5971459446352190251">‏‫QR کوڈ کی تلاش</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 بُک مارک حذف کیا گیا}other{{count} بُک مارکس حذف کئے گئے}}</translation>
@@ -2426,7 +2424,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="8487700953926739672">آف لائن دستیاب ہے</translation>
 <translation id="8488065047914929586">"پاس ورڈ محفوظ کریں" مکمل کرنے کے بعد سے</translation>
 <translation id="8488923644885757471">نئی ونڈو</translation>
-<translation id="8490629238792920282">لنک تخلیق کرنے سے قاصر</translation>
 <translation id="8501469528283376592">ڈاؤن لوڈز کو خودکار طور پر حذف کریں</translation>
 <translation id="8503813439785031346">صارف کا نام</translation>
 <translation id="8505361906966222822">اس میں محفوظ کریں…</translation>
@@ -2522,8 +2519,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="8739546376441802490">پن کردہ سائٹ پہلے سے موجود ہے</translation>
 <translation id="8741627442233023406">{count,plural, =1{ٹیب کا جائزہ لیں…}other{تمام ٹیبز کا جائزہ لیں…}}</translation>
 <translation id="8741995161408053644">‏ممکن ہے کہ <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> پر آپ کے Google اکاؤنٹ میں براؤزنگ کی سرگزشت کی دیگر فارمز موجود ہوں۔</translation>
-<translation id="874599634440689554">لنک بنائیں</translation>
-<translation id="8746155870861185046">ہائی لائٹ کا اشتراک کریں</translation>
 <translation id="8748678031495824833">‏صفحہ پر AI ٹولز کھولیں</translation>
 <translation id="8750037785291841318">آپ کو اپنے ٹیبز یہاں ملیں گے</translation>
 <translation id="8751126814549746156">آپ کی سرگزشت 18 ماہ کے بعد خودکار طور پر حذف ہو جاتی ہے۔ آپ ترتیبات میں اس وقت کی مدت کو تبدیل کر سکتے ہیں۔ سروس فراہم کنندگان کے ذریعے جائزہ لی گئی چیٹس کو آپ کے اکاؤنٹ سے الگ کر دیا جاتا ہے اور 3 سال تک رکھا جاتا ہے۔ آپ کسی بھی وقت اپنی سرگزشت کی ترتیب کو <ph name="BEGIN_LINK" />آف<ph name="END_LINK" /> کر سکتے ہیں۔</translation>
@@ -2585,7 +2580,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="892185197271200809">ہر کوئی فوری طور پر "<ph name="GROUP_NAME" />" ٹیب گروپ تک رسائی سے محروم ہو جائے گا اور اسے تمام آلات سے حذف کر دیا جائے گا</translation>
 <translation id="8923178205567790913">پاس ورڈز</translation>
 <translation id="8926498511977337209">پوشیدگی میں براؤز کریں</translation>
-<translation id="892776311701544612">مزید جانیں…</translation>
 <translation id="8928133177108699615">ڈیسک ٹاپ</translation>
 <translation id="8928426232677696166">آپ کی تنظیم کے زیر انتظام <ph name="EMAIL" /> فی الوقت منتخب ہے۔ ایک اکاؤنٹ منتخب کریں۔</translation>
 <translation id="894191600409472540">مضبوط پاس ورڈز تخلیق کریں</translation>
@@ -2677,7 +2671,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="9223358826628549784">کریش رپورٹ بھیج دی گئی۔</translation>
 <translation id="926455622548529175">سوئچ کریں اور حذف کریں</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />، <ph name="EMAIL" />۔ <ph name="MANAGED_STATUS" />۔ <ph name="AI_TIER" />۔</translation>
-<translation id="929748059769569925">نمایاں کردہ ٹیکسٹ</translation>
 <translation id="932305336591073205">{count,plural, =1{ٹیب بند کریں}other{ٹیبز بند کریں}}</translation>
 <translation id="939472100615258482">موجودہ سائٹ</translation>
 <translation id="939598580284253335">پاس فریز درج کریں</translation>

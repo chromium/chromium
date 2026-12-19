@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">このサイトはアプリケーションを開こうとしています。シークレット モードを終了します。</translation>
 <translation id="3391765987934722383">値下げ情報をチェック</translation>
 <translation id="3404232721752787413">Google フォトに保存</translation>
-<translation id="3406506285180498376">ページを共有…</translation>
 <translation id="340669334496430859">最終更新日</translation>
 <translation id="3407832712016477396">Gemini は Google パスワード マネージャーを使用して、ユーザーの代わりにログインできます</translation>
 <translation id="3409785640040772790">マップ</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">タスクを開始</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> で検索</translation>
 <translation id="5963694076845073027">次回からここでリンクを開く</translation>
-<translation id="5963939892571022323">選択箇所へのリンクを作成できません。</translation>
 <translation id="5968400720580217226">AI モード</translation>
 <translation id="5971459446352190251">QR コード検索</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 個のブックマークが削除されました}other{{count} 個のブックマークが削除されました}}</translation>
@@ -2426,7 +2424,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="8487700953926739672">オフラインでの利用</translation>
 <translation id="8488065047914929586">「パスワードを保存する」を完了してから</translation>
 <translation id="8488923644885757471">新しいウインドウ</translation>
-<translation id="8490629238792920282">リンクを作成できません</translation>
 <translation id="8501469528283376592">ダウンロードの自動削除</translation>
 <translation id="8503813439785031346">ユーザー名</translation>
 <translation id="8505361906966222822">保存先を選択…</translation>
@@ -2522,8 +2519,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="8739546376441802490">固定されたサイトはすでに存在します</translation>
 <translation id="8741627442233023406">{count,plural, =1{タブを確認…}other{すべてのタブを確認…}}</translation>
 <translation id="8741995161408053644">Google アカウントでの他の形式の閲覧履歴が <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> に残ることがあります。</translation>
-<translation id="874599634440689554">リンクを作成</translation>
-<translation id="8746155870861185046">選択箇所を共有</translation>
 <translation id="8748678031495824833">ページ上の AI ツールを開く</translation>
 <translation id="8750037785291841318">タブはここに表示されます</translation>
 <translation id="8751126814549746156">履歴は 18 か月後に自動的に削除されます。この期間は [設定] で変更できます。サービス プロバイダによってレビューされたチャットはアカウントから切り離され、最長 3 年間保存されます。履歴の設定はいつでも<ph name="BEGIN_LINK" />オフ<ph name="END_LINK" />にできます。</translation>
@@ -2585,7 +2580,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="892185197271200809">全員が「<ph name="GROUP_NAME" />」タブグループに直ちにアクセスできなくなり、すべてのデバイスから削除されます</translation>
 <translation id="8923178205567790913">パスワード</translation>
 <translation id="8926498511977337209">シークレット モードでブラウジング</translation>
-<translation id="892776311701544612">詳細…</translation>
 <translation id="8928133177108699615">デスクトップ</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />、組織によって管理されており、現在選択されています。アカウントを選択してください。</translation>
 <translation id="894191600409472540">安全なパスワードを作成してください</translation>
@@ -2677,7 +2671,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="9223358826628549784">クラッシュレポートを送信しました。</translation>
 <translation id="926455622548529175">切り替えて削除</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />、<ph name="EMAIL" />。<ph name="MANAGED_STATUS" />。<ph name="AI_TIER" />。</translation>
-<translation id="929748059769569925">選択したテキスト</translation>
 <translation id="932305336591073205">{count,plural, =1{タブを閉じる}other{タブを閉じる}}</translation>
 <translation id="939472100615258482">現在のサイト</translation>
 <translation id="939598580284253335">パスフレーズを入力</translation>

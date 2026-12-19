@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">Den här webbplatsen försöker öppna en app. Du loggas ut från inkognitoläget.</translation>
 <translation id="3391765987934722383">Missa inte en prissänkning</translation>
 <translation id="3404232721752787413">Spara i Google Foto</translation>
-<translation id="3406506285180498376">Dela sidan …</translation>
 <translation id="340669334496430859">Senast ändrad</translation>
 <translation id="3407832712016477396">Gemini kan använda Google Lösenordshantering för att logga in åt dig</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@ Du måste även aktivera Handoff i avsnittet Allmänt i inställningarna och sam
 <translation id="595662449352471176">Starta uppgift</translation>
 <translation id="595769230373966252">Sök med <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Nästa gång kan du öppna länkar här</translation>
-<translation id="5963939892571022323">Det gick inte att skapa en länk till markeringen.</translation>
 <translation id="5968400720580217226">AI-läge</translation>
 <translation id="5971459446352190251">Sök bland QR-koder</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 bokmärke har raderats}other{{count} bokmärken har raderats}}</translation>
@@ -2429,7 +2427,6 @@ Du kan starta om när som helst.</translation>
 <translation id="8487700953926739672">Tillgänglig offline</translation>
 <translation id="8488065047914929586">sedan du slutförde Spara ett lösenord</translation>
 <translation id="8488923644885757471">Nytt fönster</translation>
-<translation id="8490629238792920282">Det gick inte att skapa länken</translation>
 <translation id="8501469528283376592">Radera nedladdningar automatiskt</translation>
 <translation id="8503813439785031346">Användarnamn</translation>
 <translation id="8505361906966222822">Spara i …</translation>
@@ -2525,8 +2522,6 @@ Du kan starta om när som helst.</translation>
 <translation id="8739546376441802490">Den fästa webbplatsen finns redan</translation>
 <translation id="8741627442233023406">{count,plural, =1{Granska fliken …}other{Granska alla flikar …}}</translation>
 <translation id="8741995161408053644">Andra former av webbhistorik för Google-kontot kan finnas på <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Skapa länk</translation>
-<translation id="8746155870861185046">Dela markering</translation>
 <translation id="8748678031495824833">Öppna AI-verktyg på sidan</translation>
 <translation id="8750037785291841318">Du hittar dina flikar här</translation>
 <translation id="8751126814549746156">Din historik raderas automatiskt efter 18 månader. Du kan ändra detta i inställningarna. Chattar som granskas av tjänsteleverantörer skiljs från ditt konto och sparas i upp till tre år. Du kan <ph name="BEGIN_LINK" />inaktivera<ph name="END_LINK" /> inställningen Historik när som helst.</translation>
@@ -2588,7 +2583,6 @@ Du kan starta om när som helst.</translation>
 <translation id="892185197271200809">Alla förlorar omedelbart åtkomst till flikgruppen <ph name="GROUP_NAME" /> och den raderas från alla enheter</translation>
 <translation id="8923178205567790913">Lösenord</translation>
 <translation id="8926498511977337209">Surfa i inkognitoläge</translation>
-<translation id="892776311701544612">Läs mer …</translation>
 <translation id="8928133177108699615">Dator</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, som hanteras av organisationen, är valt just nu. Välj ett konto.</translation>
 <translation id="894191600409472540">Skapa starka lösenord</translation>
@@ -2680,7 +2674,6 @@ Du kan starta om när som helst.</translation>
 <translation id="9223358826628549784">Felrapporten har skickats.</translation>
 <translation id="926455622548529175">Byt och radera</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Markerad text</translation>
 <translation id="932305336591073205">{count,plural, =1{Stäng flik}other{Stäng flikar}}</translation>
 <translation id="939472100615258482">Nuvarande webbplats</translation>
 <translation id="939598580284253335">Ange lösenfras</translation>

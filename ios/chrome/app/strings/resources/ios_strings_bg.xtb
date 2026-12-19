@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Този сайт се опитва да отвори приложение. Това действие ще изключи режима „инкогнито“.</translation>
 <translation id="3391765987934722383">Не пропускайте понижение на цената</translation>
 <translation id="3404232721752787413">Запазване в Google Снимки</translation>
-<translation id="3406506285180498376">Споделяне на страницата…</translation>
 <translation id="340669334496430859">Последна промяна</translation>
 <translation id="3407832712016477396">Gemini може да използва Google Мениджър на пароли, за да влезе в профила вместо вас</translation>
 <translation id="3409785640040772790">Карти</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">Стартиране на задачата</translation>
 <translation id="595769230373966252">Търсене с(ъс) <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Отваряне на връзките тук следващия път</translation>
-<translation id="5963939892571022323">Не може да се създаде връзка към откроения текст.</translation>
 <translation id="5968400720580217226">Режим с AI</translation>
 <translation id="5971459446352190251">Търсене по QR код</translation>
 <translation id="5971872012779224351">{count,plural, =1{Изтрихте 1 отметка}other{Изтрихте {count} отметки}}</translation>
@@ -2426,7 +2424,6 @@
 <translation id="8487700953926739672">Налице офлайн</translation>
 <translation id="8488065047914929586">след завършването на задачата „Запазване на парола“</translation>
 <translation id="8488923644885757471">Нов прозорец</translation>
-<translation id="8490629238792920282">Не може да се създаде връзка</translation>
 <translation id="8501469528283376592">Автоматично изтриване на изтеглянията</translation>
 <translation id="8503813439785031346">Потребителско име</translation>
 <translation id="8505361906966222822">Запазване във…</translation>
@@ -2522,8 +2519,6 @@
 <translation id="8739546376441802490">Фиксираният сайт вече съществува</translation>
 <translation id="8741627442233023406">{count,plural, =1{Преглед на раздела…}other{Преглед на всички раздели…}}</translation>
 <translation id="8741995161408053644">Възможно е в профила ви в Google да има други видове история на сърфиране, съхранявани на адрес <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Създаване на връзка</translation>
-<translation id="8746155870861185046">Споделяне на открояването</translation>
 <translation id="8748678031495824833">Отваряне на инструментите с AI на страницата</translation>
 <translation id="8750037785291841318">Тук ще се показват разделите ви</translation>
 <translation id="8751126814549746156">Историята ви се изтрива автоматично след 18 месеца. Можете да промените този период от време в настройките. Разговорите, прегледани от доставчици на услуги, се отделят от профила ви и се съхраняват за период до 3 години. Можете <ph name="BEGIN_LINK" />да изключите<ph name="END_LINK" /> настройката за историята по всяко време.</translation>
@@ -2585,7 +2580,6 @@
 <translation id="892185197271200809">Всички хора незабавно ще загубят достъп до групата раздели „<ph name="GROUP_NAME" />“ и тя ще бъде изтрита от всички устройства</translation>
 <translation id="8923178205567790913">Пароли</translation>
 <translation id="8926498511977337209">Сърфиране в режим „инкогнито“</translation>
-<translation id="892776311701544612">Научете повече…</translation>
 <translation id="8928133177108699615">Настолна</translation>
 <translation id="8928426232677696166">Понастоящем сте избрали <ph name="EMAIL" />. Управлява се от организацията ви. Изберете профил.</translation>
 <translation id="894191600409472540">Създавайте надеждни пароли</translation>
@@ -2677,7 +2671,6 @@
 <translation id="9223358826628549784">Сигналите за сривове са изпратени.</translation>
 <translation id="926455622548529175">Превключване и изтриване</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Откроен текст</translation>
 <translation id="932305336591073205">{count,plural, =1{Затваряне на раздела}other{Затваряне на разделите}}</translation>
 <translation id="939472100615258482">Настоящ сайт</translation>
 <translation id="939598580284253335">Въведете пропуск</translation>

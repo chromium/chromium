@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">Сајтов се обидува да отвори апликација. Ова ќе го сопре режимот „Инкогнито“.</translation>
 <translation id="3391765987934722383">Не пропуштајте намалување на цената</translation>
 <translation id="3404232721752787413">Зачувај во „Фотографии на Google“</translation>
-<translation id="3406506285180498376">Споделете ја страницата…</translation>
 <translation id="340669334496430859">Последно изменување</translation>
 <translation id="3407832712016477396">Gemini може да ја користи Google Password Manager за да се најавува наместо вас</translation>
 <translation id="3409785640040772790">Карти</translation>
@@ -1584,7 +1583,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="595662449352471176">Започнете ја задачата</translation>
 <translation id="595769230373966252">Пребарување со <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Отворајте ги линковите овде следниот пат</translation>
-<translation id="5963939892571022323">Не може да се создаде линк до нагласената ставка.</translation>
 <translation id="5968400720580217226">AI-режим</translation>
 <translation id="5971459446352190251">Пребарување QR-кодови</translation>
 <translation id="5971872012779224351">{count,plural, =1{Избришан е 1 обележувач}one{Избришани се {count} обележувач}other{Избришани се {count} обележувачи}}</translation>
@@ -2425,7 +2423,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="8487700953926739672">Достапно е исклучено од линија</translation>
 <translation id="8488065047914929586">откако ја завршивте задачата „Зачувајте лозинка“</translation>
 <translation id="8488923644885757471">Нов прозорец</translation>
-<translation id="8490629238792920282">Линкот не можеше да се создаде</translation>
 <translation id="8501469528283376592">Автоматско бришење на преземањата</translation>
 <translation id="8503813439785031346">Корисничко име</translation>
 <translation id="8505361906966222822">Зачувајте во…</translation>
@@ -2521,8 +2518,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="8739546376441802490">Закачениот сајт веќе постои</translation>
 <translation id="8741627442233023406">{count,plural, =1{Прегледајте ја картичката…}one{Прегледајте ги сите картички…}other{Прегледајте ги сите картички…}}</translation>
 <translation id="8741995161408053644">Вашата сметка на Google можеби има други форми од историјата на прелистување на <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Создајте линк</translation>
-<translation id="8746155870861185046">Споделете го нагласениот текст</translation>
 <translation id="8748678031495824833">Отвори ги алатките со AI на страницата</translation>
 <translation id="8750037785291841318">Вашите картички ќе ги најдете тука</translation>
 <translation id="8751126814549746156">Вашата историја се брише автоматски по 18 месеци. Овој временски период може да го промените во „Поставки“. Разговорите што ги прегледуваат давателите на услуги се одвоени од вашата сметка и се чуваат најмногу 3 години. Може <ph name="BEGIN_LINK" />да ја исклучите<ph name="END_LINK" /> поставката „Историја“ во секое време.</translation>
@@ -2584,7 +2579,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="892185197271200809">Сите веднаш ќе го изгубат пристапот до групата картички „<ph name="GROUP_NAME" />“, а групата картички ќе се избрише од сите уреди</translation>
 <translation id="8923178205567790913">Лозинки</translation>
 <translation id="8926498511977337209">Прелистувајте во „Инкогнито“</translation>
-<translation id="892776311701544612">Дознајте повеќе…</translation>
 <translation id="8928133177108699615">Компјутер</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, управувана од вашата организација, избрана е во моментов. Изберете сметка.</translation>
 <translation id="894191600409472540">Создајте силни лозинки</translation>
@@ -2676,7 +2670,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="9223358826628549784">Извештајот за пад се испрати.</translation>
 <translation id="926455622548529175">Префрли и избриши</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Нагласен текст</translation>
 <translation id="932305336591073205">{count,plural, =1{Затвори ја картичката}one{Затвори ги картичките}other{Затвори ги картичките}}</translation>
 <translation id="939472100615258482">Тековен сајт</translation>
 <translation id="939598580284253335">Внеси пристапна фраза</translation>

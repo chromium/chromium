@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">사이트에서 애플리케이션을 열려고 합니다. 이렇게 하면 시크릿 모드가 종료됩니다.</translation>
 <translation id="3391765987934722383">가격 인하 알림을 받으세요</translation>
 <translation id="3404232721752787413">Google 포토에 저장</translation>
-<translation id="3406506285180498376">페이지 공유…</translation>
 <translation id="340669334496430859">마지막으로 수정한 날짜</translation>
 <translation id="3407832712016477396">Gemini가 Google 비밀번호 관리자를 사용하여 나를 대신해 로그인할 수 있습니다</translation>
 <translation id="3409785640040772790">지도</translation>
@@ -1585,7 +1584,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="595662449352471176">태스크 시작</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" />(으)로 검색</translation>
 <translation id="5963694076845073027">다음에는 여기에서 링크 열기</translation>
-<translation id="5963939892571022323">하이라이트 링크를 생성할 수 없습니다.</translation>
 <translation id="5968400720580217226">AI 모드</translation>
 <translation id="5971459446352190251">QR 코드 검색</translation>
 <translation id="5971872012779224351">{count,plural, =1{북마크 1개가 삭제되었습니다.}other{북마크 {count}개가 삭제되었습니다.}}</translation>
@@ -2426,7 +2424,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="8487700953926739672">오프라인으로 사용 가능</translation>
 <translation id="8488065047914929586">'비밀번호 저장' 완료 이후</translation>
 <translation id="8488923644885757471">새 창</translation>
-<translation id="8490629238792920282">링크를 만들 수 없음</translation>
 <translation id="8501469528283376592">다운로드 자동 삭제</translation>
 <translation id="8503813439785031346">사용자 이름</translation>
 <translation id="8505361906966222822">다음 위치에 저장...</translation>
@@ -2522,8 +2519,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="8739546376441802490">고정된 사이트가 이미 있습니다</translation>
 <translation id="8741627442233023406">{count,plural, =1{탭 검토…}other{모든 탭 검토…}}</translation>
 <translation id="8741995161408053644"><ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />에서 내 Google 계정에 있는 다른 형식의 탐색 기록을 확인할 수 있습니다.</translation>
-<translation id="874599634440689554">링크 생성</translation>
-<translation id="8746155870861185046">강조표시한 텍스트 공유</translation>
 <translation id="8748678031495824833">페이지 내 AI 도구 열기</translation>
 <translation id="8750037785291841318">여기에 탭이 표시됩니다</translation>
 <translation id="8751126814549746156">기록은 18개월 후에 자동으로 삭제됩니다. 설정에서 이 기간을 변경할 수 있습니다. 서비스 제공업체가 검토한 채팅은 계정에서 분리되어 최대 3년 동안 보관됩니다. 언제든지 기록 설정을 <ph name="BEGIN_LINK" />사용 중지<ph name="END_LINK" />할 수 있습니다.</translation>
@@ -2585,7 +2580,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="892185197271200809">모든 사용자가 “<ph name="GROUP_NAME" />" 탭 그룹에 대한 액세스 권한을 즉시 잃게 되며, 탭 그룹이 모든 기기에서 삭제됩니다.</translation>
 <translation id="8923178205567790913">비밀번호</translation>
 <translation id="8926498511977337209">시크릿 모드로 탐색하기</translation>
-<translation id="892776311701544612">자세히 알아보기…</translation>
 <translation id="8928133177108699615">데스크톱</translation>
 <translation id="8928426232677696166">조직에서 관리하는 <ph name="EMAIL" /> 계정이 현재 선택되었습니다. 계정을 선택합니다.</translation>
 <translation id="894191600409472540">안전한 비밀번호를 만드세요</translation>
@@ -2677,7 +2671,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="9223358826628549784">비정상 종료 보고서 전송 완료</translation>
 <translation id="926455622548529175">전환 및 삭제</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">강조 표시된 텍스트</translation>
 <translation id="932305336591073205">{count,plural, =1{탭 닫기}other{탭 닫기}}</translation>
 <translation id="939472100615258482">현재 사이트</translation>
 <translation id="939598580284253335">암호 입력</translation>

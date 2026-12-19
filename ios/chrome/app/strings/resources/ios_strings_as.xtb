@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">এই ছাইটটোৱে এটা এপ্লিকেশ্বন খুলিবলৈ চেষ্টা কৰি আছে। আমি আপোনাক ইনক’গনিট’ৰ পৰা বাহিৰলৈ লৈ যাম।</translation>
 <translation id="3391765987934722383">মূল্য হ্ৰাস হোৱাৰ বিষয়ে জনাৰ সুযোগ নেহেৰুৱাব</translation>
 <translation id="3404232721752787413">Google Photosত ছেভ কৰক</translation>
-<translation id="3406506285180498376">পৃষ্ঠা শ্বেয়াৰ কৰক…</translation>
 <translation id="340669334496430859">অন্তিমবাৰ সংশোধন কৰাৰ সময়</translation>
 <translation id="3407832712016477396">Geminiএ আপোনাৰ হৈ ছাইন ইন কৰিবলৈ Google Password Manager ব্যৱহাৰ কৰিব পাৰে</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">কাৰ্য আৰম্ভ কৰক</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" />ৰ জৰিয়তে সন্ধান কৰক</translation>
 <translation id="5963694076845073027">পৰৱৰ্তী সময়ত লিংকসমূহ ইয়াত খোলক</translation>
-<translation id="5963939892571022323">হাইলাইটৰ লিংক এটা সৃষ্টি কৰিব নোৱাৰি।</translation>
 <translation id="5968400720580217226">AI ম’ড</translation>
 <translation id="5971459446352190251">কিউআৰ ক’ড স্কেন কৰি সন্ধান কৰক</translation>
 <translation id="5971872012779224351">{count,plural, =1{১ টা বুকমাৰ্ক মচা হ’ল}one{{count} টা বুকমাৰ্ক মচা হ’ল}other{{count} টা বুকমাৰ্ক মচা হ’ল}}</translation>
@@ -2432,7 +2430,6 @@
 <translation id="8487700953926739672">অফলাইনত উপলব্ধ</translation>
 <translation id="8488065047914929586">"এটা পাছৱৰ্ড ছেভ কৰক" সম্পূৰ্ণ কৰাৰ পৰা</translation>
 <translation id="8488923644885757471">নতুন ৱিণ্ড’</translation>
-<translation id="8490629238792920282">লিংক সৃষ্টি কৰিব পৰা নগ’ল</translation>
 <translation id="8501469528283376592">ডাউনল’ডসমূহ স্বয়ংক্ৰিয়ভাৱে মচা</translation>
 <translation id="8503813439785031346">ব্যৱহাৰকাৰীৰ নাম</translation>
 <translation id="8505361906966222822">ইয়াত ছেভ কৰক…</translation>
@@ -2528,8 +2525,6 @@
 <translation id="8739546376441802490">পিন কৰা ছাইটটো পূৰ্বৰে পৰা আছে</translation>
 <translation id="8741627442233023406">{count,plural, =1{টেবটো পৰ্যালোচনা কৰক…}one{আটাইবোৰ টেব পৰ্যালোচনা কৰক…}other{আটাইবোৰ টেব পৰ্যালোচনা কৰক…}}</translation>
 <translation id="8741995161408053644"><ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />ত আপোনাৰ Google একাউণ্টৰ অন্য ধৰণৰ ব্ৰাউজিঙৰ ইতিহাস থাকিব পাৰে।</translation>
-<translation id="874599634440689554">লিংক সৃষ্টি কৰক</translation>
-<translation id="8746155870861185046">হাইলাইট শ্বেয়াৰ কৰক</translation>
 <translation id="8748678031495824833">পৃষ্ঠাখনত থকা AI সঁজুলিসমূহ খোলক</translation>
 <translation id="8750037785291841318">ইয়াত আপুনি নিজৰ টেবসমূহ বিচাৰি পাব</translation>
 <translation id="8751126814549746156">আপোনাৰ ইতিহাস ১৮ মাহৰ পাছত স্বয়ংক্ৰিয়ভাৱে মচা হয়। আপুনি ছেটিঙত এই সময় অৱধিটো সলনি কৰিব পাৰে। সেৱা প্ৰদানকাৰীয়ে পৰ্যালোচনা কৰা চাটসমূহ আপোনাৰ একাউণ্টৰ পৰা পৃথক কৰা হয় আৰু সেয়া ৩ বছৰ পৰ্যন্ত ৰখা হয়। আপুনি যিকোনো সময়তে আপোনাৰ ইতিহাসৰ ছেটিং <ph name="BEGIN_LINK" />অফ<ph name="END_LINK" /> কৰিব পাৰে।</translation>
@@ -2591,7 +2586,6 @@
 <translation id="892185197271200809">সকলোৱে লগে লগে "<ph name="GROUP_NAME" />" টেবৰ গোটৰ এক্সেছ হেৰুৱাব আৰু আটাইবোৰ ডিভাইচৰ পৰা এইটো মচা হ’ব</translation>
 <translation id="8923178205567790913">পাছৱৰ্ড</translation>
 <translation id="8926498511977337209">ইনক’গনিট’ত ব্ৰাউজ কৰক</translation>
-<translation id="892776311701544612">অধিক জানক…</translation>
 <translation id="8928133177108699615">ডেস্কটপ</translation>
 <translation id="8928426232677696166">আপোনাৰ প্ৰতিষ্ঠানে পৰিচালনা কৰা <ph name="EMAIL" />ক বৰ্তমান বাছনি কৰা হৈছে। এটা একাউণ্ট বাছনি কৰক।</translation>
 <translation id="894191600409472540">শক্তিশালী পাছৱৰ্ড সৃষ্টি কৰক</translation>
@@ -2683,7 +2677,6 @@
 <translation id="9223358826628549784">ক্ৰেশ্ব ৰিপর্ট পঠিওৱা হ’ল।</translation>
 <translation id="926455622548529175">সলনি কৰক আৰু মচক</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />। <ph name="MANAGED_STATUS" />। <ph name="AI_TIER" />।</translation>
-<translation id="929748059769569925">হাইলাইট কৰা পাঠ</translation>
 <translation id="932305336591073205">{count,plural, =1{টেব বন্ধ কৰক}one{টেব বন্ধ কৰক}other{টেব বন্ধ কৰক}}</translation>
 <translation id="939472100615258482">বৰ্তমানৰ ছাইট</translation>
 <translation id="939598580284253335">পাছফ্ৰেজ দিয়ক</translation>

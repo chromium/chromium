@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Ova web-lokacija pokušava otvoriti aplikaciju. Time ćete izaći iz anonimnog načina.</translation>
 <translation id="3391765987934722383">Ne propustite sniženje cijene</translation>
 <translation id="3404232721752787413">Spremi u Google fotografije</translation>
-<translation id="3406506285180498376">Dijeli stranicu…</translation>
 <translation id="340669334496430859">Zadnja izmjena</translation>
 <translation id="3407832712016477396">Gemini se može prijaviti umjesto vas pomoću Google upravitelja zaporki</translation>
 <translation id="3409785640040772790">Karte</translation>
@@ -1585,7 +1584,6 @@ Handoff mora biti omogućen i u odjeljku Općenito u Postavkama, a vaši uređaj
 <translation id="595662449352471176">Pokreni zadatak</translation>
 <translation id="595769230373966252">Pretraživanje pomoću usluge <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Sljedeći put otvorite veze ovdje</translation>
-<translation id="5963939892571022323">Izrada veze na istaknuti tekst nije uspjela.</translation>
 <translation id="5968400720580217226">AI način</translation>
 <translation id="5971459446352190251">Pretraživanje QR kodova</translation>
 <translation id="5971872012779224351">{count,plural, =1{Izbrisana je jedna oznaka}one{Izbrisana je {count} oznaka}few{Izbrisane su {count} oznake}other{Izbrisano je {count} oznaka}}</translation>
@@ -2426,7 +2424,6 @@ Možete ponovno pokrenuti bilo kada.</translation>
 <translation id="8487700953926739672">Dostupno izvanmrežno</translation>
 <translation id="8488065047914929586">od dovršetka spremanja zaporke</translation>
 <translation id="8488923644885757471">Novi prozor</translation>
-<translation id="8490629238792920282">Izrada veze nije uspjela</translation>
 <translation id="8501469528283376592">Automatsko brisanje preuzimanja</translation>
 <translation id="8503813439785031346">Korisničko ime</translation>
 <translation id="8505361906966222822">Spremite u…</translation>
@@ -2522,8 +2519,6 @@ Možete ponovno pokrenuti bilo kada.</translation>
 <translation id="8739546376441802490">Prikvačena web-lokacija već postoji</translation>
 <translation id="8741627442233023406">{count,plural, =1{Pregledajte karticu…}one{Pregledajte sve kartice…}few{Pregledajte sve kartice…}other{Pregledajte sve kartice…}}</translation>
 <translation id="8741995161408053644">Na Google računu možda postoje drugi oblici povijesti pregledavanja na stranici <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Izradi vezu</translation>
-<translation id="8746155870861185046">Podijeli isticanje</translation>
 <translation id="8748678031495824833">Otvori AI alate na stranici</translation>
 <translation id="8750037785291841318">Ovdje ćete pronaći svoje kartice</translation>
 <translation id="8751126814549746156">Vaša se povijest automatski briše nakon 18 mjeseci. To razdoblje možete promijeniti u postavkama. Razgovori koje pregledaju davatelji usluga odvajaju se od vašeg računa i čuvaju do tri godine. Postavku Povijest možete u svakom trenutku <ph name="BEGIN_LINK" />isključiti<ph name="END_LINK" />.</translation>
@@ -2585,7 +2580,6 @@ Možete ponovno pokrenuti bilo kada.</translation>
 <translation id="892185197271200809">Svi će odmah izgubiti pristup grupi kartica <ph name="GROUP_NAME" /> i izbrisat će se sa svih uređaja</translation>
 <translation id="8923178205567790913">Zaporke</translation>
 <translation id="8926498511977337209">Pregledavajte anonimno</translation>
-<translation id="892776311701544612">Saznajte više…</translation>
 <translation id="8928133177108699615">Računalo</translation>
 <translation id="8928426232677696166">Trenutačno je odabran račun <ph name="EMAIL" /> kojim upravlja vaša organizacija. Odaberite račun.</translation>
 <translation id="894191600409472540">Izradite snažne zaporke</translation>
@@ -2677,7 +2671,6 @@ Možete ponovno pokrenuti bilo kada.</translation>
 <translation id="9223358826628549784">Izvješće o rušenju programa poslano je.</translation>
 <translation id="926455622548529175">Promijeni i izbriši</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Istaknuti tekst</translation>
 <translation id="932305336591073205">{count,plural, =1{Zatvori karticu}one{Zatvori kartice}few{Zatvori kartice}other{Zatvori kartice}}</translation>
 <translation id="939472100615258482">Trenutačna web-lokacija</translation>
 <translation id="939598580284253335">Unesite zaporku</translation>

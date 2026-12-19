@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Deze site probeert een app te openen. Hiermee verlaat je de incognitomodus.</translation>
 <translation id="3391765987934722383">Mis geen prijsdalingen</translation>
 <translation id="3404232721752787413">Opslaan in Google Foto's</translation>
-<translation id="3406506285180498376">Pagina delen…</translation>
 <translation id="340669334496430859">Laatst gewijzigd</translation>
 <translation id="3407832712016477396">Gemini kan Google Wachtwoordmanager gebruiken om voor je in te loggen</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Handoff moet ook aanstaan in het gedeelte Algemeen van Instellingen en je appara
 <translation id="595662449352471176">Taak starten</translation>
 <translation id="595769230373966252">Zoeken met <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Open links de volgende keer hier</translation>
-<translation id="5963939892571022323">Er kan geen link naar de markering worden gemaakt.</translation>
 <translation id="5968400720580217226">AI-modus</translation>
 <translation id="5971459446352190251">Zoeken naar QR-code</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 bookmark verwijderd}other{{count} bookmarks verwijderd}}</translation>
@@ -2426,7 +2424,6 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="8487700953926739672">Offline beschikbaar</translation>
 <translation id="8488065047914929586">sinds je 'Een wachtwoord opslaan' hebt afgerond</translation>
 <translation id="8488923644885757471">Nieuw venster</translation>
-<translation id="8490629238792920282">Kan link niet maken</translation>
 <translation id="8501469528283376592">Downloads automatisch verwijderen</translation>
 <translation id="8503813439785031346">Gebruikersnaam</translation>
 <translation id="8505361906966222822">Opslaan in…</translation>
@@ -2522,8 +2519,6 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="8739546376441802490">Vastgezette site bestaat al</translation>
 <translation id="8741627442233023406">{count,plural, =1{Het tabblad checken…}other{Alle tabbladen checken…}}</translation>
 <translation id="8741995161408053644">Voor je Google-account kunnen andere vormen van browsegeschiedenis beschikbaar zijn via <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Link maken</translation>
-<translation id="8746155870861185046">Gemarkeerde tekst delen</translation>
 <translation id="8748678031495824833">AI-tools op de pagina openen</translation>
 <translation id="8750037785291841318">Hier vind je je tabbladen</translation>
 <translation id="8751126814549746156">Je geschiedenis wordt na 18 maanden automatisch verwijderd. Je kunt deze periode wijzigen in Instellingen. Gesprekken die door serviceproviders worden beoordeeld, worden gescheiden van je account en tot 3 jaar bewaard. Je kunt de instelling voor je geschiedenis op elk moment <ph name="BEGIN_LINK" />uitzetten<ph name="END_LINK" />.</translation>
@@ -2585,7 +2580,6 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="892185197271200809">Iedereen raakt meteen de toegang tot de tabbladgroep <ph name="GROUP_NAME" /> kwijt en de groep wordt verwijderd van alle apparaten</translation>
 <translation id="8923178205567790913">Wachtwoorden</translation>
 <translation id="8926498511977337209">Incognito browsen</translation>
-<translation id="892776311701544612">Meer informatie…</translation>
 <translation id="8928133177108699615">Desktop</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, beheerd door je organisatie, is op dit moment geselecteerd. Kies een account.</translation>
 <translation id="894191600409472540">Maak sterke wachtwoorden</translation>
@@ -2677,7 +2671,6 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="9223358826628549784">Crashrapport verzonden.</translation>
 <translation id="926455622548529175">Overschakelen en verwijderen</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Gemarkeerde tekst</translation>
 <translation id="932305336591073205">{count,plural, =1{Tabblad sluiten}other{Tabbladen sluiten}}</translation>
 <translation id="939472100615258482">Huidige site</translation>
 <translation id="939598580284253335">Wachtwoordzin invoeren</translation>

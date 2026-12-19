@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">Laman ini sedang mencuba membuka aplikasi. Tindakan ini akan membawa anda keluar daripada Inkognito.</translation>
 <translation id="3391765987934722383">Jangan terlepas penurunan harga</translation>
 <translation id="3404232721752787413">Simpan dalam Google Photos</translation>
-<translation id="3406506285180498376">Kongsi halaman…</translation>
 <translation id="340669334496430859">Terakhir Diubah Suai</translation>
 <translation id="3407832712016477396">Gemini boleh menggunakan Google Password Manager untuk log masuk bagi pihak anda</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@ Serah mestilah turut didayakan dalam bahagian Umum pada Tetapan dan peranti anda
 <translation id="595662449352471176">Mulakan tugasan</translation>
 <translation id="595769230373966252">Cari dengan <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Buka pautan di sini pada masa hadapan</translation>
-<translation id="5963939892571022323">Pautan kepada serlahan tidak dapat dibuat.</translation>
 <translation id="5968400720580217226">AI Mode</translation>
 <translation id="5971459446352190251">Carian Kod QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 penanda halaman dipadamkan}other{{count} penanda halaman dipadamkan}}</translation>
@@ -2429,7 +2427,6 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="8487700953926739672">Tersedia di luar talian</translation>
 <translation id="8488065047914929586">sejak melengkapkan "Simpan kata laluan"</translation>
 <translation id="8488923644885757471">Tetingkap Baharu</translation>
-<translation id="8490629238792920282">Tidak dapat membuat pautan</translation>
 <translation id="8501469528283376592">Autopadam muat turun</translation>
 <translation id="8503813439785031346">Nama pengguna</translation>
 <translation id="8505361906966222822">Simpan dalam…</translation>
@@ -2525,8 +2522,6 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="8739546376441802490">Laman yang disematkan sudah wujud</translation>
 <translation id="8741627442233023406">{count,plural, =1{Semak tab…}other{Semak semua tab…}}</translation>
 <translation id="8741995161408053644">Google Account anda mungkin mempunyai sejarah penyemakan imbas dalam bentuk lain di <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Buat pautan</translation>
-<translation id="8746155870861185046">Kongsi serlahan</translation>
 <translation id="8748678031495824833">Buka alatan AI pada halaman</translation>
 <translation id="8750037785291841318">Anda dapat menemukan tab anda di sini</translation>
 <translation id="8751126814549746156">Sejarah anda dipadamkan secara automatik selepas 18 bulan. Anda boleh menukar tempoh masa ini dalam Tetapan. Sembang yang disemak oleh penyedia perkhidmatan diasingkan daripada akaun anda dan disimpan hingga 3 tahun. Anda boleh <ph name="BEGIN_LINK" />mematikan<ph name="END_LINK" /> tetapan Sejarah anda pada bila-bila masa.</translation>
@@ -2588,7 +2583,6 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="892185197271200809">Semua orang akan kehilangan akses kepada kumpulan tab “<ph name="GROUP_NAME" />" dengan serta-merta dan kumpulan tab ini akan dipadamkan daripada semua peranti</translation>
 <translation id="8923178205567790913">Kata laluan</translation>
 <translation id="8926498511977337209">Semak imbas dalam Inkognito</translation>
-<translation id="892776311701544612">Ketahui lebih lanjut…</translation>
 <translation id="8928133177108699615">Desktop</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, diurus oleh organisasi anda, dipilih pada masa ini. Pilih akaun.</translation>
 <translation id="894191600409472540">Buat kata laluan kukuh</translation>
@@ -2680,7 +2674,6 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="9223358826628549784">Laporan ranap sistem dihantar.</translation>
 <translation id="926455622548529175">Tukar dan Padam</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Teks yang diserlahkan</translation>
 <translation id="932305336591073205">{count,plural, =1{Tutup tab}other{Tutup tab}}</translation>
 <translation id="939472100615258482">Laman semasa</translation>
 <translation id="939598580284253335">Masukkan frasa laluan</translation>

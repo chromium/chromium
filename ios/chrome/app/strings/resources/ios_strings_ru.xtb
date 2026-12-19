@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Этот сайт пытается открыть приложение. Это приведет к выходу из режима инкогнито.</translation>
 <translation id="3391765987934722383">Не упустите скидку</translation>
 <translation id="3404232721752787413">Сохранить в Google Фото</translation>
-<translation id="3406506285180498376">Поделиться страницей</translation>
 <translation id="340669334496430859">Последнее изменение</translation>
 <translation id="3407832712016477396">Gemini может использовать Google Менеджер паролей, чтобы входить в аккаунт за вас.</translation>
 <translation id="3409785640040772790">Карты</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">Запустить задачу</translation>
 <translation id="595769230373966252">Поиск в <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">В следующий раз открывайте ссылки напрямую</translation>
-<translation id="5963939892571022323">Не удалось создать ссылку на выделенный текст.</translation>
 <translation id="5968400720580217226">Режим ИИ</translation>
 <translation id="5971459446352190251">Поиск по QR-коду</translation>
 <translation id="5971872012779224351">{count,plural, =1{Удалена 1 закладка.}one{Удалена {count} закладка.}few{Удалено {count} закладки.}many{Удалено {count} закладок.}other{Удалено {count} закладки.}}</translation>
@@ -2426,7 +2424,6 @@
 <translation id="8487700953926739672">Доступно в автономном режиме</translation>
 <translation id="8488065047914929586">после выполнения задания "Сохранить пароль"</translation>
 <translation id="8488923644885757471">Новое окно</translation>
-<translation id="8490629238792920282">Не удалось создать ссылку</translation>
 <translation id="8501469528283376592">Автоудаление скачанных файлов</translation>
 <translation id="8503813439785031346">Имя пользователя</translation>
 <translation id="8505361906966222822">Место сохранения</translation>
@@ -2522,8 +2519,6 @@
 <translation id="8739546376441802490">Сайт уже закреплен.</translation>
 <translation id="8741627442233023406">{count,plural, =1{Посмотреть вкладку}one{Посмотреть все вкладки}few{Посмотреть все вкладки}many{Посмотреть все вкладки}other{Посмотреть все вкладки}}</translation>
 <translation id="8741995161408053644">История просмотра также может храниться в вашем аккаунте Google: <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Создать ссылку</translation>
-<translation id="8746155870861185046">Поделиться выделенным</translation>
 <translation id="8748678031495824833">Открыть ИИ-инструменты</translation>
 <translation id="8750037785291841318">Здесь вы найдете свои вкладки</translation>
 <translation id="8751126814549746156">История автоматически удаляется через 18 месяцев. Этот период можно изменить в настройках. Чаты, которые проверяют поставщики услуг, не связаны с вашим аккаунтом и хранятся до трех лет. Вы можете в любое время <ph name="BEGIN_LINK" />отключить<ph name="END_LINK" /> историю.</translation>
@@ -2585,7 +2580,6 @@
 <translation id="892185197271200809">Группа вкладок "<ph name="GROUP_NAME" />" сразу станет всем недоступна и будет удалена с каждого устройства.</translation>
 <translation id="8923178205567790913">Пароли</translation>
 <translation id="8926498511977337209">Используйте режим инкогнито</translation>
-<translation id="892776311701544612">Подробнее…</translation>
 <translation id="8928133177108699615">Версия для компьютера</translation>
 <translation id="8928426232677696166">Сейчас используется аккаунт <ph name="EMAIL" />. Им управляет ваша организация. Выбрать аккаунт.</translation>
 <translation id="894191600409472540">Создайте надежные пароли</translation>
@@ -2677,7 +2671,6 @@
 <translation id="9223358826628549784">Отчет отправлен</translation>
 <translation id="926455622548529175">Сменить аккаунт и удалить данные</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Выделенный текст</translation>
 <translation id="932305336591073205">{count,plural, =1{Закрыть вкладку}one{Закрыть вкладки}few{Закрыть вкладки}many{Закрыть вкладки}other{Закрыть вкладки}}</translation>
 <translation id="939472100615258482">Текущий сайт</translation>
 <translation id="939598580284253335">Ввести кодовую фразу</translation>

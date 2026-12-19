@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Tento web sa pokúša otvoriť aplikáciu. Opustíte tým režim inkognito.</translation>
 <translation id="3391765987934722383">Nepremeškajte pokles ceny</translation>
 <translation id="3404232721752787413">Uložiť vo Fotkách Google</translation>
-<translation id="3406506285180498376">Zdieľať stránku…</translation>
 <translation id="340669334496430859">Naposledy zmenené</translation>
 <translation id="3407832712016477396">Gemini sa môže prihlásiť za vás pomocou Správcu hesiel Google</translation>
 <translation id="3409785640040772790">Mapy</translation>
@@ -1585,7 +1584,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="595662449352471176">Začať úlohu</translation>
 <translation id="595769230373966252">Hľadať prostredníctvom poskytovateľa <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Nabudúce otvárať odkazy tu</translation>
-<translation id="5963939892571022323">Odkaz na zvýraznenie sa nedá vytvoriť.</translation>
 <translation id="5968400720580217226">Režim AI</translation>
 <translation id="5971459446352190251">Vyhľadávanie QR kódov</translation>
 <translation id="5971872012779224351">{count,plural, =1{Bola odstránená 1 záložka}few{Boli odstránené {count} záložky}many{{count} bookmarks deleted}other{Bolo odstránených {count} záložiek}}</translation>
@@ -2426,7 +2424,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="8487700953926739672">K dispozícii offline</translation>
 <translation id="8488065047914929586">od splnenia úlohy Uloženie hesla</translation>
 <translation id="8488923644885757471">Nové okno</translation>
-<translation id="8490629238792920282">Odkaz sa nepodarilo vytvoriť</translation>
 <translation id="8501469528283376592">Automaticky odstraňujte stiahnuté súbory</translation>
 <translation id="8503813439785031346">Meno používateľa</translation>
 <translation id="8505361906966222822">Uložiť do umiestnenia…</translation>
@@ -2522,8 +2519,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="8739546376441802490">Pripnutý web už existuje</translation>
 <translation id="8741627442233023406">{count,plural, =1{Skontrolovať kartu…}few{Skontrolovať všetky karty…}many{Review all tabs…}other{Skontrolovať všetky karty…}}</translation>
 <translation id="8741995161408053644">Váš účet Google môže mať ďalšie formy histórie prehliadania na adrese <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Vytvoriť odkaz</translation>
-<translation id="8746155870861185046">Zdieľať zvýraznenie</translation>
 <translation id="8748678031495824833">Otvoriť nástroje umelej inteligencie na stránke</translation>
 <translation id="8750037785291841318">Tu nájdete svoje karty</translation>
 <translation id="8751126814549746156">Vaša história sa automaticky odstraňuje po 18 mesiacoch. Toto obdobie môžete zmeniť v nastaveniach. Čety kontrolované poskytovateľmi služieb sú oddelené od vášho účtu a uchovávajú sa maximálne tri roky. Svoje nastavenie histórie môžete <ph name="BEGIN_LINK" />kedykoľvek vypnúť<ph name="END_LINK" />.</translation>
@@ -2585,7 +2580,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="892185197271200809">Všetci okamžite stratia prístup ku skupine kariet <ph name="GROUP_NAME" />, ktorá bude odstránená zo všetkých zariadení</translation>
 <translation id="8923178205567790913">Heslá</translation>
 <translation id="8926498511977337209">Prehliadanie v režime inkognito</translation>
-<translation id="892776311701544612">Ďalšie informácie…</translation>
 <translation id="8928133177108699615">Počítač</translation>
 <translation id="8928426232677696166">Momentálne je vybraný účet <ph name="EMAIL" /> spravovaný vašou organizáciou. Vyberte účet.</translation>
 <translation id="894191600409472540">Vytvárajte si silné heslá</translation>
@@ -2677,7 +2671,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="9223358826628549784">Správa o zlyhaní bola odoslaná.</translation>
 <translation id="926455622548529175">Prepnúť a odstrániť</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Zvýraznený text</translation>
 <translation id="932305336591073205">{count,plural, =1{Zavrieť kartu}few{Zavrieť karty}many{Close tabs}other{Zavrieť karty}}</translation>
 <translation id="939472100615258482">Aktuálny web</translation>
 <translation id="939598580284253335">Zadať prístupovú frázu</translation>

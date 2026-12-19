@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">يحاول هذا الموقع الإلكتروني فتح أحد التطبيقات. وسيؤدي هذا إلى الخروج من وضع التصفُّح المتخفي.</translation>
 <translation id="3391765987934722383">معنا لن يفوتك أي انخفاض في الأسعار</translation>
 <translation id="3404232721752787413">‏الحفظ في "صور Google"</translation>
-<translation id="3406506285180498376">مشاركة الصفحة…</translation>
 <translation id="340669334496430859">وقت التعديل آخر مرّة</translation>
 <translation id="3407832712016477396">‏بإمكان Gemini استخدام "مدير كلمات المرور في Google" لتسجيل الدخول نيابةً عنك</translation>
 <translation id="3409785640040772790">‏خرائط Google</translation>
@@ -1583,7 +1582,6 @@
 <translation id="595662449352471176">بدء المهمة</translation>
 <translation id="595769230373966252">البحث باستخدام "<ph name="SEARCH_PROVIDER" />"</translation>
 <translation id="5963694076845073027">ندعوك لفتح الروابط هنا في المرة القادمة</translation>
-<translation id="5963939892571022323">يتعذَّر إنشاء رابط يؤدي إلى النصوص التي تم تمييزها.</translation>
 <translation id="5968400720580217226">‏وضع AI</translation>
 <translation id="5971459446352190251">البحث عن رمز الاستجابة السريعة</translation>
 <translation id="5971872012779224351">{count,plural, =1{تم حذف إشارة مرجعية واحدة.}zero{تم حذف {count} إشارة مرجعية.}two{تم حذف إشارتَين مرجعيتَين ({count}).}few{تم حذف {count} إشارات مرجعية.}many{تم حذف {count} إشارة مرجعية.}other{تم حذف {count} إشارة مرجعية.}}</translation>
@@ -2425,7 +2423,6 @@
 <translation id="8487700953926739672">التوفر بلا إنترنت</translation>
 <translation id="8488065047914929586">منذ اكتمال عملية "حفظ كلمة مرور"</translation>
 <translation id="8488923644885757471">نافذة جديدة</translation>
-<translation id="8490629238792920282">تعذّر إنشاء الرابط</translation>
 <translation id="8501469528283376592">حذف عمليات التنزيل تلقائيًا</translation>
 <translation id="8503813439785031346">اسم المستخدم</translation>
 <translation id="8505361906966222822">الحفظ في…</translation>
@@ -2521,8 +2518,6 @@
 <translation id="8739546376441802490">سبق أن تم تثبيت هذا الموقع الإلكتروني</translation>
 <translation id="8741627442233023406">{count,plural, =1{مراجعة علامة التبويب…}zero{مراجعة جميع علامات التبويب…}two{مراجعة علامتَي التبويب…}few{مراجعة جميع علامات التبويب…}many{مراجعة جميع علامات التبويب…}other{مراجعة جميع علامات التبويب…}}</translation>
 <translation id="8741995161408053644">‏قد يتضمّن حسابك على Google نماذج أخرى من سجلّ التصفّح في <ph name="BEGIN_LINK" /> history.google.com <ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">إنشاء رابط</translation>
-<translation id="8746155870861185046">مشاركة النص المميّز</translation>
 <translation id="8748678031495824833">فتح أدوات الذكاء الاصطناعي على الصفحة</translation>
 <translation id="8750037785291841318">ستظهر لك علامات التبويب هنا</translation>
 <translation id="8751126814549746156">يتم حذف سجلّك تلقائيًا بعد 18 شهرًا. ويمكنك تغيير هذه الفترة الزمنية في "الإعدادات". أما محادثاتك التي راجعها مقدمو خدماتك، فسيتم إلغاء ربطها بحسابك والاحتفاظ بها لمدة تصل إلى 3 سنوات. يمكنك <ph name="BEGIN_LINK" />إيقاف<ph name="END_LINK" /> إعدادات "السجلّ" في أي وقت.</translation>
@@ -2584,7 +2579,6 @@
 <translation id="892185197271200809">سيفقد جميع المستخدمين على الفور إمكانية الوصول إلى مجموعة علامات التبويب "<ph name="GROUP_NAME" />"، وسيتم حذفها من جميع الأجهزة</translation>
 <translation id="8923178205567790913">كلمات المرور</translation>
 <translation id="8926498511977337209">استخدام وضع التصفّح المتخفّي</translation>
-<translation id="892776311701544612">مزيد من المعلومات…</translation>
 <translation id="8928133177108699615">لأجهزة الكمبيوتر</translation>
 <translation id="8928426232677696166">حساب <ph name="EMAIL" /> الذي تديره مؤسستك هو الذي تم اختياره حاليًا. يُرجى اختيار حساب.</translation>
 <translation id="894191600409472540">يجب إنشاء كلمات مرور قوية</translation>
@@ -2676,7 +2670,6 @@
 <translation id="9223358826628549784">تم إرسال تقرير الأعطال.</translation>
 <translation id="926455622548529175">تبديل وحذف</translation>
 <translation id="927648083916327561">‫"<ph name="USER_NAME" />"، <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. "<ph name="AI_TIER" />"</translation>
-<translation id="929748059769569925">النص المُحدَّد</translation>
 <translation id="932305336591073205">{count,plural, =1{إغلاق علامة التبويب}zero{إغلاق علامات التبويب}two{إغلاق علامتَي التبويب}few{إغلاق علامات التبويب}many{إغلاق علامات التبويب}other{إغلاق علامات التبويب}}</translation>
 <translation id="939472100615258482">الموقع الإلكتروني الحالي</translation>
 <translation id="939598580284253335">إدخال عبارة المرور</translation>

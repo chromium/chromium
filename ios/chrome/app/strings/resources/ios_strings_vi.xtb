@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">Trang web này đang tìm cách mở một ứng dụng. Thao tác này sẽ đưa bạn ra khỏi chế độ ẩn danh.</translation>
 <translation id="3391765987934722383">Đừng bỏ lỡ đợt giảm giá</translation>
 <translation id="3404232721752787413">Lưu vào Google Photos</translation>
-<translation id="3406506285180498376">Chia sẻ trang…</translation>
 <translation id="340669334496430859">Lần sửa đổi gần nhất</translation>
 <translation id="3407832712016477396">Gemini có thể sử dụng Trình quản lý mật khẩu của Google để đăng nhập thay bạn</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1584,7 +1583,6 @@
 <translation id="595662449352471176">Bắt đầu nhiệm vụ</translation>
 <translation id="595769230373966252">Tìm kiếm bằng <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Mở đường liên kết ngay tại đây vào lần tới</translation>
-<translation id="5963939892571022323">Không thể tạo một đường liên kết đến văn bản được làm nổi bật.</translation>
 <translation id="5968400720580217226">Chế độ AI</translation>
 <translation id="5971459446352190251">Tìm kiếm mã QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{Đã xoá 1 dấu trang}other{Đã xoá {count} dấu trang}}</translation>
@@ -2425,7 +2423,6 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="8487700953926739672">Có thể dùng khi không có mạng</translation>
 <translation id="8488065047914929586">kể từ khi hoàn tất bước "Lưu mật khẩu"</translation>
 <translation id="8488923644885757471">Cửa sổ mới</translation>
-<translation id="8490629238792920282">Không thể tạo đường liên kết</translation>
 <translation id="8501469528283376592">Tự động xoá tệp đã tải xuống</translation>
 <translation id="8503813439785031346">Tên người dùng</translation>
 <translation id="8505361906966222822">Lưu vào…</translation>
@@ -2521,8 +2518,6 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="8739546376441802490">Đã có trang web được ghim</translation>
 <translation id="8741627442233023406">{count,plural, =1{Xem lại thẻ…}other{Xem lại tất cả các thẻ…}}</translation>
 <translation id="8741995161408053644">Tài khoản Google có thể có các biểu mẫu nhật ký duyệt web khác tại <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Tạo đường liên kết</translation>
-<translation id="8746155870861185046">Chia sẻ nội dung được làm nổi bật</translation>
 <translation id="8748678031495824833">Mở các công cụ AI trên trang</translation>
 <translation id="8750037785291841318">Bạn sẽ thấy các thẻ ở đây</translation>
 <translation id="8751126814549746156">Nhật ký của bạn sẽ tự động bị xoá sau 18 tháng. Bạn có thể thay đổi khoảng thời gian này trong phần Cài đặt. Các cuộc trò chuyện mà nhà cung cấp dịch vụ đánh giá sẽ được tách biệt khỏi tài khoản của bạn và giữ lại tối đa 3 năm. Bạn có thể <ph name="BEGIN_LINK" />tắt<ph name="END_LINK" /> chế độ cài đặt Nhật ký bất cứ lúc nào.</translation>
@@ -2584,7 +2579,6 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="892185197271200809">Mọi người sẽ mất ngay quyền truy cập vào nhóm thẻ "<ph name="GROUP_NAME" />" và nhóm thẻ này sẽ bị xoá khỏi mọi thiết bị</translation>
 <translation id="8923178205567790913">Mật khẩu</translation>
 <translation id="8926498511977337209">Duyệt web ở chế độ ẩn danh</translation>
-<translation id="892776311701544612">Tìm hiểu thêm…</translation>
 <translation id="8928133177108699615">Máy tính</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, do tổ chức của bạn quản lý, hiện đang được chọn. Chọn một tài khoản.</translation>
 <translation id="894191600409472540">Tạo mật khẩu mạnh</translation>
@@ -2676,7 +2670,6 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="9223358826628549784">Đã gửi báo cáo lỗi.</translation>
 <translation id="926455622548529175">Đổi và xoá</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Văn bản được đánh dấu</translation>
 <translation id="932305336591073205">{count,plural, =1{Đóng thẻ}other{Đóng các thẻ}}</translation>
 <translation id="939472100615258482">Trang hiện tại</translation>
 <translation id="939598580284253335">Nhập cụm mật khẩu</translation>

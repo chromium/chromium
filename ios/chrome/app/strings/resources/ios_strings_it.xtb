@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Questo sito sta tentando di aprire un'applicazione. Uscirai dalla modalità Incognito.</translation>
 <translation id="3391765987934722383">Non perderti un calo di prezzo</translation>
 <translation id="3404232721752787413">Salva in Google Foto</translation>
-<translation id="3406506285180498376">Condividi pagina…</translation>
 <translation id="340669334496430859">Ultima modifica</translation>
 <translation id="3407832712016477396">Gemini può usare Gestore delle password di Google per accedere al tuo posto</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="595662449352471176">Avvia attività</translation>
 <translation id="595769230373966252">Cerca con <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Apri i link qui la prossima volta</translation>
-<translation id="5963939892571022323">Non è possibile creare un link al testo evidenziato.</translation>
 <translation id="5968400720580217226">AI Mode</translation>
 <translation id="5971459446352190251">Ricerca di codici QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 preferito eliminato}other{{count} preferiti eliminati}}</translation>
@@ -2426,7 +2424,6 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="8487700953926739672">Disponibile offline</translation>
 <translation id="8488065047914929586">da quando hai completato "Salva una password"</translation>
 <translation id="8488923644885757471">Nuova finestra</translation>
-<translation id="8490629238792920282">Impossibile creare il link</translation>
 <translation id="8501469528283376592">Eliminazione automatica dei download</translation>
 <translation id="8503813439785031346">Nome utente</translation>
 <translation id="8505361906966222822">Salva in…</translation>
@@ -2522,8 +2519,6 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="8739546376441802490">Il sito fissato esiste già</translation>
 <translation id="8741627442233023406">{count,plural, =1{Rivedi la scheda…}other{Rivedi tutte le schede…}}</translation>
 <translation id="8741995161408053644">Il tuo Account Google potrebbe avere altre forme di cronologia di navigazione all'indirizzo <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Crea link</translation>
-<translation id="8746155870861185046">Condividi evidenziazione</translation>
 <translation id="8748678031495824833">Apri gli strumenti AI nella pagina</translation>
 <translation id="8750037785291841318">Qui troverai le tue schede</translation>
 <translation id="8751126814549746156">La cronologia viene eliminata automaticamente dopo 18 mesi. Puoi modificare questo periodo di tempo in Impostazioni. Le chat esaminate dai fornitori di servizi vengono separate dal tuo account e conservate per un massimo di 3 anni. Puoi <ph name="BEGIN_LINK" />disattivare<ph name="END_LINK" /> l'impostazione della cronologia in qualsiasi momento.</translation>
@@ -2585,7 +2580,6 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="892185197271200809">Tutte le persone perderanno immediatamente l'accesso al gruppo di schede "<ph name="GROUP_NAME" />", che verrà eliminato da tutti i dispositivi</translation>
 <translation id="8923178205567790913">Password</translation>
 <translation id="8926498511977337209">Naviga in Incognito</translation>
-<translation id="892776311701544612">Scopri di più…</translation>
 <translation id="8928133177108699615">Desktop</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, gestito dalla tua organizzazione, attualmente selezionato. Scegli un account.</translation>
 <translation id="894191600409472540">Crea password efficaci</translation>
@@ -2677,7 +2671,6 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="9223358826628549784">Report sugli arresti anomali inviato.</translation>
 <translation id="926455622548529175">Cambia ed elimina</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Testo evidenziato</translation>
 <translation id="932305336591073205">{count,plural, =1{Chiudi scheda}other{Chiudi schede}}</translation>
 <translation id="939472100615258482">Sito corrente</translation>
 <translation id="939598580284253335">Inserisci passphrase</translation>

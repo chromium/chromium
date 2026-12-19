@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">Webgunea aplikazio bat irekitzen saiatzen ari da. Horrek ezkutuko modutik aterako zaitu.</translation>
 <translation id="3391765987934722383">Ez galdu prezio-jaitsierarik</translation>
 <translation id="3404232721752787413">Gorde Google Argazkiak zerbitzuan</translation>
-<translation id="3406506285180498376">Partekatu orria…</translation>
 <translation id="340669334496430859">Azken aldatze-data</translation>
 <translation id="3407832712016477396">Gemini-k Google-ren Pasahitz-kudeatzailea erabil dezake zure izenean saioa hasteko</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1584,7 +1583,6 @@
 <translation id="595662449352471176">Hasi zeregina</translation>
 <translation id="595769230373966252">Bilatu honen bidez: <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Hurrengoan, ireki estekak hemen</translation>
-<translation id="5963939892571022323">Ezin da sortu nabarmendutako testurako estekarik.</translation>
 <translation id="5968400720580217226">AA modua</translation>
 <translation id="5971459446352190251">QR kode bidezko bilaketa</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 laster-marka ezabatu da}other{{count} laster-marka ezabatu dira}}</translation>
@@ -2425,7 +2423,6 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="8487700953926739672">Konexiorik gabe erabilgarri</translation>
 <translation id="8488065047914929586">"Gorde pasahitz bat" osatu zenuenetik</translation>
 <translation id="8488923644885757471">Ireki leiho bat</translation>
-<translation id="8490629238792920282">Ezin da sortu estekarik</translation>
 <translation id="8501469528283376592">Ezabatu deskargak automatikoki</translation>
 <translation id="8503813439785031346">Erabiltzaile-izena</translation>
 <translation id="8505361906966222822">Gorde hemen…</translation>
@@ -2521,8 +2518,6 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="8739546376441802490">Ainguratutako webgunea lehendik dago</translation>
 <translation id="8741627442233023406">{count,plural, =1{Berrikusi fitxa…}other{Berrikusi fitxa guztiak…}}</translation>
 <translation id="8741995161408053644">Google-ko kontuko arakatze-historiaren bestelako datu batzuk gera litezke <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> webgunean.</translation>
-<translation id="874599634440689554">Sortu esteka</translation>
-<translation id="8746155870861185046">Partekatu nabarmendutako edukia</translation>
 <translation id="8748678031495824833">Ireki orriko AA bidezko tresnak</translation>
 <translation id="8750037785291841318">Zure fitxak aurkituko dituzu hemen</translation>
 <translation id="8751126814549746156">Historia automatikoki ezabatzen da 18 hilabeteren buruan. Denbora tarte hori aldatzeko, joan Ezarpenak atalera. Zerbitzu-hornitzaileek berrikusitako elkarrizketak zure kontutik bereizten dira, eta gehienez 3 urtez gordetzen. Edonoiz <ph name="BEGIN_LINK" />desaktiba<ph name="END_LINK" /> dezakezu historiaren ezarpena.</translation>
@@ -2584,7 +2579,6 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="892185197271200809">Berehala galduko dute denek "<ph name="GROUP_NAME" />" fitxa talderako sarbidea, eta gailu guztietatik ezabatuko da</translation>
 <translation id="8923178205567790913">Pasahitzak</translation>
 <translation id="8926498511977337209">Arakatu ezkutuko moduan</translation>
-<translation id="892776311701544612">Lortu informazio gehiago…</translation>
 <translation id="8928133177108699615">Mahaigainekoa</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" /> hautatuta dago. Erakundeak kudeatzen du. Aukeratu kontu bat.</translation>
 <translation id="894191600409472540">Sortu pasahitz konplexuak</translation>
@@ -2676,7 +2670,6 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="9223358826628549784">Hutsegite-txostena bidali da</translation>
 <translation id="926455622548529175">Aldatu eta ezabatu</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Nabarmendutako testua</translation>
 <translation id="932305336591073205">{count,plural, =1{Itxi fitxa}other{Itxi fitxak}}</translation>
 <translation id="939472100615258482">Oraingo webgunea</translation>
 <translation id="939598580284253335">Idatzi pasaesaldia</translation>

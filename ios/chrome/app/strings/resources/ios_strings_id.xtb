@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Situs ini mencoba membuka aplikasi. Tindakan ini akan membuat Anda keluar dari mode Samaran.</translation>
 <translation id="3391765987934722383">Jangan lewatkan penurunan harga</translation>
 <translation id="3404232721752787413">Simpan di Google Foto</translation>
-<translation id="3406506285180498376">Bagikan halaman…</translation>
 <translation id="340669334496430859">Terakhir Diubah</translation>
 <translation id="3407832712016477396">Gemini dapat menggunakan Pengelola Sandi Google untuk membantu Anda login</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1585,7 +1584,6 @@ Handoff juga harus diaktifkan pada bagian General di Settings, dan perangkat And
 <translation id="595662449352471176">Mulai tugas</translation>
 <translation id="595769230373966252">Telusuri dengan <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Buka link di sini lain kali</translation>
-<translation id="5963939892571022323">Link ke sorotan tidak dapat dibuat.</translation>
 <translation id="5968400720580217226">Mode AI</translation>
 <translation id="5971459446352190251">Telusuri kode QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 bookmark dihapus}other{{count} bookmark dihapus}}</translation>
@@ -2426,7 +2424,6 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="8487700953926739672">Tersedia secara offline</translation>
 <translation id="8488065047914929586">sejak menyelesaikan "Simpan sandi"</translation>
 <translation id="8488923644885757471">Jendela Baru</translation>
-<translation id="8490629238792920282">Tidak dapat membuat link</translation>
 <translation id="8501469528283376592">Hapus otomatis download</translation>
 <translation id="8503813439785031346">Nama Pengguna</translation>
 <translation id="8505361906966222822">Simpan di…</translation>
@@ -2522,8 +2519,6 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="8739546376441802490">Situs yang disematkan sudah ada</translation>
 <translation id="8741627442233023406">{count,plural, =1{Tinjau tab…}other{Tinjau semua tab…}}</translation>
 <translation id="8741995161408053644">Akun Google Anda mungkin memiliki bentuk histori penjelajahan lainnya di <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Buat link</translation>
-<translation id="8746155870861185046">Bagikan sorotan</translation>
 <translation id="8748678031495824833">Buka alat AI di halaman</translation>
 <translation id="8750037785291841318">Tab Anda akan ditampilkan di sini</translation>
 <translation id="8751126814549746156">Histori Anda akan otomatis dihapus setelah 18 bulan. Anda dapat mengubah jangka waktu ini di Setelan. Percakapan yang ditinjau oleh penyedia layanan akan dipisahkan dari akun Anda dan disimpan hingga 3 tahun. Anda dapat <ph name="BEGIN_LINK" />menonaktifkan<ph name="END_LINK" /> setelan Histori Anda kapan saja.</translation>
@@ -2585,7 +2580,6 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="892185197271200809">Semua orang akan langsung kehilangan akses ke grup tab “<ph name="GROUP_NAME" />", dan grup tersebut akan dihapus dari semua perangkat</translation>
 <translation id="8923178205567790913">Sandi</translation>
 <translation id="8926498511977337209">Menjelajah dalam mode Samaran</translation>
-<translation id="892776311701544612">Pelajari lebih lanjut…</translation>
 <translation id="8928133177108699615">Desktop</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, dikelola oleh organisasi Anda, saat ini dipilih. Pilih akun.</translation>
 <translation id="894191600409472540">Buat sandi yang kuat</translation>
@@ -2677,7 +2671,6 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="9223358826628549784">Laporan kerusakan terkirim.</translation>
 <translation id="926455622548529175">Ganti dan Hapus</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Teks yang ditandai</translation>
 <translation id="932305336591073205">{count,plural, =1{Tutup tab}other{Tutup tab}}</translation>
 <translation id="939472100615258482">Situs saat ini</translation>
 <translation id="939598580284253335">Masukkan frasa sandi</translation>

@@ -775,7 +775,6 @@
 <translation id="3380352560400387991">ეს საიტი ცდილობს, გახსნას აპი. აღნიშნული გაგიყვანთ ინკოგნიტო რეჟიმიდან.</translation>
 <translation id="3391765987934722383">არ გამოტოვოთ ფასის დაწევა</translation>
 <translation id="3404232721752787413">Google Photos-ში შენახვა</translation>
-<translation id="3406506285180498376">გვერდის გაზიარება…</translation>
 <translation id="340669334496430859">ბოლო ცვლილება</translation>
 <translation id="3407832712016477396">Gemini-ს შეუძლია გამოიყენოს Google პაროლების მმართველი შესასვლელად</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1588,7 +1587,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="595662449352471176">ამოცანის დაწყება</translation>
 <translation id="595769230373966252">ძიება <ph name="SEARCH_PROVIDER" />-ით</translation>
 <translation id="5963694076845073027">შემდეგ ჯერზე აქ გახსენით ბმულები</translation>
-<translation id="5963939892571022323">გამოყოფილთან ბმულის შექმნა ვერ მოხერხდა.</translation>
 <translation id="5968400720580217226">ხელოვნური ინტელექტის რეჟიმი</translation>
 <translation id="5971459446352190251">QR კოდის ძიება</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 სანიშნე წაიშალა}other{{count} სანიშნე წაიშალა}}</translation>
@@ -2429,7 +2427,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="8487700953926739672">ოფლაინში ხელმისაწვდომი</translation>
 <translation id="8488065047914929586">„პაროლის შენახვის“ დასრულებიდან</translation>
 <translation id="8488923644885757471">ახალი ფანჯარა</translation>
-<translation id="8490629238792920282">ბმულის შექმნა ვერ მოხერხდა</translation>
 <translation id="8501469528283376592">ჩამოტვირთვების ავტომატური წაშლა</translation>
 <translation id="8503813439785031346">მომხმარებლის სახელი</translation>
 <translation id="8505361906966222822">შენახვა…</translation>
@@ -2525,8 +2522,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="8739546376441802490">ჩამაგრებული საიტი უკვე არსებობს</translation>
 <translation id="8741627442233023406">{count,plural, =1{ჩანართის შემოწმება…}other{ყველა ჩანართის შემოწმება…}}</translation>
 <translation id="8741995161408053644">თქვენს Google ანგარიშში შეიძლება სხვა ტიპის დათვალიერების ისტორია იყოს შენახული, რომელიც ხელმისაწვდომია მისამართზე: <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">ბმულის შექმნა</translation>
-<translation id="8746155870861185046">გამოყოფილის გაზიარება</translation>
 <translation id="8748678031495824833">გვერდზე არსებული AI ხელსაწყოების გახსნა</translation>
 <translation id="8750037785291841318">აქ იპოვით თქვენს ჩანართებს</translation>
 <translation id="8751126814549746156">თქვენი ისტორია ავტომატურად წაიშლება 18 თვის შემდეგ. ამ დროის მონაკვეთის შეცვლა პარამეტრებში შეგიძლიათ. სერვისის პროვაიდერების მიერ მიმოხილული ჩეთები განცალკევებულია თქვენი ანგარიშიდან და ინახება 3 წლამდე ვადით. <ph name="BEGIN_LINK" />გამორთეთ<ph name="END_LINK" /> თქვენი ისტორიის პარამეტრი ნებისმიერ დროს.</translation>
@@ -2588,7 +2583,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="892185197271200809">ყველა მომენტალურად დაკარგავს წვდომას ჩანართების ჯგუფზე „<ph name="GROUP_NAME" />“ და ის წაიშლება ყველა მოწყობილობიდან</translation>
 <translation id="8923178205567790913">პაროლები</translation>
 <translation id="8926498511977337209">დაათვალიერეთ ინკოგნიტო რეჟიმში</translation>
-<translation id="892776311701544612">შეიტყვეთ მეტი…</translation>
 <translation id="8928133177108699615">დესკტოპი</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, მართავს თქვენი ორგანიზაცია, ამჟამად არჩეული. აირჩიეთ ანგარიში.</translation>
 <translation id="894191600409472540">შექმენით ძლიერი პაროლები</translation>
@@ -2680,7 +2674,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="9223358826628549784">მოხსენება შეცდომების შესახებ გაიგზავნა.</translation>
 <translation id="926455622548529175">გადართვა და წაშლა</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">გამოყოფილი ტექსტი</translation>
 <translation id="932305336591073205">{count,plural, =1{ჩანართის დახურვა}other{ჩანართების დახურვა}}</translation>
 <translation id="939472100615258482">ამჟამინდელი საიტი</translation>
 <translation id="939598580284253335">შეიყვანეთ საიდუმლო ფრაზა</translation>

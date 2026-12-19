@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">यो साइटले बारम्बार कुनै एप खोल्ने प्रयास गरिरहेको छ। यसले तपाईंलाई इन्कोग्निटो मोडमा लैजाने छ।</translation>
 <translation id="3391765987934722383">मूल्य घटेको कुराका बारेमा जानकारी नछुटाउनुहोस्</translation>
 <translation id="3404232721752787413">Google Photos मा सेभ गर्नुहोस्</translation>
-<translation id="3406506285180498376">पेज सेयर गर्नुहोस्…</translation>
 <translation id="340669334496430859">पछिल्लो पटक परिमार्जन गरिएको समय</translation>
 <translation id="3407832712016477396">Gemini ले Google पासवर्ड म्यानेजर प्रयोग गरी तपाईंका तर्फबाट साइन इन गर्न सक्छ</translation>
 <translation id="3409785640040772790">नक्सा</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">कार्य सुरु गर्नुहोस्</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> मार्फत खोज्नुहोस्</translation>
 <translation id="5963694076845073027">अर्को पटक लिंकहरू यहाँ खोल्नुहोस्</translation>
-<translation id="5963939892571022323">हाइलाइट गरिएको पाठको लिंक सिर्जना गर्न सकिएन।</translation>
 <translation id="5968400720580217226">AI मोड</translation>
 <translation id="5971459446352190251">QR कोड सर्च</translation>
 <translation id="5971872012779224351">{count,plural, =1{एउटा बुकमार्क मेटाइएको छ}other{{count} वटा बुकमार्क मेटाइएका छन्}}</translation>
@@ -2426,7 +2424,6 @@
 <translation id="8487700953926739672">अफलाईन उपलब्ध</translation>
 <translation id="8488065047914929586">"पासवर्ड सेभ गर्नुहोस्" कार्य सम्पन्न गरेदेखि</translation>
 <translation id="8488923644885757471">नयाँ विन्डो</translation>
-<translation id="8490629238792920282">लिंक बनाउन सकिएन</translation>
 <translation id="8501469528283376592">डाउनलोड गरिएका सामग्री स्वतः मेटाउनुहोस्</translation>
 <translation id="8503813439785031346">एक-पटके टेक्स्ट म्यासेज</translation>
 <translation id="8505361906966222822">यहाँ सेभ गर्नुहोस्…</translation>
@@ -2522,8 +2519,6 @@
 <translation id="8739546376441802490">यो साइट पिन गरिसकिएको छ</translation>
 <translation id="8741627442233023406">{count,plural, =1{यो ट्याबको समीक्षा गर्नुहोस्…}other{सबै ट्याबहरू हेर्नुहोस्…}}</translation>
 <translation id="8741995161408053644"><ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> मा तपाईँको Google खातामा अझै पनि ब्राउजिङको इतिहासका अन्य ढाँचाहरू उपलब्ध हुन सक्छन्।</translation>
-<translation id="874599634440689554">लिंक बनाउनुहोस्</translation>
-<translation id="8746155870861185046">हाइलाइट गरिएको टेक्स्ट सेयर गर्नुहोस्</translation>
 <translation id="8748678031495824833">पेजमै भएका AI टुलहरू खोल्नुहोस्</translation>
 <translation id="8750037785291841318">तपाईंका ट्याबहरू यहाँ देखिने छन्</translation>
 <translation id="8751126814549746156">तपाईंको हिस्ट्री १८ महिनापछि स्वतः मेटाइन्छ। तपाईं सेटिङमा गई यो समयावधि परिवर्तन गर्न सक्नुहुन्छ। सेवा प्रदायकहरूले समीक्षा गरेका च्याटहरू तपाईंको खाताबाट छुट्याएर ३ वर्षसम्म राखिन्छन्। तपाईं जुनसुकै बेला हिस्ट्रीसम्बन्धी सेटिङ <ph name="BEGIN_LINK" />अफ गर्न<ph name="END_LINK" /> सक्नुहुन्छ।</translation>
@@ -2585,7 +2580,6 @@
 <translation id="892185197271200809">सबै जना तुरुन्तै “<ph name="GROUP_NAME" />" ट्याब समूहको एक्सेस गुमाउने छन् र यो ट्याब समूह सबै डिभाइसबाट मेटाइने छ</translation>
 <translation id="8923178205567790913">पासवर्डहरू</translation>
 <translation id="8926498511977337209">इन्कोग्निटो मोडमा ब्राउज गर्नुहोस्</translation>
-<translation id="892776311701544612">थप जान्नुहोस्…</translation>
 <translation id="8928133177108699615">डेस्कटप</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />। यो खाता हाल चयन गरिएको तपाईंको सङ्गठनले व्यवस्थापन गर्छ। कुनै खाता चयन गर्नुहोस्।</translation>
 <translation id="894191600409472540">भरपर्दा पासवर्डहरू सिर्जना गर्नुहोस्</translation>
@@ -2677,7 +2671,6 @@
 <translation id="9223358826628549784">क्र्याश रिपोर्ट पठाइयो।</translation>
 <translation id="926455622548529175">बदल्नुहोस् र मेटाउनुहोस्</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />। <ph name="MANAGED_STATUS" />। <ph name="AI_TIER" />।</translation>
-<translation id="929748059769569925">हाइलाइट गरिएको टेक्स्ट</translation>
 <translation id="932305336591073205">{count,plural, =1{ट्याब बन्द गर्नुहोस्}other{ट्याबहरू बन्द गर्नुहोस्}}</translation>
 <translation id="939472100615258482">हालको साइट</translation>
 <translation id="939598580284253335">पासफ्रेज प्रविष्टि गर्नुहोस्</translation>

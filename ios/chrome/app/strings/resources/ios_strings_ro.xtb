@@ -772,7 +772,6 @@
 <translation id="3380352560400387991">Site-ul încearcă să deschidă o aplicație. Astfel, vei ieși din modul incognito.</translation>
 <translation id="3391765987934722383">Nu rata nicio scădere de preț</translation>
 <translation id="3404232721752787413">Salvează în Google Foto</translation>
-<translation id="3406506285180498376">Trimite pagina…</translation>
 <translation id="340669334496430859">Data ultimei modificări</translation>
 <translation id="3407832712016477396">Gemini poate folosi Managerul de parole Google pentru a te conecta</translation>
 <translation id="3409785640040772790">Maps</translation>
@@ -1584,7 +1583,6 @@ Trebuie să activezi Handoff în secțiunea General din Setări, iar dispozitive
 <translation id="595662449352471176">Începe activitatea</translation>
 <translation id="595769230373966252">Caută cu <ph name="SEARCH_PROVIDER" /></translation>
 <translation id="5963694076845073027">Deschide linkurile aici data viitoare</translation>
-<translation id="5963939892571022323">Nu se poate crea un link spre evidențiere.</translation>
 <translation id="5968400720580217226">Modul AI</translation>
 <translation id="5971459446352190251">Căutare coduri QR</translation>
 <translation id="5971872012779224351">{count,plural, =1{Un marcaj șters}few{{count} marcaje șterse}other{{count} de marcaje șterse}}</translation>
@@ -2425,7 +2423,6 @@ Poți reporni oricând.</translation>
 <translation id="8487700953926739672">Disponibil offline</translation>
 <translation id="8488065047914929586">de la finalizarea activității „Salvează o parolă”</translation>
 <translation id="8488923644885757471">Fereastră nouă</translation>
-<translation id="8490629238792920282">Nu s-a putut crea linkul</translation>
 <translation id="8501469528283376592">Șterge automat descărcările</translation>
 <translation id="8503813439785031346">Nume de utilizator</translation>
 <translation id="8505361906966222822">Salvează în…</translation>
@@ -2521,8 +2518,6 @@ Poți reporni oricând.</translation>
 <translation id="8739546376441802490">Site-ul fixat există deja</translation>
 <translation id="8741627442233023406">{count,plural, =1{Examinează fila…}few{Examinează toate filele…}other{Examinează toate filele…}}</translation>
 <translation id="8741995161408053644">Contul Google poate să ofere alte forme ale istoricului de navigare la <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
-<translation id="874599634440689554">Creează un link</translation>
-<translation id="8746155870861185046">Distribuie selecția</translation>
 <translation id="8748678031495824833">Deschide instrumentele AI din pagină</translation>
 <translation id="8750037785291841318">Aici vei vedea filele</translation>
 <translation id="8751126814549746156">Istoricul este șters automat după 18 luni. Poți modifica acest interval de timp în Setări. Chaturile examinate de furnizorii de servicii sunt separate de contul tău și păstrate timp de până la trei ani. Poți <ph name="BEGIN_LINK" />să dezactivezi<ph name="END_LINK" /> oricând setarea Istoric.</translation>
@@ -2584,7 +2579,6 @@ Poți reporni oricând.</translation>
 <translation id="892185197271200809">Toți utilizatorii vor pierde imediat accesul la grupul de file <ph name="GROUP_NAME" /> și acesta va fi șters de pe toate dispozitivele</translation>
 <translation id="8923178205567790913">Parole</translation>
 <translation id="8926498511977337209">Navighează în modul incognito</translation>
-<translation id="892776311701544612">Află mai multe…</translation>
 <translation id="8928133177108699615">Computer</translation>
 <translation id="8928426232677696166"><ph name="EMAIL" />, gestionat de organizația ta, este selectat. Alege un cont.</translation>
 <translation id="894191600409472540">Creează parole puternice</translation>
@@ -2676,7 +2670,6 @@ Poți reporni oricând.</translation>
 <translation id="9223358826628549784">Raportul de blocare a fost trimis.</translation>
 <translation id="926455622548529175">Comută și șterge</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Text evidențiat</translation>
 <translation id="932305336591073205">{count,plural, =1{Închide fila}few{Închide filele}other{Închide filele}}</translation>
 <translation id="939472100615258482">Site-ul actual</translation>
 <translation id="939598580284253335">Introdu expresia de acces</translation>

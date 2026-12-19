@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">Bu sayt ilovani ochishga urinmoqda. Bunda Inkognito rejimi tark etiladi.</translation>
 <translation id="3391765987934722383">Narx tushishini oʻtkazib yubormang</translation>
 <translation id="3404232721752787413">Google Photos xizmatiga saqlash</translation>
-<translation id="3406506285180498376">Sahifani ulashish…</translation>
 <translation id="340669334496430859">Oxirgi oʻzgarish</translation>
 <translation id="3407832712016477396">Gemini nomingizdan Google Parollar menejeridan foydalanishi mumkin</translation>
 <translation id="3409785640040772790">Xaritalar</translation>
@@ -1585,7 +1584,6 @@ Handoff funksiyasini faqatgina Chrome sozlamalarida emas, balki qurilma sozlamal
 <translation id="595662449352471176">Vazifani boshlash</translation>
 <translation id="595769230373966252"><ph name="SEARCH_PROVIDER" /> bilan qidirish</translation>
 <translation id="5963694076845073027">Keyingi safar havolalarni shu yerda oching</translation>
-<translation id="5963939892571022323">Belgilangan matnga havola yaratilmadi.</translation>
 <translation id="5968400720580217226">AI rejimi</translation>
 <translation id="5971459446352190251">QR kod asosida qidirish</translation>
 <translation id="5971872012779224351">{count,plural, =1{1 ta bukmark oʻchirildi}other{{count} ta bukmark oʻchirildi}}</translation>
@@ -2426,7 +2424,6 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="8487700953926739672">Internetsiz foydalanish mumkin</translation>
 <translation id="8488065047914929586">“Parolni saqlash” bajarilganidan beri</translation>
 <translation id="8488923644885757471">Yangi oyna</translation>
-<translation id="8490629238792920282">Havola yaratilmadi</translation>
 <translation id="8501469528283376592">Yuklanmalarni avtomatik oʻchirish</translation>
 <translation id="8503813439785031346">Foydalanuvchi nomi</translation>
 <translation id="8505361906966222822">Saqlash joyi…</translation>
@@ -2522,8 +2519,6 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="8739546376441802490">Qadalgan sayt allaqachon mavjud</translation>
 <translation id="8741627442233023406">{count,plural, =1{Varaqni tekshirish…}other{Barcha varaqlarni tekshirish…}}</translation>
 <translation id="8741995161408053644">Google hisobingiz orqali bajargan internetdagi faoliyatingizni <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> orqali ko‘rishingiz mumkin.</translation>
-<translation id="874599634440689554">Havola yaratish</translation>
-<translation id="8746155870861185046">Belgilovni ulashish</translation>
 <translation id="8748678031495824833">Sahifadagi AI vositalarni ochish</translation>
 <translation id="8750037785291841318">Brauzer varaqlari shu yerda chiqadi</translation>
 <translation id="8751126814549746156">Tarixingiz 18 oydan keyin avtomatik oʻchirib tashlanadi. Bu vaqt oraligʻini Sozlamalar orqali oʻzgartirish mumkin. Xizmat provayderlari tekshirgan suhbatlar hisobingizdan ajratiladi va 3 yilgacha saqlanadi. Istalgan vaqtda Tarix sozlamasini <ph name="BEGIN_LINK" />faolsizlantirishingiz<ph name="END_LINK" /> mumkin.</translation>
@@ -2585,7 +2580,6 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="892185197271200809">“<ph name="GROUP_NAME" />” varaqlar guruhi hammada ishlamay qoladi va barcha qurilmalardan oʻchiriladi</translation>
 <translation id="8923178205567790913">Parollar</translation>
 <translation id="8926498511977337209">Inkognito rejimida kezish</translation>
-<translation id="892776311701544612">Batafsil…</translation>
 <translation id="8928133177108699615">Ish stoli</translation>
 <translation id="8928426232677696166">Joriy tanlangan <ph name="EMAIL" /> hisobi tashkilot boshqaruvida. Hisobni tanlang.</translation>
 <translation id="894191600409472540">Kuchli parollar yarating</translation>
@@ -2677,7 +2671,6 @@ Istalgan vaqtda qayta ishga tushirishingiz mumkin.</translation>
 <translation id="9223358826628549784">Ishdan chiqish hisoboti yuborildi.</translation>
 <translation id="926455622548529175">Almashtirish va oʻchirish</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />, <ph name="EMAIL" />. <ph name="MANAGED_STATUS" />. <ph name="AI_TIER" />.</translation>
-<translation id="929748059769569925">Belgilangan matn</translation>
 <translation id="932305336591073205">{count,plural, =1{Varaqni yopish}other{Varaqlarni yopish}}</translation>
 <translation id="939472100615258482">Joriy sayt</translation>
 <translation id="939598580284253335">Kodli iborani kiriting</translation>

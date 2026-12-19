@@ -773,7 +773,6 @@
 <translation id="3380352560400387991">此網站正在嘗試開啟某個應用程式，系統將會退出無痕模式。</translation>
 <translation id="3391765987934722383">緊貼降價消息</translation>
 <translation id="3404232721752787413">儲存在「Google 相片」中</translation>
-<translation id="3406506285180498376">分享網頁…</translation>
 <translation id="340669334496430859">上次修改時間</translation>
 <translation id="3407832712016477396">Gemini 可使用「Google 密碼管理工具」代你登入</translation>
 <translation id="3409785640040772790">地圖</translation>
@@ -1585,7 +1584,6 @@
 <translation id="595662449352471176">開始任務</translation>
 <translation id="595769230373966252">使用 <ph name="SEARCH_PROVIDER" /> 搜尋</translation>
 <translation id="5963694076845073027">下次在此開啟連結</translation>
-<translation id="5963939892571022323">無法建立突顯文字的連結。</translation>
 <translation id="5968400720580217226">AI 模式</translation>
 <translation id="5971459446352190251">QR 碼搜尋</translation>
 <translation id="5971872012779224351">{count,plural, =1{已刪除 1 個書籤}other{已刪除 {count} 個書籤}}</translation>
@@ -2424,7 +2422,6 @@
 <translation id="8487700953926739672">可離線使用</translation>
 <translation id="8488065047914929586">自完成「儲存密碼」起</translation>
 <translation id="8488923644885757471">開啟新視窗</translation>
-<translation id="8490629238792920282">無法建立連結</translation>
 <translation id="8501469528283376592">自動刪除下載項目</translation>
 <translation id="8503813439785031346">用戶名稱</translation>
 <translation id="8505361906966222822">儲存位置…</translation>
@@ -2520,8 +2517,6 @@
 <translation id="8739546376441802490">已釘選網站</translation>
 <translation id="8741627442233023406">{count,plural, =1{查看分頁…}other{查看所有分頁…}}</translation>
 <translation id="8741995161408053644">您的 Google 帳戶在 <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" /> 上可能有其他形式的瀏覽記錄。</translation>
-<translation id="874599634440689554">建立連結</translation>
-<translation id="8746155870861185046">分享突顯項目</translation>
 <translation id="8748678031495824833">打開頁面 AI 工具</translation>
 <translation id="8750037785291841318">您可在此查看分頁</translation>
 <translation id="8751126814549746156">你的記錄會在 18 個月後自動刪除。你可在「設定」中變更此時間範圍。經服務供應商審查的對話會與你的帳戶解除連結，並保留最多 3 年。你可隨時<ph name="BEGIN_LINK" />關閉<ph name="END_LINK" />「記錄」設定。</translation>
@@ -2583,7 +2578,6 @@
 <translation id="892185197271200809">所有人將立即無法再存取「<ph name="GROUP_NAME" />」分頁群組，此分頁群組亦會從所有裝置刪除</translation>
 <translation id="8923178205567790913">密碼</translation>
 <translation id="8926498511977337209">使用無痕模式瀏覽</translation>
-<translation id="892776311701544612">瞭解詳情…</translation>
 <translation id="8928133177108699615">桌面模式</translation>
 <translation id="8928426232677696166">目前選取 <ph name="EMAIL" />，該帳戶由你的機構管理。請選擇帳戶。</translation>
 <translation id="894191600409472540">建立安全度高的密碼</translation>
@@ -2675,7 +2669,6 @@
 <translation id="9223358826628549784">已傳送當機報告。</translation>
 <translation id="926455622548529175">切換並刪除</translation>
 <translation id="927648083916327561"><ph name="USER_NAME" />，<ph name="EMAIL" />。<ph name="MANAGED_STATUS" />。<ph name="AI_TIER" />。</translation>
-<translation id="929748059769569925">突顯的文字</translation>
 <translation id="932305336591073205">{count,plural, =1{關閉分頁}other{關閉分頁}}</translation>
 <translation id="939472100615258482">目前網站</translation>
 <translation id="939598580284253335">請輸入複雜密碼</translation>
