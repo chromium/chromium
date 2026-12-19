@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_PUBLIC_WEB_WEB_MEDIA_INSPECTOR_H_
 #define THIRD_PARTY_BLINK_PUBLIC_WEB_WEB_MEDIA_INSPECTOR_H_
 
+#include <memory>
 #include <vector>
 
 #include "base/time/time.h"
@@ -53,6 +54,22 @@ using InspectorPlayerErrors = std::vector<InspectorPlayerError>;
 
 class MediaInspectorContext {
  public:
+  // Weak handle to a `MediaInspectorContext` whose underlying implementation
+  // may be garbage collected independently of embedders.
+  //
+  // Thread affinity: Must be created, dereferenced via `Get()`, and destroyed
+  // on the thread owning the underlying context.
+  class WeakHandle {
+   public:
+    virtual ~WeakHandle() = default;
+
+    // Returns the underlying `MediaInspectorContext` if still alive, or
+    // `nullptr` if it has been collected / destroyed.
+    virtual MediaInspectorContext* Get() const = 0;
+  };
+
+  virtual std::unique_ptr<WeakHandle> CreateWeakHandle() = 0;
+
   // Returns a unique string ID for a new player.
   virtual WebString CreatePlayer() = 0;
 

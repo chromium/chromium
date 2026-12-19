@@ -2,11 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "content/renderer/media/inspector_media_event_handler.h"
+
 #include <memory>
 #include <string>
 #include <utility>
 
-#include "content/renderer/media/inspector_media_event_handler.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/thread_pool.h"
+#include "base/test/task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/web/web_media_inspector.h"
@@ -19,6 +26,23 @@ class MockMediaInspectorContext : public blink::MediaInspectorContext {
  public:
   MockMediaInspectorContext() = default;
   virtual ~MockMediaInspectorContext() = default;
+
+  std::unique_ptr<WeakHandle> CreateWeakHandle() override {
+    class TestWeakHandle final : public WeakHandle {
+     public:
+      explicit TestWeakHandle(base::WeakPtr<MockMediaInspectorContext> context)
+          : context_(std::move(context)) {}
+      ~TestWeakHandle() override = default;
+
+      blink::MediaInspectorContext* Get() const override {
+        return context_.get();
+      }
+
+     private:
+      base::WeakPtr<MockMediaInspectorContext> context_;
+    };
+    return std::make_unique<TestWeakHandle>(weak_factory_.GetWeakPtr());
+  }
 
   void SetDomNodeIdForPlayer(const blink::WebString& player_id,
                              int dom_node_id) override {
@@ -61,15 +85,18 @@ class MockMediaInspectorContext : public blink::MediaInspectorContext {
   MOCK_METHOD0(MockIncrementActiveSessionCount, void());
   MOCK_METHOD0(MockDecrementActiveSessionCount, void());
   MOCK_METHOD1(MockSetDomNodeIdForPlayer, void(int));
+
+ private:
+  base::WeakPtrFactory<MockMediaInspectorContext> weak_factory_{this};
 };
 
 class InspectorMediaEventHandlerTest : public testing::Test {
  public:
-  InspectorMediaEventHandlerTest() {
-    mock_context_ = std::make_unique<MockMediaInspectorContext>();
-    handler_ =
-        std::make_unique<InspectorMediaEventHandler>(mock_context_.get(), 123);
-  }
+  InspectorMediaEventHandlerTest()
+      : mock_context_(std::make_unique<MockMediaInspectorContext>()),
+        handler_(
+            std::make_unique<InspectorMediaEventHandler>(mock_context_.get(),
+                                                         kTestDomNodeId)) {}
 
   InspectorMediaEventHandlerTest(const InspectorMediaEventHandlerTest&) =
       delete;
@@ -77,6 +104,9 @@ class InspectorMediaEventHandlerTest : public testing::Test {
       const InspectorMediaEventHandlerTest&) = delete;
 
  protected:
+  static constexpr int kTestDomNodeId = 123;
+
+  base::test::TaskEnvironment task_environment_;
   std::unique_ptr<MockMediaInspectorContext> mock_context_;
   std::unique_ptr<InspectorMediaEventHandler> handler_;
 
@@ -180,9 +210,10 @@ MATCHER_P(ErrorsEqualTo, errors, "") {
 }
 
 TEST_F(InspectorMediaEventHandlerTest, CallsSetDomNodeId) {
-  EXPECT_CALL(*mock_context_, MockSetDomNodeIdForPlayer(123)).Times(1);
-  handler_ =
-      std::make_unique<InspectorMediaEventHandler>(mock_context_.get(), 123);
+  EXPECT_CALL(*mock_context_, MockSetDomNodeIdForPlayer(kTestDomNodeId))
+      .Times(1);
+  handler_ = std::make_unique<InspectorMediaEventHandler>(mock_context_.get(),
+                                                          kTestDomNodeId);
 }
 
 TEST_F(InspectorMediaEventHandlerTest, ConvertsProperties) {
@@ -306,6 +337,38 @@ TEST_F(InspectorMediaEventHandlerTest, PassesErrorEvents) {
       .Times(1);
 
   handler_->SendQueuedMediaEvents(errors);
+}
+
+TEST_F(InspectorMediaEventHandlerTest,
+       DropsEventsAfterInspectorContextIsDestroyed) {
+  std::vector<media::MediaLogRecord> events = {
+      CreateEvent<media::MediaLogEvent::kPlay>(),
+      CreatePropChange({{"test_key", "test_value"}}),
+      CreateError(media::PIPELINE_ERROR_NETWORK)};
+
+  mock_context_.reset();
+
+  // Neither flushing queued events nor notifying destruction may dereference
+  // the destroyed MediaInspectorContext.
+  handler_->SendQueuedMediaEvents(events);
+  handler_->OnWebMediaPlayerDestroyed();
+}
+
+TEST_F(InspectorMediaEventHandlerTest,
+       CanBeDestroyedOffThreadAfterPlayerDestroyed) {
+  EXPECT_CALL(*mock_context_, MockDestroyPlayer()).Times(1);
+  handler_->OnWebMediaPlayerDestroyed();
+
+  base::RunLoop run_loop;
+  base::ThreadPool::PostTask(
+      FROM_HERE, base::BindOnce(
+                     [](std::unique_ptr<InspectorMediaEventHandler> handler,
+                        base::OnceClosure quit) {
+                       handler.reset();
+                       std::move(quit).Run();
+                     },
+                     std::move(handler_), run_loop.QuitClosure()));
+  run_loop.Run();
 }
 
 }  // namespace content

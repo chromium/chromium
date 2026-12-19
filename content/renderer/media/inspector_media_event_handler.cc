@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/json/json_writer.h"
 
 namespace content {
@@ -98,10 +99,23 @@ blink::InspectorPlayerMessage::Level LevelFromString(const std::string& level) {
 
 InspectorMediaEventHandler::InspectorMediaEventHandler(
     blink::MediaInspectorContext* inspector_context,
-    int dom_node_id)
-    : inspector_context_(inspector_context),
-      player_id_(inspector_context_->CreatePlayer()) {
+    int dom_node_id) {
+  CHECK(inspector_context);
+  inspector_context_ = inspector_context->CreateWeakHandle();
+  CHECK(inspector_context_);
+  player_id_ = inspector_context->CreatePlayer();
   inspector_context->SetDomNodeIdForPlayer(player_id_, dom_node_id);
+}
+
+InspectorMediaEventHandler::~InspectorMediaEventHandler() {
+  // `inspector_context_` holds a thread-affine weak handle that must be
+  // destroyed on the owning thread. Once `OnWebMediaPlayerDestroyed()` releases
+  // it, destruction may occur on another thread during player teardown.
+  if (!video_player_destroyed_) {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  } else {
+    DCHECK(!inspector_context_);
+  }
 }
 
 // TODO(tmathmeyer) It would be wonderful if the definition for MediaLogRecord
@@ -109,9 +123,18 @@ InspectorMediaEventHandler::InspectorMediaEventHandler(
 // this method is no longer needed. Refactor MediaLogRecord at some point.
 void InspectorMediaEventHandler::SendQueuedMediaEvents(
     std::vector<media::MediaLogRecord> events_to_send) {
-  // If the video player is gone, drop the events to avoid a dangling pointer.
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   if (video_player_destroyed_) {
     DCHECK(!inspector_context_);
+    return;
+  }
+  // If the owning execution context's inspector supplement is gone, drop the
+  // events. Keep a stack pointer across the notifications so conservative stack
+  // scanning preserves the underlying Oilpan object if an allocation triggers
+  // GC.
+  blink::MediaInspectorContext* inspector_context =
+      inspector_context_ ? inspector_context_->Get() : nullptr;
+  if (!inspector_context) {
     return;
   }
 
@@ -153,24 +176,31 @@ void InspectorMediaEventHandler::SendQueuedMediaEvents(
     }
   }
 
-  if (!events.empty())
-    inspector_context_->NotifyPlayerEvents(player_id_, std::move(events));
+  if (!events.empty()) {
+    inspector_context->NotifyPlayerEvents(player_id_, std::move(events));
+  }
 
-  if (!properties.empty())
-    inspector_context_->SetPlayerProperties(player_id_, std::move(properties));
+  if (!properties.empty()) {
+    inspector_context->SetPlayerProperties(player_id_, std::move(properties));
+  }
 
-  if (!messages.empty())
-    inspector_context_->NotifyPlayerMessages(player_id_, std::move(messages));
+  if (!messages.empty()) {
+    inspector_context->NotifyPlayerMessages(player_id_, std::move(messages));
+  }
 
-  if (!errors.empty())
-    inspector_context_->NotifyPlayerErrors(player_id_, std::move(errors));
+  if (!errors.empty()) {
+    inspector_context->NotifyPlayerErrors(player_id_, std::move(errors));
+  }
 }
 
 void InspectorMediaEventHandler::OnWebMediaPlayerDestroyed() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   video_player_destroyed_ = true;
-  if (inspector_context_) {
-    inspector_context_->DestroyPlayer(player_id_);
-    inspector_context_ = nullptr;
+  if (auto inspector_context_handle = std::move(inspector_context_)) {
+    if (blink::MediaInspectorContext* inspector_context =
+            inspector_context_handle->Get()) {
+      inspector_context->DestroyPlayer(player_id_);
+    }
   }
 }
 

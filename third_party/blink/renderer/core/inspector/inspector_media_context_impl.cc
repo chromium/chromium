@@ -4,16 +4,43 @@
 
 #include "third_party/blink/renderer/core/inspector/inspector_media_context_impl.h"
 
+#include <memory>
 #include <unordered_set>
 #include <utility>
 
+#include "base/threading/thread_checker.h"
 #include "base/unguessable_token.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
 
 namespace blink {
+
+namespace {
+
+class MediaInspectorContextWeakHandle final
+    : public MediaInspectorContext::WeakHandle {
+ public:
+  explicit MediaInspectorContextWeakHandle(MediaInspectorContextImpl* context)
+      : context_(context) {}
+
+  ~MediaInspectorContextWeakHandle() override {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  }
+
+  MediaInspectorContext* Get() const override {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+    return context_.Get();
+  }
+
+ private:
+  WeakPersistent<MediaInspectorContextImpl> context_;
+  THREAD_CHECKER(thread_checker_);
+};
+
+}  // namespace
 
 const char MediaInspectorContextImpl::kSupplementName[] =
     "MediaInspectorContextImpl";
@@ -41,6 +68,11 @@ MediaInspectorContextImpl::MediaInspectorContextImpl(ExecutionContext& context)
 void MediaInspectorContextImpl::Trace(Visitor* visitor) const {
   Supplement<ExecutionContext>::Trace(visitor);
   visitor->Trace(players_);
+}
+
+std::unique_ptr<MediaInspectorContext::WeakHandle>
+MediaInspectorContextImpl::CreateWeakHandle() {
+  return std::make_unique<MediaInspectorContextWeakHandle>(this);
 }
 
 Vector<WebString> MediaInspectorContextImpl::AllPlayerIdsAndMarkSent() {

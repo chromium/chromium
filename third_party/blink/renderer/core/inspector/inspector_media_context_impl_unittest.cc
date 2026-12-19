@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/testing/null_execution_context.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
 namespace blink {
@@ -154,6 +155,20 @@ TEST_F(InspectorMediaContextImplTest, TrimLastRemainingPlayer) {
   EXPECT_EQ(impl->GetPlayersForTesting()->size(), wtf_size_t{1});
   EXPECT_TRUE(impl->GetPlayersForTesting()->Contains(player_1));
   EXPECT_EQ(impl->GetTotalEventCountForTesting(), kMaxCachedPlayerEvents);
+}
+
+TEST_F(InspectorMediaContextImplTest, WeakHandleClearedAfterGarbageCollection) {
+  std::unique_ptr<MediaInspectorContext::WeakHandle> handle =
+      impl->CreateWeakHandle();
+  ASSERT_TRUE(handle);
+  EXPECT_EQ(handle->Get(), impl.Get());
+
+  impl.Clear();
+  dummy_page_holder_.reset();
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      ThreadState::StackState::kNoHeapPointers);
+
+  EXPECT_EQ(handle->Get(), nullptr);
 }
 
 }  // namespace

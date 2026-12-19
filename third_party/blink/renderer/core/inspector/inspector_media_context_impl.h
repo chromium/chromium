@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_INSPECTOR_MEDIA_CONTEXT_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_INSPECTOR_MEDIA_CONTEXT_IMPL_H_
 
+#include <memory>
+
 #include "build/build_config.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/web/web_media_inspector.h"
@@ -48,6 +50,7 @@ class CORE_EXPORT MediaInspectorContextImpl final
   explicit MediaInspectorContextImpl(ExecutionContext&);
 
   // MediaInspectorContext methods.
+  std::unique_ptr<WeakHandle> CreateWeakHandle() override;
   WebString CreatePlayer() override;
   void DestroyPlayer(const WebString& player_id) override;
   void SetDomNodeIdForPlayer(const WebString& player_id,
