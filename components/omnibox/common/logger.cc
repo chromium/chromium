@@ -42,14 +42,8 @@ Logger::LogMessageBuilder::~LogMessageBuilder() {
 }
 
 Logger::LogMessageBuilder& Logger::LogMessageBuilder::operator<<(
-    const char* message) {
+    std::string_view message) {
   messages_.emplace_back(message);
-  return *this;
-}
-
-Logger::LogMessageBuilder& Logger::LogMessageBuilder::operator<<(
-    const std::string& message) {
-  messages_.push_back(message);
   return *this;
 }
 

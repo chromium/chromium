@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/circular_deque.h"
@@ -79,8 +80,7 @@ class Logger {
                       Logger* logger);
     ~LogMessageBuilder();
 
-    LogMessageBuilder& operator<<(const char* message);
-    LogMessageBuilder& operator<<(const std::string& message);
+    LogMessageBuilder& operator<<(std::string_view message);
     LogMessageBuilder& operator<<(int message);
     LogMessageBuilder& operator<<(size_t message);
     LogMessageBuilder& operator<<(const GURL& message);
