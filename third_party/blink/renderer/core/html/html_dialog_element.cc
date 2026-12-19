@@ -762,11 +762,9 @@ bool HTMLDialogElement::DispatchToggleEvents(bool opening,
 }
 
 void HTMLDialogElement::DispatchPendingToggleEvent() {
-  if (!pending_toggle_event_) {
-    return;
+  if (ToggleEvent* toggle_event = pending_toggle_event_.Release()) {
+    DispatchEvent(*toggle_event);
   }
-  DispatchEvent(*pending_toggle_event_);
-  pending_toggle_event_ = nullptr;
 }
 
 void HTMLDialogElement::Trace(Visitor* visitor) const {
