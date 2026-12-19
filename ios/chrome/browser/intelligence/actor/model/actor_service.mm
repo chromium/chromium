@@ -314,18 +314,6 @@ std::optional<ActorTaskState> ActorService::GetActiveTaskState() const {
   return std::nullopt;
 }
 
-void ActorService::AddControlledWebState(ActorTaskId task_id,
-                                         web::WebState* web_state) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(IsActorEnabled());
-  if (!web_state) {
-    return;
-  }
-  EnqueueActiveCommand(
-      task_id, base::BindOnce(&ActorService::DoAddControlledWebState,
-                              weak_this_, task_id, web_state->GetWeakPtr()));
-}
-
 void ActorService::CreateActorWebState(ActorTaskId task_id,
                                        web::WebState* initiator_web_state,
                                        CreateActorWebStateOptions options,
@@ -661,17 +649,6 @@ template void ActorService::DeliverTaskReply<PerformActionsResult>(
     ActorTaskId task_id,
     PerformActionsCallback callback,
     PerformActionsResult result);
-
-void ActorService::DoAddControlledWebState(
-    ActorTaskId task_id,
-    base::WeakPtr<web::WebState> web_state) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  ActorTask* task = FindTask(task_id);
-  CHECK(task);
-  if (web_state) {
-    task->AddControlledWebState(web_state.get());
-  }
-}
 
 void ActorService::DoCreateActorWebState(
     ActorTaskId task_id,

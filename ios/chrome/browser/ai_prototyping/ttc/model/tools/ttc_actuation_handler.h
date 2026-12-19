@@ -8,6 +8,7 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
+#import <string>
 #import <string_view>
 #import <vector>
 
@@ -66,9 +67,10 @@ class TtcActuationHandler {
   // actuation request on `target_web_state` or `browser` (`target_web_state`
   // may be null even when `browser` has tabs, e.g., while the Tab Grid obscures
   // them), and invokes `callback` (which must be non-null) with the execution
-  // result. Fails with `kTabWentAway` if `target_web_state` is off-the-record
-  // or is null for a tab-scoped tool, or `kWindowWentAway` if a window-scoped
-  // tool lacks a regular `Browser`.
+  // result. Fails with `kTabWentAway` if `target_web_state` is off-the-record,
+  // is null for a tab-scoped tool, or is null for `open_url` (`new_tab: true`)
+  // when the resolved `Browser` has no active tab; fails with `kWindowWentAway`
+  // if a window-scoped tool lacks a regular `Browser`.
   void ProcessToolCall(const ttc::ToolRequest& tool_request,
                        web::WebState* target_web_state,
                        Browser* browser,
@@ -97,42 +99,39 @@ class TtcActuationHandler {
 
  private:
   // Lazily creates `task_id_` in `actor_service_` and attaches
-  // `intervention_delegate_` if no task is currently active, invoking
-  // `callback` once creation finishes. `callback` must be null when a task is
-  // already active.
-  void EnsureTaskCreated(actor::CreateTaskCallback callback = {});
+  // `intervention_delegate_` if no task is currently active.
+  void EnsureTaskCreated();
 
   // Executes the `close_session` tool and invokes `callback`.
   void CloseSession(ActuationCallback callback);
 
   // Validates and executes an `open_url` tool call with `new_tab == true` by
-  // inserting and activating a new foreground `WebState` in the regular
-  // `Browser` resolved from `browser` or `target_web_state`, registering it as
-  // controlled in `actor_service_`, and invoking `callback`.
+  // requesting a new foreground `WebState` via
+  // `ActorService::CreateActorWebState` and navigating it to `url`.
   void OpenUrlInNewTab(const ttc::ToolRequest& tool_request,
                        web::WebState* target_web_state,
                        Browser* browser,
                        ActuationCallback callback);
 
-  // Handles completion of task creation initiated by `OpenUrlInNewTab`.
-  void OnOpenUrlTaskCreated(base::WeakPtr<Browser> browser,
-                            base::WeakPtr<web::WebState> parent_web_state,
-                            const GURL& url,
-                            actor::ActorTaskId task_id,
-                            bool created);
+  // Handles completion of `ActorService::CreateActorWebState` initiated by
+  // `OpenUrlInNewTab`, dispatching a `Navigate` action to `url` on success.
+  void OnOpenUrlWebStateCreated(actor::ActorTaskId task_id,
+                                const GURL& url,
+                                actor::CreateActorWebStateResult result);
 
-  // Inserts a new foreground tab for `url` into `browser`, registers it on
-  // `task_id_`, ends `async_entry`, and invokes `callback`.
-  void FinishOpenUrlInNewTab(
-      Browser* browser,
-      web::WebState* parent_web_state,
-      const GURL& url,
-      ActuationCallback callback,
-      std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry);
+  // Dispatches `actions` and `task_update` to `actor_service_` for `task_id_`,
+  // routing completion to `OnPerformActionsFinished`.
+  void PerformActions(std::vector<optimization_guide::proto::Action> actions,
+                      std::string task_update);
 
   // Handles completion of `ActorService::PerformActions`.
   void OnPerformActionsFinished(actor::ActorTaskId task_id,
                                 actor::PerformActionsResult result);
+
+  // Completes the active actuation callback and async journal entry with
+  // `result_code` and `error_message`, resetting `task_id_` on `kTaskWentAway`.
+  void CompleteActiveActuation(actor::mojom::ActionResultCode result_code,
+                               std::string error_message = {});
 
   // Invoked when `task_id` is stopped in `ActorService`.
   void OnTaskStopped(actor::ActorTaskId task_id);

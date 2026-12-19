@@ -9,6 +9,7 @@
 #import <memory>
 #import <string>
 
+#import "base/functional/bind.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
@@ -27,8 +28,10 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
+#import "ios/chrome/browser/intelligence/actor/test/fake_actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -37,11 +40,14 @@
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
-#import "ios/web/public/navigation/navigation_item.h"
-#import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_state_test_util.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "net/test/embedded_test_server/embedded_test_server.h"
+#import "net/test/embedded_test_server/http_request.h"
+#import "net/test/embedded_test_server/http_response.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
@@ -54,8 +60,12 @@ base::DictValue CreateUrlArgs(const std::string& url) {
 
 class TtcActuationHandlerTest : public PlatformTest {
  public:
-  TtcActuationHandlerTest() {
+  TtcActuationHandlerTest()
+      : web_client_(std::make_unique<web::FakeWebClient>()) {
     scoped_feature_list_.InitAndEnableFeature(kActorTools);
+    static_cast<web::FakeWebClient*>(web_client_.Get())
+        ->SetJavaScriptFeatures(
+            {PageContextExtractorJavaScriptFeature::GetInstance()});
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
                               actor::ActorServiceFactory::GetDefaultFactory());
@@ -71,7 +81,7 @@ class TtcActuationHandlerTest : public PlatformTest {
     UrlLoadingBrowserAgent::CreateForBrowser(browser_.get());
 
     browser_->GetWebStateList()->InsertWebState(
-        CreateFakeWebState(123, profile_.get()),
+        CreateFakeWebState(profile_.get()),
         WebStateList::InsertionParams::AtIndex(0).Activate());
   }
 
@@ -86,10 +96,10 @@ class TtcActuationHandlerTest : public PlatformTest {
 
  protected:
   std::unique_ptr<web::FakeWebState> CreateFakeWebState(
-      int web_state_id,
       web::BrowserState* browser_state) {
-    auto fake_web_state = std::make_unique<web::FakeWebState>(
-        web::WebStateID::FromSerializedValue(web_state_id));
+    // Use `FakeWebState`'s default `WebStateID::NewUnique()` so IDs cannot
+    // collide with real `WebStateImpl` tabs created in the same browser.
+    auto fake_web_state = std::make_unique<web::FakeWebState>();
     fake_web_state->SetBrowserState(browser_state);
     fake_web_state->SetCurrentURL(GURL("https://example.com"));
     fake_web_state->SetNavigationManager(
@@ -113,8 +123,66 @@ class TtcActuationHandlerTest : public PlatformTest {
     return std::make_unique<TtcActuationHandler>(GetActorService());
   }
 
+  // Registers a handler serving a simple HTML page at `/new` on `test_server`.
+  void RegisterNewPageHandler(net::EmbeddedTestServer& test_server) {
+    test_server.RegisterRequestHandler(base::BindRepeating(
+        [](const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          if (request.relative_url != "/new") {
+            return nullptr;
+          }
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->set_content("<html><body>ok</body></html>");
+          return response;
+        }));
+  }
+
+  // Dispatches `open_url` with `new_tab: true` against a local test page and
+  // asserts that a new foreground tab is inserted, activated, and navigated.
+  void DispatchAndVerifyOpenUrlInNewTab(TtcActuationHandler* handler,
+                                        web::WebState* target_web_state) {
+    actor::ActorService* actor_service = GetActorService();
+    ASSERT_TRUE(actor_service);
+    ASSERT_EQ(browser_->GetWebStateList()->count(), 1);
+    ASSERT_EQ(browser_->GetWebStateList()->active_index(), 0);
+
+    net::EmbeddedTestServer test_server;
+    RegisterNewPageHandler(test_server);
+    ASSERT_TRUE(test_server.Start());
+    const GURL test_url = test_server.GetURL("/new");
+
+    FakeActorTaskInterventionDelegate* intervention_delegate =
+        [[FakeActorTaskInterventionDelegate alloc] init];
+    intervention_delegate.autoConfirmInterventions = YES;
+
+    base::DictValue args = CreateUrlArgs(test_url.spec());
+    args.Set("new_tab", true);
+    base::test::TestFuture<ttc::ToolResponse> future;
+
+    handler->ProcessToolCall(
+        ttc::ToolRequest{ttc::kToolOpenUrl, std::move(args)}, target_web_state,
+        browser_.get(), future.GetCallback());
+    // Auto-confirm because `EmbeddedTestServer` runs on localhost (which
+    // requires explicit user confirmation despite `GrantAssociatedOrigins()`)
+    // and `TtcTaskInterventionHandler` returns `kUnsupported` for navigation
+    // confirmation.
+    ASSERT_FALSE(handler->task_id_for_testing().is_null());
+    actor_service->SetTaskInterventionDelegate(handler->task_id_for_testing(),
+                                               intervention_delegate);
+
+    const ttc::ToolResponse& response = future.Get();
+    EXPECT_TRUE(response.Ok()) << response.error().message.value_or("");
+    ASSERT_EQ(browser_->GetWebStateList()->count(), 2);
+    ASSERT_EQ(browser_->GetWebStateList()->active_index(), 1);
+    EXPECT_EQ(GetActiveWebState()->GetLastCommittedURL(), test_url);
+  }
+
   web::WebTaskEnvironment task_environment_;
   base::test::ScopedFeatureList scoped_feature_list_;
+  web::ScopedTestingWebClient web_client_;
   actor::NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
@@ -165,7 +233,7 @@ TEST_F(TtcActuationHandlerTest,
 TEST_F(TtcActuationHandlerTest,
        TestDispatchWithIncognitoWebStateFailsWithTabWentAway) {
   std::unique_ptr<web::FakeWebState> incognito_web_state =
-      CreateFakeWebState(456, profile_->GetOffTheRecordProfile());
+      CreateFakeWebState(profile_->GetOffTheRecordProfile());
   std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
   auto request_result =
       TtcToolValidator::CreateActuationRequest(ttc::ToolRequest{
@@ -273,7 +341,7 @@ TEST_F(TtcActuationHandlerTest,
   // Inserts and activates a second tab, then dispatches a second actuation on
   // it.
   browser_->GetWebStateList()->InsertWebState(
-      CreateFakeWebState(789, profile_.get()),
+      CreateFakeWebState(profile_.get()),
       WebStateList::InsertionParams::AtIndex(1).Activate());
 
   auto second_request_result =
@@ -602,37 +670,63 @@ TEST_F(TtcActuationHandlerTest,
   std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
   TTCJournal journal;
   handler->set_journal(&journal);
-  ASSERT_EQ(browser_->GetWebStateList()->count(), 1);
-  ASSERT_EQ(browser_->GetWebStateList()->active_index(), 0);
-
-  base::DictValue args = CreateUrlArgs("https://example.com/new");
-  args.Set("new_tab", true);
-  base::test::TestFuture<ttc::ToolResponse> future;
-
-  handler->ProcessToolCall(ttc::ToolRequest{ttc::kToolOpenUrl, std::move(args)},
-                           GetActiveWebState(), browser_.get(),
-                           future.GetCallback());
-
-  EXPECT_TRUE(future.Get().Ok());
-  EXPECT_EQ(browser_->GetWebStateList()->count(), 2);
-  EXPECT_EQ(browser_->GetWebStateList()->active_index(), 1);
-  web::NavigationItem* pending_item =
-      GetActiveWebState()->GetNavigationManager()->GetPendingItem();
-  ASSERT_NE(pending_item, nullptr);
-  EXPECT_EQ(pending_item->GetURL(), GURL("https://example.com/new"));
+  // Record all journal entries before `PerformActions` overflows the 20-entry
+  // `AggregatedJournal` ring buffer.
+  actor::RecordingJournalObserver actor_journal(*actor_service->GetJournal());
+  ASSERT_NO_FATAL_FAILURE(
+      DispatchAndVerifyOpenUrlInNewTab(handler.get(), GetActiveWebState()));
   EXPECT_TRUE(actor_service->GetActiveTaskState().has_value());
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return actor::HasJournalEntryWithDetail(
-        *actor_service->GetJournal(), "ActorTask::AddControlledWebState",
-        "web_state_id",
-        base::NumberToString(
-            GetActiveWebState()->GetUniqueIdentifier().identifier()));
-  }));
+  const std::string expected_web_state_id = base::NumberToString(
+      GetActiveWebState()->GetUniqueIdentifier().identifier());
+  bool found_add_entry = false;
+  for (const actor::mojom::JournalEntry* entry :
+       actor_journal.EntriesNamed("ActorTask::AddControlledWebState")) {
+    if (actor::FindJournalDetail(*entry, "web_state_id") ==
+        expected_web_state_id) {
+      found_add_entry = true;
+      break;
+    }
+  }
+  EXPECT_TRUE(found_add_entry);
   ASSERT_EQ(journal.entries().size(), 2u);
   EXPECT_EQ(journal.entries()[0].type, TTCJournalEntryType::kBegin);
   EXPECT_EQ(journal.entries()[0].summary, "Tool started: open_url");
   EXPECT_EQ(journal.entries()[1].type, TTCJournalEntryType::kEnd);
   EXPECT_EQ(journal.entries()[1].summary, "Tool finished: ok");
+  handler->Disconnect();
+}
+
+// Tests that `ProcessToolCall` for `open_url` with `new_tab: true` uses the
+// resolved browser's active tab when `target_web_state` is null.
+TEST_F(TtcActuationHandlerTest,
+       ProcessToolCallOpenUrlInNewTabWithNullTargetUsesActiveTab) {
+  std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
+  ASSERT_NO_FATAL_FAILURE(DispatchAndVerifyOpenUrlInNewTab(
+      handler.get(), /*target_web_state=*/nullptr));
+  handler->Disconnect();
+}
+
+// Tests that `ProcessToolCall` for `open_url` with `new_tab: true` fails with
+// `kTabWentAway` when the browser has no tabs to use as an initiator.
+TEST_F(TtcActuationHandlerTest,
+       ProcessToolCallOpenUrlInNewTabWithEmptyBrowserFailsWithTabWentAway) {
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kDefault);
+  ASSERT_EQ(browser_->GetWebStateList()->count(), 0);
+  std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
+  base::DictValue args = CreateUrlArgs("https://example.com/new");
+  args.Set("new_tab", true);
+  base::test::TestFuture<ttc::ToolResponse> future;
+
+  handler->ProcessToolCall(ttc::ToolRequest{ttc::kToolOpenUrl, std::move(args)},
+                           /*target_web_state=*/nullptr, browser_.get(),
+                           future.GetCallback());
+
+  const ttc::ToolResponse& response = future.Get();
+  ASSERT_FALSE(response.Ok());
+  EXPECT_EQ(response.error().code,
+            actor::mojom::ActionResultCode::kTabWentAway);
+  EXPECT_EQ(browser_->GetWebStateList()->count(), 0);
   handler->Disconnect();
 }
 
@@ -668,6 +762,35 @@ TEST_F(TtcActuationHandlerTest,
 }
 
 // Tests that `ProcessToolCall` for `open_url` with `new_tab: true` fails with
+// `kNewTabCreationFailed` and keeps the task active when the initiator tab
+// closes before `CreateActorWebState` runs.
+TEST_F(TtcActuationHandlerTest,
+       ProcessToolCallOpenUrlInNewTabFailsWhenInitiatorClosesWhileQueued) {
+  std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
+  ASSERT_EQ(browser_->GetWebStateList()->count(), 1);
+
+  base::DictValue args = CreateUrlArgs("https://example.com/new");
+  args.Set("new_tab", true);
+  base::test::TestFuture<ttc::ToolResponse> future;
+
+  handler->ProcessToolCall(ttc::ToolRequest{ttc::kToolOpenUrl, std::move(args)},
+                           GetActiveWebState(), browser_.get(),
+                           future.GetCallback());
+  ASSERT_FALSE(handler->task_id_for_testing().is_null());
+
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kDefault);
+
+  const ttc::ToolResponse& response = future.Get();
+  ASSERT_FALSE(response.Ok());
+  EXPECT_EQ(response.error().code,
+            actor::mojom::ActionResultCode::kNewTabCreationFailed);
+  EXPECT_EQ(browser_->GetWebStateList()->count(), 0);
+  EXPECT_FALSE(handler->task_id_for_testing().is_null());
+  handler->Disconnect();
+}
+
+// Tests that `ProcessToolCall` for `open_url` with `new_tab: true` fails with
 // `kWindowWentAway` when both `target_web_state` and `browser` are null.
 TEST_F(
     TtcActuationHandlerTest,
@@ -695,7 +818,7 @@ TEST_F(
     ProcessToolCallOpenUrlInNewTabWithIncognitoWebStateFailsWithTabWentAway) {
   std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
   std::unique_ptr<web::FakeWebState> incognito_web_state =
-      CreateFakeWebState(456, profile_->GetOffTheRecordProfile());
+      CreateFakeWebState(profile_->GetOffTheRecordProfile());
   base::DictValue args = CreateUrlArgs("https://example.com/new");
   args.Set("new_tab", true);
   base::test::TestFuture<ttc::ToolResponse> future;
@@ -711,26 +834,56 @@ TEST_F(
   handler->Disconnect();
 }
 
+// Tests that `ProcessToolCall` for `open_url` with `new_tab: true` propagates
+// `kTriggeredNavigationBlocked` and keeps the task active when navigation to
+// the new tab is blocked by origin gating (localhost requires user confirmation
+// and `TtcTaskInterventionHandler` returns `kUnsupported`).
+TEST_F(TtcActuationHandlerTest,
+       ProcessToolCallOpenUrlInNewTabPropagatesBlockedNavigation) {
+  std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
+  net::EmbeddedTestServer test_server;
+  RegisterNewPageHandler(test_server);
+  ASSERT_TRUE(test_server.Start());
+
+  base::DictValue args = CreateUrlArgs(test_server.GetURL("/new").spec());
+  args.Set("new_tab", true);
+  base::test::TestFuture<ttc::ToolResponse> future;
+
+  handler->ProcessToolCall(ttc::ToolRequest{ttc::kToolOpenUrl, std::move(args)},
+                           GetActiveWebState(), browser_.get(),
+                           future.GetCallback());
+
+  const ttc::ToolResponse& response = future.Get();
+  ASSERT_FALSE(response.Ok());
+  EXPECT_EQ(response.error().code,
+            actor::mojom::ActionResultCode::kTriggeredNavigationBlocked);
+  EXPECT_EQ(browser_->GetWebStateList()->count(), 2);
+  EXPECT_FALSE(handler->task_id_for_testing().is_null());
+  handler->Disconnect();
+}
+
 // Tests that `ProcessToolCall` for `open_url` with `new_tab: true` fails with
-// `kWindowWentAway` when `active_web_state` is not attached to a `Browser`.
+// `kWindowWentAway` when `active_web_state` is not attached to a `Browser`,
+// without falling back to the passed `Browser`.
 TEST_F(
     TtcActuationHandlerTest,
     ProcessToolCallOpenUrlInNewTabWithUnattachedWebStateFailsWithWindowWentAway) {
   std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
   std::unique_ptr<web::FakeWebState> unattached_web_state =
-      CreateFakeWebState(789, profile_.get());
+      CreateFakeWebState(profile_.get());
   base::DictValue args = CreateUrlArgs("https://example.com/new");
   args.Set("new_tab", true);
   base::test::TestFuture<ttc::ToolResponse> future;
 
   handler->ProcessToolCall(ttc::ToolRequest{ttc::kToolOpenUrl, std::move(args)},
-                           unattached_web_state.get(), /*browser=*/nullptr,
+                           unattached_web_state.get(), browser_.get(),
                            future.GetCallback());
 
   const ttc::ToolResponse& response = future.Get();
   ASSERT_FALSE(response.Ok());
   EXPECT_EQ(response.error().code,
             actor::mojom::ActionResultCode::kWindowWentAway);
+  EXPECT_TRUE(handler->task_id_for_testing().is_null());
   handler->Disconnect();
 }
 

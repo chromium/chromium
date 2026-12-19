@@ -54,8 +54,8 @@ struct ActorTaskOptions;
 // Execution contract. Every method falls into one of four kinds:
 //
 // COMMANDS: async, FIFO per task, never run on the caller's stack.
-//   `CreateTask`, `AddControlledWebState`, `CreateActorWebState`,
-//   `PerformActions`, `InterruptTask`, `PauseTask`, `ResumeTask`.
+//   `CreateTask`, `CreateActorWebState`, `PerformActions`, `InterruptTask`,
+//   `PauseTask`, `ResumeTask`.
 //   `CreateTask()` allocates the ID synchronously, so commands and wiring for
 //   it may be issued immediately.
 //
@@ -206,11 +206,6 @@ class ActorService : public KeyedService,
   // creating or stopping) task, or `std::nullopt` if there are no active tasks.
   std::optional<ActorTaskState> GetActiveTaskState() const;
 
-  // Enqueues adding `web_state` to the controlled WebStates of the task
-  // identified by `task_id`. No-op if `web_state` is null or destroyed before
-  // attachment, or if `task_id` is unknown or stopping.
-  void AddControlledWebState(ActorTaskId task_id, web::WebState* web_state);
-
   // Enqueues inserting a new blank (`about:blank`) controlled WebState next to
   // `initiator_web_state` (in its tab group if any), activating it unless
   // `options.in_background`. When `options.replace_initiator` is true, releases
@@ -326,8 +321,6 @@ class ActorService : public KeyedService,
                        InterruptRequest request,
                        InterventionResultCallback<InterruptTaskResult> callback,
                        ActorTaskEntry::CommandStatus status);
-  void DoAddControlledWebState(ActorTaskId task_id,
-                               base::WeakPtr<web::WebState> web_state);
   void DoCreateActorWebState(ActorTaskId task_id,
                              base::WeakPtr<web::WebState> initiator_web_state,
                              CreateActorWebStateOptions options,

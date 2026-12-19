@@ -45,9 +45,8 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/browser_util.h"
-#import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/web/public/browser_state.h"
-#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_id.h"
 #import "url/gurl.h"
@@ -420,11 +419,7 @@ void TtcActuationHandler::DispatchActuationRequest(
   active_callback_ = std::move(callback);
   active_async_entry_ = BeginActuationAsyncEntry(actions);
 
-  actor_service_->PerformActions(
-      task_id_, std::move(actions), request.task_update,
-      /*added_writable_mainframe_origins=*/{},
-      base::BindOnce(&TtcActuationHandler::OnPerformActionsFinished,
-                     weak_ptr_factory_.GetWeakPtr(), task_id_));
+  PerformActions(std::move(actions), request.task_update);
 }
 
 void TtcActuationHandler::StopTask(actor::ActorTaskStoppedReason reason) {
@@ -446,19 +441,16 @@ void TtcActuationHandler::StopTask(actor::ActorTaskStoppedReason reason) {
 
 #pragma mark - Private
 
-void TtcActuationHandler::EnsureTaskCreated(
-    actor::CreateTaskCallback callback) {
+void TtcActuationHandler::EnsureTaskCreated() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(actor_service_);
-  CHECK(!callback || task_id_.is_null());
   if (!task_id_.is_null()) {
     return;
   }
   actor::ActorTaskOptions options(
       kTtcTaskTitle, actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTtc),
       policy_checker_.GetWeakPtr());
-  task_id_ =
-      actor_service_->CreateTask(std::move(options), std::move(callback));
+  task_id_ = actor_service_->CreateTask(std::move(options));
   actor_service_->SetTaskInterventionDelegate(task_id_, intervention_delegate_);
 }
 
@@ -526,13 +518,27 @@ void TtcActuationHandler::OpenUrlInNewTab(const ttc::ToolRequest& tool_request,
     return;
   }
 
-  Browser* resolved_browser = ResolveRegularBrowser(browser, target_web_state);
-  TabInsertionBrowserAgent* insertion_agent =
-      resolved_browser ? TabInsertionBrowserAgent::FromBrowser(resolved_browser)
-                       : nullptr;
-  if (!insertion_agent) {
+  // Match `CreateActorWebState`, which resolves the browser from the initiator.
+  Browser* resolved_browser = nullptr;
+  web::WebState* initiator = nullptr;
+  if (target_web_state) {
+    resolved_browser = GetBrowserForWebState(target_web_state);
+    initiator = target_web_state;
+  } else {
+    resolved_browser =
+        ResolveRegularBrowser(browser, /*target_web_state=*/nullptr);
+    if (resolved_browser) {
+      initiator = resolved_browser->GetWebStateList()->GetActiveWebState();
+    }
+  }
+  if (!resolved_browser) {
     FailWithError(std::move(callback),
                   actor::mojom::ActionResultCode::kWindowWentAway);
+    return;
+  }
+  if (!initiator) {
+    FailWithError(std::move(callback),
+                  actor::mojom::ActionResultCode::kTabWentAway);
     return;
   }
 
@@ -540,18 +546,10 @@ void TtcActuationHandler::OpenUrlInNewTab(const ttc::ToolRequest& tool_request,
       tool_request.arguments.FindStr(kUrlKey);
   GURL url(url_string.value_or(""));
 
-  const bool creation_pending = task_id_.is_null();
-  if (creation_pending) {
-    active_callback_ = std::move(callback);
-    EnsureTaskCreated(base::BindOnce(
-        &TtcActuationHandler::OnOpenUrlTaskCreated,
-        weak_ptr_factory_.GetWeakPtr(), resolved_browser->AsWeakPtr(),
-        target_web_state ? target_web_state->GetWeakPtr() : nullptr, url));
-  }
-
-  std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry;
+  EnsureTaskCreated();
+  active_callback_ = std::move(callback);
   if (journal_) {
-    async_entry = journal_->BeginAsyncEvent(
+    active_async_entry_ = journal_->BeginAsyncEvent(
         TTCJournalComponent::kActuation, kActuationExecuteEventName,
         TTCJournalDetailsBuilder()
             .SetSummary(base::StrCat({"Tool started: ", ttc::kToolOpenUrl}))
@@ -559,81 +557,42 @@ void TtcActuationHandler::OpenUrlInNewTab(const ttc::ToolRequest& tool_request,
             .Build());
   }
 
-  if (creation_pending) {
-    active_async_entry_ = std::move(async_entry);
-    return;
-  }
-
-  FinishOpenUrlInNewTab(resolved_browser, target_web_state, url,
-                        std::move(callback), std::move(async_entry));
+  actor_service_->CreateActorWebState(
+      task_id_, initiator, {.in_background = false, .replace_initiator = false},
+      base::BindOnce(&TtcActuationHandler::OnOpenUrlWebStateCreated,
+                     weak_ptr_factory_.GetWeakPtr(), task_id_, url));
 }
 
-void TtcActuationHandler::OnOpenUrlTaskCreated(
-    base::WeakPtr<Browser> browser,
-    base::WeakPtr<web::WebState> parent_web_state,
-    const GURL& url,
+void TtcActuationHandler::OnOpenUrlWebStateCreated(
     actor::ActorTaskId task_id,
-    bool created) {
+    const GURL& url,
+    actor::CreateActorWebStateResult result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (task_id != task_id_ || !active_callback_) {
     return;
   }
-  CHECK(actor_service_);
-  ActuationCallback callback = std::move(active_callback_);
-  std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry =
-      std::move(active_async_entry_);
-  if (!created) {
-    task_id_ = actor::ActorTaskId();
-    EndActuationAsyncEntry(std::move(async_entry),
-                           actor::mojom::ActionResultCode::kTaskWentAway,
-                           /*error_message=*/{});
-    std::move(callback).Run(ttc::ToolResponse::Error(
-        actor::mojom::ActionResultCode::kTaskWentAway));
+  if (!result.has_value()) {
+    CompleteActiveActuation(result.error());
     return;
   }
-  FinishOpenUrlInNewTab(browser.get(), parent_web_state.get(), url,
-                        std::move(callback), std::move(async_entry));
+  optimization_guide::proto::Action navigate_action;
+  navigate_action.mutable_navigate()->set_tab_id(result->identifier());
+  navigate_action.mutable_navigate()->set_url(url.spec());
+  std::vector<optimization_guide::proto::Action> actions;
+  actions.push_back(std::move(navigate_action));
+  PerformActions(std::move(actions), /*task_update=*/{});
 }
 
-void TtcActuationHandler::FinishOpenUrlInNewTab(
-    Browser* browser,
-    web::WebState* parent_web_state,
-    const GURL& url,
-    ActuationCallback callback,
-    std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry) {
+void TtcActuationHandler::PerformActions(
+    std::vector<optimization_guide::proto::Action> actions,
+    std::string task_update) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  TabInsertionBrowserAgent* insertion_agent =
-      browser ? TabInsertionBrowserAgent::FromBrowser(browser) : nullptr;
-  if (!insertion_agent) {
-    EndActuationAsyncEntry(std::move(async_entry),
-                           actor::mojom::ActionResultCode::kWindowWentAway,
-                           /*error_message=*/{});
-    std::move(callback).Run(ttc::ToolResponse::Error(
-        actor::mojom::ActionResultCode::kWindowWentAway));
-    return;
-  }
-
-  web::NavigationManager::WebLoadParams load_params(url);
-  TabInsertion::Params insertion_params;
-  insertion_params.in_background = false;
-  insertion_params.parent = parent_web_state;
-  web::WebState* new_web_state =
-      insertion_agent->InsertWebState(load_params, insertion_params);
-  if (!new_web_state) {
-    EndActuationAsyncEntry(
-        std::move(async_entry),
-        actor::mojom::ActionResultCode::kNewTabCreationFailed,
-        /*error_message=*/{});
-    std::move(callback).Run(ttc::ToolResponse::Error(
-        actor::mojom::ActionResultCode::kNewTabCreationFailed));
-    return;
-  }
-
-  actor_service_->AddControlledWebState(task_id_, new_web_state);
-  EndActuationAsyncEntry(std::move(async_entry),
-                         actor::mojom::ActionResultCode::kOk,
-                         /*error_message=*/{});
-  std::move(callback).Run(ttc::ToolResponse::Success());
+  CHECK(actor_service_);
+  actor_service_->PerformActions(
+      task_id_, std::move(actions), std::move(task_update),
+      /*added_writable_mainframe_origins=*/{},
+      base::BindOnce(&TtcActuationHandler::OnPerformActionsFinished,
+                     weak_ptr_factory_.GetWeakPtr(), task_id_));
 }
 
 void TtcActuationHandler::OnPerformActionsFinished(
@@ -644,9 +603,6 @@ void TtcActuationHandler::OnPerformActionsFinished(
   if (task_id != task_id_ || !active_callback_) {
     return;
   }
-  ActuationCallback callback = std::move(active_callback_);
-  std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry =
-      std::move(active_async_entry_);
 
   actor::mojom::ActionResultCode result_code =
       actor::mojom::ActionResultCode::kOk;
@@ -661,7 +617,18 @@ void TtcActuationHandler::OnPerformActionsFinished(
     }
   }
 
-  // Resets `task_id_` if the task was torn down mid-execution so the next
+  CompleteActiveActuation(result_code, std::move(error_message));
+}
+
+void TtcActuationHandler::CompleteActiveActuation(
+    actor::mojom::ActionResultCode result_code,
+    std::string error_message) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ActuationCallback callback = std::move(active_callback_);
+  std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry =
+      std::move(active_async_entry_);
+
+  // Reset `task_id_` if the task was torn down mid-execution so the next
   // actuation request lazily creates a replacement task.
   if (result_code == actor::mojom::ActionResultCode::kTaskWentAway) {
     task_id_ = actor::ActorTaskId();
