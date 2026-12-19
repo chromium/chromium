@@ -18786,6 +18786,7 @@
     "RicherImageSuggestions": [
         {
             "platforms": [
+                "android_desktop",
                 "chromeos",
                 "linux",
                 "mac",
