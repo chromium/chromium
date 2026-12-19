@@ -130,8 +130,7 @@ class ProfileInfoHandlerTest : public testing::Test {
         profile_(nullptr) {
 #if !BUILDFLAG(IS_CHROMEOS)
     if (enable_settings_refresh_2026) {
-      scoped_feature_list_.InitWithFeatures(
-          {features::kWebuiRefresh2026, features::kSettingsRefresh2026}, {});
+      scoped_feature_list_.InitAndEnableFeature(features::kSettingsRefresh2026);
     } else {
       scoped_feature_list_.InitAndDisableFeature(
           features::kSettingsRefresh2026);

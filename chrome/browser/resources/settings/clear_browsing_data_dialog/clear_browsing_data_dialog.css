@@ -12,7 +12,7 @@
 :host {
   --cr-section-two-line-min-height: 40px;
   --dbd-container-border-radius: 12px;
-  --dbd-container-color: var(--cr-fallback-color-surface3);
+  --dbd-container-color: var(--color-webui-dialog-container-background);
   --dbd-container-stacked-border-radius: 4px;
   --dbd-dialog-body-max-height: 400px;
   --dbd-dialog-max-height: 600px;
@@ -37,10 +37,6 @@
     padding-inline-end: 24px;
     padding-inline-start: 24px;
   }
-}
-
-:host-context([webui-refresh-2026]) {
-  --dbd-container-color: var(--color-webui-dialog-container-background);
 }
 
 #checkboxContainer {

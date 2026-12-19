@@ -3,10 +3,9 @@
 // found in the LICENSE file.
 
 // clang-format off
-import {COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import type {CrDrawerElement, CrToolbarElement, CrToolbarSearchFieldElement, SearchResult, SettingsSearchDropdownElement, SettingsUiElement} from 'chrome://settings/settings.js';
 import {loadTimeData, MAX_QUERY_LENGTH, MAX_SEARCH_RESULTS, resetRouterForTesting, Router, routes, SettingId, settingsSearchBrowserProxyFactory, SettingsSearchManagerImpl} from 'chrome://settings/settings.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -159,31 +158,6 @@ suite('SettingsUISearch', function() {
     toolbar.narrow = false;
     await microtasksFinished();
     assertEquals(ui.$.leftMenu, ui.shadowRoot.activeElement);
-  });
-});
-
-suite('WebuiRefresh2026', () => {
-  const WEBUI_REFRESH_ATTR = 'webui-refresh-2026';
-  let ui: SettingsUiElement;
-
-  function createSettingsUi() {
-    document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    ui = document.createElement('settings-ui');
-    document.body.appendChild(ui);
-  }
-
-  test('Enabled', () => {
-    loadTimeData.overrideValues({webuiRefresh2026: WEBUI_REFRESH_ATTR});
-    createSettingsUi();
-
-    assertNotEquals(null, document.body.querySelector(COLORS_CSS_SELECTOR));
-  });
-
-  test('Disabled', () => {
-    loadTimeData.overrideValues({webuiRefresh2026: ''});
-    createSettingsUi();
-
-    assertEquals(null, document.body.querySelector(COLORS_CSS_SELECTOR));
   });
 });
 

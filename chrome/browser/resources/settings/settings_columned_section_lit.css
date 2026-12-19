@@ -23,13 +23,7 @@ settings-collapse-radio-button .settings-columned-section {
 }
 
 .settings-columned-section .description-header {
-  color: var(--google-blue-600);
-}
-
-:host-context([webui-refresh-2026]) {
-  .settings-columned-section .description-header {
-    color: var(--color-settings-columned-section-description-header);
-  }
+  color: var(--color-settings-columned-section-description-header);
 }
 
 .settings-columned-section h2.description-header,
@@ -41,12 +35,6 @@ settings-collapse-radio-button .settings-columned-section {
   font-weight: 400;
   margin: 0;
   padding: 0;
-}
-
-@media (prefers-color-scheme: dark) {
-  .settings-columned-section .description-header {
-    color: var(--google-blue-300);
-  }
 }
 
 .settings-columned-section ul {

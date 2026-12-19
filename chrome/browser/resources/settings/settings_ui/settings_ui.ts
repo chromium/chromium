@@ -20,7 +20,7 @@ import '../search/settings_search_dropdown.js';
 import '../settings_main/settings_main.js';
 import '../settings_menu/settings_menu.js';
 
-import {ColorChangeUpdater, COLORS_CSS_SELECTOR} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
+import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import type {CrDrawerElement} from 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
 import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 import type {CrToolbarElement} from 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
@@ -109,13 +109,7 @@ export class SettingsUiElement extends SettingsUiElementBase {
   override connectedCallback() {
     super.connectedCallback();
 
-    const enableThemedColors =
-        loadTimeData.getString('webuiRefresh2026') !== '' ||
-        loadTimeData.getString('settingsRefresh2026') !== '';
-    if (enableThemedColors) {
-      this.addThemedColors_();
-      ColorChangeUpdater.forDocument().start();
-    }
+    ColorChangeUpdater.forDocument().start();
     document.documentElement.classList.remove('loading');
 
     // Preload bold Roboto so it doesn't load and flicker the first time used.
@@ -467,14 +461,6 @@ export class SettingsUiElement extends SettingsUiElementBase {
       };
       this.$.drawer.addEventListener('close', boundCloseListener);
     }
-  }
-
-  private addThemedColors_() {
-    assert(document.body.querySelector(COLORS_CSS_SELECTOR) === null);
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'chrome://theme/colors.css?sets=ui,chrome';
-    document.body.appendChild(link);
   }
 }
 

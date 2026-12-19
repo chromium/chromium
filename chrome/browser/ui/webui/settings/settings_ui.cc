@@ -699,9 +699,6 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
       autofill::ShouldShowPersonalContextAutofillSetting(profile));
 
   html_source->AddString(
-      "webuiRefresh2026",
-      features::IsWebuiRefresh2026Enabled() ? "webui-refresh-2026" : "");
-  html_source->AddString(
       "webuiRefresh2027",
       features::IsSettingsRefresh2026Enabled() ? "webui-refresh-2027" : "");
 

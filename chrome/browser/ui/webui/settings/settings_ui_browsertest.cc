@@ -538,8 +538,7 @@ class SettingsUISearchTest : public SettingsUITest {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_{
-      {features::kWebuiRefresh2026, features::kSettingsRefresh2026,
-       features::kSettingsSearch2026},
+      {features::kSettingsRefresh2026, features::kSettingsSearch2026},
       /*disabled_features=*/{}};
 };
 

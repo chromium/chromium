@@ -92,8 +92,7 @@ class SettingsSearchHandlerTest : public testing::Test {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_{
-      {features::kWebuiRefresh2026, features::kSettingsRefresh2026,
-       features::kSettingsSearch2026},
+      {features::kSettingsRefresh2026, features::kSettingsSearch2026},
       /*disabled_features=*/{}};
   base::test::TaskEnvironment task_environment_;
   SettingsSearchRegistry registry_;

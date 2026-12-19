@@ -598,10 +598,6 @@ IN_PROC_BROWSER_TEST_F(SettingsTest, GmailOtpDisclaimerDialog) {
   RunTest("settings/gmail_otp_disclaimer_dialog_test.js", "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(SettingsTest, WebuiRefresh2026) {
-  RunTest("settings/settings_ui_test.js", "runMochaSuite('WebuiRefresh2026')");
-}
-
 IN_PROC_BROWSER_TEST_F(SettingsTest, SettingsRefresh2026) {
   RunTest("settings/settings_ui_test.js",
           "runMochaSuite('SettingsRefresh2026')");

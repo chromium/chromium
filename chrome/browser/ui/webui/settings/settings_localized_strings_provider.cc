@@ -573,12 +573,10 @@ void AddAiStrings(content::WebUIDataSource* html_source) {
 #endif
   };
   html_source->AddLocalizedStrings(kLocalizedStrings);
-  html_source->AddLocalizedString(
-      "aiPageTitle", features::IsSettingsRefresh2026Enabled()
-                         ? IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE
-                         : (features::IsWebuiRefresh2026Enabled()
-                                ? IDS_SETTINGS_AI_PAGE_TITLE
-                                : IDS_SETTINGS_AI_INNOVATIONS_PAGE_TITLE));
+  html_source->AddLocalizedString("aiPageTitle",
+                                  features::IsSettingsRefresh2026Enabled()
+                                      ? IDS_SETTINGS_AI_CONTROLS_PAGE_TITLE
+                                      : IDS_SETTINGS_AI_PAGE_TITLE);
   html_source->AddLocalizedString(
       "stsSettingsEntrypointGoogleSearchAiMode",
       features::IsSettingsRefresh2026Enabled()

@@ -11,23 +11,12 @@
 
 :host {
   --cr-icon-size: 16px;
-  --info-card-background-color: var(--google-blue-50);
-}
-
-@media (prefers-color-scheme: dark) {
-  :host {
-    --info-card-background-color: var(--google-grey-800);
-  }
-}
-
-:host-context([webui-refresh-2026]) {
-  --info-card-background-color: var(--color-settings-info-card-background);
   --iron-icon-fill-color: var(--cr-secondary-text-color);
 }
 
 :host-context(html:not([settings-refresh-2026])) {
   .settings-columned-section {
-    background-color: var(--info-card-background-color);
+    background-color: var(--color-settings-info-card-background);
   }
 
   .title {
