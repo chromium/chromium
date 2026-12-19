@@ -247,9 +247,10 @@ class [[clang::lto_visibility_public]] TargetConfig {
   //    operation and tests.
   //  * "LOCALAPPDATA": Needed for App Container processes.
   //  * "CHROME_CRASHPAD_PIPE_NAME": Needed for crashpad.
-  // This has no effect in ASan and UBSan builds: the environment is never
-  // filtered there, so the target inherits the broker's full environment,
-  // including sanitizer options such as ASAN_OPTIONS.
+  // This has no effect in ASan, UBSan and coverage builds: the environment is
+  // never filtered there, so the target inherits the broker's full environment,
+  // including sanitizer options such as ASAN_OPTIONS and the coverage
+  // runtime's LLVM_PROFILE_FILE.
   virtual void SetFilterEnvironment(bool filter) = 0;
 
   // Obtains whether or not the environment for this target should be filtered.

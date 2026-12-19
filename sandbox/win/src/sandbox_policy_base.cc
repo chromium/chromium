@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/clang_profiling_buildflags.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
@@ -468,12 +469,14 @@ void ConfigBase::SetDesktop(Desktop desktop) {
 }
 
 void ConfigBase::SetFilterEnvironment(bool filter) {
-// Sanitizer runtimes are configured through environment variables (e.g.
-// ASAN_OPTIONS, UBSAN_OPTIONS), so the environment is never filtered in
-// sanitizer builds.
-#if !defined(ADDRESS_SANITIZER) && !defined(UNDEFINED_SANITIZER)
+// Sanitizer and coverage runtimes are configured through environment variables
+// (e.g. ASAN_OPTIONS, UBSAN_OPTIONS, LLVM_PROFILE_FILE), so the environment is
+// never filtered in sanitizer or coverage builds.
+#if !defined(ADDRESS_SANITIZER) && !defined(UNDEFINED_SANITIZER) && \
+    !BUILDFLAG(USE_CLANG_COVERAGE)
   filter_environment_ = filter;
-#endif  // !defined(ADDRESS_SANITIZER) && !defined(UNDEFINED_SANITIZER)
+#endif  // !defined(ADDRESS_SANITIZER) && !defined(UNDEFINED_SANITIZER) &&
+        // !BUILDFLAG(USE_CLANG_COVERAGE)
 }
 
 bool ConfigBase::GetEnvironmentFiltered() {

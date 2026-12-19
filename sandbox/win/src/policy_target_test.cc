@@ -6,6 +6,7 @@
 
 #include <string_view>
 
+#include "base/clang_profiling_buildflags.h"
 #include "base/environment.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/writable_shared_memory_region.h"
@@ -71,9 +72,11 @@ SBOX_TEST_COMMAND(FilterEnvironmentCommand) {
   if (args.size() != 1) {
     return SBOX_TEST_INVALID_PARAMETER;
   }
-#if defined(ADDRESS_SANITIZER) || defined(UNDEFINED_SANITIZER)
-  // The environment is never filtered in sanitizer builds, so the sandboxed
-  // process inherits every variable from the test, including ASAN_OPTIONS.
+#if defined(ADDRESS_SANITIZER) || defined(UNDEFINED_SANITIZER) || \
+    BUILDFLAG(USE_CLANG_COVERAGE)
+  // The environment is never filtered in sanitizer or coverage builds, so the
+  // sandboxed process inherits every variable from the test, including
+  // ASAN_OPTIONS.
   const bool expect_filtered = false;
 #else
   const bool expect_filtered = args[0] == L"filter";
