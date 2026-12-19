@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] A border-shape on an inline element extends the scrollable overflow
+  assert_approx_equals: scrollWidth expected 350 +/- 1 but got 360
+Harness: the test ran to completion.
+
