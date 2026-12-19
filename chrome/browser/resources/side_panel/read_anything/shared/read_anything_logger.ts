@@ -336,6 +336,11 @@ export class ReadAnythingLogger {
     for (const outcome of stats.longParagraphOutcomes) {
       this.metrics.recordSmartSpacingParagraphOutcome(outcome);
     }
+    if (stats.scoredParagraphs > 0) {
+      this.metrics.recordPercentage(
+          UmaName.SMART_SPACING_NO_SIGNAL_PARAGRAPH_PERCENT,
+          Math.round(stats.noSignalParagraphs / stats.scoredParagraphs * 100));
+    }
   }
 
   private logOriginalPageMetrics_(wordCountContainer: Element) {

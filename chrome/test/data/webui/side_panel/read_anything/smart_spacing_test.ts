@@ -164,6 +164,90 @@ suite('SmartSpacing', () => {
     assertDeepEquals([TOO_FEW_SENTENCES], stats.longParagraphOutcomes);
   });
 
+  suite('scoring', () => {
+    // 11 words each, so 6 of them make a long paragraph.
+    const DOLPHINS =
+        'Dolphins hunt small fish in large pods along the warm coast.';
+    const VOLCANOES =
+        'Volcanoes erupt hot lava and ash over the steep mountain slopes.';
+    // Short paragraphs that spread "the" across the page, so it isn't treated
+    // as a topic word.
+    const FILLER = '<p>The weather was nice.</p>'.repeat(3);
+
+    // Returns an 11-word sentence whose words aren't used anywhere else, except
+    // for `first` and `last` if given.
+    function getUniqueSentence(
+        id: number,
+        {first, last}: {first?: string, last?: string} = {}): string {
+      const words = Array.from({length: 9}, (_, word) => `s${id}w${word}`);
+      return `${first ?? `S${id}`} ${words.join(' ')} ${last ?? `e${id}`}.`;
+    }
+
+    test('counts paragraphs where boundary scores differ', () => {
+      const root = createRoot(
+          `<p>${Array(3).fill(DOLPHINS).join(' ')} ` +
+          `${Array(3).fill(VOLCANOES).join(' ')}</p>${FILLER}`);
+
+      const stats = getSmartSpacingStats(root);
+      assertEquals(1, stats.scoredParagraphs);
+      assertEquals(0, stats.noSignalParagraphs);
+    });
+
+    test('ignores words spread across the page', () => {
+      // "the" is in every sentence, but it's also spread across the page, so it
+      // weighs 0 and every boundary scores the same.
+      const sentences = Array.from(
+          {length: 6}, (_, id) => getUniqueSentence(id, {last: 'the'}));
+      const root = createRoot(`<p>${sentences.join(' ')}</p>${FILLER}`);
+
+      const stats = getSmartSpacingStats(root);
+      assertEquals(1, stats.scoredParagraphs);
+      assertEquals(1, stats.noSignalParagraphs);
+    });
+
+    test('matches words regardless of capitalization', () => {
+      // Every word is used once except "pods" and "Pods". They only weigh
+      // anything, and give the boundaries different scores, if they're
+      // treated as the same word.
+      const sentences =
+          Array.from({length: 6}, (_, id) => getUniqueSentence(id));
+      sentences[0] = getUniqueSentence(0, {last: 'pods'});
+      sentences[3] = getUniqueSentence(3, {first: 'Pods'});
+      const root = createRoot(`<p>${sentences.join(' ')}</p>${FILLER}`);
+
+      const stats = getSmartSpacingStats(root);
+      assertEquals(1, stats.scoredParagraphs);
+      assertEquals(0, stats.noSignalParagraphs);
+    });
+
+    test('only compares 3 sentences on each side of a boundary', () => {
+      // "pods" is only shared by the first and last sentences, which are never
+      // within 3 sentences of the same boundary, so every boundary scores the
+      // same.
+      const sentences =
+          Array.from({length: 8}, (_, id) => getUniqueSentence(id));
+      sentences[0] = getUniqueSentence(0, {last: 'pods'});
+      sentences[7] = getUniqueSentence(7, {last: 'pods'});
+      const root = createRoot(`<p>${sentences.join(' ')}</p>${FILLER}`);
+
+      const stats = getSmartSpacingStats(root);
+      assertEquals(1, stats.scoredParagraphs);
+      assertEquals(1, stats.noSignalParagraphs);
+    });
+
+    test('counts paragraphs where every boundary scores the same', () => {
+      // On a 1-paragraph page every word weighs 0, so every boundary scores 1,
+      // even where the topic changes.
+      const root = createRoot(
+          `<p>${Array(3).fill(DOLPHINS).join(' ')} ` +
+          `${Array(3).fill(VOLCANOES).join(' ')}</p>`);
+
+      const stats = getSmartSpacingStats(root);
+      assertEquals(1, stats.scoredParagraphs);
+      assertEquals(1, stats.noSignalParagraphs);
+    });
+  });
+
   test('does not change the content', () => {
     const html = `<p>${LONG_TEXT}</p><blockquote>${LONG_TEXT}</blockquote>`;
     const root = createRoot(html);

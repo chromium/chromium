@@ -4161,6 +4161,22 @@ recorded in the same way, even if they fit the naming pattern. -->
 
 <!-- LINT.ThenChange() -->
 
+<histogram
+    name="Accessibility.ReadAnything.SmartSpacing.NoSignalParagraphPercent"
+    units="%" expires_after="2027-06-01">
+  <owner>kristislee@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <summary>
+    Records the percent of long paragraphs on a page in the Reading Mode panel
+    where every possible break scored the same, so the scores can't show where
+    the topic changes. This is usually because no topic words repeat. Only
+    counts long paragraphs with enough sentences to choose where to break, and
+    is only recorded for pages with at least one. Recorded when the browser is
+    idle after content is distilled and updated in the panel, if the panel is
+    shown.
+  </summary>
+</histogram>
+
 <histogram name="Accessibility.ReadAnything.SmartSpacing.{CountMetric}"
     units="count" expires_after="2027-06-01">
   <owner>kristislee@google.com</owner>

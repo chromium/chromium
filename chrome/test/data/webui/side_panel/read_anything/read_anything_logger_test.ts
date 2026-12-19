@@ -475,6 +475,28 @@ suite('Logger', () => {
             metrics.getArgs('recordSmartSpacingParagraphOutcome'));
       });
 
+      test('does not log the percent without scored paragraphs', async () => {
+        logger.logDistilledPageStructure(container);
+        await waitForIdle();
+
+        assertDeepEquals([], metrics.getArgs('recordPercentage'));
+      });
+
+      test('logs the percent of no-signal paragraphs', async () => {
+        // On a 1-paragraph page every boundary scores 1.
+        const sentence = `Word ${longText}.`;
+        container.setHTML(`<p>${Array(6).fill(sentence).join(' ')}</p>`);
+        logger.logDistilledPageStructure(container);
+        await waitForIdle();
+
+        assertDeepEquals(
+            [[
+              'Accessibility.ReadAnything.SmartSpacing.NoSignalParagraphPercent',
+              100,
+            ]],
+            metrics.getArgs('recordPercentage'));
+      });
+
       test('logs once shown', async () => {
         visualBrowserProxy.setIsShown.callListeners(false);
         logger.logDistilledPageStructure(container);

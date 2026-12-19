@@ -32,6 +32,8 @@ export enum UmaName {
       'Accessibility.ReadAnything.SmartSpacing.LongParagraphCount',
   SMART_SPACING_LONG_PARAGRAPH_OUTCOME =
       'Accessibility.ReadAnything.SmartSpacing.LongParagraphOutcome',
+  SMART_SPACING_NO_SIGNAL_PARAGRAPH_PERCENT =
+      'Accessibility.ReadAnything.SmartSpacing.NoSignalParagraphPercent',
   TEXT_SETTINGS_CHANGE = 'Accessibility.ReadAnything.SettingsChange',
   TOTAL_HEADER_COUNT =
       'Accessibility.ReadAnything.DistilledPageStructure.TotalHeaderCount',
@@ -243,6 +245,7 @@ export interface MetricsBrowserProxy {
   recordExtensionState(): void;
   recordCount(umaName: string, count: number): void;
   recordBoolean(umaName: string, value: boolean): void;
+  recordPercentage(umaName: string, percent: number): void;
   recordMathMlDistillationStatus(status: ReadAnythingMathMlDistillationStatus):
       void;
   recordSmartSpacingParagraphOutcome(
@@ -385,6 +388,10 @@ export class MetricsBrowserProxyImpl implements MetricsBrowserProxy {
 
   recordBoolean(umaName: string, value: boolean) {
     chrome.metricsPrivate.recordBoolean(umaName, value);
+  }
+
+  recordPercentage(umaName: string, percent: number) {
+    chrome.metricsPrivate.recordPercentage(umaName, percent);
   }
 
   recordMathMlDistillationStatus(status: ReadAnythingMathMlDistillationStatus):

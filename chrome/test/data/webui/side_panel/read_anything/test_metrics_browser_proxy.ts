@@ -38,6 +38,7 @@ export class TestMetricsBrowserProxy extends TestBrowserProxy implements
       'recordVoiceLanguageChange',
       'recordCount',
       'recordBoolean',
+      'recordPercentage',
       'updateWordsSeen',
       'updateWordsHeard',
       'startLineFocusSession',
@@ -147,6 +148,10 @@ export class TestMetricsBrowserProxy extends TestBrowserProxy implements
 
   recordBoolean(umaName: string, value: boolean) {
     this.methodCalled('recordBoolean', umaName, value);
+  }
+
+  recordPercentage(umaName: string, percent: number) {
+    this.methodCalled('recordPercentage', umaName, percent);
   }
 
   recordMathMlDistillationStatus(status: ReadAnythingMathMlDistillationStatus) {
