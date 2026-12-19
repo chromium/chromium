@@ -356,15 +356,11 @@ void IntentGenerator::MaybeGenerateTranslationIntent(
 
 void IntentGenerator::LanguageDetectorCallback(
     const QuickAnswersRequest& request,
-    std::optional<std::string> detected_locale) {
+    std::optional<base::i18n::LanguageTag> detected_tag) {
   language_detector_.reset();
 
   const auto& application_locale =
       QuickAnswersState::Get()->application_locale();
-  std::optional<base::i18n::LanguageTag> detected_tag =
-      detected_locale.has_value()
-          ? base::i18n::GetLanguageTagFromString(detected_locale.value())
-          : std::nullopt;
 
   // Generate translation intent if the detected language is different to the
   // system language and is not one of the preferred languages.

@@ -8,6 +8,7 @@
 #include <string>
 
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -76,10 +77,10 @@ class LanguageDetectorTest : public testing::Test {
   LanguageDetectorTest(const LanguageDetectorTest&) = delete;
   LanguageDetectorTest& operator=(const LanguageDetectorTest&) = delete;
 
-  const std::optional<std::string>& DetectLanguage(
+  const std::optional<base::i18n::LanguageTag>& DetectLanguage(
       const std::string& surrounding_text,
       const std::string& selected_text) {
-    base::test::TestFuture<std::optional<std::string>> future;
+    base::test::TestFuture<std::optional<base::i18n::LanguageTag>> future;
 
     language_detector_.DetectLanguage(surrounding_text, selected_text,
                                       future.GetCallback());
@@ -94,7 +95,7 @@ class LanguageDetectorTest : public testing::Test {
  private:
   base::test::TaskEnvironment task_environment_;
 
-  std::optional<std::string> detected_locale_;
+  std::optional<base::i18n::LanguageTag> detected_locale_;
 
   FakeTextClassifier text_classifier_;
   LanguageDetector language_detector_;
@@ -113,7 +114,7 @@ TEST_F(LanguageDetectorTest, DetectLanguage) {
 
   auto detected_locale = DetectLanguage(surrounding_text, selected_text);
 
-  EXPECT_EQ(detected_locale, "es");
+  EXPECT_EQ(detected_locale, base::i18n::GetKnownLanguageTag("es"));
 }
 
 TEST_F(LanguageDetectorTest, DetectLanguageShouldPreferSelectedTexts) {
@@ -128,7 +129,7 @@ TEST_F(LanguageDetectorTest, DetectLanguageShouldPreferSelectedTexts) {
   auto detected_locale = DetectLanguage(surrounding_text, selected_text);
 
   // Should prefer selected texts for the detected locale.
-  EXPECT_EQ(detected_locale, "es");
+  EXPECT_EQ(detected_locale, base::i18n::GetKnownLanguageTag("es"));
 }
 
 TEST_F(LanguageDetectorTest, DetectLanguageFallbackToSurroundingTexts) {
@@ -146,7 +147,7 @@ TEST_F(LanguageDetectorTest, DetectLanguageFallbackToSurroundingTexts) {
 
   // Should fallback to surrounding texts result since the confidence level for
   // the detected result of selected texts is too low.
-  EXPECT_EQ(detected_locale, "it");
+  EXPECT_EQ(detected_locale, base::i18n::GetKnownLanguageTag("it"));
 }
 
 TEST_F(LanguageDetectorTest, DetectLanguageLowConfidence) {

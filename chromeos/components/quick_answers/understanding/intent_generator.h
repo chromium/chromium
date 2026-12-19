@@ -11,6 +11,7 @@
 
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/weak_ptr.h"
 #include "chromeos/components/quick_answers/utils/language_detector.h"
 #include "chromeos/services/machine_learning/public/mojom/machine_learning_service.mojom.h"
@@ -66,8 +67,9 @@ class IntentGenerator {
           annotations);
 
   void MaybeGenerateTranslationIntent(const QuickAnswersRequest& request);
-  void LanguageDetectorCallback(const QuickAnswersRequest& request,
-                                std::optional<std::string> detected_language);
+  void LanguageDetectorCallback(
+      const QuickAnswersRequest& request,
+      std::optional<base::i18n::LanguageTag> detected_tag);
 
   // Owned by QuickAnswersClient;
   base::WeakPtr<SpellChecker> spell_checker_;

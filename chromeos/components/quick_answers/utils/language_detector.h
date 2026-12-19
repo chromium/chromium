@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/functional/callback_forward.h"
+#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chromeos/services/machine_learning/public/mojom/text_classifier.mojom.h"
@@ -20,7 +21,7 @@ namespace quick_answers {
 class LanguageDetector {
  public:
   using DetectLanguageCallback =
-      base::OnceCallback<void(std::optional<std::string>)>;
+      base::OnceCallback<void(std::optional<base::i18n::LanguageTag>)>;
 
   explicit LanguageDetector(
       chromeos::machine_learning::mojom::TextClassifier* text_classifier);
