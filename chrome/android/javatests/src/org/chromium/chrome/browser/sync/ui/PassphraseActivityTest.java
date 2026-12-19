@@ -286,11 +286,12 @@ public class PassphraseActivityTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     Assert.assertNotNull(pendingCallback.get());
-                    // Resolving the Profile posts onProfileAvailable() to the main looper, so it
-                    // runs after finish() but before the activity is paused.
+                    // Resolving the Profile posts the Profile notification to the main looper, so
+                    // it runs after finish() but before the activity is paused. A finishing
+                    // activity is not told about the Profile.
                     pendingCallback.get().onResult(regularProfile);
                     activity.finish();
-                    // Posted after onProfileAvailable(), so this runs once it has.
+                    // Posted after the Profile notification, so this runs once it was handled.
                     new Handler(Looper.getMainLooper())
                             .post(
                                     () -> {
@@ -300,7 +301,7 @@ public class PassphraseActivityTest {
                                     });
                 });
         checked.waitForOnly();
-        Assert.assertEquals(regularProfile, profileWhenChecked.get());
+        Assert.assertNull(profileWhenChecked.get());
         Assert.assertFalse(dialogAdded.get());
 
         ApplicationTestUtils.waitForActivityState(activity, Stage.DESTROYED);

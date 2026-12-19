@@ -868,6 +868,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.download") {
 
   sources = [
     "src/org/chromium/chrome/browser/download/AutoDownloadsTest.java",
+    "src/org/chromium/chrome/browser/download/DownloadActivityTest.java",
     "src/org/chromium/chrome/browser/download/DownloadLocationChangeEnd2EndTest.java",
     "src/org/chromium/chrome/browser/download/DownloadManagerServiceTest.java",
     "src/org/chromium/chrome/browser/download/DownloadSettingsTest.java",

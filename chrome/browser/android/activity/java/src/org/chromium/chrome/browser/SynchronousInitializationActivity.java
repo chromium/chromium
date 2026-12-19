@@ -11,6 +11,7 @@ import android.os.Bundle;
 
 import androidx.annotation.CallSuper;
 
+import org.chromium.base.Callback;
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -51,13 +52,13 @@ public abstract class SynchronousInitializationActivity extends ChromeBaseAppCom
                 ServiceLoaderUtil.maybeCreate(SynchronousStartupDelegate.class);
         assumeNonNull(startupDelegate);
         startupDelegate.handleSynchronousStartup();
-        initProfile();
+        initProfile(this::onProfileResolved);
         super.onCreate(savedInstanceState);
         onCreateInternal(savedInstanceState);
 
         mWindowAndroid = createWindowAndroid();
         if (isFinishing()) return;
-        mProfileSupplier.runSyncOrOnAvailable(this::onProfileAvailable);
+        mProfileSupplier.runSyncOrOnAvailable(this::onProfileAvailableInternal);
     }
 
     @CallSuper
@@ -114,11 +115,36 @@ public abstract class SynchronousInitializationActivity extends ChromeBaseAppCom
 
     /**
      * On initial startup, called when the profile is fully loaded and ready to use. This is not
-     * guaranteed to be in the same UI loop task as {@link #onCreate(Bundle)}.
+     * guaranteed to be in the same UI loop task as {@link #onCreate(Bundle)}. Never called if the
+     * activity is finishing/destroyed or the resolved profile has started shutting down.
      */
     protected void onProfileAvailable(Profile profile) {}
 
-    private void initProfile() {
+    private void onProfileAvailableInternal(Profile profile) {
+        if (isFinishing() || isDestroyed()) return;
+        if (profile.shutdownStarted()) {
+            finish();
+            return;
+        }
+        onProfileAvailable(profile);
+    }
+
+    private void onProfileResolved(@Nullable Profile profile) {
+        if (isFinishing() || isDestroyed()) return;
+        if (profile == null || profile.shutdownStarted()) {
+            finish();
+            return;
+        }
+        mProfileToken = ProfileTokenProvider.fromProfile(profile);
+        mProfileSupplier.set(profile);
+    }
+
+    /**
+     * Resolves the {@link Profile} for this activity and delivers it to {@code profileCallback}.
+     * Subclasses with legacy intent formats may override this to resolve their profile before
+     * delegating to {@code super.initProfile(profileCallback)}.
+     */
+    protected void initProfile(Callback<@Nullable Profile> profileCallback) {
         assert ProfileManager.isInitialized();
         if (ProfileTokenUtils.hasProfileToken(getIntent())) {
             ProfileToken parsed =
@@ -128,24 +154,12 @@ public abstract class SynchronousInitializationActivity extends ChromeBaseAppCom
                 mProfileToken =
                         ProfileToken.newBuilder().setRelativePath(parsed.getRelativePath()).build();
             }
-            ProfileTokenUtils.retrieveProfileFromIntent(
-                    getIntent(),
-                    (profile) -> {
-                        if (isDestroyed()) return;
-                        if (profile == null) {
-                            finish();
-                            return;
-                        }
-                        mProfileToken = ProfileTokenProvider.fromProfile(profile);
-                        mProfileSupplier.set(profile);
-                    });
+            ProfileTokenUtils.retrieveProfileFromIntent(getIntent(), profileCallback);
         } else {
             // TODO(crbug.com/40254448): Remove this fallback path once all activities are started
             // with a Profile reference passed in. Instead of using the last used profile, these
             // should call finish() instead.
-            Profile profile = ProfileManager.getLastUsedRegularProfile();
-            mProfileToken = ProfileTokenProvider.fromProfile(profile);
-            mProfileSupplier.set(profile);
+            profileCallback.onResult(ProfileManager.getLastUsedRegularProfile());
         }
     }
 
