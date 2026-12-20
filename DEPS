@@ -559,7 +559,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling llvm-libc
   # and whatever else without interference from each other.
-  'llvm_libc_revision':    '94e8c6d68dd86e522ac0feeac5db9fd68010a616',
+  'llvm_libc_revision':    '975f1d1203078de0cafad9c422063da0c5195cc9',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling llvm-libc
   # and whatever else without interference from each other.
