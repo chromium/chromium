@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] A keyframe sequence throws with the string offset 'calc(0.5 + 0.25 * sign(100em - 1px))'
+  assert_throws_js: function "() => {\n      new KeyframeEffect(target, [{ offset: input, left: '10px' }]);\n    }" did not throw
+[FAIL] A keyframe sequence throws with the string offset 'calc(0.5 * sign(1vw - 1px))'
+  assert_throws_js: function "() => {\n      new KeyframeEffect(target, [{ offset: input, left: '10px' }]);\n    }" did not throw
+[FAIL] A keyframe sequence throws with the string offset 'calc(0.2 * sibling-index())'
+  assert_throws_js: function "() => {\n      new KeyframeEffect(target, [{ offset: input, left: '10px' }]);\n    }" did not throw
+[FAIL] A property-indexed keyframe throws with a calc() string offset that requires an element to be resolved
+  assert_throws_js: function "() => {\n    new KeyframeEffect(target, {\n      left: ['10px', '20px'],\n      offset: ['calc(0)', 'calc(1em / 1px)'],\n    });\n  }" did not throw
+Harness: the test ran to completion.
+
