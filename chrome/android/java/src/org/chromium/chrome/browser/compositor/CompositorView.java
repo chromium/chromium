@@ -799,13 +799,13 @@ public class CompositorView extends FrameLayout
     }
 
     /**
-     * Notifies geometrychange event to JS.
+     * Fires geometrychange event to JS with the keyboard rectangle.
      *
      * @param webContents Active WebContent for which this event needs to be fired.
-     * @param x When the keyboard is shown, it has the left position of the app's rect, else, 0.
-     * @param y When the keyboard is shown, it has the top position of the app's rect, else, 0.
-     * @param width When the keyboard is shown, it has the width of the view, else, 0.
-     * @param height When the keyboard is shown, it has the height of the keyboard, else, 0.
+     * @param x Keyboard rectangle left in viewport client coordinates, or 0 when hidden.
+     * @param y Keyboard rectangle top in viewport client coordinates, or 0 when hidden.
+     * @param width Keyboard rectangle width, or 0 when hidden.
+     * @param height Keyboard rectangle height, or 0 when hidden.
      */
     void notifyVirtualKeyboardOverlayRect(
             WebContents webContents, int x, int y, int width, int height) {

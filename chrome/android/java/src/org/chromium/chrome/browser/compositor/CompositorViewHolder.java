@@ -1545,11 +1545,11 @@ public class CompositorViewHolder extends FrameLayout
             // to the application viewport's origin. Assuming a bottom-docked keyboard, y is the top
             // edge from that origin.
             int keyboardTop = Math.max(0, viewportHeight - keyboardHeight);
-            notifyVirtualKeyboardOverlayRect(
+            mCompositorView.notifyVirtualKeyboardOverlayRect(
                     webContents, 0, keyboardTop, viewportWidth, keyboardHeight);
         } else {
             // Keyboard has hidden.
-            notifyVirtualKeyboardOverlayRect(webContents, 0, 0, 0, 0);
+            mCompositorView.notifyVirtualKeyboardOverlayRect(webContents, 0, 0, 0, 0);
         }
     }
 
@@ -1560,7 +1560,7 @@ public class CompositorViewHolder extends FrameLayout
         View view = holder.getContentView();
         WebContents activeWebContents = holder.getWebContents();
         if (view != null && activeWebContents != null) {
-            onPhysicalBackingSizeChanged(activeWebContents, width, height);
+            mCompositorView.onPhysicalBackingSizeChanged(activeWebContents, width, height);
         }
 
         // Background tabs skip physical surface updates to save resources.
@@ -1582,39 +1582,9 @@ public class CompositorViewHolder extends FrameLayout
                 if (tabWebContents != null
                         && tabWebContents != activeWebContents
                         && tabWebContents.isBeingCaptured()) {
-                    onPhysicalBackingSizeChanged(tabWebContents, width, height);
+                    mCompositorView.onPhysicalBackingSizeChanged(tabWebContents, width, height);
                 }
             }
-        }
-    }
-
-    private void onPhysicalBackingSizeChanged(WebContents webContents, int width, int height) {
-        if (mCompositorView != null) {
-            mCompositorView.onPhysicalBackingSizeChanged(webContents, width, height);
-        }
-    }
-
-    private void onControlsResizeViewChanged(
-            @Nullable WebContents webContents, boolean controlsResizeView) {
-        if (webContents != null && mCompositorView != null) {
-            mCompositorView.onControlsResizeViewChanged(webContents, controlsResizeView);
-        }
-    }
-
-    /**
-     * Fires geometrychange event to JS with the keyboard rectangle.
-     *
-     * @param webContents Active WebContent for which this event needs to be fired.
-     * @param x Keyboard rectangle left in viewport client coordinates, or 0 when hidden.
-     * @param y Keyboard rectangle top in viewport client coordinates, or 0 when hidden.
-     * @param width Keyboard rectangle width, or 0 when hidden.
-     * @param height Keyboard rectangle height, or 0 when hidden.
-     */
-    @VisibleForTesting
-    void notifyVirtualKeyboardOverlayRect(
-            WebContents webContents, int x, int y, int width, int height) {
-        if (mCompositorView != null) {
-            mCompositorView.notifyVirtualKeyboardOverlayRect(webContents, x, y, width, height);
         }
     }
 
@@ -1681,7 +1651,10 @@ public class CompositorViewHolder extends FrameLayout
      */
     private void notifyControlsResizeViewChanged() {
         for (ForegroundTabHolder holder : mForegroundTabHolders) {
-            onControlsResizeViewChanged(holder.getWebContents(), mControlsResizeView);
+            WebContents webContents = holder.getWebContents();
+            if (webContents != null) {
+                mCompositorView.onControlsResizeViewChanged(webContents, mControlsResizeView);
+            }
         }
     }
 
@@ -1968,9 +1941,7 @@ public class CompositorViewHolder extends FrameLayout
 
     /** Sets the overlay mode. */
     public void setOverlayMode(boolean useOverlayMode) {
-        if (mCompositorView != null) {
-            mCompositorView.setOverlayVideoMode(useOverlayMode);
-        }
+        mCompositorView.setOverlayVideoMode(useOverlayMode);
     }
 
     private void onViewportChanged() {
@@ -2448,9 +2419,9 @@ public class CompositorViewHolder extends FrameLayout
     private void initializeTab(Tab tab) {
         WebContents webContents = tab.getWebContents();
         if (webContents != null) {
-            onPhysicalBackingSizeChanged(
+            mCompositorView.onPhysicalBackingSizeChanged(
                     webContents, mCompositorView.getWidth(), mCompositorView.getHeight());
-            onControlsResizeViewChanged(webContents, mControlsResizeView);
+            mCompositorView.onControlsResizeViewChanged(webContents, mControlsResizeView);
         }
 
         // The virtual keyboard mode is the mode of the visible tab. A tab that is not shown must
