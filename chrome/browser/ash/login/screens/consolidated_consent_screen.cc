@@ -16,6 +16,7 @@
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/timezone.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -91,7 +92,8 @@ static constexpr auto kTermsTypeToUrlAndSwitch =
           {ash::external_urls::kPrivacyPolicyOnlineURLPath,
            switches::kPrivacyPolicyHostForTests}}});
 
-std::string GetTosHost(const std::string& application_locale, ToS terms_type) {
+std::string GetTosHost(const base::i18n::LanguageTag& application_locale,
+                       ToS terms_type) {
   const char* ash_switch = kTermsTypeToUrlAndSwitch.at(terms_type).second;
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(ash_switch)) {
     return base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
@@ -99,12 +101,14 @@ std::string GetTosHost(const std::string& application_locale, ToS terms_type) {
   }
 
   if (terms_type == ToS::GOOGLE_EULA) {
-    return base::StringPrintf(ash::external_urls::kGoogleEulaOnlineURLPath,
-                              application_locale.c_str());
+    return base::StringPrintf(
+        ash::external_urls::kGoogleEulaOnlineURLPath,
+        std::string(application_locale.tag_string()).c_str());
   }
   if (terms_type == ToS::CROS_EULA) {
-    return base::StringPrintf(ash::external_urls::kCrosEulaOnlineURLPath,
-                              application_locale.c_str());
+    return base::StringPrintf(
+        ash::external_urls::kCrosEulaOnlineURLPath,
+        std::string(application_locale.tag_string()).c_str());
   }
   return kTermsTypeToUrlAndSwitch.at(terms_type).first;
 }
@@ -262,7 +266,7 @@ void ConsolidatedConsentScreen::ShowImpl() {
   data.Set("isTosHidden", IsOnboardingUserAffiliated(*context()));
 
   // ToS URLs.
-  const std::string locale(application_locale_storage_->GetTag().tag_string());
+  const base::i18n::LanguageTag locale = application_locale_storage_->GetTag();
   data.Set("googleEulaUrl", GetTosHost(locale, ToS::GOOGLE_EULA));
   data.Set("crosEulaUrl", GetTosHost(locale, ToS::CROS_EULA));
   data.Set("arcTosUrl", GetTosHost(locale, ToS::ARC));

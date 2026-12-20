@@ -12,6 +12,7 @@
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/i18n/language_tag.h"
 #include "base/logging.h"
 #include "base/strings/stringprintf.h"
 #include "chrome/browser/ash/login/startup_utils.h"
@@ -26,26 +27,30 @@ constexpr const char kUserActionBackClicked[] = "back-button";
 constexpr const char kUserActionCancelClicked[] = "cancel";
 constexpr const char kUserActionGuestToSAccept[] = "guest-tos-accept";
 
-std::string GetGoogleEulaOnlineUrl(const std::string& application_locale) {
+std::string GetGoogleEulaOnlineUrl(
+    const base::i18n::LanguageTag& application_locale) {
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kOobeEulaUrlForTests)) {
     return base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
         switches::kOobeEulaUrlForTests);
   }
 
-  return base::StringPrintf(ash::external_urls::kGoogleEulaOnlineURLPath,
-                            application_locale.c_str());
+  return base::StringPrintf(
+      ash::external_urls::kGoogleEulaOnlineURLPath,
+      std::string(application_locale.tag_string()).c_str());
 }
 
-std::string GetCrosEulaOnlineUrl(const std::string& application_locale) {
+std::string GetCrosEulaOnlineUrl(
+    const base::i18n::LanguageTag& application_locale) {
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kOobeEulaUrlForTests)) {
     return base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
         switches::kOobeEulaUrlForTests);
   }
 
-  return base::StringPrintf(ash::external_urls::kCrosEulaOnlineURLPath,
-                            application_locale.c_str());
+  return base::StringPrintf(
+      ash::external_urls::kCrosEulaOnlineURLPath,
+      std::string(application_locale.tag_string()).c_str());
 }
 
 }  // namespace
@@ -80,9 +85,10 @@ GuestTosScreen::GuestTosScreen(
 GuestTosScreen::~GuestTosScreen() = default;
 
 void GuestTosScreen::ShowImpl() {
-  if (!view_)
+  if (!view_) {
     return;
-  const std::string locale(application_locale_storage_->GetTag().tag_string());
+  }
+  const base::i18n::LanguageTag locale = application_locale_storage_->GetTag();
   view_->Show(GetGoogleEulaOnlineUrl(locale), GetCrosEulaOnlineUrl(locale));
 }
 
