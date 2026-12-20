@@ -277,11 +277,9 @@ void WelcomeScreenHandler::GetAdditionalParameters(base::DictValue* dict) {
                 std::string(application_locale_storage_->GetTag().tag_string()),
                 selected_input_method, input_method_manager));
   dict->Set("timezoneList", GetTimezoneList());
-  dict->Set(
-      "demoModeCountryList",
-      DemoSession::GetCountryList(
-          local_state_.get(),
-          std::string(application_locale_storage_->GetTag().tag_string())));
+  dict->Set("demoModeCountryList",
+            DemoSession::GetCountryList(local_state_.get(),
+                                        application_locale_storage_->GetTag()));
 
   // If this switch is set allow to open advanced options and configure device
   // requisition.

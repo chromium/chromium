@@ -27,7 +27,6 @@
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/string_compare.h"
-#include "base/i18n/tag_converters.h"
 #include "base/json/json_string_value_serializer.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
@@ -246,14 +245,11 @@ void TriggerLaunchDemoModeApp(const AccountId& account_id) {
 // Get country code and full name in current language pair sorted by their
 // full name in currently selected language.
 std::vector<CountryCodeAndFullNamePair> GetSortedCountryCodeAndNamePairList(
-    const std::string& application_locale) {
+    const base::i18n::LanguageTag& application_locale) {
   std::vector<CountryCodeAndFullNamePair> result;
-  const base::i18n::LanguageTag display_locale =
-      base::i18n::GetLanguageTagFromString(application_locale)
-          .value_or(base::i18n::GetKnownLanguageTag("und"));
   for (const std::string country : demo_mode::kSupportedCountries) {
     result.push_back({country, l10n_util::GetDisplayNameForCountry(
-                                   country, display_locale)});
+                                   country, application_locale)});
   }
   UErrorCode error_code = U_ZERO_ERROR;
   std::unique_ptr<icu::Collator> collator(
@@ -453,7 +449,7 @@ bool DemoSession::ShouldShowAppInShelf(const std::string& app_id_or_package) {
 // static
 base::ListValue DemoSession::GetCountryList(
     PrefService& local_state,
-    const std::string& application_locale) {
+    const base::i18n::LanguageTag& application_locale) {
   base::ListValue country_list;
   std::string region(GetDefaultRegion());
   bool country_selected = false;

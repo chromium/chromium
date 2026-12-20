@@ -22,6 +22,7 @@ static_library("demo_mode") {
 
   public_deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//chromeos/ash/components/browser_delegate",
     "//chromeos/ash/components/dbus/userdataauth",
     "//chromeos/dbus/power",
