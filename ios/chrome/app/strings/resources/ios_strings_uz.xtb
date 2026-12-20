@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Inkognito</translation>
 <translation id="1053651653201045802">Hisobdan chiqqansiz. Bukmarklar, parollar va boshqalarni ishlatish uchun hisobga qayta kiring.</translation>
 <translation id="1054745118061919935">Davom etish orqali siz <ph name="BEGIN_LINK" />xizmat shartlariga<ph name="END_LINK" /> rozilik bildirasiz</translation>
+<translation id="1058710515475358002"><ph name="USER_EMAIL" /> hisobini bu qurilmadan olib tashlash</translation>
 <translation id="10614374240317010">Parollar saqlanmaydigan saytlar</translation>
 <translation id="1062138828266376352">PIN kod oʻzgartirilmadi. Internet aloqasini tekshiring va qayta urining</translation>
 <translation id="1063070031224282617">“<ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" />” (<ph name="FILE_SIZE" />) faylini qayerga saqlashni tanlang</translation>
@@ -646,6 +647,7 @@
 <translation id="2957817184363338604">Chatlaringiz Gemini tarixida saqlanadi. Tarixga audiolaringiz, Gemini Live videolari va ekran namoyishlari, Gemini bilan ulashgan narsalaringiz (masalan, promptlar, <ph name="BEGIN_LINK" />biriktirmalar<ph name="END_LINK" /> va <ph name="BEGIN_LINK" />ekranlar<ph name="END_LINK" />), Gemini javoblari, vazifalar va vosita chaqiruvlari, fikr-mulohazalar, Gemini orqali kirilgan veb-saytlardagi maʼlumotlar, mahsulotdan foydalanish statistikasi, qurilmangizning umumiy joylashuvi, IP manzili hamda Google hisobingizdagi uy yoki ish manzillari kiradi. Shuningdek, unga Gemini bilan ulangan ilovalardagi maʼlumotlar ham kirishi mumkin.</translation>
 <translation id="2962516096219646456">Barcha avtomatik kiritish maʼlumotlari</translation>
 <translation id="2965594942405840553">Bu amal bekor qilinmaydi</translation>
+<translation id="2966390291095181124">{count,plural, =1{Varaqlar guruhi, {title}, 1 ta varaq. Gemini bu guruhda ishlamoqda.}other{Varqlar guruhi, {title}, {count} ta varaq. Gemini bu guruhda ishlamoqda.}}</translation>
 <translation id="2969979262385602596">Hisobga kirib bo‘lmadi. Keyinroq qayta urinib ko‘ring.</translation>
 <translation id="2975761176769946178">URL manzilini kiriting</translation>
 <translation id="2976021065742004496">Sahifadagi istalgan narsani xarid qiling, rejalashtiring va unga oid savol bering</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">Rasmlarni yaratish va remiks qilish uchun suratga olib, Gemini bilan ulashing.</translation>
 <translation id="3622175633937495219">Brauzer tarixidan qidirish (<ph name="COUNT" /> ta natija)</translation>
 <translation id="3622367523017909177">Gemini bu bosqichda sizdan yordam soʻraydi</translation>
+<translation id="3623571857570510177">Kiritish</translation>
 <translation id="3625008969091706597">Ortga qaytish uchun ekran chetidan yonga suring.</translation>
 <translation id="362709345066740529">Bildirgilar, tasma va boshqalarni shu yerda moslang</translation>
 <translation id="3630104167004786843">Yangilanishlar olinmasin</translation>
