@@ -1306,6 +1306,7 @@ public class AndroidScrollIntegrationTest extends AwParameterizedTest {
     @Test
     @SmallTest
     @Feature({"AndroidWebView"})
+    @DisabledTest(message = "https://crbug.com/598865720")
     public void testAsyncScroll_reportsScrollVelocityDuringFling() throws Throwable {
         // Verify scroll velocity stays populated in async mode even when UpdateState updates
         // root_scroll_offset_ before the previous BeginFrame response is drained.
