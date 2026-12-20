@@ -111,7 +111,7 @@ constexpr auto kCppFeatures_globals_table_data_ =
 }  // namespace
 constexpr CppFeatures::ParseTableT_ CppFeatures::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kCppFeatures_globals_table_data_.header, class_data, nullptr}, {{
+    {&kCppFeatures_globals_table_data_.header, class_data}, {{
       {0, 3},
       {0, 2},
     }}

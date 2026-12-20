@@ -39,8 +39,7 @@ constexpr TcParseTableData<0> kImplicitWeakParseTableData =
 class ImplicitWeakPrivateAccess {
  public:
   static constexpr auto GenerateParseTable(const ClassData* class_data) {
-    return TcParseTable<0>{
-        {&kImplicitWeakParseTableData.header, class_data, nullptr}};
+    return TcParseTable<0>{{&kImplicitWeakParseTableData.header, class_data}};
   }
 
   static PROTOBUF_CC const char* Parse(ImplicitWeakMessage* msg,

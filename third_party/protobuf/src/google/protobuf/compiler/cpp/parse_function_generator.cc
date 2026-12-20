@@ -166,8 +166,10 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
   // unknown fields and potentially an extension range.
   const auto& field_num_to_entry_table = tc_table_info_->num_to_entry_table;
 
-  const bool has_post_loop_handler =
-      NeedsPostLoopHandler(descriptor_, options_);
+  ABSL_CHECK(!NeedsPostLoopHandler(descriptor_, options_))
+      << "PostLoopHandler (inject_field_listener_events) is unsupported in "
+         "Chromium's patched protobuf: "
+      << descriptor_->full_name();
 
   auto GenerateTableBase = [&] {
     p->Emit(
@@ -208,7 +210,7 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
             }
           }},
          {"num_field_entries", ordered_fields_.size()},
-         {"has_post_loop_handler", has_post_loop_handler ? "true" : "false"},
+         {"has_post_loop_handler", "false"},
          {"fallback", TcParseFunctionName(tc_table_info_->fallback_function)}},
         // clang-format off
         R"cc(
@@ -355,11 +357,6 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
        {"num_field_entries", ordered_fields_.size()},
        {"name_table_size", FieldNameDataSize(tc_table_info_->field_name_data)},
        {"field_lookup_size", tc_table_info_->num_to_entry_table.size16()},
-       {"post_loop_handler",
-        [&] {
-          p->Emit(has_post_loop_handler ? "&$Msg$::PostLoopHandler"
-                                        : "nullptr");
-        }},
        {"field_entries_section",
         [&] {
           if (ordered_fields_.empty()) {
@@ -422,7 +419,7 @@ constexpr auto k$globals$table_data_ =
 }  // namespace
 constexpr $Msg$::ParseTableT_ $Msg$::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&k$globals$table_data_.header, class_data, $post_loop_handler$}$aux_entries_section$
+    {&k$globals$table_data_.header, class_data}$aux_entries_section$
   };
 }
 )cc"

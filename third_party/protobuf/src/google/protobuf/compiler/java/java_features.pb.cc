@@ -87,7 +87,7 @@ constexpr auto kJavaFeatures_NestInFileClassFeature_globals_table_data_ =
 }  // namespace
 constexpr JavaFeatures_NestInFileClassFeature::ParseTableT_ JavaFeatures_NestInFileClassFeature::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kJavaFeatures_NestInFileClassFeature_globals_table_data_.header, class_data, nullptr}
+    {&kJavaFeatures_NestInFileClassFeature_globals_table_data_.header, class_data}
   };
 }
 
@@ -222,7 +222,7 @@ constexpr auto kJavaFeatures_globals_table_data_ =
 }  // namespace
 constexpr JavaFeatures::ParseTableT_ JavaFeatures::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kJavaFeatures_globals_table_data_.header, class_data, nullptr}, {{
+    {&kJavaFeatures_globals_table_data_.header, class_data}, {{
       {0, 2},
       {0, 3},
     }}

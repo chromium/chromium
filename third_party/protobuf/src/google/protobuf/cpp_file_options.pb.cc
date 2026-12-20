@@ -97,7 +97,7 @@ constexpr auto kCppFileOptions_globals_table_data_ =
 }  // namespace
 constexpr CppFileOptions::ParseTableT_ CppFileOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kCppFileOptions_globals_table_data_.header, class_data, nullptr}
+    {&kCppFileOptions_globals_table_data_.header, class_data}
   };
 }
 

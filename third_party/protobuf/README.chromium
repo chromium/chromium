@@ -528,3 +528,21 @@ Description of the patches:
   `generated_message_tctable_lite_test.cc`, and
   `compiler/csharp/c_sharp_features.pb.{h,cc}`) remain unpatched. Tracked in
   https://crbug.com/589761642.
+
+- 0078-remove-post-loop-handler.patch
+
+  Removes `TcParseTableBase::post_loop_handler` (and its `PostLoopHandler`
+  alias and `TcParser::ParseLoop` dispatch, replaced with an `ABSL_DCHECK` on
+  `!table->data->has_post_loop_handler`) and rejects
+  `NeedsPostLoopHandler()` in `parse_function_generator.cc` via `ABSL_CHECK`.
+  `NeedsPostLoopHandler()` is only true for non-lite messages compiled with
+  `inject_field_listener_events` or `protos_for_field_listener_events`, which
+  Chromium does not use (and rejecting it avoids adding an untested
+  `aux_entries[0]` path and a `data->has_post_loop_handler` load on every
+  `field_aux()` call). `TcParseTableDataBase::has_post_loop_handler` is left
+  in its 1-byte padding slot to keep the 24-byte header layout and avoid extra
+  `.pb.cc` churn. Because `TcParseTableBase` uses `alignas(uint64_t)`, this
+  shrinks it from 16 B to 8 B on arm32/win32 (12 B to 8 B on 32-bit x86, where
+  8-byte-aligned `*_globals_` still shrinks by 8 B) and from 24 B to 16 B on
+  64-bit, saving 8 B of `.data.rel.ro` per message (~22 KiB across ~2,800
+  messages in `libchrome.so`). Tracked in https://crbug.com/589761642.

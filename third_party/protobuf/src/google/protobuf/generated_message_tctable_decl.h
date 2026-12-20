@@ -304,9 +304,8 @@ struct alignas(uint64_t) TcParseTableDataBase {
   uint16_t extension_offset;
   uint32_t max_field_number;
   uint8_t fast_idx_mask;
-  // Testing one bit is cheaper than testing whether post_loop_handler is null,
-  // and we expect it to be null most of the time so no reason to load the
-  // pointer.
+  // Always 0 in Chromium (post_loop_handler is removed); kept in the padding
+  // byte to preserve the 24-byte header layout and avoid .pb.cc churn.
   uint8_t has_post_loop_handler : 1;
   uint16_t lookup_table_offset;
   uint32_t skipmap32;
@@ -344,18 +343,12 @@ static_assert(sizeof(TcParseTableDataBase) == 24,
 struct alignas(uint64_t) TcParseTableBase {
   const TcParseTableDataBase* data;
   const ClassData* class_data;
-  using PostLoopHandler = const char* (*)(MessageLite* msg, const char* ptr,
-                                          ParseContext* ctx);
-  PostLoopHandler post_loop_handler;
 
   // A sub message's table to be prefetched.
 
   constexpr TcParseTableBase(const TcParseTableDataBase* data,
-                             const ClassData* class_data,
-                             PostLoopHandler post_loop_handler)
-      : data(data),
-        class_data(class_data),
-        post_loop_handler(post_loop_handler) {}
+                             const ClassData* class_data)
+      : data(data), class_data(class_data) {}
 
   // Defined in generated_message_tctable_impl.h.
   TailCallParseFunc fallback_func() const;

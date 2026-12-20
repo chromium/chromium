@@ -119,7 +119,7 @@ constexpr auto kVersion_globals_table_data_ =
 }  // namespace
 constexpr Version::ParseTableT_ Version::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kVersion_globals_table_data_.header, class_data, nullptr}
+    {&kVersion_globals_table_data_.header, class_data}
   };
 }
 
@@ -257,7 +257,7 @@ constexpr auto kCodeGeneratorResponse_File_globals_table_data_ =
 }  // namespace
 constexpr CodeGeneratorResponse_File::ParseTableT_ CodeGeneratorResponse_File::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kCodeGeneratorResponse_File_globals_table_data_.header, class_data, nullptr}, {{
+    {&kCodeGeneratorResponse_File_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::GeneratedCodeInfo_globals_},
     }}
   };
@@ -410,7 +410,7 @@ constexpr auto kCodeGeneratorResponse_globals_table_data_ =
 }  // namespace
 constexpr CodeGeneratorResponse::ParseTableT_ CodeGeneratorResponse::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kCodeGeneratorResponse_globals_table_data_.header, class_data, nullptr}, {{
+    {&kCodeGeneratorResponse_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::compiler::CodeGeneratorResponse_File_globals_},
     }}
   };
@@ -561,7 +561,7 @@ constexpr auto kCodeGeneratorRequest_globals_table_data_ =
 }  // namespace
 constexpr CodeGeneratorRequest::ParseTableT_ CodeGeneratorRequest::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kCodeGeneratorRequest_globals_table_data_.header, class_data, nullptr}, {{
+    {&kCodeGeneratorRequest_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::compiler::Version_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FileDescriptorProto_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FileDescriptorProto_globals_},

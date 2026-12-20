@@ -1,0 +1,126 @@
+diff --git a/src/google/protobuf/compiler/cpp/parse_function_generator.cc b/src/google/protobuf/compiler/cpp/parse_function_generator.cc
+index a23eea9328f2a..8b7cd84457a7a 100644
+--- a/src/google/protobuf/compiler/cpp/parse_function_generator.cc
++++ b/src/google/protobuf/compiler/cpp/parse_function_generator.cc
+@@ -166,8 +166,10 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
+   // unknown fields and potentially an extension range.
+   const auto& field_num_to_entry_table = tc_table_info_->num_to_entry_table;
+ 
+-  const bool has_post_loop_handler =
+-      NeedsPostLoopHandler(descriptor_, options_);
++  ABSL_CHECK(!NeedsPostLoopHandler(descriptor_, options_))
++      << "PostLoopHandler (inject_field_listener_events) is unsupported in "
++         "Chromium's patched protobuf: "
++      << descriptor_->full_name();
+ 
+   auto GenerateTableBase = [&] {
+     p->Emit(
+@@ -208,7 +210,7 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
+             }
+           }},
+          {"num_field_entries", ordered_fields_.size()},
+-         {"has_post_loop_handler", has_post_loop_handler ? "true" : "false"},
++         {"has_post_loop_handler", "false"},
+          {"fallback", TcParseFunctionName(tc_table_info_->fallback_function)}},
+         // clang-format off
+         R"cc(
+@@ -355,11 +357,6 @@ void ParseFunctionGenerator::GenerateParseTableHelperDefinition(
+        {"num_field_entries", ordered_fields_.size()},
+        {"name_table_size", FieldNameDataSize(tc_table_info_->field_name_data)},
+        {"field_lookup_size", tc_table_info_->num_to_entry_table.size16()},
+-       {"post_loop_handler",
+-        [&] {
+-          p->Emit(has_post_loop_handler ? "&$Msg$::PostLoopHandler"
+-                                        : "nullptr");
+-        }},
+        {"field_entries_section",
+         [&] {
+           if (ordered_fields_.empty()) {
+@@ -422,7 +419,7 @@ constexpr auto k$globals$table_data_ =
+ }  // namespace
+ constexpr $Msg$::ParseTableT_ $Msg$::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
+   return ParseTableT_{
+-    {&k$globals$table_data_.header, class_data, $post_loop_handler$}$aux_entries_section$
++    {&k$globals$table_data_.header, class_data}$aux_entries_section$
+   };
+ }
+ )cc"
+diff --git a/src/google/protobuf/generated_message_reflection.cc b/src/google/protobuf/generated_message_reflection.cc
+index bbf6038a07092..aa284dc57cb0b 100644
+--- a/src/google/protobuf/generated_message_reflection.cc
++++ b/src/google/protobuf/generated_message_reflection.cc
+@@ -3842,7 +3842,7 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
+       /*has_post_loop_handler=*/false,
+       table_info.fallback_function};
+   auto* res = ::new (p) TcParseTableBase{
+-      data_ptr, internal::GetClassData(*schema_.default_instance()), nullptr};
++      data_ptr, internal::GetClassData(*schema_.default_instance())};
+ 
+   // Now copy the rest of the payloads
+   PopulateTcParseFastEntries(table_info, res);
+diff --git a/src/google/protobuf/generated_message_tctable_decl.h b/src/google/protobuf/generated_message_tctable_decl.h
+index f1d7166963a9a..2306d1b6a1c23 100644
+--- a/src/google/protobuf/generated_message_tctable_decl.h
++++ b/src/google/protobuf/generated_message_tctable_decl.h
+@@ -304,9 +304,8 @@ struct alignas(uint64_t) TcParseTableDataBase {
+   uint16_t extension_offset;
+   uint32_t max_field_number;
+   uint8_t fast_idx_mask;
+-  // Testing one bit is cheaper than testing whether post_loop_handler is null,
+-  // and we expect it to be null most of the time so no reason to load the
+-  // pointer.
++  // Always 0 in Chromium (post_loop_handler is removed); kept in the padding
++  // byte to preserve the 24-byte header layout and avoid .pb.cc churn.
+   uint8_t has_post_loop_handler : 1;
+   uint16_t lookup_table_offset;
+   uint32_t skipmap32;
+@@ -344,18 +343,12 @@ static_assert(sizeof(TcParseTableDataBase) == 24,
+ struct alignas(uint64_t) TcParseTableBase {
+   const TcParseTableDataBase* data;
+   const ClassData* class_data;
+-  using PostLoopHandler = const char* (*)(MessageLite* msg, const char* ptr,
+-                                          ParseContext* ctx);
+-  PostLoopHandler post_loop_handler;
+ 
+   // A sub message's table to be prefetched.
+ 
+   constexpr TcParseTableBase(const TcParseTableDataBase* data,
+-                             const ClassData* class_data,
+-                             PostLoopHandler post_loop_handler)
+-      : data(data),
+-        class_data(class_data),
+-        post_loop_handler(post_loop_handler) {}
++                             const ClassData* class_data)
++      : data(data), class_data(class_data) {}
+ 
+   // Defined in generated_message_tctable_impl.h.
+   TailCallParseFunc fallback_func() const;
+diff --git a/src/google/protobuf/generated_message_tctable_impl.h b/src/google/protobuf/generated_message_tctable_impl.h
+index 411534cf3465e..0807ecfb2661d 100644
+--- a/src/google/protobuf/generated_message_tctable_impl.h
++++ b/src/google/protobuf/generated_message_tctable_impl.h
+@@ -1204,9 +1204,7 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::ParseLoop(
+     if (ptr == nullptr) break;
+     if (ctx->LastTag() != 1) break;  // Ended on terminating tag
+   }
+-  if (ABSL_PREDICT_FALSE(table->data->has_post_loop_handler)) {
+-    return table->post_loop_handler(msg, ptr, ctx);
+-  }
++  ABSL_DCHECK(!table->data->has_post_loop_handler);
+   if (ABSL_PREDICT_FALSE(PerformDebugChecks() && ptr == nullptr)) {
+     CheckHasBitConsistency(msg, table);
+   }
+diff --git a/src/google/protobuf/implicit_weak_message.cc b/src/google/protobuf/implicit_weak_message.cc
+index e4a675ba70e08..ccfd46a205911 100644
+--- a/src/google/protobuf/implicit_weak_message.cc
++++ b/src/google/protobuf/implicit_weak_message.cc
+@@ -39,8 +39,7 @@ constexpr TcParseTableData<0> kImplicitWeakParseTableData =
+ class ImplicitWeakPrivateAccess {
+  public:
+   static constexpr auto GenerateParseTable(const ClassData* class_data) {
+-    return TcParseTable<0>{
+-        {&kImplicitWeakParseTableData.header, class_data, nullptr}};
++    return TcParseTable<0>{{&kImplicitWeakParseTableData.header, class_data}};
+   }
+ 
+   static PROTOBUF_CC const char* Parse(ImplicitWeakMessage* msg,

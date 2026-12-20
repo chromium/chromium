@@ -3842,7 +3842,7 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
       /*has_post_loop_handler=*/false,
       table_info.fallback_function};
   auto* res = ::new (p) TcParseTableBase{
-      data_ptr, internal::GetClassData(*schema_.default_instance()), nullptr};
+      data_ptr, internal::GetClassData(*schema_.default_instance())};
 
   // Now copy the rest of the payloads
   PopulateTcParseFastEntries(table_info, res);

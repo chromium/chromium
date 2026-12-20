@@ -171,7 +171,7 @@ constexpr auto kUninterpretedOption_NamePart_globals_table_data_ =
 }  // namespace
 constexpr UninterpretedOption_NamePart::ParseTableT_ UninterpretedOption_NamePart::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kUninterpretedOption_NamePart_globals_table_data_.header, class_data, nullptr}
+    {&kUninterpretedOption_NamePart_globals_table_data_.header, class_data}
   };
 }
 
@@ -327,7 +327,7 @@ constexpr auto kSourceCodeInfo_Location_globals_table_data_ =
 }  // namespace
 constexpr SourceCodeInfo_Location::ParseTableT_ SourceCodeInfo_Location::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kSourceCodeInfo_Location_globals_table_data_.header, class_data, nullptr}
+    {&kSourceCodeInfo_Location_globals_table_data_.header, class_data}
   };
 }
 
@@ -500,7 +500,7 @@ constexpr auto kGeneratedCodeInfo_Annotation_globals_table_data_ =
 }  // namespace
 constexpr GeneratedCodeInfo_Annotation::ParseTableT_ GeneratedCodeInfo_Annotation::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kGeneratedCodeInfo_Annotation_globals_table_data_.header, class_data, nullptr}, {{
+    {&kGeneratedCodeInfo_Annotation_globals_table_data_.header, class_data}, {{
       {0, 2},
     }}
   };
@@ -665,7 +665,7 @@ constexpr auto kFieldOptions_FeatureSupport_globals_table_data_ =
 }  // namespace
 constexpr FieldOptions_FeatureSupport::ParseTableT_ FieldOptions_FeatureSupport::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFieldOptions_FeatureSupport_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFieldOptions_FeatureSupport_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxEnumData{}, ::google::protobuf::Edition_internal_data_},
       {::_pbi::FieldAuxEnumData{}, ::google::protobuf::Edition_internal_data_},
       {::_pbi::FieldAuxEnumData{}, ::google::protobuf::Edition_internal_data_},
@@ -809,7 +809,7 @@ constexpr auto kFieldOptions_EditionDefault_globals_table_data_ =
 }  // namespace
 constexpr FieldOptions_EditionDefault::ParseTableT_ FieldOptions_EditionDefault::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFieldOptions_EditionDefault_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFieldOptions_EditionDefault_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxEnumData{}, ::google::protobuf::Edition_internal_data_},
     }}
   };
@@ -932,7 +932,7 @@ constexpr auto kFeatureSet_VisibilityFeature_globals_table_data_ =
 }  // namespace
 constexpr FeatureSet_VisibilityFeature::ParseTableT_ FeatureSet_VisibilityFeature::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFeatureSet_VisibilityFeature_globals_table_data_.header, class_data, nullptr}
+    {&kFeatureSet_VisibilityFeature_globals_table_data_.header, class_data}
   };
 }
 
@@ -1043,7 +1043,7 @@ constexpr auto kFeatureSet_ProtoLimitsFeature_globals_table_data_ =
 }  // namespace
 constexpr FeatureSet_ProtoLimitsFeature::ParseTableT_ FeatureSet_ProtoLimitsFeature::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFeatureSet_ProtoLimitsFeature_globals_table_data_.header, class_data, nullptr}
+    {&kFeatureSet_ProtoLimitsFeature_globals_table_data_.header, class_data}
   };
 }
 
@@ -1217,7 +1217,7 @@ constexpr auto kFeatureSet_globals_table_data_ =
 }  // namespace
 constexpr FeatureSet::ParseTableT_ FeatureSet::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFeatureSet_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFeatureSet_globals_table_data_.header, class_data}, {{
       {0, 3},
       {0, 2},
       {0, 2},
@@ -1388,7 +1388,7 @@ constexpr auto kExtensionRangeOptions_Declaration_globals_table_data_ =
 }  // namespace
 constexpr ExtensionRangeOptions_Declaration::ParseTableT_ ExtensionRangeOptions_Declaration::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kExtensionRangeOptions_Declaration_globals_table_data_.header, class_data, nullptr}
+    {&kExtensionRangeOptions_Declaration_globals_table_data_.header, class_data}
   };
 }
 
@@ -1528,7 +1528,7 @@ constexpr auto kEnumDescriptorProto_EnumReservedRange_globals_table_data_ =
 }  // namespace
 constexpr EnumDescriptorProto_EnumReservedRange::ParseTableT_ EnumDescriptorProto_EnumReservedRange::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kEnumDescriptorProto_EnumReservedRange_globals_table_data_.header, class_data, nullptr}
+    {&kEnumDescriptorProto_EnumReservedRange_globals_table_data_.header, class_data}
   };
 }
 
@@ -1661,7 +1661,7 @@ constexpr auto kDescriptorProto_ReservedRange_globals_table_data_ =
 }  // namespace
 constexpr DescriptorProto_ReservedRange::ParseTableT_ DescriptorProto_ReservedRange::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kDescriptorProto_ReservedRange_globals_table_data_.header, class_data, nullptr}
+    {&kDescriptorProto_ReservedRange_globals_table_data_.header, class_data}
   };
 }
 
@@ -1825,7 +1825,7 @@ constexpr auto kUninterpretedOption_globals_table_data_ =
 }  // namespace
 constexpr UninterpretedOption::ParseTableT_ UninterpretedOption::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kUninterpretedOption_globals_table_data_.header, class_data, nullptr}, {{
+    {&kUninterpretedOption_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_NamePart_globals_},
     }}
   };
@@ -1969,7 +1969,7 @@ constexpr auto kSourceCodeInfo_globals_table_data_ =
 }  // namespace
 constexpr SourceCodeInfo::ParseTableT_ SourceCodeInfo::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kSourceCodeInfo_globals_table_data_.header, class_data, nullptr}, {{
+    {&kSourceCodeInfo_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::SourceCodeInfo_Location_globals_},
     }}
   };
@@ -2101,7 +2101,7 @@ constexpr auto kGeneratedCodeInfo_globals_table_data_ =
 }  // namespace
 constexpr GeneratedCodeInfo::ParseTableT_ GeneratedCodeInfo::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kGeneratedCodeInfo_globals_table_data_.header, class_data, nullptr}, {{
+    {&kGeneratedCodeInfo_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::GeneratedCodeInfo_Annotation_globals_},
     }}
   };
@@ -2246,7 +2246,7 @@ constexpr auto kFeatureSetDefaults_FeatureSetEditionDefault_globals_table_data_ 
 }  // namespace
 constexpr FeatureSetDefaults_FeatureSetEditionDefault::ParseTableT_ FeatureSetDefaults_FeatureSetEditionDefault::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFeatureSetDefaults_FeatureSetEditionDefault_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFeatureSetDefaults_FeatureSetEditionDefault_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxEnumData{}, ::google::protobuf::Edition_internal_data_},
@@ -2395,7 +2395,7 @@ constexpr auto kServiceOptions_globals_table_data_ =
 }  // namespace
 constexpr ServiceOptions::ParseTableT_ ServiceOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kServiceOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kServiceOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_globals_},
     }}
@@ -2540,7 +2540,7 @@ constexpr auto kOneofOptions_globals_table_data_ =
 }  // namespace
 constexpr OneofOptions::ParseTableT_ OneofOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kOneofOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kOneofOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_globals_},
     }}
@@ -2700,7 +2700,7 @@ constexpr auto kMethodOptions_globals_table_data_ =
 }  // namespace
 constexpr MethodOptions::ParseTableT_ MethodOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kMethodOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kMethodOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_globals_},
       {0, 2},
@@ -2870,7 +2870,7 @@ constexpr auto kMessageOptions_globals_table_data_ =
 }  // namespace
 constexpr MessageOptions::ParseTableT_ MessageOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kMessageOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kMessageOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_globals_},
     }}
@@ -3132,7 +3132,7 @@ constexpr auto kFileOptions_globals_table_data_ =
 }  // namespace
 constexpr FileOptions::ParseTableT_ FileOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFileOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFileOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_globals_},
       {1, 3},
@@ -3376,7 +3376,7 @@ constexpr auto kFieldOptions_globals_table_data_ =
 }  // namespace
 constexpr FieldOptions::ParseTableT_ FieldOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFieldOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFieldOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FieldOptions_EditionDefault_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FieldOptions_FeatureSupport_globals_},
@@ -3544,7 +3544,7 @@ constexpr auto kFeatureSetDefaults_globals_table_data_ =
 }  // namespace
 constexpr FeatureSetDefaults::ParseTableT_ FeatureSetDefaults::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFeatureSetDefaults_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFeatureSetDefaults_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSetDefaults_FeatureSetEditionDefault_globals_},
       {::_pbi::FieldAuxEnumData{}, ::google::protobuf::Edition_internal_data_},
       {::_pbi::FieldAuxEnumData{}, ::google::protobuf::Edition_internal_data_},
@@ -3703,7 +3703,7 @@ constexpr auto kExtensionRangeOptions_globals_table_data_ =
 }  // namespace
 constexpr ExtensionRangeOptions::ParseTableT_ ExtensionRangeOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kExtensionRangeOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kExtensionRangeOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::ExtensionRangeOptions_Declaration_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_globals_},
@@ -3874,7 +3874,7 @@ constexpr auto kEnumValueOptions_globals_table_data_ =
 }  // namespace
 constexpr EnumValueOptions::ParseTableT_ EnumValueOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kEnumValueOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kEnumValueOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FieldOptions_FeatureSupport_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_globals_},
@@ -4038,7 +4038,7 @@ constexpr auto kEnumOptions_globals_table_data_ =
 }  // namespace
 constexpr EnumOptions::ParseTableT_ EnumOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kEnumOptions_globals_table_data_.header, class_data, nullptr}, {{
+    {&kEnumOptions_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FeatureSet_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::UninterpretedOption_globals_},
     }}
@@ -4181,7 +4181,7 @@ constexpr auto kOneofDescriptorProto_globals_table_data_ =
 }  // namespace
 constexpr OneofDescriptorProto::ParseTableT_ OneofDescriptorProto::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kOneofDescriptorProto_globals_table_data_.header, class_data, nullptr}, {{
+    {&kOneofDescriptorProto_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::OneofOptions_globals_},
     }}
   };
@@ -4344,7 +4344,7 @@ constexpr auto kMethodDescriptorProto_globals_table_data_ =
 }  // namespace
 constexpr MethodDescriptorProto::ParseTableT_ MethodDescriptorProto::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kMethodDescriptorProto_globals_table_data_.header, class_data, nullptr}, {{
+    {&kMethodDescriptorProto_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::MethodOptions_globals_},
     }}
   };
@@ -4545,7 +4545,7 @@ constexpr auto kFieldDescriptorProto_globals_table_data_ =
 }  // namespace
 constexpr FieldDescriptorProto::ParseTableT_ FieldDescriptorProto::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFieldDescriptorProto_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFieldDescriptorProto_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FieldOptions_globals_},
       {1, 3},
       {1, 18},
@@ -4708,7 +4708,7 @@ constexpr auto kEnumValueDescriptorProto_globals_table_data_ =
 }  // namespace
 constexpr EnumValueDescriptorProto::ParseTableT_ EnumValueDescriptorProto::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kEnumValueDescriptorProto_globals_table_data_.header, class_data, nullptr}, {{
+    {&kEnumValueDescriptorProto_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::EnumValueOptions_globals_},
     }}
   };
@@ -4853,7 +4853,7 @@ constexpr auto kDescriptorProto_ExtensionRange_globals_table_data_ =
 }  // namespace
 constexpr DescriptorProto_ExtensionRange::ParseTableT_ DescriptorProto_ExtensionRange::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kDescriptorProto_ExtensionRange_globals_table_data_.header, class_data, nullptr}, {{
+    {&kDescriptorProto_ExtensionRange_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::ExtensionRangeOptions_globals_},
     }}
   };
@@ -4996,7 +4996,7 @@ constexpr auto kServiceDescriptorProto_globals_table_data_ =
 }  // namespace
 constexpr ServiceDescriptorProto::ParseTableT_ ServiceDescriptorProto::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kServiceDescriptorProto_globals_table_data_.header, class_data, nullptr}, {{
+    {&kServiceDescriptorProto_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::MethodDescriptorProto_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::ServiceOptions_globals_},
     }}
@@ -5165,7 +5165,7 @@ constexpr auto kEnumDescriptorProto_globals_table_data_ =
 }  // namespace
 constexpr EnumDescriptorProto::ParseTableT_ EnumDescriptorProto::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kEnumDescriptorProto_globals_table_data_.header, class_data, nullptr}, {{
+    {&kEnumDescriptorProto_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::EnumValueDescriptorProto_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::EnumOptions_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::EnumDescriptorProto_EnumReservedRange_globals_},
@@ -5380,7 +5380,7 @@ constexpr auto kDescriptorProto_globals_table_data_ =
 }  // namespace
 constexpr DescriptorProto::ParseTableT_ DescriptorProto::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kDescriptorProto_globals_table_data_.header, class_data, nullptr}, {{
+    {&kDescriptorProto_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FieldDescriptorProto_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::DescriptorProto_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::EnumDescriptorProto_globals_},
@@ -5640,7 +5640,7 @@ constexpr auto kFileDescriptorProto_globals_table_data_ =
 }  // namespace
 constexpr FileDescriptorProto::ParseTableT_ FileDescriptorProto::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFileDescriptorProto_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFileDescriptorProto_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::DescriptorProto_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::EnumDescriptorProto_globals_},
       {::_pbi::FieldAuxClassData(), &::google::protobuf::ServiceDescriptorProto_globals_},
@@ -5825,7 +5825,7 @@ constexpr auto kFileDescriptorSet_globals_table_data_ =
 }  // namespace
 constexpr FileDescriptorSet::ParseTableT_ FileDescriptorSet::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kFileDescriptorSet_globals_table_data_.header, class_data, nullptr}, {{
+    {&kFileDescriptorSet_globals_table_data_.header, class_data}, {{
       {::_pbi::FieldAuxClassData(), &::google::protobuf::FileDescriptorProto_globals_},
     }}
   };

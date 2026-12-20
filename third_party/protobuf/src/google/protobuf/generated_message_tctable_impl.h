@@ -1204,9 +1204,7 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::ParseLoop(
     if (ptr == nullptr) break;
     if (ctx->LastTag() != 1) break;  // Ended on terminating tag
   }
-  if (ABSL_PREDICT_FALSE(table->data->has_post_loop_handler)) {
-    return table->post_loop_handler(msg, ptr, ctx);
-  }
+  ABSL_DCHECK(!table->data->has_post_loop_handler);
   if (ABSL_PREDICT_FALSE(PerformDebugChecks() && ptr == nullptr)) {
     CheckHasBitConsistency(msg, table);
   }

@@ -97,7 +97,7 @@ constexpr auto kJsonEnumValueOptions_globals_table_data_ =
 }  // namespace
 constexpr JsonEnumValueOptions::ParseTableT_ JsonEnumValueOptions::_Internal::GenerateParseTable(const ::_pbi::ClassData* class_data) {
   return ParseTableT_{
-    {&kJsonEnumValueOptions_globals_table_data_.header, class_data, nullptr}
+    {&kJsonEnumValueOptions_globals_table_data_.header, class_data}
   };
 }
 
