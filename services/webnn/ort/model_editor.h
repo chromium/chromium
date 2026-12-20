@@ -6,6 +6,8 @@
 #define SERVICES_WEBNN_ORT_MODEL_EDITOR_H_
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -18,6 +20,7 @@
 #include "services/webnn/public/cpp/operand_descriptor.h"
 #include "services/webnn/public/mojom/webnn_graph.mojom.h"
 #include "services/webnn/webnn_constant_operand.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace webnn::ort {
 
@@ -81,6 +84,11 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) ModelEditor {
                base::span<const char*> outputs,
                base::span<ScopedOrtOpAttr> attributes = {});
 
+  // Returns whether the value named `name` is a graph input or is computed
+  // from at least one graph input. Returns false for a value computed only
+  // from initializers. The producer of `name` must have been added.
+  bool DependsOnGraphInput(std::string_view name) const;
+
   // No further methods should be called on this class after calling this
   // method.
   std::unique_ptr<ModelInfo> BuildAndTakeModelInfo();
@@ -110,6 +118,10 @@ class COMPONENT_EXPORT(WEBNN_SERVICE) ModelEditor {
   ScopedOrtGraph graph_;
 
   bool has_built_ = false;
+
+  // Names of the graph inputs and of the node outputs computed from at least
+  // one graph input. It relies on nodes being added in topological order.
+  absl::flat_hash_set<std::string> graph_input_dependent_values_;
 
   std::vector<std::pair<std::string, std::string>>
       operand_input_name_to_onnx_input_name_map;

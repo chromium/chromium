@@ -4,6 +4,7 @@
 
 #include "services/webnn/ort/model_editor.h"
 
+#include <algorithm>
 #include <ranges>
 
 #include "base/types/fixed_array.h"
@@ -117,6 +118,7 @@ void ModelEditor::AddInput(base::cstring_view name,
                            const mojom::Operand& input) {
   CHECK(!has_built_);
   inputs_.push_back(CreateOrtValueInfo(name, input.descriptor));
+  graph_input_dependent_values_.emplace(name.c_str());
   CHECK(input.name.has_value());
   operand_input_name_to_onnx_input_name_map.emplace_back(input.name.value(),
                                                          name);
@@ -275,6 +277,18 @@ void ModelEditor::AddNode(base::cstring_view op_type,
                           base::span<ScopedOrtOpAttr> attributes) {
   CHECK(!has_built_);
 
+  // An empty name denotes an omitted optional input or output, so it is never
+  // recorded and never matches.
+  if (std::ranges::any_of(inputs, [this](const char* input) {
+        return input && graph_input_dependent_values_.contains(input);
+      })) {
+    for (const char* output : outputs) {
+      if (output && *output) {
+        graph_input_dependent_values_.emplace(output);
+      }
+    }
+  }
+
   base::FixedArray<OrtOpAttr*> node_attrs(attributes.size());
   std::ranges::transform(attributes, node_attrs.begin(),
                          [](auto& attr) { return attr.release(); });
@@ -289,6 +303,10 @@ void ModelEditor::AddNode(base::cstring_view op_type,
   // Graph will own the node.
   CHECK_STATUS(
       ort_model_editor_api->AddNodeToGraph(graph_.get(), node.release()));
+}
+
+bool ModelEditor::DependsOnGraphInput(std::string_view name) const {
+  return graph_input_dependent_values_.contains(name);
 }
 
 std::unique_ptr<ModelEditor::ModelInfo> ModelEditor::BuildAndTakeModelInfo() {

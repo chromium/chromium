@@ -889,6 +889,30 @@ GraphBuilderOrt::ValidateInsertedTensorByteLength(
   return base::ok();
 }
 
+base::expected<void, mojom::ErrorPtr> GraphBuilderOrt::ValidateLogicalNotInputs(
+    base::span<const OperandId> input_ids,
+    std::string_view label) const {
+  if (!ep_workarounds_.logical_not_constant_input_unsupported) {
+    return base::ok();
+  }
+  for (OperandId input_id : input_ids) {
+    // The output of a logical operation may only exist as its bool tensor so
+    // far, because the cast back to uint8 is emitted lazily.
+    const auto it = bool_tensors_.find(input_id);
+    const std::string name = it != bool_tensors_.end()
+                                 ? it->second.name
+                                 : GetRawOperandName(input_id);
+    if (model_editor_.DependsOnGraphInput(name)) {
+      return base::ok();
+    }
+  }
+  return base::unexpected(mojom::Error::New(
+      mojom::Error::Code::kNotSupportedError,
+      ErrorWithLabel(label,
+                     "Unsupported logicalNot or notEqual with inputs computed "
+                     "only from constants.")));
+}
+
 std::string GraphBuilderOrt::ShiftNegativeIndices(
     base::cstring_view indices,
     base::cstring_view zero,
@@ -3420,11 +3444,28 @@ GraphBuilderOrt::BuildModel() {
         break;
       }
       case mojom::Operation::Tag::kElementWiseBinary: {
-        AddElementWiseBinaryOperation(*operation->get_element_wise_binary());
+        const mojom::ElementWiseBinary& element_wise_binary =
+            *operation->get_element_wise_binary();
+        if (element_wise_binary.kind ==
+            mojom::ElementWiseBinary::Kind::kNotEqual) {
+          RETURN_IF_ERROR(ValidateLogicalNotInputs(
+              std::array{element_wise_binary.lhs_operand_id,
+                         element_wise_binary.rhs_operand_id},
+              element_wise_binary.label));
+        }
+        AddElementWiseBinaryOperation(element_wise_binary);
         break;
       }
       case mojom::Operation::Tag::kElementWiseUnary: {
-        AddElementWiseUnaryOperation(*operation->get_element_wise_unary());
+        const mojom::ElementWiseUnary& element_wise_unary =
+            *operation->get_element_wise_unary();
+        if (element_wise_unary.kind ==
+            mojom::ElementWiseUnary::Kind::kLogicalNot) {
+          RETURN_IF_ERROR(ValidateLogicalNotInputs(
+              std::array{element_wise_unary.input_operand_id},
+              element_wise_unary.label));
+        }
+        AddElementWiseUnaryOperation(element_wise_unary);
         break;
       }
       case mojom::Operation::Tag::kExpand: {

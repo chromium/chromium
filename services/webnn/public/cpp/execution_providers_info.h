@@ -118,6 +118,16 @@ struct EpWorkarounds {
   // with a NotSupportedError.
   std::optional<uint32_t> conv2d_max_single_channel_1d_kernel_size;
 
+  // The OpenVINO NPU compiler mishandles an ONNX Not node whose input is
+  // computed only from constants. When set, the graph builder rejects a
+  // logicalNot or notEqual whose inputs are all computed only from constants.
+  // This is a conservative workaround: it rejects all constant-only
+  // logicalNot/notEqual, which is broader than the precise condition the
+  // compiler mishandles (for constants whose storage type differs from their
+  // element type).
+  // TODO(crbug.com/597875120): Remove once the OpenVINO NPU compiler fix ships.
+  bool logical_not_constant_input_unsupported = false;
+
   // Whether the EP may report the NPU driver version in legacy concatenated
   // format (e.g., "1004404") instead of 4-part dot-separated format. This is
   // a per-EP reporting format statement queried directly by
@@ -138,6 +148,8 @@ struct EpWorkarounds {
                          *other.conv2d_max_single_channel_1d_kernel_size)
               : *other.conv2d_max_single_channel_1d_kernel_size;
     }
+    logical_not_constant_input_unsupported |=
+        other.logical_not_constant_input_unsupported;
     return *this;
   }
 };
@@ -271,6 +283,7 @@ inline constexpr auto kKnownEPs = base::MakeFixedFlatMap<std::string_view,
                     // The smallest maximum kernel size across Intel NPU
                     // generations.
                     .conv2d_max_single_channel_1d_kernel_size = 11u,
+                    .logical_not_constant_input_unsupported = true,
                     // The OpenVINO EP currently reports NPU driver versions in
                     // legacy concatenated format (e.g., "1004404").
                     .npu_concatenated_driver_version = true,

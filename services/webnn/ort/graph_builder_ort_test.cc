@@ -4,9 +4,13 @@
 
 #include "services/webnn/ort/graph_builder_ort.h"
 
+#include <array>
 #include <cstdint>
+#include <tuple>
 #include <utility>
 
+#include "base/containers/span.h"
+#include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/webnn/ort/test_base_ort.h"
 #include "services/webnn/public/cpp/operand_descriptor.h"
@@ -31,15 +35,30 @@ constexpr uint32_t kMaxInt64ElementCount =
 
 class WebNNOrtGraphBuilderTest : public TestBaseOrt {
  protected:
+  WebNNOrtGraphBuilderTest() {
+    // GraphInfoBuilder::BuildConstant() also sends the constant data through
+    // `graph_builder_remote_`. GraphBuilderOrt doesn't read it, so the
+    // receiver is dropped.
+    std::ignore = graph_builder_remote_.BindNewPipeAndPassReceiver();
+  }
+
   base::expected<std::unique_ptr<ModelEditor::ModelInfo>, mojom::ErrorPtr>
-  Build(const GraphInfoBuilder& builder) {
+  Build(const GraphInfoBuilder& builder,
+        EpWorkarounds ep_workarounds = EpWorkarounds()) {
     ContextProperties context_properties = GetContextPropertiesForTesting();
     context_properties.tensor_byte_length_limit = kTensorByteLengthLimit;
     return GraphBuilderOrt::CreateAndBuild(
-        builder.GetGraphInfo(), std::move(context_properties), EpWorkarounds(),
+        builder.GetGraphInfo(), std::move(context_properties), ep_workarounds,
         /*constant_operands=*/{});
   }
 
+  static EpWorkarounds LogicalNotConstantInputWorkaround() {
+    EpWorkarounds ep_workarounds;
+    ep_workarounds.logical_not_constant_input_unsupported = true;
+    return ep_workarounds;
+  }
+
+  base::test::TaskEnvironment task_environment_;
   mojo::Remote<mojom::WebNNGraphBuilder> graph_builder_remote_;
 };
 
@@ -109,6 +128,73 @@ TEST_F(WebNNOrtGraphBuilderTest, ArgMaxInt64OutputOverByteLengthLimit) {
   auto result = Build(builder);
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(result.error()->code, mojom::Error::Code::kNotSupportedError);
+}
+
+// The input of logicalNot is computed only from constants, through several
+// operations.
+TEST_F(WebNNOrtGraphBuilderTest, LogicalNotOfConstantChainUnsupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  const std::array<float, 4> data = {-1.0f, 0.0f, 1.0f, 2.0f};
+  OperandId constant = builder.BuildConstant(
+      {4}, OperandDataType::kFloat32,
+      base::as_byte_span(base::allow_nonunique_obj, data));
+  OperandId hard_swish =
+      builder.BuildIntermediateOperand({4}, OperandDataType::kFloat32);
+  builder.BuildHardSwish(constant, hard_swish);
+  const std::array<float, 1> scale_data = {0.5f};
+  OperandId scale = builder.BuildConstant(
+      {1}, OperandDataType::kFloat32,
+      base::as_byte_span(base::allow_nonunique_obj, scale_data));
+  const std::array<uint8_t, 1> zero_point_data = {1};
+  OperandId zero_point =
+      builder.BuildConstant({1}, OperandDataType::kUint8, zero_point_data);
+  OperandId quantized =
+      builder.BuildIntermediateOperand({4}, OperandDataType::kUint8);
+  builder.BuildQuantizeLinear(hard_swish, scale, zero_point, quantized);
+  OperandId output =
+      builder.BuildOutput("output", {4}, OperandDataType::kUint8);
+  builder.BuildElementWiseUnary(mojom::ElementWiseUnary::Kind::kLogicalNot,
+                                quantized, output);
+
+  auto result = Build(builder, LogicalNotConstantInputWorkaround());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojom::Error::Code::kNotSupportedError);
+}
+
+// The input of logicalNot is the output of a logical operation on a graph
+// input, which only exists as a bool tensor when logicalNot is built.
+TEST_F(WebNNOrtGraphBuilderTest, LogicalNotOfComparisonWithInputSupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId input = builder.BuildInput("input", {4}, OperandDataType::kFloat32);
+  const std::array<float, 4> data = {0.0f, 1.0f, 2.0f, 3.0f};
+  OperandId constant = builder.BuildConstant(
+      {4}, OperandDataType::kFloat32,
+      base::as_byte_span(base::allow_nonunique_obj, data));
+  OperandId greater =
+      builder.BuildIntermediateOperand({4}, OperandDataType::kUint8);
+  builder.BuildElementWiseBinary(mojom::ElementWiseBinary::Kind::kGreater,
+                                 input, constant, greater);
+  OperandId output =
+      builder.BuildOutput("output", {4}, OperandDataType::kUint8);
+  builder.BuildElementWiseUnary(mojom::ElementWiseUnary::Kind::kLogicalNot,
+                                greater, output);
+
+  EXPECT_TRUE(Build(builder, LogicalNotConstantInputWorkaround()).has_value());
+}
+
+TEST_F(WebNNOrtGraphBuilderTest, NotEqualOfInputAndConstantSupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId lhs = builder.BuildInput("input", {4}, OperandDataType::kFloat32);
+  const std::array<float, 4> rhs_data = {0.0f, 2.0f, 2.0f, 4.0f};
+  OperandId rhs = builder.BuildConstant(
+      {4}, OperandDataType::kFloat32,
+      base::as_byte_span(base::allow_nonunique_obj, rhs_data));
+  OperandId output =
+      builder.BuildOutput("output", {4}, OperandDataType::kUint8);
+  builder.BuildElementWiseBinary(mojom::ElementWiseBinary::Kind::kNotEqual, lhs,
+                                 rhs, output);
+
+  EXPECT_TRUE(Build(builder, LogicalNotConstantInputWorkaround()).has_value());
 }
 
 }  // namespace webnn::ort
