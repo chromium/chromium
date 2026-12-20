@@ -86,6 +86,55 @@ def ExtractNameFromConstant(content, start):
   return content[last_dot + 1 : end]
 
 
+def ExtractNameFromEntry(
+  stripped_line: str, prefix: str, lines: list[str], line_number: int
+):
+  """
+  Given the first line of a flag list entry, this method extracts its name and
+  returns it. The returned name is not sanitized for comparison.
+  """
+  if len(stripped_line) == len(prefix):
+    # Name is on the next line
+    next_line = lines[line_number + 1].strip()
+    if next_line.startswith("\""):
+      name = ExtractString(next_line, 0)
+    elif "." in next_line:
+      name = ExtractNameFromConstant(next_line, 0)
+    else:
+      # Name constant spans multiple lines.
+      name = ExtractNameFromConstant(
+        "".join(
+          [lines[line_number + 1].strip(), lines[line_number + 2].strip()]
+        ),
+        0,
+      )
+  else:
+    # Name is on the same line
+    if stripped_line[len(prefix)] == "\"":
+      name = ExtractString(stripped_line, len(prefix))
+    else:
+      name = ExtractNameFromConstant(stripped_line, len(prefix))
+  return name
+
+
+def Compare(
+  stripped_line: str,
+  prefix: str,
+  lines: list[str],
+  line_number: int,
+  name_to_compare: str,
+):
+  name = SanitizeNameForComparison(
+    ExtractNameFromEntry(stripped_line, prefix, lines, line_number)
+  )
+  name_to_compare = SanitizeNameForComparison(name_to_compare)
+  if name == name_to_compare:
+    return 0
+  elif name > name_to_compare:
+    return 1
+  return -1
+
+
 def ShouldInsertBeforeLine(
   stripped_line: str,
   prefix: str,
@@ -93,28 +142,7 @@ def ShouldInsertBeforeLine(
   line_number: int,
   name_to_insert: str,
 ):
-  """
-  Compares the name of the entry described by the line at line_number with the
-  name_to_insert reading the name either from the same line or the next line.
-  Returns true if the entry in the list is alphabetically after the
-  name_to_insert excluding underscores '_', hyphens '-' and ignoring case.
-  """
-  if len(stripped_line) == len(prefix):
-    # Name is on the next line
-    next_line = lines[line_number + 1].strip()
-    if next_line.startswith("\""):
-      name = ExtractString(next_line, 0)
-    else:
-      name = ExtractNameFromConstant(next_line, 0)
-  else:
-    # Name is on the same line
-    if stripped_line[len(prefix)] == "\"":
-      name = ExtractString(stripped_line, len(prefix))
-    else:
-      name = ExtractNameFromConstant(stripped_line, len(prefix))
-  return SanitizeNameForComparison(name) > SanitizeNameForComparison(
-    name_to_insert
-  )
+  return Compare(stripped_line, prefix, lines, line_number, name_to_insert) == 1
 
 
 def InsertInSortedPlace(name_to_insert: str, description: str):
@@ -193,9 +221,33 @@ def FormatAndSort():
 
 
 def Find(name: str):
-  # TODO(alexmitra): Make the find a bit smarter to avoid cases where a
-  # substring of a feature name returns true.
-  return name in "".join(ReadFile())
+  """
+  Iterates through all entries of the list (including those outside the keep
+  sorted block) and compares 'name' with the name of the feature. Produces some
+  false positives in the event that two feature classes have constants with the
+  same name eg. ContentFeatures.FOO and AwFeatures.FOO but as a result, this
+  method supports looking up by:
+  - Full constant name including class (eg. AwFeatures.FOO_BAR)
+  - Constant name without class (eg. FOO_BAR)
+  - String value of constant provided it follows standard rules (eg. "FooBar")
+  and these lookups are bi-directional so support looking up entries defined by
+  constant and searched by string literal and vice versa.
+  """
+  matches = []
+  lines = ReadFile()
+  line_number = 0
+  while line_number < len(lines):
+    stripped_line = lines[line_number].strip()
+    if (
+      stripped_line.startswith(BASE_FEATURE)
+      and Compare(stripped_line, BASE_FEATURE, lines, line_number, name) == 0
+    ) or (
+      stripped_line.startswith(COMMAND_LINE)
+      and Compare(stripped_line, COMMAND_LINE, lines, line_number, name) == 0
+    ):
+      matches.append((name, line_number + 1))
+    line_number += 1
+  return matches
 
 
 def ParseArgsAndRun():
@@ -216,20 +268,23 @@ def ParseArgsAndRun():
     "name", help="name of the feature or switch to search for in the list."
   )
   args = parser.parse_args()
-
+  # Remove any leading/trailing quotes if present.
+  args.name = args.name.removeprefix("\"").removesuffix("\"")
+  if not args.name:
+    print("'name' argument must not be empty.")
+    sys.exit(1)
   if args.command == "add":
-    if Find(args.name):
+    if len(Find(args.name)) > 0:
       print(f"Entry already found for {args.name}. Exiting.")
       sys.exit(2)
-    # Remove any leading/trailing quotes if present.
-    args.name = args.name.removeprefix("\"").removesuffix("\"")
     InsertInSortedPlace(args.name, args.description)
   elif args.command == "find":
-    if Find(args.name):
-      print(f"Found {args.name} in the flags list.")
-    else:
+    matches = Find(args.name)
+    if len(matches) == 0:
       print(f"Could not find {args.name} in the flags list.")
       sys.exit(2)
+    for name, line_number in matches:
+      print(f"Found {name} in the flags list at line {line_number}.")
 
 
 if __name__ == '__main__':

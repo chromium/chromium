@@ -344,17 +344,63 @@ public final class ProductionSupportedFlagList {{
     )
 
   def test_add_sorts_against_single_arg_constant(self):
-    # If trailing ')' in Flag.baseFeature(NetFeatures.BRAVO) were not stripped,
-    # "bravo)" > "bravo" would wrongly insert AwFeatures.BRAVO before it.
     content, _, _, _ = self._run_cli(
-      ["add", "AwFeatures.BRAVO", "Same identifier, different class."]
+      ["add", "NetFeatures.BRAVO_TWO", "After BRAVO."]
     )
 
     self.assertIn(
       """\
         Flag.baseFeature(NetFeatures.BRAVO),
-        Flag.baseFeature(AwFeatures.BRAVO, "Same identifier, different class."),
+        Flag.baseFeature(NetFeatures.BRAVO_TWO, "After BRAVO."),
         Flag.baseFeature(BaseFeatures.CHARLIE_FLAG, "Charlie description."),""",
+      content,
+    )
+
+  def test_compare_strips_trailing_paren_on_single_arg_constant(self):
+    # If trailing ')' in Flag.baseFeature(NetFeatures.BRAVO) were not stripped,
+    # "bravo)" > "bravo" would return 1 instead of 0.
+    lines = ["        Flag.baseFeature(NetFeatures.BRAVO),\n"]
+    stripped = lines[0].strip()
+
+    self.assertEqual(
+      flag_list.Compare(stripped, flag_list.BASE_FEATURE, lines, 0, "Bravo"), 0
+    )
+    self.assertFalse(
+      flag_list.ShouldInsertBeforeLine(
+        stripped, flag_list.BASE_FEATURE, lines, 0, "AwFeatures.BRAVO"
+      )
+    )
+    self.assertEqual(
+      flag_list.Compare(stripped, flag_list.BASE_FEATURE, lines, 0, "Alpha"), 1
+    )
+    self.assertEqual(
+      flag_list.Compare(stripped, flag_list.BASE_FEATURE, lines, 0, "Charlie"),
+      -1,
+    )
+
+  def test_add_sorts_against_multiline_wrapped_constant(self):
+    wrapped_list = f"""\
+public final class ProductionSupportedFlagList {{
+    public static final Flag[] sFlagList = {{
+        /* {_KEEP_SORTED} start */
+        Flag.baseFeature(
+                AccessibilityFeatures
+                        .ECHO_WRAPPED_CONSTANT,
+                "Wrapped constant."),
+        // {_KEEP_SORTED} end
+    }};
+}}
+"""
+    content, _, _, _ = self._run_cli(
+      ["add", "AwFeatures.FOXTROT", "After wrapped constant."],
+      initial_content=wrapped_list,
+    )
+
+    self.assertIn(
+      f"""\
+                "Wrapped constant."),
+        Flag.baseFeature(AwFeatures.FOXTROT, "After wrapped constant."),
+        // {_KEEP_SORTED} end""",
       content,
     )
 
@@ -389,10 +435,68 @@ public final class ProductionSupportedFlagList {{
     )
     self.assertIn("already found", stdout)
 
-  def test_add_empty_name_exits_without_modifying(self):
-    self._assert_exits_without_modifying(
-      ["add", "", "Empty name."], expected_code=2
+  def test_add_duplicate_entry_different_class_exits_without_modifying(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["add", "AwFeatures.BRAVO", "Same identifier, different class."],
+      expected_code=2,
     )
+    self.assertIn("already found", stdout)
+
+  def test_add_duplicate_entry_equivalent_literal_exits(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["add", "AlphaFeature", "Matches ALPHA_FEATURE."],
+      expected_code=2,
+    )
+    self.assertIn("already found", stdout)
+
+  def test_add_duplicate_pre_quoted_literal_exits(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["add", '"DeltaLiteral"', "Duplicate."],
+      expected_code=2,
+    )
+    self.assertIn("already found", stdout)
+
+  def test_add_prefix_of_existing_entry_succeeds(self):
+    content, _, _, _ = self._run_cli(
+      ["add", "BaseFeatures.CHARLIE", "Prefix of CHARLIE_FLAG."]
+    )
+
+    self.assertIn(
+      """\
+        Flag.baseFeature(NetFeatures.BRAVO),
+        Flag.baseFeature(BaseFeatures.CHARLIE, "Prefix of CHARLIE_FLAG."),
+        Flag.baseFeature(BaseFeatures.CHARLIE_FLAG, "Charlie description."),""",
+      content,
+    )
+
+  def test_add_name_appearing_in_description_succeeds(self):
+    content, _, _, _ = self._run_cli(["add", "Description", "Distinct flag."])
+
+    self.assertIn(
+      """\
+        Flag.baseFeature("DeltaLiteral"),
+        Flag.baseFeature("Description", "Distinct flag."),
+        Flag.commandLine(""",
+      content,
+    )
+
+  def test_add_empty_name_exits_without_modifying(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["add", "", "Empty name."], expected_code=1
+    )
+    self.assertIn("'name' argument must not be empty.", stdout)
+
+  def test_add_empty_quoted_name_exits_without_modifying(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["add", '""', "Empty quoted name."], expected_code=1
+    )
+    self.assertIn("'name' argument must not be empty.", stdout)
+
+  def test_add_single_quote_name_exits_without_modifying(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["add", '"', "Single quote name."], expected_code=1
+    )
+    self.assertIn("'name' argument must not be empty.", stdout)
 
   def test_add_missing_keep_sorted_start_marker_exits(self):
     no_start = _SAMPLE_FLAG_LIST.replace(
@@ -470,8 +574,131 @@ class FlagListFindTest(_FlagListTestBase):
     _, stdout, _, mock_run = self._run_cli(
       ["find", "GpuFeatures.ALPHA_FEATURE"]
     )
-    self.assertIn("Found GpuFeatures.ALPHA_FEATURE", stdout)
+    self.assertIn(
+      "Found GpuFeatures.ALPHA_FEATURE in the flags list at line 7.", stdout
+    )
     mock_run.assert_not_called()
+
+  def test_find_pinned_entry_above_sorted_block(self):
+    _, stdout, _, _ = self._run_cli(["find", "AwSwitches.ZZZ_UNSORTED_TOP"])
+    self.assertIn(
+      "Found AwSwitches.ZZZ_UNSORTED_TOP in the flags list at line 3.", stdout
+    )
+
+  def test_find_command_line_entry_in_sorted_block(self):
+    _, stdout, _, _ = self._run_cli(["find", "AwSwitches.FOXTROT_SWITCH"])
+    self.assertIn(
+      "Found AwSwitches.FOXTROT_SWITCH in the flags list at line 13.", stdout
+    )
+
+  def test_find_by_bare_constant_name(self):
+    _, stdout, _, _ = self._run_cli(["find", "ALPHA_FEATURE"])
+    self.assertIn("Found ALPHA_FEATURE in the flags list at line 7.", stdout)
+
+  def test_find_constant_by_pascal_case_literal(self):
+    _, stdout, _, _ = self._run_cli(["find", "AlphaFeature"])
+    self.assertIn("Found AlphaFeature in the flags list at line 7.", stdout)
+
+  def test_find_constant_by_quoted_literal(self):
+    _, stdout, _, _ = self._run_cli(["find", '"AlphaFeature"'])
+    self.assertIn("Found AlphaFeature in the flags list at line 7.", stdout)
+
+  def test_find_constant_with_acronym_case_insensitively(self):
+    acronym_list = """\
+public final class ProductionSupportedFlagList {
+    public static final Flag[] sFlagList = {
+        Flag.baseFeature(GpuFeatures.AAPM_BLOCKS_WEB_GPU, "desc"),
+    };
+}
+"""
+    _, stdout, _, _ = self._run_cli(
+      ["find", "AAPMBlocksWebGPU"], initial_content=acronym_list
+    )
+    self.assertIn("Found AAPMBlocksWebGPU in the flags list at line 3.", stdout)
+
+  def test_find_single_word_constant_case_insensitively(self):
+    _, stdout, _, _ = self._run_cli(["find", "Bravo"])
+    self.assertIn("Found Bravo in the flags list at line 10.", stdout)
+
+  def test_find_literal_by_constant_name(self):
+    _, stdout, _, _ = self._run_cli(["find", "AwFeatures.DELTA_LITERAL"])
+    self.assertIn(
+      "Found AwFeatures.DELTA_LITERAL in the flags list at line 12.", stdout
+    )
+
+  def test_find_literal_by_bare_constant_name(self):
+    _, stdout, _, _ = self._run_cli(["find", "DELTA_LITERAL"])
+    self.assertIn("Found DELTA_LITERAL in the flags list at line 12.", stdout)
+
+  def test_find_quoted_string_literal(self):
+    _, stdout, _, _ = self._run_cli(["find", '"DeltaLiteral"'])
+    self.assertIn("Found DeltaLiteral in the flags list at line 12.", stdout)
+
+  def test_find_ignores_underscores_and_hyphens(self):
+    _, stdout, _, _ = self._run_cli(["find", "hotel-with-underscores"])
+    self.assertIn(
+      "Found hotel-with-underscores in the flags list at line 16.", stdout
+    )
+
+  def test_find_multiline_wrapped_constant(self):
+    wrapped_list = """\
+public final class ProductionSupportedFlagList {
+    public static final Flag[] sFlagList = {
+        Flag.baseFeature(
+                AccessibilityFeatures
+                        .ECHO_WRAPPED_CONSTANT,
+                "Wrapped constant."),
+    };
+}
+"""
+    _, stdout, _, _ = self._run_cli(
+      ["find", "EchoWrappedConstant"], initial_content=wrapped_list
+    )
+    self.assertIn(
+      "Found EchoWrappedConstant in the flags list at line 3.", stdout
+    )
+
+  def test_find_does_not_match_constant_substring(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["find", "CHARLIE"], expected_code=2
+    )
+    self.assertIn("Could not find CHARLIE", stdout)
+
+  def test_find_does_not_match_literal_substring(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["find", "Delta"], expected_code=2
+    )
+    self.assertIn("Could not find Delta", stdout)
+
+  def test_find_does_not_match_description_text(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["find", "description"], expected_code=2
+    )
+    self.assertIn("Could not find description", stdout)
+
+  def test_find_does_not_match_commented_out_entry(self):
+    commented_list = _SAMPLE_FLAG_LIST.replace(
+      "    };\n",
+      '        // Flag.baseFeature("CommentedFlag", "desc"),\n    };\n',
+    )
+    stdout, _ = self._assert_exits_without_modifying(
+      ["find", "CommentedFlag"],
+      expected_code=2,
+      initial_content=commented_list,
+    )
+    self.assertIn("Could not find CommentedFlag", stdout)
+
+  def test_find_empty_name_exits(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["find", ""], expected_code=1
+    )
+    self.assertIn("'name' argument must not be empty.", stdout)
+
+  def test_find_empty_quoted_name_exits(self):
+    stdout, _ = self._assert_exits_without_modifying(
+      ["find", '""'], expected_code=1
+    )
+    self.assertIn("'name' argument must not be empty.", stdout)
 
   def test_find_missing_entry_exits(self):
     stdout, _ = self._assert_exits_without_modifying(
