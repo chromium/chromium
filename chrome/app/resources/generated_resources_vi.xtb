@@ -1501,7 +1501,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2626799779920242286">Vui lòng thử lại sau.</translation>
 <translation id="2628258844236035475">Xoá địa chỉ nhà riêng của bạn khỏi dữ liệu tự động điền của Chrome?</translation>
 <translation id="2628874386573004005">Bắt đầu cuộc trò chuyện mới với Gemini</translation>
-<translation id="2629058811622993283">Chia sẻ cả âm thanh của ứng dụng (từ tất cả cửa sổ của ứng dụng và các ứng dụng liên quan)</translation>
+<translation id="2629058811622993283">Chia sẻ cả âm thanh của ứng dụng (từ mọi cửa sổ của ứng dụng và các ứng dụng liên quan)</translation>
 <translation id="2630703150574465936">Bạn đã cho phép Gemini tự động đăng nhập cho bạn vào những trang web và ứng dụng này bằng các tài khoản của bạn</translation>
 <translation id="2632176111713971407">Các trang web có thể yêu cầu cuộn và thu phóng các thẻ được chia sẻ</translation>
 <translation id="2633212996805280240">Xóa "<ph name="EXTENSION_NAME" />"?</translation>
@@ -3037,7 +3037,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4229538146709970028">Vui lòng mở khoá <ph name="TOKEN_NAME" /> để xác thực đến <ph name="HOST_NAME" /> bằng chứng chỉ của bạn.</translation>
 <translation id="4230659518013393045">Tiêu đề trang, URL và nội dung của thẻ hiện tại sẽ được chia sẻ với Google để cung cấp cho bạn các câu trả lời phù hợp hơn. Bạn có thể thêm hoặc xoá thẻ trong khi duyệt web.</translation>
 <translation id="4232376164796433044">Mật khẩu và tính năng tự động điền</translation>
-<translation id="4235200303672858594">Toàn màn hình</translation>
+<translation id="4235200303672858594">Toàn bộ màn hình</translation>
 <translation id="4235638340861052804">Tìm tất cả các nhóm thẻ của bạn trong phần tìm thẻ tại đây</translation>
 <translation id="4236163961381003811">Khám phá tiện ích khác</translation>
 <translation id="4241140145060464825">Nội dung ứng dụng</translation>
@@ -5381,7 +5381,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6809470175540814047">Mở trong cửa sổ ẩn danh</translation>
 <translation id="6812349420832218321">Không thể chạy <ph name="PRODUCT_NAME" /> như chương trình gốc.</translation>
 <translation id="6812841287760418429">Lưu thay đổi</translation>
-<translation id="6813907279658683733">Toàn màn hình</translation>
+<translation id="6813907279658683733">Toàn bộ màn hình</translation>
 <translation id="6815376457351236663">Vẫn mở</translation>
 <translation id="6815787852028615386">Tệp này là tệp lừa đảo và có thể gây ra những thay đổi không mong muốn đối với thiết bị của bạn</translation>
 <translation id="6816637904848970547">Sử dụng các phím mũi tên lên và xuống để di chuyển trong danh sách.</translation>
@@ -5945,7 +5945,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="739299645392306071">Tiêu điểm trung bình</translation>
 <translation id="7393073300870882456">{COUNT,plural, =1{Đã sao chép 1 mục}other{Đã sao chép {COUNT} mục}}</translation>
 <translation id="7395008140803590549">Không xoá được chứng chỉ</translation>
-<translation id="7395774987022469191">Toàn màn hình</translation>
+<translation id="7395774987022469191">Toàn bộ màn hình</translation>
 <translation id="7396845648024431313"><ph name="APP_NAME" /> sẽ chạy khi khởi động hệ thống và tiếp tục chạy ở chế độ nền ngay cả khi bạn đã đóng tất cả các cửa sổ khác của <ph name="PRODUCT_NAME" />.</translation>
 <translation id="7399045143794278225">Tuỳ chỉnh dữ liệu đồng bộ hoá</translation>
 <translation id="7399616692258236448">Tự động chặn yêu cầu vị trí đối với mọi trang web, ngoại trừ các trang web bạn cho phép</translation>
@@ -6595,7 +6595,7 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8103484184517840583">Thoát Chế độ AI</translation>
 <translation id="810362914482827094">Tìm kiếm khoá đăng nhập</translation>
 <translation id="8104412594956510627">Để truy cập vào nhật ký của bạn trên <ph name="DEVICE" />, hãy đồng bộ hoá nhật ký. Bạn có thể dừng đồng bộ hoá bất cứ lúc nào trong phần cài đặt. Google có thể cá nhân hoá dịch vụ Tìm kiếm và các dịch vụ khác dựa trên nhật ký của bạn.</translation>
-<translation id="8104778744208707085">Cần kiểm tra lại</translation>
+<translation id="8104778744208707085">Cần bạn xem xét</translation>
 <translation id="8105273883928376822">Vui lòng đăng nhập để tiếp tục.</translation>
 <translation id="8106045200081704138">Được chia sẻ với tôi</translation>
 <translation id="8108161424633979910"><ph name="NUM" /> thành viên</translation>
