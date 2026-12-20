@@ -891,10 +891,10 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                         mBlockingDrawForAppRestart = false;
                     };
 
-            // If onStart was called before postLayoutInflation (because inflation was done in a
-            // background thread) then make sure to call the relevant methods belatedly.
+            // If onStart() ran before layout inflation finished on a background thread, trigger a
+            // redraw of the composited view now that CompositorViewHolder is ready.
             if (mStarted) {
-                compositorViewHolder.onStart();
+                compositorViewHolder.requestRender();
             }
         }
     }
@@ -1942,7 +1942,7 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                             });
         }
         CompositorViewHolder compositorViewHolder = mCompositorViewHolderSupplier.get();
-        if (compositorViewHolder != null) compositorViewHolder.onStart();
+        if (compositorViewHolder != null) compositorViewHolder.requestRender();
 
         mStarted = true;
     }
@@ -1982,8 +1982,6 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
 
         // We want to refresh partner browser provider every onStart().
         mPartnerBrowserRefreshNeeded = true;
-        CompositorViewHolder compositorViewHolder = mCompositorViewHolderSupplier.get();
-        if (compositorViewHolder != null) compositorViewHolder.onStop();
 
         // If postInflationStartup hasn't been called yet (because inflation was done asynchronously
         // and has not yet completed), it no longer needs to do the belated onStart code since we

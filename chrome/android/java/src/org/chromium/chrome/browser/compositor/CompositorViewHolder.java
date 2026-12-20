@@ -1643,22 +1643,6 @@ public class CompositorViewHolder extends FrameLayout
         }
     }
 
-    /** Called whenever the host activity is started. */
-    public void onStart() {
-        if (mBrowserControlsManager != null) {
-            mBrowserControlsManager.addObserver(this);
-        }
-        requestRender();
-    }
-
-    /** Called whenever the host activity is stopped. */
-    public void onStop() {
-        if (mBrowserControlsManager != null
-                && !ChromeFeatureList.sBrowserControlsPersistsOnCvh.isEnabled()) {
-            mBrowserControlsManager.removeObserver(this);
-        }
-    }
-
     @Override
     public void onControlsOffsetChanged(
             int topOffset,
