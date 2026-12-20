@@ -968,13 +968,6 @@ public class CompositorViewHolder extends FrameLayout
         return mCompositorView.getResourceManager();
     }
 
-    /**
-     * @return The {@link DynamicResourceLoader} for registering resources.
-     */
-    public DynamicResourceLoader getDynamicResourceLoader() {
-        return mCompositorView.getResourceManager().getDynamicResourceLoader();
-    }
-
     public void addFrameRequestObserver(FrameRequestObserver o) {
         mFrameRequestObservers.addObserver(o);
     }
@@ -1239,8 +1232,7 @@ public class CompositorViewHolder extends FrameLayout
         return new Size(mLastNormalSize.x, mLastNormalSize.y);
     }
 
-    @VisibleForTesting
-    @Nullable Tab getCurrentTab() {
+    private @Nullable Tab getCurrentTab() {
         if (mLayoutManager == null || mTabModelSelector == null) return null;
         Tab currentTab = mTabModelSelector.getCurrentTab();
 
@@ -2905,7 +2897,7 @@ public class CompositorViewHolder extends FrameLayout
         mDragAndDropPermissions.clear();
     }
 
-    public void setContentViewScrollingStateForTesting(boolean scrolling) {
+    void setContentViewScrollingStateForTesting(boolean scrolling) {
         getFirstForegroundTabHolder().setContentViewScrollingForTesting(scrolling); // IN-TEST
     }
 }
