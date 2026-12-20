@@ -43,6 +43,7 @@
 #include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
+#include "chrome/browser/web_applications/web_app_icon_generator.h"
 #include "chrome/browser/web_applications/web_app_icon_manager.h"
 #include "chrome/browser/web_applications/web_app_install_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -469,6 +470,8 @@ void WebAppBrowserController::OnWebAppManifestUpdated(
   if (updated_app_id == app_id()) {
     UpdateThemeSupplier();
     app_icon_.reset();
+    large_app_icon_.reset();
+    large_app_icon_requested_ = false;
     BrowserWindow::FromBrowser(browser())->UpdateTitleBar();
 
     if (ManifestUpdateAppliedCallbackForTesting()) {
@@ -498,6 +501,26 @@ void WebAppBrowserController::OnAppRegistrarDestroyed() {
 }
 
 ui::ImageModel WebAppBrowserController::GetWindowAppIcon() const {
+#if BUILDFLAG(IS_LINUX)
+  // Window managers may show the app icon at large sizes (e.g. in task
+  // switchers), so provide a larger icon than the one shown in the frame.
+  if (large_app_icon_) {
+    return *large_app_icon_;
+  }
+  if (!large_app_icon_requested_ &&
+      provider_->icon_manager().HasSmallestIcon(app_id(), {IconPurpose::ANY},
+                                                kLauncherIconSize)) {
+    large_app_icon_requested_ = true;
+    provider_->icon_manager().ReadSmallestIcon(
+        app_id(), {IconPurpose::ANY}, kLauncherIconSize,
+        base::BindOnce(&WebAppBrowserController::OnReadIcon,
+                       weak_ptr_factory_.GetWeakPtr(), /*large=*/true));
+  }
+#endif
+  return GetWindowIcon();
+}
+
+ui::ImageModel WebAppBrowserController::GetWindowIcon() const {
   if (app_icon_) {
     return *app_icon_;
   }
@@ -516,7 +539,7 @@ ui::ImageModel WebAppBrowserController::GetWindowAppIcon() const {
     provider_->icon_manager().ReadSmallestIcon(
         app_id(), {IconPurpose::ANY}, kWebAppIconSmall,
         base::BindOnce(&WebAppBrowserController::OnReadIcon,
-                       weak_ptr_factory_.GetWeakPtr()));
+                       weak_ptr_factory_.GetWeakPtr(), /*large=*/false));
   }
 
   return *app_icon_;
@@ -532,10 +555,6 @@ gfx::ImageSkia WebAppBrowserController::GetFallbackHomeTabIcon() const {
 
 gfx::ImageSkia WebAppBrowserController::GetAppMenuIcon() const {
   return provider_->icon_manager().GetFaviconImageSkia(app_id());
-}
-
-ui::ImageModel WebAppBrowserController::GetWindowIcon() const {
-  return GetWindowAppIcon();
 }
 
 std::optional<SkColor> WebAppBrowserController::GetThemeColor() const {
@@ -844,7 +863,9 @@ void WebAppBrowserController::OnLoadIcon(apps::IconValuePtr icon_value) {
   }
 }
 
-void WebAppBrowserController::OnReadIcon(IconPurpose purpose, SkBitmap bitmap) {
+void WebAppBrowserController::OnReadIcon(bool large,
+                                         IconPurpose purpose,
+                                         SkBitmap bitmap) {
   // We request only IconPurpose::ANY icons.
   CHECK_EQ(purpose, IconPurpose::ANY, base::NotFatalUntil::M162);
 
@@ -853,12 +874,12 @@ void WebAppBrowserController::OnReadIcon(IconPurpose purpose, SkBitmap bitmap) {
     return;
   }
 
-  app_icon_ =
+  (large ? large_app_icon_ : app_icon_) =
       ui::ImageModel::FromImageSkia(gfx::ImageSkia::CreateFrom1xBitmap(bitmap));
   if (auto* contents = web_contents()) {
     contents->NotifyNavigationStateChanged(content::INVALIDATE_TYPE_TAB);
   }
-  if (IconLoadCallbackForTesting()) {
+  if (!large && IconLoadCallbackForTesting()) {
     std::move(IconLoadCallbackForTesting()).Run();
   }
 }

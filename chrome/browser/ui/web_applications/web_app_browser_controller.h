@@ -153,6 +153,7 @@ class WebAppBrowserController : public AppBrowserController,
 
   base::CallbackListSubscription AddHomeTabIconLoadCallbackForTesting(
       const base::OnceClosure callback);
+  // Runs `callback` once the icon returned by GetWindowIcon() is loaded.
   static void SetIconLoadCallbackForTesting(base::OnceClosure callback);
   static void SetManifestUpdateAppliedCallbackForTesting(
       base::OnceClosure callback);
@@ -178,7 +179,7 @@ class WebAppBrowserController : public AppBrowserController,
   void OnLoadIcon(apps::IconValuePtr icon_value);
 
   void OnReadHomeTabIcon(SkBitmap home_tab_icon_bitmap) const;
-  void OnReadIcon(IconPurpose purpose, SkBitmap bitmap);
+  void OnReadIcon(bool large, IconPurpose purpose, SkBitmap bitmap);
   void PerformDigitalAssetLinkVerification(BrowserWindowInterface* browser);
   void CreateMetadataAndTriggerAppUpdateDialog(
       base::TimeTicks start_time) const;
@@ -219,6 +220,9 @@ class WebAppBrowserController : public AppBrowserController,
   const raw_ptr<const ash::SystemWebAppDelegate> system_app_;
 #endif  // BUILDFLAG(IS_CHROMEOS)
   mutable std::optional<ui::ImageModel> app_icon_;
+  // A larger icon for the window manager. Only used on Linux.
+  std::optional<ui::ImageModel> large_app_icon_;
+  mutable bool large_app_icon_requested_ = false;
 
   // Save this at launch time in case it changes with a manifest update while
   // the window is open.
