@@ -1,0 +1,27 @@
+This is a testharness.js-based test.
+[FAIL] stopPropagation() before dispatchEvent() on EventTarget should keep its listeners from running
+  assert_array_equals: first dispatch lengths differ, expected array [] length 0, got ["capturing", "bubbling"] length 2
+[FAIL] stopImmediatePropagation() before dispatchEvent() on EventTarget should keep its listeners from running
+  assert_array_equals: second dispatch, after the first unset the flags lengths differ, expected array ["capturing", "bubbling"] length 2, got [] length 0
+[FAIL] cancelBubble = true before dispatchEvent() on EventTarget should keep its listeners from running
+  assert_array_equals: first dispatch lengths differ, expected array [] length 0, got ["capturing", "bubbling"] length 2
+[FAIL] stopPropagation() before dispatchEvent() on Window should keep its listeners from running
+  assert_array_equals: first dispatch lengths differ, expected array [] length 0, got ["capturing", "bubbling"] length 2
+[FAIL] stopImmediatePropagation() before dispatchEvent() on Window should keep its listeners from running
+  assert_array_equals: second dispatch, after the first unset the flags lengths differ, expected array ["capturing", "bubbling"] length 2, got [] length 0
+[FAIL] cancelBubble = true before dispatchEvent() on Window should keep its listeners from running
+  assert_array_equals: first dispatch lengths differ, expected array [] length 0, got ["capturing", "bubbling"] length 2
+[FAIL] stopPropagation() before dispatchEvent() on MessagePort should keep its listeners from running
+  assert_array_equals: first dispatch lengths differ, expected array [] length 0, got ["capturing", "bubbling"] length 2
+[FAIL] stopImmediatePropagation() before dispatchEvent() on MessagePort should keep its listeners from running
+  assert_array_equals: second dispatch, after the first unset the flags lengths differ, expected array ["capturing", "bubbling"] length 2, got [] length 0
+[FAIL] cancelBubble = true before dispatchEvent() on MessagePort should keep its listeners from running
+  assert_array_equals: first dispatch lengths differ, expected array [] length 0, got ["capturing", "bubbling"] length 2
+[FAIL] stopPropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
+  assert_array_equals: first dispatch lengths differ, expected array [] length 0, got ["capturing", "bubbling"] length 2
+[FAIL] stopImmediatePropagation() before dispatchEvent() on OffscreenCanvas should keep its listeners from running
+  assert_array_equals: second dispatch, after the first unset the flags lengths differ, expected array ["capturing", "bubbling"] length 2, got [] length 0
+[FAIL] cancelBubble = true before dispatchEvent() on OffscreenCanvas should keep its listeners from running
+  assert_array_equals: first dispatch lengths differ, expected array [] length 0, got ["capturing", "bubbling"] length 2
+Harness: the test ran to completion.
+
