@@ -5,11 +5,11 @@
 #ifndef CHROME_BROWSER_ASH_LOGIN_USERS_CHROME_USER_MANAGER_UTIL_H_
 #define CHROME_BROWSER_ASH_LOGIN_USERS_CHROME_USER_MANAGER_UTIL_H_
 
-#include <optional>
-
-#include "components/policy/proto/chrome_device_policy.pb.h"
 #include "components/user_manager/user.h"
-#include "components/user_manager/user_type.h"
+
+namespace enterprise_management {
+class ChromeDeviceSettingsProto;
+}  // namespace enterprise_management
 
 namespace ash::chrome_user_manager_util {
 
