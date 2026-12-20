@@ -1,0 +1,775 @@
+diff --git a/src/google/protobuf/class_data.h b/src/google/protobuf/class_data.h
+index b873586140a56..bb9e074330194 100644
+--- a/src/google/protobuf/class_data.h
++++ b/src/google/protobuf/class_data.h
+@@ -42,6 +42,8 @@ namespace internal {
+ 
+ struct DescriptorTable;
+ class LazyField;
++class ParseContext;
++struct TcFieldData;
+ struct TcParseTableBase;
+ struct DescriptorMethods;
+ 
+@@ -329,6 +331,7 @@ struct PROTOBUF_EXPORT DescriptorMethods {
+   using DebugStringFunc = std::string (*PROTOBUF_NONNULL)(const MessageLite&);
+   using VerifyLazyFieldConsistencyFunc =
+       void (*PROTOBUF_NONNULL)(const LazyField&);
++  using TcParseFunc = PROTOBUF_CC const char* (*)(PROTOBUF_TC_PARAM_DECL);
+ 
+   GetTypeNameFunc get_type_name;
+   InitializationErrorMessageFunc initialization_error_string;
+@@ -336,6 +339,10 @@ struct PROTOBUF_EXPORT DescriptorMethods {
+   SpaceUsedLongFunc space_used_long;
+   DebugStringFunc debug_string;
+   VerifyLazyFieldConsistencyFunc verify_lazy_field_consistency;
++  TcParseFunc tc_generic_fallback;
++  TcParseFunc tc_reflection_fallback;
++  TcParseFunc tc_reflection_parse_loop;
++  TcParseFunc tc_message_set_parse_loop;
+ };
+ 
+ }  // namespace internal
+diff --git a/src/google/protobuf/compiler/cpp/parse_function_generator.cc b/src/google/protobuf/compiler/cpp/parse_function_generator.cc
+index b479a1805d2f0..f28524a58db89 100644
+--- a/src/google/protobuf/compiler/cpp/parse_function_generator.cc
++++ b/src/google/protobuf/compiler/cpp/parse_function_generator.cc
+@@ -153,13 +153,15 @@ void ParseFunctionGenerator::GenerateAliasParseTableType(io::Printer* p) {
+ 
+ static std::string TcParseFunctionName(internal::TcParseFunction func) {
+ #define PROTOBUF_TC_PARSE_FUNCTION_X(value) #value,
++#define PROTOBUF_TC_PARSE_FUNCTION_FULL_X(value) #value,
+   static constexpr absl::string_view kNames[] = {
+       {}, PROTOBUF_TC_PARSE_FUNCTION_LIST};
++#undef PROTOBUF_TC_PARSE_FUNCTION_FULL_X
+ #undef PROTOBUF_TC_PARSE_FUNCTION_X
+   const int func_index = static_cast<int>(func);
+   ABSL_CHECK_GE(func_index, 0);
+   ABSL_CHECK_LT(func_index, std::end(kNames) - std::begin(kNames));
+-  static constexpr absl::string_view ns = "::_pbi::TcParser::";
++  static constexpr absl::string_view ns = "::_pbi::TcParseFunction::k";
+   return absl::StrCat(ns, kNames[func_index]);
+ }
+ 
+@@ -489,28 +491,6 @@ void ParseFunctionGenerator::GenerateFastFieldEntries(io::Printer* p) {
+       ABSL_CHECK(!ShouldSplit(as_field->field, options_));
+ 
+       std::string func_name = TcParseFunctionName(as_field->func);
+-      if (GetOptimizeFor(as_field->field->file(), options_) ==
+-          FileOptions::SPEED) {
+-        // For 1-byte tags we have a more optimized version of the varint parser
+-        // that can hardcode the offset and has bit.
+-        if (absl::EndsWith(func_name, "V8S1") ||
+-            absl::EndsWith(func_name, "V32S1") ||
+-            absl::EndsWith(func_name, "V64S1")) {
+-          std::string field_type = absl::EndsWith(func_name, "V8S1") ? "bool"
+-                                   : absl::EndsWith(func_name, "V32S1")
+-                                       ? "::uint32_t"
+-                                       : "::uint64_t";
+-          func_name = absl::StrCat(
+-              "::_pbi::TcParser::SingularVarintNoZag1<", field_type,
+-              ", offsetof(",                                      //
+-              ClassName(as_field->field->containing_type()),      //
+-              ", ",                                               //
+-              FieldMemberName(as_field->field, /*split=*/false),  //
+-              "), ",                                              //
+-              as_field->hasbit_idx,                               //
+-              ">()");
+-        }
+-      }
+ 
+       p->Emit(
+           {
+@@ -528,7 +508,7 @@ void ParseFunctionGenerator::GenerateFastFieldEntries(io::Printer* p) {
+     } else {
+       ABSL_DCHECK(info.is_empty());
+       p->Emit(R"cc(
+-        {::_pbi::TcParser::MiniParse, {}},
++        {::_pbi::TcParseFunction::kNone, {}},
+       )cc");
+     }
+   }
+diff --git a/src/google/protobuf/generated_message_reflection.cc b/src/google/protobuf/generated_message_reflection.cc
+index d5b2ffcc1d181..cc2d9ccdb032c 100644
+--- a/src/google/protobuf/generated_message_reflection.cc
++++ b/src/google/protobuf/generated_message_reflection.cc
+@@ -3641,23 +3641,6 @@ static uint32_t AlignTo(uint32_t v) {
+   return (v + alignof(T) - 1) & ~(alignof(T) - 1);
+ }
+ 
+-static internal::TailCallParseFunc GetFastParseFunction(
+-    internal::TcParseFunction func) {
+-#define PROTOBUF_TC_PARSE_FUNCTION_X(value) internal::TcParser::value,
+-  static constexpr internal::TailCallParseFunc kFuncs[] = {
+-      {}, PROTOBUF_TC_PARSE_FUNCTION_LIST};
+-#undef PROTOBUF_TC_PARSE_FUNCTION_X
+-  const int index = static_cast<int>(func);
+-  if (index < 0 || index >= std::end(kFuncs) - std::begin(kFuncs) ||
+-      kFuncs[index] == nullptr) {
+-    ABSL_DLOG(FATAL) << "Failed to find function: " << static_cast<int>(func);
+-    // Let's not crash in opt, just in case.
+-    // MiniParse is always a valid parser.
+-    return &internal::TcParser::MiniParse;
+-  }
+-  return kFuncs[index];
+-}
+-
+ void Reflection::PopulateTcParseFastEntries(
+     const internal::TailCallTableInfo& table_info,
+     TcParseTableBase* tc_table) const {
+@@ -3665,22 +3648,22 @@ void Reflection::PopulateTcParseFastEntries(
+   for (const auto& fast_field : table_info.fast_path_fields) {
+     if (auto* nonfield = fast_field.AsNonField()) {
+       // No field, but still a special entry.
+-      *fast_entries++ = {GetFastParseFunction(nonfield->func),
++      *fast_entries++ = {nonfield->func,
+                          {nonfield->coded_tag, nonfield->nonfield_info}};
+     } else if (auto* as_field = fast_field.AsField()) {
+       const uint32_t field_offset = schema_.GetFieldOffset(as_field->field);
+       if (static_cast<uint16_t>(field_offset) == field_offset) {
+         *fast_entries++ = {
+-            GetFastParseFunction(as_field->func),
++            as_field->func,
+             {as_field->coded_tag, as_field->hasbit_idx, as_field->aux_idx,
+              static_cast<uint16_t>(field_offset)}};
+       } else {
+         // The offset is too large, so just ignore the fast field.
+-        *fast_entries++ = {internal::TcParser::MiniParse, {}};
++        *fast_entries++ = {internal::TcParseFunction::kNone, {}};
+       }
+     } else if (auto* as_mp_field = fast_field.AsMpField()) {
+       *fast_entries++ = {
+-          GetFastParseFunction(as_mp_field->func),
++          as_mp_field->func,
+           {as_mp_field->coded_tag, as_mp_field->function_index,
+            static_cast<uint32_t>(tc_table->field_entries_offset +
+                                  sizeof(TcParseTableBase::FieldEntry) *
+@@ -3688,7 +3671,7 @@ void Reflection::PopulateTcParseFastEntries(
+     } else {
+       ABSL_DCHECK(fast_field.is_empty());
+       // No fast entry here. Use mini parser.
+-      *fast_entries++ = {internal::TcParser::MiniParse, {}};
++      *fast_entries++ = {internal::TcParseFunction::kNone, {}};
+     }
+   }
+ }
+@@ -3860,7 +3843,7 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
+       aux_offset,
+       internal::GetClassData(*schema_.default_instance()),
+       nullptr,
+-      GetFastParseFunction(table_info.fallback_function)};
++      table_info.fallback_function};
+ 
+   // Now copy the rest of the payloads
+   PopulateTcParseFastEntries(table_info, res);
+diff --git a/src/google/protobuf/generated_message_tctable_decl.h b/src/google/protobuf/generated_message_tctable_decl.h
+index 06c93ffb568de..b6bfad5a90282 100644
+--- a/src/google/protobuf/generated_message_tctable_decl.h
++++ b/src/google/protobuf/generated_message_tctable_decl.h
+@@ -72,7 +72,8 @@ struct TcFieldData {
+   //     :   .   :   .   :   . 16|=======| [16] coded_tag()
+   //     :   .   :   .   : 24|===|   .   : [ 8] hasbit_idx()
+   //     :   .   :   . 32|===|   :   .   : [ 8] aux_idx()
+-  //     :   . 48:---.---:   .   :   .   : [16] (unused)
++  //     :   .   : 40|===|   .   :   .   : [ 8] target_idx_byte()
++  //     :   . 48|---|   .   :   .   :   : [ 8] (unused)
+   //     |=======|   .   :   .   :   .   : [16] offset()
+   //     +-----------+-------------------+
+   //     |63    ..     32|31     ..     0|
+@@ -100,7 +101,8 @@ struct TcFieldData {
+   //     +---------------+---------------+
+   //     :   .   :   .   :   . 16|=======| [16] coded_tag()
+   //     :   .   :   . 32|=======|   .   : [16] decoded_tag()
+-  //     :---.---:---.---:   .   :   .   : [32] (unused)
++  //     :   .   : 40|===|   .   :   .   : [ 8] target_idx_byte()
++  //     :---.---|   .   :   .   :   .   : [24] (unused)
+   //     +-----------+-------------------+
+   //     |63    ..     32|31     ..     0|
+   //     +---------------+---------------+
+@@ -108,9 +110,11 @@ struct TcFieldData {
+   uint16_t decoded_tag() const { return static_cast<uint16_t>(data >> 16); }
+ 
+   // Constructor for FastMp parsers.
++  // `entry_offset` is stored in bits 40..63 (up to 16 MiB) so bits 32..39
++  // remain free for the `TcParseFunction` index stored by `FastFieldEntry`.
+   constexpr TcFieldData(uint16_t coded_tag, uint8_t function_index,
+                         uint32_t entry_offset)
+-      : data(uint64_t{entry_offset} << 32 |    //
++      : data(uint64_t{entry_offset} << 40 |    //
+              uint64_t{function_index} << 16 |  //
+              uint64_t{coded_tag}) {}
+ 
+@@ -123,12 +127,22 @@ struct TcFieldData {
+   //     :   .   :   .   :   . 16|=======| [16] coded_tag()
+   //     :   .   :   .   : 24|===|   .   : [ 8] function_idx()
+   //     :   .   :   . 32|   |   :   .   : [ 8] (unused)
+-  //     |===============|   .   :   .   : [32] entry_offset()
++  //     :   .   : 40|===|   .   :   .   : [ 8] target_idx_byte()
++  //     |===========|   :   .   :   .   : [24] fast_mp_entry_offset()
+   //     +-----------+-------------------+
+   //     |63    ..     32|31     ..     0|
+   //     +---------------+---------------+
+ 
++  static constexpr size_t kTargetIdxShift = 32;
++  static constexpr size_t kTargetIdxByteOffset =
++      IsLittleEndian() ? kTargetIdxShift / 8
++                       : sizeof(uint64_t) - 1 - kTargetIdxShift / 8;
++  static_assert(kTargetIdxShift % 8 == 0, "");
++
+   uint8_t function_idx() const { return static_cast<uint8_t>(data >> 16); }
++  uint32_t fast_mp_entry_offset() const {
++    return static_cast<uint32_t>(data >> 40);
++  }
+ 
+   // Fields used in mini table parsing:
+   //
+@@ -151,6 +165,7 @@ struct TcFieldData {
+ };
+ 
+ struct TcParseTableBase;
++enum class TcParseFunction : uint8_t;
+ 
+ // TailCallParseFunc is the function pointer type used in the tailcall table.
+ using TailCallParseFunc = PROTOBUF_CC const char* (*)(PROTOBUF_TC_PARAM_DECL);
+@@ -299,21 +314,21 @@ struct alignas(uint64_t) TcParseTableBase {
+   uint16_t num_aux_entries;
+   uint32_t aux_offset;
+ 
++  // Handler for fields which are not handled by table dispatch.
++  TcParseFunction fallback;
++
+   const ClassData* class_data;
+   using PostLoopHandler = const char* (*)(MessageLite* msg, const char* ptr,
+                                           ParseContext* ctx);
+   PostLoopHandler post_loop_handler;
+ 
+-  // Handler for fields which are not handled by table dispatch.
+-  TailCallParseFunc fallback;
+-
+   // A sub message's table to be prefetched.
+ 
+-  // This constructor exactly follows the field layout, so it's technically
+-  // not necessary.  However, it makes it much much easier to add or re-arrange
+-  // fields, because it can be overloaded with an additional constructor,
+-  // temporarily allowing both old and new protocol buffer headers to be
+-  // compiled.
++  // This constructor preserves the caller parameter order (keeping `fallback`
++  // last despite its earlier field offset) and makes it much easier to add or
++  // re-arrange fields, because it can be overloaded with an additional
++  // constructor, temporarily allowing both old and new protocol buffer headers
++  // to be compiled.
+   constexpr TcParseTableBase(uint16_t has_bits_offset,
+                              uint16_t extension_offset,
+                              uint32_t max_field_number, uint8_t fast_idx_mask,
+@@ -323,7 +338,7 @@ struct alignas(uint64_t) TcParseTableBase {
+                              uint16_t num_aux_entries, uint32_t aux_offset,
+                              const ClassData* class_data,
+                              PostLoopHandler post_loop_handler,
+-                             TailCallParseFunc fallback)
++                             TcParseFunction fallback)
+       : has_bits_offset(has_bits_offset),
+         extension_offset(extension_offset),
+         max_field_number(max_field_number),
+@@ -335,31 +350,41 @@ struct alignas(uint64_t) TcParseTableBase {
+         num_field_entries(num_field_entries),
+         num_aux_entries(num_aux_entries),
+         aux_offset(aux_offset),
++        fallback(fallback),
+         class_data(class_data),
+-        post_loop_handler(post_loop_handler),
+-        fallback(fallback) {}
++        post_loop_handler(post_loop_handler) {}
++
++  // Defined in generated_message_tctable_impl.h.
++  TailCallParseFunc fallback_func() const;
+ 
+   // Table entry for fast-path tailcall dispatch handling.
++  // The `TcParseFunction` index is packed into bits 32..39 of `bits`, keeping
++  // each entry at 8 bytes with zero relocations.
+   struct FastFieldEntry {
+-    // Target function for dispatch:
+-    TailCallParseFunc target_function;
+-
+-    // Field data used during parse:
++    // Field data and target function index used during parse:
+     TcFieldData bits;
+ 
+     // Default initializes this instance with undefined values.
+     FastFieldEntry() = default;
+ 
+-    // Constant initializes this instance
+-    constexpr FastFieldEntry(TailCallParseFunc func, TcFieldData bits)
+-        : target_function(func), bits(bits) {}
++    // Constant initializes this instance.
++    constexpr FastFieldEntry(TcParseFunction func, TcFieldData bits_in)
++        : bits(bits_in.data | (uint64_t{static_cast<uint8_t>(func)}
++                               << TcFieldData::kTargetIdxShift)) {}
+ 
+     // FastFieldEntry is copy-able and assignable, which is intended
+     // mainly for testing and debugging purposes.
+     FastFieldEntry(const FastFieldEntry& rhs) noexcept = default;
+     FastFieldEntry& operator=(const FastFieldEntry& rhs) noexcept = default;
+ 
+-    TailCallParseFunc target() const { return target_function; }
++    // Reads the 1-byte TcParseFunction index directly from memory.
++    uint8_t target_idx_byte() const {
++      return reinterpret_cast<const unsigned char*>(
++          &bits.data)[TcFieldData::kTargetIdxByteOffset];
++    }
++
++    // Defined in generated_message_tctable_impl.h.
++    TailCallParseFunc target() const;
+   };
+   // There is always at least one table entry.
+   const FastFieldEntry* fast_entry(size_t idx) const {
+@@ -506,7 +531,7 @@ struct alignas(uint64_t) TcParseTableBase {
+ #pragma warning(pop)
+ #endif
+ 
+-static_assert(sizeof(TcParseTableBase::FastFieldEntry) <= 16,
++static_assert(sizeof(TcParseTableBase::FastFieldEntry) <= 8,
+               "Fast field entry is too big.");
+ static_assert(sizeof(TcParseTableBase::FieldEntry) <= 16,
+               "Field entry is too big.");
+@@ -569,16 +594,14 @@ static_assert(offsetof(TcParseTable<1>, fast_entries) ==
+                   sizeof(TcParseTableBase),
+               "Table entries must be laid out after TcParseTableBase.");
+ 
+-template <typename T,
+-          PROTOBUF_CC const char* (*func)(T*, const char*, ParseContext*)>
+-PROTOBUF_CC const char* StubParseImpl(PROTOBUF_TC_PARAM_DECL) {
+-  return func(static_cast<T*>(msg), ptr, ctx);
+-}
+-
+-template <typename T,
+-          PROTOBUF_CC const char* (*func)(T*, const char*, ParseContext*)>
++// `func` must not be `kNone` and must consume all input without delegating to
++// `MiniParse` or `fallback_func()`, because `has_bits_offset`,
++// `extension_offset`, `skipmap32`, and the table offsets are zeroed (so
++// neither `MiniParse` nor a fallback calling `SyncHasbits` is safe to invoke).
++// `fallback` is passed explicitly rather than `kNone` so it never maps to
++// `MiniParse`.
+ constexpr TcParseTable<0> CreateStubTcParseTable(
+-    const ClassData* class_data,
++    TcParseFunction func, TcParseFunction fallback, const ClassData* class_data,
+     TcParseTableBase::PostLoopHandler post_loop_handler = nullptr) {
+   return {
+       {
+@@ -594,9 +617,11 @@ constexpr TcParseTable<0> CreateStubTcParseTable(
+           0,                  // aux_offset
+           class_data,         //
+           post_loop_handler,  //
+-          nullptr,            // fallback
++          fallback,           // fallback
+       },
+-      {{{StubParseImpl<T, func>, {}}}},
++      {{{func, {}}}},
++      {{0, 0}},  // field_lookup_table (unused)
++      {{0}},     // field_names (unused)
+   };
+ }
+ 
+diff --git a/src/google/protobuf/generated_message_tctable_gen.cc b/src/google/protobuf/generated_message_tctable_gen.cc
+index f8d82ac9dbf30..b14957a7f91f7 100644
+--- a/src/google/protobuf/generated_message_tctable_gen.cc
++++ b/src/google/protobuf/generated_message_tctable_gen.cc
+@@ -274,7 +274,8 @@ bool IsFieldEligibleForFastParsing(
+     return false;
+   }
+ 
+-  return true;
++  return !IsDisabledFastParseFunction(
++      MakeFastFieldEntry(entry, options, message_options).func);
+ }
+ 
+ void PopulateFastFields(
+@@ -284,7 +285,10 @@ void PopulateFastFields(
+     absl::Span<const TailCallTableInfo::FieldOptions> fields,
+     absl::Span<TailCallTableInfo::FastFieldInfo> result,
+     uint32_t& important_fields) {
+-  if (end_group_tag.has_value() && (*end_group_tag >> 14) == 0) {
++  if (end_group_tag.has_value() && (*end_group_tag >> 14) == 0 &&
++      !IsDisabledFastParseFunction(*end_group_tag < 128
++                                      ? TcParseFunction::kFastEndG1
++                                      : TcParseFunction::kFastEndG2)) {
+     // Fits in 1 or 2 varint bytes.
+     const uint32_t tag =
+         TcParseTableBase::RecodeTagForFastParsing(*end_group_tag);
+diff --git a/src/google/protobuf/generated_message_tctable_impl.h b/src/google/protobuf/generated_message_tctable_impl.h
+index 4ec0c1c3df10a..38e83860e5dd8 100644
+--- a/src/google/protobuf/generated_message_tctable_impl.h
++++ b/src/google/protobuf/generated_message_tctable_impl.h
+@@ -356,23 +356,66 @@ inline void AlignFail(std::integral_constant<size_t, 1>,
+   PROTOBUF_TC_PARSE_FUNCTION_LIST_REPEATED(FastMc)                \
+   PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastMl)                  \
+   PROTOBUF_TC_PARSE_FUNCTION_LIST_END_GROUP()                     \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(MessageSetWireFormatParseLoopLite) \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(MessageSetWireFormatParseLoop)     \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(ReflectionParseLoop)               \
+-  /* These functions have the FastMp function ABI */              \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(FastMiniParse1)                    \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(FastMiniParse2)                    \
+-  /* These functions have the fallback ABI */                     \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(GenericFallback)                   \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(GenericFallbackLite)               \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(ReflectionFallback)                \
+-  PROTOBUF_TC_PARSE_FUNCTION_X(DiscardEverythingFallback)         \
++  PROTOBUF_TC_PARSE_FUNCTION_X(MessageSetWireFormatParseLoopLite)      \
++  PROTOBUF_TC_PARSE_FUNCTION_FULL_X(MessageSetWireFormatParseLoop)     \
++  PROTOBUF_TC_PARSE_FUNCTION_FULL_X(ReflectionParseLoop)               \
++  PROTOBUF_TC_PARSE_FUNCTION_X(ImplicitWeakParse)                      \
++  /* These functions have the FastMp function ABI */                   \
++  PROTOBUF_TC_PARSE_FUNCTION_X(FastMiniParse1)                         \
++  PROTOBUF_TC_PARSE_FUNCTION_X(FastMiniParse2)                         \
++  /* These functions have the fallback ABI */                          \
++  PROTOBUF_TC_PARSE_FUNCTION_FULL_X(GenericFallback)                   \
++  PROTOBUF_TC_PARSE_FUNCTION_X(GenericFallbackLite)                    \
++  PROTOBUF_TC_PARSE_FUNCTION_FULL_X(ReflectionFallback)                \
++  PROTOBUF_TC_PARSE_FUNCTION_X(DiscardEverythingFallback)              \
+   PROTOBUF_TC_PARSE_FUNCTION_X(MpUnknownFields)
+ 
+ #define PROTOBUF_TC_PARSE_FUNCTION_X(value) k##value,
++#define PROTOBUF_TC_PARSE_FUNCTION_FULL_X(value) k##value,
+ enum class TcParseFunction : uint8_t { kNone, PROTOBUF_TC_PARSE_FUNCTION_LIST };
++#undef PROTOBUF_TC_PARSE_FUNCTION_FULL_X
+ #undef PROTOBUF_TC_PARSE_FUNCTION_X
+ 
++// Returns true for fast-path handlers disabled in `TcParser::kParseFunctions[]`
++// (routed to `MiniParse`, or `Error` for unimplemented `FastMl*`) so
++// `--gc-sections` can strip their `.text`. Shared with `PopulateFastFields` so
++// disabled handlers do not occupy fast slots, evict active entries, or block
++// fast-table halving.
++constexpr bool IsDisabledFastParseFunction(TcParseFunction id) {
++  switch (id) {
++#define PROTOBUF_TC_PARSE_FUNCTION_X(value) case TcParseFunction::k##value:
++    // Already MiniParse stubs or disabled in open-source protobuf / Chromium:
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastBi)
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastUi)
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_REPEATED(FastBc)
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_REPEATED(FastUc)
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastBm)
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastUm)
++    // Unimplemented in open-source protobuf (IsLazy() always returns false):
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastMl)
++    // Deprecated proto2 groups and rare field families in Chromium:
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_REPEATED(FastGc)
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_END_GROUP()
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_PACKED(FastZ32)
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_PACKED(FastZ64)
++    PROTOBUF_TC_PARSE_FUNCTION_LIST_PACKED(FastEr)
++#undef PROTOBUF_TC_PARSE_FUNCTION_X
++    case TcParseFunction::kFastV8R1:
++    case TcParseFunction::kFastV8R2:
++    case TcParseFunction::kFastV8P1:
++    case TcParseFunction::kFastV8P2:
++    case TcParseFunction::kFastEr0P1:
++    case TcParseFunction::kFastEr0P2:
++    case TcParseFunction::kFastEr1R1:
++    case TcParseFunction::kFastEr1R2:
++    case TcParseFunction::kFastEr1P1:
++    case TcParseFunction::kFastEr1P2:
++      return true;
++    default:
++      return false;
++  }
++}
++
+ // TcParser implements most of the parsing logic for tailcall tables.
+ class PROTOBUF_EXPORT TcParser final {
+  public:
+@@ -805,6 +848,10 @@ class PROTOBUF_EXPORT TcParser final {
+       PROTOBUF_TC_PARAM_DECL);
+   PROTOBUF_NOINLINE PROTOBUF_CC static const char* FastMiniParse2(
+       PROTOBUF_TC_PARAM_DECL);
++  PROTOBUF_CC static const char* ImplicitWeakParse(PROTOBUF_TC_PARAM_DECL);
++
++  // Global dispatch table indexed by TcParseFunction.
++  static const TailCallParseFunc kParseFunctions[];
+ 
+   // For `map` mini parsing generate a type card for the key/value.
+   static constexpr MapAuxInfo GetMapAuxInfo(bool fail_on_utf8_failure,
+@@ -1104,6 +1151,14 @@ class PROTOBUF_EXPORT TcParser final {
+       PROTOBUF_TC_PARAM_DECL);
+ };
+ 
++inline TailCallParseFunc TcParseTableBase::fallback_func() const {
++  return TcParser::kParseFunctions[static_cast<uint8_t>(fallback)];
++}
++
++inline TailCallParseFunc TcParseTableBase::FastFieldEntry::target() const {
++  return TcParser::kParseFunctions[target_idx_byte()];
++}
++
+ // Dispatch to the designated parse function
+ PROTOBUF_ALWAYS_INLINE const char* TcParser::TagDispatch(
+     PROTOBUF_TC_PARAM_NO_DATA_DECL) {
+@@ -1111,9 +1166,13 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::TagDispatch(
+   const size_t idx = coded_tag & table->fast_idx_mask;
+   PROTOBUF_ASSUME((idx & 7) == 0);
+   auto* fast_entry = table->fast_entry(idx >> 3);
++  // Load the 1-byte function index before the 8-byte entry so the compiler
++  // issues a separate byte load in parallel with `fast_entry->bits`, avoiding a
++  // shift and zero-extension on the indirect-jump target critical path.
++  const uint8_t target = fast_entry->target_idx_byte();
+   TcFieldData data = fast_entry->bits;
+   data.data ^= coded_tag;
+-  PROTOBUF_MUSTTAIL return fast_entry->target()(PROTOBUF_TC_PARAM_PASS);
++  PROTOBUF_MUSTTAIL return kParseFunctions[target](PROTOBUF_TC_PARAM_PASS);
+ }
+ 
+ // We can only safely call from field to next field if the call is optimized
+diff --git a/src/google/protobuf/generated_message_tctable_lite.cc b/src/google/protobuf/generated_message_tctable_lite.cc
+index 90f2c0e1955a4..5eecf2c56e8f6 100644
+--- a/src/google/protobuf/generated_message_tctable_lite.cc
++++ b/src/google/protobuf/generated_message_tctable_lite.cc
+@@ -537,9 +537,9 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::MiniParse(PROTOBUF_TC_PARAM_DECL) {
+ 
+   auto* entry = FindFieldEntry(table, tag >> 3);
+   if (entry == nullptr) {
+-    if (export_called_function) *test_out = {table->fallback, tag};
++    if (export_called_function) *test_out = {table->fallback_func(), tag};
+     data.data = tag;
+-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+   }
+ 
+   // The handler may need the tag and the entry to resolve fallback logic. Both
+@@ -605,7 +605,7 @@ PROTOBUF_NOINLINE TcParser::TestMiniParseResult TcParser::TestMiniParse(
+ }
+ 
+ PROTOBUF_NOINLINE const char* TcParser::MpFallback(PROTOBUF_TC_PARAM_DECL) {
+-  PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++  PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+ }
+ 
+ template <typename TagType>
+@@ -2069,12 +2069,12 @@ PROTOBUF_NOINLINE const char* TcParser::MpFixed(PROTOBUF_TC_PARAM_DECL) {
+   const uint32_t decoded_wiretype = data.tag() & 7;
+   if (rep == field_layout::kRep64Bits) {
+     if (decoded_wiretype != WireFormatLite::WIRETYPE_FIXED64) {
+-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+     }
+   } else {
+     ABSL_DCHECK_EQ(rep, static_cast<uint16_t>(field_layout::kRep32Bits));
+     if (decoded_wiretype != WireFormatLite::WIRETYPE_FIXED32) {
+-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+     }
+   }
+   // Set the field present:
+@@ -2116,7 +2116,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedFixed(
+   Arena* arena = msg->GetArena();
+   if (rep == field_layout::kRep64Bits) {
+     if (decoded_wiretype != WireFormatLite::WIRETYPE_FIXED64) {
+-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+     }
+     auto& field = MaybeCreateRepeatedFieldRefAt<uint64_t, is_split>(
+         base, entry.offset, msg);
+@@ -2134,7 +2134,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedFixed(
+   } else {
+     ABSL_DCHECK_EQ(rep, static_cast<uint16_t>(field_layout::kRep32Bits));
+     if (decoded_wiretype != WireFormatLite::WIRETYPE_FIXED32) {
+-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+     }
+     auto& field = MaybeCreateRepeatedFieldRefAt<uint32_t, is_split>(
+         base, entry.offset, msg);
+@@ -2203,7 +2203,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpVarint(PROTOBUF_TC_PARAM_DECL) {
+   }
+   // Check for wire type mismatch:
+   if ((data.tag() & 7) != WireFormatLite::WIRETYPE_VARINT) {
+-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+   }
+   const uint16_t xform_val = type_card & field_layout::kTvMask;
+   const bool is_zigzag = xform_val == field_layout::kTvZigZag;
+@@ -2319,7 +2319,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedVarint(
+   }
+   // Check for wire type mismatch:
+   if (decoded_wiretype != WireFormatLite::WIRETYPE_VARINT) {
+-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+   }
+ 
+   SetHasForRepeated(entry, msg);
+@@ -2500,7 +2500,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpString(PROTOBUF_TC_PARAM_DECL) {
+   const uint32_t decoded_wiretype = data.tag() & 7;
+ 
+   if (decoded_wiretype != WireFormatLite::WIRETYPE_LENGTH_DELIMITED) {
+-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+   }
+   if (card == field_layout::kFcRepeated) {
+     PROTOBUF_MUSTTAIL return MpRepeatedString<is_split>(PROTOBUF_TC_PARAM_PASS);
+@@ -2617,7 +2617,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedString(
+   const uint32_t decoded_wiretype = decoded_tag & 7;
+ 
+   if (decoded_wiretype != WireFormatLite::WIRETYPE_LENGTH_DELIMITED) {
+-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+   }
+ 
+   SetHasForRepeated(entry, msg);
+@@ -2683,7 +2683,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpMessage(PROTOBUF_TC_PARAM_DECL) {
+         PROTOBUF_MUSTTAIL return MpRepeatedMessageOrGroup<is_split, true>(
+             PROTOBUF_TC_PARAM_PASS);
+       default:
+-        PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++        PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+     }
+   }
+ 
+@@ -2706,7 +2706,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpMessage(PROTOBUF_TC_PARAM_DECL) {
+       break;
+     default: {
+     fallback:
+-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+     }
+   }
+ 
+@@ -2753,13 +2753,13 @@ const char* TcParser::MpRepeatedMessageOrGroup(PROTOBUF_TC_PARAM_DECL) {
+     ABSL_DCHECK_EQ(type_card & field_layout::kRepMask,
+                    static_cast<uint16_t>(field_layout::kRepMessage));
+     if (decoded_wiretype != WireFormatLite::WIRETYPE_LENGTH_DELIMITED) {
+-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+     }
+   } else {
+     ABSL_DCHECK_EQ(type_card & field_layout::kRepMask,
+                    static_cast<uint16_t>(field_layout::kRepGroup));
+     if (decoded_wiretype != WireFormatLite::WIRETYPE_START_GROUP) {
+-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
++      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
+     }
+   }
+ 
+@@ -3263,7 +3263,7 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::FastMpImpl(
+   PROTOBUF_ASSUME(function_index < kMiniParseTableSize);
+   const auto func = kMiniParseTable[function_index];
+ 
+-  data.data = uint64_t{data.entry_offset()} << 32 | tag;
++  data.data = uint64_t{data.fast_mp_entry_offset()} << 32 | tag;
+ 
+   PROTOBUF_MUSTTAIL return func(PROTOBUF_TC_PARAM_PASS);
+ }
+@@ -3278,6 +3278,56 @@ const char* TcParser::FastMiniParse2(PROTOBUF_TC_PARAM_DECL) {
+   PROTOBUF_MUSTTAIL return FastMpImpl<uint16_t>(PROTOBUF_TC_PARAM_PASS);
+ }
+ 
++namespace {
++
++PROTOBUF_CC const char* FullGenericFallbackThunk(PROTOBUF_TC_PARAM_DECL) {
++  PROTOBUF_MUSTTAIL return table->class_data->descriptor_methods()
++      ->tc_generic_fallback(PROTOBUF_TC_PARAM_PASS);
++}
++PROTOBUF_CC const char* FullReflectionFallbackThunk(PROTOBUF_TC_PARAM_DECL) {
++  PROTOBUF_MUSTTAIL return table->class_data->descriptor_methods()
++      ->tc_reflection_fallback(PROTOBUF_TC_PARAM_PASS);
++}
++PROTOBUF_CC const char* FullReflectionParseLoopThunk(PROTOBUF_TC_PARAM_DECL) {
++  PROTOBUF_MUSTTAIL return table->class_data->descriptor_methods()
++      ->tc_reflection_parse_loop(PROTOBUF_TC_PARAM_PASS);
++}
++PROTOBUF_CC const char* FullMessageSetWireFormatParseLoopThunk(
++    PROTOBUF_TC_PARAM_DECL) {
++  PROTOBUF_MUSTTAIL return table->class_data->descriptor_methods()
++      ->tc_message_set_parse_loop(PROTOBUF_TC_PARAM_PASS);
++}
++
++// Routes disabled fast-path handlers to MiniParse (and unimplemented
++// lazy-message handlers to Error) so kParseFunctions[] does not pin their .text
++// sections against --gc-sections. MiniParse ignores `data` and parses these
++// fields (and end-group tags) via `field_entries` and `fallback_func()`.
++constexpr TailCallParseFunc SelectParseFunction(TcParseFunction id,
++                                                TailCallParseFunc fn,
++                                                TailCallParseFunc error_fn) {
++  if (id == TcParseFunction::kFastMlS1 || id == TcParseFunction::kFastMlS2) {
++    // LazyMessage is unimplemented in open-source protobuf (IsLazy() always
++    // returns false); avoid pinning its ABSL_LOG(FATAL) path.
++    return error_fn;
++  }
++  if (IsDisabledFastParseFunction(id)) {
++    return &TcParser::MiniParse;
++  }
++  return fn;
++}
++
++}  // namespace
++
++PROTOBUF_CONSTINIT const TailCallParseFunc TcParser::kParseFunctions[] = {
++    &TcParser::MiniParse,
++#define PROTOBUF_TC_PARSE_FUNCTION_X(value) \
++  SelectParseFunction(TcParseFunction::k##value, &TcParser::value, &Error),
++#define PROTOBUF_TC_PARSE_FUNCTION_FULL_X(value) &Full##value##Thunk,
++    PROTOBUF_TC_PARSE_FUNCTION_LIST
++#undef PROTOBUF_TC_PARSE_FUNCTION_FULL_X
++#undef PROTOBUF_TC_PARSE_FUNCTION_X
++};
++
+ }  // namespace internal
+ }  // namespace protobuf
+ }  // namespace google
+diff --git a/src/google/protobuf/implicit_weak_message.cc b/src/google/protobuf/implicit_weak_message.cc
+index 8636271c57ce5..ce141847d9c87 100644
+--- a/src/google/protobuf/implicit_weak_message.cc
++++ b/src/google/protobuf/implicit_weak_message.cc
+@@ -11,6 +11,7 @@
+ 
+ #include "google/protobuf/class_data.h"
+ #include "google/protobuf/generated_message_tctable_decl.h"
++#include "google/protobuf/generated_message_tctable_impl.h"
+ #include "google/protobuf/message_lite.h"
+ #include "google/protobuf/parse_context.h"
+ #include "google/protobuf/port.h"
+@@ -32,8 +33,14 @@ namespace internal {
+ class ImplicitWeakPrivateAccess {
+  public:
+   static constexpr auto GenerateParseTable(const ClassData* class_data) {
+-    return CreateStubTcParseTable<ImplicitWeakMessage,
+-                                  ImplicitWeakMessage::ParseImpl>(class_data);
++    return CreateStubTcParseTable(TcParseFunction::kImplicitWeakParse,
++                                  TcParseFunction::kDiscardEverythingFallback,
++                                  class_data);
++  }
++
++  static PROTOBUF_CC const char* Parse(ImplicitWeakMessage* msg,
++                                       const char* ptr, ParseContext* ctx) {
++    return ImplicitWeakMessage::ParseImpl(msg, ptr, ctx);
+   }
+ 
+   static constexpr auto GenerateClassData() {
+@@ -70,6 +77,16 @@ void ImplicitWeakMessage::ClearImpl(MessageLite& msg) {
+   static_cast<ImplicitWeakMessage&>(msg).data_->clear();
+ }
+ 
++PROTOBUF_CC const char* TcParser::ImplicitWeakParse(PROTOBUF_TC_PARAM_DECL) {
++  // PROTOBUF_TC_PARAM_DECL expands to the fixed tail-call ABI parameters, of
++  // which ParseImpl only uses msg, ptr, and ctx.
++  (void)table;
++  (void)hasbits;
++  (void)data;
++  return ImplicitWeakPrivateAccess::Parse(
++      static_cast<ImplicitWeakMessage*>(msg), ptr, ctx);
++}
++
+ struct ImplicitWeakMessageDefaultType : MessageGlobalsBase {
+   constexpr ImplicitWeakMessageDefaultType()
+       : MessageGlobalsBase(ImplicitWeakPrivateAccess::GenerateClassData()),
+diff --git a/src/google/protobuf/message.cc b/src/google/protobuf/message.cc
+index dd2c8651376ad..1b235d5f71b6c 100644
+--- a/src/google/protobuf/message.cc
++++ b/src/google/protobuf/message.cc
+@@ -136,6 +136,10 @@ PROTOBUF_CONSTINIT PROTOBUF_EXPORT const DescriptorMethods
+         SpaceUsedLongImpl,
+         DebugStringImpl,
+         nullptr,
++        TcParser::GenericFallback,
++        TcParser::ReflectionFallback,
++        TcParser::ReflectionParseLoop,
++        TcParser::MessageSetWireFormatParseLoop,
+ };
+ 
+ }  // namespace internal

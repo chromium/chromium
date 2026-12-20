@@ -537,9 +537,9 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::MiniParse(PROTOBUF_TC_PARAM_DECL) {
 
   auto* entry = FindFieldEntry(table, tag >> 3);
   if (entry == nullptr) {
-    if (export_called_function) *test_out = {table->fallback, tag};
+    if (export_called_function) *test_out = {table->fallback_func(), tag};
     data.data = tag;
-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
   }
 
   // The handler may need the tag and the entry to resolve fallback logic. Both
@@ -605,7 +605,7 @@ PROTOBUF_NOINLINE TcParser::TestMiniParseResult TcParser::TestMiniParse(
 }
 
 PROTOBUF_NOINLINE const char* TcParser::MpFallback(PROTOBUF_TC_PARAM_DECL) {
-  PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+  PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
 }
 
 template <typename TagType>
@@ -2069,12 +2069,12 @@ PROTOBUF_NOINLINE const char* TcParser::MpFixed(PROTOBUF_TC_PARAM_DECL) {
   const uint32_t decoded_wiretype = data.tag() & 7;
   if (rep == field_layout::kRep64Bits) {
     if (decoded_wiretype != WireFormatLite::WIRETYPE_FIXED64) {
-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
     }
   } else {
     ABSL_DCHECK_EQ(rep, static_cast<uint16_t>(field_layout::kRep32Bits));
     if (decoded_wiretype != WireFormatLite::WIRETYPE_FIXED32) {
-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
     }
   }
   // Set the field present:
@@ -2116,7 +2116,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedFixed(
   Arena* arena = msg->GetArena();
   if (rep == field_layout::kRep64Bits) {
     if (decoded_wiretype != WireFormatLite::WIRETYPE_FIXED64) {
-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
     }
     auto& field = MaybeCreateRepeatedFieldRefAt<uint64_t, is_split>(
         base, entry.offset, msg);
@@ -2134,7 +2134,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedFixed(
   } else {
     ABSL_DCHECK_EQ(rep, static_cast<uint16_t>(field_layout::kRep32Bits));
     if (decoded_wiretype != WireFormatLite::WIRETYPE_FIXED32) {
-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
     }
     auto& field = MaybeCreateRepeatedFieldRefAt<uint32_t, is_split>(
         base, entry.offset, msg);
@@ -2203,7 +2203,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpVarint(PROTOBUF_TC_PARAM_DECL) {
   }
   // Check for wire type mismatch:
   if ((data.tag() & 7) != WireFormatLite::WIRETYPE_VARINT) {
-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
   }
   const uint16_t xform_val = type_card & field_layout::kTvMask;
   const bool is_zigzag = xform_val == field_layout::kTvZigZag;
@@ -2319,7 +2319,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedVarint(
   }
   // Check for wire type mismatch:
   if (decoded_wiretype != WireFormatLite::WIRETYPE_VARINT) {
-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
   }
 
   SetHasForRepeated(entry, msg);
@@ -2500,7 +2500,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpString(PROTOBUF_TC_PARAM_DECL) {
   const uint32_t decoded_wiretype = data.tag() & 7;
 
   if (decoded_wiretype != WireFormatLite::WIRETYPE_LENGTH_DELIMITED) {
-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
   }
   if (card == field_layout::kFcRepeated) {
     PROTOBUF_MUSTTAIL return MpRepeatedString<is_split>(PROTOBUF_TC_PARAM_PASS);
@@ -2617,7 +2617,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpRepeatedString(
   const uint32_t decoded_wiretype = decoded_tag & 7;
 
   if (decoded_wiretype != WireFormatLite::WIRETYPE_LENGTH_DELIMITED) {
-    PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+    PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
   }
 
   SetHasForRepeated(entry, msg);
@@ -2683,7 +2683,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpMessage(PROTOBUF_TC_PARAM_DECL) {
         PROTOBUF_MUSTTAIL return MpRepeatedMessageOrGroup<is_split, true>(
             PROTOBUF_TC_PARAM_PASS);
       default:
-        PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+        PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
     }
   }
 
@@ -2706,7 +2706,7 @@ PROTOBUF_NOINLINE const char* TcParser::MpMessage(PROTOBUF_TC_PARAM_DECL) {
       break;
     default: {
     fallback:
-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
     }
   }
 
@@ -2753,13 +2753,13 @@ const char* TcParser::MpRepeatedMessageOrGroup(PROTOBUF_TC_PARAM_DECL) {
     ABSL_DCHECK_EQ(type_card & field_layout::kRepMask,
                    static_cast<uint16_t>(field_layout::kRepMessage));
     if (decoded_wiretype != WireFormatLite::WIRETYPE_LENGTH_DELIMITED) {
-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
     }
   } else {
     ABSL_DCHECK_EQ(type_card & field_layout::kRepMask,
                    static_cast<uint16_t>(field_layout::kRepGroup));
     if (decoded_wiretype != WireFormatLite::WIRETYPE_START_GROUP) {
-      PROTOBUF_MUSTTAIL return table->fallback(PROTOBUF_TC_PARAM_PASS);
+      PROTOBUF_MUSTTAIL return table->fallback_func()(PROTOBUF_TC_PARAM_PASS);
     }
   }
 
@@ -3263,7 +3263,7 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::FastMpImpl(
   PROTOBUF_ASSUME(function_index < kMiniParseTableSize);
   const auto func = kMiniParseTable[function_index];
 
-  data.data = uint64_t{data.entry_offset()} << 32 | tag;
+  data.data = uint64_t{data.fast_mp_entry_offset()} << 32 | tag;
 
   PROTOBUF_MUSTTAIL return func(PROTOBUF_TC_PARAM_PASS);
 }
@@ -3277,6 +3277,56 @@ const char* TcParser::FastMiniParse2(PROTOBUF_TC_PARAM_DECL) {
   PROTOBUF_DEBUG_COUNTER("TcParser.FastMiniParse2").Inc();
   PROTOBUF_MUSTTAIL return FastMpImpl<uint16_t>(PROTOBUF_TC_PARAM_PASS);
 }
+
+namespace {
+
+PROTOBUF_CC const char* FullGenericFallbackThunk(PROTOBUF_TC_PARAM_DECL) {
+  PROTOBUF_MUSTTAIL return table->class_data->descriptor_methods()
+      ->tc_generic_fallback(PROTOBUF_TC_PARAM_PASS);
+}
+PROTOBUF_CC const char* FullReflectionFallbackThunk(PROTOBUF_TC_PARAM_DECL) {
+  PROTOBUF_MUSTTAIL return table->class_data->descriptor_methods()
+      ->tc_reflection_fallback(PROTOBUF_TC_PARAM_PASS);
+}
+PROTOBUF_CC const char* FullReflectionParseLoopThunk(PROTOBUF_TC_PARAM_DECL) {
+  PROTOBUF_MUSTTAIL return table->class_data->descriptor_methods()
+      ->tc_reflection_parse_loop(PROTOBUF_TC_PARAM_PASS);
+}
+PROTOBUF_CC const char* FullMessageSetWireFormatParseLoopThunk(
+    PROTOBUF_TC_PARAM_DECL) {
+  PROTOBUF_MUSTTAIL return table->class_data->descriptor_methods()
+      ->tc_message_set_parse_loop(PROTOBUF_TC_PARAM_PASS);
+}
+
+// Routes disabled fast-path handlers to MiniParse (and unimplemented
+// lazy-message handlers to Error) so kParseFunctions[] does not pin their .text
+// sections against --gc-sections. MiniParse ignores `data` and parses these
+// fields (and end-group tags) via `field_entries` and `fallback_func()`.
+constexpr TailCallParseFunc SelectParseFunction(TcParseFunction id,
+                                                TailCallParseFunc fn,
+                                                TailCallParseFunc error_fn) {
+  if (id == TcParseFunction::kFastMlS1 || id == TcParseFunction::kFastMlS2) {
+    // LazyMessage is unimplemented in open-source protobuf (IsLazy() always
+    // returns false); avoid pinning its ABSL_LOG(FATAL) path.
+    return error_fn;
+  }
+  if (IsDisabledFastParseFunction(id)) {
+    return &TcParser::MiniParse;
+  }
+  return fn;
+}
+
+}  // namespace
+
+PROTOBUF_CONSTINIT const TailCallParseFunc TcParser::kParseFunctions[] = {
+    &TcParser::MiniParse,
+#define PROTOBUF_TC_PARSE_FUNCTION_X(value) \
+  SelectParseFunction(TcParseFunction::k##value, &TcParser::value, &Error),
+#define PROTOBUF_TC_PARSE_FUNCTION_FULL_X(value) &Full##value##Thunk,
+    PROTOBUF_TC_PARSE_FUNCTION_LIST
+#undef PROTOBUF_TC_PARSE_FUNCTION_FULL_X
+#undef PROTOBUF_TC_PARSE_FUNCTION_X
+};
 
 }  // namespace internal
 }  // namespace protobuf

@@ -136,6 +136,10 @@ PROTOBUF_CONSTINIT PROTOBUF_EXPORT const DescriptorMethods
         SpaceUsedLongImpl,
         DebugStringImpl,
         nullptr,
+        TcParser::GenericFallback,
+        TcParser::ReflectionFallback,
+        TcParser::ReflectionParseLoop,
+        TcParser::MessageSetWireFormatParseLoop,
 };
 
 }  // namespace internal

@@ -90,28 +90,28 @@ inline constexpr JavaFeatures_NestInFileClassFeature_NestInFileClass JavaFeature
     static_cast<JavaFeatures_NestInFileClassFeature_NestInFileClass>(0);
 inline constexpr JavaFeatures_NestInFileClassFeature_NestInFileClass JavaFeatures_NestInFileClassFeature_NestInFileClass_NestInFileClass_MAX =
     static_cast<JavaFeatures_NestInFileClassFeature_NestInFileClass>(3);
-[[nodiscard]] inline bool JavaFeatures_NestInFileClassFeature_NestInFileClass_IsValid(int value) {
+inline bool JavaFeatures_NestInFileClassFeature_NestInFileClass_IsValid(int value) {
   return 0 <= value && value <= 3;
 }
 inline constexpr int JavaFeatures_NestInFileClassFeature_NestInFileClass_NestInFileClass_ARRAYSIZE = 3 + 1;
-[[nodiscard]] PROTOC_EXPORT const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL
+PROTOC_EXPORT const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL
 JavaFeatures_NestInFileClassFeature_NestInFileClass_descriptor();
-[[nodiscard]] inline auto ProtobufInternalGetEnumDescriptor(JavaFeatures_NestInFileClassFeature_NestInFileClass) {
+inline auto ProtobufInternalGetEnumDescriptor(JavaFeatures_NestInFileClassFeature_NestInFileClass) {
   return JavaFeatures_NestInFileClassFeature_NestInFileClass_descriptor();
 }
 template <typename T>
-[[nodiscard]] const ::std::string& JavaFeatures_NestInFileClassFeature_NestInFileClass_Name(T value) {
+const ::std::string& JavaFeatures_NestInFileClassFeature_NestInFileClass_Name(T value) {
   static_assert(::std::is_same<T, JavaFeatures_NestInFileClassFeature_NestInFileClass>::value ||
                     ::std::is_integral<T>::value,
                 "Incorrect type passed to NestInFileClass_Name().");
   return JavaFeatures_NestInFileClassFeature_NestInFileClass_Name(static_cast<JavaFeatures_NestInFileClassFeature_NestInFileClass>(value));
 }
 template <>
-[[nodiscard]] inline const ::std::string& JavaFeatures_NestInFileClassFeature_NestInFileClass_Name(JavaFeatures_NestInFileClassFeature_NestInFileClass value) {
+inline const ::std::string& JavaFeatures_NestInFileClassFeature_NestInFileClass_Name(JavaFeatures_NestInFileClassFeature_NestInFileClass value) {
   return ::google::protobuf::internal::NameOfDenseEnum<JavaFeatures_NestInFileClassFeature_NestInFileClass_descriptor, 0, 3>(
       static_cast<int>(value));
 }
-[[nodiscard]] inline bool JavaFeatures_NestInFileClassFeature_NestInFileClass_Parse(
+inline bool JavaFeatures_NestInFileClassFeature_NestInFileClass_Parse(
     ::absl::string_view name, JavaFeatures_NestInFileClassFeature_NestInFileClass* PROTOBUF_NONNULL value) {
   return ::google::protobuf::internal::ParseNamedEnum<JavaFeatures_NestInFileClassFeature_NestInFileClass>(JavaFeatures_NestInFileClassFeature_NestInFileClass_descriptor(), name,
                                            value);
@@ -127,28 +127,28 @@ inline constexpr JavaFeatures_Utf8Validation JavaFeatures_Utf8Validation_Utf8Val
     static_cast<JavaFeatures_Utf8Validation>(0);
 inline constexpr JavaFeatures_Utf8Validation JavaFeatures_Utf8Validation_Utf8Validation_MAX =
     static_cast<JavaFeatures_Utf8Validation>(2);
-[[nodiscard]] inline bool JavaFeatures_Utf8Validation_IsValid(int value) {
+inline bool JavaFeatures_Utf8Validation_IsValid(int value) {
   return 0 <= value && value <= 2;
 }
 inline constexpr int JavaFeatures_Utf8Validation_Utf8Validation_ARRAYSIZE = 2 + 1;
-[[nodiscard]] PROTOC_EXPORT const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL
+PROTOC_EXPORT const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL
 JavaFeatures_Utf8Validation_descriptor();
-[[nodiscard]] inline auto ProtobufInternalGetEnumDescriptor(JavaFeatures_Utf8Validation) {
+inline auto ProtobufInternalGetEnumDescriptor(JavaFeatures_Utf8Validation) {
   return JavaFeatures_Utf8Validation_descriptor();
 }
 template <typename T>
-[[nodiscard]] const ::std::string& JavaFeatures_Utf8Validation_Name(T value) {
+const ::std::string& JavaFeatures_Utf8Validation_Name(T value) {
   static_assert(::std::is_same<T, JavaFeatures_Utf8Validation>::value ||
                     ::std::is_integral<T>::value,
                 "Incorrect type passed to Utf8Validation_Name().");
   return JavaFeatures_Utf8Validation_Name(static_cast<JavaFeatures_Utf8Validation>(value));
 }
 template <>
-[[nodiscard]] inline const ::std::string& JavaFeatures_Utf8Validation_Name(JavaFeatures_Utf8Validation value) {
+inline const ::std::string& JavaFeatures_Utf8Validation_Name(JavaFeatures_Utf8Validation value) {
   return ::google::protobuf::internal::NameOfDenseEnum<JavaFeatures_Utf8Validation_descriptor, 0, 2>(
       static_cast<int>(value));
 }
-[[nodiscard]] inline bool JavaFeatures_Utf8Validation_Parse(
+inline bool JavaFeatures_Utf8Validation_Parse(
     ::absl::string_view name, JavaFeatures_Utf8Validation* PROTOBUF_NONNULL value) {
   return ::google::protobuf::internal::ParseNamedEnum<JavaFeatures_Utf8Validation>(JavaFeatures_Utf8Validation_descriptor(), name,
                                            value);
@@ -196,26 +196,26 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures_NestInFi
     return *this;
   }
 
-  [[nodiscard]] const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+  const ::google::protobuf::UnknownFieldSet& unknown_fields() const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
   }
-  [[nodiscard]] ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+  ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
   }
 
-  [[nodiscard]] static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+   static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
     return GetDescriptor();
   }
-  [[nodiscard]] static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL
   GetDescriptor() {
     return default_instance().GetMetadata().descriptor;
   }
-  [[nodiscard]] static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
     return default_instance().GetMetadata().reflection;
   }
-  [[nodiscard]] static const JavaFeatures_NestInFileClassFeature& default_instance() {
+  static const JavaFeatures_NestInFileClassFeature& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<JavaFeatures_NestInFileClassFeature>(&JavaFeatures_NestInFileClassFeature_globals_);
   }
   static constexpr int kIndexInFileMessages = 0;
@@ -236,7 +236,7 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures_NestInFi
 
   // implements Message ----------------------------------------------
 
-  [[nodiscard]] JavaFeatures_NestInFileClassFeature* PROTOBUF_NONNULL
+  JavaFeatures_NestInFileClassFeature* PROTOBUF_NONNULL
   New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
     return Super_::DefaultConstruct<JavaFeatures_NestInFileClassFeature>(arena);
   }
@@ -246,7 +246,7 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures_NestInFi
   void MergeFrom(const JavaFeatures_NestInFileClassFeature& from) { Super_::MergeImpl(*this, from); }
 
   public:
-  [[nodiscard]] bool IsInitialized() const {
+  bool IsInitialized() const {
     return true;
   }
 
@@ -264,14 +264,14 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures_NestInFi
 
  public:
 
-  [[nodiscard]] ::google::protobuf::Metadata GetMetadata() const;
+  ::google::protobuf::Metadata GetMetadata() const;
   // nested types ----------------------------------------------------
   using NestInFileClass = JavaFeatures_NestInFileClassFeature_NestInFileClass;
   static constexpr NestInFileClass NEST_IN_FILE_CLASS_UNKNOWN = JavaFeatures_NestInFileClassFeature_NestInFileClass_NEST_IN_FILE_CLASS_UNKNOWN;
   static constexpr NestInFileClass NO = JavaFeatures_NestInFileClassFeature_NestInFileClass_NO;
   static constexpr NestInFileClass YES = JavaFeatures_NestInFileClassFeature_NestInFileClass_YES;
   static constexpr NestInFileClass LEGACY = JavaFeatures_NestInFileClassFeature_NestInFileClass_LEGACY;
-  [[nodiscard]] static inline bool NestInFileClass_IsValid(int value) {
+  static inline bool NestInFileClass_IsValid(int value) {
     return JavaFeatures_NestInFileClassFeature_NestInFileClass_IsValid(value);
   }
   static constexpr NestInFileClass NestInFileClass_MIN = JavaFeatures_NestInFileClassFeature_NestInFileClass_NestInFileClass_MIN;
@@ -281,10 +281,10 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures_NestInFi
     return JavaFeatures_NestInFileClassFeature_NestInFileClass_descriptor();
   }
   template <typename T>
-  [[nodiscard]] static inline const ::std::string& NestInFileClass_Name(T value) {
+  static inline const ::std::string& NestInFileClass_Name(T value) {
     return JavaFeatures_NestInFileClassFeature_NestInFileClass_Name(value);
   }
-  [[nodiscard]] static inline bool NestInFileClass_Parse(
+  static inline bool NestInFileClass_Parse(
       ::absl::string_view name, NestInFileClass* PROTOBUF_NONNULL value) {
     return JavaFeatures_NestInFileClassFeature_NestInFileClass_Parse(name, value);
   }
@@ -347,26 +347,26 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
     return *this;
   }
 
-  [[nodiscard]] const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+  const ::google::protobuf::UnknownFieldSet& unknown_fields() const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
   }
-  [[nodiscard]] ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+  ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
   }
 
-  [[nodiscard]] static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+   static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
     return GetDescriptor();
   }
-  [[nodiscard]] static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL
   GetDescriptor() {
     return default_instance().GetMetadata().descriptor;
   }
-  [[nodiscard]] static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
     return default_instance().GetMetadata().reflection;
   }
-  [[nodiscard]] static const JavaFeatures& default_instance() {
+  static const JavaFeatures& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<JavaFeatures>(&JavaFeatures_globals_);
   }
   static constexpr int kIndexInFileMessages = 1;
@@ -387,7 +387,7 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
 
   // implements Message ----------------------------------------------
 
-  [[nodiscard]] JavaFeatures* PROTOBUF_NONNULL
+  JavaFeatures* PROTOBUF_NONNULL
   New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
     return Super_::DefaultConstruct<JavaFeatures>(arena);
   }
@@ -401,13 +401,13 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
                         const ::google::protobuf::MessageLite& from_msg);
 
   public:
-  [[nodiscard]] bool IsInitialized() const {
+  bool IsInitialized() const {
     return true;
   }
   private:
   static void Clear(::google::protobuf::MessageLite& msg);
-  [[nodiscard]] static::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
-  [[nodiscard]] static ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
+  static::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
       const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NULLABLE target,
       ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
 
@@ -416,10 +416,10 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
   ABSL_ATTRIBUTE_REINITIALIZES PROTOBUF_ALWAYS_INLINE void Clear() {
     Clear(*this);
   }
-  PROTOBUF_ALWAYS_INLINE [[nodiscard]] ::size_t ByteSizeLong() const {
+  PROTOBUF_ALWAYS_INLINE ::size_t ByteSizeLong() const {
     return ByteSizeLong(*this);
   }
-  PROTOBUF_ALWAYS_INLINE [[nodiscard]] ::uint8_t* PROTOBUF_NULLABLE
+  PROTOBUF_ALWAYS_INLINE ::uint8_t* PROTOBUF_NULLABLE
   _InternalSerialize(::uint8_t* PROTOBUF_NULLABLE target,
                      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL
                          stream) const {
@@ -427,12 +427,12 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
   }
   #else   // PROTOBUF_CUSTOM_VTABLE
   ABSL_ATTRIBUTE_REINITIALIZES void Clear() final;
-  [[nodiscard]] ::size_t ByteSizeLong() const final;
-  [[nodiscard]] ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
       ::uint8_t* PROTOBUF_NULLABLE target,
       ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
   #endif  // PROTOBUF_CUSTOM_VTABLE
-  [[nodiscard]] int GetCachedSize() const {
+  int GetCachedSize() const {
     return _impl_._cached_size_.Get();
   }
 
@@ -455,14 +455,14 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
 
  public:
 
-  [[nodiscard]] ::google::protobuf::Metadata GetMetadata() const;
+  ::google::protobuf::Metadata GetMetadata() const;
   // nested types ----------------------------------------------------
   using NestInFileClassFeature = JavaFeatures_NestInFileClassFeature;
   using Utf8Validation = JavaFeatures_Utf8Validation;
   static constexpr Utf8Validation UTF8_VALIDATION_UNKNOWN = JavaFeatures_Utf8Validation_UTF8_VALIDATION_UNKNOWN;
   static constexpr Utf8Validation DEFAULT = JavaFeatures_Utf8Validation_DEFAULT;
   static constexpr Utf8Validation VERIFY = JavaFeatures_Utf8Validation_VERIFY;
-  [[nodiscard]] static inline bool Utf8Validation_IsValid(int value) {
+  static inline bool Utf8Validation_IsValid(int value) {
     return JavaFeatures_Utf8Validation_IsValid(value);
   }
   static constexpr Utf8Validation Utf8Validation_MIN = JavaFeatures_Utf8Validation_Utf8Validation_MIN;
@@ -472,10 +472,10 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
     return JavaFeatures_Utf8Validation_descriptor();
   }
   template <typename T>
-  [[nodiscard]] static inline const ::std::string& Utf8Validation_Name(T value) {
+  static inline const ::std::string& Utf8Validation_Name(T value) {
     return JavaFeatures_Utf8Validation_Name(value);
   }
-  [[nodiscard]] static inline bool Utf8Validation_Parse(
+  static inline bool Utf8Validation_Parse(
       ::absl::string_view name, Utf8Validation* PROTOBUF_NONNULL value) {
     return JavaFeatures_Utf8Validation_Parse(name, value);
   }
@@ -489,29 +489,29 @@ class PROTOC_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED JavaFeatures final : 
     kNestInFileClassFieldNumber = 5,
   };
   // optional .pb.JavaFeatures.Utf8Validation utf8_validation = 2 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FIELD, targets = TARGET_TYPE_FILE, edition_defaults = {
-  [[nodiscard]] bool has_utf8_validation() const;
+  bool has_utf8_validation() const;
   void clear_utf8_validation() ;
-  [[nodiscard]] ::pb::JavaFeatures_Utf8Validation utf8_validation() const;
+  ::pb::JavaFeatures_Utf8Validation utf8_validation() const;
   void set_utf8_validation(::pb::JavaFeatures_Utf8Validation value);
   // optional bool legacy_closed_enum = 1 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FIELD, targets = TARGET_TYPE_FILE, edition_defaults = {
-  [[nodiscard]] bool has_legacy_closed_enum() const;
+  bool has_legacy_closed_enum() const;
   void clear_legacy_closed_enum() ;
-  [[nodiscard]] bool legacy_closed_enum() const;
+  bool legacy_closed_enum() const;
   void set_legacy_closed_enum(bool value);
   // optional bool large_enum = 3 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_ENUM, targets = TARGET_TYPE_FILE, edition_defaults = {
-  [[nodiscard]] bool has_large_enum() const;
+  bool has_large_enum() const;
   void clear_large_enum() ;
-  [[nodiscard]] bool large_enum() const;
+  bool large_enum() const;
   void set_large_enum(bool value);
   // optional bool use_old_outer_classname_default = 4 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FILE, edition_defaults = {
-  [[nodiscard]] bool has_use_old_outer_classname_default() const;
+  bool has_use_old_outer_classname_default() const;
   void clear_use_old_outer_classname_default() ;
-  [[nodiscard]] bool use_old_outer_classname_default() const;
+  bool use_old_outer_classname_default() const;
   void set_use_old_outer_classname_default(bool value);
   // optional .pb.JavaFeatures.NestInFileClassFeature.NestInFileClass nest_in_file_class = 5 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_MESSAGE, targets = TARGET_TYPE_ENUM, targets = TARGET_TYPE_SERVICE, edition_defaults = {
-  [[nodiscard]] bool has_nest_in_file_class() const;
+  bool has_nest_in_file_class() const;
   void clear_nest_in_file_class() ;
-  [[nodiscard]] ::pb::JavaFeatures_NestInFileClassFeature_NestInFileClass nest_in_file_class() const;
+  ::pb::JavaFeatures_NestInFileClassFeature_NestInFileClass nest_in_file_class() const;
   void set_nest_in_file_class(::pb::JavaFeatures_NestInFileClassFeature_NestInFileClass value);
   // @@protoc_insertion_point(class_scope:pb.JavaFeatures)
  private:

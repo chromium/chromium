@@ -274,7 +274,8 @@ bool IsFieldEligibleForFastParsing(
     return false;
   }
 
-  return true;
+  return !IsDisabledFastParseFunction(
+      MakeFastFieldEntry(entry, options, message_options).func);
 }
 
 void PopulateFastFields(
@@ -284,7 +285,10 @@ void PopulateFastFields(
     absl::Span<const TailCallTableInfo::FieldOptions> fields,
     absl::Span<TailCallTableInfo::FastFieldInfo> result,
     uint32_t& important_fields) {
-  if (end_group_tag.has_value() && (*end_group_tag >> 14) == 0) {
+  if (end_group_tag.has_value() && (*end_group_tag >> 14) == 0 &&
+      !IsDisabledFastParseFunction(*end_group_tag < 128
+                                      ? TcParseFunction::kFastEndG1
+                                      : TcParseFunction::kFastEndG2)) {
     // Fits in 1 or 2 varint bytes.
     const uint32_t tag =
         TcParseTableBase::RecodeTagForFastParsing(*end_group_tag);

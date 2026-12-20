@@ -8,8 +8,11 @@
 This script builds Chromium's patched `protoc` and uses it to:
 1. Clean up unwanted upstream directories/files (e.g. `compatibility/` and
    pre-generated Well-Known Type `.pb.{cc,h}` files).
-2. Regenerate bootstrapped C++ proto headers/sources (`descriptor.pb.{h,cc}`
-   and `compiler/plugin.pb.{h,cc}`) with Chromium's compiler patches applied.
+2. Regenerate bootstrapped C++ proto headers/sources (`descriptor.pb.{h,cc}`,
+   `cpp_features.pb.{h,cc}`, `cpp_file_options.pb.{h,cc}`,
+   `json_enumvalue_options.pb.{h,cc}`, `compiler/plugin.pb.{h,cc}`, and
+   `compiler/java/java_features.pb.{h,cc}`) with Chromium's compiler patches
+   applied.
 3. Generate Python proto files (`descriptor_pb2.py` and `plugin_pb2.py`).
 4. Generate `python/google/protobuf/internal/python_edition_defaults.py`
    directly via `protoc --edition_defaults_out` without requiring Bazel.
@@ -162,14 +165,20 @@ def main():
     src_dir = os.path.join(PROTO_DIR, 'src')
     py_dir = os.path.join(PROTO_DIR, 'python')
 
-    print('Regenerating //third_party/protobuf/src/google/protobuf/'
-          'descriptor.pb.{h,cc}')
-    run_cmd([
-        protoc,
-        f'--proto_path={src_dir}',
-        f'--cpp_out=dllexport_decl=PROTOBUF_EXPORT:{src_dir}',
-        os.path.join(src_dir, 'google', 'protobuf', 'descriptor.proto'),
-    ])
+    for proto in (
+        'descriptor.proto',
+        'cpp_features.proto',
+        'cpp_file_options.proto',
+        'json_enumvalue_options.proto',
+    ):
+        print('Regenerating //third_party/protobuf/src/google/protobuf/'
+              f'{proto}')
+        run_cmd([
+            protoc,
+            f'--proto_path={src_dir}',
+            f'--cpp_out=dllexport_decl=PROTOBUF_EXPORT:{src_dir}',
+            os.path.join(src_dir, 'google', 'protobuf', proto),
+        ])
 
     print('Regenerating //third_party/protobuf/src/google/protobuf/compiler/'
           'plugin.pb.{h,cc}')
@@ -179,6 +188,26 @@ def main():
         f'--cpp_out=dllexport_decl=PROTOC_EXPORT:{src_dir}',
         os.path.join(src_dir, 'google', 'protobuf', 'compiler', 'plugin.proto'),
     ])
+
+    print('Regenerating //third_party/protobuf/src/google/protobuf/compiler/'
+          'java/java_features.pb.{h,cc}')
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        java_proto_dir = os.path.join(tmp_dir, 'google', 'protobuf',
+                                      'compiler', 'java')
+        os.makedirs(java_proto_dir)
+        java_proto = os.path.join(java_proto_dir, 'java_features.proto')
+        shutil.copy2(
+            os.path.join(PROTO_DIR, 'java', 'core', 'src', 'main', 'resources',
+                         'google', 'protobuf', 'java_features.proto'),
+            java_proto,
+        )
+        run_cmd([
+            protoc,
+            f'--proto_path={src_dir}',
+            f'--proto_path={tmp_dir}',
+            f'--cpp_out=dllexport_decl=PROTOC_EXPORT:{src_dir}',
+            java_proto,
+        ])
 
     print('Creating //third_party/protobuf/python/google/protobuf/'
           'descriptor_pb2.py')

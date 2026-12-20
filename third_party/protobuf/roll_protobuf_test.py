@@ -25,6 +25,7 @@ if _PROTOBUF_DIRECTORY not in sys.path:
     sys.path.insert(0, _PROTOBUF_DIRECTORY)
 
 import PRESUBMIT
+import check_file_lists
 import roll_protobuf
 
 _STDERR_FLOOD_THEN_ARCHIVE_SCRIPT = """
@@ -139,6 +140,8 @@ class RollProtobufTest(unittest.TestCase):
 
     def testBootstrapGeneratedFilesMatchPresubmitInventory(self):
         self.assertEqual(PRESUBMIT._BOOTSTRAP_GENERATED_FILES,
+                         roll_protobuf.BOOTSTRAP_GENERATED_FILES)
+        self.assertEqual(check_file_lists._BOOTSTRAP_GENERATED_FILES,
                          roll_protobuf.BOOTSTRAP_GENERATED_FILES)
 
     def testChromiumOwnedFilesMatchReadmeRollStepTwo(self):

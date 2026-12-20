@@ -11,6 +11,7 @@
 
 #include "google/protobuf/class_data.h"
 #include "google/protobuf/generated_message_tctable_decl.h"
+#include "google/protobuf/generated_message_tctable_impl.h"
 #include "google/protobuf/message_lite.h"
 #include "google/protobuf/parse_context.h"
 #include "google/protobuf/port.h"
@@ -32,8 +33,14 @@ namespace internal {
 class ImplicitWeakPrivateAccess {
  public:
   static constexpr auto GenerateParseTable(const ClassData* class_data) {
-    return CreateStubTcParseTable<ImplicitWeakMessage,
-                                  ImplicitWeakMessage::ParseImpl>(class_data);
+    return CreateStubTcParseTable(TcParseFunction::kImplicitWeakParse,
+                                  TcParseFunction::kDiscardEverythingFallback,
+                                  class_data);
+  }
+
+  static PROTOBUF_CC const char* Parse(ImplicitWeakMessage* msg,
+                                       const char* ptr, ParseContext* ctx) {
+    return ImplicitWeakMessage::ParseImpl(msg, ptr, ctx);
   }
 
   static constexpr auto GenerateClassData() {
@@ -68,6 +75,16 @@ void ImplicitWeakMessage::MergeImpl(MessageLite& self,
 
 void ImplicitWeakMessage::ClearImpl(MessageLite& msg) {
   static_cast<ImplicitWeakMessage&>(msg).data_->clear();
+}
+
+PROTOBUF_CC const char* TcParser::ImplicitWeakParse(PROTOBUF_TC_PARAM_DECL) {
+  // PROTOBUF_TC_PARAM_DECL expands to the fixed tail-call ABI parameters, of
+  // which ParseImpl only uses msg, ptr, and ctx.
+  (void)table;
+  (void)hasbits;
+  (void)data;
+  return ImplicitWeakPrivateAccess::Parse(
+      static_cast<ImplicitWeakMessage*>(msg), ptr, ctx);
 }
 
 struct ImplicitWeakMessageDefaultType : MessageGlobalsBase {

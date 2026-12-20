@@ -71,10 +71,10 @@ constexpr JsonEnumValueOptions::ParseTableT_ JsonEnumValueOptions::_Internal::Ge
       offsetof(ParseTableT_, field_names),  // no aux_entries
       class_data,
       nullptr,  // post_loop_handler
-      ::_pbi::TcParser::MpUnknownFields,  // fallback
+      ::_pbi::TcParseFunction::kMpUnknownFields,  // fallback
     }, {{
       // string string = 1;
-      {::_pbi::TcParser::FastUS1,
+      {::_pbi::TcParseFunction::kFastUS1,
        {10, 0, 0,
         PROTOBUF_FIELD_OFFSET(JsonEnumValueOptions, _impl_.string_)}},
     }}, {{

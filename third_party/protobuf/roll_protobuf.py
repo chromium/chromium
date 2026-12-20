@@ -113,8 +113,16 @@ CHROMIUM_OWNED_FILES = frozenset({
 # patched protoc. The C++ outputs legitimately differ from upstream's copies;
 # the Python outputs are not in the upstream archive at all.
 BOOTSTRAP_GENERATED_FILES = frozenset({
+    'src/google/protobuf/cpp_features.pb.h',
+    'src/google/protobuf/cpp_features.pb.cc',
+    'src/google/protobuf/cpp_file_options.pb.h',
+    'src/google/protobuf/cpp_file_options.pb.cc',
     'src/google/protobuf/descriptor.pb.h',
     'src/google/protobuf/descriptor.pb.cc',
+    'src/google/protobuf/json_enumvalue_options.pb.h',
+    'src/google/protobuf/json_enumvalue_options.pb.cc',
+    'src/google/protobuf/compiler/java/java_features.pb.h',
+    'src/google/protobuf/compiler/java/java_features.pb.cc',
     'src/google/protobuf/compiler/plugin.pb.h',
     'src/google/protobuf/compiler/plugin.pb.cc',
     'python/google/protobuf/descriptor_pb2.py',
@@ -126,13 +134,18 @@ BOOTSTRAP_GENERATED_FILES = frozenset({
 # BOOTSTRAP_GENERATED_FILES alongside src/google/protobuf/compiler/.
 BOOTSTRAP_GENERATOR_EXACT_INPUTS = frozenset({
     'gen_extra_chromium_files.py',
+    'java/core/src/main/resources/google/protobuf/java_features.proto',
     'python/build_targets.bzl',
     'python/google/protobuf/internal/python_edition_defaults.py.template',
+    'src/google/protobuf/cpp_features.proto',
+    'src/google/protobuf/cpp_file_options.proto',
     'src/google/protobuf/descriptor.proto',
     'src/google/protobuf/feature_resolver.cc',
     'src/google/protobuf/feature_resolver.h',
     'src/google/protobuf/generated_message_tctable_gen.cc',
     'src/google/protobuf/generated_message_tctable_gen.h',
+    'src/google/protobuf/generated_message_tctable_impl.h',
+    'src/google/protobuf/json_enumvalue_options.proto',
     'src/google/protobuf/port_def.inc',
     'src/google/protobuf/runtime_version.h',
 })

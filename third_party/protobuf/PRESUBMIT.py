@@ -46,8 +46,16 @@ _INSTRUCTIONAL_PLACEHOLDER_MARKDOWN = 'NNNN-name.md'
 # roll step 4 using Chromium's patched protoc. These files legitimately differ
 # from upstream without a corresponding patch file in patches/.
 _BOOTSTRAP_GENERATED_FILES = frozenset({
+    'src/google/protobuf/cpp_features.pb.h',
+    'src/google/protobuf/cpp_features.pb.cc',
+    'src/google/protobuf/cpp_file_options.pb.h',
+    'src/google/protobuf/cpp_file_options.pb.cc',
     'src/google/protobuf/descriptor.pb.h',
     'src/google/protobuf/descriptor.pb.cc',
+    'src/google/protobuf/json_enumvalue_options.pb.h',
+    'src/google/protobuf/json_enumvalue_options.pb.cc',
+    'src/google/protobuf/compiler/java/java_features.pb.h',
+    'src/google/protobuf/compiler/java/java_features.pb.cc',
     'src/google/protobuf/compiler/plugin.pb.h',
     'src/google/protobuf/compiler/plugin.pb.cc',
     'python/google/protobuf/descriptor_pb2.py',

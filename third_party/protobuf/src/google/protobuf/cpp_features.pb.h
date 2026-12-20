@@ -86,28 +86,28 @@ inline constexpr CppFeatures_StringType CppFeatures_StringType_StringType_MIN =
     static_cast<CppFeatures_StringType>(0);
 inline constexpr CppFeatures_StringType CppFeatures_StringType_StringType_MAX =
     static_cast<CppFeatures_StringType>(3);
-[[nodiscard]] inline bool CppFeatures_StringType_IsValid(int value) {
+inline bool CppFeatures_StringType_IsValid(int value) {
   return 0 <= value && value <= 3;
 }
 inline constexpr int CppFeatures_StringType_StringType_ARRAYSIZE = 3 + 1;
-[[nodiscard]] PROTOBUF_EXPORT const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL
+PROTOBUF_EXPORT const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL
 CppFeatures_StringType_descriptor();
-[[nodiscard]] inline auto ProtobufInternalGetEnumDescriptor(CppFeatures_StringType) {
+inline auto ProtobufInternalGetEnumDescriptor(CppFeatures_StringType) {
   return CppFeatures_StringType_descriptor();
 }
 template <typename T>
-[[nodiscard]] const ::std::string& CppFeatures_StringType_Name(T value) {
+const ::std::string& CppFeatures_StringType_Name(T value) {
   static_assert(::std::is_same<T, CppFeatures_StringType>::value ||
                     ::std::is_integral<T>::value,
                 "Incorrect type passed to StringType_Name().");
   return CppFeatures_StringType_Name(static_cast<CppFeatures_StringType>(value));
 }
 template <>
-[[nodiscard]] inline const ::std::string& CppFeatures_StringType_Name(CppFeatures_StringType value) {
+inline const ::std::string& CppFeatures_StringType_Name(CppFeatures_StringType value) {
   return ::google::protobuf::internal::NameOfDenseEnum<CppFeatures_StringType_descriptor, 0, 3>(
       static_cast<int>(value));
 }
-[[nodiscard]] inline bool CppFeatures_StringType_Parse(
+inline bool CppFeatures_StringType_Parse(
     ::absl::string_view name, CppFeatures_StringType* PROTOBUF_NONNULL value) {
   return ::google::protobuf::internal::ParseNamedEnum<CppFeatures_StringType>(CppFeatures_StringType_descriptor(), name,
                                            value);
@@ -123,28 +123,28 @@ inline constexpr CppFeatures_RepeatedType CppFeatures_RepeatedType_RepeatedType_
     static_cast<CppFeatures_RepeatedType>(0);
 inline constexpr CppFeatures_RepeatedType CppFeatures_RepeatedType_RepeatedType_MAX =
     static_cast<CppFeatures_RepeatedType>(2);
-[[nodiscard]] inline bool CppFeatures_RepeatedType_IsValid(int value) {
+inline bool CppFeatures_RepeatedType_IsValid(int value) {
   return 0 <= value && value <= 2;
 }
 inline constexpr int CppFeatures_RepeatedType_RepeatedType_ARRAYSIZE = 2 + 1;
-[[nodiscard]] PROTOBUF_EXPORT const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL
+PROTOBUF_EXPORT const ::google::protobuf::EnumDescriptor* PROTOBUF_NONNULL
 CppFeatures_RepeatedType_descriptor();
-[[nodiscard]] inline auto ProtobufInternalGetEnumDescriptor(CppFeatures_RepeatedType) {
+inline auto ProtobufInternalGetEnumDescriptor(CppFeatures_RepeatedType) {
   return CppFeatures_RepeatedType_descriptor();
 }
 template <typename T>
-[[nodiscard]] const ::std::string& CppFeatures_RepeatedType_Name(T value) {
+const ::std::string& CppFeatures_RepeatedType_Name(T value) {
   static_assert(::std::is_same<T, CppFeatures_RepeatedType>::value ||
                     ::std::is_integral<T>::value,
                 "Incorrect type passed to RepeatedType_Name().");
   return CppFeatures_RepeatedType_Name(static_cast<CppFeatures_RepeatedType>(value));
 }
 template <>
-[[nodiscard]] inline const ::std::string& CppFeatures_RepeatedType_Name(CppFeatures_RepeatedType value) {
+inline const ::std::string& CppFeatures_RepeatedType_Name(CppFeatures_RepeatedType value) {
   return ::google::protobuf::internal::NameOfDenseEnum<CppFeatures_RepeatedType_descriptor, 0, 2>(
       static_cast<int>(value));
 }
-[[nodiscard]] inline bool CppFeatures_RepeatedType_Parse(
+inline bool CppFeatures_RepeatedType_Parse(
     ::absl::string_view name, CppFeatures_RepeatedType* PROTOBUF_NONNULL value) {
   return ::google::protobuf::internal::ParseNamedEnum<CppFeatures_RepeatedType>(CppFeatures_RepeatedType_descriptor(), name,
                                            value);
@@ -193,26 +193,26 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
     return *this;
   }
 
-  [[nodiscard]] const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+  const ::google::protobuf::UnknownFieldSet& unknown_fields() const
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
   }
-  [[nodiscard]] ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+  ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
       ABSL_ATTRIBUTE_LIFETIME_BOUND {
     return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
   }
 
-  [[nodiscard]] static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+   static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
     return GetDescriptor();
   }
-  [[nodiscard]] static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL
   GetDescriptor() {
     return default_instance().GetMetadata().descriptor;
   }
-  [[nodiscard]] static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
     return default_instance().GetMetadata().reflection;
   }
-  [[nodiscard]] static const CppFeatures& default_instance() {
+  static const CppFeatures& default_instance() {
     return *::google::protobuf::internal::MessageGlobalsBase::ToDefaultInstance<CppFeatures>(&CppFeatures_globals_);
   }
   static constexpr int kIndexInFileMessages = 0;
@@ -233,7 +233,7 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
 
   // implements Message ----------------------------------------------
 
-  [[nodiscard]] CppFeatures* PROTOBUF_NONNULL
+  CppFeatures* PROTOBUF_NONNULL
   New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
     return Super_::DefaultConstruct<CppFeatures>(arena);
   }
@@ -247,13 +247,13 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
                         const ::google::protobuf::MessageLite& from_msg);
 
   public:
-  [[nodiscard]] bool IsInitialized() const {
+  bool IsInitialized() const {
     return true;
   }
   private:
   static void Clear(::google::protobuf::MessageLite& msg);
-  [[nodiscard]] static::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
-  [[nodiscard]] static ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
+  static::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
       const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NULLABLE target,
       ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
 
@@ -262,10 +262,10 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
   ABSL_ATTRIBUTE_REINITIALIZES PROTOBUF_ALWAYS_INLINE void Clear() {
     Clear(*this);
   }
-  PROTOBUF_ALWAYS_INLINE [[nodiscard]] ::size_t ByteSizeLong() const {
+  PROTOBUF_ALWAYS_INLINE ::size_t ByteSizeLong() const {
     return ByteSizeLong(*this);
   }
-  PROTOBUF_ALWAYS_INLINE [[nodiscard]] ::uint8_t* PROTOBUF_NULLABLE
+  PROTOBUF_ALWAYS_INLINE ::uint8_t* PROTOBUF_NULLABLE
   _InternalSerialize(::uint8_t* PROTOBUF_NULLABLE target,
                      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL
                          stream) const {
@@ -273,12 +273,12 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
   }
   #else   // PROTOBUF_CUSTOM_VTABLE
   ABSL_ATTRIBUTE_REINITIALIZES void Clear() final;
-  [[nodiscard]] ::size_t ByteSizeLong() const final;
-  [[nodiscard]] ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NULLABLE _InternalSerialize(
       ::uint8_t* PROTOBUF_NULLABLE target,
       ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
   #endif  // PROTOBUF_CUSTOM_VTABLE
-  [[nodiscard]] int GetCachedSize() const {
+  int GetCachedSize() const {
     return _impl_._cached_size_.Get();
   }
 
@@ -301,14 +301,14 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
 
  public:
 
-  [[nodiscard]] ::google::protobuf::Metadata GetMetadata() const;
+  ::google::protobuf::Metadata GetMetadata() const;
   // nested types ----------------------------------------------------
   using StringType = CppFeatures_StringType;
   static constexpr StringType STRING_TYPE_UNKNOWN = CppFeatures_StringType_STRING_TYPE_UNKNOWN;
   static constexpr StringType VIEW = CppFeatures_StringType_VIEW;
   static constexpr StringType CORD = CppFeatures_StringType_CORD;
   static constexpr StringType STRING = CppFeatures_StringType_STRING;
-  [[nodiscard]] static inline bool StringType_IsValid(int value) {
+  static inline bool StringType_IsValid(int value) {
     return CppFeatures_StringType_IsValid(value);
   }
   static constexpr StringType StringType_MIN = CppFeatures_StringType_StringType_MIN;
@@ -318,10 +318,10 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
     return CppFeatures_StringType_descriptor();
   }
   template <typename T>
-  [[nodiscard]] static inline const ::std::string& StringType_Name(T value) {
+  static inline const ::std::string& StringType_Name(T value) {
     return CppFeatures_StringType_Name(value);
   }
-  [[nodiscard]] static inline bool StringType_Parse(
+  static inline bool StringType_Parse(
       ::absl::string_view name, StringType* PROTOBUF_NONNULL value) {
     return CppFeatures_StringType_Parse(name, value);
   }
@@ -329,7 +329,7 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
   static constexpr RepeatedType REPEATED_TYPE_UNKNOWN = CppFeatures_RepeatedType_REPEATED_TYPE_UNKNOWN;
   static constexpr RepeatedType LEGACY = CppFeatures_RepeatedType_LEGACY;
   static constexpr RepeatedType PROXY = CppFeatures_RepeatedType_PROXY;
-  [[nodiscard]] static inline bool RepeatedType_IsValid(int value) {
+  static inline bool RepeatedType_IsValid(int value) {
     return CppFeatures_RepeatedType_IsValid(value);
   }
   static constexpr RepeatedType RepeatedType_MIN = CppFeatures_RepeatedType_RepeatedType_MIN;
@@ -339,10 +339,10 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
     return CppFeatures_RepeatedType_descriptor();
   }
   template <typename T>
-  [[nodiscard]] static inline const ::std::string& RepeatedType_Name(T value) {
+  static inline const ::std::string& RepeatedType_Name(T value) {
     return CppFeatures_RepeatedType_Name(value);
   }
-  [[nodiscard]] static inline bool RepeatedType_Parse(
+  static inline bool RepeatedType_Parse(
       ::absl::string_view name, RepeatedType* PROTOBUF_NONNULL value) {
     return CppFeatures_RepeatedType_Parse(name, value);
   }
@@ -355,24 +355,24 @@ class PROTOBUF_EXPORT  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED CppFeatures final :
     kRepeatedTypeFieldNumber = 4,
   };
   // optional .pb.CppFeatures.StringType string_type = 2 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FIELD, targets = TARGET_TYPE_FILE, edition_defaults = {
-  [[nodiscard]] bool has_string_type() const;
+  bool has_string_type() const;
   void clear_string_type() ;
-  [[nodiscard]] ::pb::CppFeatures_StringType string_type() const;
+  ::pb::CppFeatures_StringType string_type() const;
   void set_string_type(::pb::CppFeatures_StringType value);
   // optional bool legacy_closed_enum = 1 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FIELD, targets = TARGET_TYPE_FILE, edition_defaults = {
-  [[nodiscard]] bool has_legacy_closed_enum() const;
+  bool has_legacy_closed_enum() const;
   void clear_legacy_closed_enum() ;
-  [[nodiscard]] bool legacy_closed_enum() const;
+  bool legacy_closed_enum() const;
   void set_legacy_closed_enum(bool value);
   // optional bool enum_name_uses_string_view = 3 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_ENUM, targets = TARGET_TYPE_FILE, edition_defaults = {
-  [[nodiscard]] bool has_enum_name_uses_string_view() const;
+  bool has_enum_name_uses_string_view() const;
   void clear_enum_name_uses_string_view() ;
-  [[nodiscard]] bool enum_name_uses_string_view() const;
+  bool enum_name_uses_string_view() const;
   void set_enum_name_uses_string_view(bool value);
   // optional .pb.CppFeatures.RepeatedType repeated_type = 4 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FIELD, targets = TARGET_TYPE_FILE, edition_defaults = {
-  [[nodiscard]] bool has_repeated_type() const;
+  bool has_repeated_type() const;
   void clear_repeated_type() ;
-  [[nodiscard]] ::pb::CppFeatures_RepeatedType repeated_type() const;
+  ::pb::CppFeatures_RepeatedType repeated_type() const;
   void set_repeated_type(::pb::CppFeatures_RepeatedType value);
   // @@protoc_insertion_point(class_scope:pb.CppFeatures)
  private:

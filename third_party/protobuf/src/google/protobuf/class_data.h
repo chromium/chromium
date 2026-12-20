@@ -42,6 +42,8 @@ namespace internal {
 
 struct DescriptorTable;
 class LazyField;
+class ParseContext;
+struct TcFieldData;
 struct TcParseTableBase;
 struct DescriptorMethods;
 
@@ -329,6 +331,7 @@ struct PROTOBUF_EXPORT DescriptorMethods {
   using DebugStringFunc = std::string (*PROTOBUF_NONNULL)(const MessageLite&);
   using VerifyLazyFieldConsistencyFunc =
       void (*PROTOBUF_NONNULL)(const LazyField&);
+  using TcParseFunc = PROTOBUF_CC const char* (*)(PROTOBUF_TC_PARAM_DECL);
 
   GetTypeNameFunc get_type_name;
   InitializationErrorMessageFunc initialization_error_string;
@@ -336,6 +339,10 @@ struct PROTOBUF_EXPORT DescriptorMethods {
   SpaceUsedLongFunc space_used_long;
   DebugStringFunc debug_string;
   VerifyLazyFieldConsistencyFunc verify_lazy_field_consistency;
+  TcParseFunc tc_generic_fallback;
+  TcParseFunc tc_reflection_fallback;
+  TcParseFunc tc_reflection_parse_loop;
+  TcParseFunc tc_message_set_parse_loop;
 };
 
 }  // namespace internal

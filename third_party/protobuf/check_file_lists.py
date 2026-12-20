@@ -77,8 +77,16 @@ _TRACKED_SOURCE_EXTENSIONS = (
 # roll step 4. In a raw upstream archive (before step 4 runs), the Python
 # outputs do not exist on disk yet, so they must not be flagged as removed.
 _BOOTSTRAP_GENERATED_FILES = frozenset({
+    'src/google/protobuf/cpp_features.pb.h',
+    'src/google/protobuf/cpp_features.pb.cc',
+    'src/google/protobuf/cpp_file_options.pb.h',
+    'src/google/protobuf/cpp_file_options.pb.cc',
     'src/google/protobuf/descriptor.pb.h',
     'src/google/protobuf/descriptor.pb.cc',
+    'src/google/protobuf/json_enumvalue_options.pb.h',
+    'src/google/protobuf/json_enumvalue_options.pb.cc',
+    'src/google/protobuf/compiler/java/java_features.pb.h',
+    'src/google/protobuf/compiler/java/java_features.pb.cc',
     'src/google/protobuf/compiler/plugin.pb.h',
     'src/google/protobuf/compiler/plugin.pb.cc',
     'python/google/protobuf/descriptor_pb2.py',

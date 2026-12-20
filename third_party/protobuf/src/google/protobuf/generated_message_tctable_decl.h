@@ -72,7 +72,8 @@ struct TcFieldData {
   //     :   .   :   .   :   . 16|=======| [16] coded_tag()
   //     :   .   :   .   : 24|===|   .   : [ 8] hasbit_idx()
   //     :   .   :   . 32|===|   :   .   : [ 8] aux_idx()
-  //     :   . 48:---.---:   .   :   .   : [16] (unused)
+  //     :   .   : 40|===|   .   :   .   : [ 8] target_idx_byte()
+  //     :   . 48|---|   .   :   .   :   : [ 8] (unused)
   //     |=======|   .   :   .   :   .   : [16] offset()
   //     +-----------+-------------------+
   //     |63    ..     32|31     ..     0|
@@ -100,7 +101,8 @@ struct TcFieldData {
   //     +---------------+---------------+
   //     :   .   :   .   :   . 16|=======| [16] coded_tag()
   //     :   .   :   . 32|=======|   .   : [16] decoded_tag()
-  //     :---.---:---.---:   .   :   .   : [32] (unused)
+  //     :   .   : 40|===|   .   :   .   : [ 8] target_idx_byte()
+  //     :---.---|   .   :   .   :   .   : [24] (unused)
   //     +-----------+-------------------+
   //     |63    ..     32|31     ..     0|
   //     +---------------+---------------+
@@ -108,9 +110,11 @@ struct TcFieldData {
   uint16_t decoded_tag() const { return static_cast<uint16_t>(data >> 16); }
 
   // Constructor for FastMp parsers.
+  // `entry_offset` is stored in bits 40..63 (up to 16 MiB) so bits 32..39
+  // remain free for the `TcParseFunction` index stored by `FastFieldEntry`.
   constexpr TcFieldData(uint16_t coded_tag, uint8_t function_index,
                         uint32_t entry_offset)
-      : data(uint64_t{entry_offset} << 32 |    //
+      : data(uint64_t{entry_offset} << 40 |    //
              uint64_t{function_index} << 16 |  //
              uint64_t{coded_tag}) {}
 
@@ -123,12 +127,22 @@ struct TcFieldData {
   //     :   .   :   .   :   . 16|=======| [16] coded_tag()
   //     :   .   :   .   : 24|===|   .   : [ 8] function_idx()
   //     :   .   :   . 32|   |   :   .   : [ 8] (unused)
-  //     |===============|   .   :   .   : [32] entry_offset()
+  //     :   .   : 40|===|   .   :   .   : [ 8] target_idx_byte()
+  //     |===========|   :   .   :   .   : [24] fast_mp_entry_offset()
   //     +-----------+-------------------+
   //     |63    ..     32|31     ..     0|
   //     +---------------+---------------+
 
+  static constexpr size_t kTargetIdxShift = 32;
+  static constexpr size_t kTargetIdxByteOffset =
+      IsLittleEndian() ? kTargetIdxShift / 8
+                       : sizeof(uint64_t) - 1 - kTargetIdxShift / 8;
+  static_assert(kTargetIdxShift % 8 == 0, "");
+
   uint8_t function_idx() const { return static_cast<uint8_t>(data >> 16); }
+  uint32_t fast_mp_entry_offset() const {
+    return static_cast<uint32_t>(data >> 40);
+  }
 
   // Fields used in mini table parsing:
   //
@@ -151,6 +165,7 @@ struct TcFieldData {
 };
 
 struct TcParseTableBase;
+enum class TcParseFunction : uint8_t;
 
 // TailCallParseFunc is the function pointer type used in the tailcall table.
 using TailCallParseFunc = PROTOBUF_CC const char* (*)(PROTOBUF_TC_PARAM_DECL);
@@ -299,21 +314,21 @@ struct alignas(uint64_t) TcParseTableBase {
   uint16_t num_aux_entries;
   uint32_t aux_offset;
 
+  // Handler for fields which are not handled by table dispatch.
+  TcParseFunction fallback;
+
   const ClassData* class_data;
   using PostLoopHandler = const char* (*)(MessageLite* msg, const char* ptr,
                                           ParseContext* ctx);
   PostLoopHandler post_loop_handler;
 
-  // Handler for fields which are not handled by table dispatch.
-  TailCallParseFunc fallback;
-
   // A sub message's table to be prefetched.
 
-  // This constructor exactly follows the field layout, so it's technically
-  // not necessary.  However, it makes it much much easier to add or re-arrange
-  // fields, because it can be overloaded with an additional constructor,
-  // temporarily allowing both old and new protocol buffer headers to be
-  // compiled.
+  // This constructor preserves the caller parameter order (keeping `fallback`
+  // last despite its earlier field offset) and makes it much easier to add or
+  // re-arrange fields, because it can be overloaded with an additional
+  // constructor, temporarily allowing both old and new protocol buffer headers
+  // to be compiled.
   constexpr TcParseTableBase(uint16_t has_bits_offset,
                              uint16_t extension_offset,
                              uint32_t max_field_number, uint8_t fast_idx_mask,
@@ -323,7 +338,7 @@ struct alignas(uint64_t) TcParseTableBase {
                              uint16_t num_aux_entries, uint32_t aux_offset,
                              const ClassData* class_data,
                              PostLoopHandler post_loop_handler,
-                             TailCallParseFunc fallback)
+                             TcParseFunction fallback)
       : has_bits_offset(has_bits_offset),
         extension_offset(extension_offset),
         max_field_number(max_field_number),
@@ -335,31 +350,41 @@ struct alignas(uint64_t) TcParseTableBase {
         num_field_entries(num_field_entries),
         num_aux_entries(num_aux_entries),
         aux_offset(aux_offset),
+        fallback(fallback),
         class_data(class_data),
-        post_loop_handler(post_loop_handler),
-        fallback(fallback) {}
+        post_loop_handler(post_loop_handler) {}
+
+  // Defined in generated_message_tctable_impl.h.
+  TailCallParseFunc fallback_func() const;
 
   // Table entry for fast-path tailcall dispatch handling.
+  // The `TcParseFunction` index is packed into bits 32..39 of `bits`, keeping
+  // each entry at 8 bytes with zero relocations.
   struct FastFieldEntry {
-    // Target function for dispatch:
-    TailCallParseFunc target_function;
-
-    // Field data used during parse:
+    // Field data and target function index used during parse:
     TcFieldData bits;
 
     // Default initializes this instance with undefined values.
     FastFieldEntry() = default;
 
-    // Constant initializes this instance
-    constexpr FastFieldEntry(TailCallParseFunc func, TcFieldData bits)
-        : target_function(func), bits(bits) {}
+    // Constant initializes this instance.
+    constexpr FastFieldEntry(TcParseFunction func, TcFieldData bits_in)
+        : bits(bits_in.data | (uint64_t{static_cast<uint8_t>(func)}
+                               << TcFieldData::kTargetIdxShift)) {}
 
     // FastFieldEntry is copy-able and assignable, which is intended
     // mainly for testing and debugging purposes.
     FastFieldEntry(const FastFieldEntry& rhs) noexcept = default;
     FastFieldEntry& operator=(const FastFieldEntry& rhs) noexcept = default;
 
-    TailCallParseFunc target() const { return target_function; }
+    // Reads the 1-byte TcParseFunction index directly from memory.
+    uint8_t target_idx_byte() const {
+      return reinterpret_cast<const unsigned char*>(
+          &bits.data)[TcFieldData::kTargetIdxByteOffset];
+    }
+
+    // Defined in generated_message_tctable_impl.h.
+    TailCallParseFunc target() const;
   };
   // There is always at least one table entry.
   const FastFieldEntry* fast_entry(size_t idx) const {
@@ -506,7 +531,7 @@ struct alignas(uint64_t) TcParseTableBase {
 #pragma warning(pop)
 #endif
 
-static_assert(sizeof(TcParseTableBase::FastFieldEntry) <= 16,
+static_assert(sizeof(TcParseTableBase::FastFieldEntry) <= 8,
               "Fast field entry is too big.");
 static_assert(sizeof(TcParseTableBase::FieldEntry) <= 16,
               "Field entry is too big.");
@@ -569,16 +594,14 @@ static_assert(offsetof(TcParseTable<1>, fast_entries) ==
                   sizeof(TcParseTableBase),
               "Table entries must be laid out after TcParseTableBase.");
 
-template <typename T,
-          PROTOBUF_CC const char* (*func)(T*, const char*, ParseContext*)>
-PROTOBUF_CC const char* StubParseImpl(PROTOBUF_TC_PARAM_DECL) {
-  return func(static_cast<T*>(msg), ptr, ctx);
-}
-
-template <typename T,
-          PROTOBUF_CC const char* (*func)(T*, const char*, ParseContext*)>
+// `func` must not be `kNone` and must consume all input without delegating to
+// `MiniParse` or `fallback_func()`, because `has_bits_offset`,
+// `extension_offset`, `skipmap32`, and the table offsets are zeroed (so
+// neither `MiniParse` nor a fallback calling `SyncHasbits` is safe to invoke).
+// `fallback` is passed explicitly rather than `kNone` so it never maps to
+// `MiniParse`.
 constexpr TcParseTable<0> CreateStubTcParseTable(
-    const ClassData* class_data,
+    TcParseFunction func, TcParseFunction fallback, const ClassData* class_data,
     TcParseTableBase::PostLoopHandler post_loop_handler = nullptr) {
   return {
       {
@@ -594,9 +617,11 @@ constexpr TcParseTable<0> CreateStubTcParseTable(
           0,                  // aux_offset
           class_data,         //
           post_loop_handler,  //
-          nullptr,            // fallback
+          fallback,           // fallback
       },
-      {{{StubParseImpl<T, func>, {}}}},
+      {{{func, {}}}},
+      {{0, 0}},  // field_lookup_table (unused)
+      {{0}},     // field_names (unused)
   };
 }
 

@@ -356,22 +356,65 @@ inline void AlignFail(std::integral_constant<size_t, 1>,
   PROTOBUF_TC_PARSE_FUNCTION_LIST_REPEATED(FastMc)                \
   PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastMl)                  \
   PROTOBUF_TC_PARSE_FUNCTION_LIST_END_GROUP()                     \
-  PROTOBUF_TC_PARSE_FUNCTION_X(MessageSetWireFormatParseLoopLite) \
-  PROTOBUF_TC_PARSE_FUNCTION_X(MessageSetWireFormatParseLoop)     \
-  PROTOBUF_TC_PARSE_FUNCTION_X(ReflectionParseLoop)               \
-  /* These functions have the FastMp function ABI */              \
-  PROTOBUF_TC_PARSE_FUNCTION_X(FastMiniParse1)                    \
-  PROTOBUF_TC_PARSE_FUNCTION_X(FastMiniParse2)                    \
-  /* These functions have the fallback ABI */                     \
-  PROTOBUF_TC_PARSE_FUNCTION_X(GenericFallback)                   \
-  PROTOBUF_TC_PARSE_FUNCTION_X(GenericFallbackLite)               \
-  PROTOBUF_TC_PARSE_FUNCTION_X(ReflectionFallback)                \
-  PROTOBUF_TC_PARSE_FUNCTION_X(DiscardEverythingFallback)         \
+  PROTOBUF_TC_PARSE_FUNCTION_X(MessageSetWireFormatParseLoopLite)      \
+  PROTOBUF_TC_PARSE_FUNCTION_FULL_X(MessageSetWireFormatParseLoop)     \
+  PROTOBUF_TC_PARSE_FUNCTION_FULL_X(ReflectionParseLoop)               \
+  PROTOBUF_TC_PARSE_FUNCTION_X(ImplicitWeakParse)                      \
+  /* These functions have the FastMp function ABI */                   \
+  PROTOBUF_TC_PARSE_FUNCTION_X(FastMiniParse1)                         \
+  PROTOBUF_TC_PARSE_FUNCTION_X(FastMiniParse2)                         \
+  /* These functions have the fallback ABI */                          \
+  PROTOBUF_TC_PARSE_FUNCTION_FULL_X(GenericFallback)                   \
+  PROTOBUF_TC_PARSE_FUNCTION_X(GenericFallbackLite)                    \
+  PROTOBUF_TC_PARSE_FUNCTION_FULL_X(ReflectionFallback)                \
+  PROTOBUF_TC_PARSE_FUNCTION_X(DiscardEverythingFallback)              \
   PROTOBUF_TC_PARSE_FUNCTION_X(MpUnknownFields)
 
 #define PROTOBUF_TC_PARSE_FUNCTION_X(value) k##value,
+#define PROTOBUF_TC_PARSE_FUNCTION_FULL_X(value) k##value,
 enum class TcParseFunction : uint8_t { kNone, PROTOBUF_TC_PARSE_FUNCTION_LIST };
+#undef PROTOBUF_TC_PARSE_FUNCTION_FULL_X
 #undef PROTOBUF_TC_PARSE_FUNCTION_X
+
+// Returns true for fast-path handlers disabled in `TcParser::kParseFunctions[]`
+// (routed to `MiniParse`, or `Error` for unimplemented `FastMl*`) so
+// `--gc-sections` can strip their `.text`. Shared with `PopulateFastFields` so
+// disabled handlers do not occupy fast slots, evict active entries, or block
+// fast-table halving.
+constexpr bool IsDisabledFastParseFunction(TcParseFunction id) {
+  switch (id) {
+#define PROTOBUF_TC_PARSE_FUNCTION_X(value) case TcParseFunction::k##value:
+    // Already MiniParse stubs or disabled in open-source protobuf / Chromium:
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastBi)
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastUi)
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_REPEATED(FastBc)
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_REPEATED(FastUc)
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastBm)
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastUm)
+    // Unimplemented in open-source protobuf (IsLazy() always returns false):
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_SINGLE(FastMl)
+    // Deprecated proto2 groups and rare field families in Chromium:
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_REPEATED(FastGc)
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_END_GROUP()
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_PACKED(FastZ32)
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_PACKED(FastZ64)
+    PROTOBUF_TC_PARSE_FUNCTION_LIST_PACKED(FastEr)
+#undef PROTOBUF_TC_PARSE_FUNCTION_X
+    case TcParseFunction::kFastV8R1:
+    case TcParseFunction::kFastV8R2:
+    case TcParseFunction::kFastV8P1:
+    case TcParseFunction::kFastV8P2:
+    case TcParseFunction::kFastEr0P1:
+    case TcParseFunction::kFastEr0P2:
+    case TcParseFunction::kFastEr1R1:
+    case TcParseFunction::kFastEr1R2:
+    case TcParseFunction::kFastEr1P1:
+    case TcParseFunction::kFastEr1P2:
+      return true;
+    default:
+      return false;
+  }
+}
 
 // TcParser implements most of the parsing logic for tailcall tables.
 class PROTOBUF_EXPORT TcParser final {
@@ -805,6 +848,10 @@ class PROTOBUF_EXPORT TcParser final {
       PROTOBUF_TC_PARAM_DECL);
   PROTOBUF_NOINLINE PROTOBUF_CC static const char* FastMiniParse2(
       PROTOBUF_TC_PARAM_DECL);
+  PROTOBUF_CC static const char* ImplicitWeakParse(PROTOBUF_TC_PARAM_DECL);
+
+  // Global dispatch table indexed by TcParseFunction.
+  static const TailCallParseFunc kParseFunctions[];
 
   // For `map` mini parsing generate a type card for the key/value.
   static constexpr MapAuxInfo GetMapAuxInfo(bool fail_on_utf8_failure,
@@ -1104,6 +1151,14 @@ class PROTOBUF_EXPORT TcParser final {
       PROTOBUF_TC_PARAM_DECL);
 };
 
+inline TailCallParseFunc TcParseTableBase::fallback_func() const {
+  return TcParser::kParseFunctions[static_cast<uint8_t>(fallback)];
+}
+
+inline TailCallParseFunc TcParseTableBase::FastFieldEntry::target() const {
+  return TcParser::kParseFunctions[target_idx_byte()];
+}
+
 // Dispatch to the designated parse function
 PROTOBUF_ALWAYS_INLINE const char* TcParser::TagDispatch(
     PROTOBUF_TC_PARAM_NO_DATA_DECL) {
@@ -1111,9 +1166,13 @@ PROTOBUF_ALWAYS_INLINE const char* TcParser::TagDispatch(
   const size_t idx = coded_tag & table->fast_idx_mask;
   PROTOBUF_ASSUME((idx & 7) == 0);
   auto* fast_entry = table->fast_entry(idx >> 3);
+  // Load the 1-byte function index before the 8-byte entry so the compiler
+  // issues a separate byte load in parallel with `fast_entry->bits`, avoiding a
+  // shift and zero-extension on the indirect-jump target critical path.
+  const uint8_t target = fast_entry->target_idx_byte();
   TcFieldData data = fast_entry->bits;
   data.data ^= coded_tag;
-  PROTOBUF_MUSTTAIL return fast_entry->target()(PROTOBUF_TC_PARAM_PASS);
+  PROTOBUF_MUSTTAIL return kParseFunctions[target](PROTOBUF_TC_PARAM_PASS);
 }
 
 // We can only safely call from field to next field if the call is optimized

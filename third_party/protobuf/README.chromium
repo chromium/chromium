@@ -75,18 +75,47 @@ Steps used to create the current version (or roll a newer one):
    - Remove `compatibility/` and pre-generated Well-Known Type `.pb.{cc,h}`
      files (`any`, `api`, `duration`, `empty`, `field_mask`, `source_context`,
      `struct`, `timestamp`, `type`, `wrappers`).
-   - Regenerate bootstrapped C++ headers/sources (`descriptor.pb.{h,cc}` and
-     `compiler/plugin.pb.{h,cc}`) with Chromium's compiler patches applied.
+   - Regenerate bootstrapped C++ headers/sources (`descriptor.pb.{h,cc}`,
+     `cpp_features.pb.{h,cc}`, `cpp_file_options.pb.{h,cc}`,
+     `json_enumvalue_options.pb.{h,cc}`, `compiler/plugin.pb.{h,cc}`, and
+     `compiler/java/java_features.pb.{h,cc}`) with Chromium's compiler patches
+     applied.
    - Generate `python/google/protobuf/descriptor_pb2.py` and
      `python/google/protobuf/compiler/plugin_pb2.py`.
    - Generate `python/google/protobuf/internal/python_edition_defaults.py`
      directly via `protoc --edition_defaults_out` (no Bazel required).
 
+   Note: `roll_protobuf.py` overwrites the bootstrapped C++ `.pb.{h,cc}` files
+   with upstream's unpatched copies on import (preserving only the `python/`
+   bootstrap outputs, which are absent upstream). Because upstream's unpatched
+   `.pb.{h,cc}` files cannot compile against the patched `TcParseTable` runtime
+   from `0076-use-indices-in-tc-parse-table.patch` (and any later
+   `TcParseTable` patches), every upstream roll needs a two-stage bootstrap
+   with a host build directory (e.g. `../../out/Default`, where `protoc` is
+   built at the top level): (1) after replaying patches, temporarily revert the
+   non-`src/google/protobuf/compiler/` hunks of those `TcParseTable` patches
+   (or, in a manual roll, apply only their `src/google/protobuf/compiler/`
+   hunks first), leaving the `TcParseTable` runtime headers/sources and
+   upstream `.pb.{h,cc}` files unpatched; (2) run
+   `./gen_extra_chromium_files.py -C ../../out/Default`; (3) restore (or apply)
+   the runtime hunks and re-run
+   `./gen_extra_chromium_files.py -C ../../out/Default` (which rebuilds
+   `protoc` and picks up
+   `generated_message_tctable_gen.cc` plus any later codegen changes). When
+   using `roll_protobuf.py`, commit the regenerated bootstrap files before
+   running `roll_protobuf.py generate`, since `generate` requires patch replay
+   to be finished and a clean `//third_party/protobuf` working tree before
+   building `protoc`.
+
    Add and commit the generated files. Because `*_pb2.py` is in the `.gitignore`
    file for this directory, you need to add those files with `-f`:
 
    $ git add src/google/protobuf/descriptor.pb.{h,cc} \
+     src/google/protobuf/cpp_features.pb.{h,cc} \
+     src/google/protobuf/cpp_file_options.pb.{h,cc} \
+     src/google/protobuf/json_enumvalue_options.pb.{h,cc} \
      src/google/protobuf/compiler/plugin.pb.{h,cc} \
+     src/google/protobuf/compiler/java/java_features.pb.{h,cc} \
      python/google/protobuf/internal/python_edition_defaults.py
    $ git add -f python/google/protobuf/descriptor_pb2.py \
      python/google/protobuf/compiler/plugin_pb2.py
@@ -440,3 +469,43 @@ Description of the patches:
   `ByteSizeLong()` and write to `CachedSize`). COFF (Windows), PowerPC ELF, and
   Wasm are left unchanged. Tracked in https://crbug.com/595296637 and
   https://crbug.com/598583998.
+
+- 0076-use-indices-in-tc-parse-table.patch
+
+  Replaces the function pointers in `TcParseTableBase::FastFieldEntry` and
+  `TcParseTableBase::fallback` with `uint8_t TcParseFunction` indices
+  dispatched through a single global `TcParser::kParseFunctions[]` table
+  (bridging the four full-runtime-only handlers through `kDescriptorMethods`).
+  Packs the fast-entry index into bits 32..39 of `TcFieldData` (shifting
+  `FastMp` `entry_offset` to 24 bits at 40..63), shrinking `FastFieldEntry`
+  from 16 B to 8 B and `TcParseTableBase` from 56 B to 48 B on 64-bit while
+  eliminating ~16,500 dynamic relocations in `libchrome.so`. To avoid
+  `kParseFunctions[]` pinning unused fast-path handlers against
+  `--gc-sections`, `SelectParseFunction` routes stubbed, disabled, and rarely
+  used `Fast*` families (inlined/Cord/MicroString strings, groups and end-group
+  tags, zigzag `sint32`/`sint64`, repeated/packed `bool`, contiguous-range
+  closed enums outside `0..127`/`1..127` via `FastEr*`, packed
+  `0..127`/`1..127` contiguous closed enums, and repeated `1..127` contiguous
+  closed enums; non-contiguous `FastEv*` stays pinned) to
+  `TcParser::MiniParse`, and unimplemented lazy-message handlers to
+  `TcParser::Error`. `PopulateFastFields` shares the same
+  `IsDisabledFastParseFunction` predicate so it skips `FastEndG1`/`FastEndG2`
+  and falls through to `FastMiniParse1`/`FastMiniParse2` instead of marking
+  disabled entries in `important_fields` (avoiding evicting active entries or
+  blocking table halving). Non-fast entries (including
+  `MessageSetWireFormatParseLoopLite`, `ImplicitWeakParse`,
+  `DiscardEverythingFallback`, and the four full-runtime thunks) stay pinned.
+  Not upstreamable: multi-message parsing benchmarks show a ~2-3% CPU
+  regression (~14% on minimal messages) because the extra `kParseFunctions[]`
+  table lookup adds a dependent load on `TagDispatch`'s indirect-branch target
+  path when branch prediction misses. Kept as a Chromium-only patch because
+  protobuf parsing is a tiny fraction of Chrome's CPU (mostly background
+  features like Sync, Metrics, and Safe Browsing rather than hot rendering/JS
+  paths), whereas `.data.rel.ro` adds binary size, startup relocations, and
+  dirty RAM (shared across processes on Android, private where RELRO is not
+  shared). Upstream files omitted from Chromium's GN build are intentionally
+  left unpatched and do not compile under Bazel/CMake with this patch:
+  `generated_message_tctable_lite_test.cc` (passes a custom `FastParserGaveUp`
+  function pointer and `SingularVarintNoZag1`) and
+  `compiler/csharp/c_sharp_features.pb.{h,cc}` (pre-generated C# compiler
+  feature proto). Tracked in https://crbug.com/589761642.
