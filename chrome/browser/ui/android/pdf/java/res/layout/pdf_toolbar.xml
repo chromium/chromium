@@ -102,6 +102,7 @@ found in the LICENSE file.
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:contentDescription="@string/page_zoom_decrease_zoom_button_text"
+                android:tooltipText="@string/page_zoom_decrease_zoom_button_text"
                 android:src="@drawable/ic_remove"
                 android:background="@drawable/pdf_toolbar_button_background"
                 app:tint="@color/default_icon_color_tint_list"
@@ -136,6 +137,7 @@ found in the LICENSE file.
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:contentDescription="@string/page_zoom_increase_zoom_button_text"
+                android:tooltipText="@string/page_zoom_increase_zoom_button_text"
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp"
                 android:paddingStart="12dp"
@@ -160,6 +162,7 @@ found in the LICENSE file.
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:contentDescription="@string/pdf_fit_page"
+                android:tooltipText="@string/pdf_fit_page"
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp"
                 android:paddingStart="12dp"
@@ -185,6 +188,7 @@ found in the LICENSE file.
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:contentDescription="@string/pdf_draw"
+                android:tooltipText="@string/pdf_draw"
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp"
                 android:paddingStart="12dp"
@@ -219,7 +223,8 @@ found in the LICENSE file.
 
             <org.chromium.ui.listmenu.ListMenuButton
                 android:id="@+id/download_button"
-                android:contentDescription="@string/menu_save_page_as"
+                android:contentDescription="@string/pdf_download"
+                android:tooltipText="@string/pdf_download"
                 style="@style/ToolbarButton"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
@@ -234,7 +239,8 @@ found in the LICENSE file.
 
             <org.chromium.ui.widget.ChromeImageButton
                 android:id="@+id/print_button"
-                android:contentDescription="@string/menu_print"
+                android:contentDescription="@string/pdf_print"
+                android:tooltipText="@string/pdf_print"
                 style="@style/ToolbarButton"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
@@ -248,6 +254,8 @@ found in the LICENSE file.
 
             <org.chromium.ui.listmenu.ListMenuButton
                 android:id="@+id/more_menu_button"
+                android:contentDescription="@string/more"
+                android:tooltipText="@string/more"
                 style="@style/ToolbarButton"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"

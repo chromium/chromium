@@ -4,6 +4,8 @@
 package org.chromium.chrome.browser.pdf;
 
 import android.text.Editable;
+import android.text.Layout;
+import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -30,6 +32,13 @@ import java.util.Locale;
 /** View binder for the PDF toolbar. */
 @NullMarked
 class PdfToolbarViewBinder {
+    private static final View.OnLayoutChangeListener sTitleLayoutChangeListener =
+            (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (v instanceof TextView title) {
+                    updateTitleTooltip(title);
+                }
+            };
+
     /**
      * Binds the model to the view.
      *
@@ -63,7 +72,11 @@ class PdfToolbarViewBinder {
             view.findViewById(R.id.edit_button).setOnClickListener(listener);
         } else if (PdfToolbarProperties.TITLE == key) {
             TextView title = view.findViewById(R.id.pdf_title);
-            title.setText(model.get(PdfToolbarProperties.TITLE));
+            String titleText = model.get(PdfToolbarProperties.TITLE);
+            title.setText(titleText);
+            title.removeOnLayoutChangeListener(sTitleLayoutChangeListener);
+            title.addOnLayoutChangeListener(sTitleLayoutChangeListener);
+            updateTitleTooltip(title);
         } else if (PdfToolbarProperties.ZOOM_DECREASE_BUTTON_ENABLED == key) {
             view.findViewById(R.id.zoom_decrease_button)
                     .setEnabled(model.get(PdfToolbarProperties.ZOOM_DECREASE_BUTTON_ENABLED));
@@ -169,12 +182,14 @@ class PdfToolbarViewBinder {
             ImageView fitToPageButton = view.findViewById(R.id.fit_to_page_button);
             if (model.get(PdfToolbarProperties.SHOW_FIT_TO_PAGE_ICON)) {
                 fitToPageButton.setImageResource(R.drawable.ic_fit_page_height_24dp);
-                fitToPageButton.setContentDescription(
-                        view.getContext().getString(R.string.pdf_fit_page));
+                String fitPage = view.getContext().getString(R.string.pdf_fit_page);
+                fitToPageButton.setContentDescription(fitPage);
+                fitToPageButton.setTooltipText(fitPage);
             } else {
                 fitToPageButton.setImageResource(R.drawable.ic_fit_page_width_24dp);
-                fitToPageButton.setContentDescription(
-                        view.getContext().getString(R.string.pdf_fit_width));
+                String fitWidth = view.getContext().getString(R.string.pdf_fit_width);
+                fitToPageButton.setContentDescription(fitWidth);
+                fitToPageButton.setTooltipText(fitWidth);
             }
         } else if (PdfToolbarProperties.DOWNLOAD_BUTTON_VISIBLE == key) {
             view.setDownloadButtonVisible(model.get(PdfToolbarProperties.DOWNLOAD_BUTTON_VISIBLE));
@@ -204,6 +219,20 @@ class PdfToolbarViewBinder {
                     model.get(PdfToolbarProperties.DOWNLOAD_MENU_BUTTON_DELEGATE),
                     /* overrideOnClickListener= */ false);
         }
+    }
+
+    private static void updateTitleTooltip(TextView title) {
+        CharSequence text = title.getText();
+        if (text == null || TextUtils.isEmpty(text.toString().trim())) {
+            title.setTooltipText(null);
+            return;
+        }
+        Layout layout = title.getLayout();
+        boolean isEllipsized =
+                layout != null
+                        && layout.getLineCount() > 0
+                        && layout.getEllipsisCount(layout.getLineCount() - 1) > 0;
+        title.setTooltipText(isEllipsized ? text : null);
     }
 
     private static String formatZoomPercentage(PropertyModel model) {

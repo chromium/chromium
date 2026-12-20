@@ -29,6 +29,8 @@ import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import androidx.annotation.IdRes;
+import androidx.annotation.StringRes;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
@@ -44,6 +46,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -1921,6 +1924,100 @@ public class PdfToolbarCoordinatorUnitTest {
         mPdfToolbarCoordinator.onViewportChanged(98, 2.5f);
         setToolbarWidth(900);
         verify(mDelegate, times(1)).onEditButtonVisibilityChanged(true);
+    }
+
+    @Test
+    public void testButtonTooltipText_initialValues() {
+        assertTooltipText(R.id.zoom_decrease_button, R.string.page_zoom_decrease_zoom_button_text);
+        assertTooltipText(R.id.zoom_increase_button, R.string.page_zoom_increase_zoom_button_text);
+        assertTooltipText(R.id.fit_to_page_button, R.string.pdf_fit_page);
+        assertTooltipText(R.id.edit_button, R.string.pdf_draw);
+        assertTooltipText(R.id.download_button, R.string.pdf_download);
+        assertTooltipText(R.id.print_button, R.string.pdf_print);
+        assertTooltipText(R.id.more_menu_button, R.string.more);
+        assertEquals(
+                mActivity.getString(R.string.pdf_download),
+                mPdfPageView.findViewById(R.id.download_button).getContentDescription());
+        assertEquals(
+                mActivity.getString(R.string.pdf_print),
+                mPdfPageView.findViewById(R.id.print_button).getContentDescription());
+        assertEquals(
+                mActivity.getString(R.string.more),
+                mPdfPageView.findViewById(R.id.more_menu_button).getContentDescription());
+
+        assertNull(mPdfPageView.findViewById(R.id.done_button).getTooltipText());
+        assertNull(mPdfPageView.findViewById(R.id.current_page).getTooltipText());
+        assertNull(mPdfPageView.findViewById(R.id.zoom_value).getTooltipText());
+    }
+
+    @Test
+    public void testFitToPageToggle_updatesTooltipText() {
+        assertTooltipText(R.id.fit_to_page_button, R.string.pdf_fit_page);
+
+        View fitToPageButton = mPdfPageView.findViewById(R.id.fit_to_page_button);
+        fitToPageButton.performClick();
+        assertTooltipText(R.id.fit_to_page_button, R.string.pdf_fit_width);
+
+        fitToPageButton.performClick();
+        assertTooltipText(R.id.fit_to_page_button, R.string.pdf_fit_page);
+    }
+
+    @Test
+    // Native graphics are needed for real text measurement and ellipsizing.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void testTitleTooltipText_followsTitle() {
+        TextView title = mPdfPageView.findViewById(R.id.pdf_title);
+        setToolbarWidth(1000);
+        assertNull(title.getTooltipText());
+
+        String longTitle = "very_long_document_title_".repeat(15) + ".pdf";
+        mPdfToolbarCoordinator.setTitle(longTitle);
+        setToolbarWidth(1000);
+        assertNotNull(title.getLayout());
+        assertTrue(title.getLayout().getEllipsisCount(0) > 0);
+        assertEquals(longTitle, title.getTooltipText());
+
+        mPdfToolbarCoordinator.setTitle("short.pdf");
+        setToolbarWidth(1000);
+        assertNull(title.getTooltipText());
+
+        mPdfToolbarCoordinator.setTitle("   ");
+        assertNull(title.getTooltipText());
+
+        mPdfToolbarCoordinator.setTitle("");
+        assertNull(title.getTooltipText());
+    }
+
+    @Test
+    public void testFitToPageToggleViaOverflowMenu_updatesTooltipText() {
+        setToolbarWidth(600);
+        View fitToPageButton = mPdfPageView.findViewById(R.id.fit_to_page_button);
+        assertEquals(View.GONE, fitToPageButton.getVisibility());
+
+        ListView listView = openMoreMenu();
+        View fitItemView = null;
+        for (int i = 0; i < listView.getAdapter().getCount(); i++) {
+            View itemView = listView.getAdapter().getView(i, null, listView);
+            TextView textView = itemView.findViewById(R.id.menu_item_text);
+            if (textView != null
+                    && textView.getText()
+                            .toString()
+                            .equals(mActivity.getString(R.string.pdf_fit_page))) {
+                fitItemView = itemView;
+                break;
+            }
+        }
+        assertNotNull("Fit to page menu item should be found", fitItemView);
+        fitItemView.performClick();
+
+        setToolbarWidth(1000);
+        assertEquals(View.VISIBLE, fitToPageButton.getVisibility());
+        assertTooltipText(R.id.fit_to_page_button, R.string.pdf_fit_width);
+    }
+
+    private void assertTooltipText(@IdRes int viewId, @StringRes int stringId) {
+        assertEquals(
+                mActivity.getString(stringId), mPdfPageView.findViewById(viewId).getTooltipText());
     }
 
     private ListView openMoreMenu() {
