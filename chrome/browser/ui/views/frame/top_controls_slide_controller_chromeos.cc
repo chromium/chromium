@@ -35,6 +35,8 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/common/constants.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_occlusion_tracker.h"
+#include "ui/aura/window_tracker.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
@@ -691,6 +693,10 @@ void TopControlsSlideControllerChromeOS::Refresh() {
     }
 
     OnBeginSliding();
+    if (!is_sliding_in_progress_) {
+      // `OnBeginSliding()` forces layout, which can re-entrantly end sliding.
+      return;
+    }
   }
 
   // Using |shown_ratio_|, translate the browser top controls (using the root
@@ -703,9 +709,6 @@ void TopControlsSlideControllerChromeOS::Refresh() {
   gfx::Transform trans;
   trans.Translate(0, y_translation);
 
-  ui::Layer* root_layer =
-      browser_view_->browser_widget()->GetRootView()->layer();
-  std::vector<ui::Layer*> layers = {root_layer};
   // We need to transform all the native views' containers of all the attached
   // NativeViewHosts to this BrowserView, rather than the NativeViewHosts
   // themselves. The attached NativeViewHosts can be active tab's WebContents,
@@ -714,19 +717,39 @@ void TopControlsSlideControllerChromeOS::Refresh() {
   // clipping window. If we translate the WebContents native view the page will
   // appear to scroll, but clipping window will act as a static/ view port that
   // doesn't move with the top controls.
+  aura::WindowTracker container_windows;
   for (auto* native_view_host :
        browser_view_->GetNativeViewHostsForTopControlsSlide()) {
-    DCHECK(native_view_host->GetNativeViewContainer())
-        << "The native view didn't attach yet to the NativeViewHost!";
-    layers.push_back(native_view_host->GetNativeViewContainer()->layer());
+    if (aura::Window* container = native_view_host->GetNativeViewContainer()) {
+      container_windows.Add(container);
+    }
   }
 
-  for (auto* layer : layers) {
+  auto set_transform = [&trans](ui::Layer* layer) {
     ui::ScopedLayerAnimationSettings settings(layer->GetAnimator());
     settings.SetTransitionDuration(base::Milliseconds(0));
     settings.SetPreemptionStrategy(
         ui::LayerAnimator::IMMEDIATELY_SET_NEW_TARGET);
     layer->SetTransform(trans);
+  };
+
+  // Defer occlusion recomputation until all sibling layers receive `trans`,
+  // and track container windows with `aura::WindowTracker` so destroyed
+  // windows are skipped while recreated layers still receive `trans`.
+  aura::WindowOcclusionTracker::ScopedPause pause_occlusion;
+  if (ui::Layer* root_layer =
+          browser_view_->browser_widget()->GetRootView()->layer()) {
+    set_transform(root_layer);
+  }
+  while (!container_windows.windows().empty()) {
+    if (!is_sliding_in_progress_) {
+      // A re-entrant observer ended sliding; stop applying slide transforms.
+      break;
+    }
+    aura::Window* container = container_windows.Pop();
+    if (ui::Layer* layer = container->layer()) {
+      set_transform(layer);
+    }
   }
 }
 
@@ -790,6 +813,10 @@ void TopControlsSlideControllerChromeOS::OnBeginSliding() {
   // TODO(crbug.com/40622302): this is rather fragile, and the code should
   // deal with layout being performed during the slide.
   root_view->GetWidget()->LayoutRootViewIfNecessary();
+  if (!is_sliding_in_progress_) {
+    // Layout can re-entrantly end sliding; do not re-enable masking.
+    return;
+  }
 
   // We don't want anything to show outside the browser window's bounds.
   MaybeSetMasksToBounds(browser_widget, true);
@@ -817,12 +844,35 @@ void TopControlsSlideControllerChromeOS::OnEndSliding() {
   // NativeViewHostAuras' clipping windows' layers to identity. From now on, the
   // views layout takes care of where everything is.
   const gfx::Transform identity_transform;
-  for (auto* native_view_host :
-       browser_view_->GetNativeViewHostsForTopControlsSlide()) {
-    DCHECK(native_view_host->GetNativeViewContainer())
-        << "The native view didn't attach yet to the NativeViewHost!";
-    native_view_host->GetNativeViewContainer()->layer()->SetTransform(
-        identity_transform);
+  {
+    aura::WindowTracker container_windows;
+    for (auto* native_view_host :
+         browser_view_->GetNativeViewHostsForTopControlsSlide()) {
+      if (aura::Window* container =
+              native_view_host->GetNativeViewContainer()) {
+        container_windows.Add(container);
+      }
+    }
+
+    // Defer occlusion recomputation until all sibling layers are reset, and
+    // track container windows so destroyed windows are skipped while recreated
+    // layers still receive `identity_transform`.
+    aura::WindowOcclusionTracker::ScopedPause pause_occlusion;
+    while (!container_windows.windows().empty()) {
+      if (is_sliding_in_progress_) {
+        // A re-entrant observer restarted sliding; stop resetting transforms.
+        break;
+      }
+      aura::Window* container = container_windows.Pop();
+      if (ui::Layer* layer = container->layer()) {
+        layer->SetTransform(identity_transform);
+      }
+    }
+  }
+  if (is_sliding_in_progress_) {
+    // A re-entrant observer during `SetTransform()` or occlusion recomputation
+    // restarted sliding; do not tear down slide state.
+    return;
   }
 
   BrowserWidget* browser_widget = browser_view_->browser_widget();

@@ -2435,6 +2435,7 @@ source_set("browser_tests") {
       "//chromeos/ui/frame",
       "//chromeos/ui/frame:test_support",
       "//components/account_id:test_support",
+      "//ui/aura:test_support",
       "//ui/events:test_support",
     ]
   }
