@@ -108,6 +108,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1101267749138963680">Menyemak keselamatan...</translation>
 <translation id="1103523840287552314">Sentiasa terjemahkan <ph name="LANGUAGE" /></translation>
 <translation id="1106270460549661906">Nyahkongsi dengan Gemini</translation>
+<translation id="1108473767289845230">Tukar reka letak anda dengan pratetapan</translation>
 <translation id="1108600514891325577">&amp;Berhenti</translation>
 <translation id="1108938384783527433">Penyegerakan sejarah</translation>
 <translation id="1109482864356262001">Ciri yang memerlukan penderia gerakan atau cahaya tidak akan berfungsi</translation>
@@ -1041,6 +1042,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2120639962942052471"><ph name="PERMISSION" /> disekat</translation>
 <translation id="2121825465123208577">Ubah saiz</translation>
 <translation id="2122446694240899610">Kemahiran anda disimpan pada Google Account anda,</translation>
+<translation id="2122889057324699874">Sesuaikan widget</translation>
 <translation id="2123766928840368256">Pilih fail yang lain</translation>
 <translation id="2124153808069020510">Untuk memadamkan data, tutup semua tetingkap Terasing</translation>
 <translation id="2124930039827422115">{1,plural, =1{Dinilai <ph name="AVERAGE_RATING" /> oleh seorang pengguna.}other{Dinilai <ph name="AVERAGE_RATING" /> oleh # pengguna.}}</translation>
@@ -2859,6 +2861,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4018953474106733212">Hanya pembangun web yang perlu menghidupkan ciri ini dan menggunakan ciri ini dengan apl yang dipercayai sahaja.</translation>
 <translation id="4019983356493507433">Edit Senarai Penanda Halaman</translation>
 <translation id="4021279097213088397">–</translation>
+<translation id="4021691507183559445">Log masuk untuk melihat fail anda</translation>
 <translation id="4021941025609472374">Tutup tab di sebelah kiri</translation>
 <translation id="4022426551683927403">&amp;Tambahkan pada Kamus</translation>
 <translation id="4024768890073681126">Penyemak imbas anda diurus oleh ibu/bapa anda</translation>
@@ -3149,6 +3152,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4352913519324947509">Kata laluan anda tidak ditukar tetapi anda masih boleh mengakses laman dengan kata laluan semasa anda</translation>
 <translation id="4354073718307267720">Tanya apabila tapak mahu membuat peta 3D bagi persekitaran anda atau menjejaki kedudukan kamera</translation>
 <translation id="4354344420232759511">Tapak yang anda lawati akan dipaparkan di sini</translation>
+<translation id="4356575964410490946">Log masuk untuk melihat mesyuarat anda</translation>
 <translation id="4357583358198801992">Tunjukkan kumpulan tab</translation>
 <translation id="4358538810087588054">inkognito, awanama, sementara, kongsi, komputer, rakan</translation>
 <translation id="4358995225307748864">Pilih apl untuk dibuka</translation>
@@ -3754,6 +3758,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4992066212339426712">Nyahredam</translation>
 <translation id="4994754230098574403">Menyediakan</translation>
 <translation id="4995676741161760215">Dihidupkan, sambungan didayakan</translation>
+<translation id="4995737673457583031">Dibuka pada <ph name="DATE" /></translation>
 <translation id="4996127101220660414">Telefon anda menggunakan akaun yang berbeza dengan lebih banyak maklumat yang disimpan. Anda juga boleh menggunakan akaun tersebut pada komputer ini. Tab semasa anda kekal terbuka.</translation>
 <translation id="4996607983523315798">Tukar Kembali</translation>
 <translation id="4997086284911172121">Tiada sambungan Internet.</translation>
@@ -4508,6 +4513,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5865733239029070421">Menghantar perangkaan penggunaan dan laporan ranap sistem secara automatik kepada Google</translation>
 <translation id="58659335642601499">Pilih tetingkap dengan audio</translation>
 <translation id="5866363217037791319">Tamatkan tugasan</translation>
+<translation id="5868034673899417153">Fail yang anda buka atau yang dikongsi dengan anda akan dipaparkan di sini.</translation>
 <translation id="5868479397518301468">Tamat masa log masuk</translation>
 <translation id="5868822853313956582">Ikut warna peranti</translation>
 <translation id="5869029295770560994">OK, Faham</translation>
@@ -4853,6 +4859,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6242605626259978229">Penyemak imbas dan profil anda terurus</translation>
 <translation id="6243774244933267674">Pelayan tidak tersedia</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Tetingkap Terasing anda tidak akan dibuka semula.}other{# tetingkap Terasing anda tidak akan dibuka semula.}}</translation>
+<translation id="6244910240279763912">Rupa dan kad baharu untuk halaman ini, dalam tema anda.</translation>
 <translation id="6247557882553405851">Google Password Manager</translation>
 <translation id="6248988683584659830">Tetapan carian</translation>
 <translation id="6250186368828697007">Butiran disembunyikan semasa anda berkongsi skrin anda</translation>
@@ -5275,6 +5282,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="6710394144992407503">Semak ralat ejaan apabila anda menaip teks pada halaman web</translation>
 <translation id="6711236403841768371">Sebelum <ph name="END_DATE" /></translation>
 <translation id="6712943853047024245">Anda telah menyimpan kata laluan dengan nama pengguna ini untuk <ph name="WEBSITE" /></translation>
+<translation id="6713435847489206635">Tab pada peranti anda yang lain dipaparkan di sini.</translation>
 <translation id="6713668088933662563">Tidak sekali-kali menawarkan untuk menterjemahkan bahasa ini</translation>
 <translation id="6714871567554212732">Lihat butiran lanjut tentang <ph name="GROUP_NAME" /></translation>
 <translation id="671868032356459320">Skop Pengemas kini: <ph name="OUTCOMES" /></translation>
@@ -5422,6 +5430,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="68601584151169673">&amp;Simpan dan Kongsi</translation>
 <translation id="6860427144121307915">Buka dalam Tab</translation>
 <translation id="6861179941841598556">Lagi tindakan untuk <ph name="PROFILE_NAME" /></translation>
+<translation id="6861819234201957960">Log masuk untuk melihat tab</translation>
 <translation id="6863496016067551393">Semua sambungan dibenarkan</translation>
 <translation id="686366188661646310">Padamkan kata laluan?</translation>
 <translation id="6863925886424789941">Colosseum</translation>
@@ -5452,6 +5461,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="6885771755599377173">Pratonton Maklumat Sistem</translation>
 <translation id="6886871292305414135">Buka pautan dalam &amp;tab baharu</translation>
 <translation id="689007770043972343">Cuba seret tab terbuka lain ke kumpulan anda</translation>
+<translation id="6891979073597283003">Mesyuarat hari ini dan perkara seterusnya dipaparkan di sini.</translation>
 <translation id="6892812721183419409">Buka Pautan sebagai <ph name="USER" /></translation>
 <translation id="6896758677409633944">Salin</translation>
 <translation id="6897341342232909480">Alih ke kiri</translation>
@@ -5484,6 +5494,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="6916818963747321523">Kembangkan Semua</translation>
 <translation id="6917873303492266709">Untuk berkongsi, menyertai dan bekerjasama dalam kumpulan tab, buka tetapan dan hidupkan Benarkan log masuk Chrome</translation>
 <translation id="6918598482167821721">Tab peranti lain</translation>
+<translation id="6919024778564101854">Diedit <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Cuba log masuk ke laman. Kemudian, muat turun sekali lagi</translation>
 <translation id="6919461818524183254">Pilih pintasan</translation>
 <translation id="6919952941889172531">Juga menghidupkan Penyemakan Imbas Selamat Dipertingkat untuk profil Chrome ini?</translation>
@@ -5609,6 +5620,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7044207729381622209">Anda akan dilog keluar daripada laman ini, termasuk dalam tab yang terbuka</translation>
 <translation id="7044211973375150246">Satu apl ditetapkan untuk membuka pautan yang sama sebagai <ph name="APP_NAME" />. Tindakan ini akan melumpuhkan <ph name="APP_NAME_2" /> daripada membuka pautan yang disokong.</translation>
 <translation id="7044606776288350625">Segerakkan data</translation>
+<translation id="7047373475067132803">Kad kredit dan debit</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Kata laluan disimpan dalam Google Account anda, <ph name="USER_EMAIL" />}other{Kata laluan disimpan dalam Google Account anda, <ph name="USER_EMAIL" />}}</translation>
 <translation id="7051728324516005763">AI dalam Chrome</translation>
 <translation id="7052762602787632571">&amp;Padamkan data semakan imbas...</translation>
@@ -5659,6 +5671,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="710224247908684995">Sambungan mematikan Penyemakan Imbas Selamat</translation>
 <translation id="7102832101143475489">Permintaan telah tamat masa</translation>
 <translation id="7103944802169726298">PC dan peranti cast pada rangkaian Wi-Fi yang sama</translation>
+<translation id="7105161681701581385">Alatan Chrome</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Keahlian Google</translation>
 <translation id="7108338896283013870">Sembunyikan</translation>
 <translation id="7108419148561505648">Isi sekurang-kurangnya satu medan sebelum disimpan</translation>
@@ -5774,6 +5787,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7223027547122518521">Pilih fail yang boleh dibaca oleh laman ini</translation>
 <translation id="7225082563376899794">Gunakan Windows Hello apabila mengisi kata laluan</translation>
 <translation id="7226163413959353072">Pembantu AI yang memberikan kesimpulan utama, menjelaskan konsep, menemukan jawapan dan pelbagai lagi</translation>
+<translation id="7227391850294393931">Alih keluar daripada halaman</translation>
 <translation id="7227458944009118910">Apl yang disenaraikan di bawah dapat mengendalikan pautan protokol juga. Apl lain akan meminta kebenaran.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 penanda halaman dan item lain disimpan pada peranti ini sahaja. Untuk menggunakan item ini pada peranti anda yang lain, simpan item dalam Google Account anda.}other{{BOOKMARK_COUNT} penanda halaman dan item lain disimpan pada peranti ini sahaja. Untuk menggunakan item ini pada peranti anda yang lain, simpan item dalam Google Account anda.}}</translation>
 <translation id="723343421145275488">Cari Imej dengan <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
@@ -5923,6 +5937,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7382085868019811559">Sokongan Penyemak Imbas Lama (LBS) membolehkan pola URL tertentu dibuka dalam penyemak imbas alternatif yang menyokong ciri lama yang diperlukan untuk menjalankan laman tersebut dengan betul.</translation>
 <translation id="7382980704744807223">Mencurigakan</translation>
 <translation id="738322632977123193">Tidak dapat dimuat naik. Gunakan imej dalam salah satu format ini: .jpg, .gif, .png, .bmp, .tif atau .webp</translation>
+<translation id="7384190315573607569">Tukar reka letak anda dengan pratetapan. Untuk memilih pratetapan, seperti Produktiviti atau Klasik, gunakan butang Pratetapan pada bahagian atas halaman Tab Baharu.</translation>
 <translation id="7385713560829077068">Untuk mendapatkan penanda halaman anda serta pelbagai lagi pada semua peranti anda, log masuk sebagai <ph name="EMAIL" /></translation>
 <translation id="7385854874724088939">Sesuatu tidak kena apabila mencuba untuk mencetak.  Sila periksa pencetak anda dan cuba semula.</translation>
 <translation id="7385870590821097913">Ikut langkah yang berikut pada peranti anda yang lain</translation>
@@ -6958,6 +6973,7 @@ Simpan fail kunci anda di tempat selamat. Anda akan memerlukannya untuk mencipta
 <translation id="8512476990829870887">Tamatkan Proses</translation>
 <translation id="851263357009351303">Sentiasa benarkan <ph name="HOST" /> untuk memaparkan imej</translation>
 <translation id="8513357934662532537">Untuk mengimport kata laluan kepada <ph name="BRAND" /> bagi <ph name="USER_EMAIL" />, pilih fail CSV.</translation>
+<translation id="8513941948899979440">Edit alatan</translation>
 <translation id="8514746246728959655">Cuba kunci keselamatan lain</translation>
 <translation id="8514828975162859845">Kek lolipop</translation>
 <translation id="8514955299594277296">Jangan benarkan laman menyimpan data pada peranti anda (tidak disyorkan)</translation>
@@ -7207,6 +7223,7 @@ Simpan fail kunci anda di tempat selamat. Anda akan memerlukannya untuk mencipta
 <translation id="8767731819450513349">Redamkan laman kanan</translation>
 <translation id="8768559850883798245">Hidupkan tab pengembangan automatik</translation>
 <translation id="8770406935328356739">Direktori akar sambungan</translation>
+<translation id="8770890272694950929">Kad kredit, debit dan kesetiaan</translation>
 <translation id="8772460977477465365">Versi seterusnya: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Pautan disalin kepada sorotan</translation>
 <translation id="8774934320277480003">Jidar atas</translation>

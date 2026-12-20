@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Lukis, serlahkan atau ketik apa-apa sahaja pada skrin anda untuk membuat carian</translation>
 <translation id="1678855624321223424">Berdasarkan dasar organisasi anda, fail ini mungkin mengandungi maklumat sensitif</translation>
 <translation id="1689333818294560261">Nama panggilan</translation>
+<translation id="1689639016934054624">Kembalikan</translation>
 <translation id="169048873465870056">Alih keluar tab dan padamkan kumpulan?</translation>
 <translation id="1692115862433274081">Gunakan akaun lain</translation>
 <translation id="1692775886887472370">Semak pelan semak imbas automatik</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Alamat ini akan dipadamkan daripada peranti ini.}other{Alamat ini akan dipadamkan daripada peranti ini.}}</translation>
 <translation id="2297989278479054870">Selepas anda log keluar, penanda halaman, kata laluan dan banyak lagi dalam Google Account anda akan dialih keluar daripada peranti ini.</translation>
 <translation id="2299218006564889602">Kata laluan anda disulitkan pada peranti sebelum disimpan ke Pengurus Kata Laluan Google.</translation>
+<translation id="2306203494839222173">Kembalikan tugas</translation>
 <translation id="2306265833370324042">Paparkan butiran <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Tutup Tab</translation>
 <translation id="2310789833878085574">Simpan dan autolengkap</translation>
@@ -1498,6 +1500,7 @@ Serah mestilah turut didayakan dalam bahagian Umum pada Tetapan dan peranti anda
 <translation id="565364728543769472">Rakam Video</translation>
 <translation id="5656431592348714536">Kalendar Dipertingkatkan</translation>
 <translation id="5659593005791499971">E-mel</translation>
+<translation id="5662313186118174711">Anda mengambil alih</translation>
 <translation id="5666313630530585305">Log masuk ke laman web.</translation>
 <translation id="5669335982068190158">Anda telah dilog keluar sebagai sebahagian daripada tetapan semula iPhone anda. Ketik teruskan di bawah untuk log masuk.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1742,6 +1745,7 @@ Serah mestilah turut didayakan dalam bahagian Umum pada Tetapan dan peranti anda
 <translation id="6406506848690869874">Segerak</translation>
 <translation id="6410390304316730527">Penyemakan Imbas Selamat melindungi anda daripada penyerang yang mungkin memperdaya anda agar melakukan sesuatu yang berbahaya seperti memasang perisian hasad atau mendedahkan maklumat peribadi, seperti kata laluan, nombor telefon atau kad kredit. Jika anda mematikan ciri ini, sila berhati-hati semasa menyemak imbas laman web yang tidak biasa dilawati atau tidak bereputasi baik.</translation>
 <translation id="6410883413783534063">Buka tab untuk melawati halaman yang berlainan pada masa yang sama</translation>
+<translation id="6411025555607159333">Teruskan tugasan</translation>
 <translation id="6412195388778525440">Alih keluar tab</translation>
 <translation id="6417468503703810114">Tindakan lalai</translation>
 <translation id="6418346271604475326">Menyediakan PDF</translation>
@@ -2520,6 +2524,7 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="8739546376441802490">Laman yang disematkan sudah wujud</translation>
 <translation id="8741627442233023406">{count,plural, =1{Semak tab…}other{Semak semua tab…}}</translation>
 <translation id="8741995161408053644">Google Account anda mungkin mempunyai sejarah penyemakan imbas dalam bentuk lain di <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Jawab</translation>
 <translation id="8748678031495824833">Buka alatan AI pada halaman</translation>
 <translation id="8750037785291841318">Anda dapat menemukan tab anda di sini</translation>
 <translation id="8751126814549746156">Sejarah anda dipadamkan secara automatik selepas 18 bulan. Anda boleh menukar tempoh masa ini dalam Tetapan. Sembang yang disemak oleh penyedia perkhidmatan diasingkan daripada akaun anda dan disimpan hingga 3 tahun. Anda boleh <ph name="BEGIN_LINK" />mematikan<ph name="END_LINK" /> tetapan Sejarah anda pada bila-bila masa.</translation>
