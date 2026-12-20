@@ -155,6 +155,10 @@ public final class ProductionSupportedFlagList {
         Flag.commandLine(
                 AwSwitches.DEBUG_BSA,
                 "Override and enable features useful for BSA library testing/debugging."),
+        Flag.commandLine(
+                ContentSwitches.DISABLE_DOMAIN_BLOCKING_FOR3DAP_IS,
+                "Disable the per-domain blocking for 3D APIs after GPU reset. "
+                        + "This switch is intended only for tests."),
         // Add new commandline switches and features below.
         // Entries below are sorted alphabetically by the feature/switch identifier
         // (ignoring any Java class prefix and '_'/'-' characters, case-insensitively).
@@ -618,10 +622,6 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 NetworkServiceFeatures.DEPRECATE_UNLOAD_BY_ALLOW_LIST,
                 "Unload Deprecation respects a list of allowed origins."),
-        Flag.baseFeature(
-                ContentSwitches.DISABLE_DOMAIN_BLOCKING_FOR3DAP_IS,
-                "Disable the per-domain blocking for 3D APIs after GPU reset. "
-                        + "This switch is intended only for tests."),
         Flag.baseFeature(
                 "DisableMemoryCacheRevalidation",
                 "Disables Blink MemoryCache revalidation, falling back to reload."),
@@ -1606,7 +1606,7 @@ public final class ProductionSupportedFlagList {
                 AwFeatures.WEBVIEW_OBSERVE_ACCESSIBILITY_STATE,
                 "When enabled, WebView starts observing for Android OS accessibility changes on"
                         + " startup."),
-        Flag.baseFeature(
+        Flag.commandLine(
                 AwSwitches.WEBVIEW_OPT_IN_TO_GMS_BIND_SERVICE_OPTIMIZATION,
                 "Opt-in WebView to GMSCore's bindService optimizations"),
         Flag.baseFeature(
@@ -1641,7 +1641,7 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 AwFeatures.WEBVIEW_PROFILE_STORE_NOT_TRIGGER_STARTUP,
                 "When enabled, accessing the ProfileStore does not trigger WebView startup."),
-        Flag.baseFeature(
+        Flag.commandLine(
                 AwSwitches.WEBVIEW_PROFILE_STORE_NOT_TRIGGER_STARTUP,
                 "When enabled, profile store methods do not trigger startup."),
         Flag.baseFeature(
@@ -1710,7 +1710,7 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 AwFeatures.WEBVIEW_SKIP_INTERCEPTS_FOR_PREFETCH,
                 "Skip shouldInterceptRequest and other checks for prefetch requests."),
-        Flag.baseFeature(
+        Flag.commandLine(
                 AwSwitches.WEBVIEW_STATIC_METHODS_NOT_TRIGGER_STARTUP,
                 "When enabled, static methods in SharedStatics do not trigger startup."),
         Flag.baseFeature(
