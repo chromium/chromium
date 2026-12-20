@@ -22,6 +22,7 @@
 <translation id="1049743911850919806">Bez arhiviranja</translation>
 <translation id="1053651653201045802">Odjavljeni ste. Ponovo se prijavite da biste koristili obeleživače, lozinke i drugi sadržaj na nalogu.</translation>
 <translation id="1054745118061919935">Ako nastavite, prihvatate <ph name="BEGIN_LINK" />Uslove korišćenja usluge<ph name="END_LINK" />.</translation>
+<translation id="1058710515475358002">Ukloni <ph name="USER_EMAIL" /> sa ovog uređaja</translation>
 <translation id="10614374240317010">Nikada se ne čuva</translation>
 <translation id="1062138828266376352">PIN nije promenjen. Proverite internet vezu i probajte ponovo</translation>
 <translation id="1063070031224282617">Odaberite gde želite da sačuvate <ph name="BEGIN_BOLD" /><ph name="FILENAME" /><ph name="END_BOLD" /> (<ph name="FILE_SIZE" />)</translation>
@@ -646,6 +647,7 @@
 <translation id="2957817184363338604">Četovi će se čuvati u Gemini istoriji. Istorija obuhvata zvuk, Gemini Live video snimke i deljenja ekrana, sadržaj koji delite sa Gemini-jem (poput upita, <ph name="BEGIN_LINK" />priloga<ph name="END_LINK" /> i <ph name="BEGIN_LINK" />ekrana<ph name="END_LINK" />), Gemini odgovore, zadatke i pozive alatki, povratne informacije, informacije sa veb-sajtova koje posećujete pomoću Gemini-ja, podatke o korišćenju proizvoda, opštu lokaciju uređaja, IP adresu i kućnu adresu ili adresu na poslu sa Google naloga. Može da obuhvata i podatke iz aplikacija koje povežete sa Gemini-jem.</translation>
 <translation id="2962516096219646456">Pogledajte sve podatke Automatskog popunjavanja</translation>
 <translation id="2965594942405840553">Ova radnja ne može da se opozove</translation>
+<translation id="2966390291095181124">{count,plural, =1{Grupa kartica, {title}, 1 kartica. Gemini radi u ovoj grupi.}one{Grupa kartica, {title}, {count} kartica. Gemini radi u ovoj grupi.}few{Grupa kartica, {title}, {count} kartice. Gemini radi u ovoj grupi.}other{Grupa kartica, {title}, {count} kartica. Gemini radi u ovoj grupi.}}</translation>
 <translation id="2969979262385602596">Prijavljivanje nije uspelo. Probajte ponovo kasnije.</translation>
 <translation id="2975761176769946178">URL je obavezan</translation>
 <translation id="2976021065742004496">Kupujte, planirajte i postavite pitanje o bilo čemu na stranici</translation>
@@ -846,6 +848,7 @@
 <translation id="3616161326314492065">Snimajte slike i delite ih sa Gemini-jem da biste pravili i remiksovali slike.</translation>
 <translation id="3622175633937495219">Istorija pretrage (pronađenih: <ph name="COUNT" />)</translation>
 <translation id="3622367523017909177">Gemini-ju treba pomoć za ovaj korak</translation>
+<translation id="3623571857570510177">Dodaj</translation>
 <translation id="3625008969091706597">Možete da prevučete ivicu da biste išli nazad.</translation>
 <translation id="362709345066740529">Ovde prilagodite kartice, fid i drugo</translation>
 <translation id="3630104167004786843">Ne šalji mi novosti</translation>

@@ -338,6 +338,7 @@
 <translation id="1343920184519992513">သင်ထားခဲ့သည့်နေရာမှ ပြန်စရန်နှင့် သီးသန့်စာမျက်နှာအုပ်စုတစ်ခု ဖွင့်ရန်</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">ညာ</translation>
+<translation id="1348450173527248695">Chrome ရှိ Gemini ကို ထပ်သုံးရန် ဤနေရာကို နှိပ်ပါ</translation>
 <translation id="1352834119074414157">ဤအတွဲလိုက်သည် ပျက်စီးနေသည် (သို့) အသုံးမပြုနိုင်ပါ။ ဤဝင်းဒိုးကို ပိတ်ပြီး ဒေါင်းလုဒ်ပြန်လုပ်ပါ</translation>
 <translation id="1354045473509304750">သင့်ကင်မရာ သုံးရန်နှင့် ရွှေ့ရန်အတွက် <ph name="HOST" /> ကို ဆက်လက်ခွင့်ပြုရန်</translation>
 <translation id="1354148503392558902">စကားဝှက်ကို ပြောင်းနေသည်...</translation>
@@ -890,6 +891,7 @@
 <translation id="1949980990364952348">အက်ပ်အမည်</translation>
 <translation id="1950875465199125152">တဘ်ဘားတန်းကို ညာကလစ်နှိပ်ပြီး “တဘ်များကို ဒေါင်လိုက်ပြပါ” ကို ရွေးခြင်းဖြင့် တဘ်များကို ဘေးဘက်သို့ ပြန်ရွှေ့နိုင်သည်</translation>
 <translation id="1951823516285577843">အစားထိုး ရှာရန်</translation>
+<translation id="1953584308438464864">ဖွင့်ထားသော ဝင်းဒိုးများ</translation>
 <translation id="1953626242273481999">အဝေးမှ အမှားရှာပြင်ခြင်းကို ခွင့်ပြုမလား</translation>
 <translation id="1953796913175502363">သင့်အလုပ်ပရိုဖိုင်ကို စနစ်ထည့်သွင်းခြင်း</translation>
 <translation id="1954597385941141174">ဝဘ်ဆိုက်များက USB ကိရိယာများသို့ ချိတ်ဆက်လိုပါက ခွင့်တောင်းနိုင်သည်</translation>
@@ -1541,6 +1543,7 @@
 <translation id="2671451824761031126">သင်သိမ်းထားသော ဝဘ်လိပ်စာများနှင့် ဆက်တင်များ အဆင်သင့်ဖြစ်ပါပြီ</translation>
 <translation id="267276224968585180">Chrome သည် ကွန်မန်းလိုင်းဖိုင်မှ အလံများကို ဖွင့်နေသည်။ တည်ငြိမ်မှုနှင့် လုံခြုံရေးပေါ် သက်ရောက်နိုင်သည်။</translation>
 <translation id="2673135533890720193">သင်၏ ဘရောင်ဇာ မှတ်တမ်းကို ဖတ်ကြည့်ရန်</translation>
+<translation id="2673647146397140906">Chrome ရှိ Gemini ကို ထပ်သုံးရန် ဝင်းဒိုးထိပ်ရှိ Gemini ခလုတ်ကို ရွေးပါ (သို့) <ph name="HOTKEY" /> ကိုနှိပ်ပါ</translation>
 <translation id="2674756932811577764">အထူးပြုလုပ်ချက်များ ခဏရပ်ရန်</translation>
 <translation id="2675160405921703214">Chrome ရှိ Gemini မိတ်ဆက်</translation>
 <translation id="2676084251379299915">Chrome Web Store တွင် မရနိုင်တော့သောကြောင့် ဤနောက်ဆက်တွဲကို လုပ်ငန်းမူဝါဒက ပိတ်ထားသည်။</translation>
@@ -2214,6 +2217,7 @@
 <translation id="3389326266972418853">အလိုအလျောက်သတ်မှတ်၍ စကားဝှက်ပြောင်းခြင်းအကြောင်း ပိုမိုသိရှိရန်</translation>
 <translation id="3390442085511866400">ဗီဒီယိုဖရိမ်ကို ဤပုံစံအဖြစ်သိမ်းရန်…</translation>
 <translation id="3390530051434634135">မှတ်ချက်- <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">ဝင်းဒိုးထိပ်ရှိ Gemini ခလုတ်ကို သုံးပြီး Chrome ရှိ Gemini ကို အချိန်မရွေး ပြန်ဖွင့်နိုင်သည်</translation>
 <translation id="3393554941209044235">Chrome မှတ်တမ်းဖိုင် စိတ်ဖြာလေ့လာချက်</translation>
 <translation id="3394072120086516913">PC ကို ကြိုးသွယ်ထားပြီး ကာစ်လုပ်နေသည့် စက်သည် Wi-Fi တွင် ရှိသည်</translation>
 <translation id="3394850431319394743">ကာကွယ်ထားသည့် အကြောင်းအရာကို ဖွင့်ရန် သတ်မှတ်မှုစနစ်များ သုံးခွင့်ပြုထားသည်</translation>
@@ -5492,6 +5496,7 @@
 <translation id="6970861306198150268">ဤဝဘ်ဆိုက်အတွက် လက်ရှိစကားဝှက်ကို သိမ်းနေကြောင်း သေချာပါစေ</translation>
 <translation id="6971184043765343932">သင်အပ်လုဒ်လုပ်ထားသောပုံ</translation>
 <translation id="6971570759801670426">အသုံးပြုသူအမည် <ph name="USER_EMAIL" /> အတွက် <ph name="CREDENTIAL_TYPE" /> ပြင်ရန်</translation>
+<translation id="6972562776435626296">မတူညီသော ပရိုဖိုင် (သို့) မုဒ်များရှိသည့် ဝင်းဒိုးများအကြား တဘ်ကို ရွှေ့၍မရပါ။</translation>
 <translation id="697312151395002334">ပေါ့ပ်အပ်များပို့ရန်နှင့် တစ်ဆင့်ပြန်ညွှန်ပြရန် ခွင့်ပြုထားသည်</translation>
 <translation id="69739764870135975">Google သည် သင်၏မူရင်းရှာဖွေရေး အင်ဂျင်လည်းဖြစ်ပါက အကြောင်းအရာ အပေါ်မူတည်သည့် ပိုကောင်းမွန်သော သက်ဆိုင်ရာအကြံပြုချက်များကို မြင်ရပါမည်</translation>
 <translation id="6975703659587052829">အရေးကြီးသော လုံခြုံရေးအပ်ဒိတ်</translation>
@@ -5508,6 +5513,7 @@
 <translation id="698428203349952091">ဝဘ်ဆိုက်ကို ခွင့်ပြုမထားသော စာရင်းတွင် ထည့်ရန်</translation>
 <translation id="6985235333261347343">Microsoft ကီး ပြန်လည်ဖေါ်ထုတ်ရန်</translation>
 <translation id="698524779381350301">အောက်ပါဝဘ်ဆိုက်များတွင် အလိုအလျောက် ဝင်ကြည့်ခွင့်ပြုသည်</translation>
+<translation id="6985734337846842170">တဘ်ကို ရွှေ့၍မရပါ။</translation>
 <translation id="6986887242592019603">နေရာပိုရရန် တဘ်ဘားတန်းကို ခေါက်ကြည့်ပါ</translation>
 <translation id="6988403677482707277">တဘ်အတန်း၏အစသို့ တဘ်ကို ရွှေ့လိုက်သည်</translation>
 <translation id="6988572888918530647">သင့် Google Account ကို စီမံခြင်း</translation>
@@ -5796,6 +5802,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - ခွင့်ပြုချက်တောင်းထားသည်၊ တုံ့ပြန်ရန် F6 နှိပ်ပါ</translation>
 <translation id="7290005709287747471">ရပ်ရန်</translation>
 <translation id="7290139233643258082">အပြင်အဆင် သုံးရန်</translation>
+<translation id="7290439797519280788">Chrome ရှိ Gemini ကို အချိန်မရွေး ပြန်ဖွင့်ပါ</translation>
 <translation id="7292067737327289208">သင့်အဖွဲ့အစည်းက သင့် <ph name="BEGIN_LINK" />ဘရောင်ဇာကို စီမံခန့်ခွဲ<ph name="END_LINK" /> ပြီး <ph name="PROFILE_DOMAIN" /> က သင့် <ph name="BEGIN_LINK" />ပရိုဖိုင်ကို စီမံခန့်ခွဲသည်<ph name="END_LINK" /></translation>
 <translation id="7293774463163321848">ရှာဖွေမှတ်တမ်း၊ Gemini မှတ်တမ်းနှင့် စကားဝှက်များကို ၎င်းတို့၏စီမံခန့်ခွဲမှုဆက်တင်များတွင် ဖျက်နိုင်သည်</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> ဖိုင်တွဲရွေးရန်</translation>
@@ -6066,6 +6073,7 @@
 <translation id="7586498138629385861">Chrome Apps များဖွင့်ထားစဉ် Chrome ဆက်အလုပ်လုပ်နေမည်။</translation>
 <translation id="7587297195142686341">Gemini သည် သင့်အတွက် လက်မှတ်ထိုးဝင်နိုင်သည်</translation>
 <translation id="7589448773774086276">လက်ရှိတဘ်ဖြင့် မျက်နှာပြင်ခွဲ၍ ပြသခြင်းအသစ်</translation>
+<translation id="7590653189062281777">Chrome ရှိ Gemini ကို ထပ်သုံးရန် ဤနေရာကို နှိပ်ပါ (သို့) <ph name="HOTKEY" /> ကို နှိပ်ပါ</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (အမှားကုဒ် <ph name="ERROR_CODE" />)။</translation>
 <translation id="7597816893408026784">Mac မီနူးဘားမှ ဖွင့်ပါ</translation>
 <translation id="7600054753482800821">&amp;ရှာဖွေရေး အင်ဂျင်များနှင့် Site Search ကို စီမံရန်</translation>
@@ -6133,6 +6141,7 @@
 <translation id="7664442418269614729">သင့် iPhone တွင် ဤကတ်ကို သုံးပါ</translation>
 <translation id="7665445336029073980">ဒေါင်းလုဒ်မှတ်တမ်း အပြည့်အစုံ</translation>
 <translation id="766635563210446220">စကားဝှက်များ ထည့်သွင်း၍မရပါ။ <ph name="FILENAME" /> ကို စစ်ဆေးပြီး မှန်ကန်စွာဖော်မက်လုပ်ထားကြောင်း သေချာပါစေ။ <ph name="BEGIN_LINK" />ပိုမိုလေ့လာရန်<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Chrome ရှိ Gemini ကို ထပ်သုံးရန် ဝင်းဒိုးထိပ်ရှိ Gemini ခလုတ်ကို ရွေးပါ</translation>
 <translation id="7668423670802040666"><ph name="ACCOUNT" /> အတွက် ‘Google စကားဝှက်မန်နေဂျာ’ တွင်</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{ပင်နံပါတ် မမှန်ပါ။ ကြိုးစားခွင့် တစ်ကြိမ် ကျန်ပါသည်။}other{ပင်နံပါတ် မမှန်ပါ။ ကြိုးစားခွင့် # ကြိမ် ကျန်ပါသည်။}}</translation>
 <translation id="7671130400130574146">စနစ် ခေါင်းစီး ဘား နှင့် အနားများကို သုံးရန်</translation>
