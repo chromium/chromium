@@ -52,8 +52,10 @@ ScriptPromise<IDLUndefined> FileSystemUnderlyingSink::write(
   auto* input = NativeValueTraits<
       V8UnionArrayBufferOrArrayBufferViewOrBlobOrUSVStringOrWriteParams>::
       NativeValue(script_state->GetIsolate(), chunk.V8Value(), exception_state);
-  if (exception_state.HadException())
+  if (exception_state.HadException()) {
+    writer_remote_.reset();
     return EmptyPromise();
+  }
 
   if (input->IsWriteParams()) {
     return HandleParams(script_state, *input->GetAsWriteParams(),
