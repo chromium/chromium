@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">前回中断したところから再開して、特定のページを開く</translation>
 <translation id="1344216785734288669">Apple パスワード</translation>
 <translation id="1346748346194534595">右</translation>
+<translation id="1348450173527248695">Gemini in Chrome をもう一度使いたいときは、ここをクリックしてください</translation>
 <translation id="1352834119074414157">このバンドルは破損しているか、不正使用されている可能性があります。このウィンドウを閉じて、もう一度ダウンロードしてください</translation>
 <translation id="1354045473509304750"><ph name="HOST" /> によるカメラの使用と移動を引き続き許可する</translation>
 <translation id="1354148503392558902">パスワードを変更しています...</translation>
@@ -889,6 +890,7 @@
 <translation id="1949980990364952348">アプリ名</translation>
 <translation id="1950875465199125152">タブバーを右クリックして [タブを縦方向に表示] を選択すると、タブを横側に戻すことができます</translation>
 <translation id="1951823516285577843">代わりの拡張機能を探す</translation>
+<translation id="1953584308438464864">開いているウィンドウ</translation>
 <translation id="1953626242273481999">リモート デバッグを許可しますか？</translation>
 <translation id="1953796913175502363">仕事用プロフィールの設定</translation>
 <translation id="1954597385941141174">サイトが USB デバイスへの接続を要求できるようにする</translation>
@@ -1537,6 +1539,7 @@
 <translation id="2671451824761031126">ブックマークと設定をインポートしました</translation>
 <translation id="267276224968585180">Chrome がコマンドライン ファイルからフラグを読み込んでいます。安定性とセキュリティに影響する可能性があります。</translation>
 <translation id="2673135533890720193">閲覧履歴の読み取り</translation>
+<translation id="2673647146397140906">Gemini in Chrome をもう一度使いたいときは、ウィンドウ上部の Gemini ボタンを選択するか、<ph name="HOTKEY" /> キーを押してください</translation>
 <translation id="2674756932811577764">エフェクトを一時停止</translation>
 <translation id="2675160405921703214">Chrome に組み込まれた Gemini のご紹介</translation>
 <translation id="2676084251379299915">この拡張機能は Chrome ウェブストアで利用できなくなったため、エンタープライズ ポリシーにより無効になっています。</translation>
@@ -2208,6 +2211,7 @@
 <translation id="3389326266972418853">自動パスワード変更の詳細</translation>
 <translation id="3390442085511866400">動画フレームに名前を付けて保存(&amp;F)...</translation>
 <translation id="3390530051434634135">注意: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">ウィンドウの上部にある Gemini ボタンを使用して、いつでも Gemini in Chrome を再度開くことができます</translation>
 <translation id="3393554941209044235">Chrome ドキュメント解析</translation>
 <translation id="3394072120086516913">PC は有線、キャスト デバイスは Wi-Fi で接続されている</translation>
 <translation id="3394850431319394743">識別子の使用と保護されたコンテンツの再生を許可するサイト</translation>
@@ -5498,6 +5502,7 @@
 <translation id="6970861306198150268">このサイトの現在のパスワードを保存していることをご確認ください</translation>
 <translation id="6971184043765343932">アップロードした画像</translation>
 <translation id="6971570759801670426">ユーザー名 <ph name="USER_EMAIL" /> の <ph name="CREDENTIAL_TYPE" /> を編集</translation>
+<translation id="6972562776435626296">プロファイルやモードが異なるウィンドウ間でタブを移動することはできません。</translation>
 <translation id="697312151395002334">ポップアップの送信やリダイレクトの使用を許可するサイト</translation>
 <translation id="69739764870135975">既定の検索エンジンが Google の場合は、コンテンツとより関連性の高い候補が表示されます</translation>
 <translation id="6975703659587052829">重要なセキュリティ アップデート</translation>
@@ -5514,6 +5519,7 @@
 <translation id="698428203349952091">サイトをブロックリストに追加します</translation>
 <translation id="6985235333261347343">Microsoft キー回復エージェント</translation>
 <translation id="698524779381350301">以下のサイトで自動的にアクセスを許可する</translation>
+<translation id="6985734337846842170">タブを移動できません。</translation>
 <translation id="6986887242592019603">スペースを広げるには、タブバーを閉じてみてください</translation>
 <translation id="6988403677482707277">タブをタブバーの左端に移動しました</translation>
 <translation id="6988572888918530647">Google アカウントを管理</translation>
@@ -5804,6 +5810,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - 権限がリクエストされました。対応するには、F6 キーを押してください</translation>
 <translation id="7290005709287747471">無効にする</translation>
 <translation id="7290139233643258082">テーマを適用</translation>
+<translation id="7290439797519280788">Gemini in Chrome はいつでも再度開くことができます</translation>
 <translation id="7292067737327289208">お使いの<ph name="BEGIN_LINK" />ブラウザは組織<ph name="END_LINK" />によって、<ph name="BEGIN_LINK" />プロフィールは <ph name="PROFILE_DOMAIN" /> によって管理<ph name="END_LINK" />されています</translation>
 <translation id="7293774463163321848">検索履歴、Gemini の履歴、パスワードは管理設定で削除できます</translation>
 <translation id="7296503797589217366"><ph name="FOLDER_TITLE" /> フォルダを選択</translation>
@@ -6078,6 +6085,7 @@
 <translation id="7586498138629385861">Chrome アプリが開いている間 Chrome は実行され続けます。</translation>
 <translation id="7587297195142686341">Gemini によるログイン</translation>
 <translation id="7589448773774086276">現在のタブで新しい分割ビュー</translation>
+<translation id="7590653189062281777">Gemini in Chrome をもう一度使いたいときは、ここをクリックするか、<ph name="HOTKEY" /> キーを押してください</translation>
 <translation id="7592220421768782272">ウィジェットなし</translation>
 <translation id="7595547011743502844"><ph name="ERROR" />（エラーコード <ph name="ERROR_CODE" />）。</translation>
 <translation id="7597816893408026784">Mac のメニューバーから開く</translation>
@@ -6147,6 +6155,7 @@
 <translation id="7664442418269614729">このカードを iPhone で使用</translation>
 <translation id="7665445336029073980">すべてのダウンロード履歴</translation>
 <translation id="766635563210446220">パスワードをインポートできません。<ph name="FILENAME" /> で形式が正しいかどうかを確認してください。<ph name="BEGIN_LINK" />詳細<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Gemini in Chrome をもう一度使いたいときは、ウィンドウ上部の [Gemini] ボタンを選択してください</translation>
 <translation id="7668423670802040666"><ph name="ACCOUNT" /> の Google パスワード マネージャー</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN が正しくありません。あと 1 回試行できます。}other{PIN が正しくありません。あと # 回試行できます。}}</translation>
 <translation id="7671130400130574146">システム タイトル バーと枠線の使用</translation>
