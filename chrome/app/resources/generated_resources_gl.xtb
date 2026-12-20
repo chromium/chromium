@@ -339,6 +339,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1343920184519992513">Retomar a actividade onde a deixaches e abrir un conxunto de páxinas específico</translation>
 <translation id="1344216785734288669">Contrasinais de Apple</translation>
 <translation id="1346748346194534595">Dereita</translation>
+<translation id="1348450173527248695">Para usar Gemini en Chrome de novo, fai clic aquí</translation>
 <translation id="1352834119074414157">É posible que este paquete estea danado ou fose vulnerado. Pecha esta ventá e descárgao de novo</translation>
 <translation id="1354045473509304750">Seguir permitindo que <ph name="HOST" /> use e mova a túa cámara</translation>
 <translation id="1354148503392558902">Cambiando contrasinal...</translation>
@@ -487,6 +488,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1524903662136734524">Engadir desde Drive</translation>
 <translation id="1526274304859009691">Inicia sesión para acceder ás extensións e máis cousas do dispositivo: <ph name="DEVICE" /></translation>
 <translation id="1526560967942511387">Documento sen título</translation>
+<translation id="1526836247730291539">Cambiouse o tamaño do widget a <ph name="COLUMNS" /> por <ph name="ROWS" /></translation>
 <translation id="1529769834253316556">Altura das liñas</translation>
 <translation id="1530376661400379364">Chrome restableceu esta configuración</translation>
 <translation id="1530466164747090379"><ph name="FILE_NAME" /> ten datos confidenciais ou perigosos</translation>
@@ -727,6 +729,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1796460466266263589">Para continuar usando Gemini, verifica a túa identidade</translation>
 <translation id="1796588414813960292">As funcións que necesiten reproducir sons non estarán dispoñibles</translation>
 <translation id="1798726622311813209">Tarxetas de crédito e débito</translation>
+<translation id="1799030480311994998">Funcións</translation>
 <translation id="1802687198411089702">A páxina non responde. Podes esperar ou saír da páxina.</translation>
 <translation id="1803287124763873748">Queres iniciar sesión no teléfono?</translation>
 <translation id="1803357771926359311">É posible que o teu historial de chats ou a configuración se vexan afectados.</translation>
@@ -881,6 +884,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> en directo)</translation>
 <translation id="1949980990364952348">Nome da aplicación</translation>
 <translation id="1951823516285577843">Buscar alternativa</translation>
+<translation id="1953584308438464864">Ventás abertas</translation>
 <translation id="1953626242273481999">Queres permitir a depuración remota?</translation>
 <translation id="1953796913175502363">Configura o teu perfil de traballo</translation>
 <translation id="1954597385941141174">Os sitios poden pedirche permiso para conectarse aos dispositivos USB</translation>
@@ -1282,6 +1286,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2413009156320833859">Personaliza o navegador máis con extensións de <ph name="BEGIN_LINK1" />Chrome Web Store<ph name="END_LINK1" /></translation>
 <translation id="2414159296888870200">Retomar a navegación de <ph name="MODULE_TITLE" /></translation>
 <translation id="2414886740292270097">Escuro</translation>
+<translation id="2419717966364610028">Tamaño da tarxeta</translation>
 <translation id="2423226060967554289">Mostrar barra de marcadores</translation>
 <translation id="2423506062824112361">Produciuse un erro descoñecido ao descargar o contido.</translation>
 <translation id="2423578206845792524">Gar&amp;dar imaxe como...</translation>
@@ -1529,10 +1534,12 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="2671451824761031126">Os marcadores e a configuración están listos</translation>
 <translation id="267276224968585180">Chrome está cargando as funcións experimentais dun ficheiro de liña de comandos. A estabilidade e a seguranza poden verse afectadas.</translation>
 <translation id="2673135533890720193">Ler o teu historial de navegación</translation>
+<translation id="2673647146397140906">Para usar Gemini en Chrome de novo, selecciona o botón de Gemini na parte superior da ventá ou preme <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Pausar efectos</translation>
 <translation id="2675160405921703214">Descubre Gemini en Chrome</translation>
 <translation id="2676084251379299915">De acordo coa política de Enterprise, desactivouse esta extensión porque deixou de estar dispoñible en Chrome Web Store.</translation>
 <translation id="2676780859508944670">En proceso...</translation>
+<translation id="2677256636249554916">Restableceuse o deseño predeterminado de <ph name="PRESET_NAME" /></translation>
 <translation id="2677748264148917807">Saír</translation>
 <translation id="268053382412112343">Hi&amp;storial</translation>
 <translation id="2683638487103917598">Cartafol ordenado</translation>
@@ -1811,6 +1818,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="2993517869960930405">Información da aplicación</translation>
 <translation id="2994495699095559601">Google usa o contido e o URL das pestanas compartidas para ofrecerche respostas máis relevantes. A pestana actual compártese nos novos chats. Podes cambiar esta opción en calquera momento.</translation>
 <translation id="2994804273850542871">Nivel 4: ULTRA</translation>
+<translation id="2995099996969398285">Configuración da aplicación Gemini</translation>
 <translation id="2996071302059856125">Máis información sobre como a IA inflúe na túa experiencia e nos controis fornecidos por Chrome</translation>
 <translation id="2996722619877761919">Voltear no bordo longo</translation>
 <translation id="2998097899774209901">Activada • Esta extensión infrinxe a política de Chrome Web Store</translation>
@@ -2136,6 +2144,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3315158641124845231">Ocultar <ph name="PRODUCT_NAME" /></translation>
 <translation id="3317459757438853210">Dobre cara</translation>
 <translation id="3317678681329786349">Bloqueáronse a cámara e o micrófono</translation>
+<translation id="3317724529486126480"><ph name="COLUMNS" />×<ph name="ROWS" /></translation>
 <translation id="3319863571062685443">Gardouse o teu enderezo</translation>
 <translation id="3320630259304269485">Navegación segura (protección contra os sitios perigosos) e outras opcións de configuración de seguranza</translation>
 <translation id="3320957378743864387">Permiso denegado para ofrecer axuda de escritura</translation>
@@ -2201,6 +2210,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3389326266972418853">Máis información sobre o cambio de contrasinal automatizado</translation>
 <translation id="3390442085511866400">Gardar fotograma de vídeo como...</translation>
 <translation id="3390530051434634135">Información importante: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Volve abrir Gemini en Chrome cando queiras co botón de Gemini da parte superior da ventá</translation>
 <translation id="3393554941209044235">Análise de documentos de Chrome</translation>
 <translation id="3394072120086516913">O PC está conectado por cable e o dispositivo de emisión está conectado á wifi</translation>
 <translation id="3394850431319394743">Permiso concedido para usar identificadores para reproducir contido protexido</translation>
@@ -2940,6 +2950,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4167924027691268367">Máis accións do atallo de <ph name="SHORTCUT_TITLE" /></translation>
 <translation id="4168651806173792090"><ph name="NETWORK_NAME" /> que remata en <ph name="LAST_FOUR_DIGITS" /></translation>
 <translation id="4169275505426201952">Valorar...</translation>
+<translation id="4170035554999067699">Volveuse abrir</translation>
 <translation id="4170685671197375581">Activar atallo</translation>
 <translation id="417112242673828206">{NUM_TABS,plural, =1{Compartir pestana con Gemini}other{Compartir # pestanas con Gemini}}</translation>
 <translation id="4172051516777682613">Mostrar sempre</translation>
@@ -3007,6 +3018,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4242825475818569385"><ph name="BEGIN_LINK" />O teu navegador e o teu perfil están xestionados<ph name="END_LINK" /> por <ph name="DOMAIN" /></translation>
 <translation id="424315890655130736">Introducir contrasinal</translation>
 <translation id="4243504193894350135">A impresora está en pausa</translation>
+<translation id="4244104773575148749">Clasificouse en orde ascendente</translation>
 <translation id="4246980464509998944">Comentarios adicionais:</translation>
 <translation id="4248996886292862765">Silenciar sitio da esquerda</translation>
 <translation id="4249373718504745892">Bloqueouse o acceso desta páxina ao micrófono e á cámara.</translation>
@@ -3581,6 +3593,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4857304314344645169">Consulta unha explicación paso a paso de calquera problema</translation>
 <translation id="4858913220355269194">Balón de fútbol</translation>
 <translation id="4864334716800138793">A túa organización desactivou a configuración do perfil de traballo</translation>
+<translation id="4865064331698921918">Unha aplicación externa quere o control total sobre esta sesión de Chrome para depurala. Inclúe o acceso aos datos que teñas gardados, ás cookies e á información dos sitios, así como a posibilidade de navegar a calquera URL. Ao permitilo, tamén se autorizan as reconexións posteriores durante esta sesión de depuración sen que se volva preguntar, ata que pasen 30 minutos de inactividade ou se reinicie Chrome.</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Traballando na túa tarefa da aplicación Gemini en Chrome. Comproba no navegador se hai máis actualizacións</translation>
 <translation id="486635084936119914">Abre determinados tipos de ficheiro automaticamente despois da descarga</translation>
 <translation id="4867297348137739678">A última semana</translation>
@@ -3644,6 +3657,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4918844574251943176">Copiouse a imaxe</translation>
 <translation id="4922104989726031751">Para poder usar o xestor de contrasinais co teu sistema operativo, reinicia Chromium e permite o acceso ao xestor de contrasinais do teu ordenador. Despois do reinicio volverán abrirse as pestanas.</translation>
 <translation id="4923561999941435531">{0,plural, =1{Gardar 1 elemento na conta}other{Gardar # elementos na conta}}</translation>
+<translation id="49237439808141617">Controis de IA</translation>
 <translation id="4923977675318667854">Mostrar grupos de pestanas</translation>
 <translation id="4924283156756356309">No dispositivo</translation>
 <translation id="49265687513387605">Non se puido emitir a pantalla. Comproba se confirmaches a solicitude para empezar a compartila.</translation>
@@ -4127,6 +4141,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5470741195701938302">Números</translation>
 <translation id="5472627187093107397">Gardar os contrasinais deste sitio</translation>
 <translation id="5473156705047072749">{NUM_CHARACTERS,plural, =1{O PIN debe ter como mínimo 1 carácter}other{O PIN debe ter como mínimo # caracteres}}</translation>
+<translation id="5473949546099936452">Aplicacións de contido conectadas</translation>
 <translation id="5475490160544819366">deseño, barra lateral, vertical, lateral, visible, pantalla, espazo, ancho, monitores, organización</translation>
 <translation id="547615291475756075">Ma&amp;ximizar</translation>
 <translation id="5481273127572794904">Permiso denegado para descargar automaticamente varios ficheiros</translation>
@@ -5468,6 +5483,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="6970861306198150268">Asegúrate de gardar o teu contrasinal actual deste sitio</translation>
 <translation id="6971184043765343932">A túa imaxe cargada</translation>
 <translation id="6971570759801670426">Editar <ph name="CREDENTIAL_TYPE" /> do nome de usuario: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Non se pode mover unha pestana entre ventás con distintos perfís ou modos.</translation>
 <translation id="697312151395002334">Permiso concedido para mostrar ventás emerxentes e usar redireccións</translation>
 <translation id="69739764870135975">Se o teu motor de busca predeterminado tamén é Google, recibirás mellores suxestións que serán relevantes segundo o contexto</translation>
 <translation id="6975703659587052829">actualización de seguranza importante</translation>
@@ -5484,6 +5500,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="698428203349952091">Engadir un sitio á lista de sitios con permisos denegados</translation>
 <translation id="6985235333261347343">Axente de recuperación de claves de Microsoft</translation>
 <translation id="698524779381350301">Permitir acceso automaticamente aos seguintes sitios</translation>
+<translation id="6985734337846842170">Non se pode mover a pestana.</translation>
 <translation id="6986887242592019603">Proba a contraer a franxa de pestanas para ter máis espazo</translation>
 <translation id="6988403677482707277">A pestana moveuse ao comezo da franxa de pestanas</translation>
 <translation id="6988572888918530647">Xestionar a túa Conta de Google</translation>
@@ -5772,6 +5789,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" />: permiso solicitado; preme F6 para responder</translation>
 <translation id="7290005709287747471">Desactivar</translation>
 <translation id="7290139233643258082">Aplicar o tema</translation>
+<translation id="7290439797519280788">Volve abrir Gemini en Chrome cando queiras</translation>
 <translation id="7292067737327289208"><ph name="BEGIN_LINK" />O teu navegador está xestionado<ph name="END_LINK" /> pola túa organización e <ph name="BEGIN_LINK" />o teu perfil está xestionado<ph name="END_LINK" /> por <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">O historial de busca, o historial de Gemini e os contrasinais poden eliminarse na configuración de xestión correspondente</translation>
 <translation id="7296503797589217366">Seleccionar o cartafol <ph name="FOLDER_TITLE" /></translation>
@@ -5970,6 +5988,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7493355200491857618">Identificadores de contido protexido denegados</translation>
 <translation id="7496914811650928195">Busca e atallos</translation>
 <translation id="7497981768003291373">Non se capturou ningún rexistro WebRTC recentemente.</translation>
+<translation id="7498008562185496986"><ph name="COLUMNS" /> (<ph name="ROWS" />)</translation>
 <translation id="7502220299952823578">Engadir á lista Sitios que se manteñen sempre activos</translation>
 <translation id="7502528909759062987">Pór en pausa a emisión da pestana no seguinte dispositivo: <ph name="DEVICE_NAME" /></translation>
 <translation id="750275011730776314">Volver a Gemini</translation>
@@ -6042,6 +6061,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7586498138629385861">Chrome continuará funcionando mentres as aplicacións de Chrome estean abertas.</translation>
 <translation id="7587297195142686341">Gemini pode iniciar sesión por ti</translation>
 <translation id="7589448773774086276">Nova vista dividida coa pestana actual</translation>
+<translation id="7590653189062281777">Para usar Gemini en Chrome de novo, fai clic aquí ou preme <ph name="HOTKEY" /></translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (código de erro <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Ábreo desde a barra de menú de Mac</translation>
 <translation id="7600054753482800821">Xestionar &amp;motores de busca e busca de sitios</translation>
@@ -6108,6 +6128,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7664442418269614729">Usa esta tarxeta no teu iPhone</translation>
 <translation id="7665445336029073980">Historial de descargas completo</translation>
 <translation id="766635563210446220">Non se puideron importar os contrasinais. Comproba o ficheiro <ph name="FILENAME" /> e asegúrate de que teña o formato correcto. <ph name="BEGIN_LINK" />Máis información<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Para usar Gemini en Chrome de novo, selecciona o botón de Gemini na parte superior da ventá</translation>
 <translation id="7668423670802040666">No xestor de contrasinais de Google para <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{O PIN é incorrecto. Quédache un intento.}other{O PIN é incorrecto. Quédanche # intentos.}}</translation>
 <translation id="7671130400130574146">Utilizar a barra de título e os bordos do sistema</translation>
@@ -6287,6 +6308,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7877451762676714207">Erro do servidor descoñecido. Téntao de novo ou ponte en contacto co administrador do servidor.</translation>
 <translation id="7879631849810108578">Definiuse o atallo: <ph name="IDS_SHORT_SET_COMMAND" /></translation>
 <translation id="788453346724465748">Cargando información da conta...</translation>
+<translation id="7886005641021771511">Clasificouse en orde descendente</translation>
 <translation id="7887174313503389866">Realiza un percorrido guiado polos controis clave de privacidade e seguranza. Para obter máis opcións, vai á configuración individual.</translation>
 <translation id="7887286029584695415">Queres permitir que este sitio vexa e copie ficheiros?</translation>
 <translation id="7887334752153342268">Duplicar</translation>
@@ -6494,6 +6516,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8086121155774250556">Esta pestana está compartindo a túa pantalla</translation>
 <translation id="80866457114322936">{NUM_FILES,plural, =1{Este ficheiro está encriptado. Pídelle ao seu propietario que o desencripte.}other{Algúns destes ficheiros están encriptados. Pídelle ao seu propietario que os desencripte.}}</translation>
 <translation id="8087718206634224407">Fai preguntas sobre calquera cousa mentres navegas e obtén respostas baseadas na información que necesitas para traballar</translation>
+<translation id="8088429680884215592">Modelos no dispositivo</translation>
 <translation id="808894953321890993">Cambiar contrasinal</translation>
 <translation id="8089782219932231262">{BOOKMARK_COUNT,plural, =1{Hai 1 marcador gardado só neste dispositivo. Para usalo noutros, gárdao na túa Conta de Google. Esta acción tamén eliminará todos os duplicados do almacenamento.}other{Hai {BOOKMARK_COUNT} marcadores gardados só neste dispositivo. Para usalos noutros, gárdaos na túa Conta de Google. Esta acción tamén eliminará todos os duplicados do almacenamento.}}</translation>
 <translation id="8090234456044969073">Ler unha lista dos sitios web que visitas con máis frecuencia</translation>
@@ -6906,6 +6929,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8540136935098276800">Pon un URL que teña un formato correcto</translation>
 <translation id="854071720451629801">Marcar como lido</translation>
 <translation id="8541158209346794904">Dispositivo Bluetooth</translation>
+<translation id="854116719407178609">Recibe axuda coas tarefas cotiás, respostas ás preguntas máis difíciles xusto onde as necesitas e proteccións melloradas mentres navegas. Cando usas estas funcións, envíanse datos relevantes a Google. Estas funcións usan IA e poden cometer erros.</translation>
 <translation id="8546306075665861288">Memoria caché de imaxes</translation>
 <translation id="8546817377311213339">Desactivar as imaxes</translation>
 <translation id="8546930481464505581">Personalizar a barra táctil</translation>
@@ -7136,6 +7160,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8774934320277480003">Marxe superior</translation>
 <translation id="8775144690796719618">URL non válido</translation>
 <translation id="8776294611668764629">A túa organización bloqueou este ficheiro porque é demasiado grande para realizar unha Comprobación de seguranza. Podes abrir ficheiros de ata 50 MB.</translation>
+<translation id="8779328296433045686">Máis opcións de <ph name="PRESET_NAME" /></translation>
 <translation id="8779720597365936419">Si, manter os meus datos separados dos do traballo (opción recomendada)</translation>
 <translation id="8780123805589053431">Obter descricións de Google para as imaxes</translation>
 <translation id="8780443667474968681">Desactivouse a busca por voz.</translation>

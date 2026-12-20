@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">繼續瀏覽上次開啟的網頁並開啟某組特定網頁</translation>
 <translation id="1344216785734288669">Apple 密碼</translation>
 <translation id="1346748346194534595">向右</translation>
+<translation id="1348450173527248695">如要再次使用「Chrome 版 Gemini」，請按一下這裡</translation>
 <translation id="1352834119074414157">此套件可能已損毀或被盜用。請關閉此視窗並重新下載</translation>
 <translation id="1354045473509304750">繼續允許 <ph name="HOST" /> 使用和移動相機</translation>
 <translation id="1354148503392558902">正在變更密碼…</translation>
@@ -899,6 +900,7 @@
 <translation id="1949980990364952348">應用程式名稱</translation>
 <translation id="1950875465199125152">如要將分頁移回側邊，請在分頁列按一下右鍵，然後選取 [直向顯示分頁]</translation>
 <translation id="1951823516285577843">尋找替代擴充程式</translation>
+<translation id="1953584308438464864">開啟視窗</translation>
 <translation id="1953626242273481999">允許遠端偵錯嗎？</translation>
 <translation id="1953796913175502363">設定工作設定檔</translation>
 <translation id="1954597385941141174">網站可要求連接 USB 裝置</translation>
@@ -1550,6 +1552,7 @@
 <translation id="2671451824761031126">現在可以使用您的書籤和設定了</translation>
 <translation id="267276224968585180">Chrome 正在從指令列檔案載入標記。穩定性和安全性可能會受影響。</translation>
 <translation id="2673135533890720193">讀取您的瀏覽記錄</translation>
+<translation id="2673647146397140906">如果想再用「Chrome 版 Gemini」，請揀視窗頂部嘅 Gemini 掣，或者㩒 <ph name="HOTKEY" /> 鍵</translation>
 <translation id="2674756932811577764">暫停特效</translation>
 <translation id="2675160405921703214">為你介紹 Chrome 版 Gemini</translation>
 <translation id="2676084251379299915">由於 Chrome 網上應用程式商店已無法取得此擴充程式，因此企業政策已將其停用。</translation>
@@ -2221,6 +2224,7 @@
 <translation id="3389326266972418853">進一步瞭解自動密碼變更</translation>
 <translation id="3390442085511866400">另存影片影格(&amp;F)…</translation>
 <translation id="3390530051434634135">注意：<ph name="NOTE" /></translation>
+<translation id="3391776717191823093">用視窗頂部嘅的 Gemini 掣，隨時重啟「Chrome 版 Gemini」</translation>
 <translation id="3393554941209044235">Chrome 文件分析</translation>
 <translation id="3394072120086516913">電腦使用有線網絡，投放裝置則使用 Wi-Fi 網絡</translation>
 <translation id="3394850431319394743">已允許使用識別碼來播放受保護的內容</translation>
@@ -5509,6 +5513,7 @@
 <translation id="6970861306198150268">請確保要儲存此網站目前的密碼</translation>
 <translation id="6971184043765343932">你已上載的圖片</translation>
 <translation id="6971570759801670426">修改以下使用者名稱嘅<ph name="CREDENTIAL_TYPE" />：<ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">無法在不同設定檔或模式的視窗之間移動分頁。</translation>
 <translation id="697312151395002334">已允許傳送彈出式視窗和使用重新導向</translation>
 <translation id="69739764870135975">如果 Google 亦是預設的搜尋引擎，您將能取得更實用、更符合需要的建議</translation>
 <translation id="6975703659587052829">重要安全更新</translation>
@@ -5525,6 +5530,7 @@
 <translation id="698428203349952091">將網站加至禁止清單</translation>
 <translation id="6985235333261347343">Microsoft 金鑰復原代理程式</translation>
 <translation id="698524779381350301">自動允許存取以下網站：</translation>
+<translation id="6985734337846842170">無法移動分頁。</translation>
 <translation id="6986887242592019603">嘗試收合分頁列以騰出更多空間</translation>
 <translation id="6988403677482707277">分頁移咗去分頁欄嘅開頭</translation>
 <translation id="6988572888918530647">管理您的 Google 帳戶</translation>
@@ -5815,6 +5821,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - 要求咗權限，㩒 F6 掣就可以回覆</translation>
 <translation id="7290005709287747471">停用</translation>
 <translation id="7290139233643258082">套用主題</translation>
+<translation id="7290439797519280788">隨時重啟「Chrome 版 Gemini」</translation>
 <translation id="7292067737327289208">你的<ph name="BEGIN_LINK" />瀏覽器<ph name="END_LINK" />由機構管理，<ph name="BEGIN_LINK" />個人檔案<ph name="END_LINK" />則由 <ph name="PROFILE_DOMAIN" /> 管理</translation>
 <translation id="7293774463163321848">搜尋記錄、Gemini 記錄和密碼可以在相應的管理設定中刪除</translation>
 <translation id="7296503797589217366">揀資料夾：<ph name="FOLDER_TITLE" /></translation>
@@ -6089,6 +6096,7 @@
 <translation id="7586498138629385861">Chrome 會在 Chrome 應用程式開啟的狀態下持續運作。</translation>
 <translation id="7587297195142686341">Gemini 可以代你登入</translation>
 <translation id="7589448773774086276">使用目前分頁建立新的分割檢視畫面</translation>
+<translation id="7590653189062281777">如要再次使用「Chrome 版 Gemini」，請按一下這裡或按 <ph name="HOTKEY" /> 鍵</translation>
 <translation id="7592220421768782272">沒有小工具</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (錯誤代碼 <ph name="ERROR_CODE" />)。</translation>
 <translation id="7597816893408026784">從 Mac 選單列開啟</translation>
@@ -6158,6 +6166,7 @@
 <translation id="7664442418269614729">在 iPhone 上使用此付款卡</translation>
 <translation id="7665445336029073980">完整下載記錄</translation>
 <translation id="766635563210446220">無法匯入密碼，請檢查「<ph name="FILENAME" />」的格式是否正確。<ph name="BEGIN_LINK" />瞭解詳情<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">如果要再用「Chrome 版 Gemini」，請揀視窗頂部嘅 Gemini 掣</translation>
 <translation id="7668423670802040666">前往 <ph name="ACCOUNT" /> 的「Google 密碼管理工具」進行更新</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN 不正確。您還可再試 1 次。}other{PIN 不正確。您還可再試 # 次。}}</translation>
 <translation id="7671130400130574146">使用系統標題列及邊界</translation>

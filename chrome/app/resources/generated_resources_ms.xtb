@@ -344,6 +344,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1343920184519992513">Teruskan dari tempat anda berhenti dan buka set halaman tertentu</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">Kanan</translation>
+<translation id="1348450173527248695">Untuk menggunakan Gemini dalam Chrome sekali lagi, klik di sini</translation>
 <translation id="1352834119074414157">Himpunan ini mungkin rosak atau terjejas. Sila tutup tetingkap ini dan muat turun himpunan tersebut sekali lagi</translation>
 <translation id="1354045473509304750">Teruskan membenarkan <ph name="HOST" /> menggunakan dan mengalihkan kamera anda</translation>
 <translation id="1354148503392558902">Menukar kata laluan...</translation>
@@ -903,6 +904,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1949980990364952348">Nama apl</translation>
 <translation id="1950875465199125152">Anda boleh mengalihkan tab anda kembali kepada bahagian sisi dengan mengklik kanan jalur tab dan memilih “Tunjukkan tab secara menegak”</translation>
 <translation id="1951823516285577843">Cari alternatif</translation>
+<translation id="1953584308438464864">Buka tetingkap</translation>
 <translation id="1953626242273481999">Benarkan penyahpepijatan jauh?</translation>
 <translation id="1953796913175502363">Sediakan profil kerja anda</translation>
 <translation id="1954597385941141174">Tapak boleh meminta untuk menyambung kepada peranti USB</translation>
@@ -1556,6 +1558,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2671451824761031126">Penanda halaman dan tetapan anda sudah sedia</translation>
 <translation id="267276224968585180">Chrome sedang memuatkan bendera daripada fail baris perintah. Kestabilan dan keselamatan mungkin terjejas.</translation>
 <translation id="2673135533890720193">Baca sejarah penyemakan anda</translation>
+<translation id="2673647146397140906">Untuk menggunakan Gemini dalam Chrome sekali lagi, pilih butang Gemini pada bahagian atas tetingkap atau tekan <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Jeda kesan</translation>
 <translation id="2675160405921703214">Memperkenalkan Gemini pada Chrome</translation>
 <translation id="2676084251379299915">Sambungan ini telah dilumpuhkan oleh dasar perusahaan kerana sambungan tersebut tidak tersedia pada Gedung Web Chrome lagi.</translation>
@@ -2232,6 +2235,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="3389326266972418853">Maklumat lanjut tentang penukaran kata laluan automatik</translation>
 <translation id="3390442085511866400">Simpan Video &amp; Bingkai sebagai...</translation>
 <translation id="3390530051434634135">Nota: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Buka semula Gemini dalam Chrome pada bila-bila masa menggunakan butang Gemini pada bahagian atas tetingkap</translation>
 <translation id="3393554941209044235">Analisis Dokumen Chrome</translation>
 <translation id="3394072120086516913">PC berwayar manakala peranti cast menggunakan Wi-Fi</translation>
 <translation id="3394850431319394743">Dibenarkan menggunakan pengecam untuk memainkan kandungan yang dilindungi</translation>
@@ -5539,6 +5543,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="6970861306198150268">Pastikan anda menyimpan kata laluan semasa anda untuk laman ini</translation>
 <translation id="6971184043765343932">Imej anda yang dimuat naik</translation>
 <translation id="6971570759801670426">Edit <ph name="CREDENTIAL_TYPE" /> untuk nama pengguna: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Tidak dapat mengalihkan tab antara tetingkap dengan profil atau mod yang berbeza.</translation>
 <translation id="697312151395002334">Dibenarkan untuk menghantar tetingkap timbul dan menggunakan ubah hala</translation>
 <translation id="69739764870135975">Jika Google juga merupakan enjin carian lalai anda, anda akan melihat cadangan yang lebih baik dan berkaitan secara kontekstual</translation>
 <translation id="6975703659587052829">kemaskinian keselamatan yang penting</translation>
@@ -5555,6 +5560,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="698428203349952091">Tambahkan laman kepada senarai tidak dibenarkan</translation>
 <translation id="6985235333261347343">Ejen Pemulihan Penting Microsoft</translation>
 <translation id="698524779381350301">Benarkan akses pada tapak berikut secara automatik</translation>
+<translation id="6985734337846842170">Tab tidak dapat dialihkan.</translation>
 <translation id="6986887242592019603">Cuba kuncupkan jalur tab untuk mendapatkan lebih banyak ruang</translation>
 <translation id="6988403677482707277">Tab dialihkan ke bahagian permulaan jalur tab</translation>
 <translation id="6988572888918530647">Urus Google Account Anda</translation>
@@ -5848,6 +5854,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - Kebenaran diminta, tekan F6 untuk memberikan respons</translation>
 <translation id="7290005709287747471">Nyahaktifkan</translation>
 <translation id="7290139233643258082">Gunakan tema</translation>
+<translation id="7290439797519280788">Buka semula Gemini dalam Chrome pada bila-bila masa</translation>
 <translation id="7292067737327289208"><ph name="BEGIN_LINK" />Penyemak imbas anda diuruskan<ph name="END_LINK" /> oleh organisasi anda dan <ph name="BEGIN_LINK" />profil anda diuruskan<ph name="END_LINK" /> oleh <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">Sejarah carian, sejarah Gemini dan kata laluan boleh dipadamkan dalam tetapan pengurusan</translation>
 <translation id="7296503797589217366">Pilih <ph name="FOLDER_TITLE" /> folder</translation>
@@ -6124,6 +6131,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7586498138629385861">Chrome akan terus berjalan semasa Apl Chrome terbuka.</translation>
 <translation id="7587297195142686341">Gemini boleh log masuk untuk anda</translation>
 <translation id="7589448773774086276">Paparan Pisah Baharu dengan Tab Semasa</translation>
+<translation id="7590653189062281777">Untuk menggunakan Gemini dalam Chrome sekali lagi, klik di sini atau tekan <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Tiada widget</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (kod ralat <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Buka daripada bar menu Mac</translation>
@@ -6193,6 +6201,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7664442418269614729">Gunakan kad ini pada iPhone anda</translation>
 <translation id="7665445336029073980">Sejarah muat turun penuh</translation>
 <translation id="766635563210446220">Tidak dapat mengimport kata laluan. Semak dan pastikan <ph name="FILENAME" /> diformatkan dengan betul. <ph name="BEGIN_LINK" />Ketahui lebih lanjut<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Untuk menggunakan Gemini dalam Chrome sekali lagi, pilih butang Gemini pada bahagian atas tetingkap</translation>
 <translation id="7668423670802040666">Dalam Pengurus Kata Laluan Google untuk <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{PIN salah. Anda mempunyai satu percubaan lagi.}other{PIN salah. Anda mempunyai # percubaan lagi.}}</translation>
 <translation id="7671130400130574146">Gunakan bar dan sempadan tajuk sistem</translation>
