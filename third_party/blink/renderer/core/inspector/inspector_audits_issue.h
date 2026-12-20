@@ -61,6 +61,14 @@ enum class ClientHintIssueReason {
   kMetaTagModifiedHTML,
 };
 
+// Blink-side rejection reasons reported via Audits.HapticsIssue.
+enum class HapticsIssueReason {
+  // The frame's Permissions Policy disallows haptics.
+  kPermissionsPolicyBlocked,
+  // The frame has not received sticky user activation.
+  kUserActivationRequired,
+};
+
 enum class ElementAccessibilityIssueReason {
   kDisallowedSelectChild,
   kDisallowedOptGroupChild,
@@ -196,6 +204,9 @@ class CORE_EXPORT AuditsIssue {
 
   static void ReportClientHintIssue(LocalDOMWindow* local_dom_window,
                                     ClientHintIssueReason reason);
+
+  static void ReportHapticsIssue(LocalDOMWindow& window,
+                                 HapticsIssueReason reason);
 
   static AuditsIssue CreateBlockedByResponseIssue(
       network::mojom::BlockedByResponseReason reason,

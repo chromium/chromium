@@ -751,6 +751,22 @@ experimental domain Audits
       optional string manifestUrl
       WebInstallIssueReason reason
 
+  # Why a Web Haptics request was rejected.
+  type HapticsIssueReason extends string
+    enum
+      # The frame's Permissions Policy disallows haptics.
+      PermissionsPolicyBlocked
+      # The frame has not received sticky user activation.
+      UserActivationRequired
+
+  # Reports why a web Haptics request was rejected.
+  type HapticsIssueDetails extends object
+    properties
+      HapticsIssueReason reason
+      AffectedFrame frame
+      # Supplied for renderer-side rejections.
+      optional SourceCodeLocation sourceCodeLocation
+
   # The issue warns about blocked calls to privacy sensitive APIs via the
   # Selective Permissions Intervention.
   type SelectivePermissionsInterventionIssueDetails extends object
@@ -919,6 +935,7 @@ experimental domain Audits
       ViewportFitCoverMissingSafeAreaInsetTopIssue
       WebMCPToolRejectionIssue
       BuiltInAIIssue
+      HapticsIssue
 
   # This struct holds a list of optional fields with additional information
   # specific to the kind of issue. When adding a new issue code, please also
@@ -958,6 +975,7 @@ experimental domain Audits
       optional ViewportFitCoverMissingSafeAreaInsetTopIssueDetails viewportFitCoverMissingSafeAreaInsetTopIssueDetails
       optional WebMCPToolRejectionIssueDetails webMCPToolRejectionIssueDetails
       optional BuiltInAIIssueDetails builtInAIIssueDetails
+      optional HapticsIssueDetails hapticsIssueDetails
 
   # A unique id for a DevTools inspector issue. Allows other entities (e.g.
   # exceptions, CDP message, console messages, etc.) to reference an issue.

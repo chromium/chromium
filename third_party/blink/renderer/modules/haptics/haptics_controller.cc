@@ -10,10 +10,13 @@
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/navigator.h"
+#include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
+#include "third_party/blink/renderer/platform/heap/visitor.h"
 
 namespace blink {
 
@@ -58,56 +61,50 @@ void HapticsController::playHaptics(Navigator& navigator,
                                     V8HapticEffect effect,
                                     double intensity) {
   // There will be no window if it has been closed but a JavaScript reference to
-  // |navigator| was retained in another window.
-  if (!navigator.DomWindow()) {
-    return;
-  }
-  From(navigator).PlayHaptics(effect, intensity);
-}
-
-HapticsController::HapticsController(Navigator& navigator)
-    : Supplement<Navigator>(navigator),
-      haptics_service_(navigator.DomWindow()) {
+  // `navigator` was retained in another window.
   LocalDOMWindow* window = navigator.DomWindow();
   if (!window) {
     return;
   }
-  LocalFrame* frame = window->GetFrame();
+  From(navigator).PlayHaptics(*window, effect, intensity);
+}
+
+HapticsController::HapticsController(Navigator& navigator)
+    : Supplement<Navigator>(navigator),
+      haptics_service_(navigator.DomWindow()) {}
+
+void HapticsController::PlayHaptics(LocalDOMWindow& window,
+                                    V8HapticEffect effect,
+                                    double intensity) {
+  LocalFrame* frame = window.GetFrame();
   if (!frame) {
     return;
   }
-
-  // Fenced-frame status and the "haptics" permissions policy are fixed for the
-  // document's lifetime, so enforce them once at bind time.
-  if (frame->IsInFencedFrameTree()) {
-    return;
+  Document* document = window.document();
+  const bool did_document_change = document_ != document;
+  if (did_document_change) {
+    document_ = document;
+    haptics_service_.reset();
   }
-  if (!window->IsFeatureEnabled(
+  // Keep standard policy violation reports to the first call per document.
+  if (!window.IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kHaptics,
-          ReportOptions::kReportOnFailure,
+          did_document_change ? ReportOptions::kReportOnFailure
+                              : ReportOptions::kDoNotReport,
           "Haptics is disabled by permissions policy.")) {
+    AuditsIssue::ReportHapticsIssue(
+        window, HapticsIssueReason::kPermissionsPolicyBlocked);
     return;
   }
-
-  window->GetBrowserInterfaceBroker().GetInterface(
-      haptics_service_.BindNewPipeAndPassReceiver(
-          window->GetTaskRunner(TaskType::kMiscPlatformAPI)));
-}
-
-void HapticsController::PlayHaptics(V8HapticEffect effect, double intensity) {
-  // The service is bound only for documents that support haptics (see the
-  // constructor), so an unbound remote means the feature is unavailable.
+  if (!frame->HasStickyUserActivation()) {
+    AuditsIssue::ReportHapticsIssue(
+        window, HapticsIssueReason::kUserActivationRequired);
+    return;
+  }
   if (!haptics_service_.is_bound()) {
-    return;
-  }
-
-  LocalDOMWindow* window = GetSupplementable()->DomWindow();
-  if (!window) {
-    return;
-  }
-  LocalFrame* frame = window->GetFrame();
-  if (!frame || !frame->HasStickyUserActivation()) {
-    return;
+    window.GetBrowserInterfaceBroker().GetInterface(
+        haptics_service_.BindNewPipeAndPassReceiver(
+            window.GetTaskRunner(TaskType::kMiscPlatformAPI)));
   }
 
   intensity = std::clamp(intensity, 0.0, 1.0);
@@ -116,6 +113,7 @@ void HapticsController::PlayHaptics(V8HapticEffect effect, double intensity) {
 
 void HapticsController::Trace(Visitor* visitor) const {
   Supplement<Navigator>::Trace(visitor);
+  visitor->Trace(document_);
   visitor->Trace(haptics_service_);
 }
 

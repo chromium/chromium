@@ -1,0 +1,10 @@
+Tests Web Haptics rejection Issues and JavaScript call sites
+UserActivationRequired
+Attributed to main frame: true
+Attributed to call site: true
+Zero-based source line: true
+Source column provided: true
+PermissionsPolicyBlocked
+Attributed to blocked frame: true
+Attributed to blocked call site: true
+

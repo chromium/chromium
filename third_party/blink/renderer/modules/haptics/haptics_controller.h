@@ -9,11 +9,14 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_haptic_effect.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
 
 namespace blink {
 
+class Document;
+class LocalDOMWindow;
 class Navigator;
 
 // Renderer-side implementation of navigator.playHaptics(). Applies the API's
@@ -37,11 +40,12 @@ class MODULES_EXPORT HapticsController final
   void Trace(Visitor*) const override;
 
  private:
-  void PlayHaptics(V8HapticEffect effect, double intensity);
+  void PlayHaptics(LocalDOMWindow&, V8HapticEffect effect, double intensity);
 
-  // Bound at construction for documents that support haptics; left unbound
-  // (so playHaptics() no-ops) otherwise. Auto-reset when the context is
-  // destroyed.
+  // Does not retain replaced documents when Navigator survives window reuse.
+  WeakMember<Document> document_;
+  // Bound on the first allowed request. Resets on document change or context
+  // destruction.
   HeapMojoRemote<device::mojom::blink::HapticsService> haptics_service_;
 };
 
