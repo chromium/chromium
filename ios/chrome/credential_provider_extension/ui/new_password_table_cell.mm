@@ -135,8 +135,10 @@ const CGFloat kButtonSpacing = 8;
           constraintEqualToAnchor:self.contentView.centerYAnchor],
     ]];
 
-    [self updateViewsForContentSizeCategory:self.traitCollection
-                                                .preferredContentSizeCategory];
+    [self updateViewsForContentSizeCategory];
+    [self
+        registerForTraitChanges:@[ [UITraitPreferredContentSizeCategory class] ]
+                     withAction:@selector(updateViewsForContentSizeCategory)];
   }
   return self;
 }
@@ -155,16 +157,10 @@ const CGFloat kButtonSpacing = 8;
   self.passwordHidden = NO;
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection*)previousTraitCollection {
-  [self updateViewsForContentSizeCategory:self.traitCollection
-                                              .preferredContentSizeCategory];
-}
-
-// Updates the values that change based on the given `contentSizeCategory`.
-- (void)updateViewsForContentSizeCategory:
-    (UIContentSizeCategory)contentSizeCategory {
-  BOOL sizeCategoryIsLarge =
-      UIContentSizeCategoryIsAccessibilityCategory(contentSizeCategory);
+// Updates the values that change based on the current content size category.
+- (void)updateViewsForContentSizeCategory {
+  BOOL sizeCategoryIsLarge = UIContentSizeCategoryIsAccessibilityCategory(
+      self.traitCollection.preferredContentSizeCategory);
 
   self.textStackView.axis = (sizeCategoryIsLarge)
                                 ? UILayoutConstraintAxisVertical
@@ -174,8 +170,8 @@ const CGFloat kButtonSpacing = 8;
       (sizeCategoryIsLarge) ? NSTextAlignmentLeft : NSTextAlignmentRight;
 
   // The actual UITableViewCell uses a scaling vertical margin based on the
-  // `contentSizeCategory`. This is close enough and doesn't require unique
-  // margins for each different size.
+  // `preferredContentSizeCategory`. This is close enough and doesn't require
+  // unique margins for each different size.
   self.contentVerticalMarginConstraint.constant =
       (sizeCategoryIsLarge) ? kVerticalMarginLarge : kVerticalMarginSmall;
 }
