@@ -34,5 +34,5 @@ class ActorInternalsTasksViewerBrowserTest : public WebUIMochaBrowserTest {
 
 IN_PROC_BROWSER_TEST_F(ActorInternalsTasksViewerBrowserTest, App) {
   RunTest("actor_internals/tasks_viewer/tasks_viewer_app_test.js",
-          "runMochaSuite('ActorTaskViewerAppTest')");
+          "mocha.run()");
 }

@@ -537,20 +537,9 @@ source_set("browser_tests") {
 source_set("interactive_ui_tests") {
   testonly = true
 
-  sources = [
-    "actor_internals/tasks_viewer/tasks_viewer_focus_interactive_uitest.cc",
-    "cr_elements/cr_elements_focus_interactive_uitest.cc",
-  ]
+  sources = [ "cr_elements/cr_elements_focus_interactive_uitest.cc" ]
 
-  deps = [
-    "//chrome/browser:browser_process",
-    "//chrome/browser/glic/test_support",
-    "//chrome/common",
-    "//chrome/common:chrome_features",
-    "//components/actor/core:features",
-    "//components/prefs",
-    "//components/webui/chrome_urls/",
-  ]
+  deps = [ "//chrome/browser/glic/test_support" ]
 
   if (enable_webui_ntp) {
     sources += [ "new_tab_page/new_tab_page_focus_interactive_uitest.cc" ]

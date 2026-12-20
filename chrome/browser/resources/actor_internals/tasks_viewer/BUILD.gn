@@ -15,20 +15,9 @@ build_webui("build") {
   ts_files = [
     "app.html.ts",
     "app.ts",
-    "task_card.html.ts",
-    "task_card.ts",
-    "task_detail.html.ts",
-    "task_detail.ts",
-    "task_utils.ts",
   ]
 
-  css_files = [
-    "app.css",
-    "task_card.css",
-    "task_detail.css",
-  ]
-
-  icons_html_files = [ "icons.html" ]
+  css_files = [ "app.css" ]
 
   mojo_files_deps = [
     "//chrome/browser/ui/webui/actor_task/shared:mojo_bindings_ts__generator",
@@ -37,7 +26,6 @@ build_webui("build") {
 
   ts_deps = [
     "//third_party/lit/v3_0:build_ts",
-    "//ui/webui/resources/cr_elements:build_ts",
     "//ui/webui/resources/js:build_ts",
     "//ui/webui/resources/mojo:build_ts",
   ]
