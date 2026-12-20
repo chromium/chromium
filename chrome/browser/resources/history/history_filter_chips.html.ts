@@ -16,6 +16,7 @@ export function getHtml(this: HistoryFilterChipsElement) {
       <div class="filter-chips">
         <cr-icon icon="cr:check" aria-hidden="true"></cr-icon>
         <select id="timePeriodSelect" class="md-select"
+            @mousedown="${this.onTimePeriodSelectMousedown_}"
             @change="${this.onTimePeriodSelectChange_}">
           ${this.timePeriodOptions.map(item => html`
             <option value="${item.id}"

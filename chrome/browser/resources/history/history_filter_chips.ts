@@ -141,6 +141,11 @@ export class HistoryFilterChipsElement extends CrLitElement {
     this.fireChange_(this.userVisits, this.actorVisits);
   }
 
+  protected onTimePeriodSelectMousedown_() {
+    BrowserProxyImpl.getInstance().recordAction(
+        'HistoryPage_OpenTimePeriodFilterSheet');
+  }
+
   protected onTimePeriodSelectChange_(e: Event) {
     const select = e.target as HTMLSelectElement;
     const id = Number(select.value) as TimePeriodOptionId;
