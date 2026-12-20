@@ -72,42 +72,58 @@ void ExpectVerticalLayout(UIStackView* text_stack_view,
             CGRectGetMaxY(title_frame) - kLayoutTolerance);
 }
 
-class NewPasswordTableCellTest : public PlatformTest {};
+class NewPasswordTableCellTest : public PlatformTest {
+ protected:
+  void SetUp() override {
+    PlatformTest::SetUp();
+    window_ = [[UIWindow alloc]
+        initWithFrame:CGRectMake(0, 0, kWindowWidth, kWindowHeight)];
+    UIViewController* root_view_controller = [[UIViewController alloc] init];
+    window_.rootViewController = root_view_controller;
+    [window_ makeKeyAndVisible];
+
+    cell_ = [[NewPasswordTableCell alloc]
+          initWithStyle:UITableViewCellStyleDefault
+        reuseIdentifier:NewPasswordTableCell.reuseID];
+    [cell_ setCellType:NewPasswordTableCellTypePassword];
+    UITextField* text_field = cell_.textField;
+    text_field.text = @"correct-horse-battery";
+    cell_.frame = CGRectMake(0, 0, kWindowWidth, kInitialCellHeight);
+    [root_view_controller.view addSubview:cell_];
+
+    text_stack_view_ =
+        base::apple::ObjCCastStrict<UIStackView>(text_field.superview);
+    NSArray<UIView*>* arranged_subviews = text_stack_view_.arrangedSubviews;
+    ASSERT_EQ(arranged_subviews.count, 2u);
+    title_label_ = base::apple::ObjCCastStrict<UILabel>(arranged_subviews[0]);
+  }
+
+  void TearDown() override {
+    window_.rootViewController = nil;
+    window_.hidden = YES;
+    PlatformTest::TearDown();
+  }
+
+  UIWindow* window_;
+  NewPasswordTableCell* cell_;
+  UIStackView* text_stack_view_;
+  UILabel* title_label_;
+};
 
 // Tests that `NewPasswordTableCell` switches its stack axis, alignment, and
 // laid-out frames when the preferred content size category crosses the
 // accessibility threshold.
 TEST_F(NewPasswordTableCellTest, UpdatesLayoutForAccessibilityContentSize) {
-  UIWindow* window = [[UIWindow alloc]
-      initWithFrame:CGRectMake(0, 0, kWindowWidth, kWindowHeight)];
-  UIViewController* root_view_controller = [[UIViewController alloc] init];
-  window.rootViewController = root_view_controller;
-  [window makeKeyAndVisible];
-
-  NewPasswordTableCell* cell =
-      [[NewPasswordTableCell alloc] initWithStyle:UITableViewCellStyleDefault
-                                  reuseIdentifier:NewPasswordTableCell.reuseID];
-  [cell setCellType:NewPasswordTableCellTypePassword];
-  UITextField* text_field = cell.textField;
-  UIView* content_view = cell.contentView;
-  text_field.text = @"correct-horse-battery";
-  cell.frame = CGRectMake(0, 0, kWindowWidth, kInitialCellHeight);
-  [root_view_controller.view addSubview:cell];
-
-  UIStackView* text_stack_view =
-      base::apple::ObjCCastStrict<UIStackView>(text_field.superview);
-  NSArray<UIView*>* arranged_subviews = text_stack_view.arrangedSubviews;
-  ASSERT_EQ(arranged_subviews.count, 2u);
-  UILabel* title_label =
-      base::apple::ObjCCastStrict<UILabel>(arranged_subviews[0]);
+  UITextField* text_field = cell_.textField;
+  UIView* content_view = cell_.contentView;
 
   for (UIContentSizeCategory category in @[
          UIContentSizeCategoryLarge,
          UIContentSizeCategoryExtraExtraExtraLarge,
        ]) {
     SCOPED_TRACE(category.UTF8String);
-    LayoutCellForCategory(window, cell, category);
-    ExpectHorizontalLayout(text_stack_view, title_label, text_field,
+    LayoutCellForCategory(window_, cell_, category);
+    ExpectHorizontalLayout(text_stack_view_, title_label_, text_field,
                            content_view);
   }
 
@@ -116,8 +132,8 @@ TEST_F(NewPasswordTableCellTest, UpdatesLayoutForAccessibilityContentSize) {
          UIContentSizeCategoryAccessibilityLarge,
        ]) {
     SCOPED_TRACE(category.UTF8String);
-    LayoutCellForCategory(window, cell, category);
-    ExpectVerticalLayout(text_stack_view, title_label, text_field,
+    LayoutCellForCategory(window_, cell_, category);
+    ExpectVerticalLayout(text_stack_view_, title_label_, text_field,
                          content_view);
   }
 
@@ -126,13 +142,25 @@ TEST_F(NewPasswordTableCellTest, UpdatesLayoutForAccessibilityContentSize) {
          UIContentSizeCategoryLarge,
        ]) {
     SCOPED_TRACE(category.UTF8String);
-    LayoutCellForCategory(window, cell, category);
-    ExpectHorizontalLayout(text_stack_view, title_label, text_field,
+    LayoutCellForCategory(window_, cell_, category);
+    ExpectHorizontalLayout(text_stack_view_, title_label_, text_field,
                            content_view);
   }
+}
 
-  window.rootViewController = nil;
-  window.hidden = YES;
+// Tests that `NewPasswordTableCell` scales its title label and text field fonts
+// when the preferred content size category increases.
+TEST_F(NewPasswordTableCellTest, ScalesFontsForAccessibilityContentSize) {
+  UITextField* text_field = cell_.textField;
+
+  LayoutCellForCategory(window_, cell_, UIContentSizeCategoryLarge);
+  CGFloat large_title_font_size = title_label_.font.pointSize;
+  CGFloat large_field_font_size = text_field.font.pointSize;
+
+  LayoutCellForCategory(window_, cell_,
+                        UIContentSizeCategoryAccessibilityMedium);
+  EXPECT_GT(title_label_.font.pointSize, large_title_font_size);
+  EXPECT_GT(text_field.font.pointSize, large_field_font_size);
 }
 
 }  // namespace

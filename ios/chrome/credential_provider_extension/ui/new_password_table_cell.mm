@@ -71,6 +71,7 @@ const CGFloat kButtonSpacing = 8;
     _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
     _titleLabel.textColor = [UIColor colorNamed:kTextPrimaryColor];
     _titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    _titleLabel.adjustsFontForContentSizeCategory = YES;
     _titleLabel.numberOfLines = 0;
 
     // The text field should neither shrink or grow if possible
@@ -85,6 +86,7 @@ const CGFloat kButtonSpacing = 8;
     _textField.translatesAutoresizingMaskIntoConstraints = NO;
     _textField.hidden = YES;
     _textField.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
+    _textField.adjustsFontForContentSizeCategory = YES;
     _textField.textColor = [UIColor colorNamed:kTextPrimaryColor];
     _textField.delegate = self;
     [_textField addTarget:self
