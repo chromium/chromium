@@ -66,6 +66,7 @@
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/agents/agent_pane_host.h"
@@ -76,6 +77,8 @@
 namespace {
 
 enum class AgentCustomPredicate {
+  kProfileAlwaysDisallowedOrigins,
+  kProfileAlwaysAllowedOrigins,
   kTaskAllowedOrigins,
 };
 
@@ -212,6 +215,41 @@ void PruneTaskTabStates(Agent::Conversation::Task& task) {
   base::EraseIf(task.tab_states, [&](const auto& entry) {
     return !IsTabActivityPermitted(task.permissions, entry.first, entry.second);
   });
+}
+
+void PruneAllowedOriginSources(Agent::Conversation::Permissions& permissions) {
+  base::EraseIf(permissions.allowed_origin_sources, [&](const auto& entry) {
+    return !permissions.allowed_origins.contains(entry.first);
+  });
+}
+
+// Higher values take precedence when an origin appears in multiple sources.
+int OriginPermissionSourcePriority(OriginPermissionSource source) {
+  switch (source) {
+    case OriginPermissionSource::kAgent:
+      return 0;
+    case OriginPermissionSource::kChrome:
+      return 1;
+    case OriginPermissionSource::kUser:
+      return 2;
+    case OriginPermissionSource::kEnterprisePolicy:
+      return 3;
+  }
+}
+
+void MergeAllowedOrigin(
+    base::flat_map<url::Origin, OriginPermissionSource>& merged,
+    const url::Origin& origin,
+    OriginPermissionSource source) {
+  if (origin.opaque() || (origin.scheme() != url::kHttpScheme &&
+                          origin.scheme() != url::kHttpsScheme)) {
+    return;
+  }
+  auto [it, inserted] = merged.try_emplace(origin, source);
+  if (!inserted && OriginPermissionSourcePriority(source) >
+                       OriginPermissionSourcePriority(it->second)) {
+    it->second = source;
+  }
 }
 
 void PruneStandaloneTabs(Agent::Conversation& conversation) {
@@ -416,7 +454,20 @@ AgentService::AgentService(content::BrowserContext* context)
                      kNavigationRequestOnly},
                     {origin_gating::DecisionSource::kRequireHttpsOrHttp,
                      kNavigationRequestOnly},
+                    {origin_gating::CustomPredicate(
+                         base::BindRepeating(
+                             &AgentService::
+                                 EvaluateProfileAlwaysDisallowedOrigins,
+                             base::Unretained(this)),
+                         AgentCustomPredicate::kProfileAlwaysDisallowedOrigins),
+                     kNavigationRequestOnly},
                     {origin_gating::DecisionSource::kAllowSameOrigin,
+                     kNavigationRequestOnly},
+                    {origin_gating::CustomPredicate(
+                         base::BindRepeating(
+                             &AgentService::EvaluateProfileAlwaysAllowedOrigins,
+                             base::Unretained(this)),
+                         AgentCustomPredicate::kProfileAlwaysAllowedOrigins),
                      kNavigationRequestOnly},
                     {origin_gating::CustomPredicate(
                          base::BindRepeating(
@@ -505,6 +556,7 @@ bool AgentService::SetConversations(
       conversation.done_tabs.clear();
     }
     if (conversation.active_task) {
+      PruneAllowedOriginSources(conversation.active_task->permissions);
       PruneTaskTabStates(*conversation.active_task);
     }
     PruneStandaloneTabs(conversation);
@@ -617,6 +669,7 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
     return false;
   }
   task.tab_states.clear();
+  PruneAllowedOriginSources(task.permissions);
   conversation->done_tabs.clear();
   conversation->active_task = std::move(task);
   SyncDoneTabSubscriptions();
@@ -639,6 +692,7 @@ bool AgentService::UpdateTaskPermissions(
   if (!conversation || !conversation->active_task) {
     return false;
   }
+  PruneAllowedOriginSources(permissions);
   if (conversation->active_task->permissions != permissions) {
     conversation->active_task->permissions = std::move(permissions);
     PruneTaskTabStates(*conversation->active_task);
@@ -655,6 +709,103 @@ bool AgentService::UpdateTaskPermissions(
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;
+}
+
+bool AgentService::GrantTaskOriginPermission(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    const url::Origin& origin,
+    OriginPermissionSource granted_by) {
+  if (origin.opaque() || (origin.scheme() != url::kHttpScheme &&
+                          origin.scheme() != url::kHttpsScheme)) {
+    return false;
+  }
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  if (!GetAutoApprovePermissions() &&
+      prefs::IsOriginAlwaysDisallowed(prefs, origin)) {
+    return false;
+  }
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task) {
+    return false;
+  }
+  Agent::Conversation::Permissions& permissions =
+      conversation->active_task->permissions;
+  const bool inserted = permissions.allowed_origins.insert(origin).second;
+  bool source_changed = false;
+  auto [it, source_inserted] =
+      permissions.allowed_origin_sources.try_emplace(origin, granted_by);
+  if (source_inserted) {
+    source_changed = true;
+  } else if (OriginPermissionSourcePriority(granted_by) >
+             OriginPermissionSourcePriority(it->second)) {
+    it->second = granted_by;
+    source_changed = true;
+  }
+  if (inserted || source_changed) {
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
+std::optional<std::vector<AllowedOriginEntry>>
+AgentService::GetTaskAllowedOrigins(const extensions::ExtensionId& extension_id,
+                                    std::string_view conversation_id) const {
+  const Agent::Conversation* conversation =
+      GetConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task) {
+    return std::nullopt;
+  }
+
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+
+  base::flat_set<url::Origin> disallowed_set;
+  if (!GetAutoApprovePermissions()) {
+    std::vector<url::Origin> disallowed =
+        prefs::GetAlwaysDisallowedOrigins(prefs);
+    disallowed_set = base::flat_set<url::Origin>(std::move(disallowed));
+  }
+
+  base::flat_map<url::Origin, OriginPermissionSource> merged;
+  for (const url::Origin& origin : enterprise_policy_allowed_origins_) {
+    if (!disallowed_set.contains(origin)) {
+      MergeAllowedOrigin(merged, origin,
+                         OriginPermissionSource::kEnterprisePolicy);
+    }
+  }
+  // TODO(crbug.com/593046030): Decide before launch whether to scope this list
+  // to origins requested by or granted to the task instead of exposing the
+  // shared profile-wide always-allowed list across agents.
+  for (const url::Origin& origin : prefs::GetAlwaysAllowedOrigins(prefs)) {
+    if (!disallowed_set.contains(origin)) {
+      MergeAllowedOrigin(merged, origin, OriginPermissionSource::kUser);
+    }
+  }
+  const Agent::Conversation::Permissions& permissions =
+      conversation->active_task->permissions;
+  for (const url::Origin& origin : permissions.allowed_origins) {
+    if (disallowed_set.contains(origin)) {
+      continue;
+    }
+    const OriginPermissionSource* tracked =
+        base::FindOrNull(permissions.allowed_origin_sources, origin);
+    MergeAllowedOrigin(merged, origin,
+                       tracked ? *tracked : OriginPermissionSource::kUser);
+  }
+
+  std::vector<AllowedOriginEntry> result;
+  result.reserve(merged.size());
+  for (const auto& [origin, granted_by] : merged) {
+    result.push_back(
+        AllowedOriginEntry{.origin = origin, .granted_by = granted_by});
+  }
+  std::ranges::sort(result, {}, [](const AllowedOriginEntry& entry) {
+    return entry.origin.Serialize();
+  });
+  return result;
 }
 
 bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
@@ -1075,6 +1226,11 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   observers_.Notify(&Observer::OnAgentsChanged);
 }
 
+void AgentService::SetEnterprisePolicyAllowedOriginsForTesting(
+    base::flat_set<url::Origin> origins) {
+  enterprise_policy_allowed_origins_ = std::move(origins);
+}
+
 void AgentService::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }
@@ -1150,6 +1306,40 @@ Agent::Conversation* AgentService::GetMutableConversation(
     std::string_view conversation_id) {
   return const_cast<Agent::Conversation*>(
       GetConversation(extension_id, conversation_id));
+}
+
+origin_gating::Decision AgentService::EvaluateProfileAlwaysDisallowedOrigins(
+    origin_gating::GatingDecisionContext* context,
+    const origin_gating::GateableEvent& event) const {
+  // For now, auto-approve (YOLO) mode overrides always-disallowed origins.
+  if (GetAutoApprovePermissions()) {
+    return origin_gating::Decision::kNoDecision;
+  }
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  const url::Origin destination = url::Origin::Create(event.destination());
+  if (prefs::IsOriginAlwaysDisallowed(prefs, destination)) {
+    return origin_gating::Decision::kBlocked;
+  }
+  return origin_gating::Decision::kNoDecision;
+}
+
+origin_gating::Decision AgentService::EvaluateProfileAlwaysAllowedOrigins(
+    origin_gating::GatingDecisionContext* context,
+    const origin_gating::GateableEvent& event) const {
+  CHECK(context);
+  const tabs::TabHandle tab = static_cast<TabGatingContext*>(context)->tab;
+  if (!IsTabInAnyActiveTaskWriteSet(tab)) {
+    return origin_gating::Decision::kNoDecision;
+  }
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* prefs = profile ? profile->GetPrefs() : nullptr;
+  const url::Origin destination = url::Origin::Create(event.destination());
+  if (prefs::IsOriginAlwaysAllowed(prefs, destination) ||
+      enterprise_policy_allowed_origins_.contains(destination)) {
+    return origin_gating::Decision::kAllowed;
+  }
+  return origin_gating::Decision::kNoDecision;
 }
 
 origin_gating::Decision AgentService::EvaluateTaskAllowedOrigins(
@@ -1328,6 +1518,7 @@ void AgentService::Shutdown() {
   agent_created_tabs_.clear();
   done_tab_subscriptions_.clear();
   paused_actuation_tabs_.clear();
+  enterprise_policy_allowed_origins_.clear();
   agents_.clear();
 }
 

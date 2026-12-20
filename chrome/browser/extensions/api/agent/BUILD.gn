@@ -23,6 +23,7 @@ source_set("agent") {
 
   deps = [
     "//base:i18n",
+    "//chrome/browser/agents:prefs",
     "//chrome/browser/devtools",
     "//chrome/browser/extensions",
     "//chrome/browser/ui/browser_window",

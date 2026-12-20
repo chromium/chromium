@@ -306,6 +306,7 @@ source_set("browser_tests") {
     "//base/version_info",
     "//chrome/browser/agents",
     "//chrome/browser/agents:pane_manager",
+    "//chrome/browser/agents:prefs",
     "//chrome/browser/extensions",
     "//chrome/browser/extensions:test_support",
     "//chrome/browser/extensions/api/side_panel",

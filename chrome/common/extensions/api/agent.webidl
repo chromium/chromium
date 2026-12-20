@@ -90,6 +90,30 @@ dictionary TaskPermissions {
   sequence<DOMString> allowedOrigins;
 };
 
+// Identifies who granted permission for an agent to navigate to an origin.
+enum OriginPermissionSource {
+  // Explicitly granted by the user (for example, via a permission prompt or
+  // browser settings).
+  "user",
+  // Granted automatically by Chrome (for example, via auto-approve settings).
+  "chrome",
+  // Granted by the agent's own self-critic review.
+  "agent",
+  // Granted by an enterprise policy.
+  "enterprise_policy"
+};
+
+// An origin an agent task is allowed to navigate to, together with who granted
+// permission.
+dictionary AllowedOrigin {
+  // Canonical serialized HTTP(S) origin (for example,
+  // <code>"https://example.com"</code>).
+  required DOMString origin;
+
+  // Entity that granted permission for this origin.
+  required OriginPermissionSource grantedBy;
+};
+
 // Represents a task to start within a conversation.
 dictionary Task {
   // Display title of the task. Must be non-empty and at most 256 characters.
@@ -396,6 +420,22 @@ interface Agent {
   // |Returns|: Resolves once the task permissions have been updated.
   static Promise<undefined> setTaskPermissions(DOMString conversationId,
                                                TaskPermissions permissions);
+
+  // Returns the current list of origins the active task in
+  // <code>conversationId</code> is allowed to navigate to (combining
+  // enterprise policy, profile-wide always-allowed settings, and task-scoped
+  // grants, minus any always-disallowed origins), along with who granted each
+  // permission.
+  // TODO(crbug.com/593046030): Decide before launch whether this getter should
+  // only return origins this task requested or was granted instead of exposing
+  // the shared profile-wide always-allowed list across agents (and align prompt
+  // skipping in startTask/setTaskPermissions with that decision).
+  // |conversationId|: Identifies the conversation. Must be non-empty, at most
+  // 256 characters, and match an existing conversation with an active task.
+  // |Returns|: Resolves with the allowed origins and their grant sources.
+  // |PromiseValue|: origins
+  static Promise<sequence<AllowedOrigin>> getTaskAllowedOrigins(
+      DOMString conversationId);
 
   // Stops the active task in an existing conversation of the calling agent and
   // clears its permissions.

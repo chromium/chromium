@@ -21,6 +21,29 @@
 
 namespace agents {
 
+// Identifies who granted permission for an agent to navigate to an origin.
+enum class OriginPermissionSource {
+  // Explicitly granted by the user (for example, via a permission prompt or
+  // browser settings).
+  kUser,
+  // Granted automatically by Chrome (for example, via auto-approve settings).
+  kChrome,
+  // Granted by the agent's own self-critic review.
+  kAgent,
+  // Granted by an enterprise policy.
+  kEnterprisePolicy,
+};
+
+// An origin an agent task is allowed to navigate to together with who granted
+// permission.
+struct AllowedOriginEntry {
+  url::Origin origin;
+  OriginPermissionSource granted_by = OriginPermissionSource::kUser;
+
+  friend bool operator==(const AllowedOriginEntry&,
+                         const AllowedOriginEntry&) = default;
+};
+
 // Computed profile-wide UI state for a tab aggregated across all agents
 // (returned by `AgentService::GetTabActivityState()` and
 // `AgentService::GetTabIndicatorInfo()`).
@@ -99,6 +122,10 @@ struct Agent {
       base::flat_set<tabs::TabHandle> allowed_write_tabs;
       // Origins to which the agent may navigate.
       base::flat_set<url::Origin> allowed_origins;
+      // Optional provenance for origins in `allowed_origins`. Entries omitted
+      // here default to `OriginPermissionSource::kUser`.
+      base::flat_map<url::Origin, OriginPermissionSource>
+          allowed_origin_sources;
     };
 
     // An active task within a conversation, representing the high-level

@@ -189,6 +189,27 @@ class AgentService : public KeyedService,
                              std::string_view conversation_id,
                              Agent::Conversation::Permissions permissions);
 
+  // Grants `origin` to the active task of `conversation_id` for `extension_id`
+  // with provenance `granted_by` (upgrading provenance if `granted_by` has
+  // higher precedence than an existing task-scoped grant). Rejects opaque,
+  // non-HTTP(S), or profile always-disallowed origins. Returns false if there
+  // is no such agent, conversation, or active task, or if `origin` is rejected.
+  bool GrantTaskOriginPermission(const extensions::ExtensionId& extension_id,
+                                 std::string_view conversation_id,
+                                 const url::Origin& origin,
+                                 OriginPermissionSource granted_by);
+
+  // Returns the deduplicated list of origins the active task in
+  // `conversation_id` for `extension_id` is currently allowed to navigate to,
+  // combining enterprise policy, profile-wide always-allowed settings, and
+  // task-scoped grants (minus profile always-disallowed origins), sorted by
+  // serialized origin. Precedence on duplicates is `kEnterprisePolicy` >
+  // `kUser` > `kChrome` > `kAgent`. Returns `std::nullopt` if there is no such
+  // agent, conversation, or active task.
+  std::optional<std::vector<AllowedOriginEntry>> GetTaskAllowedOrigins(
+      const extensions::ExtensionId& extension_id,
+      std::string_view conversation_id) const;
+
   // Clears the active task, its permissions, and `standalone_tabs` on the
   // conversation identified by `conversation_id` for the agent backed by
   // `extension_id` (preserving `tab_group_handle`), marks any eligible
@@ -309,6 +330,11 @@ class AgentService : public KeyedService,
   // afterwards still add and remove agents.
   void SetAgentsForTesting(std::vector<Agent> agents);
 
+  // Overrides enterprise-policy allowed origins for testing until replaced or
+  // `Shutdown()`.
+  void SetEnterprisePolicyAllowedOriginsForTesting(
+      base::flat_set<url::Origin> origins);
+
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
@@ -336,6 +362,16 @@ class AgentService : public KeyedService,
   Agent::Conversation* GetMutableConversation(
       const extensions::ExtensionId& extension_id,
       std::string_view conversation_id);
+  // Origin-gating predicate blocking origins in the profile's always-disallowed
+  // list regardless of task permissions or auto-approve.
+  origin_gating::Decision EvaluateProfileAlwaysDisallowedOrigins(
+      origin_gating::GatingDecisionContext* context,
+      const origin_gating::GateableEvent& event) const;
+  // Origin-gating predicate allowing origins in the profile's always-allowed
+  // list or enterprise policy for tabs in an active task write set.
+  origin_gating::Decision EvaluateProfileAlwaysAllowedOrigins(
+      origin_gating::GatingDecisionContext* context,
+      const origin_gating::GateableEvent& event) const;
   // Origin-gating predicate checking whether the destination origin is in
   // `allowed_origins` of any active task granting write access to the tab, or
   // whether the tab has that agent's tab-scoped side panel active.
@@ -428,6 +464,9 @@ class AgentService : public KeyedService,
   // temporarily taken over. Tab-scoped across all agents and pruned only when
   // no active task holds write access to the tab.
   base::flat_set<tabs::TabHandle> paused_actuation_tabs_;
+  // Enterprise-policy allowed origins.
+  // TODO(crbug.com/593046030): Populate from enterprise policy once defined.
+  base::flat_set<url::Origin> enterprise_policy_allowed_origins_;
 #if !BUILDFLAG(IS_ANDROID)
   // Coordinates default tab grouping for newly actuated tabs across windows
   // using `tabs::TabCollectionHandle`.

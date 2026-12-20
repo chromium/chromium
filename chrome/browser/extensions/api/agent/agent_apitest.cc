@@ -16,6 +16,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/extensions/extension_apitest.h"
@@ -975,6 +976,15 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest,
             CallAgentFunction(extension->id(), "stopTask", "'missing'"));
   EXPECT_EQ("Conversation has no active task: existing.",
             CallAgentFunction(extension->id(), "stopTask", "'existing'"));
+
+  EXPECT_EQ("ID must not be empty.",
+            CallAgentFunction(extension->id(), "getTaskAllowedOrigins", "''"));
+  EXPECT_EQ(
+      "Conversation not found: missing.",
+      CallAgentFunction(extension->id(), "getTaskAllowedOrigins", "'missing'"));
+  EXPECT_EQ("Conversation has no active task: existing.",
+            CallAgentFunction(extension->id(), "getTaskAllowedOrigins",
+                              "'existing'"));
 
   // Start a task and confirm invalid permission updates leave it unchanged.
   AgentService* service = AgentServiceFactory::GetForProfile(profile());
@@ -2044,6 +2054,68 @@ IN_PROC_BROWSER_TEST_F(AgentApiTest, PaneShowAsPipAndBounds) {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+// Tests that `chrome.agent.getTaskAllowedOrigins()` returns allowed origins
+// across task, settings, agent, and enterprise sources while excluding
+// always-disallowed origins.
+IN_PROC_BROWSER_TEST_F(AgentApiTest, GetTaskAllowedOriginsReportsSources) {
+  const Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  PrefService* prefs = profile()->GetPrefs();
+  ASSERT_NE(nullptr, prefs);
+
+  service->SetAutoApprovePermissions(true);
+  ASSERT_TRUE(agents::prefs::AddAlwaysAllowedOrigin(
+      prefs, url::Origin::Create(GURL("https://settings-user.example"))));
+  ASSERT_TRUE(agents::prefs::AddAlwaysDisallowedOrigin(
+      prefs, url::Origin::Create(GURL("https://blocked.example"))));
+  service->SetEnterprisePolicyAllowedOriginsForTesting(
+      {url::Origin::Create(GURL("https://policy.example"))});
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Task conv', status: 'ongoing', lastActivityTime: 0}
+  ])"));
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask", R"(
+    'c1', {
+      title: 'Browse',
+      permissions: {
+        allowedOrigins: [
+          'https://auto-chrome.example',
+          'https://blocked.example'
+        ]
+      }
+    }
+  )"));
+  // Turn off auto-approve so profile always-disallowed filtering applies.
+  service->SetAutoApprovePermissions(false);
+  ASSERT_TRUE(service->GrantTaskOriginPermission(
+      extension->id(), "c1",
+      url::Origin::Create(GURL("https://self-critic.example")),
+      agents::OriginPermissionSource::kAgent));
+
+  const base::Value result = ExecuteScriptInBackgroundPage(extension->id(), R"(
+    (async () => {
+      try {
+        const origins = await chrome.agent.getTaskAllowedOrigins('c1');
+        chrome.test.sendScriptResult(
+            origins.map(entry => `${entry.origin}=${entry.grantedBy}`)
+                .join(','));
+      } catch (error) {
+        chrome.test.sendScriptResult('error:' + (error.message || error));
+      }
+    })();
+  )");
+
+  EXPECT_EQ(
+      "https://auto-chrome.example=chrome,"
+      "https://policy.example=enterprise_policy,"
+      "https://self-critic.example=agent,"
+      "https://settings-user.example=user",
+      result);
+}
+
 // Runs `chrome.agent` function tests with `features::kAgents` disabled while
 // `extensions_features::kApiAgent` remains enabled.
 class AgentApiWithoutAgentsFeatureTest : public AgentApiTest {
@@ -2076,6 +2148,9 @@ IN_PROC_BROWSER_TEST_F(AgentApiWithoutAgentsFeatureTest,
   EXPECT_EQ(
       "Agents are not available.",
       CallAgentFunction(extension->id(), "setTaskPermissions", "'c1', {}"));
+  EXPECT_EQ(
+      "Agents are not available.",
+      CallAgentFunction(extension->id(), "getTaskAllowedOrigins", "'c1'"));
   EXPECT_EQ("Agents are not available.",
             CallAgentFunction(extension->id(), "stopTask", "'c1'"));
   EXPECT_EQ("Agents are not available.",

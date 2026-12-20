@@ -19,6 +19,7 @@
 #include "base/check_op.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/i18n/rtl.h"
@@ -35,6 +36,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
@@ -467,6 +469,21 @@ base::expected<agents::Agent::Conversation::Task, std::string> ParseTask(
   return task;
 }
 
+api::agent::OriginPermissionSource ToApiOriginPermissionSource(
+    agents::OriginPermissionSource source) {
+  switch (source) {
+    case agents::OriginPermissionSource::kUser:
+      return api::agent::OriginPermissionSource::kUser;
+    case agents::OriginPermissionSource::kChrome:
+      return api::agent::OriginPermissionSource::kChrome;
+    case agents::OriginPermissionSource::kAgent:
+      return api::agent::OriginPermissionSource::kAgent;
+    case agents::OriginPermissionSource::kEnterprisePolicy:
+      return api::agent::OriginPermissionSource::kEnterprisePolicy;
+  }
+  NOTREACHED();
+}
+
 api::agent::FlyoutActionType ToApiFlyoutActionType(
     agents::AgentService::FlyoutAction::Type type) {
   using Type = agents::AgentService::FlyoutAction::Type;
@@ -669,12 +686,39 @@ SplitPermissions SplitTaskPermissions(
     target.insert(handle);
   }
   for (const url::Origin& origin : requested.allowed_origins) {
-    auto& target = existing.allowed_origins.contains(origin)
-                       ? split.implicit.allowed_origins
-                       : split.prompted.allowed_origins;
+    // TODO(crbug.com/593046030): Decide before launch whether skipping prompts
+    // for profile-wide always-allowed origins should be restricted so agents
+    // cannot probe the shared always-allowed list (matching the decision for
+    // `getTaskAllowedOrigins`).
+    const bool skip_prompt =
+        existing.allowed_origins.contains(origin) ||
+        agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(), origin);
+    auto& target = skip_prompt ? split.implicit.allowed_origins
+                               : split.prompted.allowed_origins;
     target.insert(origin);
   }
   return split;
+}
+
+void PopulateImplicitOriginSources(
+    const Profile* profile,
+    const agents::Agent::Conversation::Permissions& existing,
+    agents::Agent::Conversation::Permissions& permissions) {
+  for (const url::Origin& origin : permissions.allowed_origins) {
+    if (existing.allowed_origins.contains(origin)) {
+      const agents::OriginPermissionSource* tracked =
+          base::FindOrNull(existing.allowed_origin_sources, origin);
+      permissions.allowed_origin_sources[origin] =
+          tracked ? *tracked : agents::OriginPermissionSource::kUser;
+    } else if (agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(),
+                                                    origin)) {
+      permissions.allowed_origin_sources[origin] =
+          agents::OriginPermissionSource::kUser;
+    } else {
+      permissions.allowed_origin_sources[origin] =
+          agents::OriginPermissionSource::kChrome;
+    }
+  }
 }
 
 // Applies `result` to `permissions` and merges back any tabs or origins from
@@ -710,9 +754,22 @@ void ApplyApprovedPermissions(
       permissions.allowed_read_tabs.insert(tab);
     }
   }
+  for (const url::Origin& origin : permissions.allowed_origins) {
+    permissions.allowed_origin_sources[origin] =
+        agents::OriginPermissionSource::kUser;
+  }
   for (const url::Origin& origin : implicit_permissions.allowed_origins) {
     if (existing.allowed_origins.contains(origin)) {
       permissions.allowed_origins.insert(origin);
+      const agents::OriginPermissionSource* tracked =
+          base::FindOrNull(existing.allowed_origin_sources, origin);
+      permissions.allowed_origin_sources[origin] =
+          tracked ? *tracked : agents::OriginPermissionSource::kUser;
+    } else if (agents::prefs::IsOriginAlwaysAllowed(profile->GetPrefs(),
+                                                    origin)) {
+      permissions.allowed_origins.insert(origin);
+      permissions.allowed_origin_sources[origin] =
+          agents::OriginPermissionSource::kUser;
     }
   }
 }
@@ -1247,6 +1304,7 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
                            context->service->GetAutoApprovePermissions(),
                            /*existing=*/{}, task->permissions);
   if (split.prompted.IsEmpty()) {
+    PopulateImplicitOriginSources(profile, /*existing=*/{}, task->permissions);
     if (!context->service->StartTask(extension_id(), context->conversation_id,
                                      std::move(*task))) {
       return RespondNow(
@@ -1337,6 +1395,8 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
       context->service->GetAutoApprovePermissions(),
       conversation->active_task->permissions, *permissions);
   if (split.prompted.IsEmpty()) {
+    PopulateImplicitOriginSources(
+        profile, conversation->active_task->permissions, *permissions);
     if (!context->service->UpdateTaskPermissions(extension_id(),
                                                  context->conversation_id,
                                                  std::move(*permissions))) {
@@ -1388,6 +1448,50 @@ void AgentSetTaskPermissionsFunction::OnPermissionDecision(
     return;
   }
   Respond(NoArguments());
+}
+
+AgentGetTaskAllowedOriginsFunction::AgentGetTaskAllowedOriginsFunction() =
+    default;
+AgentGetTaskAllowedOriginsFunction::~AgentGetTaskAllowedOriginsFunction() =
+    default;
+
+ExtensionFunction::ResponseAction AgentGetTaskAllowedOriginsFunction::Run() {
+  EXTENSION_FUNCTION_VALIDATE(extension());
+  std::optional<api::agent::GetTaskAllowedOrigins::Params> params =
+      api::agent::GetTaskAllowedOrigins::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  base::expected<AgentCallContext, std::string> context =
+      ResolveAgentCallContext(browser_context(), extension_id(),
+                              params->conversation_id);
+  if (!context.has_value()) {
+    return RespondNow(Error(std::move(context.error())));
+  }
+
+  const agents::Agent::Conversation* conversation =
+      FindConversation(*context->agent, context->conversation_id);
+  if (!conversation) {
+    return RespondNow(
+        Error(kConversationNotFoundError, context->conversation_id));
+  }
+
+  std::optional<std::vector<agents::AllowedOriginEntry>> origins =
+      context->service->GetTaskAllowedOrigins(extension_id(),
+                                              context->conversation_id);
+  if (!origins.has_value()) {
+    return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
+  }
+
+  std::vector<api::agent::AllowedOrigin> api_origins;
+  api_origins.reserve(origins->size());
+  for (const agents::AllowedOriginEntry& entry : *origins) {
+    api::agent::AllowedOrigin api_entry;
+    api_entry.origin = entry.origin.Serialize();
+    api_entry.granted_by = ToApiOriginPermissionSource(entry.granted_by);
+    api_origins.push_back(std::move(api_entry));
+  }
+  return RespondNow(ArgumentList(
+      api::agent::GetTaskAllowedOrigins::Results::Create(api_origins)));
 }
 
 AgentStopTaskFunction::AgentStopTaskFunction() = default;

@@ -26,6 +26,7 @@
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
@@ -508,6 +509,182 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
                                     "'c1', {}"));
   EXPECT_FALSE(prompt_called);
   EXPECT_TRUE(agent->conversations[0].active_task->permissions.IsEmpty());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
+                       OriginPromptingSkippingAndProvenanceCarryover) {
+  const extensions::Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(profile());
+  ASSERT_NE(nullptr, service);
+  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(
+      profile()->GetPrefs(),
+      url::Origin::Create(GURL("https://always-allowed.example"))));
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Origin prompt test', status: 'ongoing',
+     lastActivityTime: 1000}
+  ])"));
+
+  auto get_allowed_origins = [&]() {
+    return ExecuteScriptInBackgroundPage(extension->id(), R"(
+      (async () => {
+        try {
+          const origins = await chrome.agent.getTaskAllowedOrigins('c1');
+          chrome.test.sendScriptResult(
+              origins.map(entry => `${entry.origin}=${entry.grantedBy}`)
+                  .join(','));
+        } catch (error) {
+          chrome.test.sendScriptResult('error:' + (error.message || error));
+        }
+      })();
+    )");
+  };
+
+  int prompt_count = 0;
+  std::vector<url::Origin> last_prompted_origins;
+  AgentTaskPermissionDecision next_decision =
+      AgentTaskPermissionDecision::kAllowed;
+  auto override_prompt = SetPermissionPromptCallbackForTesting(
+      base::BindLambdaForTesting([&](AgentTaskPermissionRequest request,
+                                     AgentTaskPermissionCallback callback) {
+        ++prompt_count;
+        last_prompted_origins = request.allowed_origins;
+        AgentTaskPermissionResult result;
+        result.decision = next_decision;
+        std::move(callback).Run(std::move(result));
+      }));
+
+  // 1) Starting a task requesting only an always-allowed origin skips the
+  // prompt and records `user` provenance.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask", R"(
+    'c1', {
+      title: 'Browse',
+      permissions: {allowedOrigins: ['https://always-allowed.example']}
+    }
+  )"));
+  EXPECT_EQ(0, prompt_count);
+  EXPECT_EQ("https://always-allowed.example=user", get_allowed_origins());
+
+  // 2) Adding a new origin via setTaskPermissions prompts ONLY for the new
+  // origin (skipping always-allowed) and records `user` provenance on approval.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setTaskPermissions", R"(
+    'c1', {
+      allowedOrigins: [
+        'https://always-allowed.example',
+        'https://prompted.example'
+      ]
+    }
+  )"));
+  EXPECT_EQ(1, prompt_count);
+  EXPECT_THAT(
+      last_prompted_origins,
+      ElementsAre(url::Origin::Create(GURL("https://prompted.example"))));
+  EXPECT_EQ("https://always-allowed.example=user,https://prompted.example=user",
+            get_allowed_origins());
+
+  // 3) Grant non-user task origins and verify setTaskPermissions carries over
+  // their sources on both promptless updates and prompted updates.
+  ASSERT_TRUE(service->GrantTaskOriginPermission(
+      extension->id(), "c1",
+      url::Origin::Create(GURL("https://agent-granted.example")),
+      OriginPermissionSource::kAgent));
+  ASSERT_TRUE(service->GrantTaskOriginPermission(
+      extension->id(), "c1",
+      url::Origin::Create(GURL("https://chrome-granted.example")),
+      OriginPermissionSource::kChrome));
+
+  // Promptless setTaskPermissions keeping existing origins preserves sources.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setTaskPermissions", R"(
+    'c1', {
+      allowedOrigins: [
+        'https://always-allowed.example',
+        'https://prompted.example',
+        'https://agent-granted.example',
+        'https://chrome-granted.example'
+      ]
+    }
+  )"));
+  EXPECT_EQ(1, prompt_count);
+  EXPECT_EQ(
+      "https://agent-granted.example=agent,"
+      "https://always-allowed.example=user,"
+      "https://chrome-granted.example=chrome,"
+      "https://prompted.example=user",
+      get_allowed_origins());
+
+  // Prompted setTaskPermissions keeping existing origins + adding a new origin
+  // prompts only for the new origin, preserves existing sources, and marks the
+  // newly approved origin as `user`.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setTaskPermissions", R"(
+    'c1', {
+      allowedOrigins: [
+        'https://always-allowed.example',
+        'https://prompted.example',
+        'https://agent-granted.example',
+        'https://chrome-granted.example',
+        'https://prompted-2.example'
+      ]
+    }
+  )"));
+  EXPECT_EQ(2, prompt_count);
+  EXPECT_THAT(
+      last_prompted_origins,
+      ElementsAre(url::Origin::Create(GURL("https://prompted-2.example"))));
+  EXPECT_EQ(
+      "https://agent-granted.example=agent,"
+      "https://always-allowed.example=user,"
+      "https://chrome-granted.example=chrome,"
+      "https://prompted-2.example=user,"
+      "https://prompted.example=user",
+      get_allowed_origins());
+
+  // Denying a prompt rejects the update and preserves existing origins/sources.
+  next_decision = AgentTaskPermissionDecision::kDenied;
+  EXPECT_EQ("Permission denied.",
+            CallAgentFunction(extension->id(), "setTaskPermissions", R"(
+    'c1', {
+      allowedOrigins: [
+        'https://always-allowed.example',
+        'https://denied.example'
+      ]
+    }
+  )"));
+  EXPECT_EQ(3, prompt_count);
+  EXPECT_THAT(last_prompted_origins,
+              ElementsAre(url::Origin::Create(GURL("https://denied.example"))));
+  EXPECT_EQ(
+      "https://agent-granted.example=agent,"
+      "https://always-allowed.example=user,"
+      "https://chrome-granted.example=chrome,"
+      "https://prompted-2.example=user,"
+      "https://prompted.example=user",
+      get_allowed_origins());
+
+  // 4) Starting a fresh task with both an always-allowed origin and a new
+  // origin prompts only for the new origin and assigns `user` to both.
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "stopTask", "'c1'"));
+  next_decision = AgentTaskPermissionDecision::kAllowed;
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask", R"(
+    'c1', {
+      title: 'Fresh task',
+      permissions: {
+        allowedOrigins: [
+          'https://always-allowed.example',
+          'https://fresh-prompted.example'
+        ]
+      }
+    }
+  )"));
+  EXPECT_EQ(4, prompt_count);
+  EXPECT_THAT(
+      last_prompted_origins,
+      ElementsAre(url::Origin::Create(GURL("https://fresh-prompted.example"))));
+  EXPECT_EQ(
+      "https://always-allowed.example=user,"
+      "https://fresh-prompted.example=user",
+      get_allowed_origins());
 }
 
 class AgentSidePanelPermissionBrowserTest

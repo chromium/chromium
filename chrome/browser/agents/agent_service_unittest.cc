@@ -1920,6 +1920,125 @@ TEST_F(AgentServiceOriginGatingTest,
                                      GURL("https://allowed.example/next")));
 }
 
+TEST_F(AgentServiceOriginGatingTest,
+       ProfileOriginListsOverrideTaskAndAreOverriddenByAutoApprove) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  PrefService* pref_service = profile_.GetPrefs();
+  ASSERT_NE(nullptr, pref_service);
+
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  const tabs::TabHandle kWriteTab(1);
+  const url::Origin kTaskAllowed =
+      url::Origin::Create(GURL("https://task.example"));
+  const url::Origin kSettingsAllowed =
+      url::Origin::Create(GURL("https://settings-allowed.example"));
+  const url::Origin kDisallowed =
+      url::Origin::Create(GURL("https://blocked.example"));
+
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {kWriteTab};
+  task.permissions.allowed_origins = {kTaskAllowed, kDisallowed};
+  ASSERT_TRUE(service->StartTask(id, "c1", task));
+
+  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(pref_service, kSettingsAllowed));
+  ASSERT_TRUE(prefs::AddAlwaysDisallowedOrigin(pref_service, kDisallowed));
+
+  // Profile always-allowed permits navigation even when not in task origins.
+  EXPECT_TRUE(
+      CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                             GURL("https://settings-allowed.example/")));
+  // With auto-approve disabled, profile always-disallowed blocks even if in
+  // task origins or same-origin.
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                      GURL("https://blocked.example/page")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab,
+                                      GURL("https://blocked.example/start"),
+                                      GURL("https://blocked.example/next")));
+  // Task-allowed origin continues to work.
+  EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                     GURL("https://task.example/")));
+  // For now, auto-approve (YOLO) mode overrides always-disallowed origins.
+  service->SetAutoApprovePermissions(true);
+  EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                     GURL("https://blocked.example/page")));
+  EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab,
+                                     GURL("https://blocked.example/start"),
+                                     GURL("https://blocked.example/next")));
+}
+
+TEST_F(AgentServiceTest, GetTaskAllowedOriginsTracksProvenanceAndPrecedence) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  PrefService* pref_service = profile_.GetPrefs();
+  ASSERT_NE(nullptr, pref_service);
+
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+
+  // Unknown agent, unknown conversation, or no active task returns nullopt.
+  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins("unknown", "c1"));
+  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins(id, "missing"));
+  EXPECT_EQ(std::nullopt, service->GetTaskAllowedOrigins(id, "c1"));
+
+  const url::Origin kAgentOrigin =
+      url::Origin::Create(GURL("https://a-agent.example"));
+  const url::Origin kChromeOrigin =
+      url::Origin::Create(GURL("https://b-chrome.example"));
+  const url::Origin kUserOrigin =
+      url::Origin::Create(GURL("https://c-user.example"));
+  const url::Origin kSettingsOrigin =
+      url::Origin::Create(GURL("https://d-settings.example"));
+  const url::Origin kEnterpriseOrigin =
+      url::Origin::Create(GURL("https://e-enterprise.example"));
+  const url::Origin kDisallowedOrigin =
+      url::Origin::Create(GURL("https://f-disallowed.example"));
+
+  Agent::Conversation::Task task;
+  task.permissions.allowed_origins = {kChromeOrigin, kUserOrigin,
+                                      kEnterpriseOrigin, kDisallowedOrigin};
+  task.permissions.allowed_origin_sources = {
+      {kChromeOrigin, OriginPermissionSource::kChrome},
+      {kEnterpriseOrigin, OriginPermissionSource::kAgent},
+  };
+  ASSERT_TRUE(service->StartTask(id, "c1", task));
+
+  ASSERT_TRUE(service->GrantTaskOriginPermission(
+      id, "c1", kAgentOrigin, OriginPermissionSource::kAgent));
+  // Higher-precedence grant upgrades an existing task origin, while lower does
+  // not downgrade it.
+  ASSERT_TRUE(service->GrantTaskOriginPermission(
+      id, "c1", kChromeOrigin, OriginPermissionSource::kAgent));
+  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(pref_service, kSettingsOrigin));
+  ASSERT_TRUE(
+      prefs::AddAlwaysDisallowedOrigin(pref_service, kDisallowedOrigin));
+  EXPECT_FALSE(service->GrantTaskOriginPermission(
+      id, "c1", kDisallowedOrigin, OriginPermissionSource::kUser));
+  service->SetEnterprisePolicyAllowedOriginsForTesting(
+      {kEnterpriseOrigin, kDisallowedOrigin});
+
+  std::optional<std::vector<AllowedOriginEntry>> allowed =
+      service->GetTaskAllowedOrigins(id, "c1");
+  ASSERT_TRUE(allowed.has_value());
+  EXPECT_THAT(
+      *allowed,
+      testing::ElementsAre(
+          AllowedOriginEntry{kAgentOrigin, OriginPermissionSource::kAgent},
+          AllowedOriginEntry{kChromeOrigin, OriginPermissionSource::kChrome},
+          AllowedOriginEntry{kUserOrigin, OriginPermissionSource::kUser},
+          AllowedOriginEntry{kSettingsOrigin, OriginPermissionSource::kUser},
+          AllowedOriginEntry{kEnterpriseOrigin,
+                             OriginPermissionSource::kEnterprisePolicy}));
+
+  // Upgrading `kAgentOrigin` via settings elevates its reported source to
+  // `kUser`.
+  ASSERT_TRUE(prefs::AddAlwaysAllowedOrigin(pref_service, kAgentOrigin));
+  allowed = service->GetTaskAllowedOrigins(id, "c1");
+  ASSERT_TRUE(allowed.has_value());
+  EXPECT_EQ(OriginPermissionSource::kUser, (*allowed)[0].granted_by);
+}
+
 TEST_F(AgentServiceTest, SetTabStatesValidationAndAtomicity) {
   using Activity = Agent::Conversation::Task::TabState;
   using State = TabActivityState;

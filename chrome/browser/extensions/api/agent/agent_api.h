@@ -179,6 +179,22 @@ class AgentSetTaskPermissionsFunction : public ExtensionFunction {
       agents::AgentTaskPermissionResult result);
 };
 
+// Implements `chrome.agent.getTaskAllowedOrigins()`.
+class AgentGetTaskAllowedOriginsFunction : public ExtensionFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("agent.getTaskAllowedOrigins",
+                             AGENT_GETTASKALLOWEDORIGINS)
+  AgentGetTaskAllowedOriginsFunction();
+  AgentGetTaskAllowedOriginsFunction(
+      const AgentGetTaskAllowedOriginsFunction&) = delete;
+  AgentGetTaskAllowedOriginsFunction& operator=(
+      const AgentGetTaskAllowedOriginsFunction&) = delete;
+
+ private:
+  ~AgentGetTaskAllowedOriginsFunction() override;
+  ResponseAction Run() override;
+};
+
 // Implements `chrome.agent.stopTask()`.
 class AgentStopTaskFunction : public ExtensionFunction {
  public:
