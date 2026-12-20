@@ -4,6 +4,7 @@
 
 #include "ash/wm/workspace/workspace_layout_manager.h"
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -51,6 +52,8 @@
 #include "ash/wm/fullscreen_window_finder.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/overview/overview_grid.h"
+#include "ash/wm/pip/pip_controller.h"
+#include "ash/wm/pip/pip_positioner.h"
 #include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/splitview/split_view_controller.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
@@ -196,6 +199,10 @@ class WindowBoundsCallbackObserver : public aura::WindowObserver {
     std::move(callback_).Run();
   }
 
+  void OnWindowDestroying(aura::Window* window) override {
+    observation_.Reset();
+  }
+
  private:
   base::OnceClosure callback_;
   base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
@@ -203,6 +210,14 @@ class WindowBoundsCallbackObserver : public aura::WindowObserver {
   bool triggered_ = false;
 };
 
+void EnterPipAndShow(aura::Window* window, const gfx::Rect& bounds) {
+  window->SetBounds(bounds);
+  const WMEvent enter_pip(WM_EVENT_PIP);
+  WindowState::Get(window)->OnWMEvent(&enter_pip);
+  window->SetProperty(aura::client::kZOrderingKey,
+                      ui::ZOrderLevel::kFloatingWindow);
+  window->Show();
+}
 }  // namespace
 
 class MaximizeDelegateView : public views::WidgetDelegateView {
@@ -1124,6 +1139,122 @@ TEST_F(WorkspaceLayoutManagerTest,
 
   // Now, the PiP window has returned to its original position.
   EXPECT_EQ(old_bounds, pip_window->GetBoundsInScreen());
+}
+
+TEST_F(WorkspaceLayoutManagerTest,
+       PipMovedToAnotherDisplayDuringMaybeUpdatePipBounds) {
+  UpdateDisplay("800x600,800x600");
+
+  std::unique_ptr<aura::Window> pip_window =
+      TestWindowBuilder().AllowAllWindowStates().SetShow(false).Build();
+  EnterPipAndShow(pip_window.get(), gfx::Rect(432, 416, 360, 128));
+  WindowState* window_state = WindowState::Get(pip_window.get());
+  ASSERT_TRUE(window_state->IsPip());
+  ASSERT_EQ(kShellWindowId_PipContainer, pip_window->parent()->GetId());
+  ASSERT_EQ(pip_window.get(), Shell::Get()->pip_controller()->pip_window());
+
+  WindowBoundsCallbackObserver observer(
+      pip_window.get(), base::BindLambdaForTesting([&pip_window, this]() {
+        window_util::MoveWindowToDisplay(pip_window.get(),
+                                         GetSecondaryDisplay().id());
+      }));
+
+  // Shrinking the primary display updates the work area and repositions
+  // `pip_window`; the observer synchronously moves it out of the primary
+  // display's `WorkspaceLayoutManager` while `UpdatePipBounds()` is running.
+  UpdateDisplay("800x400,800x600");
+
+  ASSERT_TRUE(observer.triggered());
+  EXPECT_EQ(Shell::GetAllRootWindows()[1], pip_window->GetRootWindow());
+  EXPECT_EQ(kShellWindowId_PipContainer, pip_window->parent()->GetId());
+
+  // Subsequent work-area changes on the secondary display continue to update
+  // `pip_window`'s bounds to its expected resting position.
+  const gfx::Rect bounds_before_secondary_resize =
+      pip_window->GetBoundsInScreen();
+  UpdateDisplay("800x400,800x300");
+  EXPECT_NE(bounds_before_secondary_resize, pip_window->GetBoundsInScreen());
+  EXPECT_EQ(PipPositioner::GetPositionAfterMovementAreaChange(window_state),
+            pip_window->GetBoundsInScreen());
+}
+
+TEST_F(WorkspaceLayoutManagerTest,
+       SiblingPipDestroyedDuringMaybeUpdatePipBounds) {
+  UpdateDisplay("800x600");
+
+  std::unique_ptr<aura::Window> sibling_pip =
+      TestWindowBuilder().AllowAllWindowStates().SetShow(false).Build();
+  std::unique_ptr<aura::Window> active_pip =
+      TestWindowBuilder().AllowAllWindowStates().SetShow(false).Build();
+  // Ensure `sibling_pip` precedes `active_pip` in `WorkspaceLayoutManager`'s
+  // pointer-ordered `windows_` set so erasing `sibling_pip` during
+  // `UpdatePipBounds()` exercises removing the earlier entry.
+  if (std::greater<const aura::Window*>{}(sibling_pip.get(),
+                                          active_pip.get())) {
+    std::swap(sibling_pip, active_pip);
+  }
+  ASSERT_TRUE(
+      std::less<const aura::Window*>{}(sibling_pip.get(), active_pip.get()));
+
+  EnterPipAndShow(sibling_pip.get(), gfx::Rect(100, 100, 200, 100));
+  EnterPipAndShow(active_pip.get(), gfx::Rect(432, 416, 360, 128));
+  ASSERT_EQ(kShellWindowId_PipContainer, sibling_pip->parent()->GetId());
+  ASSERT_EQ(kShellWindowId_PipContainer, active_pip->parent()->GetId());
+  ASSERT_EQ(active_pip.get(), Shell::Get()->pip_controller()->pip_window());
+  const gfx::Rect initial_active_bounds = active_pip->GetBoundsInScreen();
+
+  WindowBoundsCallbackObserver observer(
+      active_pip.get(),
+      base::BindLambdaForTesting([&sibling_pip]() { sibling_pip.reset(); }));
+
+  UpdateDisplay("800x400");
+
+  ASSERT_TRUE(observer.triggered());
+  EXPECT_EQ(nullptr, sibling_pip.get());
+  EXPECT_EQ(active_pip.get(), Shell::Get()->pip_controller()->pip_window());
+  EXPECT_NE(initial_active_bounds, active_pip->GetBoundsInScreen());
+}
+
+TEST_F(WorkspaceLayoutManagerTest,
+       FloatingBubbleDestroyedDuringPipBoundsUpdate) {
+  UpdateDisplay("800x600,800x600");
+
+  std::unique_ptr<aura::Window> pip_window =
+      TestWindowBuilder().AllowAllWindowStates().SetShow(false).Build();
+  EnterPipAndShow(pip_window.get(), gfx::Rect(432, 416, 360, 128));
+  ASSERT_TRUE(WindowState::Get(pip_window.get())->IsPip());
+  ASSERT_EQ(Shell::GetPrimaryRootWindow(), pip_window->GetRootWindow());
+  const gfx::Rect initial_pip_bounds = pip_window->GetBoundsInScreen();
+
+  aura::Window* setting_bubble_container =
+      Shell::GetPrimaryRootWindow()->GetChildById(
+          kShellWindowId_SettingBubbleContainer);
+  std::unique_ptr<aura::Window> bubble_window =
+      TestWindowBuilder()
+          .SetParent(setting_bubble_container)
+          .SetBounds(initial_pip_bounds)
+          .SetShow(true)
+          .Build();
+  ASSERT_NE(initial_pip_bounds, pip_window->GetBoundsInScreen());
+
+  aura::Window* bubble = bubble_window.get();
+  WindowBoundsCallbackObserver observer(
+      pip_window.get(),
+      base::BindLambdaForTesting(
+          [setting_bubble_container, bubble, &pip_window, this]() {
+            // Detaching the destroying bubble triggers
+            // `FloatingWindowObserver::OnWindowHierarchyChanged()`, verifying
+            // `OnWindowDestroying()` removed its observation before updating
+            // bounds.
+            setting_bubble_container->RemoveChild(bubble);
+            window_util::MoveWindowToDisplay(pip_window.get(),
+                                             GetSecondaryDisplay().id());
+          }));
+
+  bubble_window.reset();
+
+  ASSERT_TRUE(observer.triggered());
+  EXPECT_EQ(Shell::GetAllRootWindows()[1], pip_window->GetRootWindow());
 }
 
 // Tests no crash after keyboard bounds change. Regression test for
