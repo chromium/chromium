@@ -15,16 +15,15 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.insets.InsetObserver.WindowInsetsConsumer;
-import org.chromium.ui.insets.WindowInsetsUtils;
 import org.chromium.ui.util.TokenHolder;
 
 /**
- * Consumes system bar and display cutout insets while a token is held, so the edge-to-edge root
- * layout below draws zero-height system bars instead of padding the installed web app's content.
- * Tokens are held by the paths that own the web app's edge-to-edge state: the display cutout
- * controller and immersive mode. Display cutout insets are only withheld while the window's cutout
- * mode allows drawing into the cutout, e.g. a TWA requesting {@code
- * LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER} keeps them.
+ * Consumes system bar insets while a token is held, so the edge-to-edge root layout below draws
+ * zero-height system bars instead of padding the installed web app's content. Tokens are held by
+ * the paths that own the web app's edge-to-edge state: the display cutout controller and immersive
+ * mode. Display cutout insets are left untouched for {@code EdgeToEdgeLayoutCoordinator}, which
+ * runs directly after this consumer and pads or skips the cutout according to the window's cutout
+ * mode.
  *
  * <p>Safe area computations are unaffected: they read the raw window insets via {@link
  * InsetObserver#getLastRawWindowInsets()}. IME insets are never consumed, so keyboard-driven layout
@@ -47,7 +46,7 @@ public class WebappInsetsConsumer implements WindowInsetsConsumer {
         mInsetObserver.addInsetsConsumer(this, InsetConsumerSource.WEB_APP_EDGE_TO_EDGE);
     }
 
-    /** Withholds system bar and display cutout insets until the token is released. */
+    /** Withholds system bar insets until the token is released. */
     public int acquireEdgeToEdgeToken() {
         return mTokenHolder.acquireToken();
     }
@@ -66,26 +65,15 @@ public class WebappInsetsConsumer implements WindowInsetsConsumer {
     public WindowInsetsCompat onApplyWindowInsets(View view, WindowInsetsCompat insets) {
         if (!mDrawEdgeToEdgeSupplier.get()) return insets;
 
-        WindowInsetsCompat insetsWithoutSystemBars =
-                new WindowInsetsCompat.Builder(insets)
-                        .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.NONE)
-                        // EdgeToEdgeLayoutCoordinator falls back to these when the navigation
-                        // bar insets equal their ignoring-visibility counterpart (OEM bugs,
-                        // immersive mode); they must not re-introduce bottom padding while
-                        // system bars are withheld.
-                        .setInsets(WindowInsetsCompat.Type.tappableElement(), Insets.NONE)
-                        .setInsets(WindowInsetsCompat.Type.mandatorySystemGestures(), Insets.NONE)
-                        .build();
-        // The window's cutout mode decides whether the layout below pads the content away from
-        // the cutout, e.g. a TWA whose client requested LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER
-        // keeps its cutout insets. Evaluated on the stripped insets: the layout pads system
-        // bars from the insets it receives, so a cutout contained in a still-visible status bar
-        // must not be consumed, otherwise the layout jumps when the bars hide.
-        if (WindowInsetsUtils.shouldPadDisplayCutout(insetsWithoutSystemBars, view.getContext())) {
-            return insetsWithoutSystemBars;
-        }
-        return new WindowInsetsCompat.Builder(insetsWithoutSystemBars)
-                .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
+        // Display cutout insets are left for EdgeToEdgeLayoutCoordinator, which runs directly
+        // after this consumer and pads or skips the cutout using its activity context.
+        return new WindowInsetsCompat.Builder(insets)
+                .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.NONE)
+                // EdgeToEdgeLayoutCoordinator falls back to these when the navigation bar insets
+                // equal their ignoring-visibility counterpart (OEM bugs, immersive mode); they
+                // must not re-introduce bottom padding while system bars are withheld.
+                .setInsets(WindowInsetsCompat.Type.tappableElement(), Insets.NONE)
+                .setInsets(WindowInsetsCompat.Type.mandatorySystemGestures(), Insets.NONE)
                 .build();
     }
 

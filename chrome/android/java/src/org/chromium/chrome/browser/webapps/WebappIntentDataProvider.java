@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.webapps;
 
 import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
-import static android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
 
 import android.content.Context;
 import android.content.Intent;
@@ -76,14 +75,13 @@ public class WebappIntentDataProvider extends BrowserServicesIntentDataProvider 
                         ContextUtils.getApplicationContext(), ActivityUtils.getThemeId());
         mCloseButtonIcon = TintedDrawable.constructTintedDrawable(context, R.drawable.btn_close);
         if (webappExtras.displayMode == DisplayMode.FULLSCREEN) {
-            boolean useShortEdgesCutoutMode =
-                    ChromeFeatureList.sWebAppShortEdgesCutoutMode.isEnabled();
+            // Leave the cutout mode at DEFAULT so DisplayCutoutController owns it per the page's
+            // viewport-fit; any other value overrides it via ActivityDisplayCutoutModeSupplier.
             mTwaDisplayMode =
                     new ImmersiveMode(
-                            /* isSticky= */ useShortEdgesCutoutMode,
-                            useShortEdgesCutoutMode
-                                    ? LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                                    : LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT);
+                            /* isSticky= */ ChromeFeatureList.sWebAppShortEdgesCutoutMode
+                                    .isEnabled(),
+                            LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT);
         } else {
             mTwaDisplayMode = new DefaultMode();
         }

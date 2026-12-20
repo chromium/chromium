@@ -162,9 +162,9 @@ public class WebappDisplayCutoutTest {
     }
 
     /**
-     * Test that a fullscreen webapp with the short-edges cutout feature enabled enters immersive
-     * mode with short-edges immediately on creation, without waiting for the page to declare
-     * viewport-fit=cover.
+     * Test that a fullscreen webapp with the short-edges cutout feature enabled respects the page's
+     * viewport-fit value: auto and contain stay outside the cutout, and cover draws into the short
+     * edges.
      */
     @Test
     @LargeTest
@@ -173,7 +173,7 @@ public class WebappDisplayCutoutTest {
     @MinAndroidSdkLevel(Build.VERSION_CODES.R)
     // Tablets and desktop run the webapp in a windowed container where SHORT_EDGES never applies.
     @DisableIf.Device(DeviceFormFactor.TABLET_OR_DESKTOP)
-    public void testViewportFitWebapp_Fullscreen_DefaultViewportFit() throws TimeoutException {
+    public void testViewportFitWebapp_Fullscreen_RespectsViewportFit() throws TimeoutException {
         Tab tab = startWebapp(DisplayMode.FULLSCREEN);
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
@@ -181,9 +181,29 @@ public class WebappDisplayCutoutTest {
                                 TestDisplayCutoutController.createWithRealBrowserCutoutSupplier(
                                         tab)));
         mDisplayCutoutTestRule.setViewportFit(DisplayCutoutTestRule.VIEWPORT_FIT_AUTO);
+        mDisplayCutoutTestRule.waitForLayoutInDisplayCutoutMode(
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT);
+        mDisplayCutoutTestRule.waitForSafeArea(DisplayCutoutTestRule.TEST_SAFE_AREA_WITHOUT_CUTOUT);
 
+        mDisplayCutoutTestRule.setViewportFit(DisplayCutoutTestRule.VIEWPORT_FIT_COVER);
         mDisplayCutoutTestRule.waitForLayoutInDisplayCutoutMode(
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES);
+        mDisplayCutoutTestRule.waitForSafeAreaTopInset();
+
+        mDisplayCutoutTestRule.setViewportFit(DisplayCutoutTestRule.VIEWPORT_FIT_AUTO);
+        mDisplayCutoutTestRule.waitForLayoutInDisplayCutoutMode(
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT);
+        mDisplayCutoutTestRule.waitForSafeArea(DisplayCutoutTestRule.TEST_SAFE_AREA_WITHOUT_CUTOUT);
+
+        mDisplayCutoutTestRule.setViewportFit(DisplayCutoutTestRule.VIEWPORT_FIT_CONTAIN);
+        mDisplayCutoutTestRule.waitForLayoutInDisplayCutoutMode(
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER);
+        mDisplayCutoutTestRule.waitForSafeArea(DisplayCutoutTestRule.TEST_SAFE_AREA_WITHOUT_CUTOUT);
+
+        mDisplayCutoutTestRule.setViewportFit(DisplayCutoutTestRule.VIEWPORT_FIT_COVER);
+        mDisplayCutoutTestRule.waitForLayoutInDisplayCutoutMode(
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES);
+        mDisplayCutoutTestRule.waitForSafeAreaTopInset();
     }
 
     /**

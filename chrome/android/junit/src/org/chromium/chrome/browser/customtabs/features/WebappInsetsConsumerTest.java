@@ -13,11 +13,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
-import android.app.Activity;
 import android.graphics.Rect;
 import android.os.Build;
 import android.view.View;
-import android.view.WindowManager;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.DisplayCutoutCompat;
@@ -30,7 +28,6 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
-import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.ContextUtils;
@@ -45,6 +42,8 @@ public class WebappInsetsConsumerTest {
     private static final Insets STATUS_BAR_INSETS = Insets.of(0, 100, 0, 0);
     private static final Insets NAV_BAR_INSETS = Insets.of(0, 0, 0, 150);
     private static final Insets DISPLAY_CUTOUT_INSETS = Insets.of(0, 83, 0, 0);
+    private static final DisplayCutoutCompat DISPLAY_CUTOUT =
+            new DisplayCutoutCompat(new Rect(0, 83, 0, 0), /* boundingRects= */ null);
     private static final Insets IME_INSETS = Insets.of(0, 0, 0, 741);
     private static final Insets TAPPABLE_INSETS = Insets.of(0, 100, 0, 150);
     private static final Insets GESTURE_INSETS = Insets.of(0, 100, 0, 150);
@@ -65,6 +64,7 @@ public class WebappInsetsConsumerTest {
                         .setInsets(WindowInsetsCompat.Type.statusBars(), STATUS_BAR_INSETS)
                         .setInsets(WindowInsetsCompat.Type.navigationBars(), NAV_BAR_INSETS)
                         .setInsets(WindowInsetsCompat.Type.displayCutout(), DISPLAY_CUTOUT_INSETS)
+                        .setDisplayCutout(DISPLAY_CUTOUT)
                         .setInsets(WindowInsetsCompat.Type.ime(), IME_INSETS)
                         .setInsets(WindowInsetsCompat.Type.tappableElement(), TAPPABLE_INSETS)
                         .setInsets(
@@ -87,7 +87,7 @@ public class WebappInsetsConsumerTest {
     }
 
     @Test
-    public void consumesSystemBarsAndDisplayCutoutWhileTokenHeld() {
+    public void consumesSystemBarsAndLeavesDisplayCutoutUntouchedWhileTokenHeld() {
         mConsumer.acquireEdgeToEdgeToken();
         verify(mInsetObserver).retriggerOnApplyWindowInsets();
 
@@ -98,9 +98,13 @@ public class WebappInsetsConsumerTest {
                 Insets.NONE,
                 result.getInsets(WindowInsetsCompat.Type.systemBars()));
         assertEquals(
-                "Display cutout insets should be consumed.",
-                Insets.NONE,
+                "Display cutout insets should be left for EdgeToEdgeLayoutCoordinator.",
+                DISPLAY_CUTOUT_INSETS,
                 result.getInsets(WindowInsetsCompat.Type.displayCutout()));
+        assertEquals(
+                "Display cutout object should be left for EdgeToEdgeLayoutCoordinator.",
+                DISPLAY_CUTOUT,
+                result.getDisplayCutout());
         assertEquals(
                 "IME insets should never be consumed.",
                 IME_INSETS,
@@ -136,61 +140,6 @@ public class WebappInsetsConsumerTest {
                 mWindowInsets.getInsets(WindowInsetsCompat.Type.systemBars()),
                 result.getInsets(WindowInsetsCompat.Type.systemBars()));
         verify(mInsetObserver, org.mockito.Mockito.times(2)).retriggerOnApplyWindowInsets();
-    }
-
-    @Test
-    public void keepsDisplayCutoutInsetsWhenWindowNeverDrawsIntoCutout() {
-        Activity activity = Robolectric.buildActivity(Activity.class).get();
-        activity.getWindow().getAttributes().layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
-        WindowInsetsCompat insetsWithCutout =
-                new WindowInsetsCompat.Builder(mWindowInsets)
-                        .setDisplayCutout(
-                                new DisplayCutoutCompat(
-                                        new Rect(0, 83, 0, 0), /* boundingRects= */ null))
-                        .build();
-        mConsumer.acquireEdgeToEdgeToken();
-
-        WindowInsetsCompat result =
-                mConsumer.onApplyWindowInsets(new View(activity), insetsWithCutout);
-
-        assertEquals(
-                "System bar insets should be consumed.",
-                Insets.NONE,
-                result.getInsets(WindowInsetsCompat.Type.systemBars()));
-        assertEquals(
-                "Display cutout insets should survive so the layout pads the cutout.",
-                DISPLAY_CUTOUT_INSETS,
-                result.getInsets(WindowInsetsCompat.Type.displayCutout()));
-    }
-
-    @Test
-    public void defaultCutoutModeEvaluatedOnStrippedInsets() {
-        // LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT is the default window attribute.
-        Activity activity = Robolectric.buildActivity(Activity.class).get();
-        // The cutout (83px) is fully contained within the status bar (100px). The downstream
-        // layout only sees the stripped insets (zero-height system bars), so the cutout must
-        // survive; deciding on the un-stripped insets would consume it and make the layout jump
-        // once the system bars hide.
-        WindowInsetsCompat insetsWithCutout =
-                new WindowInsetsCompat.Builder(mWindowInsets)
-                        .setDisplayCutout(
-                                new DisplayCutoutCompat(
-                                        new Rect(0, 83, 0, 0), /* boundingRects= */ null))
-                        .build();
-        mConsumer.acquireEdgeToEdgeToken();
-
-        WindowInsetsCompat result =
-                mConsumer.onApplyWindowInsets(new View(activity), insetsWithCutout);
-
-        assertEquals(
-                "System bar insets should be consumed.",
-                Insets.NONE,
-                result.getInsets(WindowInsetsCompat.Type.systemBars()));
-        assertEquals(
-                "Display cutout insets should survive so the layout pads the cutout.",
-                DISPLAY_CUTOUT_INSETS,
-                result.getInsets(WindowInsetsCompat.Type.displayCutout()));
     }
 
     @Test

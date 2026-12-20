@@ -459,17 +459,15 @@ There are two paths that enable drawing into the cutout area:
     sticky flags. It hides system bars.
   - When the `WebAppShortEdgesCutoutMode` feature is enabled, the immersive mode
     synthesized for `display: fullscreen` webapps uses sticky immersive and
-    `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`, so fullscreen webapps draw into
-    the cutout immediately at activity creation, without waiting for the page's
-    `viewport-fit` value. For TWAs in `ImmersiveMode` (gated behind the
-    default-off `enable_twa` parameter), a client-supplied
-    `LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER` is honored: `WebappInsetsConsumer`
-    withholds display cutout insets only while the window's cutout mode allows
-    drawing into the cutout (`WindowInsetsUtils#shouldPadDisplayCutout`), so the
-    edge-to-edge layout keeps padding the cutout.
-    `LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT` expresses no preference, so
-    `DisplayCutoutController` still upgrades it to `SHORT_EDGES` once the page
-    declares `viewport-fit=cover`.
+    `LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT`. Because `DEFAULT` expresses no
+    activity-level cutout preference, `DisplayCutoutController` upgrades the
+    window to `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` once the page declares
+    `viewport-fit=cover`, while `auto` and `contain` keep the cutout padded. For
+    TWAs in `ImmersiveMode` (gated behind the default-off `enable_twa`
+    parameter), a client-supplied `LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER` is
+    honored: `WebappInsetsConsumer` leaves display cutout insets untouched so
+    `EdgeToEdgeLayoutCoordinator` pads or skips the cutout according to the
+    window's cutout mode (`WindowInsetsUtils#shouldPadDisplayCutout`).
 
 - **Non-immersive edge-to-edge, deferred to `DisplayCutoutController`** (behind
   the `WebAppShortEdgesCutoutMode` feature and its default-off
