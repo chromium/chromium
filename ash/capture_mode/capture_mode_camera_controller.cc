@@ -27,7 +27,6 @@
 #include "ash/system/unified/unified_system_tray_controller.h"
 #include "ash/wm/pip/pip_controller.h"
 #include "ash/wm/pip/pip_positioner.h"
-#include "ash/wm/window_state.h"
 #include "ash/wm/wm_event.h"
 #include "base/check.h"
 #include "base/containers/linear_find.h"
@@ -39,6 +38,7 @@
 #include "base/time/time.h"
 #include "media/capture/video/video_capture_device_descriptor.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "ui/aura/window.h"
 #include "ui/aura/window_targeter.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/compositor/layer.h"
@@ -247,13 +247,20 @@ void UpdateFloatingPanelBoundsIfNeeded(aura::Window* root_window) {
 
   Shell::Get()->accessibility_controller()->UpdateFloatingPanelBoundsIfNeeded();
 
-  auto* pip_window_container =
-      root_window->GetChildById(kShellWindowId_PipContainer);
-
-  for (aura::Window* pip_window : pip_window_container->children()) {
-    auto* pip_window_state = WindowState::Get(pip_window);
-    if (pip_window_state->IsPip())
-      Shell::Get()->pip_controller()->UpdatePipBounds();
+  // `UpdatePipBounds()` only moves `PipController::pip_window()` and can
+  // synchronously reparent or destroy windows, so check that window directly.
+  PipController* pip_controller = Shell::Get()->pip_controller();
+  if (!pip_controller) {
+    return;
+  }
+  aura::Window* pip_window = pip_controller->pip_window();
+  if (!pip_window) {
+    return;
+  }
+  aura::Window* pip_parent = pip_window->parent();
+  if (pip_parent && pip_parent->GetId() == kShellWindowId_PipContainer &&
+      pip_parent->GetRootWindow() == root_window) {
+    pip_controller->UpdatePipBounds();
   }
 }
 

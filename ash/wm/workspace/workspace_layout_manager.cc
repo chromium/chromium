@@ -87,8 +87,8 @@ void WorkspaceLayoutManager::FloatingWindowObserver::OnWindowVisibilityChanged(
 
 void WorkspaceLayoutManager::FloatingWindowObserver::OnWindowDestroying(
     aura::Window* window) {
-  workspace_layout_manager_->MaybeUpdateA11yFloatingPanelOrPipBounds();
   window_observations_.RemoveObservation(window);
+  workspace_layout_manager_->MaybeUpdateA11yFloatingPanelOrPipBounds();
 }
 
 void WorkspaceLayoutManager::FloatingWindowObserver::OnWindowBoundsChanged(
@@ -585,19 +585,24 @@ void WorkspaceLayoutManager::UpdateAlwaysOnTop(
 }
 
 void WorkspaceLayoutManager::MaybeUpdateA11yFloatingPanelOrPipBounds() const {
+  if (is_shell_destroying_) {
+    return;
+  }
+
   // The PIP avoids the accessibility bubble, so here we update the
   // accessibility bubble position first, so that if the PIP is also being shown
   // the PIPs calculation does not need to take place twice.
-  if (!is_shell_destroying_) {
-    Shell::Get()
-        ->accessibility_controller()
-        ->UpdateFloatingPanelBoundsIfNeeded();
+  Shell::Get()->accessibility_controller()->UpdateFloatingPanelBoundsIfNeeded();
+
+  // `UpdatePipBounds()` only moves `PipController::pip_window()` and can
+  // synchronously reparent or destroy windows, so check that window directly.
+  PipController* pip_controller = Shell::Get()->pip_controller();
+  if (!pip_controller) {
+    return;
   }
-  for (aura::Window* window : windows_) {
-    WindowState* window_state = WindowState::Get(window);
-    if (window_state->IsPip()) {
-      Shell::Get()->pip_controller()->UpdatePipBounds();
-    }
+  aura::Window* pip_window = pip_controller->pip_window();
+  if (pip_window && windows_.contains(pip_window)) {
+    pip_controller->UpdatePipBounds();
   }
 }
 

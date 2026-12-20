@@ -213,7 +213,7 @@ bool PipController::CanResizePip() {
 }
 
 void PipController::UpdatePipBounds() {
-  if (!pip_window_) {
+  if (!pip_window_ || pip_window_->is_destroying()) {
     // It's a bit hard for the caller of this function to tell when PiP is
     // really active (v.s. A PiP window just exists), so allow calling this
     // when not appropriate.
@@ -225,7 +225,8 @@ void PipController::UpdatePipBounds() {
     return;
   }
   WindowState* window_state = WindowState::Get(pip_window_);
-  if (!PipPositioner::IsAutoLayout(window_state)) {
+  if (!window_state || !window_state->IsPip() ||
+      !PipPositioner::IsAutoLayout(window_state)) {
     return;
   }
   if (!ash::PipPositioner::HasSnapFraction(window_state) &&

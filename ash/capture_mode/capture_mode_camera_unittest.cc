@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <memory>
+#include <utility>
 
 #include "ash/accessibility/accessibility_controller.h"
 #include "ash/accessibility/autoclick/autoclick_controller.h"
@@ -34,6 +36,7 @@
 #include "ash/public/cpp/holding_space/holding_space_test_api.h"
 #include "ash/public/cpp/holding_space/holding_space_util.h"
 #include "ash/public/cpp/holding_space/mock_holding_space_client.h"
+#include "ash/public/cpp/shell_window_ids.h"
 #include "ash/public/cpp/window_properties.h"
 #include "ash/resources/vector_icons/vector_icons.h"
 #include "ash/root_window_controller.h"
@@ -50,9 +53,12 @@
 #include "ash/system/unified/unified_system_tray.h"
 #include "ash/test/ash_test_base.h"
 #include "ash/test/ash_test_util.h"
+#include "ash/wm/pip/pip_controller.h"
 #include "ash/wm/window_state.h"
 #include "base/command_line.h"
+#include "base/functional/callback.h"
 #include "base/json/values_util.h"
+#include "base/scoped_observation.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/system/system_monitor.h"
@@ -66,10 +72,13 @@
 #include "media/base/video_frame.h"
 #include "media/gfx/paint_canvas_video_renderer.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/aura/window.h"
+#include "ui/aura/window_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/compositor/compositor_switches.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/property_change_reason.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -135,6 +144,41 @@ gfx::Rect GetTooSmallToFitCameraRegion() {
           capture_mode::kMinCaptureSurfaceShortSideLengthForVisibleCamera - 1,
           capture_mode::kMinCaptureSurfaceShortSideLengthForVisibleCamera - 1};
 }
+
+class ScopedBoundsChangeCallbackObserver : public aura::WindowObserver {
+ public:
+  ScopedBoundsChangeCallbackObserver(aura::Window* window,
+                                     base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    observation_.Observe(window);
+  }
+  ScopedBoundsChangeCallbackObserver(
+      const ScopedBoundsChangeCallbackObserver&) = delete;
+  ScopedBoundsChangeCallbackObserver& operator=(
+      const ScopedBoundsChangeCallbackObserver&) = delete;
+  ~ScopedBoundsChangeCallbackObserver() override = default;
+
+  bool triggered() const { return !callback_; }
+
+  // aura::WindowObserver:
+  void OnWindowBoundsChanged(aura::Window* window,
+                             const gfx::Rect& old_bounds,
+                             const gfx::Rect& new_bounds,
+                             ui::PropertyChangeReason reason) override {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+  void OnWindowDestroying(aura::Window* window) override {
+    observation_.Reset();
+  }
+
+ private:
+  base::OnceClosure callback_;
+  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
+      this};
+};
 
 }  // namespace
 
@@ -3871,6 +3915,47 @@ TEST_P(CaptureModeCameraPreviewTest, CameraPreviewDeintersectsWithPipWindow) {
   // avoid the overlap with camera preview.
   EXPECT_EQ(camera_controller->camera_preview_snap_position(),
             CameraPreviewSnapPosition::kBottomRight);
+  const gfx::Rect current_pip_window_bounds = pip_window->GetBoundsInScreen();
+  EXPECT_NE(origin_pip_window_bounds, current_pip_window_bounds);
+  EXPECT_FALSE(current_pip_window_bounds.Intersects(
+      preview_widget->GetWindowBoundsInScreen()));
+}
+
+TEST_P(CaptureModeCameraPreviewTest,
+       PipRemovedDuringCameraPreviewBoundsUpdate) {
+  UpdateDisplay("800x600,800x600");
+
+  // Create two PiP windows in the primary PiP container so `other_pip` precedes
+  // `pip_window` in `children()`, while `pip_window` is the active PiP window
+  // managed by `PipController`.
+  std::unique_ptr<aura::Window> other_pip =
+      CreateWindowWithAppType(chromeos::AppType::NON_APP, {100, 100, 120, 100});
+  ConvertToPipWindow(other_pip.get());
+  std::unique_ptr<aura::Window> pip_window =
+      CreateWindowWithAppType(chromeos::AppType::NON_APP, {700, 450, 104, 100});
+  ConvertToPipWindow(pip_window.get());
+  ASSERT_EQ(kShellWindowId_PipContainer, other_pip->parent()->GetId());
+  ASSERT_EQ(kShellWindowId_PipContainer, pip_window->parent()->GetId());
+  ASSERT_EQ(other_pip.get(), pip_window->parent()->children().front());
+  ASSERT_EQ(pip_window.get(), Shell::Get()->pip_controller()->pip_window());
+  const gfx::Rect origin_pip_window_bounds = pip_window->GetBoundsInScreen();
+
+  ScopedBoundsChangeCallbackObserver observer(
+      pip_window.get(), base::BindLambdaForTesting([&other_pip, this]() {
+        other_pip->SetBoundsInScreen(gfx::Rect(900, 100, 120, 100),
+                                     GetSecondaryDisplay());
+      }));
+
+  StartCaptureSessionWithParam();
+  auto* camera_controller = GetCameraController();
+  AddDefaultCamera();
+  ASSERT_FALSE(observer.triggered());
+  camera_controller->SetSelectedCamera(CameraId(kDefaultCameraModelId, 1));
+  auto* preview_widget = camera_controller->camera_preview_widget();
+
+  ASSERT_TRUE(observer.triggered());
+  EXPECT_EQ(Shell::GetAllRootWindows()[1], other_pip->GetRootWindow());
+  EXPECT_EQ(Shell::GetPrimaryRootWindow(), pip_window->GetRootWindow());
   const gfx::Rect current_pip_window_bounds = pip_window->GetBoundsInScreen();
   EXPECT_NE(origin_pip_window_bounds, current_pip_window_bounds);
   EXPECT_FALSE(current_pip_window_bounds.Intersects(
