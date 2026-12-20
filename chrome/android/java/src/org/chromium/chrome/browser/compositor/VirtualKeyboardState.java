@@ -144,11 +144,6 @@ final class VirtualKeyboardState {
 
             @Override
             public int clamp(int webContentsHeight, KeyboardStateProvider keyboardStateProvider) {
-                if (!ChromeFeatureList.sVirtualKeyboardResizesContentTransientOvershootFix
-                        .isEnabled()) {
-                    return webContentsHeight;
-                }
-
                 if (keyboardStateProvider.isKeyboardVisible()) {
                     // Clamp transient height increases caused by browser controls hiding before
                     // the WindowAndroid layout has resized the view hierarchy for the opening

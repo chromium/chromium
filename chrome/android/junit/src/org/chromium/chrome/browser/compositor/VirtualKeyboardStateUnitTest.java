@@ -557,22 +557,6 @@ public class VirtualKeyboardStateUnitTest {
         assertEquals(700, height);
     }
 
-    @Test
-    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX)
-    public void testClampWebContentsHeight_resizesContent_overshootFixDisabled_returnsHeight() {
-        // Arrange: RESIZES_CONTENT mode. A height of 900 was clamped.
-        VirtualKeyboardState state = new VirtualKeyboardState();
-        clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 900);
-
-        // Act: clamp a taller height.
-        int height = clampWebContentsHeight(state, VirtualKeyboardMode.RESIZES_CONTENT, 1000);
-
-        // Assert: with the fix disabled, the height is returned as it is without consulting the
-        // keyboard state.
-        assertEquals(1000, height);
-        verifyNoInteractions(mKeyboardStateProvider);
-    }
-
     /**
      * Clamps {@code webContentsHeight} in RESIZES_VISUAL mode, which is the default mode, with the
      * keyboard state of the mock provider.

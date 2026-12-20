@@ -382,7 +382,6 @@ BASE_DECLARE_FEATURE(kUserEducationFramework);
 BASE_DECLARE_FEATURE(kUserEducationInterruptiveCooldownGroup);
 BASE_DECLARE_FEATURE(kVerifyStartupSigninState);
 BASE_DECLARE_FEATURE(kVirtualKeyboardLiveHeightOnceSettled);
-BASE_DECLARE_FEATURE(kVirtualKeyboardResizesContentTransientOvershootFix);
 BASE_DECLARE_FEATURE(kVirtualKeyboardTransientInnerHeightFix);
 // TODO(crbug.com/543076349): When removing this flag, move navigation bar color
 // setup to BaseCustomTabActivity#performPreInflationStartup() and remove the

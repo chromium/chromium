@@ -917,7 +917,6 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX)
     public void
             testWebContentResizeTriggeredDueToKeyboardTransition_resizesContent_hasNoTransientOvershoot() {
         mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
@@ -3308,27 +3307,6 @@ public class CompositorViewHolderUnitTest {
         // Assert: with the fix disabled, the WebContents gets the height that the view and the
         // inset give. The height from before the keyboard showed is not kept.
         verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + KEYBOARD_HEIGHT);
-    }
-
-    @Test
-    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX)
-    public void testUpdateWebContentsSize_resizesContent_overshootFixDisabled_doesNotClamp() {
-        // Arrange: the keyboard resizes content. Size the WebContents while the keyboard is
-        // hidden.
-        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
-        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
-        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
-        mCompositorViewHolder.updateWebContentsSize(mTab);
-        clearInvocations(mWebContents);
-
-        // Act: the keyboard shows. The view is taller for a moment, before it shrinks for the
-        // keyboard.
-        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
-        mCompositorViewHolder.updateWebContentsSize(mTab);
-
-        // Assert: with the fix disabled, the WebContents gets the taller height. It is not
-        // clamped to the height from before the keyboard showed.
-        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + 100 - TOOLBAR_HEIGHT);
     }
 
     @Test
