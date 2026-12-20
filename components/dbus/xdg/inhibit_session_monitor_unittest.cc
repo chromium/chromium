@@ -12,6 +12,8 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/nix/xdg_util.h"
+#include "base/test/repeating_test_future.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/dbus/utils/read_value.h"
@@ -164,16 +166,21 @@ class InhibitSessionMonitorTest : public testing::Test {
     response_signal_callback_.Run(&signal);
   }
 
-  void EmitStateChanged(const dbus::ObjectPath& session_handle,
-                        InhibitSessionMonitor::SessionState state) {
+  void EmitStateChanged(
+      const dbus::ObjectPath& session_handle,
+      std::optional<InhibitSessionMonitor::SessionState> state,
+      bool screensaver_active = false) {
     ASSERT_TRUE(state_changed_callback_);
     dbus::Signal signal(kInhibitInterfaceName, "StateChanged");
     dbus::MessageWriter writer(&signal);
     writer.AppendObjectPath(session_handle);
     Dictionary dict;
-    dict["screensaver-active"] = dbus_utils::Variant::Wrap<"b">(false);
-    dict["session-state"] =
-        dbus_utils::Variant::Wrap<"u">(static_cast<uint32_t>(state));
+    dict["screensaver-active"] =
+        dbus_utils::Variant::Wrap<"b">(screensaver_active);
+    if (state.has_value()) {
+      dict["session-state"] =
+          dbus_utils::Variant::Wrap<"u">(static_cast<uint32_t>(state.value()));
+    }
     dbus_utils::WriteValue(writer, dict);
     state_changed_callback_.Run(&signal);
   }
@@ -344,6 +351,71 @@ TEST_F(InhibitSessionMonitorTest, DestructorClosesSession) {
         EXPECT_EQ(call->GetMember(), "Close");
       });
   monitor.reset();
+}
+
+TEST_F(InhibitSessionMonitorTest, ScreensaverActiveOnVersion2AndQueryEndOnV3) {
+  // Inhibit version 2 supports CreateMonitor and screensaver-active without
+  // session-state.
+  SetPortalInterfaceVersionForTesting(kInhibitInterfaceName, 2);
+  ExpectStateChangedConnection(true);
+  base::test::RepeatingTestFuture<bool> states;
+  InhibitSessionMonitor v2_monitor(bus_, states.GetCallback(),
+                                   base::DoNothing());
+  SendCreateMonitorResponse();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return v2_monitor.has_session_for_testing(); }));
+
+  EmitStateChanged(session_path_, std::nullopt, /*screensaver_active=*/true);
+  EmitStateChanged(session_path_, std::nullopt, /*screensaver_active=*/false);
+  EXPECT_TRUE(states.Take());
+  EXPECT_FALSE(states.Take());
+  EXPECT_TRUE(states.IsEmpty());
+
+  // On version 3, a screensaver-only monitor still answers QueryEnd so the
+  // portal does not stall logout waiting for QueryEndResponse.
+  SetPortalInterfaceVersionForTesting(kInhibitInterfaceName, 3);
+  ExpectStateChangedConnection(true);
+  InhibitSessionMonitor v3_monitor(bus_, states.GetCallback(),
+                                   base::DoNothing());
+  SendCreateMonitorResponse();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return v3_monitor.has_session_for_testing(); }));
+  EmitStateChanged(session_path_,
+                   InhibitSessionMonitor::SessionState::kQueryEnd,
+                   /*screensaver_active=*/true);
+  EXPECT_TRUE(states.Take());
+  EXPECT_TRUE(states.IsEmpty());
+  ASSERT_EQ(query_end_responses_.size(), 1u);
+  EXPECT_EQ(query_end_responses_[0], session_path_);
+}
+
+TEST_F(InhibitSessionMonitorTest, FailedCallbackOnErrors) {
+  // Version 1 is too old even for screensaver-active.
+  SetPortalInterfaceVersionForTesting(kInhibitInterfaceName, 1);
+  base::test::TestFuture<void> v1_failed;
+  InhibitSessionMonitor v1_monitor(bus_, base::DoNothing(),
+                                   v1_failed.GetCallback());
+  EXPECT_TRUE(v1_failed.Wait());
+
+  // Signal connection failure triggers failed_callback.
+  SetPortalInterfaceVersionForTesting(kInhibitInterfaceName, 3);
+  ExpectStateChangedConnection(false);
+  base::test::TestFuture<void> signal_failed;
+  InhibitSessionMonitor signal_monitor(bus_, base::DoNothing(),
+                                       signal_failed.GetCallback());
+  EXPECT_TRUE(signal_failed.Wait());
+
+  // CreateMonitor error response triggers failed_callback.
+  ExpectStateChangedConnection(true);
+  base::test::TestFuture<void> create_failed;
+  InhibitSessionMonitor create_monitor(bus_, base::DoNothing(),
+                                       create_failed.GetCallback());
+  dbus::Signal signal(kRequestInterfaceName, "Response");
+  dbus::MessageWriter writer(&signal);
+  writer.AppendUint32(2);
+  dbus_utils::WriteValue(writer, Dictionary());
+  response_signal_callback_.Run(&signal);
+  EXPECT_TRUE(create_failed.Wait());
 }
 
 }  // namespace dbus_xdg

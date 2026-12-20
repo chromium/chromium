@@ -28,9 +28,9 @@ namespace dbus_xdg {
 class Session;
 
 // Watches the desktop session state through a session state monitor of
-// org.freedesktop.portal.Inhibit (version 3 or later), which works inside
-// Flatpak and Snap sandboxes and on desktops without other session end
-// notifications (e.g. KDE Plasma).
+// org.freedesktop.portal.Inhibit (version 2 or later for screensaver state,
+// version 3 or later for session end), which works inside Flatpak and Snap
+// sandboxes and on desktops without other notifications (e.g. KDE Plasma).
 // https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html
 //
 // When the session state becomes "Query End", the monitor acknowledges it with
@@ -48,16 +48,34 @@ class COMPONENT_EXPORT(COMPONENTS_DBUS) InhibitSessionMonitor {
     kEnding = 3,
   };
 
+  // The minimum version of the Inhibit interface that supports CreateMonitor
+  // and reports "screensaver-active" in StateChanged.
+  static constexpr uint32_t kMinMonitorVersion = 2;
+
   // The minimum version of the Inhibit interface that reports
   // "session-state" and supports QueryEndResponse().
-  static constexpr uint32_t kMinInhibitVersion = 3;
+  static constexpr uint32_t kMinSessionStateVersion = 3;
 
-  // Starts monitoring on `bus`, which must be a non-null session bus. Does
-  // nothing if the portal or a recent enough Inhibit interface is unavailable.
-  // `session_ending_callback` runs at most once, never after `this` is
-  // destroyed.
+  // Both constructors start monitoring on `bus`, which must be a non-null
+  // session bus. All callbacks must be non-null. None of the callbacks run
+  // after `this` is destroyed.
+
+  // Monitors session end. `session_ending_callback` runs at most once when the
+  // session state becomes "Ending" (requires Inhibit portal version 3 or
+  // later).
   InhibitSessionMonitor(scoped_refptr<dbus::Bus> bus,
                         base::OnceClosure session_ending_callback);
+
+  // Monitors the screensaver state. `screensaver_active_callback` runs whenever
+  // StateChanged reports "screensaver-active" (requires Inhibit portal version
+  // 2 or later). `failed_callback` runs
+  // asynchronously if monitoring cannot be started (portal unavailable,
+  // interface version too old, signal connection failure, or CreateMonitor
+  // failure).
+  InhibitSessionMonitor(
+      scoped_refptr<dbus::Bus> bus,
+      base::RepeatingCallback<void(bool)> screensaver_active_callback,
+      base::OnceClosure failed_callback);
   InhibitSessionMonitor(const InhibitSessionMonitor&) = delete;
   InhibitSessionMonitor& operator=(const InhibitSessionMonitor&) = delete;
   ~InhibitSessionMonitor();
@@ -66,16 +84,27 @@ class COMPONENT_EXPORT(COMPONENTS_DBUS) InhibitSessionMonitor {
   bool has_session_for_testing() const;
 
  private:
+  InhibitSessionMonitor(
+      scoped_refptr<dbus::Bus> bus,
+      base::OnceClosure session_ending_callback,
+      base::RepeatingCallback<void(bool)> screensaver_active_callback,
+      base::OnceClosure failed_callback);
+
   void OnPortalReady(uint32_t version);
   void OnStateChangedConnected(const std::string& interface_name,
                                const std::string& signal_name,
                                bool success);
   void OnSessionCreated(Session* session);
   void OnStateChanged(dbus_utils::ConnectToSignalResultSig<"oa{sv}"> result);
+  void NotifyFailed();
+  void RunFailedCallback(base::OnceClosure callback);
 
   const scoped_refptr<dbus::Bus> bus_;
   raw_ptr<dbus::ObjectProxy> portal_proxy_ = nullptr;
+  uint32_t portal_version_ = 0;
   base::OnceClosure session_ending_callback_;
+  base::RepeatingCallback<void(bool)> screensaver_active_callback_;
+  base::OnceClosure failed_callback_;
 
   // The object path of the monitor session. Known before CreateMonitor
   // returns, so StateChanged signals sent before the Request::Response signal

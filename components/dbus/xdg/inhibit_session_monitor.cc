@@ -4,13 +4,17 @@
 
 #include "components/dbus/xdg/inhibit_session_monitor.h"
 
+#include <optional>
 #include <tuple>
 #include <utility>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/nix/xdg_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/unguessable_token.h"
 #include "components/dbus/utils/call_method.h"
 #include "components/dbus/utils/variant.h"
@@ -29,6 +33,7 @@ constexpr char kInhibitInterfaceName[] = "org.freedesktop.portal.Inhibit";
 constexpr char kMethodCreateMonitor[] = "CreateMonitor";
 constexpr char kMethodQueryEndResponse[] = "QueryEndResponse";
 constexpr char kSignalStateChanged[] = "StateChanged";
+constexpr char kScreensaverActiveKey[] = "screensaver-active";
 constexpr char kSessionStateKey[] = "session-state";
 
 void OnQueryEndResponse(dbus_utils::CallMethodResultSig<""> result) {
@@ -42,10 +47,32 @@ void OnQueryEndResponse(dbus_utils::CallMethodResultSig<""> result) {
 InhibitSessionMonitor::InhibitSessionMonitor(
     scoped_refptr<dbus::Bus> bus,
     base::OnceClosure session_ending_callback)
+    : InhibitSessionMonitor(std::move(bus),
+                            std::move(session_ending_callback),
+                            base::NullCallback(),
+                            base::NullCallback()) {}
+
+InhibitSessionMonitor::InhibitSessionMonitor(
+    scoped_refptr<dbus::Bus> bus,
+    base::RepeatingCallback<void(bool)> screensaver_active_callback,
+    base::OnceClosure failed_callback)
+    : InhibitSessionMonitor(std::move(bus),
+                            base::NullCallback(),
+                            std::move(screensaver_active_callback),
+                            std::move(failed_callback)) {}
+
+InhibitSessionMonitor::InhibitSessionMonitor(
+    scoped_refptr<dbus::Bus> bus,
+    base::OnceClosure session_ending_callback,
+    base::RepeatingCallback<void(bool)> screensaver_active_callback,
+    base::OnceClosure failed_callback)
     : bus_(std::move(bus)),
-      session_ending_callback_(std::move(session_ending_callback)) {
+      session_ending_callback_(std::move(session_ending_callback)),
+      screensaver_active_callback_(std::move(screensaver_active_callback)),
+      failed_callback_(std::move(failed_callback)) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(bus_);
+  CHECK(session_ending_callback_ || screensaver_active_callback_);
   RequestXdgDesktopPortal(bus_.get(), kInhibitInterfaceName,
                           base::BindOnce(&InhibitSessionMonitor::OnPortalReady,
                                          weak_ptr_factory_.GetWeakPtr()));
@@ -61,9 +88,14 @@ bool InhibitSessionMonitor::has_session_for_testing() const {
 
 void InhibitSessionMonitor::OnPortalReady(uint32_t version) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (version < kMinInhibitVersion) {
+  const uint32_t min_version = screensaver_active_callback_
+                                   ? kMinMonitorVersion
+                                   : kMinSessionStateVersion;
+  if (version < min_version) {
+    NotifyFailed();
     return;
   }
+  portal_version_ = version;
   portal_proxy_ = bus_->GetObjectProxy(kPortalServiceName,
                                        dbus::ObjectPath(kPortalObjectPath));
   // Connect to StateChanged before creating the monitor, since the portal
@@ -83,6 +115,7 @@ void InhibitSessionMonitor::OnStateChangedConnected(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!success) {
     VLOG(1) << "Failed to connect to " << interface_name << "." << signal_name;
+    NotifyFailed();
     return;
   }
 
@@ -105,8 +138,10 @@ void InhibitSessionMonitor::OnSessionCreated(Session* session) {
     VLOG(1) << "Failed to create an Inhibit session state monitor";
     session_.reset();
     session_path_ = dbus::ObjectPath();
+    NotifyFailed();
     return;
   }
+  failed_callback_.Reset();
   session_path_ = session->path();
 }
 
@@ -120,13 +155,28 @@ void InhibitSessionMonitor::OnStateChanged(
   if (session_handle != session_path_) {
     return;
   }
-  auto it = state.find(kSessionStateKey);
-  if (it == state.end()) {
-    return;
+
+  std::optional<bool> screensaver_active;
+  if (auto it = state.find(kScreensaverActiveKey); it != state.end()) {
+    screensaver_active = std::move(it->second).Take<bool>();
   }
-  std::optional<uint32_t> session_state =
-      std::move(it->second).Take<uint32_t>();
-  if (!session_state) {
+
+  std::optional<uint32_t> session_state;
+  if (auto it = state.find(kSessionStateKey); it != state.end()) {
+    session_state = std::move(it->second).Take<uint32_t>();
+  }
+
+  if (screensaver_active.has_value() && screensaver_active_callback_) {
+    // Unlike `session_ending_callback_`, which is the last thing run here,
+    // this callback may destroy `this` before `session_state` is handled.
+    auto weak_this = weak_ptr_factory_.GetWeakPtr();
+    screensaver_active_callback_.Run(*screensaver_active);
+    if (!weak_this) {
+      return;
+    }
+  }
+
+  if (!session_state.has_value()) {
     return;
   }
 
@@ -140,9 +190,11 @@ void InhibitSessionMonitor::OnStateChanged(
     case SessionState::kQueryEnd:
       // The session may still return to "Running" if logout is cancelled, so
       // only acknowledge the query here.
-      dbus_utils::CallMethod<"o", "">(
-          portal_proxy_, kInhibitInterfaceName, kMethodQueryEndResponse,
-          base::BindOnce(&OnQueryEndResponse), session_path_);
+      if (portal_version_ >= kMinSessionStateVersion) {
+        dbus_utils::CallMethod<"o", "">(
+            portal_proxy_, kInhibitInterfaceName, kMethodQueryEndResponse,
+            base::BindOnce(&OnQueryEndResponse), session_path_);
+      }
       break;
     case SessionState::kEnding:
       if (session_ending_callback_) {
@@ -150,6 +202,25 @@ void InhibitSessionMonitor::OnStateChanged(
       }
       break;
   }
+}
+
+void InhibitSessionMonitor::NotifyFailed() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!failed_callback_) {
+    return;
+  }
+  // Post asynchronously so callers that destroy `this` from the callback
+  // cannot re-enter the constructor when RequestXdgDesktopPortal() replies
+  // synchronously.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&InhibitSessionMonitor::RunFailedCallback,
+                                weak_ptr_factory_.GetWeakPtr(),
+                                std::move(failed_callback_)));
+}
+
+void InhibitSessionMonitor::RunFailedCallback(base::OnceClosure callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::move(callback).Run();
 }
 
 }  // namespace dbus_xdg

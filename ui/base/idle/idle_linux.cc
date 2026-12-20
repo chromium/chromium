@@ -12,13 +12,18 @@
 #include "ui/display/screen.h"
 
 #if BUILDFLAG(USE_DBUS)
+#include <memory>
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/nix/xdg_util.h"
 #include "base/no_destructor.h"
 #include "components/dbus/thread_linux/dbus_thread_linux.h"
 #include "components/dbus/utils/name_has_owner.h"
+#include "components/dbus/xdg/inhibit_session_monitor.h"
 #include "dbus/bus.h"
 #include "dbus/message.h"
 #include "dbus/object_path.h"
@@ -71,12 +76,44 @@ class DBusScreenSaverWatcher {
   };
 
   static DBusScreenSaverWatcher* GetInstance() {
-    static base::NoDestructor<DBusScreenSaverWatcher> instance;
+    auto& instance = GetInstanceStorage();
+    if (!instance) {
+      scoped_refptr<dbus::Bus> bus =
+          BusOverride() ? BusOverride()
+                        : dbus_thread_linux::GetSharedSessionBus();
+      instance = std::make_unique<DBusScreenSaverWatcher>(std::move(bus));
+    }
     return instance.get();
+  }
+
+  static void SetBusForTesting(scoped_refptr<dbus::Bus> bus) {
+    GetInstanceStorage().reset();
+    BusOverride() = std::move(bus);
+  }
+
+  explicit DBusScreenSaverWatcher(scoped_refptr<dbus::Bus> bus)
+      : bus_(std::move(bus)) {
+    // In Flatpak and Snap sandboxes, host ScreenSaver services such as
+    // org.gnome.ScreenSaver are typically blocked by the sandbox D-Bus proxy
+    // (and GNOME's org.freedesktop.ScreenSaver returns NotImplemented for
+    // GetActive). Prefer org.freedesktop.portal.Inhibit there, falling back to
+    // the direct services if the portal monitor fails.
+    if (base::nix::GetAppSandbox() != base::nix::AppSandbox::kNone) {
+      inhibit_session_monitor_ =
+          std::make_unique<dbus_xdg::InhibitSessionMonitor>(
+              bus_,
+              base::BindRepeating(&DBusScreenSaverWatcher::SetLockState,
+                                  weak_factory_.GetWeakPtr()),
+              base::BindOnce(&DBusScreenSaverWatcher::OnPortalMonitorFailed,
+                             weak_factory_.GetWeakPtr()));
+      return;
+    }
+    TryCurrentService();
   }
 
   DBusScreenSaverWatcher(const DBusScreenSaverWatcher&) = delete;
   DBusScreenSaverWatcher& operator=(const DBusScreenSaverWatcher&) = delete;
+  ~DBusScreenSaverWatcher() = default;
 
   LockState lock_state() const { return lock_state_; }
 
@@ -86,13 +123,20 @@ class DBusScreenSaverWatcher {
   }
 
  private:
-  friend class base::NoDestructor<DBusScreenSaverWatcher>;
-
-  DBusScreenSaverWatcher() : bus_(dbus_thread_linux::GetSharedSessionBus()) {
-    TryCurrentService();
+  static scoped_refptr<dbus::Bus>& BusOverride() {
+    static base::NoDestructor<scoped_refptr<dbus::Bus>> bus;
+    return *bus;
   }
 
-  ~DBusScreenSaverWatcher() = default;
+  static std::unique_ptr<DBusScreenSaverWatcher>& GetInstanceStorage() {
+    static base::NoDestructor<std::unique_ptr<DBusScreenSaverWatcher>> instance;
+    return *instance;
+  }
+
+  void OnPortalMonitorFailed() {
+    inhibit_session_monitor_.reset();
+    TryCurrentService();
+  }
 
   // Starts the initialisation sequence for the current service.  Failure at any
   // step will increment the service counter and re-start the process.
@@ -196,16 +240,19 @@ class DBusScreenSaverWatcher {
     if (!reader.PopBool(&active) || reader.HasMoreData()) {
       return false;
     }
+    SetLockState(active);
+    return true;
+  }
+
+  void SetLockState(bool active) {
     LockState new_lock_state =
         active ? LockState::kLocked : LockState::kUnlocked;
     if (lock_state_ == new_lock_state) {
-      return true;
+      return;
     }
 
     lock_state_ = new_lock_state;
     callbacks_.Notify(lock_state_ == LockState::kLocked);
-
-    return true;
   }
 
   LockState lock_state_ = LockState::kUnknown;
@@ -216,12 +263,17 @@ class DBusScreenSaverWatcher {
   size_t current_service_ = 0;
 
   scoped_refptr<dbus::Bus> bus_;
+  std::unique_ptr<dbus_xdg::InhibitSessionMonitor> inhibit_session_monitor_;
   base::RepeatingCallbackList<void(bool)> callbacks_;
 
   base::WeakPtrFactory<DBusScreenSaverWatcher> weak_factory_{this};
 };
 
 }  // namespace
+
+void SetScreenSaverWatcherBusForTesting(scoped_refptr<dbus::Bus> bus) {
+  DBusScreenSaverWatcher::SetBusForTesting(std::move(bus));  // IN-TEST
+}
 
 #endif  // BUILDFLAG(USE_DBUS)
 

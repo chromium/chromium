@@ -131,6 +131,11 @@ source_set("unit_tests") {
 
   if (is_linux && use_dbus) {
     sources += [ "idle_linux_unittest.cc" ]
-    deps += [ "//components/dbus" ]
+    deps += [
+      "//components/dbus",
+      "//dbus",
+      "//dbus:test_support",
+      "//testing/gmock",
+    ]
   }
 }
