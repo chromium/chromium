@@ -71,18 +71,6 @@ public class KeyboardUtilsTest {
     }
 
     @Test
-    @DisableFeatures(BaseFeatures.VIRTUAL_KEYBOARD_GEOMETRY_AND_INSET_FIXES)
-    public void calculateKeyboardHeight_withKillSwitch_usesLegacyComputation() {
-        when(mWindowInsets.getInsets(WindowInsets.Type.ime())).thenReturn(Insets.of(0, 0, 0, 392));
-        when(mWindowInsets.getInsets(WindowInsets.Type.systemBars()))
-                .thenReturn(Insets.of(0, 0, 0, 0));
-        when(mWindowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()))
-                .thenThrow(new NullPointerException("should not be called"));
-
-        assertEquals(392, KeyboardUtils.calculateKeyboardHeightFromWindowInsets(mRootView));
-    }
-
-    @Test
     @EnableFeatures(BaseFeatures.SPLIT_SCREEN_IME_INSET_VISIBILITY)
     public void isAndroidSoftKeyboardObscuring_checksKeyboardHeight() {
         when(mWindowInsets.getInsets(WindowInsets.Type.ime())).thenReturn(Insets.of(0, 0, 0, 0));

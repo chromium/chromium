@@ -23,7 +23,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kSplitScreenImeInsetVisibility,
     &features::kUseSharedRebindServiceConnection,
     &features::kShutdownPreNativeThreadPoolAfterStartup,
-    &features::kVirtualKeyboardGeometryAndInsetFixes,
 };
 
 // static

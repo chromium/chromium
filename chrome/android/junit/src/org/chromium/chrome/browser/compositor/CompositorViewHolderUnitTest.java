@@ -74,7 +74,6 @@ import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.DragEventBuilder;
 
-import org.chromium.base.BaseFeatures;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.InputHintChecker;
 import org.chromium.base.InputHintCheckerJni;
@@ -150,12 +149,10 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures(ChromeFeatureList.FULLSCREEN_INSETS_API_MIGRATION)
 public class CompositorViewHolderUnitTest {
-    // Subclass needed to stub getWindowVisibleDisplayFrame(), set initial dimensions without
-    // triggering onSizeChanged(), forward post() to the main looper when detached, and record
-    // calls to onChildViewAdded().
+    // Subclass needed to set initial dimensions without triggering onSizeChanged(), forward post()
+    // to the main looper when detached, and record calls to onChildViewAdded().
     private static class TestCompositorViewHolder extends CompositorViewHolder {
         final List<View> mChildViewAddedParents = new ArrayList<>();
-        @Nullable Rect mWindowVisibleDisplayFrame;
         private boolean mInSetSizeForTesting;
 
         TestCompositorViewHolder(Context c) {
@@ -178,15 +175,6 @@ public class CompositorViewHolderUnitTest {
         protected void onSizeChanged(int w, int h, int oldw, int oldh) {
             if (!mInSetSizeForTesting) {
                 super.onSizeChanged(w, h, oldw, oldh);
-            }
-        }
-
-        @Override
-        public void getWindowVisibleDisplayFrame(Rect outRect) {
-            if (mWindowVisibleDisplayFrame != null) {
-                outRect.set(mWindowVisibleDisplayFrame);
-            } else {
-                super.getWindowVisibleDisplayFrame(outRect);
             }
         }
 
@@ -1239,34 +1227,6 @@ public class CompositorViewHolderUnitTest {
         verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - TOP_CONTROLS_HEIGHT);
         verify(mWebContents, never())
                 .setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - TOP_CONTROLS_HEIGHT - KEYBOARD_HEIGHT);
-    }
-
-    @Test
-    @DisableFeatures(BaseFeatures.VIRTUAL_KEYBOARD_GEOMETRY_AND_INSET_FIXES)
-    public void testWebContentResizeTriggeredDueToKeyboardShow_withKillSwitch_usesLegacyOrigin() {
-        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
-        reset(mWebContents);
-
-        int adjustedHeight = VIEWPORT_HEIGHT - KEYBOARD_HEIGHT;
-
-        mCompositorViewHolder.mWindowVisibleDisplayFrame =
-                new Rect(17, 23, 17 + VIEWPORT_WIDTH, 23 + VIEWPORT_HEIGHT);
-
-        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(KEYBOARD_HEIGHT);
-        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
-        mCompositorViewHolder.setHeightForTesting(adjustedHeight);
-
-        mKeyboardInsetSupplier.set(KEYBOARD_HEIGHT);
-        mCompositorViewHolder.updateWebContentsSize(mTab);
-
-        verify(mCompositorViewJni, times(1))
-                .notifyVirtualKeyboardOverlayRect(
-                        mNativeCompositorView,
-                        mWebContents,
-                        17,
-                        23,
-                        VIEWPORT_WIDTH,
-                        KEYBOARD_HEIGHT);
     }
 
     // Keyboard resize tests for geometrychange event fired to JS.

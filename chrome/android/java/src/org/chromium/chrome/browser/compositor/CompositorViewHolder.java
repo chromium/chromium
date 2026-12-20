@@ -49,7 +49,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 
-import org.chromium.base.BaseFeatureList;
 import org.chromium.base.Callback;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.InputHintChecker;
@@ -871,8 +870,7 @@ public class CompositorViewHolder extends FrameLayout
                     mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset);
             if (mApplicationBottomInsetSupplier.insetsAffectWebContentsSize()) {
                 tryUpdateControlsAndWebContentsSizing();
-            } else if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()
-                    && mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
+            } else if (mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
                 for (ForegroundTabHolder holder : mForegroundTabHolders) {
                     WebContents webContents = holder.getWebContents();
                     if (webContents == null) continue;
@@ -1482,12 +1480,8 @@ public class CompositorViewHolder extends FrameLayout
             // TODO(bokan): This doesn't belong in updateWebContentsSize. Ideally the content/ layer
             // would listen to changes in keyboard state and dispatch this event itself.
             if (mVirtualKeyboardMode == VirtualKeyboardMode.OVERLAYS_CONTENT) {
-                int geometryChangeWidth =
-                        BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()
-                                ? webContentsWidth
-                                : width;
                 notifyVirtualKeyboardOverlayGeometryChangeEvent(
-                        virtualKeyboardState, geometryChangeWidth, webContentsHeight, webContents);
+                        virtualKeyboardState, webContentsWidth, webContentsHeight, webContents);
             }
         } else {
             // Need to call layout() for the following View if it is not attached to the view
@@ -1538,9 +1532,7 @@ public class CompositorViewHolder extends FrameLayout
         // reported by the delegate may not match the actual IME inset. Retrieve the raw IME inset
         // from WindowInsets to ensure we have the correct keyboard height, which also correctly
         // accounts for different navigation bar modes (e.g., 3-button vs gesture).
-        if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()
-                && mShowingFullscreen
-                && getRootView().getRootWindowInsets() != null) {
+        if (mShowingFullscreen && getRootView().getRootWindowInsets() != null) {
             WindowInsetsCompat windowInsetsCompat =
                     WindowInsetsCompat.toWindowInsetsCompat(
                             getRootView().getRootWindowInsets(), getRootView());
@@ -1557,21 +1549,12 @@ public class CompositorViewHolder extends FrameLayout
 
         virtualKeyboardState.setIsLastOverlayRectEmpty(!keyboardVisible);
         if (keyboardVisible) {
-            // Fire geometrychange event to JS.
-            if (BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()) {
-                // The virtual keyboard rectangle is specified relative to the application
-                // viewport's origin. Assuming a bottom-docked keyboard, y is the top edge from
-                // that origin.
-                int keyboardTop = Math.max(0, viewportHeight - keyboardHeight);
-                notifyVirtualKeyboardOverlayRect(
-                        webContents, 0, keyboardTop, viewportWidth, keyboardHeight);
-            } else {
-                // Legacy behavior uses root visible frame origin.
-                Rect appRect = new Rect();
-                getRootView().getWindowVisibleDisplayFrame(appRect);
-                notifyVirtualKeyboardOverlayRect(
-                        webContents, appRect.left, appRect.top, viewportWidth, keyboardHeight);
-            }
+            // Fire geometrychange event to JS. The virtual keyboard rectangle is specified relative
+            // to the application viewport's origin. Assuming a bottom-docked keyboard, y is the top
+            // edge from that origin.
+            int keyboardTop = Math.max(0, viewportHeight - keyboardHeight);
+            notifyVirtualKeyboardOverlayRect(
+                    webContents, 0, keyboardTop, viewportWidth, keyboardHeight);
         } else {
             // Keyboard has hidden.
             notifyVirtualKeyboardOverlayRect(webContents, 0, 0, 0, 0);

@@ -59,10 +59,4 @@ public class BaseFeatureList {
                     BaseFeatureMap.getInstance(),
                     BaseFeatures.SPLIT_SCREEN_IME_INSET_VISIBILITY,
                     false);
-
-    public static final MutableFlagWithSafeDefault sVirtualKeyboardGeometryAndInsetFixes =
-            new MutableFlagWithSafeDefault(
-                    BaseFeatureMap.getInstance(),
-                    BaseFeatures.VIRTUAL_KEYBOARD_GEOMETRY_AND_INSET_FIXES,
-                    true);
 }

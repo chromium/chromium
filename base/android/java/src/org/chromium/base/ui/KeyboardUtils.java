@@ -110,10 +110,6 @@ public final class KeyboardUtils {
             if (imeHeightIncludingSystemBars == 0) return 0;
             int bottomSystemBarsHeight =
                     windowInsetsCompat.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
-            if (!BaseFeatureList.sVirtualKeyboardGeometryAndInsetFixes.isEnabled()) {
-                return imeHeightIncludingSystemBars - bottomSystemBarsHeight;
-            }
-
             return Math.max(0, imeHeightIncludingSystemBars - bottomSystemBarsHeight);
         }
     }

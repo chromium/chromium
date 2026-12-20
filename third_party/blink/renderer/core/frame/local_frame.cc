@@ -3970,24 +3970,16 @@ void LocalFrame::NotifyVirtualKeyboardOverlayRectObservers(
 }
 
 void LocalFrame::SetVirtualKeyboardOverlayGeometry(const gfx::Rect& rect) {
-  bool use_geometry_fixes = true;
-#if BUILDFLAG(IS_ANDROID)
-  use_geometry_fixes =
-      features::IsVirtualKeyboardGeometryAndInsetFixesEnabled();
-#endif
-
-  // With the geometry fixes enabled, empty geometry means that the keyboard is
-  // hidden. An empty gfx::Rect can still retain a nonzero position or size, so
-  // normalize it before exposing the geometry through boundingRect or the CSS
-  // environment variables.
-  const gfx::Rect visible_rect =
-      use_geometry_fixes && rect.IsEmpty() ? gfx::Rect() : rect;
+  // Empty geometry means that the keyboard is hidden. An empty gfx::Rect can
+  // still retain a nonzero position or size, so normalize it before exposing
+  // the geometry through boundingRect or the CSS environment variables.
+  const gfx::Rect visible_rect = rect.IsEmpty() ? gfx::Rect() : rect;
 
   Document* document = GetDocument();
   if (document) {
     int right = visible_rect.right();
     int bottom = visible_rect.bottom();
-    if (use_geometry_fixes && !visible_rect.IsEmpty()) {
+    if (!visible_rect.IsEmpty()) {
       // Any non-empty rect represents a visible keyboard. Express its right
       // and bottom edges as distances from the corresponding viewport edges.
       // The hidden state is handled separately by the normalization above.

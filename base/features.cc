@@ -187,9 +187,6 @@ BASE_FEATURE(kSplitScreenImeInsetVisibility, FEATURE_DISABLED_BY_DEFAULT);
 // in the ProcessList of OomAdjuster.
 BASE_FEATURE(kUseSharedRebindServiceConnection, FEATURE_ENABLED_BY_DEFAULT);
 
-// Kill switch for Android VirtualKeyboard API geometry and inset fixes.
-BASE_FEATURE(kVirtualKeyboardGeometryAndInsetFixes, FEATURE_ENABLED_BY_DEFAULT);
-
 // Use madvise MADV_WILLNEED to prefetch the native library. This replaces the
 // default mechanism of pre-reading the memory from a forked process.
 BASE_FEATURE(kLibraryPrefetcherMadvise, FEATURE_DISABLED_BY_DEFAULT);
